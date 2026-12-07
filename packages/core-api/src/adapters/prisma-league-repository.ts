@@ -117,7 +117,7 @@ export class PrismaLeagueRepository implements LeagueRepository {
     }));
   }
 
-  async extendRunningPlanRenewals(change: { renewsAt: Date; now: Date; changedById: string }): Promise<number> {
+  async extendRunningPlanRenewals(change: { renewsAt: Date; now: Date; changedById: string; giftPlan: LeaguePlan }): Promise<number> {
     // The running leagues' rows are locked first, in id order, so a concurrent move waits rather
     // than being logged with a stale from-date; the lock re-checks each row's date once it is free.
     return forgettingReads(ReadMemoKey.league, () => this.prisma.$transaction(async (tx) => {
@@ -125,6 +125,7 @@ export class PrismaLeagueRepository implements LeagueRepository {
       const locked = await tx.$queryRaw<{ id: string }[]>`
         SELECT id FROM "leagues"
         WHERE "plan_renews_at" > ${change.now} AND "plan_renews_at" < ${change.renewsAt}
+          AND "plan" = ${change.giftPlan}::"PrismaLeaguePlan"
         ORDER BY id
         FOR UPDATE`;
       if (locked.length === 0) {

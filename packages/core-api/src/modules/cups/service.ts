@@ -290,13 +290,6 @@ export class CupService {
     return this.deps.cups.findChampionshipYears(leagueId);
   }
 
-  async getCup(leagueId: string, cupId: string): Promise<CupView> {
-    const cup = await this.requireLeagueCup(leagueId, cupId);
-    const [squads, listed] = await Promise.all([this.deps.squads.findByLeague(leagueId, true), this.listedCup(cup)]);
-    const [view] = await this.buildCupViews([listed], squads);
-    return view;
-  }
-
   /** One squad's points in one of the league's cups, counted contest by counted contest. */
   async getSquadPoints(leagueId: string, cupId: string, squadId: string): Promise<CupSquadPointsView> {
     const cup = await this.requireLeagueCup(leagueId, cupId);

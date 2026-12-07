@@ -17,7 +17,6 @@ import {
   revokeInviteLink,
   sendLeagueInvitations,
   listLeagueSquads,
-  removeMember,
   updateLeagueCupSettings,
   updateLeagueDetails,
 } from '@poolmaster/shared/generated/hey-api';
@@ -609,15 +608,12 @@ describe('SDK Functional: Leagues', () => {
     expect(promoteResponse.data?.membership.role).toBe('COMMISSIONER');
     expect(promoteResponse.data?.membership.status).toBe('ACTIVE');
 
-    const removeResponse = await removeMember({
-      client: commissioner.client,
-      path: {
-        id: leagueId as string,
-        uid: member.userId,
-      },
+    const firstLeave = await leaveLeague({
+      client: member.client,
+      path: { id: leagueId as string },
     });
 
-    expect(removeResponse.data).toEqual({ success: true });
+    expect(firstLeave.data).toEqual({ success: true });
 
     const secondInviteResponse = await generateInviteLink({
       client: commissioner.client,
@@ -799,8 +795,8 @@ describe('SDK Functional: Leagues', () => {
       body: { role: 'MEMBER' },
     });
     expect(demoted.data?.membership.role).toBe('MEMBER');
-    const removed = await removeMember({ client: commissioner.client, path: { id: leagueId, uid: joiner.userId } });
-    expect(removed.data).toEqual({ success: true });
+    const left = await leaveLeague({ client: joiner.client, path: { id: leagueId } });
+    expect(left.data).toEqual({ success: true });
 
     const afterRemoval = await listLeagueMembers({ client: joiner.client, path: { id: leagueId } });
     expect(afterRemoval.error).toBeDefined();
@@ -874,19 +870,6 @@ describe('SDK Functional: Leagues', () => {
     expectFunctionalError(memberRoleResponse, {
       status: 403,
       code: 'LEAGUE_PERMISSION_DENIED',
-    });
-
-    const outsiderRemoveResponse = await removeMember({
-      client: outsider.client,
-      path: {
-        id: leagueId as string,
-        uid: member.userId,
-      },
-    });
-
-    expectFunctionalError(outsiderRemoveResponse, {
-      status: 403,
-      code: 'LEAGUE_MEMBERSHIP_REQUIRED',
     });
   });
 
@@ -1085,7 +1068,7 @@ describe('SDK Functional: Leagues', () => {
     for (const user of [removed, removedAdmin]) {
       const invite = await generateInviteLink({ client: commissioner.client, path: { id: leagueId }, body: { maxUses: 1 } });
       await acceptInvitation({ client: user.client, body: { inviteCode: invite.data?.invitation.inviteCode as string } });
-      await removeMember({ client: commissioner.client, path: { id: leagueId, uid: user.userId } });
+      await leaveLeague({ client: user.client, path: { id: leagueId } });
     }
 
     expectFunctionalError(await getLeagueByCode({ client: removed.client, path: { leagueCode } }), {

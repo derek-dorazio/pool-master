@@ -262,10 +262,11 @@ export interface LeagueRepository {
   ): Promise<League | null>;
 
   /**
-   * The same for every league whose gift still runs at `change.now` (its renewal date is later),
-   * in one transaction: each one moved is logged. Returns how many moved.
+   * The same for every league whose gift still runs at `change.now`: on `change.giftPlan`, with its
+   * renewal date later (#2679). A league moved off the gift plan has no gift and is left alone. One
+   * transaction; each one moved is logged. Returns how many moved.
    */
-  extendRunningPlanRenewals(change: { renewsAt: Date; now: Date; changedById: string }): Promise<number>;
+  extendRunningPlanRenewals(change: { renewsAt: Date; now: Date; changedById: string; giftPlan: LeaguePlan }): Promise<number>;
 
   /**
    * Every active league not on Free whose renewal date is after `after` and at or before
@@ -507,6 +508,34 @@ export interface InvitationEmailRepositories {
  */
 export interface InvitationEmailTransaction {
   run<T>(work: (repos: InvitationEmailRepositories) => Promise<T>): Promise<T>;
+}
+
+/** An undo link for one email change (#903 A5), stored only as its hash. */
+export interface EmailChangeUndoTokenIssue {
+  /** Chosen by the caller, so the email about the link can name it before the write. */
+  id: string;
+  userId: string;
+  tokenHash: string;
+  oldEmail: string;
+  expiresAt: Date;
+  createdAt: Date;
+  /** The account's undo rows created before this are deleted. */
+  pruneBefore: Date;
+}
+
+export interface EmailChangeRepositories {
+  users: Pick<UserRepository, 'update'>;
+  undoTokens: { issue(token: EmailChangeUndoTokenIssue): Promise<void> };
+  emails: Pick<EmailMessageRepository, 'recordMany'>;
+}
+
+/**
+ * Runs `work` in one transaction (#2680): an account's new email address, its undo link and the
+ * notice to the old address commit together or not at all, so the address never changes without
+ * the old one being told and given the way back.
+ */
+export interface EmailChangeTransaction {
+  run<T>(work: (repos: EmailChangeRepositories) => Promise<T>): Promise<T>;
 }
 
 // --- Sport & Participant ---
@@ -1058,6 +1087,11 @@ export interface ContestEntryRoundMatchPredictionRepository {
    * and only when a pick was voided.
    */
   voidOnMatches(voids: readonly GamePickVoid[], contestTypes: readonly ContestType[], at: Date, jobs: readonly BackgroundJobRequest[]): Promise<VoidedGamePick[]>;
+  /**
+   * Every voided pick on the games, of entries in contests of the given types, whenever it was
+   * voided (#2691): the weeks a void reached, for a void run that finishes an earlier try's reopens.
+   */
+  findVoidedOnMatches(sportEventRoundMatchIds: readonly string[], contestTypes: readonly ContestType[]): Promise<VoidedGamePick[]>;
   /** Whether any entry, in any contest, has a pick on the game: its spread is then fixed (#720). */
   hasAnyOnMatch(sportEventRoundMatchId: string): Promise<boolean>;
   save(change: ContestEntryRoundMatchPredictionSave): Promise<ContestEntryRoundMatchPredictionSaveResult>;

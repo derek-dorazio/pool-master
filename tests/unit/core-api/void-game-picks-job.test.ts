@@ -8,26 +8,37 @@ import { voidUnplayedGamePicksJobHandler } from '../../../packages/core-api/src/
 
 const handlerVoiding = (voidedCount: number, reopenedCount: number) => {
   const asked: string[] = [];
+  const leases: unknown[] = [];
   const handler = voidUnplayedGamePicksJobHandler({
-    voidUnplayedGamePicks: async (sportEventId) => {
+    voidUnplayedGamePicks: async (sportEventId, lease) => {
       asked.push(sportEventId);
+      leases.push(lease);
       return { voidedCount, reopenedCount };
     },
   });
-  return { handler, asked };
+  return { handler, asked, leases };
 };
+
+const context = { renewLease: async () => true };
 
 describe('voidUnplayedGamePicksJobHandler', () => {
   it('reports the picks a run voided as its changes, with the weeks it sent back to draft as its result', async () => {
     const { handler, asked } = handlerVoiding(3, 1);
 
-    await expect(handler({ sportEventId: 'week-9' })).resolves.toEqual({ changedCount: 3, result: { reopenedCount: 1 } });
+    await expect(handler({ sportEventId: 'week-9' }, context)).resolves.toEqual({ changedCount: 3, result: { reopenedCount: 1 } });
     expect(asked).toEqual(['week-9']);
+  });
+
+  it('hands the run its job lease, so a long run of reopened weeks can renew it and stop when another try takes the job', async () => {
+    const { handler, leases } = handlerVoiding(3, 1);
+
+    await handler({ sportEventId: 'week-9' }, context);
+    expect(leases).toEqual([context]);
   });
 
   it('discards a run that voided nothing, so a status change that postponed no game leaves no row on Activity', async () => {
     const { handler } = handlerVoiding(0, 0);
 
-    await expect(handler({ sportEventId: 'week-9' })).resolves.toBe(DISCARD_BACKGROUND_JOB);
+    await expect(handler({ sportEventId: 'week-9' }, context)).resolves.toBe(DISCARD_BACKGROUND_JOB);
   });
 });

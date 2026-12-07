@@ -1,15 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import { LeagueMembershipStatus, LeaguePlan, LeagueRole } from '@poolmaster/shared/domain';
 import {
+  PrismaChampionshipProfileRepository,
+  PrismaEmailChangeTransaction,
+  PrismaLeagueCupSettingsTransaction,
+  PrismaLeagueJoinTransaction,
   PrismaLeagueMembershipRepository,
   PrismaLeagueRepository,
   PrismaMembershipTransaction,
+  PrismaPointsProfileRepository,
   PrismaSquadRepository,
   PrismaUserRepository,
-  PrismaLeagueJoinTransaction,
-  PrismaChampionshipProfileRepository,
-  PrismaLeagueCupSettingsTransaction,
-  PrismaPointsProfileRepository,
 } from '../../../packages/core-api/src/adapters';
 import { LeagueService } from '../../../packages/core-api/src/modules/leagues/service';
 import { UserService } from '../../../packages/core-api/src/modules/users/user-service';
@@ -63,7 +64,7 @@ function userService(users: PrismaUserRepository): UserService {
     users,
     getAppPrisma(),
     new PasswordChangedNotifier(users, email, appBaseUrl),
-    new EmailChangeUndoService({ users, prisma: getAppPrisma(), email, appBaseUrl }),
+    new EmailChangeUndoService({ users, prisma: getAppPrisma(), emailChanges: new PrismaEmailChangeTransaction(getAppPrisma()), email, appBaseUrl }),
     new PasswordResetService({ users, prisma: getAppPrisma(), email, appBaseUrl }),
   );
 }

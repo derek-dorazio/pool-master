@@ -69,7 +69,6 @@ describe('league member handlers', () => {
 
   describe.each([
     ['changeRole', 'changeRole', () => stubRequest({ params: { id: 'league-1', uid: 'user-2' }, body: { role: 'MEMBER' } })],
-    ['removeMember', 'removeMember', () => stubRequest({ params: { id: 'league-1', uid: 'user-2' } })],
     ['leaveLeague', 'removeMember', () => stubRequest({ params: { id: 'league-1' }, authUser: authUser('user-2') })],
   ] as const)('%s', (handler, method, request) => {
     it('answers a member who is not in the league with 404 LEAGUE_MEMBER_NOT_FOUND', async () => {
@@ -91,16 +90,14 @@ describe('league member handlers', () => {
     });
   });
 
-  it('removes a member, and lets a signed-in member leave, each answering success', async () => {
+  it('lets a signed-in member leave, removing their own membership and answering success', async () => {
     const service = memberService();
     const handlers = createMemberHandlers(service, directory, users(true));
 
-    const removed = await callHandler(handlers.removeMember, stubRequest({ params: { id: 'league-1', uid: 'user-2' }, contextLogger: false }));
     const left = await callHandler(handlers.leaveLeague, stubRequest({ params: { id: 'league-1' }, authUser: authUser('user-3'), contextLogger: false }));
 
-    expect(service.removeMember).toHaveBeenNthCalledWith(1, 'league-1', 'user-2');
-    expect(service.removeMember).toHaveBeenNthCalledWith(2, 'league-1', 'user-3');
-    expect([removed.body, left.body]).toEqual([{ success: true }, { success: true }]);
+    expect(service.removeMember).toHaveBeenCalledWith('league-1', 'user-3');
+    expect(left.body).toEqual({ success: true });
   });
 
   it('refuses leaving a league with no session with 401 AUTH_SESSION_REQUIRED and removes no one', async () => {

@@ -709,9 +709,9 @@ export const ContestType = {
    */
   SQUARES: 'SQUARES',
   /**
-   * Pick players of the teams still playing in the covered slots (#2030). Inert until #2030 makes
-   * it offered: no sport offers it and it can't be created. A league with an active Clutch Card
-   * template builds player field rows (#2025).
+   * Pick players of the teams still playing in the covered slots (#2030): a Clutch Card, tiered
+   * only and playoffs only, created from its league's Clutch Card templates. A league with an
+   * active Clutch Card template builds player field rows (#2025).
    */
   CLUTCH_CARD: 'CLUTCH_CARD',
 } as const;
@@ -2922,8 +2922,10 @@ export const BackgroundJobType = {
   CLOSE_RESETTLED_SLOT_FINDINGS: 'CLOSE_RESETTLED_SLOT_FINDINGS',
   /** Queues "Results corrected" to the commissioners of one contest a Re-settle changed (18.B). */
   CONTEST_RESULTS_CORRECTED_EMAILS: 'CONTEST_RESULTS_CORRECTED_EMAILS',
-  /** Settles the squares contests played on one game once the game is decided (#711). */
+  /** Queues one SETTLE_GAME_CONTEST per squares contest played on one game once the game is decided (#711, #2691). */
   SETTLE_GAME_CONTESTS: 'SETTLE_GAME_CONTESTS',
+  /** Settles one squares contest played on a decided Game: one per contest, queued by SETTLE_GAME_CONTESTS (#2691). */
+  SETTLE_GAME_CONTEST: 'SETTLE_GAME_CONTEST',
   /** Rebuilds the stored live leaderboards of one event's contests, or of one contest (#1463). */
   REBUILD_LEADERBOARDS: 'REBUILD_LEADERBOARDS',
   /** Syncs one sport league's events from the provider that creates them, for one or more years (#1819). */

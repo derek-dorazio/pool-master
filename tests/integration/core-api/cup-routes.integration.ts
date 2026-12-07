@@ -48,7 +48,7 @@ async function savePlanConfig(change: (value: ReturnType<typeof PLAN_SETTINGS.de
 }
 
 describe('The by-id cup routes\' plan gate (#961)', () => {
-  it('asks for PAST_YEARS to read a cup, its projection or a team\'s points in it when the cup\'s year is closed, and not for a cup of a year still open', async () => {
+  it('asks for PAST_YEARS to read a cup\'s projection or a team\'s points in it when the cup\'s year is closed, and not for a cup of a year still open', async () => {
     const { league, commissioner, squad, lastYears, thisYears } = await seedLeague();
     // Premium with PAST_YEARS moved up to Platinum: cups, but only of open years.
     const restore = await savePlanConfig((value) => ({ ...value, features: { ...value.features, [PlanFeature.PAST_YEARS]: LeaguePlan.PLATINUM } }));
@@ -56,12 +56,11 @@ describe('The by-id cup routes\' plan gate (#961)', () => {
       const get = (url: string) => getApp().inject({ method: 'GET', url: `/api/v1/leagues/${league.id}/cups/${url}`, headers: commissioner.headers });
       const refused = { error: { code: 'PLAN_FEATURE_NOT_INCLUDED', details: { feature: PlanFeature.PAST_YEARS } } };
 
-      for (const url of [lastYears.id, `${lastYears.id}/projection`, `${lastYears.id}/squads/${squad.id}`]) {
+      for (const url of [`${lastYears.id}/projection`, `${lastYears.id}/squads/${squad.id}`]) {
         const response = await get(url);
         expect([url, response.statusCode]).toEqual([url, 403]);
         expect(response.json()).toMatchObject(refused);
       }
-      expect((await get(thisYears.id)).statusCode).toBe(200);
       expect((await get(`${thisYears.id}/squads/${squad.id}`)).statusCode).toBe(200);
     } finally {
       await restore();

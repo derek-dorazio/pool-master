@@ -23,7 +23,6 @@ import {
   ContestListResponseSchema,
   ContestResultListResponseSchema,
   CupListResponseSchema,
-  CupResponseSchema,
   CupSeasonListResponseSchema,
   CupSquadPointsResponseSchema,
   HistorySummaryResponseSchema,
@@ -449,27 +448,12 @@ describe('list routes cost the same statements for 2 rows as for 20', () => {
     });
   });
 
-  it('GET a cup: the same statements for 2 contests as for 20', async () => {
+  it("GET a season's cups: the same statements for 2 teams in the standings as for 20", async () => {
     await expectConstantQueries({
-      route: 'GET /api/v1/leagues/{id}/cups/{cupId}',
-      seed: async (contestsPerYear) => {
-        const seeded = await seedTrophyRoom({ years: 1, contestsPerYear });
-        return { ...seeded, cup: await onlyCup(seeded.league.id) };
-      },
-      call: ({ league, cup, commissioner }) => get(`/api/v1/leagues/${league.id}/cups/${cup.id}`, commissioner),
-      rowsShown: (response) => okBody(response, CupResponseSchema).cup.contests.length,
-    });
-  });
-
-  it('GET a cup: the same statements for 2 teams as for 20', async () => {
-    await expectConstantQueries({
-      route: 'GET /api/v1/leagues/{id}/cups/{cupId}',
-      seed: async (teams) => {
-        const seeded = await seedTrophyRoom({ years: 1, contestsPerYear: 2, teams });
-        return { ...seeded, cup: await onlyCup(seeded.league.id) };
-      },
-      call: ({ league, cup, commissioner }) => get(`/api/v1/leagues/${league.id}/cups/${cup.id}`, commissioner),
-      rowsShown: (response) => okBody(response, CupResponseSchema).cup.standings.length,
+      route: 'GET /api/v1/leagues/{id}/cups/',
+      seed: (teams) => seedTrophyRoom({ years: 1, contestsPerYear: 2, teams }),
+      call: ({ league, commissioner }) => get(`/api/v1/leagues/${league.id}/cups/?championshipYear=${String(LAST_SEEDED_YEAR)}`, commissioner),
+      rowsShown: (response) => okBody(response, CupListResponseSchema).cups.reduce((total, cup) => total + cup.standings.length, 0),
     });
   });
 

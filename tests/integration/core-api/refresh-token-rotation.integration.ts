@@ -14,7 +14,7 @@ import {
   getPrisma,
   createTestUser,
 } from '../helpers';
-import { PrismaUserRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaEmailChangeTransaction, PrismaUserRepository } from '../../../packages/core-api/src/adapters';
 import { AuthService } from '../../../packages/core-api/src/modules/auth/auth-service';
 import { hashRefreshToken } from '../../../packages/core-api/src/modules/auth/refresh-token-hash';
 import { waitUntilBlockedBy } from '../contest-lock';
@@ -40,7 +40,7 @@ function buildUserService(): UserService {
     users,
     getAppPrisma(),
     new PasswordChangedNotifier(users, email, appBaseUrl),
-    new EmailChangeUndoService({ users, prisma: getAppPrisma(), email, appBaseUrl }),
+    new EmailChangeUndoService({ users, prisma: getAppPrisma(), emailChanges: new PrismaEmailChangeTransaction(getAppPrisma()), email, appBaseUrl }),
     new PasswordResetService({ users, prisma: getAppPrisma(), email, appBaseUrl }),
   );
 }

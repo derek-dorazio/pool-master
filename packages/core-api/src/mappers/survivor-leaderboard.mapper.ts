@@ -18,6 +18,8 @@ export interface SurvivorLeaderboardWeekRow {
   startDate: Date;
   status: SportEventStatus;
   started: boolean;
+  /** Every game final or called off, or the week cancelled: its outcome is known. */
+  decided: boolean;
   aliveCount: number;
 }
 
@@ -67,6 +69,10 @@ export interface SurvivorLeaderboardEntryRow {
 
 export interface SurvivorLeaderboardModel {
   contestId: string;
+  /** The week the board opens on: the latest started, else the first (the pick'em board's rule). */
+  currentWeekId: string | null;
+  /** The current week has started and is not decided. */
+  currentWeekLive: boolean;
   weeks: SurvivorLeaderboardWeekRow[];
   entries: SurvivorLeaderboardEntryRow[];
 }
@@ -79,6 +85,8 @@ export function toSurvivorLeaderboardSnapshotResponse(snapshot: { board: Survivo
 export function toSurvivorLeaderboardResponse(model: SurvivorLeaderboardModel): SurvivorLeaderboardResponse {
   return {
     contestId: model.contestId,
+    currentWeekId: model.currentWeekId,
+    currentWeekLive: model.currentWeekLive,
     weeks: model.weeks.map((week) => ({ ...week, startDate: week.startDate.toISOString() })),
     entries: markSharedPlaces(model.entries).map((entry) => ({
       ...entry,

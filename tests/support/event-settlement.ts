@@ -10,8 +10,11 @@ export const NO_SETTLE_JOBS: EventSettlementDeps = {
     contestIdsToSettleOnSlot: async () => {
       throw new Error('This test runs no settle job, but contestIdsToSettleOnSlot was called: pass the contest settlement it watches');
     },
-    settleFinishedGame: async () => {
-      throw new Error('This test runs no settle job, but settleFinishedGame was called: pass the contest settlement it watches');
+    squaresContestIdsToSettleOnGame: async () => {
+      throw new Error('This test runs no settle job, but squaresContestIdsToSettleOnGame was called: pass the contest settlement it watches');
+    },
+    settleGameContest: async () => {
+      throw new Error('This test runs no settle job, but settleGameContest was called: pass the contest settlement it watches');
     },
   },
   jobs: {
