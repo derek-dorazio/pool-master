@@ -21,6 +21,13 @@ export interface ScoringGame {
    * so its new scores rate the league again.
    */
   inRatingWindow: boolean;
+  /** The event the Game is played in. */
+  sportEventId: string;
+  /**
+   * Whether a contest not yet final covering the Game's slot names a profile (#2681): its live
+   * board is computed from these scores, so new ones rebuild the event's boards.
+   */
+  contestScored: boolean;
 }
 
 /** One stat a profile counts: `points` for every `perUnits` of it. */

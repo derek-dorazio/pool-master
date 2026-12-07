@@ -344,6 +344,11 @@ export interface GamePlayerScoresWritten {
    * window may hold it. A Game still being played is not.
    */
   inRatingWindow: boolean;
+  /**
+   * The events of the Games a contest not yet final scores (#2681): each one's live boards are
+   * computed from these scores. Empty when only the league's own profile reads them.
+   */
+  contestScoredSportEventIds: readonly string[];
 }
 
 /** Player rows of an event's field were written (#2028). */

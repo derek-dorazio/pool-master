@@ -153,7 +153,7 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
       SEASON_PHASE_STATUS_CHANGED: ['close-season-championship-years'],
       SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON: ['catch-up-event-status'],
       GAME_PLAYER_STATS_CHANGED: ['score-changed-game-players'],
-      GAME_PLAYER_SCORES_WRITTEN: ['rate-league-on-scores-written'],
+      GAME_PLAYER_SCORES_WRITTEN: ['rate-league-on-scores-written', 'rebuild-leaderboards-for-scored-games'],
       PLAYER_FIELD_ROWS_WRITTEN: ['rate-league-on-player-field-rows'],
       PLAYER_RATINGS_WRITTEN: ['score-unscored-rating-games', 'backfill-rating-box-scores', 'build-player-tier-sets-on-ratings'],
       CONTEST_RESULTS_CORRECTED: ['rebuild-corrected-contest-leaderboards', 'tell-commissioners-results-corrected', 'flag-crowned-cup-correction'],
@@ -474,11 +474,23 @@ describe('Player rating handlers (#2028)', () => {
   });
 
   it('scores written for Games a rating window may hold rate the league again; scores of Games still being played do not', async () => {
-    const written = (inRatingWindow: boolean) => ({ type: DomainEventType.GAME_PLAYER_SCORES_WRITTEN, sportLeagueId: 'league-1', inRatingWindow } as const);
+    const written = (inRatingWindow: boolean) => ({ type: DomainEventType.GAME_PLAYER_SCORES_WRITTEN, sportLeagueId: 'league-1', inRatingWindow, contestScoredSportEventIds: [] } as const);
 
     expect(rateOnScores.when?.(written(true))).toBe(true);
     expect(await rateOnScores.jobs(written(true), context())).toEqual([RATE_LEAGUE]);
     expect(rateOnScores.when?.(written(false))).toBe(false);
+  });
+
+  it('scores written for Games a running contest scores rebuild each such event\'s leaderboards; scores only the league\'s own profile reads rebuild none', async () => {
+    const rebuild = expectDefined(DOMAIN_EVENT_HANDLERS.GAME_PLAYER_SCORES_WRITTEN.find((handler) => handler.key === 'rebuild-leaderboards-for-scored-games'), 'handler');
+    const written = (contestScoredSportEventIds: string[]) => ({ type: DomainEventType.GAME_PLAYER_SCORES_WRITTEN, sportLeagueId: 'league-1', inRatingWindow: false, contestScoredSportEventIds } as const);
+
+    expect(rebuild.when?.(written(['event-1', 'event-2']))).toBe(true);
+    expect(await rebuild.jobs(written(['event-1', 'event-2']), context())).toEqual([
+      expect.objectContaining({ type: BackgroundJobType.REBUILD_LEADERBOARDS, payload: { subject: 'EVENT', id: 'event-1' }, dedupeKey: 'REBUILD_LEADERBOARDS:EVENT:event-1' }),
+      expect.objectContaining({ type: BackgroundJobType.REBUILD_LEADERBOARDS, payload: { subject: 'EVENT', id: 'event-2' }, dedupeKey: 'REBUILD_LEADERBOARDS:EVENT:event-2' }),
+    ]);
+    expect(rebuild.when?.(written([]))).toBe(false);
   });
 
   it('a player field written rates its league again', async () => {
@@ -1045,6 +1057,7 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
       '| `SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON` | `catch-up-event-status` | `REFRESH_SLOT_STATUS`, `REFRESH_EVENT_STATUS` |',
       '| `GAME_PLAYER_STATS_CHANGED` | `score-changed-game-players` | `SCORE_GAME_PLAYERS` |',
       '| `GAME_PLAYER_SCORES_WRITTEN` | `rate-league-on-scores-written` | `RATE_LEAGUE_PLAYERS` |',
+      '| `GAME_PLAYER_SCORES_WRITTEN` | `rebuild-leaderboards-for-scored-games` | `REBUILD_LEADERBOARDS` |',
       '| `PLAYER_FIELD_ROWS_WRITTEN` | `rate-league-on-player-field-rows` | `RATE_LEAGUE_PLAYERS` |',
       '| `PLAYER_RATINGS_WRITTEN` | `score-unscored-rating-games` | `SCORE_GAME_PLAYERS` |',
       '| `PLAYER_RATINGS_WRITTEN` | `backfill-rating-box-scores` | `BACKFILL_RATING_BOX_SCORES` |',
