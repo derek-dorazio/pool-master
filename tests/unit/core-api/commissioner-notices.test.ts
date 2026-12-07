@@ -15,6 +15,7 @@ import {
   ContestType,
   SlotKind,
   Sport,
+  SeasonSlotStatus,
   SportEventStatus,
   TemplateCoverageMode,
   type ContestConfigTemplate,
@@ -807,6 +808,21 @@ describe('CommissionerNotices', () => {
 
       expect(sent('CONTEST_NOT_OPEN')).toHaveLength(1);
       expect([leagueReads.mock.calls.length, memberReads.mock.calls.length]).toEqual([0, 0]);
+    });
+
+    it('tells the commissioners of a draft on a later slot of an event already under way, 48 hours before that slot\'s first game', async () => {
+      const office = world.addLeague({ name: 'Office League', leagueCode: 'OFFICE24' });
+      const casey = person(office.id, 'Casey');
+      // The playoffs started three weeks ago; the draft covers only their last slot, which starts in 46 hours.
+      const playoffs = event({ name: 'NFL Playoffs', status: SportEventStatus.IN_PROGRESS, startDate: inDays(-21) });
+      const finalSlot = world.addSeasonSlot(playoffs.id, { startsAt: inDays(1.9), status: SeasonSlotStatus.SCHEDULED });
+      const contest = world.addContest(office.id, { name: 'Final Squares', status: ContestStatus.DRAFT, coveredSeasonSlotIds: [finalSlot] });
+      world.addConfiguration(contest.id);
+
+      await notices().queueDue(NOW);
+
+      expect(sent('CONTEST_NOT_OPEN').map(({ userId }) => userId)).toEqual([casey.id]);
+      expect(textTo('CONTEST_NOT_OPEN', casey.id, office)).toContain('Final Squares is still a draft, and its picks close Apr 4, 2026, 5:36 AM EDT.');
     });
 
     it('sends nothing for a contest whose picks close more than 48 hours out or have closed, one that is open, or one created in the last 6 hours', async () => {
