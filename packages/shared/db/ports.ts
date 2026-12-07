@@ -11,6 +11,7 @@ import type {
   ProviderCode,
   BackgroundJobRequest,
   Contest,
+  SeasonSlotStatus,
   SportEventStatus,
   ContestEntry,
   ContestEntrySlotStatus,
@@ -639,11 +640,13 @@ export interface ContestRepository {
   /** Every contest in one of `statuses`, oldest first, across leagues: the live standings sweep reads it (#877). */
   findByStatuses(statuses: readonly Contest['status'][]): Promise<Contest[]>;
   /**
-   * The draft contests created by `createdBy` whose first event starts by `firstStartsBy` and is
-   * still in one of `firstStatuses` (#1170), oldest first, across leagues: the "contest not open"
-   * sweep reads them, never every draft, nor a draft whose first event has started or finished.
+   * The draft contests created by `createdBy` covering a Season slot that starts by `startsBy`
+   * (#1170, #2694), oldest first, across leagues: a synced slot by its own start, after
+   * `startsAfter` and still in one of `slotStatuses`, a test slot (which has no start of its own) by its event's start while the
+   * event is in one of `eventStatuses`. The "contest not open" sweep reads them, never every
+   * draft; a draft on a later slot of an event already under way is read by that slot.
    */
-  findDraftsStartingBy(query: { firstStartsBy: Date; createdBy: Date; firstStatuses: readonly SportEventStatus[] }): Promise<Contest[]>;
+  findDraftsStartingBy(query: { startsAfter: Date; startsBy: Date; createdBy: Date; slotStatuses: readonly SeasonSlotStatus[]; eventStatuses: readonly SportEventStatus[] }): Promise<Contest[]>;
   /**
    * The contests whose next reminder check has come (#1170), any status, oldest check first: the
    * entry reminder sweep reads only these. A contest no longer OPEN or ACTIVE is answered once, so

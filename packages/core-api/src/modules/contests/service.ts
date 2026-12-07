@@ -2012,8 +2012,9 @@ export class ContestService {
             kind: EntryReceiptKind.LINEUP,
             tiers: lineup.tiers,
             ...(rules?.contestType === ContestType.BUDGET_PICK && input.salaryCap !== null && { budget: { spent: lineup.spent, salaryCap: input.salaryCap } }),
-            // A roster contest's picks close when its event starts.
-            changeUntil: sportEvent.startDate,
+            // A roster contest's picks close at its cutoff: its first covered slot's first game
+            // (#2694), the window every other entry check reads, not its event's start.
+            changeUntil: cutoffTiming(contestCutoff(rules, contest), sportEvent, [], this.now()).startDate,
           },
       } satisfies Omit<ContestEntryCompletedEmailData, 'userName'>;
       const owners = input.squadMemberships

@@ -53,6 +53,7 @@ import {
   type League,
   type SportEvent,
   type SportEventRoundMatch,
+  SeasonSlotStatus,
   SlotKind,
   SportEventStatus,
   sportVocabulary,
@@ -559,24 +560,24 @@ export class CommissionerNotices implements DueNotifications {
    * (#1336).
    */
   private async queueContestsNotOpen(now: Date, commissioners: LeagueCommissioners): Promise<void> {
-    // Only the drafts past their first hour whose first event starts within 48 hours are read
-    // (#1170), never every draft ever left unopened.
+    // Only the drafts past their first hour covering a slot that starts within 48 hours are read
+    // (#1170, #2694), never every draft ever left unopened.
     const drafts = await this.deps.contests.findDraftsStartingBy({
-      firstStartsBy: new Date(now.getTime() + NOT_OPEN_MS),
+      startsAfter: now,
+      startsBy: new Date(now.getTime() + NOT_OPEN_MS),
       createdBy: new Date(now.getTime() - JUST_CREATED_MS),
-      firstStatuses: UPCOMING_STATUSES,
+      slotStatuses: [SeasonSlotStatus.SCHEDULED],
+      eventStatuses: UPCOMING_STATUSES,
     });
     if (drafts.length === 0) return;
     const sportEvents = new Map((await this.deps.sportEvents.findByIds(
       [...new Set(drafts.flatMap((contest) => contest.sportEventIds.slice(0, 1)))],
     )).map((sportEvent) => [sportEvent.id, sportEvent]));
-    // Picks never close before the first event starts, so a contest whose first event starts later
-    // than 48 hours from now has nothing due yet.
+    // The draft closes on its first covered slot (#2694), whose event is its first; the close
+    // below is the contest's own, so the event's start and status are not asked here.
     const starting = drafts.flatMap((contest) => {
       const first = sportEvents.get(contest.sportEventIds[0] ?? '');
-      return first && UPCOMING_STATUSES.includes(first.status) && first.startDate.getTime() - now.getTime() <= NOT_OPEN_MS
-        ? [{ contest, first }]
-        : [];
+      return first ? [{ contest, first }] : [];
     });
     if (starting.length === 0) return;
     const rulesByContest = new Map((await this.deps.configurations.findByContests(starting.map(({ contest }) => contest.id)))
