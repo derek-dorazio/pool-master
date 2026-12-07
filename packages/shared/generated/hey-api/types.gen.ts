@@ -3502,17 +3502,31 @@ export type UpdateLeagueCupSettingsRequest = {
 };
 
 /**
- * Commissioner request payload for how the league's commissioners hear about upcoming events (#851): which sport leagues, and one email per event or a weekly digest, replaced together.
+ * Commissioner request payload for the league's favorite sports and how its commissioners hear about upcoming events (#851, #2709): which sport leagues, and one email per event or a weekly digest, replaced together.
  */
 export type UpdateLeagueEventEmailSettingsRequest = {
     /**
-     * The sport leagues whose upcoming events the league's commissioners are not emailed about; [] for every sport league. A repeated id counts once. 400 SPORT_LEAGUE_NOT_FOUND for an id that is not a sport league.
+     * The league's favorite sport leagues (#2709), replaced whole: its commissioners are emailed about favorites only, and [] (no favorites) hears about every sport league. Favorites never restrict what the league can do. A repeated id counts once. 400 SPORT_LEAGUE_NOT_FOUND for an id that is not a sport league.
      */
-    mutedSportLeagueIds: Array<string>;
+    favoriteSportLeagueIds: Array<string>;
     /**
      * PER_EVENT for a "Coming up soon" and a "Ready for contests" email about each event; WEEKLY_DIGEST for one Monday email listing the next two weeks' events instead.
      */
     eventEmailDelivery: 'PER_EVENT' | 'WEEKLY_DIGEST';
+};
+
+/**
+ * A league's favorite sport leagues (#2709). Favorites never restrict anything.
+ */
+export type LeagueFavoriteSportLeaguesResponse = {
+    /**
+     * The league's favorite sport leagues (#2709), in the platform's sport league order (its sport's place, then name). Empty: no favorites, and the commissioners hear about every sport league.
+     */
+    favoriteSportLeagueIds: Array<string>;
+    /**
+     * The sport of the league's first favorite: Create contest opens on it while it is on offer. Null with no favorites.
+     */
+    preferredSport: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS' | null;
 };
 
 /**
@@ -3720,10 +3734,6 @@ export type LeagueDto = {
      * When the league's gifted plan (previewPlan on listLeaguePlans) ends, while the gift runs: its renewal date is ahead and the league is on that plan. Null when no gift runs, whatever planRenewsAt says.
      */
     giftEndsAt: string | null;
-    /**
-     * Sport leagues whose upcoming events the league's commissioners are not emailed about ("Coming up soon", "Ready for contests"). Empty, the default: every sport league.
-     */
-    mutedSportLeagueIds: Array<string>;
     /**
      * How the league's commissioners hear about upcoming events: PER_EVENT, a "Coming up soon" and a "Ready for contests" email for each event (the default); WEEKLY_DIGEST, one Monday email listing the next two weeks' events instead.
      */
@@ -4001,10 +4011,6 @@ export type LeagueResponse = {
          */
         giftEndsAt: string | null;
         /**
-         * Sport leagues whose upcoming events the league's commissioners are not emailed about ("Coming up soon", "Ready for contests"). Empty, the default: every sport league.
-         */
-        mutedSportLeagueIds: Array<string>;
-        /**
          * How the league's commissioners hear about upcoming events: PER_EVENT, a "Coming up soon" and a "Ready for contests" email for each event (the default); WEEKLY_DIGEST, one Monday email listing the next two weeks' events instead.
          */
         eventEmailDelivery: 'PER_EVENT' | 'WEEKLY_DIGEST';
@@ -4109,10 +4115,6 @@ export type LeagueContextResponse = {
          * When the league's gifted plan (previewPlan on listLeaguePlans) ends, while the gift runs: its renewal date is ahead and the league is on that plan. Null when no gift runs, whatever planRenewsAt says.
          */
         giftEndsAt: string | null;
-        /**
-         * Sport leagues whose upcoming events the league's commissioners are not emailed about ("Coming up soon", "Ready for contests"). Empty, the default: every sport league.
-         */
-        mutedSportLeagueIds: Array<string>;
         /**
          * How the league's commissioners hear about upcoming events: PER_EVENT, a "Coming up soon" and a "Ready for contests" email for each event (the default); WEEKLY_DIGEST, one Monday email listing the next two weeks' events instead.
          */
@@ -4311,10 +4313,6 @@ export type LeagueListResponse = {
          * When the league's gifted plan (previewPlan on listLeaguePlans) ends, while the gift runs: its renewal date is ahead and the league is on that plan. Null when no gift runs, whatever planRenewsAt says.
          */
         giftEndsAt: string | null;
-        /**
-         * Sport leagues whose upcoming events the league's commissioners are not emailed about ("Coming up soon", "Ready for contests"). Empty, the default: every sport league.
-         */
-        mutedSportLeagueIds: Array<string>;
         /**
          * How the league's commissioners hear about upcoming events: PER_EVENT, a "Coming up soon" and a "Ready for contests" email for each event (the default); WEEKLY_DIGEST, one Monday email listing the next two weeks' events instead.
          */
@@ -4571,7 +4569,7 @@ export type LeagueSetupGuideStepDto = {
     /**
      * The step: INVITE_MEMBERS, REVIEW_SETTINGS or CREATE_CONTEST.
      */
-    step: 'INVITE_MEMBERS' | 'REVIEW_SETTINGS' | 'CREATE_CONTEST';
+    step: 'INVITE_MEMBERS' | 'CHOOSE_FAVORITES' | 'REVIEW_SETTINGS' | 'CREATE_CONTEST';
     /**
      * Whether the step is done, worked out by the API from the league's rows.
      */
@@ -4579,7 +4577,7 @@ export type LeagueSetupGuideStepDto = {
     /**
      * The fact that made the step done, null while it is not: MEMBERS_JOINED, EMAILS_INVITED or JOIN_LINK_READY for INVITE_MEMBERS (in that order of preference); SETTINGS_CONFIRMED; CONTEST_SET_UP.
      */
-    doneBy: 'MEMBERS_JOINED' | 'EMAILS_INVITED' | 'JOIN_LINK_READY' | 'SETTINGS_CONFIRMED' | 'CONTEST_SET_UP' | null;
+    doneBy: 'MEMBERS_JOINED' | 'EMAILS_INVITED' | 'JOIN_LINK_READY' | 'FAVORITES_CHOSEN' | 'SETTINGS_CONFIRMED' | 'CONTEST_SET_UP' | null;
     /**
      * How many of `doneBy` there are, for MEMBERS_JOINED (members beyond the league's first) and EMAILS_INVITED (email invitations sent); null for the others and while not done.
      */
@@ -4601,7 +4599,7 @@ export type LeagueSetupGuideDto = {
         /**
          * The step: INVITE_MEMBERS, REVIEW_SETTINGS or CREATE_CONTEST.
          */
-        step: 'INVITE_MEMBERS' | 'REVIEW_SETTINGS' | 'CREATE_CONTEST';
+        step: 'INVITE_MEMBERS' | 'CHOOSE_FAVORITES' | 'REVIEW_SETTINGS' | 'CREATE_CONTEST';
         /**
          * Whether the step is done, worked out by the API from the league's rows.
          */
@@ -4609,7 +4607,7 @@ export type LeagueSetupGuideDto = {
         /**
          * The fact that made the step done, null while it is not: MEMBERS_JOINED, EMAILS_INVITED or JOIN_LINK_READY for INVITE_MEMBERS (in that order of preference); SETTINGS_CONFIRMED; CONTEST_SET_UP.
          */
-        doneBy: 'MEMBERS_JOINED' | 'EMAILS_INVITED' | 'JOIN_LINK_READY' | 'SETTINGS_CONFIRMED' | 'CONTEST_SET_UP' | null;
+        doneBy: 'MEMBERS_JOINED' | 'EMAILS_INVITED' | 'JOIN_LINK_READY' | 'FAVORITES_CHOSEN' | 'SETTINGS_CONFIRMED' | 'CONTEST_SET_UP' | null;
         /**
          * How many of `doneBy` there are, for MEMBERS_JOINED (members beyond the league's first) and EMAILS_INVITED (email invitations sent); null for the others and while not done.
          */
@@ -4636,7 +4634,7 @@ export type LeagueSetupGuideResponse = {
             /**
              * The step: INVITE_MEMBERS, REVIEW_SETTINGS or CREATE_CONTEST.
              */
-            step: 'INVITE_MEMBERS' | 'REVIEW_SETTINGS' | 'CREATE_CONTEST';
+            step: 'INVITE_MEMBERS' | 'CHOOSE_FAVORITES' | 'REVIEW_SETTINGS' | 'CREATE_CONTEST';
             /**
              * Whether the step is done, worked out by the API from the league's rows.
              */
@@ -4644,7 +4642,7 @@ export type LeagueSetupGuideResponse = {
             /**
              * The fact that made the step done, null while it is not: MEMBERS_JOINED, EMAILS_INVITED or JOIN_LINK_READY for INVITE_MEMBERS (in that order of preference); SETTINGS_CONFIRMED; CONTEST_SET_UP.
              */
-            doneBy: 'MEMBERS_JOINED' | 'EMAILS_INVITED' | 'JOIN_LINK_READY' | 'SETTINGS_CONFIRMED' | 'CONTEST_SET_UP' | null;
+            doneBy: 'MEMBERS_JOINED' | 'EMAILS_INVITED' | 'JOIN_LINK_READY' | 'FAVORITES_CHOSEN' | 'SETTINGS_CONFIRMED' | 'CONTEST_SET_UP' | null;
             /**
              * How many of `doneBy` there are, for MEMBERS_JOINED (members beyond the league's first) and EMAILS_INVITED (email invitations sent); null for the others and while not done.
              */
@@ -16989,6 +16987,30 @@ export type ContestOfferingListResponse = {
 };
 
 /**
+ * Names a template's offering on one Season slot.
+ */
+export type GetContestOfferingAtSlotQuery = {
+    /**
+     * The template (ContestConfigTemplateDto.id), as an event page offer names it.
+     */
+    templateId: string;
+    /**
+     * The Season slot the offer is on: the offer's nextSlot.seasonSlotId.
+     */
+    seasonSlotId: string;
+};
+
+/**
+ * The league's contest already on a template's offering on one Season slot (#2693).
+ */
+export type ContestOfferingAtSlotResponse = {
+    /**
+     * The league's current contest (ContestDto.id) of the offering's contest type covering exactly its Season slots, which Start shows instead of Set up. A contest on other slots of the same event is not it. Null when the league has none, or the template has no offering on the slot now (the one starting there, else the one covering it).
+     */
+    existingContestId: string | null;
+};
+
+/**
  * One inherited event tier and its participant assignments.
  */
 export type EffectiveTierDto = {
@@ -23983,7 +24005,11 @@ export type GamePicksResponse = {
     pickedCount: number;
     gameCount: number;
     /**
-     * The confidence values a pick may carry, largest first (#2629): 1 to the game count in a confidence pool, each used once. Empty where picks carry none. A client offers these and holds no range of its own.
+     * A confidence pool's values run 1 to this (#2674): the week's games and its covered games postponed or moved away, whose voided picks keep their values and score 0. Null outside a confidence pool.
+     */
+    confidenceCount: number | null;
+    /**
+     * The confidence values a pick may carry, largest first (#2629): 1 to `confidenceCount` in a confidence pool, each used once, without the values the entry's voided picks keep (#2674). Empty where picks carry none. A client offers these and holds no range of its own.
      */
     confidenceValues: Array<number>;
     /**
@@ -24461,7 +24487,11 @@ export type GamePickPreviewResponse = {
     pickedCount: number;
     gameCount: number;
     /**
-     * The confidence values a pick may carry, largest first (#2629): 1 to the game count in a confidence pool, each used once. Empty where picks carry none. A client offers these and holds no range of its own.
+     * A confidence setup's values run 1 to this (#2674): the week's covered games, a postponed one included. Null outside a confidence pool.
+     */
+    confidenceCount: number | null;
+    /**
+     * The confidence values a pick may carry, largest first (#2629): 1 to `confidenceCount` in a confidence pool, each used once. Empty where picks carry none. A client offers these and holds no range of its own.
      */
     confidenceValues: Array<number>;
     /**
@@ -43182,6 +43212,41 @@ export type ExtendLeaguePlanRenewalResponses = {
 
 export type ExtendLeaguePlanRenewalResponse = ExtendLeaguePlanRenewalResponses[keyof ExtendLeaguePlanRenewalResponses];
 
+export type GetLeagueFavoriteSportLeaguesData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/leagues/{id}/favorite-sport-leagues';
+};
+
+export type GetLeagueFavoriteSportLeaguesErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+};
+
+export type GetLeagueFavoriteSportLeaguesError = GetLeagueFavoriteSportLeaguesErrors[keyof GetLeagueFavoriteSportLeaguesErrors];
+
+export type GetLeagueFavoriteSportLeaguesResponses = {
+    /**
+     * A league's favorite sport leagues (#2709). Favorites never restrict anything.
+     */
+    200: LeagueFavoriteSportLeaguesResponse;
+};
+
+export type GetLeagueFavoriteSportLeaguesResponse = GetLeagueFavoriteSportLeaguesResponses[keyof GetLeagueFavoriteSportLeaguesResponses];
+
 export type UpdateLeagueEventEmailSettingsData = {
     body: UpdateLeagueEventEmailSettingsRequest;
     path: {
@@ -44812,6 +44877,50 @@ export type ListContestOfferingsResponses = {
 };
 
 export type ListContestOfferingsResponse = ListContestOfferingsResponses[keyof ListContestOfferingsResponses];
+
+export type GetContestOfferingAtSlotData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query: {
+        /**
+         * The template (ContestConfigTemplateDto.id), as an event page offer names it.
+         */
+        templateId: string;
+        /**
+         * The Season slot the offer is on: the offer's nextSlot.seasonSlotId.
+         */
+        seasonSlotId: string;
+    };
+    url: '/api/v1/leagues/{id}/contest-management/offerings/at-slot';
+};
+
+export type GetContestOfferingAtSlotErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+};
+
+export type GetContestOfferingAtSlotError = GetContestOfferingAtSlotErrors[keyof GetContestOfferingAtSlotErrors];
+
+export type GetContestOfferingAtSlotResponses = {
+    /**
+     * The league's contest already on a template's offering on one Season slot (#2693).
+     */
+    200: ContestOfferingAtSlotResponse;
+};
+
+export type GetContestOfferingAtSlotResponse = GetContestOfferingAtSlotResponses[keyof GetContestOfferingAtSlotResponses];
 
 export type GetContestConfigurationData = {
     body?: never;

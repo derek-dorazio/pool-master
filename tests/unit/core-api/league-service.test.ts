@@ -34,7 +34,6 @@ function createMockLeagueRepo(overrides: Partial<LeagueRepository> = {}): League
       hallOfLameVisible: true,
       plan: LeaguePlan.PREMIUM,
       planRenewsAt: new Date('2027-04-24T12:00:00.000Z'),
-      mutedSportLeagueIds: [],
       eventEmailDelivery: EventEmailDelivery.PER_EVENT,
       ...input,
       id: 'new-league-id',

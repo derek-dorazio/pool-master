@@ -32,44 +32,55 @@ describe('pick\'em engine — registry and pick window', () => {
 
 describe('pick\'em engine — acceptsConfidence', () => {
   it('accepts a pick with no confidence value in either mode', () => {
-    expect(pickEmPredictionEngine.acceptsConfidence({ configuration: STRAIGHT_UP, confidence: null, gameCount: 3 })).toBe(true);
-    expect(pickEmPredictionEngine.acceptsConfidence({ configuration: CONFIDENCE, confidence: null, gameCount: 3 })).toBe(true);
+    expect(pickEmPredictionEngine.acceptsConfidence({ configuration: STRAIGHT_UP, confidence: null, confidenceCount: 3 })).toBe(true);
+    expect(pickEmPredictionEngine.acceptsConfidence({ configuration: CONFIDENCE, confidence: null, confidenceCount: 3 })).toBe(true);
   });
 
   it('accepts a confidence value from 1 to the week\'s game count in a confidence pool', () => {
-    expect(pickEmPredictionEngine.acceptsConfidence({ configuration: CONFIDENCE, confidence: 1, gameCount: 3 })).toBe(true);
-    expect(pickEmPredictionEngine.acceptsConfidence({ configuration: CONFIDENCE, confidence: 3, gameCount: 3 })).toBe(true);
+    expect(pickEmPredictionEngine.acceptsConfidence({ configuration: CONFIDENCE, confidence: 1, confidenceCount: 3 })).toBe(true);
+    expect(pickEmPredictionEngine.acceptsConfidence({ configuration: CONFIDENCE, confidence: 3, confidenceCount: 3 })).toBe(true);
   });
 
   it.each([0, 4, -1, 1.5])('refuses confidence %p in a confidence pool of three games', (confidence) => {
-    expect(pickEmPredictionEngine.acceptsConfidence({ configuration: CONFIDENCE, confidence, gameCount: 3 })).toBe(false);
+    expect(pickEmPredictionEngine.acceptsConfidence({ configuration: CONFIDENCE, confidence, confidenceCount: 3 })).toBe(false);
   });
 
   it('refuses any confidence value in a straight-up pool', () => {
-    expect(pickEmPredictionEngine.acceptsConfidence({ configuration: STRAIGHT_UP, confidence: 1, gameCount: 3 })).toBe(false);
+    expect(pickEmPredictionEngine.acceptsConfidence({ configuration: STRAIGHT_UP, confidence: 1, confidenceCount: 3 })).toBe(false);
   });
 
   it('refuses a confidence value when the contest has no pick\'em rules stored', () => {
-    expect(pickEmPredictionEngine.acceptsConfidence({ configuration: undefined, confidence: 1, gameCount: 3 })).toBe(false);
+    expect(pickEmPredictionEngine.acceptsConfidence({ configuration: undefined, confidence: 1, confidenceCount: 3 })).toBe(false);
+  });
+});
+
+describe('pick\'em engine — confidenceValues', () => {
+  it('offers a confidence week 1 to its count, largest first, leaving out the values voided picks keep, and a straight-up week none', () => {
+    expect(pickEmPredictionEngine.confidenceValues({ configuration: CONFIDENCE, confidenceCount: 3, heldConfidences: [] })).toEqual([3, 2, 1]);
+    expect(pickEmPredictionEngine.confidenceValues({ configuration: CONFIDENCE, confidenceCount: 3, heldConfidences: [2] })).toEqual([3, 1]);
+    expect(pickEmPredictionEngine.confidenceValues({ configuration: STRAIGHT_UP, confidenceCount: 3, heldConfidences: [] })).toEqual([]);
   });
 });
 
 describe('pick\'em engine — findWeekIssues', () => {
+  /** A week of three games with none unplayed: values run 1 to 3, none held. */
+  const COUNTED = { confidenceCount: 3, heldConfidences: [] };
+
   it('finds nothing in a straight-up week with every game picked and no values', () => {
     expect(pickEmPredictionEngine.findWeekIssues({
-      configuration: STRAIGHT_UP, gameMatchIds: GAMES, predictions: picks(null, null, null),
+      configuration: STRAIGHT_UP, gameMatchIds: GAMES, ...COUNTED, predictions: picks(null, null, null),
     })).toEqual([]);
   });
 
   it('finds nothing in a confidence week whose values are 1 to the game count, each once', () => {
     expect(pickEmPredictionEngine.findWeekIssues({
-      configuration: CONFIDENCE, gameMatchIds: GAMES, predictions: picks(2, 3, 1),
+      configuration: CONFIDENCE, gameMatchIds: GAMES, ...COUNTED, predictions: picks(2, 3, 1),
     })).toEqual([]);
   });
 
   it('reports an incomplete week with how many of its games are picked', () => {
     expect(pickEmPredictionEngine.findWeekIssues({
-      configuration: STRAIGHT_UP, gameMatchIds: GAMES, predictions: picks(null, null),
+      configuration: STRAIGHT_UP, gameMatchIds: GAMES, ...COUNTED, predictions: picks(null, null),
     })).toEqual([{ kind: PredictionIssueKind.WEEK_INCOMPLETE, pickedCount: 2, gameCount: 3 }]);
   });
 
@@ -77,37 +88,50 @@ describe('pick\'em engine — findWeekIssues', () => {
     expect(pickEmPredictionEngine.findWeekIssues({
       configuration: STRAIGHT_UP,
       gameMatchIds: GAMES,
+      ...COUNTED,
       predictions: [...picks(null, null), { sportEventRoundMatchId: 'cancelled-game', sportEventParticipantId: 'home-9', fedSeasonSeatId: null, confidence: null }],
     })).toEqual([{ kind: PredictionIssueKind.WEEK_INCOMPLETE, pickedCount: 2, gameCount: 3 }]);
   });
 
   it('reports invalid confidence when a confidence pick has no value', () => {
     expect(pickEmPredictionEngine.findWeekIssues({
-      configuration: CONFIDENCE, gameMatchIds: GAMES, predictions: picks(1, null, 3),
+      configuration: CONFIDENCE, gameMatchIds: GAMES, ...COUNTED, predictions: picks(1, null, 3),
     })).toEqual([{ kind: PredictionIssueKind.CONFIDENCE_INVALID }]);
   });
 
   it('reports invalid confidence when a value is above the game count', () => {
     expect(pickEmPredictionEngine.findWeekIssues({
-      configuration: CONFIDENCE, gameMatchIds: GAMES, predictions: picks(1, 2, 4),
+      configuration: CONFIDENCE, gameMatchIds: GAMES, ...COUNTED, predictions: picks(1, 2, 4),
     })).toEqual([{ kind: PredictionIssueKind.CONFIDENCE_INVALID }]);
   });
 
   it('reports invalid confidence when a value is used twice', () => {
     expect(pickEmPredictionEngine.findWeekIssues({
-      configuration: CONFIDENCE, gameMatchIds: GAMES, predictions: picks(1, 3, 3),
+      configuration: CONFIDENCE, gameMatchIds: GAMES, ...COUNTED, predictions: picks(1, 3, 3),
     })).toEqual([{ kind: PredictionIssueKind.CONFIDENCE_INVALID }]);
   });
 
   it('reports invalid confidence when a straight-up pick carries a value', () => {
     expect(pickEmPredictionEngine.findWeekIssues({
-      configuration: STRAIGHT_UP, gameMatchIds: GAMES, predictions: picks(null, 2, null),
+      configuration: STRAIGHT_UP, gameMatchIds: GAMES, ...COUNTED, predictions: picks(null, 2, null),
+    })).toEqual([{ kind: PredictionIssueKind.CONFIDENCE_INVALID }]);
+  });
+
+  it('finds nothing in a week whose unplayed game keeps its value: the others hold 1 to 4 less that value, each once', () => {
+    expect(pickEmPredictionEngine.findWeekIssues({
+      configuration: CONFIDENCE, gameMatchIds: GAMES, confidenceCount: 4, heldConfidences: [2], predictions: picks(4, 3, 1),
+    })).toEqual([]);
+  });
+
+  it('reports invalid confidence when a pick takes the value an unplayed game\'s pick keeps', () => {
+    expect(pickEmPredictionEngine.findWeekIssues({
+      configuration: CONFIDENCE, gameMatchIds: GAMES, confidenceCount: 4, heldConfidences: [2], predictions: picks(4, 2, 1),
     })).toEqual([{ kind: PredictionIssueKind.CONFIDENCE_INVALID }]);
   });
 
   it('reports both an incomplete week and a repeated value together', () => {
     expect(pickEmPredictionEngine.findWeekIssues({
-      configuration: CONFIDENCE, gameMatchIds: GAMES, predictions: picks(2, 2),
+      configuration: CONFIDENCE, gameMatchIds: GAMES, ...COUNTED, predictions: picks(2, 2),
     })).toEqual([
       { kind: PredictionIssueKind.WEEK_INCOMPLETE, pickedCount: 2, gameCount: 3 },
       { kind: PredictionIssueKind.CONFIDENCE_INVALID },
@@ -189,8 +213,8 @@ describe('bracket engine', () => {
   });
 
   it('accepts a pick only without a confidence value', () => {
-    expect(bracketPredictionEngine.acceptsConfidence({ configuration: undefined, confidence: null, gameCount: 7 })).toBe(true);
-    expect(bracketPredictionEngine.acceptsConfidence({ configuration: undefined, confidence: 1, gameCount: 7 })).toBe(false);
+    expect(bracketPredictionEngine.acceptsConfidence({ configuration: undefined, confidence: null, confidenceCount: 7 })).toBe(true);
+    expect(bracketPredictionEngine.acceptsConfidence({ configuration: undefined, confidence: 1, confidenceCount: 7 })).toBe(false);
   });
 
   it('offers a later game the entry\'s picked winners and strands a pick that no longer follows from them', () => {
@@ -228,12 +252,12 @@ describe('bracket engine', () => {
   });
 
   it('finds nothing in a bracket with every game picked', () => {
-    expect(bracketPredictionEngine.findWeekIssues({ configuration: undefined, gameMatchIds: GAME_IDS, predictions: fullBracket })).toEqual([]);
+    expect(bracketPredictionEngine.findWeekIssues({ configuration: undefined, gameMatchIds: GAME_IDS, confidenceCount: 0, heldConfidences: [], predictions: fullBracket })).toEqual([]);
   });
 
   it('reports a bracket with a game unpicked as incomplete, leaving the tiebreaker to the contest\'s own check', () => {
     expect(bracketPredictionEngine.findWeekIssues({
-      configuration: undefined, gameMatchIds: GAME_IDS, predictions: fullBracket.slice(0, 6),
+      configuration: undefined, gameMatchIds: GAME_IDS, confidenceCount: 0, heldConfidences: [], predictions: fullBracket.slice(0, 6),
     })).toEqual([
       { kind: PredictionIssueKind.WEEK_INCOMPLETE, pickedCount: 6, gameCount: 7 },
     ]);

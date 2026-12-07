@@ -120,6 +120,7 @@ export function pickEmWeekFixture(overrides: Partial<GamePicksResponse> = {}): G
     pickedCount: games.filter((each) => each.pick !== null).length,
     gameCount: games.length,
     // As the API answers them (#2629): 1 to the game count, largest first, in a confidence pool only.
+    confidenceCount: overrides.mode === PickEmMode.CONFIDENCE ? games.length : null,
     confidenceValues: overrides.mode === PickEmMode.CONFIDENCE ? games.map((_, index) => games.length - index) : [],
     tiebreakerMatchId: 'match-1',
     tiebreaker: { kind: 'GAME_TOTAL_POINTS', min: 0, max: 999 },

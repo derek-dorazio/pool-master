@@ -17,6 +17,7 @@ import {
 } from '@/features/shared/ui';
 import {
   buildLeagueAdminContestCreatePath,
+  buildLeagueAdminEventEmailsEditPath,
   buildLeagueAdminInvitesPath,
   buildLeagueAdminPath,
 } from './league-routing';
@@ -27,6 +28,8 @@ function stepScreen(step: LeagueSetupGuideStepDto['step'], leagueCode: string): 
   switch (step) {
     case LeagueSetupStep.INVITE_MEMBERS:
       return { to: buildLeagueAdminInvitesPath(leagueCode), body: displayString('page.setupGuide.inviteBody'), action: displayString('page.setupGuide.inviteAction') };
+    case LeagueSetupStep.CHOOSE_FAVORITES:
+      return { to: buildLeagueAdminEventEmailsEditPath(leagueCode), body: displayString('page.setupGuide.favoritesBody'), action: displayString('page.setupGuide.favoritesAction') };
     case LeagueSetupStep.REVIEW_SETTINGS:
       return { to: buildLeagueAdminPath(leagueCode), body: displayString('page.setupGuide.settingsBody'), action: displayString('page.setupGuide.settingsAction') };
     case LeagueSetupStep.CREATE_CONTEST:
@@ -42,6 +45,9 @@ function doneFact(step: LeagueSetupGuideStepDto): string | null {
   }
   if (step.doneBy === LeagueSetupStepDoneBy.EMAILS_INVITED && step.count !== null) {
     return displayString('page.setupGuide.emailsInvited', { count: step.count });
+  }
+  if (step.doneBy === LeagueSetupStepDoneBy.FAVORITES_CHOSEN && step.count !== null) {
+    return displayString('page.setupGuide.favoritesChosen', { count: step.count });
   }
   return enumLabel('LeagueSetupStepDoneBy', step.doneBy);
 }

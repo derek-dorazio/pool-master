@@ -3180,6 +3180,7 @@ export const EventEmailDeliveryOrder = alphabeticalOrder('EventEmailDelivery');
  */
 export const LeagueSetupStep = {
   INVITE_MEMBERS: 'INVITE_MEMBERS',
+  CHOOSE_FAVORITES: 'CHOOSE_FAVORITES',
   REVIEW_SETTINGS: 'REVIEW_SETTINGS',
   CREATE_CONTEST: 'CREATE_CONTEST',
 } as const;
@@ -3187,20 +3188,23 @@ export type LeagueSetupStep = (typeof LeagueSetupStep)[keyof typeof LeagueSetupS
 /** The order the guide lists its steps in; any step may be done first. */
 export const LeagueSetupStepOrder = explicitOrder<LeagueSetupStep>({
   INVITE_MEMBERS: 0,
-  REVIEW_SETTINGS: 1,
-  CREATE_CONTEST: 2,
+  CHOOSE_FAVORITES: 1,
+  REVIEW_SETTINGS: 2,
+  CREATE_CONTEST: 3,
 });
 
 /**
  * Which fact made a setup guide step done (#2705), so the guide can say "3 joined" or "Join link
  * ready". MEMBERS_JOINED: members beyond the league's first. EMAILS_INVITED: email invitations
- * sent. JOIN_LINK_READY: a join link made, shared or not. SETTINGS_CONFIRMED: a commissioner
+ * sent. JOIN_LINK_READY: a join link made, shared or not. FAVORITES_CHOSEN: favorite sport leagues
+ * chosen (#2709). SETTINGS_CONFIRMED: a commissioner
  * confirmed the settings. CONTEST_SET_UP: a contest exists in the league.
  */
 export const LeagueSetupStepDoneBy = {
   MEMBERS_JOINED: 'MEMBERS_JOINED',
   EMAILS_INVITED: 'EMAILS_INVITED',
   JOIN_LINK_READY: 'JOIN_LINK_READY',
+  FAVORITES_CHOSEN: 'FAVORITES_CHOSEN',
   SETTINGS_CONFIRMED: 'SETTINGS_CONFIRMED',
   CONTEST_SET_UP: 'CONTEST_SET_UP',
 } as const;
