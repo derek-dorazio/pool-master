@@ -21,7 +21,6 @@ import {
 } from './championship-year';
 import { useChampionshipCalendarQuery, useChampionshipYearsQuery } from './use-championship-query';
 import { useCupSeasonsQuery } from './use-cups-query';
-import { YearReviewBanner } from './year-review-banner';
 
 /**
  * Championships with no year opens the league's current championship year (#2021): the earliest
@@ -118,7 +117,6 @@ export function ChampionshipsLayout() {
         title={championshipsTitle(year, isClosed)}
         year={year}
       />
-      {league ? <YearReviewBanner isCommissioner={viewer.isCommissioner} league={league} /> : null}
       {isPastYearLocked
         ? <PlanLockedNotice feature={PlanFeature.PAST_YEARS} isCommissioner={viewer.isCommissioner} leagueCode={leagueCode} />
         : <Outlet />}

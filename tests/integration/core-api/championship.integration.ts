@@ -4,7 +4,7 @@
 import { randomUUID } from 'node:crypto';
 import { ContestType, Sport } from '@poolmaster/shared/domain';
 import { expectDefined } from '../../support/expect-defined';
-import { PrismaChampionshipRepository, PrismaLeagueYearReviewRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaChampionshipRepository } from '../../../packages/core-api/src/adapters';
 import {
   cleanupTestData,
   createTestUser,
@@ -291,27 +291,3 @@ describe('PrismaChampionshipRepository (#863)', () => {
   });
 });
 
-describe('PrismaLeagueYearReviewRepository (#872)', () => {
-  it('records a league\'s year in review once and reads it back; a second record for the same year answers null and keeps the first', async () => {
-    const repo = new PrismaLeagueYearReviewRepository(getAppPrisma());
-    const { league } = await seedLeague();
-    const sender = await createTestUser({ firstName: 'Review', lastName: `Sender${randomUUID().slice(0, 8)}` });
-    const other = await createTestUser({ firstName: 'Second', lastName: `Press${randomUUID().slice(0, 8)}` });
-
-    expect(await repo.findByLeagueYear(league.id, 2025)).toBeNull();
-    const first = await repo.create({ leagueId: league.id, championshipYear: 2025, sentByUserId: sender.user.id });
-    const again = await repo.create({ leagueId: league.id, championshipYear: 2025, sentByUserId: other.user.id });
-
-    expect(first).toMatchObject({ leagueId: league.id, championshipYear: 2025, sentByUserId: sender.user.id });
-    expect(again).toBeNull();
-    expect(await repo.findByLeagueYear(league.id, 2025)).toEqual(first);
-    expect(await repo.findByLeagueYear(league.id, 2024)).toBeNull();
-  });
-
-  it('passes on a failure other than a second press, such as a league that does not exist, instead of answering null', async () => {
-    const repo = new PrismaLeagueYearReviewRepository(getAppPrisma());
-    const sender = await createTestUser({ firstName: 'Review', lastName: `Orphan${randomUUID().slice(0, 8)}` });
-
-    await expect(repo.create({ leagueId: randomUUID(), championshipYear: 2025, sentByUserId: sender.user.id })).rejects.toThrow(/Foreign key constraint/);
-  });
-});

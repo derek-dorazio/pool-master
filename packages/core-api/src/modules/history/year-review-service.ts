@@ -1,17 +1,20 @@
 /**
- * The year in review (#872 slice 4, plan Q6): once a year is over, the league's commissioner
- * sends each squad's owners that squad's year, from a "Send the 2026 year in review" button on
- * Championships. Nothing runs on a timer: the league's latest closed championship year (#2021) is
- * the one to send, ready once it closes, worked out on read (its championship has a counted
- * contest and nothing is recorded for it), and the banner and button show until it is sent.
+ * The year in review (#872, #2666): once a league's championship year closes, each owner of a
+ * squad that placed in it gets their squad's year by email. Nobody sends it: the close queues a
+ * YEAR_IN_REVIEW_EMAILS job (`year-review-job-requests.ts`), and this service is its handler.
  *
- * The emails go first and the record after, so a send that fails partway can be pressed again:
- * each email's outbox key is the league, the year and the person, so nobody gets two.
+ * What the email shows follows the league's features as `forLeagueRow` gives them (#2667): its
+ * championship section only with CHAMPIONSHIP, its cups only with CUP_STANDINGS and its medal
+ * counts only with TROPHY_SHELF, each squad's year read through `squadYearInPlan` as its squad page
+ * reads it. A league with both the championship and the cups off gets none.
+ *
+ * Each email's outbox key is the league, the year and the person, so a job run again sends nobody
+ * a second.
  */
 
 import type { FastifyBaseLogger } from 'fastify';
-import type { ChampionshipRepository, LeagueChampionshipYearRepository, LeagueRepository, LeagueYearReviewRepository, SquadMembershipRepository, UserRepository } from '@poolmaster/shared/db';
-import { EmailSubjectKind, YearReviewStatus, medalsOf, trophyForPlace, type User, formatPersonName } from '@poolmaster/shared/domain';
+import type { LeagueRepository, SquadMembershipRepository } from '@poolmaster/shared/db';
+import { EmailSubjectKind, PlanFeature, medalsOf, trophyForPlace, formatPersonName } from '@poolmaster/shared/domain';
 import { championshipName } from '../../mappers/championship.mapper';
 import { cupName } from '../../mappers/cups.mapper';
 import {
@@ -24,105 +27,43 @@ import {
   type YearInReviewPlace,
 } from '../email';
 import { activeLeagueMembers, type LeagueMemberDeps } from '../notifications/league-members';
+import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
+import { squadYearInPlan } from './plan-visibility';
+import type { YearInReviewEmailsJobPayload } from './year-review-job-requests';
 import type { HistoryService, SquadYearView } from './service';
 
-export class YearReviewNotOpenError extends Error {
-  readonly code = 'YEAR_REVIEW_NOT_OPEN';
-}
-
-export class YearReviewNothingToSendError extends Error {
-  readonly code = 'YEAR_REVIEW_NOTHING_TO_SEND';
-}
-
-export class YearReviewAlreadySentError extends Error {
-  readonly code = 'YEAR_REVIEW_ALREADY_SENT';
-}
-
-/** Where the review of the league's latest closed year stands. */
-export interface YearReviewView {
-  /** The latest closed championship year; null while the league has closed none. */
-  year: number | null;
-  status: YearReviewStatus;
-  sentAt: Date | null;
-  /** Who sent it; null before it is sent, or once their account is gone. */
-  sentBy: User | null;
-}
-
 export interface YearReviewServiceDeps extends LeagueMemberDeps {
-  reviews: LeagueYearReviewRepository;
-  finishes: Pick<ChampionshipRepository, 'hasCountedFinish'>;
   history: Pick<HistoryService, 'getLeagueSquadYears'>;
   leagues: Pick<LeagueRepository, 'findById'>;
+  /** The league's features with its switches (#2667): what the email may show. */
+  planEntitlements: Pick<PlanEntitlementsService, 'forLeagueRow'>;
   squadMemberships: Pick<SquadMembershipRepository, 'findBySquads'>;
-  users: LeagueMemberDeps['users'] & Pick<UserRepository, 'findById'>;
   email: Pick<EmailService, 'sendMany'>;
   appBaseUrl: string;
-  /** The league's closed years (#2021): the latest is the one whose review is sent. */
-  closedYears: Pick<LeagueChampionshipYearRepository, 'findClosedYears'>;
-  logger?: FastifyBaseLogger;
+  logger?: Pick<FastifyBaseLogger, 'info'>;
 }
 
-/** Owns the year-in-review email: whether it can be sent, and sending it once per closed year. */
+/** How many emails a run queued, as a job answers. */
+export interface YearReviewResult {
+  changedCount: number;
+}
+
+/** Owns the year-in-review email: sending a closed year's review to every squad that placed in it. */
 export class YearReviewService {
   constructor(private readonly deps: YearReviewServiceDeps) {}
 
-  /** The latest closed year's review: nothing to send, ready, or sent and by whom. */
-  async getReviewYear(leagueId: string): Promise<YearReviewView> {
-    const year = await this.latestClosedYear(leagueId);
-    if (year === null) return { year, status: YearReviewStatus.NOTHING_TO_SEND, sentAt: null, sentBy: null };
-    const review = await this.deps.reviews.findByLeagueYear(leagueId, year);
-    if (review !== null) {
-      const sentBy = review.sentByUserId === null ? null : await this.deps.users.findById(review.sentByUserId);
-      return { year, status: YearReviewStatus.SENT, sentAt: review.sentAt, sentBy };
-    }
-    const status = await this.hasCountedContest(leagueId, year) ? YearReviewStatus.READY : YearReviewStatus.NOTHING_TO_SEND;
-    return { year, status, sentAt: null, sentBy: null };
-  }
-
-  /**
-   * Sends the latest closed year's review: each active owner of an active squad that placed that
-   * year gets their squad's year. 409s for another year, a year with nothing counted, or one
-   * already sent.
-   */
-  async send(leagueId: string, year: number, sentByUserId: string): Promise<YearReviewView> {
-    const reviewYear = await this.latestClosedYear(leagueId);
-    if (year !== reviewYear) {
-      this.deps.logger?.warn({ action: 'history.yearReview.notOpen', data: { leagueId, year, reviewYear } }, 'Year in review asked for a year that is not the latest closed one');
-      throw new YearReviewNotOpenError(reviewYear === null
-        ? 'No championship year has closed yet, so no year in review can be sent.'
-        : `Only the ${String(reviewYear)} year in review can be sent now.`);
-    }
-    if (await this.deps.reviews.findByLeagueYear(leagueId, year) !== null) {
-      this.deps.logger?.warn({ action: 'history.yearReview.alreadySent', data: { leagueId, year } }, 'Year in review already sent');
-      throw new YearReviewAlreadySentError(`The ${String(year)} year in review was already sent.`);
-    }
-    if (!await this.hasCountedContest(leagueId, year)) {
-      this.deps.logger?.warn({ action: 'history.yearReview.nothingToSend', data: { leagueId, year } }, 'Year in review has nothing counted to send');
-      throw new YearReviewNothingToSendError(`No championship contest counted in ${String(year)}.`);
-    }
-    const queued = await this.queueEmails(leagueId, year);
-    // A second press racing this one finds the record already made; both sent the same emails once.
-    await this.deps.reviews.create({ leagueId, championshipYear: year, sentByUserId });
-    this.deps.logger?.info({ action: 'history.yearReview.sent', data: { leagueId, year, emailCount: queued } }, 'Sent the year in review');
-    return this.getReviewYear(leagueId);
-  }
-
-  /** The league's latest closed championship year, or null before its first closes. */
-  private async latestClosedYear(leagueId: string): Promise<number | null> {
-    const years = (await this.deps.closedYears.findClosedYears(leagueId)).map((row) => row.championshipYear);
-    return years.length === 0 ? null : Math.max(...years);
-  }
-
-  private async hasCountedContest(leagueId: string, year: number): Promise<boolean> {
-    return this.deps.finishes.hasCountedFinish(leagueId, year);
-  }
-
-  /** One email per active owner of each squad that placed in the year; answers how many. */
-  private async queueEmails(leagueId: string, year: number): Promise<number> {
+  /** The YEAR_IN_REVIEW_EMAILS job: one email per active owner of each squad that placed in the year. */
+  async sendJobYear({ leagueId, championshipYear }: YearInReviewEmailsJobPayload): Promise<YearReviewResult> {
     const league = await this.deps.leagues.findById(leagueId);
-    if (league === null) return 0;
-    const squadYears = (await this.deps.history.getLeagueSquadYears(leagueId, year)).flatMap((squadYear) => {
-      const data = yearInReviewData(squadYear);
+    if (league === null) return { changedCount: 0 };
+    const { features } = this.deps.planEntitlements.forLeagueRow(league);
+    if (!features.has(PlanFeature.CHAMPIONSHIP) && !features.has(PlanFeature.CUP_STANDINGS)) {
+      this.deps.logger?.info({ action: 'history.yearReview.switchedOff', data: { leagueId, championshipYear } }, 'Year in review not sent: the league has no championship or cups');
+      return { changedCount: 0 };
+    }
+    const squadYears = (await this.deps.history.getLeagueSquadYears(leagueId, championshipYear)).flatMap((view) => {
+      const squadYear = squadYearInPlan(view, features);
+      const data = yearInReviewData(squadYear, features);
       return data === null ? [] : [{ squadYear, data }];
     });
     const [members, memberships] = await Promise.all([
@@ -138,23 +79,28 @@ export class YearReviewService {
       return [{
         to: emailRecipientOf(user),
         league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
-        about: { kind: EmailSubjectKind.LEAGUE_YEAR, leagueId: league.id, championshipYear: year },
+        about: { kind: EmailSubjectKind.LEAGUE_YEAR, leagueId: league.id, championshipYear },
         data: {
           ...squad.data,
           userName: formatPersonName(user),
           leagueName: league.name,
-          squadYearUrl: buildSquadYearUrl(this.deps.appBaseUrl, league.leagueCode, year),
+          squadYearUrl: buildSquadYearUrl(this.deps.appBaseUrl, league.leagueCode, championshipYear),
         },
       }];
     });
     // One outbox write for every owner (#1459), however many squads placed.
     await this.deps.email.sendMany('YEAR_IN_REVIEW', sends);
-    return sends.length;
+    this.deps.logger?.info({ action: 'history.yearReview.sent', data: { leagueId, championshipYear, emailCount: sends.length } }, 'Sent the year in review');
+    return { changedCount: sends.length };
   }
 }
 
-/** A squad's year as its email tells it, or null when it placed in nothing that year. */
-function yearInReviewData(squadYear: SquadYearView): Omit<YearInReviewEmailData, 'userName' | 'leagueName' | 'squadYearUrl'> | null {
+/**
+ * A squad's year as its email tells it, or null when it placed in nothing the email shows. The
+ * year comes as `squadYearInPlan` leaves it: no championship row without CHAMPIONSHIP, no cups
+ * without CUP_STANDINGS.
+ */
+function yearInReviewData(squadYear: SquadYearView, features: ReadonlySet<PlanFeature>): Omit<YearInReviewEmailData, 'userName' | 'leagueName' | 'squadYearUrl'> | null {
   const { championship, year } = squadYear;
   const placed = championship !== null && championship.standing.played > 0 ? championship : null;
   const cups = squadYear.cups
@@ -170,14 +116,20 @@ function yearInReviewData(squadYear: SquadYearView): Omit<YearInReviewEmailData,
   return {
     squadName: squadYear.squad.name,
     year,
-    championship: placed === null ? null : {
-      name: championshipName(year, placed.cupName),
-      place: formatStandingPlace(placed.standing),
-      squadCount: placed.squadCount,
-      points: formatTenthsOfPoints(placed.standing.points),
-      trophy: placed.isOver ? trophyForPlace(placed.standing.position, placed.standing.points) : null,
-    },
-    medals: { ...(placed?.standing.medals ?? medalsOf([])), played: placed?.standing.played ?? 0 },
+    championship: features.has(PlanFeature.CHAMPIONSHIP)
+      ? {
+        place: placed === null ? null : {
+          name: championshipName(year, placed.cupName),
+          place: formatStandingPlace(placed.standing),
+          squadCount: placed.squadCount,
+          points: formatTenthsOfPoints(placed.standing.points),
+          trophy: placed.isOver ? trophyForPlace(placed.standing.position, placed.standing.points) : null,
+        },
+        medals: features.has(PlanFeature.TROPHY_SHELF)
+          ? { ...(placed?.standing.medals ?? medalsOf([])), played: placed?.standing.played ?? 0 }
+          : null,
+      }
+      : null,
     cups,
   };
 }

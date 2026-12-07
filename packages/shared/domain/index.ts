@@ -141,7 +141,6 @@ export type {
   CupStanding,
   ContestSquadFinish,
   SettledContestSquadFinish,
-  LeagueYearReview,
   ContestEntry,
   ContestEntrySlotStatus,
   DomainEntity,

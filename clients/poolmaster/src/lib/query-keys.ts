@@ -191,7 +191,6 @@ export const QueryKeys = {
     /** What the league's championship settings pick from, counted for one year (#2035). */
     profiles: (leagueId: QueryKeyId, year: number | null) => ['poolmaster', 'championship', leagueId, 'profiles', year] as const,
     summary: (leagueId: QueryKeyId) => ['poolmaster', 'championship', leagueId, 'summary'] as const,
-    yearReview: (leagueId: QueryKeyId) => ['poolmaster', 'championship', leagueId, 'year-review'] as const,
     records: (leagueId: QueryKeyId) => ['poolmaster', 'championship', leagueId, 'records'] as const,
     perpetualTrophies: (leagueId: QueryKeyId) => ['poolmaster', 'championship', leagueId, 'perpetual-trophies'] as const,
     squadYear: (leagueId: QueryKeyId, squadId: QueryKeyId, year: number | null) =>
