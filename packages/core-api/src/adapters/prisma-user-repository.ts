@@ -1,4 +1,5 @@
 import type {
+  Prisma,
   PrismaClient,
   User as PrismaUser,
   UserAuthProvider as PrismaUserAuthProvider,
@@ -26,7 +27,7 @@ import { forgettingReads, memoizedRead, memoizedReadMany, ReadMemoKey } from '..
  * service copies go when their callers move onto the port.
  */
 export class PrismaUserRepository implements UserRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(private readonly prisma: PrismaClient | Prisma.TransactionClient) {}
 
   /** Remembered for the request (#1355): a join reads the joiner for the check, the team and each email. */
   async findById(id: string): Promise<User | null> {
