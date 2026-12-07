@@ -394,7 +394,9 @@ export function gameKickoffOf(game: { gameNumber: number; scheduledDate: Date | 
 
 /**
  * A slot's dates from its placed Games (#2689): the earliest and the latest kickoff, as the events
- * sync dates a slot from its plays (`slotDatesChange`). Null when no Game has a kickoff yet.
+ * sync dates a slot from its plays (`slotDatesChange`). Null when no Game has a kickoff yet. The
+ * season repository's `DATED_GAME_WHERE` restates "has a kickoff" in Prisma for the events sync,
+ * so a change to `gameKickoffOf` changes it too.
  */
 export function slotDatesFromKickoffs(kickoffs: readonly (Date | null)[]): { startsAt: Date; endsAt: Date } | null {
   const times = kickoffs.flatMap((kickoff) => (kickoff === null ? [] : [kickoff.getTime()]));

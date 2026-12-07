@@ -54,7 +54,10 @@ function toSlotWithEvent(row: Prisma.SportLeagueSeasonCompetitionSlotGetPayload<
 
 /**
  * A Game that dates its slot (#2689): not moved to another Game, with a kickoff (Game 1's is its
- * match's, `gameKickoffOf`).
+ * match's, `gameKickoffOf`). The events sync reads it (`findSyncSlots`' `datedByGames`) to leave
+ * such a slot alone; `findEventSlotKickoffs` reads the same Games through `gameKickoffOf` to date
+ * it. Change one and change the other: if they disagree, both writers date the slot and it flaps.
+ * A test pins that they agree (sync-slot-matching integration).
  */
 const DATED_GAME_WHERE = {
   movedToGameId: null,
@@ -655,6 +658,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
       select: {
         seasonSlot: { select: { id: true, startsAt: true, endsAt: true, status: true } },
         games: {
+          // The Games `DATED_GAME_WHERE` counts, read through `gameKickoffOf`: the two must agree.
           where: { movedToGameId: null },
           select: { gameNumber: true, scheduledDate: true, match: { select: { scheduledDate: true } } },
         },
