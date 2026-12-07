@@ -28,8 +28,6 @@ import {
 import type { AuthService } from '../auth/auth-service';
 import type { EmailPreferencesService } from '../email/email-preferences-service';
 import type { PaymentHistoryService } from '../billing/payment-history-service';
-import { AuthError } from '../auth/auth-service';
-import { UserOperationError } from './user-errors';
 import type { UserService, UserWriteActor } from './user-service';
 
 /** `me` is the caller. Every other value is a user id the authority rules then check. */
@@ -91,20 +89,7 @@ export function createUserHandlers(
       logger.warn({ action: `${action}.unauthenticated` }, 'Rejected user operation without a session');
       return sendError(reply, 401, 'AUTH_SESSION_REQUIRED', 'Authenticated session required');
     }
-    try {
-      return await work(actor);
-    } catch (error) {
-      if (error instanceof UserOperationError || error instanceof AuthError) {
-        logger.warn({
-          action: `${action}.rejected`,
-          errorCode: error.code,
-          statusCode: error.statusCode,
-          data: { actorUserId: actor.userId },
-        }, 'Rejected user operation');
-        return sendError(reply, error.statusCode, error.code, error.message);
-      }
-      throw error;
-    }
+    return await work(actor);
   }
 
   // --- Reads ------------------------------------------------------------------

@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { LeagueMembershipStatus, LeagueRole } from '@poolmaster/shared/domain';
 import {
   PrismaContestRepository,
+  PrismaInvitationEmailTransaction,
+  PrismaSquadMembershipRepository,
   PrismaLeagueInvitationRepository,
   PrismaLeagueMembershipRepository,
   PrismaLeagueRepository,
@@ -25,6 +27,7 @@ import {
   teardownIntegrationTests,
 } from '../helpers';
 import { recordStatements } from '../statement-log';
+import { emailServiceInto } from '../../support/email-service';
 
 /** `call`'s result and how many statements it sent to the league memberships table. */
 async function countMembershipReads<T>(call: () => Promise<T>): Promise<{ count: number; result: T }> {
@@ -229,6 +232,9 @@ describe('league membership cache: a check that decides a write reads fresh', ()
       users: new PrismaUserRepository(getAppPrisma()),
       contests: new PrismaContestRepository(getAppPrisma()),
       memberJoined: { tellJoined: async () => undefined },
+      squadMemberships: new PrismaSquadMembershipRepository(getAppPrisma()),
+      email: emailServiceInto(),
+      invitationEmails: new PrismaInvitationEmailTransaction(getAppPrisma()),
     });
 
     const cachedOnA = await request(() => a.memberships.findByLeagueAndUser(league.id, joiner.id));

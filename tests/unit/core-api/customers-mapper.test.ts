@@ -19,7 +19,7 @@ const league: CustomerLeague = {
   ],
   memberCount: 18,
   activeContestCount: 2,
-  previewEndsAt: new Date('2027-03-01T00:00:00.000Z'),
+  giftEndsAt: new Date('2027-03-01T00:00:00.000Z'),
   createdAt: new Date('2026-09-01T00:00:00.000Z'),
 };
 
@@ -46,16 +46,16 @@ describe('toCustomerLeagueDto', () => {
         { id: '6a0f9f1e-2a7c-4c4e-9c1e-3f0a3b1d2c02', name: 'Ana Ruiz' },
         { id: '6a0f9f1e-2a7c-4c4e-9c1e-3f0a3b1d2c03', name: 'Unknown User' },
       ],
-      previewEndsAt: '2027-03-01T00:00:00.000Z',
+      giftEndsAt: '2027-03-01T00:00:00.000Z',
       createdAt: '2026-09-01T00:00:00.000Z',
     });
     expect(CustomerLeagueDtoSchema.safeParse(dto).success).toBe(true);
   });
 
   it('sends no commissioners for a league with none and null for an ended preview', () => {
-    const dto = toCustomerLeagueDto({ ...league, commissioners: [], previewEndsAt: null });
+    const dto = toCustomerLeagueDto({ ...league, commissioners: [], giftEndsAt: null });
 
-    expect(dto).toMatchObject({ commissioners: [], previewEndsAt: null });
+    expect(dto).toMatchObject({ commissioners: [], giftEndsAt: null });
     expect(CustomerLeagueDtoSchema.safeParse(dto).success).toBe(true);
   });
 });
