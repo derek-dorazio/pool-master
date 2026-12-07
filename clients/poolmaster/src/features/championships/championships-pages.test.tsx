@@ -33,7 +33,7 @@ import {
   buildRunningCupProjection,
 } from './test/fixtures';
 
-const { getChampionshipCalendarMock, getChampionshipMock, getHistorySummaryMock, getCupProjectionMock, getCupSquadPointsMock, getCurrentUserMock, getLeagueByCodeMock, getYearReviewMock, listChampionshipProfilesMock, listChampionshipYearsMock, listContestResultsMock, listCupSeasonsMock, listCupsMock, listPerpetualTrophiesMock, listRecordsMock, refreshTokenMock, sendYearReviewMock } = vi.hoisted(() => ({
+const { getChampionshipCalendarMock, getChampionshipMock, getHistorySummaryMock, getCupProjectionMock, getCupSquadPointsMock, getCurrentUserMock, getLeagueByCodeMock, listChampionshipProfilesMock, listChampionshipYearsMock, listContestResultsMock, listCupSeasonsMock, listCupsMock, listPerpetualTrophiesMock, listRecordsMock, refreshTokenMock } = vi.hoisted(() => ({
   getChampionshipCalendarMock: vi.fn(),
   getChampionshipMock: vi.fn(),
   getHistorySummaryMock: vi.fn(),
@@ -41,7 +41,6 @@ const { getChampionshipCalendarMock, getChampionshipMock, getHistorySummaryMock,
   getCupSquadPointsMock: vi.fn(),
   getCurrentUserMock: vi.fn(),
   getLeagueByCodeMock: vi.fn(),
-  getYearReviewMock: vi.fn(),
   listChampionshipProfilesMock: vi.fn(),
   listChampionshipYearsMock: vi.fn(),
   listContestResultsMock: vi.fn(),
@@ -50,7 +49,6 @@ const { getChampionshipCalendarMock, getChampionshipMock, getHistorySummaryMock,
   listPerpetualTrophiesMock: vi.fn(),
   listRecordsMock: vi.fn(),
   refreshTokenMock: vi.fn(),
-  sendYearReviewMock: vi.fn(),
 }));
 
 bindApiMocks({
@@ -61,7 +59,6 @@ bindApiMocks({
   getCupSquadPoints: getCupSquadPointsMock,
   getLeagueByCode: getLeagueByCodeMock,
   getUser: getCurrentUserMock,
-  getYearReview: getYearReviewMock,
   listChampionshipProfiles: listChampionshipProfilesMock,
   listChampionshipYears: listChampionshipYearsMock,
   listContestResults: listContestResultsMock,
@@ -70,7 +67,6 @@ bindApiMocks({
   listPerpetualTrophies: listPerpetualTrophiesMock,
   listRecords: listRecordsMock,
   refreshToken: refreshTokenMock,
-  sendYearReview: sendYearReviewMock,
 });
 
 const NOW = new Date('2026-09-01T12:00:00.000Z');
@@ -127,7 +123,6 @@ function primeViewer(
   listCupSeasonsMock.mockResolvedValue(apiSuccess({ championshipYears: [2026, 2025] }));
   getChampionshipMock.mockResolvedValue(apiSuccess({ championship }));
   listContestResultsMock.mockResolvedValue(apiSuccess({ contests: YEAR_CONTESTS }));
-  getYearReviewMock.mockResolvedValue(apiSuccess({ yearReview: { year: 2025, status: 'NOTHING_TO_SEND', sentAt: null, sentByName: null } }));
   listRecordsMock.mockResolvedValue(apiSuccess({ records: [] }));
   listPerpetualTrophiesMock.mockResolvedValue(apiSuccess({ trophies: [] }));
 }
@@ -210,7 +205,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
-  for (const mock of [getChampionshipCalendarMock, getChampionshipMock, getHistorySummaryMock, getCupProjectionMock, getCupSquadPointsMock, getCurrentUserMock, getLeagueByCodeMock, getYearReviewMock, listChampionshipProfilesMock, listChampionshipYearsMock, listCupSeasonsMock, listCupsMock, listPerpetualTrophiesMock, listRecordsMock, refreshTokenMock, sendYearReviewMock]) {
+  for (const mock of [getChampionshipCalendarMock, getChampionshipMock, getHistorySummaryMock, getCupProjectionMock, getCupSquadPointsMock, getCurrentUserMock, getLeagueByCodeMock, listChampionshipProfilesMock, listChampionshipYearsMock, listCupSeasonsMock, listCupsMock, listPerpetualTrophiesMock, listRecordsMock, refreshTokenMock]) {
     mock.mockReset();
   }
 });
@@ -634,88 +629,6 @@ describe('Championships › Trophy case', () => {
     expect(await screen.findByTestId('cup-card-cup-nfl')).toHaveTextContent('Crowned');
     expect(screen.queryByTestId('crowned-cup-cup-nfl')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /crown/i })).not.toBeInTheDocument();
-  });
-});
-
-describe('Championships › Year in review', () => {
-  const READY = { year: 2025, status: 'READY', sentAt: null, sentByName: null } as const;
-
-  it('offers the commissioner the year in review once last year is ready to send', async () => {
-    primeViewer(undefined, undefined, 'COMMISSIONER');
-    getYearReviewMock.mockResolvedValue(apiSuccess({ yearReview: READY }));
-
-    renderChampionships('/league/BIGDAWGS/championships/2026');
-
-    expect(await screen.findByTestId('year-review-ready')).toHaveTextContent('Your 2025 year in review is ready to send');
-    expect(screen.getByTestId('year-review-send')).toHaveTextContent('Send the 2025 year in review');
-  });
-
-  it('shows no year in review once it is sent, with nothing to send, or to a member', async () => {
-    primeViewer(undefined, undefined, 'COMMISSIONER');
-    getYearReviewMock.mockResolvedValue(apiSuccess({ yearReview: { ...READY, status: 'SENT', sentAt: '2026-01-02T15:00:00.000Z', sentByName: 'Casey Commish' } }));
-    const { unmount } = renderChampionships('/league/BIGDAWGS/championships/2026');
-    expect(await screen.findByTestId('championship')).toBeInTheDocument();
-    await waitFor(() => expect(getYearReviewMock).toHaveBeenCalled());
-    expect(screen.queryByTestId('year-review-ready')).not.toBeInTheDocument();
-    unmount();
-
-    getYearReviewMock.mockClear();
-    primeViewer();
-    renderChampionships('/league/BIGDAWGS/championships/2026');
-    expect(await screen.findByTestId('championship')).toBeInTheDocument();
-    expect(getYearReviewMock).not.toHaveBeenCalled();
-    expect(screen.queryByTestId('year-review-ready')).not.toBeInTheDocument();
-  });
-
-  it('shows no year in review before any year has closed, when the API names no year', async () => {
-    primeViewer(undefined, undefined, 'COMMISSIONER');
-    getYearReviewMock.mockResolvedValue(apiSuccess({ yearReview: { year: null, status: 'NOTHING_TO_SEND', sentAt: null, sentByName: null } }));
-
-    renderChampionships('/league/BIGDAWGS/championships/2026');
-
-    expect(await screen.findByTestId('championship')).toBeInTheDocument();
-    await waitFor(() => expect(getYearReviewMock).toHaveBeenCalled());
-    expect(screen.queryByTestId('year-review-ready')).not.toBeInTheDocument();
-  });
-
-  it('closes the send dialog without sending when the commissioner cancels, leaving the year in review ready', async () => {
-    primeViewer(undefined, undefined, 'COMMISSIONER');
-    getYearReviewMock.mockResolvedValue(apiSuccess({ yearReview: READY }));
-
-    renderChampionships('/league/BIGDAWGS/championships/2026');
-    fireEvent.click(await screen.findByTestId('year-review-send'));
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-
-    await waitFor(() => expect(screen.queryByTestId('year-review-dialog')).not.toBeInTheDocument());
-    expect(sendYearReviewMock).not.toHaveBeenCalled();
-    expect(screen.getByTestId('year-review-ready')).toBeInTheDocument();
-  });
-
-  it('sends the year in review once the commissioner confirms, then says it is on its way', async () => {
-    primeViewer(undefined, undefined, 'COMMISSIONER');
-    getYearReviewMock.mockResolvedValue(apiSuccess({ yearReview: READY }));
-    sendYearReviewMock.mockResolvedValue(apiSuccess({ yearReview: { ...READY, status: 'SENT', sentAt: '2026-09-01T12:00:00.000Z', sentByName: 'Casey Commish' } }));
-
-    renderChampionships('/league/BIGDAWGS/championships/2026');
-    fireEvent.click(await screen.findByTestId('year-review-send'));
-    expect(screen.getByText('Every team that placed in 2025 gets its year by email. It can be sent once.')).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId('year-review-dialog-confirm'));
-
-    expect(await screen.findByTestId('year-review-sent')).toHaveTextContent('The 2025 year in review is on its way to every team that placed.');
-    expect(sendYearReviewMock).toHaveBeenCalledWith(expect.objectContaining({ path: { id: 'league-1', year: '2025' } }));
-  });
-
-  it('says why when the year in review cannot be sent, keeping the dialog open', async () => {
-    primeViewer(undefined, undefined, 'COMMISSIONER');
-    getYearReviewMock.mockResolvedValue(apiSuccess({ yearReview: READY }));
-    sendYearReviewMock.mockResolvedValue({ error: { error: { code: 'YEAR_REVIEW_ALREADY_SENT', message: 'The 2025 year in review was already sent.' } } });
-
-    renderChampionships('/league/BIGDAWGS/championships/2026');
-    fireEvent.click(await screen.findByTestId('year-review-send'));
-    fireEvent.click(screen.getByTestId('year-review-dialog-confirm'));
-
-    expect(await screen.findByText('The year in review has already been sent.')).toBeInTheDocument();
-    expect(screen.getByTestId('year-review-dialog')).toBeInTheDocument();
   });
 });
 
@@ -1206,14 +1119,13 @@ describe('Championships › on a plan without them', () => {
     expect(listCupSeasonsMock).not.toHaveBeenCalled();
   });
 
-  it('tells a commissioner it is the league\'s plan and links to changing it, with no year in review to send', async () => {
+  it('tells a commissioner it is the league\'s plan and links to changing it', async () => {
     primeViewer(undefined, undefined, 'COMMISSIONER', FREE_FEATURES);
 
     renderChampionships('/league/BIGDAWGS/championships/2026');
 
     expect(await screen.findByTestId('plan-locked-CHAMPIONSHIP')).toHaveTextContent('Your league\'s plan doesn\'t include this.');
     expect(screen.getByTestId('plan-locked-CHAMPIONSHIP-change')).toHaveAttribute('href', '/league/BIGDAWGS/admin/plan');
-    expect(getYearReviewMock).not.toHaveBeenCalled();
   });
 
   it('tells a commissioner the league championship is turned off, linking to League settings rather than the plan (issue 2667)', async () => {

@@ -53,7 +53,6 @@ describe('OpenContestFromListDialog', () => {
     renderDialog();
 
     const checks = await screen.findByTestId('contest-open-readiness-checks');
-    expect(within(checks).getByTestId('contest-open-readiness-released')).toHaveTextContent('Event released');
     expect(within(checks).getByTestId('contest-open-readiness-field')).toHaveTextContent('89 golfers in 6 tiers');
     expect(within(checks).getByTestId('contest-open-readiness-can-open')).toHaveAttribute('data-met', 'true');
     expect(getEventMock).toHaveBeenCalledWith(expect.objectContaining({ path: { eventId: 'event-1' } }));
@@ -62,13 +61,22 @@ describe('OpenContestFromListDialog', () => {
     await waitFor(() => expect(openContestMock).toHaveBeenCalled());
   });
 
-  it('holds Open while the event is not released, and says which check is missing', async () => {
+  it('holds Open while the API says the event is not released, in its words, judging nothing from the event read', async () => {
+    primeEvent({}, { openBlockedBy: 'EVENT_NOT_RELEASED' });
+    renderDialog();
+
+    expect(await screen.findByTestId('contest-open-readiness-can-open')).toHaveAttribute('data-met', 'false');
+    expect(screen.getByTestId('contest-open-readiness-can-open')).toHaveTextContent('Waiting for the event to be released');
+    expect(screen.queryByTestId('contest-open-readiness-field')).not.toBeInTheDocument();
+    expect(screen.getByTestId('contest-open-confirm')).toBeDisabled();
+  });
+
+  it('lets Open be tried when the event read says it waits but the API says the contest can open: the API\'s rule is the one shown', async () => {
     primeEvent({ readinessStatus: 'NOT_RELEASED', readinessReasons: ['EVENT_NOT_RELEASED'], contestEligible: false });
     renderDialog();
 
-    expect(await screen.findByTestId('contest-open-readiness-released')).toHaveAttribute('data-met', 'false');
-    expect(screen.getByTestId('contest-open-readiness-released')).toHaveTextContent('Event not released yet');
-    expect(screen.getByTestId('contest-open-confirm')).toBeDisabled();
+    expect(await screen.findByTestId('contest-open-readiness-can-open')).toHaveAttribute('data-met', 'true');
+    expect(screen.getByTestId('contest-open-confirm')).toBeEnabled();
   });
 
   it('holds Open while the API says the contest\'s first-round teams are still to be decided, in its words', async () => {

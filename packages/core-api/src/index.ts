@@ -39,6 +39,7 @@ import { contestsModule, contestsByIdModule } from './modules/contests/routes';
 import { cupsModule } from './modules/cups/routes';
 import { championshipModule } from './modules/championship/routes';
 import { historyModule } from './modules/history/routes';
+import { createYearReviewService } from './modules/history/wiring';
 import { contestManagementModule } from './modules/contest-management/routes';
 import { contestConfigTemplatesModule } from './modules/contest-config-templates/routes';
 import { eventsModule } from './modules/events/routes';
@@ -334,7 +335,9 @@ export function buildApp(options: BuildAppOptions = {}) {
     logger: app.log,
   });
   // A league's championship year closes once nothing in it is unfinished (#2021), on the close jobs' handlers.
-  const championshipYears = new ChampionshipYearCloseService({ years: new PrismaLeagueChampionshipYearRepository(prisma), standings: createChampionshipService(prisma, app.log), logger: app.log });
+  const championshipYears = new ChampionshipYearCloseService({ years: new PrismaLeagueChampionshipYearRepository(prisma), standings: createChampionshipService(prisma, app.log), domainEvents, logger: app.log });
+  // A closed year's review goes out by itself (#2666), on its own job.
+  const yearReviews = createYearReviewService(prisma, { email, planEntitlements, logger: app.log });
   // Cups crown on their own (#2036), and a correction to a crowned cup's contest is a finding.
   const cupCrowning = new CupCrowningService({
     cups: new PrismaCupRepository(prisma),
@@ -655,6 +658,7 @@ export function buildApp(options: BuildAppOptions = {}) {
       REFRESH_SEASON_COMPETITION_STATUS: (payload) => seasonCompetitionStatuses.refreshCompetitions(payload),
       REFRESH_SEASON_PHASE_STATUS: (payload) => seasonCompetitionStatuses.refreshPhase(payload.seasonPhaseId),
       CLOSE_LEAGUE_CHAMPIONSHIP_YEAR: (payload) => championshipYears.closeJobYear(payload),
+      YEAR_IN_REVIEW_EMAILS: (payload) => yearReviews.sendJobYear(payload),
       CROWN_DUE_CUPS: (payload) => cupCrowning.crownDueCups(payload),
       FLAG_CROWNED_CUP_CORRECTION: (payload) => cupCrowning.flagCrownedCupCorrection(payload),
       REMAP_PROVIDER: (payload) => providerRemap.run(payload),
@@ -707,7 +711,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   const closedYears = new PrismaLeagueChampionshipYearRepository(prisma);
   app.register(cupsModule, { prefix: '/api/v1/leagues/:id/cups', planEntitlements, closedYears });
   app.register(championshipModule, { prefix: '/api/v1/leagues/:id/championship', planEntitlements, closedYears });
-  app.register(historyModule, { prefix: '/api/v1/leagues/:id/history', email, planEntitlements, closedYears });
+  app.register(historyModule, { prefix: '/api/v1/leagues/:id/history', planEntitlements, closedYears });
   app.register(contestConfigTemplatesModule, { prefix: '/api/v1/contest-config-templates', cdn });
   app.register(eventsModule, {
     prefix: '/api/v1/events',

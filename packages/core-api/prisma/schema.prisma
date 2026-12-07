@@ -252,6 +252,7 @@ enum PrismaBackgroundJobType {
   REFRESH_SEASON_COMPETITION_STATUS
   REFRESH_SEASON_PHASE_STATUS
   CLOSE_LEAGUE_CHAMPIONSHIP_YEAR
+  YEAR_IN_REVIEW_EMAILS
   REOPEN_EVENT_CONTESTS
   SCORE_GAME_PLAYERS
   SYNC_EVENT_BOX_SCORES
@@ -902,7 +903,6 @@ model User {
   squadOwnerInvitationsAccepted SquadOwnerInvitation[] @relation("SquadOwnerAcceptedBy")
 
   contestDraws             ContestDraw[]
-  yearReviewsSent          LeagueYearReview[]
   squaresClaimed           ContestEntrySquare[]
   squaresDrawn             ContestSquaresDraw[]
   refreshTokens            RefreshToken[]
@@ -1092,7 +1092,6 @@ model League {
   memberships                 LeagueMembership[]
   cups                        Cup[]
   squadFinishes               ContestSquadFinish[]
-  yearReviews                 LeagueYearReview[]
   closedYears                 LeagueChampionshipYear[]
   squads                      Squad[]
   squadMemberships            SquadMembership[]
@@ -1360,7 +1359,8 @@ model SquadMembership {
 }
 
 /// A sport league a league plays most (#2709), its commissioners' "favorite sports". Favorites never
-/// restrict anything: the first one's sport is where Create contest opens, and the
+/// restrict anything: they come first where the league picks a sport or an event (Create contest's
+/// sport chips and event list, #2722), the first one's sport is where Create contest opens, and the
 /// commissioners' event emails ("Coming up soon", "Ready for contests", the weekly digest) go for
 /// favorites only while the league has any; a league with none hears about every sport league.
 /// Not the plan's sport league cap, which counts the sport leagues the league's contests use.
@@ -3116,8 +3116,10 @@ model Contest {
   openedAt                 DateTime?           @map("opened_at") @db.Timestamptz
   /// Source: SYSTEM (the contest lifecycle's status moves). Write: UPDATED.
   endsAt                   DateTime?           @map("ends_at") @db.Timestamptz
-  /// When settlement completed the contest (18.B): its final standings and finishes were written
-  /// then. Null until it completes, and for contests completed before it was kept.
+  /// When the contest completed (18.B): the moment its last slot finished, which settlement completes
+  /// it at, however late the settle runs (#2690), so the championship and history order contests by
+  /// when they were played. Its standings' own `settledAt` say when the settle ran. Null until it
+  /// completes, and for contests completed before it was kept.
   /// Source: SYSTEM (settlement's move to Final). Write: ONCE.
   settledAt                DateTime?           @map("settled_at") @db.Timestamptz
   /// When a root admin's Re-settle last settled the contest again (18.B, ADR 0013): only the latest
@@ -3384,30 +3386,6 @@ model ContestSquadFinish {
   @@index([leagueId, championshipYear])
   @@index([squadId, leagueId])
   @@map("contest_squad_finishes")
-}
-
-/// A league's year in review (#872): its commissioner sent every squad its year's email. One per
-/// league and year; the unique key is what stops two presses sending twice, and its existence
-/// clears the "ready to send" banner.
-/// Definitive for: that a league's year in review was sent.
-model LeagueYearReview {
-  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  /// Source: FK (League). Write: ONCE.
-  leagueId         String   @map("league_id") @db.Uuid
-  /// The championship year reviewed (#2021): one the league has closed.
-  /// Source: MEMBER (commissioner sends the review). Write: ONCE.
-  championshipYear Int      @map("championship_year")
-  /// Source: FK (User). Write: ONCE.
-  sentByUserId     String?  @map("sent_by_user_id") @db.Uuid
-  /// Source: SYSTEM. Write: ONCE.
-  sentAt           DateTime @default(now()) @map("sent_at") @db.Timestamptz
-
-  league League @relation(fields: [leagueId], references: [id], onDelete: Cascade)
-  sentBy User?  @relation(fields: [sentByUserId], references: [id], onDelete: SetNull)
-
-  @@unique([leagueId, championshipYear])
-  @@index([sentByUserId])
-  @@map("league_year_reviews")
 }
 
 /// One championship year (#2666): the year a Season, and so every contest of it, counts for, and
@@ -4213,6 +4191,7 @@ model ContestEntryStanding {
   totalScore      Int?      @map("total_score")
   /// Source: COMPUTED (settlement, by the contest type's scoring). Write: SYNCED.
   asOf            DateTime? @map("as_of") @db.Timestamptz
+  /// When the settle that wrote it ran, not when its slot finished (`asOf`): the results emails are timed from it (#2690).
   /// Source: SYSTEM (settlement). Write: SYNCED.
   settledAt       DateTime  @map("settled_at") @db.Timestamptz
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
@@ -4247,6 +4226,7 @@ model ContestEntrySlotStanding {
   totalScore          Int?      @map("total_score")
   /// Source: COMPUTED (settlement, by the contest type's scoring). Write: SYNCED.
   asOf                DateTime? @map("as_of") @db.Timestamptz
+  /// When the settle that wrote it ran, not when its slot finished (`asOf`): the results emails are timed from it (#2690).
   /// Source: SYSTEM (settlement). Write: SYNCED.
   settledAt           DateTime  @map("settled_at") @db.Timestamptz
   createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz
@@ -4447,6 +4427,7 @@ model ContestSquaresWinner {
   columnIndex    Int      @map("column_index")
   /// Source: FK (ContestEntry). Write: SYNCED.
   contestEntryId String?  @map("contest_entry_id") @db.Uuid
+  /// When the settle that wrote it ran, not when its slot finished (`asOf`): the results emails are timed from it (#2690).
   /// Source: SYSTEM (settlement). Write: SYNCED.
   settledAt      DateTime @map("settled_at") @db.Timestamptz
 
