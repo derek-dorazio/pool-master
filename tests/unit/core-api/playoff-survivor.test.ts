@@ -329,6 +329,35 @@ describe('Playoff survivor leaderboard and settlement', () => {
     ]);
   });
 
+  it('opens the board on the latest round started (the first before any has), live only while that round\'s own games are being played, never because the playoffs event is still under way', async () => {
+    const context = setup();
+    // No round has kicked off yet: the board opens on the first, not live, and nothing is decided.
+    const before = await context.leaderboard();
+    expect([before.currentWeekId, before.currentWeekLive]).toEqual([context.roundSlot(1), false]);
+    expect(before.weeks.map((week) => week.decided)).toEqual([false, false, false]);
+
+    await context.playRound1();
+    // Round 1 is played and round 2 has not kicked off; the playoffs event is still in progress.
+    const between = await context.leaderboard();
+    expect([between.currentWeekId, between.currentWeekLive]).toEqual([context.roundSlot(1), false]);
+    expect(between.weeks.map((week) => week.decided)).toEqual([true, false, false]);
+
+    await context.saveAndSubmit('Alice', 5, 'T1');
+    await context.saveAndSubmit('Bob', 6, 'T5');
+    context.setNow(later(ROUND_2, 1));
+    const during = await context.leaderboard();
+    expect([during.currentWeekId, during.currentWeekLive]).toEqual([context.roundSlot(2), true]);
+  });
+
+  it('opens on no week, not live, when the contest covers no round', async () => {
+    const context = setup();
+    context.world.contests.set(context.contest.id, { ...context.contest, coveredSlots: [] });
+
+    const board = await context.leaderboard();
+
+    expect([board.weeks, board.currentWeekId, board.currentWeekLive]).toEqual([[], null, false]);
+  });
+
   it('settles each round on its own slot, with 1 for an entry that survived it and 0 for one it put out, and completes the contest', async () => {
     const context = setup();
     await context.playRound1();

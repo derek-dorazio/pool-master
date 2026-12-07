@@ -14,7 +14,9 @@ import {
   listContestConfigTemplates,
   listEvents,
   listSportLeagues,
+  getContestConfiguration,
   openContest,
+  updateContestConfiguration,
   recordEventMatchPeriodScore,
   recordEventMatchResult,
   listEventSquaresGames,
@@ -172,6 +174,14 @@ describe('SDK Functional: Super Bowl squares', () => {
       expect((await claimSquaresBox({ client: alice.client, path: box(0, column), body: { contestEntryId: aliceEntry } })).response?.status).toBe(200);
     }
     expect((await claimSquaresBox({ client: alice.client, path: box(1, 1), body: { contestEntryId: aliceEntry } })).error?.error.code).toBe('SQUARES_BOX_LIMIT_REACHED');
+    // Until the draw the commissioner can raise the box limit from the manage page (#2695): Alice
+    // then claims an eleventh box, and clears it again.
+    const boxLimitPath = { id: league.id, contestId };
+    expect(expectDefined((await getContestConfiguration({ client: commissioner.client, path: boxLimitPath })).data).contest.canChangeBoxLimit).toBe(true);
+    const raised = await updateContestConfiguration({ client: commissioner.client, path: boxLimitPath, body: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 11, maxEntriesPerSquad: 1 } });
+    expect(raised.response?.status).toBe(200);
+    expect((await claimSquaresBox({ client: alice.client, path: box(1, 1), body: { contestEntryId: aliceEntry } })).response?.status).toBe(200);
+    expect((await clearSquaresBox({ client: alice.client, path: box(1, 1) })).response?.status).toBe(200);
     expect((await claimSquaresBox({ client: bob.client, path: box(0, 0), body: { contestEntryId: bobEntry } })).error?.error.code).toBe('SQUARES_BOX_TAKEN');
     expect((await claimSquaresBox({ client: bob.client, path: box(1, 0), body: { contestEntryId: aliceEntry } })).response?.status).toBe(403);
     for (let row = 1; row < 10; row += 1) {
@@ -192,6 +202,12 @@ describe('SDK Functional: Super Bowl squares', () => {
     expect([...digits.rowDigits].sort((left, right) => left - right)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
     expect([drawn.claimsOpen, drawn.drawOpen]).toEqual([false, false]);
     expect((await drawSquaresNumbers({ client: commissioner.client, path: { contestId } })).error?.error.code).toBe('SQUARES_ALREADY_DRAWN');
+    // Drawn, the box limit is fixed: the manage page offers no change and the API refuses one.
+    expect(expectDefined((await getContestConfiguration({ client: commissioner.client, path: { id: league.id, contestId } })).data).contest.canChangeBoxLimit).toBe(false);
+    expectFunctionalError(
+      await updateContestConfiguration({ client: commissioner.client, path: { id: league.id, contestId }, body: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 12, maxEntriesPerSquad: 1 } }),
+      { status: 409, code: 'CONTEST_CONFIGURATION_LOCKED' },
+    );
     expect((await claimSquaresBox({ client: bob.client, path: box(9, 9), body: { contestEntryId: bobEntry } })).error?.error.code).toBe('SQUARES_CLAIMING_CLOSED');
 
     // --- The game: three quarters, then the final --------------------------------------------------

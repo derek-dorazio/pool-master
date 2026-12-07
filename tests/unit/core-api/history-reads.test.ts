@@ -183,17 +183,17 @@ describe('History reads (#1166)', () => {
     expect(tenSeasons).toBe(twoSeasons);
   });
 
-  it('reads one season\'s cups in no more reads for three cups than the cup pages need for one', async () => {
+  it('reads a season of three cups in no more reads than a season of one', async () => {
     const { cupService, reads } = await leagueWithSeasons(1);
-    const cup = (await cupService.listSeasonCups(LEAGUE, 2026)).at(0);
     reads.count = 0;
-    await cupService.getCup(LEAGUE, cup?.cup.id ?? '');
+    // The season before the league's one full season has a single cup.
+    const quiet = await cupService.listSeasonCups(LEAGUE, 2025);
     const oneCup = reads.count;
     reads.count = 0;
 
     const season = await cupService.listSeasonCups(LEAGUE, 2026);
 
-    expect([season.length, reads.count <= oneCup]).toEqual([3, true]);
+    expect([quiet.length, season.length, reads.count <= oneCup]).toEqual([1, 3, true]);
   });
 
   it('shows every year of the summary with the same cups on show, standings and contests as that season\'s Cups page, and none with nothing counted', async () => {

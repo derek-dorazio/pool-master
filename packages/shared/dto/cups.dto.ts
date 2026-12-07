@@ -96,10 +96,6 @@ export const CupListResponseSchema = z.object({
 }).describe('A season\'s cups.');
 export type CupListResponse = z.infer<typeof CupListResponseSchema>;
 
-export const CupResponseSchema = z.object({
-  cup: CupDtoSchema,
-}).describe('One cup.');
-export type CupResponse = z.infer<typeof CupResponseSchema>;
 
 export const CupSquadContestDtoSchema = z.object({
   contestId: z.uuid(),
@@ -163,7 +159,6 @@ registerSchema('CupWinnerDto', CupWinnerDtoSchema);
 registerSchema('CupContestRowDto', CupContestRowDtoSchema);
 registerSchema('CupDto', CupDtoSchema);
 registerSchema('CupListResponse', CupListResponseSchema);
-registerSchema('CupResponse', CupResponseSchema);
 registerSchema('CupSquadContestDto', CupSquadContestDtoSchema);
 registerSchema('CupSquadPointsDto', CupSquadPointsDtoSchema);
 registerSchema('CupSquadPointsResponse', CupSquadPointsResponseSchema);

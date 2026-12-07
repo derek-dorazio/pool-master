@@ -714,6 +714,47 @@ describe('Commissioner tools › Contests › one contest › what it covers', (
     expect(screen.queryByTestId('manage-contest-change-event')).not.toBeInTheDocument();
   });
 
+  it('changes an open squares contest\'s boxes per team before the draw, sending only the new box limit with the fixed entry limit', async () => {
+    const squares = buildManagedContest({
+      status: 'OPEN',
+      configuration: { id: 'config-1', contestId: 'contest-1', maxEntriesPerSquad: 1, contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 },
+      fixedEntryLimit: 1,
+      canChangeCoverage: false,
+      canChangeBoxLimit: true,
+    });
+    primeMocks({ contest: buildContest({ contestFormat: 'SQUARES', contestType: ContestType.SQUARES, status: 'OPEN' }), managedContest: squares });
+    updateContestConfigurationMock.mockResolvedValue(apiSuccess({ contest: squares }));
+
+    renderAt('/league/BIGDAWGS/admin/contests/contest-1');
+
+    const row = await screen.findByTestId('manage-contest-box-limit');
+    expect(row).toHaveTextContent('10');
+    fireEvent.click(within(row).getByTestId('manage-contest-change-box-limit'));
+    fireEvent.change(await screen.findByTestId('box-limit-input'), { target: { value: '5' } });
+    fireEvent.click(screen.getByTestId('box-limit-dialog-confirm'));
+
+    await waitFor(() => expect(updateContestConfigurationMock).toHaveBeenCalledWith(expect.objectContaining({
+      path: { id: 'league-1', contestId: 'contest-1' },
+      body: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 5, maxEntriesPerSquad: 1 },
+    })));
+  });
+
+  it('offers no box limit change once the API says it cannot change, as after the draw', async () => {
+    primeMocks({
+      contest: buildContest({ contestFormat: 'SQUARES', contestType: ContestType.SQUARES, status: 'OPEN' }),
+      managedContest: buildManagedContest({
+        status: 'OPEN',
+        configuration: { id: 'config-1', contestId: 'contest-1', maxEntriesPerSquad: 1, contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 },
+        canChangeBoxLimit: false,
+      }),
+    });
+
+    renderAt('/league/BIGDAWGS/admin/contests/contest-1');
+
+    expect(await screen.findByTestId('manage-contest-box-limit')).toHaveTextContent('10');
+    expect(screen.queryByTestId('manage-contest-change-box-limit')).not.toBeInTheDocument();
+  });
+
   it('marks a set-up contest\'s event Fixed, with no Change, whenever the API says its coverage cannot change', async () => {
     primeMocks({ managedContest: buildManagedContest({ canChangeCoverage: false }) });
 

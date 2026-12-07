@@ -38,3 +38,11 @@ export function contestWeeksOf<Event extends Pick<SportEvent, 'id' | 'name' | 'w
     return { slot, event, roundOfEvent, name: roundOfEvent ? slotLabel(slot) : eventNameLabel(event), startDate: slot.startsAt ?? event.startDate };
   });
 }
+
+/**
+ * The week a weekly board opens on (#2695): the latest that has started, else the first; none for
+ * a contest with no week. The one rule the pick'em and survivor boards both read.
+ */
+export function boardCurrentWeek<Week extends { started: boolean }>(weeks: readonly Week[]): Week | undefined {
+  return [...weeks].reverse().find((week) => week.started) ?? weeks.at(0);
+}

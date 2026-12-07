@@ -18,7 +18,6 @@ import {
   PredictionVoidReason,
   SlotKind,
   ContestType,
-  SportEventStatus,
   contestEntrySlotStatus,
   type ContestEntry,
   type SportEventRoundMatch,
@@ -157,9 +156,6 @@ function setup(options: { mode?: PickEmMode; contestStatus?: ContestStatus; cont
     },
     setContestStatus: (status: ContestStatus) => {
       world.contests.set(contest.id, { ...expectDefined(world.contests.get(contest.id)), status });
-    },
-    setEventStatus: (status: SportEventStatus) => {
-      world.setEventStatus(sportEvent.id, status);
     },
   };
 }
@@ -504,32 +500,23 @@ describe('PredictionService — a submitted week before the first kickoff', () =
     await submitFullWeek(context);
     const returnedToDraft = () => context.logger.info.mock.calls.filter(([fields]) => (fields as { action?: string }).action === 'prediction.returnedToDraft');
 
+    // A confidence change that repeats a value sends the week back to draft.
     context.failNextWrite();
-    await expect(context.service.clearGamePick({ ...context.input, sportEventRoundMatchId: context.games.sunday.id })).rejects.toThrow('the write failed');
+    await expect(context.service.saveGamePicks({ ...context.input, picks: [context.pick(context.games.sunday, 3)] })).rejects.toThrow('the write failed');
     expect(returnedToDraft()).toHaveLength(0);
     expect(context.weekStatus()).toBe(ContestEntryStatus.SUBMITTED);
 
-    await context.service.clearGamePick({ ...context.input, sportEventRoundMatchId: context.games.sunday.id });
+    await context.service.saveGamePicks({ ...context.input, picks: [context.pick(context.games.sunday, 3)] });
     expect(returnedToDraft()).toHaveLength(1);
   });
 
-  it('sends a submitted week back to DRAFT when a pick is cleared, and clears submittedAt', async () => {
-    const context = setup();
-    await submitFullWeek(context);
-
-    const view = await context.service.clearGamePick({ ...context.input, sportEventRoundMatchId: context.games.sunday.id });
-    expect(view.status).toBe(ContestEntryStatus.DRAFT);
-    expect(view.submittedAt).toBeNull();
-    expect(view.pickedCount).toBe(2);
-    expect(context.storedPicks().map(([matchId]) => matchId)).toEqual(['game-1', 'game-3']);
-  });
-
-  it('sends a submitted week back to DRAFT when a confidence change repeats a value', async () => {
+  it('sends a submitted week back to DRAFT when a confidence change repeats a value, and clears submittedAt', async () => {
     const context = setup();
     await submitFullWeek(context);
 
     const view = await context.service.saveGamePicks({ ...context.input, picks: [context.pick(context.games.sunday, 3)] });
     expect(view.status).toBe(ContestEntryStatus.DRAFT);
+    expect(view.submittedAt).toBeNull();
     expect(view.canSubmit).toBe(false);
   });
 
@@ -541,13 +528,6 @@ describe('PredictionService — a submitted week before the first kickoff', () =
       ...context.input, picks: [context.pick(context.games.thursday, 2), context.pick(context.games.sunday, 3)],
     });
     expect(view.status).toBe(ContestEntryStatus.SUBMITTED);
-  });
-
-  it('answers clearing a game with no pick with the week unchanged', async () => {
-    const context = setup();
-    await context.service.saveGamePicks({ ...context.input, picks: [context.pick(context.games.thursday, 3)] });
-    const view = await context.service.clearGamePick({ ...context.input, sportEventRoundMatchId: context.games.sunday.id });
-    expect(view.pickedCount).toBe(1);
   });
 });
 
@@ -716,7 +696,7 @@ describe('PredictionService — what follows a week that moves status, from the 
     expect(context.week.writtenJobs).toEqual([]);
 
     await submitFullWeek(context);
-    await context.service.clearGamePick({ ...context.input, sportEventRoundMatchId: context.games.sunday.id });
+    await context.service.saveGamePicks({ ...context.input, picks: [context.pick(context.games.sunday, 3)] });
     expect(context.weekStatus()).toBe(ContestEntryStatus.DRAFT);
     expect(context.week.writtenJobs).toEqual([contestRebuildJob(context.contest.id), contestRebuildJob(context.contest.id)]);
     expect(context.wakes).toHaveBeenCalledTimes(2);
@@ -810,43 +790,13 @@ describe('PredictionService — whether the week can still change (#2633)', () =
 });
 
 describe('PredictionService — after the week\'s first kickoff', () => {
-  async function kickedOff(eventStatus?: SportEventStatus) {
+  async function kickedOff() {
     const context = setup();
     await submitFullWeek(context);
     context.setContestStatus(ContestStatus.ACTIVE);
-    if (eventStatus) {
-      context.setEventStatus(eventStatus);
-    } else {
-      context.setNow(at(3));
-    }
+    context.setNow(at(3));
     return context;
   }
-
-  it('refuses clearing a pick on a game still to start with 409 PREDICTION_CLEAR_AFTER_FIRST_KICKOFF, keeping the week submitted', async () => {
-    const context = await kickedOff();
-    await expectRefused(
-      context.service.clearGamePick({ ...context.input, sportEventRoundMatchId: context.games.sunday.id }),
-      'PREDICTION_CLEAR_AFTER_FIRST_KICKOFF', 409,
-    );
-    expect(context.storedPicks()).toHaveLength(3);
-    expect(context.weekStatus()).toBe(ContestEntryStatus.SUBMITTED);
-  });
-
-  it('refuses the clear once the event is IN_PROGRESS, though its start time is still to come', async () => {
-    const context = await kickedOff(SportEventStatus.IN_PROGRESS);
-    await expectRefused(
-      context.service.clearGamePick({ ...context.input, sportEventRoundMatchId: context.games.sunday.id }),
-      'PREDICTION_CLEAR_AFTER_FIRST_KICKOFF', 409,
-    );
-  });
-
-  it('refuses clearing the game that has kicked off with 409 PREDICTION_GAME_STARTED', async () => {
-    const context = await kickedOff();
-    await expectRefused(
-      context.service.clearGamePick({ ...context.input, sportEventRoundMatchId: context.games.thursday.id }),
-      'PREDICTION_GAME_STARTED', 409,
-    );
-  });
 
   it('swaps a pick on a game still to start to the other team, keeping the week submitted', async () => {
     const context = await kickedOff();
@@ -919,10 +869,6 @@ describe('PredictionService — after the week\'s first kickoff', () => {
 
     await expectRefused(
       context.service.saveGamePicks({ ...context.input, picks: [context.pick(context.games.monday, 2)] }),
-      'CONTEST_ENTRY_LOCKED', 409,
-    );
-    await expectRefused(
-      context.service.clearGamePick({ ...context.input, sportEventRoundMatchId: context.games.sunday.id }),
       'CONTEST_ENTRY_LOCKED', 409,
     );
   });
