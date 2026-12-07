@@ -11,7 +11,7 @@ import {
 
 /** The cup route handlers; each calls `CupService`. */
 export function createCupHandlers(service: CupService) {
-  return { listCups, listCupSeasons, getCup, getCupSquadPoints, getCupProjection };
+  return { listCups, listCupSeasons, getCupSquadPoints, getCupProjection };
 
   async function listCups(
     request: FastifyRequest<{ Params: { id: string }; Querystring: ListCupsQuery }>,
@@ -26,18 +26,6 @@ export function createCupHandlers(service: CupService) {
     reply: FastifyReply,
   ): Promise<void> {
     return reply.send({ championshipYears: await service.listChampionshipYears(request.params.id) });
-  }
-
-  async function getCup(
-    request: FastifyRequest<{ Params: { id: string; cupId: string } }>,
-    reply: FastifyReply,
-  ): Promise<void> {
-    try {
-      const cup = await service.getCup(request.params.id, request.params.cupId);
-      return reply.send({ cup: toCupDto(cup) });
-    } catch (error) {
-      return sendCupError(reply, error);
-    }
   }
 
   async function getCupSquadPoints(

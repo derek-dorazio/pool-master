@@ -1036,10 +1036,6 @@ describe('Contract verification (web)', () => {
     const submitted = GamePicksResponseSchema.safeParse(submitRes.json());
     expect(submitted.success).toBe(true);
     expect(submitted.data?.submittedAt).toEqual(expect.any(String));
-
-    const clearRes = await getApp().inject({ method: 'DELETE', url: `${url}/${game.id}`, headers: withoutJsonBodyHeaders(owner.headers) });
-    expect(clearRes.statusCode).toBe(200);
-    expect(GamePicksResponseSchema.safeParse(clearRes.json()).success).toBe(true);
   });
 
   it('active negative routes match ErrorEnvelopeSchema', async () => {

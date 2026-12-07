@@ -174,7 +174,8 @@ function rebuildJob() {
 function fakeSettlement() {
   return {
     contestIdsToSettleOnSlot: jest.fn().mockResolvedValue(['contest-1', 'contest-2']),
-    settleFinishedGame: jest.fn().mockResolvedValue(0),
+    squaresContestIdsToSettleOnGame: jest.fn().mockResolvedValue(['squares-1', 'squares-2']),
+    settleGameContest: jest.fn().mockResolvedValue(true),
   };
 }
 
@@ -732,18 +733,38 @@ describe('EventLifecycleService — the job that takes an event\'s contests live
 });
 
 describe('EventLifecycleService settling a decided Game\'s squares contests in a job', () => {
-  it('settles the Game\'s contests when its job runs, at the moment the job carries, and lets a failure throw so the runner retries it', async () => {
+  const decidedAt = new Date('2026-05-02T23:30:00.000Z');
+  const payload = { sportEventId: 'sport-event-1', sportEventRoundMatchGameId: 'game-1', completedAt: decidedAt.toISOString() };
+
+  it('queues one settle job per squares contest on the Game, at the moment the Game was decided, settling none itself (#2691)', async () => {
+    const settlement = fakeSettlement();
+    const { sportEvents } = seededEvents({ status: SportEventStatus.IN_PROGRESS });
+    const jobs = startedJobs();
+    const enqueueAll = jest.spyOn(jobs, 'enqueueAll');
+
+    const outcome = await lifecycleService(contestDeps(), sportEvents, fakeLogger(), jobs, settlement).settleFinishedGameContests(payload);
+
+    expect(settlement.squaresContestIdsToSettleOnGame).toHaveBeenCalledWith('game-1');
+    expect(settlement.settleGameContest).not.toHaveBeenCalled();
+    const queued: unknown[] = ['squares-1', 'squares-2'].map((contestId): unknown => expect.objectContaining({
+      type: BackgroundJobType.SETTLE_GAME_CONTEST,
+      payload: { ...payload, contestId },
+      dedupeKey: `SETTLE_GAME_CONTEST:${contestId}:game-1`,
+    }));
+    expect(enqueueAll.mock.calls).toEqual([[queued]]);
+    expect(outcome).toEqual({ changedCount: 2 });
+  });
+
+  it('settles one squares contest when its own job runs, at the moment its job carries, and lets a failure throw so the runner retries it (#2691)', async () => {
     const settlement = fakeSettlement();
     const { sportEvents } = seededEvents({ status: SportEventStatus.IN_PROGRESS });
     const service = lifecycleService(contestDeps(), sportEvents, fakeLogger(), startedJobs(), settlement);
-    const decidedAt = new Date('2026-05-02T23:30:00.000Z');
-    const payload = { sportEventId: 'sport-event-1', sportEventRoundMatchGameId: 'game-1', completedAt: decidedAt.toISOString() };
 
-    await service.settleFinishedGameContests(payload);
-    expect(settlement.settleFinishedGame).toHaveBeenCalledWith('sport-event-1', 'game-1', { completedAt: decidedAt });
+    await expect(service.settleGameContest({ ...payload, contestId: 'squares-1' })).resolves.toEqual({ changedCount: 1 });
+    expect(settlement.settleGameContest).toHaveBeenCalledWith({ ...payload, contestId: 'squares-1', completedAt: decidedAt });
 
-    settlement.settleFinishedGame.mockRejectedValueOnce(new Error('connection reset'));
-    await expect(service.settleFinishedGameContests(payload)).rejects.toThrow('connection reset');
+    settlement.settleGameContest.mockRejectedValueOnce(new Error('connection reset'));
+    await expect(service.settleGameContest({ ...payload, contestId: 'squares-1' })).rejects.toThrow('connection reset');
   });
 });
 

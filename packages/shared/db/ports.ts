@@ -1087,6 +1087,11 @@ export interface ContestEntryRoundMatchPredictionRepository {
    * and only when a pick was voided.
    */
   voidOnMatches(voids: readonly GamePickVoid[], contestTypes: readonly ContestType[], at: Date, jobs: readonly BackgroundJobRequest[]): Promise<VoidedGamePick[]>;
+  /**
+   * Every voided pick on the games, of entries in contests of the given types, whenever it was
+   * voided (#2691): the weeks a void reached, for a void run that finishes an earlier try's reopens.
+   */
+  findVoidedOnMatches(sportEventRoundMatchIds: readonly string[], contestTypes: readonly ContestType[]): Promise<VoidedGamePick[]>;
   /** Whether any entry, in any contest, has a pick on the game: its spread is then fixed (#720). */
   hasAnyOnMatch(sportEventRoundMatchId: string): Promise<boolean>;
   save(change: ContestEntryRoundMatchPredictionSave): Promise<ContestEntryRoundMatchPredictionSaveResult>;

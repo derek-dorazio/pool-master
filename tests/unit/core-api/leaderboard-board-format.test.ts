@@ -78,6 +78,8 @@ const SHAPE_HASH_BY_FORMAT: Readonly<Record<number, string>> = {
   34: 'd4afabec8f68cf2d4774ae588cff53e30bdfe02a496a8be81b7d3765682bf837',
   // #2634: the survivor board names the slot an entry went out in, not a week number.
   35: '93a41cc647a12b60459a6382b4314b87d1fea17c365c98f9c4da9adc08976c7a',
+  // #2695: the survivor board names its current week and whether it is live, and each week whether it is decided.
+  36: '8e2a4e7cfc7f2903bca2dc5af4041dab0b99b511b431ccc894180e21a579c940',
 };
 
 const LEADERBOARD_RESPONSES = ['ContestLeaderboardResponse', 'BracketLeaderboardResponse', 'PickEmLeaderboardResponse', 'SurvivorLeaderboardResponse'];

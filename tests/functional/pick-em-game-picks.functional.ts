@@ -4,7 +4,6 @@ import {
   addEventParticipants,
   autoAssignEventSlotPrices,
   autoAssignEventSlotTiers,
-  clearGamePick,
   createContest,
   createParticipant,
   enterContest,
@@ -99,7 +98,7 @@ afterAll(async () => {
 });
 
 describe('SDK Functional: a pick\'em week (#716)', () => {
-  it('submits a confidence week only once complete with each value once and a tiebreaker, then locks and reveals each game at its own kickoff, refusing a clear and allowing a swap', async () => {
+  it('submits a confidence week only once complete with each value once and a tiebreaker, then locks and reveals each game at its own kickoff, refusing a change to a started game and allowing a swap', async () => {
     const db = getFunctionalPrisma();
     // The migration's reference row, restored in case an earlier suite cleared the sports table.
     await db.sport.upsert({
@@ -258,10 +257,6 @@ describe('SDK Functional: a pick\'em week (#716)', () => {
     expectFunctionalError(
       await saveGamePicks({ client: commissioner.client, path: week, body: { picks: [pick(game1, 'away', 2)] } }),
       { status: 409, code: 'PREDICTION_GAME_STARTED' },
-    );
-    expectFunctionalError(
-      await clearGamePick({ client: commissioner.client, path: { ...week, sportEventRoundMatchId: game2.id } }),
-      { status: 409, code: 'PREDICTION_CLEAR_AFTER_FIRST_KICKOFF' },
     );
     const swapped = expectDefined((await saveGamePicks({ client: commissioner.client, path: week, body: { picks: [pick(game2, 'home', 1)] } })).data);
     expect(swapped.status).toBe(ContestEntryStatus.SUBMITTED);
