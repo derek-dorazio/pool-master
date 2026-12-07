@@ -1,7 +1,7 @@
 import type { FinalBoxScoreAwaitedGame } from '@poolmaster/shared/db';
 import { BackgroundJobType, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, type BackgroundJobRequest, type ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs/background-job-queue';
-import { FinalBoxScoreWait } from '../../../packages/core-api/src/modules/contests/final-box-score-wait';
+import { FinalBoxScoreWait } from '../../../packages/core-api/src/modules/ingestion/stats/final-box-score-wait';
 import { inMemoryBackgroundJobs, testCurrentJobStart } from '../../support/in-memory-background-jobs';
 
 /**

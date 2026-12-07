@@ -369,6 +369,11 @@ export interface PlayerRatingsWritten {
    * none. The slot right after it is due its player set from them (#2030).
    */
   asOfSeasonSlotId: string | null;
+  /**
+   * When the run rated them (#2688): a set is built only from ratings run after the slot's
+   * Games' final box scores were scored.
+   */
+  ratedAt: Date;
 }
 
 /** A Re-settle settled one contest again (18.B). */

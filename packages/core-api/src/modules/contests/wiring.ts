@@ -2,7 +2,7 @@
  * The constructions of the contest services (#247), so each route module and the lifecycle
  * wiring build them one way, from ports.
  */
-import { FinalBoxScoreWait, type FinalBoxScoreWaitDeps } from './final-box-score-wait';
+import { FinalBoxScoreWait, type FinalBoxScoreWaitDeps } from '../ingestion/stats/final-box-score-wait';
 import { PrismaGamePlayerStatRepository } from '../../adapters/prisma-game-player-stat-repository';
 import type { PrismaClient } from '@prisma/client';
 import { PrismaGamePlayerScoreRepository } from '../../adapters/prisma-game-player-score-repository';

@@ -10,6 +10,8 @@ import { BackgroundJobType, SportEventStatus, type BackgroundJobRequest } from '
 import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
 import type { DomainEventType } from '../domain-events/domain-event';
 import type { DomainEventHandler } from '../domain-events/domain-event-handler';
+import { DISCARD_BACKGROUND_JOB, RunAgainLater, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
+import type { PlayerTierSetService } from './player-tier-set-service';
 
 export const BuildPlayerTierSetsJobPayloadSchema = z.object({
   sportLeagueId: z.string().min(1),
@@ -19,13 +21,22 @@ export const BuildPlayerTierSetsJobPayloadSchema = z.object({
    * first slots (`duePlayerSetSlots`).
    */
   ratedAsOfSeasonSlotId: z.string().min(1).nullable(),
+  /**
+   * When the rating run that asked for the build rated the league (#2688); null at a release. A
+   * set is built only from a run after the rated slot's Games' final box scores were scored.
+   */
+  ratedAt: z.iso.datetime().nullable().default(null),
 });
 export type BuildPlayerTierSetsJobPayload = z.infer<typeof BuildPlayerTierSetsJobPayloadSchema>;
 
-/** The build of one league's due player sets from ratings as of one slot (or at release), one waiting at a time. */
+/**
+ * The build of one league's due player sets from one rating run's ratings as of one slot (or at
+ * release), one waiting at a time. Each rating run asks for its own (#2688): a build waiting on a
+ * slot's final box scores never holds back the build of the rating run those box scores set off.
+ */
 function buildPlayerTierSetsRequest(queue: Pick<BackgroundJobQueue, 'request'>, payload: BuildPlayerTierSetsJobPayload): BackgroundJobRequest {
   return queue.request(BackgroundJobType.BUILD_PLAYER_TIER_SETS, payload, {
-    dedupeKey: `${BackgroundJobType.BUILD_PLAYER_TIER_SETS}:${payload.sportLeagueId}:${payload.ratedAsOfSeasonSlotId ?? 'release'}`,
+    dedupeKey: `${BackgroundJobType.BUILD_PLAYER_TIER_SETS}:${payload.sportLeagueId}:${payload.ratedAsOfSeasonSlotId ?? 'release'}${payload.ratedAt === null ? '' : `:${payload.ratedAt}`}`,
   });
 }
 
@@ -34,7 +45,7 @@ export const buildPlayerTierSetsOnReleaseHandler: DomainEventHandler<typeof Doma
   key: 'build-player-tier-sets-on-release',
   queues: [BackgroundJobType.BUILD_PLAYER_TIER_SETS],
   when: (event) => event.from === SportEventStatus.DRAFT && event.to === SportEventStatus.SCHEDULED,
-  jobs: (event, { queue }) => [buildPlayerTierSetsRequest(queue, { sportLeagueId: event.sportEvent.sportLeagueId, ratedAsOfSeasonSlotId: null })],
+  jobs: (event, { queue }) => [buildPlayerTierSetsRequest(queue, { sportLeagueId: event.sportEvent.sportLeagueId, ratedAsOfSeasonSlotId: null, ratedAt: null })],
 };
 
 /**
@@ -44,5 +55,19 @@ export const buildPlayerTierSetsOnReleaseHandler: DomainEventHandler<typeof Doma
 export const buildPlayerTierSetsOnRatingsHandler: DomainEventHandler<typeof DomainEventType.PLAYER_RATINGS_WRITTEN> = {
   key: 'build-player-tier-sets-on-ratings',
   queues: [BackgroundJobType.BUILD_PLAYER_TIER_SETS],
-  jobs: (event, { queue }) => [buildPlayerTierSetsRequest(queue, { sportLeagueId: event.sportLeagueId, ratedAsOfSeasonSlotId: event.asOfSeasonSlotId })],
+  jobs: (event, { queue }) => [buildPlayerTierSetsRequest(queue, { sportLeagueId: event.sportLeagueId, ratedAsOfSeasonSlotId: event.asOfSeasonSlotId, ratedAt: event.ratedAt.toISOString() })],
 };
+
+/**
+ * The BUILD_PLAYER_TIER_SETS job's handler: builds the league's due sets. A build waiting on its
+ * rated slot's final box scores runs again later (#2688); one from ratings taken before them
+ * leaves no row, the rating run their scoring set off building instead.
+ */
+export function buildPlayerTierSetsJobHandler(sets: Pick<PlayerTierSetService, 'buildDue'>) {
+  return async (payload: BuildPlayerTierSetsJobPayload): Promise<BackgroundJobAnswer> => {
+    const built = await sets.buildDue(payload.sportLeagueId, payload.ratedAsOfSeasonSlotId, payload.ratedAt === null ? null : new Date(payload.ratedAt));
+    if (built.recheckAt !== null) return new RunAgainLater(built.recheckAt, `the player tier sets of sport league ${payload.sportLeagueId} wait on final box scores`);
+    if (built.ratedBeforeFinalBoxScores) return DISCARD_BACKGROUND_JOB;
+    return { changedCount: built.sportEventSlotIds.length, result: { sportEventSlotIds: built.sportEventSlotIds } };
+  };
+}

@@ -36,6 +36,7 @@ function harness(options: { hasPlayerStats?: boolean; source?: (sportLeagueId: s
   let rows: GamePlayerStatRow[] = [];
   const stats: GamePlayerStatRepository = {
     findFinalBoxScoreAwaitedGames: () => Promise.resolve([]),
+    findLatestFinalBoxScoreAt: () => Promise.resolve(null),
     findStatGames: () => Promise.resolve([GAME, { ...GAME, sportEventRoundMatchGameId: 'game-unmapped', providerGameId: null }]),
     findStatPlayers: () => Promise.resolve(new Map([['33', { participantId: 'mahomes' }]])),
     findStatTeams: () => Promise.resolve(new Map([['12', 'team-chiefs']])),

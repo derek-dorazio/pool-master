@@ -52,6 +52,21 @@ export class PrismaGamePlayerStatRepository implements GamePlayerStatRepository 
     }));
   }
 
+  async findLatestFinalBoxScoreAt(seasonSlotIds: readonly string[]): Promise<Date | null> {
+    if (seasonSlotIds.length === 0) return null;
+    // The event slot's season-slot key leads on its Season, so the Seasons go in the filter too.
+    const slots = await this.prisma.sportLeagueSeasonCompetitionSlot.findMany({
+      where: { id: { in: [...seasonSlotIds] } },
+      select: { id: true, sportLeagueSeasonId: true },
+    });
+    if (slots.length === 0) return null;
+    const latest = await this.prisma.sportEventRoundMatchGame.aggregate({
+      where: { OR: slots.map((slot) => ({ eventSlot: { sportLeagueSeasonId: slot.sportLeagueSeasonId, sportLeagueSeasonCompetitionSlotId: slot.id } })) },
+      _max: { finalBoxScoreAt: true },
+    });
+    return latest._max.finalBoxScoreAt;
+  }
+
   async findFinalBoxScoreAwaitedGames(seasonSlotIds: readonly string[]): Promise<FinalBoxScoreAwaitedGame[]> {
     if (seasonSlotIds.length === 0) return [];
     const games = await this.prisma.sportEventRoundMatchGame.findMany({

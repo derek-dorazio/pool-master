@@ -67,6 +67,10 @@ class InMemoryStats implements GamePlayerStatRepository {
     throw new Error('The writer never asks which Games await a final box score');
   }
 
+  findLatestFinalBoxScoreAt(): Promise<never> {
+    throw new Error('The writer never asks when a final box score was scored');
+  }
+
   findLeagueParticipantIds(): Promise<Set<string>> {
     throw new Error('The test box score service checks the league, not the writer');
   }

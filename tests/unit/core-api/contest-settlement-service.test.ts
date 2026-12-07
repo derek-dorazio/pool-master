@@ -3,7 +3,7 @@
  * once its last covered slot is COMPLETED or CANCELLED, freezing its standings on its one entry
  * slot, ranking its totals and completing it. A cancelled slot counts for nothing (#743).
  */
-import type { FinalBoxScoreWait } from '../../../packages/core-api/src/modules/contests/final-box-score-wait';
+import type { FinalBoxScoreWait } from '../../../packages/core-api/src/modules/ingestion/stats/final-box-score-wait';
 import { NO_FINAL_BOX_SCORE_WAIT } from '../../support/final-box-score-wait';
 import { sportPlay } from '../../support/sport-play';
 import type {

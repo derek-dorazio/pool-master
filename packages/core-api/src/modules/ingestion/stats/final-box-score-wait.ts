@@ -1,8 +1,8 @@
 /**
- * A contest picking players settles only on final box scores (#2670): once its last covered slot
- * finishes, it waits until every final Game of its covered slots has had a box score read begun
- * after the Game was final, written and scored (`SportEventRoundMatchGame.finalBoxScoreAt`). It
- * never settles on the stats the last in-play read caught.
+ * What waits on final box scores (#2670): a contest picking players settles only once every final
+ * Game of its covered slots has had a box score read begun after the Game was final, written and
+ * scored (`SportEventRoundMatchGame.finalBoxScoreAt`), never on the stats the last in-play read
+ * caught; and the player tier sets built from ratings as of a slot wait for that slot's (#2688).
  *
  * While it waits, each try asks for an immediate box score read of the events with Games still
  * waiting (`SYNC_EVENT_BOX_SCORES`, one held per event by its dedupe key), so the wait is
@@ -18,9 +18,9 @@
 
 import type { FinalBoxScoreAwaitedGame, GamePlayerStatRepository } from '@poolmaster/shared/db';
 import { ProviderSyncFindingKind, ProviderSyncFindingSeverity, type BackgroundJobRequest, type ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
-import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
-import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
-import { syncEventBoxScoresJob } from '../ingestion/stats/event-box-score-sync-job';
+import type { BackgroundJobQueue } from '../../background-jobs/background-job-queue';
+import type { ProviderSyncFindingService } from '../findings/provider-sync-finding-service';
+import { syncEventBoxScoresJob } from './event-box-score-sync-job';
 
 const MINUTE_MS = 60 * 1000;
 
@@ -52,7 +52,7 @@ export class FinalBoxScoreWait {
   constructor(private readonly deps: FinalBoxScoreWaitDeps) {}
 
   /**
-   * Whether a contest covering these Season slots still waits on a final box score: null when
+   * Whether work on these Season slots still waits on a final box score: null when
    * none of their final Games does (their findings of the kind resolve), else what it waits on,
    * having asked for the reads and told a root admin of the Games past their wait.
    */

@@ -29,7 +29,7 @@ import {
   isSlotStatusSettled,
   PLAYER_PICK_CONTEST_TYPES,
 } from '@poolmaster/shared/domain';
-import type { FinalBoxScoreWait } from './final-box-score-wait';
+import type { FinalBoxScoreWait } from '../ingestion/stats/final-box-score-wait';
 import { loadPickEmScoring, loadPickEmWeekStandings, PickEmRulesMissingError } from './pick-em-standings';
 import type { PickEmScoring } from './pick-em-standings';
 import { loadSurvivorSeason, type SurvivorStandingsReadDeps } from './survivor-standings';

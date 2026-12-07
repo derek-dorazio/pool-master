@@ -102,5 +102,7 @@ export interface GamePlayerStatRepository {
    * One read, however many.
    */
   findFinalBoxScoreAwaitedGames(seasonSlotIds: readonly string[]): Promise<FinalBoxScoreAwaitedGame[]>;
+  /** The latest `finalBoxScoreAt` of these Season slots' Games (#2688); null when none has one. One read. */
+  findLatestFinalBoxScoreAt(seasonSlotIds: readonly string[]): Promise<Date | null>;
     replaceGameStats(input: { sportLeagueId: string; sportEventRoundMatchGameIds: readonly string[]; rows: readonly GamePlayerStatRow[]; jobs: readonly BackgroundJobRequest[] }): Promise<void>;
 }
