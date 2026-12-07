@@ -18,6 +18,7 @@ import {
 import { DAY, get, okBody, seedLeagueWithTeams } from '../list-route-seeds';
 import { expectFixedQueries } from '../query-scaling';
 import { anySeason } from '../../support/contest-rows';
+import { PrismaLeagueSetupGuideRepository } from '../../../packages/core-api/src/adapters/prisma-league-setup-guide-repository';
 
 // No mocks.
 
@@ -106,5 +107,13 @@ describe('League setup guide routes (#2705)', () => {
       rowsShown: (response) => okBody(response, LeagueSetupGuideResponseSchema).guide.steps.length,
       statements: 3,
     });
+  });
+});
+
+describe('PrismaLeagueSetupGuideRepository (#2705)', () => {
+  it('answers no facts for a league id that has no league row, so the service can refuse it as not found', async () => {
+    const repository = new PrismaLeagueSetupGuideRepository(getPrisma());
+
+    await expect(repository.readFacts(randomUUID())).resolves.toBeNull();
   });
 });
