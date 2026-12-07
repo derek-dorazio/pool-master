@@ -139,6 +139,8 @@ export function CreateContestPage() {
       QueryKeys.contests.detail(savedContestId),
       QueryKeys.managedContests.all,
       QueryKeys.plans.sportLeaguesUsedAll(league?.id),
+      // Start asks the league's offerings whether it already has the contest (#2693).
+      QueryKeys.contestOfferings.all,
     ],
     onError: (error) => {
       const payload = { action: 'contest.create.failed', data: { leagueCode, sportEventId }, err: error };

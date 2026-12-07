@@ -157,4 +157,21 @@ describe('contest management handlers', () => {
     expect(listOfferings).toHaveBeenCalledWith({ sportLeagueId: 'golf' });
     expect(reply.body).toEqual({ offerings: [{ templateId: 't1', seasonSlotIds: ['slot-1'], teams: [], startsAt: '2027-04-08T12:00:00.000Z', endsAt: null }], events });
   });
+
+  it('answers with only the league\'s contest already on a template\'s offering on a slot, and null when there is none', async () => {
+    const offeringAtSlot = jest.fn((..._args: unknown[]) => Promise.resolve({
+      offering: { templateId: 't1', seasonSlotIds: ['slot-1'], teams: [], startsAt: new Date('2027-02-07T23:30:00.000Z'), endsAt: null },
+      existingContestId: 'c1',
+    }));
+    const handlers = createContestManagementHandlers({ offeringAtSlot } as unknown as ContestManagementService);
+
+    const reply = await callHandler(handlers.getOfferingAtSlot, stubRequest({ params: { id: 'league-1' }, query: { templateId: 't1', seasonSlotId: 'slot-1' } }));
+
+    expect(offeringAtSlot).toHaveBeenCalledWith({ leagueId: 'league-1', templateId: 't1', seasonSlotId: 'slot-1' });
+    expect(reply.body).toEqual({ existingContestId: 'c1' });
+
+    offeringAtSlot.mockResolvedValueOnce({ offering: null, existingContestId: null } as never);
+    const none = await callHandler(handlers.getOfferingAtSlot, stubRequest({ params: { id: 'league-1' }, query: { templateId: 't1', seasonSlotId: 'slot-9' } }));
+    expect(none.body).toEqual({ existingContestId: null });
+  });
 });

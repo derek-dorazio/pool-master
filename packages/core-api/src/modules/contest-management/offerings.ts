@@ -201,6 +201,18 @@ export function offeringsOf(
     .map(({ offering }) => offering);
 }
 
+/**
+ * A template's offering on one Season slot (#2693), as an event page's offer names it: the one
+ * starting there, else the one covering it (ALL_LISTED makes one per event, from its first slot
+ * not finished). Null when the template has none on the slot now.
+ */
+export function offeringAtSlot(offerings: readonly ContestOffering[], templateId: string, seasonSlotId: string): ContestOffering | null {
+  const templates = offerings.filter((offering) => offering.templateId === templateId);
+  return templates.find((offering) => offering.startingSlotId === seasonSlotId)
+    ?? templates.find((offering) => offering.seasonSlotIds.includes(seasonSlotId))
+    ?? null;
+}
+
 /** The teams of the slots, each once, in the slots' order. */
 function teamsOf(seasonSlotIds: readonly string[], teamsBySlot: ReadonlyMap<string, readonly SeasonSlotTeam[]>): SeasonSlotTeam[] {
   const teams = new Map<string, SeasonSlotTeam>();
