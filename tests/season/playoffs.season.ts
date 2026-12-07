@@ -86,7 +86,12 @@ test('a synced postseason\'s bracket, playoff survivor and team rosters are set 
   const survivorEntries = new Map<Member, string>();
   for (const [member] of leans) survivorEntries.set(member, await enter(member, survivor.id));
   const pickSurvivorRound = async (index: number) => {
-    for (const [member, lean] of leans) await pickBySeed(member, survivor.id, survivorEntries.get(member) ?? '', survivorSlots[index].contestSeasonSlotId, lean);
+    for (const [member, lean] of leans) {
+      const picking = pickBySeed(member, survivor.id, survivorEntries.get(member) ?? '', survivorSlots[index].contestSeasonSlotId, lean);
+      // blake picks the worse seed, who loses, so blake goes out in the first round and picks no later one.
+      if (index > 0 && member === blake) await expect(picking).rejects.toThrow('PREDICTION_ENTRY_ELIMINATED');
+      else await picking;
+    }
   };
   await pickSurvivorRound(0);
 

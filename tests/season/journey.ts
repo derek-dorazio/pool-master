@@ -257,6 +257,9 @@ export async function pickSlot(member: Member, contestId: string, entryId: strin
   return state;
 }
 
+/** The refusals that mean "not this game" to `pickBySeed`: a survivor's second pick in a round, and a team used in another round. */
+const PICK_REFUSALS_TO_SKIP: ReadonlySet<string> = new Set(['PREDICTION_ONE_PICK_REQUIRED', 'PREDICTION_TEAM_ALREADY_USED']);
+
 /** Which end of the seeds a member picks: the better seed of every game, or the worse. */
 export type SeedLean = 'BEST' | 'WORST';
 
@@ -281,7 +284,7 @@ export async function pickBySeed(member: Member, contestId: string, entryId: str
     const next = [...picks, { sportEventRoundMatchId: game.sportEventRoundMatchId, sportEventParticipantId: choice.sportEventParticipantId }];
     const saved = await saveGamePicks({ client: member.client, path, body: { picks: next, ...(state.tiebreaker ? { tiebreakerValue: state.tiebreaker.min } : {}) } });
     if (saved.data === undefined) {
-      if (saved.response?.status === 409 || saved.response?.status === 400) continue;
+      if (PICK_REFUSALS_TO_SKIP.has((saved.error as { error?: { code?: string } } | undefined)?.error?.code ?? '')) continue;
       throw new Error(`${member.key}'s pick was refused (${String(saved.response?.status)}): ${JSON.stringify(saved.error)}`);
     }
     picks.push(next[next.length - 1]);
