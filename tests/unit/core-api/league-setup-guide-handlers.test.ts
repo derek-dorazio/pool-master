@@ -20,7 +20,8 @@ const GUIDE: LeagueSetupGuide = {
 };
 
 function handlersOver(answer: () => Promise<LeagueSetupGuide>) {
-  const fake = { read: jest.fn(answer), confirmSettings: jest.fn(answer), dismiss: jest.fn(answer) };
+  const work = () => jest.fn((_leagueId: string) => answer());
+  const fake = { read: work(), confirmSettings: work(), dismiss: work() };
   return { fake, handlers: createLeagueSetupGuideHandlers(fake as unknown as LeagueSetupGuideService) };
 }
 
