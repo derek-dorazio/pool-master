@@ -28,6 +28,7 @@ export interface GameBoxScoreSyncOptions {
   stats: GamePlayerStatRepository;
   findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseOfSource' | 'raiseUnmappedParticipants' | 'resolveOfSource' | 'resolveMovedSubjectsOfSource' | 'resolveOfEventValuesOfSource'>;
   domainEvents: GamePlayerStatWriterOptions['domainEvents'];
+  now?: () => Date;
 }
 
 /** What a box score read did: nothing, for a plan without stats, or the writer's counts. */
@@ -66,6 +67,8 @@ export class GameBoxScoreSync {
       return { planHasStats: false };
     }
 
+    // A Game final before the read began is read after its final (#2670).
+    const readStartedAt = this.options.now?.() ?? new Date();
     const games = await this.options.stats.findStatGames({ sportLeagueId, providerCode: mapping.providerCode, sportEventRoundMatchGameIds });
     const providerGameIds = games.flatMap((game) => (game.providerGameId === null ? [] : [game.providerGameId]));
     let lines: ProviderPlayerGameStats[];
@@ -79,7 +82,7 @@ export class GameBoxScoreSync {
       throw error;
     }
     await this.options.findings.resolveOfSource(mapping.providerId, { kind: ProviderSyncFindingKind.PROVIDER_PLAN_HAS_NO_STATS, sportLeagueId });
-    const counts = await this.writer.write({ sportLeagueId, providerCode: mapping.providerCode, providerSourceId: mapping.providerId, games, lines });
+    const counts = await this.writer.write({ sportLeagueId, providerCode: mapping.providerCode, providerSourceId: mapping.providerId, games, lines, readStartedAt });
     return { planHasStats: true, ...counts };
   }
 

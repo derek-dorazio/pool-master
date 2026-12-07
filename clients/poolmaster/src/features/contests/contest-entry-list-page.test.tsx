@@ -219,6 +219,7 @@ function primeMocks(opts?: {
         status: contestStatus,
         contestFormat: opts?.contestType === 'PICK_EM' || opts?.contestType === 'BRACKET' || opts?.contestType === 'SURVIVOR' ? 'PREDICTION' : 'ROSTER',
         contestType: opts?.contestType ?? 'TIERED',
+        membersPick: opts?.contestType !== 'RANDOM_DRAW',
         leagueId: 'league-1',
         sport: 'GOLF',
         sportUrlSegment: 'golf',
@@ -627,18 +628,18 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
     expect(screen.getByTestId('contest-board-entry-status-entry-1')).toHaveTextContent(/^Submitted$/);
   });
 
-  it('names the team on the status line of the viewer\'s own survivor entry, by the week it is picked for, and another team\'s pick nowhere', async () => {
+  it('names the team on the status line of the viewer\'s own survivor entry, by the name of the week it is picked for (Week 5 in a contest from Week 5), and another team\'s pick nowhere', async () => {
     primeMocks({ contestType: 'SURVIVOR', entries: [MINE, THEIRS] });
     listEventParticipantsMock.mockResolvedValue({ data: { participants: pickEmEventFieldFixture('event-1') } });
     getGamePicksMock.mockResolvedValue({ data: survivorWeekFixture({
       status: 'SUBMITTED',
-      survivor: { eliminatedInWeek: null, usedTeams: [], slotWeeks: [{ contestSeasonSlotId: 'contest-slot-week-1', weekNumber: 1, name: 'Week 1', roundOfEvent: false }] },
+      survivor: { eliminatedInSlotId: null, usedTeams: [], slotWeeks: [{ contestSeasonSlotId: 'contest-slot-week-1', weekNumber: 1, name: 'Week 5', roundOfEvent: false }] },
       games: week1Games({ 3: { pick: weekPick(NFL_TEAMS.eagles) } }),
     }) });
 
     renderContestBoard();
 
-    await waitFor(() => expect(screen.getByTestId('contest-board-entry-status-entry-1')).toHaveTextContent(/^Submitted · Week 1: PHI$/));
+    await waitFor(() => expect(screen.getByTestId('contest-board-entry-status-entry-1')).toHaveTextContent(/^Submitted · Week 5: PHI$/));
     expect(screen.getByTestId('contest-board-edit-entry-entry-1')).toBeInTheDocument();
     expect(screen.queryByTestId('contest-board-entry-status-entry-3')).not.toBeInTheDocument();
     expect(getGamePicksMock).toHaveBeenCalledTimes(1);
@@ -722,6 +723,17 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
     expect(empty.getByTestId('contest-board-countdown')).toHaveAccessibleName(/^Entries close in \d+ days/);
     expect(empty.getByText('until entries close')).toBeInTheDocument();
     expect(await empty.findByRole('button', { name: 'Make your picks' })).toBeInTheDocument();
+  });
+
+  it('asks the viewer to join the draw, not make picks, on an open sweepstakes, on its empty board and at its head', async () => {
+    primeMocks({ entries: [], contestType: 'RANDOM_DRAW' });
+
+    renderContestBoard();
+
+    const empty = within(await screen.findByTestId('contest-board-no-entries'));
+    expect(await empty.findByRole('button', { name: 'Join the draw' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Make your picks' })).not.toBeInTheDocument();
+    expect(await screen.findByTestId('contest-board-create-entry')).toHaveTextContent('Join the draw');
   });
 
   it('says only No entries yet, with no countdown or button, once entries have closed', async () => {
@@ -877,7 +889,7 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
 
   it('shows the load error when the contest cannot be read, and logs it', async () => {
     primeMocks();
-    getContestMock.mockResolvedValue({ error: { error: { code: 'CONTEST_NOT_FOUND', message: 'No contest' } }, status: 404 });
+    getContestMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Boom' } }, status: 500 });
 
     renderContestBoard();
 

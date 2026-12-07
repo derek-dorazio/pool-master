@@ -12,7 +12,6 @@ import {
   CupName,
   CupStatus,
   squadContestFinishes,
-  type BackgroundJobRequest,
   type ChampionshipProfile,
   type Cup,
   type CupDefinition,
@@ -53,7 +52,6 @@ export class InMemoryCups implements CupRepository {
   readonly cups: Cup[] = [];
   readonly contests: InMemoryCupContest[] = [];
   /** The follow-up jobs each crowning wrote with it, by cup. */
-  readonly crowningJobs = new Map<string, readonly BackgroundJobRequest[]>();
   /** Entries with a frozen place, which `settle` writes finishes from. */
   readonly rankedEntries: Array<RankedContestEntry & { contestId: string }> = [];
   readonly finishes: CupContestFinish[] = [];
@@ -179,7 +177,6 @@ export class InMemoryCups implements CupRepository {
   async crown(
     cupId: string,
     crowning: { crownedAt: Date; pointsProfileId: string; standings: readonly CupStanding[] },
-    jobs: readonly BackgroundJobRequest[],
   ): Promise<Cup | null> {
     const index = this.cups.findIndex((cup) => cup.id === cupId && cup.status === CupStatus.OPEN);
     if (index < 0) {
@@ -190,7 +187,6 @@ export class InMemoryCups implements CupRepository {
     this.pointsProfiles.frozenIds.add(crowning.pointsProfileId);
     this.cups[index] = crowned;
     this.standings.push(...crowning.standings);
-    this.crowningJobs.set(cupId, jobs);
     return crowned;
   }
 }

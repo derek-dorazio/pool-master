@@ -7,6 +7,7 @@
  * One game, the Chiefs at home to the Eagles. Alice and Bob each have an entry, and Carol is the
  * commissioner, with no entry of her own.
  */
+import { NO_FINAL_BOX_SCORE_WAIT } from '../../support/final-box-score-wait';
 import { expect, jest } from '@jest/globals';
 import {
   BackgroundJobStatus,
@@ -122,7 +123,7 @@ function setup(options: { status?: ContestStatus; maxSquaresPerEntry?: number } 
   };
   const service = new SquaresService(serviceDeps);
   const deps = world.contestServiceDeps({ matches: games.matchRepo(), participants: games.participantRepo(), eventParticipants: games.fieldService() });
-  const settlement = new ContestSettlementService({ domainEvents: testDomainEvents(), ...deps, matches: games.matchRepo(), contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: squares.repo(), championship: { recordContestFinishes: async () => 0 } });
+  const settlement = new ContestSettlementService({ finalBoxScores: NO_FINAL_BOX_SCORE_WAIT, domainEvents: testDomainEvents(), ...deps, matches: games.matchRepo(), contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: squares.repo(), championship: { recordContestFinishes: async () => 0 } });
 
   const actor = (name: string, isRootAdmin = false): SquaresActor => ({ userId: expectDefined(users.get(name)), isRootAdmin });
   /** Changes the match and its Game 1, the Game the contest is played on: a kickoff moved moves the Game's too. */
@@ -639,6 +640,36 @@ describe('SquaresService drawing the numbers automatically', () => {
     await expect(context.service.drawWhenDue(context.contest.id)).resolves.toBe('drawn');
   });
 
+  it('holds claims open and draws nothing on a game postponed past its kickoff with no new date, then draws five minutes before the new kickoff once one is sent', async () => {
+    const context = setup();
+    context.updateGame({ status: MatchStatus.POSTPONED });
+    context.setNow(later(KICKOFF, 2));
+
+    await expect(context.service.drawWhenDue(context.contest.id)).resolves.toBe('notDue');
+    await expect(context.repos.squares.findDueForAutoDraw(later(KICKOFF, 2), new Date(later(KICKOFF, 2).getTime() + 5 * 60 * 1000))).resolves.toEqual([]);
+    await context.service.claim(context.contest.id, 0, 0, context.alice.id, context.actor('Alice'));
+    expect((await context.service.getBoard(context.contest.id, context.actor('Alice'))).claimsOpen).toBe(true);
+    expect(context.squares.draws.has(context.contest.id)).toBe(false);
+
+    const newKickoff = later(KICKOFF, 48);
+    context.updateGame({ scheduledDate: newKickoff });
+    await expect(context.service.drawWhenDue(context.contest.id)).resolves.toBe('notDue');
+    const fiveBefore = new Date(newKickoff.getTime() - 5 * 60 * 1000);
+    context.setNow(fiveBefore);
+    await expect(context.repos.squares.findDueForAutoDraw(fiveBefore, newKickoff)).resolves.toEqual([context.contest.id]);
+    await expect(context.service.drawWhenDue(context.contest.id)).resolves.toBe('drawn');
+  });
+
+  it('draws a postponed game five minutes before its kickoff while that kickoff is still ahead, as a scheduled one', async () => {
+    const context = setup();
+    context.updateGame({ status: MatchStatus.POSTPONED });
+    const fiveBefore = new Date(KICKOFF.getTime() - 5 * 60 * 1000);
+    context.setNow(fiveBefore);
+
+    await expect(context.repos.squares.findDueForAutoDraw(fiveBefore, KICKOFF)).resolves.toEqual([context.contest.id]);
+    await expect(context.service.drawWhenDue(context.contest.id)).resolves.toBe('drawn');
+  });
+
   it('does nothing after the commissioner drew early, keeping their digits and sending no second receipt', async () => {
     const context = setup();
     const manual = await context.service.draw(context.contest.id, context.actor('Carol'));
@@ -807,7 +838,8 @@ describe('SquaresAutoDrawScheduler', () => {
 
       scheduler.start();
       await jest.advanceTimersByTimeAsync(60 * 1000);
-      expect(reads).toHaveBeenCalledWith(new Date(KICKOFF.getTime() + 5 * 60 * 1000 + 37 * 1000));
+      const swept = new Date(KICKOFF.getTime() + 37 * 1000);
+      expect(reads).toHaveBeenCalledWith(swept, new Date(swept.getTime() + 5 * 60 * 1000));
       expect(jobRows.rows.map((row) => row.payload)).toEqual([{ contestId: context.contest.id }]);
 
       scheduler.stop();
@@ -845,12 +877,12 @@ describe('SquaresAutoDrawScheduler', () => {
     const underWayGame = expectDefined([...context.games.matches.values()].find((game) => game.matchNumber === 4));
     context.games.putMatches([withHomeAway(underWayGame, { status: MatchStatus.IN_PROGRESS })]);
 
-    await expect(context.repos.squares.findDueForAutoDraw(new Date(KICKOFF.getTime() - 1))).resolves.toEqual([underWay.id]);
+    await expect(context.repos.squares.findDueForAutoDraw(T0, new Date(KICKOFF.getTime() - 1))).resolves.toEqual([underWay.id]);
     const full = addSquaresContest(context, later(KICKOFF, 24), 5);
     for (let cell = 0; cell < 100; cell += 1) context.squares.addBox(full.id, context.alice.id, Math.floor(cell / 10), cell % 10);
-    await expect(context.repos.squares.findDueForAutoDraw(new Date(KICKOFF.getTime() - 1))).resolves.toEqual([underWay.id, full.id]);
+    await expect(context.repos.squares.findDueForAutoDraw(T0, new Date(KICKOFF.getTime() - 1))).resolves.toEqual([underWay.id, full.id]);
     for (let cell = 0; cell < 100; cell += 1) context.squares.boxes.delete(`${full.id}:${Math.floor(cell / 10)}:${cell % 10}`);
-    await expect(context.repos.squares.findDueForAutoDraw(KICKOFF)).resolves.toEqual([context.contest.id, underWay.id]);
+    await expect(context.repos.squares.findDueForAutoDraw(T0, KICKOFF)).resolves.toEqual([context.contest.id, underWay.id]);
   });
 });
 
@@ -960,7 +992,7 @@ describe('ContestSettlementService settling a squares contest with its game', ()
     expect(context.contestStatus()).toBe(ContestStatus.ACTIVE);
   });
 
-  it('reads the event\'s games once, hands the championship finish writer the final places read once, and writes the results email, board rebuild and championship year close jobs with the move (#1355, #1387, #1973, #2021)', async () => {
+  it('reads the event\'s games once, hands the championship finish writer the final places read once, and writes the results email, board rebuild and cup crowning jobs with the move (#1355, #1387, #1973, #2036; the year closes after its settle date, #2666)', async () => {
     const context = setup({ status: ContestStatus.ACTIVE });
     context.squares.addBox(context.contest.id, context.alice.id, 0, 7);
     context.squares.addBox(context.contest.id, context.bob.id, 3, 4);
@@ -976,7 +1008,7 @@ describe('ContestSettlementService settling a squares contest with its game', ()
     const recordContestFinishes = jest.fn<ChampionshipService['recordContestFinishes']>(async () => 0);
     const jobs = new BackgroundJobQueue({ jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
     const queued = jest.spyOn(jobs, 'queued');
-    const settlement = new ContestSettlementService({
+    const settlement = new ContestSettlementService({ finalBoxScores: NO_FINAL_BOX_SCORE_WAIT,
       ...context.deps,
       matches,
       standings,
@@ -1015,12 +1047,6 @@ describe('ContestSettlementService settling a squares contest with its game', ()
       runAt: undefined,
       start: TEST_JOB_START,
       dedupeKey: `CROWN_DUE_CUPS:CONTEST:${context.contest.id}`,
-    }, {
-      type: BackgroundJobType.CLOSE_LEAGUE_CHAMPIONSHIP_YEAR,
-      payload: { contestId: context.contest.id },
-      runAt: undefined,
-      start: TEST_JOB_START,
-      dedupeKey: `CLOSE_LEAGUE_CHAMPIONSHIP_YEAR:${context.contest.id}`,
     }]);
     expect(queued).toHaveBeenCalledTimes(1);
   });
@@ -1033,7 +1059,7 @@ describe('ContestSettlementService settling a squares contest with its game', ()
     const quarters = [period(1, 7, 0), period(2, 14, 3), period(3, 21, 13)];
     context.updateGame({ status: MatchStatus.COMPLETED, homeScore: 27, awayScore: 20, periodScores: [...quarters, period(4, 24, 20)] });
     const recordContestFinishes = jest.fn<ChampionshipService['recordContestFinishes']>(async () => 0);
-    const settlement = new ContestSettlementService({
+    const settlement = new ContestSettlementService({ finalBoxScores: NO_FINAL_BOX_SCORE_WAIT,
       ...context.deps,
       matches: context.games.matchRepo(),
       standings: context.world.standingRepo(),
@@ -1080,7 +1106,7 @@ describe('ContestSettlementService settling a squares contest with its game', ()
     context.updateGame({ status: MatchStatus.COMPLETED, homeScore: 27, awayScore: 20, periodScores: [period(1, 7, 0), period(2, 14, 3), period(3, 21, 13), period(4, 27, 20)] });
     const sportEvents = context.world.sportEventRepo();
     jest.spyOn(sportEvents, 'findById').mockResolvedValue(null);
-    const settlement = new ContestSettlementService({ domainEvents: testDomainEvents(), ...context.deps, matches: context.games.matchRepo(), contests: context.world.contestRepo(), sportEvents, squares: context.squares.repo(), championship: { recordContestFinishes: async () => 0 } });
+    const settlement = new ContestSettlementService({ finalBoxScores: NO_FINAL_BOX_SCORE_WAIT, domainEvents: testDomainEvents(), ...context.deps, matches: context.games.matchRepo(), contests: context.world.contestRepo(), sportEvents, squares: context.squares.repo(), championship: { recordContestFinishes: async () => 0 } });
 
     await expect(settlement.resettleContest(context.contest.id, { seasonSlotId: 'any-slot', settleAt: later(KICKOFF, 30) })).resolves.toMatchObject({ slotsSettled: 0, standingsUpserted: 0 });
     expect(context.squares.winners.has(context.contest.id)).toBe(false);
@@ -1143,7 +1169,7 @@ describe('ContestSettlementService settling a squares contest with its game', ()
     });
     const reads: string[] = [];
     const matches = context.games.matchRepo();
-    const settlement = new ContestSettlementService({
+    const settlement = new ContestSettlementService({ finalBoxScores: NO_FINAL_BOX_SCORE_WAIT,
       domainEvents: testDomainEvents(),
       ...context.deps,
       matches: {

@@ -179,6 +179,7 @@ export function buildContestSportEvent(
 export function buildContest(overrides: Partial<ContestDto> = {}): ContestDto {
   const sportEvents = overrides.sportEvents ?? [buildContestSportEvent()];
   return withCoverage({
+    membersPick: true,
     startsAt: 'startsAt' in overrides ? overrides.startsAt : sportEvents.at(0)?.startDate ?? null,
     id: 'contest-1',
     name: 'Masters One-and-Done',
@@ -238,10 +239,13 @@ export function buildManagedContest(
       countedScores: 4,
     },
     rulesLimits: RULES_LIMITS,
+    fixedEntryLimit: null,
     scoring: { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } },
     scoringBounds: SCORING_BOUNDS,
     salaryCap: null,
     openBlockedBy: null,
+    canChangeCoverage: true,
+    templateId: 'template-1',
     picksByTier: ([ContestType.TIERED, ContestType.CLUTCH_CARD] as ContestType[]).includes((overrides.configuration ?? { contestType: ContestType.TIERED }).contestType),
     ...overrides,
   };

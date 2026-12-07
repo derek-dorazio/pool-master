@@ -271,7 +271,7 @@ function OpenHero({
       actions={(
         <>
           {step.kind === 'start' ? (
-            <StartEntryButton contestId={contest.id} label={displayString('page.leagues.homeHeroesMakeYourPicks')} leagueCode={leagueCode} size="sm" testId={`${testId}-make-picks`} />
+            <StartEntryButton contestId={contest.id} label={contest.membersPick ? displayString('page.leagues.homeHeroesMakeYourPicks') : displayString('page.leagues.homeHeroesJoinTheDraw')} leagueCode={leagueCode} size="sm" testId={`${testId}-make-picks`} />
           ) : step.kind === 'entered' ? (
             <>
               <LinkButton data-testid={`${testId}-edit-picks`} size="sm" to={step.edit.to}>{step.edit.label}</LinkButton>

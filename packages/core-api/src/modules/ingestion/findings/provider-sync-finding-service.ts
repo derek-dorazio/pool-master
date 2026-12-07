@@ -31,7 +31,7 @@ import type { BackgroundJobQueue } from '../../background-jobs/background-job-qu
 import { rateLeaguePlayersRequest } from '../../player-ratings/rate-league-players-job';
 import type { ResolveMappedParticipantFindingsJobPayload } from './mapped-participant-findings-job';
 
-export class ProviderSyncFindingError extends Error {
+class ProviderSyncFindingError extends Error {
   constructor(message: string, readonly code: ApiErrorCode, readonly statusCode: number) {
     super(message);
     this.name = 'ProviderSyncFindingError';
@@ -382,6 +382,15 @@ export class ProviderSyncFindingService {
    */
   async resolveOfSeasonSlot(input: { kind: ProviderSyncFindingKind; seasonSlotId: string }): Promise<number> {
     return this.deps.repository.resolveOpen({ kind: input.kind, seasonSlotId: input.seasonSlotId }, this.now());
+  }
+
+  /**
+   * Checks on several Season slots no longer find what they raised (#2670): the slots' OPEN
+   * findings of the kind resolve, in one statement. Returns how many did.
+   */
+  async resolveOfSeasonSlots(input: { kind: ProviderSyncFindingKind; seasonSlotIds: readonly string[] }): Promise<number> {
+    if (input.seasonSlotIds.length === 0) return 0;
+    return this.deps.repository.resolveOpen({ kind: input.kind, seasonSlotIds: input.seasonSlotIds }, this.now());
   }
 
   /**

@@ -58,13 +58,19 @@ describe('survivorStatusLabel', () => {
     expect(survivorStatusLabel(entry({ livesLeft: 1, livesLost: 1 }), weeks, weekName)).toBe('In · 1 life left');
   });
 
-  it('names the week an entry went out in, by its name', () => {
-    expect(survivorStatusLabel(entry({ alive: false, eliminatedInWeek: 3, livesLeft: 0, livesLost: 1 }), weeks, weekName)).toBe('Out · Week 3');
-    expect(survivorStatusLabel(entry({ alive: false, eliminatedInWeek: 9, livesLeft: 0, livesLost: 1 }), weeks, weekName)).toBe('Out · Week 9');
+  it('names the week an entry went out in by that week\'s slot and name, never its place in the contest', () => {
+    // A contest from NFL Week 5: its first week is called Week 5.
+    const fromWeek5 = [week(1, { contestSeasonSlotId: 'slot-nfl-week-5', name: 'Week 5' }), week(2, { contestSeasonSlotId: 'slot-nfl-week-6', name: 'Week 6' })];
+    expect(survivorStatusLabel(entry({ alive: false, eliminatedInSlotId: 'slot-nfl-week-5', livesLeft: 0, livesLost: 1 }), fromWeek5, weekName)).toBe('Out · Week 5');
+    expect(survivorStatusLabel(entry({ alive: false, eliminatedInSlotId: 'slot-week-3', livesLeft: 0, livesLost: 1 }), weeks, weekName)).toBe('Out · Week 3');
+  });
+
+  it('reads plain "Out" for an entry out in a week the board does not list', () => {
+    expect(survivorStatusLabel(entry({ alive: false, eliminatedInSlotId: 'slot-week-9', livesLeft: 0, livesLost: 1 }), weeks, weekName)).toBe('Out');
   });
 
   it('reads plain "Out" for an entry that is out with no week named, never "In"', () => {
-    expect(survivorStatusLabel(entry({ alive: false, eliminatedInWeek: null, livesLeft: 0, livesLost: 1 }), weeks, weekName)).toBe('Out');
+    expect(survivorStatusLabel(entry({ alive: false, eliminatedInSlotId: null, livesLeft: 0, livesLost: 1 }), weeks, weekName)).toBe('Out');
   });
 });
 
@@ -154,9 +160,11 @@ describe('survivorDetailWeeks', () => {
 });
 
 describe('survivorEarlierLabel', () => {
-  it('names a run of earlier weeks by their numbers, and a playoff\'s earlier rounds as rounds', () => {
-    expect(survivorEarlierLabel([week(6), week(1)])).toBe('Weeks 1–6');
+  it('names a run of earlier weeks by their first and last weeks\' names, and a playoff\'s earlier rounds as rounds', () => {
+    expect(survivorEarlierLabel([week(6), week(1)])).toBe('Week 1 – Week 6');
     expect(survivorEarlierLabel([week(1)])).toBe('Week 1');
+    // A contest from NFL Week 5: its first three weeks are Weeks 5 to 7, not 1 to 3.
+    expect(survivorEarlierLabel([week(3, { name: 'Week 7' }), week(2, { name: 'Week 6' }), week(1, { name: 'Week 5' })])).toBe('Week 5 – Week 7');
     // A playoff's rounds are covered slots of one event, each a week the API flags a round.
     expect(survivorEarlierLabel([week(2, { roundOfEvent: true }), week(1, { roundOfEvent: true })])).toBe('Earlier rounds');
   });

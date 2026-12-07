@@ -963,6 +963,9 @@ export const FINISHED_SPORT_EVENT_STATUSES: readonly SportEventStatus[] = [
 export const NOT_OVER_SPORT_EVENT_STATUSES: readonly SportEventStatus[] = Object.values(SportEventStatus)
   .filter((status) => !FINISHED_SPORT_EVENT_STATUSES.includes(status));
 
+/** Statuses of a released event not yet finished: scheduled or under way. */
+export const SCHEDULED_OR_LIVE_SPORT_EVENT_STATUSES: readonly SportEventStatus[] = [SportEventStatus.SCHEDULED, SportEventStatus.IN_PROGRESS];
+
 /** Whether the status says the event has started: under way, finished or called off. */
 export function isSportEventStatusStarted(status: SportEventStatus): boolean {
   return STARTED_SPORT_EVENT_STATUSES.includes(status);
@@ -991,6 +994,7 @@ export function hasSportEventStarted(
 
 /** The Season slot statuses that say a game of the slot has started: in progress or complete, never cancelled. */
 export const STARTED_SEASON_SLOT_STATUSES: readonly SeasonSlotStatus[] = [SeasonSlotStatus.IN_PROGRESS, SeasonSlotStatus.COMPLETED];
+
 
 /** Whether a Season slot's status says a game of it has started. */
 export function isSeasonSlotStatusStarted(status: SeasonSlotStatus): boolean {
@@ -1563,6 +1567,15 @@ export const ProviderSyncFindingKind = {
    */
   STATS_CHANGED_AFTER_SETTLEMENT: 'STATS_CHANGED_AFTER_SETTLEMENT',
   /**
+   * A contest picking players waits to settle on a final Game whose box score has not been read
+   * since it went final (#2670), past its provider league's `finalBoxScoreWaitMinutes`. The
+   * contest keeps waiting, never settling on unseen stats; a league whose plan has no player stats
+   * also has PROVIDER_PLAN_HAS_NO_STATS open, which is the cause. ERROR. Raised by the contest's
+   * settlement, once per Game. Subject: league, event, the Game's Season slot, Provider and the
+   * provider's game id. It resolves once the slot's Games have their final box scores.
+   */
+  FINAL_BOX_SCORE_MISSING: 'FINAL_BOX_SCORE_MISSING',
+  /**
    * A draft postseason event's field is loaded while seats of its Season's bracket hold no team
    * (#2182): the feed sends no seed for them, so a root admin sets them from the published bracket
    * in the slot dialog. Seeds are never worked out. WARNING; the SEATS_FILLED ready check holds
@@ -1770,6 +1783,14 @@ export const ProviderSyncFindingKind = {
    * raised by the events sync, and resolved by a full run that does not raise it again.
    */
   EVENT_START_FLAPPING: 'EVENT_START_FLAPPING',
+  /**
+   * A championship year is past its settle date and a contest in this sport league that the year
+   * counts is still not final (#2666): the year cannot settle, nor any league's year end run, until
+   * it goes final. WARNING, one per sport league. Raised by the daily year check, which names the
+   * contests in its log; resolved by the check once the year settles. A root admin settles or
+   * cancels the contest.
+   */
+  CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST: 'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST',
 } as const;
 export type ProviderSyncFindingKind = (typeof ProviderSyncFindingKind)[keyof typeof ProviderSyncFindingKind];
 export const ProviderSyncFindingKindOrder = alphabeticalOrder('ProviderSyncFindingKind');
@@ -2066,13 +2087,17 @@ export const ContestStatusOrder = explicitOrder<ContestStatus>({
 });
 
 /**
- * Statuses that make a contest count as active for a league's `activeContestCount`. DRAFT is
- * not one (#117): a draft is the commissioner's private setup, not a contest the league has.
+ * The statuses of a contest the league has running: Open or Live. It counts for a league's
+ * `activeContestCount`, takes picks, is told of event changes and keeps its events synced. DRAFT
+ * is not one (#117): a draft is the commissioner's private setup, not a contest the league has.
  */
-export const ACTIVE_LEAGUE_CONTEST_STATUSES = [
+export const ACTIVE_LEAGUE_CONTEST_STATUSES: readonly ContestStatus[] = [
   ContestStatus.OPEN,
   ContestStatus.ACTIVE,
-] as const;
+];
+
+/** The statuses of a contest not yet final: Set up, Open or Live. */
+export const UNFINISHED_CONTEST_STATUSES: readonly ContestStatus[] = [ContestStatus.DRAFT, ...ACTIVE_LEAGUE_CONTEST_STATUSES];
 
 /**
  * A named priority order (#1841): how League Home lists a league's current contests. Open
@@ -2925,10 +2950,8 @@ export const BackgroundJobType = {
   REFRESH_SEASON_COMPETITION_STATUS: 'REFRESH_SEASON_COMPETITION_STATUS',
   /** Recomputes a Season phase's status from its competitions after one of them moved (#2158). */
   REFRESH_SEASON_PHASE_STATUS: 'REFRESH_SEASON_PHASE_STATUS',
-  /** Closes a contest's league championship year once nothing in it is unfinished, after the contest went final (#2021). */
+  /** The year end of one league's championship year (#2021, #2666): queued by the hourly year check once the year is past its settle date. */
   CLOSE_LEAGUE_CHAMPIONSHIP_YEAR: 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR',
-  /** Closes the championship year of each league with a contest in a Season, after one of its phases completed (#2021, #2158). */
-  CLOSE_SEASON_CHAMPIONSHIP_YEARS: 'CLOSE_SEASON_CHAMPIONSHIP_YEARS',
   /** Takes one event's live contests back to OPEN when their cutoff moved back past now: a slot or the event rescheduled later (#2015). */
   REOPEN_EVENT_CONTESTS: 'REOPEN_EVENT_CONTESTS',
   SCORE_GAME_PLAYERS: 'SCORE_GAME_PLAYERS',
@@ -3150,6 +3173,42 @@ export type EventEmailDelivery = (typeof EventEmailDelivery)[keyof typeof EventE
 export const EventEmailDeliveryOrder = alphabeticalOrder('EventEmailDelivery');
 
 /**
+ * A step of a new league's setup guide (#2705), shown to its commissioners on League Home until
+ * every step is done or a commissioner dismisses it. INVITE_MEMBERS: email invitations sent, a join
+ * link made, or a member joined. REVIEW_SETTINGS: a commissioner confirmed the league's settings.
+ * CREATE_CONTEST: any contest in the league, a Set up draft included.
+ */
+export const LeagueSetupStep = {
+  INVITE_MEMBERS: 'INVITE_MEMBERS',
+  REVIEW_SETTINGS: 'REVIEW_SETTINGS',
+  CREATE_CONTEST: 'CREATE_CONTEST',
+} as const;
+export type LeagueSetupStep = (typeof LeagueSetupStep)[keyof typeof LeagueSetupStep];
+/** The order the guide lists its steps in; any step may be done first. */
+export const LeagueSetupStepOrder = explicitOrder<LeagueSetupStep>({
+  INVITE_MEMBERS: 0,
+  REVIEW_SETTINGS: 1,
+  CREATE_CONTEST: 2,
+});
+
+/**
+ * Which fact made a setup guide step done (#2705), so the guide can say "3 joined" or "Join link
+ * ready". MEMBERS_JOINED: members beyond the league's first. EMAILS_INVITED: email invitations
+ * sent. JOIN_LINK_READY: a join link made, shared or not. SETTINGS_CONFIRMED: a commissioner
+ * confirmed the settings. CONTEST_SET_UP: a contest exists in the league.
+ */
+export const LeagueSetupStepDoneBy = {
+  MEMBERS_JOINED: 'MEMBERS_JOINED',
+  EMAILS_INVITED: 'EMAILS_INVITED',
+  JOIN_LINK_READY: 'JOIN_LINK_READY',
+  SETTINGS_CONFIRMED: 'SETTINGS_CONFIRMED',
+  CONTEST_SET_UP: 'CONTEST_SET_UP',
+} as const;
+export type LeagueSetupStepDoneBy = (typeof LeagueSetupStepDoneBy)[keyof typeof LeagueSetupStepDoneBy];
+/** No natural order: A to Z by its display strings. */
+export const LeagueSetupStepDoneByOrder = alphabeticalOrder('LeagueSetupStepDoneBy');
+
+/**
  * How a points profile scores a place (#2035). TABLE: each place's points from the profile's place
  * rows, then its `pointsAfterTable` for every place after them. FIELD_BEATEN: one point for every
  * ranked entry finished behind, plus one for finishing.
@@ -3217,6 +3276,21 @@ export const ContestResultCountOrder = explicitOrder<ContestResultCount>({
   [ContestResultCount.NOT_COUNTED]: 1,
   [ContestResultCount.NO_RESULT]: 2,
   [ContestResultCount.NOT_IN_CHAMPIONSHIP]: 3,
+});
+
+/**
+ * A championship year's state (#2666): OPEN while its contests and slots still play, or it waits
+ * out its settle date; SETTLED once the daily check has run every league's year end. Never reopened.
+ */
+export const ChampionshipYearStatus = {
+  OPEN: 'OPEN',
+  SETTLED: 'SETTLED',
+} as const;
+export type ChampionshipYearStatus = (typeof ChampionshipYearStatus)[keyof typeof ChampionshipYearStatus];
+/** The order the values are declared in. */
+export const ChampionshipYearStatusOrder = explicitOrder<ChampionshipYearStatus>({
+  [ChampionshipYearStatus.OPEN]: 0,
+  [ChampionshipYearStatus.SETTLED]: 1,
 });
 
 /**

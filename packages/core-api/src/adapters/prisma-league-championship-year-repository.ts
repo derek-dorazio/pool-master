@@ -9,13 +9,14 @@ import type {
   ClosedChampionshipYear,
   LeagueChampionshipYearKey,
   LeagueChampionshipYearRepository,
+  LeagueChampionshipYearStandingRow,
 } from '@poolmaster/shared/db';
-import { type ChampionshipCalendarInput, ContestStatus, CupStatus, SeasonCompetitionStatus, SeasonSlotStatus } from '@poolmaster/shared/domain';
+import { type ChampionshipCalendarInput, ContestStatus, CupStatus, NOT_OVER_SEASON_SLOT_STATUSES } from '@poolmaster/shared/domain';
 import { neverOpeningDraft } from './never-opening-draft';
 import { SLOT_PLACE_SELECT, slotPlaceOf } from './slot-place-select';
 
 /** A Season slot still to play: neither finished nor called off. */
-const UNFINISHED_SLOT_STATUSES = [SeasonSlotStatus.SCHEDULED, SeasonSlotStatus.IN_PROGRESS];
+const UNFINISHED_SLOT_STATUSES = NOT_OVER_SEASON_SLOT_STATUSES;
 
 /**
  * The Season slots the calendar names as holding a league's championship year open: still to play,
@@ -24,7 +25,7 @@ const UNFINISHED_SLOT_STATUSES = [SeasonSlotStatus.SCHEDULED, SeasonSlotStatus.I
  */
 function unfinishedYearSlotsWhere(counted: Prisma.ContestWhereInput, season: Prisma.SportLeagueSeasonWhereInput): Prisma.SportLeagueSeasonCompetitionSlotWhereInput {
   return {
-    status: { in: UNFINISHED_SLOT_STATUSES },
+    status: { in: [...UNFINISHED_SLOT_STATUSES] },
     season,
     OR: [{ isTestData: false }, { contestSlots: { some: { contest: counted } } }],
   };
@@ -70,7 +71,7 @@ export class PrismaLeagueChampionshipYearRepository implements LeagueChampionshi
     ]);
     const closedYears = closedRows.map((row) => row.championshipYear);
     const closed = new Set(closedYears);
-    // The same slots `readYearState` counts, for every open year's Seasons at once (none for no open year).
+    // The slots still to play in every open year's Seasons at once (none for no open year).
     const openSeasonIds = seasons.filter((row) => !closed.has(row.championshipYear)).map((row) => row.sportLeagueSeasonId);
     const slots = await this.prisma.sportLeagueSeasonCompetitionSlot.findMany({
       where: unfinishedYearSlotsWhere(counted, { id: { in: openSeasonIds } }),
@@ -113,56 +114,34 @@ export class PrismaLeagueChampionshipYearRepository implements LeagueChampionshi
     const counted = { leagueId, championshipYear, NOT: neverOpeningDraft(now, leagueId) };
     const contests = await this.prisma.contest.findMany({
       where: counted,
-      select: { status: true, sportLeagueSeason: { select: { sportLeagueId: true } } },
-    });
-    const sportLeagueIds = [...new Set(contests.map((contest) => contest.sportLeagueSeason.sportLeagueId))];
-    // Every phase of the year that has a real slot counts, its slots placed on an event or not: a
-    // round not yet drawn has no event, and a closed year never reopens, so a year must never close
-    // before its last phase. A slot that will never be played is cancelled (feed or root admin),
-    // which finishes it (#2158).
-    const unfinishedSeasonPhaseCount = sportLeagueIds.length === 0 ? 0 : await this.prisma.sportLeagueSeasonPhase.count({
-      where: {
-        status: { not: SeasonCompetitionStatus.COMPLETED },
-        season: { championshipYear, sportLeagueId: { in: sportLeagueIds } },
-        competitions: { some: { slots: { some: { isTestData: false } } } },
-      },
+      select: { status: true },
     });
     // The crowning job crowns each cup once its own slots and contests are finished (#2036).
     const uncrownedCupCount = await this.prisma.cup.count({ where: { leagueId, status: CupStatus.OPEN, sportLeagueSeason: { championshipYear } } });
     return {
       contestCount: contests.length,
       unfinishedContestCount: contests.filter((contest) => contest.status !== ContestStatus.COMPLETED).length,
-      unfinishedSeasonPhaseCount,
       uncrownedCupCount,
     };
   }
 
-  async close({ leagueId, championshipYear }: LeagueChampionshipYearKey, closedAt: Date): Promise<boolean> {
+  async close({ leagueId, championshipYear }: LeagueChampionshipYearKey, closedAt: Date, standings: readonly LeagueChampionshipYearStandingRow[]): Promise<boolean> {
     // The league's profiles as they stand are frozen with the close (#2035), read in the same
     // transaction so a settings save can't slip between the read and the write. The unique key
-    // lets one close through; a year closed already keeps its first close.
+    // lets one close through; a year closed already keeps its first close and its standings
+    // (#2666), which are written only with the close that made the row.
     return this.prisma.$transaction(async (tx) => {
       const league = await tx.league.findUniqueOrThrow({ where: { id: leagueId }, select: { platformPointsProfileId: true, platformChampionshipProfileId: true } });
       const { count } = await tx.leagueChampionshipYear.createMany({
         data: [{ leagueId, championshipYear, closedAt, ...league }],
         skipDuplicates: true,
       });
-      return count === 1;
+      if (count !== 1) return false;
+      if (standings.length > 0) {
+        const closed = await tx.leagueChampionshipYear.findUniqueOrThrow({ where: { leagueId_championshipYear: { leagueId, championshipYear } }, select: { id: true } });
+        await tx.leagueChampionshipYearStanding.createMany({ data: standings.map((row) => ({ leagueChampionshipYearId: closed.id, ...row })) });
+      }
+      return true;
     });
-  }
-
-  async findContestYear(contestId: string): Promise<LeagueChampionshipYearKey | null> {
-    return this.prisma.contest.findUnique({ where: { id: contestId }, select: { leagueId: true, championshipYear: true } });
-  }
-
-  async findLeagueYearsOfSeason(sportLeagueSeasonId: string): Promise<LeagueChampionshipYearKey[]> {
-    // One key per league: a Season has one championship year, so its contests all share it.
-    const rows = await this.prisma.contest.findMany({
-      where: { sportLeagueSeasonId },
-      select: { leagueId: true, championshipYear: true },
-      distinct: ['leagueId'],
-      orderBy: { leagueId: 'asc' },
-    });
-    return rows;
   }
 }

@@ -88,6 +88,8 @@ export const QueryKeys = {
   contestOfferings: {
     all: ['poolmaster', 'contest-offerings'] as const,
     byLeague: (leagueId: QueryKeyId) => ['poolmaster', 'contest-offerings', leagueId] as const,
+    /** A template's offering on one Season slot for a league, with the league's contest already on it (#2693). */
+    atSlot: (leagueId: QueryKeyId, templateId: QueryKeyId, seasonSlotId: QueryKeyId) => ['poolmaster', 'contest-offerings', leagueId, 'at-slot', templateId, seasonSlotId] as const,
   },
   contestEntries: {
     all: ['poolmaster', 'contest-entries'] as const,
@@ -157,6 +159,10 @@ export const QueryKeys = {
      */
     contextById: (leagueId: QueryKeyId) => ['poolmaster', 'league-by-id', leagueId] as const,
     members: (leagueId: QueryKeyId) => ['poolmaster', 'league-members', leagueId] as const,
+  },
+  /** A league's setup guide for its commissioners (#2705): League Home's card and League settings' step. */
+  leagueSetupGuide: {
+    byLeague: (leagueId: QueryKeyId) => ['poolmaster', 'league-setup-guide', leagueId] as const,
   },
   leagueTeams: {
     all: ['poolmaster', 'league-teams'] as const,

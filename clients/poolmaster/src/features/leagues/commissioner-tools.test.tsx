@@ -52,6 +52,8 @@ const listChampionshipProfilesMock = vi.fn();
 const updateLeagueDetailsMock = vi.fn();
 const updateLeagueEventEmailSettingsMock = vi.fn();
 const updateLeaguePlanMock = vi.fn();
+const getLeagueSetupGuideMock = vi.fn();
+const confirmLeagueSetupSettingsMock = vi.fn();
 
 bindApiMocks({
   activateLeague: activateLeagueMock,
@@ -73,6 +75,8 @@ bindApiMocks({
   updateLeagueDetails: updateLeagueDetailsMock,
   updateLeagueEventEmailSettings: updateLeagueEventEmailSettingsMock,
   updateLeaguePlan: updateLeaguePlanMock,
+  getLeagueSetupGuide: getLeagueSetupGuideMock,
+  confirmLeagueSetupSettings: confirmLeagueSetupSettingsMock,
 });
 
 /** The browser's Back button and address bar, which a MemoryRouter has none of. */
@@ -151,6 +155,7 @@ function primeMocks({
     { membership: buildLeagueMembership({ role: leagueRole }) },
   )));
   listSportLeaguesMock.mockResolvedValue(apiSuccess({ sportLeagues: SPORT_LEAGUES }));
+  getLeagueSetupGuideMock.mockResolvedValue(apiSuccess({ guide: { isShown: false, steps: [] } }));
   listLeaguePaymentsMock.mockResolvedValue(apiSuccess({ payments: [] }));
   listLeagueMembersMock.mockResolvedValue(apiSuccess({
     members: [
@@ -184,7 +189,7 @@ afterEach(() => {
     getLeaguePlanUsageMock, inactivateLeagueMock, listLeagueMembersMock, listLeaguePaymentsMock, listLeaguePlansMock,
     listLeagueSquadsMock, listSportLeaguesMock,
     refreshTokenMock, updateLeagueCupSettingsMock, getChampionshipCalendarMock, listChampionshipProfilesMock, updateLeagueDetailsMock, updateLeagueEventEmailSettingsMock,
-    updateLeaguePlanMock,
+    updateLeaguePlanMock, getLeagueSetupGuideMock, confirmLeagueSetupSettingsMock,
   ]) {
     mock.mockReset();
   }
@@ -439,6 +444,55 @@ describe('League settings', () => {
 
     expect(await dialog.findByText('Something went wrong. Please try again.')).toBeInTheDocument();
     expect(screen.getByTestId('league-settings-page')).toBeInTheDocument();
+  });
+});
+
+describe('League settings in the setup guide (issue 2705)', () => {
+  const guide = (settingsDone: boolean) => ({
+    isShown: true,
+    steps: [
+      { step: 'INVITE_MEMBERS' as const, isDone: false, doneBy: null, count: null },
+      settingsDone
+        ? { step: 'REVIEW_SETTINGS' as const, isDone: true, doneBy: 'SETTINGS_CONFIRMED' as const, count: null }
+        : { step: 'REVIEW_SETTINGS' as const, isDone: false, doneBy: null, count: null },
+      { step: 'CREATE_CONTEST' as const, isDone: false, doneBy: null, count: null },
+    ],
+  });
+
+  it('asks the commissioner to look the settings over while the guide\'s settings step is open, and Looks good marks it done through the API', async () => {
+    primeMocks();
+    getLeagueSetupGuideMock.mockResolvedValue(apiSuccess({ guide: guide(false) }));
+    confirmLeagueSetupSettingsMock.mockResolvedValue(apiSuccess({ guide: guide(true) }));
+
+    renderCommissionerTools();
+
+    expect(await screen.findByTestId('league-settings-setup-step')).toHaveTextContent('Setup guide: review your settings');
+    getLeagueSetupGuideMock.mockResolvedValue(apiSuccess({ guide: guide(true) }));
+    fireEvent.click(screen.getByTestId('league-settings-looks-good'));
+
+    await waitFor(() => expect(screen.queryByTestId('league-settings-setup-step')).not.toBeInTheDocument());
+    expect(confirmLeagueSetupSettingsMock).toHaveBeenCalledWith(expect.objectContaining({ path: { id: 'league-1' } }));
+  });
+
+  it('shows no settings step once it is done, or when the guide no longer shows', async () => {
+    primeMocks();
+    getLeagueSetupGuideMock.mockResolvedValue(apiSuccess({ guide: guide(true) }));
+    const { unmount } = renderCommissionerTools();
+    expect(await screen.findByTestId('league-settings-general')).toBeInTheDocument();
+    expect(screen.queryByTestId('league-settings-setup-step')).not.toBeInTheDocument();
+    unmount();
+
+    getLeagueSetupGuideMock.mockResolvedValue(apiSuccess({ guide: { ...guide(false), isShown: false } }));
+    renderCommissionerTools();
+    expect(await screen.findByTestId('league-settings-general')).toBeInTheDocument();
+    expect(screen.queryByTestId('league-settings-setup-step')).not.toBeInTheDocument();
+  });
+
+  it('never reads the guide for a root admin looking in, who is not one of the league\'s commissioners', async () => {
+    primeMocks({ isRootAdmin: true, leagueRole: 'MEMBER' });
+    renderCommissionerTools();
+    expect(await screen.findByTestId('league-settings-general')).toBeInTheDocument();
+    expect(getLeagueSetupGuideMock).not.toHaveBeenCalled();
   });
 });
 

@@ -57,6 +57,8 @@ export type {
   LeagueMembershipRepository,
   MembershipReadOptions,
   LeagueRepository,
+  LeagueSetupFacts,
+  LeagueSetupGuideRepository,
   LeagueSearchFilters,
   MembershipRepositories,
   MembershipTransaction,
@@ -248,7 +250,7 @@ export type {
   CupRepository,
   CupSeasonSlot,
 } from './cup-ports';
-export type { ChampionshipProfileRepository, ChampionshipRepository, ChampionshipYearState, ClosedChampionshipYear, FinalContest, FinalContestFilter, LeagueChampionshipYearKey, LeagueChampionshipYearRepository, LeagueCupSettingsRepositories, LeagueCupSettingsTransaction, LeagueYearReviewRepository, PointsProfileRepository, TrophyContest, TrophySlotDefinition } from './championship-ports';
+export type { ChampionshipProfileRepository, ChampionshipRepository, ChampionshipYearRepository, ChampionshipYearState, ChampionshipYearUnfinishedContest, ClosedChampionshipYear, FinalContest, FinalContestFilter, LeagueChampionshipYearKey, LeagueChampionshipYearRepository, LeagueChampionshipYearStandingRow, LeagueCupSettingsRepositories, LeagueCupSettingsTransaction, LeagueYearReviewRepository, PointsProfileRepository, TrophyContest, TrophySlotDefinition } from './championship-ports';
 export type { EventPageRepository } from './event-page-ports';
 export type {
   ContestExpansionRepository,
@@ -269,7 +271,7 @@ export type {
 } from './provider-sync-finding-ports';
 export type { BoxScoreGameView, BoxScoreLeagueRef, CoveredSlotWithoutGamesView, LiveEventView, OverdueGameView, SeasonSpanView, SyncDueWorkReader, SyncedLeagueRef } from './sync-due-work-ports';
 export type { RosterIds, RosterPositionCode, RosterRowWrite, RosterWrite, SportLeagueRosterRepository } from './roster-ports';
-export type { GamePlayerStatRepository, GamePlayerStatRow, StatGame, StatGameSide, StatPlayer } from './game-player-stat-ports';
+export type { FinalBoxScoreAwaitedGame, GamePlayerStatRepository, GamePlayerStatRow, StatGame, StatGameSide, StatPlayer } from './game-player-stat-ports';
 export type { CompositeStat, CompositeTotal, GamePlayerScoreRepository, GamePlayerScoreRow, PlatformScoringProfileRepository, PlatformScoringProfileSummary, ScoringGame, ScoringProfileWeight, SportLeagueScoringProfile } from './game-player-score-ports';
 export type {
   PlatformRatingProfileRepository,

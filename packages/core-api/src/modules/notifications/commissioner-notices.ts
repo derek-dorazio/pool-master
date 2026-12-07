@@ -26,7 +26,6 @@
  * send fails partway through a league's commissioners, the rest of that league is not told.
  */
 
-import { createHash } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
   ContestConfigurationRepository,
@@ -58,14 +57,15 @@ import {
   SportEventStatus,
   sportVocabulary,
   type User,
-  DEFAULT_DISPLAY_TIME_ZONE,
   EmailSubjectKind,
   emailDay,
   emailSlotSet,
   type EmailSlotSet,
 } from '@poolmaster/shared/domain';
 import type { EventPageService } from '../event-pages/service';
+import { easternDayOf } from './overnight-day';
 import type { ContestOffering } from '../contest-management/offerings';
+import { slotSetKey } from '../contest-management/slot-set';
 import type { ContestOfferingsRead, ContestOfferingsReader } from '../contest-management/offerings-reader';
 import {
   emailRecipientOf,
@@ -161,11 +161,6 @@ interface SlotSetAbout {
   sportLeagueName: string;
 }
 
-/** A slot set as a map key in memory: the same for any order of the same slots, never stored or parsed. */
-function slotSetKey(seasonSlotIds: readonly string[]): string {
-  return createHash('sha256').update([...seasonSlotIds].sort().join(',')).digest('hex');
-}
-
 /**
  * The slot sets the default setups' offerings cover, each once, in the offerings' order (soonest
  * first). A set with no dates yet is left out, and so is a set of week slots that does not hold
@@ -236,18 +231,9 @@ function isOpen({ offering }: SlotSetSetup): boolean {
  * The digest hour (EMAIL_CONFIG.weeklyDigestHour) is in that zone, so it follows daylight saving.
  */
 function digestMondayOf(now: Date, digestHour: number): string | null {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: DEFAULT_DISPLAY_TIME_ZONE,
-    weekday: 'short',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(now);
-  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((candidate) => candidate.type === type)?.value ?? '';
-  if (part('weekday') !== 'Mon' || Number(part('hour')) < digestHour) return null;
-  return `${part('year')}-${part('month')}-${part('day')}`;
+  const day = easternDayOf(now, digestHour);
+  // getUTCDay of the day's UTC midnight is its weekday: Monday is 1.
+  return day !== null && new Date(`${day}T00:00:00.000Z`).getUTCDay() === 1 ? day : null;
 }
 
 /** Each league's commissioners, read for many leagues at once and remembered for the run (#1255). */
@@ -605,7 +591,7 @@ export class CommissionerNotices implements DueNotifications {
       gamesByEvent.set(game.sportEventId, [...(gamesByEvent.get(game.sportEventId) ?? []), game]);
     }
     const closing = ruled.flatMap(({ contest, first, rules }) => {
-      const closesAt = contestClosesAtGiven(contest, rules, first, gamesByEvent.get(first.id) ?? []);
+      const closesAt = contestClosesAtGiven(contest, rules, first, gamesByEvent.get(first.id) ?? [], now);
       // A draft whose slot is not scheduled yet has no close to warn of.
       if (closesAt === null) return [];
       const closesIn = closesAt.getTime() - now.getTime();

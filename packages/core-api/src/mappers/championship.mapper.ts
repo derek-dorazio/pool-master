@@ -1,4 +1,5 @@
 import type { ChampionshipCalendarResponse, ChampionshipDto, ChampionshipProfilesResponse, PointsProfileDto, ChampionshipSquadDto, ChampionshipStandingRowDto, ChampionshipYearDto } from '@poolmaster/shared/dto';
+import { testSlotName } from '@poolmaster/shared/display-strings';
 import {
   CHAMPIONSHIP_MATRIX_PLACES,
   CUSTOM_POINTS_MAX,
@@ -71,8 +72,8 @@ export function toChampionshipCalendarResponse(calendar: ChampionshipCalendar): 
         sportLeagueId: slot.sportLeagueId,
         sportLeagueName: slot.sportLeagueName,
         key: slot.key,
-        // A test slot goes by its label, as every slot DTO names it.
-        name: slot.name ?? slot.label,
+        // A test slot adds its label to its name, as every slot DTO names it.
+        name: slot.label === null ? slot.name : testSlotName(slot),
         slotKind: slot.slotKind,
         weekNumber: slot.weekNumber,
         startsAt: slot.startsAt?.toISOString() ?? null,

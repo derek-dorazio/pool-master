@@ -91,7 +91,7 @@ export function CurrentContestList({
 function renderActions(step: ContestNextStep, contest: ContestDto, leagueCode: string, canExpand: boolean, testId: string) {
   switch (step.kind) {
     case 'start':
-      return <StartEntryButton contestId={contest.id} label={displayString('page.contests.currentMakePicks')} leagueCode={leagueCode} size="sm" testId={`${testId}-make-picks`} />;
+      return <StartEntryButton contestId={contest.id} label={contest.membersPick ? displayString('page.contests.currentMakePicks') : displayString('page.contests.currentJoinTheDraw')} leagueCode={leagueCode} size="sm" testId={`${testId}-make-picks`} />;
     case 'entered':
       return (
         <>

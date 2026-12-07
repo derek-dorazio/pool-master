@@ -8,10 +8,15 @@
  * built: nothing here builds a slot's set again.
  *
  * The BUILD_PLAYER_TIER_SETS job runs it for a sport league when one of its events is released and
- * when its players are rated again after a slot completes.
+ * when its players are rated again after a slot completes. A build from ratings as of a slot waits
+ * until every final Game of that slot has its final box score (#2688): ratings taken before then
+ * count a Game whose box score has not come as 0, and a set once built is kept. It builds only
+ * from a rating run after those box scores were scored; an earlier run's build leaves it to the
+ * rating their scoring set off.
  */
 import type { FastifyBaseLogger } from 'fastify';
 import type {
+  GamePlayerStatRepository,
   ParticipantRepository,
   PlatformTierProfileRepository,
   PlayerRatingRepository,
@@ -37,6 +42,7 @@ import {
   type SportEventTierSlot,
 } from '@poolmaster/shared/domain';
 import { SOURCE_BY_BASIS } from './sport-event-tier-service';
+import type { FinalBoxScoreWait } from '../ingestion/stats/final-box-score-wait';
 
 export interface PlayerTierSetServiceDeps {
   sportLeagues: Pick<SportLeagueRepository, 'findById'>;
@@ -50,15 +56,23 @@ export interface PlayerTierSetServiceDeps {
   participants: Pick<ParticipantRepository, 'findByIds'>;
   /** The players' stored ratings (#2028): the order. */
   ratings: Pick<PlayerRatingRepository, 'findFieldRatings'>;
+  /** What a build from ratings as of a slot waits on (#2688): the slot's Games' final box scores. */
+  finalBoxScores: Pick<FinalBoxScoreWait, 'waitingOn'>;
+  /** When the rated slot's last final box score was scored (#2688). */
+  stats: Pick<GamePlayerStatRepository, 'findLatestFinalBoxScoreAt'>;
   logger?: FastifyBaseLogger;
 }
 
 /** What one run built: each slot whose set it wrote. */
 export interface PlayerTierSetsBuilt {
   sportEventSlotIds: string[];
+  /** When to look again, while the rated slot's Games wait on their final box scores (#2688); null otherwise. */
+  recheckAt: Date | null;
+  /** Whether the ratings were taken before the rated slot's final box scores were scored, so a later rating run builds instead (#2688). */
+  ratedBeforeFinalBoxScores: boolean;
 }
 
-const NOTHING_BUILT: PlayerTierSetsBuilt = { sportEventSlotIds: [] };
+const NOTHING_BUILT: PlayerTierSetsBuilt = { sportEventSlotIds: [], recheckAt: null, ratedBeforeFinalBoxScores: false };
 
 export class PlayerTierSetService {
   constructor(private readonly deps: PlayerTierSetServiceDeps) {}
@@ -69,9 +83,21 @@ export class PlayerTierSetService {
    * slots hold a set are three reads however many events; each set built reads its event's
    * players, matches, ratings and names once, however many players.
    */
-  async buildDue(sportLeagueId: string, ratedAsOfSeasonSlotId: string | null): Promise<PlayerTierSetsBuilt> {
+  async buildDue(sportLeagueId: string, ratedAsOfSeasonSlotId: string | null, ratedAt: Date | null = null): Promise<PlayerTierSetsBuilt> {
     const league = await this.deps.sportLeagues.findById(sportLeagueId);
     if (league === null || league.playerPlatformTierProfileId === null) return NOTHING_BUILT;
+    if (ratedAsOfSeasonSlotId !== null) {
+      const waiting = await this.deps.finalBoxScores.waitingOn([ratedAsOfSeasonSlotId]);
+      if (waiting !== null) {
+        this.deps.logger?.info({ sportLeagueId, ratedAsOfSeasonSlotId, gamesWaiting: waiting.games, recheckAt: waiting.recheckAt }, 'A player tier set build waits on the rated slot\'s final box scores');
+        return { ...NOTHING_BUILT, recheckAt: waiting.recheckAt };
+      }
+      const lastFinal = await this.deps.stats.findLatestFinalBoxScoreAt([ratedAsOfSeasonSlotId]);
+      if (ratedAt !== null && lastFinal !== null && ratedAt < lastFinal) {
+        this.deps.logger?.info({ sportLeagueId, ratedAsOfSeasonSlotId, ratedAt, lastFinal }, 'Left a player tier set build to the rating run after the rated slot\'s final box scores');
+        return { ...NOTHING_BUILT, ratedBeforeFinalBoxScores: true };
+      }
+    }
     const [profile, events] = await Promise.all([
       this.deps.platformTierProfiles.findById(league.playerPlatformTierProfileId),
       this.deps.sportEvents.findAll({ sportLeagueId, statuses: PLAYER_SET_EVENT_STATUSES }),
@@ -89,7 +115,7 @@ export class PlayerTierSetService {
         if (await this.build(event, slots, slot, profile)) written.push(slot.id);
       }
     }
-    return { sportEventSlotIds: written };
+    return { ...NOTHING_BUILT, sportEventSlotIds: written };
   }
 
   /** Writes one slot's set; false when there is no one to place, no rating to order them by, or the set was written first elsewhere. */

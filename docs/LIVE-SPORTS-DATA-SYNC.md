@@ -645,6 +645,19 @@ league's box scores for the Games it is given, by each Game's provider id, and t
   Cup's goals, assists and shots on target. A stat sent as null has no row. PGA TOUR and Formula 1
   have none.
 
+- **Settling on final box scores** (#2670). A contest picking players (`PLAYER_PICK_CONTEST_TYPES`)
+  settles only once every final Game of its covered slots has had a box score read begun after
+  the Game was final, written and its players scored: the composite score writer stamps
+  `SportEventRoundMatchGame.finalBoxScoreAt` once, in the same write as the scores (the box score
+  writer names such a Game in `GAME_PLAYER_STATS_CHANGED` even when its rows did not change). Until
+  then `SETTLE_CONTEST` answers *run again later* (every 2 minutes, every 30 once overdue) and asks
+  for an immediate `SYNC_EVENT_BOX_SCORES` of each waiting event, so the wait is usually a minute
+  or two. Past the provider league's `finalBoxScoreWaitMinutes` (120, set by migration) after the
+  final, one `FINAL_BOX_SCORE_MISSING` ERROR per Game tells a root admin, and the contest keeps
+  waiting: it never settles on unseen stats. A league whose plan has no player stats has
+  `PROVIDER_PLAN_HAS_NO_STATS` open too, which is the cause. The findings resolve once the Games
+  are read. A test event's Games are not waited on: a root admin enters their box scores. A
+  Re-settle never waits. Contests of every other type settle as before.
 - **Correction after settlement.** A change to a Game a settled (`COMPLETED`) player-pick contest
   covers is still written, the feed being the truth, and raises one `STATS_CHANGED_AFTER_SETTLEMENT`
   WARNING per Game, under its provider id and naming the Game's Season slot, for a root admin to

@@ -52,6 +52,25 @@ export function contestManagementModule(
     handler: handlers.listOfferings,
   });
 
+  fastify.get('/offerings/at-slot', {
+    schema: {
+      tags: ['Contest Management'],
+      summary: 'Get the league\'s contest already on a template\'s offering on one Season slot',
+      description:
+        'The league\'s contest on the offering an event page\'s offer names (#2693): of the template\'s offering starting on the Season slot, else the one covering it, the league\'s current contest of its contest type covering exactly its slots (the rule the event-ready email skips a league by). A whole-playoff contest is not the Super Bowl\'s. Null when it has none, or the template has no offering on the slot now. Start shows View for that contest, else Set up. Commissioner only. Seven reads.',
+      operationId: 'getContestOfferingAtSlot',
+      querystring: schemaRef('GetContestOfferingAtSlotQuery'),
+      response: {
+        200: schemaRef('ContestOfferingAtSlotResponse'),
+        400: schemaRef('ErrorEnvelope'),
+        401: schemaRef('ErrorEnvelope'),
+        403: schemaRef('ErrorEnvelope'),
+      },
+    },
+    preHandler: requireCommissioner(membershipRepo),
+    handler: handlers.getOfferingAtSlot,
+  });
+
   fastify.get('/contests/:contestId', {
     schema: {
       tags: ['Contest Management'],

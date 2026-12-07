@@ -381,9 +381,9 @@ export const selectionErrors = {
     ),
 
   /** A survivor entry (#719) that is out plays no later week. */
-  entryEliminated: (entryId: string, weekNumber: number) =>
+  entryEliminated: (entryId: string, weekName: string) =>
     new SelectionError(
-      `Entry ${entryId} went out in week ${weekNumber}, so it picks no later week`,
+      `Entry ${entryId} went out in ${weekName}, so it picks no later week`,
       'PREDICTION_ENTRY_ELIMINATED',
       409,
     ),

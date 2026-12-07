@@ -25,6 +25,7 @@ import {
   PrismaUserRepository,
   PrismaLeagueCupSettingsTransaction,
   PrismaLeagueJoinTransaction,
+  PrismaLeagueSetupGuideRepository,
 } from '../../adapters';
 import { LeagueService } from './service';
 import { InvitationService } from './invitation-service';
@@ -42,6 +43,8 @@ import { createLeagueEventEmailSettingsHandler } from './event-email-settings-ha
 import { LeagueEventEmailSettingsService } from './event-email-settings-service';
 import { createInvitationHandlers } from './invitation-handler';
 import { createMemberHandlers } from './member-handler';
+import { createLeagueSetupGuideHandlers } from './setup-guide-handler';
+import { LeagueSetupGuideService } from './setup-guide-service';
 import { createBulkHandlers } from './bulk-handler';
 import { getAppPrisma } from '../../core/prisma-context';
 import { requireRootAdmin } from '../../core/root-admin-guard';
@@ -85,7 +88,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
     users: userRepo,
     contests: new PrismaContestRepository(prisma),
     memberJoined: opts.memberJoined,
-    prisma,
+    squadMemberships: squadMembershipRepo,
     logger: fastify.log,
     email,
     invitationEmails: new PrismaInvitationEmailTransaction(prisma),
@@ -113,6 +116,10 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
     logger: fastify.log,
   }), opts.planEntitlements, leagueService);
   const invitation = createInvitationHandlers(invitationService, userRepo);
+  const setupGuide = createLeagueSetupGuideHandlers(new LeagueSetupGuideService({
+    guides: new PrismaLeagueSetupGuideRepository(prisma),
+    logger: fastify.log,
+  }));
   const member = createMemberHandlers(memberService, memberDirectoryService, userRepo);
   const bulk = createBulkHandlers(bulkService);
 
@@ -304,6 +311,64 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
     },
     preHandler: requireCommissioner(membershipRepo),
     handler: updateLeagueEventEmailSettings,
+  });
+
+  // --- Setup guide (#2705) ---
+
+  fastify.get('/:id/setup-guide', {
+    schema: {
+      tags: ['Leagues'],
+      summary: 'Read a league\'s setup guide',
+      description:
+        'The steps a commissioner takes after creating a league (#2705), each worked out from the league\'s rows: INVITE_MEMBERS (a member beyond the first joined, an email invitation sent, or a join link made), REVIEW_SETTINGS (a commissioner confirmed the settings) and CREATE_CONTEST (any contest, a Set up draft included). `isShown` says whether League Home shows it: false once every step is done, once a commissioner dismissed it, or while the league is inactive. Commissioners only.',
+      operationId: 'getLeagueSetupGuide',
+      response: {
+        200: schemaRef('LeagueSetupGuideResponse'),
+        401: schemaRef('ErrorEnvelope'),
+        403: schemaRef('ErrorEnvelope'),
+        404: schemaRef('ErrorEnvelope'),
+      },
+    },
+    preHandler: requireCommissioner(membershipRepo),
+    handler: setupGuide.getLeagueSetupGuide,
+  });
+
+  fastify.post('/:id/setup-guide/settings-confirmed', {
+    schema: {
+      tags: ['Leagues'],
+      summary: 'Confirm a league\'s settings in its setup guide',
+      description:
+        'Marks the setup guide\'s REVIEW_SETTINGS step done (#2705). Written once: confirming again keeps the first time. Answers the guide. LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league. Commissioners only.',
+      operationId: 'confirmLeagueSetupSettings',
+      response: {
+        200: schemaRef('LeagueSetupGuideResponse'),
+        400: schemaRef('ErrorEnvelope'),
+        401: schemaRef('ErrorEnvelope'),
+        403: schemaRef('ErrorEnvelope'),
+        404: schemaRef('ErrorEnvelope'),
+      },
+    },
+    preHandler: requireCommissioner(membershipRepo),
+    handler: setupGuide.confirmLeagueSetupSettings,
+  });
+
+  fastify.post('/:id/setup-guide/dismiss', {
+    schema: {
+      tags: ['Leagues'],
+      summary: 'Dismiss a league\'s setup guide',
+      description:
+        'Hides the setup guide for every commissioner of the league (#2705). Written once, and nothing reopens it. Answers the guide, with `isShown` false. LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league. Commissioners only.',
+      operationId: 'dismissLeagueSetupGuide',
+      response: {
+        200: schemaRef('LeagueSetupGuideResponse'),
+        400: schemaRef('ErrorEnvelope'),
+        401: schemaRef('ErrorEnvelope'),
+        403: schemaRef('ErrorEnvelope'),
+        404: schemaRef('ErrorEnvelope'),
+      },
+    },
+    preHandler: requireCommissioner(membershipRepo),
+    handler: setupGuide.dismissLeagueSetupGuide,
   });
 
   fastify.post('/:id/inactivate', {

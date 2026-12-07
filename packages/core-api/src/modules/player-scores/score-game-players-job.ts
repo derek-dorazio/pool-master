@@ -14,6 +14,11 @@ export const ScoreGamePlayersJobPayloadSchema = z.object({
   sportLeagueId: z.string().min(1),
   sportEventId: z.string().min(1),
   sportEventRoundMatchGameIds: z.array(z.string().min(1)).min(1),
+  /**
+   * Of those, the Games a box score read begun after their final wrote (#2670): once scored, each
+   * is marked as having its final box score, which a contest picking players settles on.
+   */
+  finalBoxScoreGameIds: z.array(z.string().min(1)).default([]),
 });
 
 /**
@@ -28,18 +33,24 @@ export const scoreUnscoredRatingGamesHandler: DomainEventHandler<typeof DomainEv
     sportLeagueId: event.sportLeagueId,
     sportEventId,
     sportEventRoundMatchGameIds: [...sportEventRoundMatchGameIds].sort(),
+    finalBoxScoreGameIds: [],
   })),
 };
 
-/** A Game's box score changed, so its players' composite scores are written again. */
+/**
+ * A Game's box score changed, so its players' composite scores are written again; a Game's first
+ * box score read since its final is scored too, changed or not, and marked final once scored (#2670).
+ */
 export const scoreChangedGamePlayersHandler: DomainEventHandler<typeof DomainEventType.GAME_PLAYER_STATS_CHANGED> = {
   key: 'score-changed-game-players',
   queues: [BackgroundJobType.SCORE_GAME_PLAYERS],
-  jobs: (event, { queue }) => event.events
-    .filter(({ sportEventRoundMatchGameIds }) => sportEventRoundMatchGameIds.length > 0)
-    .map(({ sportEventId, sportEventRoundMatchGameIds }) => queue.request(BackgroundJobType.SCORE_GAME_PLAYERS, {
+  jobs: (event, { queue }) => event.events.flatMap(({ sportEventId, sportEventRoundMatchGameIds, finalBoxScoreGameIds }) => {
+    const gameIds = [...new Set([...sportEventRoundMatchGameIds, ...finalBoxScoreGameIds])].sort();
+    return gameIds.length === 0 ? [] : [queue.request(BackgroundJobType.SCORE_GAME_PLAYERS, {
       sportLeagueId: event.sportLeagueId,
       sportEventId,
-      sportEventRoundMatchGameIds: [...sportEventRoundMatchGameIds].sort(),
-    })),
+      sportEventRoundMatchGameIds: gameIds,
+      finalBoxScoreGameIds: [...finalBoxScoreGameIds].sort(),
+    })];
+  }),
 };

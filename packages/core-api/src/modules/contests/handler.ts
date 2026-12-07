@@ -34,7 +34,6 @@ import { createRequestContextLogger } from '../../core/logger';
 import { sendError } from '../../core/error-handler';
 import type { ContestService, ContestViewer } from './service';
 import {
-  ContestManagementError,
   type ContestManagementService,
 } from '../contest-management/service';
 import {
@@ -526,10 +525,6 @@ export function createCreateContestHandler(
       ]);
       return reply.status(201).send(toContestResponse(created, eventsById, { entriesPerContest: entryCaps.get(created.id) ?? null, currentSlotId: contestService.findCurrentSlotIds([created], eventsById).get(created.id) ?? null, startsAt: (await contestService.findContestStarts([created], eventsById)).get(created.id) ?? null }));
     } catch (error) {
-      if (error instanceof ContestManagementError) {
-        logger.warn({ leagueId: request.params.id, code: error.code }, 'contest create route rejected');
-        return sendError(reply, error.statusCode, error.code, error.message);
-      }
       logger.error({ leagueId: request.params.id, err: error }, 'contest create route failed');
       throw error;
     }

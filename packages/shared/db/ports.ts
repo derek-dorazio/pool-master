@@ -150,6 +150,34 @@ export interface LeagueSearchFilters {
  */
 export type LeagueUpdates = Partial<Omit<League, 'id' | 'leagueCode' | 'createdAt' | 'updatedAt'>>;
 
+/**
+ * The facts a league's setup guide is worked out from (#2705): the two guide timestamps on the
+ * league, and counts of rows that already exist. Nothing else about the guide is stored.
+ */
+export interface LeagueSetupFacts {
+  isActive: boolean;
+  /** Active memberships, the league's first (its creator) included. */
+  activeMemberCount: number;
+  /** Email invitations ever sent, in any state. */
+  emailInvitationCount: number;
+  /** Whether a join link was ever made, shared or not. */
+  hasJoinLink: boolean;
+  /** Whether the league has any contest, a Set up draft included. */
+  hasContest: boolean;
+  settingsReviewedAt: Date | null;
+  dismissedAt: Date | null;
+}
+
+/** Reads and writes a league's setup guide (#2705). Each timestamp is written once. */
+export interface LeagueSetupGuideRepository {
+  /** The league's setup facts, or null for a missing league. */
+  readFacts(leagueId: string): Promise<LeagueSetupFacts | null>;
+  /** Records that a commissioner confirmed the settings; a league already confirmed keeps its first time. */
+  markSettingsReviewed(leagueId: string, at: Date): Promise<void>;
+  /** Records that a commissioner dismissed the guide; a guide already dismissed keeps its first time. */
+  markDismissed(leagueId: string, at: Date): Promise<void>;
+}
+
 export interface LeagueRepository {
   findById(id: string): Promise<League | null>;
   /** The leagues named, in no particular order; an id with no league is left out (#1255). */
@@ -721,6 +749,12 @@ export type ContestCreate = Pick<
   seasonSlotIds: readonly string[];
   /** A squares contest's Game (#2050), one of a covered slot's. */
   squaresGameId?: string;
+  /**
+   * The composite its picks are scored by (#2027): its sport league's scoring profile, copied when
+   * a contest picking players is made, so a later change of the league's profile leaves it be.
+   * Absent or null for a contest type that scores no composite.
+   */
+  platformScoringProfileId?: string | null;
   /**
    * Its configuration, with its own scoring and rules rows and its template's tiebreaker copied
    * (#2018), written with the contest in one transaction: a contest never exists without one.

@@ -4557,6 +4557,95 @@ export type SendLeagueInvitationsResponse = {
 };
 
 /**
+ * One step of a league's setup guide (#2705).
+ */
+export type LeagueSetupGuideStepDto = {
+    /**
+     * The step: INVITE_MEMBERS, REVIEW_SETTINGS or CREATE_CONTEST.
+     */
+    step: 'INVITE_MEMBERS' | 'REVIEW_SETTINGS' | 'CREATE_CONTEST';
+    /**
+     * Whether the step is done, worked out by the API from the league's rows.
+     */
+    isDone: boolean;
+    /**
+     * The fact that made the step done, null while it is not: MEMBERS_JOINED, EMAILS_INVITED or JOIN_LINK_READY for INVITE_MEMBERS (in that order of preference); SETTINGS_CONFIRMED; CONTEST_SET_UP.
+     */
+    doneBy: 'MEMBERS_JOINED' | 'EMAILS_INVITED' | 'JOIN_LINK_READY' | 'SETTINGS_CONFIRMED' | 'CONTEST_SET_UP' | null;
+    /**
+     * How many of `doneBy` there are, for MEMBERS_JOINED (members beyond the league's first) and EMAILS_INVITED (email invitations sent); null for the others and while not done.
+     */
+    count: number | null;
+};
+
+/**
+ * A new league's setup guide for its commissioners (#2705).
+ */
+export type LeagueSetupGuideDto = {
+    /**
+     * Whether League Home shows the guide to its commissioners: false once every step is done, once a commissioner dismissed it, or while the league is inactive. The web shows exactly this.
+     */
+    isShown: boolean;
+    /**
+     * The guide's steps, in the order it lists them. Any step may be done first.
+     */
+    steps: Array<{
+        /**
+         * The step: INVITE_MEMBERS, REVIEW_SETTINGS or CREATE_CONTEST.
+         */
+        step: 'INVITE_MEMBERS' | 'REVIEW_SETTINGS' | 'CREATE_CONTEST';
+        /**
+         * Whether the step is done, worked out by the API from the league's rows.
+         */
+        isDone: boolean;
+        /**
+         * The fact that made the step done, null while it is not: MEMBERS_JOINED, EMAILS_INVITED or JOIN_LINK_READY for INVITE_MEMBERS (in that order of preference); SETTINGS_CONFIRMED; CONTEST_SET_UP.
+         */
+        doneBy: 'MEMBERS_JOINED' | 'EMAILS_INVITED' | 'JOIN_LINK_READY' | 'SETTINGS_CONFIRMED' | 'CONTEST_SET_UP' | null;
+        /**
+         * How many of `doneBy` there are, for MEMBERS_JOINED (members beyond the league's first) and EMAILS_INVITED (email invitations sent); null for the others and while not done.
+         */
+        count: number | null;
+    }>;
+};
+
+/**
+ * League setup guide response.
+ */
+export type LeagueSetupGuideResponse = {
+    /**
+     * A new league's setup guide for its commissioners (#2705).
+     */
+    guide: {
+        /**
+         * Whether League Home shows the guide to its commissioners: false once every step is done, once a commissioner dismissed it, or while the league is inactive. The web shows exactly this.
+         */
+        isShown: boolean;
+        /**
+         * The guide's steps, in the order it lists them. Any step may be done first.
+         */
+        steps: Array<{
+            /**
+             * The step: INVITE_MEMBERS, REVIEW_SETTINGS or CREATE_CONTEST.
+             */
+            step: 'INVITE_MEMBERS' | 'REVIEW_SETTINGS' | 'CREATE_CONTEST';
+            /**
+             * Whether the step is done, worked out by the API from the league's rows.
+             */
+            isDone: boolean;
+            /**
+             * The fact that made the step done, null while it is not: MEMBERS_JOINED, EMAILS_INVITED or JOIN_LINK_READY for INVITE_MEMBERS (in that order of preference); SETTINGS_CONFIRMED; CONTEST_SET_UP.
+             */
+            doneBy: 'MEMBERS_JOINED' | 'EMAILS_INVITED' | 'JOIN_LINK_READY' | 'SETTINGS_CONFIRMED' | 'CONTEST_SET_UP' | null;
+            /**
+             * How many of `doneBy` there are, for MEMBERS_JOINED (members beyond the league's first) and EMAILS_INVITED (email invitations sent); null for the others and while not done.
+             */
+            count: number | null;
+        }>;
+    };
+};
+
+/**
  * Generated invite-link response.
  */
 export type GenerateInviteLinkResponse = {
@@ -6874,7 +6963,7 @@ export type ParticipantDto = {
      */
     participantType: 'INDIVIDUAL' | 'TEAM';
     /**
-     * Deprecated (#2040): never sent. A participant's feed ids are its provider mappings.
+     * Deprecated (#2040): never sent; removed after 2027-03-01. A participant's feed ids are its provider mappings.
      */
     externalId?: string;
     /**
@@ -6902,7 +6991,7 @@ export type ParticipantDto = {
      */
     status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'SUSPENDED';
     /**
-     * Deprecated (#2040): always empty. A participant's feed ids are its provider mappings.
+     * Deprecated (#2040): always empty; removed after 2027-03-01. A participant's feed ids are its provider mappings.
      */
     externalIds: {
         [key: string]: string;
@@ -6964,7 +7053,7 @@ export type ParticipantListResponse = {
          */
         participantType: 'INDIVIDUAL' | 'TEAM';
         /**
-         * Deprecated (#2040): never sent. A participant's feed ids are its provider mappings.
+         * Deprecated (#2040): never sent; removed after 2027-03-01. A participant's feed ids are its provider mappings.
          */
         externalId?: string;
         /**
@@ -6992,7 +7081,7 @@ export type ParticipantListResponse = {
          */
         status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'SUSPENDED';
         /**
-         * Deprecated (#2040): always empty. A participant's feed ids are its provider mappings.
+         * Deprecated (#2040): always empty; removed after 2027-03-01. A participant's feed ids are its provider mappings.
          */
         externalIds: {
             [key: string]: string;
@@ -7037,7 +7126,7 @@ export type ParticipantResponse = {
          */
         participantType: 'INDIVIDUAL' | 'TEAM';
         /**
-         * Deprecated (#2040): never sent. A participant's feed ids are its provider mappings.
+         * Deprecated (#2040): never sent; removed after 2027-03-01. A participant's feed ids are its provider mappings.
          */
         externalId?: string;
         /**
@@ -7065,7 +7154,7 @@ export type ParticipantResponse = {
          */
         status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'SUSPENDED';
         /**
-         * Deprecated (#2040): always empty. A participant's feed ids are its provider mappings.
+         * Deprecated (#2040): always empty; removed after 2027-03-01. A participant's feed ids are its provider mappings.
          */
         externalIds: {
             [key: string]: string;
@@ -14324,7 +14413,7 @@ export type SportEventParticipantDto = {
          */
         participantType: 'INDIVIDUAL' | 'TEAM';
         /**
-         * Deprecated (#2040): never sent. A participant's feed ids are its provider mappings.
+         * Deprecated (#2040): never sent; removed after 2027-03-01. A participant's feed ids are its provider mappings.
          */
         externalId?: string;
         /**
@@ -14352,7 +14441,7 @@ export type SportEventParticipantDto = {
          */
         status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'SUSPENDED';
         /**
-         * Deprecated (#2040): always empty. A participant's feed ids are its provider mappings.
+         * Deprecated (#2040): always empty; removed after 2027-03-01. A participant's feed ids are its provider mappings.
          */
         externalIds: {
             [key: string]: string;
@@ -14534,7 +14623,7 @@ export type SportEventParticipantListResponse = {
              */
             participantType: 'INDIVIDUAL' | 'TEAM';
             /**
-             * Deprecated (#2040): never sent. A participant's feed ids are its provider mappings.
+             * Deprecated (#2040): never sent; removed after 2027-03-01. A participant's feed ids are its provider mappings.
              */
             externalId?: string;
             /**
@@ -14562,7 +14651,7 @@ export type SportEventParticipantListResponse = {
              */
             status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'SUSPENDED';
             /**
-             * Deprecated (#2040): always empty. A participant's feed ids are its provider mappings.
+             * Deprecated (#2040): always empty; removed after 2027-03-01. A participant's feed ids are its provider mappings.
              */
             externalIds: {
                 [key: string]: string;
@@ -14797,7 +14886,7 @@ export type SportEventParticipantResponse = {
              */
             participantType: 'INDIVIDUAL' | 'TEAM';
             /**
-             * Deprecated (#2040): never sent. A participant's feed ids are its provider mappings.
+             * Deprecated (#2040): never sent; removed after 2027-03-01. A participant's feed ids are its provider mappings.
              */
             externalId?: string;
             /**
@@ -14825,7 +14914,7 @@ export type SportEventParticipantResponse = {
              */
             status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'SUSPENDED';
             /**
-             * Deprecated (#2040): always empty. A participant's feed ids are its provider mappings.
+             * Deprecated (#2040): always empty; removed after 2027-03-01. A participant's feed ids are its provider mappings.
              */
             externalIds: {
                 [key: string]: string;
@@ -15003,7 +15092,7 @@ export type ContestConfigurationRequest = {
      */
     countedScores: number;
     /**
-     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
      */
     maxEntriesPerSquad: number | null;
     /**
@@ -15098,7 +15187,7 @@ export type ContestConfigurationRequest = {
      */
     countedScores: number;
     /**
-     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
      */
     maxEntriesPerSquad: number | null;
     /**
@@ -15193,7 +15282,7 @@ export type ContestConfigurationRequest = {
      */
     countedScores: number;
     /**
-     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
      */
     maxEntriesPerSquad: number | null;
     /**
@@ -15288,7 +15377,7 @@ export type ContestConfigurationRequest = {
      */
     countedScores: number;
     /**
-     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
      */
     maxEntriesPerSquad: number | null;
     /**
@@ -15383,7 +15472,7 @@ export type ContestConfigurationRequest = {
      */
     rankedTopN?: number | null;
     /**
-     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
      */
     maxEntriesPerSquad: number | null;
     /**
@@ -15474,7 +15563,7 @@ export type ContestConfigurationRequest = {
      */
     maxSquaresPerEntry: number;
     /**
-     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
      */
     maxEntriesPerSquad: number | null;
     /**
@@ -15569,7 +15658,7 @@ export type ContestConfigurationRequest = {
      */
     reuseTeamsOnceAllUsed?: boolean;
     /**
-     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
      */
     maxEntriesPerSquad: number | null;
     /**
@@ -15656,7 +15745,7 @@ export type ContestConfigurationRequest = {
 } | {
     contestType: 'BRACKET';
     /**
-     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
      */
     maxEntriesPerSquad: number | null;
     /**
@@ -15756,7 +15845,7 @@ export type UpdateContestConfigurationRequest = {
      */
     countedScores: number;
     /**
-     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
      */
     maxEntriesPerSquad: number | null;
     /**
@@ -15855,7 +15944,7 @@ export type UpdateContestConfigurationRequest = {
      */
     countedScores: number;
     /**
-     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
      */
     maxEntriesPerSquad: number | null;
     /**
@@ -15954,7 +16043,7 @@ export type UpdateContestConfigurationRequest = {
      */
     countedScores: number;
     /**
-     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
      */
     maxEntriesPerSquad: number | null;
     /**
@@ -16053,7 +16142,7 @@ export type UpdateContestConfigurationRequest = {
      */
     countedScores: number;
     /**
-     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
      */
     maxEntriesPerSquad: number | null;
     /**
@@ -16152,7 +16241,7 @@ export type UpdateContestConfigurationRequest = {
      */
     rankedTopN?: number | null;
     /**
-     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
      */
     maxEntriesPerSquad: number | null;
     /**
@@ -16247,7 +16336,7 @@ export type UpdateContestConfigurationRequest = {
      */
     maxSquaresPerEntry: number;
     /**
-     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
      */
     maxEntriesPerSquad: number | null;
     /**
@@ -16346,7 +16435,7 @@ export type UpdateContestConfigurationRequest = {
      */
     reuseTeamsOnceAllUsed?: boolean;
     /**
-     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
      */
     maxEntriesPerSquad: number | null;
     /**
@@ -16437,7 +16526,7 @@ export type UpdateContestConfigurationRequest = {
 } | {
     contestType: 'BRACKET';
     /**
-     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
      */
     maxEntriesPerSquad: number | null;
     /**
@@ -16892,6 +16981,30 @@ export type ContestOfferingListResponse = {
 };
 
 /**
+ * Names a template's offering on one Season slot.
+ */
+export type GetContestOfferingAtSlotQuery = {
+    /**
+     * The template (ContestConfigTemplateDto.id), as an event page offer names it.
+     */
+    templateId: string;
+    /**
+     * The Season slot the offer is on: the offer's nextSlot.seasonSlotId.
+     */
+    seasonSlotId: string;
+};
+
+/**
+ * The league's contest already on a template's offering on one Season slot (#2693).
+ */
+export type ContestOfferingAtSlotResponse = {
+    /**
+     * The league's current contest (ContestDto.id) of the offering's contest type covering exactly its Season slots, which Start shows instead of Set up. A contest on other slots of the same event is not it. Null when the league has none, or the template has no offering on the slot now (the one starting there, else the one covering it).
+     */
+    existingContestId: string | null;
+};
+
+/**
  * One inherited event tier and its participant assignments.
  */
 export type EffectiveTierDto = {
@@ -17266,6 +17379,10 @@ export type ContestManagementDetailDto = {
         rankedTopNMax: number | null;
     };
     /**
+     * The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit.
+     */
+    fixedEntryLimit: number | null;
+    /**
      * How the contest scores (#2018), copied from its template; its settings change with the rules while it is a draft.
      */
     scoring: {
@@ -17453,6 +17570,10 @@ export type ContestManagementDetailDto = {
      */
     openBlockedBy: 'EVENT_STARTED' | 'FIELD_NOT_DECIDED' | 'PICKS_NOT_TIERED' | null;
     /**
+     * Whether "Change event" would be accepted now (#2634): true for a contest in Set up that is not a squares contest, whose game fixes its event. The rule setContestCoverage applies.
+     */
+    canChangeCoverage: boolean;
+    /**
      * When the contest was created.
      */
     createdAt: string;
@@ -17636,7 +17757,7 @@ export type ContestConfigTemplateDto = {
          */
         countedScores: number;
         /**
-         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
          */
         maxEntriesPerSquad: number | null;
     } | {
@@ -17650,7 +17771,7 @@ export type ContestConfigTemplateDto = {
          */
         countedScores: number;
         /**
-         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
          */
         maxEntriesPerSquad: number | null;
     } | {
@@ -17664,7 +17785,7 @@ export type ContestConfigTemplateDto = {
          */
         countedScores: number;
         /**
-         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
          */
         maxEntriesPerSquad: number | null;
     } | {
@@ -17678,7 +17799,7 @@ export type ContestConfigTemplateDto = {
          */
         countedScores: number;
         /**
-         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
          */
         maxEntriesPerSquad: number | null;
     } | {
@@ -17692,7 +17813,7 @@ export type ContestConfigTemplateDto = {
          */
         rankedTopN?: number | null;
         /**
-         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
          */
         maxEntriesPerSquad: number | null;
     } | {
@@ -17702,7 +17823,7 @@ export type ContestConfigTemplateDto = {
          */
         maxSquaresPerEntry: number;
         /**
-         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
          */
         maxEntriesPerSquad: number | null;
     } | {
@@ -17716,13 +17837,13 @@ export type ContestConfigTemplateDto = {
          */
         reuseTeamsOnceAllUsed?: boolean;
         /**
-         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
          */
         maxEntriesPerSquad: number | null;
     } | {
         contestType: 'BRACKET';
         /**
-         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
          */
         maxEntriesPerSquad: number | null;
     };
@@ -17755,6 +17876,10 @@ export type ContestConfigTemplateDto = {
          */
         rankedTopNMax: number | null;
     };
+    /**
+     * The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit.
+     */
+    fixedEntryLimit: number | null;
     /**
      * How a contest made from the template scores, which it copies (#2018); a commissioner may change its settings, never its definition.
      */
@@ -18236,6 +18361,10 @@ export type ContestManagementResponse = {
             rankedTopNMax: number | null;
         };
         /**
+         * The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit.
+         */
+        fixedEntryLimit: number | null;
+        /**
          * How the contest scores (#2018), copied from its template; its settings change with the rules while it is a draft.
          */
         scoring: {
@@ -18423,6 +18552,10 @@ export type ContestManagementResponse = {
          */
         openBlockedBy: 'EVENT_STARTED' | 'FIELD_NOT_DECIDED' | 'PICKS_NOT_TIERED' | null;
         /**
+         * Whether "Change event" would be accepted now (#2634): true for a contest in Set up that is not a squares contest, whose game fixes its event. The rule setContestCoverage applies.
+         */
+        canChangeCoverage: boolean;
+        /**
          * When the contest was created.
          */
         createdAt: string;
@@ -18580,7 +18713,7 @@ export type ContestConfigTemplateListResponse = {
              */
             countedScores: number;
             /**
-             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
              */
             maxEntriesPerSquad: number | null;
         } | {
@@ -18594,7 +18727,7 @@ export type ContestConfigTemplateListResponse = {
              */
             countedScores: number;
             /**
-             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
              */
             maxEntriesPerSquad: number | null;
         } | {
@@ -18608,7 +18741,7 @@ export type ContestConfigTemplateListResponse = {
              */
             countedScores: number;
             /**
-             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
              */
             maxEntriesPerSquad: number | null;
         } | {
@@ -18622,7 +18755,7 @@ export type ContestConfigTemplateListResponse = {
              */
             countedScores: number;
             /**
-             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
              */
             maxEntriesPerSquad: number | null;
         } | {
@@ -18636,7 +18769,7 @@ export type ContestConfigTemplateListResponse = {
              */
             rankedTopN?: number | null;
             /**
-             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
              */
             maxEntriesPerSquad: number | null;
         } | {
@@ -18646,7 +18779,7 @@ export type ContestConfigTemplateListResponse = {
              */
             maxSquaresPerEntry: number;
             /**
-             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
              */
             maxEntriesPerSquad: number | null;
         } | {
@@ -18660,13 +18793,13 @@ export type ContestConfigTemplateListResponse = {
              */
             reuseTeamsOnceAllUsed?: boolean;
             /**
-             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
              */
             maxEntriesPerSquad: number | null;
         } | {
             contestType: 'BRACKET';
             /**
-             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
              */
             maxEntriesPerSquad: number | null;
         };
@@ -18699,6 +18832,10 @@ export type ContestConfigTemplateListResponse = {
              */
             rankedTopNMax: number | null;
         };
+        /**
+         * The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit.
+         */
+        fixedEntryLimit: number | null;
         /**
          * How a contest made from the template scores, which it copies (#2018); a commissioner may change its settings, never its definition.
          */
@@ -18936,7 +19073,7 @@ export type UpdateContestConfigTemplateRequest = {
          */
         countedScores: number;
         /**
-         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
          */
         maxEntriesPerSquad: number | null;
         /**
@@ -19031,7 +19168,7 @@ export type UpdateContestConfigTemplateRequest = {
          */
         countedScores: number;
         /**
-         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
          */
         maxEntriesPerSquad: number | null;
         /**
@@ -19126,7 +19263,7 @@ export type UpdateContestConfigTemplateRequest = {
          */
         countedScores: number;
         /**
-         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
          */
         maxEntriesPerSquad: number | null;
         /**
@@ -19221,7 +19358,7 @@ export type UpdateContestConfigTemplateRequest = {
          */
         countedScores: number;
         /**
-         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
          */
         maxEntriesPerSquad: number | null;
         /**
@@ -19316,7 +19453,7 @@ export type UpdateContestConfigTemplateRequest = {
          */
         rankedTopN?: number | null;
         /**
-         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
          */
         maxEntriesPerSquad: number | null;
         /**
@@ -19407,7 +19544,7 @@ export type UpdateContestConfigTemplateRequest = {
          */
         maxSquaresPerEntry: number;
         /**
-         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
          */
         maxEntriesPerSquad: number | null;
         /**
@@ -19502,7 +19639,7 @@ export type UpdateContestConfigTemplateRequest = {
          */
         reuseTeamsOnceAllUsed?: boolean;
         /**
-         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
          */
         maxEntriesPerSquad: number | null;
         /**
@@ -19589,7 +19726,7 @@ export type UpdateContestConfigTemplateRequest = {
     } | {
         contestType: 'BRACKET';
         /**
-         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
          */
         maxEntriesPerSquad: number | null;
         /**
@@ -19795,7 +19932,7 @@ export type ContestConfigTemplateResponse = {
              */
             countedScores: number;
             /**
-             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
              */
             maxEntriesPerSquad: number | null;
         } | {
@@ -19809,7 +19946,7 @@ export type ContestConfigTemplateResponse = {
              */
             countedScores: number;
             /**
-             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
              */
             maxEntriesPerSquad: number | null;
         } | {
@@ -19823,7 +19960,7 @@ export type ContestConfigTemplateResponse = {
              */
             countedScores: number;
             /**
-             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
              */
             maxEntriesPerSquad: number | null;
         } | {
@@ -19837,7 +19974,7 @@ export type ContestConfigTemplateResponse = {
              */
             countedScores: number;
             /**
-             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
              */
             maxEntriesPerSquad: number | null;
         } | {
@@ -19851,7 +19988,7 @@ export type ContestConfigTemplateResponse = {
              */
             rankedTopN?: number | null;
             /**
-             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
              */
             maxEntriesPerSquad: number | null;
         } | {
@@ -19861,7 +19998,7 @@ export type ContestConfigTemplateResponse = {
              */
             maxSquaresPerEntry: number;
             /**
-             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
              */
             maxEntriesPerSquad: number | null;
         } | {
@@ -19875,13 +20012,13 @@ export type ContestConfigTemplateResponse = {
              */
             reuseTeamsOnceAllUsed?: boolean;
             /**
-             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
              */
             maxEntriesPerSquad: number | null;
         } | {
             contestType: 'BRACKET';
             /**
-             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
              */
             maxEntriesPerSquad: number | null;
         };
@@ -19914,6 +20051,10 @@ export type ContestConfigTemplateResponse = {
              */
             rankedTopNMax: number | null;
         };
+        /**
+         * The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit.
+         */
+        fixedEntryLimit: number | null;
         /**
          * How a contest made from the template scores, which it copies (#2018); a commissioner may change its settings, never its definition.
          */
@@ -20147,7 +20288,7 @@ export type CreateContestRequest = {
          */
         countedScores: number;
         /**
-         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
          */
         maxEntriesPerSquad: number | null;
         /**
@@ -20242,7 +20383,7 @@ export type CreateContestRequest = {
          */
         countedScores: number;
         /**
-         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
          */
         maxEntriesPerSquad: number | null;
         /**
@@ -20337,7 +20478,7 @@ export type CreateContestRequest = {
          */
         countedScores: number;
         /**
-         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
          */
         maxEntriesPerSquad: number | null;
         /**
@@ -20432,7 +20573,7 @@ export type CreateContestRequest = {
          */
         countedScores: number;
         /**
-         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
          */
         maxEntriesPerSquad: number | null;
         /**
@@ -20527,7 +20668,7 @@ export type CreateContestRequest = {
          */
         rankedTopN?: number | null;
         /**
-         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
          */
         maxEntriesPerSquad: number | null;
         /**
@@ -20618,7 +20759,7 @@ export type CreateContestRequest = {
          */
         maxSquaresPerEntry: number;
         /**
-         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
          */
         maxEntriesPerSquad: number | null;
         /**
@@ -20713,7 +20854,7 @@ export type CreateContestRequest = {
          */
         reuseTeamsOnceAllUsed?: boolean;
         /**
-         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
          */
         maxEntriesPerSquad: number | null;
         /**
@@ -20800,7 +20941,7 @@ export type CreateContestRequest = {
     } | {
         contestType: 'BRACKET';
         /**
-         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
          */
         maxEntriesPerSquad: number | null;
         /**
@@ -21267,6 +21408,10 @@ export type ContestDto = {
      * Every entry the contest holds, drafts included, as its entry cap counts them (#1197): before a random draw no entry is submitted. The contest is full once this reaches `entriesPerContest` (#1781). Present on the list and single-contest reads; omitted on the contest writes.
      */
     allEntryCount?: number;
+    /**
+     * Whether the contest's members choose their own picks (#2698): false for a random draw, whose draw deals each entry its picks, so a member only enters. A client words its way in from this ("Make your picks" or "Join the draw"), never from the contest type.
+     */
+    membersPick: boolean;
     /**
      * Whether the viewer can start an entry in the contest now (#2633), by the rule the entry create applies: its entries are open, the viewer has an active team in the league, the team holds fewer entries than the contest's most entries per team, and the contest holds fewer than `entriesPerContest`. A client offers to start or add an entry only when this is true. Present on the list and single-contest reads; omitted on the contest writes.
      */
@@ -21894,7 +22039,7 @@ export type ContestLeaderboardResponse = {
              */
             participantType: 'INDIVIDUAL' | 'TEAM';
             /**
-             * Deprecated (#2040): never sent. A participant's feed ids are its provider mappings.
+             * Deprecated (#2040): never sent; removed after 2027-03-01. A participant's feed ids are its provider mappings.
              */
             externalId?: string;
             /**
@@ -21922,7 +22067,7 @@ export type ContestLeaderboardResponse = {
              */
             status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'SUSPENDED';
             /**
-             * Deprecated (#2040): always empty. A participant's feed ids are its provider mappings.
+             * Deprecated (#2040): always empty; removed after 2027-03-01. A participant's feed ids are its provider mappings.
              */
             externalIds: {
                 [key: string]: string;
@@ -22426,6 +22571,10 @@ export type ContestResponse = {
          */
         allEntryCount?: number;
         /**
+         * Whether the contest's members choose their own picks (#2698): false for a random draw, whose draw deals each entry its picks, so a member only enters. A client words its way in from this ("Make your picks" or "Join the draw"), never from the contest type.
+         */
+        membersPick: boolean;
+        /**
          * Whether the viewer can start an entry in the contest now (#2633), by the rule the entry create applies: its entries are open, the viewer has an active team in the league, the team holds fewer entries than the contest's most entries per team, and the contest holds fewer than `entriesPerContest`. A client offers to start or add an entry only when this is true. Present on the list and single-contest reads; omitted on the contest writes.
          */
         canEnter?: boolean;
@@ -22638,6 +22787,10 @@ export type ContestListResponse = {
          * Every entry the contest holds, drafts included, as its entry cap counts them (#1197): before a random draw no entry is submitted. The contest is full once this reaches `entriesPerContest` (#1781). Present on the list and single-contest reads; omitted on the contest writes.
          */
         allEntryCount?: number;
+        /**
+         * Whether the contest's members choose their own picks (#2698): false for a random draw, whose draw deals each entry its picks, so a member only enters. A client words its way in from this ("Make your picks" or "Join the draw"), never from the contest type.
+         */
+        membersPick: boolean;
         /**
          * Whether the viewer can start an entry in the contest now (#2633), by the rule the entry create applies: its entries are open, the viewer has an active team in the league, the team holds fewer entries than the contest's most entries per team, and the contest holds fewer than `entriesPerContest`. A client offers to start or add an entry only when this is true. Present on the list and single-contest reads; omitted on the contest writes.
          */
@@ -23424,9 +23577,9 @@ export type SurvivorLeaderboardResponse = {
          */
         alive: boolean;
         /**
-         * The week number that put the entry out; null while it is in.
+         * The week that put the entry out, by its covered slot as on the leaderboard's `weeks` (#2634); null while it is in.
          */
-        eliminatedInWeek: number | null;
+        eliminatedInSlotId: string | null;
         /**
          * The weeks the entry survived: its score.
          */
@@ -23781,9 +23934,9 @@ export type GamePicksResponse = {
      */
     survivor: {
         /**
-         * The week number (1 for the contest's first week) that put the entry out: a loss, a tie, or a week not submitted by its first kickoff. Null while it is still in. An entry that is out picks no later week.
+         * The week that put the entry out, a covered slot of `slotWeeks`, named there (#2634): a loss, a tie, or a week not submitted by its first kickoff. Null while it is still in. An entry that is out picks no later week.
          */
-        eliminatedInWeek: number | null;
+        eliminatedInSlotId: string | null;
         /**
          * The teams the entry picked in its other submitted weeks, a lost week's included, each with the week it was picked in: it cannot pick them again (until every team is used, where the contest allows). Null on another team's entry, as they could show picks not yet revealed.
          */
@@ -23793,9 +23946,9 @@ export type GamePicksResponse = {
              */
             participantId: string;
             /**
-             * The week the entry picked it in, 1 for the contest's first week.
+             * The week the entry picked it in: a covered slot of `slotWeeks`, named there (#2634).
              */
-            weekNumber: number;
+            contestSeasonSlotId: string;
         }> | null;
         /**
          * Every week of the season, in play order (#2016, 18.A0): each covered slot with its number and name, as the survivor leaderboard has them, so a used team or the week that put the entry out can be named. This week is the one whose `contestSeasonSlotId` is the response's.
@@ -23845,6 +23998,10 @@ export type GamePicksResponse = {
      */
     pickedCount: number;
     gameCount: number;
+    /**
+     * The confidence values a pick may carry, largest first (#2629): 1 to the game count in a confidence pool, each used once. Empty where picks carry none. A client offers these and holds no range of its own.
+     */
+    confidenceValues: Array<number>;
     /**
      * The game whose total points the tiebreaker guesses: a bracket's final, a pick'em week's last game by kickoff. Null while there is none.
      */
@@ -24319,6 +24476,10 @@ export type GamePickPreviewResponse = {
      */
     pickedCount: number;
     gameCount: number;
+    /**
+     * The confidence values a pick may carry, largest first (#2629): 1 to the game count in a confidence pool, each used once. Empty where picks carry none. A client offers these and holds no range of its own.
+     */
+    confidenceValues: Array<number>;
     /**
      * The game an entry's tiebreaker would guess the total points of: a bracket's final, a pick'em week's last game. Null where there is none.
      */
@@ -31657,7 +31818,7 @@ export type ProviderSyncFindingDto = {
     /**
      * What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
      */
-    kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED' | 'EVENT_START_FLAPPING';
+    kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'FINAL_BOX_SCORE_MISSING' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED' | 'EVENT_START_FLAPPING' | 'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST';
     /**
      * ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
      */
@@ -31894,7 +32055,7 @@ export type ProviderSyncFindingListResponse = {
         /**
          * What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
          */
-        kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED' | 'EVENT_START_FLAPPING';
+        kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'FINAL_BOX_SCORE_MISSING' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED' | 'EVENT_START_FLAPPING' | 'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST';
         /**
          * ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
          */
@@ -32066,7 +32227,7 @@ export type ProviderSyncFindingResponse = {
         /**
          * What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
          */
-        kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED' | 'EVENT_START_FLAPPING';
+        kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'FINAL_BOX_SCORE_MISSING' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED' | 'EVENT_START_FLAPPING' | 'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST';
         /**
          * ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
          */
@@ -32365,7 +32526,7 @@ export type SeasonSlotGamesDto = {
         /**
          * What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
          */
-        kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED' | 'EVENT_START_FLAPPING';
+        kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'FINAL_BOX_SCORE_MISSING' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED' | 'EVENT_START_FLAPPING' | 'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST';
         /**
          * ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
          */
@@ -32592,7 +32753,7 @@ export type SeasonSlotGamesResponse = {
             /**
              * What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
              */
-            kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED' | 'EVENT_START_FLAPPING';
+            kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'FINAL_BOX_SCORE_MISSING' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED' | 'EVENT_START_FLAPPING' | 'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST';
             /**
              * ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
              */
@@ -35333,7 +35494,7 @@ export type EventPageOfferDto = {
              */
             countedScores: number;
             /**
-             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
              */
             maxEntriesPerSquad: number | null;
         } | {
@@ -35347,7 +35508,7 @@ export type EventPageOfferDto = {
              */
             countedScores: number;
             /**
-             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
              */
             maxEntriesPerSquad: number | null;
         } | {
@@ -35361,7 +35522,7 @@ export type EventPageOfferDto = {
              */
             countedScores: number;
             /**
-             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
              */
             maxEntriesPerSquad: number | null;
         } | {
@@ -35375,7 +35536,7 @@ export type EventPageOfferDto = {
              */
             countedScores: number;
             /**
-             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
              */
             maxEntriesPerSquad: number | null;
         } | {
@@ -35389,7 +35550,7 @@ export type EventPageOfferDto = {
              */
             rankedTopN?: number | null;
             /**
-             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
              */
             maxEntriesPerSquad: number | null;
         } | {
@@ -35399,7 +35560,7 @@ export type EventPageOfferDto = {
              */
             maxSquaresPerEntry: number;
             /**
-             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
              */
             maxEntriesPerSquad: number | null;
         } | {
@@ -35413,13 +35574,13 @@ export type EventPageOfferDto = {
              */
             reuseTeamsOnceAllUsed?: boolean;
             /**
-             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
              */
             maxEntriesPerSquad: number | null;
         } | {
             contestType: 'BRACKET';
             /**
-             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
              */
             maxEntriesPerSquad: number | null;
         };
@@ -35452,6 +35613,10 @@ export type EventPageOfferDto = {
              */
             rankedTopNMax: number | null;
         };
+        /**
+         * The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit.
+         */
+        fixedEntryLimit: number | null;
         /**
          * How a contest made from the template scores, which it copies (#2018); a commissioner may change its settings, never its definition.
          */
@@ -35933,7 +36098,7 @@ export type EventPageDto = {
                  */
                 countedScores: number;
                 /**
-                 * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+                 * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                  */
                 maxEntriesPerSquad: number | null;
             } | {
@@ -35947,7 +36112,7 @@ export type EventPageDto = {
                  */
                 countedScores: number;
                 /**
-                 * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+                 * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                  */
                 maxEntriesPerSquad: number | null;
             } | {
@@ -35961,7 +36126,7 @@ export type EventPageDto = {
                  */
                 countedScores: number;
                 /**
-                 * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+                 * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                  */
                 maxEntriesPerSquad: number | null;
             } | {
@@ -35975,7 +36140,7 @@ export type EventPageDto = {
                  */
                 countedScores: number;
                 /**
-                 * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+                 * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                  */
                 maxEntriesPerSquad: number | null;
             } | {
@@ -35989,7 +36154,7 @@ export type EventPageDto = {
                  */
                 rankedTopN?: number | null;
                 /**
-                 * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+                 * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                  */
                 maxEntriesPerSquad: number | null;
             } | {
@@ -35999,7 +36164,7 @@ export type EventPageDto = {
                  */
                 maxSquaresPerEntry: number;
                 /**
-                 * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+                 * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                  */
                 maxEntriesPerSquad: number | null;
             } | {
@@ -36013,13 +36178,13 @@ export type EventPageDto = {
                  */
                 reuseTeamsOnceAllUsed?: boolean;
                 /**
-                 * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+                 * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                  */
                 maxEntriesPerSquad: number | null;
             } | {
                 contestType: 'BRACKET';
                 /**
-                 * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+                 * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                  */
                 maxEntriesPerSquad: number | null;
             };
@@ -36052,6 +36217,10 @@ export type EventPageDto = {
                  */
                 rankedTopNMax: number | null;
             };
+            /**
+             * The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit.
+             */
+            fixedEntryLimit: number | null;
             /**
              * How a contest made from the template scores, which it copies (#2018); a commissioner may change its settings, never its definition.
              */
@@ -36538,7 +36707,7 @@ export type EventPageResponse = {
                      */
                     countedScores: number;
                     /**
-                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                      */
                     maxEntriesPerSquad: number | null;
                 } | {
@@ -36552,7 +36721,7 @@ export type EventPageResponse = {
                      */
                     countedScores: number;
                     /**
-                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                      */
                     maxEntriesPerSquad: number | null;
                 } | {
@@ -36566,7 +36735,7 @@ export type EventPageResponse = {
                      */
                     countedScores: number;
                     /**
-                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                      */
                     maxEntriesPerSquad: number | null;
                 } | {
@@ -36580,7 +36749,7 @@ export type EventPageResponse = {
                      */
                     countedScores: number;
                     /**
-                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                      */
                     maxEntriesPerSquad: number | null;
                 } | {
@@ -36594,7 +36763,7 @@ export type EventPageResponse = {
                      */
                     rankedTopN?: number | null;
                     /**
-                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                      */
                     maxEntriesPerSquad: number | null;
                 } | {
@@ -36604,7 +36773,7 @@ export type EventPageResponse = {
                      */
                     maxSquaresPerEntry: number;
                     /**
-                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                      */
                     maxEntriesPerSquad: number | null;
                 } | {
@@ -36618,13 +36787,13 @@ export type EventPageResponse = {
                      */
                     reuseTeamsOnceAllUsed?: boolean;
                     /**
-                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                      */
                     maxEntriesPerSquad: number | null;
                 } | {
                     contestType: 'BRACKET';
                     /**
-                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                      */
                     maxEntriesPerSquad: number | null;
                 };
@@ -36657,6 +36826,10 @@ export type EventPageResponse = {
                      */
                     rankedTopNMax: number | null;
                 };
+                /**
+                 * The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit.
+                 */
+                fixedEntryLimit: number | null;
                 /**
                  * How a contest made from the template scores, which it copies (#2018); a commissioner may change its settings, never its definition.
                  */
@@ -37162,7 +37335,7 @@ export type EventPageListResponse = {
                      */
                     countedScores: number;
                     /**
-                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                      */
                     maxEntriesPerSquad: number | null;
                 } | {
@@ -37176,7 +37349,7 @@ export type EventPageListResponse = {
                      */
                     countedScores: number;
                     /**
-                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                      */
                     maxEntriesPerSquad: number | null;
                 } | {
@@ -37190,7 +37363,7 @@ export type EventPageListResponse = {
                      */
                     countedScores: number;
                     /**
-                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                      */
                     maxEntriesPerSquad: number | null;
                 } | {
@@ -37204,7 +37377,7 @@ export type EventPageListResponse = {
                      */
                     countedScores: number;
                     /**
-                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                      */
                     maxEntriesPerSquad: number | null;
                 } | {
@@ -37218,7 +37391,7 @@ export type EventPageListResponse = {
                      */
                     rankedTopN?: number | null;
                     /**
-                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                      */
                     maxEntriesPerSquad: number | null;
                 } | {
@@ -37228,7 +37401,7 @@ export type EventPageListResponse = {
                      */
                     maxSquaresPerEntry: number;
                     /**
-                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                      */
                     maxEntriesPerSquad: number | null;
                 } | {
@@ -37242,13 +37415,13 @@ export type EventPageListResponse = {
                      */
                     reuseTeamsOnceAllUsed?: boolean;
                     /**
-                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                      */
                     maxEntriesPerSquad: number | null;
                 } | {
                     contestType: 'BRACKET';
                     /**
-                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                      */
                     maxEntriesPerSquad: number | null;
                 };
@@ -37281,6 +37454,10 @@ export type EventPageListResponse = {
                      */
                     rankedTopNMax: number | null;
                 };
+                /**
+                 * The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit.
+                 */
+                fixedEntryLimit: number | null;
                 /**
                  * How a contest made from the template scores, which it copies (#2018); a commissioner may change its settings, never its definition.
                  */
@@ -41081,7 +41258,7 @@ export type ActivityJobDto = {
     /**
      * The job's handler. Its kind follows from it.
      */
-    type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SLOT_CONTESTS' | 'SETTLE_CONTEST' | 'RESETTLE_SLOT_CONTESTS' | 'RESETTLE_CONTEST' | 'CLOSE_RESETTLED_SLOT_FINDINGS' | 'CONTEST_RESULTS_CORRECTED_EMAILS' | 'SETTLE_GAME_CONTESTS' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'RECHECK_EVENT_REMINDERS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'REFRESH_SEASON_COMPETITION_STATUS' | 'REFRESH_SEASON_PHASE_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'CLOSE_SEASON_CHAMPIONSHIP_YEARS' | 'REOPEN_EVENT_CONTESTS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES' | 'RATE_LEAGUE_PLAYERS' | 'VOID_UNPLAYED_GAME_PICKS' | 'BACKFILL_RATING_BOX_SCORES' | 'BUILD_PLAYER_TIER_SETS' | 'CROWN_DUE_CUPS' | 'FLAG_CROWNED_CUP_CORRECTION' | 'REMAP_PROVIDER' | 'DRAW_SQUARES_BOARD' | 'RECHECK_ALL_REMINDERS';
+    type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SLOT_CONTESTS' | 'SETTLE_CONTEST' | 'RESETTLE_SLOT_CONTESTS' | 'RESETTLE_CONTEST' | 'CLOSE_RESETTLED_SLOT_FINDINGS' | 'CONTEST_RESULTS_CORRECTED_EMAILS' | 'SETTLE_GAME_CONTESTS' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'RECHECK_EVENT_REMINDERS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'REFRESH_SEASON_COMPETITION_STATUS' | 'REFRESH_SEASON_PHASE_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'REOPEN_EVENT_CONTESTS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES' | 'RATE_LEAGUE_PLAYERS' | 'VOID_UNPLAYED_GAME_PICKS' | 'BACKFILL_RATING_BOX_SCORES' | 'BUILD_PLAYER_TIER_SETS' | 'CROWN_DUE_CUPS' | 'FLAG_CROWNED_CUP_CORRECTION' | 'REMAP_PROVIDER' | 'DRAW_SQUARES_BOARD' | 'RECHECK_ALL_REMINDERS';
     /**
      * What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
      */
@@ -41230,7 +41407,7 @@ export type ActivityListResponse = {
         /**
          * The job's handler. Its kind follows from it.
          */
-        type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SLOT_CONTESTS' | 'SETTLE_CONTEST' | 'RESETTLE_SLOT_CONTESTS' | 'RESETTLE_CONTEST' | 'CLOSE_RESETTLED_SLOT_FINDINGS' | 'CONTEST_RESULTS_CORRECTED_EMAILS' | 'SETTLE_GAME_CONTESTS' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'RECHECK_EVENT_REMINDERS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'REFRESH_SEASON_COMPETITION_STATUS' | 'REFRESH_SEASON_PHASE_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'CLOSE_SEASON_CHAMPIONSHIP_YEARS' | 'REOPEN_EVENT_CONTESTS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES' | 'RATE_LEAGUE_PLAYERS' | 'VOID_UNPLAYED_GAME_PICKS' | 'BACKFILL_RATING_BOX_SCORES' | 'BUILD_PLAYER_TIER_SETS' | 'CROWN_DUE_CUPS' | 'FLAG_CROWNED_CUP_CORRECTION' | 'REMAP_PROVIDER' | 'DRAW_SQUARES_BOARD' | 'RECHECK_ALL_REMINDERS';
+        type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SLOT_CONTESTS' | 'SETTLE_CONTEST' | 'RESETTLE_SLOT_CONTESTS' | 'RESETTLE_CONTEST' | 'CLOSE_RESETTLED_SLOT_FINDINGS' | 'CONTEST_RESULTS_CORRECTED_EMAILS' | 'SETTLE_GAME_CONTESTS' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'RECHECK_EVENT_REMINDERS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'REFRESH_SEASON_COMPETITION_STATUS' | 'REFRESH_SEASON_PHASE_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'REOPEN_EVENT_CONTESTS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES' | 'RATE_LEAGUE_PLAYERS' | 'VOID_UNPLAYED_GAME_PICKS' | 'BACKFILL_RATING_BOX_SCORES' | 'BUILD_PLAYER_TIER_SETS' | 'CROWN_DUE_CUPS' | 'FLAG_CROWNED_CUP_CORRECTION' | 'REMAP_PROVIDER' | 'DRAW_SQUARES_BOARD' | 'RECHECK_ALL_REMINDERS';
         /**
          * What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
          */
@@ -41356,7 +41533,7 @@ export type ActivityJobResponse = {
         /**
          * The job's handler. Its kind follows from it.
          */
-        type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SLOT_CONTESTS' | 'SETTLE_CONTEST' | 'RESETTLE_SLOT_CONTESTS' | 'RESETTLE_CONTEST' | 'CLOSE_RESETTLED_SLOT_FINDINGS' | 'CONTEST_RESULTS_CORRECTED_EMAILS' | 'SETTLE_GAME_CONTESTS' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'RECHECK_EVENT_REMINDERS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'REFRESH_SEASON_COMPETITION_STATUS' | 'REFRESH_SEASON_PHASE_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'CLOSE_SEASON_CHAMPIONSHIP_YEARS' | 'REOPEN_EVENT_CONTESTS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES' | 'RATE_LEAGUE_PLAYERS' | 'VOID_UNPLAYED_GAME_PICKS' | 'BACKFILL_RATING_BOX_SCORES' | 'BUILD_PLAYER_TIER_SETS' | 'CROWN_DUE_CUPS' | 'FLAG_CROWNED_CUP_CORRECTION' | 'REMAP_PROVIDER' | 'DRAW_SQUARES_BOARD' | 'RECHECK_ALL_REMINDERS';
+        type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SLOT_CONTESTS' | 'SETTLE_CONTEST' | 'RESETTLE_SLOT_CONTESTS' | 'RESETTLE_CONTEST' | 'CLOSE_RESETTLED_SLOT_FINDINGS' | 'CONTEST_RESULTS_CORRECTED_EMAILS' | 'SETTLE_GAME_CONTESTS' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'RECHECK_EVENT_REMINDERS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'REFRESH_SEASON_COMPETITION_STATUS' | 'REFRESH_SEASON_PHASE_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'REOPEN_EVENT_CONTESTS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES' | 'RATE_LEAGUE_PLAYERS' | 'VOID_UNPLAYED_GAME_PICKS' | 'BACKFILL_RATING_BOX_SCORES' | 'BUILD_PLAYER_TIER_SETS' | 'CROWN_DUE_CUPS' | 'FLAG_CROWNED_CUP_CORRECTION' | 'REMAP_PROVIDER' | 'DRAW_SQUARES_BOARD' | 'RECHECK_ALL_REMINDERS';
         /**
          * What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
          */
@@ -41519,7 +41696,7 @@ export type CustomerLeagueDto = {
     /**
      * When the league's gifted plan (previewPlan on listLeaguePlans) ends, while the gift runs: its renewal date is ahead and the league is on that plan. Null when no gift runs. Extend it with extendLeaguePlanRenewal.
      */
-    previewEndsAt: string | null;
+    giftEndsAt: string | null;
     /**
      * ISO 8601 datetime string.
      */
@@ -41572,7 +41749,7 @@ export type CustomerLeagueListResponse = {
         /**
          * When the league's gifted plan (previewPlan on listLeaguePlans) ends, while the gift runs: its renewal date is ahead and the league is on that plan. Null when no gift runs. Extend it with extendLeaguePlanRenewal.
          */
-        previewEndsAt: string | null;
+        giftEndsAt: string | null;
         /**
          * ISO 8601 datetime string.
          */
@@ -43060,6 +43237,119 @@ export type UpdateLeagueEventEmailSettingsResponses = {
 
 export type UpdateLeagueEventEmailSettingsResponse = UpdateLeagueEventEmailSettingsResponses[keyof UpdateLeagueEventEmailSettingsResponses];
 
+export type GetLeagueSetupGuideData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/leagues/{id}/setup-guide';
+};
+
+export type GetLeagueSetupGuideErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+};
+
+export type GetLeagueSetupGuideError = GetLeagueSetupGuideErrors[keyof GetLeagueSetupGuideErrors];
+
+export type GetLeagueSetupGuideResponses = {
+    /**
+     * League setup guide response.
+     */
+    200: LeagueSetupGuideResponse;
+};
+
+export type GetLeagueSetupGuideResponse = GetLeagueSetupGuideResponses[keyof GetLeagueSetupGuideResponses];
+
+export type ConfirmLeagueSetupSettingsData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/leagues/{id}/setup-guide/settings-confirmed';
+};
+
+export type ConfirmLeagueSetupSettingsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+};
+
+export type ConfirmLeagueSetupSettingsError = ConfirmLeagueSetupSettingsErrors[keyof ConfirmLeagueSetupSettingsErrors];
+
+export type ConfirmLeagueSetupSettingsResponses = {
+    /**
+     * League setup guide response.
+     */
+    200: LeagueSetupGuideResponse;
+};
+
+export type ConfirmLeagueSetupSettingsResponse = ConfirmLeagueSetupSettingsResponses[keyof ConfirmLeagueSetupSettingsResponses];
+
+export type DismissLeagueSetupGuideData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/leagues/{id}/setup-guide/dismiss';
+};
+
+export type DismissLeagueSetupGuideErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+};
+
+export type DismissLeagueSetupGuideError = DismissLeagueSetupGuideErrors[keyof DismissLeagueSetupGuideErrors];
+
+export type DismissLeagueSetupGuideResponses = {
+    /**
+     * League setup guide response.
+     */
+    200: LeagueSetupGuideResponse;
+};
+
+export type DismissLeagueSetupGuideResponse = DismissLeagueSetupGuideResponses[keyof DismissLeagueSetupGuideResponses];
+
 export type InactivateLeagueData = {
     body?: never;
     path: {
@@ -44538,6 +44828,50 @@ export type ListContestOfferingsResponses = {
 };
 
 export type ListContestOfferingsResponse = ListContestOfferingsResponses[keyof ListContestOfferingsResponses];
+
+export type GetContestOfferingAtSlotData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query: {
+        /**
+         * The template (ContestConfigTemplateDto.id), as an event page offer names it.
+         */
+        templateId: string;
+        /**
+         * The Season slot the offer is on: the offer's nextSlot.seasonSlotId.
+         */
+        seasonSlotId: string;
+    };
+    url: '/api/v1/leagues/{id}/contest-management/offerings/at-slot';
+};
+
+export type GetContestOfferingAtSlotErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+};
+
+export type GetContestOfferingAtSlotError = GetContestOfferingAtSlotErrors[keyof GetContestOfferingAtSlotErrors];
+
+export type GetContestOfferingAtSlotResponses = {
+    /**
+     * The league's contest already on a template's offering on one Season slot (#2693).
+     */
+    200: ContestOfferingAtSlotResponse;
+};
+
+export type GetContestOfferingAtSlotResponse = GetContestOfferingAtSlotResponses[keyof GetContestOfferingAtSlotResponses];
 
 export type GetContestConfigurationData = {
     body?: never;

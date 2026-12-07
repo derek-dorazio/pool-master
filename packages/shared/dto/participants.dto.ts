@@ -22,7 +22,7 @@ export const ParticipantDtoSchema = z.object({
   participantType: z
     .enum([ParticipantType.INDIVIDUAL, ParticipantType.TEAM])
     .describe('Whether the participant is an individual or team.'),
-  externalId: z.string().optional().describe('Deprecated (#2040): never sent. A participant\'s feed ids are its provider mappings.'),
+  externalId: z.string().optional().describe('Deprecated (#2040): never sent; removed after 2027-03-01. A participant\'s feed ids are its provider mappings.'),
   firstName: z.string().optional().describe('First name when the participant is a person.'),
   lastName: z.string().optional().describe('Last name when the participant is a person.'),
   shortName: z.string().optional().describe('Short-form display name for compact UI surfaces.'),
@@ -30,7 +30,7 @@ export const ParticipantDtoSchema = z.object({
   abbreviation: z.string().nullable().optional().describe('A team\'s abbreviation as its feed sends it (KC); null for a player and for a team its feed gives none. A player\'s team and position are their roster row\'s.'),
   status: ParticipantStatusDtoSchema.describe('Current participant lifecycle or availability status.'),
   // Kept so a stored leaderboard keeps its shape across a deploy (rules/service-rules.md *Response Rules*).
-  externalIds: StringRecordSchema.describe('Deprecated (#2040): always empty. A participant\'s feed ids are its provider mappings.'),
+  externalIds: StringRecordSchema.describe('Deprecated (#2040): always empty; removed after 2027-03-01. A participant\'s feed ids are its provider mappings.'),
   createdAt: DateTimeSchema.describe('When the participant record was created.'),
   updatedAt: DateTimeSchema.describe('When the participant record was last updated.'),
 }).describe('Participant summary returned by participant-search and detail APIs.');

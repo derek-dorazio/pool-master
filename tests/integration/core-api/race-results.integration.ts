@@ -19,6 +19,7 @@ import {
   setupIntegrationTests,
   teardownIntegrationTests,
   withBackgroundJobsFailing,
+  integrationSettlementWiring,
 } from '../helpers';
 import { freshEventEdition } from '../../support/event-edition';
 import { eventRebuildJob } from '../../support/recording-leaderboard-rebuilds';
@@ -383,7 +384,7 @@ describe('horse racing contest — read and settled from the finishing order', (
     const { prisma, event, owner, contest, winners, scratch } = seeded;
     await createRaceResultService(getAppPrisma(), testDomainEvents(), integrationSyncFindings()).applyResults(event.id, officialOrder(seeded));
 
-    await expect(finishSlotsAndSettle(createContestSettlementService(getAppPrisma(), undefined, { domainEvents: testDomainEvents() }), event.id, { settleAt: new Date() }))
+    await expect(finishSlotsAndSettle(createContestSettlementService(getAppPrisma(), undefined, { domainEvents: testDomainEvents(), ...integrationSettlementWiring() }), event.id, { settleAt: new Date() }))
       .resolves.toEqual([expect.objectContaining({ contestId: contest.id, completed: true, standingsUpserted: 2 })]);
 
     const standings = await prisma.contestEntryStanding.findMany({

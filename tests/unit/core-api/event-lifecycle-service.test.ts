@@ -261,7 +261,7 @@ describe('EventLifecycleService release guard (#431)', () => {
     expect(store.backgroundJobs.map((job) => [job.type, job.payload])).toEqual([
       [BackgroundJobType.REBUILD_LEADERBOARDS, { subject: 'EVENT', id: 'sport-event-1' }],
       [BackgroundJobType.REFRESH_EVENT_STATUS, { sportEventId: 'sport-event-1' }],
-      [BackgroundJobType.BUILD_PLAYER_TIER_SETS, { sportLeagueId: event.sportLeagueId, ratedAsOfSeasonSlotId: null }],
+      [BackgroundJobType.BUILD_PLAYER_TIER_SETS, { sportLeagueId: event.sportLeagueId, ratedAsOfSeasonSlotId: null, ratedAt: null }],
       [BackgroundJobType.ACTIVATE_EVENT_CONTESTS, { sportEventId: 'sport-event-1' }],
       [BackgroundJobType.REBUILD_LEADERBOARDS, { subject: 'EVENT', id: 'sport-event-1' }],
     ]);
@@ -634,6 +634,34 @@ describe('EventLifecycleService taking contests live', () => {
 
     expect(contests.contests.transitionStatuses).toHaveBeenCalledTimes(1);
     expect(contests.contests.transitionStatuses).toHaveBeenCalledWith(['contest-at-start'], expect.objectContaining({ to: ContestStatus.ACTIVE }));
+  });
+
+  it('leaves a squares contest open past its game\'s old kickoff while the game is postponed with no new date', async () => {
+    const kickoff = new Date(STARTED_EVENT_START.getTime() + 60 * 60_000);
+    const { sportEvents } = seededEvents({ status: SportEventStatus.IN_PROGRESS });
+    const squares = buildContest({
+      ...STARTED_CONTEST,
+      id: 'contest-squares',
+      contestType: ContestType.SQUARES,
+      squaresGame: squaresGameOf('game-1'),
+    });
+    const written: unknown[] = [];
+    const contests = contestDeps();
+    contests.contests.findBySportEvent = jest.fn().mockResolvedValue([squares]);
+    contests.configurations = fakeContestConfigurationRepo({
+      findByContests: jest.fn().mockResolvedValue([{ contestId: squares.id, rules: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 } }]),
+    });
+    contests.matches = {
+      findBySportEvent: jest.fn().mockResolvedValue([
+        legacyMatch({ id: 'game-1', sportEventId: 'sport-event-1', roundNumber: 1, slot: slotOfRound(1), status: MatchStatus.POSTPONED, scheduledDate: kickoff }),
+      ]),
+    };
+    contests.contests.transitionStatuses = guardedMove(written, (ids) => [...ids]);
+    const service = lifecycleService(contests, sportEvents, fakeLogger(), startedJobs());
+
+    expect(await service.activateContestsPastCutoff(expectDefined(await sportEvents.findById('sport-event-1')), new Date(kickoff.getTime() + 2 * 60 * 60_000))).toBe(0);
+
+    expect(contests.contests.transitionStatuses).not.toHaveBeenCalled();
   });
 
   it('writes no contest-started email job when the contest is already active, and wakes the runner only for the status change\'s own follow-ups', async () => {

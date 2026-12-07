@@ -36,6 +36,7 @@ import {
   CONTEST_EVENTS_LOCKED,
   CONTEST_BUDGET_UNFILLABLE,
   CONTEST_DRAW_FIELD_OUT_OF_RANGE,
+  CONTEST_ENTRY_LIMIT_FIXED,
   CONTEST_RULES_CONTEST_TYPE_MISMATCH,
   CONTEST_CONFIGURATION_LOCKED,
   CONTEST_CONFIGURATION_REQUIRED,
@@ -50,7 +51,6 @@ import {
   CONTEST_SCORING_DEFINITION_NOT_ALLOWED,
   CONTEST_SQUARES_GAME_INVALID,
   CONTEST_SQUARES_GAME_REQUIRED,
-  CONTEST_SQUARES_ONE_ENTRY_PER_SQUAD,
   CONTEST_SQUARES_SINGLE_EVENT,
   type CreateContestRequest,
 } from '@poolmaster/shared/dto';
@@ -63,7 +63,6 @@ import type {
   SportLeagueSeasonRepository,
 } from '@poolmaster/shared/db';
 import {
-  ContestManagementError,
   ContestManagementService,
   type ContestCreateSportEventReader,
   type ContestManagementServiceDeps,
@@ -90,9 +89,15 @@ import { buildCoveredSlot, buildLeague } from '../../factories';
 import { PLAN_SETTINGS } from '../../../packages/core-api/src/modules/plans/plan-settings';
 import { testDomainEvents } from '../../support/domain-events';
 
+/** The scoring profile every offering league scores its player picks by (#2027). */
+const LEAGUE_SCORING_PROFILE_ID = 'league-scoring-profile';
+
 /** Every league offers the Clutch Card, unless a test says otherwise (#2030). */
 function offeringLeagues(offering = true): ClutchCardOfferingReader {
-  return { findOfferingLeagueIds: async (ids) => new Set(offering ? ids : []) };
+  return {
+    findOfferingLeagueIds: async (ids) => new Set(offering ? ids : []),
+    findOfferedScoringProfileIds: async (ids) => new Map(offering ? ids.map((id) => [id, LEAGUE_SCORING_PROFILE_ID]) : []),
+  };
 }
 
 /** The leagues' weekly poll sizes (#2165): none sends a poll unless a test names one. */
@@ -406,7 +411,7 @@ function createSportEventReader(overrides?: Partial<{
     isPlayerSetBuilt: jest.fn().mockResolvedValue(overrides?.playerSetBuilt ?? true),
     findKnockoutProblem: jest.fn().mockResolvedValue(overrides?.knockoutProblem !== undefined ? overrides.knockoutProblem : overrides?.bracketProblem ?? null),
     // The event's own timing for an ordinary contest; a later round's start would read its games, of which this event has none.
-    findCutoffTiming: mockFn<ContestCreateSportEventReader['findCutoffTiming']>(async (sportEvent, cutoff) => cutoffTiming(cutoff, sportEvent, [])),
+    findCutoffTiming: mockFn<ContestCreateSportEventReader['findCutoffTiming']>(async (sportEvent, cutoff, now) => cutoffTiming(cutoff, sportEvent, [], now)),
     findSquaresGameChoices: jest.fn().mockResolvedValue([]),
     // Any event asked for is found, as the one it is asked by (#2302): a contest's events are read by their ids.
     findById: jest.fn(async (id: string) => ({
@@ -484,6 +489,8 @@ describe('ContestManagementService', () => {
       contestType: 'TIERED',
       status: ContestStatus.DRAFT,
       championshipYear: 2026,
+      // A tiered contest picks teams, so no composite scores it.
+      platformScoringProfileId: null,
       configuration: expect.anything(),
     }, PLATINUM_SEASON_LIMIT);
     expect(result).toBe('contest-1');
@@ -586,14 +593,15 @@ describe('ContestManagementService', () => {
     expect(contestCoreRepo.create).not.toHaveBeenCalled();
   });
 
-  it('creates a Clutch Card checking its rules against the player tier set, not the field set, storing picksPerTier and countedScores (#2030)', async () => {
+  it('creates a Clutch Card checking its rules against the player tier set, not the field set, storing picksPerTier and countedScores, scored by its sport league\'s scoring profile (#2030, #2027)', async () => {
     const contestConfigurationRepo = createContestConfigurationRepo();
+    const contestCoreRepo = createContestRepo();
     const tiers = createSportEventTierServiceStub(0);
     const service = new ContestManagementService({
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
       polls: pollRankCounts(),
-      contests: createContestRepo(),
+      contests: contestCoreRepo,
       configTemplates: createContestConfigTemplateRepo(),
       configurations: contestConfigurationRepo,
       tiers,
@@ -612,6 +620,8 @@ describe('ContestManagementService', () => {
       configuration: { contestType: ContestType.CLUTCH_CARD, maxEntriesPerSquad: 1, picksPerTier: 1, countedScores: 3 },
     })).resolves.toBe('contest-1');
     expect(tiers.tierSizes).toHaveBeenCalledWith(['11111111-1111-1111-1111-111111111111'], expect.objectContaining({ setKind: TierSetKind.PLAYER }));
+    // Its picks are scored by the league's profile, copied onto it as it is made.
+    expect(contestCoreRepo.create).toHaveBeenCalledWith(expect.objectContaining({ platformScoringProfileId: LEAGUE_SCORING_PROFILE_ID }), PLATINUM_SEASON_LIMIT);
     expect(configurationWrites).toHaveBeenCalledWith(
       expect.objectContaining({ rules: { contestType: ContestType.CLUTCH_CARD, picksPerTier: 1, countedScores: 3 } }),
       null,
@@ -927,6 +937,11 @@ describe('ContestManagementService', () => {
       expect(contestCoreRepo.transitionStatus).not.toHaveBeenCalled();
     });
 
+    it('says on the manage page that a squares contest fixes one entry per team and a tiered contest leaves the limit to the commissioner (#2629)', async () => {
+      await expect(buildService({ contestType: ContestType.SQUARES }).service.getContest('league-1', 'contest-1')).resolves.toMatchObject({ fixedEntryLimit: 1 });
+      await expect(buildService().service.getContest('league-1', 'contest-1')).resolves.toMatchObject({ fixedEntryLimit: null });
+    });
+
     it('bounds a pick\'em\'s top N on the manage page by its league\'s poll size, and reads no poll size for another contest type', async () => {
       const pickEm = buildService({ contestType: ContestType.PICK_EM, seasonPollRankCount: 25 });
       await expect(pickEm.service.getContest('league-1', 'contest-1')).resolves.toMatchObject({ rulesLimits: { rankedTopNMax: 25 } });
@@ -934,6 +949,12 @@ describe('ContestManagementService', () => {
       const tiered = buildService({ seasonPollRankCount: 25 });
       await expect(tiered.service.getContest('league-1', 'contest-1')).resolves.toMatchObject({ rulesLimits: { rankedTopNMax: null } });
       expect(tiered.polls.findPollRankCountOfSeason).not.toHaveBeenCalled();
+    });
+
+    it('tells the manage page Change event is offered only for a contest in Set up that is not squares, by the rule setContestCoverage applies (#2634)', async () => {
+      await expect(buildService().service.getContest('league-1', 'contest-1')).resolves.toMatchObject({ canChangeCoverage: true });
+      await expect(buildService({ status: ContestStatus.OPEN }).service.getContest('league-1', 'contest-1')).resolves.toMatchObject({ canChangeCoverage: false });
+      await expect(buildService({ contestType: ContestType.SQUARES }).service.getContest('league-1', 'contest-1')).resolves.toMatchObject({ canChangeCoverage: false });
     });
 
     it('tells the manage page a draft opens now, with openBlockedBy null, when Open would succeed (#2015)', async () => {
@@ -1532,7 +1553,7 @@ describe('ContestManagementService', () => {
       thrown = error;
     }
 
-    expect(thrown).toBeInstanceOf(ContestManagementError);
+    expect(thrown).toMatchObject({ statusCode: expect.any(Number) as unknown, code: expect.any(String) as unknown });
     expect((thrown as Error).message).toBe('Contest configuration template not found');
   });
 
@@ -1562,7 +1583,8 @@ describe('ContestManagementService', () => {
       thrown = error;
     }
 
-    expect(thrown).not.toBeInstanceOf(ContestManagementError);
+    // An invariant break, not a refusal: it states no status for a caller.
+    expect(thrown).not.toHaveProperty('statusCode');
     expect((thrown as Error).message).toBe('Contest contest-1 has no configuration: a contest is created with its configuration');
   });
 
@@ -1865,17 +1887,6 @@ describe('ContestManagementService', () => {
         .rejects.toMatchObject({ code: 'CONTEST_NOT_FOUND' });
     });
 
-    it('refuses a new entry limit on an open squares contest before its draw with 409 CONTEST_CONFIGURATION_LOCKED: only the box limit still changes', async () => {
-      const contestRepo = createContestRepo();
-      const contest = await contestRepo.findById('contest-1');
-      (contestRepo.findById as jest.Mock).mockResolvedValue({ ...contest, contestType: ContestType.SQUARES, status: ContestStatus.OPEN });
-      const { service, configurationRepo } = build({ contestRepo });
-
-      await expect(service.updateContestConfiguration('league-1', 'contest-1', { ...expectDefined(CREATE.configuration), maxEntriesPerSquad: 2 }))
-        .rejects.toMatchObject({ code: CONTEST_CONFIGURATION_LOCKED, statusCode: 409 });
-      expect(configurationRepo.update).not.toHaveBeenCalled();
-    });
-
     it('lists the sports leagues the league\'s contests use in a championship year as the repository counts them, with no offering locked when none is asked', async () => {
       const contestRepo = createContestRepo();
       (contestRepo.findSportLeagueIdsByYear as jest.Mock).mockResolvedValue([PGA_TOUR_LEAGUE_ID, LPGA_TOUR_LEAGUE_ID]);
@@ -1941,7 +1952,6 @@ describe('ContestManagementService', () => {
     });
   });
 });
-
 
 describe('ContestManagementService budget rules (#93)', () => {
   beforeAll(() => {
@@ -2435,7 +2445,7 @@ describe('ContestManagementService — a contest of several events', () => {
       isPlayerSetBuilt: jest.fn().mockResolvedValue(true),
       findKnockoutProblem: jest.fn().mockResolvedValue(null),
       countCoveredRounds: jest.fn().mockResolvedValue(4),
-      findCutoffTiming: mockFn<ContestCreateSportEventReader['findCutoffTiming']>(async (sportEvent, cutoff) => cutoffTiming(cutoff, sportEvent, [])),
+      findCutoffTiming: mockFn<ContestCreateSportEventReader['findCutoffTiming']>(async (sportEvent, cutoff, now) => cutoffTiming(cutoff, sportEvent, [], now)),
       findSquaresGameChoices: jest.fn().mockResolvedValue([]),
     };
   }
@@ -3337,16 +3347,16 @@ describe('ContestManagementService squares rules (#711)', () => {
   it.each([
     { name: 'two entries per squad', maxEntriesPerSquad: 2 },
     { name: 'no entry limit', maxEntriesPerSquad: null },
-  ])('refuses a squares contest allowing $name with CONTEST_SQUARES_ONE_ENTRY_PER_SQUAD, since the box limit is a squad\'s, writing nothing', async ({ maxEntriesPerSquad }) => {
+  ])('refuses a squares contest sent $name with 422 CONTEST_ENTRY_LIMIT_FIXED, since squares fixes one entry per squad, writing nothing', async ({ maxEntriesPerSquad }) => {
     const { contestCoreRepo, service } = squaresService();
 
     await expect(service.createContest({ leagueId: 'league-1' }, squaresRequest({
       configuration: { contestType: ContestType.SQUARES, maxEntriesPerSquad, maxSquaresPerEntry: 10 },
-    }))).rejects.toMatchObject({ code: CONTEST_SQUARES_ONE_ENTRY_PER_SQUAD, statusCode: 422 });
+    }))).rejects.toMatchObject({ code: CONTEST_ENTRY_LIMIT_FIXED, statusCode: 422 });
     expect(contestCoreRepo.create).not.toHaveBeenCalled();
   });
 
-  it('refuses a draft squares contest\'s settings changed to more than one entry per squad with CONTEST_SQUARES_ONE_ENTRY_PER_SQUAD, storing nothing', async () => {
+  it('refuses a draft squares contest\'s settings sent another entry limit with 422 CONTEST_ENTRY_LIMIT_FIXED, storing nothing', async () => {
     const { contestCoreRepo, contestConfigurationRepo, service } = squaresService();
     await service.createContest({ leagueId: 'league-1' }, squaresRequest());
     (contestCoreRepo.findById as jest.Mock).mockResolvedValue({
@@ -3356,7 +3366,7 @@ describe('ContestManagementService squares rules (#711)', () => {
     });
 
     await expect(service.updateContestConfiguration('league-1', 'contest-1', { contestType: ContestType.SQUARES, maxEntriesPerSquad: 2, maxSquaresPerEntry: 10 }))
-      .rejects.toMatchObject({ code: CONTEST_SQUARES_ONE_ENTRY_PER_SQUAD, statusCode: 422 });
+      .rejects.toMatchObject({ code: CONTEST_ENTRY_LIMIT_FIXED, statusCode: 422 });
     expect(contestConfigurationRepo.update).not.toHaveBeenCalled();
   });
 
@@ -3373,21 +3383,22 @@ describe('ContestManagementService squares rules (#711)', () => {
       return built;
     }
 
-    it('refuses settings that make its entries unlimited with 409 CONTEST_CONFIGURATION_LOCKED, since only the box limit still changes', async () => {
+    it('takes a box limit change sent with the fixed entry limit, as the web sends it, and refuses one sent unlimited with 422 CONTEST_ENTRY_LIMIT_FIXED (#2629)', async () => {
       const { contestConfigurationRepo, service } = await openSquares();
 
       await expect(service.updateContestConfiguration('league-1', 'contest-1', { contestType: ContestType.SQUARES, maxSquaresPerEntry: 5, maxEntriesPerSquad: null }))
-        .rejects.toMatchObject({ code: CONTEST_CONFIGURATION_LOCKED, statusCode: 409 });
+        .rejects.toMatchObject({ code: CONTEST_ENTRY_LIMIT_FIXED, statusCode: 422 });
       expect(contestConfigurationRepo.update).not.toHaveBeenCalled();
+
+      await service.updateContestConfiguration('league-1', 'contest-1', { contestType: ContestType.SQUARES, maxSquaresPerEntry: 5, maxEntriesPerSquad: 1 });
+      expect(contestConfigurationRepo.update).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ maxEntriesPerSquad: 1, rules: expect.objectContaining({ maxSquaresPerEntry: 5 }) }));
     });
 
-    it('refuses a box limit change sent and stored with unlimited entries with 422 CONTEST_SQUARES_ONE_ENTRY_PER_SQUAD, since a squares contest takes one entry per squad', async () => {
+    it('refuses a rename with CONTEST_CONFIGURATION_LOCKED, writing nothing, since only its box limit can change until the draw', async () => {
       const { contestConfigurationRepo, service } = await openSquares();
-      const stored = await contestConfigurationRepo.findByContest('contest-1');
-      jest.mocked(contestConfigurationRepo.findByContest).mockResolvedValue({ ...expectDefined(stored), maxEntriesPerSquad: null });
 
-      await expect(service.updateContestConfiguration('league-1', 'contest-1', { contestType: ContestType.SQUARES, maxSquaresPerEntry: 5, maxEntriesPerSquad: null }))
-        .rejects.toMatchObject({ code: CONTEST_SQUARES_ONE_ENTRY_PER_SQUAD, statusCode: 422 });
+      await expect(service.updateContestConfiguration('league-1', 'contest-1', { contestType: ContestType.SQUARES, maxSquaresPerEntry: 5, maxEntriesPerSquad: 1, name: 'A new name' }))
+        .rejects.toMatchObject({ code: CONTEST_CONFIGURATION_LOCKED });
       expect(contestConfigurationRepo.update).not.toHaveBeenCalled();
     });
   });
@@ -3451,8 +3462,8 @@ describe('ContestManagementService squares rules (#711)', () => {
     const { contestCoreRepo, reader, service } = squaresService(MatchStatus.SCHEDULED);
     const live = legacyMatch({ id: 'match-1', roundNumber: 4, status: MatchStatus.IN_PROGRESS });
     const liveMatch = { ...live, games: live.games.map((game) => ({ ...game, id: GAME_ID })) };
-    reader.findCutoffTiming.mockImplementation(async (sportEvent: Parameters<ContestCreateSportEventReader['findCutoffTiming']>[0], cutoff: Parameters<ContestCreateSportEventReader['findCutoffTiming']>[1]) =>
-      cutoffTiming(cutoff, sportEvent, [liveMatch]));
+    reader.findCutoffTiming.mockImplementation(async (sportEvent: Parameters<ContestCreateSportEventReader['findCutoffTiming']>[0], cutoff: Parameters<ContestCreateSportEventReader['findCutoffTiming']>[1], now: Date) =>
+      cutoffTiming(cutoff, sportEvent, [liveMatch], now));
 
     await expect(service.createContest({ leagueId: 'league-1' }, squaresRequest()))
       .rejects.toMatchObject({ code: 'CONTEST_SQUARES_GAME_STARTED' });

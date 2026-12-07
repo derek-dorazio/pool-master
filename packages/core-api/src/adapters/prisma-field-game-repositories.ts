@@ -9,7 +9,7 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import type { FieldGameRepository, FieldGameWrite, FieldResultsApply, FieldSideResult, FieldStanding } from '@poolmaster/shared/db';
-import { HomeAway, MatchStatus } from '@poolmaster/shared/domain';
+import { HomeAway, MatchStatus, DECIDED_MATCH_STATUSES } from '@poolmaster/shared/domain';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
 import { rewriteStandings } from './prisma-standing-rewrite';
 import { forgettingReads, memoizedRead, ReadMemoKey } from '../core/request-read-memo';
@@ -68,7 +68,7 @@ export class PrismaFieldGameRepository implements FieldGameRepository {
   }
 
   async hasUndecidedRounds(sportEventId: string): Promise<boolean> {
-    const decided = { some: { ...FIELD_MATCH_WHERE, status: { in: [MatchStatus.COMPLETED, MatchStatus.CANCELLED] } } };
+    const decided = { some: { ...FIELD_MATCH_WHERE, status: { in: [...DECIDED_MATCH_STATUSES] } } };
     return (await this.prisma.sportEventRound.findFirst({ where: { sportEventId, NOT: { matches: decided } }, select: { id: true } })) !== null;
   }
 
@@ -117,7 +117,7 @@ export class PrismaFieldGameRepository implements FieldGameRepository {
         // A round never played has no FIELD Match yet: it gets one, CANCELLED, with no side.
         const unplayed = await tx.sportEventRound.findMany({ where: { sportEventId, NOT: { matches: { some: FIELD_MATCH_WHERE } } }, select: { roundNumber: true } });
         if (unplayed.length > 0) await findOrCreateFieldMatches(tx, sportEventId, unplayed.map(({ roundNumber }) => ({ roundNumber, status: MatchStatus.CANCELLED, completedAt: null, sides: [] })));
-        const unfinished = { notIn: [MatchStatus.COMPLETED, MatchStatus.CANCELLED] };
+        const unfinished = { notIn: [...DECIDED_MATCH_STATUSES] };
         await tx.sportEventRoundMatch.updateMany({ where: { sportEventId, ...FIELD_MATCH_WHERE, status: unfinished }, data: { status: MatchStatus.CANCELLED } });
         await tx.sportEventRoundMatchGame.updateMany({ where: { sportEventId, match: FIELD_MATCH_WHERE, status: unfinished }, data: { status: MatchStatus.CANCELLED } });
       }

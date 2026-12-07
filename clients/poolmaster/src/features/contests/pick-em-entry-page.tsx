@@ -38,9 +38,10 @@ import { PickEmGames } from './pick-em-games';
 import {
   confidencePicks,
   firstKickoff,
+  isEliminated,
   isPlayoffSurvivor,
   isSurvivorWeek,
-  seasonWeeks,
+  seasonWeekOf,
   survivorPickTeam,
   teamPick,
   tiebreakerLabel,
@@ -133,7 +134,6 @@ export function PickEmEntryPage({ contest }: { contest: ContestDto }) {
   const gamePicks = gamePicksQuery.data;
   // A survivor playoff's round is one of several weeks of its event that is no regular-season week.
   const isPlayoff = isPlayoffSurvivor(gamePicks) && shownSlot?.slotKind !== SlotKind.WEEK;
-  const weeks = seasonWeeks(gamePicks);
   /** What one pick covers: a week, or a playoff's round. */
   const period = isPlayoff ? displayString('page.contests.pickEmPeriodRound') : displayString('page.contests.pickEmPeriodWeek');
   const entrySummary = entryQuery.data?.entry ?? null;
@@ -142,21 +142,17 @@ export function PickEmEntryPage({ contest }: { contest: ContestDto }) {
   const isSubmitted = gamePicks.status === ContestEntryStatus.SUBMITTED;
   const kickoff = firstKickoff(gamePicks.games);
   const isSurvivor = isSurvivorWeek(gamePicks);
-  const eliminatedInWeek = gamePicks.survivor?.eliminatedInWeek ?? null;
-  // A week that is one of several of its event (a playoff's round, a season played as one event)
-  // goes by the name the API gives it; any other by its number.
-  const weekOfNumber = (weekNumber: number | null) => weeks.find((each) => each.weekNumber === weekNumber && each.roundOfEvent) ?? null;
-  const eliminatedWeek = weekOfNumber(eliminatedInWeek);
-  // A used team names the week it was picked in.
-  const usedWeekName = (weekNumber: number) => {
-    const used = weekOfNumber(weekNumber);
-    return used === null ? displayString('word.weekNumber', { n: weekNumber }) : used.name;
-  };
-  // A playoff's round reads "the Conference Championship"; a week of a season played as one event, "Week 5".
+  const isOut = isEliminated(gamePicks);
+  // Every week goes by the name the API gives it, keyed by its covered slot (#2634), never by its
+  // place in the contest: a contest from Week 5 names its first week "Week 5".
+  const eliminatedWeek = seasonWeekOf(gamePicks, gamePicks.survivor?.eliminatedInSlotId ?? null);
+  // A playoff's round reads "the Conference Championship"; a week, "Week 5".
   const eliminatedSlot = contest.coveredSlots.find((slot) => slot.contestSeasonSlotId === eliminatedWeek?.contestSeasonSlotId);
-  const eliminatedIn = eliminatedWeek === null
-    ? displayString('page.contests.pickEmWeekNumber', { n: eliminatedInWeek ?? '' })
-    : eliminatedSlot !== undefined && eliminatedSlot.slotKind !== SlotKind.WEEK ? displayString('page.contests.pickEmTheSlot', { slot: eliminatedWeek.name }) : eliminatedWeek.name;
+  const outLine = eliminatedWeek === null
+    ? displayString('page.contests.pickEmOut')
+    : displayString('page.contests.pickEmOutIn', {
+      slot: eliminatedSlot !== undefined && eliminatedSlot.slotKind !== SlotKind.WEEK ? displayString('page.contests.pickEmTheSlot', { slot: eliminatedWeek.name }) : eliminatedWeek.name,
+    });
   const survivorTeam = isSurvivor ? survivorPickTeam(gamePicks) : null;
 
   const save = (body: SaveGamePicksRequest) => {
@@ -183,8 +179,8 @@ export function PickEmEntryPage({ contest }: { contest: ContestDto }) {
   const closes = kickoff ? formatDateTimeDisplay(kickoff, displayPreferences) : displayString('page.contests.entryTheEventStart', { eventStart });
   const statusLine = !gamePicks.ownEntry
     ? entryStatusLine({ closes, isOpen: false, status: gamePicks.status })
-    : eliminatedInWeek !== null
-    ? displayString('page.contests.pickEmOutIn', { slot: eliminatedIn })
+    : isOut
+    ? outLine
     : gamePicks.missedWeek
     ? isSurvivor ? displayString('page.contests.pickEmMissedOut', { eventStart }) : displayString('page.contests.pickEmMissedNothing', { eventStart })
     : entryStatusLine({ closes, isOpen: canChange, locks, status: gamePicks.status });
@@ -233,7 +229,7 @@ export function PickEmEntryPage({ contest }: { contest: ContestDto }) {
       <ContestSlotSwitcher
         describe={(slot) => (entrySummary ? enumLabel('ContestEntryStatus', entrySlotStatus(entrySummary, slot)) : null)}
         eventStartOf={(slot) => eventOfSlot(contest, slot)?.startDate ?? null}
-        label={displayString('word.week')}
+        label={shownSlot && shownSlot.slotKind !== SlotKind.WEEK ? displayString('word.roundHeading') : displayString('word.week')}
         onChange={switchWeek}
         slots={weekSlots}
         testId="pick-em-week-switcher"
@@ -243,7 +239,7 @@ export function PickEmEntryPage({ contest }: { contest: ContestDto }) {
       <StatStrip
         items={isSurvivor ? [
           { label: displayString('page.contests.pickEmYourPick'), value: survivorTeam?.name ?? displayString('page.contests.pickEmNoneYet'), testId: 'survivor-pick' },
-          { label: displayString('page.contests.pickEmStatus'), value: eliminatedInWeek === null ? displayString('page.contests.pickEmIn') : displayString('page.contests.pickEmOut'), testId: 'survivor-status' },
+          { label: displayString('page.contests.pickEmStatus'), value: !isOut ? displayString('page.contests.pickEmIn') : displayString('page.contests.pickEmOut'), testId: 'survivor-status' },
         ] : [
           { label: displayString('page.contests.entryPicked'), value: displayString('page.contests.entryPickedOf', { picked: gamePicks.pickedCount, total: gamePicks.gameCount }), testId: 'pick-em-picked-count' },
           { label: displayString('page.contests.entryPoints'), value: formatEntryScore(gamePicks.points), testId: 'pick-em-points' },
@@ -283,7 +279,6 @@ export function PickEmEntryPage({ contest }: { contest: ContestDto }) {
           isBusy={saveMutation.isPending}
           onConfidence={rank}
           onPick={pick}
-          weekName={usedWeekName}
         />
       </SectionCard>
 

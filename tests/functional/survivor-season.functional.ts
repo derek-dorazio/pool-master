@@ -55,6 +55,7 @@ import { insertTestSportLeague } from '../support/test-sport-league';
 import { bracketMatch, dtoSideTeam, resultBody } from '../support/match-requests';
 import { setFieldRows } from './field-rows';
 import { tierSetSlotPath } from './tier-set-slot';
+import { weekPlaceOf } from './survivor-week-place';
 
 // A two-week survivor season end to end over HTTP (#719). An admin releases two weeks, each four
 // unlinked basketball games between the same eight teams. A commissioner runs a survivor contest
@@ -236,9 +237,13 @@ describe('SDK Functional: a survivor season (#719)', () => {
       return expectMatchesSchema(SurvivorLeaderboardResponseSchema, read.data);
     };
     /** Each entry's place, whether it is in, the week it went out, its weeks survived and each week's outcome, keyed by entry. */
-    const board = async () => Object.fromEntries((await leaderboard()).entries.map((entry) => [entry.entryId, [
-      entry.displayPosition, entry.alive, entry.eliminatedInWeek, entry.weeksSurvived, entry.weeks.map((week) => week.outcome),
-    ]]));
+    const board = async () => {
+      const read = await leaderboard();
+      return Object.fromEntries(read.entries.map((entry) => [entry.entryId, [
+        // The week that put it out, by its place among the board's weeks (#2634: keyed by slot).
+        entry.displayPosition, entry.alive, weekPlaceOf(read, entry.eliminatedInSlotId), entry.weeksSurvived, entry.weeks.map((week) => week.outcome),
+      ]]));
+    };
 
     // --- Week 1: one pick each ---------------------------------------------------------------------
     expectFunctionalError(
@@ -252,7 +257,7 @@ describe('SDK Functional: a survivor season (#719)', () => {
     })).data);
     expect(aliceWeek1).toMatchObject({
       contestType: ContestType.SURVIVOR, mode: null, pickedCount: 1, tiebreakerMatchId: null, canSubmit: true,
-      survivor: { eliminatedInWeek: null, usedTeams: [] },
+      survivor: { eliminatedInSlotId: null, usedTeams: [] },
     });
     expect(aliceWeek1.games.flatMap((game) => (game.pick ? [game.sportEventRoundMatchId] : []))).toEqual([week1.gameId(1)]);
     for (const [client, entryId, pick] of [
@@ -295,7 +300,8 @@ describe('SDK Functional: a survivor season (#719)', () => {
 
     // --- Week 2: Duke is used up for Alice, and Bob is out -----------------------------------------
     const aliceWeek2 = expectMatchesSchema(GamePicksResponseSchema, (await getGamePicks({ client: alice.client, path: path(week2, entries.alice) })).data);
-    expect(aliceWeek2.survivor?.usedTeams).toEqual([{ participantId: teamIds[0], weekNumber: 1 }]);
+    expect(aliceWeek2.survivor?.usedTeams).toEqual([{ participantId: teamIds[0], contestSeasonSlotId: aliceWeek1.contestSeasonSlotId }]);
+    expect(aliceWeek2.survivor?.slotWeeks.find((week) => week.contestSeasonSlotId === aliceWeek1.contestSeasonSlotId)?.name).toBeDefined();
     expectFunctionalError(
       await saveGamePicks({ client: alice.client, path: path(week2, entries.alice), body: { picks: [week2.pick(1, 'home')] } }),
       { status: 409, code: 'PREDICTION_TEAM_ALREADY_USED' },
@@ -395,6 +401,104 @@ describe('SDK Functional: a survivor season (#719)', () => {
     await week.result(4, 'away');
     const read = await getSurvivorLeaderboard({ client: commissioner.client, path: { contestId } });
     const entry = expectDefined(expectMatchesSchema(SurvivorLeaderboardResponseSchema, read.data).entries[0]);
-    expect([entry.alive, entry.eliminatedInWeek, entry.weeks.map((w) => w.outcome)]).toEqual([false, 1, [SurvivorWeekOutcome.ELIMINATED]]);
+    expect([entry.alive, entry.eliminatedInSlotId, entry.weeks.map((w) => w.outcome)]).toEqual([false, entry.weeks.at(0)?.contestSeasonSlotId, [SurvivorWeekOutcome.ELIMINATED]]);
+  });
+  it('keeps an entry of a two-life contest in after its first loss, shown LIFE_LOST, puts it out at its second, and settles the entries still in by lives left, then weeks survived', async () => {
+    const run = `${RUN}-lives`;
+    const db = getFunctionalPrisma();
+    await db.sport.upsert({
+      where: { sport: Sport.BASKETBALL },
+      create: { sport: Sport.BASKETBALL, ...sportRowKeys(Sport.BASKETBALL) },
+      update: {},
+    });
+    const admin = await buildRegisteredUser({ displayName: 'Survivor Lives Director' });
+    await promoteToRootAdmin(admin);
+    const a = admin.client;
+    const conference = await insertTestSportLeague(getFunctionalPrisma(), { sport: Sport.BASKETBALL, name: `Survivor Conference ${run}` });
+    created.sportLeagueIds.add(conference.id);
+    const teamIds: string[] = [];
+    for (const team of TEAMS) {
+      const participant = await createParticipant({ client: a, body: { sportLeagueId: conference.id, participantType: 'TEAM', name: `${team} ${run}` } });
+      const id = expectDefined(participant.data).participant.id;
+      created.participantIds.add(id);
+      teamIds.push(id);
+    }
+    const week1 = await releasedWeek(a, conference.id, teamIds, 'Survivor Lives Week 1', '2099-10-08T17:00:00.000Z', run);
+    const week2 = await releasedWeek(a, conference.id, teamIds, 'Survivor Lives Week 2', '2099-10-15T17:00:00.000Z', run);
+
+    const { commissioner, league } = await buildLeagueWithCommissioner({ displayName: 'Survivor Lives Commissioner', leagueName: `Survivor Lives Pool ${run}` });
+    const join = async (displayName: string) => {
+      const member = await buildRegisteredUser({ displayName });
+      const invite = await generateInviteLink({ client: commissioner.client, path: { id: league.id }, body: { maxUses: 1 } });
+      await acceptInvitation({ client: member.client, body: { inviteCode: expectDefined(invite.data).invitation.inviteCode } });
+      return member;
+    };
+    const alice = commissioner;
+    const bob = await join('Survivor Lives Bob');
+    const cara = await join('Survivor Lives Cara');
+    const contest = await createContest({
+      client: alice.client,
+      path: { id: league.id },
+      body: {
+        name: `Survivor Lives ${run}`,
+        sportEventIds: [week1.eventId, week2.eventId],
+        templateId: await contestTemplateFor([week1.eventId, week2.eventId], ContestType.SURVIVOR),
+        contestType: ContestType.SURVIVOR,
+        configuration: { contestType: ContestType.SURVIVOR, maxEntriesPerSquad: 1, lives: 2 },
+      },
+    });
+    const contestId = expectDefined(contest.data, JSON.stringify(contest.error)).contest.id;
+    expect((await openContest({ client: alice.client, path: { id: league.id, contestId } })).data?.contest.status).toBe(ContestStatus.OPEN);
+    const entryOf = async (client: Client) => expectDefined((await enterContest({ client, path: { contestId } })).data).entry.id;
+    const entries = { alice: await entryOf(alice.client), bob: await entryOf(bob.client), cara: await entryOf(cara.client) };
+    const path = (week: { eventId: string }, entryId: string) => ({ contestId, entryId, contestSeasonSlotId: entrySlotIdOf(expectDefined(contest.data).contest, week.eventId) });
+    /** Each entry's place, whether it is in, its lives left, the week it went out, its weeks survived and each week's outcome. */
+    const board = async () => {
+      const read = await getSurvivorLeaderboard({ client: cara.client, path: { contestId } });
+      const answer = expectMatchesSchema(SurvivorLeaderboardResponseSchema, read.data);
+      return Object.fromEntries(answer.entries.map((entry) => [entry.entryId, [
+        entry.displayPosition, entry.alive, entry.livesLeft, weekPlaceOf(answer, entry.eliminatedInSlotId), entry.weeksSurvived, entry.weeks.map((week) => week.outcome),
+      ]]));
+    };
+    const pickAndSubmit = async (client: Client, week: Awaited<ReturnType<typeof releasedWeek>>, entryId: string, pick: ReturnType<typeof week1.pick>) => {
+      await saveGamePicks({ client, path: path(week, entryId), body: { picks: [pick] } });
+      expect((await submitGamePicks({ client, path: path(week, entryId) })).data?.status).toBe(ContestEntryStatus.SUBMITTED);
+    };
+    const playWeek = async (week: Awaited<ReturnType<typeof releasedWeek>>) => {
+      expect((await setEventSlotsStatus(a, week.eventId, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
+      // Every home team wins.
+      for (const matchNumber of [1, 2, 3, 4]) await week.result(matchNumber, 'home');
+      expect((await setEventSlotsStatus(a, week.eventId, 'COMPLETED')).data?.event.status).toBe('COMPLETED');
+    };
+
+    // Week 1: Alice picks a winner; Bob and Cara each pick a loser and lose a life.
+    await pickAndSubmit(alice.client, week1, entries.alice, week1.pick(1, 'home'));
+    await pickAndSubmit(bob.client, week1, entries.bob, week1.pick(1, 'away'));
+    await pickAndSubmit(cara.client, week1, entries.cara, week1.pick(2, 'away'));
+    await playWeek(week1);
+    expect(await board()).toEqual({
+      [entries.alice]: ['1', true, 2, null, 1, [SurvivorWeekOutcome.SURVIVED, null]],
+      [entries.bob]: ['T2', true, 1, null, 0, [SurvivorWeekOutcome.LIFE_LOST, null]],
+      [entries.cara]: ['T2', true, 1, null, 0, [SurvivorWeekOutcome.LIFE_LOST, null]],
+    });
+
+    // Week 2: Alice and Bob pick winners; Cara loses again and is out.
+    await pickAndSubmit(alice.client, week2, entries.alice, week2.pick(3, 'home'));
+    await pickAndSubmit(bob.client, week2, entries.bob, week2.pick(2, 'home'));
+    await pickAndSubmit(cara.client, week2, entries.cara, week2.pick(4, 'away'));
+    await playWeek(week2);
+
+    expect(expectDefined((await getContest({ client: bob.client, path: { contestId } })).data).contest.status).toBe(ContestStatus.COMPLETED);
+    expect(await board()).toEqual({
+      [entries.alice]: ['1', true, 2, null, 2, [SurvivorWeekOutcome.SURVIVED, SurvivorWeekOutcome.SURVIVED]],
+      [entries.bob]: ['2', true, 1, null, 1, [SurvivorWeekOutcome.LIFE_LOST, SurvivorWeekOutcome.SURVIVED]],
+      [entries.cara]: ['3', false, 0, 2, 0, [SurvivorWeekOutcome.LIFE_LOST, SurvivorWeekOutcome.ELIMINATED]],
+    });
+    const frozen = await db.contestEntryStanding.findMany({ where: { contestId }, orderBy: { position: 'asc' } });
+    expect(frozen.map((standing) => [standing.contestEntryId, standing.totalScore, standing.displayPosition])).toEqual([
+      [entries.alice, 2, '1'],
+      [entries.bob, 1, '2'],
+      [entries.cara, 0, '3'],
+    ]);
   });
 });
