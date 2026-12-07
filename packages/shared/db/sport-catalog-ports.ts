@@ -524,6 +524,8 @@ export interface SportEventParticipantRepository {
    * pointing at its team's row. In no set order; one read.
    */
   findPlayersBySportEvent(sportEventId: string): Promise<SportEventParticipant[]>;
+  /** Several events' player rows in one read, as `findPlayersBySportEvent` reads one event's. */
+  findPlayersBySportEvents(sportEventIds: readonly string[]): Promise<SportEventParticipant[]>;
   /** Whether one of the event's slots has Season seats, so its seeds are its seats' and no field row holds one (10h.2c.5). */
   isSeated(sportEventId: string): Promise<boolean>;
   /** Several events' fields in one read (#1201), each event's ordered by seed, unseeded last. */
@@ -1357,4 +1359,9 @@ export interface TestSeasonSlotCreate {
 export interface ClutchCardOfferingReader {
   /** The ids, of those asked about, of the leagues that offer it, in one read however many. */
   findOfferingLeagueIds(sportLeagueIds: readonly string[]): Promise<Set<string>>;
+  /**
+   * Of those asked about, each league that offers it, with the scoring profile its player picks
+   * are scored by (its `platformScoringProfileId`), which a new Clutch Card copies; one read.
+   */
+  findOfferedScoringProfileIds(sportLeagueIds: readonly string[]): Promise<Map<string, string>>;
 }

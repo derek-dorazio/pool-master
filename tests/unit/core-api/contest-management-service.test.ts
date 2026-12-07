@@ -90,9 +90,15 @@ import { buildCoveredSlot, buildLeague } from '../../factories';
 import { PLAN_SETTINGS } from '../../../packages/core-api/src/modules/plans/plan-settings';
 import { testDomainEvents } from '../../support/domain-events';
 
+/** The scoring profile every offering league scores its player picks by (#2027). */
+const LEAGUE_SCORING_PROFILE_ID = 'league-scoring-profile';
+
 /** Every league offers the Clutch Card, unless a test says otherwise (#2030). */
 function offeringLeagues(offering = true): ClutchCardOfferingReader {
-  return { findOfferingLeagueIds: async (ids) => new Set(offering ? ids : []) };
+  return {
+    findOfferingLeagueIds: async (ids) => new Set(offering ? ids : []),
+    findOfferedScoringProfileIds: async (ids) => new Map(offering ? ids.map((id) => [id, LEAGUE_SCORING_PROFILE_ID]) : []),
+  };
 }
 
 /** The leagues' weekly poll sizes (#2165): none sends a poll unless a test names one. */
@@ -483,6 +489,8 @@ describe('ContestManagementService', () => {
       contestType: 'TIERED',
       status: ContestStatus.DRAFT,
       championshipYear: 2026,
+      // A tiered contest picks teams, so no composite scores it.
+      platformScoringProfileId: null,
       configuration: expect.anything(),
     }, PLATINUM_SEASON_LIMIT);
     expect(result).toBe('contest-1');
@@ -585,14 +593,15 @@ describe('ContestManagementService', () => {
     expect(contestCoreRepo.create).not.toHaveBeenCalled();
   });
 
-  it('creates a Clutch Card checking its rules against the player tier set, not the field set, storing picksPerTier and countedScores (#2030)', async () => {
+  it('creates a Clutch Card checking its rules against the player tier set, not the field set, storing picksPerTier and countedScores, scored by its sport league\'s scoring profile (#2030, #2027)', async () => {
     const contestConfigurationRepo = createContestConfigurationRepo();
+    const contestCoreRepo = createContestRepo();
     const tiers = createSportEventTierServiceStub(0);
     const service = new ContestManagementService({
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
       polls: pollRankCounts(),
-      contests: createContestRepo(),
+      contests: contestCoreRepo,
       configTemplates: createContestConfigTemplateRepo(),
       configurations: contestConfigurationRepo,
       tiers,
@@ -611,6 +620,8 @@ describe('ContestManagementService', () => {
       configuration: { contestType: ContestType.CLUTCH_CARD, maxEntriesPerSquad: 1, picksPerTier: 1, countedScores: 3 },
     })).resolves.toBe('contest-1');
     expect(tiers.tierSizes).toHaveBeenCalledWith(['11111111-1111-1111-1111-111111111111'], expect.objectContaining({ setKind: TierSetKind.PLAYER }));
+    // Its picks are scored by the league's profile, copied onto it as it is made.
+    expect(contestCoreRepo.create).toHaveBeenCalledWith(expect.objectContaining({ platformScoringProfileId: LEAGUE_SCORING_PROFILE_ID }), PLATINUM_SEASON_LIMIT);
     expect(configurationWrites).toHaveBeenCalledWith(
       expect.objectContaining({ rules: { contestType: ContestType.CLUTCH_CARD, picksPerTier: 1, countedScores: 3 } }),
       null,
