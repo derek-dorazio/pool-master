@@ -70,7 +70,8 @@ export class SquaresAutoDrawScheduler {
   }
 
   private async sweep(): Promise<void> {
-    const contestIds = await this.options.squares.findDueForAutoDraw(new Date(this.now().getTime() + SQUARES_AUTO_DRAW_LEAD_MS));
+    const now = this.now();
+    const contestIds = await this.options.squares.findDueForAutoDraw(now, new Date(now.getTime() + SQUARES_AUTO_DRAW_LEAD_MS));
     if (contestIds.length === 0) return;
     // poolmaster-allow-direct-job: the automatic draw sweep's timer starts each board's draw
     const queuedCount = await this.options.jobs.enqueueAll(contestIds.map((contestId) => drawSquaresBoardJob(this.options.jobs, contestId)));

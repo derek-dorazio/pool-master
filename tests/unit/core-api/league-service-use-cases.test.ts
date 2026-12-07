@@ -10,7 +10,6 @@ import {
 import {
   LeagueCodeConflictError,
   LeagueNotFoundError,
-  LeagueOperationError,
   LeagueService,
   type UpdateLeagueCupSettingsInput,
 } from '../../../packages/core-api/src/modules/leagues/service';
@@ -32,6 +31,9 @@ function profileDeps(world: InMemoryLeagueWorld, pointsProfiles: InMemoryPointsP
   return { pointsProfiles, championshipProfiles: new InMemoryChampionshipProfiles(), cupSettings: passThroughCupSettings(world.leagues, pointsProfiles) };
 }
 
+/** No contests to count, for a test that reads no league list (#2637: the service always has a database). */
+const NO_CONTEST_COUNTS = asPrismaClient({ contest: { groupBy: async () => [] } });
+
 function serviceFor(world: InMemoryLeagueWorld, extra: { prisma?: ReturnType<typeof asPrismaClient> } = {}) {
   return new LeagueService({
     leagues: world.leagues,
@@ -39,7 +41,7 @@ function serviceFor(world: InMemoryLeagueWorld, extra: { prisma?: ReturnType<typ
     joins: world.joins,
     users: world.users,
     ...profileDeps(world, new InMemoryPointsProfiles(() => world.tables.leagues.rows.values())),
-    ...(extra.prisma ? { prisma: extra.prisma } : {}),
+    prisma: extra.prisma ?? NO_CONTEST_COUNTS,
   });
 }
 
@@ -335,7 +337,7 @@ describe('LeagueService — championship settings', () => {
     const world = inMemoryLeagueWorld();
     const league = world.addLeague();
     const pointsProfiles = new InMemoryPointsProfiles(() => world.tables.leagues.rows.values());
-    const service = new LeagueService({ leagues: world.leagues, memberships: world.memberships, joins: world.joins, users: world.users, ...profileDeps(world, pointsProfiles) });
+    const service = new LeagueService({ leagues: world.leagues, memberships: world.memberships, joins: world.joins, users: world.users, ...profileDeps(world, pointsProfiles), prisma: NO_CONTEST_COUNTS });
 
     await service.updateCupSettings(league.id, settings({ platformPointsProfileId: null, customPoints: [{ place: 1, points: 5 }] }), ALL_FEATURES);
     const own = world.tables.leagues.get(league.id)?.platformPointsProfileId;
@@ -420,13 +422,4 @@ describe('LeagueService — permanent delete', () => {
       .rejects.toMatchObject({ code: 'LEAGUE_DELETE_CONFIRMATION_MISMATCH' });
   });
 
-  it('reports LEAGUE_DELETE_UNAVAILABLE as a 500 when the service has no database handle to delete with', async () => {
-    const world = inMemoryLeagueWorld();
-    const league = world.addLeague({ leagueCode: 'GONE', isActive: false });
-
-    const attempt = serviceFor(world).deleteInactiveLeague(league.id, 'GONE');
-
-    await expect(attempt).rejects.toBeInstanceOf(LeagueOperationError);
-    await expect(attempt).rejects.toMatchObject({ code: 'LEAGUE_DELETE_UNAVAILABLE', statusCode: 500 });
-  });
 });

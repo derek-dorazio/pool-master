@@ -30,7 +30,7 @@ function league(overrides: Partial<CustomerLeagueDto> = {}): CustomerLeagueDto {
     commissioners: [{ id: 'user-1', name: 'Ana Diaz' }, { id: 'user-2', name: 'Ben Ruiz' }],
     memberCount: 12,
     activeContestCount: 3,
-    previewEndsAt: '2027-04-24T12:00:00.000Z',
+    giftEndsAt: '2027-04-24T12:00:00.000Z',
     createdAt: '2026-01-02T00:00:00.000Z',
     ...overrides,
   };
@@ -38,7 +38,7 @@ function league(overrides: Partial<CustomerLeagueDto> = {}): CustomerLeagueDto {
 
 const LEAGUES = [
   league(),
-  league({ id: 'league-2', leagueCode: 'FAMILY2', name: 'Family Picks', plan: 'FREE', commissioners: [], memberCount: 0, activeContestCount: 0, previewEndsAt: null }),
+  league({ id: 'league-2', leagueCode: 'FAMILY2', name: 'Family Picks', plan: 'FREE', commissioners: [], memberCount: 0, activeContestCount: 0, giftEndsAt: null }),
 ];
 
 function LocationProbe() {

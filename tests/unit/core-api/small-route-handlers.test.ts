@@ -170,16 +170,14 @@ describe('league event email settings handler', () => {
     expect(reply).toMatchObject({ statusCode: 200, body: { league: { id: 'league-1', memberCount: 3, activeContestCount: 1 } } });
   });
 
-  it('answers a missing league with 404 LEAGUE_NOT_FOUND, logging through the request\'s own logger when it has no context logger', async () => {
-    const reply = await callHandler(handlerWith(() => Promise.reject(new LeagueNotFoundError('league-1'))), stubRequest({ params: { id: 'league-1' }, body: {}, contextLogger: false }));
-
-    expect(reply).toMatchObject({ statusCode: 404, body: { error: { code: 'LEAGUE_NOT_FOUND' } } });
+  it('leaves a missing league, with its own 404 LEAGUE_NOT_FOUND, to the global error handler', async () => {
+    await expect(callHandler(handlerWith(() => Promise.reject(new LeagueNotFoundError('league-1'))), request()))
+      .rejects.toMatchObject({ statusCode: 404, code: 'LEAGUE_NOT_FOUND' });
   });
 
-  it('answers a refused setting with the error\'s own status and code', async () => {
-    const reply = await callHandler(handlerWith(() => Promise.reject(new LeagueOperationError('Not allowed', 'PLAN_FEATURE_NOT_INCLUDED', 403))), request());
-
-    expect(reply).toMatchObject({ statusCode: 403, body: { error: { code: 'PLAN_FEATURE_NOT_INCLUDED' } } });
+  it('leaves a refused setting, with the error\'s own status and code, to the global error handler', async () => {
+    await expect(callHandler(handlerWith(() => Promise.reject(new LeagueOperationError('Not allowed', 'PLAN_FEATURE_NOT_INCLUDED', 403))), request()))
+      .rejects.toMatchObject({ statusCode: 403, code: 'PLAN_FEATURE_NOT_INCLUDED' });
   });
 
   it('passes an unexpected failure on to the global error handler', async () => {

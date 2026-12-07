@@ -24,7 +24,7 @@ const STATUS_BY_CODE: Record<ProviderSettingsErrorCode, number> = {
   PROVIDER_WEBHOOK_SECRET_MISSING: 422,
 };
 
-export class ProviderSettingsError extends Error {
+class ProviderSettingsError extends Error {
   readonly statusCode: number;
 
   constructor(message: string, readonly code: ProviderSettingsErrorCode) {

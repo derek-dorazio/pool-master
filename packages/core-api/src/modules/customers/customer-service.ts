@@ -49,7 +49,7 @@ export function customerLeagues(facts: CustomerLeagueFacts, now: Date): Customer
     commissioners: commissionersByLeague.get(league.id) ?? [],
     memberCount: facts.memberCounts.get(league.id) ?? 0,
     activeContestCount: facts.activeContestCounts.get(league.id) ?? 0,
-    previewEndsAt: leagueGiftEndsAt(league, now),
+    giftEndsAt: leagueGiftEndsAt(league, now),
     createdAt: league.createdAt,
   }));
 }

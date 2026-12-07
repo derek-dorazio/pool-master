@@ -28,7 +28,7 @@ export interface CustomerLeague {
   /** Open and live contests; drafts are not counted. */
   activeContestCount: number;
   /** When the league's gifted plan (the Premium preview) ends, or null once it has ended. */
-  previewEndsAt: Date | null;
+  giftEndsAt: Date | null;
   createdAt: Date;
 }
 

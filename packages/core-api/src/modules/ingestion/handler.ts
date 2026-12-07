@@ -10,13 +10,11 @@ import type {
   UpdateProviderLeagueRequest,
   UpdateProviderRequest,
 } from '@poolmaster/shared/dto';
-import { ProviderSettingsError, type ProviderSettingsService } from './provider-settings-service';
+import { type ProviderSettingsService } from './provider-settings-service';
 import type { IngestionService } from './ingestion-service';
 import { SyncRequestValidationError } from './core/sync-orchestrator';
 import {
   ProviderSyncRunNotFoundError,
-  SportEventNotSyncedError,
-  SportProviderNotFoundError,
 } from './ingestion-service';
 import { sendError } from '../../core/error-handler';
 import { requireAuthUser } from '../../plugins/auth-guard';
@@ -55,26 +53,16 @@ export function createIngestionHandlers(
     request: FastifyRequest<{ Params: { providerId: string }; Body: UpdateProviderRequest }>,
     reply: FastifyReply,
   ) {
-    try {
-      const saved = await providerSettings.updateProvider(request.params.providerId, request.body);
-      return reply.send({ provider: toProviderSettingsDto(saved.provider, saved.webhookSecretSet) });
-    } catch (err) {
-      if (err instanceof ProviderSettingsError) return sendError(reply, err.statusCode, err.code, err.message);
-      throw err;
-    }
+    const saved = await providerSettings.updateProvider(request.params.providerId, request.body);
+    return reply.send({ provider: toProviderSettingsDto(saved.provider, saved.webhookSecretSet) });
   }
 
   async function updateProviderLeague(
     request: FastifyRequest<{ Params: { providerId: string; providerLeagueId: string }; Body: UpdateProviderLeagueRequest }>,
     reply: FastifyReply,
   ) {
-    try {
-      const saved = await providerSettings.updateLeague(request.params.providerId, request.params.providerLeagueId, request.body);
-      return reply.send({ league: toProviderLeagueDto(saved) });
-    } catch (err) {
-      if (err instanceof ProviderSettingsError) return sendError(reply, err.statusCode, err.code, err.message);
-      throw err;
-    }
+    const saved = await providerSettings.updateLeague(request.params.providerId, request.params.providerLeagueId, request.body);
+    return reply.send({ league: toProviderLeagueDto(saved) });
   }
 
   async function listSyncRuns(
@@ -131,14 +119,6 @@ export function createIngestionHandlers(
       const result = await ingestionService.syncSportEvent(eventId, request.body.kinds, rootAdminUserId, rootAdminEmail);
       return reply.code(202).send(toProviderManualSyncSubmissionResponse(result));
     } catch (err) {
-      if (err instanceof SportEventNotSyncedError) {
-        logger.warn({ eventId, code: err.code }, 'Manual event sync refused: the event is not one its provider syncs, or cannot run that kind now');
-        return sendError(reply, err.statusCode, err.code, err.message);
-      }
-      if (err instanceof SportProviderNotFoundError) {
-        logger.warn({ eventId }, 'Manual event sync failed because no providers were registered');
-        return sendError(reply, 404, 'SPORT_PROVIDER_NOT_FOUND', err.message);
-      }
       if (err instanceof SyncRequestValidationError) {
         logger.warn({ eventId, validationCode: err.code }, 'Manual event sync failed validation');
         return sendError(reply, 422, 'SYNC_REQUEST_INVALID', err.message, { validationCode: err.code });
