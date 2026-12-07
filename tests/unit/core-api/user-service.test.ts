@@ -29,9 +29,9 @@ function quietNotifier(): PasswordChangedNotifier {
   return stubInstance(PasswordChangedNotifier, { notify: jest.fn() });
 }
 
-/** Tells nobody of an email change: the email and its undo link are tested on their own. */
+/** Changes the address and tells nobody: the email and its undo link are tested on their own. */
 function quietEmailChanged() {
-  return { tellOldAddress: jest.fn((_change: EmailChange) => Promise.resolve()) };
+  return { changeEmail: jest.fn((change: EmailChange) => Promise.resolve({ ...change.user, ...change.updates })) };
 }
 
 /** Sends no reset link: the link and its email are the password reset service's, tested on their own. */
@@ -151,33 +151,33 @@ describe('A6 — every User write is by the subject, or by a root admin', () => 
   it('writes an INACTIVE account, because INACTIVE is a read filter, not a write lock (A9)', async () => {
     // The old account path rejected this with 409 ACCOUNT_INACTIVE_READ_ONLY, which made the
     // obvious recovery — fix your details, then reactivate — impossible.
-    const { users, service } = serviceFor(buildUser({ status: 'INACTIVE' }));
+    const { emailChanged, service } = serviceFor(buildUser({ status: 'INACTIVE' }));
 
     await expect(service.updateProfile(self, 'user-1', {
       firstName: 'Derek',
       lastName: 'Dorazio',
       email: 'fixed@example.com',
     })).resolves.toMatchObject({ email: 'fixed@example.com' });
-    expect(users.update).toHaveBeenCalled();
+    expect(emailChanged.changeEmail).toHaveBeenCalled();
   });
 
 });
 
 describe('profile, username and preferences', () => {
-  it('trims the names and lowercases the email before writing', async () => {
-    const { users, service } = serviceFor(buildUser());
+  it('trims the names and lowercases the email before writing, through the email change when the address is new', async () => {
+    const { users, emailChanged, service } = serviceFor(buildUser());
 
     await service.updateProfile(self, 'user-1', {
       firstName: '  Derek  ',
       lastName: '  Dorazio  ',
       email: '  Updated@Example.COM  ',
     });
+    await service.updateProfile(self, 'user-1', { firstName: '  Dee ', lastName: 'Dorazio', email: ' USER@example.com ' });
 
-    expect(users.update).toHaveBeenCalledWith('user-1', {
-      email: 'updated@example.com',
-      firstName: 'Derek',
-      lastName: 'Dorazio',
-    });
+    expect(emailChanged.changeEmail).toHaveBeenCalledWith(expect.objectContaining({
+      updates: { email: 'updated@example.com', firstName: 'Derek', lastName: 'Dorazio' },
+    }));
+    expect(users.update).toHaveBeenCalledWith('user-1', { email: 'user@example.com', firstName: 'Dee', lastName: 'Dorazio' });
   });
 
   it('rejects an identifier another account holds — including as their EMAIL', async () => {
@@ -216,11 +216,11 @@ describe('profile, username and preferences', () => {
 
     await service.updateProfile(self, 'user-1', { firstName: 'Derek', lastName: 'Dorazio', email: 'New@Example.com' });
 
-    expect(emailChanged.tellOldAddress).toHaveBeenCalledTimes(1);
-    expect(emailChanged.tellOldAddress).toHaveBeenCalledWith(expect.objectContaining({
-      oldEmail: 'user@example.com',
+    expect(emailChanged.changeEmail).toHaveBeenCalledTimes(1);
+    expect(emailChanged.changeEmail).toHaveBeenCalledWith(expect.objectContaining({
       changedBy: EmailChangedBy.ACCOUNT_OWNER,
-      user: expect.objectContaining({ id: 'user-1', email: 'new@example.com' }),
+      user: expect.objectContaining({ id: 'user-1', email: 'user@example.com' }),
+      updates: { email: 'new@example.com', firstName: 'Derek', lastName: 'Dorazio' },
     }));
   });
 
@@ -229,8 +229,8 @@ describe('profile, username and preferences', () => {
 
     await service.updateProfile(rootAdmin, 'user-1', { firstName: 'Derek', lastName: 'Dorazio', email: 'new@example.com' });
 
-    expect(emailChanged.tellOldAddress).toHaveBeenCalledWith(expect.objectContaining({
-      oldEmail: 'user@example.com',
+    expect(emailChanged.changeEmail).toHaveBeenCalledWith(expect.objectContaining({
+      user: expect.objectContaining({ email: 'user@example.com' }),
       changedBy: EmailChangedBy.ROOT_ADMIN,
     }));
   });
@@ -240,7 +240,7 @@ describe('profile, username and preferences', () => {
 
     await service.updateProfile(self, 'user-1', { firstName: 'Dee', lastName: 'Dorazio', email: ' USER@example.com ' });
 
-    expect(emailChanged.tellOldAddress).not.toHaveBeenCalled();
+    expect(emailChanged.changeEmail).not.toHaveBeenCalled();
   });
 
   it('refuses a time zone or locale the server does not know, and saves nothing', async () => {

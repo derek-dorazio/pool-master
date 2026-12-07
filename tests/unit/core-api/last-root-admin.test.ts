@@ -24,9 +24,9 @@ function quietNotifier(): PasswordChangedNotifier {
   return stubInstance(PasswordChangedNotifier, { notify: jest.fn() });
 }
 
-/** Tells nobody of an email change: the email and its undo link are tested on their own. */
+/** No email change happens in these tests, so one would fail loudly. */
 function quietEmailChanged() {
-  return { tellOldAddress: jest.fn(() => Promise.resolve()) };
+  return { changeEmail: jest.fn(() => Promise.reject(new Error('no email change in these tests'))) };
 }
 
 function buildUser(id: string, overrides: Partial<User> = {}): User {

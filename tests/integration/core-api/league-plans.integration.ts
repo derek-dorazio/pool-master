@@ -360,12 +360,16 @@ describe('League plans', () => {
     }
   });
 
-  it('extends every running gift that ends sooner, leaving ended ones alone and logging each move', async () => {
+  it('extends every running gift that ends sooner, leaving ended ones and leagues moved off the gift plan alone and logging each move', async () => {
     const rootAdmin = await createTestUser({ displayName: 'Gift Root Admin', isRootAdmin: true });
     const { league: running } = await createLeague();
     const { league: ended } = await createLeague();
+    const { league: leftGift } = await createLeague();
     const endedAt = new Date(Date.now() - 24 * 60 * 60_000);
     await getPrisma().league.update({ where: { id: ended.id }, data: { planRenewsAt: endedAt } });
+    // A league its commissioner moved to Free keeps its renewal date ahead, but has no gift running.
+    await getPrisma().league.update({ where: { id: leftGift.id }, data: { plan: LeaguePlan.FREE } });
+    const leftGiftRenewsAt = (await getPrisma().league.findUniqueOrThrow({ where: { id: leftGift.id } })).planRenewsAt;
 
     const res = await getApp().inject({
       method: 'POST',
@@ -383,6 +387,8 @@ describe('League plans', () => {
     expect(await getPrisma().leaguePlanRenewalChange.findMany({ where: { leagueId: running.id } }))
       .toEqual([expect.objectContaining({ toRenewsAt: renewsAt, changedById: rootAdmin.user.id })]);
     expect(await getPrisma().leaguePlanRenewalChange.count({ where: { leagueId: ended.id } })).toBe(0);
+    expect((await getPrisma().league.findUniqueOrThrow({ where: { id: leftGift.id } })).planRenewsAt).toEqual(leftGiftRenewsAt);
+    expect(await getPrisma().leaguePlanRenewalChange.count({ where: { leagueId: leftGift.id } })).toBe(0);
   });
 
   it('lets an extension that starts while another write holds the league wait for it, then log the move from the date that write left', async () => {
@@ -429,7 +435,7 @@ describe('League plans', () => {
       await held;
     });
     await movedSignal;
-    const extendAll = repo.extendRunningPlanRenewals({ renewsAt: later, now: new Date(), changedById: rootAdmin.user.id });
+    const extendAll = repo.extendRunningPlanRenewals({ renewsAt: later, now: new Date(), changedById: rootAdmin.user.id, giftPlan: LeaguePlan.PREMIUM });
     await new Promise((resolve) => setTimeout(resolve, 300));
     release();
     await holder;
