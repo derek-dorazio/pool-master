@@ -141,7 +141,7 @@ describe('contest rules form', () => {
       .toBe('Scores that count must be between 1 and the 3 golfers picked.');
   });
 
-  it('starts every count field blank, holding no rule value of its own, until a setup\'s rules from the API fill it (#2629)', () => {
+  it('starts every count field blank, holding no rule value of its own, until a setup\'s rules from the API fill it', () => {
     const { countedScores, maxEntriesPerTeam, picksPerEntry, picksPerTier, rosterSize, maxSquaresPerEntry, pickEmRankedTopN, survivorLives } = EMPTY_CONTEST_RULES;
     expect([countedScores, maxEntriesPerTeam, picksPerEntry, picksPerTier, rosterSize, maxSquaresPerEntry, pickEmRankedTopN]).toEqual(['', '', '', '', '', '', '']);
     expect(survivorLives).toBeNull();

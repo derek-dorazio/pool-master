@@ -207,7 +207,6 @@ describe('contest-management dto schemas', () => {
         picksByTier: true,
         rulesLimits: { rosterSizeMax: 10, picksPerEntryMax: 5, maxSquaresPerEntryMax: 10, livesMax: 2, livesDefault: 1, rankedTopNMax: null },
         fixedEntryLimit: null,
-      fixedEntryLimit: null,
         cupWeight: 'NORMAL',
         tiebreaker: null,
         scoring: { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } },

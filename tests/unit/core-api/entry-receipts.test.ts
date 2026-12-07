@@ -178,6 +178,7 @@ describe('EntryReceipts', () => {
       canEdit: false,
       pickedCount: 0,
       gameCount: 0,
+      confidenceValues: [],
       tiebreakerMatchId: null,
       tiebreakerValue: null,
       points: null,
