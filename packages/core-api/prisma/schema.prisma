@@ -1338,7 +1338,7 @@ model SquadMembership {
 }
 
 /// A sport league a league plays most (#2709), its commissioners' "favorite sports". Favorites never
-/// restrict anything: they come first where the league picks a sport league or an event, and the
+/// restrict anything: the first one's sport is where Create contest opens, and the
 /// commissioners' event emails ("Coming up soon", "Ready for contests", the weekly digest) go for
 /// favorites only while the league has any; a league with none hears about every sport league.
 /// Not the plan's sport league cap, which counts the sport leagues the league's contests use.

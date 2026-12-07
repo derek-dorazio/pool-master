@@ -1,7 +1,7 @@
 /**
  * How a league's commissioners hear about upcoming events (#851): which sport leagues, and either
  * "Coming up soon" (C1) and "Ready for contests" (C2) for each event or a weekly digest instead.
- * Which sport leagues is the league's favorites (#2709): its favorites only while it has any, else
+ * Which sport leagues are the league's favorites (#2709): its favorites only while it has any, else
  * every sport league. A league setting, set by its commissioners; a new league has no favorites
  * and hears one email per event.
  */
