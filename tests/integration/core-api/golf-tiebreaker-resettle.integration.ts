@@ -262,7 +262,7 @@ describe('a root admin re-settles a golf contest whose result changed (#2682, 18
     await cups.crown(cup.id, {
       crownedAt: new Date(), pointsProfileId: STANDARD_PROFILE.id,
       standings: [{ cupId: cup.id, squadId: winner, position: 1, displayPosition: '1', points: 10, wins: 1, podiums: 1, contestsCounted: 1, trophy: null }],
-    }, []);
+    });
     const crownedStandings = () => prisma.cupStanding.findMany({ where: { cupId: cup.id }, select: { squadId: true, position: true, points: true } });
     const before = await crownedStandings();
 
