@@ -18,6 +18,7 @@ export class PrismaLeagueSetupGuideRepository implements LeagueSetupGuideReposit
         isActive: true,
         setupGuideReviewedAt: true,
         setupGuideDismissedAt: true,
+        setupGuideChampionshipsChosenAt: true,
         _count: {
           select: {
             memberships: { where: { status: LeagueMembershipStatus.ACTIVE } },
@@ -43,6 +44,7 @@ export class PrismaLeagueSetupGuideRepository implements LeagueSetupGuideReposit
       favoriteCount: league._count.favoriteSportLeagues,
       settingsReviewedAt: league.setupGuideReviewedAt,
       dismissedAt: league.setupGuideDismissedAt,
+      championshipsChosenAt: league.setupGuideChampionshipsChosenAt,
     };
   }
 

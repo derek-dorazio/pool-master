@@ -201,6 +201,8 @@ function mapToLeague(row: PrismaLeague): League {
     plan: row.plan,
     planRenewsAt: row.planRenewsAt,
     eventEmailDelivery: row.eventEmailDelivery,
+    championshipSwitch: row.championshipSwitch,
+    cupsSwitch: row.cupsSwitch,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };

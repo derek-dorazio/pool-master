@@ -42,6 +42,8 @@ export function toLeagueDto(
     planRenewsAt: league.planRenewsAt.toISOString(),
     giftEndsAt: giftEndsAt?.toISOString() ?? null,
     eventEmailDelivery: league.eventEmailDelivery,
+    championshipSwitch: league.championshipSwitch,
+    cupsSwitch: league.cupsSwitch,
   };
 }
 

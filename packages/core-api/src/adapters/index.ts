@@ -2,6 +2,7 @@ export { PrismaUserRepository } from './prisma-user-repository';
 export { PrismaLeagueRepository } from './prisma-league-repository';
 export { PrismaLeagueSetupGuideRepository } from './prisma-league-setup-guide-repository';
 export { PrismaLeagueFavoriteSportLeagueRepository } from './prisma-league-favorite-sport-league-repository';
+export { PrismaLeagueFeatureSwitchRepository } from './prisma-league-feature-switch-repository';
 export { PrismaLeagueMembershipRepository } from './prisma-league-membership-repository';
 export { PrismaLeagueInvitationRepository } from './prisma-league-invitation-repository';
 export { PrismaSquadRepository } from './prisma-squad-repository';

@@ -47,6 +47,7 @@ describe('League setup guide routes (#2705)', () => {
       steps: [
         { step: LeagueSetupStep.INVITE_MEMBERS, isDone: false, doneBy: null, count: null },
         { step: LeagueSetupStep.CHOOSE_FAVORITES, isDone: false, doneBy: null, count: null },
+        { step: LeagueSetupStep.CHOOSE_CHAMPIONSHIPS, isDone: false, doneBy: null, count: null },
         { step: LeagueSetupStep.REVIEW_SETTINGS, isDone: false, doneBy: null, count: null },
         { step: LeagueSetupStep.CREATE_CONTEST, isDone: false, doneBy: null, count: null },
       ],
@@ -60,10 +61,12 @@ describe('League setup guide routes (#2705)', () => {
     });
     const sportLeague = await prisma.sportLeague.findFirstOrThrow({ select: { id: true } });
     await prisma.leagueFavoriteSportLeague.create({ data: { leagueId: league.id, sportLeagueId: sportLeague.id } });
+    await prisma.league.update({ where: { id: league.id }, data: { setupGuideChampionshipsChosenAt: new Date() } });
     const progressed = await readGuide(league.id, commissioner);
     expect(progressed.steps.map(({ step, isDone, doneBy, count }) => [step, isDone, doneBy, count])).toEqual([
       [LeagueSetupStep.INVITE_MEMBERS, true, LeagueSetupStepDoneBy.EMAILS_INVITED, 1],
       [LeagueSetupStep.CHOOSE_FAVORITES, true, LeagueSetupStepDoneBy.FAVORITES_CHOSEN, 1],
+      [LeagueSetupStep.CHOOSE_CHAMPIONSHIPS, true, LeagueSetupStepDoneBy.CHAMPIONSHIPS_CHOSEN, null],
       [LeagueSetupStep.REVIEW_SETTINGS, false, null, null],
       [LeagueSetupStep.CREATE_CONTEST, true, LeagueSetupStepDoneBy.CONTEST_SET_UP, null],
     ]);
