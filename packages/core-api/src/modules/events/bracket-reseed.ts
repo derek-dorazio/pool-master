@@ -51,8 +51,9 @@ const NO_GROUP: SeedGroupRef = { seedGroupId: null, seedGroupName: null };
 
 /**
  * Each team's own seed group in a bracket (#2749), the one owner: the group it was seated in, read
- * off the first match with a group it plays in (a seated match takes its seats' group), else its
- * bye seat's. The groups come in bracket order (round, then match number), which is only the
+ * off the first match with a group it plays in, else its bye seat's. That match's group is its
+ * seats' group (the seated load stores it from the seats), so this is the team's seat group read
+ * through its match, never a group inferred from order. The groups come in bracket order (round, then match number), which is only the
  * order a reseeded round's groupless matches are filled in, never which group a team is in.
  */
 function teamGroupsOf(bracket: readonly Pick<SportEventRoundMatch, 'id' | 'sides' | 'roundNumber' | 'matchNumber' | 'seedGroupId' | 'seedGroupName'>[], byes: readonly ReseedBye[]): Map<string, SeedGroupRef> {

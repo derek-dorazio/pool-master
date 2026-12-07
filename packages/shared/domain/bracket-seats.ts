@@ -302,17 +302,24 @@ function linkThirdPlace(slots: readonly BracketSlot[], matches: MutableMatch[]):
   return null;
 }
 
+/** The match and side a seat starts on (`seatStartOf`). */
+interface SeatStart {
+  matchNumber: number;
+  sideNumber: number;
+}
+
 /**
  * Whether a seat waits out a reseeded slot's pairing (a bye, the NFL's 1 seeds): it starts on no
- * match, so the reseed places its team once the round before is played. The one reading of that
- * rule, for the seated bracket and for who enters a reseeded round on a bye (`reseededByes`).
+ * match (`seatStartOf` gives none), so the reseed places its team once the round before is played.
+ * The one reading of that rule, for the seated bracket (`seatOn`) and for who enters a reseeded
+ * round on a bye (`reseededByes`).
  */
-function waitsOutReseed(seat: Pick<BracketSeat, 'matchNumber' | 'startingSideNumber'>): boolean {
-  return seatStartOf(seat) === null;
+function waitsOutReseed(start: SeatStart | null): start is null {
+  return start === null;
 }
 
 /** The match and side a seat starts on, or null for a seat that waits out a reseeded pairing. */
-function seatStartOf(seat: Pick<BracketSeat, 'matchNumber' | 'startingSideNumber'>): { matchNumber: number; sideNumber: number } | null {
+function seatStartOf(seat: Pick<BracketSeat, 'matchNumber' | 'startingSideNumber'>): SeatStart | null {
   return seat.matchNumber === null || seat.startingSideNumber === null ? null : { matchNumber: seat.matchNumber, sideNumber: seat.startingSideNumber };
 }
 
@@ -332,7 +339,7 @@ export interface ReseededBye {
  */
 export function reseededByes(slots: readonly BracketSlot[], seats: readonly BracketSeat[]): ReseededBye[] {
   const chain = new Set(slots.filter((slot) => isChainRound(slot.slotKind)).map((slot) => slot.slotId));
-  return seats.flatMap((seat) => (chain.has(seat.slotId) && waitsOutReseed(seat) && seat.participantId !== null
+  return seats.flatMap((seat) => (chain.has(seat.slotId) && waitsOutReseed(seatStartOf(seat)) && seat.participantId !== null
     ? [{ seatId: seat.seatId, slotId: seat.slotId, participantId: seat.participantId, seedGroupId: seat.seedGroupId, seed: seat.seed }]
     : []));
 }
@@ -342,7 +349,7 @@ function seatOn(slot: BracketSlot, round: MutableMatch[], seats: readonly Bracke
   for (const seat of seats) {
     if (seat.seed === null) return { kind: BracketShapeProblemKind.SEAT_WITHOUT_SEED_LINE, slotId: slot.slotId, matchNumber: seat.matchNumber };
     const start = seatStartOf(seat);
-    if (start === null) {
+    if (waitsOutReseed(start)) {
       if (afterFixed) return { kind: BracketShapeProblemKind.SEAT_WITHOUT_MATCH, slotId: slot.slotId, matchNumber: null };
       continue;
     }
