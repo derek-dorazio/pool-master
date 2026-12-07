@@ -5,7 +5,6 @@ import type {
   ContestConfigurationWrite,
   ContestEntryPick,
   ContestTemplateSlot,
-  ContestTiebreaker,
   ContestType,
   SportEventParticipantStatus,
 } from '../domain';
@@ -14,12 +13,13 @@ export interface ContestConfigurationRepository {
   findByContest(contestId: string): Promise<ContestConfiguration | null>;
   /** Several contests' configurations in one read; a contest with none is left out. */
   findByContests(contestIds: readonly string[]): Promise<ContestConfiguration[]>;
-  /** Writes a contest's configuration with its own scoring rows; `tiebreaker` is the template's, copied (#2018). */
-  create(configuration: ContestConfigurationWrite, tiebreaker: ContestTiebreaker | null): Promise<ContestConfiguration>;
-  /** A `scoring` replaces the contest's scoring settings in the same transaction (#2018). */
+  /**
+   * A `scoring` replaces the contest's scoring settings in the same transaction (#2018); a
+   * `contestName` renames the configuration's contest in it too (#2626), so Edit contest is one write.
+   */
   update(
     id: string,
-    updates: Partial<ContestConfigurationWrite>,
+    updates: Partial<ContestConfigurationWrite> & { contestName?: string },
   ): Promise<ContestConfiguration>;
 }
 
@@ -206,7 +206,8 @@ export interface ContestEntrySlotStandingRepository {
   findSlotsSettled(slots: readonly { contestId: string; contestSeasonSlotId: string }[]): Promise<Set<string>>;
   /**
    * The contest's slot standings, one per entry and slot, written all or none (#1172), as
-   * `ContestEntryStandingRepository.upsertMany` writes. Settlement is their one writer, and `jobs`
+   * `ContestEntryStandingRepository.upsertMany` writes. Each slot written is replaced: a row of
+   * an entry the write leaves out of it is removed. Settlement is their one writer, and `jobs`
    * (the event's leaderboard rebuild, #1973) are written in the same transaction, rows changed or not.
    */
   upsertMany(contestId: string, writes: readonly ContestEntrySlotStandingWrite[], jobs: readonly BackgroundJobRequest[]): Promise<void>;

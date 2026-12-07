@@ -50,12 +50,6 @@ export const CreateContestRequestSchema = z.object({
 ).describe('Request payload for creating a contest.');
 export type CreateContestRequest = z.infer<typeof CreateContestRequestSchema>;
 
-export const UpdateContestRequestSchema = z.object({
-  name: z.string().min(1).max(100).optional(),
-  endsAt: z.iso.datetime().optional(),
-}).describe('Patch payload for updating editable contest metadata.');
-export type UpdateContestRequest = z.infer<typeof UpdateContestRequestSchema>;
-
 export const UpdateContestEntryRequestSchema = z.object({
   name: z.string().trim().min(1).max(100).optional().describe('Unique entry name shown anywhere the team entry is listed.'),
   tiebreakerValue: z.number().int().nullable().optional().describe('Optional tiebreaker prediction saved on the contest entry. Refused with 400 CONTEST_FORMAT_MISMATCH on a prediction contest, whose tiebreaker is saved with its game picks (#721).'),
@@ -129,11 +123,13 @@ export const ContestDtoSchema = z.object({
   sportEvents: z.array(ContestSportEventDtoSchema).describe('The events that play the contest\'s covered slots, each once, in the order their slots are played (#713). One for a golf or race contest.'),
   coveredSlots: z.array(ContestCoveredSlotDtoSchema).describe('The Season slots the contest covers, in play order (#2014), fixed at creation.'),
   currentSlotId: z.uuid().nullable().describe('The covered slot the contest\'s pages open on when none is named (#2014): its first covered slot that has not started, the one being picked, else its last. A slot has started by the one rule, hasSeasonSlotStarted (#2625): a synced slot once its status says so or its first game\'s start has passed, a test slot by its event; a slot with no start yet, or no event, has not. Null only for a contest that covers no slot.'),
+  openPickSlotId: z.uuid().nullable().optional().describe('For a live contest picked slot by slot (a pick\'em or survivor), the covered slot (`contestSeasonSlotId`) taking picks now (#2641): its first covered slot whose own pick window is open, by the rule `coveredSlots[].isOpen` uses. Null for any other contest and while no slot is open. Present on the list and one-contest reads; omitted on the contest writes. Offer "Make week N picks" or "Edit picks" for it beside the standing.'),
   sport: z.enum(Sport).nullable().optional(),
   sportUrlSegment: z.string().nullable().optional().describe('The URL segment of the contest\'s sport, read through its events\' sport league: what a link to its sport\'s How to Play names it by. Null or absent as `sport` is.'),
   entryCount: z.number().optional().describe('Number of entries that have submitted at least one event. Present on the list and single-contest reads; omitted on the contest writes.'),
   enteredSquadCount: z.number().int().min(0).optional().describe('Number of squads with at least one entry that submitted an event (#1197). Single-contest read only.'),
   allEntryCount: z.number().int().min(0).optional().describe('Every entry the contest holds, drafts included, as its entry cap counts them (#1197): before a random draw no entry is submitted. The contest is full once this reaches `entriesPerContest` (#1781). Present on the list and single-contest reads; omitted on the contest writes.'),
+  canEnter: z.boolean().optional().describe('Whether the viewer can start an entry in the contest now (#2633), by the rule the entry create applies: its entries are open, the viewer has an active team in the league, the team holds fewer entries than the contest\'s most entries per team, and the contest holds fewer than `entriesPerContest`. A client offers to start or add an entry only when this is true. Present on the list and single-contest reads; omitted on the contest writes.'),
   isPickingOver: z.boolean().optional().describe('Whether the contest takes no more picks on any covered slot (#2016): it is final, its draw has dealt them, or every slot\'s picks have closed. False in Set up. Single-contest read only.'),
   myEntryIds: z.array(z.string()).optional().describe('The requester\'s own squad\'s entries in the contest, drafts included, in entry-number order (#1197). Empty without an active squad in the league. Single-contest read only.'),
   progress: ContestProgressDtoSchema.nullable().optional().describe('How far a live (ACTIVE) contest has got (#1782); null on any other status, on a one-event roster contest, and on a one-event prediction contest with fewer than two games. List read only.'),
@@ -353,6 +349,7 @@ export const ContestEntryPlaceDtoSchema = z.object({
   position: z.number().int().min(1).describe('The entry\'s place in its contest as its leaderboard stands, 1 best in every sport; entries level share it.'),
   tied: z.boolean().describe('Whether another entry shares this place.'),
   displayPosition: z.string().describe('The place as the leaderboard shows it, "T3" when shared.'),
+  isOut: z.boolean().describe('Whether the entry is out of its survivor contest, as its leaderboard has it (`alive` false): an entry that is out picks no later week, so it is asked for none (#2641). False in every other format.'),
 }).describe('One entry\'s place in a live contest, the same place its leaderboard shows (#1565).');
 export type ContestEntryPlaceDto = z.infer<typeof ContestEntryPlaceDtoSchema>;
 
@@ -372,7 +369,6 @@ export type ContestEntryDeletionResponse = z.infer<typeof ContestEntryDeletionRe
 // Each name becomes `components.schemas.<name>` and an importable generated type.
 // The frontend imports these; it must not re-derive a shape from a response map.
 registerSchema('CreateContestRequest', CreateContestRequestSchema);
-registerSchema('UpdateContestRequest', UpdateContestRequestSchema);
 registerSchema('UpdateContestEntryRequest', UpdateContestEntryRequestSchema);
 registerSchema('ContestSportEventDto', ContestSportEventDtoSchema);
 registerSchema('SetContestCoverageRequest', SetContestCoverageRequestSchema);

@@ -11,7 +11,6 @@ import type {
   ContestConfiguration,
   ContestConfigurationWrite,
   ContestTemplateSlot,
-  ContestTiebreaker,
   MatchFormat,
   ContestType,
   SlotKind,
@@ -23,13 +22,11 @@ import {
   mapTiebreaker,
   replaceScoring,
   SCORING_CONFIGURATION_INCLUDE,
-  scoringConfigurationCreate,
   type ScoringConfigurationRow,
 } from './contest-scoring-rows';
 import {
   replaceRules,
   RULES_CONFIGURATION_INCLUDE,
-  rulesConfigurationCreate,
   toContestRules,
   type RulesConfigurationRow,
 } from './contest-rules-rows';
@@ -61,29 +58,12 @@ export class PrismaContestConfigurationRepository
   }
 
   /** Writes a contest's configuration with its own scoring and rules rows, the template's tiebreaker copied onto it (#2018, #2120). */
-  async create(configuration: ContestConfigurationWrite, tiebreaker: ContestTiebreaker | null): Promise<ContestConfiguration> {
-    const row = await forgettingReads(ReadMemoKey.contestConfiguration, () => this.prisma.contestConfiguration.create({
-      data: {
-        contest: { connect: { id: configuration.contestId } },
-        template: { connect: { id: configuration.templateId } },
-        rulesConfiguration: { create: rulesConfigurationCreate(configuration.rules) },
-        minimumEntries: configuration.minimumEntries,
-        maxEntriesPerSquad: configuration.maxEntriesPerSquad,
-        totalPrizePoolAmount: configuration.totalPrizePoolAmount,
-        scoringConfiguration: { create: scoringConfigurationCreate(configuration.scoring, tiebreaker) },
-      },
-      include: CONFIGURATION_INCLUDE,
-      relationLoadStrategy: 'join',
-    }));
-    return mapContestConfiguration(row);
-  }
-
   /** Updates a configuration; a `scoring` or `rules` replaces its settings rows in the same transaction (#2018, #2120). */
   async update(
     id: string,
-    updates: Partial<ContestConfigurationWrite>,
+    updates: Partial<ContestConfigurationWrite> & { contestName?: string },
   ): Promise<ContestConfiguration> {
-    const row = await forgettingReads(ReadMemoKey.contestConfiguration, () => this.prisma.$transaction(async (tx) => {
+    const row = await forgettingReads([ReadMemoKey.contestConfiguration, ReadMemoKey.contest], () => this.prisma.$transaction(async (tx) => {
       if (updates.scoring !== undefined) {
         const { scoringConfigurationId } = await tx.contestConfiguration.findUniqueOrThrow({ where: { id }, select: { scoringConfigurationId: true } });
         await replaceScoring(tx, scoringConfigurationId, updates.scoring);
@@ -96,7 +76,7 @@ export class PrismaContestConfigurationRepository
         where: { id },
         data: {
           ...(updates.templateId !== undefined && {
-            templateId: updates.templateId,
+            template: { connect: { id: updates.templateId } },
           }),
           ...(updates.minimumEntries !== undefined && {
             minimumEntries: updates.minimumEntries,
@@ -106,6 +86,9 @@ export class PrismaContestConfigurationRepository
           }),
           ...(updates.totalPrizePoolAmount !== undefined && {
             totalPrizePoolAmount: updates.totalPrizePoolAmount,
+          }),
+          ...(updates.contestName !== undefined && {
+            contest: { update: { name: updates.contestName } },
           }),
         },
         include: CONFIGURATION_INCLUDE,

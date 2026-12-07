@@ -2,6 +2,9 @@ import { JobTrigger, ProviderSyncKind, ProviderSyncRunOutcomeCode, ProviderSyncR
 import { EventBoxScoreSync } from '../../../packages/core-api/src/modules/ingestion/stats/event-box-score-sync';
 import type { GameBoxScoreSyncResult } from '../../../packages/core-api/src/modules/ingestion/stats/game-box-score-sync';
 import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
+import { ProviderRateLimitedError } from '../../../packages/core-api/src/modules/ingestion/core/provider-call-policy';
+import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
+import type { ProviderSyncRunRepository } from '../../../packages/shared/db';
 import { buildProviderMapping, buildSportLeague } from '../../factories';
 
 /**
@@ -20,10 +23,39 @@ function harness(options: { league?: SportLeague | null; result?: () => Promise<
     ? buildSportLeague({ id: LEAGUE_ID, selectedProviderMapping: buildProviderMapping({ providerLeagueCode: 'nfl' }) })
     : options.league;
   const created: ProviderSyncRun[] = [];
-  const updates: Array<{ id: string; status: string; outcomeCode: string | null; errorMessage: string | null; stats: Record<string, number>; changedCount: number | null; errorCount: number }> = [];
+  const updates: Array<{ id: string; status: string; startedAt?: Date | null; outcomeCode: string | null; errorMessage: string | null; stats: Record<string, number>; changedCount: number | null; errorCount: number }> = [];
   const checked: string[] = [];
   const asked: Array<readonly string[]> = [];
-  const interruptedRuns = { failInterruptedRunsOfJob: jest.fn(async (_jobId: string) => { asked.push(['interrupted runs failed']); return 1; }) };
+  const unused = () => Promise.reject(new Error('not used by the box score job'));
+  const statusById = new Map<string, ProviderSyncRun['status']>();
+  const syncRuns: ProviderSyncRunRepository = {
+    create: (run) => {
+      const row = { ...run, id: `run-${String(created.length + 1)}`, createdAt: NOW } as unknown as ProviderSyncRun;
+      created.push(row);
+      return Promise.resolve(row);
+    },
+    update: (id, patch) => {
+      updates.push({ id, ...(patch as Omit<(typeof updates)[number], 'id'>) });
+      statusById.set(id, patch.status);
+      return Promise.resolve();
+    },
+    findByBackgroundJobIds: (jobIds) => Promise.resolve(created
+      .filter((row) => row.backgroundJobId !== null && jobIds.includes(row.backgroundJobId))
+      .map((row) => ({ ...row, status: statusById.get(row.id) ?? row.status }))),
+    failInterrupted: () => Promise.resolve([]),
+    createWithJob: unused,
+    findAll: unused,
+    findById: unused,
+    findManyByIds: unused,
+    clearDetailsBatchSubmittedBefore: unused,
+    deleteBatchSubmittedBefore: unused,
+    countFinishedByProvider: unused,
+  };
+  const runLedger = new ProviderSyncRunLedger(syncRuns, undefined, {
+    checkRunOutcome: (_run, status) => { checked.push(status); return Promise.resolve(); },
+    checkEvent: () => Promise.resolve(),
+  }, () => NOW);
+  const interruptedRuns = jest.spyOn(runLedger, 'failInterruptedRunsOfJob').mockImplementation(async (_jobId: string) => { asked.push(['interrupted runs failed']); return 1; });
   const sync = new EventBoxScoreSync({
     sportLeagues: { findById: () => Promise.resolve(league) },
     boxScores: {
@@ -32,20 +64,7 @@ function harness(options: { league?: SportLeague | null; result?: () => Promise<
         return options.result?.() ?? Promise.resolve({ planHasStats: true, gamesRead: 1, gamesChanged: 1, rowsWritten: 2, playersNotInGame: 0, playersNotInGameTeamUnmapped: 0, playersUnmapped: 0, gamesChangedAfterSettlement: 0 });
       },
     },
-    syncRuns: {
-      create: (run) => {
-        const row = { ...run, id: `run-${String(created.length + 1)}`, createdAt: NOW } as unknown as ProviderSyncRun;
-        created.push(row);
-        return Promise.resolve(row);
-      },
-      update: (id, patch) => {
-        updates.push({ id, ...(patch as Omit<(typeof updates)[number], 'id'>) });
-        return Promise.resolve();
-      },
-    },
-    findings: { checkRunOutcome: (_run, status) => { checked.push(status); return Promise.resolve(); } },
-    interruptedRuns,
-    now: () => NOW,
+    runLedger,
   });
   const run = (attempt = 1) => sync.run({ sportLeagueId: LEAGUE_ID, sportEventId: EVENT_ID, sportEventRoundMatchGameIds: [GAME_ID] }, { jobId: 'job-1', attempt, trigger: JobTrigger.SCHEDULE });
   return { run, created, updates, checked, asked, interruptedRuns };
@@ -57,7 +76,7 @@ describe('EventBoxScoreSync', () => {
 
     await run(2);
 
-    expect(interruptedRuns.failInterruptedRunsOfJob).toHaveBeenCalledWith('job-1');
+    expect(interruptedRuns).toHaveBeenCalledWith('job-1');
     expect(asked).toEqual([['interrupted runs failed'], [GAME_ID]]);
   });
 
@@ -66,7 +85,7 @@ describe('EventBoxScoreSync', () => {
 
     await run(1);
 
-    expect(interruptedRuns.failInterruptedRunsOfJob).not.toHaveBeenCalled();
+    expect(interruptedRuns).not.toHaveBeenCalled();
   });
 
   it('reads the named Games\' box scores and completes one BOX_SCORES run of the event with what it wrote', async () => {
@@ -96,12 +115,36 @@ describe('EventBoxScoreSync', () => {
   });
 
   it('fails the run with the error and throws it again, so the job is retried', async () => {
-    const { run, updates, checked } = harness({ result: () => Promise.reject(new Error('rate limited')) });
+    const { run, updates, checked } = harness({ result: () => Promise.reject(new Error('feed down')) });
 
-    await expect(run()).rejects.toThrow('rate limited');
+    await expect(run()).rejects.toThrow('feed down');
 
-    expect(updates).toEqual([expect.objectContaining({ status: ProviderSyncRunStatus.FAILED, outcomeCode: null, errorMessage: 'rate limited', errorCount: 1, changedCount: null })]);
+    expect(updates).toEqual([expect.objectContaining({ status: ProviderSyncRunStatus.FAILED, outcomeCode: null, errorMessage: 'feed down', errorCount: 1, changedCount: null })]);
     expect(checked).toEqual([ProviderSyncRunStatus.FAILED]);
+  });
+
+  it('puts its run back to SUBMITTED with no failed-sync finding when the provider turns it away for now, and runs that same run on the job\'s next try', async () => {
+    let refusals = 1;
+    const { run, created, updates, checked } = harness({
+      result: () => (refusals-- > 0
+        ? Promise.reject(new ProviderRateLimitedError('balldontlie', new Date(NOW.getTime() + 60_000), 'its circuit is open'))
+        : Promise.resolve({ planHasStats: true, gamesRead: 1, gamesChanged: 1, rowsWritten: 2, playersNotInGame: 0, playersNotInGameTeamUnmapped: 0, playersUnmapped: 0, gamesChangedAfterSettlement: 0 })),
+    });
+
+    await expect(run()).rejects.toBeInstanceOf(ProviderRateLimitedError);
+    expect(updates).toEqual([expect.objectContaining({ id: 'run-1', status: ProviderSyncRunStatus.SUBMITTED, startedAt: null, errorMessage: null, errorCount: 0 })]);
+    expect(checked).toEqual([]);
+
+    // A deferred try does not count, so the next try is the same attempt.
+    await run();
+
+    expect(created).toHaveLength(1);
+    expect(updates.map((update) => [update.id, update.status])).toEqual([
+      ['run-1', ProviderSyncRunStatus.SUBMITTED],
+      ['run-1', ProviderSyncRunStatus.IN_PROGRESS],
+      ['run-1', ProviderSyncRunStatus.COMPLETED],
+    ]);
+    expect(checked).toEqual([ProviderSyncRunStatus.COMPLETED]);
   });
 
   it('gives up for good, recording no run, when the league is gone or no provider syncs it any more', async () => {

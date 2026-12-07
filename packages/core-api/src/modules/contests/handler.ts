@@ -16,7 +16,6 @@ import {
   type LeaguePlanUsageResponse,
 } from '@poolmaster/shared/dto';
 import type { z } from 'zod';
-import { z as zod } from 'zod';
 import {
   toContestFinishedYearsResponse,
   toContestListResponse,
@@ -46,11 +45,6 @@ import {
   ContestOperationError,
 } from './service';
 
-const UpdateContestBodySchema = zod.object({
-  name: zod.string().min(1).max(100).optional(),
-  endsAt: zod.iso.datetime().optional(),
-});
-
 /** The signed-in reader of a contest read. Both reads sit behind a membership gate, so there is one. */
 function readContestViewer(request: FastifyRequest): ContestViewer {
   return {
@@ -75,7 +69,6 @@ export function createContestHandlers(contestService: ContestService) {
     createMyEntry,
     deleteMyEntry,
     updateEntry,
-    updateContest,
     deleteContest,
   };
 
@@ -103,8 +96,12 @@ export function createContestHandlers(contestService: ContestService) {
       entryCount: Array.from(entryCounts.values()).reduce((sum, count) => sum + count, 0),
     }, 'contest list route completed');
     const currentSlotIds = contestService.findCurrentSlotIds(contests, eventsById);
-    const starts = await contestService.findContestStarts(contests, eventsById);
-    return toContestListResponse(contests, { allEntryCounts, entryCaps, entryCounts, progress, currentSlotIds, starts }, eventsById);
+    const [starts, openPickSlotIds, canEnter] = await Promise.all([
+      contestService.findContestStarts(contests, eventsById),
+      contestService.findOpenPickSlots(contests, eventsById),
+      contestService.findCanEnter(contests, request.authUser?.userId, { allEntryCounts, entryCaps }),
+    ]);
+    return toContestListResponse(contests, { allEntryCounts, entryCaps, entryCounts, progress, currentSlotIds, openPickSlotIds, starts, canEnter }, eventsById);
   }
 
   async function listFinishedYears(
@@ -154,12 +151,15 @@ export function createContestHandlers(contestService: ContestService) {
     }, 'contest get route completed');
     const currentSlotId = contestService.findCurrentSlotIds([contest], eventsById).get(contest.id) ?? null;
     // The start is derived from the cutoff, never stored (#2015): get, update and create each compute it.
-    const [starts, picking] = await Promise.all([
+    const [starts, picking, canEnter] = await Promise.all([
       contestService.findContestStarts([contest], eventsById),
       contestService.findSlotPickWindows(contest, eventsById),
+      contestService.findCanEnter([contest], request.authUser?.userId, { allEntryCounts: new Map([[contest.id, entrySummary.totals.allEntryCount]]), entryCaps }),
     ]);
     const startsAt = starts.get(contest.id) ?? null;
-    return reply.send(toContestResponse(contest, eventsById, { entriesPerContest: entryCaps.get(contest.id) ?? null, currentSlotId, startsAt }, { ...entrySummary, tierSetSeasonSlots, ...picking }));
+    // The slot taking picks now (#2641), by the same windows the covered slots carry.
+    const openPickSlotId = contestService.openPickSlotOf(contest, picking.pickWindows);
+    return reply.send(toContestResponse(contest, eventsById, { entriesPerContest: entryCaps.get(contest.id) ?? null, currentSlotId, openPickSlotId, startsAt, canEnter: canEnter.get(contest.id) ?? false }, { ...entrySummary, tierSetSeasonSlots, ...picking }));
   }
 
   async function listEntries(
@@ -453,44 +453,6 @@ export function createContestHandlers(contestService: ContestService) {
         return sendError(reply, err.code === 'CONTEST_TIEBREAKER_OUT_OF_RANGE' ? 422 : 400, err.code, err.message);
       }
       logger.error({ contestId: request.params.contestId, entryId: request.params.entryId, userId, err }, 'contest update entry route failed');
-      throw err;
-    }
-  }
-
-  async function updateContest(
-    request: FastifyRequest<{
-      Params: { contestId: string };
-      Body: z.infer<typeof UpdateContestBodySchema>;
-    }>,
-    reply: FastifyReply,
-  ): Promise<void> {
-    const logger = createRequestContextLogger(request);
-    logger.debug({ contestId: request.params.contestId }, 'contest update route start');
-    try {
-      const body = UpdateContestBodySchema.parse(request.body);
-      const contest = await contestService.updateContest(
-        request.params.contestId,
-        {
-          name: body.name,
-          endsAt: body.endsAt ? new Date(body.endsAt) : undefined,
-        },
-      );
-      logger.info({ contestId: request.params.contestId }, 'contest update route completed');
-      const [eventsById, entryCaps] = await Promise.all([
-        contestService.findEventsForContests([contest]),
-        contestService.findEntryCaps([contest]),
-      ]);
-      return reply.send(toContestResponse(contest, eventsById, { entriesPerContest: entryCaps.get(contest.id) ?? null, currentSlotId: contestService.findCurrentSlotIds([contest], eventsById).get(contest.id) ?? null, startsAt: (await contestService.findContestStarts([contest], eventsById)).get(contest.id) ?? null }));
-    } catch (err) {
-      if (err instanceof ContestNotFoundError) {
-        logger.warn({ contestId: request.params.contestId }, 'contest update route missing contest');
-        return sendError(reply, 404, 'CONTEST_NOT_FOUND', err.message);
-      }
-      if (err instanceof ContestOperationError) {
-        logger.warn({ contestId: request.params.contestId, code: err.code }, 'contest update route rejected');
-        return sendError(reply, 400, err.code, err.message);
-      }
-      logger.error({ contestId: request.params.contestId, err }, 'contest update route failed');
       throw err;
     }
   }

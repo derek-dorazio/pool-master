@@ -390,7 +390,7 @@ export class CupService {
       this.deps.cups.findSeasonSlots([cup]),
       this.deps.squads.findByLeague(cup.leagueId, true),
     ]);
-    if (!isCupSeasonFinished(coveredSlots(listed, slots), season.contests)) {
+    if (!isCupSeasonFinished(listed, coveredSlots(listed, slots), season.contests)) {
       return null;
     }
     const standings = rankCupTallies(tallyCup(season.profile, cupSquads(leagueSquads, season.counted), season.counted))
@@ -416,7 +416,7 @@ export class CupService {
     if (cup.status !== CupStatus.OPEN) return null;
     const [listed, slots] = await Promise.all([this.listedCup(cup), this.deps.cups.findSeasonSlots([cup])]);
     const covered = coveredSlots(listed, slots);
-    if (!covered.every((slot) => isSlotStatusSettled(slot.status))) return null;
+    if (!areCoveredSlotsFinished(listed, covered)) return null;
     const contestIds = listed.contests.filter((contest) => contest.status !== ContestStatus.COMPLETED).map((contest) => contest.id);
     return contestIds.length === 0 ? null : { contestIds, lastSlotEndsAt: expectedCrowningOf(covered)?.at ?? null };
   }
@@ -546,7 +546,7 @@ export class CupService {
           };
         }),
         isShown: counted.length > 0,
-        isOver: isCrowned || isCupSeasonFinished(covered, contests),
+        isOver: isCrowned || isCupSeasonFinished(row, covered, contests),
         expectedCrowning: isCrowned ? null : expectedCrowningOf(covered),
         isRecentlyCrowned: isCupRecentlyCrowned(cup.crownedAt, now),
       };
@@ -570,11 +570,26 @@ function coveredSlots({ cup, definition }: Pick<ListedCup, 'cup' | 'definition'>
 }
 
 /**
- * Whether a cup's season is over: every slot it covers has finished, a cancelled one too
- * (`isSlotStatusSettled`), and every contest it counts is final. The calendar never decides it.
+ * Whether every slot a cup covers has finished, a cancelled one too (`isSlotStatusSettled`). A
+ * slot not made yet has not finished: a cup with no covered Season slot (a golf Season whose
+ * tournament slots the sync has not made) is not over, nor is a listed-slots cup while one of
+ * its listed slot definitions has no Season slot.
  */
-function isCupSeasonFinished(slots: readonly CupSeasonSlot[], contests: readonly CupContest[]): boolean {
-  return slots.every((slot) => isSlotStatusSettled(slot.status)) && contests.every((contest) => contest.status === ContestStatus.COMPLETED);
+function areCoveredSlotsFinished({ definition }: Pick<ListedCup, 'definition'>, covered: readonly CupSeasonSlot[]): boolean {
+  if (covered.length === 0) return false;
+  if (definition.coverage === CupCoverage.LISTED_SLOTS
+    && !definition.slotDefinitionIds.every((slotDefinitionId) => covered.some((slot) => slot.slotDefinitionId === slotDefinitionId))) {
+    return false;
+  }
+  return covered.every((slot) => isSlotStatusSettled(slot.status));
+}
+
+/**
+ * Whether a cup's season is over: every slot it covers has finished (`areCoveredSlotsFinished`)
+ * and every contest it counts is final. The calendar never decides it.
+ */
+function isCupSeasonFinished(listed: Pick<ListedCup, 'definition'>, covered: readonly CupSeasonSlot[], contests: readonly CupContest[]): boolean {
+  return areCoveredSlotsFinished(listed, covered) && contests.every((contest) => contest.status === ContestStatus.COMPLETED);
 }
 
 /** The end of the last slot a cup covers, with the event that plays it; null while any covered slot's end is unknown. */

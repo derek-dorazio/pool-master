@@ -1,4 +1,4 @@
-import { ContestEntryStatus, PickEmMode, ContestType, formatSpread } from '@poolmaster/shared/domain';
+import { PickEmMode, ContestType, formatSpread } from '@poolmaster/shared/domain';
 import type { GamePicksResponse, SaveGamePicksRequest } from '@/lib/api';
 import { displayString } from '@poolmaster/shared/display-strings';
 import { billedPickSides } from '@/lib/match-sides';
@@ -99,30 +99,9 @@ export function tiebreakerGame(gamePicks: Pick<PickEmWeek, 'games' | 'tiebreaker
   return gamePicks.games.find((game) => game.sportEventRoundMatchId === gamePicks.tiebreakerMatchId) ?? null;
 }
 
-/**
- * Whether the entry's own week can still change. A submitted week takes changes on every game
- * that hasn't kicked off; a week still in draft at its first kickoff missed it, and is locked. A
- * survivor entry that is out changes nothing.
- */
-export function canChangeWeek(gamePicks: Pick<GamePicksResponse, 'games' | 'ownEntry' | 'contestType' | 'status' | 'survivor'>): boolean {
-  if (!gamePicks.ownEntry || isEliminated(gamePicks) || !gamePicks.games.some((game) => !game.locked)) {
-    return false;
-  }
-  // A survivor week's one pick, once its game kicks off, is the week's: no other pick replaces it.
-  if (isSurvivorWeek(gamePicks) && gamePicks.games.some((game) => game.locked && game.pick !== null)) {
-    return false;
-  }
-  return gamePicks.status === ContestEntryStatus.SUBMITTED || !gamePicks.games.some((game) => game.locked);
-}
-
 /** Whether the week is a survivor week (#719): one pick, of a team not used before. */
 export function isSurvivorWeek(gamePicks: Pick<GamePicksResponse, 'contestType'>): boolean {
   return gamePicks.contestType === ContestType.SURVIVOR;
-}
-
-/** A survivor entry that is out: it picks no later week. */
-export function isEliminated(gamePicks: Pick<GamePicksResponse, 'survivor'>): boolean {
-  return (gamePicks.survivor?.eliminatedInWeek ?? null) !== null;
 }
 
 /** The week number the survivor entry picked the team in, in another week it submitted (#1757); null for a team it has not used. */
@@ -140,13 +119,6 @@ export function survivorPickTeam(gamePicks: Pick<GamePicksResponse, 'games'>): P
     }
   }
   return null;
-}
-
-/** The entry's own week, still in draft after its first kickoff: it scores nothing. */
-export function missedWeek(gamePicks: Pick<GamePicksResponse, 'games' | 'ownEntry' | 'status'>): boolean {
-  return gamePicks.ownEntry
-    && gamePicks.status === ContestEntryStatus.DRAFT
-    && gamePicks.games.some((game) => game.locked);
 }
 
 /** A pick of the team, keeping the game's confidence value in a confidence pool. */

@@ -86,14 +86,12 @@ function createMockContestConfigurationRepo(
   overrides: Partial<ContestConfigurationRepository> = {},
 ): ContestConfigurationRepository {
   return fakeContestConfigurationRepo({
-    create: mockFn<ContestConfigurationRepository['create']>(async (input, tiebreaker) => ({
-      ...input,
-      tiebreaker,
-      templateId: 'template-1',
-      id: 'new-config-id',
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    })),
+    // Every contest is written with its configuration (#2626): unlimited entries unless a test says.
+    findByContest: jest.fn().mockResolvedValue({
+      id: 'config-1', contestId: 'contest-1', templateId: 'template-1', tiebreaker: null, scoring: TEST_SCORING,
+      rules: { contestType: SharedDomainEnums.ContestType.TIERED, picksPerTier: 1, countedScores: 1 },
+      maxEntriesPerSquad: null, createdAt: new Date(), updatedAt: new Date(),
+    }),
     update: mockFn<ContestConfigurationRepository['update']>(async (id, updates) => ({
       id,
       templateId: 'template-1',
@@ -142,10 +140,12 @@ function createMockEntryRepo(overrides: Partial<ContestEntryRepository> = {}): C
   return fakeContestEntryRepo({
     findByIdWithSquad: jest.fn().mockResolvedValue(DEFAULT_ENTRY_WITH_SQUAD),
     findByContestWithSquad: jest.fn().mockResolvedValue([DEFAULT_ENTRY_WITH_SQUAD]),
-    create: mockFn<ContestEntryRepository['create']>(async ({ contestSeasonSlotIds, tiebreakerValue: _tiebreaker, ...input }) => ({
+    create: mockFn<ContestEntryRepository['create']>(async ({ contestSeasonSlotIds, tiebreakerValue: _tiebreaker, nameOf, ...input }) => ({
       status: 'created',
       entry: {
         ...input,
+        entryNumber: 1,
+        name: nameOf(1),
         slots: contestSeasonSlotIds.map((contestSeasonSlotId) => ({ contestSeasonSlotId, status: 'DRAFT' as const })),
         id: 'entry-1',
         createdAt: new Date('2026-01-01'),
@@ -461,48 +461,6 @@ function buildGolfLeaderboardPick(id: string, entryId: string, sportEventPartici
 }
 
 describe('ContestService', () => {
-  describe('updateContest', () => {
-    it('updates a DRAFT contest', async () => {
-      const contest = buildContest({ id: 'c-1', status: ContestStatus.DRAFT });
-      const contestRepo = createMockContestRepo({
-        findById: jest.fn().mockResolvedValue(contest),
-      });
-      const service = buildService({
-        contests: contestRepo,
-        configurations: createMockContestConfigurationRepo(),
-        memberships: createMockMembershipRepo(),
-      });
-      await service.updateContest('c-1', { name: 'Updated Name' });
-      expect(contestRepo.update).toHaveBeenCalledWith('c-1', { name: 'Updated Name' });
-    });
-
-    it('throws when contest is not in DRAFT status', async () => {
-      const contest = buildContest({ id: 'c-1', status: ContestStatus.ACTIVE });
-      const contestRepo = createMockContestRepo({
-        findById: jest.fn().mockResolvedValue(contest),
-      });
-      const service = buildService({
-        contests: contestRepo,
-        configurations: createMockContestConfigurationRepo(),
-        memberships: createMockMembershipRepo(),
-      });
-      await expect(
-        service.updateContest('c-1', { name: 'Updated' }),
-      ).rejects.toThrow('DRAFT status');
-    });
-
-    it('throws ContestNotFoundError for missing contest', async () => {
-      const service = buildService({
-        contests: createMockContestRepo(),
-        configurations: createMockContestConfigurationRepo(),
-        memberships: createMockMembershipRepo(),
-      });
-      await expect(
-        service.updateContest('missing', { name: 'X' }),
-      ).rejects.toThrow(ContestNotFoundError);
-    });
-  });
-
   describe('deleteContest', () => {
     it('deletes a DRAFT contest', async () => {
       const contest = buildContest({ id: 'c-1', status: ContestStatus.DRAFT });
@@ -583,6 +541,80 @@ describe('ContestService', () => {
       const current = service.findCurrentSlotIds([buildContest({ id: 'pickem', coveredSlots: weeks }), buildContest({ id: 'empty', coveredSlots: [] })], eventsById);
 
       expect(current).toEqual(new Map([['pickem', 'week-15']]));
+    });
+  });
+
+  describe('findOpenPickSlots', () => {
+    it('gives each live contest picked slot by slot the covered week taking picks now, from one read of every contest\'s games, and none for a bracket or a contest with no week open', async () => {
+      const now = new Date('2026-12-10T12:00:00.000Z');
+      const week14Start = new Date('2026-12-06T18:00:00.000Z');
+      const week15Start = new Date('2026-12-13T18:00:00.000Z');
+      const weeks = [
+        buildCoveredSlot({ seasonSlotId: 'week-14', slotDefinitionId: 'def-14', sportEventId: 'event-14', startsAt: week14Start, status: SharedDomainEnums.SeasonSlotStatus.COMPLETED }),
+        buildCoveredSlot({ seasonSlotId: 'week-15', slotDefinitionId: 'def-15', sportEventId: 'event-15', startsAt: week15Start }),
+      ];
+      const game = (sportEventId: string, seasonSlotId: string) => ({
+        sportEventId, status: MatchStatus.SCHEDULED, games: [], slot: { seasonSlotId },
+        sides: [{ sideNumber: 1, sportEventParticipantId: `${seasonSlotId}-home` }, { sideNumber: 2, sportEventParticipantId: `${seasonSlotId}-away` }],
+      });
+      const findBySportEvents = jest.fn().mockResolvedValue([game('event-14', 'week-14'), game('event-15', 'week-15')]);
+      const service = buildService({ matches: { findBySportEvent: jest.fn(), findBySportEvents }, now: () => now });
+      const eventOf = (id: string, startDate: Date, definitionId: string, status: SharedDomainEnums.SportEventStatus) => ({
+        id, status, startDate, slotDefinitions: [{ id: definitionId, matchFormat: SharedDomainEnums.MatchFormat.HEAD_TO_HEAD }],
+      });
+      const eventsById = new Map<string, unknown>([
+        ['event-14', eventOf('event-14', week14Start, 'def-14', SharedDomainEnums.SportEventStatus.COMPLETED)],
+        ['event-15', eventOf('event-15', week15Start, 'def-15', SharedDomainEnums.SportEventStatus.SCHEDULED)],
+      ]) as Parameters<typeof service.findOpenPickSlots>[1];
+      const survivor = buildContest({ id: 'survivor', contestType: ContestType.SURVIVOR, status: ContestStatus.ACTIVE, sportEventIds: ['event-14', 'event-15'], coveredSlots: weeks });
+      const weekOnly = buildContest({ id: 'week-14-only', contestType: ContestType.PICK_EM, status: ContestStatus.ACTIVE, sportEventIds: ['event-14'], coveredSlots: [weeks[0]] });
+      const bracket = buildContest({ id: 'bracket', contestType: ContestType.BRACKET, status: ContestStatus.ACTIVE, sportEventIds: ['event-15'], coveredSlots: [weeks[1]] });
+
+      const open = await service.findOpenPickSlots([survivor, weekOnly, bracket], eventsById);
+
+      expect(open).toEqual(new Map([['survivor', weeks[1].contestSeasonSlotId]]));
+      expect(findBySportEvents.mock.calls).toEqual([[['event-14', 'event-15']]]);
+    });
+
+    it('names the first open covered slot of a live weekly contest from its windows, and none for an open contest, a bracket or a week with none open', () => {
+      const service = buildService();
+      const weeks = [buildCoveredSlot({ seasonSlotId: 'w1' }), buildCoveredSlot({ seasonSlotId: 'w2' }), buildCoveredSlot({ seasonSlotId: 'w3' })];
+      const windows = new Map([[weeks[0].contestSeasonSlotId, { isOpen: false }], [weeks[1].contestSeasonSlotId, { isOpen: true }], [weeks[2].contestSeasonSlotId, { isOpen: true }]]);
+      const of = (contestType: ContestType, status: ContestStatus) => service.openPickSlotOf(buildContest({ contestType, status, coveredSlots: weeks }), windows);
+
+      expect(of(ContestType.SURVIVOR, ContestStatus.ACTIVE)).toBe(weeks[1].contestSeasonSlotId);
+      expect(of(ContestType.SURVIVOR, ContestStatus.OPEN)).toBeNull();
+      expect(of(ContestType.BRACKET, ContestStatus.ACTIVE)).toBeNull();
+      expect(service.openPickSlotOf(buildContest({ contestType: ContestType.PICK_EM, status: ContestStatus.ACTIVE, coveredSlots: weeks }), new Map())).toBeNull();
+    });
+
+    it('leaves out a live weekly contest whose next week no event plays yet, or whose week has no games placed, and reads no games for one with no event at all', async () => {
+      const findBySportEvents = jest.fn().mockResolvedValue([]);
+      const service = buildService({ matches: { findBySportEvent: jest.fn(), findBySportEvents }, now: () => new Date('2026-12-10T12:00:00.000Z') });
+      const unplayed = buildCoveredSlot({ seasonSlotId: 'week-16', sportEventId: null });
+      const noGames = buildCoveredSlot({ seasonSlotId: 'week-15', slotDefinitionId: 'def-15', sportEventId: 'event-15', startsAt: new Date('2026-12-13T18:00:00.000Z') });
+      const event15 = { id: 'event-15', status: SharedDomainEnums.SportEventStatus.SCHEDULED, startDate: new Date('2026-12-13T18:00:00.000Z'), slotDefinitions: [{ id: 'def-15', matchFormat: SharedDomainEnums.MatchFormat.HEAD_TO_HEAD }] };
+      const eventsById = new Map<string, unknown>([['event-15', event15]]) as Parameters<typeof service.findOpenPickSlots>[1];
+
+      const open = await service.findOpenPickSlots([
+        buildContest({ id: 'waiting', contestType: ContestType.SURVIVOR, status: ContestStatus.ACTIVE, sportEventIds: ['event-15'], coveredSlots: [noGames, unplayed] }),
+      ], eventsById);
+      const none = await service.findOpenPickSlots([
+        buildContest({ id: 'eventless', contestType: ContestType.PICK_EM, status: ContestStatus.ACTIVE, sportEventIds: [], coveredSlots: [unplayed] }),
+      ], new Map());
+
+      expect([open, none]).toEqual([new Map(), new Map()]);
+      expect(findBySportEvents.mock.calls).toEqual([[['event-15']]]);
+    });
+
+    it('reads nothing when no listed contest is live and picked slot by slot', async () => {
+      const findBySportEvents = jest.fn();
+      const service = buildService({ matches: { findBySportEvent: jest.fn(), findBySportEvents } });
+
+      const open = await service.findOpenPickSlots([buildContest({ id: 'open', contestType: ContestType.PICK_EM, status: ContestStatus.OPEN })], new Map());
+
+      expect(open).toEqual(new Map());
+      expect(findBySportEvents).not.toHaveBeenCalled();
     });
   });
 
@@ -879,9 +911,9 @@ describe('ContestService', () => {
       expect(entryRepo.create).toHaveBeenCalledWith(expect.objectContaining({
         contestId: 'contest-1',
         squadId: 'squad-1',
-        entryNumber: 1,
-        name: "Derek's Squad 1",
-      }), expect.anything());
+      }), expect.objectContaining({ entriesPerSquad: null }));
+      // The repository numbers the entry under the contest's lock; the service names it from its number.
+      expect(jest.mocked(entryRepo.create).mock.calls[0][0].nameOf(1)).toBe("Derek's Squad 1");
       // A Platinum league's contest takes 500 entries, or more once expanded past that.
       const limits: ContestEntryCreateLimits = jest.mocked(entryRepo.create).mock.calls[0][1];
       expect([limits.entriesPerContest(null), limits.entriesPerContest(200), limits.entriesPerContest(1000)]).toEqual([500, 500, 1000]);
@@ -1011,7 +1043,7 @@ describe('ContestService', () => {
       });
     });
 
-    it('rejects contest entry creation once the squad reaches the configured entry cap', async () => {
+    it('refuses with CONTEST_ENTRY_LIMIT_REACHED an entry the repository finds past the team\'s configured entry cap, handing it that cap', async () => {
       const contest = buildContest({ id: 'contest-1', leagueId: 'league-1', status: ContestStatus.OPEN });
       const membership = buildMembership({ id: 'membership-1', leagueId: 'league-1', userId: 'user-1' });
       const contestRepo = createMockContestRepo({
@@ -1056,11 +1088,12 @@ describe('ContestService', () => {
         squadMemberships: squadMembershipRepo,
         entries: entryRepo,
       });
+      jest.mocked(entryRepo.create).mockResolvedValue({ status: 'squadLimitReached', entriesPerSquad: 1 });
 
       await expect(service.createEntry('contest-1', 'user-1')).rejects.toMatchObject({
         code: 'CONTEST_ENTRY_LIMIT_REACHED',
       });
-      expect(entryRepo.create).not.toHaveBeenCalled();
+      expect(entryRepo.create).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ entriesPerSquad: 1 }));
     });
 
     it.each([
@@ -1116,7 +1149,7 @@ describe('ContestService', () => {
       expect(entryRepo.create).not.toHaveBeenCalled();
     });
 
-    it("allows additional entry creation when the contest configuration is unlimited, numbering it from one read of the squad's entries in that contest (#1167)", async () => {
+    it("hands the repository no team limit when the contest configuration is unlimited, answering the entry it numbered", async () => {
       const contest = buildContest({ id: 'contest-1', leagueId: 'league-1', status: ContestStatus.OPEN });
       const membership = buildMembership({ id: 'membership-1', leagueId: 'league-1', userId: 'user-1' });
       const contestRepo = createMockContestRepo({
@@ -1177,11 +1210,8 @@ describe('ContestService', () => {
       expect(entryRepo.create).toHaveBeenCalledWith(expect.objectContaining({
         contestId: 'contest-1',
         squadId: 'squad-1',
-        entryNumber: 2,
-        name: "Derek's Squad 2",
-      }), expect.anything());
-      expect(entryRepo.findByContestAndSquad).toHaveBeenCalledTimes(1);
-      expect(entryRepo.findByContestAndSquad).toHaveBeenCalledWith('contest-1', 'squad-1');
+      }), expect.objectContaining({ entriesPerSquad: null }));
+      expect(jest.mocked(entryRepo.create).mock.calls[0][0].nameOf(2)).toBe("Derek's Squad 2");
       // A Platinum league's contest takes 500 entries, or more once expanded past that.
       const limits: ContestEntryCreateLimits = jest.mocked(entryRepo.create).mock.calls[0][1];
       expect([limits.entriesPerContest(null), limits.entriesPerContest(200), limits.entriesPerContest(1000)]).toEqual([500, 500, 1000]);

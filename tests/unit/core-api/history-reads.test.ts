@@ -8,6 +8,7 @@ import {
   ContestStatus,
   CupContestCount,
   ContestType,
+  SeasonSlotStatus,
   TeamIconKey,
   type Squad,
 } from '@poolmaster/shared/domain';
@@ -122,6 +123,8 @@ async function leagueWithSeasons(seasonCount: number) {
         });
         const ranked = places.map(([squadId, position]) => ({ squadId, position }));
         cups.rankedEntries.push(...ranked.map((entry) => ({ ...entry, contestId: id })));
+        // Its Season slot is made and finished: a cup whose slots are not made never crowns.
+        cups.seasonSlots.push({ id: `season-slot-${id}`, sportLeagueId, championshipYear, slotDefinitionId: `slot-${String(day)}`, status: SeasonSlotStatus.COMPLETED, endsAt: completedAt, event: null });
         cups.settle(id, completedAt);
         finishes.contestSettledAt.set(id, completedAt);
         await championship.recordContestFinishes({ id, leagueId: LEAGUE, championshipYear, status: ContestStatus.ACTIVE, contestType: ContestType.TIERED }, ranked);

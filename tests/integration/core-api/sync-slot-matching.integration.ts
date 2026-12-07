@@ -106,8 +106,7 @@ function buildSync(slate: { events: SlateEvent[] } | Pick<ProviderSeasonSchedule
     seasons: new PrismaSportLeagueSeasonRepository(prisma),
     findings: integrationSyncFindings(prisma, undefined, now),
     sportEvents: integrationSportEventServices(prisma).sportEvents,
-    syncRuns: new PrismaProviderSyncRunRepository(prisma),
-    interruptedRuns: new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(prisma)),
+    runLedger: new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(prisma), undefined, integrationSyncFindings(prisma, undefined, now)),
     jobs: backgroundJobs.queue,
     now,
   });

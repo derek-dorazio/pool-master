@@ -11,7 +11,8 @@ import type {
 } from '@poolmaster/shared/db';
 import { mapContestEntryPickRowToDomain } from '../mappers/contest-entry-picks.mapper';
 
-const PICK_ORDER = [{ pickedAt: 'asc' as const }, { id: 'asc' as const }];
+// A draw's picks in deal order; a member's (no sequence, #2630) by when they were made.
+const PICK_ORDER = [{ pickSequence: { sort: 'asc' as const, nulls: 'last' as const } }, { pickedAt: 'asc' as const }, { id: 'asc' as const }];
 
 export class PrismaContestEntryPickRepository implements ContestEntryPickRepository {
   constructor(private readonly prisma: PrismaClient) {}

@@ -85,9 +85,9 @@ describe('contest rules form', () => {
     });
   });
 
-  it('sends no entry limit when No limit is ticked', () => {
+  it('sends the entry limit as null (no limit) when No limit is ticked, so a saved limit is cleared', () => {
     expect(parseContestRules({ ...valid, unlimitedEntries: true, maxEntriesPerTeam: '' }, ContestType.TIERED, SIX_TIERS, GOLFER).configuration)
-      .toEqual({ contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 });
+      .toEqual({ contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4, maxEntriesPerSquad: null });
   });
 
   it('refuses more scores that count than golfers picked, naming the roster size', () => {
@@ -279,7 +279,7 @@ describe('bracket rules', () => {
     expect(parseContestRules({ ...DEFAULT_CONTEST_RULES, maxEntriesPerTeam: '3' }, ContestType.BRACKET, NO_TIERS, TEAM))
       .toEqual({ configuration: { contestType: ContestType.BRACKET, maxEntriesPerSquad: 3 }, error: null });
     expect(parseContestRules({ ...DEFAULT_CONTEST_RULES, unlimitedEntries: true }, ContestType.BRACKET, NO_TIERS, TEAM))
-      .toEqual({ configuration: { contestType: ContestType.BRACKET }, error: null });
+      .toEqual({ configuration: { contestType: ContestType.BRACKET, maxEntriesPerSquad: null }, error: null });
   });
 
   it('fills the entry limit from saved bracket rules, keeping every other format\'s fields', () => {

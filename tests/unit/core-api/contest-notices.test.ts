@@ -281,7 +281,7 @@ describe('ContestNotices', () => {
       const drafting = member(league.id, 'Dana');
       const onlooker = member(league.id, 'Nora');
       for (const [owner, submitted] of [[entrant, true], [drafting, false]] as const) {
-        const created = await world.entryRepo().create({ contestId: contest.id, squadId: owner.squad.id, entryNumber: 1, name: 'Entry 1', contestSeasonSlotIds: world.entrySlotIdsOfContest(contest.id) }, { entriesPerContest: () => null });
+        const created = await world.entryRepo().create({ contestId: contest.id, squadId: owner.squad.id, nameOf: () => 'Entry 1', contestSeasonSlotIds: world.entrySlotIdsOfContest(contest.id) }, { entriesPerContest: () => null, entriesPerSquad: null });
         if (created.status !== 'created') throw new Error('entry not created');
         if (submitted) world.setEntryEventStatus(created.entry.id, week.id, ContestEntryStatus.SUBMITTED, new Date());
       }
@@ -358,7 +358,7 @@ describe('ContestNotices', () => {
 
     /** An entry of the member's squad in the contest, with a tiebreaker guess on every slot or none. */
     async function enterGuessing(contestId: string, owner: { squad: { id: string } }, tiebreakerValue: number | null) {
-      const created = await world.entryRepo().create({ contestId, squadId: owner.squad.id, entryNumber: 1, name: 'Entry 1', contestSeasonSlotIds: world.entrySlotIdsOfContest(contestId), tiebreakerValue }, { entriesPerContest: () => null });
+      const created = await world.entryRepo().create({ contestId, squadId: owner.squad.id, nameOf: () => 'Entry 1', contestSeasonSlotIds: world.entrySlotIdsOfContest(contestId), tiebreakerValue }, { entriesPerContest: () => null, entriesPerSquad: null });
       if (created.status !== 'created') throw new Error('entry not created');
     }
 
@@ -569,7 +569,7 @@ describe('ContestNotices', () => {
       const drafting = member(league.id, 'Dana');
       const onlooker = member(league.id, 'Sam');
       for (const [owner, submitted] of [[entrant, true], [drafting, false]] as const) {
-        const created = await world.entryRepo().create({ contestId: contest.id, squadId: owner.squad.id, entryNumber: 1, name: 'Entry 1', contestSeasonSlotIds: world.entrySlotIdsOfContest(contest.id) }, { entriesPerContest: () => null });
+        const created = await world.entryRepo().create({ contestId: contest.id, squadId: owner.squad.id, nameOf: () => 'Entry 1', contestSeasonSlotIds: world.entrySlotIdsOfContest(contest.id) }, { entriesPerContest: () => null, entriesPerSquad: null });
         if (created.status !== 'created') throw new Error('entry not created');
         if (submitted) world.setEntryEventStatus(created.entry.id, event.id, ContestEntryStatus.SUBMITTED, new Date());
       }
@@ -624,7 +624,7 @@ describe('ContestNotices', () => {
   describe('sportEventChangedJobs (C6, C7)', () => {
     /** An entry of the member's squad in the contest, submitted for the event or left a draft. */
     async function enter(contestId: string, owner: { squad: { id: string } }, sportEventId: string, submitted: boolean) {
-      const created = await world.entryRepo().create({ contestId, squadId: owner.squad.id, entryNumber: 1, name: 'Entry 1', contestSeasonSlotIds: world.entrySlotIdsOfContest(contestId) }, { entriesPerContest: () => null });
+      const created = await world.entryRepo().create({ contestId, squadId: owner.squad.id, nameOf: () => 'Entry 1', contestSeasonSlotIds: world.entrySlotIdsOfContest(contestId) }, { entriesPerContest: () => null, entriesPerSquad: null });
       if (created.status !== 'created') throw new Error('entry not created');
       if (submitted) world.setEntryEventStatus(created.entry.id, sportEventId, ContestEntryStatus.SUBMITTED, new Date());
     }

@@ -85,15 +85,24 @@ describe('ChampionshipService (#863)', () => {
     ]);
   });
 
-  it('counts a contest in its Season\'s championship year however late it settles, and keeps the first write when settlement runs twice', async () => {
+  it('counts a contest in its Season\'s championship year however late it settles', async () => {
     const { finishes, settle } = build();
 
     // An NFL 2025 playoffs contest goes final with the Super Bowl in February 2026: it counts in 2025.
     await settle('playoffs', [['eagles', 1]], new Date('2026-02-09T04:30:00.000Z'), { championshipYear: 2025 });
-    const again = await settle('playoffs', [], new Date('2026-02-09T04:30:00.000Z'), { championshipYear: 2025 });
 
-    expect(again).toBe(0);
     expect(finishes.finishes.map((row) => [row.contestId, row.championshipYear])).toEqual([['playoffs', 2025]]);
+  });
+
+  it('replaces the finishes of a first try that failed before the contest completed with the retry\'s places, so a correction between the tries is what stands', async () => {
+    const { finishes, settle } = build();
+
+    await settle('masters', [['eagles', 1], ['birdies', 2]], new Date('2026-04-13T22:00:00.000Z'));
+    // The move to COMPLETED failed; a score correction landed; the retry ranks them the other way.
+    const again = await settle('masters', [['birdies', 1], ['eagles', 2]], new Date('2026-04-13T22:10:00.000Z'));
+
+    expect(again).toBe(2);
+    expect(finishes.finishes.map((row) => [row.squadId, row.place])).toEqual([['birdies', 1], ['eagles', 2]]);
   });
 
   it('replaces a re-settled contest\'s finishes with its corrected places, keeps when it first settled, and leaves another contest\'s alone', async () => {

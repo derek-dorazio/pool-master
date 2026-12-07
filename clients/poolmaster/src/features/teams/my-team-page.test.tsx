@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ContestStatus, PlanFeature, TeamIconKey } from '@poolmaster/shared/domain';
+import { ContestStatus, ContestType, PlanFeature, TeamIconKey } from '@poolmaster/shared/domain';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { Toaster } from '@/features/shared/ui';
 import { MemoryRouter, Route, Routes } from 'react-router';
@@ -312,6 +312,45 @@ describe('My team › Your entries', () => {
       expect.stringContaining('Week 12 Pick'),
     ]);
     expect(getContestLeaderboardMock).not.toHaveBeenCalled();
+  });
+
+  it('offers Make week 2 picks on a live weekly contest\'s entry while week 2 takes picks, beside its place', async () => {
+    primeTeam();
+    const survivor = { ...live, contestType: ContestType.SURVIVOR, coveredSlots: live.coveredSlots.map((slot) => ({ ...slot, weekNumber: 2 })), openPickSlotId: 'contest-slot-event-1' };
+    listContestsMock.mockResolvedValue(apiSuccess({ contests: [survivor] }));
+    listMyContestEntriesMock.mockResolvedValue(apiSuccess({
+      entries: [buildContestEntry({ id: 'entry-live', contestId: 'contest-live', name: 'Sharks 1', slots: [{ contestSeasonSlotId: 'contest-slot-event-1', status: 'DRAFT', submittedAt: null }] })],
+      places: [{ entryId: 'entry-live', position: 3, displayPosition: '3' }],
+    }));
+
+    renderTeamRoutes();
+
+    const section = within(await screen.findByTestId('my-team-your-entries'));
+    expect(await section.findByRole('link', { name: 'Make week 2 picks' })).toHaveAttribute('href', '/league/BIGDAWGS/contests/contest-live/entries/entry-live');
+    expect(screen.getByTestId('my-team-entry-entry-live-status')).toHaveTextContent('Live · 3rd of 14');
+  });
+
+  it('offers week 2 picks only to the survivor entry still in, never to the entry already out', async () => {
+    primeTeam();
+    const survivor = { ...live, contestType: ContestType.SURVIVOR, coveredSlots: live.coveredSlots.map((slot) => ({ ...slot, weekNumber: 2 })), openPickSlotId: 'contest-slot-event-1' };
+    listContestsMock.mockResolvedValue(apiSuccess({ contests: [survivor] }));
+    const draft = [{ contestSeasonSlotId: 'contest-slot-event-1', status: 'DRAFT' as const, submittedAt: null }];
+    listMyContestEntriesMock.mockResolvedValue(apiSuccess({
+      entries: [
+        buildContestEntry({ id: 'entry-in', contestId: 'contest-live', name: 'Sharks 1', slots: draft }),
+        buildContestEntry({ id: 'entry-out', contestId: 'contest-live', name: 'Sharks 2', slots: draft }),
+      ],
+      places: [
+        { entryId: 'entry-in', position: 1, tied: false, displayPosition: '1', isOut: false },
+        { entryId: 'entry-out', position: 9, tied: false, displayPosition: '9', isOut: true },
+      ],
+    }));
+
+    renderTeamRoutes();
+
+    const inRow = within(await screen.findByTestId('my-team-entry-entry-in'));
+    expect(await inRow.findByRole('link', { name: 'Make week 2 picks' })).toHaveAttribute('href', '/league/BIGDAWGS/contests/contest-live/entries/entry-in');
+    expect(screen.queryByTestId('my-team-entry-entry-out-week-picks')).not.toBeInTheDocument();
   });
 
   it('asks a draft entry on an open contest to finish its picks, and says only Live for a live entry with no place yet', async () => {

@@ -534,16 +534,16 @@ describe('SyncTick', () => {
       expect(findings.raiseOfSource).not.toHaveBeenCalled();
     });
 
-    it('raises a WARNING on the event under its provider once its scores have been quiet past its league\'s window, and not again on the next tick', async () => {
+    it('raises a WARNING on the event under its provider once its scores have been quiet past its league\'s window, and again on each later tick while they stay quiet, so a tick that runs late still raises it', async () => {
       const nfl = league();
-      const live = liveEvent(nfl.id, { games: [{ status: MatchStatus.IN_PROGRESS, scheduledDate: at(-minutes(45)), playedAsField: false }], lastScoresChangedAt: at(-minutes(20)) });
+      const live = liveEvent(nfl.id, { games: [{ status: MatchStatus.IN_PROGRESS, scheduledDate: at(-minutes(45)), playedAsField: false }], lastScoresChangedAt: at(-minutes(23)) });
       const { tick, findings, advance } = tickOf({ leagues: [nfl], live: [live], schedule: scoresOnly });
 
       await tick.tick();
       advance(minutes(1));
       await tick.tick();
 
-      expect(findings.raiseOfSource).toHaveBeenCalledTimes(1);
+      expect(findings.raiseOfSource).toHaveBeenCalledTimes(2);
       expect(findings.raiseOfSource).toHaveBeenCalledWith(nfl.selectedProviderMapping?.providerId, [{
         kind: 'NO_PROVIDER_LIVE_SCORES', severity: 'WARNING', sportLeagueId: nfl.id, sportEventId: live.sportEventId, providerValue: null, providerValueName: null,
       }]);
@@ -609,24 +609,24 @@ describe('SyncTick', () => {
       ...overrides,
     });
 
-    it('raises a WARNING under the Game\'s provider id on the tick its wait runs out, and not again on the next tick', async () => {
+    it('raises a WARNING under the Game\'s provider id once its wait has run out, even when the tick that crossed the wait was skipped, and again on each later tick', async () => {
       const nfl = league();
-      const game = overdueGame(nfl.id, 'bdl-game-1', OVERDUE_AFTER_MS + 30_000, { status: MatchStatus.IN_PROGRESS });
+      const game = overdueGame(nfl.id, 'bdl-game-1', OVERDUE_AFTER_MS + minutes(5), { status: MatchStatus.IN_PROGRESS });
       const { tick, findings, advance } = tickOf({ leagues: [nfl], overdue: [game], schedule: offSchedule });
 
       await tick.tick();
       advance(minutes(1));
       await tick.tick();
 
-      expect(findings.raiseOfSource).toHaveBeenCalledTimes(1);
+      expect(findings.raiseOfSource).toHaveBeenCalledTimes(2);
       expect(findings.raiseOfSource).toHaveBeenCalledWith(nfl.selectedProviderMapping?.providerId, [{
         kind: 'GAME_OVERDUE', severity: 'WARNING', sportLeagueId: nfl.id, sportEventId: game.sportEventId, providerValue: 'bdl-game-1', providerValueName: null,
       }]);
     });
 
-    it('raises it again one whole wait later while the Game stays unfinished', async () => {
+    it('still raises it more than a whole wait later while the Game stays unfinished', async () => {
       const nfl = league();
-      const game = overdueGame(nfl.id, 'bdl-game-1', 2 * OVERDUE_AFTER_MS + 30_000);
+      const game = overdueGame(nfl.id, 'bdl-game-1', 2 * OVERDUE_AFTER_MS + minutes(7));
       const { tick, findings } = tickOf({ leagues: [nfl], overdue: [game], schedule: offSchedule });
 
       await tick.tick();
@@ -670,7 +670,7 @@ describe('SyncTick', () => {
       expect(findings.raiseOfSource).not.toHaveBeenCalled();
     });
 
-    it('resolves the provider\'s other overdue findings on every tick, keeping those of the Games still overdue', async () => {
+    it('resolves the provider\'s other overdue findings on every tick, keeping and raising again those of the Games still overdue', async () => {
       const nfl = league();
       const nba = league();
       const { tick, findings } = tickOf({
@@ -684,7 +684,10 @@ describe('SyncTick', () => {
 
       await tick.tick();
 
-      expect(findings.raiseOfSource).not.toHaveBeenCalled();
+      expect(findings.raiseOfSource).toHaveBeenCalledWith(nfl.selectedProviderMapping?.providerId, [
+        expect.objectContaining({ kind: 'GAME_OVERDUE', providerValue: 'still-late' }),
+        expect.objectContaining({ kind: 'GAME_OVERDUE', providerValue: 'also-late' }),
+      ]);
       expect(findings.resolveGameFindingsNoLongerHeld).toHaveBeenCalledTimes(2);
       expect(findings.resolveGameFindingsNoLongerHeld).toHaveBeenCalledWith('GAME_OVERDUE', nfl.selectedProviderMapping?.providerId, ['still-late', 'also-late']);
       expect(findings.resolveGameFindingsNoLongerHeld).toHaveBeenCalledWith('GAME_POSTPONED_NO_DATE', nfl.selectedProviderMapping?.providerId, []);
@@ -693,10 +696,8 @@ describe('SyncTick', () => {
     it('raises GAME_POSTPONED_NO_DATE, not GAME_OVERDUE, for a Game the feed postponed that still has no new date a whole postponed wait after its start', async () => {
       const nfl = league();
       const game = overdueGame(nfl.id, 'bdl-postponed', 0, { status: MatchStatus.POSTPONED, scheduledDate: at(-POSTPONED_NO_DATE_AFTER_MS - 30_000) });
-      const { tick, findings, advance } = tickOf({ leagues: [nfl], overdue: [game], schedule: offSchedule });
+      const { tick, findings } = tickOf({ leagues: [nfl], overdue: [game], schedule: offSchedule });
 
-      await tick.tick();
-      advance(minutes(1));
       await tick.tick();
 
       expect(findings.raiseOfSource).toHaveBeenCalledTimes(1);
@@ -749,15 +750,15 @@ describe('SyncTick', () => {
     const offSchedule = { ...SCHEDULE, EVENTS: { ...SCHEDULE.EVENTS, enabled: false }, SCORES: { ...SCHEDULE.SCORES, enabled: false } };
     const slotEnded = (sportLeagueId: string, seasonSlotId: string, agoMs: number): CoveredSlotWithoutGamesView => ({ sportLeagueId, seasonSlotId, endsAt: at(-agoMs) });
 
-    it('raises one WARNING SLOT_HAS_NO_GAMES naming the Season slot on the tick a whole overdue wait after its end, and not again on the next tick', async () => {
+    it('raises one WARNING SLOT_HAS_NO_GAMES naming the Season slot once a whole overdue wait has passed since its end, even when the tick that crossed it was skipped, and again on each later tick', async () => {
       const nfl = league();
-      const { tick, findings, advance } = tickOf({ leagues: [nfl], schedule: offSchedule, slotsWithoutGames: [slotEnded(nfl.id, 'week-9', OVERDUE_AFTER_MS + 30_000)] });
+      const { tick, findings, advance } = tickOf({ leagues: [nfl], schedule: offSchedule, slotsWithoutGames: [slotEnded(nfl.id, 'week-9', OVERDUE_AFTER_MS + minutes(5))] });
 
       await tick.tick();
       advance(minutes(1));
       await tick.tick();
 
-      expect(findings.raiseOfSource).toHaveBeenCalledTimes(1);
+      expect(findings.raiseOfSource).toHaveBeenCalledTimes(2);
       expect(findings.raiseOfSource).toHaveBeenCalledWith(nfl.selectedProviderMapping?.providerId, [{
         kind: 'SLOT_HAS_NO_GAMES', severity: 'WARNING', sportLeagueId: nfl.id, sportEventId: null, seasonSlotId: 'week-9', providerValue: null, providerValueName: null,
       }]);

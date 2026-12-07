@@ -106,6 +106,7 @@ function harness() {
   const raised: Array<Omit<ProviderSyncFindingRaise, 'providerId'>> = [];
   const moved: Array<{ kind: string; sportLeagueId: string; subjects: ReadonlyArray<{ sportEventId: string; providerValue: string; participantId: string | null }> }> = [];
   const unmapped: UnmappedFeedParticipant[] = [];
+  const closed: Array<{ kind: string; sportLeagueId: string; sportEventId: string; providerValues: readonly string[] }> = [];
   const collected: DomainEvent[] = [];
   let queued = 0;
   const writer = new GamePlayerStatWriter({
@@ -121,10 +122,11 @@ function harness() {
       raiseOfSource: (_source, raises) => { raised.push(...raises); return Promise.resolve(); },
       raiseUnmappedParticipants: (input) => { unmapped.push(...input.participants); return Promise.resolve(); },
       resolveMovedSubjectsOfSource: (_source, input) => { moved.push(input); return Promise.resolve(0); },
+      resolveOfEventValuesOfSource: (_source, input) => { closed.push(input); return Promise.resolve(0); },
     },
   });
   const write = (games: StatGame[], lines: ProviderPlayerGameStats[]) => writer.write({ sportLeagueId: 'league-nfl', providerCode: ProviderCode.BALLDONTLIE, providerSourceId: 'balldontlie', games, lines });
-  return { stats, players, raised, unmapped, moved, write, collected, queuedCount: () => queued };
+  return { stats, players, raised, unmapped, moved, closed, write, collected, queuedCount: () => queued };
 }
 
 describe('GamePlayerStatWriter', () => {
@@ -265,6 +267,14 @@ describe('GamePlayerStatWriter', () => {
       sportLeagueId: 'league-nfl',
       subjects: raised.map((finding) => ({ sportEventId: finding.sportEventId, providerValue: finding.providerValue, participantId: finding.participantId })),
     }]);
+  });
+
+  it('closes the open player-not-in-Game findings of the players whose lines placed this time, one call per event, and none for a line still refused (#2621)', async () => {
+    const { closed, write } = harness();
+
+    await write(week, [...box, line('7001', '99', [{ stat: SportStat.RECEPTIONS, value: 1 }])]);
+
+    expect(closed).toEqual([{ kind: ProviderSyncFindingKind.BOX_SCORE_PLAYER_NOT_IN_GAME, sportLeagueId: 'league-nfl', sportEventId: 'event-week-12', providerValues: ['33', '17', '8'] }]);
   });
 
   it('raises an unmapped participant for a feed id no player is mapped from, once', async () => {

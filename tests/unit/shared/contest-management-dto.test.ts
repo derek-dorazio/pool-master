@@ -33,7 +33,7 @@ describe('contest-management dto schemas', () => {
   });
 
   it('accepts survivor rules of 1 or 2 lives, or none named, and refuses 0, 3 or a fraction', () => {
-    const lives = (value: unknown) => ContestConfigurationRequestSchema.safeParse({ contestType: 'SURVIVOR', lives: value }).success;
+    const lives = (value: unknown) => ContestConfigurationRequestSchema.safeParse({ contestType: 'SURVIVOR', lives: value, maxEntriesPerSquad: null }).success;
     expect(lives(1)).toBe(true);
     expect(lives(2)).toBe(true);
     expect(lives(undefined)).toBe(true);
@@ -48,10 +48,10 @@ describe('contest-management dto schemas', () => {
       name: 'Week 1 confidence',
       sportEventIds: ['11111111-1111-4111-8111-111111111111'],
       contestType: 'PICK_EM',
-      configuration: { contestType: 'PICK_EM', mode: 'CONFIDENCE', scoring },
+      configuration: { contestType: 'PICK_EM', mode: 'CONFIDENCE', maxEntriesPerSquad: null, scoring },
     });
 
-    expect(parsed.configuration).toEqual({ contestType: 'PICK_EM', mode: 'CONFIDENCE', scoring });
+    expect(parsed.configuration).toEqual({ contestType: 'PICK_EM', mode: 'CONFIDENCE', maxEntriesPerSquad: null, scoring });
   });
 
   it('keeps no spread flag in pick\'em rules: whether a pool is against the spread is its scoring\'s pick basis', () => {
@@ -59,8 +59,8 @@ describe('contest-management dto schemas', () => {
       name: 'Week 1 confidence',
       sportEventIds: ['11111111-1111-4111-8111-111111111111'],
       contestType: 'PICK_EM',
-      configuration: { contestType: 'PICK_EM', mode: 'CONFIDENCE', againstTheSpread: true },
-    }).configuration).toEqual({ contestType: 'PICK_EM', mode: 'CONFIDENCE' });
+      configuration: { contestType: 'PICK_EM', mode: 'CONFIDENCE', maxEntriesPerSquad: null, againstTheSpread: true },
+    }).configuration).toEqual({ contestType: 'PICK_EM', mode: 'CONFIDENCE', maxEntriesPerSquad: null });
   });
 
   it.each([
@@ -120,10 +120,11 @@ describe('contest-management dto schemas', () => {
       contestType: 'BUDGET_PICK',
       rosterSize: 6,
       countedScores: 4,
+      maxEntriesPerSquad: null,
       salaryCap: 1_000_000,
     });
 
-    expect(parsed).toEqual({ contestType: 'BUDGET_PICK', rosterSize: 6, countedScores: 4 });
+    expect(parsed).toEqual({ contestType: 'BUDGET_PICK', rosterSize: 6, countedScores: 4, maxEntriesPerSquad: null });
   });
 
   it('refuses a budget roster above twelve golfers', () => {
