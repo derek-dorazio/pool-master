@@ -228,8 +228,7 @@ export async function seasonCast(run: SeasonRun, label: string): Promise<readonl
       await must(acceptInvitation({ client, body: { inviteCode: invitation.inviteCode } }), `${key} joins ${name}`);
       members.push({ key, email, client, squadId: await teamIn(person(key), league.id, key) });
     }
-    const memberOf = (key: string) => members.find((member) => member.key === key) as Member;
-    leagues.push({ name, leagueId: league.id, commissioner: members[0], members, leans: members.map((member) => [memberOf(member.key), spec.leans[member.key]] as const) });
+    leagues.push({ name, leagueId: league.id, commissioner: members[0], members, leans: members.map((member) => [member, spec.leans[member.key]] as const) });
   }
   return leagues;
 }
@@ -264,6 +263,7 @@ export async function settledWinners(league: CastLeague, year: number, contestId
     await sleep(5_000);
     results = await read();
   }
+  // A winner who is none of the league's members is kept by team id, so the assertion that follows names it.
   return (contestId) => results.find((each) => each.contestId === contestId)?.winners
     .map((winner) => league.members.find((member) => member.squadId === winner.squadId)?.key ?? winner.squadId).sort();
 }
@@ -302,9 +302,10 @@ const SIDE_OF_BACKING: Readonly<Record<Backing, number>> = { AWAY: 1, HOME: 2 };
  * A member's picks for one covered slot, made the way the pick screen allows: one game at a time,
  * backing the same side each time, until the screen takes no more (a refusal) or every game is
  * picked; then the screen's own asks (confidence values, a tiebreaker) are answered, and the entry
- * is submitted when `submit` is set and the screen lets it.
+ * is submitted when `submit` is set and the screen lets it. The tiebreaker is answered with
+ * `tiebreakerGuess` when given, else with the lowest guess the contest takes.
  */
-export async function pickSlot(member: Member, contestId: string, entryId: string, contestSeasonSlotId: string, backing: Backing, submit: boolean): Promise<GamePicksResponse> {
+export async function pickSlot(member: Member, contestId: string, entryId: string, contestSeasonSlotId: string, backing: Backing, submit: boolean, tiebreakerGuess?: number): Promise<GamePicksResponse> {
   const path = { contestId, entryId, contestSeasonSlotId };
   let state = await must(getGamePicks({ client: member.client, path }), `${member.key} reads their picks`);
   const picks: Array<{ sportEventRoundMatchId: string; sportEventParticipantId: string; confidence?: number }> = [];
@@ -313,7 +314,7 @@ export async function pickSlot(member: Member, contestId: string, entryId: strin
     if (!side) continue;
     const next = [...picks, { sportEventRoundMatchId: game.sportEventRoundMatchId, sportEventParticipantId: side.sportEventParticipantId }];
     const withConfidence = state.confidenceValues.length === 0 ? next : next.map((pick, index) => ({ ...pick, confidence: state.confidenceValues[state.confidenceValues.length - 1 - index] }));
-    const saved = await saveGamePicks({ client: member.client, path, body: { picks: withConfidence, ...(state.tiebreaker ? { tiebreakerValue: state.tiebreaker.min } : {}) } });
+    const saved = await saveGamePicks({ client: member.client, path, body: { picks: withConfidence, ...(state.tiebreaker ? { tiebreakerValue: tiebreakerGuess ?? state.tiebreaker.min } : {}) } });
     if (saved.data === undefined) {
       if (saved.response?.status === 409 && picks.length > 0) break;
       throw new Error(`${member.key}'s pick was refused (${String(saved.response?.status)}): ${JSON.stringify(saved.error)}`);

@@ -10,7 +10,7 @@
  */
 import { getChampionship, listChampionshipYears, listContestResults, resettleEventSlot } from '@poolmaster/shared/generated/hey-api';
 import { awaitJobsIdle, awaitMail, must, sleep } from './harness';
-import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, keysLeaning, openFindings, pickSlot, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncScores, type Backing, type Lean, type Member } from './journey';
+import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, keysLeaning, openFindings, pickSlot, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncScores, type Backing, type CastLeague, type Lean, type Member } from './journey';
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep, runChampionshipYearCheck } from './sweeps';
 import { NflWorld, type NflGameRow } from './world/nfl-world';
@@ -18,6 +18,10 @@ import { NflWorld, type NflGameRow } from './world/nfl-world';
 /** Time from scheduling the games to the first kickoff: enough to sync, release, set up and pick. */
 const KICKOFF_LEAD_MS = 3 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
+/** Every game's final score: the home side wins, and the tiebreaker game's total is their sum. */
+const HOME_SCORE = 24;
+const AWAY_SCORE = 17;
+const FINAL_TOTAL = HOME_SCORE + AWAY_SCORE;
 const EXPECTED_WARNINGS = ['BRACKET_SEATS_EMPTY WARNING', 'FIELD_HAS_NO_ORDER WARNING'];
 
 let run: SeasonRun | undefined;
@@ -81,17 +85,24 @@ test('a synced season is set up, picked, scored, settled, corrected, re-settled 
   const survivorWeeks = weekKeys.slice(-3);
 
   const cast = await seasonCast(run, 'Season Suite League');
+  /** The member who guesses the tiebreaker exactly: North's commissioner, one of its two alike pickers; South has none. */
+  const tiebreakerGuesser = (castLeague: CastLeague) => (castLeague === cast[0] ? castLeague.commissioner : undefined);
   // Each member backs the side their lean says: the better side is the home side, which wins every game.
   const backingOf = (lean: Lean): Backing => (lean === 'BEST' ? 'HOME' : 'AWAY');
   const plays = [];
   for (const castLeague of cast) {
     const { commissioner, leagueId, leans } = castLeague;
-    // A straight-up and a confidence pick'em on one week.
+    // A straight-up and a confidence pick'em on one week. In the straight-up pick'em North's
+    // commissioner guesses the tiebreaker game's total exactly; everyone else guesses the lowest.
     const pickEms = [];
     for (const templateKey of ['nfl-pick-em-straight-up', 'nfl-pick-em-confidence']) {
       const pickEm = await contestFromSetup(commissioner.client, leagueId, league.id, templateKey, [eventOfSlot(pickEmWeek)], `${castLeague.name} ${templateKey}`);
       const [slot] = await coveredSlots(commissioner.client, pickEm.id);
-      for (const [member, lean] of leans) await pickSlot(member, pickEm.id, await enter(member, pickEm.id), slot.contestSeasonSlotId, backingOf(lean), true);
+      for (const [member, lean] of leans) {
+        const guess = templateKey === 'nfl-pick-em-straight-up' && member === tiebreakerGuesser(castLeague) ? FINAL_TOTAL : undefined;
+        const state = await pickSlot(member, pickEm.id, await enter(member, pickEm.id), slot.contestSeasonSlotId, backingOf(lean), true, guess);
+        expect(state.tiebreaker?.kind).toBe('GAME_TOTAL_POINTS');
+      }
       pickEms.push({ contest: pickEm, slot });
     }
     // A survivor over the last three weeks. In North the commissioner, who backs the home side,
@@ -108,13 +119,18 @@ test('a synced season is set up, picked, scored, settled, corrected, re-settled 
 
   // Every game kicks off, then the home side wins every one; the sync reads it.
   await sleep(Math.max(0, firstKickoff + league.slots.length * 1000 + 5_000 - Date.now()));
-  for (const game of world.games) world.play(game, 'final', 24, 17);
+  for (const game of world.games) world.play(game, 'final', HOME_SCORE, AWAY_SCORE);
   await syncScores(run, released.map((event) => event.id));
 
   for (const { castLeague, pickEms, survivor, skipper } of plays) {
     const winners = await settledWinners(castLeague, year, [...pickEms.map(({ contest }) => contest.id), survivor.id], 60_000);
-    // Both pick'ems go to everyone who backed the home side: in North two members tie.
-    for (const { contest } of pickEms) expect([contest.name, winners(contest.id)]).toEqual([contest.name, keysLeaning(castLeague, 'BEST')]);
+    // Both pick'ems go to everyone who backed the home side. In North two members tie: on the
+    // confidence pick'em, where they guessed the tiebreaker alike, they share the win; on the
+    // straight-up one the commissioner's exact guess breaks the tie and wins alone.
+    const [straightUp, confidence] = pickEms;
+    expect([confidence.contest.name, winners(confidence.contest.id)]).toEqual([confidence.contest.name, keysLeaning(castLeague, 'BEST')]);
+    const guesser = tiebreakerGuesser(castLeague);
+    expect([straightUp.contest.name, winners(straightUp.contest.id)]).toEqual([straightUp.contest.name, guesser ? [guesser.key] : keysLeaning(castLeague, 'BEST')]);
     // The survivor goes to whoever backed the home side every week; the rest place by the week they went out, level where they went out together.
     const lasting = keysLeaning(castLeague, 'BEST').filter((key) => key !== skipper?.key);
     expect([survivor.name, winners(survivor.id)]).toEqual([survivor.name, lasting]);
@@ -139,10 +155,13 @@ test('a synced season is set up, picked, scored, settled, corrected, re-settled 
   const since = new Date();
   await must(resettleEventSlot({ client: run.admin, path: { eventId: eventOfSlot(pickEmWeek), seasonSlotId: plays[0].pickEms[0].slot.seasonSlotId } }), 'Re-settle the corrected week');
   await awaitJobsIdle(run.admin, since);
-  // Now each side won one game, so every member of each league ties the straight-up pick'em.
+  // Now each side won one game, so every member of each league ties the straight-up pick'em on
+  // picks: in South, where all guessed the tiebreaker alike, they all share the win; in North the
+  // commissioner's exact guess (the tiebreaker game, the week's last, was not corrected) wins alone.
   for (const { castLeague, pickEms: [straightUp] } of plays) {
     const winners = await settledWinners(castLeague, year, [straightUp.contest.id], 0);
-    expect(winners(straightUp.contest.id)).toEqual(castLeague.members.map((member) => member.key).sort());
+    const guesser = tiebreakerGuesser(castLeague);
+    expect(winners(straightUp.contest.id)).toEqual(guesser ? [guesser.key] : castLeague.members.map((member) => member.key).sort());
   }
 
   // Once every slot of the year is final and its correction window has passed, the daily check
