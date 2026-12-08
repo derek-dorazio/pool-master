@@ -63,6 +63,14 @@ scheduled a few minutes ahead the way a game or a race session can. The golf row
 tomorrow, picks, then has the vendor move it to today and play it, as a real tournament brought
 forward would be: the move reaches the app through the sync, like every other result.
 
+## Time budget
+
+`.github/workflows/season.yml` gives the whole suite 60 minutes. The rows take about 31 today:
+`playoffs.season.ts` about 16 (its rounds wait on real kickoffs and box score reads),
+`season.season.ts` about 5, and each of the others about 3 to 5. A new row aims for 5 minutes. A
+row that needs more than 10 shortens its waits, or raises the workflow's timeout in the same PR
+with the new total.
+
 ## Coverage
 
 `coverage.season.ts` reads every contest type the feed leagues' setups offer, through the API from

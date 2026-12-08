@@ -198,6 +198,10 @@ test('a synced postseason\'s bracket, playoff survivor and team rosters are set 
   const drawWinners = winners(drawn.id) ?? [];
   expect(drawWinners.length).toBeGreaterThan(0);
   for (const winner of drawWinners) expect(['alex', 'blake']).toContain(winner);
+  // The whole-playoff card is picked at the Wild Card round, when the tier order comes from ratings
+  // with no earlier season behind them rather than the world's strengths, and it counts every round
+  // a player's team plays (the 1 seeds' players miss the Wild Card on a bye): neither member is sure
+  // to lead it, so it is only checked to settle with a winner.
   expect(winners(wholePlayoffCard.id)?.length ?? 0).toBeGreaterThan(0);
 
   // The two single-round Clutch Cards make the league's Clutch Cup; the card over the whole
