@@ -29,4 +29,5 @@ export const COVERED: readonly CoveredSetup[] = [
   { league: 'pga', contestType: 'RANDOM_DRAW', row: 'golf.season.ts' },
   { league: 'epl', contestType: 'PICK_EM', row: 'soccer.season.ts' },
   { league: 'epl', contestType: 'SURVIVOR', row: 'soccer.season.ts' },
+  { league: 'ncaamf', contestType: 'PICK_EM', row: 'college-football.season.ts' },
 ];

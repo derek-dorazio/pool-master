@@ -224,8 +224,14 @@ export async function contestFromSetup(commissioner: Client, leagueId: string, s
   return opened.contest;
 }
 
-/** Which side a member backs in every game: the home side, or the away side. */
+/**
+ * Which side a member backs in every game: the home side, or the away side. At a neutral site,
+ * where neither plays at home, the feed's home team is still side 2 and its away team side 1.
+ */
 export type Backing = 'HOME' | 'AWAY';
+
+/** The side number a synced game gives the feed's home or away team. */
+const SIDE_OF_BACKING: Readonly<Record<Backing, number>> = { AWAY: 1, HOME: 2 };
 
 /**
  * A member's picks for one covered slot, made the way the pick screen allows: one game at a time,
@@ -238,7 +244,7 @@ export async function pickSlot(member: Member, contestId: string, entryId: strin
   let state = await must(getGamePicks({ client: member.client, path }), `${member.key} reads their picks`);
   const picks: Array<{ sportEventRoundMatchId: string; sportEventParticipantId: string; confidence?: number }> = [];
   for (const game of state.games) {
-    const side = game.sides.find((each) => each.homeAway === backing)?.team;
+    const side = (game.sides.find((each) => each.homeAway === backing) ?? game.sides.find((each) => each.homeAway === 'NONE' && each.sideNumber === SIDE_OF_BACKING[backing]))?.team;
     if (!side) continue;
     const next = [...picks, { sportEventRoundMatchId: game.sportEventRoundMatchId, sportEventParticipantId: side.sportEventParticipantId }];
     const withConfidence = state.confidenceValues.length === 0 ? next : next.map((pick, index) => ({ ...pick, confidence: state.confidenceValues[state.confidenceValues.length - 1 - index] }));
