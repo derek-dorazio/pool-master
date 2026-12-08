@@ -153,6 +153,8 @@ test('a synced postseason\'s bracket, playoff survivor and team rosters are set 
   for (const moment of board.winners) {
     const row = digits.rowDigits.indexOf((moment.rowScore ?? Number.NaN) % 10);
     const column = digits.columnDigits.indexOf((moment.columnScore ?? Number.NaN) % 10);
+    // Every digit is drawn once on each side, so a missing one is a broken draw, not an empty box.
+    expect([row, column].every((index) => index >= 0)).toBe(true);
     const holder = board.boxes.find((box) => box.rowIndex === row && box.columnIndex === column);
     expect(moment.contestEntryId).toBe(holder?.contestEntryId ?? null);
   }
