@@ -21,8 +21,10 @@ const BOWL_WEEK = 16;
 /**
  * The warnings a run of this row leaves open, by kind and severity: the world has no season before
  * this one, so no team has a rating to order a field by; and the league's slots placed by date
- * window have no windows, as the run confirms the title games' and bowls' games instead and leaves
- * the windows (a root admin journey of their own) unset.
+ * window (the CFP's) have no windows, as the run leaves them (a root admin journey of their own)
+ * unset. The dates warning also names the title games' and bowls' slots, which are placed by
+ * confirmed games and never by window: #2771. It is allowed on the league as a whole until that
+ * lands, then only off those two slots.
  */
 const FIELD_WARNING = 'FIELD_HAS_NO_ORDER WARNING';
 const DATES_WARNING = 'SLOT_DATES_NEEDED WARNING';
@@ -52,8 +54,9 @@ test('college football\'s title games and bowls are confirmed on their slots by 
   const year = await championshipYearOfItsOwn(active.admin);
   const league = await addSyncedSeason(active, 'ncaamf', 'ncaaf', year);
 
-  // Each conference's title game (its first two teams, the first at home), and two bowls between
-  // conferences' third teams, all kicking off together soon.
+  // Each conference's title game (its first two teams, the first the feed's home side), and two
+  // bowls between conferences' third teams, all kicking off together soon. Both slots are played at
+  // neutral sites, so every game shows neither side at home and picks back the feed's sides.
   const kickoff = new Date(Date.now() + KICKOFF_LEAD_MS);
   const titleGames = [0, 1, 2, 3].map((index) => world.schedule(year, TITLE_WEEK, world.conference(index)[0], world.conference(index)[1], kickoff));
   const bowls = [[0, 1], [2, 3]].map(([home, visitor]) => world.schedule(year, BOWL_WEEK, world.conference(home)[2], world.conference(visitor)[2], kickoff));
