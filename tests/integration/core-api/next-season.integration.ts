@@ -227,7 +227,7 @@ describe('A root admin adds a league\'s next Season', () => {
     expect(season.year).toEqual({ id: 2088 });
   });
 
-  it('refuses a Season not after the latest, one that ends before it starts, a provider id another Season has, a league with no feed, and a member', async () => {
+  it('refuses a Season not after the latest, one that starts before the latest ends, one that ends before it starts, a provider id another Season has, a league with no feed, and a member', async () => {
     const prisma = getPrisma();
     const admin = await createTestUser({ isRootAdmin: true });
     const member = await createTestUser();
@@ -243,6 +243,7 @@ describe('A root admin adds a league\'s next Season', () => {
     const refusals: Array<[Record<string, unknown>, number, string]> = [
       [{ ...valid, championshipYear: 2027 }, 422, 'SEASON_NOT_AFTER_LATEST'],
       [{ ...valid, startsAt: '2027-01-01T00:00:00.000Z' }, 422, 'SEASON_NOT_AFTER_LATEST'],
+      [{ ...valid, startsAt: '2027-06-01T00:00:00.000Z' }, 422, 'SEASON_OVERLAPS'],
       [{ ...valid, endsAt: valid.startsAt }, 422, 'SEASON_DATES_INVALID'],
       [{ ...valid, providerSeasonId: '2027' }, 409, 'PROVIDER_SEASON_ID_TAKEN'],
     ];

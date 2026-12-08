@@ -23932,7 +23932,7 @@
           "startsAt": {
             "type": "string",
             "format": "date-time",
-            "description": "When it starts: 422 SEASON_NOT_AFTER_LATEST unless after the latest Season's start."
+            "description": "When it starts: 422 SEASON_NOT_AFTER_LATEST unless after the latest Season's start, 422 SEASON_OVERLAPS unless after the latest Season's end."
           },
           "endsAt": {
             "type": "string",
@@ -111434,7 +111434,7 @@
         "tags": [
           "Sport leagues"
         ],
-        "description": "Adds the Season after the league's latest (#1995), from the facts the admin enters: its name, championship year, dates and its id at the league's selected provider. Everything else is copied from the league's definitions in one write: its phases, competitions, a slot for every slot definition the selected provider does not place by name, its bracket seats and play-in links. The same write queues the events sync for the new Season, and makes it current when it is already under way. 404 SPORT_LEAGUE_NOT_FOUND; 422 SPORT_LEAGUE_NOT_SYNCED for a league with no feed, SEASON_DATES_INVALID when it does not end after it starts, SEASON_NOT_AFTER_LATEST when its championship year or start is not after the latest Season's; 409 PROVIDER_SEASON_ID_TAKEN when another Season has that provider id, SEASON_EXISTS when a Season added meanwhile took its championship year or provider id. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.",
+        "description": "Adds the Season after the league's latest (#1995), from the facts the admin enters: its name, championship year, dates and its id at the league's selected provider. Everything else is copied from the league's definitions in one write: its phases, competitions, a slot for every slot definition the selected provider does not place by name, its bracket seats and play-in links. The same write queues the events sync for the new Season, and makes it current when it is already under way. 404 SPORT_LEAGUE_NOT_FOUND; 422 SPORT_LEAGUE_NOT_SYNCED for a league with no feed, SEASON_DATES_INVALID when it does not end after it starts, SEASON_NOT_AFTER_LATEST when its championship year or start is not after the latest Season's, SEASON_OVERLAPS when it starts before the latest Season ends; 409 PROVIDER_SEASON_ID_TAKEN when another Season has that provider id, SEASON_EXISTS when a Season added meanwhile took its championship year or provider id. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.",
         "requestBody": {
           "required": true,
           "content": {

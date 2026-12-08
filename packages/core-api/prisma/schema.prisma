@@ -6245,7 +6245,8 @@ model SportLeagueCompetitionSlotProviderMapping {
 /// never computed from a clock. The sync reads a Season only through a provider mapping
 /// (`SportLeagueSeasonProviderMapping`); a league with no Season to read raises a SEASON_MISSING
 /// finding until a root admin adds the next one, and the sync resolves it once a mapped Season
-/// covers today.
+/// covers today. A league's Seasons never overlap: the next one starts after the latest ends
+/// (createSportLeagueSeason refuses it with SEASON_OVERLAPS).
 /// Definitive for: a sport league's Season, its name, championship year and dates.
 model SportLeagueSeason {
   id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
