@@ -18,6 +18,24 @@ export interface NflTeam {
 
 export type GameState = 'scheduled' | 'in_progress' | 'final';
 
+/** A rostered player, as `/nfl/v1/players/active` sends one. */
+export interface NflPlayer {
+  id: number;
+  first_name: string;
+  last_name: string;
+  position: string;
+  position_abbreviation: string;
+  team: NflTeam;
+}
+
+/** The positions a team's roster holds here, with each one's stat line per point of its team's strength. */
+const ROSTER_POSITIONS = [
+  { code: 'QB', position: 'Quarterback', line: { passing_yards: 30, passing_touchdowns: 1 } },
+  { code: 'RB', position: 'Running Back', line: { rushing_yards: 12, rushing_touchdowns: 1 } },
+  { code: 'WR', position: 'Wide Receiver', line: { receptions: 1, receiving_yards: 14 } },
+  { code: 'TE', position: 'Tight End', line: { receptions: 1, receiving_yards: 9 } },
+] as const;
+
 export interface NflGameRow {
   id: number;
   season: number;
@@ -55,6 +73,10 @@ export class NflWorld {
   /** Each season's playoff seeds, by team id: what the standings send as `playoff_seed`. */
   private readonly seeds = new Map<number, Map<number, number>>();
   private nextGameId = 900_001;
+  /** The league's roster: empty until `rosterPlayers` fills it. */
+  readonly players: NflPlayer[] = [];
+  /** How strong each team plays, by team id: each of its players' stat lines scale with it. */
+  private readonly strengths = new Map<number, number>();
 
   constructor(teamCount: number) {
     this.teams = Array.from({ length: teamCount }, (_, index) => ({
@@ -85,6 +107,20 @@ export class NflWorld {
     this.seeds.set(season, seeds);
   }
 
+  /** Gives every team a player at each roster position. */
+  rosterPlayers(): void {
+    for (const [teamIndex, team] of this.teams.entries()) {
+      for (const [index, { code, position }] of ROSTER_POSITIONS.entries()) {
+        this.players.push({ id: 80_001 + teamIndex * 10 + index, first_name: team.name, last_name: code, position, position_abbreviation: code, team });
+      }
+    }
+  }
+
+  /** Sets how strong a team plays: its players' stat lines in every game it plays scale with it. */
+  strength(team: NflTeam, strength: number): void {
+    this.strengths.set(team.id, strength);
+  }
+
   /** Plays a game: in progress with the score so far, or final. */
   play(game: NflGameRow, state: Exclude<GameState, 'scheduled'>, homeScore: number, visitorScore: number): void {
     game.state = state;
@@ -102,12 +138,20 @@ export class NflWorld {
       // The league's roster: nobody, until a row that picks players adds them.
       '/nfl/v1/players/active': (request) => {
         onlyFilters(request, ['per_page', 'cursor']);
-        return { body: { data: [], meta: { per_page: Number(request.query.get('per_page') ?? '25') } } };
+        return pagedRoute(this.players)(request);
       },
-      // Player stats for the box-score sync: nobody plays in a row that picks no players.
+      // Player stats for the box-score sync: each rostered player's line in each asked-for game
+      // under way or over, scaled by their team's strength.
       '/nfl/v1/stats': (request) => {
         onlyFilters(request, ['game_ids[]', 'per_page', 'cursor']);
-        return { body: { data: [], meta: { per_page: Number(request.query.get('per_page') ?? '25') } } };
+        const ids = request.query.getAll('game_ids[]').map(Number);
+        const rows = this.games
+          .filter((game) => ids.includes(game.id) && game.state !== 'scheduled')
+          .flatMap((game) => this.players.filter((player) => player.team.id === game.home.id || player.team.id === game.visitor.id).map((player) => this.statRow(player, game)));
+        const perPage = Number(request.query.get('per_page') ?? '25');
+        const start = request.query.has('cursor') ? Number(request.query.get('cursor')) : 0;
+        const next = start + perPage;
+        return { body: { data: rows.slice(start, next), meta: { per_page: perPage, ...(next < rows.length ? { next_cursor: next } : {}) } } };
       },
       // The season's standings: every team, with its playoff seed once it has one.
       '/nfl/v1/standings': (request) => {
@@ -147,6 +191,15 @@ export class NflWorld {
       home_team_score: game.homeScore,
       visitor_team_score: game.visitorScore,
       ...(game.state === 'final' && this.quarterScores(game)),
+    };
+  }
+
+  private statRow(player: NflPlayer, game: NflGameRow) {
+    const strength = this.strengths.get(player.team.id) ?? 1;
+    const line: Readonly<Record<string, number>> = ROSTER_POSITIONS.find((each) => each.code === player.position_abbreviation)?.line ?? {};
+    return {
+      player, team: player.team, game: this.vendorGame(game),
+      ...Object.fromEntries(Object.entries(line).map(([column, perStrength]) => [column, perStrength * strength])),
     };
   }
 

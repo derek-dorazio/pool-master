@@ -3,12 +3,13 @@
  * the API from a fresh environment, against the rows that play them (`rows.ts`). A row naming a
  * setup nothing offers fails the run. A setup no row plays is listed, and written to the CI job's
  * summary, but does not fail it yet: the guard turns strict once every feed league has its row
- * (#2744). No league's sync is on here, so a Clutch Card setup, offered only by a league whose feed
- * scores players, is not listed yet; the guard turns the syncs on when the Clutch Card rows come.
+ * (#2744). Each feed league's sync is turned on first, since a Clutch Card setup is offered only by
+ * a league synced from a feed that scores players. The vendor here serves nothing: the syncs the
+ * tick starts in the guard's few seconds read nothing, and nothing here reads what they did.
  */
 import { appendFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
-import { getSportLeagueStructure, listContestConfigTemplates, listSportLeagues } from '@poolmaster/shared/generated/hey-api';
+import { getSportLeagueStructure, listContestConfigTemplates, listSportLeagues, listSyncableProviderLeagues, updateSportLeague } from '@poolmaster/shared/generated/hey-api';
 import { must } from './harness';
 import { COVERED } from './rows';
 import { SeasonRun } from './run';
@@ -29,6 +30,8 @@ test('every feed league\'s contest types are listed against the rows that play t
     const structure = await must(getSportLeagueStructure({ client: admin, path: { sportLeagueId: league.id } }), `Read ${league.name}'s structure`);
     const fed = structure.phases.some((phase) => phase.competitions.some((competition) => competition.slots.some((slot) => slot.providerMappings.length > 0)));
     if (!fed) continue;
+    const providerLeague = (await must(listSyncableProviderLeagues({ client: admin, path: { sportLeagueId: league.id } }), `List ${league.name}'s provider leagues`)).providerLeagues.at(0);
+    if (providerLeague !== undefined) await must(updateSportLeague({ client: admin, path: { sportLeagueId: league.id }, body: { syncProviderLeagueId: providerLeague.providerLeagueId } }), `Turn on ${league.name}'s sync`);
     const { templates } = await must(listContestConfigTemplates({ client: admin, query: { sportLeagueId: league.id, active: true } }), `List ${league.name}'s setups`);
     for (const template of templates) offered.add(pairKey(league.urlSegment, template.contestType));
   }
