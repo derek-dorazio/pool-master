@@ -1490,9 +1490,10 @@ function unplayableReason(
   if (!forRating && providerEventStarted({ startDate }, now)) return 'ALREADY_STARTED';
   if (matched.length === 0) return 'NO_SLOT';
   const listed = (slot: SyncSeasonSlot) => slot.coveredByTemplate || forRating;
-  // A one-event competition's event also takes its unplayed free rounds (`oneEventSlotsBeside`):
-  // a template listing one of them lists the event, though its first games are a round none
-  // lists, such as a play-in before the playoffs (#2778).
+  // A one-event competition's event also takes its free rounds, those no event plays yet
+  // (`oneEventSlotsBeside`): a template listing one of them lists the event, though its first games
+  // are a round none lists, such as a play-in before the playoffs (#2778). An event whose start has
+  // passed was refused above, so a stale Season's played rounds never make one.
   if (!matched.some(({ slot }) => listed(slot)) && !beside.some(listed)) return 'NO_TEMPLATE';
   if (!free.some(listed) && !beside.some(listed)) return 'SLOT_TAKEN';
   return null;

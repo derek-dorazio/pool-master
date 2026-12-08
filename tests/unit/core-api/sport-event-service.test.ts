@@ -560,6 +560,21 @@ describe('SportEventService.importProviderSeason', () => {
     expect(expectDefined((await sportEvents.findSlots([created[0].event.id])).get(created[0].event.id)).map((slot) => slot.id)).toEqual([playIn, firstRound]);
   });
 
+  it('still refuses a one-event competition\'s event whose first round no template lists once that round has started, though its later rounds are listed and free', async () => {
+    const { store, service, sportLeague } = setup();
+    const playIn = store.addSyncSlot(sportLeague, post(1), { covered: false });
+    const firstRound = store.addSyncSlot(sportLeague, post(2));
+    for (const id of [playIn, firstRound]) store.slotCompetitions.set(id, 'playoffs');
+    store.competitionGroupings.set('playoffs', EventGrouping.ONE_EVENT);
+    const started = new Date('2026-01-08T12:00:00.000Z');
+    const playoffs = { ...providerEvent('nba-2026-postseason', 'NBA Playoffs', null, started, started), providerSlots: [playOf(post(1), started, started)] };
+
+    const { created, skipped } = await service.importProviderSeason(importOf(sportLeague, [playoffs]));
+
+    expect(created).toEqual([]);
+    expect(skipped.map((row) => row.reason)).toEqual(['ALREADY_STARTED']);
+  });
+
   it('makes no event from slots no contest template lists when the competition\'s other free rounds are unlisted too', async () => {
     const { store, service, sportLeague } = setup();
     const playIn = store.addSyncSlot(sportLeague, post(1), { covered: false });

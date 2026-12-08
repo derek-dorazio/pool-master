@@ -417,7 +417,12 @@ export function isPlayInGame(game: Pick<SportEventRoundMatch, 'slot'>): boolean 
   return game.slot.slotKind === SlotKind.PLAY_IN;
 }
 
-/** A play-in game whose winner goes to a seat (a play-in link), not on to a later game of the event. */
+/**
+ * A play-in game whose winner goes to a seat (a play-in link), not on to a later game of the event:
+ * the NBA's play-in, whose winners take the 7 and 8 seats, is left out of the bracket check. A
+ * First Four game, whose winner goes on to its first-round game (`advancesToMatchId`), is not: it
+ * stays a game the bracket picks.
+ */
 function fillsSeatOnly(game: Pick<SportEventRoundMatch, 'slot' | 'advancesToMatchId'>): boolean {
   return isPlayInGame(game) && game.advancesToMatchId === null;
 }
