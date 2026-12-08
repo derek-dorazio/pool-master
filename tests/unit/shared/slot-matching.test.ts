@@ -12,11 +12,12 @@ const game = (kickoff: string, teams: readonly string[] = ['seed-1', 'seed-2'], 
 const SEEDS = new Set(['seed-1', 'seed-2', 'seed-3', 'seed-4']);
 const seeded = () => SEEDS;
 /**
- * A REST_OF_PHASE slot: its window is its phase's span, which only proposes games to a root admin,
- * and it holds the games confirmed on it (#2349).
+ * A REST_OF_PHASE slot as the sync's slot list gives it (#2771): never placed by window, so with no
+ * window whatever its row holds (`from` and `to` are the phase's span, which only proposes games to a
+ * root admin and is not read here), holding the games confirmed on it (#2349).
  */
-const restOf = (seasonSlotId: string, from: string, to: string, confirmed: readonly string[] = []) =>
-  ({ ...windowed(seasonSlotId, from, to, SlotWindowStatus.TENTATIVE), restOfPhase: true, confirmedGameIds: new Set(confirmed) });
+const restOf = (seasonSlotId: string, _from: string, _to: string, confirmed: readonly string[] = []) =>
+  ({ ...slot(seasonSlotId, null), restOfPhase: true, confirmedGameIds: new Set(confirmed) });
 const play = <Place extends ProviderPlace>(place: Place) => ({ place, startsAt: new Date('2027-01-10T18:00:00Z'), endsAt: new Date('2027-01-11T01:00:00Z') });
 
 describe('matchProviderSlots', () => {
@@ -104,6 +105,17 @@ describe('matchProviderSlots rest of phase: a game with no code is placed only e
     expect(matches.matched.map(({ slot: each, play: span, fromGames }) => [each.seasonSlotId, span.startsAt.toISOString(), span.endsAt.toISOString(), fromGames]))
       .toEqual([['bowls', '2026-12-19T17:00:00.000Z', '2027-02-20T17:00:00.000Z', true]]);
     expect(matches.conflicted).toEqual([]);
+  });
+
+  it('places a confirmed game on its slot with no window and dates the slot from the game, as the sync\'s slot list gives a slot placed by confirmed games (#2771)', () => {
+    const bowls = restOf('bowls', '2026-12-13T10:00:00Z', '2027-01-26T12:00:00Z', ['bowl-1']);
+
+    const matches = matchProviderSlots([game('2026-12-19T17:00:00Z', ['c', 'd'], 'bowl-1')], [bowls]);
+
+    expect(bowls).toMatchObject({ placedByWindow: false, window: null });
+    expect(matches.matched.map(({ slot: each, play: span, fromGames }) => [each.seasonSlotId, span.startsAt.toISOString(), span.endsAt.toISOString(), fromGames]))
+      .toEqual([['bowls', '2026-12-19T17:00:00.000Z', '2026-12-19T17:00:00.000Z', true]]);
+    expect(matches.unplaced).toEqual([]);
   });
 
   it('keeps a confirmed bowl on its slot when its teams are then seated in a playoff slot whose window holds it, and reports it rather than moving it, the playoff slot keeping its event with none of its games', () => {

@@ -5,7 +5,7 @@
  */
 
 import { PrismaSlotProviderMatchType, type PrismaClient, type PrismaProviderSeasonType } from '@prisma/client';
-import { placesByWindow } from './slot-placement';
+import { placesByWindow, WINDOW_PLACED_MATCH_TYPES } from './slot-placement';
 import { calendarWeek, compareByEnumOrder, ProviderSeasonTypeOrder, seasonPlace, vendorPlace, type CalendarWeek, type ProviderDateSpan, type ProviderEventScope, type ProviderPlace, type ProviderSeasonType } from '@poolmaster/shared/domain';
 
 /** The columns of a slot provider mapping row that name its place. */
@@ -15,7 +15,7 @@ export const SLOT_PROVIDER_PLACE_SELECT = { matchType: true, providerValue: true
 export const PLACE_MATCH_TYPES: readonly PrismaSlotProviderMatchType[] = [PrismaSlotProviderMatchType.SEASON_PLACE, PrismaSlotProviderMatchType.PROVIDER_CODE];
 
 /** The match types a feed scope reads (#2155): the ones naming a place, and the date window a feed naming none is read by. */
-export const FEED_SCOPE_MATCH_TYPES: readonly PrismaSlotProviderMatchType[] = [...PLACE_MATCH_TYPES, PrismaSlotProviderMatchType.DATE_WINDOW];
+export const FEED_SCOPE_MATCH_TYPES: readonly PrismaSlotProviderMatchType[] = [...PLACE_MATCH_TYPES, ...WINDOW_PLACED_MATCH_TYPES];
 
 export interface SlotProviderPlaceRow {
   matchType: PrismaSlotProviderMatchType;
@@ -71,7 +71,7 @@ export function dateWindowOfMappings(rows: ReadonlyArray<{
   matchType: PrismaSlotProviderMatchType;
   slot: { seasonSlots: ReadonlyArray<{ windowStartsAt: Date | null; windowEndsAt: Date | null }> };
 }>): ProviderEventScope['dateWindow'] {
-  const seasonSlots = rows.flatMap((row) => (row.matchType === PrismaSlotProviderMatchType.DATE_WINDOW ? row.slot.seasonSlots : []));
+  const seasonSlots = rows.flatMap((row) => (placesByWindow(row.matchType) ? row.slot.seasonSlots : []));
   return seasonSlots.length === 0 ? null : { span: spanOfWindows(seasonSlots) };
 }
 
@@ -105,7 +105,7 @@ export async function readSeasonDateWindow(
     where: {
       isTestData: false,
       season: { providerMappings: { some: { sportLeagueProviderMappingId, providerSeasonId } } },
-      definition: { providerMappings: { some: { sportLeagueProviderMappingId, matchType: PrismaSlotProviderMatchType.DATE_WINDOW } } },
+      definition: { providerMappings: { some: { sportLeagueProviderMappingId, matchType: { in: [...WINDOW_PLACED_MATCH_TYPES] } } } },
     },
     _min: { windowStartsAt: true },
     _max: { windowEndsAt: true },

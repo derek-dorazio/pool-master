@@ -8,7 +8,8 @@ import { PrismaSlotProviderMatchType } from '@prisma/client';
 /**
  * The match types under which a Season slot is placed by confirmed games, never by its window
  * (#2349, #2375): a bowl or a conference title game. The Season read (`placedByConfirmedGames`),
- * the sync's slot list (`restOfPhase`) and the slot games read (`confirmable`) all ask it.
+ * the sync's slot list (`restOfPhase`), the slot games read (`confirmable`) and the event field load
+ * (its placed games, #2771) all ask it.
  */
 export const CONFIRMED_GAMES_MATCH_TYPES: readonly PrismaSlotProviderMatchType[] = [PrismaSlotProviderMatchType.REST_OF_PHASE];
 
@@ -19,7 +20,8 @@ export function placesByConfirmedGames(matchType: PrismaSlotProviderMatchType): 
 
 /**
  * The match types under which a Season slot's games are placed by its date window (#2012): the
- * window is what a root admin sets on it (#2149). The Season read (`placedByWindow`) and the window
+ * window is what a root admin sets on it (#2149). The Season read (`placedByWindow`), the sync's
+ * slot list (`placedByWindow`, which SLOT_DATES_NEEDED reads, #2771), the feed scope and the window
  * write ask it.
  */
 export const WINDOW_PLACED_MATCH_TYPES: readonly PrismaSlotProviderMatchType[] = [PrismaSlotProviderMatchType.DATE_WINDOW];

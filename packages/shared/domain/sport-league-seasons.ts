@@ -80,7 +80,8 @@ export interface SportLeagueSeasonCompetitionSlot extends SportLeagueSeasonSlot 
   placedByWindow: boolean;
   /**
    * Whether the league's selected provider places its games by confirmation (REST_OF_PHASE, #2349):
-   * a bowl or title-game slot, whose games a root admin confirms from the Season's feed (#2375).
+   * a bowl or title-game slot, whose games a root admin confirms from the Season's feed (#2375). Such
+   * a slot is never placed by window, so it never needs dates (#2771).
    */
   placedByConfirmedGames: boolean;
   /** How many bracket seats it has this Season (#2053): a root admin sets them from the Structure tab. */

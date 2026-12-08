@@ -132,7 +132,7 @@ describe('ProviderSeasonScheduleReader.listSeasonEvents', () => {
     await new ProviderSeasonScheduleReader(asPrismaClient(prisma), registryWith(provider)).listSeasonEvents('league-1', '2027');
 
     expect(prisma.sportLeagueSeasonCompetitionSlot.aggregate).toHaveBeenCalledWith(expect.objectContaining({
-      where: expect.objectContaining({ isTestData: false, definition: { providerMappings: { some: { sportLeagueProviderMappingId: 'mapping-1', matchType: 'DATE_WINDOW' } } } }),
+      where: expect.objectContaining({ isTestData: false, definition: { providerMappings: { some: { sportLeagueProviderMappingId: 'mapping-1', matchType: { in: ['DATE_WINDOW'] } } } } }),
     }));
     expect(provider.getUpcomingEvents).toHaveBeenCalledWith('GOLF', undefined, { providerLeagueCode: 'pga', providerSeasonId: '2027', seasonTypes: [], dateWindow: span });
   });
