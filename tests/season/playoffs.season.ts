@@ -5,7 +5,7 @@
  * each round's games from the last round's winners. The better seed hosts and wins every game. See
  * `season.season.ts` for what the suite proves and `README.md` for how a run is built.
  */
-import { getSeasonSlotBracketSeats, listContestResults, loadSeasonSlotProviderSeeds, runContestDraw } from '@poolmaster/shared/generated/hey-api';
+import { claimSquaresBox, drawSquaresNumbers, getSeasonSlotBracketSeats, getSquaresBoard, listContestResults, listEventSquaresGames, loadSeasonSlotProviderSeeds, runContestDraw } from '@poolmaster/shared/generated/hey-api';
 import { awaitJobsIdle, must, sleep } from './harness';
 import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, entrySlotOf, leagueWithMembers, openFindings, pickBySeed, pickRoster, seasonSlots, syncAndRelease, syncEvents, syncField, syncScores, type Member } from './journey';
 import { SeasonRun } from './run';
@@ -80,6 +80,19 @@ test('a synced postseason\'s bracket, playoff survivor and team rosters are set 
   for (const member of members) await enter(member, drawn.id);
   await must(runContestDraw({ client: commissioner, path: { contestId: drawn.id } }), 'Run the draw');
 
+  // Squares on the first Wild Card game: each member claims a row of ten boxes, then the
+  // commissioner draws the digits, which closes claiming.
+  const { defaultSportEventRoundMatchGameId: squaresGameId } = await must(listEventSquaresGames({ client: commissioner, path: { eventId: playoffEventId } }), 'List the squares games');
+  if (squaresGameId === null) throw new Error('The playoffs offer no squares game');
+  const squares = await contestFromSetup(commissioner, leagueId, league.id, 'nfl-squares', [playoffEventId], 'Season Suite Squares', squaresGameId);
+  for (const [row, member] of members.entries()) {
+    const contestEntryId = await enter(member, squares.id);
+    for (let column = 0; column < 10; column += 1) {
+      await must(claimSquaresBox({ client: member.client, path: { contestId: squares.id, rowIndex: row, columnIndex: column }, body: { contestEntryId } }), `${member.key} claims a box`);
+    }
+  }
+  expect((await must(drawSquaresNumbers({ client: commissioner, path: { contestId: squares.id } }), 'Draw the squares digits')).digits).not.toBeNull();
+
   // A playoff survivor, picked a round at a time as each round's games are known.
   const survivor = await contestFromSetup(commissioner, leagueId, league.id, 'nfl-playoff-survivor', [playoffEventId], 'Season Suite Survivor');
   const survivorSlots = await coveredSlots(alex.client, survivor.id);
@@ -128,4 +141,22 @@ test('a synced postseason\'s bracket, playoff survivor and team rosters are set 
   const drawWinners = winners(drawn.id) ?? [];
   expect(drawWinners.length).toBeGreaterThan(0);
   for (const winner of drawWinners) expect(['alex', 'blake']).toContain(winner);
+
+  // The squares grid settled on the game's quarter scores (the visitor down the side, 13 in
+  // quarters of 3; the home team across the top, 27 in quarters of 6), each moment won by the box
+  // at those last digits: the member holding it, or nobody when it is unclaimed.
+  const board = await must(getSquaresBoard({ client: alex.client, path: { contestId: squares.id } }), 'Read the squares grid');
+  expect(board.contestStatus).toBe('COMPLETED');
+  expect(board.winners.map((moment) => [moment.periodNumber, moment.rowScore, moment.columnScore])).toEqual([[1, 3, 6], [2, 6, 12], [3, 9, 18], [4, 13, 27]]);
+  const digits = board.digits;
+  if (digits === null) throw new Error('The squares digits were never drawn');
+  for (const moment of board.winners) {
+    const row = digits.rowDigits.indexOf((moment.rowScore ?? Number.NaN) % 10);
+    const column = digits.columnDigits.indexOf((moment.columnScore ?? Number.NaN) % 10);
+    // Every digit is drawn once on each side, so a missing one is a broken draw, not an empty box.
+    expect([row, column].every((index) => index >= 0)).toBe(true);
+    const holder = board.boxes.find((box) => box.rowIndex === row && box.columnIndex === column);
+    expect(moment.contestEntryId).toBe(holder?.contestEntryId ?? null);
+  }
+  expect(board.entries.reduce((sum, entry) => sum + entry.periodsWon, 0)).toBe(board.winners.filter((moment) => moment.contestEntryId !== null).length);
 });
