@@ -476,13 +476,37 @@ Do not set a count as a goal in either direction. Let it fall out, then explain 
 
 ### Backend
 
-| Suite | Scope | Real DB | Notes |
+Each layer owns one job. A behaviour is proven in the layer that owns it, and no other layer's
+test stands in for it.
+
+| Suite | Owns | Does not own | Real DB |
 |---|---|---|---|
-| Unit | function/service behavior in isolation | no | mock dependencies intentionally; prove business logic here |
-| Data Integration | persistence-layer behavior through real DB queries, repositories, and lower-level route/service reads/writes | yes | persistence-layer unit proof: CRUD, query correctness, filtering, sorting, joins, aggregations, fallback queries, and integrity constraints |
-| Contract Verification | live response/request shape vs DTO schema on representative endpoints | yes | thin API-boundary schema-alignment gate; implemented as integration-style suites |
-| Functional API (FAPI) | full service-stack verification through the generated SDK and real HTTP | yes | emulates real web/mobile SDK consumers and proves API-exposed flows, not exhaustive branch/query permutations |
-| Full season (`tests/season`) | a whole season's journey from a fresh database: league, email invites, contests from setups, picks, results through the sync from a fake provider vendor, settlement, re-settle, the championship year's close | yes (its own) | proves the wiring across modules, jobs and sweeps, one row per contest type; never a branch's cases, which stay in unit suites. Not a PR gate: nightly and on demand (`.github/workflows/season.yml`, `npm run test:season`), because kickoffs and pick locks run on real time. See `tests/season/README.md` |
+| Unit (`tests/unit`) | How a service, calculator, mapper or job handler reacts to every case of data its dependencies can return: every branch of business logic | Queries, ORM mapping, or what a repository returns for given rows | no |
+| Repository integration (`tests/integration/core-api/*-repositor*.integration.ts` and other persistence files) | Every repository method against Postgres: each filter, join, order, aggregate and write it performs, and the mapping between Prisma rows and domain types | Business decisions made on the results | yes |
+| Route integration (`app.inject` against Postgres) | A route's auth, validation and typed refusals, and a job or sync run for real against stored rows | Every branch of the logic behind it (unit) | yes |
+| Contract verification | Live request and response shapes against the shared DTO schemas, on representative endpoints | Behaviour | yes |
+| Functional API (FAPI) | A user flow through the generated SDK over real HTTP | Exhaustive branches or query cases | yes |
+| Full season (`tests/season`) | A whole season's journey from a fresh database: league, email invites, contests from setups, picks, results through the sync from a fake provider vendor, settlement, re-settle, the championship year's close. Proves the wiring across modules, jobs and sweeps, one row per contest type. Not a PR gate: nightly and on demand (`.github/workflows/season.yml`, `npm run test:season`), because kickoffs and pick locks run on real time. See `tests/season/README.md` | A branch's cases, which stay in unit suites | yes (its own) |
+
+**The unit/repository boundary.** A unit test replaces a repository with a double typed by its
+port (§1B *Test doubles are typed by the contract they stand in for*), so the domain types are
+the same objects the real repository returns. The double answers what the test scripts; it is
+never evidence that the real query returns that. So **every repository method a service calls
+has its own repository integration test against Postgres**, covering each case the services rely
+on (for example "a Game's notification finds its event when the event has no provider
+mapping"). A unit test passing with a scripted answer and no repository test behind it is a
+missing test, not a covered one.
+
+**Line coverage cannot see a query.** A Prisma `where` is one expression, so any call to the
+method marks its filters covered whatever case ran. The repository coverage floor (§6
+*Repository Coverage Floor*) is a floor; it is not the proof that each case of a query was
+tested. A review checks that a new or changed repository method has a test of the case the
+change is about.
+
+**In-memory fakes** (`tests/support/in-memory-*.ts`) are port doubles that store rows so a
+service test can read back what it wrote. They are unit-layer doubles like any other: they prove
+nothing about a query. Keep a fake's own filtering to what its port's contract documents, and
+when a repository method's query changes, its repository integration test changes with it.
 
 ### Frontend
 
