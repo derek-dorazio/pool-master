@@ -1091,7 +1091,7 @@ release, the mock contest feed provider has its own suite, and the full-season s
 - **Environment:** its own fresh database (`SEASON_DATABASE_URL`, default `poolmaster_season_test`; it refuses any but a local `*_test` one), the real app in a child process, a fake provider vendor over TLS that checks every request and reply against the vendored vendor documents, and an SMTP sink. How it works is [`tests/season/README.md`](../tests/season/README.md).
 - **Scope:** a whole season per contest type, through the API: league, email invites, contests from setups, picks, results through the sync, settlement, a correction's re-settle and the championship year's close. Wiring only; the cases stay in unit suites (`rules/testing-rules.md` §2).
 - **Local command:** `npm run test:season` (builds `@poolmaster/shared` first). Takes several minutes of real time: kickoffs and pick locks run on the clock.
-- **CI:** not a PR gate. The **Full-season suite** workflow (`.github/workflows/season.yml`) runs nightly at 07:17 UTC (about 2:17 AM Eastern; GitHub may start a scheduled run late or skip it) and by hand (`workflow_dispatch`); the daily CI check reads its result.
+- **CI:** not a PR gate. The **Full-season suite** workflow (`.github/workflows/season.yml`) runs nightly at 07:17 UTC (about 2:17 AM Eastern; GitHub may start a scheduled run late or skip it) and by hand (`workflow_dispatch`); the daily CI check reads its result. Each row file is its own job (a matrix read from the folder, so a new row file joins on its own), so a slow row can't push the others past their limit and a failure names its row. Run one row locally with `npm run test:season -- tests/season/<row>.season.ts`.
 - **Coverage:** none.
 
 ### Shards split by recorded duration (#2441)

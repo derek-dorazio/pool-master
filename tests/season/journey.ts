@@ -279,15 +279,23 @@ export type SeedLean = 'BEST' | 'WORST';
 export async function pickBySeed(member: Member, contestId: string, entryId: string, contestSeasonSlotId: string, lean: SeedLean): Promise<GamePicksResponse> {
   const path = { contestId, entryId, contestSeasonSlotId };
   let state = await must(getGamePicks({ client: member.client, path }), `${member.key} reads their picks`);
-  const picks: Array<{ sportEventRoundMatchId: string; sportEventParticipantId: string }> = [];
+  const picks: Array<{ sportEventRoundMatchId: string; sportEventParticipantId: string | null; fedSeasonSeatId: string | null }> = [];
   const tried = new Set<string>();
   const rank = (seed: number | null) => (seed ?? Number.MAX_SAFE_INTEGER) * (lean === 'BEST' ? 1 : -1);
+  // What a side offers: its team (or the team the entry's picks put there), or the play-in-fed seat
+  // the entry's picks put there, picked as that seat.
+  const choiceOf = (side: GamePicksResponse['games'][number]['sides'][number]) => {
+    const team = side.team ?? side.predictedTeam;
+    if (team !== null) return { seedNumber: team.seedNumber, sportEventParticipantId: team.sportEventParticipantId, fedSeasonSeatId: null };
+    const seat = side.predictedFedSeat;
+    return seat === null ? null : { seedNumber: seat.seedNumber, sportEventParticipantId: null, fedSeasonSeatId: seat.seasonSeatId };
+  };
   for (;;) {
-    const game = state.games.find((each) => !each.locked && !tried.has(each.sportEventRoundMatchId) && each.sides.length === 2 && each.sides.every((side) => (side.team ?? side.predictedTeam) !== null));
+    const game = state.games.find((each) => !each.locked && !tried.has(each.sportEventRoundMatchId) && each.sides.length === 2 && each.sides.every((side) => choiceOf(side) !== null));
     if (!game) break;
     tried.add(game.sportEventRoundMatchId);
-    const [choice] = game.sides.flatMap((side) => { const team = side.team ?? side.predictedTeam; return team === null ? [] : [team]; }).sort((left, right) => rank(left.seedNumber) - rank(right.seedNumber));
-    const next = [...picks, { sportEventRoundMatchId: game.sportEventRoundMatchId, sportEventParticipantId: choice.sportEventParticipantId }];
+    const [choice] = game.sides.flatMap((side) => { const offered = choiceOf(side); return offered === null ? [] : [offered]; }).sort((left, right) => rank(left.seedNumber) - rank(right.seedNumber));
+    const next = [...picks, { sportEventRoundMatchId: game.sportEventRoundMatchId, sportEventParticipantId: choice.sportEventParticipantId, fedSeasonSeatId: choice.fedSeasonSeatId }];
     const saved = await saveGamePicks({ client: member.client, path, body: { picks: next, ...(state.tiebreaker ? { tiebreakerValue: state.tiebreaker.min } : {}) } });
     if (saved.data === undefined) {
       if (PICK_REFUSALS_TO_SKIP.has((saved.error as { error?: { code?: string } } | undefined)?.error?.code ?? '')) continue;
