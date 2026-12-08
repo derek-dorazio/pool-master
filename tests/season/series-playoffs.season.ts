@@ -48,6 +48,7 @@ test('a synced best-of-series postseason\'s bracket, playoff survivor and random
   const scheduleRound = (round: number, pairs: ReadonlyArray<readonly [WnbaTeam, WnbaTeam]>, at: Date) =>
     pairs.flatMap(([home, visitor]) => Array.from({ length: SWEEP_GAMES[round] }, (_, game) => world.schedule(year, true, home, visitor, new Date(at.getTime() + game * 1000))));
   let tipOff = new Date(Date.now() + FIRST_ROUND_LEAD_MS);
+  // In the bracket's order (1 v 8 beside 4 v 5, 2 v 7 beside 3 v 6), so neighbouring series' winners meet next.
   let round = scheduleRound(0, [[seeded[0], seeded[7]], [seeded[3], seeded[4]], [seeded[1], seeded[6]], [seeded[2], seeded[5]]], tipOff);
 
   // The vendor names no round, so a series is placed by the bracket match its two teams hold: the
