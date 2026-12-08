@@ -4,14 +4,14 @@
  * rosters picked, the race run through the sync and the contests settled. See `season.season.ts`
  * for what the suite proves and `README.md` for how a run is built.
  */
-import { listContestResults, runContestDraw } from '@poolmaster/shared/generated/hey-api';
+import { runContestDraw } from '@poolmaster/shared/generated/hey-api';
 import { must, sleep } from './harness';
-import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, enter, entrySlotOf, leagueWithMembers, openFindings, pickRoster, syncAndRelease, syncScores, type Member } from './journey';
+import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, enter, entrySlotOf, keysLeaning, openFindings, pickRoster, seasonCast, settledWinners, syncAndRelease, syncScores } from './journey';
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep } from './sweeps';
 import { F1World } from './world/f1-world';
 
-const KICKOFF_LEAD_MS = 3 * 60 * 1000;
+const KICKOFF_LEAD_MS = 4 * 60 * 1000;
 
 let run: SeasonRun | undefined;
 
@@ -34,30 +34,36 @@ test('a synced race weekend\'s roster contests are set up, picked, raced and set
   const event = events.find((each) => each.status !== 'DRAFT');
   if (!event) throw new Error(`The weekend was not released: ${JSON.stringify(events.map((each) => [each.name, each.status]))}`);
 
-  const { leagueId, commissioner, members } = await leagueWithMembers(run, 'Season Suite Racing', ['alex', 'blake']);
-  // A tiered and a budget roster: Alex takes the best of the field's order, Blake the worst.
-  const picked = [];
-  for (const templateKey of ['formula-1-tiered-points', 'formula-1-budget-points']) {
-    const contest = await contestFromSetup(commissioner, leagueId, league.id, templateKey, [event.id], `Season Suite ${templateKey}`);
-    const entrySlotId = await entrySlotOf(commissioner, contest.id);
-    for (const [member, lean] of [[members[0], 'BEST'], [members[1], 'WORST']] as const) await pickRoster(member, contest.id, await enter(member, contest.id), entrySlotId, lean);
-    picked.push(contest);
+  const cast = await seasonCast(run, 'Season Suite Racing');
+  const plays = [];
+  for (const castLeague of cast) {
+    const { commissioner: { client: commissioner }, leagueId, leans, members } = castLeague;
+    // A tiered and a budget roster: a BEST member takes the best of the field's order, a WORST member the worst.
+    const picked = [];
+    for (const templateKey of ['formula-1-tiered-points', 'formula-1-budget-points']) {
+      const contest = await contestFromSetup(commissioner, leagueId, league.id, templateKey, [event.id], `${castLeague.name} ${templateKey}`);
+      const entrySlotId = await entrySlotOf(commissioner, contest.id);
+      for (const [member, lean] of leans) await pickRoster(member, contest.id, await enter(member, contest.id), entrySlotId, lean);
+      picked.push(contest);
+    }
+    // A random draw: every member enters, and the commissioner's draw deals their rosters.
+    const drawn = await contestFromSetup(commissioner, leagueId, league.id, 'formula-1-random-draw-points', [event.id], `${castLeague.name} random draw`);
+    for (const member of members) await enter(member, drawn.id);
+    await must(runContestDraw({ client: commissioner, path: { contestId: drawn.id } }), 'Run the draw');
+    plays.push({ castLeague, picked, drawn });
   }
-  // A random draw: both enter, and the commissioner's draw deals their rosters.
-  const drawn = await contestFromSetup(commissioner, leagueId, league.id, 'formula-1-random-draw-points', [event.id], 'Season Suite random draw');
-  for (const member of members) await enter(member, drawn.id);
-  await must(runContestDraw({ client: commissioner, path: { contestId: drawn.id } }), 'Run the draw');
 
   await sleep(Math.max(0, new Date(weekend.end).getTime() + 5_000 - Date.now()));
   // The drivers finish in the field's order: the standings' order.
   world.finish(weekend, world.drivers);
   await syncScores(run, [event.id]);
-  const results = (await must(listContestResults({ client: members[0].client, path: { id: leagueId }, query: { year } }), 'List the year\'s results')).contests;
-  const winners = (contestId: string, all: readonly Member[]) => results.find((each) => each.contestId === contestId)?.winners.map((winner) => all.find((member) => member.squadId === winner.squadId)?.key);
-  for (const contest of picked) expect(winners(contest.id, members)).toEqual(['alex']);
-  const drawWinners = winners(drawn.id, members) ?? [];
-  expect(drawWinners.length).toBeGreaterThan(0);
-  for (const winner of drawWinners) expect(['alex', 'blake']).toContain(winner);
+  for (const { castLeague, picked, drawn } of plays) {
+    const winners = await settledWinners(castLeague, year, [...picked, drawn].map((contest) => contest.id), 60_000);
+    for (const contest of picked) expect(winners(contest.id)).toEqual(keysLeaning(castLeague, 'BEST'));
+    const drawWinners = winners(drawn.id) ?? [];
+    expect(drawWinners.length).toBeGreaterThan(0);
+    for (const winner of drawWinners) expect(castLeague.members.map((member) => member.key)).toContain(winner);
+  }
   expect(await openFindings(run.admin)).toEqual([]);
   expect(run.vendor.unscripted).toEqual([]);
   expect(run.vendor.violations).toEqual([]);

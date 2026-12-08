@@ -4,14 +4,13 @@
  * matches played through the sync and the contests settled. See `season.season.ts` for what the
  * suite proves and `README.md` for how a run is built.
  */
-import { listContestResults } from '@poolmaster/shared/generated/hey-api';
-import { must, sleep } from './harness';
-import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, leagueWithMembers, openFindings, pickSlot, seasonSlots, syncAndRelease, syncScores, type Member } from './journey';
+import { sleep } from './harness';
+import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, keysLeaning, openFindings, pickSlot, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncScores, type Backing, type Lean } from './journey';
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep } from './sweeps';
 import { SoccerWorld } from './world/soccer-world';
 
-const KICKOFF_LEAD_MS = 3 * 60 * 1000;
+const KICKOFF_LEAD_MS = 4 * 60 * 1000;
 /** The world has no season before this one, so no team has a rating to order a field by. */
 const EXPECTED_WARNINGS = ['FIELD_HAS_NO_ORDER WARNING'];
 
@@ -32,7 +31,7 @@ async function findingsOf(admin: SeasonRun['admin'], eventIds: ReadonlySet<strin
   });
 }
 
-test('a synced soccer season\'s matchweek pick\'em and survivor are set up, picked, played and settled through the API', async () => {
+test('a synced soccer season\'s matchweek pick\'em and survivor are set up in two leagues, picked, played and settled through the API', async () => {
   const world = new SoccerWorld('/epl/v2', 'match_ids', 4);
   run = await SeasonRun.start(['epl'], () => world.routes());
   const year = await championshipYearOfItsOwn(run.admin);
@@ -61,22 +60,27 @@ test('a synced soccer season\'s matchweek pick\'em and survivor are set up, pick
   };
   const weekKeys = league.slots.map((slot) => slot.key);
 
-  const { leagueId, commissioner, members } = await leagueWithMembers(run, 'Season Suite Soccer', ['alex', 'blake', 'casey']);
-  const [alex, blake, casey] = members;
-
-  // A pick'em on one matchweek: Alex backs the home side, Blake the away side.
-  const pickEm = await contestFromSetup(commissioner, leagueId, league.id, 'premier-league-pick-em-straight-up', [eventOfSlot(weekKeys[2])], 'Season Suite Pick\'em');
-  const [pickEmSlot] = await coveredSlots(alex.client, pickEm.id);
-  for (const [member, backing] of [[alex, 'HOME'], [blake, 'AWAY']] as const) await pickSlot(member, pickEm.id, await enter(member, pickEm.id), pickEmSlot.contestSeasonSlotId, backing, true);
-
-  // A survivor over the last three matchweeks: Alex backs a home side each week, Blake an away
-  // side, and Casey a home side but makes no pick in the middle week.
+  const cast = await seasonCast(run, 'Season Suite Soccer');
+  const backingOf = (lean: Lean): Backing => (lean === 'BEST' ? 'HOME' : 'AWAY');
   const survivorWeeks = weekKeys.slice(-3);
-  const survivor = await contestFromSetup(commissioner, leagueId, league.id, 'premier-league-survivor', survivorWeeks.map(eventOfSlot), 'Season Suite Survivor');
-  const survivorSlots = await coveredSlots(alex.client, survivor.id);
-  for (const [member, backing, skip] of [[alex, 'HOME', undefined], [blake, 'AWAY', undefined], [casey, 'HOME', survivorWeeks[1]]] as const) {
-    const entryId = await enter(member, survivor.id);
-    for (const slot of survivorSlots.filter((each) => each.key !== skip)) await pickSlot(member, survivor.id, entryId, slot.contestSeasonSlotId, backing, true);
+  const plays = [];
+  for (const castLeague of cast) {
+    const { commissioner: { client: commissioner }, leagueId, leans } = castLeague;
+    // A pick'em on one matchweek: a BEST member backs the home side, a WORST member the away side.
+    const pickEm = await contestFromSetup(commissioner, leagueId, league.id, 'premier-league-pick-em-straight-up', [eventOfSlot(weekKeys[2])], `${castLeague.name} Pick'em`);
+    const [pickEmSlot] = await coveredSlots(commissioner, pickEm.id);
+    for (const [member, lean] of leans) await pickSlot(member, pickEm.id, await enter(member, pickEm.id), pickEmSlot.contestSeasonSlotId, backingOf(lean), true);
+
+    // A survivor over the last three matchweeks, picked the same way; in North the commissioner
+    // makes no pick in the middle week.
+    const survivor = await contestFromSetup(commissioner, leagueId, league.id, 'premier-league-survivor', survivorWeeks.map(eventOfSlot), `${castLeague.name} Survivor`);
+    const survivorSlots = await coveredSlots(commissioner, survivor.id);
+    const skipper = castLeague === cast[0] ? castLeague.commissioner : undefined;
+    for (const [member, lean] of leans) {
+      const entryId = await enter(member, survivor.id);
+      for (const slot of survivorSlots.filter((each) => member !== skipper || each.key !== survivorWeeks[1])) await pickSlot(member, survivor.id, entryId, slot.contestSeasonSlotId, backingOf(lean), true);
+    }
+    plays.push({ castLeague, pickEm, survivor, skipper });
   }
 
   // Every match kicks off, then the home side wins every one; the sync reads it.
@@ -88,8 +92,9 @@ test('a synced soccer season\'s matchweek pick\'em and survivor are set up, pick
   expect(run.vendor.violations).toEqual([]);
   expect(run.vendor.failures).toEqual([]);
   expect((await findingsOf(run.admin, eventIds)).filter((each) => each !== EXPECTED_WARNINGS[0])).toEqual([]);
-  const results = (await must(listContestResults({ client: alex.client, path: { id: leagueId }, query: { year } }), 'List the year\'s results')).contests;
-  const winners = (contestId: string) => results.find((each) => each.contestId === contestId)?.winners.map((winner) => members.find((member: Member) => member.squadId === winner.squadId)?.key);
-  expect(winners(pickEm.id)).toEqual(['alex']);
-  expect(winners(survivor.id)).toEqual(['alex']);
+  for (const { castLeague, pickEm, survivor, skipper } of plays) {
+    const winners = await settledWinners(castLeague, year, [pickEm.id, survivor.id], 60_000);
+    expect(winners(pickEm.id)).toEqual(keysLeaning(castLeague, 'BEST'));
+    expect(winners(survivor.id)).toEqual(keysLeaning(castLeague, 'BEST').filter((key) => key !== skipper?.key));
+  }
 });
