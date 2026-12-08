@@ -61,11 +61,11 @@ describe('isNhlFranchise', () => {
 });
 
 describe('toNhlPlayoffGame', () => {
-  it('places a game on its day and reads its season, teams, state and score', () => {
+  it('starts a game at the feed\'s start time, not at midnight of its day, and reads its season, teams, state and score', () => {
     expect(toNhlPlayoffGame(partialFinal, BALLDONTLIE_PATHS.nhl.games)).toMatchObject({
       id: 2025030111,
       season: 2025,
-      start: Date.UTC(2026, 3, 18),
+      start: Date.parse('2026-04-18T23:00:00Z'),
       home: { id: 3, name: 'Carolina Hurricanes' },
       away: { id: 6, name: 'Ottawa Senators' },
       state: 'final',
@@ -74,12 +74,28 @@ describe('toNhlPlayoffGame', () => {
     });
   });
 
+  it('places a game on its day while the feed has no start time for it yet', () => {
+    expect(rowAt(partial, 2).start_time_utc).toBeNull();
+    expect(toNhlPlayoffGame(partialScheduled, BALLDONTLIE_PATHS.nhl.games).start).toBe(Date.UTC(2026, 3, 20));
+    expect(toNhlPlayoffGame(without(partialFinal, 'start_time_utc'), BALLDONTLIE_PATHS.nhl.games).start).toBe(Date.UTC(2026, 3, 18));
+  });
+
+  it('refuses a game with neither a start time nor a day, naming its day', () => {
+    expect(() => toNhlPlayoffGame(without(without(partialFinal, 'start_time_utc'), 'game_date'), BALLDONTLIE_PATHS.nhl.games))
+      .toThrow(new BalldontlieContractError('/nhl/v1/games', ['game 2025030111 has no game_date']));
+  });
+
+  it('refuses a game whose start time is not an instant, naming the field, rather than guess its start', () => {
+    expect(() => toNhlPlayoffGame({ ...partialFinal, start_time_utc: '7:00 PM ET' }, BALLDONTLIE_PATHS.nhl.games))
+      .toThrow(new BalldontlieContractError('/nhl/v1/games', ['game 2025030111 has a start_time_utc that is no instant: 7:00 PM ET']));
+  });
+
   it('reads a score the vendor sends as null, before the game starts, as no score', () => {
     expect(toNhlPlayoffGame(partialScheduled, BALLDONTLIE_PATHS.nhl.games)).toMatchObject({ state: 'scheduled', homeScore: null, awayScore: null });
     expect(toNhlPlayoffGame(without(without(partialScheduled, 'home_score'), 'away_score'), BALLDONTLIE_PATHS.nhl.games)).toMatchObject({ homeScore: null, awayScore: null });
   });
 
-  it.each(['id', 'season', 'postseason', 'game_date', 'home_team', 'away_team'] as const)('refuses a game with no %s, naming it', (field) => {
+  it.each(['id', 'season', 'postseason', 'home_team', 'away_team'] as const)('refuses a game with no %s, naming it', (field) => {
     const game = without(partialFinal, field);
     const row = field === 'id' ? 'game (no id)' : 'game 2025030111';
     expect(() => toNhlPlayoffGame(game, BALLDONTLIE_PATHS.nhl.games)).toThrow(new BalldontlieContractError('/nhl/v1/games', [`${row} has no ${field}`]));
@@ -102,8 +118,8 @@ describe('toNhlPlayoffGame', () => {
     expect(event).toMatchObject({
       externalId: '2024',
       sport: Sport.HOCKEY,
-      startDate: new Date('2025-04-19T00:00:00Z'),
-      endDate: new Date('2025-06-14T00:00:00Z'),
+      startDate: new Date('2025-04-19T23:00:00Z'),
+      endDate: new Date('2025-06-14T23:00:00Z'),
     });
   });
 });

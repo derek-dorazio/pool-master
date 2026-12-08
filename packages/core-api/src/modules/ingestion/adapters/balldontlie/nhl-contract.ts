@@ -31,12 +31,20 @@ export const nhlTeamListSchema = z.object({
   meta: balldontliePaginationSchema.optional(),
 });
 
+/** What a game's `start_time_utc` must be for its start to be read: an instant (#2779). */
+export const nhlStartInstantSchema = z.iso.datetime({ offset: true });
+
 /** `NHLGame` from `/nhl/v1/games`. */
 export const nhlGameSchema = z.object({
   id: z.number().int().optional(),
   season: z.number().int().optional(),
   postseason: z.boolean().optional(),
   game_date: z.iso.date().optional(),
+  /**
+   * The game's start as an instant. The document gives it no format, so it is read as text and
+   * `nhl-mapping.ts` refuses one that is no instant; null while the league has not set the time.
+   */
+  start_time_utc: z.string().nullable().optional(),
   home_team: nhlTeamSchema.optional(),
   away_team: nhlTeamSchema.optional(),
   home_score: feedGameScoreSchema,

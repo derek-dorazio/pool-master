@@ -71,7 +71,7 @@ describe('BalldontlieAdapter (NHL)', () => {
 
       const events = await harness.adapter.getUpcomingEvents(Sport.HOCKEY, undefined, { providerLeagueCode: 'nhl', seasonTypes: mappedSeasonTypes('nhl'), providerSeasonId: '2024' });
 
-      expect(events.map((event) => [event.externalId, event.name, event.startDate.toISOString()])).toEqual([['2024', undefined, '2025-04-19T00:00:00.000Z']]);
+      expect(events.map((event) => [event.externalId, event.name, event.startDate.toISOString()])).toEqual([['2024', undefined, '2025-04-19T23:00:00.000Z']]);
       expect(requestLine(harness.api)).toEqual(['/nhl/v1/games?seasons=2024&postseason=true&per_page=100']);
     });
 
@@ -166,7 +166,7 @@ describe('BalldontlieAdapter (NHL)', () => {
     const detail = await harness.adapter.getEventDetails('2025', feedScope('nhl', '2025'));
     const result = await harness.adapter.getLiveScores('2025', feedScope('nhl', '2025'));
 
-    expect(detail).toMatchObject({ externalId: '2025', startDate: new Date('2026-04-18T00:00:00Z') });
+    expect(detail).toMatchObject({ externalId: '2025', startDate: new Date('2026-04-18T23:00:00Z') });
     expect(detail?.participants).toHaveLength(8);
     expect(result.category === 'GAME' ? result.games.map((game) => game.providerGameId) : []).toEqual(['2025030111', '2025030121', '2025030131']);
   });
