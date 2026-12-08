@@ -58,7 +58,7 @@ It is not a pull request gate.
 | `golf.season.ts` | PGA TOUR (`world/golf-world.ts`) | The same three roster contests on one stroke-play tournament, settled from its results |
 | `soccer.season.ts` | Premier League (`world/soccer-world.ts`) | A match in every matchweek; a matchweek pick'em and a survivor over the last three matchweeks, settled from the full-time scores |
 | `college-football.season.ts` | NCAA football (`world/ncaaf-world.ts`) | The conference title games and two bowls, which the feed sends with no place of their own: a root admin confirms each slot's games from the feed's list, the events sync places exactly those, and a pick'em on each slot (some games at neutral sites, picked by the feed's home and away sides) is picked, played and settled from the finals |
-| `series-playoffs.season.ts` | WNBA, NHL, MLB (`world/series-world.ts`, played by `series-postseason.ts`) | A best-of-series postseason the feed names no round for, one test a league: the playoff field seated on the Season's seats (the WNBA's seeds loaded from its standings; the NHL's and MLB's keyed in by the root admin, MLB's top seeds on byes), each series placed by the pair its seats hold, the event released, and a bracket, a playoff survivor and a random draw played wave by wave as the vendor schedules each round's series from the last round's winners, read from the event's bracket. None of these feeds has a roster read (#2777), so their Clutch Cards are not played. The NBA waits on #2778 |
+| `series-playoffs.season.ts` | WNBA, NHL, MLB, NBA (`world/series-world.ts`, played by `series-postseason.ts`) | A best-of-series postseason the feed names no round for, one test a league: the playoff field seated on the Season's seats (the WNBA's seeds loaded from its standings; the NHL's, MLB's and the NBA's keyed in by the root admin, MLB's top seeds on byes, the NBA's 7 and 8 seats filled by its play-in, whose games the vendor sends under their own season type), each series placed by the pair its seats hold, the event released, and a bracket, a playoff survivor and a random draw played wave by wave as the vendor schedules each round's series from the last round's winners, read from the event's bracket. None of these feeds has a roster read (#2777), so their Clutch Cards are not played. The survivor and random draw are set up when the first round past a play-in is scheduled, since until then its teams are not decided |
 
 The golf feed dates a tournament by day only, so a tournament starts at midnight UTC and cannot be
 scheduled a few minutes ahead the way a game or a race session can. The golf row schedules it for
@@ -67,12 +67,12 @@ forward would be: the move reaches the app through the sync, like every other re
 
 ## Time budget
 
-`.github/workflows/season.yml` gives the whole suite 90 minutes. The rows take about 50 today:
-`playoffs.season.ts` about 16 (its rounds wait on real kickoffs and box score reads),
-`series-playoffs.season.ts` about 19 (5 to 7 a league, four or five rounds of real tip-offs each),
-`season.season.ts` about 5, and each of the others about 3 to 5. A new row aims for 5 minutes. A
-row that needs more than 10 shortens its waits, or raises the workflow's timeout in the same PR
-with the new total.
+`.github/workflows/season.yml` runs each row file as its own job, in parallel, with 45 minutes
+each. The longest is `series-playoffs.season.ts`, about 29 (5 to 10 a league, four or five rounds of
+real tip-offs each); `playoffs.season.ts` takes about 16 (its rounds wait on real kickoffs and box
+score reads), `season.season.ts` about 5, and each of the others about 3 to 5. A new league or row
+aims for 5 to 10 minutes. A row file that nears 45 minutes splits into two files, or raises the
+job's timeout in the same PR.
 
 ## Coverage
 

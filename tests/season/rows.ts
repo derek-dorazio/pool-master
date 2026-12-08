@@ -39,4 +39,7 @@ export const COVERED: readonly CoveredSetup[] = [
   { league: 'mlb', contestType: 'BRACKET', row: 'series-playoffs.season.ts' },
   { league: 'mlb', contestType: 'SURVIVOR', row: 'series-playoffs.season.ts' },
   { league: 'mlb', contestType: 'RANDOM_DRAW', row: 'series-playoffs.season.ts' },
+  { league: 'nba', contestType: 'BRACKET', row: 'series-playoffs.season.ts' },
+  { league: 'nba', contestType: 'SURVIVOR', row: 'series-playoffs.season.ts' },
+  { league: 'nba', contestType: 'RANDOM_DRAW', row: 'series-playoffs.season.ts' },
 ];

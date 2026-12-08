@@ -102,6 +102,39 @@ export const WNBA_DIALECT: SeriesDialect = {
   sendsSeeds: true,
 };
 
+/** The NBA's season-type words, as `season_type` takes them. */
+const NBA_SEASON_TYPES: Record<SeriesGameKind, string> = { regular: 'regular', playIn: 'playin', postseason: 'playoffs' };
+
+/** The NBA: a play-in read by its own season type, a start time on every game, no seeds sent. */
+export const NBA_DIALECT: SeriesDialect = {
+  code: 'nba',
+  prefix: '/nba/v1',
+  conferences: ['East', 'West'],
+  teamsPaged: false,
+  gameFilters: ['seasons[]', 'season_type', 'start_date', 'end_date', 'per_page', 'cursor'],
+  passes: (game, query) => {
+    const seasonType = query.get('season_type');
+    return inSeasons(game, query.getAll('seasons[]')) && inSpan(game, query) && (seasonType === null || seasonType === NBA_SEASON_TYPES[game.kind]);
+  },
+  vendorTeam: basketballTeam,
+  vendorGame: (game) => ({
+    id: game.id,
+    date: day(game.at),
+    datetime: game.at.toISOString(),
+    season: game.season,
+    postseason: game.kind === 'postseason',
+    status: STATUS_TEXT[game.state],
+    status_state: game.state,
+    period: game.state === 'final' ? 4 : 0,
+    home_team: game.home,
+    visitor_team: game.visitor,
+    home_team_score: game.homeScore,
+    visitor_team_score: game.visitorScore,
+  }),
+  stats: { path: '/nba/v1/stats', filters: ['game_ids[]', 'per_page', 'cursor'] },
+  sendsSeeds: false,
+};
+
 /** The NHL: games by the `postseason` flag, each on its day (`game_date`) and at its start (`start_time_utc`), no seeds sent. */
 export const NHL_DIALECT: SeriesDialect = {
   code: 'nhl',
