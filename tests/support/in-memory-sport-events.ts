@@ -1216,7 +1216,7 @@ export class InMemorySportEvents {
       findByProviderExternalIds: async (providerCode, _scope, externalIds) => this.gameRows
         .filter((game) => this.gameMappings.some((mapping) => mapping.sportEventRoundMatchGameId === game.id && mapping.providerCode === providerCode && externalIds.includes(mapping.externalId)))
         .map((game) => mapped(game, providerCode)),
-      applySync: async ({ providerCode, created, mapped: maps, moved, scores }) => {
+      applySync: async ({ providerCode, created, mapped: maps, moved, rescheduled, scores }) => {
         for (const game of created) {
           const match = this.matchRows.find((row) => row.id === game.sportEventRoundMatchId);
           if (!match) throw new Error('unknown match');
@@ -1234,6 +1234,10 @@ export class InMemorySportEvents {
         for (const { id, movedToGameId } of moved) {
           const { match, game } = this.requireGame(id);
           this.putGame(match, { ...game, movedToGameId });
+        }
+        for (const { id, scheduledDate } of rescheduled) {
+          const { match, game } = this.requireGame(id);
+          this.putGame(match, { ...game, scheduledDate });
         }
         for (const { id, sides, ...values } of scores) {
           const { match, game } = this.requireGame(id);

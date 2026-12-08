@@ -80,6 +80,7 @@ export class TestSeriesGameService {
       created,
       mapped: [],
       moved: [],
+      rescheduled: [],
       scores: [{
         id: gameId,
         sportEventRoundMatchId: match.id,

@@ -368,6 +368,12 @@ export interface ProviderScheduledGameId {
   providerGameId: string;
   /** 1 for a single game and a series' first; a series' games in the order they are played. */
   gameNumber: number;
+  /**
+   * A series' later game's own scheduled start, as the feed lists it (#2773): the Game's kickoff.
+   * Absent for Game 1, whose start is its match's (`ProviderScheduledGame.scheduledAt`, the one
+   * source of Game 1's kickoff), and for a later game the feed lists with no start.
+   */
+  startsAt?: Date;
 }
 
 /** Which games' box scores a caller of `getBoxScores` wants (#2026). */

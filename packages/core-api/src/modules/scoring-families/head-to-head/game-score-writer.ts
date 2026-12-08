@@ -214,7 +214,7 @@ export async function writeGameScores(
       deps.domainEvents.collect({ type: DomainEventType.MATCH_GAME_DECIDED, sportEventId, sportEventRoundMatchGameId: gameId, decidedAt }),
     ]),
   ]));
-  await deps.games.applySync({ sportEventId, providerCode, created: placement.created, mapped: placement.mapped, moved: placement.moved, scores, periods: periods.writes }, gamesChanged.jobs);
+  await deps.games.applySync({ sportEventId, providerCode, created: placement.created, mapped: placement.mapped, moved: placement.moved, rescheduled: [], scores, periods: periods.writes }, gamesChanged.jobs);
   gamesChanged.queued();
 
   const series = seriesStandings(deps, sportEventId, placed, placement.overLength, storedGames, scored);

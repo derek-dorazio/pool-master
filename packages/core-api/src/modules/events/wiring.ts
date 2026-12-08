@@ -371,6 +371,7 @@ export function createSportEventServices(
       seats,
       bracket,
       rounds,
+      domainEvents,
       logger,
     }),
     seats,

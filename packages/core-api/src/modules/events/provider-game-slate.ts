@@ -36,6 +36,8 @@ import {
   type ProviderDateSpan,
   type ProviderPlace,
 } from '@poolmaster/shared/domain';
+import { DomainEventType } from '../domain-events/domain-event';
+import type { DomainEvents } from '../domain-events/domain-events';
 import type { ProviderScheduledGame } from '../ingestion/core/provider-interface';
 import { reseededRounds, roundPlacementBlocker } from './bracket-reseed';
 import type { BracketSeatService } from './bracket-seat-service';
@@ -91,6 +93,8 @@ export interface ProviderGameSlateDeps {
   seats: Pick<BracketSeatService, 'seatedBracket' | 'followLoadedBracket'>;
   bracket: Pick<SportEventBracketService, 'loadBracket' | 'addRoundMatches' | 'updateMatch' | 'proposeRoundMatchups' | 'setRoundMatchups'>;
   rounds: Pick<SportEventRoundService, 'listRounds' | 'reschedule'>;
+  /** What follows a series' later Game given a kickoff (#2773): its slots dated again from their Games. */
+  domainEvents: Pick<DomainEvents, 'collect'>;
   logger?: FastifyBaseLogger;
 }
 
@@ -189,7 +193,11 @@ export class ProviderGameSlateService {
     return outcome;
   }
 
-  /** Maps each provider game no Game holds to the Game of its number in its teams' match. */
+  /**
+   * Maps each provider game no Game holds to the Game of its number in its teams' match, and gives
+   * a series' later Game the start the feed lists for it (#2773): its kickoff, which its slot is
+   * dated from (`gameKickoffOf`). Game 1's kickoff is its match's, which the match sync writes.
+   */
   private async mapProviderGames(event: SportEvent, input: ProviderGameSlateInput, fieldRowOf: (teamExternalId: string) => string): Promise<void> {
     const providerGameIds = input.games.flatMap((game) => game.games.map((each) => each.providerGameId));
     if (providerGameIds.length === 0) return;
@@ -205,24 +213,35 @@ export class ProviderGameSlateService {
     const gameAt = new Map(stored.map((each) => [JSON.stringify([each.game.sportEventRoundMatchId, each.game.gameNumber]), each]));
     const created: SportEventRoundMatchGameCreate[] = [];
     const mapped: { sportEventRoundMatchGameId: string; externalId: string }[] = [];
+    const rescheduled: { id: string; scheduledDate: Date }[] = [];
     for (const game of input.games) {
       const match = matchByPair.get(pairKey({ sides: sidesOfProviderGame(fieldRowOf(game.homeTeamExternalId), fieldRowOf(game.awayTeamExternalId), false) }));
       const gameOne = match === undefined ? undefined : gameAt.get(JSON.stringify([match.id, 1]));
       if (match === undefined || gameOne === undefined) continue;
-      for (const { providerGameId, gameNumber } of game.games) {
-        if (heldIds.has(providerGameId) || gameNumber > match.slot.seriesGames) continue;
+      for (const { providerGameId, gameNumber, startsAt } of game.games) {
+        if (gameNumber > match.slot.seriesGames) continue;
         const target = gameAt.get(JSON.stringify([match.id, gameNumber]));
-        if (target !== undefined && target.externalId !== null) continue;
+        // A later Game takes its game number's start in its series, whichever provider id it holds
+        // (#2773): the series and the game number are its identity, the id only a mapping. A Game
+        // whose play moved to another Game (`movedToGameId`) keeps its own kickoff.
+        if (target !== undefined && target.game.movedToGameId === null && startsAt !== undefined && gameNumber > 1 && target.game.scheduledDate?.getTime() !== startsAt.getTime()) {
+          rescheduled.push({ id: target.game.id, scheduledDate: startsAt });
+        }
+        if (heldIds.has(providerGameId) || (target !== undefined && target.externalId !== null)) continue;
         const id = target?.game.id ?? randomUUID();
         if (target === undefined) {
-          created.push({ id, sportEventId: event.id, sportEventRoundMatchId: match.id, sportEventSlotId: gameOne.game.sportEventSlotId, gameNumber, isNeutralSite: gameOne.game.isNeutralSite, scheduledDate: null });
+          created.push({ id, sportEventId: event.id, sportEventRoundMatchId: match.id, sportEventSlotId: gameOne.game.sportEventSlotId, gameNumber, isNeutralSite: gameOne.game.isNeutralSite, scheduledDate: startsAt ?? null });
         }
         mapped.push({ sportEventRoundMatchGameId: id, externalId: providerGameId });
       }
     }
-    if (mapped.length === 0) return;
-    await this.deps.games.applySync({ sportEventId: event.id, providerCode, created, mapped, moved: [], scores: [], periods: [] });
-    this.deps.logger?.info({ sportEventId: event.id, providerId: input.providerId, mapped: mapped.length, created: created.length }, 'Mapped a synced event\'s provider games to its Games');
+    if (mapped.length === 0 && rescheduled.length === 0) return;
+    // A new Game with a kickoff, or a moved one, moves its slot's dates: the write carries the job that dates them again.
+    const kicksOff = rescheduled.length > 0 || created.some((each) => each.scheduledDate !== null);
+    const gamesChanged = kicksOff ? await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_GAMES_CHANGED, sportEventId: event.id }) : undefined;
+    await this.deps.games.applySync({ sportEventId: event.id, providerCode, created, mapped, moved: [], rescheduled, scores: [], periods: [] }, gamesChanged?.jobs);
+    gamesChanged?.queued();
+    this.deps.logger?.info({ sportEventId: event.id, providerId: input.providerId, mapped: mapped.length, created: created.length, rescheduled: rescheduled.length }, 'Mapped a synced event\'s provider games to its Games');
   }
 
   /**
@@ -287,7 +306,15 @@ export class ProviderGameSlateService {
       const same = load === null || (seeded.kind === 'SEATED' ? sameBracket(stored, load) : samePairings(stored, load));
       if (!same) {
         await this.deps.bracket.loadBracket(event.id, load);
-        if (seeded.kind === 'SEATED') await this.deps.seats.followLoadedBracket(event.id, seeded);
+        if (seeded.kind === 'SEATED') {
+          await this.deps.seats.followLoadedBracket(event.id, seeded);
+          // The seats give the matches, the feed their kickoffs (#2773): a seated round's match takes
+          // its game's start now, as a later sync would, so its Games date its slot from the first. A
+          // game the feed names no place for is found by the pair it holds, so the slate is read
+          // again from the matches just loaded.
+          const loaded = await this.deps.matches.findBySportEvent(event.id);
+          await this.updateMatches(event, loaded, slateOf(input.games, fieldRowOf, eventRounds, loaded).matches, []);
+        }
         await this.carrySpreads(event, stored);
         this.deps.logger?.info(
           { sportEventId: event.id, providerId: input.providerId, externalId: input.externalId, matchCount: load.length, replaced: stored.length },

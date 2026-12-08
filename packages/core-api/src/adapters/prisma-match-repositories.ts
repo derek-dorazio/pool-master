@@ -464,8 +464,8 @@ export class PrismaSportEventRoundMatchGameRepository implements SportEventRound
     return ids.filter((id, index) => ids.findIndex((each) => each.providerId === id.providerId && each.externalId === id.externalId) === index);
   }
 
-  async applySync({ sportEventId, providerCode, created, mapped, moved, scores, periods }: SportEventRoundMatchGameSync, jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
-    if (created.length === 0 && mapped.length === 0 && moved.length === 0 && scores.length === 0 && periods.length === 0) return;
+  async applySync({ sportEventId, providerCode, created, mapped, moved, rescheduled, scores, periods }: SportEventRoundMatchGameSync, jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
+    if (created.length === 0 && mapped.length === 0 && moved.length === 0 && rescheduled.length === 0 && scores.length === 0 && periods.length === 0) return;
     if (mapped.length > 0 && providerCode === null) throw new Error('A Game sync that maps provider ids names its provider.');
     await this.prisma.$transaction(async (tx) => {
       if (created.length > 0) await tx.sportEventRoundMatchGame.createMany({ data: [...created] });
@@ -485,6 +485,8 @@ export class PrismaSportEventRoundMatchGameRepository implements SportEventRound
       }
       // poolmaster-allow-query-in-loop: the Games one sync found moved (per-row values, one transaction)
       for (const { id, movedToGameId } of moved) await tx.sportEventRoundMatchGame.update({ where: { id }, data: { movedToGameId } });
+      // poolmaster-allow-query-in-loop: the later Games one sync gave a new kickoff (per-row values, one transaction)
+      for (const { id, scheduledDate } of rescheduled) await tx.sportEventRoundMatchGame.update({ where: { id }, data: { scheduledDate } });
       // poolmaster-allow-query-in-loop: the Games one sync scored (per-row values, one transaction)
       for (const { id, status, completedAt } of scores) await tx.sportEventRoundMatchGame.update({ where: { id }, data: { status, completedAt } });
       await writeSideScores(tx, scores.map(({ id, sportEventRoundMatchId, sides }) => ({ sportEventRoundMatchId, gameId: id, scores: sides })));
