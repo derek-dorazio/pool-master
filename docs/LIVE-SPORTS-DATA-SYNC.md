@@ -1026,6 +1026,8 @@ League notes that are not obvious from the code:
   a paid key, so a free key's events sync is refused (`PROVIDER_LEAGUE_REFUSED`).
 - **WNBA** has no postseason filter, so the whole season is read. **NHL** starts a game at
   `start_time_utc`, and on its `game_date` (midnight UTC) only while the time is unset (#2779).
+  Such a game reads early until its time arrives (midnight UTC is the evening before in North
+  America), so its pick cutoff errs early, never late; that is expected, not #2779 coming back.
 
 ### Switched-off leagues
 

@@ -34,7 +34,10 @@ export function toNhlPlayoffTeam(team: NhlTeam, path: string): PlayoffTeam {
 /**
  * A game's start: the feed's `start_time_utc`, an instant (#2779), or its day (`game_date`, which
  * parses as midnight UTC) while the league has not set the time. A start time that is no instant
- * is refused rather than guessed.
+ * is refused rather than guessed. Until the time arrives (a later playoff game, say) the game still
+ * reads early: midnight UTC is the evening before in North America, so its slot and pick cutoff sit
+ * up to a day before the real start. That errs on the safe side (picks lock early, never late) and
+ * is not this fix coming undone; the next sync after the league sets the time moves it.
  */
 function nhlGameStart(game: NhlGame, path: string, row: string): number {
   const time = game.start_time_utc;
