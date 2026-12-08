@@ -122,7 +122,7 @@ describe('BalldontlieAdapter (WNBA playoffs)', () => {
       expect(requestLine(harness.api)).toEqual(['/wnba/v1/games?seasons[]=2025&per_page=100']);
     });
 
-    it('gives the field with no seed, since a team\'s seed is its Season seat\'s, and each series as a game, Game 1\'s home team at home, with no bracket of its own', async () => {
+    it('gives the field with no seed, since a team\'s seed is its Season seat\'s, and each series as a game, Game 1\'s home team at home and each later game at its own start, with no bracket of its own', async () => {
       const harness = setup();
       restore = harness.restore;
 
@@ -134,7 +134,16 @@ describe('BalldontlieAdapter (WNBA playoffs)', () => {
       expect(detail?.games).toHaveLength(7);
       // Las Vegas hosted Game 1 of the Finals; the slate finds the series' match by its two teams, and names no round.
       expect(detail?.games?.filter((game) => game.homeTeamExternalId === team(7) && game.awayTeamExternalId === team(10))).toEqual([
-        { games: ['4252021', '4252022', '4252023', '4252024'].map((providerGameId, index) => ({ providerGameId, gameNumber: index + 1 })), homeTeamExternalId: team(7), awayTeamExternalId: team(10), scheduledAt: new Date('2025-10-03T23:30:00.000Z') },
+        {
+          games: [
+            { providerGameId: '4252021', gameNumber: 1 },
+            // Each later game carries its own start, its Game's kickoff (#2773); Game 1's is the series'.
+            { providerGameId: '4252022', gameNumber: 2, startsAt: new Date('2025-10-05T23:30:00.000Z') },
+            { providerGameId: '4252023', gameNumber: 3, startsAt: new Date('2025-10-07T23:30:00.000Z') },
+            { providerGameId: '4252024', gameNumber: 4, startsAt: new Date('2025-10-09T23:30:00.000Z') },
+          ],
+          homeTeamExternalId: team(7), awayTeamExternalId: team(10), scheduledAt: new Date('2025-10-03T23:30:00.000Z'),
+        },
       ]);
     });
   });

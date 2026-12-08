@@ -54,7 +54,7 @@ export class SyncedFieldFollowUps {
     const ref = { sportEventId: payload.sportEventId, providerId: payload.providerId, externalId: payload.externalId };
     const slate = await this.deps.providerGames.afterFieldLoad({
       ...ref,
-      ...(payload.games !== undefined && { games: payload.games.map((game) => ({ ...game, scheduledAt: dateOrNull(game.scheduledAt) })) }),
+      ...(payload.games !== undefined && { games: payload.games.map((game) => ({ ...game, scheduledAt: dateOrNull(game.scheduledAt), games: game.games.map(({ startsAt, ...each }) => ({ ...each, ...(startsAt !== undefined && { startsAt: new Date(startsAt) }) })) })) }),
     });
     const valuation = await this.deps.valuation.afterFieldLoad(ref);
     const { stats, warnings: valuationWarnings } = fieldValuationReport(valuation);

@@ -106,7 +106,8 @@ export function toPlayoffSeriesGames(games: readonly PlayoffGame[]): ProviderSch
   return seriesOf(games).map((series) => {
     const first = seriesGameOne(series);
     return {
-      games: series.games.map(({ game, gameNumber }) => ({ providerGameId: String(game.id), gameNumber })),
+      // A later game carries its own start (#2773); Game 1's is the series' `scheduledAt`.
+      games: series.games.map(({ game, gameNumber }) => ({ providerGameId: String(game.id), gameNumber, ...(gameNumber > 1 && { startsAt: new Date(game.start) }) })),
       homeTeamExternalId: participantFeedId(first.home.id),
       awayTeamExternalId: participantFeedId(first.away.id),
       scheduledAt: new Date(first.start),

@@ -1,3 +1,4 @@
+import { expectDefined } from '../../../support/expect-defined';
 import { Sport } from '../../../../packages/shared/domain';
 import { BalldontlieContractError } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
 import { wnbaGameListSchema, wnbaTeamListSchema, type WnbaGame } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/wnba-contract';
@@ -33,6 +34,18 @@ describe('WNBA playoffs league', () => {
     const series = toPlayoffSeriesGames(season2025.map((game) => toWnbaPlayoffGame(game, BALLDONTLIE_PATHS.wnba.games)).filter((game) => game.postseason));
 
     expect(series).toHaveLength(7);
+  });
+
+  it('gives each series\' later games their own start and Game 1 none, since Game 1\'s start is the series\' own', () => {
+    const series = toPlayoffSeriesGames(season2025.map((game) => toWnbaPlayoffGame(game, BALLDONTLIE_PATHS.wnba.games)).filter((game) => game.postseason));
+
+    for (const { games, scheduledAt } of series) {
+      const [gameOne, ...later] = games;
+      expect(gameOne.startsAt).toBeUndefined();
+      const starts = later.map((each) => expectDefined(each.startsAt).getTime());
+      expect(starts.every((start, index) => start > (index === 0 ? expectDefined(scheduledAt).getTime() : starts[index - 1]))).toBe(true);
+    }
+    expect(series.some(({ games }) => games.length > 1)).toBe(true);
   });
 });
 

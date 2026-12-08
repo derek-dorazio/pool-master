@@ -308,7 +308,7 @@ describe('PrismaSportEventRoundMatchRepository', () => {
       providerCode: 'BALLDONTLIE',
       sportEventId: event.id,
       created: [{ id: randomUUID(), sportEventId: event.id, sportEventRoundMatchId: first.id, sportEventSlotId: gameOne.sportEventSlotId, gameNumber: 2, isNeutralSite: false, scheduledDate: null }],
-      mapped: [], moved: [], scores: [],
+      mapped: [], moved: [], rescheduled: [], scores: [],
       periods: [],
     });
     await repos().matches.update(first.id, { isNeutralSite: false });
@@ -318,6 +318,31 @@ describe('PrismaSportEventRoundMatchRepository', () => {
     const edited = expectDefined(await repos().matches.findById(first.id));
     expect(edited.games.map((game) => [game.gameNumber, game.isNeutralSite])).toEqual([[1, true], [2, true]]);
     expect(matchIsNeutralSite(edited)).toBe(true);
+  });
+
+  it('moves a series\' later Game to the kickoff a sync gives it, leaving Game 1 and the match alone', async () => {
+    const { event, entryOf } = await createBracketEvent();
+    await repos().matches.replaceBracket(event.id, fourTeamBracket(entryOf));
+    const [first] = await repos().matches.findBySportEvent(event.id);
+    const gameOne = gameOneOf(first);
+    const gameTwoId = randomUUID();
+    await repos().games.applySync({
+      providerCode: 'BALLDONTLIE',
+      sportEventId: event.id,
+      created: [{ id: gameTwoId, sportEventId: event.id, sportEventRoundMatchId: first.id, sportEventSlotId: gameOne.sportEventSlotId, gameNumber: 2, isNeutralSite: false, scheduledDate: new Date('2027-04-22T23:00:00.000Z') }],
+      mapped: [], moved: [], rescheduled: [], scores: [], periods: [],
+    });
+
+    await repos().games.applySync({
+      providerCode: 'BALLDONTLIE',
+      sportEventId: event.id,
+      created: [], mapped: [], moved: [], scores: [], periods: [],
+      rescheduled: [{ id: gameTwoId, scheduledDate: new Date('2027-04-23T19:30:00.000Z') }],
+    });
+
+    const moved = expectDefined(await repos().matches.findById(first.id));
+    expect(moved.games.map((game) => [game.gameNumber, game.scheduledDate?.toISOString() ?? null])).toEqual([[1, gameOne.scheduledDate?.toISOString() ?? null], [2, '2027-04-23T19:30:00.000Z']]);
+    expect(moved.scheduledDate).toEqual(first.scheduledDate);
   });
 
   it('changes where each side plays Game 1 without moving either team off its side, as a provider listing the teams the other way round does', async () => {

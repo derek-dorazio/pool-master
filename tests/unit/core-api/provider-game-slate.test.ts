@@ -4,7 +4,7 @@ import { withHomeAway, homeAwayOf } from '../../support/match-sides';
 import { testDomainEvents } from '../../support/domain-events';
 import { expect, jest } from '@jest/globals';
 import type { ContestRepository } from '@poolmaster/shared/db';
-import { compareMatchPlaces, EventGrouping, isAtPlace, matchIsNeutralSite, MatchSide, MatchStatus, SlotKind, SlotPairing, Sport, SportEventStatus, type SportEventStatus as Status, HomeAway, sideNumberOfMatchSide, type ProviderPlace } from '@poolmaster/shared/domain';
+import { compareMatchPlaces, EventGrouping, isAtPlace, matchIsNeutralSite, MatchSide, MatchStatus, SlotKind, SlotPairing, Sport, SportEventStatus, type SportEventStatus as Status, HomeAway, sideNumberOfMatchSide, SeriesFormat, type ProviderPlace } from '@poolmaster/shared/domain';
 import { ProviderGameSlateService, type ProviderGameSlateDeps } from '../../../packages/core-api/src/modules/events/provider-game-slate';
 import { SportEventBracketService, type BracketMatchInput } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import { SportEventRoundService } from '../../../packages/core-api/src/modules/events/sport-event-round-service';
@@ -33,10 +33,12 @@ const KICKOFF = new Date('2026-11-15T18:00:00.000Z');
 const HOUR = 60 * 60 * 1000;
 const TEAMS = ['Bears', 'Lions', 'Packers', 'Vikings'] as const;
 
-function setup({ status = SportEventStatus.DRAFT, synced = true, rounds = 1, neutralSite = false, slotKind }: {
+function setup({ status = SportEventStatus.DRAFT, synced = true, rounds = 1, neutralSite = false, slotKind, seriesGames }: {
   status?: Status; synced?: boolean; rounds?: number; neutralSite?: boolean;
   /** The kind of the event's one slot; the store's test slot when not given. */
   slotKind?: SlotKind;
+  /** The longest series the event's one slot plays (best of), when it plays series. */
+  seriesGames?: number;
 } = {}) {
   const store = new InMemorySportEvents();
   const sport = store.addSport(Sport.FOOTBALL);
@@ -48,7 +50,7 @@ function setup({ status = SportEventStatus.DRAFT, synced = true, rounds = 1, neu
     providerRef: { providerId: PROVIDER, externalId: WEEK_EVENT },
     ...(synced && { syncProviderId: PROVIDER }),
   });
-  if (slotKind !== undefined) store.eventSlotOf(event.id, { slotKind });
+  if (slotKind !== undefined || seriesGames !== undefined) store.eventSlotOf(event.id, { ...(slotKind !== undefined && { slotKind }), ...(seriesGames !== undefined && { seriesFormat: SeriesFormat.BEST_OF, seriesGames }) });
   // The week's slot is played at a neutral site when its definition says so (#2154).
   if (neutralSite) store.neutralSiteSlots.add(store.eventSlotOf(event.id).id);
   void store.addRounds(event.id, Array.from({ length: rounds }, (_, index) => ({ roundNumber: index + 1, scheduledDate: KICKOFF })));
@@ -73,20 +75,22 @@ function setup({ status = SportEventStatus.DRAFT, synced = true, rounds = 1, neu
     },
   });
   const logger = fakeLogger();
+  const games = store.gameRepo();
   const service = new ProviderGameSlateService({
     sportEvents: store.sportEventRepo(),
     matches: store.matchRepo(),
-    games: store.gameRepo(),
+    games,
     field: store.fieldRepo(),
     mappings: store.mappingRepo(),
     seats: NO_SEATS,
     bracket,
     rounds: new SportEventRoundService({ rounds: store.roundRepo() }),
+    domainEvents: testDomainEvents(),
     logger,
   });
   const matchesNow = async () => (await store.matchRepo().findBySportEvent(event.id))
     .map((match) => [match.matchNumber, homeAwayOf(match).homeSportEventParticipantId, homeAwayOf(match).awaySportEventParticipantId, match.scheduledDate?.toISOString() ?? null]);
-  return { store, event, field, bracket, service, logger, matchesNow };
+  return { store, event, field, bracket, service, logger, matchesNow, games };
 }
 
 function game(id: string, home: string, away: string, hoursAfterKickoff: number): ProviderScheduledGame {
@@ -171,11 +175,59 @@ describe('ProviderGameSlateService', () => {
       providerCode: 'BALLDONTLIE',
       sportEventId: event.id,
       created: [{ id: 'game-two', sportEventId: event.id, sportEventRoundMatchId: first.id, sportEventSlotId: gameOne.sportEventSlotId, gameNumber: 2, isNeutralSite: gameOne.isNeutralSite, scheduledDate: null }],
-      mapped: [], moved: [], scores: [], periods: [],
+      mapped: [], moved: [], rescheduled: [], scores: [], periods: [],
     });
 
     await expect(service.syncGames({ sportEventId: event.id, providerId: PROVIDER, externalId: WEEK_EVENT, games: WEEK }))
       .resolves.toEqual({ outcome: 'UNCHANGED', sportEventId: event.id });
+  });
+
+  describe('a series\' later games', () => {
+    const DAY = 24 * HOUR;
+    /** A best-of-three between the Bears and the Lions: Game 1 at the kickoff, the later games' starts as the feed lists them. */
+    function series(gameTwoAt: Date, gameThreeAt: Date): ProviderScheduledGame {
+      return {
+        games: [{ providerGameId: 's1', gameNumber: 1 }, { providerGameId: 's2', gameNumber: 2, startsAt: gameTwoAt }, { providerGameId: 's3', gameNumber: 3, startsAt: gameThreeAt }],
+        slotPlace: reg(11), homeTeamExternalId: 'team-Bears', awayTeamExternalId: 'team-Lions', scheduledAt: KICKOFF,
+      };
+    }
+    const kickoffs = async (store: InMemorySportEvents, sportEventId: string) => {
+      const [match] = await store.matchRepo().findBySportEvent(sportEventId);
+      return match.games.filter((each) => each.gameNumber > 1).map((each) => [each.gameNumber, each.scheduledDate?.toISOString() ?? null]);
+    };
+
+    it('takes each later game\'s own start as its Game\'s kickoff, so its slot is dated from the first game to the last', async () => {
+      const { service, event, store } = setup({ seriesGames: 3 });
+      const twoAt = new Date(KICKOFF.getTime() + 2 * DAY);
+      const threeAt = new Date(KICKOFF.getTime() + 4 * DAY);
+
+      await service.syncGames({ sportEventId: event.id, providerId: PROVIDER, externalId: WEEK_EVENT, games: [series(twoAt, threeAt)] });
+
+      expect(await kickoffs(store, event.id)).toEqual([[2, twoAt.toISOString()], [3, threeAt.toISOString()]]);
+    });
+
+    it('moves a later Game to the start the feed moves its game to, and queues its slots\' dating again with the write', async () => {
+      const { service, event, store, games } = setup({ seriesGames: 3 });
+      await service.syncGames({ sportEventId: event.id, providerId: PROVIDER, externalId: WEEK_EVENT, games: [series(new Date(KICKOFF.getTime() + 2 * DAY), new Date(KICKOFF.getTime() + 4 * DAY))] });
+      const applySync = jest.spyOn(games, 'applySync');
+      const movedTo = new Date(KICKOFF.getTime() + 5 * DAY);
+
+      await service.syncGames({ sportEventId: event.id, providerId: PROVIDER, externalId: WEEK_EVENT, games: [series(new Date(KICKOFF.getTime() + 2 * DAY), movedTo)] });
+
+      expect(await kickoffs(store, event.id)).toEqual([[2, new Date(KICKOFF.getTime() + 2 * DAY).toISOString()], [3, movedTo.toISOString()]]);
+      expect(applySync.mock.calls.flatMap(([, jobs]) => (jobs ?? []).map((job) => job.type))).toContain('REFRESH_SEASON_SLOT_DATES');
+    });
+
+    it('writes nothing again when every later Game already holds its game\'s start', async () => {
+      const { service, event, games } = setup({ seriesGames: 3 });
+      const listed = series(new Date(KICKOFF.getTime() + 2 * DAY), new Date(KICKOFF.getTime() + 4 * DAY));
+      await service.syncGames({ sportEventId: event.id, providerId: PROVIDER, externalId: WEEK_EVENT, games: [listed] });
+      const applySync = jest.spyOn(games, 'applySync');
+
+      await service.syncGames({ sportEventId: event.id, providerId: PROVIDER, externalId: WEEK_EVENT, games: [listed] });
+
+      expect(applySync).not.toHaveBeenCalled();
+    });
   });
 
   it('moves only the kickoff on a draft whose pairings are unchanged, keeping every match and the admin\'s spreads', async () => {
@@ -438,6 +490,7 @@ describe('ProviderGameSlateService', () => {
         seats,
         bracket,
         rounds: new SportEventRoundService({ rounds: store.roundRepo() }),
+        domainEvents: testDomainEvents(),
         logger,
       });
       const sync = (games: readonly ProviderScheduledGame[]) =>
@@ -690,6 +743,7 @@ describe('ProviderGameSlateService', () => {
         seats: seats(field),
         bracket,
         rounds: new SportEventRoundService({ rounds: store.roundRepo() }),
+        domainEvents: testDomainEvents(),
         logger: fakeLogger(),
       });
       const sync = (games: readonly ProviderScheduledGame[]) => service.syncGames({ sportEventId: event.id, providerId: PROVIDER, externalId: TOURNAMENT_EVENT, games });

@@ -19,7 +19,7 @@ import {
 import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
 import type { DomainEventType, SportEventFieldSynced } from '../domain-events/domain-event';
 import type { DomainEventHandler } from '../domain-events/domain-event-handler';
-import type { ProviderScheduledGame } from '../ingestion/core/provider-interface';
+import type { ProviderScheduledGame, ProviderScheduledGameId } from '../ingestion/core/provider-interface';
 
 /** A game's place as the port types it (`ProviderPlace`, #2442): a season type and place, or a vendor id. */
 const ProviderPlaceSchema = z.discriminatedUnion('matchType', [
@@ -28,7 +28,8 @@ const ProviderPlaceSchema = z.discriminatedUnion('matchType', [
 ]);
 
 const ProviderScheduledGameSchema = z.object({
-  games: z.array(z.object({ providerGameId: z.string().min(1), gameNumber: z.number().int().min(1) })).min(1),
+  // A series' later game carries its own start (#2773), as an instant.
+  games: z.array(z.object({ providerGameId: z.string().min(1), gameNumber: z.number().int().min(1), startsAt: z.iso.datetime().optional() })).min(1),
   // The place the provider puts the game in (#2341), absent where the feed names none (#2442).
   slotPlace: ProviderPlaceSchema.optional(),
   homeTeamExternalId: z.string().min(1),
@@ -44,10 +45,13 @@ type SameGame<A extends { games: ReadonlyArray<object> }, B extends { games: Rea
 /** Compiles only when its argument is `true`. */
 type Holds<Check extends true> = Check;
 /**
- * The job carries the port's games as they are, each kickoff as an instant: a field the port adds
+ * The job carries the port's games as they are, each kickoff and later game's start as an instant: a field the port adds
  * and this schema does not fails typecheck here, never dropped by the runner's parse (#2442).
  */
-export type JobGameIsPortGame = Holds<SameGame<z.infer<typeof ProviderScheduledGameSchema>, Omit<ProviderScheduledGame, 'scheduledAt'> & { scheduledAt: string | null }>>;
+export type JobGameIsPortGame = Holds<SameGame<z.infer<typeof ProviderScheduledGameSchema>, Omit<ProviderScheduledGame, 'scheduledAt' | 'games'> & {
+  scheduledAt: string | null;
+  games: Array<Omit<ProviderScheduledGameId, 'startsAt'> & { startsAt?: string }>;
+}>>;
 
 export const SyncEventGamesAndTiersJobPayloadSchema = z.object({
   sportEventId: z.string().min(1),
@@ -71,7 +75,7 @@ export function syncEventGamesAndTiersJob(jobs: Pick<BackgroundJobQueue, 'reques
     sportEventId: synced.sportEvent.id,
     providerId: synced.providerId,
     externalId: synced.externalId,
-    ...(synced.games !== undefined && { games: synced.games.map((game) => ({ ...game, scheduledAt: isoOrNull(game.scheduledAt) })) }),
+    ...(synced.games !== undefined && { games: synced.games.map((game) => ({ ...game, scheduledAt: isoOrNull(game.scheduledAt), games: game.games.map(({ startsAt, ...each }) => ({ ...each, ...(startsAt !== undefined && { startsAt: startsAt.toISOString() }) })) })) }),
   }, {
     dedupeKey: `${BackgroundJobType.SYNC_EVENT_GAMES_AND_TIERS}:${synced.sportEvent.id}`,
   });
