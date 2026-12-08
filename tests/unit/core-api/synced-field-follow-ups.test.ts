@@ -1,6 +1,8 @@
-import { FieldOrderBasis, type SportEvent } from '@poolmaster/shared/domain';
+import { FieldOrderBasis, SportEventStatus, type SportEvent } from '@poolmaster/shared/domain';
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
-import type { SyncEventGamesAndTiersJobPayload } from '../../../packages/core-api/src/modules/events/synced-field-follow-up-job';
+import { syncEventGamesAndTiersJob, SyncEventGamesAndTiersJobPayloadSchema, type SyncEventGamesAndTiersJobPayload } from '../../../packages/core-api/src/modules/events/synced-field-follow-up-job';
+import type { ProviderScheduledGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
+import { testJobQueue } from '../../support/domain-events';
 import { SyncedFieldFollowUps } from '../../../packages/core-api/src/modules/events/synced-field-follow-ups';
 import type { ProviderGameSlateService } from '../../../packages/core-api/src/modules/events/provider-game-slate';
 import type { SyncedFieldValuationService } from '../../../packages/core-api/src/modules/events/synced-field-valuation';
@@ -50,6 +52,20 @@ describe('SyncedFieldFollowUps, a field sync\'s follow-up job', () => {
       games: [{ games: [{ providerGameId: 'g1', gameNumber: 1 }], homeTeamExternalId: 'bears', awayTeamExternalId: 'lions', scheduledAt: new Date(KICKOFF) }],
     });
     expect(valuation.afterFieldLoad).toHaveBeenCalledWith({ sportEventId: 'sport-event-1', providerId: 'balldontlie', externalId: 'week-2' });
+  });
+
+  it('carries a series\' later games\' own starts through the job\'s payload and back as instants, Game 1 with none, and a game with no kickoff yet as none', async () => {
+    const series: ProviderScheduledGame = {
+      games: [{ providerGameId: 's1', gameNumber: 1 }, { providerGameId: 's2', gameNumber: 2, startsAt: new Date('2026-09-15T23:30:00.000Z') }],
+      homeTeamExternalId: 'aces', awayTeamExternalId: 'liberty', scheduledAt: new Date(KICKOFF),
+    };
+    const undated: ProviderScheduledGame = { games: [{ providerGameId: 't1', gameNumber: 1 }], homeTeamExternalId: 'lynx', awayTeamExternalId: 'storm', scheduledAt: null };
+    const job = syncEventGamesAndTiersJob(testJobQueue(), { sportEvent: { id: 'sport-event-1', status: SportEventStatus.DRAFT }, providerId: 'balldontlie', externalId: '2026', games: [series, undated] });
+    const { providerGames, service } = followUps();
+
+    await service.run(SyncEventGamesAndTiersJobPayloadSchema.parse(job.payload));
+
+    expect(providerGames.afterFieldLoad).toHaveBeenCalledWith({ sportEventId: 'sport-event-1', providerId: 'balldontlie', externalId: '2026', games: [series, undated] });
   });
 
   it('lists no games when the provider listed none', async () => {
