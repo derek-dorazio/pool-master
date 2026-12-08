@@ -47,6 +47,15 @@ It is not a pull request gate.
   `now`, past the correction window, instead of waiting for it.
 - **The journey steps** (`journey.ts`) name no sport, league or contest type; what differs between
   rows lives in the world and the test's table.
+- **One cast for every row** (`seasonCast` in `journey.ts`): four members (dana, eli, fran, gus)
+  and two leagues, North (dana its commissioner) and South (gus), with eli and fran in both. Each
+  commissioner makes their league and invites the others by email; they open the invitation the
+  email carries, join and make a team. Every row sets up each of its contests in both leagues, so
+  one event holds many contests of one league and contests of two leagues, and one member's teams
+  play in many contests at once. Each member picks the better side (`BEST`) or the worse
+  (`WORST`): in North two members pick alike, so every contest the results decide ends in a tie
+  they share; in South one member wins alone. A row checks winners as the league's `BEST` members
+  (`keysLeaning`).
 
 ## The rows
 
@@ -54,7 +63,7 @@ It is not a pull request gate.
 |---|---|---|
 | `season.season.ts` | NFL (`world/nfl-world.ts`) | Pick'em and survivor over a regular season, a stat correction and its re-settle, the championship year's close and its year-in-review email |
 | `playoffs.season.ts` | NFL playoffs (`world/nfl-world.ts`) | Seeds sent by the standings and loaded onto the Season's seats (the 1 seeds on Divisional byes), the playoff event released; a bracket filled before the Wild Card round, a playoff survivor picked a round at a time, team tiered and budget rosters, a random draw, squares on the first Wild Card game (boxes claimed, digits drawn, each quarter won by the box at its last digits), and Clutch Cards on the whole playoffs, the conference finals and the Super Bowl (players from the roster sync, rated and tiered, scored from the vendor's box scores) whose two single-round cards count in the Clutch Cup (open, since the unplayed regular season keeps it from crowning); each round's games scheduled by the vendor from the last round's winners and placed by the field sync, to the Super Bowl |
-| `race.season.ts` | Formula 1 (`world/f1-world.ts`) | One race weekend's tiered and budget rosters (one member picks the best of the field, one the worst) and a random draw run by the commissioner, settled from the race result |
+| `race.season.ts` | Formula 1 (`world/f1-world.ts`) | One race weekend's tiered and budget rosters (a `BEST` member picks the best of the field, a `WORST` member the worst) and a random draw run by the commissioner, settled from the race result |
 | `golf.season.ts` | PGA TOUR (`world/golf-world.ts`) | The same three roster contests on one stroke-play tournament, settled from its results |
 | `soccer.season.ts` | Premier League (`world/soccer-world.ts`) | A match in every matchweek; a matchweek pick'em and a survivor over the last three matchweeks, settled from the full-time scores |
 | `college-football.season.ts` | NCAA football (`world/ncaaf-world.ts`) | The conference title games and two bowls, which the feed sends with no place of their own: a root admin confirms each slot's games from the feed's list, the events sync places exactly those, and a pick'em on each slot (some games at neutral sites, picked by the feed's home and away sides) is picked, played and settled from the finals |
@@ -68,7 +77,7 @@ forward would be: the move reaches the app through the sync, like every other re
 ## Time budget
 
 `.github/workflows/season.yml` runs each row file as its own job, in parallel, with 45 minutes
-each, so the run takes about as long as its longest row. That is `playoffs.season.ts`, about 16
+each, so the run takes about as long as its longest row. That is `playoffs.season.ts`, about 21
 (its rounds wait on real kickoffs and box score reads); each series league's file takes 5 to 10
 (four or five rounds of real tip-offs, the NBA's the longest), `season.season.ts` about 5, and each
 of the others about 3 to 5. A new league or row

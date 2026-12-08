@@ -5,9 +5,9 @@
  * games, and a pick'em on each slot is picked, played and settled. See `season.season.ts` for what
  * the suite proves and `README.md` for how a run is built.
  */
-import { getSeasonSlotGames, listContestResults, setSeasonSlotGames } from '@poolmaster/shared/generated/hey-api';
+import { getSeasonSlotGames, setSeasonSlotGames } from '@poolmaster/shared/generated/hey-api';
 import { must, sleep } from './harness';
-import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, leagueWithMembers, openFindings, pickSlot, seasonSlots, syncAndRelease, syncScores } from './journey';
+import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, keysLeaning, openFindings, pickSlot, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncScores, type Backing, type Lean } from './journey';
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep } from './sweeps';
 import { NcaafWorld, type NcaafGameRow } from './world/ncaaf-world';
@@ -91,17 +91,22 @@ test('college football\'s title games and bowls are confirmed on their slots by 
   const titleEventId = await eventOf(titleSlot);
   const bowlEventId = await eventOf(bowlSlot);
 
-  // A pick'em on each: Alex backs every home side, Blake every away side.
-  const { leagueId, commissioner, members } = await leagueWithMembers(active, 'Season Suite College', ['alex', 'blake']);
-  const pickEms = [];
-  for (const [templateKey, eventId] of [['conference-championships-pick-em-straight-up', titleEventId], ['bowls-pick-em-straight-up', bowlEventId]] as const) {
-    const pickEm = await contestFromSetup(commissioner, leagueId, league.id, templateKey, [eventId], `Season Suite ${templateKey}`);
-    const [pickEmSlot] = await coveredSlots(members[0].client, pickEm.id);
-    for (const [member, backing] of [[members[0], 'HOME'], [members[1], 'AWAY']] as const) {
-      const state = await pickSlot(member, pickEm.id, await enter(member, pickEm.id), pickEmSlot.contestSeasonSlotId, backing, true);
-      expect(state.status).toBe('SUBMITTED');
+  // A pick'em on each, in both leagues: a BEST member backs every home side, a WORST member every away side.
+  const cast = await seasonCast(active, 'Season Suite College');
+  const backingOf = (lean: Lean): Backing => (lean === 'BEST' ? 'HOME' : 'AWAY');
+  const plays = [];
+  for (const castLeague of cast) {
+    const pickEms = [];
+    for (const [templateKey, eventId] of [['conference-championships-pick-em-straight-up', titleEventId], ['bowls-pick-em-straight-up', bowlEventId]] as const) {
+      const pickEm = await contestFromSetup(castLeague.commissioner.client, castLeague.leagueId, league.id, templateKey, [eventId], `${castLeague.name} ${templateKey}`);
+      const [pickEmSlot] = await coveredSlots(castLeague.commissioner.client, pickEm.id);
+      for (const [member, lean] of castLeague.leans) {
+        const state = await pickSlot(member, pickEm.id, await enter(member, pickEm.id), pickEmSlot.contestSeasonSlotId, backingOf(lean), true);
+        expect(state.status).toBe('SUBMITTED');
+      }
+      pickEms.push(pickEm);
     }
-    pickEms.push(pickEm);
+    plays.push({ castLeague, pickEms });
   }
 
   // Every home side wins; the scores sync reads the finals and the pick'ems settle.
@@ -113,7 +118,8 @@ test('college football\'s title games and bowls are confirmed on their slots by 
   expect(active.vendor.violations).toEqual([]);
   expect(active.vendor.failures).toEqual([]);
   expect((await findingsOf(active.admin, league.id, new Set([titleEventId, bowlEventId]))).filter((each) => each !== FIELD_WARNING && each !== DATES_WARNING)).toEqual([]);
-  const results = (await must(listContestResults({ client: members[0].client, path: { id: leagueId }, query: { year } }), 'List the year\'s results')).contests;
-  const winners = (contestId: string) => results.find((each) => each.contestId === contestId)?.winners.map((winner) => members.find((member) => member.squadId === winner.squadId)?.key);
-  expect(pickEms.map((pickEm) => [pickEm.name, winners(pickEm.id)])).toEqual(pickEms.map((pickEm) => [pickEm.name, ['alex']]));
+  for (const { castLeague, pickEms } of plays) {
+    const winners = await settledWinners(castLeague, year, pickEms.map((pickEm) => pickEm.id), 60_000);
+    expect(pickEms.map((pickEm) => [pickEm.name, winners(pickEm.id)])).toEqual(pickEms.map((pickEm) => [pickEm.name, keysLeaning(castLeague, 'BEST')]));
+  }
 });

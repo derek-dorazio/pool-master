@@ -16,6 +16,7 @@ import {
   getSelectionState,
   getSportLeagueStructure,
   listContestConfigTemplates,
+  listContestResults,
   listEvents,
   listLeagueSquads,
   listProviderSyncFindings,
@@ -34,7 +35,7 @@ import {
 } from '@poolmaster/shared/generated/hey-api';
 import type { GamePicksResponse, SelectionStateResponse, ListSportLeagueSeasonsResponse, SportLeagueStructureResponse } from '@poolmaster/shared/generated/hey-api';
 import type { Client } from '@poolmaster/shared/generated/hey-api/client';
-import { awaitJobsIdle, awaitMail, moveSeasonToNow, must, sdkClient, signIn } from './harness';
+import { awaitJobsIdle, awaitMail, moveSeasonToNow, must, sdkClient, signIn, sleep } from './harness';
 import type { SeasonRun } from './run';
 import { runCurrentSeasonRecompute } from './sweeps';
 
@@ -167,40 +168,104 @@ async function register(baseUrl: string, key: string, run: string): Promise<{ em
   return { email, username };
 }
 
-/**
- * A commissioner registers and makes a league; the members are invited by email, each opens the
- * invitation the email carries, joins and has a team.
- */
-export async function leagueWithMembers(run: SeasonRun, name: string, memberKeys: readonly string[]): Promise<{ leagueId: string; commissioner: Client; members: Member[] }> {
-  const tag = Date.now().toString(36);
-  const commissionerAccount = await register(run.baseUrl, 'commissioner', tag);
-  const commissioner = (await signIn(run.baseUrl, commissionerAccount.username, PASSWORD)).client;
-  const leagueCode = `SEASON${tag.toUpperCase()}`.slice(0, 16);
-  const { league } = await must(createLeague({ client: commissioner, body: { name, leagueCode } }), `Create ${name}`);
-  const accounts = [];
-  for (const key of memberKeys) accounts.push({ key, ...await register(run.baseUrl, key, tag) });
-  const sent = await must(sendLeagueInvitations({ client: commissioner, path: { id: league.id }, body: { emails: accounts.map((account) => account.email) } }), 'Invite the members');
-  await awaitJobsIdle(run.admin, new Date(Date.now() - 60_000));
+/** How a member picks wherever a contest lets them choose: the better seed or side, or the worse. */
+export type Lean = 'BEST' | 'WORST';
 
-  const members: Member[] = [];
-  for (const account of accounts) {
-    const invitation = sent.sent.find((each) => each.email?.toLowerCase() === account.email);
-    if (!invitation) throw new Error(`No invitation went to ${account.email}`);
-    const emailed = await awaitMail(run.mail, account.email, (mail) => mail.text.includes(invitation.inviteCode));
-    if (!emailed) throw new Error(`${account.email} has no email carrying their invitation`);
-    const { client, userId } = await signIn(run.baseUrl, account.username, PASSWORD);
-    await must(acceptInvitation({ client, body: { inviteCode: invitation.inviteCode } }), `${account.key} joins`);
-    let squads = (await must(listLeagueSquads({ client, path: { id: league.id } }), 'List the teams')).squads;
-    let own = squads.find((squad) => squad.isActive && squad.members.some((member) => member.userId === userId));
-    if (!own) {
-      await must(createLeagueSquad({ client, path: { id: league.id }, body: { name: `Team ${account.key}` } }), `${account.key} makes a team`);
-      squads = (await must(listLeagueSquads({ client, path: { id: league.id } }), 'List the teams')).squads;
-      own = squads.find((squad) => squad.isActive && squad.members.some((member) => member.userId === userId));
-    }
-    if (!own) throw new Error(`${account.key} has no team`);
-    members.push({ key: account.key, email: account.email, client, squadId: own.id });
+/** One of the cast's leagues: its commissioner, who plays too, and its members, each with their team in it. */
+export interface CastLeague {
+  name: string;
+  leagueId: string;
+  commissioner: Member;
+  /** Every member, the commissioner first. */
+  members: Member[];
+  /** How each member picks in this league. */
+  leans: ReadonlyArray<readonly [Member, Lean]>;
+}
+
+/** The cast's four members, by key, and how each picks in each league. */
+const CAST: ReadonlyArray<{ league: string; commissioner: string; members: readonly string[]; leans: Readonly<Record<string, Lean>> }> = [
+  // Two members pick alike, so every contest the results decide is tied between them.
+  { league: 'North', commissioner: 'dana', members: ['eli', 'fran'], leans: { dana: 'BEST', eli: 'BEST', fran: 'WORST' } },
+  // One member picks the better side alone, so they win outright.
+  { league: 'South', commissioner: 'gus', members: ['eli', 'fran'], leans: { gus: 'WORST', eli: 'BEST', fran: 'WORST' } },
+];
+
+/**
+ * The suite's one cast (test code): four members and two leagues, each with its own commissioner
+ * who plays too, and two members (eli and fran) in both. Every row sets up its contests in both
+ * leagues, so a league holds many contests on one event, two leagues hold contests on the same
+ * event, and one member's teams are in many contests at once. Each commissioner registers and makes
+ * their league; the others are invited by email, open the invitation the email carries, join and
+ * have a team. In North two members pick alike (a tie); in South one wins alone.
+ */
+export async function seasonCast(run: SeasonRun, label: string): Promise<readonly CastLeague[]> {
+  const tag = Date.now().toString(36);
+  const people = new Map<string, { email: string; client: Client; userId: string }>();
+  for (const key of new Set(CAST.flatMap((league) => [league.commissioner, ...league.members]))) {
+    const account = await register(run.baseUrl, key, tag);
+    people.set(key, { email: account.email, ...await signIn(run.baseUrl, account.username, PASSWORD) });
   }
-  return { leagueId: league.id, commissioner, members };
+  const person = (key: string) => {
+    const found = people.get(key);
+    if (!found) throw new Error(`${key} is not in the cast`);
+    return found;
+  };
+  const leagues: CastLeague[] = [];
+  for (const [index, spec] of CAST.entries()) {
+    const name = `${label} ${spec.league}`;
+    const commissioner = person(spec.commissioner);
+    const leagueCode = `SEASON${tag.toUpperCase()}${String(index)}`.slice(0, 16);
+    const { league } = await must(createLeague({ client: commissioner.client, body: { name, leagueCode } }), `Create ${name}`);
+    const sent = await must(sendLeagueInvitations({ client: commissioner.client, path: { id: league.id }, body: { emails: spec.members.map((key) => person(key).email) } }), `Invite ${name}'s members`);
+    await awaitJobsIdle(run.admin, new Date(Date.now() - 60_000));
+    const members: Member[] = [{ key: spec.commissioner, email: commissioner.email, client: commissioner.client, squadId: await teamIn(commissioner, league.id, spec.commissioner) }];
+    for (const key of spec.members) {
+      const { email, client } = person(key);
+      const invitation = sent.sent.find((each) => each.email?.toLowerCase() === email);
+      if (!invitation) throw new Error(`No invitation to ${name} went to ${email}`);
+      const emailed = await awaitMail(run.mail, email, (mail) => mail.text.includes(invitation.inviteCode));
+      if (!emailed) throw new Error(`${email} has no email carrying their invitation to ${name}`);
+      await must(acceptInvitation({ client, body: { inviteCode: invitation.inviteCode } }), `${key} joins ${name}`);
+      members.push({ key, email, client, squadId: await teamIn(person(key), league.id, key) });
+    }
+    const memberOf = (key: string) => members.find((member) => member.key === key) as Member;
+    leagues.push({ name, leagueId: league.id, commissioner: members[0], members, leans: members.map((member) => [memberOf(member.key), spec.leans[member.key]] as const) });
+  }
+  return leagues;
+}
+
+/** A member's active team in a league, made if they have none yet. */
+async function teamIn(person: { client: Client; userId: string }, leagueId: string, key: string): Promise<string> {
+  const own = async () => (await must(listLeagueSquads({ client: person.client, path: { id: leagueId } }), 'List the teams')).squads
+    .find((squad) => squad.isActive && squad.members.some((member) => member.userId === person.userId));
+  let squad = await own();
+  if (!squad) {
+    await must(createLeagueSquad({ client: person.client, path: { id: leagueId }, body: { name: `Team ${key}` } }), `${key} makes a team`);
+    squad = await own();
+  }
+  if (!squad) throw new Error(`${key} has no team`);
+  return squad.id;
+}
+
+/** The keys of a league's members who pick a lean: the winners of a contest the results decide, sorted. */
+export function keysLeaning(league: CastLeague, lean: Lean): string[] {
+  return league.leans.flatMap(([member, each]) => (each === lean ? [member.key] : [])).sort();
+}
+
+/**
+ * A league's settled results for the year once every named contest is among them (or the wait is
+ * up), and each contest's winners by member key, sorted.
+ */
+export async function settledWinners(league: CastLeague, year: number, contestIds: readonly string[], waitMs: number): Promise<(contestId: string) => string[] | undefined> {
+  const read = async () => (await must(listContestResults({ client: league.commissioner.client, path: { id: league.leagueId }, query: { year } }), `List ${league.name}'s results`)).contests;
+  const by = Date.now() + waitMs;
+  let results = await read();
+  while (!contestIds.every((id) => results.some((each) => each.contestId === id)) && Date.now() < by) {
+    await sleep(5_000);
+    results = await read();
+  }
+  return (contestId) => results.find((each) => each.contestId === contestId)?.winners
+    .map((winner) => league.members.find((member) => member.squadId === winner.squadId)?.key ?? winner.squadId).sort();
 }
 
 /** The slots a contest covers, in play order, as any member reads them. */
@@ -266,9 +331,6 @@ export async function pickSlot(member: Member, contestId: string, entryId: strin
 /** The refusals that mean "not this game" to `pickBySeed`: a survivor's second pick in a round, and a team used in another round. */
 const PICK_REFUSALS_TO_SKIP: ReadonlySet<string> = new Set(['PREDICTION_ONE_PICK_REQUIRED', 'PREDICTION_TEAM_ALREADY_USED']);
 
-/** Which end of the seeds a member picks: the better seed of every game, or the worse. */
-export type SeedLean = 'BEST' | 'WORST';
-
 /**
  * A member's picks for one covered slot by seed, made the way the pick screen allows: the open game
  * whose two sides are known (or predicted by the member's earlier picks, as a bracket's later rounds
@@ -276,7 +338,7 @@ export type SeedLean = 'BEST' | 'WORST';
  * refuses (a survivor's second pick in a slot, or a team already used) moves on to the next game.
  * Then the entry is submitted where the screen lets it.
  */
-export async function pickBySeed(member: Member, contestId: string, entryId: string, contestSeasonSlotId: string, lean: SeedLean): Promise<GamePicksResponse> {
+export async function pickBySeed(member: Member, contestId: string, entryId: string, contestSeasonSlotId: string, lean: Lean): Promise<GamePicksResponse> {
   const path = { contestId, entryId, contestSeasonSlotId };
   let state = await must(getGamePicks({ client: member.client, path }), `${member.key} reads their picks`);
   const picks: Array<{ sportEventRoundMatchId: string; sportEventParticipantId: string | null; fedSeasonSeatId: string | null }> = [];
@@ -315,15 +377,12 @@ export async function enter(member: Member, contestId: string): Promise<string> 
   return (await must(enterContest({ client: member.client, path: { contestId } }), `${member.key} enters`)).entry.id;
 }
 
-/** Which end of the field a member leans to: the best by the field's order, or the worst. */
-export type RosterLean = 'BEST' | 'WORST';
-
 /**
  * A member's roster for a contest picked as a roster (tiers, a budget): in each group, the missing
  * picks from the end of the field's order the member leans to; on a budget, the same, keeping room
  * under the cap for the cheapest rest. Then the entry is submitted on its entry slot.
  */
-export async function pickRoster(member: Member, contestId: string, entryId: string, entrySlotId: string, lean: RosterLean): Promise<void> {
+export async function pickRoster(member: Member, contestId: string, entryId: string, entrySlotId: string, lean: Lean): Promise<void> {
   const state = await must(getSelectionState({ client: member.client, path: { contestId }, query: { entryId } }), `${member.key} reads the pick room`);
   type Row = SelectionGroup['participants'][number];
   const orderOf = (row: Row): number => {

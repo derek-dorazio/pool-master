@@ -11,7 +11,6 @@
 import {
   getEventBracket,
   getSeasonSlotBracketSeats,
-  listContestResults,
   listEventParticipants,
   listSportLeagueConferences,
   loadSeasonSlotProviderSeeds,
@@ -20,7 +19,7 @@ import {
   type SeasonSlotBracketSeatsResponse,
 } from '@poolmaster/shared/generated/hey-api';
 import { awaitJobsIdle, must, sleep } from './harness';
-import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, leagueWithMembers, openFindings, pickBySeed, seasonSlots, syncAndRelease, syncEvents, syncField, syncScores, type Member, type SeasonSlot, type SyncedLeague } from './journey';
+import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, seasonCast, settledWinners, keysLeaning, type CastLeague, openFindings, pickBySeed, seasonSlots, syncAndRelease, syncEvents, syncField, syncScores, type Member, type SeasonSlot, type SyncedLeague } from './journey';
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep } from './sweeps';
 import { SeriesWorld, type SeriesDialect, type SeriesGameRow, type SeriesTeam } from './world/series-world';
@@ -81,6 +80,16 @@ export async function playSeriesPostseason(spec: SeriesPostseason): Promise<Seas
   return active;
 }
 
+/** One league's part in a postseason: its contests, and its survivor's entries and slots picked so far. */
+interface LeaguePlay {
+  castLeague: CastLeague;
+  contests: Array<{ id: string; name: string }>;
+  survivor?: string;
+  drawn?: string;
+  entries: Map<Member, string>;
+  picked: Set<string>;
+}
+
 async function playOn(active: SeasonRun, world: SeriesWorld, { dialect }: SeriesPostseason): Promise<void> {
   const year = await championshipYearOfItsOwn(active.admin);
   const league = await addSyncedSeason(active, dialect.code, dialect.code, year);
@@ -93,29 +102,28 @@ async function playOn(active: SeasonRun, world: SeriesWorld, { dialect }: Series
   const seats = await seatTheField(active, world, league, year);
   const slots = await seasonSlots(active.admin, league);
 
-  const { leagueId, commissioner, members } = await leagueWithMembers(active, 'Season Suite Series', ['alex', 'blake']);
-  const [alex, blake] = members;
-  const leans = [[alex, 'BEST'], [blake, 'WORST']] as const;
+  const cast = await seasonCast(active, 'Season Suite Series');
   let playoffEventId: string | undefined;
-  const survivor: { id?: string; entries: Map<Member, string>; picked: Set<string> } = { entries: new Map(), picked: new Set() };
-  const contests: Array<{ id: string; name: string }> = [];
-  let drawn: { id: string; name: string } | undefined;
+  /** Each league's contests: its bracket at release; its survivor and random draw past any play-in. */
+  const plays: LeaguePlay[] = cast.map((castLeague) => ({ castLeague, contests: [], entries: new Map(), picked: new Set() }));
 
-  /** The survivor's picks for a slot the first time a wave plays it; blake, out after the first, is refused. */
-  const pickSurvivor = async (seasonSlotId: string) => {
-    if (survivor.id === undefined || survivor.picked.has(seasonSlotId)) return;
-    const covered = (await coveredSlots(alex.client, survivor.id)).find((slot) => slot.seasonSlotId === seasonSlotId);
+  /** Each league's survivor picks for a slot the first time a wave plays it; a member out after the first is refused. */
+  const pickSurvivor = async (own: LeaguePlay, seasonSlotId: string) => {
+    const league = own.castLeague;
+    if (own.survivor === undefined || own.picked.has(seasonSlotId)) return;
+    const covered = (await coveredSlots(league.commissioner.client, own.survivor)).find((slot) => slot.seasonSlotId === seasonSlotId);
     if (!covered) return;
-    const first = survivor.picked.size === 0;
-    survivor.picked.add(seasonSlotId);
-    for (const [member, lean] of leans) {
-      const picking = pickBySeed(member, survivor.id, survivor.entries.get(member) ?? '', covered.contestSeasonSlotId, lean);
-      // blake picks the worse seed, who is swept, so blake goes out in the first slot and picks no later one.
-      if (!first && member === blake) await expect(picking).rejects.toThrow('PREDICTION_ENTRY_ELIMINATED');
+    const first = own.picked.size === 0;
+    own.picked.add(seasonSlotId);
+    for (const [member, lean] of league.leans) {
+      const picking = pickBySeed(member, own.survivor, own.entries.get(member) ?? '', covered.contestSeasonSlotId, lean);
+      // The worse seed is swept, so a member picking it goes out in the first slot and picks no later one.
+      if (!first && lean === 'WORST') await expect(picking).rejects.toThrow('PREDICTION_ENTRY_ELIMINATED');
       else await picking;
     }
   };
 
+  let released = false;
   let wave = earliest(seatedMatches(world, slots, seats, seriesGamesOf));
   while (wave.length > 0) {
     const lead = playoffEventId === undefined ? FIRST_WAVE_LEAD_MS : NEXT_WAVE_LEAD_MS;
@@ -128,34 +136,41 @@ async function playOn(active: SeasonRun, world: SeriesWorld, { dialect }: Series
       playoffEventId = seasonSlot?.sportEventId ?? undefined;
     }
     if (playoffEventId === undefined) throw new Error(`The postseason has no event; open findings: ${JSON.stringify(await openFindings(active.admin))}`);
-    if (contests.length === 0) {
+    if (!released) {
       await syncField(active, playoffEventId);
       const since = new Date();
       await active.whileStopped(runAutoReleaseSweep);
       await awaitJobsIdle(active.admin, since);
       expect(await openFindings(active.admin)).toEqual([]);
+      released = true;
 
-      // A bracket filled before the first wave: alex the better seed of every series, blake the worse.
-      const bracket = await contestFromSetup(commissioner, leagueId, league.id, `${dialect.code}-bracket-straight-up`, [playoffEventId], 'Season Suite Bracket');
-      const [bracketSlot] = await coveredSlots(alex.client, bracket.id);
-      for (const [member, lean] of leans) expect((await pickBySeed(member, bracket.id, await enter(member, bracket.id), bracketSlot.contestSeasonSlotId, lean)).status).toBe('SUBMITTED');
-      contests.push(bracket);
+      // In each league, a bracket filled before the first wave: each member the better or the worse seed of every series.
+      for (const { castLeague, contests } of plays) {
+        const bracket = await contestFromSetup(castLeague.commissioner.client, castLeague.leagueId, league.id, `${dialect.code}-bracket-straight-up`, [playoffEventId], `${castLeague.name} Bracket`);
+        const [bracketSlot] = await coveredSlots(castLeague.commissioner.client, bracket.id);
+        for (const [member, lean] of castLeague.leans) expect((await pickBySeed(member, bracket.id, await enter(member, bracket.id), bracketSlot.contestSeasonSlotId, lean)).status).toBe('SUBMITTED');
+        contests.push(bracket);
+      }
     } else {
       // The field sync places each new series by the match its two teams hold.
       await syncField(active, playoffEventId);
     }
-    if (drawn === undefined && wave[0].slotKind !== 'PLAY_IN') {
-      // A random draw deals its first round's teams and a survivor picks from its games, so both
-      // are set up once a play-in has decided them. The survivor is picked a slot at a time.
-      const survivorContest = await contestFromSetup(commissioner, leagueId, league.id, `${dialect.code}-playoff-survivor`, [playoffEventId], 'Season Suite Survivor');
-      survivor.id = survivorContest.id;
-      for (const [member] of leans) survivor.entries.set(member, await enter(member, survivorContest.id));
-      contests.push(survivorContest);
-      drawn = await contestFromSetup(commissioner, leagueId, league.id, `${dialect.code}-random-draw-straight-up`, [playoffEventId], 'Season Suite random draw');
-      for (const member of members) await enter(member, drawn.id);
-      await must(runContestDraw({ client: commissioner, path: { contestId: drawn.id } }), 'Run the draw');
+    for (const own of plays) {
+      const { castLeague } = own;
+      if (own.drawn === undefined && wave[0].slotKind !== 'PLAY_IN') {
+        // A random draw deals its first round's teams and a survivor picks from its games, so both
+        // are set up once a play-in has decided them. The survivor is picked a slot at a time.
+        const survivor = await contestFromSetup(castLeague.commissioner.client, castLeague.leagueId, league.id, `${dialect.code}-playoff-survivor`, [playoffEventId], `${castLeague.name} Survivor`);
+        own.survivor = survivor.id;
+        for (const [member] of castLeague.leans) own.entries.set(member, await enter(member, survivor.id));
+        const drawn = await contestFromSetup(castLeague.commissioner.client, castLeague.leagueId, league.id, `${dialect.code}-random-draw-straight-up`, [playoffEventId], `${castLeague.name} random draw`);
+        own.drawn = drawn.id;
+        for (const member of castLeague.members) await enter(member, drawn.id);
+        await must(runContestDraw({ client: castLeague.commissioner.client, path: { contestId: drawn.id } }), 'Run the draw');
+        own.contests.push(survivor, drawn);
+      }
+      await pickSurvivor(own, wave[0].seasonSlotId);
     }
-    await pickSurvivor(wave[0].seasonSlotId);
 
     await sleep(Math.max(0, startsAt.getTime() + 5_000 - Date.now()));
     for (const game of games) world.finish(game, 5, 2);
@@ -167,21 +182,16 @@ async function playOn(active: SeasonRun, world: SeriesWorld, { dialect }: Series
   expect(active.vendor.violations).toEqual([]);
   expect(active.vendor.failures).toEqual([]);
   expect(await openFindings(active.admin)).toEqual([]);
-  if (drawn === undefined) throw new Error('No wave played a round the random draw covers');
-  contests.push(drawn);
-  const [bracket, survivorContest] = contests;
-  const resultsBy = Date.now() + 120_000;
-  const read = async () => (await must(listContestResults({ client: alex.client, path: { id: leagueId }, query: { year } }), 'List the year\'s results')).contests;
-  let results = await read();
-  while (!contests.every((contest) => results.some((each) => each.contestId === contest.id)) && Date.now() < resultsBy) {
-    await sleep(5_000);
-    results = await read();
+  for (const { castLeague, contests, drawn } of plays) {
+    if (drawn === undefined) throw new Error('No wave played a round the random draw covers');
+    const winners = await settledWinners(castLeague, year, contests.map((contest) => contest.id), 120_000);
+    // The bracket and survivor go to every member who picked the better seed: tied where two did.
+    const decided = contests.filter((contest) => contest.id !== drawn);
+    expect(decided.map((contest) => [contest.name, winners(contest.id)])).toEqual(decided.map((contest) => [contest.name, keysLeaning(castLeague, 'BEST')]));
+    const drawWinners = winners(drawn) ?? [];
+    expect(drawWinners.length).toBeGreaterThan(0);
+    for (const winner of drawWinners) expect(castLeague.members.map((member) => member.key)).toContain(winner);
   }
-  const winners = (contestId: string) => results.find((each) => each.contestId === contestId)?.winners.map((winner) => members.find((member) => member.squadId === winner.squadId)?.key);
-  expect([bracket, survivorContest].map((contest) => [contest.name, winners(contest.id)])).toEqual([bracket, survivorContest].map((contest) => [contest.name, ['alex']]));
-  const drawWinners = winners(drawn.id) ?? [];
-  expect(drawWinners.length).toBeGreaterThan(0);
-  for (const winner of drawWinners) expect(['alex', 'blake']).toContain(winner);
 }
 
 /**
