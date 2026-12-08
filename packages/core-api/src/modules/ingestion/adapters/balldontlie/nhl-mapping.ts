@@ -9,7 +9,7 @@
  */
 
 import { BalldontlieContractError, type BalldontlieClient } from './balldontlie-client';
-import { nhlGameListSchema, nhlTeamListSchema, type NhlGame, type NhlTeam } from './nhl-contract';
+import { nhlGameListSchema, nhlStartInstantSchema, nhlTeamListSchema, type NhlGame, type NhlTeam } from './nhl-contract';
 import { type PlayoffGame, type PlayoffTeam } from './series-playoffs';
 import type { PlayoffsSource, SeriesLeaguePaths } from './series-playoffs-reader';
 import { teamConference } from './team-conference';
@@ -32,16 +32,24 @@ export function toNhlPlayoffTeam(team: NhlTeam, path: string): PlayoffTeam {
 }
 
 /**
- * A game placed on its day (`game_date`). Its start time, `start_time_utc`, is a string whose
- * format the document leaves open, so it is not read: the day is all an event's dates need.
+ * A game's start: the feed's `start_time_utc`, an instant (#2779), or its day (`game_date`, which
+ * parses as midnight UTC) while the league has not set the time. A start time that is no instant
+ * is refused rather than guessed.
  */
+function nhlGameStart(game: NhlGame, path: string, row: string): number {
+  const time = game.start_time_utc;
+  if (time === null || time === undefined) return Date.parse(required(game.game_date, path, row, 'game_date'));
+  if (!nhlStartInstantSchema.safeParse(time).success) throw new BalldontlieContractError(path, [`${row} has a start_time_utc that is no instant: ${time}`]);
+  return Date.parse(time);
+}
+
 export function toNhlPlayoffGame(game: NhlGame, path: string): PlayoffGame {
   const row = `game ${game.id === undefined ? '(no id)' : String(game.id)}`;
   return {
     id: required(game.id, path, row, 'id'),
     season: required(game.season, path, row, 'season'),
     postseason: required(game.postseason, path, row, 'postseason'),
-    start: Date.parse(required(game.game_date, path, row, 'game_date')),
+    start: nhlGameStart(game, path, row),
     home: toNhlPlayoffTeam(required(game.home_team, path, row, 'home_team'), path),
     away: toNhlPlayoffTeam(required(game.away_team, path, row, 'away_team'), path),
     state: game.status_state,
