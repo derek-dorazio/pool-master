@@ -545,6 +545,35 @@ describe('SportEventService.importProviderSeason', () => {
     expect(store.seasonSlots.find((slot) => slot.id === secondRound)).toEqual(expect.objectContaining({ startsAt: slate[1].startDate, endsAt: slate[1].endDate }));
   });
 
+  it('makes a one-event competition\'s event from a first round no contest template lists, such as a play-in before the playoffs, when its later rounds are listed', async () => {
+    const { store, service, sportLeague, sportEvents } = setup();
+    const playIn = store.addSyncSlot(sportLeague, post(1), { covered: false });
+    const firstRound = store.addSyncSlot(sportLeague, post(2));
+    for (const id of [playIn, firstRound]) store.slotCompetitions.set(id, 'playoffs');
+    store.competitionGroupings.set('playoffs', EventGrouping.ONE_EVENT);
+    const playoffs = { ...providerEvent('nba-2026-postseason', 'NBA Playoffs', null, slate[0].startDate, slate[0].startDate), providerSlots: [playOf(post(1), slate[0].startDate, slate[0].startDate)] };
+
+    const { created, skipped } = await service.importProviderSeason(importOf(sportLeague, [playoffs]));
+
+    expect(skipped).toEqual([]);
+    expect(created).toHaveLength(1);
+    expect(expectDefined((await sportEvents.findSlots([created[0].event.id])).get(created[0].event.id)).map((slot) => slot.id)).toEqual([playIn, firstRound]);
+  });
+
+  it('makes no event from slots no contest template lists when the competition\'s other free rounds are unlisted too', async () => {
+    const { store, service, sportLeague } = setup();
+    const playIn = store.addSyncSlot(sportLeague, post(1), { covered: false });
+    const firstRound = store.addSyncSlot(sportLeague, post(2), { covered: false });
+    for (const id of [playIn, firstRound]) store.slotCompetitions.set(id, 'playoffs');
+    store.competitionGroupings.set('playoffs', EventGrouping.ONE_EVENT);
+    const playoffs = { ...providerEvent('nba-2026-postseason', 'NBA Playoffs', null, slate[0].startDate, slate[0].startDate), providerSlots: [playOf(post(1), slate[0].startDate, slate[0].startDate)] };
+
+    const { created, skipped } = await service.importProviderSeason(importOf(sportLeague, [playoffs]));
+
+    expect(created).toEqual([]);
+    expect(skipped.map((row) => row.reason)).toEqual(['NO_TEMPLATE']);
+  });
+
   it('finds a one-event competition\'s event by its slots under the Season\'s provider slate, making no second event and writing no mapping for the slate\'s id', async () => {
     const { store, service, sportLeague, sportEvents } = setup();
     const [firstRound, secondRound] = [store.addSyncSlot(sportLeague, post(1)), store.addSyncSlot(sportLeague, post(2))];

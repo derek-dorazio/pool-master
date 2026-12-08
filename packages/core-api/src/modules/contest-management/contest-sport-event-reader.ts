@@ -16,7 +16,7 @@ import type {
 import { tierSetSlotOf, TierSetKind, type SportLeagueSeasonSlot, MatchStatus, SportEventParticipantStatus, eventPlaysMatches, squaresGameChoices, hasSportEventStarted, matchSpread, coversMatchRound, type ContestRoundCoverage, type SportEventParticipant, type SportEventRoundMatch } from '@poolmaster/shared/domain';
 import { reseededRounds, type ReseedBye } from '../events/bracket-reseed';
 import { reseedByesOf } from '../events/seeded-bracket';
-import { findBracketProblem, findKnockoutProblem, knockoutGames } from '../scoring-families/head-to-head/bracket-picks';
+import { fedSeatsOf, findBracketProblem, findKnockoutProblem, isPlayInGame, knockoutGames, type FedSeat } from '../scoring-families/head-to-head/bracket-picks';
 import { ContestCutoffKind, cutoffTiming, isSlotFieldDecided } from '../contests/entry-window';
 import { knockoutSeeds } from '../scoring-families/head-to-head/score-team';
 import { BatchedRead, batchedByIds, batchedByKey, withReads } from '../../core/batched-read';
@@ -39,23 +39,27 @@ export function createContestSportEventReader({ sportEvents, field, tiers, valua
   playerSets: Pick<PlayerTierSetRepository, 'findBuiltSlotIds'>;
   matches: SportEventRoundMatchRepository;
   rounds: Pick<SportEventRoundRepository, 'findBySportEvent'>;
-  /** The event's bracket seats, for the byes a reseeded bracket seats on no match (#2749). */
-  seats: Pick<BracketSeatRepository, 'findSeatsForEvent'>;
+  /** The event's bracket seats, for the byes a reseeded bracket seats on no match (#2749) and the seats a play-in feeds (#2778). */
+  seats: Pick<BracketSeatRepository, 'findSeatsForEvent' | 'findForEvent'>;
 }): ContestCreateSportEventReader {
   /**
-   * A bracket check that, failing on games of a reseeded round, is asked again with the teams
-   * seated to enter that round on no match of it (#2749): the seats are read only then, so a
-   * bracket whose games alone pass, or that never reseeds, costs no read.
+   * A bracket check that, failing on games of a reseeded round or after a play-in, is asked again
+   * with what the event's seats say: the teams seated to enter a reseeded round on no match of it
+   * (#2749), and the first-round seats a play-in feeds (#2778). The seats are read only then, so a
+   * bracket whose games alone pass, or that neither reseeds nor plays a play-in, costs no read.
    */
-  const withReseedByes = async (
+  const withSeats = async (
     sportEventId: string,
     games: readonly SportEventRoundMatch[],
     entries: readonly SportEventParticipant[],
-    check: (byes: readonly ReseedBye[]) => string | null,
+    check: (byes: readonly ReseedBye[], fedSeats: readonly FedSeat[]) => string | null,
   ): Promise<string | null> => {
-    const problem = check([]);
-    if (problem === null || reseededRounds(games).size === 0) return problem;
-    return check(reseedByesOf(await seats.findSeatsForEvent(sportEventId), entries));
+    const problem = check([], []);
+    if (problem === null || (reseededRounds(games).size === 0 && !games.some(isPlayInGame))) return problem;
+    // Only a bracket after a play-in needs the links; any other reads its seats alone.
+    if (!games.some(isPlayInGame)) return check(reseedByesOf(await seats.findSeatsForEvent(sportEventId), entries), []);
+    const eventSeats = await seats.findForEvent(sportEventId);
+    return check(reseedByesOf(eventSeats, entries), fedSeatsOf(eventSeats, games));
   };
   /**
    * The event's games a contest covers (#2241), cancelled ones left out: those of its covered slots'
@@ -120,7 +124,7 @@ export function createContestSportEventReader({ sportEvents, field, tiers, valua
       // play-off are no round of it (#2241).
       const knockout = knockoutGames(games.filter((match) => match.status !== MatchStatus.CANCELLED));
       const seeds = knockoutSeeds(entries);
-      return withReseedByes(sportEventId, knockout, entries, (byes) => findBracketProblem(knockout, seeds, byes));
+      return withSeats(sportEventId, knockout, entries, (byes, fedSeats) => findBracketProblem(knockout, seeds, byes, fedSeats));
     },
     isSlotFieldDecided: async (sportEventId, seasonSlotId) => isSlotFieldDecided(await matches.findBySportEvent(sportEventId), seasonSlotId),
     isPlayerSetBuilt: async (sportEventId, seasonSlotId) => {
@@ -134,7 +138,7 @@ export function createContestSportEventReader({ sportEvents, field, tiers, valua
       // (#2241): whether it plays none, or its knockout games are not placed yet.
       const eventRounds = knockoutGames(played).length > 0 ? played : await rounds.findBySportEvent(sportEventId);
       const seeds = knockoutSeeds(entries);
-      return withReseedByes(sportEventId, knockoutGames(played), entries, (byes) => findKnockoutProblem(played, seeds, eventRounds, byes));
+      return withSeats(sportEventId, knockoutGames(played), entries, (byes, fedSeats) => findKnockoutProblem(played, seeds, eventRounds, byes, fedSeats));
     },
     findSquaresGameChoices: async (sportEventId, now) => squaresGameChoices(await matches.findBySportEvent(sportEventId), now),
     findCutoffTiming: async (sportEvent, cutoff, now) => cutoffTiming(cutoff, sportEvent, cutoff.kind === ContestCutoffKind.GAME_START ? await matches.findBySportEvent(sportEvent.id) : [], now),
@@ -150,7 +154,7 @@ export function createBatchedContestOpeningReader({ sportEvents, field, tiers, v
   playerSets: Pick<PlayerTierSetRepository, 'findBuiltSlotIds'>;
   matches: SportEventRoundMatchRepository;
   rounds: Pick<SportEventRoundRepository, 'findBySportEvent'>;
-  seats: Pick<BracketSeatRepository, 'findSeatsForEvent'>;
+  seats: Pick<BracketSeatRepository, 'findSeatsForEvent' | 'findForEvent'>;
 }): ContestOpeningReader {
   const eventsById = batchedByIds((ids) => sportEvents.findByIds(ids), (event) => event.id);
   const participantCounts = new BatchedRead<string, number>(async (sportEventIds) => {

@@ -642,6 +642,19 @@ describe('a first-round side a play-in feeds, picked as its seat', () => {
     expect(resolved.stranded).toEqual([]);
   });
 
+  it('finds a bracket in the games after a play-in: a side the play-in feeds is decided by its seat, and the play-in\'s own games, one fed by another\'s loser, are no game of the bracket', () => {
+    const [opener] = unplayed;
+    const playInSlot = roundSlot(SlotKind.PLAY_IN);
+    // The play-in's last-chance game: its side 1 is the seven-eight game's loser, still to be decided.
+    const playIn = [
+      { ...withHomeAway(opener, { homeSportEventParticipantId: 'p-8a', awaySportEventParticipantId: 'p-8b' }), id: 'pi-1', slot: playInSlot, advancesToMatchId: null, advancesToSideNumber: null },
+      { ...withHomeAway(opener, { homeSportEventParticipantId: null, awaySportEventParticipantId: 'p-9' }), id: 'pi-3', matchNumber: 3, slot: playInSlot, advancesToMatchId: null, advancesToSideNumber: null },
+    ];
+
+    expect(findBracketProblem([...playIn, ...unplayed], EIGHT_SEEDS)).toBe('game 1 of round 1 has a team that no pick can decide');
+    expect(findBracketProblem([...playIn, ...unplayed], EIGHT_SEEDS, [], fedSeats)).toBeNull();
+  });
+
   it('keeps offering the seat once a team has come through it, so a seat pick never changes meaning', () => {
     const resolved = resolveBracketPicks(played, seatPicks, EIGHT_SEEDS, new Set(), fedSeats);
 

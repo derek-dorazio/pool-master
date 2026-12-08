@@ -29,6 +29,10 @@ import {
   contestFormatForContestType,
   TiebreakerKind,
   TierSetKind,
+  PlayInOutcome,
+  PlayInLinkTargetKind,
+  CompetitionFieldSource,
+  sideNumberOfMatchSide,
 } from '@poolmaster/shared/domain';
 import {
   CONTEST_BUDGET_FIELD_OUT_OF_RANGE,
@@ -88,6 +92,9 @@ import { planEntitlementsOver, platinumEntitlements } from '../../support/plan-e
 import { buildCoveredSlot, buildLeague } from '../../factories';
 import { PLAN_SETTINGS } from '../../../packages/core-api/src/modules/plans/plan-settings';
 import { testDomainEvents } from '../../support/domain-events';
+
+/** An event with no bracket seats, read either way the contest reader reads them. */
+const NO_EVENT_SEATS = { ...NO_BRACKET_SEATS.seats, findForEvent: async () => null };
 
 /** The scoring profile every offering league scores its player picks by (#2027). */
 const LEAGUE_SCORING_PROFILE_ID = 'league-scoring-profile';
@@ -3229,7 +3236,7 @@ describe('ContestManagementService — a bracket on a knockout already under way
         playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids) },
         matches: store.matchRepo(),
         rounds: store.roundRepo(),
-        seats: NO_BRACKET_SEATS.seats,
+        seats: NO_EVENT_SEATS,
       }),
       now: () => now,
       cups: createCupKeeper(),
@@ -3625,7 +3632,7 @@ describe('createContestSportEventReader.findByIds (#1355, #2008)', () => {
       playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids) },
       matches: store.matchRepo(),
       rounds: store.roundRepo(),
-      seats: NO_BRACKET_SEATS.seats,
+      seats: NO_EVENT_SEATS,
     });
 
     const states = await reader.findByIds([golf.id, tennis.id]);
@@ -3649,7 +3656,7 @@ describe('createContestSportEventReader field, game and price reads', () => {
       playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids.filter((id) => ports.builtPlayerSetSlotIds?.includes(id) ?? true)) },
       matches: { findBySportEvent: async () => ports.games ?? [] } as unknown as Parameters<typeof createContestSportEventReader>[0]['matches'],
       rounds: { findBySportEvent: async () => [] },
-      seats: NO_BRACKET_SEATS.seats,
+      seats: NO_EVENT_SEATS,
     });
   }
 
@@ -3718,7 +3725,7 @@ describe('createContestSportEventReader knockout reads over a tournament with gr
       playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids) },
       matches: { findBySportEvent: async () => games } as unknown as Parameters<typeof createContestSportEventReader>[0]['matches'],
       rounds: { findBySportEvent: findRounds } as unknown as Parameters<typeof createContestSportEventReader>[0]['rounds'],
-      seats: NO_BRACKET_SEATS.seats,
+      seats: NO_EVENT_SEATS,
     });
     return { reader, findRounds };
   }
@@ -3754,6 +3761,50 @@ describe('createContestSportEventReader knockout reads over a tournament with gr
   });
 });
 
+describe('createContestSportEventReader bracket check after a play-in', () => {
+  const EVENT = 'event-bracket';
+  const PLAY_IN = roundSlot(SlotKind.PLAY_IN);
+  // Before the play-in, game 1's away side holds no team: its seat is the play-in winner's.
+  const OPENING = eightTeamBracket(EVENT).map((match) => (match.matchNumber === 1 ? withHomeAway(match, { awaySportEventParticipantId: null }) : match));
+  const PLAY_IN_GAME = { ...withHomeAway(OPENING[0], { homeSportEventParticipantId: 'T8a', awaySportEventParticipantId: 'T8b' }), id: 'pi-1', slot: PLAY_IN, advancesToMatchId: null, advancesToSideNumber: null };
+  const FIELD = [...EIGHT_SEEDS].map(([id, seedNumber]) => ({ id, seedNumber: seedNumber ?? undefined, status: 'ACTIVE' }));
+  const SEATS = {
+    rounds: [],
+    seats: [{ seatId: 'seat-8', slotId: OPENING[0].slot.seasonSlotId, seedGroupId: null, seed: 8, matchNumber: 1, startingSideNumber: sideNumberOfMatchSide(MatchSide.AWAY), participantId: null, teamSetAt: null }],
+    seedGroups: [],
+    fieldSource: CompetitionFieldSource.SEATS,
+    playInLinks: [{ slotId: PLAY_IN.seasonSlotId, matchNumber: 1, outcome: PlayInOutcome.WINNER, target: { kind: PlayInLinkTargetKind.SEAT, seatId: 'seat-8' } }],
+  };
+
+  function readerOver(eventSeats: typeof SEATS | null) {
+    const findForEvent = jest.fn(async () => eventSeats);
+    const findSeatsForEvent = jest.fn(async () => eventSeats);
+    const reader = createContestSportEventReader({
+      sportEvents: new InMemorySportEvents().sportEventRepo(),
+      field: { findBySportEvent: async () => FIELD } as unknown as Parameters<typeof createContestSportEventReader>[0]['field'],
+      tiers: { findTierSlots: async () => new Map() },
+      valuations: { findBySlot: async () => [] },
+      playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids) },
+      matches: { findBySportEvent: async () => [PLAY_IN_GAME, ...OPENING] } as unknown as Parameters<typeof createContestSportEventReader>[0]['matches'],
+      rounds: { findBySportEvent: async () => [] },
+      seats: { findForEvent, findSeatsForEvent },
+    });
+    return { reader, findForEvent, findSeatsForEvent };
+  }
+
+  it('finds a bracket in the games after a play-in, once the seat the play-in feeds is read with its links, and leaves the play-in\'s own game out', async () => {
+    const { reader, findForEvent, findSeatsForEvent } = readerOver(SEATS);
+
+    await expect(reader.findBracketProblem(EVENT)).resolves.toBeNull();
+    expect(findForEvent).toHaveBeenCalledTimes(1);
+    expect(findSeatsForEvent).not.toHaveBeenCalled();
+  });
+
+  it('still refuses the bracket when the event has no seats to say who fills the side after the play-in', async () => {
+    await expect(readerOver(null).reader.findBracketProblem(EVENT)).resolves.toBe('game 1 of round 1 has a team that no pick can decide');
+  });
+});
+
 describe('createContestSportEventReader event and game counts', () => {
   function readerOn(store: InMemorySportEvents, countParticipants?: () => Promise<Map<string, number>>) {
     const sportEvents = store.sportEventRepo();
@@ -3765,7 +3816,7 @@ describe('createContestSportEventReader event and game counts', () => {
       playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids) },
       matches: store.matchRepo(),
       rounds: store.roundRepo(),
-      seats: NO_BRACKET_SEATS.seats,
+      seats: NO_EVENT_SEATS,
     });
   }
 
@@ -3821,7 +3872,7 @@ describe('createBatchedContestOpeningReader', () => {
         playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids) },
         matches: store.matchRepo(),
         rounds: store.roundRepo(),
-        seats: NO_BRACKET_SEATS.seats,
+        seats: NO_EVENT_SEATS,
       }),
     };
   }
