@@ -438,7 +438,10 @@ For each provider event:
   in the same transaction (ADR 0011).
 - **New, but no slot matched** (`NO_SLOT`), **no active template lists its slot**
   (`NO_TEMPLATE`), or **its slot already has an event** (`SLOT_TAKEN`): never created. The
-  slot still takes the games' dates.
+  slot still takes the games' dates. In a competition played as one event, a slot no template
+  lists (a play-in) is judged with the competition's other slots beside it: if a later round is
+  listed and free, the event is made from both (#2778), so a play-in never keeps its postseason's
+  event from being made, and its start is the play-in's.
 - **New, start already passed**: never created (`ALREADY_STARTED`).
 - **Already linked**: kept current (`SportEventService.keepProviderEventsCurrent`) through the
   same update the admin's own edit makes, so a moved start shifts the rounds and notifies leagues

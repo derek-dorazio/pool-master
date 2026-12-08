@@ -597,7 +597,8 @@ export class SportEventService {
           return [];
         }
         const inGroup = matched.filter(({ slot }) => eventGroupOf(slot) === groupId);
-        return [{ plays: freeInGroup, reason: unplayableReason(providerEvent, inGroup, freeInGroup.map(({ slot }) => slot), now, ratingSlotIds) }];
+        const freeSlots = freeInGroup.map(({ slot }) => slot);
+        return [{ plays: freeInGroup, reason: unplayableReason(providerEvent, inGroup, freeSlots, oneEventSlotsBeside(freeSlots, slots, taken), now, ratingSlotIds) }];
       });
       // An event that lists sessions plays those of its league's types as Rounds: with none scheduled, it has nothing to play yet.
       const rounds = providerEvent.sessions === undefined ? undefined : sessionRounds(providerEvent.sessions, playedSessionTypes);
@@ -1465,8 +1466,9 @@ function eventGroupsOf(matched: ReadonlyArray<{ slot: SyncSeasonSlot }>): string
 
 /**
  * Why a provider event not yet linked makes no event (#1821, #2005), or null when it makes one:
- * its start has passed; its games matched no slot; no template lists a slot they matched; or every
- * listed slot they matched already has an event. Slots a rating window names (`ratingSlotIds`)
+ * its start has passed; its games matched no slot; no template lists a slot they matched, or a
+ * free slot the event would take beside them (`beside`, a one-event competition's later rounds); or
+ * every such listed slot already has an event. Slots a rating window names (`ratingSlotIds`)
  * are made whatever their start and template, when the games matched no other slot (#2030). An event starts at its slots' first game, so
  * once its games match a slot its start is theirs, not the provider event's: a slate whose games
  * are placed by date window starts long before its first windowed game (#2012).
@@ -1475,6 +1477,7 @@ function unplayableReason(
   providerEvent: Pick<ProviderEventDetail, 'startDate'>,
   matched: ReadonlyArray<{ slot: SyncSeasonSlot; play: Pick<ProviderSlotPlay, 'startsAt'> }>,
   free: readonly SyncSeasonSlot[],
+  beside: readonly SyncSeasonSlot[],
   now: Date,
   ratingSlotIds: ReadonlySet<string>,
 ): ProviderSeasonImport['skipped'][number]['reason'] | null {
@@ -1487,8 +1490,12 @@ function unplayableReason(
   if (!forRating && providerEventStarted({ startDate }, now)) return 'ALREADY_STARTED';
   if (matched.length === 0) return 'NO_SLOT';
   const listed = (slot: SyncSeasonSlot) => slot.coveredByTemplate || forRating;
-  if (!matched.some(({ slot }) => listed(slot))) return 'NO_TEMPLATE';
-  if (!free.some(listed)) return 'SLOT_TAKEN';
+  // A one-event competition's event also takes its free rounds, those no event plays yet
+  // (`oneEventSlotsBeside`): a template listing one of them lists the event, though its first games
+  // are a round none lists, such as a play-in before the playoffs (#2778). An event whose start has
+  // passed was refused above, so a stale Season's played rounds never make one.
+  if (!matched.some(({ slot }) => listed(slot)) && !beside.some(listed)) return 'NO_TEMPLATE';
+  if (!free.some(listed) && !beside.some(listed)) return 'SLOT_TAKEN';
   return null;
 }
 

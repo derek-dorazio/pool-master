@@ -332,13 +332,19 @@ export function resolveBracketPicks<Pick extends BracketPick>(
  * offer two teams once the games before it are picked, so a first-round team still to be decided,
  * a later game no earlier game leads to, or a bracket without a single final is refused. Checked
  * by filling the bracket in with each game's side-1 team, with the byes seated to enter a reseeded
- * round on no match of it (`reseedByes`, #2749).
+ * round on no match of it (`reseedByes`, #2749). Once the event's seats say which first-round
+ * sides a play-in feeds (`fedSeats`, 10h.2f.2), the play-in's games are no game of the bracket: a
+ * member picks each such side as its seat, so a play-in that sends a loser on to another play-in
+ * game (the NBA's) is a bracket (#2778). Without them, a play-in game is judged like any other,
+ * its winner filling the side it advances to (a First Four on an event with no seats).
  */
 export function findBracketProblem(
-  bracket: readonly SportEventRoundMatch[],
+  games: readonly SportEventRoundMatch[],
   seedOf: ReadonlyMap<string, number | null>,
   reseedByes: readonly ReseedBye[] = [],
+  fedSeats: readonly FedSeat[] = [],
 ): string | null {
+  const bracket = fedSeats.length === 0 ? games : games.filter((match) => !isPlayInGame(match));
   if (bracket.length === 0) {
     return 'it has no games';
   }
@@ -351,15 +357,17 @@ export function findBracketProblem(
   }
   const picks: BracketPick[] = [];
   for (const roundNumber of rounds) {
-    const { sides } = resolveBracketPicks(bracket, picks, seedOf, new Set(), [], reseedByes);
+    const { sides } = resolveBracketPicks(bracket, picks, seedOf, new Set(), fedSeats, reseedByes);
     for (const match of bracket.filter((candidate) => candidate.roundNumber === roundNumber)) {
       const placed = sides.get(match.id);
       const teams = match.sides.map((side) => predictedOn(placed, side.sideNumber));
       const first = predictedOn(placed, firstSideNumber(match));
-      if (first === null || first.kind !== PickHolderKind.TEAM || teams.some((team) => team === null)) {
+      if (first === null || teams.some((team) => team === null)) {
         return `game ${match.matchNumber} of round ${roundNumber} has a team that no pick can decide`;
       }
-      picks.push({ sportEventRoundMatchId: match.id, sportEventParticipantId: first.participantId, fedSeasonSeatId: null });
+      picks.push(first.kind === PickHolderKind.TEAM
+        ? { sportEventRoundMatchId: match.id, sportEventParticipantId: first.participantId, fedSeasonSeatId: null }
+        : { sportEventRoundMatchId: match.id, sportEventParticipantId: null, fedSeasonSeatId: first.seasonSeatId });
     }
   }
   return null;
@@ -393,6 +401,7 @@ export function findKnockoutProblem(
   seedOf: ReadonlyMap<string, number | null>,
   rounds: ReadonlyArray<{ slot: { slotKind: SlotKind } }>,
   reseedByes: readonly ReseedBye[] = [],
+  fedSeats: readonly FedSeat[] = [],
 ): string | null {
   if (!rounds.some((round) => playsKnockoutRounds(round.slot.slotKind))) {
     return 'it plays no knockout round';
@@ -401,7 +410,12 @@ export function findKnockoutProblem(
   if (knockout.length === 0) {
     return null;
   }
-  return isOneRoundSlate(knockout) ? null : findBracketProblem(knockout, seedOf, reseedByes);
+  return isOneRoundSlate(knockout) ? null : findBracketProblem(knockout, seedOf, reseedByes, fedSeats);
+}
+
+/** Whether a game is a play-in's, played in a PLAY_IN slot to fill the bracket's seats (#2369). */
+export function isPlayInGame(game: Pick<SportEventRoundMatch, 'slot'>): boolean {
+  return game.slot.slotKind === SlotKind.PLAY_IN;
 }
 
 /** An event's games played in knockout rounds (`playsKnockoutRounds`, #2241): its group matchdays' and third-place play-off's left out. */

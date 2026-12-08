@@ -119,9 +119,13 @@ function inputSideOf(match: Pick<BracketMatchInput, 'sides'>, sideNumber: number
   return match.sides.find((side) => side.sideNumber === sideNumber)?.sportEventParticipantId ?? null;
 }
 
-/** Whether a link fills side `sideNumber` of `matchId`. */
+/**
+ * Whether a link fills side `sideNumber` of `matchId`: an earlier match's winner, or its loser, as
+ * a play-in's loser plays on in another of its games (#2369, #2778).
+ */
 function isFedSide(bracket: readonly SportEventRoundMatch[], matchId: string, sideNumber: number): boolean {
-  return bracket.some((other) => other.advancesToMatchId === matchId && other.advancesToSideNumber === sideNumber);
+  return bracket.some((other) => (other.advancesToMatchId === matchId && other.advancesToSideNumber === sideNumber)
+    || (other.loserAdvancesToMatchId === matchId && other.loserAdvancesToSideNumber === sideNumber));
 }
 
 /** A match being created, on its sides (#2046), in side-number order. */
@@ -689,7 +693,7 @@ export class SportEventBracketService {
         continue;
       }
       if (isFedSide(bracket, match.id, sideNumber)) {
-        problems.push(`side ${String(sideNumber)} is filled by an earlier match's winner`);
+        problems.push(`side ${String(sideNumber)} is filled by an earlier match's result`);
       }
       const elsewhere = bracket.find((other) => other.id !== match.id && sideOfParticipant(other, sportEventParticipantId) !== null);
       if (elsewhere) {

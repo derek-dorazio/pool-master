@@ -2,7 +2,7 @@ import { bracketInput, editInput, homeAwayOf, withHomeAway, type HomeAwayBracket
 import { testDomainEvents } from '../../support/domain-events';
 import { expect, jest } from '@jest/globals';
 import type { ContestRepository } from '@poolmaster/shared/db';
-import { HomeAway, isAtPlace, matchIsNeutralSite, MatchSide, MatchStatus, SlotKind, SlotPairing, Sport, SportEventStatus, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { HomeAway, isAtPlace, matchIsNeutralSite, MatchSide, MatchStatus, SlotKind, SlotPairing, Sport, SportEventStatus, SportEventParticipantStatus, sideNumberOfMatchSide } from '@poolmaster/shared/domain';
 import {
   findBracketProblems,
   SportEventBracketService,
@@ -325,7 +325,7 @@ describe('SportEventBracketService.updateMatch', () => {
 
   it.each([
     ['a team already in another match', (context: ReturnType<typeof setup>) => ({ place: { roundNumber: 1, matchNumber: 1 }, edit: { awaySportEventParticipantId: context.houston.id } }), 'already in round 1 match 2'],
-    ['a side an earlier match\'s winner fills', (context: ReturnType<typeof setup>) => ({ place: { roundNumber: 2, matchNumber: 1 }, edit: { homeSportEventParticipantId: context.duke.id } }), 'is filled by an earlier match\'s winner'],
+    ['a side an earlier match\'s winner fills', (context: ReturnType<typeof setup>) => ({ place: { roundNumber: 2, matchNumber: 1 }, edit: { homeSportEventParticipantId: context.duke.id } }), 'is filled by an earlier match\'s result'],
     ['both sides one team', (context: ReturnType<typeof setup>) => ({ place: { roundNumber: 1, matchNumber: 1 }, edit: { awaySportEventParticipantId: context.duke.id } }), 'both sides name the same team'],
     ['a field row the event lacks', () => ({ place: { roundNumber: 1, matchNumber: 1 }, edit: { awaySportEventParticipantId: 'stranger' } }), 'not on the event\'s field'],
   ])('refuses (422 BRACKET_INVALID) a side naming %s', async (_name, change, problem) => {
@@ -416,6 +416,21 @@ describe('SportEventBracketService.releaseBlockers', () => {
       '1 bracket place(s) have no team and no earlier match to fill them',
       '1 active teams are not in the bracket',
     ]);
+  });
+
+  it('lets a bracket release whose play-in game is fed by another game\'s loser, as the NBA\'s seventh-place loser plays the nine-ten winner', async () => {
+    const context = setup();
+    const [first, second, final] = bracketOf(context);
+    const [sevenEight, nineTen, lastChance, championship] = onSides([
+      first,
+      { ...second, advancesTo: { roundNumber: 1, matchNumber: 3, side: MatchSide.AWAY } },
+      { ...first, matchNumber: 3, homeSportEventParticipantId: null, awaySportEventParticipantId: null, advancesTo: { roundNumber: 2, matchNumber: 1, side: MatchSide.AWAY } },
+      final,
+    ]);
+    const loserSide = sideNumberOfMatchSide(MatchSide.HOME);
+    await context.service.loadBracket(context.event.id, [{ ...sevenEight, loserAdvancesTo: { roundNumber: 1, matchNumber: 3, sideNumber: loserSide } }, nineTen, lastChance, championship]);
+
+    await expect(context.service.releaseBlockers(context.event)).resolves.toEqual([]);
   });
 
   it('counts a withdrawn team still in the bracket, and does not ask for a withdrawn team left out of it', async () => {
