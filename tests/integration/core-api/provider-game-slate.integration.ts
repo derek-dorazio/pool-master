@@ -176,8 +176,10 @@ async function seatedPlayoff(seated: ReadonlySet<number> = new Set([1, 2, 3, 4])
 /**
  * A synced draft playoff round of `games` games whose slot the league's provider mapping names by
  * place POSTSEASON 1 (#2341, #2442), with the teams of those games and of one more pair on its field.
+ * A `seasonSlate` event holds no provider id of its own, as a Season slate's events never do (#2338):
+ * the sync finds it by Season and slot.
  */
-async function codedRound(games: number) {
+async function codedRound(games: number, { seasonSlate = false }: { seasonSlate?: boolean } = {}) {
   const prisma = getPrisma();
   const sport = await prisma.sport.upsert({ where: { sport: Sport.FOOTBALL }, create: { sport: Sport.FOOTBALL, ...sportRowKeys(Sport.FOOTBALL) }, update: {} });
   const sportLeague = await prisma.sportLeague.create({ data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: `Coded ${randomUUID()}` } });
@@ -186,7 +188,7 @@ async function codedRound(games: number) {
   const event = await createSportEventRow(new PrismaSportEventRepository(getAppPrisma()), {
     sportLeagueId: sportLeague.id,
     sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeague.id, 2026),
-    providerRef: { providerId: PROVIDER, externalId },
+    ...(!seasonSlate && { providerRef: { providerId: PROVIDER, externalId } }),
     name: 'Coded Playoffs',
     startDate: KICKOFF,
     status: SportEventStatus.DRAFT,
@@ -346,6 +348,15 @@ describe('Provider game slate (#1728)', () => {
       call: (fixture) => providerGames.afterFieldLoad({ sportEventId: fixture.event.id, providerId: PROVIDER, externalId: fixture.externalId, games: fixture.uncoded }),
       rowsShown: (outcome) => (outcome?.outcome === 'LOADED' ? outcome.matchCount : 0),
     });
+  });
+
+  it('loads the games a root admin confirmed on a Season slate event\'s slot, an event holding no provider id as bowls and title games hold none, into that slot\'s round', async () => {
+    const { providerGames } = integrationSportEventServices();
+    const { event, externalId, uncoded, confirmAll } = await codedRound(2, { seasonSlate: true });
+    await confirmAll();
+
+    await expect(providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games: uncoded }))
+      .resolves.toEqual({ outcome: 'LOADED', sportEventId: event.id, matchCount: 2 });
   });
 
   it('loads no game that names no place and no root admin has confirmed, rather than working out its round', async () => {

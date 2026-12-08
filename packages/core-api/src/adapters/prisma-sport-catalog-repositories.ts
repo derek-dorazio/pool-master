@@ -437,8 +437,10 @@ export class PrismaSportEventRepository implements SportEventRepository {
     const code = providerCodeOfSourceId(providerId);
     if (code === undefined) return [];
     const rows = await this.prisma.sportLeagueSeasonCompetitionSlotGameProviderMapping.findMany({
-      // Only the games confirmed through the league mapping the event itself is linked by, never another mapping of the provider.
-      where: { seasonSlot: { eventSlot: { sportEventId } }, sportLeagueProviderMapping: { eventMappings: { some: { sportEventId, provider: { code } } } } },
+      // Only the games confirmed through the event's league's selected provider mapping, when it is
+      // this provider's, reached through the event's Season as findFeedScope reaches it, never
+      // another mapping of the provider: a Season slate's events hold no provider id (#2338, #2766).
+      where: { seasonSlot: { eventSlot: { sportEventId } }, sportLeagueProviderMapping: { providerLeague: { provider: { code } }, selectedBy: { is: { seasons: { some: { sportEvents: { some: { id: sportEventId } } } } } } } },
       select: { sportLeagueSeasonCompetitionSlotId: true, externalId: true },
       orderBy: { externalId: 'asc' },
     });
