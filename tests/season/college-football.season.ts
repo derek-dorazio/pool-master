@@ -1,0 +1,117 @@
+/**
+ * College football's postseason pick'ems (test code): the vendor sends the conference title games
+ * and the bowls with no place of their own, only a week counted on across the season, so a root
+ * admin confirms each game on its slot through the API; the events sync then places exactly those
+ * games, and a pick'em on each slot is picked, played and settled. See `season.season.ts` for what
+ * the suite proves and `README.md` for how a run is built.
+ */
+import { getSeasonSlotGames, listContestResults, setSeasonSlotGames } from '@poolmaster/shared/generated/hey-api';
+import { must, sleep } from './harness';
+import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, leagueWithMembers, openFindings, pickSlot, seasonSlots, syncAndRelease, syncScores } from './journey';
+import { SeasonRun } from './run';
+import { runAutoReleaseSweep } from './sweeps';
+import { NcaafWorld, type NcaafGameRow } from './world/ncaaf-world';
+
+/** Time from scheduling the games to their kickoff: enough to confirm, sync, release, set up and pick. */
+const KICKOFF_LEAD_MS = 5 * 60 * 1000;
+/** The vendor's week numbers, counted on across the season: the title games' weekend, then the bowls'. */
+const TITLE_WEEK = 15;
+const BOWL_WEEK = 16;
+
+/**
+ * The warnings a run of this row leaves open, by kind and severity: the world has no season before
+ * this one, so no team has a rating to order a field by; and the league's slots placed by date
+ * window (the CFP's) have no windows, as the run leaves them (a root admin journey of their own)
+ * unset. The dates warning also names the title games' and bowls' slots, which are placed by
+ * confirmed games and never by window: #2771. It is allowed on the league as a whole until that
+ * lands, then only off those two slots.
+ */
+const FIELD_WARNING = 'FIELD_HAS_NO_ORDER WARNING';
+const DATES_WARNING = 'SLOT_DATES_NEEDED WARNING';
+
+let run: SeasonRun | undefined;
+
+afterAll(async () => {
+  await run?.stop();
+});
+
+/**
+ * The run's open findings, as kind and severity: the field warning only on the row's own events and
+ * the dates warning only on its league, any other finding as it is.
+ */
+async function findingsOf(admin: SeasonRun['admin'], sportLeagueId: string, eventIds: ReadonlySet<string>) {
+  return (await openFindings(admin)).map((finding) => {
+    const kind = `${finding.kind} ${finding.severity}`;
+    const expected = (kind === FIELD_WARNING && eventIds.has(finding.sportEvent?.id ?? '')) || (kind === DATES_WARNING && finding.sportLeague.id === sportLeagueId);
+    return expected ? kind : { kind, syncKind: finding.syncKind, value: finding.providerValue, event: finding.sportEvent?.id };
+  });
+}
+
+test('college football\'s title games and bowls are confirmed on their slots by a root admin, then picked, played and settled through the API', async () => {
+  const world = new NcaafWorld(4);
+  const active = await SeasonRun.start(['ncaaf'], () => world.routes());
+  run = active;
+  const year = await championshipYearOfItsOwn(active.admin);
+  const league = await addSyncedSeason(active, 'ncaamf', 'ncaaf', year);
+
+  // Each conference's title game (its first two teams, the first the feed's home side), and two
+  // bowls between conferences' third teams, all kicking off together soon. Both slots are played at
+  // neutral sites, so every game shows neither side at home and picks back the feed's sides.
+  const kickoff = new Date(Date.now() + KICKOFF_LEAD_MS);
+  const titleGames = [0, 1, 2, 3].map((index) => world.schedule(year, TITLE_WEEK, world.conference(index)[0], world.conference(index)[1], kickoff));
+  const bowls = [[0, 1], [2, 3]].map(([home, visitor]) => world.schedule(year, BOWL_WEEK, world.conference(home)[2], world.conference(visitor)[2], kickoff));
+
+  // A root admin confirms each slot's games from the feed's unplaced games.
+  const slots = await seasonSlots(active.admin, league);
+  const slotOf = (key: string) => {
+    const slot = slots.find((each) => each.key === key);
+    if (!slot) throw new Error(`College football has no ${key} slot`);
+    return slot;
+  };
+  const confirm = async (key: string, games: readonly NcaafGameRow[]) => {
+    const seasonSlotId = slotOf(key).id;
+    const { slot } = await must(getSeasonSlotGames({ client: active.admin, path: { seasonSlotId } }), `Read ${key}'s feed games`);
+    expect(slot.confirmable).toBe(true);
+    const gameIds = games.map((game) => String(game.id));
+    expect(gameIds.every((gameId) => slot.games.some((each) => each.gameId === gameId))).toBe(true);
+    await must(setSeasonSlotGames({ client: active.admin, path: { seasonSlotId }, body: { gameIds } }), `Confirm ${key}'s games`);
+  };
+  await confirm('CONFERENCE_CHAMPIONSHIPS', titleGames);
+  await confirm('BOWLS', bowls);
+
+  const events = await syncAndRelease(active, league, runAutoReleaseSweep);
+  const eventOf = async (key: string) => {
+    const sportEventId = (await seasonSlots(active.admin, league)).find((each) => each.key === key)?.sportEventId;
+    const event = events.find((each) => each.id === sportEventId);
+    if (!event || event.status === 'DRAFT') throw new Error(`Slot ${key} has no released event (${JSON.stringify(events.map((each) => [each.name, each.status]))})`);
+    return event.id;
+  };
+  const titleEventId = await eventOf('CONFERENCE_CHAMPIONSHIPS');
+  const bowlEventId = await eventOf('BOWLS');
+
+  // A pick'em on each: Alex backs every home side, Blake every away side.
+  const { leagueId, commissioner, members } = await leagueWithMembers(active, 'Season Suite College', ['alex', 'blake']);
+  const pickEms = [];
+  for (const [templateKey, eventId] of [['conference-championships-pick-em-straight-up', titleEventId], ['bowls-pick-em-straight-up', bowlEventId]] as const) {
+    const pickEm = await contestFromSetup(commissioner, leagueId, league.id, templateKey, [eventId], `Season Suite ${templateKey}`);
+    const [pickEmSlot] = await coveredSlots(members[0].client, pickEm.id);
+    for (const [member, backing] of [[members[0], 'HOME'], [members[1], 'AWAY']] as const) {
+      const state = await pickSlot(member, pickEm.id, await enter(member, pickEm.id), pickEmSlot.contestSeasonSlotId, backing, true);
+      expect(state.status).toBe('SUBMITTED');
+    }
+    pickEms.push(pickEm);
+  }
+
+  // Every home side wins; the scores sync reads the finals and the pick'ems settle.
+  await sleep(Math.max(0, kickoff.getTime() + 5_000 - Date.now()));
+  for (const game of [...titleGames, ...bowls]) world.finish(game, 31, 17);
+  await syncScores(active, [titleEventId, bowlEventId]);
+
+  expect(active.vendor.unscripted).toEqual([]);
+  expect(active.vendor.violations).toEqual([]);
+  expect(active.vendor.failures).toEqual([]);
+  expect((await findingsOf(active.admin, league.id, new Set([titleEventId, bowlEventId]))).filter((each) => each !== FIELD_WARNING && each !== DATES_WARNING)).toEqual([]);
+  const results = (await must(listContestResults({ client: members[0].client, path: { id: leagueId }, query: { year } }), 'List the year\'s results')).contests;
+  const winners = (contestId: string) => results.find((each) => each.contestId === contestId)?.winners.map((winner) => members.find((member) => member.squadId === winner.squadId)?.key);
+  expect(pickEms.map((pickEm) => [pickEm.name, winners(pickEm.id)])).toEqual(pickEms.map((pickEm) => [pickEm.name, ['alex']]));
+});

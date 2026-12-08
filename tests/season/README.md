@@ -57,6 +57,7 @@ It is not a pull request gate.
 | `race.season.ts` | Formula 1 (`world/f1-world.ts`) | One race weekend's tiered and budget rosters (one member picks the best of the field, one the worst) and a random draw run by the commissioner, settled from the race result |
 | `golf.season.ts` | PGA TOUR (`world/golf-world.ts`) | The same three roster contests on one stroke-play tournament, settled from its results |
 | `soccer.season.ts` | Premier League (`world/soccer-world.ts`) | A match in every matchweek; a matchweek pick'em and a survivor over the last three matchweeks, settled from the full-time scores |
+| `college-football.season.ts` | NCAA football (`world/ncaaf-world.ts`) | The conference title games and two bowls, which the feed sends with no place of their own: a root admin confirms each slot's games from the feed's list, the events sync places exactly those, and a pick'em on each slot (some games at neutral sites, picked by the feed's home and away sides) is picked, played and settled from the finals |
 
 The golf feed dates a tournament by day only, so a tournament starts at midnight UTC and cannot be
 scheduled a few minutes ahead the way a game or a race session can. The golf row schedules it for
