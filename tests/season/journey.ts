@@ -63,7 +63,7 @@ export interface SyncedLeague {
   name: string;
   seasonId: string;
   /** Each of the Season's slots the provider league maps, in play order, with how the sync finds its games. */
-  slots: Array<{ key: string; name: string | null; definitionId: string; matchType: StructureMapping['matchType']; providerValue: string | null; place: ProviderPlace | null }>;
+  slots: Array<{ key: string; name: string | null; definitionId: string; slotKind: StructureSlot['slotKind']; seriesGames: number; matchType: StructureMapping['matchType']; providerValue: string | null; place: ProviderPlace | null }>;
 }
 
 /**
@@ -90,7 +90,7 @@ export async function addSyncedSeason(run: SeasonRun, urlSegment: string, provid
   const structure = await must(getSportLeagueStructure({ client: run.admin, path: { sportLeagueId: league.id } }), `Read ${league.name}'s structure`);
   const slots = structure.phases.flatMap((phase) => phase.competitions.flatMap((competition) => competition.slots)).flatMap((slot) => {
     const mapping = slot.providerMappings.find((each) => each.providerLeagueCode === providerLeagueCode);
-    return mapping ? [{ key: slot.key, name: slot.name, definitionId: slot.id, matchType: mapping.matchType, providerValue: mapping.providerValue, place: mapping.providerSeasonPlace }] : [];
+    return mapping ? [{ key: slot.key, name: slot.name, definitionId: slot.id, slotKind: slot.slotKind, seriesGames: slot.seriesGames, matchType: mapping.matchType, providerValue: mapping.providerValue, place: mapping.providerSeasonPlace }] : [];
   });
   return { id: league.id, name: league.name, seasonId: sportLeagueSeasonId, slots };
 }

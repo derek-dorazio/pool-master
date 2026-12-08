@@ -1,0 +1,243 @@
+/**
+ * A best-of-series league as the fake vendor serves it (test code): teams, a season's games and,
+ * where the vendor sends them, its standings, in the vendor's own shape for the league (each reply
+ * checked against the league's document in `tests/fixtures/balldontlie/openapi`). The vendor names
+ * no round: a playoff series is the games between the same two teams, each game marked as the
+ * season's postseason (or its play-in). A league's `SeriesDialect` says where its endpoints are,
+ * which filters each takes and how it spells a team and a game; the world itself is the same for
+ * every league. A suite step schedules a game and finishes it; the routes read the world as it
+ * stands at each request.
+ */
+import { pagedRoute, type FakeRequest, type FakeRoute } from '../../support/balldontlie-fake-api';
+
+export interface SeriesTeam {
+  id: number;
+  /** The conference as the vendor spells it ("East", "Eastern", "American"). */
+  conference: string;
+  city: string;
+  name: string;
+  full_name: string;
+  abbreviation: string;
+}
+
+export type SeriesGameState = 'scheduled' | 'final';
+
+/** Which part of the season a game is: the vendor's own season-type words differ by league. */
+export type SeriesGameKind = 'regular' | 'playIn' | 'postseason';
+
+export interface SeriesGameRow {
+  id: number;
+  season: number;
+  kind: SeriesGameKind;
+  /** Its start. A league whose vendor sends only a day sends this start's UTC day. */
+  at: Date;
+  home: SeriesTeam;
+  visitor: SeriesTeam;
+  state: SeriesGameState;
+  homeScore: number;
+  visitorScore: number;
+}
+
+/** A league's endpoints and words, as its vendor document has them. */
+export interface SeriesDialect {
+  /** The league code the run's provider league is turned on by, and its row of `BALLDONTLIE_PATHS`. */
+  code: string;
+  /** Where its endpoints are ("/nba/v1"). */
+  prefix: string;
+  /** The vendor's two conference names. */
+  conferences: readonly [string, string];
+  /** True where the teams endpoint pages its list; false where it answers one page. */
+  teamsPaged: boolean;
+  /** The games endpoint's filters this world applies, and whether a game passes them. */
+  gameFilters: readonly string[];
+  passes(game: SeriesGameRow, query: URLSearchParams): boolean;
+  /** A team and a game as the vendor sends them. */
+  vendorTeam(team: SeriesTeam): object;
+  vendorGame(game: SeriesGameRow): object;
+  /** The box score endpoint (empty: this world rosters no player) and its filters. */
+  stats: { path: string; filters: readonly string[] };
+  /** True where the vendor sends each team's playoff seed in its standings (`playoff_seed`). */
+  sendsSeeds: boolean;
+}
+
+const day = (at: Date) => at.toISOString().slice(0, 10);
+const daysOf = (query: URLSearchParams, param: string) => query.getAll(param);
+const inDays = (game: SeriesGameRow, days: readonly string[]) => days.length === 0 || days.includes(day(game.at));
+const inSpan = (game: SeriesGameRow, query: URLSearchParams) => {
+  const from = query.get('start_date');
+  const to = query.get('end_date');
+  return (from === null || day(game.at) >= from) && (to === null || day(game.at) <= to);
+};
+const inSeasons = (game: SeriesGameRow, seasons: readonly string[]) => seasons.length === 0 || seasons.map(Number).includes(game.season);
+/** The `postseason` flag filter: absent reads every game, `true` the postseason, `false` the rest. */
+const byPostseasonFlag = (game: SeriesGameRow, query: URLSearchParams) => {
+  const flag = query.get('postseason');
+  return flag === null || (flag === 'true') === (game.kind === 'postseason');
+};
+const STATUS_TEXT: Record<SeriesGameState, string> = { scheduled: 'Scheduled', final: 'Final' };
+const basketballTeam = (team: SeriesTeam) => team;
+
+/** The WNBA: seeds in its standings, a start time on every game. */
+export const WNBA_DIALECT: SeriesDialect = {
+  code: 'wnba',
+  prefix: '/wnba/v1',
+  conferences: ['Eastern', 'Western'],
+  teamsPaged: false,
+  gameFilters: ['seasons[]', 'start_date', 'end_date', 'per_page', 'cursor'],
+  passes: (game, query) => inSeasons(game, query.getAll('seasons[]')) && inSpan(game, query),
+  vendorTeam: basketballTeam,
+  vendorGame: (game) => ({
+    id: game.id,
+    date: game.at.toISOString(),
+    season: game.season,
+    postseason: game.kind !== 'regular',
+    status: STATUS_TEXT[game.state],
+    status_state: game.state,
+    period: game.state === 'final' ? 4 : 0,
+    home_team: game.home,
+    visitor_team: game.visitor,
+    ...(game.state === 'final' && { home_score: game.homeScore, away_score: game.visitorScore }),
+  }),
+  stats: { path: '/wnba/v1/player_stats', filters: ['game_ids[]', 'per_page', 'cursor'] },
+  sendsSeeds: true,
+};
+
+/** The NHL: games by the `postseason` flag, each on its day (`game_date`) and at its start (`start_time_utc`), no seeds sent. */
+export const NHL_DIALECT: SeriesDialect = {
+  code: 'nhl',
+  prefix: '/nhl/v1',
+  conferences: ['Eastern', 'Western'],
+  teamsPaged: true,
+  gameFilters: ['seasons', 'postseason', 'dates', 'per_page', 'cursor'],
+  passes: (game, query) => inSeasons(game, query.getAll('seasons')) && byPostseasonFlag(game, query) && inDays(game, daysOf(query, 'dates')),
+  vendorTeam: (team) => ({ id: team.id, full_name: team.full_name, tricode: team.abbreviation, conference_name: team.conference }),
+  vendorGame: (game) => ({
+    id: game.id,
+    season: game.season,
+    game_date: day(game.at),
+    start_time_utc: game.at.toISOString(),
+    home_team: NHL_DIALECT.vendorTeam(game.home),
+    away_team: NHL_DIALECT.vendorTeam(game.visitor),
+    status_state: game.state,
+    postseason: game.kind === 'postseason',
+    ...(game.state === 'final' && { home_score: game.homeScore, away_score: game.visitorScore, period: 3 }),
+  }),
+  stats: { path: '/nhl/v1/box_scores', filters: ['game_ids', 'per_page', 'cursor'] },
+  sendsSeeds: false,
+};
+
+/** MLB: games by the `postseason` flag, a start time on every game, its two leagues as conferences, no seeds sent. */
+export const MLB_DIALECT: SeriesDialect = {
+  code: 'mlb',
+  prefix: '/mlb/v1',
+  conferences: ['American', 'National'],
+  teamsPaged: false,
+  gameFilters: ['seasons[]', 'postseason', 'dates[]', 'per_page', 'cursor'],
+  passes: (game, query) => inSeasons(game, query.getAll('seasons[]')) && byPostseasonFlag(game, query) && inDays(game, daysOf(query, 'dates[]')),
+  vendorTeam: (team) => ({ id: team.id, display_name: team.full_name, name: team.name, location: team.city, abbreviation: team.abbreviation, league: team.conference }),
+  vendorGame: (game) => ({
+    id: game.id,
+    season: game.season,
+    postseason: game.kind === 'postseason',
+    date: game.at.toISOString(),
+    home_team: MLB_DIALECT.vendorTeam(game.home),
+    away_team: MLB_DIALECT.vendorTeam(game.visitor),
+    status: STATUS_TEXT[game.state],
+    status_state: game.state,
+    ...(game.state === 'final' && { home_team_data: { runs: game.homeScore }, away_team_data: { runs: game.visitorScore } }),
+  }),
+  stats: { path: '/mlb/v1/stats', filters: ['game_ids[]', 'per_page', 'cursor'] },
+  sendsSeeds: false,
+};
+
+/** Throws on a filter this world does not apply, so a request it would answer wrongly is loud. */
+function onlyFilters(request: FakeRequest, known: readonly string[]): void {
+  for (const name of request.query.keys()) {
+    if (!known.includes(name)) throw new Error(`The series world does not apply ${name} on ${request.path}`);
+  }
+}
+
+export class SeriesWorld {
+  readonly teams: SeriesTeam[];
+  readonly games: SeriesGameRow[] = [];
+  /** Each season's playoff seeds, by team id: what the standings send as `playoff_seed`. */
+  private readonly seeds = new Map<number, Map<number, number>>();
+  private nextGameId = 950_001;
+
+  /** `teamCount` teams, alternating between the league's two conferences. */
+  constructor(readonly dialect: SeriesDialect, teamCount: number) {
+    const tag = dialect.code.toUpperCase();
+    this.teams = Array.from({ length: teamCount }, (_, index) => ({
+      id: 7501 + index,
+      conference: dialect.conferences[index % 2],
+      city: `Season City ${String(index + 1)}`,
+      name: `${tag} Club ${String(index + 1)}`,
+      full_name: `Season City ${String(index + 1)} ${tag} Club ${String(index + 1)}`,
+      abbreviation: `${tag.slice(0, 1)}${String(index + 1)}`,
+    }));
+  }
+
+  /** The team the API names (a Season team's name is the vendor's full name). */
+  teamNamed(name: string): SeriesTeam {
+    const team = this.teams.find((each) => each.full_name === name);
+    if (!team) throw new Error(`The world has no team named ${name}`);
+    return team;
+  }
+
+  /** Seeds a team for the season's playoffs, as the standings will send it. */
+  seed(season: number, team: SeriesTeam, seed: number): void {
+    const seeds = this.seeds.get(season) ?? new Map<number, number>();
+    seeds.set(team.id, seed);
+    this.seeds.set(season, seeds);
+  }
+
+  /** Adds a scheduled game, starting at `at`. */
+  schedule(season: number, kind: SeriesGameKind, home: SeriesTeam, visitor: SeriesTeam, at: Date): SeriesGameRow {
+    const game: SeriesGameRow = { id: this.nextGameId++, season, kind, at, home, visitor, state: 'scheduled', homeScore: 0, visitorScore: 0 };
+    this.games.push(game);
+    return game;
+  }
+
+  /** Finishes a game with its final score. */
+  finish(game: SeriesGameRow, homeScore: number, visitorScore: number): void {
+    game.state = 'final';
+    game.homeScore = homeScore;
+    game.visitorScore = visitorScore;
+  }
+
+  routes(): Record<string, FakeRoute> {
+    const { dialect } = this;
+    const { prefix } = dialect;
+    const routes: Record<string, FakeRoute> = {
+      [`${prefix}/teams`]: (request) => {
+        const teams = this.teams.map((team) => ({ ...dialect.vendorTeam(team), id: team.id }));
+        if (dialect.teamsPaged) {
+          onlyFilters(request, ['per_page', 'cursor']);
+          return pagedRoute(teams)(request);
+        }
+        onlyFilters(request, []);
+        return { body: { data: teams } };
+      },
+      // Player stats for the box-score sync: this world rosters no player, so every game has none.
+      [dialect.stats.path]: (request) => {
+        onlyFilters(request, dialect.stats.filters);
+        return pagedRoute([])(request);
+      },
+      [`${prefix}/games`]: (request) => {
+        onlyFilters(request, dialect.gameFilters);
+        const rows = this.games.filter((game) => dialect.passes(game, request.query)).map((game) => ({ ...dialect.vendorGame(game), id: game.id }));
+        return pagedRoute(rows)(request);
+      },
+    };
+    if (dialect.sendsSeeds) {
+      // The season's standings: every team, with its playoff seed once it has one.
+      routes[`${prefix}/standings`] = (request) => {
+        onlyFilters(request, ['season']);
+        const season = Number(request.query.get('season'));
+        const seeds = this.seeds.get(season);
+        return { body: { data: this.teams.map((team) => ({ team: dialect.vendorTeam(team), season, conference: team.conference, wins: 0, losses: 0, ...(seeds?.has(team.id) && { playoff_seed: seeds.get(team.id) }) })) } };
+      };
+    }
+    return routes;
+  }
+}
