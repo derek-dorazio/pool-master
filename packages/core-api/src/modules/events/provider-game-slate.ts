@@ -304,7 +304,15 @@ export class ProviderGameSlateService {
       const same = load === null || (seeded.kind === 'SEATED' ? sameBracket(stored, load) : samePairings(stored, load));
       if (!same) {
         await this.deps.bracket.loadBracket(event.id, load);
-        if (seeded.kind === 'SEATED') await this.deps.seats.followLoadedBracket(event.id, seeded);
+        if (seeded.kind === 'SEATED') {
+          await this.deps.seats.followLoadedBracket(event.id, seeded);
+          // The seats give the matches, the feed their kickoffs (#2773): a seated round's match takes
+          // its game's start now, as a later sync would, so its Games date its slot from the first. A
+          // game the feed names no place for is found by the pair it holds, so the slate is read
+          // again from the matches just loaded.
+          const loaded = await this.deps.matches.findBySportEvent(event.id);
+          await this.updateMatches(event, loaded, slateOf(input.games, fieldRowOf, eventRounds, loaded).matches, []);
+        }
         await this.carrySpreads(event, stored);
         this.deps.logger?.info(
           { sportEventId: event.id, providerId: input.providerId, externalId: input.externalId, matchCount: load.length, replaced: stored.length },

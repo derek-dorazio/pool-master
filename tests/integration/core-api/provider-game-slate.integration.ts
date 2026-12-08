@@ -602,8 +602,8 @@ describe('Provider game slate (#1728)', () => {
 
     await expect(providerGames.afterFieldLoad({
       sportEventId: event.id, providerId: PROVIDER, externalId, games: [series('g1', 2, 1, later), series('g2', 4, 3, KICKOFF), series('g3', 1, 3, later)],
-    // The seats' bracket loads with no kickoffs, so both semifinals take theirs now.
-    })).resolves.toEqual({ outcome: 'MATCHES_UPDATED', sportEventId: event.id, matches: [{ roundNumber: 1, matchNumber: 1 }, { roundNumber: 1, matchNumber: 2 }] });
+    // The seats' bracket took its games' kickoffs as it loaded (#2773), so only the semifinal whose game moved takes a new one.
+    })).resolves.toEqual({ outcome: 'MATCHES_UPDATED', sportEventId: event.id, matches: [{ roundNumber: 1, matchNumber: 1 }] });
 
     const first = await prisma.sportEventRoundMatch.findFirstOrThrow({
       where: { sportEventId: event.id, sides: { some: { sportEventParticipantId: row.get(1) } }, sportEventRound: { roundNumber: 1 } },

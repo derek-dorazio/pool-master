@@ -568,6 +568,25 @@ describe('ProviderGameSlateService', () => {
       expect(at(1, 1)).toMatchObject({ seedGroupId: null, advancesToMatchId: null });
     });
 
+    it('gives a seated draft playoff\'s first-round matches their games\' kickoffs on its first load, the seats giving none', async () => {
+      const { sync, store } = playoffSetup();
+
+      await sync([playoffGame('w1', 1, 2, 7, 3), playoffGame('w2', 1, 3, 6, 1), playoffGame('w3', 1, 4, 5, 5)]);
+
+      const firstRound = store.matchRows.filter((match) => match.roundNumber === 1).sort((left, right) => left.matchNumber - right.matchNumber);
+      expect(firstRound.map((match) => match.scheduledDate?.toISOString() ?? null)).toEqual([3, 1, 5].map((hours) => new Date(KICKOFF.getTime() + hours * HOUR).toISOString()));
+    });
+
+    it('gives a seated draft playoff\'s first-round matches their kickoffs on its first load from games the feed names no round for, found by the pair each seat holds', async () => {
+      const { sync, store } = playoffSetup();
+      const unplaced = (game: ProviderScheduledGame): ProviderScheduledGame => ({ games: game.games, homeTeamExternalId: game.homeTeamExternalId, awayTeamExternalId: game.awayTeamExternalId, scheduledAt: game.scheduledAt });
+
+      await sync([playoffGame('w1', 1, 2, 7, 3), playoffGame('w2', 1, 3, 6, 1), playoffGame('w3', 1, 4, 5, 5)].map(unplaced));
+
+      const firstRound = store.matchRows.filter((match) => match.roundNumber === 1).sort((left, right) => left.matchNumber - right.matchNumber);
+      expect(firstRound.map((match) => match.scheduledDate?.toISOString() ?? null)).toEqual([3, 1, 5].map((hours) => new Date(KICKOFF.getTime() + hours * HOUR).toISOString()));
+    });
+
     it('dates each round of a loaded playoff by its earliest kickoff, and leaves a round with no kickoff yet where it is', async () => {
       const { sync, seatBracket, roundDates } = playoffSetup();
       seatBracket(SEATED.map((match) => (match.roundNumber === 1 ? { ...match, scheduledDate: new Date(KICKOFF.getTime() + match.matchNumber * HOUR) } : match)));
