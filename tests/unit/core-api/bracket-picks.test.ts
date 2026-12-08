@@ -646,16 +646,17 @@ describe('a first-round side a play-in feeds, picked as its seat', () => {
     const [opener] = unplayed;
     const playInSlot = roundSlot(SlotKind.PLAY_IN);
     // The play-in's last-chance game: its side 1 is the seven-eight game's loser, still to be decided.
+    // As the event stores them, each game's winner also advances to the first-round side its seat is on.
     const playIn = [
-      { ...withHomeAway(opener, { homeSportEventParticipantId: 'p-8a', awaySportEventParticipantId: 'p-8b' }), id: 'pi-1', slot: playInSlot, advancesToMatchId: null, advancesToSideNumber: null },
-      { ...withHomeAway(opener, { homeSportEventParticipantId: null, awaySportEventParticipantId: 'p-9' }), id: 'pi-3', matchNumber: 3, slot: playInSlot, advancesToMatchId: null, advancesToSideNumber: null },
+      { ...withHomeAway(opener, { homeSportEventParticipantId: 'p-8a', awaySportEventParticipantId: 'p-8b' }), id: 'pi-1', slot: playInSlot, advancesToMatchId: 'm1', advancesToSideNumber: AWAY_SIDE },
+      { ...withHomeAway(opener, { homeSportEventParticipantId: null, awaySportEventParticipantId: 'p-9' }), id: 'pi-3', matchNumber: 3, slot: playInSlot, advancesToMatchId: 'm1', advancesToSideNumber: AWAY_SIDE },
     ];
 
-    expect(findBracketProblem([...playIn, ...unplayed], EIGHT_SEEDS)).toBe('game 1 of round 1 has a team that no pick can decide');
+    expect(findBracketProblem([...playIn, ...unplayed], EIGHT_SEEDS)).toBe('game 3 of round 1 has a team that no pick can decide');
     expect(findBracketProblem([...playIn, ...unplayed], EIGHT_SEEDS, [], fedSeats)).toBeNull();
   });
 
-  it('keeps a play-in game whose winner goes on to a later game in the bracket, so the side it feeds is decided by its pick', () => {
+  it('judges a play-in like any other game when the event has no seats to say which side it feeds, its winner filling the side it advances to', () => {
     // Seeds 4 and 5 play in for the away side of the 1 seed's semi-final.
     const linked = bracketMatches('event-linked-play-in', [
       { matchNumber: 1, round: 1, home: 'T4', away: 'T5', advancesTo: { matchNumber: 2, side: MatchSide.AWAY } },

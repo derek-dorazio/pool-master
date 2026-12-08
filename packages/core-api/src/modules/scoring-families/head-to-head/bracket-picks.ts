@@ -332,10 +332,11 @@ export function resolveBracketPicks<Pick extends BracketPick>(
  * offer two teams once the games before it are picked, so a first-round team still to be decided,
  * a later game no earlier game leads to, or a bracket without a single final is refused. Checked
  * by filling the bracket in with each game's side-1 team, with the byes seated to enter a reseeded
- * round on no match of it (`reseedByes`, #2749). A play-in game that fills a seat rather than a
- * later game (`fillsSeatOnly`) is no game of the bracket: a member picks the seat it feeds as that
- * seat (`fedSeats`, 10h.2f.2), so a bracket whose play-in sends a loser on to another play-in game
- * is one (#2778). A play-in game whose winner goes on to a later game is picked like any other.
+ * round on no match of it (`reseedByes`, #2749). Once the event's seats say which first-round
+ * sides a play-in feeds (`fedSeats`, 10h.2f.2), the play-in's games are no game of the bracket: a
+ * member picks each such side as its seat, so a play-in that sends a loser on to another play-in
+ * game (the NBA's) is a bracket (#2778). Without them, a play-in game is judged like any other,
+ * its winner filling the side it advances to (a First Four on an event with no seats).
  */
 export function findBracketProblem(
   games: readonly SportEventRoundMatch[],
@@ -343,7 +344,7 @@ export function findBracketProblem(
   reseedByes: readonly ReseedBye[] = [],
   fedSeats: readonly FedSeat[] = [],
 ): string | null {
-  const bracket = games.filter((match) => !fillsSeatOnly(match));
+  const bracket = fedSeats.length === 0 ? games : games.filter((match) => !isPlayInGame(match));
   if (bracket.length === 0) {
     return 'it has no games';
   }
@@ -415,16 +416,6 @@ export function findKnockoutProblem(
 /** Whether a game is a play-in's, played in a PLAY_IN slot to fill the bracket's seats (#2369). */
 export function isPlayInGame(game: Pick<SportEventRoundMatch, 'slot'>): boolean {
   return game.slot.slotKind === SlotKind.PLAY_IN;
-}
-
-/**
- * A play-in game whose winner goes to a seat (a play-in link), not on to a later game of the event:
- * the NBA's play-in, whose winners take the 7 and 8 seats, is left out of the bracket check. A
- * First Four game, whose winner goes on to its first-round game (`advancesToMatchId`), is not: it
- * stays a game the bracket picks.
- */
-function fillsSeatOnly(game: Pick<SportEventRoundMatch, 'slot' | 'advancesToMatchId'>): boolean {
-  return isPlayInGame(game) && game.advancesToMatchId === null;
 }
 
 /** An event's games played in knockout rounds (`playsKnockoutRounds`, #2241): its group matchdays' and third-place play-off's left out. */
