@@ -218,6 +218,19 @@ describe('ProviderGameSlateService', () => {
       expect(applySync.mock.calls.flatMap(([, jobs]) => (jobs ?? []).map((job) => job.type))).toContain('REFRESH_SEASON_SLOT_DATES');
     });
 
+    it('leaves a later Game whose play moved to another Game at its own kickoff', async () => {
+      const { service, event, store } = setup({ seriesGames: 3 });
+      const twoAt = new Date(KICKOFF.getTime() + 2 * DAY);
+      await service.syncGames({ sportEventId: event.id, providerId: PROVIDER, externalId: WEEK_EVENT, games: [series(twoAt, new Date(KICKOFF.getTime() + 4 * DAY))] });
+      const [match] = await store.matchRepo().findBySportEvent(event.id);
+      const [gameTwo, gameThree] = match.games.filter((each) => each.gameNumber > 1).sort((left, right) => left.gameNumber - right.gameNumber);
+      await store.gameRepo().applySync({ sportEventId: event.id, providerCode: null, created: [], mapped: [], moved: [{ id: gameTwo.id, movedToGameId: gameThree.id }], rescheduled: [], scores: [], periods: [] });
+
+      await service.syncGames({ sportEventId: event.id, providerId: PROVIDER, externalId: WEEK_EVENT, games: [series(new Date(KICKOFF.getTime() + 3 * DAY), new Date(KICKOFF.getTime() + 4 * DAY))] });
+
+      expect((await kickoffs(store, event.id))[0]).toEqual([2, twoAt.toISOString()]);
+    });
+
     it('writes nothing again when every later Game already holds its game\'s start', async () => {
       const { service, event, games } = setup({ seriesGames: 3 });
       const listed = series(new Date(KICKOFF.getTime() + 2 * DAY), new Date(KICKOFF.getTime() + 4 * DAY));

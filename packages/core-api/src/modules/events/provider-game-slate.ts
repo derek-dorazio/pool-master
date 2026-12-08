@@ -221,8 +221,10 @@ export class ProviderGameSlateService {
       for (const { providerGameId, gameNumber, startsAt } of game.games) {
         if (gameNumber > match.slot.seriesGames) continue;
         const target = gameAt.get(JSON.stringify([match.id, gameNumber]));
-        // A later Game the feed lists a start for keeps it, whoever's id it holds (#2773).
-        if (target !== undefined && startsAt !== undefined && gameNumber > 1 && target.game.scheduledDate?.getTime() !== startsAt.getTime()) {
+        // A later Game takes its game number's start in its series, whichever provider id it holds
+        // (#2773): the series and the game number are its identity, the id only a mapping. A Game
+        // whose play moved to another Game (`movedToGameId`) keeps its own kickoff.
+        if (target !== undefined && target.game.movedToGameId === null && startsAt !== undefined && gameNumber > 1 && target.game.scheduledDate?.getTime() !== startsAt.getTime()) {
           rescheduled.push({ id: target.game.id, scheduledDate: startsAt });
         }
         if (heldIds.has(providerGameId) || (target !== undefined && target.externalId !== null)) continue;
