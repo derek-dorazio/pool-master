@@ -53,7 +53,7 @@ It is not a pull request gate.
 | File | League | What it plays |
 |---|---|---|
 | `season.season.ts` | NFL (`world/nfl-world.ts`) | Pick'em and survivor over a regular season, a stat correction and its re-settle, the championship year's close and its year-in-review email |
-| `playoffs.season.ts` | NFL playoffs (`world/nfl-world.ts`) | Seeds sent by the standings and loaded onto the Season's seats (the 1 seeds on Divisional byes), the playoff event released; a bracket filled before the Wild Card round, a playoff survivor picked a round at a time, team tiered and budget rosters, a random draw, and squares on the first Wild Card game (boxes claimed, digits drawn, each quarter won by the box at its last digits); each round's games scheduled by the vendor from the last round's winners and placed by the field sync, to the Super Bowl |
+| `playoffs.season.ts` | NFL playoffs (`world/nfl-world.ts`) | Seeds sent by the standings and loaded onto the Season's seats (the 1 seeds on Divisional byes), the playoff event released; a bracket filled before the Wild Card round, a playoff survivor picked a round at a time, team tiered and budget rosters, a random draw, squares on the first Wild Card game (boxes claimed, digits drawn, each quarter won by the box at its last digits), and Clutch Cards on the whole playoffs, the conference finals and the Super Bowl (players from the roster sync, rated and tiered, scored from the vendor's box scores) whose two single-round cards count in the Clutch Cup (open, since the unplayed regular season keeps it from crowning); each round's games scheduled by the vendor from the last round's winners and placed by the field sync, to the Super Bowl |
 | `race.season.ts` | Formula 1 (`world/f1-world.ts`) | One race weekend's tiered and budget rosters (one member picks the best of the field, one the worst) and a random draw run by the commissioner, settled from the race result |
 | `golf.season.ts` | PGA TOUR (`world/golf-world.ts`) | The same three roster contests on one stroke-play tournament, settled from its results |
 | `soccer.season.ts` | Premier League (`world/soccer-world.ts`) | A match in every matchweek; a matchweek pick'em and a survivor over the last three matchweeks, settled from the full-time scores |
@@ -62,6 +62,14 @@ The golf feed dates a tournament by day only, so a tournament starts at midnight
 scheduled a few minutes ahead the way a game or a race session can. The golf row schedules it for
 tomorrow, picks, then has the vendor move it to today and play it, as a real tournament brought
 forward would be: the move reaches the app through the sync, like every other result.
+
+## Time budget
+
+`.github/workflows/season.yml` gives the whole suite 60 minutes. The rows take about 31 today:
+`playoffs.season.ts` about 16 (its rounds wait on real kickoffs and box score reads),
+`season.season.ts` about 5, and each of the others about 3 to 5. A new row aims for 5 minutes. A
+row that needs more than 10 shortens its waits, or raises the workflow's timeout in the same PR
+with the new total.
 
 ## Coverage
 

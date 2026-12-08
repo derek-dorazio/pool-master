@@ -20,6 +20,7 @@ export const COVERED: readonly CoveredSetup[] = [
   { league: 'nfl', contestType: 'BUDGET_PICK', row: 'playoffs.season.ts' },
   { league: 'nfl', contestType: 'RANDOM_DRAW', row: 'playoffs.season.ts' },
   { league: 'nfl', contestType: 'SQUARES', row: 'playoffs.season.ts' },
+  { league: 'nfl', contestType: 'CLUTCH_CARD', row: 'playoffs.season.ts' },
   { league: 'f1', contestType: 'TIERED', row: 'race.season.ts' },
   { league: 'f1', contestType: 'BUDGET_PICK', row: 'race.season.ts' },
   { league: 'f1', contestType: 'RANDOM_DRAW', row: 'race.season.ts' },

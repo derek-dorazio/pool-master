@@ -3,12 +3,15 @@
  * the API from a fresh environment, against the rows that play them (`rows.ts`). A row naming a
  * setup nothing offers fails the run. A setup no row plays is listed, and written to the CI job's
  * summary, but does not fail it yet: the guard turns strict once every feed league has its row
- * (#2744). No league's sync is on here, so a Clutch Card setup, offered only by a league whose feed
- * scores players, is not listed yet; the guard turns the syncs on when the Clutch Card rows come.
+ * (#2744). Each feed league's sync is turned on first, to the provider league its slots are mapped
+ * to, since a Clutch Card setup is offered only by a league synced from a feed that scores players.
+ * So the guard writes to the environment it reads: harmless, since `SeasonRun.start` makes a fresh
+ * one for this file alone and no other row shares it. The vendor here serves nothing: the syncs the
+ * tick starts in the guard's few seconds read nothing, and nothing here reads what they did.
  */
 import { appendFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
-import { getSportLeagueStructure, listContestConfigTemplates, listSportLeagues } from '@poolmaster/shared/generated/hey-api';
+import { getSportLeagueStructure, listContestConfigTemplates, listSportLeagues, updateSportLeague } from '@poolmaster/shared/generated/hey-api';
 import { must } from './harness';
 import { COVERED } from './rows';
 import { SeasonRun } from './run';
@@ -27,8 +30,14 @@ test('every feed league\'s contest types are listed against the rows that play t
   const offered = new Set<string>();
   for (const league of (await must(listSportLeagues({ client: admin }), 'List the sport leagues')).sportLeagues) {
     const structure = await must(getSportLeagueStructure({ client: admin, path: { sportLeagueId: league.id } }), `Read ${league.name}'s structure`);
-    const fed = structure.phases.some((phase) => phase.competitions.some((competition) => competition.slots.some((slot) => slot.providerMappings.length > 0)));
-    if (!fed) continue;
+    // The provider leagues the league's slots are mapped to: a fed league syncs from one of them.
+    const codes = new Set(structure.phases.flatMap((phase) => phase.competitions.flatMap((competition) => competition.slots.flatMap((slot) => slot.providerMappings.map((mapping) => mapping.providerLeagueCode)))));
+    if (codes.size === 0) continue;
+    if (codes.size > 1) throw new Error(`${league.name}'s slots are mapped to several provider leagues (${[...codes].join(', ')}); the guard turns on one`);
+    const [code] = codes;
+    const providerLeagueId = run.providerLeagueIds.get(code);
+    if (providerLeagueId === undefined) throw new Error(`${league.name}'s slots are mapped to ${code}, which the provider does not list`);
+    await must(updateSportLeague({ client: admin, path: { sportLeagueId: league.id }, body: { syncProviderLeagueId: providerLeagueId } }), `Turn on ${league.name}'s sync`);
     const { templates } = await must(listContestConfigTemplates({ client: admin, query: { sportLeagueId: league.id, active: true } }), `List ${league.name}'s setups`);
     for (const template of templates) offered.add(pairKey(league.urlSegment, template.contestType));
   }
