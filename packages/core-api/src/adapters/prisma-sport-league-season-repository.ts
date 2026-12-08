@@ -34,10 +34,7 @@ import { SEASON_SLOT_SELECT, toSeasonSlot, type SeasonSlotRow } from './season-s
 import { calendarWeekOf, PLACE_MATCH_TYPES, placeOfMappingRow, SLOT_PROVIDER_PLACE_SELECT } from './prisma-slot-provider-place';
 import { backgroundJobsInsert } from './prisma-background-job-repository';
 import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
-import { CONFIRMED_GAMES_MATCH_TYPES, placedByWindowUnder, placesByConfirmedGames, WINDOW_PLACED_MATCH_TYPES, windowsPlacedUnder } from './slot-placement';
-
-/** The match types that place a game by its Season slot's window (#2012, #2154). */
-const WINDOW_MATCH_TYPES: readonly PrismaSlotProviderMatchType[] = [PrismaSlotProviderMatchType.DATE_WINDOW, PrismaSlotProviderMatchType.REST_OF_PHASE];
+import { CONFIRMED_GAMES_MATCH_TYPES, placedByWindowUnder, placesByConfirmedGames, placesByWindow, WINDOW_PLACED_MATCH_TYPES, windowsPlacedUnder } from './slot-placement';
 
 const SEASON_SELECT = { id: true, sportLeagueId: true, name: true, championshipYear: true, startsAt: true, endsAt: true } as const;
 const SLOT_WITH_EVENT_SELECT = {
@@ -426,7 +423,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
             matchFormat: true,
             weekNumber: true,
             providerMappings: {
-              where: { sportLeagueProviderMappingId, matchType: { in: [...PLACE_MATCH_TYPES, ...WINDOW_MATCH_TYPES, PrismaSlotProviderMatchType.CALENDAR_WEEK] } },
+              where: { sportLeagueProviderMappingId, matchType: { in: [...PLACE_MATCH_TYPES, ...WINDOW_PLACED_MATCH_TYPES, ...CONFIRMED_GAMES_MATCH_TYPES, PrismaSlotProviderMatchType.CALENDAR_WEEK] } },
               select: SLOT_PROVIDER_PLACE_SELECT,
             },
             _count: { select: { templateSlots: { where: { template: { active: true } } } } },
@@ -437,7 +434,9 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
     });
     return rows.map((row) => {
       const mappings = row.definition.providerMappings;
-      const byWindow = mappings.some((mapping) => WINDOW_MATCH_TYPES.includes(mapping.matchType));
+      // The mappings are the selected mapping's alone, so the owner's rule reads them as they are (#2771):
+      // a slot placed by confirmed games is never placed by its window.
+      const byWindow = mappings.some((mapping) => placesByWindow(mapping.matchType));
       return {
         seasonSlotId: row.id,
         slotDefinitionId: row.sportLeagueCompetitionSlotId,

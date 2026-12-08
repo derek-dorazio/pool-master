@@ -22,12 +22,13 @@ const BOWL_WEEK = 16;
  * The warnings a run of this row leaves open, by kind and severity: the world has no season before
  * this one, so no team has a rating to order a field by; and the league's slots placed by date
  * window (the CFP's) have no windows, as the run leaves them (a root admin journey of their own)
- * unset. The dates warning also names the title games' and bowls' slots, which are placed by
- * confirmed games and never by window: #2771. It is allowed on the league as a whole until that
- * lands, then only off those two slots.
+ * unset. The dates warning never names the title games' or bowls' slots, which are placed by
+ * confirmed games and never by window (#2771).
  */
 const FIELD_WARNING = 'FIELD_HAS_NO_ORDER WARNING';
 const DATES_WARNING = 'SLOT_DATES_NEEDED WARNING';
+/** The slots whose games the root admin confirms: placed by confirmed games, so never named as needing dates. */
+const CONFIRMED_SLOTS = ['CONFERENCE_CHAMPIONSHIPS', 'BOWLS'] as const;
 
 let run: SeasonRun | undefined;
 
@@ -37,13 +38,13 @@ afterAll(async () => {
 
 /**
  * The run's open findings, as kind and severity: the field warning only on the row's own events and
- * the dates warning only on its league, any other finding as it is.
+ * the dates warning only on its league and naming neither confirmed slot, any other finding as it is.
  */
 async function findingsOf(admin: SeasonRun['admin'], sportLeagueId: string, eventIds: ReadonlySet<string>) {
   return (await openFindings(admin)).map((finding) => {
     const kind = `${finding.kind} ${finding.severity}`;
-    const expected = (kind === FIELD_WARNING && eventIds.has(finding.sportEvent?.id ?? '')) || (kind === DATES_WARNING && finding.sportLeague.id === sportLeagueId);
-    return expected ? kind : { kind, syncKind: finding.syncKind, value: finding.providerValue, event: finding.sportEvent?.id };
+    const expected = (kind === FIELD_WARNING && eventIds.has(finding.sportEvent?.id ?? '')) || (kind === DATES_WARNING && finding.sportLeague.id === sportLeagueId && !CONFIRMED_SLOTS.some((key) => (finding.providerValueName ?? '').split(', ').includes(key)));
+    return expected ? kind : { kind, syncKind: finding.syncKind, value: finding.providerValue, names: finding.providerValueName, event: finding.sportEvent?.id };
   });
 }
 
@@ -76,8 +77,9 @@ test('college football\'s title games and bowls are confirmed on their slots by 
     expect(gameIds.every((gameId) => slot.games.some((each) => each.gameId === gameId))).toBe(true);
     await must(setSeasonSlotGames({ client: active.admin, path: { seasonSlotId }, body: { gameIds } }), `Confirm ${key}'s games`);
   };
-  await confirm('CONFERENCE_CHAMPIONSHIPS', titleGames);
-  await confirm('BOWLS', bowls);
+  const [titleSlot, bowlSlot] = CONFIRMED_SLOTS;
+  await confirm(titleSlot, titleGames);
+  await confirm(bowlSlot, bowls);
 
   const events = await syncAndRelease(active, league, runAutoReleaseSweep);
   const eventOf = async (key: string) => {
@@ -86,8 +88,8 @@ test('college football\'s title games and bowls are confirmed on their slots by 
     if (!event || event.status === 'DRAFT') throw new Error(`Slot ${key} has no released event (${JSON.stringify(events.map((each) => [each.name, each.status]))})`);
     return event.id;
   };
-  const titleEventId = await eventOf('CONFERENCE_CHAMPIONSHIPS');
-  const bowlEventId = await eventOf('BOWLS');
+  const titleEventId = await eventOf(titleSlot);
+  const bowlEventId = await eventOf(bowlSlot);
 
   // A pick'em on each: Alex backs every home side, Blake every away side.
   const { leagueId, commissioner, members } = await leagueWithMembers(active, 'Season Suite College', ['alex', 'blake']);

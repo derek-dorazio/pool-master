@@ -109,16 +109,17 @@ export interface SyncSeasonSlot {
   /** Its competition's own proper name, which names the event the sync makes for it; null for none (#2154). */
   competitionName: string | null;
   /**
-   * Whether the league's selected provider mapping matches the slot's definition by its Season
-   * window: DATE_WINDOW or REST_OF_PHASE.
+   * Whether the league's selected provider mapping places the slot by its Season window
+   * (DATE_WINDOW, `slot-placement.ts`'s rule). A REST_OF_PHASE slot is placed by confirmed games,
+   * never by window (#2771).
    */
   placedByWindow: boolean;
   /**
    * Whether that mapping is REST_OF_PHASE (#2154): the slot holds the games a root admin confirmed
-   * on it (#2349), whoever plays them; its window only proposes games, and places none.
+   * on it (#2349), whoever plays them, and is never placed by window.
    */
   restOfPhase: boolean;
-  /** The Season slot's date window, when it is placed by one and the Season has dates for it; null otherwise. */
+  /** The Season slot's date window, when it is placed by one and the Season has dates for it; null for a slot not placed by window. */
   window: SlotWindow | null;
   /**
    * The slot's week by the one global calendar-week rule (#2142, `calendarWeek`), when the league's

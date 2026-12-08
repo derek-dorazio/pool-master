@@ -782,9 +782,9 @@ describe('The events sync places a game with no code only on the slot a root adm
     await runSync(sync, league.id);
     expect(await eventsWithSlots(league.id)).toEqual([]);
     expect(await slotOf(slotIds.get('titles'))).toMatchObject({ startsAt: null, endsAt: null, windowStatus: 'TENTATIVE' });
+    // The title weekend is placed by confirmed games, never by its window, so it needs no dates (#2771).
     expect((await findingsOf(league.id)).map((finding) => [finding.kind, finding.status])).toEqual([
       [ProviderSyncFindingKind.GAMES_UNPLACED, ProviderSyncFindingStatus.OPEN],
-      [ProviderSyncFindingKind.SLOT_DATES_NEEDED, ProviderSyncFindingStatus.OPEN],
     ]);
 
     await confirmGames(league.id, sportLeagueProviderMappingId, slotIds.get('titles'), ['sec-title']);
@@ -795,6 +795,42 @@ describe('The events sync places a game with no code only on the slot a root adm
     // Army-Navy is still in no slot.
     expect((await findingsOf(league.id)).filter((finding) => finding.kind === ProviderSyncFindingKind.GAMES_UNPLACED).map((finding) => finding.status)).toEqual([ProviderSyncFindingStatus.OPEN]);
     expect(await confirmedIn(league.id)).toEqual([[slotIds.get('titles'), 'sec-title']]);
+  });
+
+  it('raises no SLOT_DATES_NEEDED for bowl and title-game slots placed by confirmed games, which take no window, and names only a date-window slot with none (#2771)', async () => {
+    const { league, sportLeagueProviderMappingId, slotIds } = await windowedLeague([
+      { key: 'titles', window: undefined, restOfPhase: true, competitionCode: 'CONFERENCE_CHAMPIONSHIPS' },
+      { key: 'bowls', window: undefined, restOfPhase: true, competitionCode: 'BOWLS' },
+      { key: 'quarterfinal', window: windowOf('2027-12-30T10:00:00Z', '2028-01-02T12:00:00Z', 'CONFIRMED'), competitionCode: 'CFP' },
+      { key: 'final', window: undefined, competitionCode: 'CFP' },
+    ]);
+    await confirmGames(league.id, sportLeagueProviderMappingId, slotIds.get('titles'), ['sec-title']);
+    await confirmGames(league.id, sportLeagueProviderMappingId, slotIds.get('bowls'), ['bowl-1']);
+    const sync = buildSync({ events: [seasonSlate([
+      kickoff('2027-12-04T21:00:00Z', ['sec-1', 'sec-2'], ['sec-title']),
+      kickoff('2027-12-20T20:00:00Z', ['bowl-a', 'bowl-b'], ['bowl-1']),
+    ])] });
+
+    await runSync(sync, league.id);
+
+    const keyOf = new Map([...slotIds].map(([key, id]) => [id, key]));
+    const definitionKeys = await getPrisma().sportLeagueSeasonCompetitionSlot.findMany({ where: { id: { in: [...slotIds.values()] } }, select: { id: true, definition: { select: { key: true } } } });
+    const finalKey = definitionKeys.find((row) => keyOf.get(row.id) === 'final')?.definition.key;
+    expect((await findingsOf(league.id)).filter((finding) => finding.kind === ProviderSyncFindingKind.SLOT_DATES_NEEDED).map((finding) => [finding.status, finding.providerValueName]))
+      .toEqual([[ProviderSyncFindingStatus.OPEN, finalKey]]);
+  });
+
+  it('reads a slot placed by confirmed games from the sync slot list as not placed by window and with no window, though its row holds window dates, and a date-window slot with its window (#2771)', async () => {
+    const { seasonId, sportLeagueProviderMappingId, slotIds } = await windowedLeague([
+      { key: 'bowls', window: windowOf('2027-12-13T10:00:00Z', '2028-01-26T12:00:00Z', 'TENTATIVE'), restOfPhase: true, competitionCode: 'BOWLS' },
+      { key: 'quarterfinal', window: windowOf('2027-12-30T10:00:00Z', '2028-01-02T12:00:00Z', 'CONFIRMED'), competitionCode: 'CFP' },
+    ]);
+
+    const slots = await new PrismaSportLeagueSeasonRepository(getAppPrisma()).findSyncSlots(seasonId, sportLeagueProviderMappingId);
+
+    const slotFor = (key: string) => expectDefined(slots.find((slot) => slot.seasonSlotId === slotIds.get(key)));
+    expect(slotFor('bowls')).toMatchObject({ placedByWindow: false, restOfPhase: true, window: null });
+    expect(slotFor('quarterfinal')).toMatchObject({ placedByWindow: true, restOfPhase: false, window: { startsAt: new Date('2027-12-30T10:00:00Z'), endsAt: new Date('2028-01-02T12:00:00Z'), status: 'CONFIRMED' } });
   });
 
   it('places a feed week a slot maps on its week slot, and a feed week no slot maps as a game with no place: a confirmed week-15 title game on its slot, an unconfirmed week-16 Army-Navy game unplaced, never an unmapped value (#2165)', async () => {
@@ -835,7 +871,8 @@ describe('The events sync places a game with no code only on the slot a root adm
 
     expect((await eventsWithSlots(league.id)).map((event) => event.slotIds.join(',')).sort()).toEqual([slotIds.get('bowls'), slotIds.get('quarterfinal')].map(String).sort());
     expect(await slotOf(slotIds.get('quarterfinal'))).toMatchObject({ startsAt: new Date('2027-12-31T21:00:00Z'), endsAt: new Date('2027-12-31T21:00:00Z') });
-    expect(await slotOf(slotIds.get('bowls'))).toMatchObject({ startsAt: new Date('2027-12-20T17:00:00Z'), endsAt: new Date('2027-12-31T17:00:00Z'), windowStatus: 'CONFIRMED' });
+    // The bowls are dated by their confirmed games; their window, which places nothing, is left as it was (#2771).
+    expect(await slotOf(slotIds.get('bowls'))).toMatchObject({ startsAt: new Date('2027-12-20T17:00:00Z'), endsAt: new Date('2027-12-31T17:00:00Z'), windowStatus: 'TENTATIVE' });
   });
 
   it('never gives one event slots of two competitions, though one provider event\'s games reach both, so any of an event\'s slots names its competition for its feed scope', async () => {

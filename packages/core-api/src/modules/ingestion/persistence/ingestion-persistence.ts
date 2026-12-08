@@ -6,7 +6,8 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import { PrismaCompetitionFieldSource, PrismaSlotProviderMatchType, type Prisma, type PrismaClient } from '@prisma/client';
+import { PrismaCompetitionFieldSource, type PrismaSlotProviderMatchType, type Prisma, type PrismaClient } from '@prisma/client';
+import { CONFIRMED_GAMES_MATCH_TYPES, placesByConfirmedGames } from '../../../adapters/slot-placement';
 import type { FastifyBaseLogger } from 'fastify';
 import {
   ParticipantStatus,
@@ -288,7 +289,7 @@ export class IngestionPersistence {
               competition: { select: { fieldSource: true } },
               providerMappings: {
                 where: {
-                  matchType: PrismaSlotProviderMatchType.REST_OF_PHASE,
+                  matchType: { in: [...CONFIRMED_GAMES_MATCH_TYPES] },
                   sportLeagueProviderMapping: { providerLeague: { provider: { code: providerCode } } },
                 },
                 select: { matchType: true },
@@ -577,7 +578,7 @@ function feedOfEvent(
   if (slots.some(({ seasonSlot }) => seasonSlot.definition.competition.fieldSource === PrismaCompetitionFieldSource.SEATS)) {
     return { participants: detail.participants, games: [], fieldFromFeed: false, fromPlacedGames: false };
   }
-  const restOfPhase = slots.some(({ seasonSlot }) => seasonSlot.definition.providerMappings.some((mapping) => mapping.matchType === PrismaSlotProviderMatchType.REST_OF_PHASE));
+  const restOfPhase = slots.some(({ seasonSlot }) => seasonSlot.definition.providerMappings.some((mapping) => placesByConfirmedGames(mapping.matchType)));
   if (!restOfPhase) return { participants: detail.participants, games: detail.games, fieldFromFeed: true, fromPlacedGames: false };
   const placed = new Set(slots.flatMap(({ seasonSlot }) => seasonSlot.placedGames.map((game) => game.externalId)));
   const games = (detail.games ?? []).filter((game) => game.games.some((each) => placed.has(each.providerGameId)));
