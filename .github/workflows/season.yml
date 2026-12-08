@@ -39,7 +39,7 @@ jobs:
     name: ${{ matrix.row }}
     needs: rows
     runs-on: ubuntu-latest
-    # The longest row (series-playoffs.season.ts) takes about 20 minutes; see tests/season/README.md.
+    # The longest row (playoffs.season.ts) takes about 16 minutes; see tests/season/README.md.
     timeout-minutes: 45
     strategy:
       fail-fast: false
