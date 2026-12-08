@@ -30,4 +30,7 @@ export const COVERED: readonly CoveredSetup[] = [
   { league: 'epl', contestType: 'PICK_EM', row: 'soccer.season.ts' },
   { league: 'epl', contestType: 'SURVIVOR', row: 'soccer.season.ts' },
   { league: 'ncaamf', contestType: 'PICK_EM', row: 'college-football.season.ts' },
+  { league: 'wnba', contestType: 'BRACKET', row: 'series-playoffs.season.ts' },
+  { league: 'wnba', contestType: 'SURVIVOR', row: 'series-playoffs.season.ts' },
+  { league: 'wnba', contestType: 'RANDOM_DRAW', row: 'series-playoffs.season.ts' },
 ];

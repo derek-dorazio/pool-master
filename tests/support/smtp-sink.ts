@@ -104,6 +104,9 @@ async function closeServer(server: Server | HttpServer): Promise<void> {
 
 function handleSmtpSinkConnection(socket: Socket, messages: CapturedMail[]): void {
   socket.setEncoding('utf8');
+  // A client that dies holding a connection open (a stopped app server's pooled SMTP connection)
+  // resets it: that ends the session, and is no error of the sink's.
+  socket.on('error', () => socket.destroy());
   socket.write('220 poolmaster-test-smtp ESMTP\r\n');
 
   let buffer = '';
