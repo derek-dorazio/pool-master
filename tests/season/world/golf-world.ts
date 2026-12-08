@@ -20,6 +20,20 @@ export interface Golfer {
 
 type TournamentState = 'scheduled' | 'in_progress' | 'final';
 
+/** How a golfer left a tournament before its end, as the vendor's `position` says it. */
+export type GolfOut = 'CUT' | 'WD' | 'DQ';
+
+/** The rounds a golfer who is out played: a missed cut plays the first two, a withdrawal one, a disqualification two. */
+const ROUNDS_PLAYED_BY_OUT: Readonly<Record<GolfOut, number>> = { CUT: 2, WD: 1, DQ: 2 };
+
+/** How a tournament ends beyond its finishing order. */
+export interface FinishOptions {
+  /** Golfers who left early, and how. */
+  out?: ReadonlyMap<Golfer, GolfOut>;
+  /** Golfers level with the golfer before them in the order: the same score, a shared place. */
+  levelWithPrevious?: ReadonlySet<Golfer>;
+}
+
 export interface TournamentRow {
   id: number;
   name: string;
@@ -29,6 +43,10 @@ export interface TournamentRow {
   state: TournamentState;
   /** The finishing order, best first, once the tournament is final. */
   order: Golfer[];
+  out: Map<Golfer, GolfOut>;
+  levelWithPrevious: Set<Golfer>;
+  /** Strokes a scorecard correction added to a golfer's last round. */
+  corrections: Map<Golfer, number>;
 }
 
 /** The rounds of a stroke-play tournament, and the par of its one course. */
@@ -78,7 +96,7 @@ export class GolfWorld {
 
   /** Adds a tournament named `name`, on the vendor's day `day`, with every golfer in its field. */
   schedule(season: number, name: string, day: string): TournamentRow {
-    const tournament: TournamentRow = { id: this.nextId++, name, season, day, state: 'scheduled', order: [] };
+    const tournament: TournamentRow = { id: this.nextId++, name, season, day, state: 'scheduled', order: [], out: new Map(), levelWithPrevious: new Set(), corrections: new Map() };
     this.tournaments.push(tournament);
     return tournament;
   }
@@ -89,10 +107,35 @@ export class GolfWorld {
     tournament.state = 'in_progress';
   }
 
-  /** The tournament finishes in `order`, best first: each golfer one stroke behind the one before. */
-  finish(tournament: TournamentRow, order: readonly Golfer[]): void {
+  /**
+   * The tournament finishes in `order`, best first: each golfer one stroke a round behind the one
+   * before, unless level with them; a golfer who is out is listed after every finisher, with the
+   * rounds they played.
+   */
+  finish(tournament: TournamentRow, order: readonly Golfer[], options: FinishOptions = {}): void {
     tournament.state = 'final';
-    tournament.order = [...order];
+    tournament.out = new Map(options.out ?? []);
+    tournament.levelWithPrevious = new Set(options.levelWithPrevious ?? []);
+    tournament.order = [...order.filter((golfer) => !tournament.out.has(golfer)), ...order.filter((golfer) => tournament.out.has(golfer))];
+  }
+
+  /** A scorecard correction after the tournament is final: `strokes` more on the golfer's last round. */
+  correct(tournament: TournamentRow, golfer: Golfer, strokes: number): void {
+    tournament.corrections.set(golfer, (tournament.corrections.get(golfer) ?? 0) + strokes);
+  }
+
+  /** A golfer's score in each round they played, by the finishing order and any correction. */
+  roundScores(tournament: TournamentRow, golfer: Golfer): number[] {
+    let rank = 0;
+    for (const [index, each] of tournament.order.entries()) {
+      if (index > 0 && !tournament.levelWithPrevious.has(each)) rank = index;
+      if (each === golfer) break;
+    }
+    const out = tournament.out.get(golfer);
+    const played = out === undefined ? ROUNDS.length : ROUNDS_PLAYED_BY_OUT[out];
+    const scores = Array.from({ length: played }, () => PAR - 4 + rank);
+    if (out === undefined) scores[scores.length - 1] += tournament.corrections.get(golfer) ?? 0;
+    return scores;
   }
 
   routes(): Record<string, FakeRoute> {
@@ -142,30 +185,35 @@ export class GolfWorld {
   }
 
   private vendorResult(tournament: TournamentRow, golfer: Golfer, index: number) {
-    // Each round one stroke more than the golfer before: places never tie.
-    const roundScore = PAR - 4 + index;
+    const scores = this.roundScores(tournament, golfer);
+    const total = scores.reduce((sum, score) => sum + score, 0);
+    const out = tournament.out.get(golfer);
+    // A finisher's place is one more than the finishers who scored better; level finishers share it, as "T2".
+    const finishers = tournament.order.filter((each) => !tournament.out.has(each)).map((each) => this.roundScores(tournament, each).reduce((sum, score) => sum + score, 0));
+    const place = 1 + finishers.filter((each) => each < total).length;
+    const level = finishers.filter((each) => each === total).length > 1;
     return {
       id: tournament.id * 1000 + index,
       tournament: { id: tournament.id, name: tournament.name, format_type: 'STROKE_PLAY' },
       competitor: { id: golfer.id + COMPETITOR_ID_OFFSET, type: 'PLAYER', display_name: golfer.display_name, parent_competitor_id: null, player: summary(golfer) },
-      position: String(index + 1),
-      position_numeric: index + 1,
+      position: out ?? `${level ? 'T' : ''}${String(place)}`,
+      position_numeric: out === undefined ? place : null,
       status: null,
-      scoring: { strokes: roundScore * ROUNDS.length, to_par: (roundScore - PAR) * ROUNDS.length, points: null, score_display: null },
+      scoring: { strokes: total, to_par: total - PAR * scores.length, points: null, score_display: null },
       earnings: null,
-      made_cut: true,
+      made_cut: out !== 'CUT',
       thru: 'F',
-      current_round: ROUNDS.length,
+      current_round: scores.length,
       group_number: null,
       tee_time: null,
       course: null,
       result: null,
-      rounds: ROUNDS.map((round) => ({
-        id: (tournament.id * 1000 + index) * 10 + round,
-        round_number: round,
+      rounds: scores.map((score, roundIndex) => ({
+        id: (tournament.id * 1000 + index) * 10 + roundIndex + 1,
+        round_number: roundIndex + 1,
         round_format: null,
-        score: roundScore,
-        par_relative_score: roundScore - PAR,
+        score,
+        par_relative_score: score - PAR,
         points: null,
         score_display: null,
         status: null,
