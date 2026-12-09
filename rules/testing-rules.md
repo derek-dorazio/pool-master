@@ -1361,15 +1361,18 @@ has too many (*Forks that ask different questions* below):
  */
 findLiveNotifiedEvents(query: ProviderNotifiedEventQuery): Promise<ProviderNotifiedEvent[]>;
 
-describe('findLiveNotifiedEvents', () => {
+describe('PrismaSportEventRepository.findLiveNotifiedEvents', () => {
   it('[live-only] returns an in-progress event and leaves a scheduled one out', ...);
   it('[due-to-start] returns a scheduled auto-lifecycle event that starts by the given time', ...);
 });
 ```
 
 Each case's test seeds a row the case must return and a row it must leave out. A case name is
-kebab-case; the test's title path (its `describe` titles and its own) names the method and carries
-`[<case>]`. `npm run rules:check:query-cases` (`scripts/check-query-cases.mjs`) fails a forked query
+kebab-case; the test's title path (its `describe` titles and its own) carries `[<case>]` and names
+the method with its repository, `<Class or port>.<method>` (`PrismaLeagueRepository.extendPlanRenewal`
+or `LeagueRepository.extendPlanRenewal`) or the method nested under a describe naming its class or
+port (`describe('PrismaLeagueRepository') > describe('extendPlanRenewal')`), so a test of one repository's `findById` never proves a
+same-named case on another's. A function outside any class is named by its name alone. `npm run rules:check:query-cases` (`scripts/check-query-cases.mjs`) fails a forked query
 method whose `Cases:` list has fewer than two cases, and a case no test names. The forked methods without
 cases when the check began are in `scripts/query-case-baseline.json`, which only shrinks. The
 check reads forks syntactically, so a where built by a helper function or passed in hides its

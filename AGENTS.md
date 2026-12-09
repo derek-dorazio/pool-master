@@ -22,7 +22,7 @@ All agents working in this repo should:
 - **Rules live in the model, not in code.** Identify things by id, code or key, never by name or array position; never build or parse id strings; a fact about a particular sport, league or season is a model row or column, not a constant, `Record` or branch; every derived fact is computed once and read everywhere, so the web app reads what the API decides rather than re-deriving it. The web app holds no domain values at all (no option lists, ranges, limits, defaults, thresholds, penalties or scoring numbers); it owns only display strings and pure layout constants. See `rules/domain-model-conventions-rules.md` §17 *Rules Live In The Model, Not In Code*.
 - Fix the real architecture and contract problems first; only adjust tests after the production behavior is correct.
 - Keep OpenAPI, shared DTOs, mappers, generated clients, and frontend/backend usage in sync.
-- Update the GitHub issue (status, comments) when working against an existing epic or slice. A plan lives on its epic issue as narrative; it does not carry task tables, and there are no plan files in the repo (see `rules/workflow-rules.md` §1 *Plans live on the epic issue*, `docs/adr/0015-plans-live-on-the-epic-issue.md`, and `docs/adr/0006-github-issues-as-live-task-tracker.md`).
+- Update the GitHub issue (status, comments) when working against an existing epic or slice. A plan lives on its epic issue as narrative; it does not carry task tables, and there are no plan files in the repo (see `rules/workflow-rules.md` §1 *Plans live on the epic issue* and §1 *GitHub Issues is the canonical task state*).
 - Keep documentation and rules in sync when architecture, workflow, or testing patterns change.
 
 ## Read the Rules Your Task Touches
@@ -58,7 +58,9 @@ The **Non-Negotiables** above apply to every slice regardless of what it touches
 **Before you plan, build or review anything that reads, writes or works out a fact**, look
 up who owns it: the model's comment in `packages/core-api/prisma/schema.prisma` (what each
 table is definitive for, where each field comes from, and PENDING REFACTOR where it is
-moving) and the concept→owner index in `packages/shared/domain/README.md`. Call the owner;
+moving), the concepts and for-now product choices in `rules/domain-model-concepts.md`, and the
+concept→owner index in `packages/shared/domain/README.md`. In Claude Code, opening or editing code
+that uses a Prisma model shows its `///` comments and concepts text (`.claude/hooks/model-context.mjs`). Call the owner;
 never clone, re-derive or re-source the fact. A planner names the owner in the ticket, an
 implementer calls it, and a reviewer rejects a diff that computes a fact its owner already
 gives (`domain-model-conventions-rules.md` §17 *One computation per fact*).

@@ -1158,7 +1158,7 @@ Query Runs In A Repository Test*.
   removes it fails the integration run at once with a message naming the recorder.
 - **Named cases:** `npm run rules:check:query-cases` (in `rules:check`) fails a query method whose
   selecting arguments fork but whose port method has fewer than two cases in its `Cases:` list, and a case no
-  integration test title carries as `[<case>]`. Baseline: `scripts/query-case-baseline.json`.
+  integration test title carries as `[<case>]` under a title naming `<Class or port>.<method>`, or the method nested under one naming the class or port. Baseline: `scripts/query-case-baseline.json`.
 - **Job run-twice tests:** `npm run rules:check:job-repeat-tests` (in `rules:check`) fails a
   `BackgroundJobType` that no integration test title names with `[run-twice]` (`rules/testing-rules.md`
   §8A). Baseline: `scripts/job-repeat-baseline.json`.

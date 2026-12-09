@@ -720,7 +720,7 @@ export type ContestType = (typeof ContestType)[keyof typeof ContestType];
 export const ContestTypeOrder = alphabeticalOrder('ContestType');
 
 /**
- * How a contest made from a template covers the template's slot definitions (#2010, plan §7).
+ * How a contest made from a template covers the template's slot definitions (#2010; `rules/domain-model-concepts.md` §1 *What the chain means*).
  * ONE_SLOT: the commissioner picks one of them (tiered, budget, sweepstakes, squares, a week's
  * pick'em). ALL_LISTED: every listed slot of one event (a bracket, a whole-playoffs pool).
  * FROM_SLOT: a starting slot and every later listed slot of its Season (survivor). Mirrors
@@ -1623,7 +1623,7 @@ export const ProviderSyncFindingKind = {
   /**
    * A box score changed a Game whose contest picking players has already settled (#2026): a stat
    * correction after settlement. Nothing re-scores the contest: a root admin corrects it through
-   * Re-settle (ADR 0013). WARNING. Raised by the box score writer, once per Game and correction.
+   * Re-settle (domain-model-concepts §4 *Not in the model*). WARNING. Raised by the box score writer, once per Game and correction.
    * Subject: league, event, the Game's Season slot, Provider and the provider's game id. Re-settle
    * on the slot resolves it (18.B); a root admin can waive it.
    */
@@ -1688,7 +1688,7 @@ export const ProviderSyncFindingKind = {
    * A result changed after its Season slot completed (18.B): a score corrected on a final Match
    * (24-21 becomes 24-20), a golf round's strokes corrected, or a race's finishing order changed by
    * the stewards, while the slot stays COMPLETED. The new result is stored; the settled standings
-   * stay as they were until a root admin re-settles the slot (ADR 0013). WARNING. Raised by every
+   * stay as they were until a root admin re-settles the slot (domain-model-concepts §4 *Not in the model*). WARNING. Raised by every
    * result writer (Match, stroke-play rounds, race order) through their one settled-slot step.
    * Subject: league, event and the Season slot; no Provider. Re-settle on the slot resolves it; a
    * root admin can waive it.
@@ -1777,7 +1777,7 @@ export const ProviderSyncFindingKind = {
    * contest on it waits rather than settling on a wrong box. WARNING, one per game. Raised by the
    * scores sync. Subject: league, event, Provider and the provider's game id. A later sync whose
    * periods fit writes them and resolves it. A root admin who enters the periods by hand (the
-   * one-off remediation ADR 0013 allows) waives it, and the waived finding keeps their entry.
+   * one-off remediation domain-model-concepts §4 *Not in the model* allows) waives it, and the waived finding keeps their entry.
    */
   PERIOD_SCORES_DISAGREE: 'PERIOD_SCORES_DISAGREE',
   /**
@@ -1878,7 +1878,7 @@ export const ProviderSyncFindingAction = {
   /** Rate the league's players again (PLAYER_RATING_HISTORY_MISSING): queues its rating job. */
   RERUN_RATINGS: 'RERUN_RATINGS',
   /**
-   * Settle the finding's COMPLETED slot again (18.B, ADR 0013), for a result, a box score or the
+   * Settle the finding's COMPLETED slot again (18.B, domain-model-concepts §4 *Not in the model*), for a result, a box score or the
    * slot itself changed after it completed: the confirm lists the contests it reaches, and the
    * Re-settle resolves the finding once every one is settled again.
    */

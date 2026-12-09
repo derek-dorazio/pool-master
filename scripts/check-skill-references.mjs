@@ -7,8 +7,8 @@
  *
  * Transient by design in this repo:
  *   - GitHub issues        close, and a closed issue explains nothing to a reader
- *   - plans/NN-*.md        deleted when the parent epic closes (ADR-0002)
- *   - tech-specs paths     deleted when the implementation ships (ADR-0003)
+ *   - plans/NN-*.md        retired; plans live on the epic issue
+ *   - tech-specs paths     deleted when the implementation ships (workflow-rules §0)
  *   - requirements feature dirs  retired when the feature stabilizes
  *   - personas/*.md        being retired entirely
  *   - docs/adr/*.md        permanent, but a decision's rationale is not a
