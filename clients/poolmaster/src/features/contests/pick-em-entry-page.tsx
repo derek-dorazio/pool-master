@@ -31,9 +31,6 @@ import { entryFinishStatus, entryStatusLine } from './entry-status-line';
 import { buildLeagueContestPath } from '@/features/leagues/league-routing';
 import { useContestLeagueCode } from './use-contest-league';
 import { contestEventStart, contestMatchNoun, contestParticipantNoun, contestScoreUnit, gamePickErrorValues } from './contest-sport';
-import {
-  canRenameEntries,
-} from './contest-status';
 import { PickEmGames } from './pick-em-games';
 import {
   confidencePicks,
@@ -208,7 +205,7 @@ export function PickEmEntryPage({ contest }: { contest: ContestDto }) {
     { ...gamePicks, tiebreakerValue: typedTiebreaker ?? gamePicks.tiebreakerValue },
     { tiebreakerOpen: tiebreakerGameOpen },
   ) ?? (canSubmit ? null : submitClosed());
-  const nameEditable = gamePicks.ownEntry && canRenameEntries(contest);
+  const nameEditable = gamePicks.ownEntry && contest.entriesOpen === true;
 
   return (
     <ContestEntryFrame
