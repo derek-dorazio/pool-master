@@ -12,6 +12,7 @@ import {
   LeagueMembershipStatus,
   SquadMembershipStatus,
   TeamIconKey,
+  type Squad,
   type SquadMembership,
 } from '@poolmaster/shared/domain';
 import type { SquadDto, SquadMembershipDto } from '@poolmaster/shared/dto';
@@ -303,37 +304,7 @@ export class SquadService {
 
     const existingLeagueMembership = await this.squadMembershipRepo.findByLeagueAndUser(leagueId, targetUserId);
     if (existingLeagueMembership) {
-      if (existingLeagueMembership.squadId !== squadId) {
-        this.logger?.warn({
-          action: 'squad.addOwner.conflict',
-          data: { leagueId, squadId, actorUserId, targetUserId, existingSquadId: existingLeagueMembership.squadId },
-        }, 'Cannot add owner who already belongs to another squad');
-        throw new SquadOperationError(
-          'That user is already a member of this league',
-          'SQUAD_MEMBERSHIP_CONFLICT',
-        );
-      }
-
-      if (existingLeagueMembership.status === SquadMembershipStatus.ACTIVE) {
-        this.logger?.info({
-          action: 'squad.addOwner.alreadyActive',
-          data: { leagueId, squadId, actorUserId, targetUserId },
-        }, 'Owner already active in squad');
-        return this.loadSquadMembershipDto(existingLeagueMembership);
-      }
-
-      const reactivated = await this.squadMembershipRepo.update(existingLeagueMembership.id, {
-        status: SquadMembershipStatus.ACTIVE,
-        joinedAt: new Date(),
-      });
-      if (!squad.isActive) {
-        await this.squadRepo.update(squadId, { isActive: true });
-      }
-      this.logger?.info({
-        action: 'squad.addOwner.reactivated',
-        data: { leagueId, squadId, actorUserId, targetUserId },
-      }, 'Reactivated historical squad owner');
-      return this.loadSquadMembershipDto(reactivated);
+      return this.answerExistingSeat(squad, existingLeagueMembership, actorUserId);
     }
 
     let created: SquadMembership;
@@ -348,8 +319,10 @@ export class SquadService {
     } catch (error) {
       if (takenKeyOf(error) !== UniqueKey.SQUAD_MEMBERSHIP) throw error;
       // The same add sent at the same moment seated them first (#2869). The create forgot the
-      // remembered read of their seat, so adding again answers exactly as a repeat does.
-      return this.addOwner(leagueId, squadId, actor, targetUserId);
+      // remembered read of their seat, so one fresh read answers exactly as a repeat does.
+      const seated = await this.squadMembershipRepo.findByLeagueAndUser(leagueId, targetUserId);
+      if (!seated) throw error;
+      return this.answerExistingSeat(squad, seated, actorUserId);
     }
     const membershipDto = await this.loadSquadMembershipDto(created);
     this.logger?.info({
@@ -357,6 +330,47 @@ export class SquadService {
       data: { leagueId, squadId, actorUserId, targetUserId },
     }, 'Added squad owner');
     return membershipDto;
+  }
+
+  /**
+   * Adding an owner who already has a seat in the league: a seat on another team is refused, an
+   * active seat on this team is the answer as it stands, and an inactive one is reactivated with
+   * its team.
+   */
+  private async answerExistingSeat(squad: Squad, existing: SquadMembership, actorUserId: string): Promise<SquadMembershipDto> {
+    const { leagueId, id: squadId } = squad;
+    const targetUserId = existing.userId;
+    if (existing.squadId !== squadId) {
+      this.logger?.warn({
+        action: 'squad.addOwner.conflict',
+        data: { leagueId, squadId, actorUserId, targetUserId, existingSquadId: existing.squadId },
+      }, 'Cannot add owner who already belongs to another squad');
+      throw new SquadOperationError(
+        'That user is already a member of this league',
+        'SQUAD_MEMBERSHIP_CONFLICT',
+      );
+    }
+
+    if (existing.status === SquadMembershipStatus.ACTIVE) {
+      this.logger?.info({
+        action: 'squad.addOwner.alreadyActive',
+        data: { leagueId, squadId, actorUserId, targetUserId },
+      }, 'Owner already active in squad');
+      return this.loadSquadMembershipDto(existing);
+    }
+
+    const reactivated = await this.squadMembershipRepo.update(existing.id, {
+      status: SquadMembershipStatus.ACTIVE,
+      joinedAt: new Date(),
+    });
+    if (!squad.isActive) {
+      await this.squadRepo.update(squadId, { isActive: true });
+    }
+    this.logger?.info({
+      action: 'squad.addOwner.reactivated',
+      data: { leagueId, squadId, actorUserId, targetUserId },
+    }, 'Reactivated historical squad owner');
+    return this.loadSquadMembershipDto(reactivated);
   }
 
   async removeOwner(
