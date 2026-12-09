@@ -1014,6 +1014,18 @@ export default tseslint.config(
     rules: {
       'no-restricted-imports': ['error', {
         paths: [{ name: 'fastify', importNames: ['default'], message: 'Build a test app with buildTestFastify() from tests/support/test-fastify.ts.' }],
+        // asRouteRequest hands out a stub request as `never`, which fits any handler: only
+        // callHandler (tests/support/handler-call.ts) may use it (#2884).
+        patterns: [{ group: ['**/fastify-doubles'], importNames: ['asRouteRequest'], message: 'Call a route handler with callHandler from tests/support/handler-call.ts, not asRouteRequest.' }],
+      }],
+    },
+  },
+  {
+    // The one file that may import asRouteRequest (see above).
+    files: ['tests/support/handler-call.ts'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        paths: [{ name: 'fastify', importNames: ['default'], message: 'Build a test app with buildTestFastify() from tests/support/test-fastify.ts.' }],
       }],
     },
   },

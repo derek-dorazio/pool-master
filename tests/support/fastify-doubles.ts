@@ -33,10 +33,11 @@ export function asFastifyReply(double: Partial<FastifyReply>): FastifyReply {
 }
 
 /**
- * A stub request as the typed request of the route a handler serves: what Fastify's schema
- * validation gives a handler in the app. The one place a handler test crosses that step:
- * `callHandler` (tests/support/handler-call.ts) calls it with the handler's own request type.
+ * A stub request as the request a route handler takes: what Fastify's schema validation gives a
+ * handler in the app. It answers `never`, the one request type every route's handler accepts, so
+ * `callHandler` (tests/support/handler-call.ts) can run any of them; lint lets only that file
+ * import it, and a test calls `callHandler`, not this.
  */
-export function asRouteRequest<R extends FastifyRequest>(request: FastifyRequest): R {
-  return request as R;
+export function asRouteRequest(request: FastifyRequest): never {
+  return request as never;
 }

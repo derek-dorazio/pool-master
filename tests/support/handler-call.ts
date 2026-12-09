@@ -74,7 +74,7 @@ export function stubRequest(fields: StubRequest = {}): FastifyRequest {
  */
 export async function callHandler(handler: (request: never, reply: FastifyReply) => unknown, request: FastifyRequest): Promise<RecordedReply> {
   const { reply, recorded } = replyDouble();
-  const returned: unknown = await handler(asRouteRequest<never>(request), reply);
+  const returned: unknown = await handler(asRouteRequest(request), reply);
   if (recorded.body === undefined && returned !== reply) recorded.body = returned;
   return recorded;
 }
