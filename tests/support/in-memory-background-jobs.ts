@@ -64,6 +64,8 @@ export function inMemoryBackgroundJobs(now: () => Date = () => new Date()): InMe
     enqueueAll: (requests) => Promise.resolve(requests.filter((request) => enqueueOne(request)).length),
     enqueueReturning: (request) => Promise.resolve({ ...enqueueReturningOne(request).job }),
     hasDueJob: ({ providerId, types, now: at }) => Promise.resolve(rows.some((row) => row.status === BackgroundJobStatus.QUEUED && row.runAt <= at && row.providerId === providerId && types.includes(row.type))),
+    hasActiveJob: ({ type, sportEventId, now: at }) => Promise.resolve(rows.some((row) => row.type === type && row.sportEventId === sportEventId
+      && (row.status === BackgroundJobStatus.RUNNING || (row.status === BackgroundJobStatus.QUEUED && row.runAt <= at)))),
     claimDue: ({ now: at, limit, leaseUntil }) => {
       claimLimits.push(limit);
       const due = rows
