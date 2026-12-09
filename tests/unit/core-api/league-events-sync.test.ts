@@ -452,7 +452,7 @@ describe('LeagueEventsSync', () => {
       const sonics: ProviderParticipant = { providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId: '41', sport: Sport.BASKETBALL, name: 'SuperSonics', status: SportEventParticipantStatus.ACTIVE, metadata: {} };
       const lakersGame: ProviderRegularSeasonGame = { providerGameId: 'g1', startsAt: new Date('2026-03-01T00:00:00Z'), completed: true, teams: ['14', '2'] };
       const unsourced = (findings: ReturnType<typeof build>['findings']) => findings.raiseOfSource.mock.calls
-        .flatMap(([, found]) => found as Array<{ kind: string; providerValue: string | null }>)
+        .flatMap(([, found]) => found)
         .filter((found) => found.kind === ProviderSyncFindingKind.SEASON_TEAMS_UNSOURCED);
 
       it('reads the current Season\'s regular-season games once over its whole span when it has no team rows, and writes only the teams those games name, so a folded franchise the team list still holds gets no row', async () => {
