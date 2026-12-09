@@ -6,10 +6,8 @@ import { ContestStatus } from '@poolmaster/shared/domain';
 import { displayString } from '@poolmaster/shared/display-strings';
 import type { BracketLeaderboardResponse, ContestDto, ContestEntryStandingDto, ContestLeaderboardResponse, ContestProgressDto, PickEmLeaderboardResponse, SurvivorLeaderboardResponse } from '@/lib/api';
 import { buildLeaderboardView } from '@/features/contests/contest-leaderboard';
-import { areContestEntriesOpen } from '@/features/contests/contest-status';
 import { bySoonestStart, orderCurrentContests } from '@/features/contests/current-contests';
 import { contestCapacityCount, isContestFull } from '@/features/contests/my-contest-entry';
-import { listedContestStartsAt } from '@/features/contests/use-contest-schedule';
 import { formatNumber } from '@/features/shared/ui';
 
 /** The most hero tiles Home shows: one row on a computer. */
@@ -29,11 +27,12 @@ export type HomeContests = {
  */
 export function splitHomeContests(
   contests: readonly ContestDto[],
-  { now, showDrafts }: { now: Date; showDrafts: boolean },
+  { showDrafts }: { showDrafts: boolean },
 ): HomeContests {
   const live = contests.filter((contest) => contest.status === ContestStatus.ACTIVE).sort(bySoonestStart);
   const open = contests
-    .filter((contest) => areContestEntriesOpen(contest, listedContestStartsAt(contest), now)
+    // Whether a contest takes entries is the API's answer (#2881).
+    .filter((contest) => contest.entriesOpen === true
       && !isContestFull(contest, contestCapacityCount(contest)))
     .sort(bySoonestStart);
   const heroes = [...live, ...open].slice(0, MAX_HOME_HEROES);

@@ -1349,11 +1349,9 @@ directly. It counts as tested when a test's own code called it against Postgres,
 through a service the test called. A query a route ran for an `app.inject` call does not count (it
 is the route's test, §2), nor does anything a contract-verification file runs. The integration
 run records each file's calls (`tests/integration/query-call-site-recorder.ts`) and
-`scripts/check-query-call-sites.mjs` checks them in the `service-integration-tests` job. The calls
-untested when the gate began are listed in `scripts/query-call-site-baseline.json` with their
-ticket; the list only shrinks, so a new or changed query (its key is
-`<file>#<method>#<model>.<operation>`) needs its test in the same PR, and a test that lands for a
-listed call takes its line out. Locally, after one full unsharded integration run:
+`scripts/check-query-call-sites.mjs` checks them in the `service-integration-tests` job. It has no
+baseline: every query call is tested, so a new or changed query (its key is
+`<file>#<method>#<model>.<operation>`) needs its test in the same PR. Locally, after one full unsharded integration run:
 `npm run queries:check` (or `node scripts/check-query-call-sites.mjs --untested` for the list).
 What the gate cannot see, review holds: a query a `tests/support` helper runs while seeding (for
 example through a core-api service) counts as tested though nothing asserts on it, and a query
@@ -1388,8 +1386,7 @@ the method with its repository, `<Class or port>.<method>` (`PrismaLeagueReposit
 or `LeagueRepository.extendPlanRenewal`) or the method nested under a describe naming its class or
 port (`describe('PrismaLeagueRepository') > describe('extendPlanRenewal')`), so a test of one repository's `findById` never proves a
 same-named case on another's. A function outside any class is named by its name alone. `npm run rules:check:query-cases` (`scripts/check-query-cases.mjs`) fails a forked query
-method whose `Cases:` list has fewer than two cases, and a case no test names. The forked methods without
-cases when the check began are in `scripts/query-case-baseline.json`, which only shrinks. The
+method whose `Cases:` list has fewer than two cases, and a case no test names. It has no baseline. The
 check reads forks syntactically, so a where built by a helper function or passed in hides its
 forks from it; name those cases anyway, and a review holds that.
 
