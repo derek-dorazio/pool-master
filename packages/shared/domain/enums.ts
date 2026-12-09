@@ -3082,6 +3082,8 @@ export const BackgroundJobType = {
   LEAGUE_PLAN_PREVIEW_ENDING_EMAILS: 'LEAGUE_PLAN_PREVIEW_ENDING_EMAILS',
   /** Draws one Sweepstakes still undrawn as its cutoff comes, unless it is drawn already (#2700): queued by the Sweepstakes automatic draw sweep. */
   DRAW_SWEEPSTAKES: 'DRAW_SWEEPSTAKES',
+  /** Raises and resolves one provider's clock-driven sync findings (#2921): queued by the sync tick, one job per provider with a synced league. */
+  CHECK_PROVIDER_FINDINGS: 'CHECK_PROVIDER_FINDINGS',
   /** Sends back to draft one contest's weeks a void of its picks on an event's games left short (#2916): queued by the void, one job per contest it voided in. */
   REOPEN_VOIDED_ENTRY_WEEKS: 'REOPEN_VOIDED_ENTRY_WEEKS',
 } as const;

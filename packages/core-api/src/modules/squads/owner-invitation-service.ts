@@ -53,6 +53,12 @@ import {
   normalizeInviteEmail,
 } from '../invitations/invitation-lifecycle';
 
+/** A pending, unexpired co-owner invitation with its active team, as `requirePendingInvitation` checked it. */
+export interface PendingOwnerInvitation {
+  invitation: SquadOwnerInvitation;
+  squad: Squad;
+}
+
 interface InviteOwnerInput {
   leagueId: string;
   squadId: string;
@@ -422,11 +428,8 @@ export class SquadOwnerInvitationService {
    * ACCEPTED. Reaching here with one means the account was created between the invite and the
    * acceptance, and the right answer is "sign in and accept", not "register again".
    */
-  async requireInvitationForRegistration(inviteCode: string): Promise<{
-    invitation: SquadOwnerInvitation;
-    email: string;
-  }> {
-    const { invitation } = await this.requirePendingInvitation(inviteCode);
+  async requireInvitationForRegistration(inviteCode: string): Promise<PendingOwnerInvitation & { email: string }> {
+    const { invitation, squad } = await this.requirePendingInvitation(inviteCode);
     const existingUser = await this.findUserByEmail(invitation.email);
     if (existingUser) {
       throw new SquadOwnerInvitationOperationError(
@@ -437,7 +440,7 @@ export class SquadOwnerInvitationService {
 
     // The invited address, not one supplied by the caller. A squad-owner invitation grants league
     // membership, so a forwarded link must not let a different person register into the league.
-    return { invitation, email: invitation.email };
+    return { invitation, squad, email: invitation.email };
   }
 
   /**
@@ -446,7 +449,7 @@ export class SquadOwnerInvitationService {
    * its pending invitations (#529), so this is the backstop: accepting one must never revive an
    * inactive team (#488). Answers the invitation with its team.
    */
-  private async requirePendingInvitation(inviteCode: string): Promise<{ invitation: SquadOwnerInvitation; squad: Squad }> {
+  private async requirePendingInvitation(inviteCode: string): Promise<PendingOwnerInvitation> {
     const invitation = await this.invitationRepo.findByCode(inviteCode);
     if (!invitation) {
       throw new SquadOwnerInvitationNotFoundError(`Co-owner invitation not found: ${inviteCode}`);
@@ -466,27 +469,52 @@ export class SquadOwnerInvitationService {
   }
 
   async acceptInvitation(inviteCode: string, userId: string): Promise<TeamOwnerInvitationDto> {
-    const { invitation, squad } = await this.requirePendingInvitation(inviteCode);
+    const pending = await this.requirePendingInvitation(inviteCode);
 
-    await this.rejectIfCurrentLeagueMember(invitation.leagueId, userId);
     // The invitation is for the address it was sent to; a forwarded code must not admit someone
     // else. Registration enforces the same by creating the account with the invited email.
     const user = await this.users.findById(userId);
-    const emailRefusal = inviteEmailRefusal(invitation.email, user?.email);
+    const emailRefusal = inviteEmailRefusal(pending.invitation.email, user?.email);
     if (emailRefusal) {
       throw refusedInvitationError(emailRefusal);
     }
+    return this.acceptPending(pending, userId);
+  }
+
+  /**
+   * Accepts, for the account just registered with its invited address, the invitation that
+   * `requireInvitationForRegistration` checked before the account was made: not looked up by its
+   * code again, since the read behind the league's lock below catches any change in between.
+   */
+  async acceptForRegisteredInvitee(pending: PendingOwnerInvitation, userId: string): Promise<TeamOwnerInvitationDto> {
+    return this.acceptPending(pending, userId);
+  }
+
+  private async acceptPending({ invitation, squad }: PendingOwnerInvitation, userId: string): Promise<TeamOwnerInvitationDto> {
+    // An account already a member is refused inside the transaction, under the league's row lock
+    // (`provisionOwnerOnSquad`), not read here first as well (#2926).
     // One transaction, so the user is seated on the team exactly when the invitation is accepted.
-    const { accepted, joined } = await this.membershipTransaction.run(async (repos) => ({
-      joined: await this.provisionOwnerOnSquad(repos, invitation.leagueId, invitation.squadId, userId),
-      accepted: await repos.squadOwnerInvitations.update(invitation.id, {
-        status: SharedSquadOwnerInvitationStatus.ACCEPTED,
-        acceptedAt: new Date(),
-        acceptedBy: userId,
-      }),
-    })).catch((error: unknown) => {
-      // An accept sent at the same moment passed the checks above too and seated them first
-      // (#2869): answer as the league member check does.
+    const { accepted, joined } = await this.membershipTransaction.run(async (repos) => {
+      // The league's row lock first, then the invitation read again behind it: of the same accept
+      // sent twice at once, both passed the pending check above, and the second waits here and
+      // finds the invitation accepted, as an accept sent again afterwards does (#2926).
+      await repos.leagueMemberships.lockLeague(invitation.leagueId);
+      const current = await repos.squadOwnerInvitations.findById(invitation.id);
+      const refusal = current ? acceptRefusalOf(current, new Date()) : InvitationRefusal.REVOKED;
+      if (refusal) throw refusedInvitationError(refusal);
+      return {
+        joined: await this.provisionOwnerOnSquad(repos, invitation.leagueId, invitation.squadId, userId),
+        accepted: await repos.squadOwnerInvitations.update(invitation.id, {
+          status: SharedSquadOwnerInvitationStatus.ACCEPTED,
+          acceptedAt: new Date(),
+          acceptedBy: userId,
+        }),
+      };
+    }).catch((error: unknown) => {
+      // A second accept of this invitation waits on the lock and is refused by the re-read, so it
+      // never gets here. A league invite link accepted at the same moment can: that join takes
+      // no league lock and may insert this user's membership or team row first (#2869, #2948).
+      // Answer as the league member check does.
       const taken = takenKeyOf(error);
       if (taken === UniqueKey.LEAGUE_MEMBERSHIP || taken === UniqueKey.SQUAD_MEMBERSHIP) throw leagueMemberConflictError();
       throw error;

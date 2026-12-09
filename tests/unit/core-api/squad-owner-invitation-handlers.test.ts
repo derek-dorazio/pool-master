@@ -13,7 +13,7 @@ import {
 } from '../../../packages/core-api/src/modules/squads/owner-invitation-service';
 import type { AuthUser } from '../../../packages/core-api/src/plugins/auth-guard';
 import { InvitationState, LeagueRole } from '@poolmaster/shared/domain';
-import { buildSquadOwnerInvitation, buildTeamOwnerInvitationDto, buildUser } from '../../factories';
+import { buildSquad, buildSquadOwnerInvitation, buildTeamOwnerInvitationDto, buildUser } from '../../factories';
 import { authUser, callHandler, stubRequest } from '../../support/handler-call';
 import { ownerActor, rootAdminActor } from '../../support/squad-actors';
 import type { SquadActor } from '../../../packages/core-api/src/modules/squads/squad-actor';
@@ -33,6 +33,8 @@ const actorOf = (user: AuthUser | null): SquadActor | undefined => {
   return user.isRootAdmin ? rootAdminActor(user.userId) : ownerActor(user.userId, 'squad-1');
 };
 
+const checkedInvitation = { invitation: buildSquadOwnerInvitation({ id: 'invitation-1' }), squad: buildSquad({ id: 'squad-1' }) };
+
 function invitationService(overrides: Partial<SquadOwnerInvitationService> = {}) {
   const defaults = {
     listInvitationsForViewer: jest.fn((..._args: unknown[]) => Promise.resolve([invitation])),
@@ -41,7 +43,8 @@ function invitationService(overrides: Partial<SquadOwnerInvitationService> = {})
     revokeInvitation: jest.fn((..._args: unknown[]) => Promise.resolve(invitation)),
     getInvitationPreview: jest.fn((..._args: unknown[]) => Promise.resolve(preview)),
     acceptInvitation: jest.fn((..._args: unknown[]) => Promise.resolve(invitation)),
-    requireInvitationForRegistration: jest.fn((..._args: unknown[]) => Promise.resolve({ invitation: buildSquadOwnerInvitation({ id: 'invitation-1' }), email: 'invited@example.com' })),
+    acceptForRegisteredInvitee: jest.fn((..._args: unknown[]) => Promise.resolve(invitation)),
+    requireInvitationForRegistration: jest.fn((..._args: unknown[]) => Promise.resolve({ ...checkedInvitation, email: 'invited@example.com' })),
   } satisfies Partial<SquadOwnerInvitationService>;
   return Object.assign(defaults, overrides);
 }
@@ -151,7 +154,7 @@ describe('team-owner invitation handlers: register and accept', () => {
     const reply = await callHandler(registerOver(fake, auth.service), stubRequest({ body: registerBody, contextLogger: false }));
 
     expect(auth.fake.register).toHaveBeenCalledWith('newbie', 'invited@example.com', 'Sup3rSecret!', 'New', 'Owner', { timezone: 'America/Phoenix', locale: 'en-US' });
-    expect(fake.acceptInvitation).toHaveBeenCalledWith('owner-code', 'user-new');
+    expect(fake.acceptForRegisteredInvitee).toHaveBeenCalledWith(checkedInvitation, 'user-new');
     expect(reply).toMatchObject({ statusCode: 201, body: { user: { id: 'user-new' }, tokens: { accessToken: 'access' } } });
     expect(reply.headers['set-cookie']).toEqual(expect.arrayContaining([expect.stringContaining('access')]));
   });
@@ -171,11 +174,11 @@ describe('team-owner invitation handlers: register and accept', () => {
 
     await expect(callHandler(registerOver(fake, auth.service), stubRequest({ body: registerBody })))
       .rejects.toMatchObject({ statusCode: 409, code: 'ACCOUNT_USERNAME_TAKEN' });
-    expect(fake.acceptInvitation).not.toHaveBeenCalled();
+    expect(fake.acceptForRegisteredInvitee).not.toHaveBeenCalled();
   });
 
   it('logs and passes on the 400 when the account was created but joining the team then failed', async () => {
-    const fake = invitationService({ acceptInvitation: () => Promise.reject(refusal('SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT', 400, 'Already in the league')) });
+    const fake = invitationService({ acceptForRegisteredInvitee: () => Promise.reject(refusal('SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT', 400, 'Already in the league')) });
     const request = stubRequest({ body: registerBody });
 
     await expect(callHandler(registerOver(fake, authOver().service), request))

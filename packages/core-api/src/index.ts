@@ -142,6 +142,7 @@ import { releaseSportEventJobHandler } from './modules/events/release-sport-even
 import { reopenVoidedEntryWeeksJobHandler, voidUnplayedGamePicksJobHandler } from './modules/selections/void-game-picks-job';
 import { ProviderSeasonScheduleReader } from './modules/events/provider-season-schedule-reader';
 import { SyncTick } from './modules/ingestion/sync-tick';
+import { ProviderFindingsCheck } from './modules/ingestion/findings/provider-findings-check';
 import { EventSyncJobs } from './modules/ingestion/event-sync-jobs';
 import { submittedSyncRunIdsOf } from './modules/ingestion/event-sync-job-requests';
 import { PrismaSyncDueWorkReader } from './adapters/prisma-sync-due-work-reader';
@@ -588,6 +589,8 @@ export function buildApp(options: BuildAppOptions = {}) {
     boxScores: gameBoxScoreSync,
     runLedger: providerSyncRunLedger,
   });
+  /** Whether a provider's plan includes player stats: its Provider row's `hasPlayerStats` (#2026). */
+  const providerHasPlayerStats = (providerCode: ProviderCode) => providerSettings.byCode(providerCode)?.hasPlayerStats === true;
   // The one scheduler of provider syncs (#2009): each minute it queues the due syncs as jobs.
   const syncTick = new SyncTick({
     sportLeagues: new PrismaSportLeagueRepository(prisma),
@@ -599,12 +602,22 @@ export function buildApp(options: BuildAppOptions = {}) {
     notifiedProviderCadence: () => notifiedProviderCadenceOf(providerSettings, providerWebhooks),
     quietAfterMs: providerLeagueQuietAfterMs(providerSettings),
     leagueSendsNotifications: providerLeagueSendsNotifications(providerSettings),
-    typicalGameMinutes: providerLeagueTypicalGameMinutes(providerSettings),
     statCorrectionHours: providerLeagueStatCorrectionHours(providerSettings),
-    providerHasPlayerStats: (providerCode) => providerSettings.byCode(providerCode)?.hasPlayerStats === true,
-    findings: syncFindings,
+    providerHasPlayerStats,
     jobLock,
     logger: app.log,
+  });
+  // Each provider's clock-driven sync findings, one job per provider the tick queues (#2921).
+  const providerFindingsCheck = new ProviderFindingsCheck({
+    sportLeagues: new PrismaSportLeagueRepository(prisma),
+    dueWork: new PrismaSyncDueWorkReader(prisma),
+    registry,
+    schedule: ingestionConfigService,
+    quietAfterMs: providerLeagueQuietAfterMs(providerSettings),
+    typicalGameMinutes: providerLeagueTypicalGameMinutes(providerSettings),
+    providerHasPlayerStats,
+    findings: syncFindings,
+    logger: app.log.child({ module: 'ingestion.providerFindings' }),
   });
   // An event's field and scores syncs, whoever queued them: the tick, a webhook or Sync now.
   const eventSyncJobs = new EventSyncJobs({
@@ -690,6 +703,7 @@ export function buildApp(options: BuildAppOptions = {}) {
       REOPEN_VOIDED_ENTRY_WEEKS: reopenVoidedEntryWeeksJobHandler(gamePickVoids),
       SYNC_LEAGUE_ROSTER: (payload, context) => leagueRosterSync.run(payload, context),
       SYNC_EVENT_BOX_SCORES: (payload, context) => eventBoxScoreSync.run(payload, context),
+      CHECK_PROVIDER_FINDINGS: (payload) => providerFindingsCheck.run(payload),
       REFRESH_SLOT_STATUS: (payload) => slotStatuses.refreshSlots(payload.sportEventId),
       REFRESH_EVENT_STATUS: (payload) => slotStatuses.refreshEvent(payload.sportEventId),
       REFRESH_SEASON_COMPETITION_STATUS: (payload) => seasonCompetitionStatuses.refreshCompetitions(payload),

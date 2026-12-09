@@ -24,12 +24,16 @@ import { syncLeagueTo } from '../../support/league-sync';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs/background-job-queue';
 import { jobDeferredUntilOf } from '../../../packages/core-api/src/modules/background-jobs/job-error-type';
 import { expectSecondRunWritesNothing } from '../run-twice';
-import { RatingBoxScoreBackfill } from '../../../packages/core-api/src/modules/player-ratings/rating-box-score-backfill';
+import { RatingBoxScoreBackfill, type RatingBoxScoreBackfillDeps } from '../../../packages/core-api/src/modules/player-ratings/rating-box-score-backfill';
 import { BackfillRatingBoxScoresJobPayloadSchema } from '../../../packages/core-api/src/modules/player-ratings/rating-box-score-backfill-job';
 import { testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { PrismaGamePlayerScoreRepository } from '../../../packages/core-api/src/adapters/prisma-game-player-score-repository';
 import { PrismaGamePlayerStatRepository } from '../../../packages/core-api/src/adapters/prisma-game-player-stat-repository';
 import { GamePlayerScoreService } from '../../../packages/core-api/src/modules/player-scores/game-player-score-service';
+import { GameBoxScoreSync } from '../../../packages/core-api/src/modules/ingestion/stats/game-box-score-sync';
+import type { ProviderPlayerGameStats } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
+import { balldontlieTestProvider } from '../../support/balldontlie-provider-rows';
+import { mapGameAtProvider } from '../../support/game-provider-mappings';
 import { PlayerRatingService } from '../../../packages/core-api/src/modules/player-ratings/player-rating-service';
 import { testDomainEvents } from '../../support/domain-events';
 import { expectDefined } from '../../support/expect-defined';
@@ -366,7 +370,7 @@ async function backfillOf(fixture: Awaited<ReturnType<typeof ratedLeague>>) {
   const asked: string[][] = [];
   const leaseRenewals: number[] = [];
   const jobs = new BackgroundJobQueue({ jobs: new PrismaBackgroundJobRepository(getAppPrisma()), currentStart: testCurrentJobStart });
-  const backfill = new RatingBoxScoreBackfill({
+  const deps: RatingBoxScoreBackfillDeps = {
     sportLeagues: new PrismaSportLeagueRepository(getAppPrisma()),
     ratings: service(),
     dueWork: {
@@ -385,7 +389,8 @@ async function backfillOf(fixture: Awaited<ReturnType<typeof ratedLeague>>) {
       },
     },
     jobs,
-  });
+  };
+  const backfill = new RatingBoxScoreBackfill(deps);
   /** Takes the league's waiting backfill job off the table, as the runner's claim does, and answers its payload. */
   const claimBackfill = async () => {
     const job = await prisma.backgroundJob.findFirst({ where: { type: BackgroundJobType.BACKFILL_RATING_BOX_SCORES, status: BackgroundJobStatus.QUEUED, sportLeagueId: fixture.league.id } });
@@ -394,11 +399,11 @@ async function backfillOf(fixture: Awaited<ReturnType<typeof ratedLeague>>) {
     return BackfillRatingBoxScoresJobPayloadSchema.parse(job.payload);
   };
   const context = { renewLease: async () => { leaseRenewals.push(1); return true; } };
-  return { backfill, claimBackfill, context, asked, leaseRenewals, providerId: provider.id };
+  return { deps, backfill, claimBackfill, context, asked, leaseRenewals, providerId: provider.id };
 }
 
 describe('the box score backfill of rating windows', () => {
-  it('reads each rating-window Game with no box score, one event a run, newest first, and no Game with one or outside every window; then rates the league', async () => {
+  it('reads each rating-window Game with no box score, one event a run, newest first, and no Game with one or outside every window', async () => {
     const fixture = await ratedLeague({ teams: 2, playersPerTeam: 2, weeks: 6 });
     await fixture.boxScore(4, () => 9);
     const run = await backfillOf(fixture);
@@ -412,7 +417,6 @@ describe('the box score backfill of rating windows', () => {
     const gamesOf = (week: number) => expectDefined(fixture.weeks[week - 1], `week ${String(week)}`).games.map((game) => game.id);
     expect(run.asked).toEqual([gamesOf(6), gamesOf(5), gamesOf(3)]);
     expect(run.leaseRenewals).toHaveLength(3);
-    await expect(getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.RATE_LEAGUE_PLAYERS, sportLeagueId: fixture.league.id, status: BackgroundJobStatus.QUEUED } })).resolves.toBe(1);
   });
 
   it('gives way while a sync job of its provider is due, reading nothing and asking to run again later, and reads once that sync has run', async () => {
@@ -421,7 +425,7 @@ describe('the box score backfill of rating windows', () => {
     const dueSync = await getPrisma().backgroundJob.create({
       data: { type: BackgroundJobType.SYNC_EVENT_SCORES, payload: { sportEventId: fixture.sportEventIdOf(1) }, providerId: run.providerId, runAt: new Date(Date.now() - 60_000), trigger: 'SCHEDULE' },
     });
-    const payload = { sportLeagueId: fixture.league.id, askedGameIds: [], rowsWritten: 0 };
+    const payload = { sportLeagueId: fixture.league.id, askedGameIds: [] };
 
     const gaveWay = await run.backfill.run(payload, run.context).catch((error: unknown) => error);
     expect(jobDeferredUntilOf(gaveWay)).toBeInstanceOf(Date);
@@ -431,6 +435,101 @@ describe('the box score backfill of rating windows', () => {
     await run.backfill.run(payload, run.context);
     expect(run.asked).toHaveLength(1);
     expect(run.leaseRenewals).toHaveLength(1);
+  });
+});
+
+/**
+ * The league's box score backfill reading through the app's own box score sync and stat writer
+ * (#2918), only the provider stood in for: it answers `receptionsOf` for each player of each Game
+ * it is asked for, every team, player and Game mapped to a feed id first. The jobs the stat write
+ * raises run on a runner of their own with the app's scoring and rating; the tier set build and
+ * the next backfill a rating queues are not this test's subject and do nothing.
+ */
+async function chainedBackfillOf(fixture: Awaited<ReturnType<typeof ratedLeague>>, receptionsOf: (player: { id: string; name: string }) => number | null) {
+  const prisma = getPrisma();
+  const run = await backfillOf(fixture);
+  const teamFeedId = (index: number) => `T${String(index)}`;
+  const playerFeedId = (index: number) => `P${String(index)}`;
+  await prisma.participantProviderMapping.createMany({
+    data: [
+      ...fixture.teams.map((team, index) => ({ participantId: team.id, sportLeagueId: fixture.league.id, participantType: ParticipantType.TEAM, providerId: run.providerId, externalId: teamFeedId(index) })),
+      ...fixture.players.map((player, index) => ({ participantId: player.id, sportLeagueId: fixture.league.id, participantType: ParticipantType.INDIVIDUAL, providerId: run.providerId, externalId: playerFeedId(index) })),
+    ],
+  });
+  const games = fixture.weeks.flatMap((week) => week.games);
+  for (const [index, game] of games.entries()) {
+    // poolmaster-allow-query-in-loop: a fixture's few Games, each given its feed id
+    await mapGameAtProvider(prisma, game, `G${String(index)}`);
+  }
+  const playersPerTeam = fixture.players.length / fixture.teams.length;
+  const lines = (providerGameIds: readonly string[]): ProviderPlayerGameStats[] => providerGameIds.flatMap((providerGameId) => {
+    const game = games.at(Number(providerGameId.slice(1)));
+    return fixture.players.flatMap((player, index) => {
+      const team = fixture.teams.at(Math.floor(index / playersPerTeam));
+      const value = receptionsOf(player);
+      if (game === undefined || team === undefined || !game.sideOfTeam.has(team.id) || value === null) return [];
+      return [{ providerGameId, playerExternalId: playerFeedId(index), playerName: player.name, teamExternalId: teamFeedId(fixture.teams.indexOf(team)), stats: [{ stat: SportStat.RECEPTIONS, value }] }];
+    });
+  });
+  const boxScores = new GameBoxScoreSync({
+    sportLeagues: new PrismaSportLeagueRepository(getAppPrisma()),
+    providers: { all: () => [balldontlieTestProvider({ hasPlayerStats: true })] },
+    boxScoreSource: { listBoxScores: async (_sportLeagueId, providerGameIds) => lines(providerGameIds) },
+    stats: new PrismaGamePlayerStatRepository(getAppPrisma()),
+    findings: integrationSyncFindings(),
+    domainEvents: testDomainEvents(),
+  });
+  const backfill = new RatingBoxScoreBackfill({ ...run.deps, boxScores });
+  const scores = new GamePlayerScoreService({ scores: new PrismaGamePlayerScoreRepository(getAppPrisma()), stats: new PrismaGamePlayerStatRepository(getAppPrisma()), domainEvents: testDomainEvents() });
+  const runner = integrationBackgroundJobs().runWith({
+    SCORE_GAME_PLAYERS: async (payload) => ({ changedCount: (await scores.scoreGames(payload)).rowsWritten }),
+    RATE_LEAGUE_PLAYERS: async (payload) => ({ changedCount: (await service().rateLeague(payload.sportLeagueId)).ratingsChanged }),
+    BUILD_PLAYER_TIER_SETS: async () => ({ changedCount: 0 }),
+    BACKFILL_RATING_BOX_SCORES: async () => ({ changedCount: 0 }),
+  });
+  // A rating is the league's job, a scoring its event's.
+  const sportEventIds = [...new Set(games.map((game) => game.sportEventId))];
+  const jobsOf = async (type: BackgroundJobType) => prisma.backgroundJob.findMany({
+    where: { type, OR: [{ sportLeagueId: fixture.league.id }, { sportEventId: { in: sportEventIds } }] },
+    select: { status: true },
+  });
+  return { ...run, backfill, runner, jobsOf };
+}
+
+describe('the box score backfill rating its league through the handler map (#2918)', () => {
+  it('a backfill run that writes stat rows queues no rating itself: the stat write\'s scoring rates the league once the jobs run', async () => {
+    const fixture = await ratedLeague({ teams: 2, playersPerTeam: 1, weeks: 2 });
+    await fixture.boxScore(1, () => 9);
+    const run = await chainedBackfillOf(fixture, () => 30);
+    await service().rateLeague(fixture.league.id);
+    await getPrisma().backgroundJob.deleteMany({ where: { sportLeagueId: fixture.league.id } });
+    const before = await ratingsOf(fixture.league.id);
+
+    await run.backfill.run({ sportLeagueId: fixture.league.id, askedGameIds: [] }, run.context);
+
+    await expect(run.jobsOf(BackgroundJobType.RATE_LEAGUE_PLAYERS)).resolves.toEqual([]);
+    await expect(run.jobsOf(BackgroundJobType.SCORE_GAME_PLAYERS)).resolves.toEqual([{ status: BackgroundJobStatus.QUEUED }]);
+
+    await run.runner.drain();
+
+    await expect(run.jobsOf(BackgroundJobType.RATE_LEAGUE_PLAYERS)).resolves.toEqual([{ status: BackgroundJobStatus.SUCCEEDED }]);
+    const after = await ratingsOf(fixture.league.id);
+    // Week 2's missing Game counted 0 and was dropped; its 30 receptions now count, so every rating rises.
+    expect(after.map((row, index) => (row.rating ?? 0) > (before[index]?.rating ?? Infinity))).toEqual(before.map(() => true));
+  });
+
+  it('a backfill run whose read writes no stat row rates nothing', async () => {
+    const fixture = await ratedLeague({ teams: 2, playersPerTeam: 1, weeks: 2 });
+    await fixture.boxScore(1, () => 9);
+    const run = await chainedBackfillOf(fixture, () => null);
+    await service().rateLeague(fixture.league.id);
+    await getPrisma().backgroundJob.deleteMany({ where: { sportLeagueId: fixture.league.id } });
+
+    await run.backfill.run({ sportLeagueId: fixture.league.id, askedGameIds: [] }, run.context);
+    await run.runner.drain();
+
+    await expect(run.jobsOf(BackgroundJobType.SCORE_GAME_PLAYERS)).resolves.toEqual([]);
+    await expect(run.jobsOf(BackgroundJobType.RATE_LEAGUE_PLAYERS)).resolves.toEqual([]);
   });
 });
 
@@ -455,15 +554,14 @@ describe('RATE_LEAGUE_PLAYERS job', () => {
 });
 
 describe('BACKFILL_RATING_BOX_SCORES job', () => {
-  it('[run-twice] a retry after the backfill read the last missing week reads no Game again, writes no stat row and queues no second rating run', async () => {
+  it('[run-twice] a retry after the backfill read the last missing week reads no Game again and writes no stat row', async () => {
     const fixture = await ratedLeague({ teams: 2, playersPerTeam: 2, weeks: 2 });
     await fixture.boxScore(1, () => 9);
     const run = await backfillOf(fixture);
-    const payload = { sportLeagueId: fixture.league.id, askedGameIds: [], rowsWritten: 0 };
+    const payload = { sportLeagueId: fixture.league.id, askedGameIds: [] };
 
     await run.backfill.run(payload, run.context);
     expect(run.asked).toEqual([expectDefined(fixture.weeks[1], 'week 2').games.map((game) => game.id)]);
-    await expect(getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.RATE_LEAGUE_PLAYERS, sportLeagueId: fixture.league.id } })).resolves.toBe(1);
 
     await expectSecondRunWritesNothing(() => run.backfill.run(payload, run.context));
     expect(run.asked).toHaveLength(1);
