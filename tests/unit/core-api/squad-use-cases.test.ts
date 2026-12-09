@@ -166,12 +166,12 @@ describe('Team use cases', () => {
       await expect(rejectionCode(service.createSquad(league.id, owner.id, { name: 'Second Team' }))).resolves.toBe('SQUAD_MEMBERSHIP_CONFLICT');
     });
 
-    it('refuses a new team for a member who already has a past team in the league, so their history is not split', async () => {
+    it('fails as a fault (a 500), creating no team, for an active league member whose team membership has ended', async () => {
       const { world, league, owner, service } = leagueWithTwoTeams();
       const ownership = expectDefined(world.squadMembershipOf(league.id, owner.id));
       world.tables.squadMemberships.patch(ownership.id, { status: SquadMembershipStatus.INACTIVE });
 
-      await expect(rejectionCode(service.createSquad(league.id, owner.id, { name: 'Fresh Start' }))).resolves.toBe('SQUAD_HISTORY_EXISTS');
+      await expect(service.createSquad(league.id, owner.id, { name: 'Fresh Start' })).rejects.toThrow(/holds an ended squad membership/);
       expect(world.tables.squads.where((squad) => squad.name === 'Fresh Start')).toEqual([]);
     });
 

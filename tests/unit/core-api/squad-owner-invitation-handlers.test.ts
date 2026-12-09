@@ -7,7 +7,7 @@
 import { expect } from '@jest/globals';
 import { AuthError, type AuthService } from '../../../packages/core-api/src/modules/auth/auth-service';
 import { SignInRateLimit } from '../../../packages/core-api/src/modules/auth/sign-in-rate-limit';
-import { createSquadOwnerInvitationHandlers } from '../../../packages/core-api/src/modules/squads/owner-invitation-handler';
+import { createRegisterAndAcceptOwnerInvitationHandler, createSquadOwnerInvitationHandlers } from '../../../packages/core-api/src/modules/squads/owner-invitation-handler';
 import {
   type SquadOwnerInvitationService,
 } from '../../../packages/core-api/src/modules/squads/owner-invitation-service';
@@ -46,8 +46,10 @@ function authOver(register: (...args: unknown[]) => Promise<unknown> = () => Pro
   const fake = { register: jest.fn(register) };
   return { fake, service: fake as unknown as AuthService };
 }
-const handlersOver = (fake = invitationService(), auth?: AuthService) =>
-  createSquadOwnerInvitationHandlers(fake as unknown as SquadOwnerInvitationService, auth && { authService: auth, signInRateLimit: new SignInRateLimit() });
+const asInvitationService = (fake: ReturnType<typeof invitationService>) => fake as unknown as SquadOwnerInvitationService;
+const handlersOver = (fake = invitationService()) => createSquadOwnerInvitationHandlers(asInvitationService(fake));
+const registerOver = (fake: ReturnType<typeof invitationService>, auth: AuthService) =>
+  createRegisterAndAcceptOwnerInvitationHandler(asInvitationService(fake), { authService: auth, signInRateLimit: new SignInRateLimit() });
 
 const operations = {
   listOwnerInvitations: { method: 'listInvitationsForViewer', request: (user: AuthUser | null = actor) => stubRequest({ params: { id: 'league-1' }, authUser: user ?? undefined , squadActor: actorOf(user) }) },
@@ -143,7 +145,7 @@ describe('team-owner invitation handlers: register and accept', () => {
     const fake = invitationService();
     const auth = authOver();
 
-    const reply = await callHandler(handlersOver(fake, auth.service).registerAndAcceptInvitation, stubRequest({ body: registerBody, contextLogger: false }));
+    const reply = await callHandler(registerOver(fake, auth.service), stubRequest({ body: registerBody, contextLogger: false }));
 
     expect(auth.fake.register).toHaveBeenCalledWith('newbie', 'invited@example.com', 'Sup3rSecret!', 'New', 'Owner', { timezone: 'America/Phoenix', locale: 'en-US' });
     expect(fake.acceptInvitation).toHaveBeenCalledWith('owner-code', 'user-new');
@@ -155,7 +157,7 @@ describe('team-owner invitation handlers: register and accept', () => {
     const auth = authOver();
     const fake = invitationService({ requireInvitationForRegistration: () => Promise.reject(refusal('SQUAD_OWNER_INVITATION_NOT_FOUND', 404, 'unknown code')) });
 
-    await expect(callHandler(handlersOver(fake, auth.service).registerAndAcceptInvitation, stubRequest({ body: registerBody })))
+    await expect(callHandler(registerOver(fake, auth.service), stubRequest({ body: registerBody })))
       .rejects.toMatchObject({ statusCode: 404, code: 'SQUAD_OWNER_INVITATION_NOT_FOUND' });
     expect(auth.fake.register).not.toHaveBeenCalled();
   });
@@ -164,29 +166,20 @@ describe('team-owner invitation handlers: register and accept', () => {
     const fake = invitationService();
     const auth = authOver(() => Promise.reject(new AuthError('Username already taken', 'ACCOUNT_USERNAME_TAKEN', 409)));
 
-    await expect(callHandler(handlersOver(fake, auth.service).registerAndAcceptInvitation, stubRequest({ body: registerBody })))
+    await expect(callHandler(registerOver(fake, auth.service), stubRequest({ body: registerBody })))
       .rejects.toMatchObject({ statusCode: 409, code: 'ACCOUNT_USERNAME_TAKEN' });
     expect(fake.acceptInvitation).not.toHaveBeenCalled();
   });
 
   it('logs and passes on the 400 when the account was created but joining the team then failed', async () => {
-    const fake = invitationService({ acceptInvitation: () => Promise.reject(refusal('SQUAD_OWNER_INVITATION_SQUAD_CONFLICT', 400, 'Team is full')) });
+    const fake = invitationService({ acceptInvitation: () => Promise.reject(refusal('SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT', 400, 'Already in the league')) });
     const request = stubRequest({ body: registerBody });
 
-    await expect(callHandler(handlersOver(fake, authOver().service).registerAndAcceptInvitation, request))
-      .rejects.toMatchObject({ statusCode: 400, code: 'SQUAD_OWNER_INVITATION_SQUAD_CONFLICT' });
+    await expect(callHandler(registerOver(fake, authOver().service), request))
+      .rejects.toMatchObject({ statusCode: 400, code: 'SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT' });
     expect(request.log.error).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'squadOwnerInvitationRoute.registerAndAccept.provisioningFailed' }),
       expect.any(String),
     );
-  });
-
-  it('answers 500 when the route is mounted without an auth service, rather than registering nobody silently', async () => {
-    const fake = invitationService();
-
-    const reply = await callHandler(handlersOver(fake).registerAndAcceptInvitation, stubRequest({ body: registerBody }));
-
-    expect(reply).toMatchObject({ statusCode: 500, body: { error: { code: 'SQUAD_OWNER_INVITATION_REGISTRATION_UNAVAILABLE' } } });
-    expect(fake.requireInvitationForRegistration).not.toHaveBeenCalled();
   });
 });

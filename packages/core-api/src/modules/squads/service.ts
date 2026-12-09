@@ -556,6 +556,11 @@ export class SquadService {
     return membership;
   }
 
+  /**
+   * A team of one's own is refused while one is held. An active league member always holds an
+   * active squad membership (`domain-model-conventions-rules.md` §12), and a membership that has
+   * ended ends both rows, so the caller here (an active member) never holds an ended one.
+   */
   private async ensureUserCanJoinLeagueSquad(leagueId: string, userId: string): Promise<void> {
     const existing = await this.squadMembershipRepo.findByLeagueAndUser(leagueId, userId);
     if (existing && existing.status === SquadMembershipStatus.ACTIVE) {
@@ -568,15 +573,8 @@ export class SquadService {
         'SQUAD_MEMBERSHIP_CONFLICT',
       );
     }
-    if (existing && existing.status === SquadMembershipStatus.INACTIVE) {
-      this.logger?.warn({
-        action: 'squad.ensureJoinable.historyExists',
-        data: { leagueId, userId, squadId: existing.squadId },
-      }, 'Rejected squad creation because user already has squad history');
-      throw new SquadOperationError(
-        'User already has a squad history in this league',
-        'SQUAD_HISTORY_EXISTS',
-      );
+    if (existing) {
+      throw new Error(`Active league member ${userId} holds an ended squad membership in league ${leagueId}.`);
     }
   }
 

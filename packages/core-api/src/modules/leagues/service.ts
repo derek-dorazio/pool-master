@@ -639,7 +639,7 @@ export class LeagueOperationError extends Error {
   statusCode = 400;
   code: ApiErrorCode;
 
-  constructor(reason: string, code: ApiErrorCode = 'LEAGUE_OPERATION_INVALID', statusCode = 400) {
+  constructor(reason: string, code: ApiErrorCode, statusCode = 400) {
     super(reason);
     this.name = 'LeagueOperationError';
     this.code = code;

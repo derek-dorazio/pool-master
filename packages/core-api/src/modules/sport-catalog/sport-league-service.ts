@@ -572,7 +572,7 @@ export class SportLeagueService {
 function requireSportOf(sportsById: ReadonlyMap<string, SportConfig>, sportLeague: SportLeague): SportConfig {
   const sportRow = sportsById.get(sportLeague.sportId);
   if (sportRow === undefined) {
-    throw new SportCatalogError(`No Sport row exists for sport league ${sportLeague.id}.`, 'SPORT_NOT_FOUND', 404);
+    throw new Error(`No Sport row exists for sport league ${sportLeague.id}.`);
   }
   return sportRow;
 }

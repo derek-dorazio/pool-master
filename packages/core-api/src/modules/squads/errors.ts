@@ -12,7 +12,7 @@ export class SquadOperationError extends Error {
   code: ApiErrorCode;
   readonly statusCode = 400;
 
-  constructor(message: string, code: ApiErrorCode = 'SQUAD_OPERATION_INVALID') {
+  constructor(message: string, code: ApiErrorCode) {
     super(message);
     this.name = 'SquadOperationError';
     this.code = code;

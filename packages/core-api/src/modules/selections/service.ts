@@ -430,7 +430,7 @@ export class SelectionService {
     }
 
     const rosterSize = engine.rosterSize({ configuration: context.configuration, tiers: context.tiers });
-    if (rosterSize <= 0) throw selectionErrors.selectionConfigInvalid(contestId);
+    if (rosterSize <= 0) throw selectionErrors.selectionConfigBroken(contestId);
 
     if (!fieldRow || fieldRow.sportEventId !== context.sportEvent.id) {
       throw selectionErrors.participantNotInEvent(sportEventParticipantId, contestId);
@@ -579,7 +579,7 @@ export class SelectionService {
     }
 
     const rosterSize = engine.rosterSize({ configuration: context.configuration, tiers: context.tiers });
-    if (rosterSize <= 0) throw selectionErrors.selectionConfigInvalid(contestId);
+    if (rosterSize <= 0) throw selectionErrors.selectionConfigBroken(contestId);
 
     // A submit moves the entry from DRAFT to SUBMITTED, so its follow-ups are collected before the
     // write and written with it only if the entry moves (#1969).
@@ -719,7 +719,7 @@ export class SelectionService {
     const contestId = context.contest.id;
     const engine = getSelectionEngine(context.contestType);
     const picksPerEntry = engine.rosterSize({ configuration: context.configuration, tiers: context.tiers });
-    if (picksPerEntry <= 0) throw selectionErrors.selectionConfigInvalid(contestId);
+    if (picksPerEntry <= 0) throw selectionErrors.selectionConfigBroken(contestId);
 
     const fieldIds = [...buildAvailableParticipantIds(context)];
     if (fieldIds.length < context.entries.length * picksPerEntry) {
@@ -1126,7 +1126,7 @@ function buildSelectionGroups(
  * The set's tiers as a contest picking by tier takes them (a tiered contest from its field set, a
  * Clutch Card from its player set, #2030): each tier in play with its picks. Any other rules, and
  * a configuration without typed settings, take no picks per tier: the roster is 0, and the room
- * refuses picks with SELECTION_CONFIG_INVALID rather than guessing a number.
+ * fails (a 500) rather than guessing a number.
  */
 function selectionTiersOf(configuration: EngineRules, tierGroups: readonly SportEventTierGroup[]): SelectionTierConfig[] {
   const rules = configuration?.rules;
@@ -1164,11 +1164,14 @@ function buildPriceLookup(context: SelectionContext): ReadonlyMap<string, number
   );
 }
 
-/** The contract error an engine's rejection answers with; one case per reject code. */
+/**
+ * The contract error an engine's rejection answers with, one case per reject code; a tier the
+ * set does not have is a fault (a 500).
+ */
 function rejectionError(
   rejection: SelectionRejection,
   request: { contestId: string; entryId: string; participantId: string; rosterSize: number },
-): SelectionError {
+): Error {
   switch (rejection.code) {
     case SelectionRejectCode.DEALT_BY_DRAW:
       return selectionErrors.dealtByDraw(request.contestId);
@@ -1179,7 +1182,7 @@ function rejectionError(
     case SelectionRejectCode.TIER_MISSING:
       return selectionErrors.tierMissing(request.participantId);
     case SelectionRejectCode.TIER_NOT_FOUND:
-      return selectionErrors.tierNotFound(rejection.tierNumber, request.contestId);
+      return selectionErrors.tierNotInSet(rejection.tierNumber, request.contestId);
   }
 }
 

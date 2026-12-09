@@ -185,7 +185,7 @@ describe.each([
     const over = (error: Error) => handlersOver(contestService({ [method]: () => Promise.reject(error) }))[handler];
 
     expect(await callHandler(over(new ContestNotFoundError('contest-1')), request())).toMatchObject({ statusCode: 404, body: { error: { code: 'CONTEST_NOT_FOUND' } } });
-    expect(await callHandler(over(new ContestOperationError('Not yet', 'CONTEST_OPERATION_INVALID')), request())).toMatchObject({ statusCode: 400, body: { error: { code: 'CONTEST_OPERATION_INVALID' } } });
+    expect(await callHandler(over(new ContestOperationError('Not yet', 'CONTEST_LEADERBOARD_PICKS_HIDDEN')), request())).toMatchObject({ statusCode: 400, body: { error: { code: 'CONTEST_LEADERBOARD_PICKS_HIDDEN' } } });
     await expect(callHandler(over(boom), request())).rejects.toBe(boom);
   });
 });

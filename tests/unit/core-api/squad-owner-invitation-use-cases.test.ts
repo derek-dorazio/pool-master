@@ -627,14 +627,14 @@ describe('SquadOwnerInvitationService — listing and revoking', () => {
     await expect(setup.service.listInvitationsForViewer(setup.league.id, rootAdminActor(rootAdmin.id))).resolves.toHaveLength(1);
   });
 
-  it('reports SQUAD_OWNER_INVITATION_TARGET_MISSING when an invitation\'s team has been deleted', async () => {
+  it('fails as a fault (a 500) when an invitation names a team that no longer exists', async () => {
     const setup = leagueWithTwoTeams();
     const doomed = setup.world.tables.squads.insert({ ...setup.ownerSquad, name: 'Doomed' });
     seedOwnerInvitation(setup, { squadId: doomed.id });
     setup.world.tables.squads.remove(doomed.id);
 
     await expect(setup.service.listInvitationsForViewer(setup.league.id, commissionerActor(setup.commissioner.id)))
-      .rejects.toMatchObject({ code: 'SQUAD_OWNER_INVITATION_TARGET_MISSING' });
+      .rejects.toThrow(/names a team that does not exist/);
   });
 
   it('revokes a pending invitation and refuses to revoke it again with SQUAD_OWNER_INVITATION_NOT_PENDING', async () => {
@@ -672,13 +672,13 @@ describe('SquadOwnerInvitationService — preview, registration and acceptance',
     });
   });
 
-  it('refuses to preview an unknown code, or an invitation whose team is gone', async () => {
+  it('refuses to preview an unknown code with 404, and fails as a fault (a 500) on an invitation whose team is gone', async () => {
     const setup = leagueWithTwoTeams();
     const invitation = seedOwnerInvitation(setup, { squadId: 'deleted-squad' });
 
     await expect(setup.service.getInvitationPreview('nope')).rejects.toMatchObject({ code: 'SQUAD_OWNER_INVITATION_NOT_FOUND', statusCode: 404 });
     await expect(setup.service.getInvitationPreview(invitation.inviteCode))
-      .rejects.toMatchObject({ code: 'SQUAD_OWNER_INVITATION_TARGET_MISSING' });
+      .rejects.toThrow(/names a team or league that does not exist/);
   });
 
   it('gives registration the invited address, never one the caller chose', async () => {

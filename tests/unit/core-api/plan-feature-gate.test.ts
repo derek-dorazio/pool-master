@@ -158,13 +158,11 @@ describe('requirePlanFeatures', () => {
     expect(reply.payload).toMatchObject({ error: { code: 'LEAGUE_NOT_FOUND' } });
   });
 
-  it('answers 400 LEAGUE_ID_REQUIRED without reading a plan when the path names no league', async () => {
+  it('fails as a fault (a 500) without reading a plan when mounted on a route that names no league', async () => {
     const forLeague = jest.fn();
 
-    const { reply } = await run(requirePlanFeatures({ forLeague }, [PlanFeature.CHAMPIONSHIP]), { params: {} });
+    await expect(run(requirePlanFeatures({ forLeague }, [PlanFeature.CHAMPIONSHIP]), { params: {} })).rejects.toThrow(/has no :id/);
 
-    expect(reply.statusCode).toBe(400);
-    expect(reply.payload).toMatchObject({ error: { code: 'LEAGUE_ID_REQUIRED' } });
     expect(forLeague).not.toHaveBeenCalled();
   });
 

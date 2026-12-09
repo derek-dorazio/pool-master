@@ -146,9 +146,9 @@ describe('bulk member import handler', () => {
   });
 
   it('answers any other refused import with 400 and the error\'s own code', async () => {
-    const reply = await callHandler(handlersFailingWith(new BulkOperationError('Bad row', 'LEAGUE_OPERATION_INVALID')).importMembers, request());
+    const reply = await callHandler(handlersFailingWith(new BulkOperationError('Bad row', 'LEAGUE_MEMBERSHIP_REQUIRED')).importMembers, request());
 
-    expect(reply).toMatchObject({ statusCode: 400, body: { error: { code: 'LEAGUE_OPERATION_INVALID' } } });
+    expect(reply).toMatchObject({ statusCode: 400, body: { error: { code: 'LEAGUE_MEMBERSHIP_REQUIRED' } } });
   });
 
   it('passes an unexpected import failure on to the global error handler', async () => {

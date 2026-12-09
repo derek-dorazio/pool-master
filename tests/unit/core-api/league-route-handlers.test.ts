@@ -242,9 +242,9 @@ describe('league write handlers', () => {
 
   it.each(writeNames)('%s answers a refused change with the error\'s own status and code', async (handler) => {
     const { method, request } = writes[handler];
-    const handlers = handlersOver(leagueService({ [method]: () => Promise.reject(new LeagueOperationError('Still active', 'LEAGUE_OPERATION_INVALID', 409)) }));
+    const handlers = handlersOver(leagueService({ [method]: () => Promise.reject(new LeagueOperationError('Still active', 'LEAGUE_DELETE_REQUIRES_INACTIVE', 409)) }));
 
-    await expect(callHandler(handlers[handler], request())).rejects.toMatchObject({ statusCode: 409, code: 'LEAGUE_OPERATION_INVALID' });
+    await expect(callHandler(handlers[handler], request())).rejects.toMatchObject({ statusCode: 409, code: 'LEAGUE_DELETE_REQUIRES_INACTIVE' });
   });
 
   it.each(writeNames)('%s passes an unexpected failure on to the global error handler', async (handler) => {
@@ -282,7 +282,7 @@ describe('league plan handlers', () => {
 
   it.each([
     ['a missing league with 404 LEAGUE_NOT_FOUND', new LeagueNotFoundError('league-1'), 404, 'LEAGUE_NOT_FOUND'],
-    ['a refused change with its own status and code', new LeagueOperationError('Not yours', 'LEAGUE_OPERATION_INVALID', 403), 403, 'LEAGUE_OPERATION_INVALID'],
+    ['a refused change with its own status and code', new LeagueOperationError('Not yours', 'LEAGUE_PLAN_NOT_AVAILABLE', 403), 403, 'LEAGUE_PLAN_NOT_AVAILABLE'],
   ])('answers a plan change for %s', async (_label, error, status, code) => {
     const handlers = handlersOver(leagueService(), planService({ changePlan: () => Promise.reject(error) }));
 

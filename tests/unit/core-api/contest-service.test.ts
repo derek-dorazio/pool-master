@@ -8,8 +8,6 @@ import * as SharedDomainEnums from '@poolmaster/shared/domain/enums';
 import {
   ContestService,
   ContestNotFoundError,
-  ContestOperationError,
-  ContestEntryOperationError,
 
   type ContestServiceDeps,
   type StoredLeaderboard,
@@ -1018,7 +1016,7 @@ describe('ContestService', () => {
       });
     });
 
-    it('rejects contest entry creation when the league member has no active squad', async () => {
+    it('fails as a fault (a 500), writing no entry, when an active league member has no active team', async () => {
       const contest = buildContest({ id: 'contest-1', leagueId: 'league-1', status: ContestStatus.OPEN });
       const membership = buildMembership({ id: 'membership-1', leagueId: 'league-1', userId: 'user-1' });
       const contestRepo = createMockContestRepo({
@@ -1038,9 +1036,7 @@ describe('ContestService', () => {
         entries: createMockEntryRepo(),
       });
 
-      await expect(service.createEntry('contest-1', 'user-1')).rejects.toMatchObject({
-        code: 'SQUAD_MEMBERSHIP_REQUIRED',
-      });
+      await expect(service.createEntry('contest-1', 'user-1')).rejects.toThrow(/with no active team/);
     });
 
     it('refuses with CONTEST_ENTRY_LIMIT_REACHED an entry the repository finds past the team\'s configured entry cap, handing it that cap', async () => {
@@ -2186,22 +2182,22 @@ describe('ContestService', () => {
         .rejects.toMatchObject({ name: 'ContestEntryAccessError', code: 'LEAGUE_MEMBERSHIP_REQUIRED' });
     });
 
-    it('refuses an active league member whose squad membership has ended with SQUAD_MEMBERSHIP_INACTIVE', async () => {
+    it('fails as a fault (a 500), changing no entry, for an active league member whose team membership has ended', async () => {
       const entries = createMockEntryRepo({ findByContestAndSquad: jest.fn().mockResolvedValue([UNSUBMITTED_ENTRY]) });
       const service = serviceFor({ league: buildMembership(), squad: inactiveSquad, entries });
 
       await expect(service.updateEntry('contest-1', 'entry-1', 'user-1', { name: 'Renamed' }))
-        .rejects.toMatchObject({ name: 'ContestEntryAccessError', code: 'SQUAD_MEMBERSHIP_INACTIVE' });
+        .rejects.toThrow(/with no active team/);
       expect(entries.update).not.toHaveBeenCalled();
     });
 
-    it('keeps "no squad at all" distinct: SQUAD_MANAGER_REQUIRED for a change, SQUAD_MEMBERSHIP_REQUIRED for a create', async () => {
+    it('fails as a fault (a 500) for an active league member with no team at all, on a change and on a create alike', async () => {
       await expect(serviceFor({ league: buildMembership(), squad: null })
         .updateEntry('contest-1', 'entry-1', 'user-1', { name: 'Renamed' }))
-        .rejects.toMatchObject({ code: 'SQUAD_MANAGER_REQUIRED' });
+        .rejects.toThrow(/with no active team/);
       await expect(serviceFor({ league: buildMembership(), squad: null })
         .createEntry('contest-1', 'user-1'))
-        .rejects.toMatchObject({ code: 'SQUAD_MEMBERSHIP_REQUIRED' });
+        .rejects.toThrow(/with no active team/);
     });
   });
 });
@@ -2255,14 +2251,14 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
     await expect(service.getLeaderboard('contest-1', 'user-1')).rejects.toThrow(ContestNotFoundError);
   });
 
-  it('refuses a contest with no sport event', async () => {
+  it('fails as a fault (a 500) for a contest that covers no sport event', async () => {
     const service = buildService({ contests: contestRepoFor({ sportEventIds: [] }), memberships: member() });
 
     await expect(service.getLeaderboard('contest-1', 'user-1'))
-      .rejects.toMatchObject({ code: 'CONTEST_LEADERBOARD_EVENT_REQUIRED' });
+      .rejects.toThrow(/covers no event/);
   });
 
-  it('refuses a contest whose sport event no longer exists', async () => {
+  it('fails as a fault (a 500) for a contest whose sport event no longer exists', async () => {
     const service = buildService({
       contests: contestRepoFor(),
       memberships: member(),
@@ -2270,10 +2266,10 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
     });
 
     await expect(service.getLeaderboard('contest-1', 'user-1'))
-      .rejects.toMatchObject({ code: 'CONTEST_LEADERBOARD_EVENT_REQUIRED' });
+      .rejects.toThrow(/covers no event/);
   });
 
-  it('refuses a contest whose configuration sets no count of golfers to score', async () => {
+  it('fails as a fault (a 500) for a roster contest whose configuration sets no count of golfers to score', async () => {
     const service = buildService({
       contests: contestRepoFor(),
       memberships: member(),
@@ -2281,7 +2277,7 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
     });
 
     await expect(service.getLeaderboard('contest-1', 'user-1'))
-      .rejects.toMatchObject({ code: 'CONTEST_LEADERBOARD_COUNTING_RULE_MISSING' });
+      .rejects.toThrow(/has no counting rule/);
   });
 
   it('refuses a contest whose scoring scores no participant with CONTEST_LEADERBOARD_SCORING_MISMATCH, rather than guessing a direction', async () => {
@@ -2741,12 +2737,6 @@ describe('ContestService boards read for emails and my entries', () => {
   });
 });
 
-describe('Contest operation errors', () => {
-  it('read as the general invalid-operation codes when no code is named', () => {
-    expect(new ContestOperationError('Not now').code).toBe('CONTEST_OPERATION_INVALID');
-    expect(new ContestEntryOperationError('Not now').code).toBe('CONTEST_ENTRY_OPERATION_INVALID');
-  });
-});
 
 describe('ContestService list reads', () => {
   const FUTURE_EVENT = { ...STARTED_EVENT, id: 'event-later', status: SportEventStatus.SCHEDULED, startDate: new Date('2099-06-01T12:00:00.000Z') } as SportEvent;

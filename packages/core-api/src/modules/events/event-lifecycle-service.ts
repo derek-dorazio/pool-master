@@ -8,10 +8,9 @@
  *
  * Every transition is driven by an admin or the lifecycle scheduler; a provider moves a
  * synced event's dates, never its status (ADR 0011). An undeclared jump in
- * SPORT_EVENT_STATUS_TRANSITIONS throws EventLifecycleError
- * (422 SPORT_EVENT_INVALID_TRANSITION). DRAFT → SCHEDULED is the release (#431): only
- * `SportEventService.releaseEvent`, after its readiness checks, may take it, so any other
- * caller is refused with 409 SPORT_EVENT_RELEASE_REQUIRED.
+ * SPORT_EVENT_STATUS_TRANSITIONS is a fault in its caller (a 500), as every caller checks the
+ * table first. DRAFT → SCHEDULED is the release (#431): only `SportEventService.releaseEvent`,
+ * after its readiness checks, may take it, and any other caller doing so is a fault too.
  */
 
 import type { FastifyBaseLogger } from 'fastify';
@@ -97,8 +96,8 @@ export interface SportEventStatusTransitionResult {
 export class EventLifecycleError extends Error {
   constructor(
     message: string,
-    readonly code: ApiErrorCode = 'SPORT_EVENT_INVALID_TRANSITION',
-    readonly statusCode: number = 422,
+    readonly code: ApiErrorCode,
+    readonly statusCode: number,
   ) {
     super(message);
     this.name = 'EventLifecycleError';
@@ -168,22 +167,15 @@ export class EventLifecycleService {
       );
       return { sportEvent: before, fromStatus, toStatus: input.toStatus };
     }
+    // Lifecycle invariants, not refusals: every caller moves only along a declared transition
+    // (the slot follower checks first and skips drafts) and only the release moves a draft, so
+    // breaking either is a fault in the caller (a 500).
     if (fromStatus !== input.toStatus && !isDeclaredSportEventTransition(fromStatus, input.toStatus)) {
-      throw new EventLifecycleError(
-        `Sport event ${input.sportEventId} cannot transition from ${fromStatus} to ${input.toStatus}`,
-      );
+      throw new Error(`Sport event ${input.sportEventId} cannot transition from ${fromStatus} to ${input.toStatus}`);
     }
     const isRelease = fromStatus === SportEventStatus.DRAFT && input.toStatus === SportEventStatus.SCHEDULED;
     if (isRelease && !input.release) {
-      this.logger?.warn(
-        { sportEventId: input.sportEventId, actor: input.actor.type },
-        'Refused to move a draft sport event to SCHEDULED outside the release action',
-      );
-      throw new EventLifecycleError(
-        `Sport event ${input.sportEventId} is a draft; release it for contests instead.`,
-        'SPORT_EVENT_RELEASE_REQUIRED',
-        409,
-      );
+      throw new Error(`Sport event ${input.sportEventId} is a draft: only the release moves it to SCHEDULED.`);
     }
 
     const now = new Date();
@@ -209,19 +201,21 @@ export class EventLifecycleService {
       ...(jobs.length > 0 && { jobs }),
     });
     if (!updated) {
-      const current = (await this.sportEvents.findById(input.sportEventId)) ?? before;
+      const current = await this.sportEvents.findById(input.sportEventId);
+      if (!current) {
+        // Deleted between this change's read and its write, as a root admin may delete a draft.
+        this.logger?.info({ sportEventId: input.sportEventId, fromStatus, toStatus: input.toStatus }, 'Skipped a sport event status change because the event was deleted');
+        throw new EventLifecycleError(`Sport event ${input.sportEventId} not found`, 'SPORT_EVENT_NOT_FOUND', 404);
+      }
       this.logger?.info(
         { sportEventId: input.sportEventId, fromStatus, status: current.status, toStatus: input.toStatus, actor: input.actor.type },
         'Skipped a sport event status change because another caller changed the status first',
       );
-      // A caller that named the status it saw expects to lose such a race; an admin who did not
-      // is told the change did not land, unless the event ended where they asked anyway.
+      // A caller that named the status it saw expects to lose such a race. The one caller that
+      // names none is the release, and a draft moves only to SCHEDULED, so it never loses to
+      // another status: if it did, that is a fault (a 500), not a refusal.
       if (input.fromStatus === undefined && current.status !== input.toStatus) {
-        throw new EventLifecycleError(
-          `Sport event ${input.sportEventId} moved from ${fromStatus} to ${current.status} while this change to ${input.toStatus} was made`,
-          'SPORT_EVENT_INVALID_TRANSITION',
-          409,
-        );
+        throw new Error(`Sport event ${input.sportEventId} moved from ${fromStatus} to ${current.status} while this change to ${input.toStatus} was made`);
       }
       return { sportEvent: current, fromStatus, toStatus: input.toStatus };
     }

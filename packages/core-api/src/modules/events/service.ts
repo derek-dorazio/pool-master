@@ -1259,8 +1259,9 @@ export class SportEventService {
       throw new SportEventError(`Sport league ${sportLeagueId} was not found.`, 'SPORT_LEAGUE_NOT_FOUND', 404);
     }
     const sport = (await this.deps.sports.findById(sportLeague.sportId))?.sport;
+    // The sport league's sport is a foreign key: none is a broken row (a 500).
     if (sport === undefined) {
-      throw new SportEventError(`Sport league ${sportLeagueId} belongs to no known sport.`, 'SPORT_NOT_FOUND', 404);
+      throw new Error(`Sport league ${sportLeagueId} belongs to no known sport.`);
     }
     return { sportLeague, sport };
   }
