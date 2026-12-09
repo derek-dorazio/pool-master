@@ -343,8 +343,8 @@ classes; this is what is specific to *this* codebase.
 
 Apply when the diff touches shared contracts, crosses a module boundary, changes
 infrastructure, builds web app UI, names a sport or league, adds or changes a repository
-method or a function's parameters, or departs from an active plan. Skip it otherwise — most
-slices sit inside one module and need none of this.
+method, adds a parameter that is a boolean, an optional field or a union, or departs from an
+active plan. Skip it otherwise — most slices sit inside one module and need none of this.
 
 - **Plan alignment** — does the slice implement the decision its plan records, or has it
   quietly broadened? Scope creep is easiest to see against the plan, not the diff.

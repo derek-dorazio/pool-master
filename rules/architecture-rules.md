@@ -639,6 +639,9 @@ situation silently depends on the code of all the others.
 - **Split by the question, not by the shared code.** When callers ask different questions, give
   each one its own function named for that question, even if their bodies start out alike. Share
   the common part as a helper they both call.
+  A private query builder that several named repository methods call, each passing its own
+  fixed shape, is that helper and is fine; copying the `where` into each method instead is the
+  other failure (`domain-model-conventions-rules.md` §17 *One computation per fact*).
 - **No mode parameters.** A boolean, an optional field or a union that switches which rows, rules
   or side effects apply (`{ externalId } | { sportEventIds }`, `includeScheduled?: boolean`) is two
   functions folded into one. Split them. A parameter that narrows the same question (a date, a
@@ -650,6 +653,9 @@ situation silently depends on the code of all the others.
 - **Name what it answers.** The name says which question and for whom
   (`findEventsOfNotifiedGames`, not `findEvents(query)`), so a reader and a reviewer can tell
   what the function must and must not return without reading its body.
+
+This binds new and changed functions. An existing function with a mode parameter is split when a
+change touches it, or ticketed from the next wide scan.
 
 The defect this prevents: `findLiveNotifiedEvents` served both an event notification (by the
 provider's event id) and a game notification (by the Games' events) through one union argument,
