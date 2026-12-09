@@ -19,7 +19,7 @@ import { SportEventBracketResponseSchema, SurvivorLeaderboardResponseSchema } fr
 import { LoadMode } from '../../packages/core-api/scripts/seed-golf/load-report';
 import { loadSportData } from '../../packages/core-api/scripts/seed-golf/seed-golf';
 import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, contestTemplateFor, setEventSlotsStatus } from './builders';
-import { awaitContestSettleJobs, cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma } from './setup';
+import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
@@ -199,8 +199,15 @@ describe('SDK Functional: a playoff survivor pool on the NFL playoffs (#785)', (
     expectFunctionalError(await save('dan', 4, 'nfl-seattle-seahawks'), { status: 409, code: 'PREDICTION_TEAM_ALREADY_USED' });
     expectFunctionalError(await save('dan', 4, 'nfl-new-england-patriots'), { status: 409, code: 'PREDICTION_TEAM_ALREADY_USED' });
     await playRound(4);
+    // A settle job of the contest already waiting when the last write lands, as a retry leaves one,
+    // is joined by that write rather than queued again: the write still answers only once it has run.
+    await getFunctionalPrisma().backgroundJob.create({
+      data: {
+        type: 'SETTLE_CONTEST', payload: { contestId, settleAt: new Date().toISOString() },
+        dedupeKey: `SETTLE_CONTEST:${contestId}`, runAt: new Date(Date.now() + 3_000), trigger: 'SCHEDULE',
+      },
+    });
     expect((await setEventSlotsStatus(a, eventId, 'COMPLETED')).data?.event.status).toBe('COMPLETED');
-    await awaitContestSettleJobs(contestId);
     expect(expectDefined((await getContest({ client: players.bob.client, path: { contestId } })).data).contest.status).toBe(ContestStatus.COMPLETED);
 
     const { SURVIVED: S, ELIMINATED: E } = SurvivorWeekOutcome;
