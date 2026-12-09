@@ -321,7 +321,7 @@ export type ProviderSyncFindingStatusAction = keyof typeof PROVIDER_SYNC_FINDING
 export const RESOLVED_SYNC_FINDING_RETENTION_DAYS = 90;
 
 /**
- * The findings a root admin's Re-settle of their Season slot corrects (18.B, ADR 0013): a slot
+ * The findings a root admin's Re-settle of their Season slot corrects (18.B, domain-model-concepts §4 *Not in the model*): a slot
  * changed after it completed, a box score or a result changed after settlement. A Re-settle
  * resolves every open one naming the slot that was last seen before it began.
  */

@@ -650,7 +650,7 @@ administration area (root admin included), reusing the same shared components.
     league is provider-synced, so the League and Event pages show results,
     participants and odds but offer no tool that adds or rewrites them by hand:
     no result entry or correction, no postpone, no withdrawn-participant
-    replacement, no roster upload and no Tools tab (ADR 0013). A correction is a
+    replacement, no roster upload and no Tools tab (`domain-model-concepts.md` §4 *Not in the model*). A correction is a
     Re-settle from the feed. Test events take their results through the admin
     API on a test slot only, never from a screen. A dialog may still edit what
     the feed never sends, such as a participant's short name, or a value the

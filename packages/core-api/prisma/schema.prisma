@@ -2496,7 +2496,7 @@ model SportLeague {
   /// fact. Reference data, set by the migration that seeds the league.
   /// Source: MIGRATION. Write: ONCE.
   scoringFamily               PrismaScoringFamily    @map("scoring_family")
-  /// The provider league whose sync creates and keeps this sport league's events (ADR 0011,
+  /// The provider league whose sync creates and keeps this sport league's events (domain-model-concepts §1 *The sync owns events*,
   /// #1997): one of the league's own provider mappings, so a league can be mapped to a second
   /// provider before it switches. Null: the league is not synced. Set by a root admin.
   /// Source: FK (SportLeagueProviderMapping; MIGRATION | ADMIN, league settings). Write: UPDATED.
@@ -3147,7 +3147,7 @@ model Contest {
   /// completes, and for contests completed before it was kept.
   /// Source: SYSTEM (settlement's move to Final). Write: ONCE.
   settledAt                DateTime?           @map("settled_at") @db.Timestamptz
-  /// When a root admin's Re-settle last settled the contest again (18.B, ADR 0013): only the latest
+  /// When a root admin's Re-settle last settled the contest again (18.B, domain-model-concepts §4 *Not in the model*): only the latest
   /// is kept. A Re-settle's contest job skips a contest already re-settled at or after the Re-settle
   /// began, and its findings close once every contest covering the slot has one at or after it.
   /// Null for a contest never re-settled. The Re-settle itself is its jobs' rows.
@@ -4543,7 +4543,7 @@ model SportEvent {
   /// Admin escape hatch: false stops the lifecycle scheduler (plans/124 §3.6)
   /// from ever touching this event's status, no matter what the recorded
   /// round schedule says — a rain delay, a dispute, etc. It holds the status only: a synced
-  /// event's dates stay fed from its slots under a hold (#1735, ADR 0013).
+  /// event's dates stay fed from its slots under a hold (#1735, domain-model-concepts §4 *Not in the model*).
   /// Source: ADMIN (event edit). Write: UPDATED.
   autoLifecycleEnabled    Boolean                        @default(true) @map("auto_lifecycle_enabled")
   /// The latest automatic release check (#1847): when the release job last judged the event,
@@ -5176,18 +5176,18 @@ model SportEventRoundMatchGameSideResult {
 /// the kicks scored; it is never part of the Game's score (IFAB Law 10). The scores sync writes a
 /// Game's periods of play and overtime from the feed's period fields (#2476), only those the feed
 /// says are over, and at FINAL only when they fit the Game (its slot's period count, its score); a
-/// root admin enters them by hand only as one-off remediation of a feed failure (ADR 0013), behind
+/// root admin enters them by hand only as one-off remediation of a feed failure (domain-model-concepts §4 *Not in the model*), behind
 /// a waived PERIOD_SCORES_DISAGREE finding.
 /// Definitive for: a side's points in one period of a Game.
 model SportEventRoundMatchGameSideResultPeriodScore {
   id                                   String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: FK (SportEventRoundMatchGameSideResult). Write: ONCE.
   sportEventRoundMatchGameSideResultId String           @map("sport_event_round_match_game_side_result_id") @db.Uuid
-  /// Source: FEED (period, overtime or shoot-out) | ADMIN (test slots; one-off remediation, ADR 0013). Write: SYNCED.
+  /// Source: FEED (period, overtime or shoot-out) | ADMIN (test slots; one-off remediation, domain-model-concepts §4 *Not in the model*). Write: SYNCED.
   kind                                 PrismaPeriodKind
-  /// Source: FEED | ADMIN (test slots; one-off remediation, ADR 0013). Write: SYNCED.
+  /// Source: FEED | ADMIN (test slots; one-off remediation, domain-model-concepts §4 *Not in the model*). Write: SYNCED.
   periodNumber                         Int              @map("period_number")
-  /// Source: FEED (the period's points) | ADMIN (test slots; one-off remediation, ADR 0013). Write: SYNCED.
+  /// Source: FEED (the period's points) | ADMIN (test slots; one-off remediation, domain-model-concepts §4 *Not in the model*). Write: SYNCED.
   score                                Int
   createdAt                            DateTime         @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                            DateTime         @updatedAt @map("updated_at") @db.Timestamptz
