@@ -145,6 +145,25 @@ What a plan does **not** contain:
 - Durable patterns and decisions the plan established are codified **before the epic closes**, in whichever layer fits per `§0` governing rule 7: the schema's `///` comments for a fact about one table or column, `rules/domain-model-concepts.md` for a concept that spans tables or a product choice for now, `rules/` for conventions that constrain code not yet written, `docs/adr/` for an architecture choice with rejected alternatives, or a **code comment at the canonical implementation site** for a mechanism that is fully encapsulated and test-guarded. An epic whose plan introduced a convention without codifying it somewhere is not ready to close.
 - A well-placed code comment satisfies this requirement. It is often the *better* choice for a self-contained mechanism: `rules/` prose describing one implementation in one place is read by nobody doing feature work and drifts silently, while a comment is read by whoever opens the file and moves with the code. See `packages/shared/openapi/nullable-to-3-1.ts` for the reference example.
 - Its working folder is then deleted (*Working files*, below).
+- **The close checklist.** The thread that closes an epic ticks these on the epic, in a closing
+  comment, before closing it:
+  1. The epic's full-season suite row passes, where it has one.
+  2. Every lasting fact the epic settled is in its home: the schema's `///` comments or
+     `rules/domain-model-concepts.md` (or one of the other layers in the first bullet).
+  3. Its retired names and its "used to mean" lines are removed. `node
+     scripts/check-retired-names.mjs --close-epic <n>` removes the epic's entries from
+     `scripts/retired-names.json` and refuses while any of them still has a use, so a name must
+     have no use left in production source before the epic can close. It also refuses while a
+     "Used to mean …; now … (#<n>)" line naming the epic is left in `schema.prisma` or the
+     concepts doc, and lists each one: delete them in the same PR.
+  4. The plan comment on the epic is final: it says what was built, not what was planned.
+  5. The working folder is deleted through the close card (*Working files*, below).
+- **Retired names and changed meanings last as long as their epic.** Each entry in
+  `scripts/retired-names.json` names its epic first (`"epic #1917: #2006 (9): …"`; a ticket with
+  no epic is its own epic), and each changed meaning is one line in exactly the form "Used to
+  mean …; now … (#<epic>)", so the close check can find it. While the epic runs they stop old
+  names and old meanings coming back; once it closes, the code and the docs say only what is
+  true now, and git keeps the history.
 
 ### Working files
 
@@ -196,11 +215,11 @@ retires or moves a fact:
 - **This comes before the plan reviews.** Reviewers get the plan, the tickets and the reader
   lists, and check each list against the code, not the plan against itself. A plan review
   that cites no code has not done this.
-- **Register each retired name in `scripts/retired-names.json`** with its owner ticket under
-  `$owners` and today's count, and declare the new entry in `scripts/baseline-raises.json`
+- **Register each retired name in `scripts/retired-names.json`** with its epic and owner ticket
+  under `$owners` (`"epic #E: #T: <its model home>"`) and today's count, and declare the new entry in `scripts/baseline-raises.json`
   (reason "retired by #N"), which is the only way `rules:check:baseline-ratchet` lets a new
   baseline key through. From then on `rules:check:retired-names` stops new readers appearing
-  while the slices are built.
+  while the slices are built, and the entry goes when the epic closes (*When an epic closes*).
 - **Re-map owners after every split.** When a ticket is split or merged, one pass checks that
   each plan line and each reader hit has exactly one owning ticket. A line that was carried
   "by slices 7 and 8" is carried by neither.
@@ -272,6 +291,22 @@ not tell what was being asked, and each answer moved further from the settled de
   thing and the data or code another (a template removed but its slot flag still set), that
   mismatch is a finding, not a question. A pre-review checks each question for this before it
   reaches the owner.
+- **A Model question quotes the model.** It quotes, word for word, the `///` comment of every
+  table and column it is about and the `rules/domain-model-concepts.md` text that names them,
+  and says why that text does not already answer it. The model-context hook
+  (`.claude/hooks/model-context.mjs`) shows exactly that text whenever an agent opens or edits
+  code that reads or writes a model, so the quote costs nothing. A question that cannot quote the
+  model has not looked at it.
+- **A second agent repeats the search before a Model question reaches the owner.** Another
+  agent, not the one asking, runs the same decision-record search from the question alone. If it
+  finds the answer, the question is withdrawn and the answer written into the plan or ticket
+  with its source; only a question both searches miss goes to the owner. In #2749 a settled
+  meaning (the 1 seed's seat names no match) reached the owner as an open question because only
+  the asker searched.
+- **No migration on a table merges while a Model question about it is open.** A pull request
+  whose migration touches a table waits while a Model question about that table is open with the
+  owner, so the answer is never overtaken by a schema it would have changed. Work that does not
+  depend on the answer carries on meanwhile.
 - **The escalation format.** A question escalated to the owner gives, in this order:
   **Ticket** (the issue number), **Kind**, **Description** (what the ticket does), **Issue**
   (the one problem), **Options**, and **Recommendation and rationale**. Work that does not
