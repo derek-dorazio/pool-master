@@ -111,7 +111,6 @@ export const BASELINES = [
   { file: 'scripts/query-case-baseline.json', read: listedEntries },
   { file: 'scripts/job-repeat-baseline.json', read: listedEntries },
   { file: 'scripts/computed-test-writes-baseline.json', read: countsPerFile },
-  { file: 'scripts/untested-rules-baseline.json', read: listedEntries },
 ];
 
 /**

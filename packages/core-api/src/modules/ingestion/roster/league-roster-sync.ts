@@ -55,7 +55,7 @@ export interface LeagueRosterSyncOptions {
   seasons: Pick<SportLeagueSeasonRepository, 'findForSync'>;
   rosterSource: Pick<ProviderSeasonScheduleReader, 'listSeasonRoster'>;
   rosters: SportLeagueRosterRepository;
-  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfLeague' | 'raiseUnmappedParticipants' | 'playersHeldForMapping'>;
+  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfLeague' | 'resolveOfSource' | 'raiseUnmappedParticipants' | 'playersHeldForMapping'>;
   /** Writes the job's run (#2617), and fails the run an earlier try of the job left IN_PROGRESS (#1828) before a retry runs again. */
   runLedger: Pick<ProviderSyncRunLedger, 'failInterruptedRunsOfJob' | 'startRunOfJob' | 'completeRun' | 'failRun'>;
   domainEvents: Pick<DomainEvents, 'collect'>;
@@ -73,8 +73,10 @@ export interface RosterSyncCounts {
   playersCreated: number;
   /** Roster rows created, or pointed at a new team or position. */
   rowsChanged: number;
-  /** Players left off: no eligible position of the league. */
+  /** Players left off: no eligible position of the league, or no team. */
   notEligible: number;
+  /** Players left off: the feed lists them on several teams and states none as theirs now (#2777). */
+  teamsUnstated: number;
   /** Players left off: no team of the league is mapped from their team's feed id. */
   teamUnmapped: number;
   /** Players left off: their team is mapped but has no row in the Season's team list. */
@@ -149,6 +151,9 @@ export class LeagueRosterSync {
     const eligible = new Map((await this.options.rosters.findPositionCodes(league.sportLeagueProviderMappingId))
       .filter((code) => code.isFieldEligible)
       .map((code) => [code.providerCode, code.sportLeaguePositionId]));
+    // A player the feed lists on several teams, stating none as theirs now, has no team to place
+    // them on (#2777): left off, and named in a warning when their position can be picked.
+    const teamsUnstated = players.filter((player) => player.teamsUnstated === true && player.positionCode !== null && eligible.has(player.positionCode));
     const placed = players.flatMap((player) => {
       const sportLeaguePositionId = player.positionCode === null ? undefined : eligible.get(player.positionCode);
       return sportLeaguePositionId === undefined || player.teamExternalId === null ? [] : [{ player, teamExternalId: player.teamExternalId, sportLeaguePositionId }];
@@ -254,12 +259,28 @@ export class LeagueRosterSync {
       sportLeagueId: league.sportLeagueId,
       exceptParticipantIds: [...teamsNotInSeason],
     });
+    await this.options.findings.raise(teamsUnstated.map((player) => ({
+      kind: ProviderSyncFindingKind.ROSTER_PLAYER_TEAMS_UNSTATED,
+      severity: ProviderSyncFindingSeverity.WARNING,
+      sportLeagueId: league.sportLeagueId,
+      sportEventId: null,
+      providerId: ids.providerId,
+      providerValue: player.externalId,
+      providerValueName: player.name,
+    })));
+    // A player the feed now lists on one team, or no longer lists, has their warning resolved.
+    await this.options.findings.resolveOfSource(league.providerSourceId, {
+      kind: ProviderSyncFindingKind.ROSTER_PLAYER_TEAMS_UNSTATED,
+      sportLeagueId: league.sportLeagueId,
+      exceptProviderValues: teamsUnstated.map((player) => player.externalId),
+    });
     return {
       listed: players.length,
       rostered: seenPlayerIds.length,
       playersCreated: newPlayers.length,
       rowsChanged: newRows.length + movedRows.length,
-      notEligible: players.length - placed.length,
+      notEligible: players.length - placed.length - teamsUnstated.length,
+      teamsUnstated: teamsUnstated.length,
       teamUnmapped,
       teamNotInSeason,
       heldForMapping,
@@ -278,5 +299,5 @@ export class LeagueRosterSync {
 }
 
 function emptyCounts(): RosterSyncCounts {
-  return { listed: 0, rostered: 0, playersCreated: 0, rowsChanged: 0, notEligible: 0, teamUnmapped: 0, teamNotInSeason: 0, heldForMapping: 0 };
+  return { listed: 0, rostered: 0, playersCreated: 0, rowsChanged: 0, notEligible: 0, teamsUnstated: 0, teamUnmapped: 0, teamNotInSeason: 0, heldForMapping: 0 };
 }

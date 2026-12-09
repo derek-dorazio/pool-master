@@ -2,14 +2,16 @@
  * The NHL's playoffs from BALLDONTLIE (#1496): the league as the shared series-playoffs mapping
  * needs it, the normalizers from the vendor's NHL shapes, and the two reads behind them. Each
  * round is a best of seven, one match of the bracket whose games' winners the GAME writer counts
- * (#1545). The games and teams endpoints name no paid tier in the vendor's document.
+ * (#1545). The games and teams endpoints name no paid tier in the vendor's document. The roster is
+ * read from the players endpoint asked for the season (#2777).
  *
  * The vendor numbers an NHL season by the year it starts ("2026 for 2026-27"), so the 2025
  * season's playoffs run from April into June 2026.
  */
 
 import { BalldontlieContractError, type BalldontlieClient } from './balldontlie-client';
-import { nhlGameListSchema, nhlStartInstantSchema, nhlTeamListSchema, type NhlGame, type NhlTeam } from './nhl-contract';
+import { nhlGameListSchema, nhlPlayerListSchema, nhlStartInstantSchema, nhlTeamListSchema, type NhlGame, type NhlPlayer, type NhlTeam } from './nhl-contract';
+import { readRoster, type VendorRosterRow } from './roster-read';
 import { type PlayoffGame, type PlayoffTeam } from './series-playoffs';
 import type { PlayoffsSource, SeriesLeaguePaths } from './series-playoffs-reader';
 import { teamConference } from './team-conference';
@@ -75,7 +77,29 @@ export function isNhlFranchise(team: NhlTeam): boolean {
  * `postseason` flag (#2442), and every current franchise. Its feed sends no seed: a root admin sets
  * them (#2182).
  */
-export function nhlPlayoffsSource(client: BalldontlieClient, paths: SeriesLeaguePaths): PlayoffsSource {
+/**
+ * An NHL player as a roster row (#2777). The vendor has no active players list: its season list names
+ * every team the player played for in the season, each with only that season, no date and no current
+ * marker. A player on one team that season is on it; a player on several has no team stated, since
+ * list order is not a fact (Derek, 12-09), and the roster sync leaves them off with a warning. The
+ * vendor states the position code in `position_code`.
+ */
+function toNhlRosterRow(player: NhlPlayer, season: number): VendorRosterRow {
+  const teams = new Map((player.teams ?? [])
+    .filter((team) => team.id !== undefined && team.season === season)
+    .map((team) => [team.id, team]));
+  const [only] = teams.values();
+  return {
+    id: player.id,
+    firstName: player.first_name,
+    lastName: player.last_name,
+    positionCode: player.position_code,
+    team: teams.size === 1 ? { id: only.id, name: only.full_name } : undefined,
+    ...(teams.size > 1 && { teamsUnstated: true }),
+  };
+}
+
+export function nhlPlayoffsSource(client: BalldontlieClient, paths: SeriesLeaguePaths & { readonly players: string }): PlayoffsSource {
   return {
     seasonTypeRequest: POSTSEASON_FLAG_REQUEST,
     dateRequest: { kind: 'DATES', param: 'dates' },
@@ -86,6 +110,12 @@ export function nhlPlayoffsSource(client: BalldontlieClient, paths: SeriesLeague
     async teams() {
       const teams = await client.getAllPages(paths.teams, {}, nhlTeamListSchema);
       return teams.filter(isNhlFranchise).map((team) => toNhlPlayoffTeam(team, paths.teams));
+    },
+    // Unfiltered, the season list names every team of a player's career, so nearly every veteran
+    // would come back with no team stated: a read with no Season is refused, never sent.
+    async roster(season) {
+      if (season === undefined) throw new BalldontlieContractError(paths.players, ['a season players list needs the Season it is read for']);
+      return readRoster(client, paths.players, { seasons: [season] }, nhlPlayerListSchema, (player) => toNhlRosterRow(player, season));
     },
   };
 }

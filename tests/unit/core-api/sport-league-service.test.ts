@@ -148,10 +148,10 @@ describe('SportLeagueService — sport leagues', () => {
     ]);
   });
 
-  it('fails with 404 SPORT_NOT_FOUND when the sport has no Sport row yet', async () => {
+  it('fails as a fault (a 500) when the sport has no Sport row', async () => {
     const { service } = buildService({ sports: { findBySport: jest.fn().mockResolvedValue(null) } });
 
-    await expect(service.listSportLeagues({ sport: Sport.GOLF })).rejects.toMatchObject({ code: 'SPORT_NOT_FOUND', statusCode: 404 });
+    await expect(service.listSportLeagues({ sport: Sport.GOLF })).rejects.toThrow(/No Sport row exists/);
   });
 
 });

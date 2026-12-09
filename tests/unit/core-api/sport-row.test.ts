@@ -3,7 +3,6 @@
  * every sport-catalog and golf service rather than each writing its own lookup.
  */
 import { requireSport } from '../../../packages/core-api/src/modules/sport-catalog/sport-row';
-import { SportCatalogError } from '../../../packages/core-api/src/modules/sport-catalog/errors';
 import { fakeSportRepo } from '../../support/repo-fakes';
 
 describe('requireSport', () => {
@@ -13,10 +12,9 @@ describe('requireSport', () => {
     await expect(requireSport(sports, 'GOLF')).resolves.toMatchObject({ id: 'sport-golf' });
   });
 
-  it('throws a 404 SportCatalogError SPORT_NOT_FOUND when no Sport row exists', async () => {
+  it('fails as a fault (a 500) when no Sport row exists, as every Sport value is seeded by migration', async () => {
     const attempt = requireSport(fakeSportRepo(), 'GOLF');
 
-    await expect(attempt).rejects.toBeInstanceOf(SportCatalogError);
-    await expect(attempt).rejects.toMatchObject({ code: 'SPORT_NOT_FOUND', statusCode: 404 });
+    await expect(attempt).rejects.toThrow('No Sport row exists for GOLF.');
   });
 });

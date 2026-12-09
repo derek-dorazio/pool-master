@@ -17,6 +17,8 @@ import { hashRefreshToken } from '../../../packages/core-api/src/modules/auth/re
 import { fakeUserRepo } from '../../support/repo-fakes';
 import { asPrismaClient } from '../../support/prisma-double';
 import { AuthProvider, type User } from '../../../packages/shared/domain';
+import { UniqueKey } from '../../../packages/core-api/src/core/unique-key-taken';
+import { takenKeyError } from '../../support/unique-key-taken';
 import { fakeLogger } from '../../support/fake-logger';
 
 function buildUser(overrides: Partial<User> = {}): User {
@@ -167,6 +169,25 @@ describe('AuthService', () => {
         statusCode: 409,
       } satisfies Partial<AuthError>);
       expect(users.create).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [UniqueKey.USER_EMAIL, 'ACCOUNT_EMAIL_TAKEN'],
+      [UniqueKey.USER_USERNAME, 'ACCOUNT_USERNAME_TAKEN'],
+    ] as const)('answers a sign-up sent at the same moment as another that lost %s with 409 %s, as the check does', async (key, code) => {
+      const users = fakeUserRepo({ create: jest.fn().mockRejectedValue(await takenKeyError(key)) });
+      const service = new AuthService(users, asPrismaClient(createPrismaMock()));
+
+      await expect(service.register('newuser', 'new@example.com', 'Password123!', 'New', 'User'))
+        .rejects.toMatchObject({ code, statusCode: 409 } satisfies Partial<AuthError>);
+    });
+
+    it('lets any other failure of the account write go on as it was', async () => {
+      const down = new Error('database down');
+      const users = fakeUserRepo({ create: jest.fn().mockRejectedValue(down) });
+      const service = new AuthService(users, asPrismaClient(createPrismaMock()));
+
+      await expect(service.register('newuser', 'new@example.com', 'Password123!', 'New', 'User')).rejects.toBe(down);
     });
   });
 
@@ -480,7 +501,7 @@ describe('AuthService', () => {
   });
 
   describe('sessions and profile', () => {
-    it('issues a session for an active user and refuses an inactive one', async () => {
+    it('issues a session for an active user, and for an inactive one, which may still sign in (A9)', async () => {
       const users = fakeUserRepo({
         findById: jest.fn()
           .mockResolvedValueOnce(buildUser())
@@ -494,10 +515,9 @@ describe('AuthService', () => {
           refreshToken: expect.any(String),
         }),
       );
-      await expect(service.issueSessionForUser('user-1')).rejects.toMatchObject({
-        code: 'ACCOUNT_INACTIVE',
-        statusCode: 403,
-      } satisfies Partial<AuthError>);
+      await expect(service.issueSessionForUser('user-1')).resolves.toEqual(
+        expect.objectContaining({ accessToken: expect.any(String), refreshToken: expect.any(String) }),
+      );
     });
 
     it('refuses to issue a session for a suspended user with 403 ACCOUNT_SUSPENDED', async () => {

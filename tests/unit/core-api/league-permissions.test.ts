@@ -13,7 +13,6 @@ import {
   requireMemberOfLeague,
   requireManagerOfInvitationSquad,
   requireMemberOfSquad,
-  requireOwnSquad,
   requireSquadActorInLeague,
   requireWritableLeague,
 } from '../../../packages/core-api/src/modules/leagues/permissions';
@@ -155,21 +154,23 @@ describe('league permissions', () => {
     expectReplyError(reply, 'AUTH_SESSION_REQUIRED', 'Authenticated session required');
   });
 
-  it('rejects requests without a league id on requireCommissioner', async () => {
+  it('fails as a fault (a 500), answering nothing, when requireCommissioner is mounted on a route with no league id', async () => {
     const repo = fakeLeagueMembershipRepo();
     const hook = requireCommissioner(repo);
     const reply = createReply();
-    await runHook(
+    await expect(runHook(
       hook,
       asFastifyRequest({
         authUser: { userId: 'user-1', email: 'user-1@integration.test', isRootAdmin: false, sessionId: null },
         params: {},
+        method: 'GET',
+        url: '/no-league',
+        routeOptions: { url: '/no-league' },
         log: fakeLogger(),
       }),
       reply,
-    );
-    expect(reply.statusCode).toBe(400);
-    expectReplyError(reply, 'LEAGUE_ID_REQUIRED', 'League id is required');
+    )).rejects.toThrow('League gate mounted on GET /no-league, which has no :id');
+    expect(payloadOf(reply)).toBeUndefined();
   });
 
   it('allows commissioners through requireCommissioner', async () => {
@@ -246,6 +247,9 @@ describe('contest-scoped league permissions (#193)', () => {
           ? { ...authUser, email: `${authUser.userId}@integration.test`, sessionId: null }
           : undefined,
         params: options.contestId === null ? {} : { contestId: options.contestId ?? 'contest-1' },
+        method: 'GET',
+        url: '/no-contest',
+        routeOptions: { url: '/no-contest' },
         log: fakeLogger(),
       }),
       reply,
@@ -310,10 +314,8 @@ describe('contest-scoped league permissions (#193)', () => {
       expect(findById).not.toHaveBeenCalled();
     });
 
-    it('rejects a request without a contest id with 400', async () => {
-      const { reply } = await runContestGate(memberOfContestLeague, { contestId: null });
-      expect(reply.statusCode).toBe(400);
-      expectReplyError(reply, 'CONTEST_ID_REQUIRED', 'Contest id is required');
+    it('fails as a fault (a 500), reading no contest, when mounted on a route with no contest id', async () => {
+      await expect(runContestGate(memberOfContestLeague, { contestId: null })).rejects.toThrow('Contest gate mounted on GET /no-contest, which has no :contestId');
     });
 
     it('lets a root admin through without a membership (access rule A10)', async () => {
@@ -661,133 +663,5 @@ describe('requireWritableLeague with the league of the caller\'s own membership'
   it('leaves a caller with no session to the handler, reading nothing', async () => {
     const { reply, findByLeagueAndUser } = await runLeaveGate({ membership: 'active', leagueActive: false, signedIn: false });
     expect([reply.statusCode, payloadOf(reply), findByLeagueAndUser.mock.calls.length]).toEqual([200, undefined, 0]);
-  });
-});
-
-describe('requireOwnSquad', () => {
-  async function runOwnSquadGate(options: {
-    contestExists?: boolean;
-    leagueMembership?: ReturnType<typeof buildMembership> | null;
-    squadMembershipStatus?: SquadMembershipStatus | null;
-    authUser?: { userId: string; isRootAdmin: boolean } | null;
-  } = {}) {
-    const findContest = jest.fn().mockResolvedValue(
-      options.contestExists === false ? null : buildContest({ id: 'contest-1', leagueId: 'league-1' }),
-    );
-    const findByLeagueAndUser = jest.fn().mockResolvedValue(
-      options.leagueMembership === undefined
-        ? buildMembership({ role: LeagueRole.MEMBER })
-        : options.leagueMembership,
-    );
-    const findSquadMembership = jest.fn().mockResolvedValue(
-      options.squadMembershipStatus === null
-        ? null
-        : {
-          squadId: 'squad-1',
-          leagueId: 'league-1',
-          userId: 'user-1',
-          status: options.squadMembershipStatus ?? SquadMembershipStatus.ACTIVE,
-        },
-    );
-    const hook = requireOwnSquad(
-      fakeLeagueMembershipRepo({ findByLeagueAndUser }),
-      fakeSquadMembershipRepo({ findByLeagueAndUser: findSquadMembership }),
-      leagueOfContest(fakeContestRepo({ findById: findContest })),
-    );
-    const reply = createReply();
-    const authUser = options.authUser === undefined
-      ? { userId: 'user-1', isRootAdmin: false }
-      : options.authUser;
-    await runHook(
-      hook,
-      asFastifyRequest({
-        authUser: authUser
-          ? { ...authUser, email: `${authUser.userId}@integration.test`, sessionId: null }
-          : undefined,
-        params: { contestId: 'contest-1' },
-        log: fakeLogger(),
-      }),
-      reply,
-    );
-    return { reply, findContest, findByLeagueAndUser, findSquadMembership };
-  }
-
-  it('admits an active league member acting for their own active squad, found from the contest\'s league', async () => {
-    const { reply, findSquadMembership } = await runOwnSquadGate();
-    expect(reply.statusCode).toBe(200);
-    expect(payloadOf(reply)).toBeUndefined();
-    expect(findSquadMembership).toHaveBeenCalledWith('league-1', 'user-1');
-  });
-
-  it('refuses an active league member with no team with 403 SQUAD_MEMBERSHIP_REQUIRED', async () => {
-    const { reply } = await runOwnSquadGate({ squadMembershipStatus: null });
-    expect(reply.statusCode).toBe(403);
-    expectReplyError(
-      reply,
-      'SQUAD_MEMBERSHIP_REQUIRED',
-      'You must be an active member of this league to do this',
-    );
-  });
-
-  it('refuses a member whose team membership has ended with 403 SQUAD_MEMBERSHIP_INACTIVE', async () => {
-    const { reply } = await runOwnSquadGate({ squadMembershipStatus: SquadMembershipStatus.INACTIVE });
-    expect(reply.statusCode).toBe(403);
-    expectReplyError(reply, 'SQUAD_MEMBERSHIP_INACTIVE', 'Your membership in this league has ended');
-  });
-
-  it('gives a commissioner with no team no bypass: the squad is the caller\'s own', async () => {
-    const { reply } = await runOwnSquadGate({
-      leagueMembership: buildMembership({ role: LeagueRole.COMMISSIONER }),
-      squadMembershipStatus: null,
-    });
-    expect(reply.statusCode).toBe(403);
-    expectReplyError(
-      reply,
-      'SQUAD_MEMBERSHIP_REQUIRED',
-      'You must be an active member of this league to do this',
-    );
-  });
-
-  it('refuses a caller outside the league with 403 LEAGUE_MEMBERSHIP_REQUIRED, before reading any squad membership', async () => {
-    const { reply, findSquadMembership } = await runOwnSquadGate({ leagueMembership: null });
-    expect(reply.statusCode).toBe(403);
-    expectReplyError(
-      reply,
-      'LEAGUE_MEMBERSHIP_REQUIRED',
-      'You must be an active member of this league to perform this action',
-    );
-    expect(findSquadMembership).not.toHaveBeenCalled();
-  });
-
-  it('refuses a caller whose league membership has ended with 403 LEAGUE_MEMBERSHIP_INACTIVE', async () => {
-    const { reply, findSquadMembership } = await runOwnSquadGate({
-      leagueMembership: buildMembership({ status: LeagueMembershipStatus.INACTIVE }),
-    });
-    expect(reply.statusCode).toBe(403);
-    expectReplyError(reply, 'LEAGUE_MEMBERSHIP_INACTIVE', 'Your membership in this league is inactive');
-    expect(findSquadMembership).not.toHaveBeenCalled();
-  });
-
-  it('answers 404 CONTEST_NOT_FOUND for a contest that does not exist', async () => {
-    const { reply, findByLeagueAndUser } = await runOwnSquadGate({ contestExists: false });
-    expect(reply.statusCode).toBe(404);
-    expectReplyError(reply, 'CONTEST_NOT_FOUND', 'Contest not found');
-    expect(findByLeagueAndUser).not.toHaveBeenCalled();
-  });
-
-  it('passes a root admin through to the service without reading memberships (access rule A10)', async () => {
-    const { reply, findByLeagueAndUser, findSquadMembership } = await runOwnSquadGate({
-      authUser: { userId: 'admin-1', isRootAdmin: true },
-    });
-    expect(reply.statusCode).toBe(200);
-    expect(findByLeagueAndUser).not.toHaveBeenCalled();
-    expect(findSquadMembership).not.toHaveBeenCalled();
-  });
-
-  it('rejects a request without a session with 401, before reading the contest', async () => {
-    const { reply, findContest } = await runOwnSquadGate({ authUser: null });
-    expect(reply.statusCode).toBe(401);
-    expectReplyError(reply, 'AUTH_SESSION_REQUIRED', 'Authenticated session required');
-    expect(findContest).not.toHaveBeenCalled();
   });
 });
