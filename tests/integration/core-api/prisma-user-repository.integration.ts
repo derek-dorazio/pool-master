@@ -1,0 +1,76 @@
+/**
+ * The user repository against Postgres: each read with a row it must return and one it must
+ * leave out, and each write with the rows it must change and leave alone (#2816).
+ */
+import { randomUUID } from 'node:crypto';
+import { LeagueMembershipStatus, LeagueRole, UserStatus } from '@poolmaster/shared/domain';
+import { PrismaUserRepository } from '../../../packages/core-api/src/adapters';
+import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { addMember, createLeague } from '../league-fixture';
+
+beforeAll(() => setupIntegrationTests());
+afterAll(async () => {
+  await cleanupTestData();
+  await teardownIntegrationTests();
+});
+beforeEach(async () => {
+  await cleanupTestData();
+});
+
+describe('PrismaUserRepository.findActiveByLeagues', () => {
+  it('[every-role] reads the leagues\' active members whatever their role, leaving out a removed member and another league\'s member', async () => {
+    const { league, commissioner } = await createLeague('Users');
+    const other = await createLeague('Other Users');
+    const member = await createTestUser();
+    const removed = await createTestUser();
+    await addMember(league.id, member.user.id, LeagueRole.MEMBER);
+    await addMember(league.id, removed.user.id, LeagueRole.MEMBER, LeagueMembershipStatus.INACTIVE);
+
+    const users = await new PrismaUserRepository(getAppPrisma()).findActiveByLeagues([league.id]);
+
+    expect(users.map((user) => user.id).sort()).toEqual([commissioner.id, member.user.id].sort());
+    expect(users.some((user) => user.id === other.commissioner.id)).toBe(false);
+  });
+
+  it('[named-roles] reads only the members holding a named role, leaving out a plain member', async () => {
+    const { league, commissioner } = await createLeague('Named Users');
+    const member = await createTestUser();
+    await addMember(league.id, member.user.id, LeagueRole.MEMBER);
+
+    const users = await new PrismaUserRepository(getAppPrisma()).findActiveByLeagues([league.id], [LeagueRole.COMMISSIONER]);
+
+    expect(users.map((user) => user.id)).toEqual([commissioner.id]);
+  });
+});
+
+describe('PrismaUserRepository create and findByEmail', () => {
+  it('creates a user with the fields and password hash given, and finds them by email, null for an email no one has', async () => {
+    const users = new PrismaUserRepository(getAppPrisma());
+    const email = `created-${randomUUID()}@integration.test`;
+
+    const created = await users.create(
+      { email, username: email, firstName: 'Cleo', lastName: 'Created', status: UserStatus.ACTIVE, timezone: 'America/Chicago' },
+      { passwordHash: 'stored-hash' },
+    );
+
+    expect(created).toMatchObject({ email, firstName: 'Cleo', lastName: 'Created', status: UserStatus.ACTIVE, isRootAdmin: false, timezone: 'America/Chicago' });
+    expect((await getPrisma().user.findUniqueOrThrow({ where: { id: created.id } })).passwordHash).toBe('stored-hash');
+    await expect(users.findByEmail(email)).resolves.toMatchObject({ id: created.id });
+    await expect(users.findByEmail(`nobody-${randomUUID()}@integration.test`)).resolves.toBeNull();
+  });
+});
+
+describe('PrismaUserRepository.findByIds', () => {
+  it('reads every user named in one call, leaving out an id with no user, and reads nothing for no ids', async () => {
+    const users = new PrismaUserRepository(getAppPrisma());
+    const [first, second] = await Promise.all([
+      createTestUser({ displayName: `Receipt Owner ${randomUUID().slice(0, 8)}` }),
+      createTestUser({ displayName: `Receipt Co-owner ${randomUUID().slice(0, 8)}` }),
+    ]);
+
+    const found = await users.findByIds([first.user.id, second.user.id, randomUUID()]);
+
+    expect(found.map((user) => user.id).sort()).toEqual([first.user.id, second.user.id].sort());
+    await expect(users.findByIds([])).resolves.toEqual([]);
+  });
+});

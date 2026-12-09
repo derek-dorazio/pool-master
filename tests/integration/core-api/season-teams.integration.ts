@@ -131,7 +131,7 @@ describe('the migration\'s conferences and divisions', () => {
     expect(nba).toEqual([{ code: 'EAST', providerCodes: [{ providerCode: 'East' }] }, { code: 'WEST', providerCodes: [{ providerCode: 'West' }] }]);
   });
 
-  it('gives each college league its conferences with no divisions, coded as its own feed codes them: basketball by its list\'s ids, which differ between the men\'s and women\'s for the Pac-12, and football by name', async () => {
+  it('gives each college league its conferences with no divisions, coded as its own feed codes them: basketball by its list\'s ids, which differ between the men\'s and women\'s for the Pac-12, and football by its numeric id, as its teams list sends it', async () => {
     const prisma = getPrisma();
     const codesOf = async (sportLeagueId: string) => new Map((await prisma.sportLeagueConference.findMany({
       where: { sportLeagueId },
@@ -140,10 +140,10 @@ describe('the migration\'s conferences and divisions', () => {
     const [men, women, football] = await Promise.all([codesOf(NCAAB_LEAGUE_ID), codesOf(NCAAW_LEAGUE_ID), codesOf(NCAAF_LEAGUE_ID)]);
 
     expect([men.size, women.size, football.size]).toEqual([35, 34, 25]);
-    expect([men.get('BIG_TEN'), women.get('BIG_TEN'), football.get('BIG_TEN')]).toEqual([{ codes: ['10'], divisions: 0 }, { codes: ['10'], divisions: 0 }, { codes: ['Big Ten'], divisions: 0 }]);
+    expect([men.get('BIG_TEN'), women.get('BIG_TEN'), football.get('BIG_TEN')]).toEqual([{ codes: ['10'], divisions: 0 }, { codes: ['10'], divisions: 0 }, { codes: ['4'], divisions: 0 }]);
     expect([men.get('PAC_12')?.codes, women.get('PAC_12')?.codes]).toEqual([['33'], ['34']]);
     expect([men.has('MID_CON'), women.has('MID_CON')]).toEqual([true, false]);
-    expect(football.get('MID_AMERICAN')?.codes).toEqual(['MAC']);
+    expect(football.get('MID_AMERICAN')?.codes).toEqual(['7']);
   });
 
   it('describes every conference and division it adds, for agents and root admins', async () => {

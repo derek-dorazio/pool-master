@@ -5,8 +5,8 @@ import * as ingestionDtos from '@poolmaster/shared/dto/ingestion.dto';
 import * as syncOrchestratorModule from '../../../packages/core-api/src/modules/ingestion/core/sync-orchestrator';
 import {
   SyncOrchestrator,
-  SyncRequestValidationError,
   normalizeSyncRequest,
+  type SyncRequestValidationCode,
 } from '../../../packages/core-api/src/modules/ingestion/core/sync-orchestrator';
 
 describe('SyncOrchestrator request model', () => {
@@ -169,13 +169,12 @@ describe('SyncOrchestrator request model', () => {
 
 function expectSyncRequestValidationErrorCode(
   received: () => unknown,
-  expectedCode: SyncRequestValidationError['code'],
+  expectedCode: SyncRequestValidationCode,
 ): void {
   try {
     received();
   } catch (error) {
-    expect(error).toBeInstanceOf(SyncRequestValidationError);
-    expect((error as SyncRequestValidationError).code).toBe(expectedCode);
+    expect(error).toMatchObject({ name: 'SyncRequestValidationError', code: expectedCode });
     return;
   }
 

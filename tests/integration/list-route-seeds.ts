@@ -62,10 +62,12 @@ interface EventOptions {
   ownSportLeague?: boolean;
   /** The Season it is in: its start's year by default. A contest's events share one Season (#2014). */
   championshipYear?: number;
+  /** On the PGA TOUR, whose seeded templates a contest is created from through the API. */
+  onPgaTour?: boolean;
 }
 
 /** A golf event with a field of `golfers`. */
-export async function seedEventWithField(golfers: number, { startsInDays = 30, status = SportEventStatus.SCHEDULED, ownSportLeague = false, championshipYear }: EventOptions = {}) {
+export async function seedEventWithField(golfers: number, { startsInDays = 30, status = SportEventStatus.SCHEDULED, ownSportLeague = false, championshipYear, onPgaTour = false }: EventOptions = {}) {
   const prisma = getPrisma();
   const suffix = randomUUID().slice(0, 8);
   const sport = await prisma.sport.upsert({
@@ -77,7 +79,7 @@ export async function seedEventWithField(golfers: number, { startsInDays = 30, s
   const tour = ownSportLeague
     ? await prisma.sportLeague.create({ data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: `Scaling Tour ${suffix}` } })
     : undefined;
-  const edition = await freshEventEdition(prisma, { championshipYear: championshipYear ?? startDate.getUTCFullYear(), sportLeagueId: tour?.id });
+  const edition = await freshEventEdition(prisma, { championshipYear: championshipYear ?? startDate.getUTCFullYear(), sportLeagueId: tour?.id, onPgaTour });
   // The field's golfers belong to the event's sport league (#1853).
   const { sportLeagueId } = edition;
   const event = await prisma.sportEvent.create({

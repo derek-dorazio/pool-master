@@ -17,7 +17,6 @@ import {
   type SportEventRoundMatch,
 } from '@poolmaster/shared/domain';
 import {
-  EventLifecycleError,
   EventLifecycleService,
   type EventLifecycleContestDeps,
   type FinishedSportEventSettlement,
@@ -209,14 +208,14 @@ describe('isDeclaredSportEventTransition DRAFT moves (#431)', () => {
 });
 
 describe('EventLifecycleService release guard (#431)', () => {
-  it('refuses to move a draft to SCHEDULED outside the release action, with 409 SPORT_EVENT_RELEASE_REQUIRED', async () => {
+  it('fails as a fault (a 500), leaving the draft unchanged, when a caller other than the release moves a draft to SCHEDULED', async () => {
     const { sportEvents, storedEvent } = seededEvents({ status: SportEventStatus.DRAFT });
     const service = lifecycleService(contestDeps(), sportEvents, fakeLogger());
 
     for (const actor of [{ type: 'ROOT_ADMIN' as const }, { type: 'SYSTEM' as const }]) {
       await expect(
         service.applySportEventStatusTransition({ sportEventId: 'sport-event-1', toStatus: SportEventStatus.SCHEDULED, actor }),
-      ).rejects.toMatchObject({ code: 'SPORT_EVENT_RELEASE_REQUIRED', statusCode: 409 });
+      ).rejects.toThrow(/only the release moves it to SCHEDULED/);
     }
     expect(storedEvent().status).toBe(SportEventStatus.DRAFT);
   });
@@ -290,13 +289,13 @@ describe('EventLifecycleService release guard (#431)', () => {
     expect(jobs.queued).not.toHaveBeenCalled();
   });
 
-  it('refuses to start a draft that was never released (422 SPORT_EVENT_INVALID_TRANSITION)', async () => {
+  it('fails as a fault (a 500), leaving the draft unchanged, when a caller starts a draft that was never released', async () => {
     const { sportEvents, storedEvent } = seededEvents({ status: SportEventStatus.DRAFT });
     const service = lifecycleService(contestDeps(), sportEvents, fakeLogger());
 
     await expect(
       service.applySportEventStatusTransition({ sportEventId: 'sport-event-1', toStatus: SportEventStatus.IN_PROGRESS, actor: { type: 'SYSTEM' } }),
-    ).rejects.toMatchObject({ code: 'SPORT_EVENT_INVALID_TRANSITION', statusCode: 422 });
+    ).rejects.toThrow(/cannot transition from DRAFT to IN_PROGRESS/);
     expect(storedEvent().status).toBe(SportEventStatus.DRAFT);
   });
 });
@@ -318,7 +317,7 @@ describe('EventLifecycleService.applySportEventStatusTransition', () => {
     expect(storedEvent().status).toBe(SportEventStatus.IN_PROGRESS);
   });
 
-  it('pool-master-g1z rejects an undeclared transition for a ROOT_ADMIN actor with 422 SPORT_EVENT_INVALID_TRANSITION', async () => {
+  it('fails as a fault (a 500), changing nothing, when a ROOT_ADMIN caller asks for an undeclared transition', async () => {
     const { sportEvents, storedEvent } = seededEvents({ status: SportEventStatus.SCHEDULED });
     const contests = contestDeps();
     const service = lifecycleService(contests, sportEvents, fakeLogger());
@@ -330,11 +329,7 @@ describe('EventLifecycleService.applySportEventStatusTransition', () => {
         toStatus: SportEventStatus.COMPLETED,
         actor: { type: 'ROOT_ADMIN' },
       }),
-    ).rejects.toMatchObject({
-      name: 'EventLifecycleError',
-      code: 'SPORT_EVENT_INVALID_TRANSITION',
-      statusCode: 422,
-    });
+    ).rejects.toThrow(/cannot transition from SCHEDULED to COMPLETED/);
     expect(storedEvent().status).toBe(SportEventStatus.SCHEDULED);
   });
 
@@ -405,7 +400,7 @@ describe('EventLifecycleService.applySportEventStatusTransition', () => {
     expect(storedEvent().status).toBe(SportEventStatus.IN_PROGRESS);
   });
 
-  it('pool-master-k6q rejects an undeclared transition for a SYSTEM actor with 422 SPORT_EVENT_INVALID_TRANSITION, same as ROOT_ADMIN', async () => {
+  it('fails as a fault (a 500), changing nothing, when a SYSTEM caller asks for an undeclared transition, same as ROOT_ADMIN', async () => {
     const { sportEvents, storedEvent } = seededEvents({ status: SportEventStatus.SCHEDULED });
     const contests = contestDeps();
     const service = lifecycleService(contests, sportEvents, fakeLogger());
@@ -416,11 +411,7 @@ describe('EventLifecycleService.applySportEventStatusTransition', () => {
         toStatus: SportEventStatus.COMPLETED,
         actor: { type: 'SYSTEM' },
       }),
-    ).rejects.toMatchObject({
-      name: 'EventLifecycleError',
-      code: 'SPORT_EVENT_INVALID_TRANSITION',
-      statusCode: 422,
-    });
+    ).rejects.toThrow(/cannot transition from SCHEDULED to COMPLETED/);
     expect(storedEvent().status).toBe(SportEventStatus.SCHEDULED);
   });
 
@@ -852,15 +843,6 @@ describe('EventLifecycleService on an unknown event', () => {
   });
 });
 
-describe('EventLifecycleError', () => {
-  it('pool-master-g1z defaults to 422 SPORT_EVENT_INVALID_TRANSITION', () => {
-    const error = new EventLifecycleError('bad transition');
-    expect(error.code).toBe('SPORT_EVENT_INVALID_TRANSITION');
-    expect(error.statusCode).toBe(422);
-    expect(error.name).toBe('EventLifecycleError');
-  });
-});
-
 describe('EventLifecycleService when another caller changes the status first (#1159)', () => {
   /** The event's status moves to `movedTo` between this caller's read and its write. */
   function racedTo(movedTo: SportEventStatus) {
@@ -875,14 +857,14 @@ describe('EventLifecycleService when another caller changes the status first (#1
     return { service, settlement, storedEvent };
   }
 
-  it('refuses an admin change with 409 when the event ended in another status, and runs no settlement for it', async () => {
+  it('fails as a fault (a 500) when a change that named no starting status lost to another status, and runs no settlement for it', async () => {
     const { service, settlement, storedEvent } = racedTo(SportEventStatus.COMPLETED);
 
     await expect(service.applySportEventStatusTransition({
       sportEventId: 'sport-event-1',
       toStatus: SportEventStatus.CANCELLED,
       actor: { type: 'ROOT_ADMIN' },
-    })).rejects.toMatchObject({ code: 'SPORT_EVENT_INVALID_TRANSITION', statusCode: 409 });
+    })).rejects.toThrow(/moved from IN_PROGRESS to COMPLETED/);
     expect(storedEvent().status).toBe(SportEventStatus.COMPLETED);
     expect(settlement.contestIdsToSettleOnSlot).not.toHaveBeenCalled();
   });
@@ -898,6 +880,27 @@ describe('EventLifecycleService when another caller changes the status first (#1
 
     expect(result.sportEvent.status).toBe(SportEventStatus.COMPLETED);
     expect(settlement.contestIdsToSettleOnSlot).not.toHaveBeenCalled();
+  });
+
+  it('answers a release with 404 SPORT_EVENT_NOT_FOUND when the draft was deleted while it was being released, running no follow-up', async () => {
+    const store = new InMemorySportEvents();
+    store.addEvent({ id: 'sport-event-1', status: SportEventStatus.DRAFT });
+    const sportEvents = store.sportEventRepo();
+    // Another root admin's delete lands between this release's read and its write.
+    sportEvents.transitionStatus = async () => {
+      store.events.length = 0;
+      return null;
+    };
+    const jobs = startedJobs();
+    const service = lifecycleService(contestDeps(), sportEvents, fakeLogger(), jobs);
+
+    await expect(service.applySportEventStatusTransition({
+      sportEventId: 'sport-event-1',
+      toStatus: SportEventStatus.SCHEDULED,
+      actor: { type: 'ROOT_ADMIN' },
+      release: { autoReleaseCheck: null },
+    })).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_FOUND', statusCode: 404 });
+    expect(jobs.queued).not.toHaveBeenCalled();
   });
 
   it('lets the scheduler, which names the status it saw, lose the race quietly', async () => {

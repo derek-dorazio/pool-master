@@ -737,7 +737,7 @@ export class InvitationNotFoundError extends Error {
 export class InvitationInvalidError extends Error {
   code: ApiErrorCode;
 
-  constructor(reason: string, code: ApiErrorCode = 'LEAGUE_INVITATION_INVALID') {
+  constructor(reason: string, code: ApiErrorCode) {
     super(reason);
     this.name = 'InvitationInvalidError';
     this.code = code;

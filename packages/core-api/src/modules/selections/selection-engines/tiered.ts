@@ -73,8 +73,7 @@ export const tieredSelectionEngine: SelectionEngine = {
   /**
    * However many picks the tiers ask for, added up (the event's tier count times the
    * contest's picks per tier, #479). The configuration's own `rosterSize` is ignored, which is
-   * why a tiered room with no tiers has a roster of 0 and refuses picks with
-   * `SELECTION_CONFIG_INVALID`.
+   * why a tiered room with no tiers has a roster of 0, which the room treats as a fault.
    */
   rosterSize: ({ tiers }) => tiers.reduce((sum, tier) => sum + tier.picksFromTier, 0),
 

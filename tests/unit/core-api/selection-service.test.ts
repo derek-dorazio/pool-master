@@ -580,14 +580,12 @@ describe('#324 SelectionService.selectPick and unselectPick — the guards, in o
     expect(addPick).not.toHaveBeenCalled();
   });
 
-  it('answers 400 SELECTION_CONFIG_INVALID when the contest has no usable roster size', async () => {
+  it('fails as a fault (a 500), adding no pick, when the contest has no usable roster size', async () => {
     const { service, addPick } = setup({ tierGroups: [] });
 
-    await expect(service.selectPick(pickChange())).rejects.toMatchObject({
-      code: 'SELECTION_CONFIG_INVALID',
-      statusCode: 400,
-      message: `Contest ${CONTEST_ID} does not have a usable roster size or pick count`,
-    });
+    await expect(service.selectPick(pickChange())).rejects.toThrow(
+      `Contest ${CONTEST_ID} does not have a usable roster size, pick count or rules for its type`,
+    );
     expect(addPick).not.toHaveBeenCalled();
   });
 
@@ -652,15 +650,11 @@ describe('#324 SelectionService.selectPick and unselectPick — the guards, in o
     expect(addPick).not.toHaveBeenCalled();
   });
 
-  it('answers 400 TIER_NOT_FOUND when the participant\'s tier number is not a configured tier', async () => {
-    // The room is configured with Tier 2 only, while sep-a's valuation still says Tier 1.
+  it('fails as a fault (a 500), adding no pick, when the participant\'s tier number is not in the room\'s tier set', async () => {
+    // The room has Tier 2 only, while sep-a's valuation still says Tier 1.
     const { service, addPick } = setup({ tierGroups: [TIER_GROUPS[1]] });
 
-    await expect(service.selectPick(pickChange())).rejects.toMatchObject({
-      code: 'TIER_NOT_FOUND',
-      statusCode: 400,
-      message: `Tier 1 is not configured for contest ${CONTEST_ID}`,
-    });
+    await expect(service.selectPick(pickChange())).rejects.toThrow(`Tier 1 is not in contest ${CONTEST_ID}'s tier set`);
     expect(addPick).not.toHaveBeenCalled();
   });
 
@@ -887,13 +881,13 @@ describe('SelectionService — rooms with missing or partial data', () => {
     })).rejects.toMatchObject({ code: 'CONTEST_NOT_FOUND', statusCode: 404 });
   });
 
-  it('refuses every pick as unconfigured when the tiered configuration carries no picksPerTier, rather than guessing a roster', async () => {
+  it('fails every pick as a fault (a 500) when the tiered configuration carries no picksPerTier, rather than guessing a roster', async () => {
     const { service, addPick } = setup({ configuration: { rules: undefined } });
 
     const view = await service.getSelectionState({ contestId: CONTEST_ID, actorUserId: OWNER_USER_ID });
     expect(view.rosterSize).toBe(0);
 
-    await expect(service.selectPick(pickChange())).rejects.toMatchObject({ code: 'SELECTION_CONFIG_INVALID' });
+    await expect(service.selectPick(pickChange())).rejects.toThrow(/does not have a usable roster size/);
     expect(addPick).not.toHaveBeenCalled();
   });
 

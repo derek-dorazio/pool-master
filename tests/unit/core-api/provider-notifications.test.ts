@@ -1,5 +1,5 @@
 import { BackgroundJobType, MatchStatus, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, Sport, type SportLeague, HomeAway } from '@poolmaster/shared/domain';
-import type { GameIdScope, ProviderMappedGame, ProviderNotifiedEvent, ProviderNotifiedEventQuery } from '@poolmaster/shared/db';
+import type { GameIdScope, ProviderMappedGame, GameNotifiedEventQuery, ProviderIdNotifiedEventQuery, ProviderNotifiedEvent } from '@poolmaster/shared/db';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import {
   PROVIDER_NOTIFICATION_COALESCE_MS,
@@ -72,13 +72,14 @@ function setup(
 ) {
   const jobs = inMemoryBackgroundJobs(() => NOW);
   const queue = new BackgroundJobQueue({ jobs, currentStart: testCurrentJobStart });
-  const findLiveNotifiedEvents = jest.fn((_query: ProviderNotifiedEventQuery) => Promise.resolve(live));
+  const findNotifiedEventsByProviderId = jest.fn((_query: ProviderIdNotifiedEventQuery) => Promise.resolve(live));
+  const findNotifiedEventsOfGames = jest.fn((_query: GameNotifiedEventQuery) => Promise.resolve(live));
   const recordEventNotification = jest.fn((_sportEventIds: readonly string[], _at: Date) => Promise.resolve());
   const findByProviderExternalIds = jest.fn((_code: string, _scope: GameIdScope, ids: readonly string[]) => Promise.resolve(mapped.filter((each) => each.externalId !== null && ids.includes(each.externalId))));
   const recordGameNotification = jest.fn((_gameIds: readonly string[], _at: Date) => Promise.resolve());
   const raiseOfSource = jest.fn((_providerId: string, _raises: readonly unknown[]) => Promise.resolve());
   const service = new ProviderNotificationService({
-    sportEvents: { findLiveNotifiedEvents },
+    sportEvents: { findNotifiedEventsByProviderId, findNotifiedEventsOfGames },
     games: { findByProviderExternalIds, recordProviderNotification: recordGameNotification, recordEventNotification },
     sportLeagues: { findEventSynced: async () => SYNCED_LEAGUES },
     findings: { raiseOfSource },
@@ -87,17 +88,17 @@ function setup(
     ...delays,
     logger: fakeLogger(),
   });
-  return { jobs, service, findLiveNotifiedEvents, recordEventNotification, findByProviderExternalIds, recordGameNotification, raiseOfSource };
+  return { jobs, service, findNotifiedEventsByProviderId, findNotifiedEventsOfGames, recordEventNotification, findByProviderExternalIds, recordGameNotification, raiseOfSource };
 }
 
 describe('provider notifications (#1498)', () => {
   it('queues one live-score sync of the event holding the Game the notified game id is mapped to, due a minute out under the event\'s key', async () => {
-    const { jobs, service, findLiveNotifiedEvents, findByProviderExternalIds } = setup([liveEvent('nfl-2026-week-11', Sport.FOOTBALL)]);
+    const { jobs, service, findNotifiedEventsOfGames, findByProviderExternalIds } = setup([liveEvent('nfl-2026-week-11', Sport.FOOTBALL)]);
 
     await expect(service.receive(nflPeriodEnded)).resolves.toEqual({ events: 1, queued: 1 });
 
     expect(findByProviderExternalIds).toHaveBeenCalledWith('BALLDONTLIE', { providerLeagueCode: 'nfl' }, ['424095']);
-    expect(findLiveNotifiedEvents).toHaveBeenCalledWith({ providerId: 'balldontlie', sport: Sport.FOOTBALL, sportEventIds: [LIVE_EVENT_ID] });
+    expect(findNotifiedEventsOfGames).toHaveBeenCalledWith({ providerId: 'balldontlie', sport: Sport.FOOTBALL, sportEventIds: [LIVE_EVENT_ID] });
     expect(jobs.rows).toEqual([expect.objectContaining({
       type: BackgroundJobType.SYNC_EVENT_SCORES,
       payload: { sportEventId: LIVE_EVENT_ID },
@@ -108,7 +109,7 @@ describe('provider notifications (#1498)', () => {
   });
 
   it('syncs nothing for a game id no Game is mapped to, never every live event of its league, and raises a GAME_UNKNOWN finding on the league it was sent for', async () => {
-    const { jobs, service, findLiveNotifiedEvents, raiseOfSource } = setup([
+    const { jobs, service, findNotifiedEventsByProviderId, findNotifiedEventsOfGames, raiseOfSource } = setup([
       liveEvent('nfl-2026-week-11', Sport.FOOTBALL),
       liveEvent('nfl-2026-postseason', Sport.FOOTBALL),
     ], {}, []);
@@ -116,7 +117,8 @@ describe('provider notifications (#1498)', () => {
     await expect(service.receive(nflPeriodEnded)).resolves.toEqual({ events: 0, queued: 0 });
 
     expect(jobs.rows).toHaveLength(0);
-    expect(findLiveNotifiedEvents).not.toHaveBeenCalled();
+    expect(findNotifiedEventsOfGames).not.toHaveBeenCalled();
+    expect(findNotifiedEventsByProviderId).not.toHaveBeenCalled();
     expect(raiseOfSource).toHaveBeenCalledWith('balldontlie', [{
       kind: ProviderSyncFindingKind.GAME_UNKNOWN,
       severity: ProviderSyncFindingSeverity.WARNING,
@@ -135,11 +137,11 @@ describe('provider notifications (#1498)', () => {
   });
 
   it('looks a golf notification\'s event up by the tournament id it names', async () => {
-    const { jobs, service, findLiveNotifiedEvents } = setup([liveEvent('1133', Sport.GOLF)]);
+    const { jobs, service, findNotifiedEventsByProviderId } = setup([liveEvent('1133', Sport.GOLF)]);
 
     await expect(service.receive(golfRoundStarted)).resolves.toEqual({ events: 1, queued: 1 });
 
-    expect(findLiveNotifiedEvents).toHaveBeenCalledWith({ providerId: 'balldontlie', sport: Sport.GOLF, externalId: '1133', startedBy: NOW });
+    expect(findNotifiedEventsByProviderId).toHaveBeenCalledWith({ providerId: 'balldontlie', sport: Sport.GOLF, externalId: '1133', startedBy: NOW });
     expect(jobs.rows).toHaveLength(1);
   });
 
@@ -173,13 +175,13 @@ describe('provider notifications (#1498)', () => {
 
 describe('provider notifications as play starts and ends (#1499)', () => {
   it('also finds the events still SCHEDULED past their start when play starts, and syncs one after the same short wait, since its first score is what starts it (#2618)', async () => {
-    const { jobs, service, findLiveNotifiedEvents } = setup([
+    const { jobs, service, findNotifiedEventsOfGames } = setup([
       liveEvent('nfl-2026-week-11', Sport.FOOTBALL),
     ]);
 
     await expect(service.receive({ ...nflPeriodEnded, notificationType: 'nfl.game.started', phase: 'START' })).resolves.toEqual({ events: 1, queued: 1 });
 
-    expect(findLiveNotifiedEvents).toHaveBeenCalledWith(expect.objectContaining({ startedBy: NOW, sportEventIds: [LIVE_EVENT_ID] }));
+    expect(findNotifiedEventsOfGames).toHaveBeenCalledWith(expect.objectContaining({ startedBy: NOW, sportEventIds: [LIVE_EVENT_ID] }));
     expect(jobs.rows).toEqual([expect.objectContaining({
       runAt: new Date(NOW.getTime() + PROVIDER_NOTIFICATION_COALESCE_MS),
       dedupeKey: `SYNC_EVENT_SCORES:SYNC:${LIVE_EVENT_ID}`,
@@ -195,12 +197,12 @@ describe('provider notifications as play starts and ends (#1499)', () => {
   });
 
   it('looks for in-progress events only while play is under way or has ended', async () => {
-    const { service, findLiveNotifiedEvents } = setup([]);
+    const { service, findNotifiedEventsByProviderId, findNotifiedEventsOfGames } = setup([]);
 
     await service.receive(nflPeriodEnded);
     await service.receive(nflGameEnded);
 
-    for (const [query] of findLiveNotifiedEvents.mock.calls) {
+    for (const [query] of [...findNotifiedEventsOfGames.mock.calls, ...findNotifiedEventsByProviderId.mock.calls]) {
       expect(query).not.toHaveProperty('startedBy');
     }
   });
@@ -247,7 +249,7 @@ describe('provider notifications as play starts and ends (#1499)', () => {
 
     const golf = setup([liveEvent('1133', Sport.GOLF)]);
     await golf.service.receive(golfRoundStarted);
-    expect(golf.findLiveNotifiedEvents).toHaveBeenCalledWith(expect.objectContaining({ providerId: 'balldontlie', externalId: '1133' }));
+    expect(golf.findNotifiedEventsByProviderId).toHaveBeenCalledWith(expect.objectContaining({ providerId: 'balldontlie', externalId: '1133' }));
     expect(golf.recordEventNotification).toHaveBeenCalledWith([LIVE_EVENT_ID], NOW);
     expect(golf.recordGameNotification).not.toHaveBeenCalled();
   });

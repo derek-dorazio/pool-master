@@ -1,0 +1,44 @@
+/**
+ * The squad repository against Postgres: each read with a row it must return and one it must
+ * leave out, and each write with the rows it must change and leave alone (#2816).
+ */
+import { PrismaSquadRepository } from '../../../packages/core-api/src/adapters';
+import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { createLeague } from '../league-fixture';
+
+beforeAll(() => setupIntegrationTests());
+afterAll(async () => {
+  await cleanupTestData();
+  await teardownIntegrationTests();
+});
+beforeEach(async () => {
+  await cleanupTestData();
+});
+
+describe('PrismaSquadRepository.findByLeague', () => {
+  async function seedSquads() {
+    const prisma = getPrisma();
+    const { league, commissioner } = await createLeague('Squad List');
+    const other = await createLeague('Other Squad List');
+    const active = await prisma.squad.create({ data: { leagueId: league.id, name: 'Active Team', createdBy: commissioner.id } });
+    const retired = await prisma.squad.create({ data: { leagueId: league.id, name: 'Retired Team', createdBy: commissioner.id, isActive: false } });
+    await prisma.squad.create({ data: { leagueId: other.league.id, name: 'Other Team', createdBy: other.commissioner.id } });
+    return { league, active, retired };
+  }
+
+  it('[active-only] reads the league\'s active squads by default, leaving out an inactive one and another league\'s', async () => {
+    const { league, active } = await seedSquads();
+
+    const squads = await new PrismaSquadRepository(getAppPrisma()).findByLeague(league.id);
+
+    expect(squads.map((squad) => squad.id)).toEqual([active.id]);
+  });
+
+  it('[with-inactive] reads every squad of the league, oldest first, when inactive ones are asked for, still leaving out another league\'s', async () => {
+    const { league, active, retired } = await seedSquads();
+
+    const squads = await new PrismaSquadRepository(getAppPrisma()).findByLeague(league.id, true);
+
+    expect(squads.map((squad) => squad.id)).toEqual([active.id, retired.id]);
+  });
+});
