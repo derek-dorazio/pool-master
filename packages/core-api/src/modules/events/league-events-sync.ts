@@ -710,6 +710,7 @@ export class LeagueEventsSync {
     const passing = slots.filter((slot) => !slot.failing).map((slot) => slot.seasonSlotId);
     if (passing.length > 0) await this.options.findings.resolveOfSource(providerId, { kind, sportLeagueId, seasonSlotIds: passing });
     // A finding of the kind's earlier shape, one per Season naming no slot, resolves on the Season's first sync since (#2909).
+    // It matches nothing once every synced Season has synced since #2909 landed, or after the next QA rebuild's history squash: remove it then.
     await this.options.findings.resolveOfSource(providerId, { kind, sportLeagueId, providerValues: [season.providerSeasonId] });
   }
 }
