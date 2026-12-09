@@ -8,6 +8,7 @@ import type {
   SquadOwnerInvitation,
 } from '@poolmaster/shared/domain';
 import { SquadOwnerInvitationStatus as SharedSquadOwnerInvitationStatus } from '@poolmaster/shared/domain';
+import { refusingSecondPendingInvitation } from './prisma-pending-invitation';
 
 export class PrismaSquadOwnerInvitationRepository
   implements SquadOwnerInvitationRepository
@@ -60,7 +61,7 @@ export class PrismaSquadOwnerInvitationRepository
   async create(
     invitation: Omit<SquadOwnerInvitation, 'id' | 'createdAt' | 'updatedAt'>,
   ): Promise<SquadOwnerInvitation> {
-    const row = await this.prisma.squadOwnerInvitation.create({
+    const row = await refusingSecondPendingInvitation(() => this.prisma.squadOwnerInvitation.create({
       data: {
         leagueId: invitation.leagueId,
         squadId: invitation.squadId,
@@ -73,7 +74,7 @@ export class PrismaSquadOwnerInvitationRepository
         acceptedBy: invitation.acceptedBy,
         replacementForUserId: invitation.replacementForUserId,
       },
-    });
+    }));
     return mapToInvitation(row);
   }
 

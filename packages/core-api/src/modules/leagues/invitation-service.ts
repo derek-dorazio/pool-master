@@ -31,6 +31,7 @@ import {
   LeagueRole,
 } from '@poolmaster/shared/domain';
 import { randomUUID } from 'node:crypto';
+import { answeringAsRepeat } from '../../core/pending-invitation-race';
 import { ensureDefaultSquadForLeagueMember } from '../squads/default-squad';
 import { LeagueNotFoundError } from './service';
 import {
@@ -143,8 +144,15 @@ export class InvitationService {
     this.appBaseUrl = deps.appBaseUrl ?? 'http://localhost:5173';
   }
 
-  /** Creates email invitations, skipping existing members and pending duplicates. */
+  /**
+   * Creates email invitations, skipping existing members and pending duplicates. The same paste
+   * sent twice at once invites each address once: the losing request answers as a repeat (#2870).
+   */
   async sendEmailInvitations(input: SendInvitationsInput): Promise<SendInvitationsResult> {
+    return answeringAsRepeat(() => this.sendEmailInvitationsOnce(input));
+  }
+
+  private async sendEmailInvitationsOnce(input: SendInvitationsInput): Promise<SendInvitationsResult> {
     this.logger?.debug({
       action: 'leagueInvitation.sendEmail.enter',
       data: {
