@@ -7,7 +7,7 @@
  * for the app's runner. Only the championship year check is given a time: the one clock it moves.
  */
 import { PrismaClient } from '@prisma/client';
-import { currentJobStart } from '../../packages/core-api/src/core/job-start';
+import { currentJobStart, runWithJobStart, SYSTEM_START } from '../../packages/core-api/src/core/job-start';
 import { PostgresJobLock } from '../../packages/core-api/src/core/job-lock';
 import { BackgroundJobQueue } from '../../packages/core-api/src/modules/background-jobs/background-job-queue';
 import { PrismaBackgroundJobRepository } from '../../packages/core-api/src/adapters/prisma-background-job-repository';
@@ -91,7 +91,8 @@ export async function runChampionshipYearCheck(at: Date): Promise<void> {
     const queued = await prisma.backgroundJob.findMany({ where: { type: 'CHECK_CHAMPIONSHIP_YEAR', status: 'QUEUED' }, select: { payload: true } });
     for (const { payload } of queued) {
       // poolmaster-allow-query-in-loop: the season's one or two due years, each checked as its job would at `at`
-      await check.checkYear(CheckChampionshipYearJobPayloadSchema.parse(payload).championshipYear);
+      // As the app's runner runs every job's handler: under the system's start, so the year ends it queues are system-started.
+      await runWithJobStart(SYSTEM_START, () => check.checkJobYear(CheckChampionshipYearJobPayloadSchema.parse(payload)));
     }
   });
 }
