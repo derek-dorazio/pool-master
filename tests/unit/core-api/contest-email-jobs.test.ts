@@ -2,6 +2,7 @@
  * The contest started and final results email jobs (#1387): each reads again what the request
  * that moved the contest no longer hands over, and asks the notices for the same emails.
  */
+import type { ContestEntryStandingResult, ContestEntryWithSquad } from '@poolmaster/shared/db';
 import { BackgroundJobType, ContestStatus, ContestType, SportEventStatus, type SportEvent } from '@poolmaster/shared/domain';
 import {
   ContestEmailJobs,
@@ -13,8 +14,9 @@ import {
 } from '../../../packages/core-api/src/modules/notifications';
 import { BackgroundJobQueue, InvalidBackgroundJobPayloadError } from '../../../packages/core-api/src/modules/background-jobs';
 import { inMemoryBackgroundJobs, TEST_JOB_START, testCurrentJobStart } from '../../support/in-memory-background-jobs';
-import { buildContest, buildCoveredSlot } from '../../factories';
+import { buildContest, buildCoveredSlot, buildContestConfiguration } from '../../factories';
 import { fakeLogger } from '../../support/fake-logger';
+import { fakeContestConfigurationRepo } from '../../support/repo-fakes';
 
 const SPORT_EVENT = { id: 'sport-event-1', name: 'Masters Tournament', startDate: new Date('2026-04-23T11:40:00.000Z') } as SportEvent;
 
@@ -32,24 +34,27 @@ function setup(options: { contest?: ReturnType<typeof buildContest> | null; spor
     contestReopened: jest.fn<Promise<number>, Parameters<ContestEmailJobDeps['notices']['contestReopened']>>(async () => 2),
     contestResultsCorrected: jest.fn<Promise<number>, Parameters<ContestEmailJobDeps['notices']['contestResultsCorrected']>>(async () => 2),
   };
-  const standings = [
-    { contestEntryId: 'entry-2', position: 2, displayPosition: '2', totalScore: 1 },
-    { contestEntryId: 'entry-1', position: 1, displayPosition: '1', totalScore: 3 },
-  ];
+  const at = new Date('2026-04-13T00:00:00.000Z');
+  const standing = (contestEntryId: string, position: number, totalScore: number): ContestEntryStandingResult => ({
+    id: `standing-${contestEntryId}`, contestId: 'contest-1', contestEntryId, position, displayPosition: String(position), scoredPickCount: 1, totalScore, asOf: at, settledAt: at,
+  });
+  const entry = (id: string, name: string, squadId: string, squadName: string): ContestEntryWithSquad => ({
+    id, contestId: 'contest-1', squadId, squadName, entryNumber: 1, name, slots: [], createdAt: at, updatedAt: at,
+  });
+  const standings = [standing('entry-2', 2, 1), standing('entry-1', 1, 3)];
   const jobs = new ContestEmailJobs({
     contests: { findById: jest.fn(async () => contest) },
     sportEvents: { findById: jest.fn(async () => sportEvent) },
     finalStandings: {
-      configurations: { findByContest: jest.fn(async () => ({ contestId: 'contest-1', rules: TIERED_RULES })) },
-      scoringRules: { findByContestConfiguration: jest.fn(async () => []) },
+      configurations: fakeContestConfigurationRepo({ findByContest: jest.fn(async () => buildContestConfiguration({ contestId: 'contest-1', rules: TIERED_RULES })) }),
       standings: { findByContest: jest.fn(async () => standings) },
       entries: {
         findByContestWithSquad: jest.fn(async () => [
-          { id: 'entry-1', name: 'Alpha', squadId: 'squad-1', squadName: 'Team One', entryNumber: 1 },
-          { id: 'entry-2', name: 'Bravo', squadId: 'squad-2', squadName: 'Team Two', entryNumber: 1 },
+          entry('entry-1', 'Alpha', 'squad-1', 'Team One'),
+          entry('entry-2', 'Bravo', 'squad-2', 'Team Two'),
         ]),
       },
-    } as unknown as ContestEmailJobDeps['finalStandings'],
+    },
     matches: { findBySportEvent: jest.fn(async () => []) },
     notices,
     logger,

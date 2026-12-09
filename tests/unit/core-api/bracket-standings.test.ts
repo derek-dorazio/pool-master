@@ -18,7 +18,6 @@ import {
   ContestType,
   SportEventStatus,
   contestEntrySlotTiebreaker,
-  type ContestConfiguration,
   type ContestEntry,
   type ContestScoring,
   TiebreakerKind,
@@ -29,7 +28,6 @@ import {
   ContestEntryOperationError,
   ContestOperationError,
   ContestService,
-  type StoredLeaderboard,
 } from '../../../packages/core-api/src/modules/contests/service';
 import { LEADERBOARD_BOARD_FORMAT, LeaderboardKind } from '../../../packages/core-api/src/modules/contests/leaderboard-snapshots';
 import {
@@ -39,7 +37,7 @@ import {
   type GameResult,
 } from '../../support/bracket-fixtures';
 import { expectDefined } from '../../support/expect-defined';
-import { placeOnStoredBoard, storeUnderOlderBoardFormat } from '../../support/in-memory-leaderboard-snapshots';
+import { placeOnStoredBoard, storeUnderOlderBoardFormat, type InMemoryLeaderboardSnapshots } from '../../support/in-memory-leaderboard-snapshots';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { InMemoryGamePicks } from '../../support/in-memory-game-picks';
 import { fakeSquaresRepo } from '../../support/repo-fakes';
@@ -48,6 +46,7 @@ import { testDomainEvents } from '../../support/domain-events';
 import { fakeLogger } from '../../support/fake-logger';
 import { entrySlotOfEventInFixture } from '../../support/contest-rows';
 import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
+import { buildPickEmLeaderboard } from '../../factories';
 
 const T0 = new Date('2027-03-01T00:00:00.000Z');
 /** The bracket tips off at noon on 18 March; the test's clock is set either side of it. */
@@ -174,7 +173,7 @@ describe('loadBracketStandings', () => {
     };
     context.world.entries.set(empty.id, empty);
     for (const [id, configuration] of context.world.configurations) {
-      context.world.configurations.set(id, { ...configuration, rules: null as unknown as ContestConfiguration['rules'] });
+      context.world.configurations.set(id, { ...configuration, rules: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 1 } });
     }
     context.play(ROUND_ONE_CHALK);
 
@@ -592,7 +591,7 @@ describe('Stored bracket leaderboards (#1435)', () => {
         computedFrom: DURING,
         contestUpdatedAt: T0,
         validUntil: null,
-        board: { kind: LeaderboardKind.PICK_EM, board: {} } as unknown as StoredLeaderboard,
+        board: { kind: LeaderboardKind.PICK_EM, board: buildPickEmLeaderboard() },
       });
 
     await expect(context.contestService.getBracketLeaderboard(context.contest.id, context.viewer.id))
@@ -623,7 +622,8 @@ describe('Stored bracket leaderboards (#1435)', () => {
     const first = await context.contestService.getBracketLeaderboard(context.contest.id, context.viewer.id);
     // A row as the first slice stored it: the board alone, with no kind beside it.
     const [key, row] = expectDefined([...context.world.leaderboardSnapshots.rows.entries()].at(0));
-    context.world.leaderboardSnapshots.rows.set(key, { ...row, board: row.board.board as unknown as StoredLeaderboard });
+    const untyped: InMemoryLeaderboardSnapshots<unknown> = context.world.leaderboardSnapshots;
+    untyped.rows.set(key, { ...row, board: row.board.board });
     context.setNow(new Date(DURING.getTime() + 60_000));
 
     const read = await context.contestService.getBracketLeaderboard(context.contest.id, context.viewer.id);

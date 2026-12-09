@@ -6,7 +6,7 @@ import { expectDefined } from '../../support/expect-defined';
 // A test data file carries its scope in an envelope; the loader refuses a file whose data
 // strays outside it, before it reads or writes the site. Every file is test data (#1850).
 
-function golfTestSeed(): Record<string, unknown> {
+function golfTestSeed() {
   return {
     schemaVersion: 1,
     scope: { sport: 'GOLF', season: 2027, sportLeagues: ['PGA TOUR'], participantType: 'INDIVIDUAL', scoringFamily: 'STROKE_PLAY', contents: ['SCHEDULE', 'PLAYERS', 'FIELDS', 'RESULTS'] },
@@ -33,7 +33,10 @@ function golfTestSeed(): Record<string, unknown> {
 interface HorseRacingFile {
   testData: boolean;
   scope: { contents: string[] };
-  sportLeagues: Array<{ events: Array<{ roundsPar: number | null; startsAt?: string }> }>;
+  sportLeagues: Array<{
+    players: Array<{ key: string; name: string; countryCode: string; ranking: number }>;
+    events: Array<{ roundsPar: number | null; startsAt?: string; field: Array<{ player: string; oddsToWin?: number; rounds?: number[]; raceResult?: Record<string, unknown> }> }>;
+  }>;
 }
 
 function horseRacingFile(): HorseRacingFile {
@@ -73,7 +76,7 @@ interface RaceTestSeed {
 
 /** A played race as a test seed: four runners, two sharing second in a dead heat, one not finishing. */
 function raceTestSeed(): RaceTestSeed {
-  const file = horseRacingFile() as unknown as RaceTestSeed;
+  const file: RaceTestSeed = horseRacingFile();
   const runners = ['a', 'b', 'c', 'd'];
   file.sportLeagues[0].players = runners.map((runner, index) => ({ key: `race-${runner}`, name: `Horse ${runner.toUpperCase()}`, countryCode: 'US', ranking: index + 1 }));
   const places = [2, 1, 2, null];
@@ -109,7 +112,7 @@ interface EditableFile {
 }
 
 function edited(edit: (file: EditableFile) => void): unknown {
-  const file = golfTestSeed() as unknown as EditableFile;
+  const file: EditableFile = golfTestSeed();
   edit(file);
   return file;
 }
@@ -651,7 +654,7 @@ describe('sport data bracket', () => {
   });
 
   /** The bracket test seed with box scores: two players of each first-round match, one on each side. */
-  function boxScoreTestSeed(): BracketFile & { sportLeagues: Array<{ rosterPlayers?: unknown[]; events: Array<{ boxScores?: Array<{ roundNumber: number; matchNumber: number; gameNumber: number; lines: Array<{ player: string; stats: Record<string, number> }> }> }> }> } {
+  function boxScoreTestSeed(): BracketFile & { sportLeagues: Array<{ players?: Array<Record<string, unknown>>; rosterPlayers?: unknown[]; events: Array<{ boxScores?: Array<{ roundNumber: number; matchNumber: number; gameNumber: number; lines: Array<{ player: string; stats: Record<string, number> }> }> }> }> } {
     const file = bracketTestSeed() as ReturnType<typeof boxScoreTestSeed>;
     file.scope.contents = [...file.scope.contents, 'BOX_SCORES'];
     const rosterPlayer = (key: string, team: string) => ({ key, feedIds: { BALLDONTLIE: key.length.toString() + key.charCodeAt(5).toString() }, name: key, countryCode: 'US', team });
@@ -675,7 +678,7 @@ describe('sport data bracket', () => {
   it('reads a team and a roster player carrying the same feed id, since the provider numbers teams and players apart, and refuses it on two roster players', () => {
     const shared = boxScoreTestSeed();
     const [duke, vermont] = shared.sportLeagues[0].rosterPlayers as Array<{ feedIds: Record<string, string> }>;
-    Object.assign((shared.sportLeagues[0] as unknown as { players: object[] }).players[0], { feedIds: duke.feedIds });
+    Object.assign(expectDefined(shared.sportLeagues[0].players?.[0]), { feedIds: duke.feedIds });
     expect(problemsOf(shared)).toEqual([]);
 
     vermont.feedIds = duke.feedIds;

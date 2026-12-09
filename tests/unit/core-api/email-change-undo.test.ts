@@ -5,8 +5,8 @@
  */
 import { Prisma } from '@prisma/client';
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { EmailMessageStatus, EmailSubjectKind, type User } from '@poolmaster/shared/domain';
-import { EmailChangedBy, renderSystemEmailTemplate, type EmailChangedEmailData } from '../../../packages/core-api/src/modules/email';
+import { EmailMessageStatus, EmailSubjectKind, type EmailTemplateKey, type User } from '@poolmaster/shared/domain';
+import { EmailChangedBy, renderSystemEmailTemplate, type EmailChangedEmailData, type EmailSendInput } from '../../../packages/core-api/src/modules/email';
 import { EmailChangeUndoService } from '../../../packages/core-api/src/modules/auth/email-change-undo-service';
 import { AuthService } from '../../../packages/core-api/src/modules/auth/auth-service';
 import { SignInRateLimit } from '../../../packages/core-api/src/modules/auth/sign-in-rate-limit';
@@ -17,6 +17,8 @@ import { fakeUserRepo } from '../../support/repo-fakes';
 import { fakeLogger } from '../../support/fake-logger';
 import { stubInstance } from '../../support/stub-instance';
 import { emailServiceOver } from '../../support/email-service';
+import { asFastifyReply, asFastifyRequest } from '../../support/fastify-doubles';
+import type { EmailChangeUndoTokenIssue } from '@poolmaster/shared/db';
 
 const DATA: EmailChangedEmailData = {
   firstName: 'Riley',
@@ -82,11 +84,11 @@ describe('undo link rate limit', () => {
 
   function request(): FastifyRequest {
     const logger = fakeLogger();
-    return { body: { token: 'abc' }, ip: '203.0.113.7', headers: {}, contextLogger: logger, log: logger } as unknown as FastifyRequest;
+    return asFastifyRequest({ body: { token: 'abc' }, ip: '203.0.113.7', headers: {}, contextLogger: logger, log: logger });
   }
 
   function reply(): FastifyReply {
-    return { header: jest.fn().mockReturnThis(), status: jest.fn().mockReturnThis(), send: jest.fn().mockReturnThis() } as unknown as FastifyReply;
+    return asFastifyReply({ header: jest.fn().mockReturnThis(), status: jest.fn().mockReturnThis(), send: jest.fn().mockReturnThis() });
   }
 
   it('answers 429 and tries no link once an address has tried too many in a minute', async () => {
@@ -145,10 +147,10 @@ describe('changing an account\'s email address', () => {
   function changingService(status: EmailMessageStatus = EmailMessageStatus.QUEUED, options: { writeFails?: boolean; recordsNothing?: boolean } = {}) {
     const repos = {
       users: { update: jest.fn(async (_id: string, updates: { email?: string }) => ({ ...user, ...updates })) },
-      undoTokens: { issue: jest.fn(async () => { if (options.writeFails) throw new Error('database unavailable'); }) },
+      undoTokens: { issue: jest.fn(async (_token: EmailChangeUndoTokenIssue) => { if (options.writeFails) throw new Error('database unavailable'); }) },
       emails: { recordMany: jest.fn(async (records: readonly { status: EmailMessageStatus }[]) => records.map((record) => ({ id: 'email-1', status, skipReason: record.status === EmailMessageStatus.SKIPPED ? 'DISABLED' : null, created: true }))) },
     };
-    const sendMany = jest.fn(async (_key: string, inputs: readonly unknown[], record: (records: readonly { status: EmailMessageStatus }[]) => Promise<unknown[]>) => (
+    const sendMany = jest.fn(async (_key: string, inputs: readonly EmailSendInput<typeof EmailTemplateKey.EMAIL_CHANGED>[], record: (records: readonly { status: EmailMessageStatus }[]) => Promise<unknown[]>) => (
       options.recordsNothing ? [] : record(inputs.map(() => ({ status })))
     ));
     const logger = fakeLogger();
@@ -169,10 +171,10 @@ describe('changing an account\'s email address', () => {
     await expect(service.changeEmail(change)).resolves.toMatchObject({ id: 'user-1', email: 'riley.new@example.test' });
 
     expect(repos.users.update).toHaveBeenCalledWith('user-1', change.updates);
-    const [[issued]] = repos.undoTokens.issue.mock.calls as unknown as Array<[{ id: string; oldEmail: string; tokenHash: string }]>;
+    const [[issued]] = repos.undoTokens.issue.mock.calls;
     expect(issued).toMatchObject({ userId: 'user-1', oldEmail: 'riley@example.test' });
     expect(issued.tokenHash).toMatch(/^[0-9a-f]{64}$/);
-    const [[key, [mail]]] = sendMany.mock.calls as unknown as Array<[string, Array<{ to: { email: string }; about: object; data: { newEmail: string } }>]>;
+    const [[key, [mail]]] = sendMany.mock.calls;
     expect(key).toBe('EMAIL_CHANGED');
     expect(mail.to.email).toBe('riley@example.test');
     expect(mail.data.newEmail).toBe('riley.new@example.test');

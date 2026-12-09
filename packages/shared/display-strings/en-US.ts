@@ -938,6 +938,7 @@ export const enUS = {
       REMAP_PROVIDER: 'Provider re-mapping',
       DRAW_SQUARES_BOARD: 'Squares draw',
       DRAW_SWEEPSTAKES: 'Sweepstakes draw',
+      CONTEST_ENTRY_REMINDERS: 'Entry reminders',
     },
     BackgroundJobKind: {
       SYNC: 'Sync',

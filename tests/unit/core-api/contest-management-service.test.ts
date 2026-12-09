@@ -33,6 +33,10 @@ import {
   PlayInLinkTargetKind,
   CompetitionFieldSource,
   sideNumberOfMatchSide,
+  type SportEventParticipant,
+  type SportEventRound,
+  type SportEventRoundMatch,
+  type SportEventSlotParticipantValuation,
 } from '@poolmaster/shared/domain';
 import {
   CONTEST_BUDGET_FIELD_OUT_OF_RANGE,
@@ -76,9 +80,10 @@ import type { ContestOpenedNotice } from '../../../packages/core-api/src/modules
 import type { CupService } from '../../../packages/core-api/src/modules/cups/service';
 import { cutoffTiming } from '../../../packages/core-api/src/modules/contests/entry-window';
 import { createBatchedContestOpeningReader, createContestSportEventReader } from '../../../packages/core-api/src/modules/contest-management/contest-sport-event-reader';
-import type { SportEventTierService } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
+import { SportEventTierService } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
 import {
   fakeContestRepo,
+  fakeSportEventParticipantRepo,
 } from '../../support/repo-fakes';
 import { mockFn } from '../../support/mock-fn';
 import { CORRECT_PICK_SCORING, DOUBLING_KNOCKOUT_SCORING, PICK_EM_ATS_SCORING, PICK_EM_SCORING, knockoutScoring } from '../../support/scoring-fixtures';
@@ -89,9 +94,10 @@ import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { InMemorySportEvents, NO_BRACKET_SEATS } from '../../support/in-memory-sport-events';
 import { roundSlot, weekRoundSlot } from '../../support/round-slots';
 import { planEntitlementsOver, platinumEntitlements } from '../../support/plan-entitlements';
-import { buildCoveredSlot, buildLeague } from '../../factories';
+import { buildCoveredSlot, buildLeague, buildSportEventTierGroup, buildSportEventParticipant } from '../../factories';
 import { PLAN_SETTINGS } from '../../../packages/core-api/src/modules/plans/plan-settings';
 import { testDomainEvents } from '../../support/domain-events';
+import { stubInstance } from '../../support/stub-instance';
 
 /** An event with no bracket seats, read either way the contest reader reads them. */
 const NO_EVENT_SEATS = { ...NO_BRACKET_SEATS.seats, findForEvent: async () => null };
@@ -340,7 +346,7 @@ function createSportEventTierServiceStub(
   /** Each event's salary cap, its covered slot's pricing (#2050); unpriced unless named. */
   salaryCaps: Readonly<Record<string, number | null>> = {},
 ): SportEventTierService {
-  const tiers = Array.from({ length: tierCount }, (_, index) => ({
+  const tiers = Array.from({ length: tierCount }, (_, index) => buildSportEventTierGroup({
     id: `tier-${index + 1}`,
     tierKey: `tier-${index + 1}`,
     tierNumber: index + 1,
@@ -355,7 +361,7 @@ function createSportEventTierServiceStub(
         ]
       : [],
   }));
-  return {
+  return stubInstance(SportEventTierService, {
     tierSizes: jest.fn(async (sportEventIds: readonly string[]) =>
       new Map(sportEventIds.map((sportEventId) => [sportEventId, tiers.map((tier) => tier.participants.length)]))),
     getEffectiveTiersForSportEvents: jest.fn(async (sportEventIds: readonly string[]) =>
@@ -364,7 +370,7 @@ function createSportEventTierServiceStub(
       const cap = salaryCaps[sportEventId] ?? null;
       return cap === null ? [] : [[sportEventId, cap] as const];
     }))),
-  } as unknown as SportEventTierService;
+  });
 }
 
 const PGA_TOUR_LEAGUE_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -1469,12 +1475,11 @@ describe('ContestManagementService', () => {
       },
     );
 
-    const [createInput] = configurationWrites.mock.calls[0] as unknown as [
-      { templateId: string; rules: Record<string, unknown> },
-    ];
-    expect(createInput.templateId).toBe('11111111-1111-4111-8111-111111111111');
     // Replaced whole, not merged: the template's maxEntriesPerSquad does not survive.
-    expect(createInput.rules).toEqual({ contestType: ContestType.TIERED, picksPerTier: 2, countedScores: 8 });
+    expect(configurationWrites).toHaveBeenNthCalledWith(1, expect.objectContaining({
+      templateId: '11111111-1111-4111-8111-111111111111',
+      rules: { contestType: ContestType.TIERED, picksPerTier: 2, countedScores: 8 },
+    }), null);
   });
 
   // #245 — neither a template nor a configuration: the service holds the rule even without the
@@ -3646,15 +3651,22 @@ describe('createContestSportEventReader.findByIds (#1355, #2008)', () => {
 
 describe('createContestSportEventReader field, game and price reads', () => {
   const EVENT = 'event-1';
-  function readerOver(ports: { entries?: unknown[]; valuations?: unknown[]; games?: unknown[]; builtPlayerSetSlotIds?: readonly string[] }) {
+  /** A price on the event's one slot, set by hand, with no tier. */
+  const valuation = ({ sportEventParticipantId, price }: Pick<SportEventSlotParticipantValuation, 'sportEventParticipantId' | 'price'>): SportEventSlotParticipantValuation => ({
+    id: `valuation-${sportEventParticipantId}`, sportEventSlotId: 'event-slot-1', sportEventParticipantId, sportEventSlotTierId: null, tierOrderIndex: null, tierAssignedSource: null,
+    price, priceAssignedSource: null, createdAt: new Date('2026-01-01T00:00:00.000Z'), updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+  });
+
+  function readerOver(ports: { entries?: Array<Pick<SportEventParticipant, 'id' | 'status'>>; valuations?: Array<Pick<SportEventSlotParticipantValuation, 'sportEventParticipantId' | 'price'>>; games?: SportEventRoundMatch[]; builtPlayerSetSlotIds?: readonly string[] }) {
     const store = new InMemorySportEvents();
+    const entries = (ports.entries ?? []).map((entry) => buildSportEventParticipant({ sportEventId: EVENT, ...entry }));
     return createContestSportEventReader({
       sportEvents: store.sportEventRepo(),
-      field: { findBySportEvent: async () => ports.entries ?? [] } as unknown as Parameters<typeof createContestSportEventReader>[0]['field'],
+      field: fakeSportEventParticipantRepo({ findBySportEvent: async () => entries }),
       tiers: { findTierSlots: async () => new Map([[EVENT, [{ id: 'event-slot-1', sportEventId: EVENT, seasonSlotId: 'season-slot-1', slotDefinitionId: 'slot-definition-1', seasonSlotStatus: SeasonSlotStatus.SCHEDULED, holdsTierSet: true, isTierSetSlot: true, holdsPlayerSet: false, tierLayout: null, pricing: null }]]]) },
-      valuations: { findBySlot: async () => ports.valuations ?? [] } as unknown as Parameters<typeof createContestSportEventReader>[0]['valuations'],
+      valuations: { findBySlot: async () => (ports.valuations ?? []).map(valuation) },
       playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids.filter((id) => ports.builtPlayerSetSlotIds?.includes(id) ?? true)) },
-      matches: { findBySportEvent: async () => ports.games ?? [] } as unknown as Parameters<typeof createContestSportEventReader>[0]['matches'],
+      matches: { ...store.matchRepo(), findBySportEvent: async () => ports.games ?? [] },
       rounds: { findBySportEvent: async () => [] },
       seats: NO_EVENT_SEATS,
     });
@@ -3703,7 +3715,10 @@ describe('createContestSportEventReader knockout reads over a tournament with gr
   const EVENT = 'event-tournament';
   /** Three group matchdays, then a semifinal, a third-place play-off and the final: a round per slot. */
   const ROUNDS = [weekRoundSlot(1), weekRoundSlot(2), weekRoundSlot(3), roundSlot(SlotKind.SEMIFINAL), roundSlot(SlotKind.THIRD_PLACE), roundSlot(SlotKind.FINAL)]
-    .map((slot, index) => ({ roundNumber: index + 1, slot }));
+    .map((slot, index): SportEventRound => ({
+      id: `round-${String(index + 1)}`, sportEventId: EVENT, roundNumber: index + 1, scheduledDate: new Date('2026-06-01T00:00:00.000Z'), scheduledEndAt: null, slot,
+      createdAt: new Date('2026-01-01T00:00:00.000Z'), updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+    }));
   const GROUP_GAMES = bracketMatches(EVENT, [
     { matchNumber: 1, round: 1, home: 'T1', away: 'T2' },
     { matchNumber: 2, round: 2, home: 'T3', away: 'T4' },
@@ -3715,16 +3730,17 @@ describe('createContestSportEventReader knockout reads over a tournament with gr
   ], (round) => round === 4 ? roundSlot(SlotKind.SEMIFINAL) : roundSlot(SlotKind.FINAL));
   const THIRD_PLACE_GAME = bracketMatches(EVENT, [{ matchNumber: 6, round: 5, home: null, away: null }], () => roundSlot(SlotKind.THIRD_PLACE));
 
-  function readerOver(games: readonly unknown[], rounds: readonly unknown[] = ROUNDS) {
-    const findRounds = jest.fn(async () => rounds);
+  function readerOver(games: SportEventRoundMatch[], rounds: SportEventRound[] = ROUNDS) {
+    const findRounds = jest.fn(async (_sportEventId: string) => rounds);
+    const store = new InMemorySportEvents();
     const reader = createContestSportEventReader({
-      sportEvents: new InMemorySportEvents().sportEventRepo(),
-      field: { findBySportEvent: async () => [] } as unknown as Parameters<typeof createContestSportEventReader>[0]['field'],
+      sportEvents: store.sportEventRepo(),
+      field: fakeSportEventParticipantRepo(),
       tiers: { findTierSlots: async () => new Map() },
       valuations: { findBySlot: async () => [] },
       playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids) },
-      matches: { findBySportEvent: async () => games } as unknown as Parameters<typeof createContestSportEventReader>[0]['matches'],
-      rounds: { findBySportEvent: findRounds } as unknown as Parameters<typeof createContestSportEventReader>[0]['rounds'],
+      matches: { ...store.matchRepo(), findBySportEvent: async () => games },
+      rounds: { findBySportEvent: findRounds },
       seats: NO_EVENT_SEATS,
     });
     return { reader, findRounds };
@@ -3767,7 +3783,7 @@ describe('createContestSportEventReader bracket check after a play-in', () => {
   // Before the play-in, game 1's away side holds no team: its seat is the play-in winner's.
   const OPENING = eightTeamBracket(EVENT).map((match) => (match.matchNumber === 1 ? withHomeAway(match, { awaySportEventParticipantId: null }) : match));
   const PLAY_IN_GAME = { ...withHomeAway(OPENING[0], { homeSportEventParticipantId: 'T8a', awaySportEventParticipantId: 'T8b' }), id: 'pi-1', slot: PLAY_IN, advancesToMatchId: null, advancesToSideNumber: null };
-  const FIELD = [...EIGHT_SEEDS].map(([id, seedNumber]) => ({ id, seedNumber: seedNumber ?? undefined, status: 'ACTIVE' }));
+  const FIELD = [...EIGHT_SEEDS].map(([id, seedNumber]) => buildSportEventParticipant({ id, sportEventId: EVENT, seedNumber: seedNumber ?? undefined }));
   const SEATS = {
     rounds: [],
     seats: [{ seatId: 'seat-8', slotId: OPENING[0].slot.seasonSlotId, seedGroupId: null, seed: 8, matchNumber: 1, startingSideNumber: sideNumberOfMatchSide(MatchSide.AWAY), participantId: null, teamSetAt: null }],
@@ -3779,13 +3795,14 @@ describe('createContestSportEventReader bracket check after a play-in', () => {
   function readerOver(eventSeats: typeof SEATS | null) {
     const findForEvent = jest.fn(async () => eventSeats);
     const findSeatsForEvent = jest.fn(async () => eventSeats);
+    const store = new InMemorySportEvents();
     const reader = createContestSportEventReader({
-      sportEvents: new InMemorySportEvents().sportEventRepo(),
-      field: { findBySportEvent: async () => FIELD } as unknown as Parameters<typeof createContestSportEventReader>[0]['field'],
+      sportEvents: store.sportEventRepo(),
+      field: fakeSportEventParticipantRepo({ findBySportEvent: async () => FIELD }),
       tiers: { findTierSlots: async () => new Map() },
       valuations: { findBySlot: async () => [] },
       playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids) },
-      matches: { findBySportEvent: async () => [PLAY_IN_GAME, ...OPENING] } as unknown as Parameters<typeof createContestSportEventReader>[0]['matches'],
+      matches: { ...store.matchRepo(), findBySportEvent: async () => [PLAY_IN_GAME, ...OPENING] },
       rounds: { findBySportEvent: async () => [] },
       seats: { findForEvent, findSeatsForEvent },
     });

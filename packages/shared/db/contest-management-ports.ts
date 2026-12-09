@@ -35,6 +35,11 @@ export interface ContestConfigTemplateRepository {
    * Ordered by sport league, format, sort order, name. `slotDefinitionIds` narrows to the
    * templates covering one of those slot definitions (#2010); `sportLeagueId` narrows to that
    * league's own templates (never another league's); every filter is optional.
+   * Cases:
+   * - every-template: no filter, every template
+   * - one-league: the named sport league's own templates
+   * - by-slot-definition: the templates covering one of the named slot definitions
+   * - by-activity: the templates switched on, or off, as asked
    */
   list(input?: {
     sportLeagueId?: string;
@@ -85,6 +90,9 @@ export interface ContestEntryPickRepository {
    * The entries' picks with their field rows. With a `sportEventId`, only the picks in that one
    * event, filtered in the query (#1196): a lineup is one event's picks (#713), and a season
    * contest holds every week's.
+   * Cases:
+   * - every-event: the entries' picks in every event
+   * - one-event: only the picks in the named event
    */
   findByEntriesWithParticipant(
     entryIds: readonly string[],

@@ -1,5 +1,5 @@
 import type { Participant } from '@poolmaster/shared/domain';
-import { feedIdsOfCandidates, matchAmong, resolveParticipantRow } from '../../../packages/core-api/src/modules/sport-catalog/participant-row-resolver';
+import { feedIdsOfCandidates, matchAmong, resolveParticipantRow, type ParticipantRowIdentifiers } from '../../../packages/core-api/src/modules/sport-catalog/participant-row-resolver';
 
 // The one resolver for a result row that names a participant (#236): by id or by a feed id, never
 // by name (#2114).
@@ -29,7 +29,7 @@ describe('resolveParticipantRow', () => {
   });
 
   it('never matches by name: a row that gives only a player name is unresolved, even when one participant has that name', async () => {
-    const nameOnly = { playerName: 'Rory McIlroy' } as unknown as Parameters<typeof resolveParticipantRow>[0];
+    const nameOnly: ParticipantRowIdentifiers & { playerName: string } = { playerName: 'Rory McIlroy' };
     await expect(resolveParticipantRow(nameOnly, matchAmong(field, feedIds)))
       .resolves.toEqual({ resolution: 'UNRESOLVED', participant: null });
   });

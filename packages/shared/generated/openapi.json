@@ -95354,6 +95354,7 @@
               "REMAP_PROVIDER",
               "DRAW_SQUARES_BOARD",
               "RECHECK_ALL_REMINDERS",
+              "CONTEST_ENTRY_REMINDERS",
               "DRAW_SWEEPSTAKES"
             ],
             "description": "The job's handler. Its kind follows from it."
@@ -95724,6 +95725,7 @@
                     "REMAP_PROVIDER",
                     "DRAW_SQUARES_BOARD",
                     "RECHECK_ALL_REMINDERS",
+                    "CONTEST_ENTRY_REMINDERS",
                     "DRAW_SWEEPSTAKES"
                   ],
                   "description": "The job's handler. Its kind follows from it."
@@ -96053,6 +96055,7 @@
                   "REMAP_PROVIDER",
                   "DRAW_SQUARES_BOARD",
                   "RECHECK_ALL_REMINDERS",
+                  "CONTEST_ENTRY_REMINDERS",
                   "DRAW_SWEEPSTAKES"
                 ],
                 "description": "The job's handler. Its kind follows from it."

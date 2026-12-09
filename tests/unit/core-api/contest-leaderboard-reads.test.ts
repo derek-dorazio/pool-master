@@ -6,8 +6,12 @@ import {
   toParticipantScores,
 } from '../../../packages/core-api/src/modules/contests/contest-leaderboard-reads';
 import type { ContestScoringSettings } from '@poolmaster/shared/domain';
-import { GameSideStatus, ContestType, type ParticipantStandingStatus } from '@poolmaster/shared/domain';
-import { buildCoveredSlot } from '../../factories';
+import { GameSideStatus, ContestType, MatchFormat, PeriodUnit, ScoringFamily, SlotKind, Sport, SportEventParticipantStatus, SportEventStatus, type ParticipantStandingStatus } from '@poolmaster/shared/domain';
+import type { SportEventParticipantView } from '@poolmaster/shared/db';
+import type { FieldScoringEvent } from '../../../packages/core-api/src/modules/scoring-families/scoring-family-module';
+import { SportEventParticipantService } from '../../../packages/core-api/src/modules/events/sport-event-participant-service';
+import { stubInstance } from '../../support/stub-instance';
+import { buildCoveredSlot, buildSportEventParticipantView } from '../../factories';
 import { golfRound, golfStanding } from '../../support/golf-rounds';
 import {
   fakeContestConfigurationRepo,
@@ -91,14 +95,9 @@ describe('contest leaderboard reads', () => {
   it('scores a golfer by their event to-par, and leaves a golfer with no standing unscored', () => {
     const asOf = new Date('2026-05-31T18:00:00.000Z');
     const scores = toParticipantScores([
-      {
-        entry: { id: 'sep-1', status: 'ACTIVE' },
-        participant: { name: 'Ana Park' },
-        standing: golfStanding({ asOf, scoreToPar: 0 }),
-        fieldResults: [],
-      },
-      { entry: { id: 'sep-2', status: 'ACTIVE' }, participant: { name: 'Ben Cole' }, standing: null, fieldResults: [] },
-    ] as unknown as Parameters<typeof toParticipantScores>[0], scoringEvent({ roundCount: 4 }), GOLF_SCORING, { slotDefinitionIds: ['def-tournament'] });
+      buildSportEventParticipantView({ entry: { id: 'sep-1' }, participant: { name: 'Ana Park' }, standing: golfStanding({ asOf, scoreToPar: 0 }) }),
+      buildSportEventParticipantView({ entry: { id: 'sep-2' }, participant: { name: 'Ben Cole' } }),
+    ], scoringEvent({ roundCount: 4 }), GOLF_SCORING, { slotDefinitionIds: ['def-tournament'] });
 
     expect(scores).toEqual([
       { sportEventParticipantId: 'sep-1', name: 'Ana Park', score: 0, asOf, detail: { scoringFamily: 'STROKE_PLAY', unplayedRoundNumbers: [] } },
@@ -112,9 +111,9 @@ describe('contest leaderboard reads', () => {
 describe('composite total scoring', () => {
   const COMPOSITE: ContestScoringSettings = { scoringDefinition: 'COMPOSITE_TOTAL', settings: {} };
   const players = [
-    { entry: { id: 'sep-qb', status: 'ACTIVE' }, participant: { id: 'p-qb', name: 'Quinn Barr' }, standing: null, fieldResults: [] },
-    { entry: { id: 'sep-wr', status: 'ACTIVE' }, participant: { id: 'p-wr', name: 'Wes Rowe' }, standing: null, fieldResults: [] },
-  ] as unknown as Parameters<typeof toParticipantScores>[0];
+    buildSportEventParticipantView({ entry: { id: 'sep-qb', participantId: 'p-qb' }, participant: { name: 'Quinn Barr' } }),
+    buildSportEventParticipantView({ entry: { id: 'sep-wr', participantId: 'p-wr' }, participant: { name: 'Wes Rowe' } }),
+  ];
 
   it('scores each player their summed Game scores and stat line from one read, each stat with its unrounded points under its weight, and leaves a player with none unscored with an empty line', async () => {
     const asOf = new Date('2027-01-10T23:00:00.000Z');
@@ -143,18 +142,20 @@ describe('composite total scoring', () => {
   });
 
   it('reads a player-pick contest\'s field from the event\'s player rows, valued in the set of its covered slots of that event in play order, and any other contest\'s from its field', async () => {
-    const listEventPlayers = jest.fn().mockResolvedValue(['player-row']);
-    const listEventParticipants = jest.fn().mockResolvedValue(['field-row']);
-    const deps = { eventParticipants: { listEventPlayers, listEventParticipants } } as unknown as Parameters<typeof loadEventField>[0];
+    const playerRow = buildSportEventParticipantView({ entry: { id: 'player-row' } });
+    const fieldRow = buildSportEventParticipantView({ entry: { id: 'field-row' } });
+    const listEventPlayers = jest.fn().mockResolvedValue([playerRow]);
+    const listEventParticipants = jest.fn().mockResolvedValue([fieldRow]);
+    const deps = { eventParticipants: stubInstance(SportEventParticipantService, { listEventPlayers, listEventParticipants }) };
     const coveredSlots = [
       buildCoveredSlot({ sportEventId: 'event-1', seasonSlotId: 'wild-card-2027' }),
       buildCoveredSlot({ sportEventId: 'event-2', seasonSlotId: 'other-event-2027' }),
       buildCoveredSlot({ sportEventId: 'event-1', seasonSlotId: 'divisional-2027' }),
     ];
 
-    await expect(loadEventField(deps, { contestType: ContestType.CLUTCH_CARD, coveredSlots }, 'event-1')).resolves.toEqual(['player-row']);
+    await expect(loadEventField(deps, { contestType: ContestType.CLUTCH_CARD, coveredSlots }, 'event-1')).resolves.toEqual([playerRow]);
     expect(listEventPlayers).toHaveBeenCalledWith('event-1', ['wild-card-2027', 'divisional-2027']);
-    await expect(loadEventField(deps, { contestType: ContestType.TIERED, coveredSlots }, 'event-1')).resolves.toEqual(['field-row']);
+    await expect(loadEventField(deps, { contestType: ContestType.TIERED, coveredSlots }, 'event-1')).resolves.toEqual([fieldRow]);
   });
 });
 
@@ -192,7 +193,7 @@ describe('contest scoring of unplayed rounds', () => {
   });
 
   it('scores a golfer who withdrew before the event +8 for every scheduled round', () => {
-    const removed = golfer('sep-removed', null, [], { status: 'WITHDRAWN' });
+    const removed = golfer('sep-removed', null, [], { status: SportEventParticipantStatus.WITHDRAWN });
 
     const [, score] = toParticipantScores(field(leader, removed), scoringEvent({ roundCount: 4 }), GOLF_SCORING, { slotDefinitionIds: ['def-tournament'] });
 
@@ -200,7 +201,7 @@ describe('contest scoring of unplayed rounds', () => {
   });
 
   it('scores a golfer who withdrew before anyone teed off +8 for every scheduled round, needing no round\'s par', () => {
-    const removed = golfer('sep-removed', null, [], { status: 'WITHDRAWN' });
+    const removed = golfer('sep-removed', null, [], { status: SportEventParticipantStatus.WITHDRAWN });
 
     const [score] = toParticipantScores(field(removed), scoringEvent({ roundCount: 4 }), GOLF_SCORING, { slotDefinitionIds: ['def-tournament'] });
 
@@ -219,7 +220,7 @@ describe('contest scoring of unplayed rounds', () => {
   });
 
   it('scores a golfer removed from the field after round 1 for that round plus +8 for each round after it', () => {
-    const removed = golfer('sep-removed', 'COMPLETE', [[1, 'COMPLETED', 75, 3]], { status: 'WITHDRAWN' });
+    const removed = golfer('sep-removed', 'COMPLETE', [[1, 'COMPLETED', 75, 3]], { status: SportEventParticipantStatus.WITHDRAWN });
 
     const [, score] = toParticipantScores(field(leader, removed), scoringEvent({ roundCount: 4 }), GOLF_SCORING, { slotDefinitionIds: ['def-tournament'] });
 
@@ -269,7 +270,7 @@ describe('contest scoring of unplayed rounds', () => {
   it('scores a golfer with no score +8 for every round once the event is complete', () => {
     const noScore = golfer('sep-none', null, []);
 
-    const [, score] = toParticipantScores(field(leader, noScore), scoringEvent({ roundCount: 4, status: 'COMPLETED' }), GOLF_SCORING, { slotDefinitionIds: ['def-tournament'] });
+    const [, score] = toParticipantScores(field(leader, noScore), scoringEvent({ roundCount: 4, status: SportEventStatus.COMPLETED }), GOLF_SCORING, { slotDefinitionIds: ['def-tournament'] });
 
     expect(score).toMatchObject({ score: 32, detail: { scoringFamily: 'STROKE_PLAY', unplayedRoundNumbers: [1, 2, 3, 4] } });
   });
@@ -280,7 +281,7 @@ describe('contest scoring of unplayed rounds', () => {
       [2, 'COMPLETED', 72, 0],
     ]);
 
-    const [, score] = toParticipantScores(field(leader, neverFlagged), scoringEvent({ roundCount: 4, status: 'COMPLETED' }), GOLF_SCORING, { slotDefinitionIds: ['def-tournament'] });
+    const [, score] = toParticipantScores(field(leader, neverFlagged), scoringEvent({ roundCount: 4, status: SportEventStatus.COMPLETED }), GOLF_SCORING, { slotDefinitionIds: ['def-tournament'] });
 
     expect(score).toMatchObject({ score: 16, detail: { scoringFamily: 'STROKE_PLAY', unplayedRoundNumbers: [3, 4] } });
   });
@@ -295,7 +296,7 @@ describe('contest scoring of unplayed rounds', () => {
     const lastRound = lastGroup.fieldResults.find((round) => round.roundNumber === 4);
     if (lastRound) lastRound.result = { ...lastRound.result, periodsCompleted: 18 };
 
-    const [, score] = toParticipantScores(field(leader, lastGroup), scoringEvent({ roundCount: 4, status: 'COMPLETED' }), GOLF_SCORING, { slotDefinitionIds: ['def-tournament'] });
+    const [, score] = toParticipantScores(field(leader, lastGroup), scoringEvent({ roundCount: 4, status: SportEventStatus.COMPLETED }), GOLF_SCORING, { slotDefinitionIds: ['def-tournament'] });
 
     expect(score).toMatchObject({ score: -7, detail: { scoringFamily: 'STROKE_PLAY', unplayedRoundNumbers: [] } });
   });
@@ -326,11 +327,11 @@ function golfer(
   id: string,
   standingStatus: string | null,
   rounds: RoundTuple[],
-  entry: { status?: string } = {},
-) {
+  entry: { status?: SportEventParticipantStatus } = {},
+): SportEventParticipantView {
   const eventScoreToPar = rounds.reduce((sum, [, , , scoreToPar]) => sum + scoreToPar, 0);
-  return {
-    entry: { id, status: entry.status ?? 'ACTIVE' },
+  return buildSportEventParticipantView({
+    entry: { id, status: entry.status ?? SportEventParticipantStatus.ACTIVE },
     participant: { name: id },
     standing: standingStatus === null
       ? null
@@ -343,7 +344,7 @@ function golfer(
       thru: status === 'IN_PROGRESS' ? 9 : 18,
       status: sideStatusOfRound(status),
     })),
-  };
+  });
 }
 
 /** The side status the stroke-play writer stores for each feed round status. */
@@ -354,12 +355,12 @@ function sideStatusOfRound(status: string): GameSideStatus | null {
   return GameSideStatus.FINISHED;
 }
 
-function field(...golfers: ReturnType<typeof golfer>[]) {
-  return golfers as unknown as Parameters<typeof toParticipantScores>[0];
+function field(...golfers: SportEventParticipantView[]): SportEventParticipantView[] {
+  return golfers;
 }
 
-function scoringEvent(event: { roundCount: number; status?: string }) {
+function scoringEvent(event: { roundCount: number; status?: SportEventStatus }): FieldScoringEvent {
   // A tournament's rounds are played in its one slot, of 18 holes a round.
-  const slotDefinitions = [{ id: 'slot-masters', slotKind: 'TOURNAMENT', canEndTied: false, periods: { unit: 'HOLE', count: 18 } }];
-  return { sport: 'GOLF', scoringFamily: 'STROKE_PLAY', status: 'IN_PROGRESS', slotDefinitions, ...event } as unknown as Parameters<typeof toParticipantScores>[1];
+  const slotDefinitions = [{ id: 'slot-masters', slotKind: SlotKind.TOURNAMENT, canEndTied: false, periods: { unit: PeriodUnit.HOLE, count: 18 }, matchFormat: MatchFormat.FIELD }];
+  return { sport: Sport.GOLF, scoringFamily: ScoringFamily.STROKE_PLAY, status: SportEventStatus.IN_PROGRESS, slotDefinitions, ...event };
 }

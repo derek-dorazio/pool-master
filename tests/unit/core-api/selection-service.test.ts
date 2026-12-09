@@ -1,6 +1,6 @@
 import { TEST_SCORING } from '../../support/scoring-fixtures';
 import { sportEventSlots } from '../../support/sport-play';
-import { BackgroundJobType, ContestEntryStatus, ContestStatus, ContestType, SeasonSlotStatus, Sport, SportEventStatus, SportEventParticipantStatus, TierSetKind } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestEntryStatus, ContestStatus, ContestType, LeagueMembershipStatus, LeagueRole, SeasonSlotStatus, Sport, SportEventStatus, SportEventParticipantStatus, TierSetKind } from '@poolmaster/shared/domain';
 import type {
   Contest,
   ContestConfiguration,
@@ -26,9 +26,9 @@ import {
 } from '../../../packages/core-api/src/modules/contest-entry-picks';
 import type { SelectionServiceDeps } from '../../../packages/core-api/src/modules/selections/service';
 import type { EntrySubmittedReceiptInput } from '../../../packages/core-api/src/modules/contests/service';
-import type { SportEventTierService } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
-import type { ContestEntryPickService } from '../../../packages/core-api/src/modules/contest-entry-picks';
-import { buildCoveredSlot } from '../../factories';
+import { SportEventTierService } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
+import { ContestEntryPickService } from '../../../packages/core-api/src/modules/contest-entry-picks';
+import { buildCoveredSlot, buildMembership } from '../../factories';
 import {
   fakeContestConfigurationRepo,
   fakeContestEntryPickRepo,
@@ -39,6 +39,7 @@ import {
   fakeSportEventParticipantRepo,
   fakeSquadMembershipRepo,
 } from '../../support/repo-fakes';
+import { stubInstance } from '../../support/stub-instance';
 
 // #324 — SelectionService over port fakes.
 //
@@ -338,12 +339,12 @@ function setup(options: SetupOptions = {}) {
         held.filter((row) => entryIds.includes(row.entryId)
           && (read?.sportEventId === undefined || row.sportEventId === read.sportEventId))),
     }),
-    pickWrites: { changeEntryPick, settleEntryEvent, recordDraw } as unknown as ContestEntryPickService,
-    tiers: {
+    pickWrites: stubInstance(ContestEntryPickService, { changeEntryPick, settleEntryEvent, recordDraw }),
+    tiers: stubInstance(SportEventTierService, {
       getEffectiveTiersAndValuations: jest
         .fn()
         .mockResolvedValue({ tiers: options.tierGroups ?? TIER_GROUPS, valuations: options.valuations ?? VALUATIONS, salaryCap: options.salaryCap ?? null }),
-    } as unknown as SportEventTierService,
+    }),
     // An event that starts long after every test's clock, so only contest status gates picks.
     sportEvents: {
       findByIds: jest.fn().mockResolvedValue([options.sportEvent ?? eventStarting(new Date('2099-01-01T00:00:00.000Z'))]),
@@ -871,9 +872,9 @@ describe('SelectionService — rooms with missing or partial data', () => {
     await expect(setup({ contest: draft }).service.getSelectionState({ contestId: CONTEST_ID }))
       .rejects.toMatchObject({ code: 'CONTEST_NOT_FOUND', statusCode: 404 });
 
-    const inactiveCommissioner = {
-      id: 'lm-1', leagueId: LEAGUE_ID, userId: OWNER_USER_ID, role: 'COMMISSIONER', status: 'INACTIVE',
-    } as unknown as LeagueMembership;
+    const inactiveCommissioner = buildMembership({
+      id: 'lm-1', leagueId: LEAGUE_ID, userId: OWNER_USER_ID, role: LeagueRole.COMMISSIONER, status: LeagueMembershipStatus.INACTIVE,
+    });
     await expect(setup({ contest: draft, actorMembership: inactiveCommissioner }).service.getSelectionState({
       contestId: CONTEST_ID,
       actorUserId: OWNER_USER_ID,
@@ -927,7 +928,7 @@ describe('SelectionService — rooms with missing or partial data', () => {
     const { service } = setup({
       contest: { status: ContestStatus.ACTIVE },
       picks: [
-        pick('pick-x', 'p-untiered', 'sep-x', { lineupSlot: null as unknown as number, pickSequence: null as unknown as number }),
+        pick('pick-x', 'p-untiered', 'sep-x', { lineupSlot: undefined, pickSequence: undefined }),
         pick('pick-a', 'p-a', 'sep-a', { lineupSlot: 1 }),
       ],
     });
