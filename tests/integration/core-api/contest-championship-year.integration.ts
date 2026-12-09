@@ -343,6 +343,31 @@ describe('the hourly championship year check against Postgres (#2666)', () => {
     expect(await getPrisma().championshipYear.findUniqueOrThrow({ where: { id: YEAR }, select: { status: true, settledAt: true } })).toEqual({ status: 'SETTLED', settledAt: AFTER_SETTLE });
   });
 
+  it('[late-data] holds a fed league\'s year through its provider league\'s stat correction window after the last slot ends, then queues and closes the league\'s year once, and a second close writes nothing', async () => {
+    // A year of this test's own, so the year settled above does not answer for it.
+    const year = await datedYear(YEAR + 1);
+    const providerLeague = await getPrisma().providerLeague.findFirstOrThrow({ where: { statCorrectionHours: { gt: 0 } }, select: { id: true, statCorrectionHours: true } });
+    const mapping = await getPrisma().sportLeagueProviderMapping.create({ data: { sportLeagueId: year.sportLeague.id, providerLeagueId: providerLeague.id } });
+    await getPrisma().sportLeague.update({ where: { id: year.sportLeague.id }, data: { selectedProviderMappingId: mapping.id } });
+    await year.contest('Super Bowl pool', 'COMPLETED', year.superBowl.seasonSlotId);
+    await getPrisma().sportEvent.update({ where: { id: year.superBowl.event.id }, data: { status: 'COMPLETED' } });
+    const windowCloses = SUPER_BOWL_ENDS.getTime() + providerLeague.statCorrectionHours * 60 * 60_000;
+    const insideWindow = new Date(windowCloses - 60 * 60_000);
+    const afterWindow = new Date(windowCloses + 60 * 60_000);
+    const closeJobs = () => getPrisma().backgroundJob.count({ where: { dedupeKey: `CLOSE_LEAGUE_CHAMPIONSHIP_YEAR:${year.league.id}:${String(YEAR + 1)}` } });
+
+    // Every contest is final and the last slot has ended, but a stat correction may still land.
+    await expect(check(insideWindow).checkYear(YEAR + 1)).resolves.toBe('NOT_DUE');
+    await expect(closeJobs()).resolves.toBe(0);
+
+    await expect(check(afterWindow).checkYear(YEAR + 1)).resolves.toBe('CLOSING_LEAGUES');
+    await expect(check(afterWindow).checkYear(YEAR + 1)).resolves.toBe('CLOSING_LEAGUES');
+    await expect(closeJobs()).resolves.toBe(1);
+
+    await expect(closer(afterWindow).closeJobYear(year.key)).resolves.toEqual({ changedCount: 1 });
+    await expect(expectSecondRunWritesNothing(() => closer(afterWindow).closeJobYear(year.key))).resolves.toEqual({ changedCount: 0 });
+  });
+
   it('settles a year once and never moves a settled year, which the check then no longer reads', async () => {
     const repo = new PrismaChampionshipYearRepository(getAppPrisma());
     await footballYear(YEAR + 1);
