@@ -42,8 +42,8 @@ loader, the browser journeys and docs.
 
 Use the sections in `rules/workflow-rules.md` §1 *A slice ticket is a checklist*: Scope (with
 the model home for each fact), Retires and Readers (the hits from step 2, pasted, not
-summarised), Tests (the layers each scope line needs, from `rules/testing-rules.md` §2 *Each
-slice names its layers*, plus query-count cases and failing tests first for defects), Blocked
+summarised), Tests (the test types each scope line needs, from the table in `rules/testing-rules.md` §2
+*Which tests a change needs*, plus query-count cases and failing tests first for defects), Blocked
 by and Done when. A ticket that says only "see the plan, section N" is not written yet.
 
 ## Step 4 — register the retired names
