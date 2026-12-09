@@ -321,6 +321,10 @@ export type LeagueResponse = z.infer<typeof LeagueResponseSchema>;
  *
  * `null` for either edge means the viewer has none. A root admin reading a league they do not
  * belong to is the case that produces a null membership.
+ *
+ * One answer rides beside the edges, `managesLeague` (#2943): whether the viewer may run the
+ * league's commissioner tools. The server decides it by the rule its commissioner routes enforce,
+ * so a client reads it rather than working it out from the membership role and the user.
  */
 export const LeagueContextResponseSchema = z.object({
   league: LeagueDtoSchema,
@@ -328,6 +332,8 @@ export const LeagueContextResponseSchema = z.object({
     .describe("The viewer's membership in this league, or null when they have none."),
   squadMembership: SquadMembershipDtoSchema.nullable()
     .describe("The viewer's squad membership within this league, or null when they hold none."),
+  managesLeague: z.boolean()
+    .describe("Whether the viewer may manage this league, by the rule the commissioner routes enforce: a root admin, or an active member whose role is COMMISSIONER. A client offers commissioner tools from this and works out no rule of its own."),
   squadName: z.string().nullable()
     .describe("The name of the squad in squadMembership, or null when squadMembership is null. The league menu names the viewer's team from it."),
   activeTeamCount: z.number().int()

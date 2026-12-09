@@ -161,7 +161,7 @@ function primeMocks({
   refreshTokenMock.mockResolvedValue({ data: null });
   getLeagueByCodeMock.mockResolvedValue(apiSuccess(getLeagueByCodeData(
     buildLeague({ isActive, ...league }),
-    { membership: buildLeagueMembership({ role: leagueRole }) },
+    { membership: buildLeagueMembership({ role: leagueRole }), managesLeague: isRootAdmin || leagueRole === 'COMMISSIONER' },
   )));
   listSportLeaguesMock.mockResolvedValue(apiSuccess({ sportLeagues: SPORT_LEAGUES }));
   getLeagueSetupGuideMock.mockResolvedValue(apiSuccess({ guide: { isShown: false, steps: [] } }));
@@ -502,6 +502,18 @@ describe('League settings in the setup guide (issue 2705)', () => {
     renderCommissionerTools();
     expect(await screen.findByTestId('league-settings-general')).toBeInTheDocument();
     expect(getLeagueSetupGuideMock).not.toHaveBeenCalled();
+  });
+
+  it('never reads or shows the guide for a root admin whose commissioner membership has ended', async () => {
+    primeMocks({ isRootAdmin: true });
+    getLeagueByCodeMock.mockResolvedValue(apiSuccess(getLeagueByCodeData(
+      buildLeague(),
+      { membership: buildLeagueMembership({ role: 'COMMISSIONER', status: 'INACTIVE' }), managesLeague: true },
+    )));
+    renderCommissionerTools();
+    expect(await screen.findByTestId('league-settings-general')).toBeInTheDocument();
+    expect(getLeagueSetupGuideMock).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('league-settings-setup-step')).not.toBeInTheDocument();
   });
 });
 

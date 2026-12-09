@@ -134,7 +134,7 @@ export function MyTeamPage() {
       <SquadHistorySection leagueCode={leagueCode} leagueId={leagueId} squad={myTeam} />
 
       <TeamOwnersSection
-        canManageAnyTeam={viewer.isCommissioner || viewer.isRootAdmin}
+        canManageAnyTeam={viewer.managesLeague}
         isBusy={owners.isPending}
         isInactiveLeague={isInactiveLeague}
         leagueCode={leagueCode}

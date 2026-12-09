@@ -4374,6 +4374,10 @@ export type LeagueContextResponse = {
         updatedAt: string;
     } | null;
     /**
+     * Whether the viewer may manage this league, by the rule the commissioner routes enforce: a root admin, or an active member whose role is COMMISSIONER. A client offers commissioner tools from this and works out no rule of its own.
+     */
+    managesLeague: boolean;
+    /**
      * The name of the squad in squadMembership, or null when squadMembership is null. The league menu names the viewer's team from it.
      */
     squadName: string | null;
