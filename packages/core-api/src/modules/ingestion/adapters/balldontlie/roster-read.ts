@@ -19,11 +19,14 @@ export interface VendorRosterRow {
   /** The vendor field the league's endpoint gives a position code in. */
   positionCode: string | undefined;
   team: { id: number | undefined; name: string | undefined } | undefined;
+  /** True when the endpoint lists the player on several teams and states none as theirs now; `team` is then undefined. */
+  teamsUnstated?: true;
 }
 
 /**
  * A vendor player as a roster row: an id and a name are required (a row missing either is a broken
- * reply, refused naming the endpoint); a missing team or position code is null.
+ * reply, refused naming the endpoint); a missing team or position code is null, and so is the team
+ * of a player listed on several with none stated.
  */
 function toProviderRosterPlayer(row: VendorRosterRow, path: string): ProviderRosterPlayer {
   const name = [row.firstName, row.lastName].filter((part) => part !== undefined && part !== '').join(' ');
@@ -36,6 +39,7 @@ function toProviderRosterPlayer(row: VendorRosterRow, path: string): ProviderRos
     teamExternalId: row.team?.id === undefined ? null : participantFeedId(row.team.id),
     teamName: row.team?.name ?? null,
     positionCode: row.positionCode === undefined || row.positionCode === '' ? null : row.positionCode,
+    ...(row.teamsUnstated === true && { teamsUnstated: true }),
   };
 }
 

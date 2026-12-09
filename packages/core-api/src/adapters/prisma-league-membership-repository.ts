@@ -11,6 +11,10 @@ import type {
 import { LeagueMembershipStatus as MembershipStatus } from '@poolmaster/shared/domain';
 import { leagueMembershipCache, type LeagueMembershipCache } from '../core/league-membership-cache';
 import { forgettingReads, isRootClient, memoizedRead, ReadMemoKey } from '../core/request-read-memo';
+import { refusingTakenKeys, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
+
+/** A join that lost to the same person's join sent at the same moment names the membership (#2869). */
+const LEAGUE_MEMBERSHIP_UNIQUE_KEYS: readonly UniqueIndexKey[] = [{ columns: ['league_id', 'user_id'], key: UniqueKey.LEAGUE_MEMBERSHIP }];
 
 export class PrismaLeagueMembershipRepository implements LeagueMembershipRepository {
   constructor(
@@ -96,7 +100,7 @@ export class PrismaLeagueMembershipRepository implements LeagueMembershipReposit
   async create(
     membership: Omit<LeagueMembership, 'id' | 'createdAt' | 'updatedAt'>,
   ): Promise<LeagueMembership> {
-    const row = await this.cache.writing(() => forgettingReads(ReadMemoKey.leagueMembership, () => this.prisma.leagueMembership.create({
+    const row = await this.cache.writing(() => forgettingReads(ReadMemoKey.leagueMembership, () => refusingTakenKeys(LEAGUE_MEMBERSHIP_UNIQUE_KEYS, () => this.prisma.leagueMembership.create({
       data: {
         leagueId: membership.leagueId,
         userId: membership.userId,
@@ -104,7 +108,7 @@ export class PrismaLeagueMembershipRepository implements LeagueMembershipReposit
         status: membership.status,
         joinedAt: membership.joinedAt,
       },
-    })));
+    }))));
     this.cache.forget(row.leagueId, row.userId);
     return mapToMembership(row);
   }

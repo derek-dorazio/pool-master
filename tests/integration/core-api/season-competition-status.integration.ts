@@ -31,6 +31,7 @@ import { createSportEventRow } from '../../support/sport-event-rows';
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
 import { uniqueTestSlotLabel } from '../../support/test-slots';
+import { expectSecondRunWritesNothing } from '../run-twice';
 import {
   cleanupTestData,
   getAppPrisma,
@@ -393,5 +394,41 @@ describe('a Season competition\'s champion (#2158)', () => {
     const { event } = await bracketEvent(fixture, [semi]);
 
     await expect(statuses().refreshCompetitions({ of: SeasonCompetitionRefreshOf.EVENT_FINALS, sportEventId: event.id })).resolves.toEqual({ changedCount: 0 });
+  });
+});
+
+describe('the Season status refresh jobs run twice (#2810)', () => {
+  describe('REFRESH_SEASON_COMPETITION_STATUS job', () => {
+    it('[run-twice] a second refresh of the season after its playoffs completed with a champion moves nothing, names no champion again and queues no second phase refresh', async () => {
+      const fixture = await season();
+      const semi = await fixture.slot(SlotKind.SEMIFINAL);
+      const final = await fixture.slot(SlotKind.FINAL);
+      const { matches } = await bracketEvent(fixture, [final]);
+      await decide(expectDefined(matches[0], 'final').id, 1);
+      await setSlot(semi, SeasonSlotStatus.COMPLETED);
+      await setSlot(final, SeasonSlotStatus.COMPLETED);
+      const payload = { of: SeasonCompetitionRefreshOf.SEASON, sportLeagueId: fixture.sportLeagueId, sportLeagueSeasonId: fixture.sportLeagueSeasonId } as const;
+
+      await expect(statuses().refreshCompetitions(payload)).resolves.toMatchObject({ changedCount: 1 });
+      expect((await competitionRow(fixture.playoffs)).status).toBe(SeasonCompetitionStatus.COMPLETED);
+
+      await expect(expectSecondRunWritesNothing(() => statuses().refreshCompetitions(payload))).resolves.toEqual({ changedCount: 0 });
+    });
+  });
+
+  describe('REFRESH_SEASON_PHASE_STATUS job', () => {
+    it('[run-twice] a second refresh of a phase that went live moves nothing and queues nothing', async () => {
+      const fixture = await season();
+      await fixture.slot(SlotKind.SEMIFINAL);
+      const quarter = await fixture.slot(SlotKind.QUARTERFINAL);
+      const phaseId = await fixture.phaseOf(fixture.playoffs);
+      await setSlot(quarter, SeasonSlotStatus.COMPLETED);
+      await statuses().refreshCompetition(fixture.playoffs);
+
+      await expect(statuses().refreshPhase(phaseId)).resolves.toEqual({ changedCount: 1 });
+      expect(await phaseStatus(phaseId)).toBe(SeasonCompetitionStatus.IN_PROGRESS);
+
+      await expect(expectSecondRunWritesNothing(() => statuses().refreshPhase(phaseId))).resolves.toEqual({ changedCount: 0 });
+    });
   });
 });

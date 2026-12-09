@@ -42,6 +42,7 @@ import {
 } from '../email';
 import type { MemberJoinedNotices } from '../notifications/member-joined-notices';
 import { errorMessage } from '../../core/error-message';
+import { takenKeyOf, UniqueKey } from '../../core/unique-key-taken';
 import { actorRunsLeague, SquadActorRole, type SquadActor } from './squad-actor';
 import {
   acceptRefusalOf,
@@ -455,7 +456,13 @@ export class SquadOwnerInvitationService {
         acceptedAt: new Date(),
         acceptedBy: userId,
       }),
-    }));
+    })).catch((error: unknown) => {
+      // An accept sent at the same moment passed the checks above too and seated them first
+      // (#2869): answer as the league member check does.
+      const taken = takenKeyOf(error);
+      if (taken === UniqueKey.LEAGUE_MEMBERSHIP || taken === UniqueKey.SQUAD_MEMBERSHIP) throw leagueMemberConflictError();
+      throw error;
+    });
     await this.memberJoined.tellJoined(joined);
     // The team as read above: seating an owner leaves its name and icon as they were.
     return toInvitationDto(accepted, squad);
@@ -519,10 +526,7 @@ export class SquadOwnerInvitationService {
   ): Promise<LeagueMembership> {
     const existingMembership = await repos.leagueMemberships.findByLeagueAndUser(leagueId, userId);
     if (existingMembership?.status === LeagueMembershipStatus.ACTIVE) {
-      throw new SquadOwnerInvitationOperationError(
-        'That user already belongs to this league',
-        'SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT',
-      );
+      throw leagueMemberConflictError();
     }
     const membership = existingMembership
       ? await repos.leagueMemberships.update(existingMembership.id, {
@@ -583,6 +587,11 @@ export class SquadOwnerInvitationService {
   ): Promise<TeamOwnerInvitationDto> {
     return toInvitationDto(invitation, (await this.squadRepo.findById(invitation.squadId)) ?? undefined);
   }
+}
+
+/** The refusal of an owner invitation for someone who already belongs to the league. */
+function leagueMemberConflictError(): SquadOwnerInvitationOperationError {
+  return new SquadOwnerInvitationOperationError('That user already belongs to this league', 'SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT');
 }
 
 function toInvitationDto(

@@ -59,6 +59,7 @@ function rosterSync(roster: () => ProviderRosterPlayer[]) {
   const findings = {
     raise: stored.raise.bind(stored),
     resolveOfLeague: stored.resolveOfLeague.bind(stored),
+    resolveOfSource: stored.resolveOfSource.bind(stored),
     playersHeldForMapping: stored.playersHeldForMapping.bind(stored),
     raiseUnmappedParticipants: jest.fn(async (..._input: unknown[]) => undefined),
     checkRunOutcome: jest.fn(async () => undefined),
@@ -225,6 +226,36 @@ describe('the roster sync', () => {
       where: { sportLeagueId: league.id, kind: ProviderSyncFindingKind.ROSTER_TEAM_NOT_IN_SEASON },
       select: { status: true, participantId: true },
     })).toEqual([{ status: ProviderSyncFindingStatus.RESOLVED, participantId: chiefs.id }]);
+  });
+
+  it('leaves off a player the feed lists on several teams with none stated, raising one warning naming them, and resolves it once the feed lists them on one team', async () => {
+    const { league, seasonId, providerId } = await rosteredLeague();
+    const prisma = getPrisma();
+    let traded: ProviderRosterPlayer = { externalId: '35', name: 'Corey Perry', teamExternalId: null, teamName: null, positionCode: 'QB', teamsUnstated: true };
+    const { run } = rosterSync(() => [traded, { externalId: '33', name: 'Patrick Mahomes', teamExternalId: '17', teamName: 'Kansas City Chiefs', positionCode: 'QB' }]);
+    const unstated = () => prisma.providerSyncFinding.findMany({
+      where: { sportLeagueId: league.id, kind: ProviderSyncFindingKind.ROSTER_PLAYER_TEAMS_UNSTATED },
+      select: { severity: true, status: true, providerId: true, participantId: true, providerValue: true, providerValueName: true },
+    });
+
+    const outcome = await run(league.id);
+
+    expect((await rowsOf(seasonId)).map((row) => row.player.name)).toEqual(['Patrick Mahomes']);
+    expect(outcome.result).toMatchObject({ rostered: 1, teamsUnstated: 1 });
+    expect(await unstated()).toEqual([{
+      severity: ProviderSyncFindingSeverity.WARNING,
+      status: ProviderSyncFindingStatus.OPEN,
+      providerId,
+      participantId: null,
+      providerValue: '35',
+      providerValueName: 'Corey Perry',
+    }]);
+
+    traded = { ...traded, teamExternalId: '17', teamName: 'Kansas City Chiefs', teamsUnstated: undefined };
+    await run(league.id);
+
+    expect((await rowsOf(seasonId)).map((row) => row.player.name)).toEqual(['Corey Perry', 'Patrick Mahomes']);
+    expect((await unstated()).map((finding) => finding.status)).toEqual([ProviderSyncFindingStatus.RESOLVED]);
   });
 
   it('refuses to write a roster row naming another Season\'s team row', async () => {

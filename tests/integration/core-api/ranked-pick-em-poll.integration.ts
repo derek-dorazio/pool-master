@@ -25,6 +25,7 @@ import { createRoundRows, createSportEventRow } from '../../support/sport-event-
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
 import { cleanupTestData, getAppPrisma, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { expectSecondRunWritesNothing } from '../run-twice';
 
 // A ranked pick'em's weekly poll (#2165) against real Postgres: the poll size a league's feed
 // gives, a week's stored poll read by its event's field rows, and the week's tiebreaker game
@@ -197,6 +198,39 @@ describe('a polled week\'s tiebreaker game', () => {
     await tiebreakers().refresh(event.id);
 
     expect(await storedTiebreaker(slot.id)).toBe(gameOf(1));
+  });
+});
+
+describe('REFRESH_SLOT_TIEBREAKERS job', () => {
+  const refreshAt = (now: Date) => new SlotTiebreakerService({ slots: new PrismaSlotTiebreakerRepository(getAppPrisma()), findings: integrationSyncFindings(), domainEvents: testDomainEvents(), now: () => now });
+
+  it('[run-twice] a second refresh after the week\'s last kickoff was chosen chooses nothing again and queues no second rebuild', async () => {
+    const { event, gameOf, slot } = await week({ polled: false });
+    await expect(refreshAt(POLL_OUT).refresh(event.id)).resolves.toEqual({ changedCount: 1, replacedCount: 0 });
+    expect(await storedTiebreaker(slot.id)).toBe(gameOf(1));
+
+    await expect(expectSecondRunWritesNothing(() => refreshAt(POLL_OUT).refresh(event.id))).resolves.toEqual({ changedCount: 0, replacedCount: 0 });
+  });
+
+  it('[late-data] waits for the week\'s poll, choosing nothing and writing nothing while it is awaited, chooses among the ranked games once it lands, and then writes nothing more', async () => {
+    const { event, gameOf, slot, storePoll } = await week({ polled: true });
+
+    await expect(expectSecondRunWritesNothing(() => refreshAt(POLL_OUT).refresh(event.id))).resolves.toEqual({ changedCount: 0, replacedCount: 0 });
+    expect(await storedTiebreaker(slot.id)).toBeNull();
+
+    await storePoll([[1, 12]]);
+    await expect(refreshAt(POLL_OUT).refresh(event.id)).resolves.toEqual({ changedCount: 1, replacedCount: 0 });
+    expect(await storedTiebreaker(slot.id)).toBe(gameOf(0));
+    await expect(expectSecondRunWritesNothing(() => refreshAt(POLL_OUT).refresh(event.id))).resolves.toEqual({ changedCount: 0, replacedCount: 0 });
+  });
+
+  it('[late-data] stops waiting once the poll is overdue, an hour before the week\'s first kickoff, and chooses the last kickoff among every game', async () => {
+    const { event, gameOf, slot } = await week({ polled: true });
+    const overdue = new Date(SATURDAY_NOON.getTime() - 60 * 60_000);
+
+    await expect(refreshAt(overdue).refresh(event.id)).resolves.toEqual({ changedCount: 1, replacedCount: 0 });
+    expect(await storedTiebreaker(slot.id)).toBe(gameOf(1));
+    await expect(expectSecondRunWritesNothing(() => refreshAt(overdue).refresh(event.id))).resolves.toEqual({ changedCount: 0, replacedCount: 0 });
   });
 });
 

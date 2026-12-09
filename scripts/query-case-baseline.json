@@ -1,5 +1,4 @@
 {
-  "packages/core-api/src/adapters/prisma-bracket-seat-repository.ts#PrismaBracketSeatRepository.findForSeasonSlot": "#2813",
   "packages/core-api/src/adapters/prisma-game-player-score-repository.ts#PrismaGamePlayerScoreRepository.findCompositeTotals": "#2814",
   "packages/core-api/src/adapters/prisma-game-player-score-repository.ts#PrismaGamePlayerScoreRepository.replaceGameScores": "#2814",
   "packages/core-api/src/adapters/prisma-league-membership-repository.ts#PrismaLeagueMembershipRepository.findByLeagues": "#2816",
@@ -9,7 +8,6 @@
   "packages/core-api/src/adapters/prisma-sport-catalog-repositories.ts#PrismaSportEventRepository.findAll": "#2814",
   "packages/core-api/src/adapters/prisma-sport-catalog-repositories.ts#PrismaSportEventRepository.findLiveNotifiedEvents": "#2814",
   "packages/core-api/src/adapters/prisma-sport-catalog-repositories.ts#PrismaSportLeagueRepository.findAll": "#2814",
-  "packages/core-api/src/adapters/prisma-sport-league-season-repository.ts#PrismaSportLeagueSeasonRepository.findCompetitionsAwaitingFirstGame": "#2813",
   "packages/core-api/src/adapters/prisma-squad-membership-repository.ts#PrismaSquadMembershipRepository.findBySquad": "#2816",
   "packages/core-api/src/adapters/prisma-squad-membership-repository.ts#PrismaSquadMembershipRepository.findBySquads": "#2816",
   "packages/core-api/src/adapters/prisma-squad-repository.ts#PrismaSquadRepository.findByLeague": "#2816",

@@ -13,7 +13,8 @@ source; a fact the two disagree on is left out, never guessed.
 A test player carries the provider's feed id wherever the provider serves it today, so the
 sync and the test data share one participant. BALLDONTLIE's free tier serves NFL and NCAAF
 teams, PGA players, and MLB and WNBA teams through their games (NFL, NBA, WNBA and MLB players
-come from each league's `players/active`, which needs a paid plan, #2777); take each id from the
+come from each league's `players/active`, which needs a paid plan, and NHL players from its
+`players` season list, #2777); take each id from the
 provider's own response, in the form its sync stores it
 ([`LIVE-SPORTS-DATA-SYNC.md`](LIVE-SPORTS-DATA-SYNC.md) *Participants*), never from memory. A
 cloud session cannot reach the provider: fetch from a machine with the key.

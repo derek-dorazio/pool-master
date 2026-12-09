@@ -9,6 +9,13 @@ import type {
 import type { UserRepository, UserUpdate } from '@poolmaster/shared/db';
 import { AuthProvider, ColorScheme, LeagueMembershipStatus, TimeFormat, UserStatus, type LeagueRole, type User } from '@poolmaster/shared/domain';
 import { forgettingReads, memoizedRead, memoizedReadMany, ReadMemoKey } from '../core/request-read-memo';
+import { refusingTakenKeys, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
+
+/** A sign-up that lost to one sent at the same moment names the address or username it lost (#2869). */
+const USER_UNIQUE_KEYS: readonly UniqueIndexKey[] = [
+  { columns: ['email'], key: UniqueKey.USER_EMAIL },
+  { columns: ['username'], key: UniqueKey.USER_USERNAME },
+];
 
 /**
  * Prisma adapter for `UserRepository`.
@@ -113,7 +120,7 @@ export class PrismaUserRepository implements UserRepository {
     user: Omit<User, 'id' | 'createdAt' | 'updatedAt'>,
     credentials?: { passwordHash?: string },
   ): Promise<User> {
-    const row = await this.prisma.user.create({
+    const row = await refusingTakenKeys(USER_UNIQUE_KEYS, () => this.prisma.user.create({
       data: {
         email: user.email,
         username: user.username,
@@ -133,7 +140,7 @@ export class PrismaUserRepository implements UserRepository {
           ? { timeFormat: toPrismaTimeFormat(user.timeFormat) }
           : {}),
       },
-    });
+    }));
     return mapToUser(row);
   }
 

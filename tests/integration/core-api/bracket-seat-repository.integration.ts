@@ -6,7 +6,9 @@
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { ProviderPlayoffSeeds, SlotKind, SlotPairing, Sport, SportEventStatus } from '@poolmaster/shared/domain';
+import { eventDatesFromSlots, ProviderPlayoffSeeds, SlotKind, SlotPairing, Sport, SportEventStatus } from '@poolmaster/shared/domain';
+import { readSeatSeeds } from '../../../packages/core-api/src/adapters/seat-seeds';
+import { expectDefined } from '../../support/expect-defined';
 import { PrismaBracketSeatRepository } from '../../../packages/core-api/src/adapters/prisma-bracket-seat-repository';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
@@ -339,7 +341,78 @@ describe('PrismaBracketSeatRepository', () => {
     });
   });
 
+  describe('readSeatSeeds', () => {
+    it('reads two seated events\' seeds by team in one call, each event\'s own, and leaves an unseated event out', async () => {
+      const prisma = getPrisma();
+      const repository = new PrismaBracketSeatRepository(prisma);
+      const [first, second] = [await seatedPlayoff(1), await seatedPlayoff(1)];
+      for (const playoff of [first, second]) {
+        const [seed1] = ((await repository.findForEvent(playoff.eventId))?.seats ?? []).sort((left, right) => (left.seed ?? 0) - (right.seed ?? 0));
+        await repository.setTeams([{ seatId: seed1.seatId, participantId: playoff.teams[0], teamSetAt: SET_AT }], []);
+      }
+      const unseated = randomUUID();
+
+      const seeds = await readSeatSeeds(prisma, [first.eventId, second.eventId, unseated]);
+
+      expect([...(seeds.get(first.eventId) ?? new Map())]).toEqual([[first.teams[0], 1]]);
+      expect([...(seeds.get(second.eventId) ?? new Map())]).toEqual([[second.teams[0], 1]]);
+      expect(seeds.has(unseated)).toBe(false);
+    });
+  });
+
   describe('findForSeasonSlot', () => {
+    /** A seated playoff with a test slot on its semifinal's definition, which copies the definition's seats. */
+    async function withTestSlot() {
+      const prisma = getPrisma();
+      const playoff = await seatedPlayoff(1);
+      const semifinal = await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: playoff.semifinalId }, select: { sportLeagueCompetitionSlotId: true } });
+      const createAnother = async () => {
+        const created = await new PrismaSportLeagueSeasonRepository(prisma).createTestSlot({
+          sportLeagueId: playoff.sportLeagueId, sportLeagueSeasonId: playoff.sportLeagueSeasonId, slotDefinitionId: semifinal.sportLeagueCompetitionSlotId,
+          label: `Case ${randomUUID().slice(0, 8)}`, startsAt: new Date('2027-01-10T00:00:00Z'), endsAt: null,
+        });
+        if (created.outcome !== 'CREATED') throw new Error(`fixture: test slot ${created.outcome}`);
+        return created.slot.id;
+      };
+      return { playoff, testSlotId: await createAnother(), createAnother };
+    }
+    const slotsOf = (read: { seats: ReadonlyArray<{ slotId: string }> } | null) => [...new Set(read?.seats.map((seat) => seat.slotId))];
+
+    it('[real-slot] reads the real slots\' seats of the Season competition and leaves a test slot\'s seats out', async () => {
+      const { playoff, testSlotId } = await withTestSlot();
+
+      const read = await new PrismaBracketSeatRepository(getPrisma()).findForSeasonSlot(playoff.semifinalId);
+
+      expect(slotsOf(read)).toEqual([playoff.semifinalId]);
+      expect(slotsOf(read)).not.toContain(testSlotId);
+    });
+
+    it('[lone-test-slot] reads a test slot no event plays by its own seats alone, leaving the real slot\'s out', async () => {
+      const { testSlotId } = await withTestSlot();
+
+      const read = await new PrismaBracketSeatRepository(getPrisma()).findForSeasonSlot(testSlotId);
+
+      expect(slotsOf(read)).toEqual([testSlotId]);
+      expect(read?.seats).toHaveLength(2);
+    });
+
+    it('[test-event-slot] reads a test slot its test event plays by every slot of that event, leaving the real slot\'s seats out', async () => {
+      const prisma = getPrisma();
+      const { playoff, testSlotId, createAnother } = await withTestSlot();
+      const otherTestSlotId = await createAnother();
+      const event = await prisma.sportEvent.create({
+        data: { sportLeagueId: playoff.sportLeagueId, sportLeagueSeasonId: playoff.sportLeagueSeasonId, name: 'Case test event', ...expectDefined(eventDatesFromSlots([{ startsAt: new Date('2027-01-10T00:00:00Z'), endsAt: null }])) },
+      });
+      const playedBy = (seasonSlotId: string) => ({ sportEventId: event.id, sportLeagueSeasonId: playoff.sportLeagueSeasonId, seasonSlotId });
+      await new PrismaSportLeagueSeasonRepository(prisma).recordSyncedSlots({ eventSlots: [playedBy(testSlotId), playedBy(otherTestSlotId)], slotDates: [], confirmedWindows: [], jobs: [] });
+
+      const read = await new PrismaBracketSeatRepository(prisma).findForSeasonSlot(testSlotId);
+
+      expect(read?.event).toMatchObject({ id: event.id });
+      expect(slotsOf(read).sort()).toEqual([testSlotId, otherTestSlotId].sort());
+      expect(slotsOf(read)).not.toContain(playoff.semifinalId);
+    });
+
     it('reads a Season slot\'s seats, its competition\'s seed groups, the Season\'s teams by name with their conference, and the draft event playing it', async () => {
       const playoff = await seatedPlayoff(2);
 
