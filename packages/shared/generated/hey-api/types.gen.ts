@@ -43615,6 +43615,10 @@ export type ListLeagueInvitationsErrors = {
     /**
      * Standard API error envelope.
      */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
     403: ErrorEnvelope;
 };
 
@@ -43646,6 +43650,10 @@ export type SendLeagueInvitationsErrors = {
     /**
      * Standard API error envelope.
      */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
     403: ErrorEnvelope;
 };
 
@@ -43671,6 +43679,10 @@ export type ResendLeagueInvitationData = {
 };
 
 export type ResendLeagueInvitationErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
     /**
      * Standard API error envelope.
      */
@@ -43713,6 +43725,10 @@ export type GenerateInviteLinkErrors = {
     /**
      * Standard API error envelope.
      */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
     403: ErrorEnvelope;
 };
 
@@ -43738,6 +43754,10 @@ export type RevokeInviteLinkData = {
 };
 
 export type RevokeInviteLinkErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
     /**
      * Standard API error envelope.
      */
@@ -43812,6 +43832,10 @@ export type ChangeMemberRoleErrors = {
     /**
      * Standard API error envelope.
      */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
     403: ErrorEnvelope;
     /**
      * Standard API error envelope.
@@ -43879,6 +43903,10 @@ export type ImportMembersErrors = {
      * Standard API error envelope.
      */
     400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
     /**
      * Standard API error envelope.
      */
@@ -45464,7 +45492,7 @@ export type GetContestLeaderboardData = {
 
 export type GetContestLeaderboardErrors = {
     /**
-     * CONTEST_FORMAT_MISMATCH (a prediction contest: a bracket, a pick'em pool and a survivor pool have their own leaderboards, getBracketLeaderboard, getPickEmLeaderboard and getSurvivorLeaderboard), CONTEST_EVENT_NOT_IN_CONTEST (the asked-for event is not one the contest covers), CONTEST_LEADERBOARD_PICKS_HIDDEN (no event's picks are revealed yet, or not the asked-for one's), _EVENT_REQUIRED, _COUNTING_RULE_MISSING, _SCORING_MISSING (the contest has no configuration to score by) or _SCORING_MISMATCH (its scoring definition scores no participant).
+     * CONTEST_FORMAT_MISMATCH (a prediction contest: a bracket, a pick'em pool and a survivor pool have their own leaderboards, getBracketLeaderboard, getPickEmLeaderboard and getSurvivorLeaderboard), CONTEST_EVENT_NOT_IN_CONTEST (the asked-for event is not one the contest covers), CONTEST_LEADERBOARD_PICKS_HIDDEN (no event's picks are revealed yet, or not the asked-for one's) or CONTEST_LEADERBOARD_SCORING_MISMATCH (its scoring definition scores no participant).
      */
     400: ErrorEnvelope;
     /**
@@ -45503,7 +45531,7 @@ export type GetBracketLeaderboardData = {
 
 export type GetBracketLeaderboardErrors = {
     /**
-     * CONTEST_FORMAT_MISMATCH (not a bracket contest), CONTEST_LEADERBOARD_PICKS_HIDDEN (the event has not started), CONTEST_LEADERBOARD_SCORING_MISSING (no configuration to score by) or _SCORING_MISMATCH (its scoring is not knockout round points).
+     * CONTEST_FORMAT_MISMATCH (not a bracket contest), CONTEST_LEADERBOARD_PICKS_HIDDEN (the event has not started) or CONTEST_LEADERBOARD_SCORING_MISMATCH (its scoring is not knockout round points).
      */
     400: ErrorEnvelope;
     /**
@@ -48788,6 +48816,15 @@ export type ListSportsData = {
     url: '/api/v1/sports/';
 };
 
+export type ListSportsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+};
+
+export type ListSportsError = ListSportsErrors[keyof ListSportsErrors];
+
 export type ListSportsResponses = {
     /**
      * The sports.
@@ -48877,6 +48914,10 @@ export type DeleteSportLeagueErrors = {
     /**
      * Standard API error envelope.
      */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
     403: ErrorEnvelope;
     /**
      * Standard API error envelope.
@@ -48916,6 +48957,10 @@ export type GetSportLeagueErrors = {
     /**
      * Standard API error envelope.
      */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
     404: ErrorEnvelope;
 };
 
@@ -48940,6 +48985,10 @@ export type UpdateSportLeagueData = {
 };
 
 export type UpdateSportLeagueErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
     /**
      * Standard API error envelope.
      */
@@ -49532,6 +49581,10 @@ export type ListSportLeagueParticipantsErrors = {
     /**
      * Standard API error envelope.
      */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
     404: ErrorEnvelope;
 };
 
@@ -49556,6 +49609,10 @@ export type UpdateSportLeagueParticipantRankingsData = {
 };
 
 export type UpdateSportLeagueParticipantRankingsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
     /**
      * Standard API error envelope.
      */
@@ -50195,6 +50252,10 @@ export type ListParticipantsErrors = {
     /**
      * Standard API error envelope.
      */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
     403: ErrorEnvelope;
     /**
      * Standard API error envelope.
@@ -50221,6 +50282,10 @@ export type CreateParticipantData = {
 };
 
 export type CreateParticipantErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
     /**
      * Standard API error envelope.
      */
@@ -50274,6 +50339,10 @@ export type ListSportLeagueProviderMappingsErrors = {
     /**
      * Standard API error envelope.
      */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
     403: ErrorEnvelope;
     /**
      * Standard API error envelope.
@@ -50302,6 +50371,10 @@ export type DeleteParticipantData = {
 };
 
 export type DeleteParticipantErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
     /**
      * Standard API error envelope.
      */
@@ -50344,6 +50417,10 @@ export type GetParticipantErrors = {
     /**
      * Standard API error envelope.
      */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
     404: ErrorEnvelope;
 };
 
@@ -50368,6 +50445,10 @@ export type UpdateParticipantData = {
 };
 
 export type UpdateParticipantErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
     /**
      * Standard API error envelope.
      */
@@ -50403,6 +50484,10 @@ export type ListParticipantProviderMappingsData = {
 };
 
 export type ListParticipantProviderMappingsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
     /**
      * Standard API error envelope.
      */

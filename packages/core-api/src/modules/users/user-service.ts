@@ -193,16 +193,10 @@ export class UserService {
     }
     const credentials = await this.requireCredentials(targetUserId);
 
+    // Every account signs up with a password; provider sign-in, which would make one without, is
+    // not built. A missing hash is a broken row (a 500), not a refusal a caller can get.
     if (!credentials.passwordHash) {
-      this.logger?.warn({
-        action: 'userService.changePassword.unavailable',
-        data: { userId: targetUserId },
-      }, 'Rejected password change for passwordless account');
-      throw new UserOperationError(
-        'Password change is unavailable for this account.',
-        'ACCOUNT_PASSWORD_UNAVAILABLE',
-        409,
-      );
+      throw new Error(`Account ${targetUserId} has no password hash.`);
     }
 
     if (request.newPassword !== request.confirmNewPassword) {

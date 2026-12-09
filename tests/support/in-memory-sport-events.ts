@@ -493,6 +493,22 @@ export class InMemorySportEvents {
       .find((mapping) => providerSourceIdOf(mapping.providerCode) === providerId)?.externalId;
   }
 
+  /** The events a notification is about that `about` picks: in play, or with `startedBy` also due to start by then. */
+  private notifiedEvents(query: { providerId: string; sport: Sport; startedBy?: Date }, about: (row: SportEvent) => boolean) {
+    return this.events
+      .filter((row) => row.sport === query.sport
+        && (row.status === 'IN_PROGRESS' || (query.startedBy !== undefined && row.status === 'SCHEDULED'
+          && row.autoLifecycleEnabled && row.startDate <= query.startedBy))
+        && about(row))
+      .map((row) => ({
+        sportEventId: row.id,
+        sport: row.sport,
+        providerId: query.providerId,
+        externalId: this.externalIdAt(row.id, query.providerId) ?? null,
+        inProgress: row.status === 'IN_PROGRESS',
+      }));
+  }
+
   /** Whether the provider syncs the event (#2338): its league is active and synced by it, and it is no test event. */
   private isSyncedBy(sportEventId: string, sportLeagueId: string, providerId: string): boolean {
     const league = this.sportLeagues.find((row) => row.id === sportLeagueId);
@@ -850,20 +866,8 @@ export class InMemorySportEvents {
       })),
       // An event's own notification finds it by the provider's id for it; a game's finds its Games'
       // events the provider syncs, whether or not they have an id of their own (#2338).
-      findLiveNotifiedEvents: async (query) => this.events
-        .filter((row) => row.sport === query.sport
-          && (row.status === 'IN_PROGRESS' || (query.startedBy !== undefined && row.status === 'SCHEDULED'
-            && row.autoLifecycleEnabled && row.startDate <= query.startedBy))
-          && ('externalId' in query
-            ? this.externalIdAt(row.id, query.providerId) === query.externalId
-            : query.sportEventIds.includes(row.id) && this.isSyncedBy(row.id, row.sportLeagueId, query.providerId)))
-        .map((row) => ({
-          sportEventId: row.id,
-          sport: row.sport,
-          providerId: query.providerId,
-          externalId: this.externalIdAt(row.id, query.providerId) ?? null,
-          inProgress: row.status === 'IN_PROGRESS',
-        })),
+      findNotifiedEventsByProviderId: async (query) => this.notifiedEvents(query, (row) => this.externalIdAt(row.id, query.providerId) === query.externalId),
+      findNotifiedEventsOfGames: async (query) => this.notifiedEvents(query, (row) => query.sportEventIds.includes(row.id) && this.isSyncedBy(row.id, row.sportLeagueId, query.providerId)),
       findReleaseFacts: async (event) => ({
         scheduledRoundCount: this.roundRows.filter((round) => round.sportEventId === event.id).length,
         contestSetupCount: this.contestSetupCounts.get(event.sportLeagueId) ?? 1,
