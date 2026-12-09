@@ -66,7 +66,7 @@ export interface ProviderNotificationOutcome {
 }
 
 export interface ProviderNotificationServiceDependencies {
-  sportEvents: Pick<SportEventRepository, 'findLiveNotifiedEvents'>;
+  sportEvents: Pick<SportEventRepository, 'findNotifiedEventsByProviderId' | 'findNotifiedEventsOfGames'>;
   games: Pick<SportEventRoundMatchGameRepository, 'findByProviderExternalIds' | 'recordProviderNotification' | 'recordEventNotification'>;
   /** The synced leagues, to raise an unknown game's finding on the league the provider sent it for. */
   sportLeagues: Pick<SportLeagueRepository, 'findEventSynced'>;
@@ -128,7 +128,7 @@ export class ProviderNotificationService {
     const { providerId, sport } = notification;
     const startedBy = notification.phase === 'START' ? { startedBy: now } : {};
     if (notification.subject === 'EVENT') {
-      const events = await this.deps.sportEvents.findLiveNotifiedEvents({ providerId, sport, externalId: notification.eventId, ...startedBy });
+      const events = await this.deps.sportEvents.findNotifiedEventsByProviderId({ providerId, sport, externalId: notification.eventId, ...startedBy });
       // Found through the event's provider mapping, its arrival is its Games' in play: a golf
       // tournament's current round (#2008), the Game the quiet check reads.
       await this.deps.games.recordEventNotification([...new Set(events.map((event) => event.sportEventId))], now);
@@ -141,7 +141,7 @@ export class ProviderNotificationService {
       return [];
     }
     await this.deps.games.recordProviderNotification(games.map(({ game }) => game.id), now);
-    return this.deps.sportEvents.findLiveNotifiedEvents({ providerId, sport, sportEventIds: [...new Set(games.map(({ game }) => game.sportEventId))], ...startedBy });
+    return this.deps.sportEvents.findNotifiedEventsOfGames({ providerId, sport, sportEventIds: [...new Set(games.map(({ game }) => game.sportEventId))], ...startedBy });
   }
 
   /**

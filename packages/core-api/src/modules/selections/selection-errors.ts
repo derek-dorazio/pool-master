@@ -120,12 +120,13 @@ export const selectionErrors = {
       409,
     ),
 
-  selectionConfigInvalid: (contestId: string) =>
-    new SelectionError(
-      `Contest ${contestId} does not have a usable roster size or pick count`,
-      'SELECTION_CONFIG_INVALID',
-      400,
-    ),
+  /**
+   * A fault (a 500), not a refusal: setup validates every contest's configuration against its
+   * type, and an event is released only with its tiers set and every field row placed in one
+   * (TIERS_ASSIGNED), after which its tiers are locked, so a room never finds no roster to fill.
+   */
+  selectionConfigBroken: (contestId: string) =>
+    new Error(`Contest ${contestId} does not have a usable roster size, pick count or rules for its type`),
 
   participantNotInEvent: (participantId: string, contestId: string) =>
     new SelectionError(
@@ -158,12 +159,12 @@ export const selectionErrors = {
       400,
     ),
 
-  tierNotFound: (tier: number, contestId: string) =>
-    new SelectionError(
-      `Tier ${tier} is not configured for contest ${contestId}`,
-      'TIER_NOT_FOUND',
-      400,
-    ),
+  /**
+   * A fault (a 500), not a refusal: a field row's tier and the room's tiers are read from the same
+   * tier set, so a row never sits in a tier the room does not have.
+   */
+  tierNotInSet: (tier: number, contestId: string) =>
+    new Error(`Tier ${tier} is not in contest ${contestId}'s tier set`),
 
   /** A budget pick must be spent against the cap, so a golfer with no price cannot be picked (#93). */
   priceMissing: (participantId: string) =>

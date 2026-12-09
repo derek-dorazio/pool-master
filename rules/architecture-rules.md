@@ -646,7 +646,7 @@ situation silently depends on the code of all the others.
   per caller's question, and each is tested against Postgres for its own cases
   (`testing-rules.md` §2 *Test Layers*).
 - **Name what it answers.** The name says which question and for whom
-  (`findEventsOfNotifiedGames`, not `findEvents(query)`), so a reader and a reviewer can tell
+  (`findNotifiedEventsOfGames`, not `findEvents(query)`), so a reader and a reviewer can tell
   what the function must and must not return without reading its body.
 
 This binds new and changed functions. An existing function with a mode parameter is split when a
@@ -656,7 +656,8 @@ The defect this prevents: `findLiveNotifiedEvents` served both an event notifica
 provider's event id) and a game notification (by the Games' events) through one union argument,
 and gated whether scheduled events were included with an optional `startedBy`, giving four query
 shapes in one method. The game case kept a filter only the event case needed, so game webhooks
-synced nothing for any game league. Neither case had its own test.
+synced nothing for any game league. Neither case had its own test. It is now two methods,
+`findNotifiedEventsByProviderId` and `findNotifiedEventsOfGames`, each with its two cases tested.
 
 ### DTOs and routes
 
