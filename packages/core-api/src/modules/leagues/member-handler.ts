@@ -41,7 +41,7 @@ export function createMemberHandlers(
 
   async function changeRole(
     request: FastifyRequest<{
-      Params: { id: string; uid: string };
+      Params: { id: string; userId: string };
       Body: ChangeLeagueMemberRoleRequest;
     }>,
     reply: FastifyReply,
@@ -49,16 +49,16 @@ export function createMemberHandlers(
     const logger = request.contextLogger ?? request.log;
     logger.debug({
       action: 'leagueMemberRoute.changeRole.enter',
-      data: { leagueId: request.params.id, targetUserId: request.params.uid, newRole: request.body.role },
+      data: { leagueId: request.params.id, targetUserId: request.params.userId, newRole: request.body.role },
     }, 'Handling change league member role request');
     const membership = await memberService.changeRole({
       leagueId: request.params.id,
-      targetUserId: request.params.uid,
+      targetUserId: request.params.userId,
       newRole: request.body.role,
     });
     logger.info({
       action: 'leagueMemberRoute.changeRole.success',
-      data: { leagueId: request.params.id, targetUserId: request.params.uid, newRole: request.body.role },
+      data: { leagueId: request.params.id, targetUserId: request.params.userId, newRole: request.body.role },
     }, 'Changed league member role');
     // The edge embeds the member (#202 step 3.4), so the changed membership is returned
     // with the user it belongs to rather than with three of their columns flattened on.

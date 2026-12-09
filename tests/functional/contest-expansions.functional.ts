@@ -179,7 +179,7 @@ describe('SDK Functional: contest expansions (#987)', () => {
     const coCommissioner = await buildRegisteredUser({ displayName: 'Herald Partner' });
     const invite = await generateInviteLink({ client: commissioner.client, path: { id: league.id }, body: { maxUses: 1 } });
     await acceptInvitation({ client: coCommissioner.client, body: { inviteCode: expectDefined(invite.data).invitation.inviteCode } });
-    await changeMemberRole({ client: commissioner.client, path: { id: league.id, uid: coCommissioner.userId }, body: { role: 'COMMISSIONER' } });
+    await changeMemberRole({ client: commissioner.client, path: { id: league.id, userId: coCommissioner.userId }, body: { role: 'COMMISSIONER' } });
     const admin = await buildRegisteredUser({ firstName: 'Herald', lastName: 'Admin' });
     await promoteToRootAdmin(admin);
     const path = { id: league.id, contestId };
