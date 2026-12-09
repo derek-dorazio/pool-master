@@ -5,22 +5,24 @@
  * the global error handler unchanged.
  */
 import { expect } from '@jest/globals';
-import type { UserRepository } from '@poolmaster/shared/db';
+import { InvitationState } from '@poolmaster/shared/domain';
 import { createInvitationHandlers } from '../../../packages/core-api/src/modules/leagues/invitation-handler';
 import {
   InvitationInvalidError,
   InvitationNotFoundError,
-  type InvitationService,
+  InvitationService,
 } from '../../../packages/core-api/src/modules/leagues/invitation-service';
 import { buildInvitation, buildMembership, buildUser } from '../../factories';
 import { authUser, callHandler, stubRequest } from '../../support/handler-call';
+import { fakeUserRepo } from '../../support/repo-fakes';
+import { stubInstance } from '../../support/stub-instance';
 
 const boom = new Error('database down');
 const invitation = buildInvitation({ id: 'inv-1' });
 const commish = authUser('commish');
 
-function service(overrides: Record<string, unknown> = {}) {
-  return {
+function service(overrides: Partial<InvitationService> = {}) {
+  const defaults = {
     sendEmailInvitations: jest.fn((..._args: unknown[]) => Promise.resolve({
       sent: [{ invitation, emailState: null }], skippedMembers: ['member@example.test'], skippedDuplicates: [],
     })),
@@ -29,12 +31,12 @@ function service(overrides: Record<string, unknown> = {}) {
     generateInviteLink: jest.fn((..._args: unknown[]) => Promise.resolve(invitation)),
     revokeInviteLink: jest.fn((..._args: unknown[]) => Promise.resolve()),
     acceptInvitation: jest.fn((..._args: unknown[]) => Promise.resolve(buildMembership({ leagueId: 'league-1', userId: 'user-2' }))),
-    getInvitationPreview: jest.fn((..._args: unknown[]) => Promise.resolve({ league: { id: 'league-1' }, status: 'PENDING' })),
-    ...overrides,
-  };
+    getInvitationPreview: jest.fn((..._args: unknown[]) => Promise.resolve({ inviteCode: 'JOIN123', league: { id: 'league-1', leagueCode: 'OFFICE', name: 'Office' }, status: InvitationState.PENDING })),
+  } satisfies Partial<InvitationService>;
+  return Object.assign(defaults, overrides);
 }
-const users = (found: boolean) => ({ findById: () => Promise.resolve(found ? buildUser({ id: 'user-2' }) : null) }) as unknown as UserRepository;
-const handlersOver = (fake: ReturnType<typeof service>, found = true) => createInvitationHandlers(fake as unknown as InvitationService, users(found));
+const users = (found: boolean) => fakeUserRepo({ findById: () => Promise.resolve(found ? buildUser({ id: 'user-2' }) : null) });
+const handlersOver = (fake: ReturnType<typeof service>, found = true) => createInvitationHandlers(stubInstance(InvitationService, fake), users(found));
 
 const requests = {
   sendInvitations: () => stubRequest({ params: { id: 'league-1' }, body: { emails: ['a@example.test'], message: ' Join ' }, authUser: commish }),
@@ -91,7 +93,7 @@ describe('league invitation handlers: success', () => {
     const preview = await callHandler(handlers.getInvitationPreview, stubRequest({ params: { inviteCode: 'JOIN123' }, contextLogger: false }));
 
     expect(revoked.body).toEqual({ success: true });
-    expect(preview.body).toEqual({ invitation: { league: { id: 'league-1' }, status: 'PENDING' } });
+    expect(preview.body).toEqual({ invitation: { inviteCode: 'JOIN123', league: { id: 'league-1', leagueCode: 'OFFICE', name: 'Office' }, status: 'PENDING' } });
   });
 
   it('accepts an invitation with 201 and the new membership with its member', async () => {

@@ -56,6 +56,8 @@ export interface SeriesDialect {
   vendorGame(game: SeriesGameRow): object;
   /** The box score endpoint (empty: this world rosters no player) and its filters. */
   stats: { path: string; filters: readonly string[] };
+  /** Its players list, for a league whose roster the app reads (#2777): the roster sync asks for it whether a row picks players or not. */
+  roster?: { path: string; filters: readonly string[] };
   /** True where the vendor sends each team's playoff seed in its standings (`playoff_seed`). */
   sendsSeeds: boolean;
 }
@@ -99,6 +101,7 @@ export const WNBA_DIALECT: SeriesDialect = {
     ...(game.state === 'final' && { home_score: game.homeScore, away_score: game.visitorScore }),
   }),
   stats: { path: '/wnba/v1/player_stats', filters: ['game_ids[]', 'per_page', 'cursor'] },
+  roster: { path: '/wnba/v1/players/active', filters: ['per_page', 'cursor'] },
   sendsSeeds: true,
 };
 
@@ -132,6 +135,7 @@ export const NBA_DIALECT: SeriesDialect = {
     visitor_team_score: game.visitorScore,
   }),
   stats: { path: '/nba/v1/stats', filters: ['game_ids[]', 'per_page', 'cursor'] },
+  roster: { path: '/nba/v1/players/active', filters: ['per_page', 'cursor'] },
   sendsSeeds: false,
 };
 
@@ -180,6 +184,7 @@ export const MLB_DIALECT: SeriesDialect = {
     ...(game.state === 'final' && { home_team_data: { runs: game.homeScore }, away_team_data: { runs: game.visitorScore } }),
   }),
   stats: { path: '/mlb/v1/stats', filters: ['game_ids[]', 'per_page', 'cursor'] },
+  roster: { path: '/mlb/v1/players/active', filters: ['per_page', 'cursor'] },
   sendsSeeds: false,
 };
 
@@ -262,6 +267,14 @@ export class SeriesWorld {
         return pagedRoute(rows)(request);
       },
     };
+    if (dialect.roster) {
+      const roster = dialect.roster;
+      // The league's players: this world rosters no player, so the list is empty.
+      routes[roster.path] = (request) => {
+        onlyFilters(request, roster.filters);
+        return pagedRoute([])(request);
+      };
+    }
     if (dialect.sendsSeeds) {
       // The season's standings: every team, with its playoff seed once it has one.
       routes[`${prefix}/standings`] = (request) => {

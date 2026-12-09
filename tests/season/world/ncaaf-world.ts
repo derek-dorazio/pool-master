@@ -98,6 +98,12 @@ export class NcaafWorld {
           return (seasons.length === 0 || seasons.includes(row.season)) && (dates.length === 0 || dates.includes(calendarDate(row.date)));
         })(request);
       },
+      // The box score read: no player is rostered here, so every final game's box score is empty.
+      // A league whose players are rated reads them once its games are final.
+      '/ncaaf/v1/player_stats': (request) => {
+        onlyFilters(request, ['game_ids[]', 'per_page', 'cursor']);
+        return pagedRoute([])(request);
+      },
     };
   }
 
