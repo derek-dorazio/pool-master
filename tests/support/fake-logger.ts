@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import type { FastifyBaseLogger } from 'fastify';
 import { mockFn } from './mock-fn';
 
@@ -30,4 +31,31 @@ export function fakeLogger(): jest.Mocked<FastifyBaseLogger> {
     child: mockFn<FastifyBaseLogger['child']>(() => logger),
   };
   return logger;
+}
+
+/** One structured log line's fields as the services write them: `logger.info({ action, data }, message)`. */
+const LogEntrySchema = z.looseObject({
+  action: z.string().optional(),
+  data: z.looseObject({}).optional(),
+});
+export type LogEntry = z.infer<typeof LogEntrySchema>;
+
+/** A logger method's double, whose calls' first argument is the log line's fields. */
+type LogMethodDouble = { mock: { calls: ReadonlyArray<readonly unknown[]> } };
+
+/**
+ * The fields of each line a logger method wrote with a fields object (#2935), parsed rather than
+ * cast: `FastifyBaseLogger`'s overloads type a call's first argument `unknown`. A line written as
+ * a bare message has no fields and is left out.
+ */
+export function loggedEntries(method: LogMethodDouble): LogEntry[] {
+  return method.mock.calls.flatMap(([fields]) => {
+    const parsed = LogEntrySchema.safeParse(fields);
+    return parsed.success ? [parsed.data] : [];
+  });
+}
+
+/** The calls of a logger method whose fields name `action`, each with its message. */
+export function callsLogging<C extends readonly unknown[]>(method: { mock: { calls: readonly C[] } }, action: string): C[] {
+  return method.mock.calls.filter(([fields]) => LogEntrySchema.safeParse(fields).data?.action === action);
 }

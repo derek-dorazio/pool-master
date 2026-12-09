@@ -33,6 +33,7 @@ import { TEST_UNSUBSCRIBE, TEST_PLAN_ENTITLEMENTS } from '../../support/email-se
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { slotOfRound } from '../../support/round-slots';
 import { expectDefined } from '../../support/expect-defined';
+import { ContestEntryRemindersJobPayloadSchema } from '../../../packages/core-api/src/modules/notifications/entry-reminder-job';
 
 const HOUR = 60 * 60_000;
 const CLOSES_AT = new Date('2026-04-09T11:40:00.000Z');
@@ -698,7 +699,7 @@ describe('EntryReminders.queueDue', () => {
     expect(world.reminderChecks.get(stuck.id)).toEqual(new Date(0));
     expect(world.reminderChecks.get(sent.id)).toEqual(before(CLOSES_AT, 24));
     // The sweep is the retry: the failed job is not queued again by the runner.
-    const stuckJobs = jobRows.rows.filter((row) => row.type === BackgroundJobType.CONTEST_ENTRY_REMINDERS && (row.payload as { contestId: string }).contestId === stuck.id);
+    const stuckJobs = jobRows.rows.filter((row) => row.type === BackgroundJobType.CONTEST_ENTRY_REMINDERS && ContestEntryRemindersJobPayloadSchema.parse(row.payload).contestId === stuck.id);
     expect(stuckJobs.map(({ status, attempts }) => ({ status, attempts }))).toEqual([{ status: BackgroundJobStatus.FAILED, attempts: 1 }]);
   });
 

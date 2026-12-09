@@ -8,13 +8,31 @@
  * fits any parameter. A test builds a complete object with a typed builder (`tests/factories`),
  * overriding only the fields it is about, or types a partial double through one of the shared
  * escape hatches, which hold the one cast each: `asPrismaClient` (`tests/support/prisma-double.ts`),
- * `asFastifyRequest` and `asFastifyReply` (`tests/support/fastify-doubles.ts`). Those files are
+ * `asFastifyRequest` and `asFastifyReply` (`tests/support/fastify-doubles.ts`), and `stubInstance`
+ * (`tests/support/stub-instance.ts`), whose instance comes from `Object.create`. Those files are
  * not linted by this rule. There is no baseline: every cast is reported.
+ *
+ * With type information (#2935), a single `x as T` (or `<T>x`) is reported too when `x` is typed
+ * `unknown` or `any`: claiming a type for a value nothing has checked is the same escape hatch
+ * (`JSON.parse(text) as Contest`, `mock.calls[0][0] as Request`). Parse it with its schema, read it
+ * through a typed double or builder, or narrow it with a check. `as const` and a cast to `unknown`
+ * or `any` claim nothing and pass.
  */
+
+// TypeScript's TypeFlags.Any and TypeFlags.Unknown.
+const ANY_FLAG = 1;
+const UNKNOWN_FLAG = 2;
 
 /** `x as never` or `<never>x`: a value made to fit any type at all, so nothing is checked. */
 function isNeverCast(node) {
   return node.typeAnnotation.type === 'TSNeverKeyword';
+}
+
+/** A cast to `unknown`, `any` or `const`, which claims no type for the value. */
+function claimsNothing(node) {
+  const target = node.typeAnnotation;
+  if (target.type === 'TSUnknownKeyword' || target.type === 'TSAnyKeyword') return true;
+  return target.type === 'TSTypeReference' && target.typeName.type === 'Identifier' && target.typeName.name === 'const';
 }
 
 /** `x as unknown as T`: the inner `as unknown` drops the value's type so the outer cast can claim any. */
@@ -31,14 +49,32 @@ export default {
     messages: {
       neverCast:
         '`as never` turns off the type check as `as unknown as` does: the value fits any parameter, so a fixture can lack fields or carry a shape production never returns. Build the object with a typed builder from tests/factories, or use a typed double (rules/testing-rules.md §1B).',
+      narrowCast:
+        '`as {{target}}` claims a type for a value typed `{{source}}`, which nothing has checked, so a fixture can carry a shape production never returns. Parse it with its schema, read it through a typed double or builder, or narrow it with a check (rules/testing-rules.md §1B).',
       doubleCast:
         '`as unknown as` turns off the type check, so a fixture can lack fields or carry a shape production never returns. Build the object with a typed builder from tests/factories, overriding the fields the test is about, or use asPrismaClient / asFastifyRequest (rules/testing-rules.md §1B).',
     },
   },
   create(context) {
+    const services = context.sourceCode.parserServices;
+    const checker = services?.program && services.esTreeNodeToTSNodeMap ? services.program.getTypeChecker() : null;
+    /** `unknown` or `any` when the cast value has that type, else null. */
+    const untypedSource = (expression) => {
+      if (!checker) return null;
+      const tsNode = services.esTreeNodeToTSNodeMap.get(expression);
+      if (!tsNode) return null;
+      const type = checker.getTypeAtLocation(tsNode);
+      if (type.flags & ANY_FLAG) return 'any';
+      if (type.flags & UNKNOWN_FLAG) return 'unknown';
+      return null;
+    };
     const visit = (node) => {
       if (isNeverCast(node)) context.report({ node, messageId: 'neverCast' });
       else if (isDoubleCast(node)) context.report({ node, messageId: 'doubleCast' });
+      else if (!claimsNothing(node)) {
+        const source = untypedSource(node.expression);
+        if (source) context.report({ node, messageId: 'narrowCast', data: { source, target: context.sourceCode.getText(node.typeAnnotation) } });
+      }
     };
     return { TSAsExpression: visit, TSTypeAssertion: visit };
   },

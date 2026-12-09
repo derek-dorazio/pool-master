@@ -11,6 +11,7 @@
  */
 import { expect } from '@jest/globals';
 import type { Prisma } from '@prisma/client';
+import { z } from 'zod';
 import { BackgroundJobStatus, type BackgroundJobType } from '@poolmaster/shared/domain';
 import { PrismaBackgroundJobRepository } from '../../packages/core-api/src/adapters/prisma-background-job-repository';
 import { testCurrentJobStart } from '../support/in-memory-background-jobs';
@@ -152,9 +153,9 @@ export async function expectJobQueuedAgainWritesNothing(
   }, withoutJobs);
   const jobsAfter = await tableRows(['background_jobs']);
   const lost = [...(jobsBefore.get('background_jobs') ?? [])].filter((row) => jobsAfter.get('background_jobs')?.has(row) !== true);
-  const idsBefore = new Set([...(jobsBefore.get('background_jobs') ?? [])].map((row) => (JSON.parse(row) as { id: string }).id));
+  const idsBefore = new Set([...(jobsBefore.get('background_jobs') ?? [])].map((row) => z.object({ id: z.string() }).parse(JSON.parse(row)).id));
   const added = [...(jobsAfter.get('background_jobs') ?? [])]
-    .map((row) => JSON.parse(row) as { id: string; type: string })
+    .map((row) => z.object({ id: z.string(), type: z.string() }).parse(JSON.parse(row)))
     .filter((row) => !idsBefore.has(row.id));
   const queuedAgain = added.filter((row) => !copyIds.includes(row.id) && !(row.type in (leftOut.mayQueue ?? {})));
   expect({ changedOrRemoved: lost, addedBesidesTheCopies: queuedAgain.map((row) => row.type) })

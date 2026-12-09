@@ -2,9 +2,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 import type {
-  CreateSportEventRequest,
-  CreateTestSlotRequest,
   SportLeaguePhaseDefinitionDto,
   SportLeagueSeasonDto,
   SportLeagueSeasonCompetitionSlotDto,
@@ -114,6 +113,9 @@ async function slotOptions(): Promise<string[]> {
   return within(select).getAllByRole<HTMLOptionElement>('option').map((option) => option.value);
 }
 
+/** A sent test slot body, as far as these tests read it; loose so its other fields stay for toMatchObject. */
+const TestSlotBodySchema = z.looseObject({ startsAt: z.string(), endsAt: z.string().optional() });
+
 describe('RootAdminSportEventCreatePage', () => {
   afterEach(() => {
     createEventMock.mockReset();
@@ -190,8 +192,7 @@ describe('RootAdminSportEventCreatePage', () => {
     fireEvent.click(screen.getByTestId('root-admin-sport-event-create-submit'));
 
     await waitFor(() => expect(createEventMock).toHaveBeenCalledTimes(1));
-    const body = (createEventMock.mock.calls[0][0] as { body: CreateSportEventRequest }).body;
-    expect(body).toEqual({ seasonSlotIds: ['free'], name: 'Spring Classic', venue: 'Augusta National', rounds: 4, autoLifecycleEnabled: false });
+    expect(createEventMock.mock.calls[0][0]).toHaveProperty('body', { seasonSlotIds: ['free'], name: 'Spring Classic', venue: 'Augusta National', rounds: 4, autoLifecycleEnabled: false });
     expect(await screen.findByTestId('tournament-home')).toBeInTheDocument();
   });
 
@@ -233,7 +234,7 @@ describe('RootAdminSportEventCreatePage', () => {
     fireEvent.click(screen.getByTestId('root-admin-test-slot-create-submit'));
 
     await waitFor(() => expect(createTestSlotMock).toHaveBeenCalledTimes(1));
-    const call = createTestSlotMock.mock.calls[0][0] as { path: { sportLeagueId: string }; body: CreateTestSlotRequest };
+    const call = z.object({ path: z.object({ sportLeagueId: z.string() }), body: TestSlotBodySchema }).parse(createTestSlotMock.mock.calls[0][0]);
     expect(call.path).toEqual({ sportLeagueId: 'league-1' });
     expect(call.body).toMatchObject({ slotDefinitionId: 'def-masters', label: 'QA B' });
     expect(call.body.startsAt).toContain('2026-04-09T');
@@ -254,7 +255,7 @@ describe('RootAdminSportEventCreatePage', () => {
     fireEvent.click(screen.getByTestId('root-admin-test-slot-create-submit'));
 
     expect(await screen.findByText('This Season already has a test slot with that label for that slot.')).toBeInTheDocument();
-    expect((createTestSlotMock.mock.calls[0][0] as { body: CreateTestSlotRequest }).body.endsAt).toContain('2026-04-12T');
+    expect(z.object({ body: TestSlotBodySchema }).parse(createTestSlotMock.mock.calls[0][0]).body.endsAt).toContain('2026-04-12T');
   });
 
   it('offers only the test event form, with no way to browse or link a provider\'s events', async () => {

@@ -1671,6 +1671,38 @@ ruleTester.run('no-test-double-cast', noTestDoubleCast, {
   ],
 });
 
+// #2935: with type information, a single `as T` on a value typed unknown or any is refused too.
+const castDeclarations = `
+  interface Contest { id: string }
+  declare const caught: unknown;
+  declare const parsed: any;
+  declare const contest: { id: string; name: string };
+`;
+typedRuleTester.run('no-test-double-cast (typed)', noTestDoubleCast, {
+  valid: [
+    // A value whose type is known: TypeScript checks the claim against it.
+    { code: `${castDeclarations} const c = contest as Contest;`, filename: typedFixture },
+    // `as const`, `as unknown` and `as any` claim nothing.
+    { code: `${castDeclarations} const ids = ['a'] as const; const u = parsed as unknown;`, filename: typedFixture },
+  ],
+  invalid: [
+    {
+      code: `${castDeclarations} const c = caught as Contest;`,
+      filename: typedFixture,
+      errors: [{ messageId: 'narrowCast', data: { source: 'unknown', target: 'Contest' } }],
+    },
+    {
+      // JSON.parse and an untyped mock's calls are `any`.
+      code: `${castDeclarations} const c = parsed as Contest; const d = <Contest>JSON.parse('{}');`,
+      filename: typedFixture,
+      errors: [
+        { messageId: 'narrowCast', data: { source: 'any', target: 'Contest' } },
+        { messageId: 'narrowCast', data: { source: 'any', target: 'Contest' } },
+      ],
+    },
+  ],
+});
+
 // #2113: no raw SQL unless a reviewed marker says what Prisma cannot express.
 ruleTester.run('no-raw-sql', noRawSql, {
   valid: [

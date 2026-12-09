@@ -9,18 +9,13 @@
  * root admin, whom no access gate stops before validation.
  */
 import { randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { cleanupTestData, createTestUser, getApp, setupIntegrationTests, teardownIntegrationTests, withoutJsonBodyHeaders, type TestUserResult } from '../helpers';
 import { isIdPathParameter } from '../../../packages/core-api/src/plugins/id-path-parameters';
+import { HTTP_METHODS, readOpenApiDocument, type OpenApiParameter as Parameter } from '../../support/openapi-document';
 
 // No mocks.
 
-type ParameterSchema = { type?: string; enum?: readonly unknown[]; minimum?: number };
-type Parameter = { name: string; in: string; schema?: ParameterSchema };
-type Operation = { operationId?: string; parameters?: readonly Parameter[] };
-
-const METHODS = ['get', 'post', 'put', 'patch', 'delete'] as const;
+const METHODS = HTTP_METHODS;
 
 /** A value the parameter's own schema accepts, for the path parameters that are not ids. */
 function validValue(parameter: Parameter): string {
@@ -33,9 +28,7 @@ function validValue(parameter: Parameter): string {
 type Case = { name: string; method: Uppercase<(typeof METHODS)[number]>; url: string; parameter: string };
 
 function idCases(): Case[] {
-  const { paths } = JSON.parse(readFileSync(join(__dirname, '../../../packages/shared/generated/openapi.json'), 'utf8')) as {
-    paths: Record<string, Partial<Record<(typeof METHODS)[number], Operation>>>;
-  };
+  const { paths } = readOpenApiDocument();
   return Object.entries(paths).flatMap(([path, operations]) => METHODS.flatMap((method) => {
     const operation = operations[method];
     const pathParameters = (operation?.parameters ?? []).filter((parameter) => parameter.in === 'path');

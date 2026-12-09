@@ -16,6 +16,7 @@ import { inMemoryBackgroundJobs, TEST_JOB_START, testCurrentJobStart } from '../
 import { bracketRoundSlots } from '../../support/round-slots';
 import { NO_SETTLED_SLOTS } from '../../support/no-settled-slots';
 import { SettledSlotCorrections } from '../../../packages/core-api/src/modules/scoring-families/settled-slot-corrections';
+import type { MatchResultApply } from '@poolmaster/shared/db';
 
 // The admin's match results against an in-memory store (#699): what a result saves (the winner,
 // the next match's side, every team's standing), what it refuses, and the correction lock. The
@@ -504,8 +505,8 @@ describe('MatchResultService side outcomes (#2046)', () => {
 });
 
 describe('MatchResultService on a series, whose Games no squares contest is played on (#2019)', () => {
-  const settleJobsOf = (applyResult: { mock: { calls: unknown[][] } }) => applyResult.mock.calls
-    .flatMap((call) => (call[0] as { jobs: BackgroundJobRequest[] }).jobs)
+  const settleJobsOf = (applyResult: { mock: { calls: Array<[MatchResultApply]> } }) => applyResult.mock.calls
+    .flatMap(([apply]) => apply.jobs ?? [])
     .filter((job) => job.type === BackgroundJobType.SETTLE_GAME_CONTESTS);
 
   it('writes no squares settling job for a series result, and checks a correction to it against its slot alone, naming no Game', async () => {

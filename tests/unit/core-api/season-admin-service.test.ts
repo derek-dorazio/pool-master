@@ -8,6 +8,7 @@ import { inMemoryBackgroundJobs, testCurrentJobStart } from '../../support/in-me
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import type { DomainEvents } from '../../../packages/core-api/src/modules/domain-events';
 import { BackgroundJobType } from '@poolmaster/shared/domain';
+import { instanceOf } from '../../support/narrow';
 
 // The next Season a root admin adds (#1995): what the form is prefilled with, which entries are
 // refused before anything is written, and that the write carries the follow-up sync, the current
@@ -88,8 +89,7 @@ const NEXT: NextSeasonInput = {
 
 async function refusal(promise: Promise<unknown>): Promise<{ code: string; statusCode: number }> {
   const error = await promise.then(() => null, (thrown: unknown) => thrown);
-  expect(error).toBeInstanceOf(SportCatalogError);
-  const { code, statusCode } = error as SportCatalogError;
+  const { code, statusCode } = instanceOf(error, SportCatalogError);
   return { code, statusCode };
 }
 

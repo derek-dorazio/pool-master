@@ -1,4 +1,4 @@
-import { describeErrors, loadVendorSpec, type VendorQueryParameter } from './balldontlie-vendor-spec';
+import { BalldontliePageSchema, describeErrors, loadVendorSpec, type VendorQueryParameter } from './balldontlie-vendor-spec';
 import Ajv2020 from 'ajv/dist/2020';
 
 /**
@@ -64,7 +64,7 @@ const FIELDS_SERVED_ON_REQUEST: Readonly<Partial<Record<string, { parameter: str
 function withoutUnrequestedFields(path: string, query: URLSearchParams, body: unknown): unknown {
   const onRequest = FIELDS_SERVED_ON_REQUEST[path];
   if (!onRequest || query.get(onRequest.parameter) === 'true') return body;
-  const page = body as { data: Array<Record<string, unknown>> };
+  const page = BalldontliePageSchema.parse(body);
   return {
     ...page,
     data: page.data.map((row) => Object.fromEntries(Object.entries(row).filter(([name]) => name !== onRequest.field))),

@@ -9,14 +9,15 @@ import type { BoxScoreGameView, CoveredSlotWithoutGamesView, LiveEventView, Over
 import { BackgroundJobType, JobTrigger, MatchStatus, OVERDUE_AFTER_MS, POSTPONED_NO_DATE_AFTER_MS, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncKind, type FieldWindowSlot, type SportLeague } from '@poolmaster/shared/domain';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs/background-job-queue';
 import { SyncTick, type NotifiedProviderCadence } from '../../../packages/core-api/src/modules/ingestion/sync-tick';
-import type { GameFindingKind } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
+import { type GameFindingKind, type ProviderSyncFindingService } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
 import { eventSyncJob, EventSyncWait } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 import { SCHEDULE_START } from '../../../packages/core-api/src/core/job-start';
 import { buildProviderMapping, buildSportLeague } from '../../factories';
-import { fakeLogger } from '../../support/fake-logger';
+import { callsLogging, fakeLogger } from '../../support/fake-logger';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
 import { inMemoryBackgroundJobs, testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { heldElsewhere, heldHere } from '../../support/job-locks';
+import { mockFn } from '../../support/mock-fn';
 
 const NOW = new Date('2026-11-27T18:00:00.000Z');
 const minutes = (count: number) => count * 60_000;
@@ -85,7 +86,7 @@ function tickOf(options: {
   noStatsProviders?: string[];
 }) {
   const findings = {
-    raiseOfSource: jest.fn(async (_providerSourceId: string, _raises: unknown) => undefined),
+    raiseOfSource: mockFn<ProviderSyncFindingService['raiseOfSource']>(async () => undefined),
     resolveGameFindingsNoLongerHeld: jest.fn(async (_kind: GameFindingKind, _providerSourceId: string, _heldGameIds: readonly string[]) => 0),
     resolveSlotsWithoutGamesNoLongerHeld: jest.fn(async (_providerSourceId: string, _heldSeasonSlotIds: readonly string[]) => 0),
   };
@@ -490,14 +491,14 @@ describe('SyncTick', () => {
       await tick.tick();
 
       expect(queued()).toHaveLength(2);
-      expect(logger.warn.mock.calls.filter(([fields]) => (fields as { action?: string }).action === 'ingestion.providerNotifications.quiet')).toHaveLength(0);
+      expect(callsLogging(logger.warn, 'ingestion.providerNotifications.quiet')).toHaveLength(0);
     });
 
     it('warns once per quiet window about a notified event in play with no notification for its league\'s window', async () => {
       const nfl = league();
       const quiet = liveEvent(nfl.id, { games: [{ status: MatchStatus.IN_PROGRESS, scheduledDate: at(-minutes(20)), playedAsField: false }] });
       const { tick, logger, advance } = tickOf({ leagues: [nfl], live: [quiet], schedule: scoresOnly, cadence: cadence() });
-      const warnings = (): unknown[][] => logger.warn.mock.calls.filter(([fields]) => (fields as { action?: string }).action === 'ingestion.providerNotifications.quiet');
+      const warnings = (): unknown[][] => callsLogging(logger.warn, 'ingestion.providerNotifications.quiet');
 
       await tick.tick();
       advance(minutes(1));
@@ -522,7 +523,7 @@ describe('SyncTick', () => {
 
   describe('the quiet live scores finding (#2094)', () => {
     const scoresOnly = { ...SCHEDULE, EVENTS: { ...SCHEDULE.EVENTS, enabled: false } };
-    const raisedEvents = (findings: { raiseOfSource: jest.Mock }) => findings.raiseOfSource.mock.calls.flatMap(([, raises]) => (raises as { sportEventId: string }[]).map((raise) => raise.sportEventId));
+    const raisedEvents = (findings: { raiseOfSource: { mock: { calls: Array<Parameters<ProviderSyncFindingService['raiseOfSource']>> } } }) => findings.raiseOfSource.mock.calls.flatMap(([, raises]) => raises.map((raise) => raise.sportEventId));
 
     it('raises nothing for an event in play whose scores have been quiet for less than its league\'s window, as between scoring plays', async () => {
       const nfl = league();

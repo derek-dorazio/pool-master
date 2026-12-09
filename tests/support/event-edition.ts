@@ -17,6 +17,7 @@ import { competitionFor, seasonCompetitionFor } from './competitions';
 import { sportLeagueRowDefaults } from './league-profiles';
 import { sportPlay } from './sport-play';
 import { sportRowKeys } from './sport-rows';
+import { codeOf } from './narrow';
 
 export const FIXTURE_TOUR_NAME = 'Fixture Tour (plans/147 test editions)';
 
@@ -63,7 +64,7 @@ export async function fixtureSeasonId(
       select: { id: true },
     })).id;
   } catch (error) {
-    if ((error as { code?: string }).code !== 'P2002') throw error;
+    if (codeOf(error) !== 'P2002') throw error;
     return (await prisma.sportLeagueSeason.findUniqueOrThrow({ where, select: { id: true } })).id;
   }
 }
@@ -133,7 +134,7 @@ export async function fixtureTourId(prisma: Db, sportCode: Sport = Sport.GOLF): 
     })).id;
   } catch (error) {
     // Two reads made it at once: the one that lost finds the winner's.
-    if ((error as { code?: string }).code !== 'P2002') throw error;
+    if (codeOf(error) !== 'P2002') throw error;
     sportLeagueId = (await prisma.sportLeague.findUniqueOrThrow({ where, select: { id: true } })).id;
   }
   await fixtureTourStructure(prisma, sportLeagueId);

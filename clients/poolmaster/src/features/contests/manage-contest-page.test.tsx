@@ -473,7 +473,7 @@ describe('Commissioner tools › Contests › one contest › lifecycle', () => 
 describe('Commissioner tools › Contests › one contest › Entries', () => {
   it('says the entries could not load, in red with Retry, and reads them again on Retry', async () => {
     primeMocks();
-    const loaded = await (getContestExpansionMock() as Promise<unknown>);
+    const loaded: unknown = await getContestExpansionMock();
     getContestExpansionMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } }, status: 500 });
 
     renderAt('/league/BIGDAWGS/admin/contests/contest-1');

@@ -138,7 +138,7 @@ describe('history handlers', () => {
     const history = await callHandler(handlers.getSquadHistory, stubRequest({ params: { id: 'league-1', squadId: 's1' } }));
     const year = await callHandler(handlers.getSquadYear, stubRequest({ params: { id: 'league-1', squadId: 's1' }, query: { year: thisYear } }));
 
-    expect((history.body as { squadHistory: { years: Array<{ year: number }> } }).squadHistory.years.map((row) => row.year)).toEqual([thisYear]);
+    expect(history.body).toMatchObject({ squadHistory: { years: [{ year: thisYear }] } });
     expect(year.body).toMatchObject({ squadYear: { year: thisYear, cups: [] } });
   });
 
@@ -147,7 +147,7 @@ describe('history handlers', () => {
 
     const history = await callHandler(full.getSquadHistory, stubRequest({ params: { id: 'league-1', squadId: 's1' } }));
 
-    expect((history.body as { squadHistory: { years: unknown[] } }).squadHistory.years).toHaveLength(2);
+    expect(history.body).toHaveProperty('squadHistory.years.length', 2);
   });
 
   it('answers a squad\'s recurring contests by sport league, each Season with its finishes', async () => {

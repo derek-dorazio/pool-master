@@ -16,6 +16,7 @@ import { BALLDONTLIE_PATHS, isBalldontlieLeagueCode } from '../../../packages/co
 import type { ProviderParticipant } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { BALLDONTLIE_FIXTURE_DIR } from '../../support/balldontlie-vendor-spec';
 import { getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { z } from 'zod';
 
 /** A recorded response (#2797): the endpoint that answered it and what the feed sent. */
 interface Recording {
@@ -33,7 +34,7 @@ function recordedTeamsByLeague(): Map<string, Recording[]> {
     const teamsPath = 'teams' in paths ? paths.teams : undefined;
     const recordings = BALLDONTLIE_RECORDINGS.filter((recording) => recording.path === teamsPath).map((recording) => ({
       endpoint: recording.path,
-      response: (JSON.parse(readFileSync(resolve(BALLDONTLIE_FIXTURE_DIR, recording.file), 'utf8')) as { response: unknown }).response,
+      response: z.object({ response: z.unknown() }).parse(JSON.parse(readFileSync(resolve(BALLDONTLIE_FIXTURE_DIR, recording.file), 'utf8'))).response,
     }));
     if (recordings.length > 0) byLeague.set(code, recordings);
   }

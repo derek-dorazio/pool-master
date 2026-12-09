@@ -318,9 +318,19 @@ type-aware rules hold `tests/**` to this.
   test is about. A type with no builder yet gets one in the PR that first needs it. The lint
   rule `poolmaster/no-test-double-cast` refuses `as unknown as` and `as never` in tests; the
   shared escape hatches above (`asPrismaClient`, `asFastifyRequest`, `asFastifyReply`,
-  `asRouteRequest`) hold the one cast each and are exempt. There is no baseline: a new cast
-  fails lint. A request the generated SDK refuses goes through its raw client
-  (`client.put({ url, path, body, security, headers })`).
+  `asRouteRequest`, and `stubInstance`, whose instance comes from `Object.create`) hold the one
+  cast each and are exempt. There is no baseline: a new cast fails lint. A request the generated
+  SDK refuses goes through its raw client (`client.put({ url, path, body, security, headers })`).
+- **A value typed `unknown` or `any` is checked, never cast.** With type information the same
+  rule refuses `x as T` when `x` is `unknown` or `any` (a caught error, `JSON.parse`, a
+  `response.json()`, an untyped mock's `mock.calls`, a job row's `payload`): the cast claims a
+  shape nothing checked. Parse it with its zod schema (the DTO's, the job type's payload schema,
+  or a small one beside the test for a shape that has none), type the double by the contract so
+  its calls are typed (`mockFn<Port['method']>`), assert on it with a matcher
+  (`toHaveProperty('body', …)`), or narrow it: `instanceOf(error, Class)` and `codeOf(error)` in
+  `tests/support/narrow.ts` (`instanceOf` in the web app's `src/test/narrow.ts`),
+  `loggedEntries` and `callsLogging` for a logger double's lines, `readOpenApiDocument()` for the
+  generated spec. `as const`, `as unknown` and `as any` claim nothing and pass.
 - **`Reflect.set`, `Reflect.get` and `Reflect.deleteProperty` are not a way round the type
   check.** Writing or removing a member with them, or reading one the type does not declare, is
   allowed in a test only for a value deliberately outside its type or a member deliberately
@@ -549,7 +559,7 @@ each test type says how to write it.
 
 | Layer | Test type | Owns | Does not own | Required when the change… | Runs |
 |---|---|---|---|---|---|
-| Unit | Logic test (`tests/unit`; §1B, §7) | How a service, calculator, mapper or job handler reacts to every case of data its dependencies can return: every branch of business logic, against port doubles and typed builders. Gates, for all test code: no `as unknown as` or `as never` (`poolmaster/no-test-double-cast`), no hand-set computed column (`rules:check:computed-test-writes`) | Queries, ORM mapping, or what a repository returns for given rows | adds or changes any logic | every push, no DB |
+| Unit | Logic test (`tests/unit`; §1B, §7) | How a service, calculator, mapper or job handler reacts to every case of data its dependencies can return: every branch of business logic, against port doubles and typed builders. Gates, for all test code: no `as unknown as`, `as never`, or `as T` on an `unknown` or `any` value (`poolmaster/no-test-double-cast`), no hand-set computed column (`rules:check:computed-test-writes`) | Queries, ORM mapping, or what a repository returns for given rows | adds or changes any logic | every push, no DB |
 | Unit | Domain event handler test and the pinned handler map (§8) | This event in, these job requests out; the map changes only on purpose | The work the jobs do | adds or changes a follow-up | every push, no DB |
 | Repository integration | Postgres test per case (`tests/integration/core-api`; *The unit/repository boundary* below, §6, §9C) | Each case a repository method serves (its port doc's `Cases:` list) against Postgres: each filter, join, order, aggregate and write, and the mapping between Prisma rows and domain types. Gates: every query call runs in one (`check-query-call-sites`), every listed case is named by one (`rules:check:query-cases`) | Business decisions made on the results | adds or changes a repository method or its query | CI shards, real DB |
 | Repository integration | Migration test (`model-change-rules.md` *Migration Rules For Backend Model Cleanup*) | The migration applies to a database holding the rows the old model allowed, and leaves them right | Code that reads the new shape | adds a migration that moves rows from one shape to another | CI shards, real DB |

@@ -50,7 +50,7 @@ const WRITE_ROUTES = LEAGUE_ROUTES.filter((route) => route.method !== 'GET');
  * it needs none (`security: []`) or takes one optionally (an empty requirement among its own).
  */
 const SESSION_ROUTES = ROUTES.filter(({ operation: { security } }) => security === undefined
-  || (security.length > 0 && !security.some((requirement) => Object.keys(requirement as object).length === 0)));
+  || (security.length > 0 && !security.some((requirement) => Object.keys(requirement).length === 0)));
 /** The create routes: each documents 201 Created. */
 const CREATE_ROUTES = ROUTES.filter((route) => route.documented.includes(201));
 
@@ -159,7 +159,7 @@ function mixedIds(path: string, swapped: readonly LeagueScopedId[]): IdValues {
 
 const crossLeagueCases = LEAGUE_ROUTES.flatMap((route) => crossLeagueVariants(route)
   .filter((variant) => { const entry = exceptionFor(route, 'crossLeague', variant.swapped); return entry === undefined || entry.expect !== undefined || entry.defect !== undefined; })
-  .map((variant) => ({ name: `${route.method} ${route.path} (${route.operationId}) with ${variant.label}`, route, variant })));
+  .map((variant) => ({ name: `${route.method} ${route.path} (${route.operationId ?? 'no operation id'}) with ${variant.label}`, route, variant })));
 
 describe('route table: another league\'s id is refused', () => {
   test.each(crossLeagueCases)('$name is refused with its typed 403 or 404 and writes nothing', async ({ route, variant }) => {
@@ -194,7 +194,7 @@ type InactiveCheck = Extract<RouteTableCheck, 'inactiveWrite' | 'inactiveWriteAs
 
 const inactiveWriteCases = INACTIVE_CALLERS.flatMap(({ check, label, caller }) => WRITE_ROUTES
   .filter((route) => { const entry = exceptionFor(route, check); return entry === undefined || entry.expect !== undefined || entry.defect !== undefined; })
-  .map((route) => ({ name: `${route.method} ${route.path} (${route.operationId}) by ${label}`, route, check, caller })));
+  .map((route) => ({ name: `${route.method} ${route.path} (${route.operationId ?? 'no operation id'}) by ${label}`, route, check, caller })));
 
 describe('route table: writes to an inactive league are refused', () => {
   test.each(inactiveWriteCases)('$name in the inactive league answers its read-only refusal and writes nothing', async ({ route, check, caller }) => {
@@ -209,7 +209,7 @@ describe('route table: writes to an inactive league are refused', () => {
 });
 
 describe('route table: a caller with no session is refused', () => {
-  test.each(SESSION_ROUTES.map((route) => ({ name: `${route.method} ${route.path} (${route.operationId})`, route })))('$name answers its documented 401 AUTH_SESSION_REQUIRED and writes nothing', async ({ route }) => {
+  test.each(SESSION_ROUTES.map((route) => ({ name: `${route.method} ${route.path} (${route.operationId ?? 'no operation id'})`, route })))('$name answers its documented 401 AUTH_SESSION_REQUIRED and writes nothing', async ({ route }) => {
     const request = requestFor(route, idsForPath(world.a, route.path), valuesOf(world.a));
     const before = await writeSnapshot();
     const response = await getApp().inject({
@@ -242,7 +242,7 @@ describe('route table: a caller without the role a route\'s gate asks for is ref
       const wrote = Object.keys(after ?? {}).filter((table) => after?.[table] !== before?.[table]).map((table) => `${table}: ${before?.[table] ?? '-'} -> ${after?.[table] ?? '-'}`);
       const answer = { ...refusalOf(response), documented: route.documented.includes(403), wrote };
       const expected = { status: 403, code, bodyKeys: ['error'], documented: true, wrote: [] };
-      if (JSON.stringify(answer) !== JSON.stringify(expected)) wrong.push({ route: `${route.method} ${route.path} (${route.operationId})`, ...answer });
+      if (JSON.stringify(answer) !== JSON.stringify(expected)) wrong.push({ route: `${route.method} ${route.path} (${route.operationId ?? 'no operation id'})`, ...answer });
     }
     expect({ wrong, enough: gated.length >= atLeast }).toEqual({ wrong: [], enough: true });
   });
@@ -266,7 +266,7 @@ async function rowsWrittenBy(send: () => Promise<Response[]>): Promise<{ respons
 
 const doubleSubmitCases = CREATE_ROUTES
   .filter((route) => { const entry = exceptionFor(route, 'doubleSubmit'); return entry === undefined || entry.defect !== undefined; })
-  .map((route) => ({ name: `${route.method} ${route.path} (${route.operationId})`, route }));
+  .map((route) => ({ name: `${route.method} ${route.path} (${route.operationId ?? 'no operation id'})`, route }));
 
 describe('route table: a create sent twice at once writes what one send writes', () => {
   test.each(doubleSubmitCases)('$name sent twice at once writes what one send writes, succeeds at least once, and refuses any other with a typed documented 4xx, never a 500', async ({ route }) => {

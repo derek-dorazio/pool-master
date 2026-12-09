@@ -101,7 +101,7 @@ describe('PlanPreviewNotices', () => {
 
     expect(reminders()).toHaveLength(4);
     expect(reads.map((read) => read.mock.calls.length)).toEqual([1, 1, 1]);
-    const readUsers = await expectDefined(reads[2]?.mock.results[0]).value as User[];
+    const readUsers = await world.users.findActiveByLeagues(...expectDefined(jest.mocked(world.users.findActiveByLeagues).mock.calls[0]));
     expect(new Set(readUsers.map((user) => user.id))).toEqual(new Set(commissioners.map((user) => user.id)));
   });
 

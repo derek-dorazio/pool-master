@@ -121,7 +121,7 @@ function fieldSyncPrisma(options: {
     },
     // The league offers no Clutch Card, so a draft event's field gets no player rows (#2025).
     contestConfigTemplate: { findFirst: jest.fn().mockResolvedValue(null) },
-    backgroundJob: { createMany: jest.fn().mockResolvedValue({ count: 1 }) },
+    backgroundJob: { createMany: jest.fn((_args: { data: Array<{ type: string; payload: unknown }> }) => Promise.resolve({ count: 1 })) },
     $transaction: jest.fn(async (operations: Array<Promise<unknown>>) => Promise.all(operations)),
   };
 }
@@ -551,12 +551,12 @@ describe('IngestionPersistence: provider participants with no mapping yet', () =
       provider: { findMany: jest.fn().mockResolvedValue([{ id: BALLDONTLIE_TEST_PROVIDER_ID, code: ProviderCode.BALLDONTLIE }]) },
       participantProviderMapping: { findMany: jest.fn().mockResolvedValue([]), createMany: jest.fn().mockResolvedValue({ count: 0 }), updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
       // The field write carries the event's leaderboard rebuild (#1466).
-      backgroundJob: { createMany: jest.fn().mockResolvedValue({ count: 1 }) },
+      backgroundJob: { createMany: jest.fn((_args: { data: Array<{ type: string; payload: unknown }> }) => Promise.resolve({ count: 1 })) },
     };
     // A callback transaction runs on the double itself; a batch runs all, in order.
-    const $transaction = jest.fn((work: unknown): Promise<unknown> => (typeof work === 'function'
-      ? (work as (tx: typeof double) => Promise<unknown>)(double)
-      : Promise.all(work as Array<Promise<unknown>>)));
+    const $transaction = jest.fn((work: ((tx: typeof double) => Promise<unknown>) | ReadonlyArray<Promise<unknown>>): Promise<unknown> => (typeof work === 'function'
+      ? work(double)
+      : Promise.all(work)));
     return { ...double, $transaction };
   }
 
@@ -588,7 +588,7 @@ describe('IngestionPersistence: provider participants with no mapping yet', () =
 
     await sync(prisma, [golfer('bdl-1', 'Scottie Scheffler'), golfer('bdl-2', 'Rory McIlroy')]);
 
-    const jobs = prisma.backgroundJob.createMany.mock.calls.flatMap(([{ data }]) => data as Array<{ type: string; payload: unknown }>);
+    const jobs = prisma.backgroundJob.createMany.mock.calls.flatMap(([{ data }]) => data);
     expect(jobs.filter((job) => job.type === 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS')).toEqual([expect.objectContaining({
       payload: { sportLeagueId: EVENT_LEAGUE.id, providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalIds: ['bdl-1', 'bdl-2'] },
     })]);
@@ -693,15 +693,15 @@ describe('IngestionPersistence: a Season\'s team list from the league\'s teams',
       participant: { findMany: jest.fn().mockResolvedValue([]), createMany: jest.fn(({ data }: { data: unknown[] }) => Promise.resolve({ count: data.length })) },
       provider: { findMany: jest.fn().mockResolvedValue([{ id: BALLDONTLIE_TEST_PROVIDER_ID, code: ProviderCode.BALLDONTLIE }]) },
       participantProviderMapping: { findMany: jest.fn().mockResolvedValue([]), createMany: jest.fn().mockResolvedValue({ count: 0 }), updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
-      backgroundJob: { createMany: jest.fn().mockResolvedValue({ count: 1 }) },
+      backgroundJob: { createMany: jest.fn((_args: { data: Array<{ type: string; payload: unknown }> }) => Promise.resolve({ count: 1 })) },
       sportLeagueConference: { findMany: jest.fn().mockResolvedValue([
         { id: 'conf-afc', name: 'AFC', providerCodes: [{ providerCode: 'AFC', sportLeagueProviderMappingId: 'mapping-1' }], divisions: [] },
       ]) },
       sportLeagueSeasonTeam: { findMany: jest.fn().mockResolvedValue([]), createMany: jest.fn(({ data }: { data: unknown[] }) => Promise.resolve({ count: data.length })) },
     };
-    const $transaction = jest.fn((work: unknown): Promise<unknown> => (typeof work === 'function'
-      ? (work as (tx: typeof double) => Promise<unknown>)(double)
-      : Promise.all(work as Array<Promise<unknown>>)));
+    const $transaction = jest.fn((work: ((tx: typeof double) => Promise<unknown>) | ReadonlyArray<Promise<unknown>>): Promise<unknown> => (typeof work === 'function'
+      ? work(double)
+      : Promise.all(work)));
     return { ...double, $transaction };
   }
 
