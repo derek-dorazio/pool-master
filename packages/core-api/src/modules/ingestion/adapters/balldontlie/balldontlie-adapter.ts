@@ -18,14 +18,15 @@
  *
  * Plan tiers, as the vendor documents them: PGA tournaments and players are free, tournament
  * results need ALL-STAR, the field (`tournament_competitors`) needs GOAT; the NCAA bracket and the
- * World Cup's matches need GOAT. An NFL roster is the active players, each with their team and
- * position code (#2025).
+ * World Cup's matches need GOAT. A roster (the NFL's, #2025; the NBA's, WNBA's and MLB's, #2777) is
+ * the league's active players, each with their team and position code, read by the one roster read
+ * (`roster-read.ts`); every active players endpoint needs a paid plan.
  *
  * Box scores (#2026, `box-score-reader.ts`): each game league's players' stats in the games asked
  * for, from its per-game player stats endpoint (`box-score-contract.ts`), every one on a paid plan.
  *
  * This adapter only reads. A synced sport league's events are created from its event list by the
- * daily synced event creation sweep (ADR 0011); every other league's, by an admin.
+ * daily synced event creation sweep (domain-model-concepts §1 *The sync owns events*); every other league's, by an admin.
  */
 
 import type { FastifyBaseLogger } from 'fastify';
@@ -192,6 +193,8 @@ interface SeasonSlateSource {
   liveScores(season: number, seasonTypes: readonly ProviderSeasonType[], dateWindow: ProviderEventScope['dateWindow']): Promise<LiveScoreResult>;
   teams(): Promise<ProviderParticipant[]>;
   playoffSeeds?(season: number): Promise<ProviderPlayoffSeed[]>;
+  /** The league's roster (#2777); absent for a league whose roster is not read. */
+  roster?: (() => Promise<ProviderRosterPlayer[]>) | undefined;
   regularSeasonGames?(season: number, span: ProviderDateSpan): Promise<ProviderRegularSeasonGame[]>;
   /** A rating window's week event and its scores (26.4d); absent, with `regularSeasonGames`, for a league whose regular season is not read. */
   weekDetails?(providerSeasonId: string, season: number, weeks: readonly ProviderDateSpan[]): Promise<SportEventDetail | null>;
@@ -217,6 +220,7 @@ function seasonSlateReader(reader: SeasonSlateSource): LeagueReader {
     events: (providerSeasonId, season, seasonTypes, dateWindow) => reader.seasonEvents(providerSeasonId, season, seasonTypes, dateWindow),
     participants: () => reader.teams(),
     ...(reader.playoffSeeds !== undefined && { playoffSeeds: reader.playoffSeeds.bind(reader) }),
+    ...(reader.roster !== undefined && { roster: reader.roster }),
     ...(reader.regularSeasonGames !== undefined && { regularSeasonGames: reader.regularSeasonGames.bind(reader) }),
     ...weekReadsOf(reader),
     seasonReads: (eventId, season, seasonTypes, dateWindow) => ({

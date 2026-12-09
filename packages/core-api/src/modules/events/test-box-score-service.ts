@@ -3,7 +3,7 @@
  * of a test event, the way test data gives a Clutch Card something to score. The lines go through
  * the one box score writer the feed's lines go through (`GamePlayerStatWriter`), so the Game's
  * players are scored, and a settled card's warning is raised, exactly as for the feed. A real
- * event's box scores come from its feed alone (ADR 0013): the route checks first that the event
+ * event's box scores come from its feed alone (domain-model-concepts §4 *Not in the model*): the route checks first that the event
  * is a test event (`SportEventService.requireTestEvent`).
  */
 

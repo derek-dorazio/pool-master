@@ -260,7 +260,7 @@ describe('Seeded contest templates and their sport leagues', () => {
   });
 });
 
-// No multi-tournament field pools (#2010, ADR 0014): the majors and Grand Slam pools are deleted;
+// No multi-tournament field pools (#2010, domain-model-concepts §4 *Not in the model*): the majors and Grand Slam pools are deleted;
 // a league runs one contest per major and the Majors or Grand Slam Cup adds them up.
 describe('Seeded multi-tournament pools', () => {
   it('seeds no majors pool on the PGA TOUR or the LPGA Tour and no Grand Slams pool on the ATP or the WTA', async () => {

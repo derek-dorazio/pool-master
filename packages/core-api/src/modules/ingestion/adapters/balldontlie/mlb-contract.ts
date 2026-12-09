@@ -39,6 +39,23 @@ export const mlbTeamListSchema = z.object({
   data: z.array(mlbTeamSchema),
 });
 
+/**
+ * `MLBPlayer` from `/mlb/v1/players/active` (#2777): an active player with their team and the
+ * position code a roster row's position is mapped from (`position`: SS, 1B, SP …).
+ */
+const mlbPlayerSchema = z.object({
+  id: z.number().int().optional(),
+  first_name: z.string().optional(),
+  last_name: z.string().optional(),
+  position: z.string().optional(),
+  team: mlbTeamSchema.optional(),
+});
+
+export const mlbPlayerListSchema = z.object({
+  data: z.array(mlbPlayerSchema),
+  meta: balldontliePaginationSchema.optional(),
+});
+
 /** One side's line on a game: its runs are its score. */
 const mlbTeamDataSchema = z.object({
   runs: feedGameScoreSchema,

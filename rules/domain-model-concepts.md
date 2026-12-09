@@ -9,9 +9,13 @@ operation, with its error codes, is [`docs/DOMAIN-OPERATIONS.md`](../docs/DOMAIN
 Fields, and what each table is definitive for, are the `///` comments in `schema.prisma`
 (`domain-model-conventions-rules.md` §9 *Every model and field says where its facts come from*)
 and `packages/shared/domain`; nothing here lists them. Where this file and a schema comment
-disagree, the schema comment is right and this file is fixed. The decision behind the model is
-ADR 0012 (Season, Phase, Slot; contests cover slots), with ADR 0013 (templates list slots,
-results only from the feed) and ADR 0014 (no multi-event field pools).
+disagree, the schema comment is right and this file is fixed.
+
+This file is also the home of two things no single table can hold: **concepts that span
+several tables** (§1 *Seasons, phases and slots*, §1 *The sync owns events*,
+*What the chain means*), and **product choices that hold for now but could change** (§4 *Not in
+the model*, §5 *Deferred Concepts*). Those are edited here when they change; there is no
+separate decision log, and ADRs (`docs/adr/`) are for architecture only.
 
 ---
 
@@ -113,7 +117,7 @@ Two readings of this chain have both been held at once, so it is worth stating p
   Season). The covered slots are resolved when the contest is created, and again if its event
   or starting slot changes while it is in Set up; once it opens they never change. A tournament
   pool covers one tournament slot, a bracket the rounds it lists of one event, and an NFL pick'em
-  one week slot per week. A field pool never spans events (ADR 0014), and no contest crosses
+  one week slot per week. A field pool never spans events (§4 *Not in the model*), and no contest crosses
   competitions. Many contests, in many leagues, can run on the same slot; they share its field,
   scores and tiers.
 - **Draft and submitted are per entry per covered slot** (`ContestEntrySlot`, #2016). Pick'em
@@ -209,6 +213,66 @@ Two readings of this chain have both been held at once, so it is worth stating p
   completes, in rating order, and then kept as built. An entry picks once for the whole card; a
   player stops scoring when their team is out. It is scored by the sum of each picked player's
   Game scores (`COMPOSITE_TOTAL`, the league's scoring profile) in every covered Game.
+
+### Seasons, phases and slots
+
+A league's calendar is model rows, never code or names. **Definitions** are timeless, one set
+per sport league, set by migration: its phases (preseason, regular season, postseason), the
+competitions in each (the regular season, one conference's tournament, the CFP), and the
+slots in each competition (a week, a playoff round, a recurring tournament), each slot with a
+key, a kind, an optional proper name and its default match format. **Each real Season copies
+them** into Season phases, competitions and slots with their own dates and status, in one
+write when a root admin enters the Season (its name, championship year, dates and the
+provider's id for it). A Season keeps the series format it was created with; a change of
+format is a change to the definitions and reaches only later Seasons. The current Season
+follows one global rule from the Seasons' dates.
+
+A recurring tournament is the same slot definition every Season, so its identity across
+Seasons is the slot's key, never the event's name. A new league, Season or format is
+therefore data (definition rows and provider mapping rows), with no constants and no code
+per league.
+
+**Events sit in a Season and cover its slots.** An event covers one or more slots of its
+Season; a slot is played by at most one event. Under the event, Round → Match → Game hold
+what was played, for every sport the same way: a Match is any meeting of two or more sides
+(two teams, two players, a whole field), a best-of series is one Match, and a Game is one game
+played. Results are Game side rows; a scoring family differs only in how it scores them.
+**Status bubbles up** from the feed: Game → Match → Season slot → event (§4 *The Verbs*,
+*status bubbles up*). A COMPLETED slot is final.
+
+**Contests cover Season slots** (*What the chain means*, above): a contest copies the slots its
+template and coverage mode give into `ContestSeasonSlot`, the only record of what it covers,
+and readiness, cutoff, pick windows, settlement and history are all keyed by covered slots. A
+contest covers one slot, several slots of one event, or (pick'em and survivor) a starting slot
+and every later listed slot of the Season. Partial coverage (one round, the last two rounds,
+one Game of a Finals) is that one mechanism for every contest type, so a contest on any round
+needs no league of its own. A **Clutch Card is a contest type on the team league itself**,
+covering that league's playoff slots; there are no per-round stat pool leagues.
+
+### The sync owns events
+
+For a league whose provider sync is on, the sync is the source of its events. It reads the
+league's Season through its provider mapping and creates the events for the slots its
+templates cover, matched through slot provider mappings (never by names, invented scope ids
+or keyword matching), each born `DRAFT` and linked to the provider by a
+`SportEventProviderMapping` that only the sync writes. It loads and refreshes each event's
+field, rounds, matches and Games and keeps them current: the provider's name, venue and dates
+replace an admin's edit, and a rescheduled game moves with the feed. The root admin reviews,
+releases and browses what the sync made; a synced draft is also released on its own once its
+ready checks pass, within its league's window before the start.
+
+- **Every active league is provider-synced; a league with no feed stays off.** There is no
+  admin-authored path for a live league. An event an admin makes has no provider mapping and is
+  a test event, on a labelled test slot.
+- **Every provider key lives in a `…ProviderMapping` table**, by inclusion only, and the
+  provider itself is a table, so its settings are rows rather than environment config.
+- **The retired sync paths stay retired.** Scheduled event lists, scheduled results, the
+  rankings feed and the provider-owned full-sync scope ran against a mock feed and overwrote
+  what admins set; event creation is built on the per-league readers and the shared writers,
+  not by reviving them.
+- A synced league with a quiet or wrong feed shows the problem as missing or wrong events, not
+  only missing scores, so sync health (findings, the quiet alert, sync history) is what a root
+  admin watches.
 
 ### Playoff brackets: seats, sides and links
 
@@ -548,7 +612,7 @@ operations and their codes are in `docs/DOMAIN-OPERATIONS.md`.
 | **start**, **go live** | The contest's first covered slot moves to `IN_PROGRESS` (its status bubbling up from the feed's Games) and the `OPEN` contest becomes `ACTIVE`. **Picks are revealed** slot by slot: a slot's picks are visible to the league once it starts; before it each entry's owners see only their own |
 | **scores come in**, **score a round** | The feed's scores, positions, period scores and box scores are written to Game side results and stat rows by the sync, and standings and player scores are worked out from them. Scoring stops at the event's scheduled round count; playoff holes are not a round |
 | **unplayed round** | In contest scoring only, a round a golfer did not play (cut, withdrawn, disqualified, or the event ended) adds the contest's `unplayedRoundToPar` to their to-par (+8, an 80 on a par 72, as every golf template presets it), never read off the course's par. The event's own standing keeps the golfer's real score |
-| **correct a score**, **enter a result** | Results and box scores come from the feed (ADR 0013). A root admin writes them only on a test event (`SPORT_EVENT_NOT_TEST_DATA` otherwise), with the two real-event exceptions in `domain-model-conventions-rules.md` §17 *Real-world facts are fed or entered, never inferred*. Facts no feed states, such as playoff seeds and the games of a slot the feed names no place for, are entered by a root admin on real events (the `set-bracket-seeds` skill) |
+| **correct a score**, **enter a result** | Results and box scores come from the feed (*Not in the model*, below). A root admin writes them only on a test event (`SPORT_EVENT_NOT_TEST_DATA` otherwise), with the two real-event exceptions in `domain-model-conventions-rules.md` §17 *Real-world facts are fed or entered, never inferred*. Facts no feed states, such as playoff seeds and the games of a slot the feed names no place for, are entered by a root admin on real events (the `set-bracket-seeds` skill) |
 | **load test data** | The "Load test data" workflow applies a test data file to QA or a local site: a few re-dated test events of last season on labelled test slots, as played, with made-up odds, and their test players, matched to the sync's participants by feed id. Real events and fields come only from the sync (`docs/SPORT-DATA-LOADING.md`) |
 | **cancel a game**, **cancel a slot** | The feed cancels a Game (a postponed NFL game called off); a cancelled game is dropped from its week. A Season slot is `CANCELLED` from the feed or by a root admin; a cancelled slot counts for nothing (*Not in the model* below) |
 | **postpone or move a game** | The sync marks a Game `POSTPONED` before it begins, or moves it to another slot's Game (`movedToGameId`, the provider's id going with it). A game pick on a postponed or moved game is voided: it stays on the entry, shown as voided, and counts for nothing |
@@ -567,9 +631,33 @@ operations and their codes are in `docs/DOMAIN-OPERATIONS.md`.
   nothing to any total, and never holds its contest open. A contest whose covered slots are all
   cancelled ends `COMPLETED` with no scores.
 - **A league has no join policy.** Every join is through an invitation.
-- **No multi-event field pools** (ADR 0014). A golf "majors pool" is a cup over single-event
-  contests, not one contest over four events.
-- **No manual result entry by design** (ADR 0013). A league with no feed is not offered.
+- **No multi-event field pools.** A tiered, budget or sweepstakes contest covers one event; only
+  pick'em and survivor span events, through a starting slot over a Season's weekly events. The
+  sync loads a season's schedule ahead but a tournament's field only days before it starts, so a
+  pool over four majors would take every pick from the first major's field. A season across the
+  majors is the Majors Cup or the Grand Slam Cup, which sum the per-major contests. If a
+  multi-event field contest is ever wanted, it takes one set of picks made once from fields
+  known at pick time, and is built only if it needs nothing special to set up.
+- **A contest's coverage is fixed when it is made.** A template lists slot definitions, never a
+  whole phase (a contest on an open phase could not say which slots it was played on), and no
+  handler adds a newly created slot to an existing contest. A later change to a league's
+  structure or a template reaches only future contests. A template phase coverage row is the
+  fallback if a trophy's identity ever needs to survive a structure change.
+- **Results come only from the feed; no manual result entry.** The feed is the one writer of a
+  real event's results, box scores and status; there are no manual result panels or uploads,
+  and a league with no feed is not offered. A feed failure raises a `ProviderSyncFinding`, and a
+  feed's mistake is fixed by the feed. Test events get their results from test data. On a real
+  event a root admin writes a result only in the two exceptions of
+  `domain-model-conventions-rules.md` §17 *Real-world facts are fed or entered, never inferred*: a
+  one-off remediation of an unforeseen feed failure (never a designed path) and period scores
+  for a real big game, both behind a waived finding. Facts no feed states (playoff seeds, a
+  slot's games the feed names no place for) are entered, and are not results.
+- **A correction after settlement is a Re-settle, never automatic.** The feed's new value is
+  always stored and settled results stay frozen; a root admin's Re-settle of the slot settles
+  every contest on it again (finishes, medals, cups, the Championship), is recorded, and tells
+  the league's commissioners. It is refused once the contest's championship year has closed, so
+  history is final from then on. Recomputing automatically would change a finished contest's
+  winners without anyone deciding to.
 
 ---
 

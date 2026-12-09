@@ -13,7 +13,8 @@
 
 import { BalldontlieContractError, type BalldontlieClient } from './balldontlie-client';
 import { START_END_DATE_REQUEST } from './provider-slot-places';
-import { wnbaGameListSchema, wnbaStandingListSchema, wnbaTeamListSchema, type WnbaGame, type WnbaStanding, type WnbaTeam } from './wnba-contract';
+import { readRoster } from './roster-read';
+import { wnbaGameListSchema, wnbaPlayerListSchema, wnbaStandingListSchema, wnbaTeamListSchema, type WnbaGame, type WnbaStanding, type WnbaTeam } from './wnba-contract';
 import { participantFeedId } from './participant-feed-id';
 import { type PlayoffGame, type PlayoffTeam } from './series-playoffs';
 import type { PlayoffsSource, SeriesLeaguePaths } from './series-playoffs-reader';
@@ -72,8 +73,8 @@ export function toWnbaSeeds(standings: readonly WnbaStanding[]): ReadonlyMap<str
   }));
 }
 
-/** The WNBA's reads: a season's games, of which the reader keeps the playoffs, every current franchise, and the season's playoff seeds. */
-export function wnbaPlayoffsSource(client: BalldontlieClient, paths: SeriesLeaguePaths & { readonly standings: string }): PlayoffsSource {
+/** The WNBA's reads: a season's games, of which the reader keeps the playoffs, every current franchise, the season's playoff seeds, and its active players (#2777). */
+export function wnbaPlayoffsSource(client: BalldontlieClient, paths: SeriesLeaguePaths & { readonly standings: string; readonly activePlayers: string }): PlayoffsSource {
   return {
     dateRequest: START_END_DATE_REQUEST,
     async games(season, filter) {
@@ -88,5 +89,13 @@ export function wnbaPlayoffsSource(client: BalldontlieClient, paths: SeriesLeagu
       const page = await client.get(paths.standings, { season }, wnbaStandingListSchema);
       return toWnbaSeeds(page.data);
     },
+    // The vendor states a WNBA player's position code in `position_abbreviation` (`position` spells it out).
+    roster: () => readRoster(client, paths.activePlayers, {}, wnbaPlayerListSchema, (player) => ({
+      id: player.id,
+      firstName: player.first_name,
+      lastName: player.last_name,
+      positionCode: player.position_abbreviation,
+      team: player.team === undefined ? undefined : { id: player.team.id, name: player.team.full_name },
+    })),
   };
 }

@@ -5,6 +5,7 @@ import {
   wnbaGameSchema,
   wnbaStandingListSchema,
   wnbaStandingSchema,
+  wnbaPlayerListSchema,
   wnbaTeamListSchema,
   wnbaTeamSchema,
 } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/wnba-contract';
@@ -27,6 +28,7 @@ const contractGaps = contractGapsAgainst(spec, new Map());
 describe('BALLDONTLIE WNBA fixtures', () => {
   const fixtures: Array<[file: string, path: string, adapterSchema: z.ZodType]> = [
     ['teams.json', '/wnba/v1/teams', wnbaTeamListSchema],
+    ['players-active.json', '/wnba/v1/players/active', wnbaPlayerListSchema],
     ['games-2025.json', '/wnba/v1/games', wnbaGameListSchema],
     ['games-2026-partial.json', '/wnba/v1/games', wnbaGameListSchema],
     ['standings-2025.json', '/wnba/v1/standings', wnbaStandingListSchema],
@@ -49,6 +51,7 @@ describe('BALLDONTLIE WNBA fields the adapter reads', () => {
   const pairs: Array<[component: string, adapterSchema: z.ZodType]> = [
     ['WNBAGame', wnbaGameSchema],
     ['WNBATeam', wnbaTeamSchema],
+    ['WNBAPlayer', wnbaPlayerListSchema.shape.data.element],
     ['WNBAStanding', wnbaStandingSchema],
     ['Pagination', balldontliePaginationSchema],
   ];

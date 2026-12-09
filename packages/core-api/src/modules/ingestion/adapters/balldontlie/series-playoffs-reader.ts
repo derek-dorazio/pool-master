@@ -14,7 +14,7 @@ import type { BalldontlieQuery } from './balldontlie-client';
 import { CompetitionStatusState } from './competition-status';
 import { participantFeedId } from './participant-feed-id';
 import { dateSpanQuery, seasonTypeReads, startsInSpan, type DateSpanRequest, type SeasonTypeRequest } from './provider-slot-places';
-import type { ProviderParticipant, ProviderRegularSeasonGame, ProviderPlayoffSeed, SportEvent, SportEventDetail } from '../../core/provider-interface';
+import type { ProviderParticipant, ProviderRegularSeasonGame, ProviderPlayoffSeed, ProviderRosterPlayer, SportEvent, SportEventDetail } from '../../core/provider-interface';
 import {
   toPlayoffsEvent,
   toPlayoffsFieldParticipants,
@@ -65,12 +65,28 @@ export interface PlayoffsSource {
    * none has no read here: a root admin keys its seats in. Seeds are never worked out from a rank or a record.
    */
   seeds?(season: number): Promise<ReadonlyMap<string, number>>;
+  /**
+   * The league's roster (#2777): every active player with their team and position code, through
+   * the one roster read (`roster-read.ts`), for a league whose feed lists its active players. The
+   * list takes no season: it answers for the league's current Season, the only one the roster sync
+   * reads. A league without it has no roster read.
+   */
+  roster?(): Promise<ProviderRosterPlayer[]>;
 }
 
 /** A league's playoffs as one event a season. */
 export class PlayoffsReader {
   /** `sport` is the league's Provider league row's (#2442). */
   constructor(private readonly source: PlayoffsSource, private readonly sport: Sport) {}
+
+  /**
+   * The league's roster (#2777), where its source reads one; absent otherwise. A getter, not a method
+   * like the reader's other reads: a source may have no roster read, and `seasonSlateReader` wires a
+   * league's `roster` only where this is defined, so a league without one keeps answering no roster.
+   */
+  get roster(): (() => Promise<ProviderRosterPlayer[]>) | undefined {
+    return this.source.roster?.bind(this.source);
+  }
 
   /**
    * One Season's playoffs as its slate, named by the Season's provider id (the events sync asks
