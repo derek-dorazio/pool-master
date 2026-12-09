@@ -5,7 +5,7 @@ import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modu
 import { ProviderRateLimitedError } from '../../../packages/core-api/src/modules/ingestion/core/provider-call-policy';
 import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import type { ProviderSyncRunRepository } from '../../../packages/shared/db';
-import { buildProviderMapping, buildSportLeague } from '../../factories';
+import { buildProviderMapping, buildSportLeague, buildProviderSyncRun } from '../../factories';
 
 /**
  * An event's box score job (#2026): it reads the due Games' box scores through the league's box
@@ -30,7 +30,7 @@ function harness(options: { league?: SportLeague | null; result?: () => Promise<
   const statusById = new Map<string, ProviderSyncRun['status']>();
   const syncRuns: ProviderSyncRunRepository = {
     create: (run) => {
-      const row = { ...run, id: `run-${String(created.length + 1)}`, createdAt: NOW } as unknown as ProviderSyncRun;
+      const row = buildProviderSyncRun({ ...run, id: `run-${String(created.length + 1)}`, createdAt: NOW });
       created.push(row);
       return Promise.resolve(row);
     },

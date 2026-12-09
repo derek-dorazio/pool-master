@@ -49,6 +49,8 @@ import { DueNotificationKind, type NamedDueNotifications } from './due-notificat
 
 export function createEntryReminders(prisma: PrismaClient, options: {
   email: EmailService;
+  /** Where the sweep queues each contest's check (#2848). */
+  jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
   readConfig: () => EmailConfig;
   appBaseUrl: string;
   logger?: FastifyBaseLogger;
@@ -245,11 +247,13 @@ export function createDueNotifications(prisma: PrismaClient, options: {
   logger: FastifyBaseLogger;
   planEntitlements: PlanEntitlementsService;
   memberJoined: MemberJoinedNotices;
+  /** The app's own entry reminders, whose jobs the runner hands each contest's check (#2848). */
+  entryReminders: EntryReminders;
   releaseReadiness: DraftEventNoticeDeps['releaseReadiness'];
 }): NamedDueNotifications[] {
   const { email, readConfig, appBaseUrl, logger, planEntitlements } = options;
   return [
-    { kind: DueNotificationKind.ENTRY_REMINDERS, notifications: createEntryReminders(prisma, { email, readConfig, appBaseUrl, logger }) },
+    { kind: DueNotificationKind.ENTRY_REMINDERS, notifications: options.entryReminders },
     { kind: DueNotificationKind.LIVE_STANDINGS, notifications: createLiveStandings(prisma, { email, readConfig, appBaseUrl, logger, planEntitlements }) },
     { kind: DueNotificationKind.COMMISSIONER_NOTICES, notifications: createCommissionerNotices(prisma, { email, readConfig, appBaseUrl, logger }) },
     { kind: DueNotificationKind.DRAFT_EVENT_NOTICES, notifications: createDraftEventNotices(prisma, { email, appBaseUrl, logger, releaseReadiness: options.releaseReadiness }) },

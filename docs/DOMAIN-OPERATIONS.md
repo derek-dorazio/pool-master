@@ -712,7 +712,9 @@ profile and every profile a contest not yet final covering the Game's slot names
 those rows. One such job waits per event and set of Games (its dedupe key hashes the Games, #2808),
 so a box score read again before its scoring job has run queues nothing more. The sum is taken in whole numbers and rounded down once per Game; scores are keyed by
 player and Game, so a card over several slots of one event sums by player
-(`docs/BACKGROUND-JOBS.md`).
+(`docs/BACKGROUND-JOBS.md`). A scoring that would write the rows the Games already hold, and marks
+no Game final for the first time, writes nothing and queues no rebuild or rating (#2809), so a
+retry or a second job for the same Games changes nothing.
 
 A contest scored by `COMPOSITE_TOTAL` (the Clutch Card, #2030) ranks each picked player by these
 rows summed: under the contest's own `platformScoringProfileId`, over every Game of the event in

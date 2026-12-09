@@ -17,7 +17,9 @@ import { expectSameStatementCount } from '../query-scaling';
 import { cleanupTestData, getAppPrisma, getPrisma, integrationEventLifecycle, integrationSettlementWiring, integrationSportEventServices, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { mapSportEventToDto } from '../../../packages/core-api/src/mappers/sport-events.mapper';
 import { PrismaSportLeaguePageReader } from '../../../packages/core-api/src/adapters/prisma-sport-league-page-reader';
-import { BuildPlayerTierSetsJobPayloadSchema } from '../../../packages/core-api/src/modules/events/player-tier-sets-job';
+import { BuildPlayerTierSetsJobPayloadSchema, buildPlayerTierSetsJobHandler } from '../../../packages/core-api/src/modules/events/player-tier-sets-job';
+import { DISCARD_BACKGROUND_JOB, RunAgainLater } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
+import { expectSecondRunWritesNothing } from '../run-twice';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -149,27 +151,29 @@ describe('Player tier sets (#2030)', () => {
     expect(expected.some((row) => row.teamSportEventParticipantId === playoff.byeTeamRow)).toBe(true);
   });
 
-  it('builds the next slot\'s set only once the slot before has its Games\' final box scores read, and drops a run rated before the last of them', async () => {
+  it('[late-data] the job after the semifinal waits while its Game\'s final box score is unread, is dropped once the read lands after its ratings, and the re-rating\'s job builds the final\'s set once', async () => {
     const playoff = await clutchPlayoff({ teams: 2, playersPerTeam: 2, synced: true });
-    const service = createPlayerTierSetService(getAppPrisma(), integrationSettlementWiring());
-    await service.buildDue(playoff.league.id, null);
+    const handler = buildPlayerTierSetsJobHandler(createPlayerTierSetService(getAppPrisma(), integrationSettlementWiring()));
+    await handler({ sportLeagueId: playoff.league.id, ratedAsOfSeasonSlotId: null, ratedAt: null });
     await playoff.playSemifinals();
     const ratedBefore = new Date();
+    const afterSemifinal = { sportLeagueId: playoff.league.id, ratedAsOfSeasonSlotId: playoff.semifinalSeasonSlotId, ratedAt: ratedBefore.toISOString() };
 
-    // The semifinal's Game is final but its box score not yet read after: the build waits.
-    const waiting = await service.buildDue(playoff.league.id, playoff.semifinalSeasonSlotId, ratedBefore);
-    expect(waiting).toMatchObject({ sportEventSlotIds: [], ratedBeforeFinalBoxScores: false });
-    expect(waiting.recheckAt).not.toBeNull();
-
-    // The box score read after the final lands later than these ratings: the rating run that read
-    // queues builds the set, and this one writes nothing.
-    const readAt = new Date(ratedBefore.getTime() + 60_000);
-    await getPrisma().sportEventRoundMatchGame.updateMany({ where: { sportEventId: playoff.event.id }, data: { finalBoxScoreAt: readAt } });
-    expect(await service.buildDue(playoff.league.id, playoff.semifinalSeasonSlotId, ratedBefore)).toEqual({ sportEventSlotIds: [], recheckAt: null, ratedBeforeFinalBoxScores: true });
+    // The semifinal's Game is final but its box score not yet read after: the job runs again later.
+    await expect(handler(afterSemifinal)).resolves.toBeInstanceOf(RunAgainLater);
     expect(await playerSetOf(playoff.finalSlotId)).toEqual([]);
 
-    const ratedAfter = new Date(readAt.getTime() + 60_000);
-    expect(await service.buildDue(playoff.league.id, playoff.semifinalSeasonSlotId, ratedAfter)).toEqual({ sportEventSlotIds: [playoff.finalSlotId], recheckAt: null, ratedBeforeFinalBoxScores: false });
+    // The box score read after the final lands later than these ratings: the waiting job is
+    // dropped, and the rating run that read queues the build.
+    const readAt = new Date(ratedBefore.getTime() + 60_000);
+    await getPrisma().sportEventRoundMatchGame.updateMany({ where: { sportEventId: playoff.event.id }, data: { finalBoxScoreAt: readAt } });
+    await expect(handler(afterSemifinal)).resolves.toBe(DISCARD_BACKGROUND_JOB);
+    expect(await playerSetOf(playoff.finalSlotId)).toEqual([]);
+
+    const reRated = { ...afterSemifinal, ratedAt: new Date(readAt.getTime() + 60_000).toISOString() };
+    await expect(handler(reRated)).resolves.toEqual({ changedCount: 1, result: { sportEventSlotIds: [playoff.finalSlotId] } });
+    expect(await playerSetOf(playoff.finalSlotId)).not.toEqual([]);
+    await expect(expectSecondRunWritesNothing(() => handler(reRated))).resolves.toEqual({ changedCount: 0, result: { sportEventSlotIds: [] } });
   });
 
   it('keeps a set as built: ratings moved since leave its order, and a second run writes nothing', async () => {
@@ -353,5 +357,17 @@ describe('The league\'s player tier profile, as seeded (#2030)', () => {
 
     expect(stars).toEqual({ type: 'EQUAL_GROUPS', tierCount: 6, tierSize: 5, lastTier: 'ALL_REMAINING', sources: [{ basis: 'RATING' }] });
     expect(offering.filter((league) => league.playerPlatformTierProfile?.sources[0]?.basis !== 'RATING').map((league) => league.name)).toEqual([]);
+  });
+});
+
+describe('BUILD_PLAYER_TIER_SETS job', () => {
+  it('[run-twice] a second build of the same release builds no slot again and writes no tier or valuation', async () => {
+    const playoff = await clutchPlayoff({ teams: 2, playersPerTeam: 3 });
+    const handler = buildPlayerTierSetsJobHandler(createPlayerTierSetService(getAppPrisma(), integrationSettlementWiring()));
+    const payload = { sportLeagueId: playoff.league.id, ratedAsOfSeasonSlotId: null, ratedAt: null };
+
+    await expect(handler(payload)).resolves.toEqual({ changedCount: 1, result: { sportEventSlotIds: [playoff.semifinalSlotId] } });
+
+    await expect(expectSecondRunWritesNothing(() => handler(payload))).resolves.toEqual({ changedCount: 0, result: { sportEventSlotIds: [] } });
   });
 });

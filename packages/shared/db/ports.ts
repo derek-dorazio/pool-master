@@ -720,17 +720,23 @@ export interface ContestRepository {
    */
   findSweepstakesDueForDraw(query: { startsBy: Date; slotStatuses: readonly SeasonSlotStatus[]; eventStatuses: readonly SportEventStatus[] }): Promise<string[]>;
   /**
-   * The contests whose next reminder check has come (#1170), any status, oldest check first: the
-   * entry reminder sweep reads only these. A contest no longer OPEN or ACTIVE is answered once, so
-   * the sweep clears its check.
+   * The ids of the contests whose next reminder check has come (#1170), any status, oldest check
+   * first: the entry reminder sweep reads only these, and queues one job per contest (#2848).
    */
-  findReminderChecksDue(now: Date): Promise<Contest[]>;
+  findReminderCheckIdsDue(now: Date): Promise<string[]>;
   /**
-   * Sets when each contest's reminders are next checked, or clears it with null (#1170), for the
-   * contests whose check is still at or before `sweptAt`, the sweep's time: a recheck made while
-   * the sweep ran is kept, so the next sweep looks with the new times.
+   * The contest, when its next reminder check has come by `now` (#2848): what one contest's
+   * reminder job reads. Null when the contest is gone, or its check is cleared or still ahead, as
+   * when another try has already checked it. A contest no longer OPEN or ACTIVE is answered once,
+   * so the job clears its check.
    */
-  scheduleReminderChecks(schedule: readonly ReminderCheck[], sweptAt: Date): Promise<void>;
+  findReminderCheckDue(contestId: string, now: Date): Promise<Contest | null>;
+  /**
+   * Sets when one contest's reminders are next checked, or clears it with null (#1170), when its
+   * check is still at or before `sweptAt`, the time its job read it: a recheck made while the job
+   * ran is kept, so the next sweep looks with the new time.
+   */
+  scheduleReminderCheck(check: ReminderCheck, sweptAt: Date): Promise<void>;
   /**
    * Has the entry reminder sweep look again at `at` at the OPEN and ACTIVE contests named, or on
    * the event, because their events or their times changed (#1170), or at every one of them,

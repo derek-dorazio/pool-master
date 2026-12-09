@@ -76,6 +76,7 @@ export class PrismaGamePlayerScoreRepository implements GamePlayerScoreRepositor
         id: true,
         sportEventId: true,
         sportEventRoundMatchId: true,
+        finalBoxScoreAt: true,
         eventSlot: { select: { sportLeagueSeasonCompetitionSlotId: true, seasonSlot: { select: { status: true, isTestData: true } } } },
         match: { select: { sportEvent: { select: { sportLeague: { select: { id: true, platformScoringProfileId: true } } } } } },
       },
@@ -108,7 +109,17 @@ export class PrismaGamePlayerScoreRepository implements GamePlayerScoreRepositor
         inRatingWindow: game.eventSlot.seasonSlot.status === SeasonSlotStatus.COMPLETED && !game.eventSlot.seasonSlot.isTestData,
         sportEventId: game.sportEventId,
         contestScored: profilesBySlot.has(game.eventSlot.sportLeagueSeasonCompetitionSlotId),
+        finalBoxScoreRead: game.finalBoxScoreAt !== null,
       };
+    });
+  }
+
+  async findGameScores(games: readonly { sportEventRoundMatchGameId: string; platformScoringProfileIds: readonly string[] }[]): Promise<GamePlayerScoreRow[]> {
+    const scored = games.filter((game) => game.platformScoringProfileIds.length > 0);
+    if (scored.length === 0) return [];
+    return this.prisma.sportEventRoundMatchGamePlayerScore.findMany({
+      where: { OR: scored.map((game) => ({ sportEventRoundMatchGameId: game.sportEventRoundMatchGameId, platformScoringProfileId: { in: [...game.platformScoringProfileIds] } })) },
+      select: { sportEventRoundMatchId: true, sportEventRoundMatchGameId: true, participantId: true, platformScoringProfileId: true, value: true },
     });
   }
 

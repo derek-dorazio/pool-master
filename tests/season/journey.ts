@@ -16,6 +16,7 @@ import {
   getSelectionState,
   getSportLeagueStructure,
   listContestConfigTemplates,
+  listActivity,
   listContestResults,
   listEvents,
   listLeagueSquads,
@@ -427,4 +428,26 @@ export async function pickRoster(member: Member, contestId: string, entryId: str
   if (state.tiebreaker) await must(updateContestEntry({ client: member.client, path: { contestId, entryId }, body: { tiebreakerValue: tiebreakerGuess ?? state.tiebreaker.min } }), `${member.key} guesses the tiebreaker`);
   await must(submitContestEntry({ client: member.client, path: { contestId, entryId, contestSeasonSlotId: entrySlotId } }), `${member.key} submits`);
   return state.tiebreaker;
+}
+
+/** Waits for a job of the type to finish after `since`, as the sync tick queues it on its own. */
+export async function awaitJob(admin: Client, type: string, since: Date, timeoutMs = 240_000): Promise<void> {
+  const started = Date.now();
+  for (;;) {
+    const { jobs } = await must(listActivity({ client: admin, query: { from: since.toISOString() } }), 'Read Activity');
+    if (jobs.some((job) => job.type === type && job.status === 'SUCCEEDED')) return;
+    if (Date.now() - started > timeoutMs) throw new Error(`No ${type} job finished since ${since.toISOString()}`);
+    await sleep(1_000);
+  }
+}
+
+/** Waits until a contest's pick room offers players to pick: its tier set is built once its slot is due and the box scores before it are in. */
+export async function awaitPickRoom(member: Member, contestId: string, entryId: string, timeoutMs = 240_000): Promise<void> {
+  const started = Date.now();
+  for (;;) {
+    const state = await must(getSelectionState({ client: member.client, path: { contestId }, query: { entryId } }), `${member.key} reads the pick room`);
+    if ((state.selectionGroups ?? []).some((group) => group.participants.length > 0)) return;
+    if (Date.now() - started > timeoutMs) throw new Error(`Contest ${contestId} offers no players to pick`);
+    await sleep(2_000);
+  }
 }

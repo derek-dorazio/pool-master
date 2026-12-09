@@ -541,15 +541,17 @@ export class InMemoryContestWorld {
           const event = this.sportEvents.get(slot.sportEventId ?? '');
           return event !== undefined && event.startDate <= startsBy && eventStatuses.includes(event.status);
         })).map((contest) => contest.id).sort(),
-      findReminderChecksDue: async (now) => [...this.reminderChecks]
-        .flatMap(([contestId, at]) => (at !== null && at <= now ? [{ contestId, at }] : []))
+      findReminderCheckIdsDue: async (now) => [...this.reminderChecks]
+        .flatMap(([contestId, at]) => (at !== null && at <= now && this.contests.has(contestId) ? [{ contestId, at }] : []))
         .sort((left, right) => left.at.getTime() - right.at.getTime())
-        .flatMap(({ contestId }) => this.contests.get(contestId) ?? []),
-      scheduleReminderChecks: async (schedule, sweptAt) => {
-        for (const { contestId, at } of schedule) {
-          const current = this.reminderChecks.get(contestId);
-          if (current !== undefined && current !== null && current <= sweptAt) this.reminderChecks.set(contestId, at);
-        }
+        .map(({ contestId }) => contestId),
+      findReminderCheckDue: async (contestId, now) => {
+        const at = this.reminderChecks.get(contestId);
+        return at !== undefined && at !== null && at <= now ? this.contests.get(contestId) ?? null : null;
+      },
+      scheduleReminderCheck: async ({ contestId, at }, sweptAt) => {
+        const current = this.reminderChecks.get(contestId);
+        if (current !== undefined && current !== null && current <= sweptAt) this.reminderChecks.set(contestId, at);
       },
       recheckReminders: async (scope, at) => {
         for (const contest of this.contests.values()) {

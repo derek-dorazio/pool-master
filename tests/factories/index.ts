@@ -22,8 +22,9 @@ import type {
   PayoutConfig,
   User,
 } from '@poolmaster/shared/domain/types';
-import type { CupContest } from '@poolmaster/shared/db';
+import type { CupContest, SportEventParticipantView } from '@poolmaster/shared/db';
 import type { ContestOffering } from '../../packages/core-api/src/modules/contest-management/offerings';
+import type { SportEventTierGroup } from '../../packages/core-api/src/modules/events/sport-event-tier-service';
 import type {
   BracketLeaderboardResponse,
   ContestEntryDto,
@@ -66,6 +67,7 @@ import {
   CupName,
   CupStatus,
   ParticipantStatus,
+  SportEventParticipantStatus,
   EmailMessageStatus,
   EmailSubjectKind,
   EmailTemplateKey,
@@ -75,7 +77,9 @@ import {
   TeamIconKey,
   Sport,
   SportEventStatus,
+  type ContestConfiguration,
   type SportEvent,
+  type SportEventParticipant,
   type SportLeague,
   type SportLeagueProviderMapping,
 } from '@poolmaster/shared/domain';
@@ -505,6 +509,79 @@ export function buildContestConfigTemplateDto(overrides: Partial<ContestConfigTe
     scoring: { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } },
     scoringBounds: contestScoringBounds(),
     tiebreaker: null,
+    ...overrides,
+  };
+}
+
+/**
+ * A field row as the field read answers it: an active entrant (`buildSportEventParticipant`) and
+ * its participant, with no valuation, standing, results or matches, affiliated with the league.
+ * The participant's id is always the entry's `participantId`: set it on `entry`.
+ */
+export function buildSportEventParticipantView(
+  view: { entry?: Partial<SportEventParticipant>; participant?: Partial<Omit<Participant, 'id'>> } & Partial<Omit<SportEventParticipantView, 'entry' | 'participant'>> = {},
+): SportEventParticipantView {
+  const { entry, participant, ...rest } = view;
+  const row = buildSportEventParticipant(entry);
+  return {
+    entry: row,
+    participant: buildParticipant({ ...participant, id: row.participantId }),
+    valuation: null,
+    standing: null,
+    fieldResults: [],
+    matches: [],
+    affiliatedWithSportLeague: true,
+    ...rest,
+  };
+}
+
+/** A tiered golf contest's configuration as the configuration read answers it: one entry per team, no tiebreaker. */
+export function buildContestConfiguration(overrides: Partial<ContestConfiguration> = {}): ContestConfiguration {
+  const contestId = overrides.contestId ?? 'contest-1';
+  return {
+    id: `config-${contestId}`,
+    contestId,
+    templateId: 'template-1',
+    rules: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 },
+    maxEntriesPerSquad: 1,
+    scoring: { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } },
+    tiebreaker: null,
+    createdAt: new Date('2026-01-01T00:00:00.000Z'),
+    updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+    ...overrides,
+  };
+}
+
+/** A field row of the golf event as the field read answers it: an active entrant with no rank, odds or seed. */
+export function buildSportEventParticipant(overrides: Partial<SportEventParticipant> = {}): SportEventParticipant {
+  const id = overrides.id ?? 'sep-1';
+  return {
+    id,
+    sportEventId: 'event-1',
+    participantId: `participant-${id}`,
+    status: SportEventParticipantStatus.ACTIVE,
+    createdAt: new Date('2026-01-01T00:00:00.000Z'),
+    updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+    ...overrides,
+  };
+}
+
+/**
+ * A tier of an event slot's set as the tier service answers it: tier 1 of the golf event's one
+ * slot, with no field rows placed in it. The tier key follows its number unless given.
+ */
+export function buildSportEventTierGroup(overrides: Partial<SportEventTierGroup> = {}): SportEventTierGroup {
+  const tierNumber = overrides.tierNumber ?? 1;
+  return {
+    id: `tier-row-${String(tierNumber)}`,
+    sportEventSlotId: 'event-slot-1',
+    tierKey: `tier-${String(tierNumber)}`,
+    tierNumber,
+    sportEventId: 'event-1',
+    seasonSlotId: 'season-slot-1',
+    participants: [],
+    createdAt: new Date('2026-01-01T00:00:00.000Z'),
+    updatedAt: new Date('2026-01-01T00:00:00.000Z'),
     ...overrides,
   };
 }
