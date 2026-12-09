@@ -51,6 +51,13 @@ Never skip, disable or quarantine a test to get green (`rules/testing-rules.md` 
 Anything else is a real failure until shown otherwise: reproduce it locally on the same commit
 before changing anything.
 
+**A test that fails and then passes on the same commit** is a known flaky test, not a closed
+case. Read `tests/flaky-tests.json` first: a listed test gets the run's id added to its ticket.
+An unlisted one gets a ticket (the test, the run, what the failure said, what is known of the
+cause) and an entry, in the same turn, per `rules/testing-rules.md` §1C *Known flaky tests are
+tracked, never skipped*. Never write "flake" as the closing note, and never skip, retry or
+quarantine the test. A PR that fixes one removes its entry.
+
 ## Step 3 — fix it
 
 1. Branch from main. A failure that is a defect gets a failing test first
