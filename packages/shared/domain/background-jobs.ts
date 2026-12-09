@@ -156,6 +156,7 @@ export const BACKGROUND_JOB_KINDS = {
   [BackgroundJobType.REOPEN_VOIDED_ENTRY_WEEKS]: BackgroundJobKind.OTHER,
   [BackgroundJobType.CHECK_CHAMPIONSHIP_YEAR]: BackgroundJobKind.OTHER,
   [BackgroundJobType.LEAGUE_PLAN_PREVIEW_ENDING_EMAILS]: BackgroundJobKind.EMAIL,
+  [BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAILS]: BackgroundJobKind.EMAIL,
 } as const satisfies Record<BackgroundJobType, BackgroundJobKind>;
 
 /**
@@ -214,6 +215,7 @@ export const BACKGROUND_JOB_RECORDS_SYNC_RUNS = {
   [BackgroundJobType.REOPEN_VOIDED_ENTRY_WEEKS]: false,
   [BackgroundJobType.CHECK_CHAMPIONSHIP_YEAR]: false,
   [BackgroundJobType.LEAGUE_PLAN_PREVIEW_ENDING_EMAILS]: false,
+  [BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAILS]: false,
 } as const satisfies Record<BackgroundJobType, boolean>;
 
 /**

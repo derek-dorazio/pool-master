@@ -759,7 +759,8 @@ repeats anyone. A join is an active MEMBER membership by its `joinedAt`, so the 
 never counts. Its subject is the membership and its join time at once, and the league and the day
 the next day, each per person. A sweep reads whether the day and every busy day's joins
 were told in one read, and a league whose joins were all told at once is due nothing and read
-no further (#1169).
+no further (#1169). The sweep sends none itself: it queues one `LEAGUE_MEMBER_JOINED_EMAILS` job
+per league due one (#2851), which reads that league's joins again and sends it.
 
 **Contest expanded** (`CONTEST_EXPANDED`, #987, category Account, so always sent, on every plan)
 tells a league's commissioners when one of its contests is expanded (the #931 plan §8): the

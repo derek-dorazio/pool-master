@@ -4,9 +4,12 @@
  * in memory; the email service is the real one over an in-memory outbox, so the tests assert on
  * the emails recorded.
  */
-import { LeagueMembershipStatus, LeagueRole, type League, type User } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, LeagueMembershipStatus, LeagueRole, type League, type User } from '@poolmaster/shared/domain';
 import { EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
 import { MemberJoinedNotices } from '../../../packages/core-api/src/modules/notifications';
+import { memberJoinedNextDayJobHandler } from '../../../packages/core-api/src/modules/notifications/member-joined-job-handler';
+import { BackgroundJobQueue, BackgroundJobRunner, DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs';
+import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { emailServiceInto } from '../../support/email-service';
 import { expectDefined } from '../../support/expect-defined';
 import { fakeLogger } from '../../support/fake-logger';
@@ -37,6 +40,7 @@ describe('MemberJoinedNotices', () => {
 
   function notices(overrides: { membersReadFails?: boolean } = {}) {
     const logger = fakeLogger();
+    const jobRows = inMemoryBackgroundJobs();
     const service = new MemberJoinedNotices({
       memberships: overrides.membersReadFails
         ? { ...world.memberships, findByLeagues: async () => { throw new Error('connection reset'); } }
@@ -45,11 +49,24 @@ describe('MemberJoinedNotices', () => {
       squadMemberships: world.squadMemberships,
       users: world.users,
       email: emailServiceInto(outbox),
+      jobs: new BackgroundJobQueue({ jobs: jobRows, currentStart: testCurrentJobStart }),
       readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),
       appBaseUrl: 'https://app.example.test',
       logger,
     });
-    return { service, logger };
+    /**
+     * One sweep at `now` as the app runs it (#2851): the sweep queues each busy league's next day
+     * email as a LEAGUE_MEMBER_JOINED_EMAILS job, and the runner then runs every job queued.
+     */
+    const sweep = async (now: Date): Promise<void> => {
+      await service.queueDue(now);
+      await new BackgroundJobRunner({
+        jobs: jobRows,
+        handlers: jobHandlers({ LEAGUE_MEMBER_JOINED_EMAILS: memberJoinedNextDayJobHandler(service) }),
+        logger: fakeLogger(),
+      }).drain();
+    };
+    return { service, logger, sweep, jobRows };
   }
 
   /**
@@ -72,7 +89,7 @@ describe('MemberJoinedNotices', () => {
       await join(name, new Date(THURSDAY_MORNING.getTime() + index * MINUTE));
     }
 
-    await notices().service.queueDue(FRIDAY_OVERNIGHT);
+    await notices().sweep(FRIDAY_OVERNIGHT);
 
     expect(nextDayEmails()).toHaveLength(1);
     const email = expectDefined(nextDayEmails()[0]);
@@ -86,39 +103,41 @@ describe('MemberJoinedNotices', () => {
     expect(email.textBody).toContain('Members and owners: https://app.example.test/league/OFFICE/admin/teams');
   });
 
-  it('reads every busy league in one read, and who was told, the day\'s email in one outbox read and each join\'s own in another, however many leagues were busy (#1255, #1169)', async () => {
+  it('reads who was told for every busy league once for the sweep, the day\'s email in one outbox read and each join\'s own in another, then sends each league\'s email in a job of its own that reads only its own league (#1169, #2851)', async () => {
     const other = world.addLeague({ name: 'Golf Pool', leagueCode: 'GOLF' });
     world.addMember({ league: other, user: commissioner, role: LeagueRole.COMMISSIONER });
     for (const [index, name] of ['Ann', 'Ben', 'Cal', 'Dee'].entries()) {
       await join(name, new Date(THURSDAY_MORNING.getTime() + index * MINUTE));
       await join(`${name}2`, new Date(THURSDAY_MORNING.getTime() + index * MINUTE), { inLeague: other });
     }
-    const leagueReads = [jest.spyOn(world.leagues, 'findByIds'), jest.spyOn(world.leagues, 'findById')];
+    const { service, sweep } = notices();
     const toldReads = [jest.spyOn(outbox, 'findLeaguesTold'), jest.spyOn(outbox, 'findTold')];
 
-    await notices().service.queueDue(FRIDAY_OVERNIGHT);
+    await service.queueDue(FRIDAY_OVERNIGHT);
+    expect(toldReads.map((read) => read.mock.calls.length)).toEqual([1, 1]);
+    const leagueRead = jest.spyOn(world.leagues, 'findById');
+    await sweep(FRIDAY_OVERNIGHT);
 
     expect(new Set(nextDayEmails().map((row) => row.subject))).toEqual(new Set(['1 more joined Golf Pool', '1 more joined Office Pool']));
-    expect(leagueReads.map((read) => read.mock.calls.length)).toEqual([1, 0]);
-    expect(toldReads.map((read) => read.mock.calls.length)).toEqual([1, 1]);
+    expect(leagueRead.mock.calls.map(([leagueId]) => leagueId).sort()).toEqual([league.id, other.id].sort());
   });
 
   it('reads no league and sends nothing on each sweep of a day whose joins were all told at once, though nothing records the day (#1169)', async () => {
     for (const [index, name] of ['Ann', 'Ben'].entries()) {
       await join(name, new Date(THURSDAY_MORNING.getTime() + index * MINUTE));
     }
-    await notices().service.queueDue(FRIDAY_OVERNIGHT);
+    await notices().sweep(FRIDAY_OVERNIGHT);
     const leagueReads = [jest.spyOn(world.leagues, 'findByIds'), jest.spyOn(world.leagues, 'findById')];
     const sent = joinedEmails().length;
 
-    await notices().service.queueDue(new Date(FRIDAY_OVERNIGHT.getTime() + 5 * MINUTE));
+    await notices().sweep(new Date(FRIDAY_OVERNIGHT.getTime() + 5 * MINUTE));
 
     expect(joinedEmails()).toHaveLength(sent);
     expect(nextDayEmails()).toEqual([]);
     expect(leagueReads.map((read) => read.mock.calls.length)).toEqual([0, 0]);
   });
 
-  it('reads the busy leagues\' members, member counts and joiners\' squads in one read each, however many leagues and joiners (#1336)', async () => {
+  it('reads each busy league\'s members, member count and joiners\' squads in one read each in its own job, naming only that league, however many joiners (#1336, #2851)', async () => {
     const other = world.addLeague({ name: 'Golf Pool', leagueCode: 'GOLF' });
     world.addMember({ league: other, user: commissioner, role: LeagueRole.COMMISSIONER });
     for (const [index, name] of ['Ann', 'Ben', 'Cal', 'Dee', 'Eve'].entries()) {
@@ -132,10 +151,14 @@ describe('MemberJoinedNotices', () => {
       jest.spyOn(world.squadMemberships, 'findByLeagueUsersWithSquadName'),
     ];
 
-    await notices().service.queueDue(FRIDAY_OVERNIGHT);
+    await notices().sweep(FRIDAY_OVERNIGHT);
 
     expect(new Set(nextDayEmails().map((row) => row.subject))).toEqual(new Set(['2 more joined Golf Pool', '2 more joined Office Pool']));
-    expect(reads.map((read) => read.mock.calls.length)).toEqual([1, 1, 1, 1]);
+    // One of each per league's job, none across leagues.
+    expect(reads.map((read) => read.mock.calls.length)).toEqual([2, 2, 2, 2]);
+    for (const read of reads.slice(0, 3)) {
+      expect(read.mock.calls.map((call) => call[0])).toEqual(expect.arrayContaining([[league.id], [other.id]]));
+    }
     const golf = expectDefined(nextDayEmails().find((row) => row.subject === '2 more joined Golf Pool'));
     expect(golf.textBody).toContain('Dee2 Joiner (Dee2 Joiner)\nEve2 Joiner (Eve2 Joiner)');
   });
@@ -144,10 +167,10 @@ describe('MemberJoinedNotices', () => {
     for (const [index, name] of ['Ann', 'Ben', 'Cal', 'Dee'].entries()) {
       await join(name, new Date(THURSDAY_MORNING.getTime() + index * MINUTE));
     }
-    const { service } = notices();
+    const { sweep } = notices();
 
-    await service.queueDue(FRIDAY_OVERNIGHT);
-    await service.queueDue(new Date(FRIDAY_OVERNIGHT.getTime() + 60 * MINUTE));
+    await sweep(FRIDAY_OVERNIGHT);
+    await sweep(new Date(FRIDAY_OVERNIGHT.getTime() + 60 * MINUTE));
 
     expect(nextDayEmails()).toHaveLength(1);
   });
@@ -157,7 +180,7 @@ describe('MemberJoinedNotices', () => {
       await join(name, new Date(THURSDAY_MORNING.getTime() + index * MINUTE));
     }
 
-    await notices().service.queueDue(FRIDAY_OVERNIGHT);
+    await notices().sweep(FRIDAY_OVERNIGHT);
 
     expect(nextDayEmails()).toHaveLength(0);
   });
@@ -169,7 +192,7 @@ describe('MemberJoinedNotices', () => {
       await join(name, new Date(lateThursday.getTime() + index * MINUTE));
     }
 
-    await notices().service.queueDue(FRIDAY_OVERNIGHT);
+    await notices().sweep(FRIDAY_OVERNIGHT);
 
     expect(nextDayEmails().map((row) => row.subject)).toEqual(['1 more joined Office Pool']);
   });
@@ -181,7 +204,7 @@ describe('MemberJoinedNotices', () => {
       await join(`${name}2`, new Date(THURSDAY_MORNING.getTime() + index * MINUTE), { inLeague: other });
     }
 
-    await notices().service.queueDue(FRIDAY_OVERNIGHT);
+    await notices().sweep(FRIDAY_OVERNIGHT);
 
     expect(nextDayEmails()).toHaveLength(0);
   });
@@ -190,17 +213,17 @@ describe('MemberJoinedNotices', () => {
     for (const [index, name] of ['Ann', 'Ben', 'Cal', 'Dee'].entries()) {
       await join(name, new Date(THURSDAY_MORNING.getTime() + index * MINUTE));
     }
-    const { service } = notices();
+    const { sweep } = notices();
 
-    await service.queueDue(FRIDAY_SMALL_HOURS);
+    await sweep(FRIDAY_SMALL_HOURS);
     expect(nextDayEmails()).toHaveLength(0);
 
-    await service.queueDue(FRIDAY_OVERNIGHT);
+    await sweep(FRIDAY_OVERNIGHT);
     expect(nextDayEmails().map((row) => row.subject)).toEqual(['1 more joined Office Pool']);
   });
 
   it('still tells the next day of a fourth joiner who was not told at once when one of the first three left later that day', async () => {
-    const { service } = notices();
+    const { sweep } = notices();
     const joins = [];
     for (const [index, name] of ['Ann', 'Ben', 'Cal', 'Dee'].entries()) {
       const joined = await join(name, new Date(THURSDAY_MORNING.getTime() + index * MINUTE));
@@ -208,7 +231,7 @@ describe('MemberJoinedNotices', () => {
     }
     await world.memberships.update(expectDefined(joins[2]).membership.id, { status: LeagueMembershipStatus.INACTIVE });
 
-    await service.queueDue(FRIDAY_OVERNIGHT);
+    await sweep(FRIDAY_OVERNIGHT);
 
     const nextDay = nextDayEmails();
     expect(nextDay.map((row) => row.subject)).toEqual(['1 more joined Office Pool']);
@@ -216,7 +239,7 @@ describe('MemberJoinedNotices', () => {
   });
 
   it('never tells a join twice: one told at once because an earlier join committed after it is left out of the next-day email', async () => {
-    const { service } = notices();
+    const { service, sweep } = notices();
     for (const [index, name] of ['Ann', 'Ben'].entries()) {
       await service.tellJoined((await join(name, new Date(THURSDAY_MORNING.getTime() + index * MINUTE), { tell: false })).membership);
     }
@@ -226,7 +249,7 @@ describe('MemberJoinedNotices', () => {
     const cal = await join('Cal', new Date(THURSDAY_MORNING.getTime() + 2 * MINUTE), { tell: false });
     await service.tellJoined(cal.membership);
 
-    await service.queueDue(FRIDAY_OVERNIGHT);
+    await sweep(FRIDAY_OVERNIGHT);
 
     const subjects = joinedEmails().map((row) => row.subject);
     expect(subjects.filter((subject) => subject === 'Dee Joiner joined Office Pool')).toHaveLength(1);
@@ -239,14 +262,14 @@ describe('MemberJoinedNotices', () => {
     for (const [index, name] of ['Ann', 'Ben', 'Cal', 'Dee'].entries()) {
       await join(name, new Date(lateSunday.getTime() + index * MINUTE));
     }
-    const { service } = notices();
+    const { sweep } = notices();
 
     // 2am EST on Monday: not yet the overnight hour.
-    await service.queueDue(new Date('2026-11-02T07:00:00.000Z'));
+    await sweep(new Date('2026-11-02T07:00:00.000Z'));
     expect(nextDayEmails()).toHaveLength(0);
 
     // 3am EST on Monday.
-    await service.queueDue(new Date('2026-11-02T08:00:00.000Z'));
+    await sweep(new Date('2026-11-02T08:00:00.000Z'));
     expect(nextDayEmails().map((row) => row.subject)).toEqual(['1 more joined Office Pool']);
   });
 
@@ -279,6 +302,34 @@ describe('MemberJoinedNotices', () => {
     );
   });
 
+  it('fails a league\'s next day job for good when its email cannot be sent, logging it, with no runner retry: the next sweep is the retry', async () => {
+    for (const [index, name] of ['Ann', 'Ben', 'Cal', 'Dee'].entries()) {
+      await join(name, new Date(THURSDAY_MORNING.getTime() + index * MINUTE));
+    }
+    const { sweep, jobRows, logger } = notices({ membersReadFails: true });
+
+    await sweep(FRIDAY_OVERNIGHT);
+
+    expect(nextDayEmails()).toEqual([]);
+    expect(jobRows.rows.filter((row) => row.type === BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAILS).map(({ status, attempts }) => ({ status, attempts })))
+      .toEqual([{ status: BackgroundJobStatus.FAILED, attempts: 1 }]);
+    expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ action: 'email.memberJoined.nextDayFailed' }), expect.any(String));
+  });
+
+  it('sends nothing from a next day job run again for the same day, or once the league has closed', async () => {
+    for (const [index, name] of ['Ann', 'Ben', 'Cal', 'Dee'].entries()) {
+      await join(name, new Date(THURSDAY_MORNING.getTime() + index * MINUTE));
+    }
+    const { service } = notices();
+
+    await expect(service.tellNextDay(league.id, '2026-10-22')).resolves.toMatchObject({ changedCount: 1 });
+    await expect(service.tellNextDay(league.id, '2026-10-22')).resolves.toBe(DISCARD_BACKGROUND_JOB);
+    await world.leagues.update(league.id, { isActive: false });
+    await expect(service.tellNextDay(league.id, '2026-10-21')).resolves.toBe(DISCARD_BACKGROUND_JOB);
+
+    expect(nextDayEmails()).toHaveLength(1);
+  });
+
   it('tells nobody of joins to a league closed since, neither at once nor the next day', async () => {
     const joins = [];
     for (const [index, name] of ['Ann', 'Ben', 'Cal', 'Dee'].entries()) {
@@ -287,13 +338,13 @@ describe('MemberJoinedNotices', () => {
     world.tables.leagues.patch(league.id, { isActive: false });
 
     await notices().service.tellJoined(expectDefined(joins[0]).membership);
-    await notices().service.queueDue(FRIDAY_OVERNIGHT);
+    await notices().sweep(FRIDAY_OVERNIGHT);
 
     expect(joinedEmails()).toHaveLength(0);
   });
 
   it('sends nothing the next day when nobody joined the day before', async () => {
-    await notices().service.queueDue(FRIDAY_OVERNIGHT);
+    await notices().sweep(FRIDAY_OVERNIGHT);
 
     expect(joinedEmails()).toHaveLength(0);
   });
