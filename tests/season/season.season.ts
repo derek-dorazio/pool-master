@@ -10,7 +10,7 @@
  */
 import { getChampionship, listChampionshipYears, listContestResults, resettleEventSlot } from '@poolmaster/shared/generated/hey-api';
 import { awaitJobsIdle, awaitMail, must, sleep } from './harness';
-import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, keysLeaning, openFindings, pickSlot, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncScores, type Backing, type CastLeague, type Lean, type Member } from './journey';
+import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, keysLeaning, openFindings, pickSlot, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncScores, type Backing, type Lean, type Member } from './journey';
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep, runChampionshipYearCheck } from './sweeps';
 import { NflWorld, type NflGameRow } from './world/nfl-world';
@@ -85,8 +85,6 @@ test('a synced season is set up, picked, scored, settled, corrected, re-settled 
   const survivorWeeks = weekKeys.slice(-3);
 
   const cast = await seasonCast(run, 'Season Suite League');
-  /** The member who guesses the tiebreaker exactly: North's commissioner, one of its two alike pickers; South has none. */
-  const tiebreakerGuesser = (castLeague: CastLeague) => (castLeague === cast[0] ? castLeague.commissioner : undefined);
   // Each member backs the side their lean says: the better side is the home side, which wins every game.
   const backingOf = (lean: Lean): Backing => (lean === 'BEST' ? 'HOME' : 'AWAY');
   const plays = [];
@@ -99,7 +97,7 @@ test('a synced season is set up, picked, scored, settled, corrected, re-settled 
       const pickEm = await contestFromSetup(commissioner.client, leagueId, league.id, templateKey, [eventOfSlot(pickEmWeek)], `${castLeague.name} ${templateKey}`);
       const [slot] = await coveredSlots(commissioner.client, pickEm.id);
       for (const [member, lean] of leans) {
-        const guess = templateKey === 'nfl-pick-em-straight-up' && member === tiebreakerGuesser(castLeague) ? FINAL_TOTAL : undefined;
+        const guess = templateKey === 'nfl-pick-em-straight-up' && member === castLeague.tieBreaker ? FINAL_TOTAL : undefined;
         const state = await pickSlot(member, pickEm.id, await enter(member, pickEm.id), slot.contestSeasonSlotId, backingOf(lean), true, guess);
         expect(state.tiebreaker?.kind).toBe('GAME_TOTAL_POINTS');
       }
@@ -129,7 +127,7 @@ test('a synced season is set up, picked, scored, settled, corrected, re-settled 
     // straight-up one the commissioner's exact guess breaks the tie and wins alone.
     const [straightUp, confidence] = pickEms;
     expect([confidence.contest.name, winners(confidence.contest.id)]).toEqual([confidence.contest.name, keysLeaning(castLeague, 'BEST')]);
-    const guesser = tiebreakerGuesser(castLeague);
+    const guesser = castLeague.tieBreaker;
     expect([straightUp.contest.name, winners(straightUp.contest.id)]).toEqual([straightUp.contest.name, guesser ? [guesser.key] : keysLeaning(castLeague, 'BEST')]);
     // The survivor goes to whoever backed the home side every week; the rest place by the week they went out, level where they went out together.
     const lasting = keysLeaning(castLeague, 'BEST').filter((key) => key !== skipper?.key);
@@ -160,7 +158,7 @@ test('a synced season is set up, picked, scored, settled, corrected, re-settled 
   // commissioner's exact guess (the tiebreaker game, the week's last, was not corrected) wins alone.
   for (const { castLeague, pickEms: [straightUp] } of plays) {
     const winners = await settledWinners(castLeague, year, [straightUp.contest.id], 0);
-    const guesser = tiebreakerGuesser(castLeague);
+    const guesser = castLeague.tieBreaker;
     expect(winners(straightUp.contest.id)).toEqual(guesser ? [guesser.key] : castLeague.members.map((member) => member.key).sort());
   }
 
