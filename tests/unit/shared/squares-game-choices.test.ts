@@ -45,6 +45,16 @@ describe('squaresGameChoices', () => {
     expect(idsOf(matches)).toEqual(['finals-g1', 'finals-g2', 'finals-g3']);
   });
 
+  it('orders and keeps a Game 1 by its match\'s kickoff, never its own column: a past column does not drop a match still to play (#2923)', () => {
+    const undated = (match: ReturnType<typeof legacyMatch>, scheduledDate: Date | null) => ({ ...match, games: match.games.map((game) => ({ ...game, scheduledDate })) });
+    const matches = [
+      undated(legacyMatch({ id: 'late-semi', slot: SEMIFINAL, matchNumber: 2, scheduledDate: new Date('2099-01-26T00:00:00.000Z') }), null),
+      undated(legacyMatch({ id: 'early-semi', slot: SEMIFINAL, matchNumber: 1, scheduledDate: new Date('2099-01-25T20:00:00.000Z') }), new Date('2099-01-19T20:00:00.000Z')),
+    ];
+
+    expect(idsOf(matches)).toEqual(['early-semi-g1', 'late-semi-g1']);
+  });
+
   it('offers no Game when every one has kicked off', () => {
     expect(idsOf([legacyMatch({ id: 'final', slot: FINAL, status: MatchStatus.IN_PROGRESS, scheduledDate: new Date('2099-01-19T23:30:00.000Z') })])).toEqual([]);
   });

@@ -27,6 +27,7 @@
 
 import type { FastifyReply, FastifyRequest, preHandlerAsyncHookHandler } from 'fastify';
 import { isLeagueReadOnly, LEAGUE_READ_ONLY } from './league-read-only';
+import { managesLeague } from './league-manager';
 import type {
   ContestRepository,
   LeagueMembershipRepository,
@@ -305,11 +306,12 @@ async function resolveLeagueAccess(
 
 async function rejectNonCommissioner(
   gate: Gate,
-  membership: { leagueId: string; userId: string; role: LeagueRole },
+  membership: { leagueId: string; userId: string; role: LeagueRole; status: LeagueMembershipStatus },
   request: FastifyRequest,
   reply: FastifyReply,
 ): Promise<boolean> {
-  if (membership.role === LeagueRole.COMMISSIONER) {
+  // The membership is active (`loadActiveMembership`) and the root admin has already passed; the role decides (#2894).
+  if (managesLeague({ isRootAdmin: false }, membership)) {
     loggerOf(request).debug({
       action: `leaguePermission.${gate}.success`,
       data: { leagueId: membership.leagueId, userId: membership.userId },

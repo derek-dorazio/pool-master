@@ -15,4 +15,9 @@ describe('a team\'s conference as the feed codes it', () => {
     expect(teamConference(null, null)).toEqual({});
     expect(teamConference(undefined)).toEqual({});
   });
+
+  it('gives no conference, and no division, for a code of spaces alone, as the NBA teams list sends its defunct franchises', () => {
+    expect(teamConference('    ', '    ')).toEqual({});
+    expect(teamConference('East', '   ')).toEqual({ conference: { providerCode: 'East' } });
+  });
 });

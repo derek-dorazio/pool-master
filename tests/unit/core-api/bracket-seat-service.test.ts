@@ -5,6 +5,7 @@
  */
 import { testDomainEvents } from '../../support/domain-events';
 import { expect, jest } from '@jest/globals';
+import { buildSportEventParticipant } from '../../factories';
 import type { BracketMatchHolder, BracketSeatTeam, EventBracketSeats, SeasonSeatGroup, PlayInMatchAdvances, SeasonSeedGroup, SeasonSeedGroupName, SeasonSlotBracketSeats, SeasonTeamRow, SeasonTeamsTarget } from '@poolmaster/shared/db';
 import {
   CompetitionFieldSource,
@@ -50,7 +51,7 @@ function playoff(seats: BracketSeat[], fieldSource: CompetitionFieldSource = Com
 
 const EMPTY = [seat('SF', 'LEAGUE', 1, 1, 1), seat('SF', 'LEAGUE', 4, 1, 2), seat('SF', 'LEAGUE', 2, 2, 1), seat('SF', 'LEAGUE', 3, 2, 2)];
 const ACTIVE = SportEventParticipantStatus.ACTIVE;
-const FIELD = ['a', 'b', 'c', 'd'].map((team) => ({ id: `row-${team}`, participantId: team, status: ACTIVE }));
+const FIELD: FieldRow[] = ['a', 'b', 'c', 'd'].map((team) => ({ id: `row-${team}`, participantId: team, status: ACTIVE }));
 
 type FieldRow = { id: string; participantId: string; status: SportEventParticipantStatus; seedNumber?: number | null };
 
@@ -122,8 +123,10 @@ function harness(options: {
     matches: { findBySportEvent: () => Promise.resolve([...(options.matches ?? [])]) },
     field: { findBySportEvent: jest.fn(() => {
       reads.push('field');
-      return Promise.resolve((options.field ?? FIELD).map((row) => ({ ...row, sportEventId: EVENT_ID })));
-    }) as never },
+      return Promise.resolve((options.field ?? FIELD).map((row) => buildSportEventParticipant({
+        id: row.id, participantId: row.participantId, status: row.status, sportEventId: EVENT_ID, ...(row.seedNumber == null ? {} : { seedNumber: row.seedNumber }),
+      })));
+    }) },
     fieldWriter: {
       followSeats: (sportEventId, teams, removable) => {
         reads.push('follow');

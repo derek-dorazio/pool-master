@@ -1,4 +1,5 @@
 import { jest } from '@jest/globals';
+import { buildSportEvent } from '../../factories';
 import { gameNumbered } from '@poolmaster/shared/domain';
 import { RootAdminPeriodEntry } from '../../../packages/core-api/src/modules/events/root-admin-period-entry';
 import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
@@ -18,7 +19,7 @@ function entry(isTest: boolean | null, mappings: { providerId: string; externalI
   const findProviderIdsOfGame = jest.fn(async () => mappings);
   const holdGamePeriodsForRootAdmin = jest.fn(async () => undefined);
   const periodEntry = new RootAdminPeriodEntry({
-    sportEvents: { isTestEvent: async () => isTest, findById: async () => ({ sportLeagueId: 'league-1' }) as never },
+    sportEvents: { isTestEvent: async () => isTest, findById: async () => buildSportEvent({ id: EVENT_ID, sportLeagueId: 'league-1' }) },
     results: { recordPeriodScore },
     games: { findProviderIdsOfGame },
     findings: { holdGamePeriodsForRootAdmin },

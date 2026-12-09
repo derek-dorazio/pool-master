@@ -1,0 +1,31 @@
+import type { Sport } from '@poolmaster/shared/domain';
+import { BalldontlieAdapter } from '../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
+import type { ProviderParticipant } from '../../packages/core-api/src/modules/ingestion/core/provider-interface';
+
+/**
+ * A league's teams as its participants sync reads them (#2843, #2907): the real BALLDONTLIE
+ * adapter, with the feed answered by one recorded response (#2797) for `endpoint` and a 404 for any
+ * other path. Only `fetch` is stood in for.
+ */
+export async function participantsOfRecording(
+  league: { code: string; sport: Sport; name: string },
+  endpoint: string,
+  response: unknown,
+): Promise<ProviderParticipant[]> {
+  const originalFetch = global.fetch;
+  global.fetch = (input) => {
+    const url = new URL(String(input instanceof Request ? input.url : input));
+    if (url.pathname !== endpoint) return Promise.resolve(new Response('not recorded', { status: 404 }));
+    return Promise.resolve(new Response(JSON.stringify(response), { status: 200, headers: { 'content-type': 'application/json' } }));
+  };
+  try {
+    const adapter = new BalldontlieAdapter({
+      connection: () => ({ baseUrl: 'https://api.balldontlie.io', requestsPerMinute: 600 }),
+      apiKey: 'test-api-key',
+      leagues: [league],
+    });
+    return await adapter.getLeagueParticipants(league.sport, { providerLeagueCode: league.code });
+  } finally {
+    global.fetch = originalFetch;
+  }
+}

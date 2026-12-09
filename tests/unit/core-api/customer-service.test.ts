@@ -6,6 +6,7 @@
 import { expect } from '@jest/globals';
 import type { CustomerLeagueCommissioner, CustomerLeagueFacts, CustomerLeagueRecord, CustomerReader } from '@poolmaster/shared/db';
 import { LeaguePlan, type CustomerUser } from '@poolmaster/shared/domain';
+import { fakeLogger } from '../../support/fake-logger';
 import { CustomerService, customerLeagues } from '../../../packages/core-api/src/modules/customers/customer-service';
 
 const NOW = new Date('2026-11-19T12:00:00.000Z');
@@ -101,13 +102,13 @@ describe('CustomerService', () => {
   });
 
   it('lists every league with its preview judged against the service clock, and logs how many', async () => {
-    const info = jest.fn();
-    const service = new CustomerService({ reader: reader(), now: () => new Date('2027-06-01T00:00:00.000Z'), logger: { info } as never });
+    const logger = fakeLogger();
+    const service = new CustomerService({ reader: reader(), now: () => new Date('2027-06-01T00:00:00.000Z'), logger });
 
     const leagues = await service.listLeagues();
 
     expect(leagues).toEqual([expect.objectContaining({ id: 'league-1', giftEndsAt: null })]);
-    expect(info).toHaveBeenCalledWith(expect.objectContaining({ action: 'customers.leagues.success', data: { leagueCount: 1 } }), expect.any(String));
+    expect(logger.info).toHaveBeenCalledWith(expect.objectContaining({ action: 'customers.leagues.success', data: { leagueCount: 1 } }), expect.any(String));
   });
 
   it('judges the preview against the current time when no clock is given', async () => {
@@ -118,10 +119,10 @@ describe('CustomerService', () => {
   });
 
   it('lists every user as the reader found them', async () => {
-    const info = jest.fn();
-    const users = await new CustomerService({ reader: reader(), logger: { info } as never }).listUsers();
+    const logger = fakeLogger();
+    const users = await new CustomerService({ reader: reader(), logger }).listUsers();
 
     expect(users).toEqual([user]);
-    expect(info).toHaveBeenCalledWith(expect.objectContaining({ action: 'customers.users.success', data: { userCount: 1 } }), expect.any(String));
+    expect(logger.info).toHaveBeenCalledWith(expect.objectContaining({ action: 'customers.users.success', data: { userCount: 1 } }), expect.any(String));
   });
 });

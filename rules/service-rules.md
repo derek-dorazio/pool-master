@@ -214,6 +214,25 @@ before the rest of the schema checks the value. Without that, `" derek@x.com "` 
   `ajv: FASTIFY_AJV_OPTIONS`. Ajv refuses a schema whose keyword it does not know, and an
   app built without the option would also skip the normalisation.
 
+### Ids in a Route Path Are UUIDs
+
+A path parameter named `id` or `…Id` names a row by its key, and every key is a UUID. Each one is
+`format: uuid` in the published API, so a malformed id answers 400 `FST_ERR_VALIDATION` before
+any hook or query runs, never a Prisma 500. A route need not declare it: the `id-path-parameters`
+plugin's route hook (`packages/core-api/src/plugins/id-path-parameters.ts`) types every such
+parameter the route leaves bare. It is registered at the root before every route, in the app
+and in the integration test app.
+
+- A parameter that takes something besides a UUID keeps a shape of its own (`userId`'s pattern
+  also admits `me`) and is listed, with that pattern and its reason, in
+  `scripts/check-openapi-id-path-parameters.mjs`. A value that is not a row's key (a code, a URL
+  segment, an invite code) is not named `…Id`; a bare string path parameter of that kind is
+  listed in the same script's `NON_ID_PATH_PARAMETERS`, so a row key under another name (`uid`
+  once was) fails the check instead of reaching Prisma.
+- `rules:check:id-path-parameters` holds the generated API to this, and
+  the route table test (`tests/integration/core-api/route-table.integration.ts`) calls every such
+  route with a malformed id.
+
 ### Mapper File Requirement
 
 Every module that registers Fastify routes **must** have a corresponding mapper file at `packages/core-api/src/mappers/<module>.mapper.ts`. The mapper file must export named functions (e.g., `mapContestToDto`, `mapLeagueToListItem`) that handlers call to transform service/domain results into DTO shapes.

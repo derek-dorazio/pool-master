@@ -22,7 +22,7 @@ import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, ProviderScheduledGame, ProviderTeamConference, SportEvent } from '../../core/provider-interface';
 import { CompetitionStatusState, GAME_STATE_BY_STATUS, hasStarted } from './competition-status';
 import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
-import { participantFeedId } from './participant-feed-id';
+import { participantFeedId, teamsNamedBy } from './participant-feed-id';
 
 /** A team as a league's normalizer reads it. */
 export interface PlayoffTeam {
@@ -141,6 +141,7 @@ export function toPlayoffsEvent(sport: Sport, providerSeasonId: string, { series
         teams: [participantFeedId(first.home.id), participantFeedId(first.away.id)],
       };
     })],
+    teams: teamsNamedBy([...games, ...playIn].flatMap((game) => [game.home.id, game.away.id])),
   };
 }
 

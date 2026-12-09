@@ -608,6 +608,8 @@ async function placeSeeds(sportLeagueId: string, feedIds: readonly string[], sea
     await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: team.id, seedNumber: index + 1 } });
   }
 }
+/** Finding rows that lead with their Season slot's id, in that id's order. */
+const bySlotId = (a: readonly unknown[], b: readonly unknown[]) => String(a[0]).localeCompare(String(b[0]));
 const windowOf = (from: string, to: string, status: TestSlotWindow['status']): TestSlotWindow => ({ startsAt: new Date(from), endsAt: new Date(to), status });
 
 /** A season's slate as the college football adapter sends it: every game a play with no code. */
@@ -648,7 +650,7 @@ describe('The events sync places games with no code by their Season slot\'s date
     // The regular season's game is in no window; the first round's warning resolves once it is confirmed.
     expect((await findingsOf(league.id)).map((finding) => [finding.kind, finding.severity, finding.providerValue, finding.status])).toEqual([
       [ProviderSyncFindingKind.GAMES_UNPLACED, ProviderSyncFindingSeverity.INFO, '2027', ProviderSyncFindingStatus.OPEN],
-      [ProviderSyncFindingKind.SLOT_DATES_NEEDED, ProviderSyncFindingSeverity.WARNING, '2027', ProviderSyncFindingStatus.RESOLVED],
+      [ProviderSyncFindingKind.SLOT_DATES_NEEDED, ProviderSyncFindingSeverity.WARNING, null, ProviderSyncFindingStatus.RESOLVED],
     ]);
   });
 
@@ -714,7 +716,7 @@ describe('The events sync places games with no code by their Season slot\'s date
     expect(outside.map((finding) => finding.status)).toEqual([ProviderSyncFindingStatus.RESOLVED]);
   });
 
-  it('raises one WARNING naming the Season\'s date-window slots with no window or a tentative one, and resolves it once every window is confirmed', async () => {
+  it('raises a WARNING about each date-window slot with no window or a tentative one, and resolves each once its window is confirmed', async () => {
     const prisma = getPrisma();
     const { league, slotIds } = await windowedLeague([
       { key: 'first', window: windowOf('2027-12-18T10:00:00Z', '2027-12-20T12:00:00Z', 'TENTATIVE') },
@@ -722,14 +724,50 @@ describe('The events sync places games with no code by their Season slot\'s date
     ]);
     const sync = buildSync({ events: [] });
     await runSync(sync, league.id);
-    const keys = await prisma.sportLeagueCompetitionSlot.findMany({ where: { seasonSlots: { some: { id: { in: [...slotIds.values()] } } } }, select: { key: true }, orderBy: { key: 'asc' } });
-    expect((await findingsOf(league.id)).map((finding) => [finding.kind, finding.severity, finding.providerValue, finding.providerValueName?.split(', ').sort(), finding.status]))
-      .toEqual([[ProviderSyncFindingKind.SLOT_DATES_NEEDED, ProviderSyncFindingSeverity.WARNING, '2027', keys.map((row) => row.key), ProviderSyncFindingStatus.OPEN]]);
+    expect((await findingsOf(league.id)).map((finding) => [finding.seasonSlotId, finding.kind, finding.severity, finding.status]).sort(bySlotId))
+      .toEqual([...slotIds.values()].map((seasonSlotId) => [seasonSlotId, ProviderSyncFindingKind.SLOT_DATES_NEEDED, ProviderSyncFindingSeverity.WARNING, ProviderSyncFindingStatus.OPEN]).sort(bySlotId));
 
     await prisma.sportLeagueSeasonCompetitionSlot.updateMany({ where: { id: { in: [...slotIds.values()] } }, data: { windowStartsAt: new Date('2027-12-18T10:00:00Z'), windowEndsAt: new Date('2027-12-20T12:00:00Z'), windowStatus: 'CONFIRMED' } });
     await runSync(sync, league.id);
 
+    expect((await findingsOf(league.id)).map((finding) => [finding.kind, finding.status])).toEqual([
+      [ProviderSyncFindingKind.SLOT_DATES_NEEDED, ProviderSyncFindingStatus.RESOLVED],
+      [ProviderSyncFindingKind.SLOT_DATES_NEEDED, ProviderSyncFindingStatus.RESOLVED],
+    ]);
+  });
+
+  it('resolves a Season\'s SLOT_DATES_NEEDED of the earlier shape, one naming no slot, on the Season\'s next sync', async () => {
+    const { league } = await windowedLeague([{ key: 'final', window: windowOf('2027-12-18T10:00:00Z', '2027-12-20T12:00:00Z', 'CONFIRMED') }]);
+    await getPrisma().providerSyncFinding.create({ data: {
+      kind: ProviderSyncFindingKind.SLOT_DATES_NEEDED, severity: ProviderSyncFindingSeverity.WARNING, status: ProviderSyncFindingStatus.OPEN,
+      sportLeagueId: league.id, providerId: BALLDONTLIE_TEST_PROVIDER_ID, providerValue: '2027', providerValueName: 'FINAL', firstSeenAt: NOW, lastSeenAt: NOW, statusChangedAt: NOW,
+    } });
+
+    await runSync(buildSync({ events: [] }), league.id);
+
     expect((await findingsOf(league.id)).map((finding) => [finding.kind, finding.status])).toEqual([[ProviderSyncFindingKind.SLOT_DATES_NEEDED, ProviderSyncFindingStatus.RESOLVED]]);
+  });
+
+  it('raises one WARNING SLOT_DATES_NEEDED per date-window slot still needing dates, about that slot, however many there are, and resolves each once its own window is confirmed', async () => {
+    const prisma = getPrisma();
+    // Enough slots that their keys together run past any one column's length.
+    const keys = Array.from({ length: 16 }, (_, index) => `tournament-${String(index)}`);
+    const { league, slotIds } = await windowedLeague(keys.map((key) => ({ key, window: undefined })));
+    const sync = buildSync({ events: [] });
+    const datesNeeded = async () => (await findingsOf(league.id)).filter((finding) => finding.kind === ProviderSyncFindingKind.SLOT_DATES_NEEDED)
+      .map((finding) => [finding.seasonSlotId, finding.severity, finding.providerValue, finding.providerValueName, finding.status]).sort(bySlotId);
+
+    await runSync(sync, league.id);
+
+    expect((await findingsOf(league.id)).filter((finding) => finding.kind === ProviderSyncFindingKind.SYNC_FAILED)).toEqual([]);
+    expect(await datesNeeded()).toEqual([...slotIds.values()].map((seasonSlotId) => [seasonSlotId, ProviderSyncFindingSeverity.WARNING, null, null, ProviderSyncFindingStatus.OPEN]).sort(bySlotId));
+
+    const dated = expectDefined(slotIds.get('tournament-0'));
+    // poolmaster-allow-computed-write: stands in for the root admin confirming this one slot's window; the test is about the sync's findings, not the window route
+    await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: dated }, data: { windowStartsAt: new Date('2027-12-18T10:00:00Z'), windowEndsAt: new Date('2027-12-20T12:00:00Z'), windowStatus: 'CONFIRMED' } });
+    await runSync(sync, league.id);
+
+    expect(await datesNeeded()).toEqual([...slotIds.values()].map((seasonSlotId) => [seasonSlotId, ProviderSyncFindingSeverity.WARNING, null, null, seasonSlotId === dated ? ProviderSyncFindingStatus.RESOLVED : ProviderSyncFindingStatus.OPEN]).sort(bySlotId));
   });
 
   it('places any number of windowed games in the same number of statements', async () => {
@@ -819,11 +857,8 @@ describe('The events sync places a game with no code only on the slot a root adm
 
     await runSync(sync, league.id);
 
-    const keyOf = new Map([...slotIds].map(([key, id]) => [id, key]));
-    const definitionKeys = await getPrisma().sportLeagueSeasonCompetitionSlot.findMany({ where: { id: { in: [...slotIds.values()] } }, select: { id: true, definition: { select: { key: true } } } });
-    const finalKey = definitionKeys.find((row) => keyOf.get(row.id) === 'final')?.definition.key;
-    expect((await findingsOf(league.id)).filter((finding) => finding.kind === ProviderSyncFindingKind.SLOT_DATES_NEEDED).map((finding) => [finding.status, finding.providerValueName]))
-      .toEqual([[ProviderSyncFindingStatus.OPEN, finalKey]]);
+    expect((await findingsOf(league.id)).filter((finding) => finding.kind === ProviderSyncFindingKind.SLOT_DATES_NEEDED).map((finding) => [finding.status, finding.seasonSlotId]))
+      .toEqual([[ProviderSyncFindingStatus.OPEN, slotIds.get('final')]]);
   });
 
   it('reads a slot placed by confirmed games from the sync slot list as not placed by window and with no window, though its row holds window dates, and a date-window slot with its window (#2771)', async () => {
@@ -1023,16 +1058,35 @@ describe('The events sync places only a conference\'s teams in its conference\'s
     expect(unplaced).toHaveLength(1);
   });
 
-  it('raises one CONFERENCE_TEAMS_MISSING warning naming the tournament whose conference has no team this Season, and resolves it on the sync after a team holds that conference (#2686)', async () => {
+  it('raises one SEASON_TEAMS_UNSOURCED warning for a Season whose slate and regular season name none of the listed teams, writing them no row, and resolves it on the sync whose regular-season read names one (#2907)', async () => {
+    const prisma = getPrisma();
+    const { league, seasonId } = await weekLeague();
+    const team = (externalId: string): ProviderParticipant => ({ externalId, providerId: SYNCED_PROVIDER_ID, sport: Sport.FOOTBALL, name: `Team ${externalId}`, status: SportEventParticipantStatus.ACTIVE, metadata: {} });
+    const regularSeason: Array<{ providerGameId: string; startsAt: Date; completed: boolean; teams: readonly [string, string] }> = [];
+    const sync = buildSync({ listSeasonEvents: async () => [], listLeagueTeams: async () => [team('folded-1'), team('folded-2')], listRegularSeasonGames: async () => regularSeason });
+    const unsourced = () => prisma.providerSyncFinding.findMany({ where: { sportLeagueId: league.id, kind: ProviderSyncFindingKind.SEASON_TEAMS_UNSOURCED }, select: { severity: true, providerValue: true, status: true } });
+
+    await runSync(sync, league.id);
+
+    expect(await unsourced()).toEqual([{ severity: ProviderSyncFindingSeverity.WARNING, providerValue: '2027', status: ProviderSyncFindingStatus.OPEN }]);
+    expect(await prisma.sportLeagueSeasonTeam.count({ where: { sportLeagueSeasonId: seasonId } })).toBe(0);
+
+    regularSeason.push({ providerGameId: 'g1', startsAt: new Date('2027-01-10T18:00:00Z'), completed: true, teams: ['folded-1', 'other'] });
+    await runSync(sync, league.id);
+
+    expect((await unsourced()).map((row) => row.status)).toEqual([ProviderSyncFindingStatus.RESOLVED]);
+    expect(await prisma.sportLeagueSeasonTeam.findMany({ where: { sportLeagueSeasonId: seasonId }, select: { team: { select: { name: true } } } })).toEqual([{ team: { name: 'Team folded-1' } }]);
+  });
+
+  it('raises a CONFERENCE_TEAMS_MISSING warning about the slot of the tournament whose conference has no team this Season, and resolves it on the sync after a team holds that conference (#2686)', async () => {
     const prisma = getPrisma();
     const { league, seasonId, slotIds } = await conferenceTournaments({ ACC: ['duke', 'unc'], SEC: [] });
     const sync = buildSync({ events: [] });
-    const missing = () => prisma.providerSyncFinding.findMany({ where: { sportLeagueId: league.id, kind: ProviderSyncFindingKind.CONFERENCE_TEAMS_MISSING }, select: { severity: true, providerValue: true, providerValueName: true, status: true } });
-    const { key } = await prisma.sportLeagueCompetitionSlot.findFirstOrThrow({ where: { seasonSlots: { some: { id: slotIds.get('SEC') } } }, select: { key: true } });
+    const missing = () => prisma.providerSyncFinding.findMany({ where: { sportLeagueId: league.id, kind: ProviderSyncFindingKind.CONFERENCE_TEAMS_MISSING }, select: { severity: true, seasonSlotId: true, providerValue: true, providerValueName: true, status: true } });
 
     await runSync(sync, league.id);
     await runSync(sync, league.id);
-    expect(await missing()).toEqual([{ severity: ProviderSyncFindingSeverity.WARNING, providerValue: '2027', providerValueName: key, status: ProviderSyncFindingStatus.OPEN }]);
+    expect(await missing()).toEqual([{ severity: ProviderSyncFindingSeverity.WARNING, seasonSlotId: slotIds.get('SEC'), providerValue: null, providerValueName: null, status: ProviderSyncFindingStatus.OPEN }]);
 
     const conference = await prisma.sportLeagueConference.findFirstOrThrow({ where: { sportLeagueId: league.id, code: 'SEC' } });
     const team = await prisma.participant.create({ data: { sportLeagueId: league.id, name: 'Team auburn', participantType: 'TEAM' } });

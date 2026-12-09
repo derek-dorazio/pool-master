@@ -21,9 +21,8 @@ export class SeasonSlotWindowService {
 
   /**
    * Sets a Season slot's window: from (inclusive), to (exclusive) and whether it is the published
-   * dates (CONFIRMED) or a best guess (TENTATIVE). Its three parts are written together. A window
-   * confirmed on a Season's last unconfirmed slot resolves the Season's SLOT_DATES_NEEDED finding on
-   * the next events sync. 422 SEASON_SLOT_WINDOW_INVALID when it does not end after it starts;
+   * dates (CONFIRMED) or a best guess (TENTATIVE). Its three parts are written together. A
+   * confirmed window resolves the slot's SLOT_DATES_NEEDED finding on the next events sync (#2909). 422 SEASON_SLOT_WINDOW_INVALID when it does not end after it starts;
    * 404 SEASON_SLOT_NOT_FOUND; 409 SEASON_SLOT_TAKES_NO_WINDOW for a slot the league's selected
    * provider does not place by date window, SEASON_SLOT_WINDOW_LOCKED once the slot has completed;
    * 422 SEASON_SLOT_WINDOW_OVERLAPS when it overlaps another window of the slot's competition.
