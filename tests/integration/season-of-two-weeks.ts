@@ -218,7 +218,7 @@ export async function seasonPlayed(completedAt = new Date()) {
 
 /** The app's Match result writer, as the sync's game scores and a root admin's test results reach it. */
 export function matchResults() {
-  return createMatchResultService(getAppPrisma(), testDomainEvents(), { activateContestsPastCutoff: () => Promise.resolve(0) }, integrationSyncFindings());
+  return createMatchResultService(getAppPrisma(), testDomainEvents(), integrationSyncFindings());
 }
 
 /** Both weeks of the season completed through the root admin's slot status, and every job that followed run. */

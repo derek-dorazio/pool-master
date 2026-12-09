@@ -1,0 +1,94 @@
+/**
+ * A saved result or quarter score takes the contests past their cutoff live through a job, not in
+ * the request that saved it (#2914): the write commits with an ACTIVATE_EVENT_CONTESTS job queued
+ * and no contest moved, and the job, once run, takes the squares contest on the game live.
+ */
+import { expect } from '@jest/globals';
+import { BackgroundJobType, ContestStatus, ContestType, SportEventStatus, matchPlaceOf } from '@poolmaster/shared/domain';
+import { PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters';
+import { createMatchResultService } from '../../../packages/core-api/src/modules/events/wiring';
+import { expectDefined } from '../../support/expect-defined';
+import { testDomainEvents } from '../../support/domain-events';
+import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
+import { contestOnEvents, contestTemplateId } from '../../support/contest-rows';
+import { newRulesConfigurationId } from '../../support/rules-configuration';
+import { templateScoringConfigurationId } from '../../support/scoring-configuration';
+import { squaresGameCreate } from '../../support/squares-game-row';
+import { cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationEventLifecycle, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { HOUR, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
+
+beforeAll(() => setupIntegrationTests());
+afterAll(async () => {
+  await cleanupTestData();
+  await teardownIntegrationTests();
+});
+beforeEach(() => cleanupTestData());
+
+/** An OPEN squares contest on a game that kicked off an hour ago, its event not yet moved by the sync. */
+async function seedSquaresPastKickoff() {
+  const prisma = getPrisma();
+  const seeded = await seedLeagueWithTeams(1);
+  const { event, games: [game] } = await seedFootballWeek({ games: 1, startDate: new Date(Date.now() - HOUR), status: SportEventStatus.SCHEDULED });
+  const contest = await prisma.contest.create({
+    data: {
+      leagueId: seeded.league.id,
+      ...(await contestOnEvents(prisma, [event.id])),
+      squaresGame: await squaresGameCreate(prisma, expectDefined(game).id),
+      name: `Squares ${seeded.suffix}`,
+      status: ContestStatus.OPEN,
+      contestType: ContestType.SQUARES,
+    },
+  });
+  const templateId = await contestTemplateId(prisma, contest.id);
+  await prisma.contestConfiguration.create({
+    data: {
+      scoringConfigurationId: await templateScoringConfigurationId(prisma, templateId),
+      contestId: contest.id,
+      templateId,
+      rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 }),
+    },
+  });
+  // The game as the app reads it, which names its place in the event.
+  const [match] = await new PrismaSportEventRoundMatchRepository(getAppPrisma()).findBySportEvent(event.id);
+  return { event, game: expectDefined(match), contest };
+}
+
+/** The app's Match result writer, its follow-up jobs written to the job table with the write. */
+function matchResults() {
+  return createMatchResultService(getAppPrisma(), testDomainEvents({ queue: integrationBackgroundJobs().queue }), integrationSyncFindings());
+}
+
+async function contestStatus(contestId: string) {
+  return (await getPrisma().contest.findUniqueOrThrow({ where: { id: contestId }, select: { status: true } })).status;
+}
+
+/** The event's go-live jobs on the job table: what the write queued with it. */
+function activationJobs(sportEventId: string) {
+  return getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.ACTIVATE_EVENT_CONTESTS, payload: { path: ['sportEventId'], equals: sportEventId } }, select: { payload: true } });
+}
+
+describe('a saved result or quarter score takes contests past cutoff live through a job (#2914)', () => {
+  it('commits a quarter score with one go-live job queued and the squares contest still open, and the job takes it live', async () => {
+    const { event, game, contest } = await seedSquaresPastKickoff();
+
+    await matchResults().recordPeriodScore(event.id, matchPlaceOf(game), 1, [{ sideNumber: AWAY_SIDE, score: 3 }, { sideNumber: HOME_SIDE, score: 7 }]);
+
+    expect(await contestStatus(contest.id)).toBe(ContestStatus.OPEN);
+    expect(await activationJobs(event.id)).toEqual([{ payload: { sportEventId: event.id } }]);
+    // The job, run as the runner runs it.
+    await integrationEventLifecycle().activateEventContests({ sportEventId: event.id });
+    expect(await contestStatus(contest.id)).toBe(ContestStatus.ACTIVE);
+  });
+
+  it('commits a game\'s result with one go-live job queued and the squares contest still open, and the job takes it live', async () => {
+    const { event, game, contest } = await seedSquaresPastKickoff();
+
+    await matchResults().recordResult(event.id, matchPlaceOf(game), { winnerSideNumber: HOME_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: 17 }, { sideNumber: HOME_SIDE, score: 20 }] });
+
+    expect(await contestStatus(contest.id)).toBe(ContestStatus.OPEN);
+    expect(await activationJobs(event.id)).toEqual([{ payload: { sportEventId: event.id } }]);
+    // The job, run as the runner runs it.
+    await integrationEventLifecycle().activateEventContests({ sportEventId: event.id });
+    expect(await contestStatus(contest.id)).toBe(ContestStatus.ACTIVE);
+  });
+});
