@@ -95408,6 +95408,7 @@
               "DRAW_SQUARES_BOARD",
               "RECHECK_ALL_REMINDERS",
               "CONTEST_ENTRY_REMINDERS",
+              "SWEEPSTAKES_DRAW_RECEIPTS",
               "CHECK_CHAMPIONSHIP_YEAR",
               "DRAW_SWEEPSTAKES",
               "REOPEN_VOIDED_ENTRY_WEEKS"
@@ -95781,6 +95782,7 @@
                     "DRAW_SQUARES_BOARD",
                     "RECHECK_ALL_REMINDERS",
                     "CONTEST_ENTRY_REMINDERS",
+                    "SWEEPSTAKES_DRAW_RECEIPTS",
                     "CHECK_CHAMPIONSHIP_YEAR",
                     "DRAW_SWEEPSTAKES",
                     "REOPEN_VOIDED_ENTRY_WEEKS"
@@ -96113,6 +96115,7 @@
                   "DRAW_SQUARES_BOARD",
                   "RECHECK_ALL_REMINDERS",
                   "CONTEST_ENTRY_REMINDERS",
+                  "SWEEPSTAKES_DRAW_RECEIPTS",
                   "CHECK_CHAMPIONSHIP_YEAR",
                   "DRAW_SWEEPSTAKES",
                   "REOPEN_VOIDED_ENTRY_WEEKS"

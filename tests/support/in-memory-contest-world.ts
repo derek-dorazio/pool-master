@@ -564,7 +564,8 @@ export class InMemoryContestWorld {
         }
       },
       // The world records no draw rows, so none owes its receipts.
-      findDrawReceiptsPending: async () => [],
+      findDrawReceiptsPendingIds: async () => [],
+      findDrawReceiptsPendingOf: async () => null,
       clearDrawReceiptsPending: async () => undefined,
       recordDrawReceiptsFailed: async () => undefined,
       create: async ({ seasonSlotIds, configuration, ...input }, limits) => {

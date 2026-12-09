@@ -700,10 +700,16 @@ next run one `BOX_SCORES` interval later, carrying the Games already asked for, 
 provider never answers for is asked once per backfill. It runs only in a league offering a
 player-pick contest. It gives way to the provider's own syncs: while any sync job keyed to the
 same Provider row is queued and due, it runs again one interval later without calling the
-provider, and the try does not count. The last run rates the league again when the backfill wrote
-stat rows. A Game the provider never answers for stays missing, so each later rating run of the
-league starts a new backfill that asks for it once more. That is not a loop: the backfill is
-deduped per league, writes no rows for that Game, and so queues no rating of its own. A Game
+provider, and the try does not count. The backfill rates nothing itself (#2918): the stat rows a
+run writes go through the stat writer, whose `GAME_PLAYER_STATS_CHANGED` scores the Games, and
+that scoring rates the league through the handler map, so the league is rated after every run that
+writes rows rather than once at the end. Such a rating still finds the Games not read yet missing
+and asks for a backfill again. The next run waiting under the league's dedupe key absorbs it. Only
+a rating landing while that next run is itself running, a window of seconds against an interval of
+minutes, starts a fresh backfill, which asks only for the Games still missing. A Game the provider never answers for stays
+missing, so each later rating run of the league starts a new backfill that asks for it once more.
+That is not a loop: the backfill is deduped per league and writes no rows for that Game, so
+nothing rates the league again. A Game
 outside every window and every covered slot is never read.
 
 Every sync writes a `provider_sync_runs` row with its **kind** (`EVENTS`, `FIELD`, `SCORES`, `ROSTER`, `BOX_SCORES`),

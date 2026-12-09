@@ -35,7 +35,9 @@ import {
   tellTiebreakerGameChangedHandler,
 } from '../notifications/contest-email-job-requests';
 import {
+  activateDecidedGameContestsHandler,
   activateEventContestsHandler,
+  activatePeriodScoredContestsHandler,
   activateSlotContestsHandler,
   reopenRescheduledEventContestsHandler,
   reopenRescheduledSlotContestsHandler,
@@ -69,9 +71,12 @@ export const DOMAIN_EVENT_HANDLERS = {
   [DomainEventType.SPORT_EVENT_RESULTS_CHANGED]: [rebuildChangedResultsLeaderboardsHandler],
   // A games write also dates the event's slots from their Games (#2689): their dates are contests' cutoffs.
   [DomainEventType.SPORT_EVENT_GAMES_CHANGED]: [refreshSlotTiebreakersHandler, recheckRemindersOnGamesChangedHandler, refreshSeasonSlotDatesHandler],
-  [DomainEventType.GAME_DECIDED]: [rebuildDecidedGameLeaderboardsHandler, refreshDecidedGameSlotTiebreakersHandler, recheckRemindersOnGameDecidedHandler],
+  // A game decided was played, so its event's contests past their cutoff go live (#2914).
+  [DomainEventType.GAME_DECIDED]: [rebuildDecidedGameLeaderboardsHandler, refreshDecidedGameSlotTiebreakersHandler, recheckRemindersOnGameDecidedHandler, activateDecidedGameContestsHandler],
   // A Game decided settles the squares contests played on it (#2019), a Saturday Wild Card game while its round plays on.
   [DomainEventType.MATCH_GAME_DECIDED]: [settleDecidedGameContestsHandler],
+  // A scored period means the game is under way: a squares contest on it goes live (#711, #2914).
+  [DomainEventType.GAME_PERIOD_SCORED]: [activatePeriodScoredContestsHandler],
   [DomainEventType.CONTEST_ENTRY_SLOT_STATUS_CHANGED]: [rebuildContestLeaderboardsHandler],
   // A contest opened by its commissioner (DRAFT to OPEN) has no email handler: its entry reminders
   // start from the `nextReminderAt` the move sets, and its "New contest open" email is told by
