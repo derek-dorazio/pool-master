@@ -4,6 +4,7 @@ import {
   NBA_PLAYOFFS_SEASON_TYPE,
   nbaGameListSchema,
   nbaGameSchema,
+  nbaPlayerListSchema,
   nbaTeamListSchema,
   nbaTeamSchema,
 } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/nba-contract';
@@ -26,6 +27,7 @@ const contractGaps = contractGapsAgainst(spec, new Map());
 describe('BALLDONTLIE NBA fixtures', () => {
   const fixtures: Array<[file: string, path: string, adapterSchema: z.ZodType]> = [
     ['teams.json', '/nba/v1/teams', nbaTeamListSchema],
+    ['players-active.json', '/nba/v1/players/active', nbaPlayerListSchema],
     ['games-2024-finals.json', '/nba/v1/games', nbaGameListSchema],
     ['games-2025-first-round-partial.json', '/nba/v1/games', nbaGameListSchema],
     ['games-2023-playoffs.json', '/nba/v1/games', nbaGameListSchema],
@@ -48,6 +50,7 @@ describe('BALLDONTLIE NBA fields the adapter reads', () => {
   const pairs: Array<[component: string, adapterSchema: z.ZodType]> = [
     ['NBAGame', nbaGameSchema],
     ['NBATeam', nbaTeamSchema],
+    ['NBAPlayer', nbaPlayerListSchema.shape.data.element],
     ['Pagination', balldontliePaginationSchema],
   ];
 

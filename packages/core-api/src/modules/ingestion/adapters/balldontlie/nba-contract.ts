@@ -51,6 +51,23 @@ export const nbaTeamListSchema = z.object({
   data: z.array(nbaTeamSchema),
 });
 
+/**
+ * `NBAPlayer` from `/nba/v1/players/active` (#2777): an active player with their team and the
+ * position code a roster row's position is mapped from (`position`: G, G-F, C …).
+ */
+const nbaPlayerSchema = z.object({
+  id: z.number().int().optional(),
+  first_name: z.string().optional(),
+  last_name: z.string().optional(),
+  position: z.string().optional(),
+  team: nbaTeamSchema.optional(),
+});
+
+export const nbaPlayerListSchema = z.object({
+  data: z.array(nbaPlayerSchema),
+  meta: balldontliePaginationSchema.optional(),
+});
+
 /** `NBAGame` from `/nba/v1/games`. */
 export const nbaGameSchema = z.object({
   id: z.number().int().optional(),

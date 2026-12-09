@@ -20,13 +20,13 @@ export const BALLDONTLIE_PATHS = {
   // poolmaster-allow-league-name: the vendor's women's college basketball endpoints, under the provider league code
   ncaaw: { bracket: '/ncaaw/v1/bracket', teams: '/ncaaw/v1/teams', games: '/ncaaw/v1/games', stats: '/ncaaw/v1/player_stats' },
   // poolmaster-allow-league-name: the vendor's NBA endpoints, under the provider league code
-  nba: { games: '/nba/v1/games', teams: '/nba/v1/teams', stats: '/nba/v1/stats' },
+  nba: { games: '/nba/v1/games', teams: '/nba/v1/teams', activePlayers: '/nba/v1/players/active', stats: '/nba/v1/stats' },
   // poolmaster-allow-league-name: the vendor's WNBA endpoints, under the provider league code
-  wnba: { games: '/wnba/v1/games', teams: '/wnba/v1/teams', standings: '/wnba/v1/standings', stats: '/wnba/v1/player_stats' },
+  wnba: { games: '/wnba/v1/games', teams: '/wnba/v1/teams', standings: '/wnba/v1/standings', activePlayers: '/wnba/v1/players/active', stats: '/wnba/v1/player_stats' },
   // poolmaster-allow-league-name: the vendor's NHL endpoints, under the provider league code
   nhl: { games: '/nhl/v1/games', teams: '/nhl/v1/teams', stats: '/nhl/v1/box_scores' },
   // poolmaster-allow-league-name: the vendor's MLB endpoints, under the provider league code
-  mlb: { games: '/mlb/v1/games', teams: '/mlb/v1/teams', stats: '/mlb/v1/stats' },
+  mlb: { games: '/mlb/v1/games', teams: '/mlb/v1/teams', activePlayers: '/mlb/v1/players/active', stats: '/mlb/v1/stats' },
   // poolmaster-allow-league-name: the vendor's Premier League endpoints, under the provider league code
   epl: { games: '/epl/v2/matches', teams: '/epl/v2/teams', stats: '/epl/v2/player_match_stats' },
   // poolmaster-allow-league-name: the vendor's World Cup endpoints, under the provider league code

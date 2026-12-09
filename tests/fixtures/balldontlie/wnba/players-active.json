@@ -1,0 +1,79 @@
+{
+  "data": [
+    {
+      "id": 301,
+      "first_name": "Napheesa",
+      "last_name": "Collier",
+      "position": "Forward",
+      "position_abbreviation": "F",
+      "height": "6' 4\"",
+      "weight": "200 lbs",
+      "jersey_number": "24",
+      "college": "UConn",
+      "age": 30,
+      "team": {
+        "id": 8,
+        "conference": "Western",
+        "city": "Minnesota",
+        "name": "Lynx",
+        "full_name": "Minnesota Lynx",
+        "abbreviation": "MIN"
+      }
+    },
+    {
+      "id": 302,
+      "first_name": "Courtney",
+      "last_name": "Williams",
+      "position": "Guard",
+      "position_abbreviation": "G",
+      "height": "6' 4\"",
+      "weight": "200 lbs",
+      "jersey_number": "24",
+      "college": "UConn",
+      "age": 30,
+      "team": {
+        "id": 8,
+        "conference": "Western",
+        "city": "Minnesota",
+        "name": "Lynx",
+        "full_name": "Minnesota Lynx",
+        "abbreviation": "MIN"
+      }
+    },
+    {
+      "id": 303,
+      "first_name": "Alanna",
+      "last_name": "Smith",
+      "position": "Forward-Center",
+      "position_abbreviation": "F-C",
+      "height": "6' 4\"",
+      "weight": "200 lbs",
+      "jersey_number": "24",
+      "college": "UConn",
+      "age": 30,
+      "team": {
+        "id": 8,
+        "conference": "Western",
+        "city": "Minnesota",
+        "name": "Lynx",
+        "full_name": "Minnesota Lynx",
+        "abbreviation": "MIN"
+      }
+    },
+    {
+      "id": 304,
+      "first_name": "Free",
+      "last_name": "Agent",
+      "position": "Guard",
+      "position_abbreviation": "G",
+      "height": "6' 4\"",
+      "weight": "200 lbs",
+      "jersey_number": "24",
+      "college": "UConn",
+      "age": 30
+    }
+  ],
+  "meta": {
+    "per_page": 25
+  }
+}
