@@ -123,7 +123,7 @@ layers are still shaped like the old model, the slice remains `In Progress`.
 ### 5A. Test-Impact Rule For Model Changes
 
 - Any persisted field addition, removal, rename, or semantics change must
-  trigger an impact sweep across unit, data integration, contract
+  trigger an impact sweep across unit, repository and route integration, contract
   verification, FAPI, and active browser/MSW tests.
 - Treat failing test suites caused by stale model assumptions as part of the
   production slice, not post-merge cleanup.

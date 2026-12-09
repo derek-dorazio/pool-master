@@ -61,5 +61,5 @@ Error envelope shape and codes are in `rules/service-rules.md` §7 *Error Handli
 ## Before you call it done
 
 `rules/testing-rules.md` §3 *Required Local Quality Gates* defines the gate set;
-`rules/workflow-rules.md` §3 *Required Local Validation Before Push* says it is not optional. Contract verification, unit, data integration and FAPI are **separate layers
+`rules/workflow-rules.md` §3 *Required Local Validation Before Push* says it is not optional. Contract verification, unit, repository and route integration, and FAPI are **separate layers
 with distinct goals** — a FAPI test is not a substitute for a unit test of the same logic.
