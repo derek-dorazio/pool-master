@@ -51,6 +51,14 @@ test('a synced postseason\'s bracket, playoff survivor, rosters, squares and Clu
   // AFC team's a little bigger than the NFC's of its seed, so the Super Bowl's two 1 seeds differ.
   for (const team of world.teams) world.strength(team, 2 * (8 - (seedOf.get(team.id) ?? 7)) + (team.conference === 'AFC' ? 1 : 0));
   const playRound = (games: readonly NflGameRow[]) => { for (const game of games) world.play(game, 'final', 27, 13); };
+  // The Season's teams are the teams its games name (#2907): every team played its first
+  // regular-season week, on the Season's first day (the run's Season was moved to start yesterday).
+  const firstWeek = league.slots.find((slot) => slot.place?.seasonType === 'REGULAR_SEASON')?.place?.place;
+  if (firstWeek == null) throw new Error('The NFL Season has no regular-season week');
+  const regularSeasonDay = new Date(Date.now() - 12 * 60 * 60 * 1000);
+  for (let index = 0; index + 1 < world.teams.length; index += 2) {
+    world.play(world.schedule(year, { postseason: false, week: firstWeek }, world.teams[index], world.teams[index + 1], regularSeasonDay), 'final', 20, 17);
+  }
   const scheduleRound = (round: number, pairs: ReadonlyArray<readonly [NflTeam, NflTeam]>, at: Date) => pairs.map(([home, visitor]) => world.schedule(year, { postseason: true, week: weekOf(round) }, home, visitor, at));
   let kickoff = new Date(Date.now() + FIRST_ROUND_LEAD_MS);
   let round = scheduleRound(0, conferences.flatMap((conference) => [[conference[1], conference[6]], [conference[2], conference[5]], [conference[3], conference[4]]] as const), kickoff);
