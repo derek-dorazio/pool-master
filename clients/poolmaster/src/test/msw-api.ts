@@ -14,7 +14,8 @@ interface OperationDefinition {
   path: string;
 }
 
-interface ApiMockResult {
+/** What a bound API mock answers: the generated SDK's result shape. */
+export interface ApiMockResult {
   data?: unknown;
   /** The response body of a failed call: the backend's error envelope. */
   error?: ErrorEnvelope;
@@ -24,7 +25,18 @@ interface ApiMockResult {
   status?: number;
 }
 
-type ApiMock = Mock<(options: Record<string, unknown>) => Promise<ApiMockResult> | ApiMockResult>;
+/** A bound mock answers an SDK result, or nothing: the server then answers with a network error. */
+type ApiMock = Mock<(options: Record<string, unknown>) => Promise<ApiMockResult | undefined> | ApiMockResult | undefined>;
+
+/**
+ * What a hand-rolled `vi.fn()` answered, read as a bound mock's answer, for a test that wraps one
+ * (adds the fields the API states to its fixtures) before binding it.
+ */
+export function apiMockResult(read: unknown): ApiMockResult | undefined {
+  if (read === undefined) return undefined;
+  if (typeof read !== 'object' || read === null) throw new TypeError('An API mock answers an SDK result object or nothing.');
+  return read;
+}
 
 /**
  * The operation map, derived from the committed OpenAPI spec (#212).

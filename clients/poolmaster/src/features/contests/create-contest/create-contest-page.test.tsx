@@ -5,7 +5,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter, Route, Routes, useParams } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { bindApiMocks } from '@/test/msw-api';
+import { apiMockResult, bindApiMocks } from '@/test/msw-api';
 import { RULES_LIMITS, SCORING_BOUNDS, tieredChoices } from '@/test/rules-bounds';
 import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
 import { FormatIllustration } from '@/features/contest-types/illustrations';
@@ -97,7 +97,7 @@ bindApiMocks({
   listEventParticipants: listEventParticipantsMock,
   listEventRounds: listEventRoundsMock,
   listEventSquaresGames: listEventSquaresGamesMock,
-  listEvents: vi.fn(async (options: Record<string, unknown>) => withEventOpenings<unknown>(await (listEventsMock as (options: unknown) => unknown)(options)) as never),
+  listEvents: vi.fn(async (options: Record<string, unknown>) => withEventOpenings(apiMockResult(await listEventsMock(options)))),
   listSportLeagues: listSportLeaguesMock,
   listSportLeaguesUsed: listSportLeaguesUsedMock,
 });

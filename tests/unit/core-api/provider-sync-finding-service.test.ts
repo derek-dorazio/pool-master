@@ -146,7 +146,7 @@ function service(overrides: Partial<ProviderSyncFindingServiceDeps> = {}) {
       findById: async (id) => (id === 'participant-1' ? participant() : id === 'elsewhere' ? participant({ id, sportLeagueId: 'league-2', name: 'Kai Moss' }) : null),
       bindProviderMapping: async (participantId, providerId, externalId) => {
         bound.push([participantId, providerId, externalId]);
-        return { id: 'mapping-1', participantId, sportLeagueId: LEAGUE.id, providerId, externalId, createdAt: NOW, updatedAt: NOW } as never;
+        return { id: 'mapping-1', participantId, sportLeagueId: LEAGUE.id, participantType: ParticipantType.INDIVIDUAL, providerId, providerName: PROVIDER.name, externalId, mappedAt: NOW, createdAt: NOW, updatedAt: NOW };
       },
     },
     jobs: testJobQueue(),
@@ -375,7 +375,7 @@ describe('ProviderSyncFindingService holding a synced Game\'s periods for a root
 
   it('reads which of an event\'s Games hold a WAIVED finding at the source\'s Provider, and none for a source with no Provider row', async () => {
     const { findings, table } = service();
-    table.rows.push(finding({ kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, status: ProviderSyncFindingStatus.WAIVED, providerValue: 'g1', sportEvent: { id: 'event-1' } as never }));
+    table.rows.push(finding({ kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, status: ProviderSyncFindingStatus.WAIVED, providerValue: 'g1', sportEvent: { id: 'event-1', name: 'The Masters', weekName: null } }));
     const input = { kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, sportEventId: 'event-1', providerValues: ['g1', 'g2'] };
 
     await expect(findings.waivedValuesOfSource(providerSourceIdOf(PROVIDER.code), input)).resolves.toEqual(new Set(['g1']));
