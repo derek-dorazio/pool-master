@@ -300,7 +300,10 @@ request's own statements. Functional tests wait on the outcome, such as a sync r
 Every job type has a `[run-twice]` integration test that runs it a second time and finds nothing
 more written or sent, and a job that reads another job's or a feed's data has a `[late-data]` test
 (`rules/testing-rules.md` §8A *Background Jobs Run Twice, And Wait For Late Data*;
-`npm run rules:check:job-repeat-tests` holds the first).
+`npm run rules:check:job-repeat-tests` holds the first). `expectSecondRunWritesNothing`
+(`tests/integration/run-twice.ts`) compares every table before and after the second run; a test
+names, with its reason, the rows a retry rightly writes, such as the sync run each try records or a
+finding seen once more.
 
 ## Scaling out (deferred)
 

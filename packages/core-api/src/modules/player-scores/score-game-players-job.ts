@@ -5,6 +5,7 @@
  * changed, naming that event's changed Games.
  */
 
+import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { BackgroundJobType } from '@poolmaster/shared/domain';
 import type { DomainEventType } from '../domain-events/domain-event';
@@ -22,6 +23,17 @@ export const ScoreGamePlayersJobPayloadSchema = z.object({
 });
 
 /**
+ * One waiting job per event and set of Games (#2808): a second write that asks for the very same
+ * scoring before the first job runs, such as a box score read again before its scoring job has
+ * run, queues nothing, since the waiting job reads the stat rows as they stand when it runs. The
+ * Games are hashed so a long slate fits the key.
+ */
+function scoreGamePlayersDedupeKey(payload: { sportEventId: string; sportEventRoundMatchGameIds: readonly string[]; finalBoxScoreGameIds: readonly string[] }): string {
+  const games = createHash('sha256').update(JSON.stringify([payload.sportEventRoundMatchGameIds, payload.finalBoxScoreGameIds])).digest('hex');
+  return `${BackgroundJobType.SCORE_GAME_PLAYERS}:${payload.sportEventId}:${games}`;
+}
+
+/**
  * A rating run found window Games with stats but no scores under the league's composite (#2028:
  * the composite changed since they were scored), so they are scored under it now.
  */
@@ -29,12 +41,10 @@ export const scoreUnscoredRatingGamesHandler: DomainEventHandler<typeof DomainEv
   key: 'score-unscored-rating-games',
   queues: [BackgroundJobType.SCORE_GAME_PLAYERS],
   when: (event) => event.unscoredGames.length > 0,
-  jobs: (event, { queue }) => event.unscoredGames.map(({ sportEventId, sportEventRoundMatchGameIds }) => queue.request(BackgroundJobType.SCORE_GAME_PLAYERS, {
-    sportLeagueId: event.sportLeagueId,
-    sportEventId,
-    sportEventRoundMatchGameIds: [...sportEventRoundMatchGameIds].sort(),
-    finalBoxScoreGameIds: [],
-  })),
+  jobs: (event, { queue }) => event.unscoredGames.map(({ sportEventId, sportEventRoundMatchGameIds }) => {
+    const payload = { sportLeagueId: event.sportLeagueId, sportEventId, sportEventRoundMatchGameIds: [...sportEventRoundMatchGameIds].sort(), finalBoxScoreGameIds: [] };
+    return queue.request(BackgroundJobType.SCORE_GAME_PLAYERS, payload, { dedupeKey: scoreGamePlayersDedupeKey(payload) });
+  }),
 };
 
 /**
@@ -46,11 +56,8 @@ export const scoreChangedGamePlayersHandler: DomainEventHandler<typeof DomainEve
   queues: [BackgroundJobType.SCORE_GAME_PLAYERS],
   jobs: (event, { queue }) => event.events.flatMap(({ sportEventId, sportEventRoundMatchGameIds, finalBoxScoreGameIds }) => {
     const gameIds = [...new Set([...sportEventRoundMatchGameIds, ...finalBoxScoreGameIds])].sort();
-    return gameIds.length === 0 ? [] : [queue.request(BackgroundJobType.SCORE_GAME_PLAYERS, {
-      sportLeagueId: event.sportLeagueId,
-      sportEventId,
-      sportEventRoundMatchGameIds: gameIds,
-      finalBoxScoreGameIds: [...finalBoxScoreGameIds].sort(),
-    })];
+    if (gameIds.length === 0) return [];
+    const payload = { sportLeagueId: event.sportLeagueId, sportEventId, sportEventRoundMatchGameIds: gameIds, finalBoxScoreGameIds: [...finalBoxScoreGameIds].sort() };
+    return [queue.request(BackgroundJobType.SCORE_GAME_PLAYERS, payload, { dedupeKey: scoreGamePlayersDedupeKey(payload) })];
   }),
 };
