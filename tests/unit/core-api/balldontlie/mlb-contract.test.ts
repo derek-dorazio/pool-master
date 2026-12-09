@@ -3,6 +3,7 @@ import { balldontliePaginationSchema } from '../../../../packages/core-api/src/m
 import {
   mlbGameListSchema,
   mlbGameSchema,
+  mlbPlayerListSchema,
   mlbTeamListSchema,
   mlbTeamSchema,
 } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/mlb-contract';
@@ -25,6 +26,7 @@ const contractGaps = contractGapsAgainst(spec, new Map());
 describe('BALLDONTLIE MLB fixtures', () => {
   const fixtures: Array<[file: string, path: string, adapterSchema: z.ZodType]> = [
     ['teams.json', '/mlb/v1/teams', mlbTeamListSchema],
+    ['players-active.json', '/mlb/v1/players/active', mlbPlayerListSchema],
     ['games-2025-postseason.json', '/mlb/v1/games', mlbGameListSchema],
     ['games-2026-postseason-partial.json', '/mlb/v1/games', mlbGameListSchema],
   ];
@@ -46,6 +48,7 @@ describe('BALLDONTLIE MLB fields the adapter reads', () => {
   const pairs: Array<[component: string, adapterSchema: z.ZodType]> = [
     ['MLBGame', mlbGameSchema],
     ['MLBTeam', mlbTeamSchema],
+    ['MLBPlayer', mlbPlayerListSchema.shape.data.element],
     ['Pagination', balldontliePaginationSchema],
   ];
 

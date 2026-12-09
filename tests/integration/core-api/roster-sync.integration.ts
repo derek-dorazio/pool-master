@@ -271,3 +271,23 @@ describe('the roster sync', () => {
     expect(mappings.map((mapping) => mapping.participantId)).toEqual([chiefs.id]);
   });
 });
+
+describe('the series leagues\' roster position mappings (reference data)', () => {
+  /**
+   * Each code an active players fixture states (shaped from the vendor's document) and the
+   * position the league's reference mappings give it, or none: G-F is a guard, an F-C a forward,
+   * and a pitcher's SP a position open to no pick.
+   */
+  it.each([
+    { code: 'nba', positions: { G: 'G', 'G-F': 'G', 'F-C': 'F', C: 'C', F: 'F' } },
+    { code: 'wnba', positions: { F: 'F', G: 'G', 'F-C': 'F' } },
+    { code: 'mlb', positions: { '1B': '1B', SS: 'SS', SP: 'SP', LF: 'OF' } },
+  ])('maps each position code the $code active players endpoint states to a position of its league', async ({ code, positions }) => {
+    const mappings = await getPrisma().sportLeaguePositionProviderMapping.findMany({
+      where: { providerCode: { in: Object.keys(positions) }, sportLeagueProviderMapping: { providerLeague: { code, provider: { code: ProviderCode.BALLDONTLIE } } } },
+      select: { providerCode: true, position: { select: { code: true } } },
+    });
+
+    expect(Object.fromEntries(mappings.map((mapping) => [mapping.providerCode, mapping.position.code]))).toEqual(positions);
+  });
+});

@@ -52,7 +52,6 @@ const nflPlayerSchema = z.object({
   position_abbreviation: z.string().optional(),
   team: nflTeamSchema.optional(),
 });
-export type NflPlayer = z.infer<typeof nflPlayerSchema>;
 
 export const nflPlayerListSchema = z.object({
   data: z.array(nflPlayerSchema),

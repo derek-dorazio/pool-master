@@ -12,10 +12,10 @@
 
 import { ProviderEventIdKind, type Sport } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
-import type { ProviderParticipant, ProviderPlayoffSeed, ProviderRosterPlayer, ProviderScheduledGame, SportEvent, SportEventDetail } from '../../core/provider-interface';
+import type { ProviderParticipant, ProviderPlayoffSeed, ProviderScheduledGame, SportEvent, SportEventDetail } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
 import { bothTeamsStated, CompetitionStatusState, GAME_STATE_BY_STATUS, hasStarted } from './competition-status';
-import { NFL_GAMES_ENDPOINT, type NflGame, type NflPlayer, type NflStanding, type NflTeam } from './nfl-contract';
+import { NFL_GAMES_ENDPOINT, type NflGame, type NflStanding, type NflTeam } from './nfl-contract';
 import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
 import { teamConference } from './team-conference';
 import { participantFeedId } from './participant-feed-id';
@@ -79,25 +79,6 @@ export function toNflTeamParticipant(sport: Sport, team: NflTeam, path: string):
     ...(team.abbreviation ? { abbreviation: team.abbreviation } : {}),
     ...teamConference(team.conference, team.division),
     metadata: {},
-  };
-}
-
-/**
- * An active player as a roster entry (#2025): their name from both name fields, their team by its
- * feed id, and the vendor's `position_abbreviation` as their position code. A player with no id or
- * no name cannot be one, and is refused with the path read.
- */
-export function toNflRosterPlayer(player: NflPlayer, path: string): ProviderRosterPlayer {
-  const name = [player.first_name, player.last_name].filter((part) => part !== undefined && part !== '').join(' ');
-  if (player.id === undefined || name === '') {
-    throw new BalldontlieContractError(path, [`a player has no ${player.id === undefined ? 'id' : 'name'}`]);
-  }
-  return {
-    externalId: participantFeedId(player.id),
-    name,
-    teamExternalId: player.team?.id === undefined ? null : participantFeedId(player.team.id),
-    teamName: player.team?.full_name ?? null,
-    positionCode: player.position_abbreviation === undefined || player.position_abbreviation === '' ? null : player.position_abbreviation,
   };
 }
 
