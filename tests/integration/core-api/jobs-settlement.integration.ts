@@ -5,21 +5,19 @@
  * docs/BACKGROUND-JOBS.md's "Why a retry is safe" column is the claim each test holds the job to.
  */
 import { expect } from '@jest/globals';
-import { BackgroundJobStatus, BackgroundJobType, ContestStatus, EmailTemplateKey, matchPlaceOf } from '@poolmaster/shared/domain';
+import { BackgroundJobType, EmailTemplateKey } from '@poolmaster/shared/domain';
 import { EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
 import type { MailDeliveryProvider } from '../../../packages/core-api/src/modules/email/mail-delivery';
 import { createLiveStandings } from '../../../packages/core-api/src/modules/notifications/wiring';
-import { PrismaLeagueRepository, PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PlanEntitlementsService } from '../../../packages/core-api/src/modules/plans/plan-entitlements-service';
 import { PLAN_SETTINGS } from '../../../packages/core-api/src/modules/plans/plan-settings';
 import { deliverQueuedEmail, emailServiceOver } from '../../support/email-service';
-import { expectDefined } from '../../support/expect-defined';
 import { fakeLogger } from '../../support/fake-logger';
 import { mockFn } from '../../support/mock-fn';
-import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
-import { cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { expectJobQueuedAgainWritesNothing } from '../run-twice';
-import { matchResults, seasonPlayed } from '../season-of-two-weeks';
+import { seasonPlayed, seasonResettled, seasonSettled } from '../season-of-two-weeks';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -27,34 +25,6 @@ afterAll(async () => {
   await teardownIntegrationTests();
 });
 beforeEach(() => cleanupTestData());
-
-/** Both weeks of the season completed through the root admin's slot status, and every job that followed run. */
-async function seasonSettled() {
-  const season = await seasonPlayed();
-  await season.completeWeek(season.week1);
-  await season.completeWeek(season.week2);
-  expect((await season.settled()).contestStatus).toBe(ContestStatus.COMPLETED);
-  return season;
-}
-
-/**
- * The settled season with week 1's first game corrected and re-settled by a root admin, every job
- * run, the close job's first look, ten minutes on, included.
- */
-async function seasonResettled() {
-  const season = await seasonSettled();
-  const week1Slot = expectDefined(season.contest.coveredSlots.find((slot) => slot.contestSeasonSlotId === season.week1.input.contestSeasonSlotId));
-  const game = expectDefined((await new PrismaSportEventRoundMatchRepository(getAppPrisma()).findBySportEvent(season.event.id)).find((match) => match.id === season.week1.games[0]?.id));
-  await matchResults().recordResult(season.event.id, matchPlaceOf(game), { winnerSideNumber: AWAY_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: 24 }, { sideNumber: HOME_SIDE, score: 20 }] });
-  await drainBackgroundJobs();
-  const admin = await createTestUser({ displayName: 'Re-settle Twice Admin', isRootAdmin: true });
-  const res = await getApp().inject({ method: 'POST', url: `/api/v1/events/${season.event.id}/slots/${week1Slot.seasonSlotId}/resettle`, headers: admin.headers, payload: {} });
-  expect(res.statusCode).toBe(200);
-  await drainBackgroundJobs();
-  await getPrisma().backgroundJob.updateMany({ where: { type: BackgroundJobType.CLOSE_RESETTLED_SLOT_FINDINGS, status: BackgroundJobStatus.QUEUED }, data: { runAt: new Date() } });
-  await drainBackgroundJobs();
-  return season;
-}
 
 const resultsEmails = (contestId: string) => getPrisma().emailMessage.count({ where: { contestId, templateKey: EmailTemplateKey.CONTEST_RESULTS } });
 

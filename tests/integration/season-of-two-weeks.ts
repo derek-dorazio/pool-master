@@ -7,6 +7,8 @@ import { PrismaBracketSeatRepository } from '../../packages/core-api/src/adapter
 import { PrismaPollRankReader } from '../../packages/core-api/src/adapters/prisma-poll-rank-reader';
 import { randomUUID } from 'node:crypto';
 import {
+  BackgroundJobStatus,
+  BackgroundJobType,
   ContestStatus,
   ContestType,
   SeasonSlotStatus,
@@ -15,6 +17,7 @@ import {
   SportEventStatus,
   contestEntrySlotStatus,
   entrySlotIdsOf,
+  matchPlaceOf,
 } from '@poolmaster/shared/domain';
 import {
   PrismaContestConfigurationRepository,
@@ -33,7 +36,7 @@ import { expect } from '@jest/globals';
 import { createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, integrationSyncFindings } from './helpers';
 import { DAY, seedLeagueWithTeams } from './list-route-seeds';
 import { testDomainEvents } from '../support/domain-events';
-import { HOME_SIDE } from '../support/match-sides';
+import { AWAY_SIDE, HOME_SIDE } from '../support/match-sides';
 import { createMatchRow, rowSideTeam, singleGameResult } from '../support/match-rows';
 import { createMatchResultService } from '../../packages/core-api/src/modules/events/wiring';
 import { contestOnEvents, contestTemplateId } from '../support/contest-rows';
@@ -216,4 +219,32 @@ export async function seasonPlayed(completedAt = new Date()) {
 /** The app's Match result writer, as the sync's game scores and a root admin's test results reach it. */
 export function matchResults() {
   return createMatchResultService(getAppPrisma(), testDomainEvents(), { activateContestsPastCutoff: () => Promise.resolve(0) }, integrationSyncFindings());
+}
+
+/** Both weeks of the season completed through the root admin's slot status, and every job that followed run. */
+export async function seasonSettled() {
+  const season = await seasonPlayed();
+  await season.completeWeek(season.week1);
+  await season.completeWeek(season.week2);
+  expect((await season.settled()).contestStatus).toBe(ContestStatus.COMPLETED);
+  return season;
+}
+
+/**
+ * The settled season with week 1's first game corrected and re-settled by a root admin, every job
+ * run, the close job's first look, ten minutes on, included.
+ */
+export async function seasonResettled() {
+  const season = await seasonSettled();
+  const week1Slot = expectDefined(season.contest.coveredSlots.find((slot) => slot.contestSeasonSlotId === season.week1.input.contestSeasonSlotId));
+  const game = expectDefined((await new PrismaSportEventRoundMatchRepository(getAppPrisma()).findBySportEvent(season.event.id)).find((match) => match.id === season.week1.games[0]?.id));
+  await matchResults().recordResult(season.event.id, matchPlaceOf(game), { winnerSideNumber: AWAY_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: 24 }, { sideNumber: HOME_SIDE, score: 20 }] });
+  await drainBackgroundJobs();
+  const admin = await createTestUser({ displayName: 'Re-settle Twice Admin', isRootAdmin: true });
+  const res = await getApp().inject({ method: 'POST', url: `/api/v1/events/${season.event.id}/slots/${week1Slot.seasonSlotId}/resettle`, headers: admin.headers, payload: {} });
+  expect(res.statusCode).toBe(200);
+  await drainBackgroundJobs();
+  await getPrisma().backgroundJob.updateMany({ where: { type: BackgroundJobType.CLOSE_RESETTLED_SLOT_FINDINGS, status: BackgroundJobStatus.QUEUED }, data: { runAt: new Date() } });
+  await drainBackgroundJobs();
+  return season;
 }
