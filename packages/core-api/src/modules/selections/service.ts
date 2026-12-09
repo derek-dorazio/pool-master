@@ -26,6 +26,7 @@
  * converted, and the attempt landed "a Prisma mock in a logger slot".
  */
 
+import { managesLeague } from '../leagues/league-manager';
 import { tierLabel } from '@poolmaster/shared/display-strings';
 import { randomBytes } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
@@ -33,7 +34,6 @@ import {
   ContestEntryStatus,
   ContestStatus,
   ContestType,
-  LeagueMembershipStatus,
   contestEntrySlotStatus,
   contestEntrySlotTiebreaker,
   entryOnlySlotOf,
@@ -793,10 +793,9 @@ export class SelectionService {
 
   /** A DRAFT contest is its league's active commissioners' alone, and root admins' (#117). */
   private async canSeeDraftContest(leagueId: string, input: GetSelectionStateInput): Promise<boolean> {
-    if (input.actorIsRootAdmin) return true;
-    if (!input.actorUserId) return false;
-    const membership = await this.deps.memberships.findByLeagueAndUser(leagueId, input.actorUserId);
-    return membership?.status === LeagueMembershipStatus.ACTIVE && isCommissionerRole(membership.role);
+    const viewer = { isRootAdmin: input.actorIsRootAdmin === true };
+    if (viewer.isRootAdmin || !input.actorUserId) return managesLeague(viewer, null);
+    return managesLeague(viewer, await this.deps.memberships.findByLeagueAndUser(leagueId, input.actorUserId));
   }
 
   private now(): Date {

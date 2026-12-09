@@ -4,6 +4,7 @@
 
 import {
   MatchStatus,
+  gameKickoffOf,
   isMatchUnplayed,
   matchCompletedAt,
   matchIsNeutralSite,
@@ -47,19 +48,20 @@ export function mapSportEventRoundMatchToDto(match: SportEventRoundMatch): Sport
       score: matchScoreOf(match, side.sideNumber),
       spread: side.spread,
     })),
-    games: match.games.map(mapMatchGameToDto),
+    games: match.games.map((game) => mapMatchGameToDto(game, match)),
   };
 }
 
 /** One Game of a match, each side's period scores as running totals (a shoot-out is never a period there). */
-function mapMatchGameToDto(game: SportEventRoundMatchGame): SportEventRoundMatchGameDto {
+function mapMatchGameToDto(game: SportEventRoundMatchGame, match: Pick<SportEventRoundMatch, 'scheduledDate'>): SportEventRoundMatchGameDto {
   const periods = runningPeriodScores(game);
   return {
     id: game.id,
     gameNumber: game.gameNumber,
     status: game.status,
     isFinal: game.status === MatchStatus.COMPLETED,
-    scheduledDate: game.scheduledDate?.toISOString() ?? null,
+    // Game 1's kickoff is its match's (`gameKickoffOf`).
+    scheduledDate: gameKickoffOf(game, match)?.toISOString() ?? null,
     sideResults: game.sideResults.map((result) => ({
       sideNumber: result.sideNumber,
       score: result.score,
