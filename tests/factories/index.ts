@@ -516,15 +516,16 @@ export function buildContestConfigTemplateDto(overrides: Partial<ContestConfigTe
 /**
  * A field row as the field read answers it: an active entrant (`buildSportEventParticipant`) and
  * its participant, with no valuation, standing, results or matches, affiliated with the league.
+ * The participant's id is always the entry's `participantId`: set it on `entry`.
  */
 export function buildSportEventParticipantView(
-  view: { entry?: Partial<SportEventParticipant>; participant?: Partial<Participant> } & Partial<Omit<SportEventParticipantView, 'entry' | 'participant'>> = {},
+  view: { entry?: Partial<SportEventParticipant>; participant?: Partial<Omit<Participant, 'id'>> } & Partial<Omit<SportEventParticipantView, 'entry' | 'participant'>> = {},
 ): SportEventParticipantView {
   const { entry, participant, ...rest } = view;
   const row = buildSportEventParticipant(entry);
   return {
     entry: row,
-    participant: buildParticipant({ id: row.participantId, ...participant }),
+    participant: buildParticipant({ ...participant, id: row.participantId }),
     valuation: null,
     standing: null,
     fieldResults: [],
