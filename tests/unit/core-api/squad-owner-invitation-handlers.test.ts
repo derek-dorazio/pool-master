@@ -5,21 +5,24 @@
  * rules themselves are the service's and are covered by its own use-case tests.
  */
 import { expect } from '@jest/globals';
-import { AuthError, type AuthService } from '../../../packages/core-api/src/modules/auth/auth-service';
+import { AuthError, AuthService } from '../../../packages/core-api/src/modules/auth/auth-service';
 import { SignInRateLimit } from '../../../packages/core-api/src/modules/auth/sign-in-rate-limit';
 import { createRegisterAndAcceptOwnerInvitationHandler, createSquadOwnerInvitationHandlers } from '../../../packages/core-api/src/modules/squads/owner-invitation-handler';
 import {
-  type SquadOwnerInvitationService,
+  SquadOwnerInvitationService,
 } from '../../../packages/core-api/src/modules/squads/owner-invitation-service';
 import type { AuthUser } from '../../../packages/core-api/src/plugins/auth-guard';
-import { buildUser } from '../../factories';
+import { InvitationState, LeagueRole } from '@poolmaster/shared/domain';
+import { buildSquadOwnerInvitation, buildTeamOwnerInvitationDto, buildUser } from '../../factories';
 import { authUser, callHandler, stubRequest } from '../../support/handler-call';
 import { ownerActor, rootAdminActor } from '../../support/squad-actors';
 import type { SquadActor } from '../../../packages/core-api/src/modules/squads/squad-actor';
 import { refusal } from '../../support/refusal';
+import { stubInstance } from '../../support/stub-instance';
 
 const boom = new Error('database down');
-const invitation = { id: 'invitation-1', status: 'PENDING' };
+const invitation = buildTeamOwnerInvitationDto({ id: 'invitation-1' });
+const preview = { inviteCode: 'OWNER123', status: InvitationState.PENDING, league: { id: 'league-1', leagueCode: 'OFFICE', name: 'Office Pool' }, team: invitation.team, roleAfterAccept: LeagueRole.MEMBER };
 const invitedUser = buildUser({ id: 'user-new', email: 'invited@example.com', username: 'newbie' });
 const tokens = { accessToken: 'access', refreshToken: 'refresh', csrfToken: 'csrf', expiresIn: 900, sessionId: 'session-1' };
 const actor = authUser('actor-1');
@@ -30,26 +33,26 @@ const actorOf = (user: AuthUser | null): SquadActor | undefined => {
   return user.isRootAdmin ? rootAdminActor(user.userId) : ownerActor(user.userId, 'squad-1');
 };
 
-function invitationService(overrides: Record<string, unknown> = {}) {
-  return {
+function invitationService(overrides: Partial<SquadOwnerInvitationService> = {}) {
+  const defaults = {
     listInvitationsForViewer: jest.fn((..._args: unknown[]) => Promise.resolve([invitation])),
     inviteOwner: jest.fn((..._args: unknown[]) => Promise.resolve(invitation)),
     replaceOwner: jest.fn((..._args: unknown[]) => Promise.resolve(invitation)),
     revokeInvitation: jest.fn((..._args: unknown[]) => Promise.resolve(invitation)),
-    getInvitationPreview: jest.fn((..._args: unknown[]) => Promise.resolve({ leagueName: 'Office Pool' })),
+    getInvitationPreview: jest.fn((..._args: unknown[]) => Promise.resolve(preview)),
     acceptInvitation: jest.fn((..._args: unknown[]) => Promise.resolve(invitation)),
-    requireInvitationForRegistration: jest.fn((..._args: unknown[]) => Promise.resolve({ email: 'invited@example.com' })),
-    ...overrides,
-  };
+    requireInvitationForRegistration: jest.fn((..._args: unknown[]) => Promise.resolve({ invitation: buildSquadOwnerInvitation({ id: 'invitation-1' }), email: 'invited@example.com' })),
+  } satisfies Partial<SquadOwnerInvitationService>;
+  return Object.assign(defaults, overrides);
 }
-function authOver(register: (...args: unknown[]) => Promise<unknown> = () => Promise.resolve({ user: invitedUser, tokens })) {
+function authOver(register: AuthService['register'] = () => Promise.resolve({ user: invitedUser, tokens })) {
   const fake = { register: jest.fn(register) };
-  return { fake, service: fake as unknown as AuthService };
+  return { fake, service: stubInstance(AuthService, fake) };
 }
-const asInvitationService = (fake: ReturnType<typeof invitationService>) => fake as unknown as SquadOwnerInvitationService;
-const handlersOver = (fake = invitationService()) => createSquadOwnerInvitationHandlers(asInvitationService(fake));
+const handlersOver = (fake = invitationService()) =>
+  createSquadOwnerInvitationHandlers(stubInstance(SquadOwnerInvitationService, fake));
 const registerOver = (fake: ReturnType<typeof invitationService>, auth: AuthService) =>
-  createRegisterAndAcceptOwnerInvitationHandler(asInvitationService(fake), { authService: auth, signInRateLimit: new SignInRateLimit() });
+  createRegisterAndAcceptOwnerInvitationHandler(stubInstance(SquadOwnerInvitationService, fake), { authService: auth, signInRateLimit: new SignInRateLimit() });
 
 const operations = {
   listOwnerInvitations: { method: 'listInvitationsForViewer', request: (user: AuthUser | null = actor) => stubRequest({ params: { id: 'league-1' }, authUser: user ?? undefined , squadActor: actorOf(user) }) },
@@ -76,7 +79,7 @@ describe('team-owner invitation handlers: success', () => {
     expect(replies.map((reply) => reply.statusCode)).toEqual([200, 201, 201, 200, 201, 200]);
     expect(replies[0]?.body).toEqual({ invitations: [invitation] });
     expect(replies[4]?.body).toEqual({ invitation });
-    expect(replies[5]?.body).toEqual({ invitation: { leagueName: 'Office Pool' } });
+    expect(replies[5]?.body).toEqual({ invitation: preview });
   });
 
   it('passes the league, team, owner, address and the actor its team gate resolved on to the service', async () => {

@@ -1,0 +1,78 @@
+/**
+ * The league setup guide's repository (#2705) against real Postgres: the facts the guide's steps
+ * are worked out from (invitations counted by kind, only the league's own), and the two stamps,
+ * each written once and never moved by a later call. No mocks.
+ */
+import { randomUUID } from 'node:crypto';
+import { InviteType, LeagueMembershipStatus, LeagueRole } from '@poolmaster/shared/domain';
+import { PrismaLeagueSetupGuideRepository } from '../../../packages/core-api/src/adapters/prisma-league-setup-guide-repository';
+import { cleanupTestData, createTestUser, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+
+beforeAll(() => setupIntegrationTests());
+afterAll(async () => {
+  await cleanupTestData();
+  await teardownIntegrationTests();
+});
+
+const FIRST = new Date('2026-12-01T10:00:00Z');
+const LATER = new Date('2026-12-05T10:00:00Z');
+
+async function seedLeague() {
+  const prisma = getPrisma();
+  const commissioner = await createTestUser();
+  const suffix = randomUUID().slice(0, 6).toUpperCase();
+  const league = await prisma.league.create({ data: { cupName: 'Guide Cup', leagueCode: `GD${suffix}`, name: `Guide ${suffix}` } });
+  await prisma.leagueMembership.create({ data: { leagueId: league.id, userId: commissioner.user.id, role: LeagueRole.COMMISSIONER, status: LeagueMembershipStatus.ACTIVE } });
+  return { league, commissioner };
+}
+
+const repository = () => new PrismaLeagueSetupGuideRepository(getPrisma());
+
+describe('PrismaLeagueSetupGuideRepository.readFacts', () => {
+  it('counts the league\'s own email invitations and sees its join link, and leaves out another league\'s invitations', async () => {
+    const { league, commissioner } = await seedLeague();
+    const other = await seedLeague();
+    const code = () => `GD-${randomUUID()}`;
+    await getPrisma().leagueInvitation.createMany({
+      data: [
+        { leagueId: league.id, email: `a-${randomUUID()}@integration.test`, inviteCode: code(), inviteType: InviteType.EMAIL, invitedBy: commissioner.user.id },
+        { leagueId: league.id, email: `b-${randomUUID()}@integration.test`, inviteCode: code(), inviteType: InviteType.EMAIL, invitedBy: commissioner.user.id },
+        { leagueId: league.id, inviteCode: code(), inviteType: InviteType.LINK, maxUses: 0, invitedBy: commissioner.user.id },
+        { leagueId: other.league.id, email: `c-${randomUUID()}@integration.test`, inviteCode: code(), inviteType: InviteType.EMAIL, invitedBy: other.commissioner.user.id },
+      ],
+    });
+
+    await expect(repository().readFacts(league.id)).resolves.toMatchObject({ activeMemberCount: 1, emailInvitationCount: 2, hasJoinLink: true });
+    await expect(repository().readFacts(other.league.id)).resolves.toMatchObject({ emailInvitationCount: 1, hasJoinLink: false });
+  });
+
+  it('answers null for a league that does not exist', async () => {
+    await expect(repository().readFacts(randomUUID())).resolves.toBeNull();
+  });
+});
+
+describe('PrismaLeagueSetupGuideRepository.markSettingsReviewed', () => {
+  it('stamps the league\'s settings reviewed once and keeps the first stamp on a later call, leaving another league unstamped', async () => {
+    const { league } = await seedLeague();
+    const other = await seedLeague();
+
+    await repository().markSettingsReviewed(league.id, FIRST);
+    await repository().markSettingsReviewed(league.id, LATER);
+
+    await expect(repository().readFacts(league.id)).resolves.toMatchObject({ settingsReviewedAt: FIRST });
+    await expect(repository().readFacts(other.league.id)).resolves.toMatchObject({ settingsReviewedAt: null });
+  });
+});
+
+describe('PrismaLeagueSetupGuideRepository.markDismissed', () => {
+  it('stamps the guide dismissed once and keeps the first stamp on a later call, leaving another league undismissed', async () => {
+    const { league } = await seedLeague();
+    const other = await seedLeague();
+
+    await repository().markDismissed(league.id, FIRST);
+    await repository().markDismissed(league.id, LATER);
+
+    await expect(repository().readFacts(league.id)).resolves.toMatchObject({ dismissedAt: FIRST });
+    await expect(repository().readFacts(other.league.id)).resolves.toMatchObject({ dismissedAt: null });
+  });
+});
