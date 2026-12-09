@@ -23,7 +23,6 @@ function drawCard({ contests = [open], finals = [], hasHeroes }: { contests?: Co
           hasTeam
           leagueCode="BIGDAWGS"
           myEntries={{ bestPlaceByContestId: new Map(), entriesByContestId: new Map(), isError: false, isLoading: false, placeByEntryId: new Map(), state: 'ready' }}
-          now={new Date('2026-04-01T12:00:00.000Z')}
         />
       </MemoryRouter>
     </QueryClientProvider>,
