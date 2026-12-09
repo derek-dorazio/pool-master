@@ -81,7 +81,7 @@ describe('PrismaSportLeaguePageReader.readSyncFacts', () => {
     // The league's selected mapping names a position code, so the roster sync runs; the other's does not.
     const position = await prisma.sportLeaguePosition.create({ data: { sportLeagueId: league.id, code: 'G', displayOrder: 1, isFieldEligible: true } });
     await prisma.sportLeaguePositionProviderMapping.create({
-      data: { sportLeagueId: league.id, sportLeaguePositionId: position.id, sportLeagueProviderMappingId: league.mappingId as string, providerCode: 'G' },
+      data: { sportLeagueId: league.id, sportLeaguePositionId: position.id, sportLeagueProviderMappingId: expectDefined(league.mappingId), providerCode: 'G' },
     });
     // The league offers an active contest picking players, so the box score sync runs; the other's
     // such setup is retired, so its box score sync does not.

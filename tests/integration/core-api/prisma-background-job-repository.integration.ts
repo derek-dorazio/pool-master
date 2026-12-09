@@ -70,7 +70,7 @@ async function job(input: { scope: { sportLeagueId: string } | { sportEventId: s
 describe('PrismaBackgroundJobRepository.findActivity', () => {
   it('[window-only] returns every job created inside the window, newest first, and leaves out one created before it', async () => {
     const { sportLeagueId, sportEventId } = await league(true);
-    const older = await job({ createdAt: at(3), scope: { sportEventId: sportEventId as string } });
+    const older = await job({ createdAt: at(3), scope: { sportEventId: expectDefined(sportEventId) } });
     const newer = await job({ createdAt: at(1), scope: { sportLeagueId } });
     const unscoped = await job({ createdAt: at(2), scope: 'none' });
     const outside = await job({ createdAt: at(30), scope: { sportLeagueId } });
@@ -83,10 +83,10 @@ describe('PrismaBackgroundJobRepository.findActivity', () => {
 
   it('[by-type] returns only the jobs of the given types', async () => {
     const { sportEventId } = await league(true);
-    const field = await job({ createdAt: at(1), scope: { sportEventId: sportEventId as string } });
-    const scores = await job({ createdAt: at(1), scope: { sportEventId: sportEventId as string }, type: BackgroundJobType.SYNC_EVENT_SCORES });
+    const field = await job({ createdAt: at(1), scope: { sportEventId: expectDefined(sportEventId) } });
+    const scores = await job({ createdAt: at(1), scope: { sportEventId: expectDefined(sportEventId) }, type: BackgroundJobType.SYNC_EVENT_SCORES });
 
-    const found = ids(await repository().findActivity({ ...WINDOW, sportEventId: sportEventId as string, types: [BackgroundJobType.SYNC_EVENT_FIELD] }));
+    const found = ids(await repository().findActivity({ ...WINDOW, sportEventId: expectDefined(sportEventId), types: [BackgroundJobType.SYNC_EVENT_FIELD] }));
 
     expect(found).toEqual([field.id]);
     expect(found).not.toContain(scores.id);
@@ -102,19 +102,19 @@ describe('PrismaBackgroundJobRepository.findActivity', () => {
 
   it('[by-event] returns only the event\'s own jobs, leaving out its league\'s', async () => {
     const { sportLeagueId, sportEventId } = await league(true);
-    const eventJob = await job({ createdAt: at(1), scope: { sportEventId: sportEventId as string } });
+    const eventJob = await job({ createdAt: at(1), scope: { sportEventId: expectDefined(sportEventId) } });
     await job({ createdAt: at(1), scope: { sportLeagueId } });
 
-    await expect(repository().findActivity({ ...WINDOW, sportEventId: sportEventId as string }).then(ids)).resolves.toEqual([eventJob.id]);
+    await expect(repository().findActivity({ ...WINDOW, sportEventId: expectDefined(sportEventId) }).then(ids)).resolves.toEqual([eventJob.id]);
   });
 
   it('[by-league] returns the league\'s own jobs and its events\' jobs, leaving out another league\'s', async () => {
     const mine = await league(true);
     const other = await league(true);
     const own = await job({ createdAt: at(1), scope: { sportLeagueId: mine.sportLeagueId } });
-    const ofEvent = await job({ createdAt: at(2), scope: { sportEventId: mine.sportEventId as string } });
+    const ofEvent = await job({ createdAt: at(2), scope: { sportEventId: expectDefined(mine.sportEventId) } });
     await job({ createdAt: at(1), scope: { sportLeagueId: other.sportLeagueId } });
-    await job({ createdAt: at(1), scope: { sportEventId: other.sportEventId as string } });
+    await job({ createdAt: at(1), scope: { sportEventId: expectDefined(other.sportEventId) } });
 
     await expect(repository().findActivity({ ...WINDOW, sportLeagueId: mine.sportLeagueId }).then(ids)).resolves.toEqual([own.id, ofEvent.id]);
   });
@@ -123,7 +123,7 @@ describe('PrismaBackgroundJobRepository.findActivity', () => {
     const empty = await league(false);
     const other = await league(true);
     const own = await job({ createdAt: at(1), scope: { sportLeagueId: empty.sportLeagueId } });
-    await job({ createdAt: at(1), scope: { sportEventId: other.sportEventId as string } });
+    await job({ createdAt: at(1), scope: { sportEventId: expectDefined(other.sportEventId) } });
 
     await expect(repository().findActivity({ ...WINDOW, sportLeagueId: empty.sportLeagueId }).then(ids)).resolves.toEqual([own.id]);
   });

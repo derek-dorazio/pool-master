@@ -4,7 +4,7 @@
  * each written once and never moved by a later call. No mocks.
  */
 import { randomUUID } from 'node:crypto';
-import { InviteType } from '@poolmaster/shared/domain';
+import { InviteType, LeagueMembershipStatus, LeagueRole } from '@poolmaster/shared/domain';
 import { PrismaLeagueSetupGuideRepository } from '../../../packages/core-api/src/adapters/prisma-league-setup-guide-repository';
 import { cleanupTestData, createTestUser, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 
@@ -22,7 +22,7 @@ async function seedLeague() {
   const commissioner = await createTestUser();
   const suffix = randomUUID().slice(0, 6).toUpperCase();
   const league = await prisma.league.create({ data: { cupName: 'Guide Cup', leagueCode: `GD${suffix}`, name: `Guide ${suffix}` } });
-  await prisma.leagueMembership.create({ data: { leagueId: league.id, userId: commissioner.user.id, role: 'COMMISSIONER', status: 'ACTIVE' } });
+  await prisma.leagueMembership.create({ data: { leagueId: league.id, userId: commissioner.user.id, role: LeagueRole.COMMISSIONER, status: LeagueMembershipStatus.ACTIVE } });
   return { league, commissioner };
 }
 

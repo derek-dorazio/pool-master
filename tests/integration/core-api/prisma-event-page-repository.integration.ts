@@ -12,6 +12,7 @@ import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
 import { deleteTestSportLeagues } from '../../support/test-slots';
+import { expectDefined } from '../../support/expect-defined';
 
 const pageIds: string[] = [];
 const leagueIds: string[] = [];
@@ -52,6 +53,10 @@ describe('PrismaEventPageRepository.findActive', () => {
 
     expect(ids).toEqual(expect.arrayContaining([golf.id, weekend.id]));
     expect(ids).not.toContain(retired.id);
+    // Grouped by sport in the sports' own display order.
+    const order = Object.fromEntries((await getPrisma().sport.findMany({ where: { sport: { in: [Sport.GOLF, Sport.FOOTBALL] } } })).map((row) => [row.sport, row.displayOrder]));
+    const golfFirst = expectDefined(order[Sport.GOLF]) < expectDefined(order[Sport.FOOTBALL]);
+    expect(ids.indexOf(golf.id) < ids.indexOf(weekend.id)).toBe(golfFirst);
   });
 
   it('[one-sport] returns only the named sport\'s active pages, leaving out another sport\'s and a retired one', async () => {
