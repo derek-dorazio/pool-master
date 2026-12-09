@@ -601,7 +601,6 @@ export class PrismaContestRepository implements ContestRepository {
   }
 }
 
-/** A DRAFT contest with at least one event, every one of which started before the cutoff (#1195). */
 type DraftsStartingByQuery = Parameters<ContestRepository['findDraftsStartingBy']>[0];
 
 /**
@@ -627,6 +626,7 @@ function draftsStartingByWhere({ startsAfter, startsBy, createdBy, slotStatuses,
   };
 }
 
+/** A DRAFT contest with at least one event, every one of which started before the cutoff (#1195). */
 function abandonedDraftWhere(lastEventStartedBefore: Date): Prisma.ContestWhereInput {
   return {
     status: ContestStatus.DRAFT,

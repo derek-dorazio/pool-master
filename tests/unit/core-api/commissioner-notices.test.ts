@@ -96,7 +96,7 @@ describe('CommissionerNotices', () => {
    * The notices as the app runs them (#2850): `queueDue(now)` is one sweep at `now`, which queues
    * each due league's notices as a LEAGUE_COMMISSIONER_NOTICES job, then runs every job queued.
    */
-  function notices(overrides: Partial<CommissionerNoticeDeps> = {}) {
+  function notices(overrides: Partial<CommissionerNoticeDeps> = {}, wrapEmail: (email: EmailService) => CommissionerNoticeDeps['email'] = (email) => email) {
     const config = EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
     const logger = fakeLogger();
     const email = new EmailService({
@@ -131,7 +131,7 @@ describe('CommissionerNotices', () => {
       users: world.userRepo(),
       eventPages: { pagesByEvent: () => { eventPageReads += 1; return Promise.resolve(eventPages); } },
       standings: world.standingRepo(),
-      email,
+      email: wrapEmail(email),
       appBaseUrl: 'https://app.example.test/',
       logger,
       ...overrides,
@@ -401,7 +401,7 @@ describe('CommissionerNotices', () => {
   });
 
   describe('Ready for contests (C2)', () => {
-    it('reads the contests on every ready event and the leagues told of each event once for the sweep, reading no commissioner, then reads each league\'s contests and commissioners in a job of its own naming only that league (#1255, #2850)', async () => {
+    it('reads the contests on every ready event and the leagues told of each event once for the sweep, reading no commissioner, then reads each league\'s contests, commissioners and told check in a job of its own naming only that league (#1255, #2850)', async () => {
       const leagues = [world.addLeague({ name: 'Office League' }), world.addLeague({ name: 'Club League' }), world.addLeague({ name: 'Busy League' })];
       const commissioners = leagues.map((league, index) => person(league.id, `Commissioner${index}`));
       const masters = event({ name: 'The Masters', startDate: inDays(5) });
@@ -416,7 +416,8 @@ describe('CommissionerNotices', () => {
       reset();
       await run.runJobs(NOW);
 
-      expect(counts()).toMatchObject({ contestsOnEvents: 0 });
+      // A job asks only whether its own league was told, never which leagues were (#2850).
+      expect(counts()).toMatchObject({ contestsOnEvents: 0, toldByPrefix: 0 });
       const ownLeague = (named: string[][]) => named.every((ids) => ids.length === 1);
       const named = leaguesNamed();
       expect([ownLeague(named.contestsOfLeague), ownLeague(named.memberships), ownLeague(named.users)]).toEqual([true, true, true]);
@@ -647,7 +648,7 @@ describe('CommissionerNotices', () => {
   });
 
   describe('Weekly digest', () => {
-    it('reads no contest and no commissioner in the sweep, then each digest league\'s own contests and commissioners in its own job, however many events (#1255, #2850)', async () => {
+    it('reads no contest and no commissioner in the sweep, then each digest league\'s own contests, commissioners and told check in its own job, however many events (#1255, #2850)', async () => {
       for (const name of ['Office League', 'Club League']) {
         const league = world.addLeague({ name, eventEmailDelivery: EventEmailDelivery.WEEKLY_DIGEST });
         person(league.id, `${name} Commissioner`);
@@ -665,7 +666,7 @@ describe('CommissionerNotices', () => {
 
       expect(sent('EVENT_WEEKLY_DIGEST')).toHaveLength(2);
       // One read of each per league's job, every one naming that league alone.
-      expect(counts()).toMatchObject({ contestsOnEvents: 0, contestsOfLeague: 2, memberships: 2, users: 2 });
+      expect(counts()).toMatchObject({ contestsOnEvents: 0, contestsOfLeague: 2, memberships: 2, users: 2, toldByPrefix: 0 });
       expect(leaguesNamed().memberships.every((ids) => ids.length === 1)).toBe(true);
     });
 
@@ -815,6 +816,48 @@ describe('CommissionerNotices', () => {
           { status: BackgroundJobStatus.SUCCEEDED, attempts: 1, payload: { leagueId: fine.id } },
         ]));
       expect(run.logger.error).toHaveBeenCalledWith(expect.objectContaining({ action: 'email.commissionerEventNotices.failed' }), expect.any(String));
+    });
+
+    it('still sends a league\'s other notices when one of them cannot be sent, then fails the job for good: one draft that keeps failing never holds back another draft\'s email', async () => {
+      const office = world.addLeague({ name: 'Office League' });
+      const casey = person(office.id, 'Casey');
+      const draft = (name: string) => {
+        const sportEvent = event({ name, status: SportEventStatus.DRAFT, startDate: inDays(1.9) });
+        const contest = world.addContest(office.id, { name, status: ContestStatus.DRAFT, sportEventIds: [sportEvent.id] });
+        world.addConfiguration(contest.id);
+        return contest;
+      };
+      const broken = draft('Broken Draft');
+      const fine = draft('Fine Draft');
+      const run = notices({}, (email) => ({
+        toldAbout: email.toldAbout.bind(email),
+        leaguesToldAbout: email.leaguesToldAbout.bind(email),
+        send: async (templateKey, message) => {
+          if ('contestId' in message.about && message.about.contestId === broken.id) throw new Error('connection reset');
+          return email.send(templateKey, message);
+        },
+      }));
+
+      await run.queueDue(NOW);
+
+      expect(sent('CONTEST_NOT_OPEN').map(({ userId, text }) => ({ userId, aboutFine: text.includes(fine.name) }))).toEqual([{ userId: casey.id, aboutFine: true }]);
+      expect(run.jobRows.rows.filter((row) => row.type === BackgroundJobType.LEAGUE_COMMISSIONER_NOTICES).map(({ status, attempts }) => ({ status, attempts })))
+        .toEqual([{ status: BackgroundJobStatus.FAILED, attempts: 1 }]);
+      expect(run.logger.error).toHaveBeenCalledWith(expect.objectContaining({ action: 'email.contestNotOpen.failed' }), expect.any(String));
+      expect(JSON.stringify(run.logger.error.mock.calls)).toContain(broken.id);
+    });
+
+    it('answers a league\'s job with no row when the league has no active commissioner to tell, rather than counting a notice no one was sent', async () => {
+      const office = world.addLeague({ name: 'Office League' });
+      person(office.id, 'Morgan', LeagueRole.MEMBER);
+      const sportEvent = event({ name: 'The Masters', status: SportEventStatus.DRAFT, startDate: inDays(1.9) });
+      world.addConfiguration(world.addContest(office.id, { status: ContestStatus.DRAFT, sportEventIds: [sportEvent.id] }).id);
+      event({ name: 'RBC Heritage', startDate: inDays(9), status: SportEventStatus.DRAFT });
+      const { service } = notices();
+
+      await expect(service.noticeLeague(office.id, NOW)).resolves.toBe(DISCARD_BACKGROUND_JOB);
+
+      expect([...sent('CONTEST_NOT_OPEN'), ...sent('EVENT_COMING_UP')]).toEqual([]);
     });
 
     it('sends nothing from a league\'s job run again once it has been told, or after the league closed', async () => {
