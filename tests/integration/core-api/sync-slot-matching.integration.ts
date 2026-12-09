@@ -763,6 +763,7 @@ describe('The events sync places games with no code by their Season slot\'s date
     expect(await datesNeeded()).toEqual([...slotIds.values()].map((seasonSlotId) => [seasonSlotId, ProviderSyncFindingSeverity.WARNING, null, null, ProviderSyncFindingStatus.OPEN]).sort(bySlotId));
 
     const dated = expectDefined(slotIds.get('tournament-0'));
+    // poolmaster-allow-computed-write: stands in for the root admin confirming this one slot's window; the test is about the sync's findings, not the window route
     await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: dated }, data: { windowStartsAt: new Date('2027-12-18T10:00:00Z'), windowEndsAt: new Date('2027-12-20T12:00:00Z'), windowStatus: 'CONFIRMED' } });
     await runSync(sync, league.id);
 
