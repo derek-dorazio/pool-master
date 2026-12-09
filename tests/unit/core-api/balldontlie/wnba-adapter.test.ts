@@ -192,14 +192,14 @@ describe('BalldontlieAdapter (WNBA playoffs)', () => {
     });
   });
 
-  it('lists every current WNBA franchise among basketball\'s participants, leaving out a team in no conference', async () => {
+  it('lists every team the feed lists among basketball\'s participants, a folded franchise in no conference included, since a Season row is decided by its games', async () => {
     const harness = setup();
     restore = harness.restore;
 
     const teams = await harness.adapter.getParticipants(Sport.BASKETBALL);
 
-    expect(teams).toHaveLength(9);
-    expect(teams.map((team) => team.externalId)).not.toContain('20');
+    expect(teams).toHaveLength(10);
+    expect(teams.map((team) => team.externalId)).toContain('20');
     expect(teams[0]).toMatchObject({ externalId: '8', name: 'Minnesota Lynx', sport: Sport.BASKETBALL, metadata: {} });
     expect(requestLine(harness.api)).toEqual(['/wnba/v1/teams?']);
   });

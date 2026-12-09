@@ -24,6 +24,7 @@ import { SportLeaguePageService } from '../../../packages/core-api/src/modules/s
 import { SeasonAdminService } from '../../../packages/core-api/src/modules/sport-catalog/season-admin-service';
 import { buildSportLeagueHandlers } from '../../../packages/core-api/src/modules/sport-leagues/handler';
 import { buildCup, buildCupDefinition, buildParticipant, buildSportLeague, buildSquad } from '../../factories';
+import { mockFn } from '../../support/mock-fn';
 import { authUser, callHandler, stubRequest } from '../../support/handler-call';
 import { entitlementsWith } from '../../support/plan-entitlements';
 import { stubInstance } from '../../support/stub-instance';
@@ -283,7 +284,7 @@ describe('sport league handlers', () => {
     webhookProviderIds: () => [],
   });
   const seasonAdmin = {
-    propose: jest.fn((..._args: unknown[]) => Promise.resolve({
+    propose: mockFn<SeasonAdminService['propose']>(() => Promise.resolve({
       previousName: '2027-28', previousProviderSeasonId: '2027', championshipYear: 2029,
       startsAt: new Date('2028-11-01T04:00:00.000Z'), endsAt: new Date('2029-05-01T03:59:59.999Z'),
     })),
@@ -401,7 +402,7 @@ describe('sport league handlers', () => {
 
   it('answers the next Season proposal with its dates as instants, and a blank one as nulls', async () => {
     const proposed = await callHandler(handlers.getNextSeasonProposal, stubRequest({ params }));
-    seasonAdmin.propose.mockResolvedValueOnce({ previousName: null, previousProviderSeasonId: null, championshipYear: null, startsAt: null, endsAt: null } as never);
+    seasonAdmin.propose.mockResolvedValueOnce({ previousName: null, previousProviderSeasonId: null, championshipYear: null, startsAt: null, endsAt: null });
     const blank = await callHandler(handlers.getNextSeasonProposal, stubRequest({ params }));
 
     expect(proposed.body).toEqual({

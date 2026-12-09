@@ -3,6 +3,7 @@ import { expect } from '@jest/globals';
 import type { SportLeagueSeasonRepository } from '@poolmaster/shared/db';
 import { BackgroundJobStatus, ContestType, FieldOrderBasis, ProviderCode, ProviderSyncFindingSeverity, Sport } from '@poolmaster/shared/domain';
 import type { Participant, SportLeague, SportLeagueSeasonSlot } from '@poolmaster/shared/domain';
+import { buildSportConfig } from '../../factories';
 import { SportLeagueService, sportContestTypesOf, type SportDataProviderLookup, type SportLeagueSummary } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-service';
 import {
   fakeParticipantRepo,
@@ -15,8 +16,8 @@ import {
 // guards, and resolving upload rows. What the repositories do with a write (atomicity,
 // ordering, scoping) is asserted against Postgres in sport-catalog-repositories.integration.
 
-const GOLF = { id: 'sport-golf', sport: Sport.GOLF } as never;
-const BASKETBALL = { id: 'sport-basketball', sport: Sport.BASKETBALL } as never;
+const GOLF = buildSportConfig({ id: 'sport-golf', sport: Sport.GOLF });
+const BASKETBALL = buildSportConfig({ id: 'sport-basketball', sport: Sport.BASKETBALL });
 
 function sportLeague(overrides: Partial<SportLeague> = {}): SportLeague {
   return {
