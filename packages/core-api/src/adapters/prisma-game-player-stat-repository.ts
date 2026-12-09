@@ -165,10 +165,21 @@ export class PrismaGamePlayerStatRepository implements GamePlayerStatRepository 
     const stray = input.rows.find((row) => !named.has(row.sportEventRoundMatchGameId));
     if (stray !== undefined) throw new Error(`A stat row of Game ${stray.sportEventRoundMatchGameId} was given, which is not one of the Games named.`);
     const data = input.rows.map((row) => ({ sportLeagueId: input.sportLeagueId, ...row }));
-    await this.prisma.$transaction([
-      this.prisma.sportEventRoundMatchGamePlayerStat.deleteMany({ where: { sportEventRoundMatchGameId: { in: gameIds } } }),
-      this.prisma.sportEventRoundMatchGamePlayerStat.createMany({ data }),
-      ...(input.jobs.length === 0 ? [] : [backgroundJobsInsert(this.prisma, input.jobs)]),
-    ]);
+    // Two reads of one Game's box score can overlap (a queued read is not held back by another
+    // running for the same event), and each replaces the Game's whole set: without a lock the
+    // second's insert meets the first's rows on the (game, player, stat) key (#2844). Each write
+    // takes a transaction advisory lock per Game, in id order so two writes over several Games
+    // cannot deadlock, and so runs after the other: the set of whichever write takes the lock last
+    // stands, not necessarily the fresher read's, which the next read rewrites. An advisory lock,
+    // not the Games' row locks: the score sync updates an event's Games in the feed's order, and
+    // a row lock taken here in another order would deadlock with it. A hash collision only makes
+    // two unrelated writes wait for each other.
+    await this.prisma.$transaction(async (tx) => {
+      // poolmaster-allow-raw-sql: transaction advisory locks (pg_advisory_xact_lock): Prisma has no advisory-lock API
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(id::text, 0)) FROM unnest(${[...gameIds].sort()}::uuid[]) AS id ORDER BY id`;
+      await tx.sportEventRoundMatchGamePlayerStat.deleteMany({ where: { sportEventRoundMatchGameId: { in: gameIds } } });
+      await tx.sportEventRoundMatchGamePlayerStat.createMany({ data });
+      if (input.jobs.length > 0) await backgroundJobsInsert(tx, input.jobs);
+    });
   }
 }
