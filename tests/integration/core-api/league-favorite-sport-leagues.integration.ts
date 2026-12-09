@@ -87,3 +87,19 @@ describe('League favorite sport leagues (#2709)', () => {
     });
   });
 });
+
+describe('PrismaLeagueFavoriteSportLeagueRepository.findByLeague', () => {
+  it('reads the league\'s favorites with each sport, leaving out another league\'s favorite', async () => {
+    const prisma = getPrisma();
+    const [{ league }, other] = await Promise.all([seedLeagueWithTeams(0), seedLeagueWithTeams(0)]);
+    const [mine, theirs] = await Promise.all(['Mine', 'Theirs'].map((name) =>
+      insertTestSportLeague(prisma, { sport: Sport.GOLF, name: `${name} Tour ${randomUUID().slice(0, 8)}`, timeZone: 'UTC' })));
+    await prisma.leagueFavoriteSportLeague.createMany({
+      data: [{ leagueId: league.id, sportLeagueId: mine.id }, { leagueId: other.league.id, sportLeagueId: theirs.id }],
+    });
+
+    const favorites = await new PrismaLeagueFavoriteSportLeagueRepository(getPrisma()).findByLeague(league.id);
+
+    expect(favorites).toEqual([{ sportLeagueId: mine.id, sport: Sport.GOLF }]);
+  });
+});

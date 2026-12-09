@@ -21,7 +21,6 @@ export {
 export type { LiveScorePublisherDeps } from './score-publisher';
 export {
   SyncOrchestrator,
-  SyncRequestValidationError,
   normalizeSyncRequest,
 } from './sync-orchestrator';
 export type {

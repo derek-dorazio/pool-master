@@ -1153,13 +1153,12 @@ Query Runs In A Repository Test*.
   `PrismaClient._request` and reads the call-site stack Prisma captures, writing per test file the
   query calls whose stack reaches the test's own code. Each shard uploads
   `coverage/query-call-sites` as `query-call-sites-shard-k`; `service-integration-tests` downloads
-  all six and runs `scripts/check-query-call-sites.mjs`. It fails on an untested call that
-  `scripts/query-call-site-baseline.json` does not list, and on a baseline entry that is now tested
-  or gone. The recorder reads `PrismaClient._request`, a Prisma internal: a Prisma upgrade that
+  all six and runs `scripts/check-query-call-sites.mjs`. It fails on any untested call; there
+  is no baseline. The recorder reads `PrismaClient._request`, a Prisma internal: a Prisma upgrade that
   removes it fails the integration run at once with a message naming the recorder.
 - **Named cases:** `npm run rules:check:query-cases` (in `rules:check`) fails a query method whose
   selecting arguments fork but whose port method has fewer than two cases in its `Cases:` list, and a case no
-  integration test title carries as `[<case>]` under a title naming `<Class or port>.<method>`, or the method nested under one naming the class or port. Baseline: `scripts/query-case-baseline.json`.
+  integration test title carries as `[<case>]` under a title naming `<Class or port>.<method>`, or the method nested under one naming the class or port. No baseline.
 - **Job run-twice tests:** `npm run rules:check:job-repeat-tests` (in `rules:check`) fails a
   `BackgroundJobType` that no integration test title names with `[run-twice]` (`rules/testing-rules.md`
   §8A). Baseline: `scripts/job-repeat-baseline.json`.

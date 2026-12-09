@@ -49835,6 +49835,10 @@
             "type": "boolean",
             "description": "Whether the contest's members choose their own picks (#2698): false for a random draw, whose draw deals each entry its picks, so a member only enters. A client words its way in from this (\"Make your picks\" or \"Join the draw\"), never from the contest type."
           },
+          "entriesOpen": {
+            "description": "Whether the contest takes entries and entry changes now (#2881), by the one rule the entry create, update and withdraw apply: it is Open, undrawn, its league is active, and none of its events has started. A client says entries are open, shows when they close, and offers changes on this answer alone; it does not judge it from the status or the clock. Present on the list and single-contest reads; omitted on the contest writes.",
+            "type": "boolean"
+          },
           "canEnter": {
             "description": "Whether the viewer can start an entry in the contest now (#2633), by the rule the entry create applies: its entries are open, the viewer has an active team in the league, the team holds fewer entries than the contest's most entries per team, and the contest holds fewer than `entriesPerContest`. A client offers to start or add an entry only when this is true. Present on the list and single-contest reads; omitted on the contest writes.",
             "type": "boolean"
@@ -52371,6 +52375,10 @@
                 "type": "boolean",
                 "description": "Whether the contest's members choose their own picks (#2698): false for a random draw, whose draw deals each entry its picks, so a member only enters. A client words its way in from this (\"Make your picks\" or \"Join the draw\"), never from the contest type."
               },
+              "entriesOpen": {
+                "description": "Whether the contest takes entries and entry changes now (#2881), by the one rule the entry create, update and withdraw apply: it is Open, undrawn, its league is active, and none of its events has started. A client says entries are open, shows when they close, and offers changes on this answer alone; it does not judge it from the status or the clock. Present on the list and single-contest reads; omitted on the contest writes.",
+                "type": "boolean"
+              },
               "canEnter": {
                 "description": "Whether the viewer can start an entry in the contest now (#2633), by the rule the entry create applies: its entries are open, the viewer has an active team in the league, the team holds fewer entries than the contest's most entries per team, and the contest holds fewer than `entriesPerContest`. A client offers to start or add an entry only when this is true. Present on the list and single-contest reads; omitted on the contest writes.",
                 "type": "boolean"
@@ -52865,6 +52873,10 @@
                 "membersPick": {
                   "type": "boolean",
                   "description": "Whether the contest's members choose their own picks (#2698): false for a random draw, whose draw deals each entry its picks, so a member only enters. A client words its way in from this (\"Make your picks\" or \"Join the draw\"), never from the contest type."
+                },
+                "entriesOpen": {
+                  "description": "Whether the contest takes entries and entry changes now (#2881), by the one rule the entry create, update and withdraw apply: it is Open, undrawn, its league is active, and none of its events has started. A client says entries are open, shows when they close, and offers changes on this answer alone; it does not judge it from the status or the clock. Present on the list and single-contest reads; omitted on the contest writes.",
+                  "type": "boolean"
                 },
                 "canEnter": {
                   "description": "Whether the viewer can start an entry in the contest now (#2633), by the rule the entry create applies: its entries are open, the viewer has an active team in the league, the team holds fewer entries than the contest's most entries per team, and the contest holds fewer than `entriesPerContest`. A client offers to start or add an entry only when this is true. Present on the list and single-contest reads; omitted on the contest writes.",
@@ -96981,6 +96993,7 @@
   "paths": {
     "/health": {
       "get": {
+        "security": [],
         "responses": {
           "200": {
             "description": "Default Response"
@@ -96996,6 +97009,7 @@
           "Version"
         ],
         "description": "Returns non-secret deployment metadata for the core API service so QA and operators can diagnose stale releases, SHA mismatches, and build provenance.",
+        "security": [],
         "responses": {
           "200": {
             "description": "Public service version metadata for deployment and stale-release diagnostics.",
@@ -97028,6 +97042,7 @@
             }
           }
         },
+        "security": [],
         "responses": {
           "201": {
             "description": "Successful authentication response returned after registration or login.",
@@ -97090,6 +97105,7 @@
             }
           }
         },
+        "security": [],
         "responses": {
           "200": {
             "description": "Successful authentication response returned after registration or login.",
@@ -97132,6 +97148,7 @@
           "Auth"
         ],
         "description": "Rotates the refresh-token session forward and returns a new token bundle. Browser clients normally rely on the refresh cookie rather than sending a body payload.",
+        "security": [],
         "responses": {
           "200": {
             "description": "Token refresh response carrying the rotated access, refresh and CSRF tokens.",
@@ -97164,6 +97181,7 @@
           "Auth"
         ],
         "description": "Revokes the current refresh-token session so the browser or client must authenticate again before making further authenticated requests.",
+        "security": [],
         "responses": {
           "200": {
             "description": "Minimal success response envelope.",
@@ -97206,6 +97224,7 @@
             }
           }
         },
+        "security": [],
         "responses": {
           "202": {
             "description": "The answer to a password reset request, the same whether or not an account matched.",
@@ -97258,6 +97277,7 @@
             }
           }
         },
+        "security": [],
         "responses": {
           "200": {
             "description": "Minimal success response envelope.",
@@ -97310,6 +97330,7 @@
             }
           }
         },
+        "security": [],
         "responses": {
           "200": {
             "description": "Minimal success response envelope.",
@@ -98668,6 +98689,7 @@
           "Version"
         ],
         "description": "Returns non-secret deployment metadata for the core API service so QA and operators can diagnose stale releases, SHA mismatches, and build provenance.",
+        "security": [],
         "responses": {
           "200": {
             "description": "Public service version metadata for deployment and stale-release diagnostics.",
@@ -98809,7 +98831,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -98879,7 +98902,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -99023,7 +99047,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -99105,7 +99130,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -99197,7 +99223,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -99361,7 +99388,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -99443,7 +99471,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -99515,7 +99544,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -99597,7 +99627,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -99669,7 +99700,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -99731,7 +99763,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -99803,7 +99836,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -99875,7 +99909,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -99947,7 +99982,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -100029,7 +100065,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -100048,6 +100085,16 @@
             }
           },
           "400": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
             "description": "Standard API error envelope.",
             "content": {
               "application/json": {
@@ -100079,7 +100126,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -100093,6 +100141,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ListLeagueInvitationsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
                 }
               }
             }
@@ -100121,7 +100179,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -100129,7 +100188,8 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "invitationId",
@@ -100143,6 +100203,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ResendLeagueInvitationResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
                 }
               }
             }
@@ -100201,7 +100271,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -100220,6 +100291,16 @@
             }
           },
           "400": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
             "description": "Standard API error envelope.",
             "content": {
               "application/json": {
@@ -100253,7 +100334,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -100275,6 +100357,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SuccessResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
                 }
               }
             }
@@ -100323,7 +100415,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -100364,7 +100457,7 @@
         }
       }
     },
-    "/api/v1/leagues/{id}/members/{uid}/role": {
+    "/api/v1/leagues/{id}/members/{userId}/role": {
       "put": {
         "operationId": "changeMemberRole",
         "summary": "Change a member role and permissions",
@@ -100385,7 +100478,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -100393,10 +100487,11 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
-            "name": "uid",
+            "name": "userId",
             "required": true
           }
         ],
@@ -100412,6 +100507,16 @@
             }
           },
           "400": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
             "description": "Standard API error envelope.",
             "content": {
               "application/json": {
@@ -100455,7 +100560,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -100527,7 +100633,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -100546,6 +100653,16 @@
             }
           },
           "400": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
             "description": "Standard API error envelope.",
             "content": {
               "application/json": {
@@ -100576,6 +100693,7 @@
           "Plans"
         ],
         "description": "Every league plan, lowest first (FREE, PRO, PREMIUM, PLATINUM), with its caps and features under the current plan settings, for the public Plans page and the comparison a commissioner picks a plan from; also which plan every new league is gifted and for how long, and each plan's contest expansion prices from the payments settings. Public: no session is needed, and it holds nothing about any league or user.",
+        "security": [],
         "responses": {
           "200": {
             "description": "What each league plan allows, which plan new leagues are gifted and for how long, and what expanding a contest costs on each plan.",
@@ -100601,7 +100719,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -100663,7 +100782,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -100671,7 +100791,8 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "contestId",
@@ -100741,7 +100862,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -100749,7 +100871,8 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "contestId",
@@ -100841,7 +100964,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -100849,7 +100973,8 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "contestId",
@@ -100941,7 +101066,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -101021,7 +101147,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -101093,7 +101220,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -101101,7 +101229,8 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "squadId",
@@ -101181,7 +101310,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -101189,7 +101319,8 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "squadId",
@@ -101259,7 +101390,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -101267,7 +101399,8 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "squadId",
@@ -101349,7 +101482,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -101357,7 +101491,8 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "squadId",
@@ -101439,7 +101574,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -101447,7 +101583,8 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "squadId",
@@ -101519,7 +101656,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -101527,7 +101665,8 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "squadId",
@@ -101535,7 +101674,8 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "userId",
@@ -101607,7 +101747,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -101689,7 +101830,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -101697,7 +101839,8 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "squadId",
@@ -101779,7 +101922,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -101787,7 +101931,8 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "squadId",
@@ -101795,7 +101940,8 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "userId",
@@ -101867,7 +102013,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -101875,7 +102022,8 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "invitationId",
@@ -101944,6 +102092,7 @@
           "Invitations"
         ],
         "description": "Returns the minimal league identity and invitation state needed to render the public `/invite/<inviteCode>` entry flow before or after authentication.",
+        "security": [],
         "parameters": [
           {
             "schema": {
@@ -102058,6 +102207,7 @@
           "Squads"
         ],
         "description": "Returns the minimal league and squad identity needed to render the public co-owner invitation flow before or after authentication.",
+        "security": [],
         "parameters": [
           {
             "schema": {
@@ -102182,6 +102332,7 @@
             }
           }
         },
+        "security": [],
         "responses": {
           "201": {
             "description": "Successful authentication response returned after registration or login.",
@@ -102258,7 +102409,8 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -102328,7 +102480,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -102410,7 +102563,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -102462,7 +102616,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -102539,7 +102694,8 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -102601,7 +102757,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -102663,7 +102820,8 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -102745,7 +102903,8 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -102807,7 +102966,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -102815,7 +102975,8 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "contestId",
@@ -102897,7 +103058,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -102905,7 +103067,8 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "contestId",
@@ -102997,7 +103160,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -103005,7 +103169,8 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "contestId",
@@ -103107,7 +103272,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -103115,7 +103281,8 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "contestId",
@@ -103207,7 +103374,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "contestId",
@@ -103267,7 +103435,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "contestId",
@@ -103339,7 +103508,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "contestId",
@@ -103411,7 +103581,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "contestId",
@@ -103419,7 +103590,8 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "entryId",
@@ -103485,11 +103657,12 @@
         "tags": [
           "Contests"
         ],
-        "description": "Withdraws the named entry of the authenticated user's team, with its picks, boxes and predictions, until the contest's entry cutoff, for every contest type (#2673): the contest is OPEN, undrawn, and its first covered game has not started; 400 CONTEST_ENTRY_LOCKED after that. A team holding several entries withdraws only the one named. 404 CONTEST_ENTRY_NOT_FOUND for an entry that is not one of the team's. `canWithdraw` on the contest read gives the same answer. Acting for a squad needs an ACTIVE league membership and an ACTIVE squad membership: 403 LEAGUE_MEMBERSHIP_REQUIRED, LEAGUE_MEMBERSHIP_INACTIVE, SQUAD_MEMBERSHIP_INACTIVE, or SQUAD_MEMBERSHIP_REQUIRED when the caller has no squad.",
+        "description": "Withdraws the named entry of the authenticated user's team, with its picks, boxes and predictions, until the contest's entry cutoff, for every contest type (#2673): the contest is OPEN, undrawn, and its first covered game has not started; 400 CONTEST_ENTRY_LOCKED after that. A team holding several entries withdraws only the one named. 404 CONTEST_ENTRY_NOT_FOUND for an entry that is not one of the team's. `canWithdraw` on the contest read gives the same answer. Acting for the caller's squad needs an ACTIVE league membership, which always comes with an ACTIVE squad membership: 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise.",
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "contestId",
@@ -103497,7 +103670,8 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "entryId",
@@ -103563,7 +103737,7 @@
         "tags": [
           "Contests"
         ],
-        "description": "Updates mutable contest-entry fields such as name and tiebreaker prediction while the contest is OPEN and its event has not reached its scheduled start (400 CONTEST_ENTRY_LOCKED otherwise). Acting for a squad needs an ACTIVE league membership and an ACTIVE squad membership: 403 LEAGUE_MEMBERSHIP_REQUIRED, LEAGUE_MEMBERSHIP_INACTIVE, SQUAD_MEMBERSHIP_INACTIVE, or SQUAD_MANAGER_REQUIRED when the caller has no squad. A tiebreaker guess is refused with 400 CONTEST_TIEBREAKER_NOT_TAKEN on a contest with no tiebreaker, and 422 CONTEST_TIEBREAKER_OUT_OF_RANGE outside the contest's tiebreaker range (`tiebreaker` on the contest read). Active members of the contest's league only (root admins bypass): 401 AUTH_SESSION_REQUIRED with no session, 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise, before an inactive league's 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE.",
+        "description": "Updates mutable contest-entry fields such as name and tiebreaker prediction while the contest is OPEN and its event has not reached its scheduled start (400 CONTEST_ENTRY_LOCKED otherwise). Acting for the caller's squad needs an ACTIVE league membership, which always comes with an ACTIVE squad membership: 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. A tiebreaker guess is refused with 400 CONTEST_TIEBREAKER_NOT_TAKEN on a contest with no tiebreaker, and 422 CONTEST_TIEBREAKER_OUT_OF_RANGE outside the contest's tiebreaker range (`tiebreaker` on the contest read). Active members of the contest's league only (root admins bypass): 401 AUTH_SESSION_REQUIRED with no session, 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise, before an inactive league's 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE.",
         "requestBody": {
           "required": true,
           "content": {
@@ -103577,7 +103751,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "contestId",
@@ -103585,7 +103760,8 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "entryId",
@@ -103677,7 +103853,8 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "contestId",
@@ -103696,7 +103873,7 @@
             }
           },
           "400": {
-            "description": "CONTEST_FORMAT_MISMATCH (a prediction contest: a bracket, a pick'em pool and a survivor pool have their own leaderboards, getBracketLeaderboard, getPickEmLeaderboard and getSurvivorLeaderboard), CONTEST_EVENT_NOT_IN_CONTEST (the asked-for event is not one the contest covers), CONTEST_LEADERBOARD_PICKS_HIDDEN (no event's picks are revealed yet, or not the asked-for one's), _EVENT_REQUIRED, _COUNTING_RULE_MISSING, _SCORING_MISSING (the contest has no configuration to score by) or _SCORING_MISMATCH (its scoring definition scores no participant).",
+            "description": "CONTEST_FORMAT_MISMATCH (a prediction contest: a bracket, a pick'em pool and a survivor pool have their own leaderboards, getBracketLeaderboard, getPickEmLeaderboard and getSurvivorLeaderboard), CONTEST_EVENT_NOT_IN_CONTEST (the asked-for event is not one the contest covers), CONTEST_LEADERBOARD_PICKS_HIDDEN (no event's picks are revealed yet, or not the asked-for one's) or CONTEST_LEADERBOARD_SCORING_MISMATCH (its scoring definition scores no participant).",
             "content": {
               "application/json": {
                 "schema": {
@@ -103749,7 +103926,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "contestId",
@@ -103768,7 +103946,7 @@
             }
           },
           "400": {
-            "description": "CONTEST_FORMAT_MISMATCH (not a bracket contest), CONTEST_LEADERBOARD_PICKS_HIDDEN (the event has not started), CONTEST_LEADERBOARD_SCORING_MISSING (no configuration to score by) or _SCORING_MISMATCH (its scoring is not knockout round points).",
+            "description": "CONTEST_FORMAT_MISMATCH (not a bracket contest), CONTEST_LEADERBOARD_PICKS_HIDDEN (the event has not started) or CONTEST_LEADERBOARD_SCORING_MISMATCH (its scoring is not knockout round points).",
             "content": {
               "application/json": {
                 "schema": {
@@ -103821,7 +103999,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "contestId",
@@ -103893,7 +104072,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "contestId",
@@ -103961,11 +104141,12 @@
         "tags": [
           "Contests"
         ],
-        "description": "Creates a new contest entry for the authenticated user. This route never returns an existing entry; clients should use the GET entry endpoints to inspect current entry state before or after creation. Entries change only while the contest is OPEN and before its event's scheduled start: 400 CONTEST_ENTRY_LOCKED otherwise. Acting for a squad needs an ACTIVE league membership and an ACTIVE squad membership: 403 LEAGUE_MEMBERSHIP_REQUIRED, LEAGUE_MEMBERSHIP_INACTIVE, SQUAD_MEMBERSHIP_INACTIVE, or SQUAD_MEMBERSHIP_REQUIRED when the caller has no squad. 409 CONTEST_ENTRY_LIMIT_REACHED when the squad holds the contest's most entries per squad, and 409 CONTEST_FULL when the contest holds its league plan's entries per contest (#947), drafts included; entries already in stay and stay editable.",
+        "description": "Creates a new contest entry for the authenticated user. This route never returns an existing entry; clients should use the GET entry endpoints to inspect current entry state before or after creation. Entries change only while the contest is OPEN and before its event's scheduled start: 400 CONTEST_ENTRY_LOCKED otherwise. Acting for the caller's squad needs an ACTIVE league membership, which always comes with an ACTIVE squad membership: 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 409 CONTEST_ENTRY_LIMIT_REACHED when the squad holds the contest's most entries per squad, and 409 CONTEST_FULL when the contest holds its league plan's entries per contest (#947), drafts included; entries already in stay and stay editable.",
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "contestId",
@@ -104058,7 +104239,8 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -104120,7 +104302,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -104172,7 +104355,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -104180,7 +104364,8 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "cupId",
@@ -104252,7 +104437,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -104260,7 +104446,8 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "cupId",
@@ -104268,7 +104455,8 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "squadId",
@@ -104330,7 +104518,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -104603,7 +104792,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -104655,7 +104845,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -104707,7 +104898,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -104759,7 +104951,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -104767,7 +104960,8 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "squadId",
@@ -104829,7 +105023,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -104837,7 +105032,8 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "squadId",
@@ -104910,7 +105106,8 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -104918,7 +105115,8 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "squadId",
@@ -105042,7 +105240,8 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -105145,6 +105344,7 @@
             "description": "Only active (true) or inactive (false) templates. Omitted: both. The create flow asks for active ones."
           }
         ],
+        "security": [],
         "responses": {
           "200": {
             "description": "Available seeded contest templates for commissioner create flow.",
@@ -105190,7 +105390,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "templateId",
@@ -109337,7 +109538,7 @@
         "tags": [
           "Events"
         ],
-        "description": "A root admin sets the date window of one Season slot its league's selected provider places by date window (#2149, the Season read's `placedByWindow`), from the league's published schedule: from (inclusive), to (exclusive), and whether it is the published dates (CONFIRMED) or a best guess (TENTATIVE). The three parts are written together. The next events sync places the slot's games by it, and resolves the Season's SLOT_DATES_NEEDED finding once every such slot is confirmed; the write runs no sync. The change and who made it are logged. 404 SEASON_SLOT_NOT_FOUND; 409 SEASON_SLOT_TAKES_NO_WINDOW for a slot not placed by date window, and SEASON_SLOT_WINDOW_LOCKED once the slot has completed; 422 SEASON_SLOT_WINDOW_INVALID when it does not end after it starts, and SEASON_SLOT_WINDOW_OVERLAPS when it overlaps the window of another date-window slot of the same Season competition (the sync places a game in the first window holding it). Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.",
+        "description": "A root admin sets the date window of one Season slot its league's selected provider places by date window (#2149, the Season read's `placedByWindow`), from the league's published schedule: from (inclusive), to (exclusive), and whether it is the published dates (CONFIRMED) or a best guess (TENTATIVE). The three parts are written together. The next events sync places the slot's games by it, and once it is CONFIRMED resolves the slot's SLOT_DATES_NEEDED finding; the write runs no sync. The change and who made it are logged. 404 SEASON_SLOT_NOT_FOUND; 409 SEASON_SLOT_TAKES_NO_WINDOW for a slot not placed by date window, and SEASON_SLOT_WINDOW_LOCKED once the slot has completed; 422 SEASON_SLOT_WINDOW_INVALID when it does not end after it starts, and SEASON_SLOT_WINDOW_OVERLAPS when it overlaps the window of another date-window slot of the same Season competition (the sync places a game in the first window holding it). Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.",
         "requestBody": {
           "required": true,
           "content": {
@@ -110622,6 +110823,16 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
           }
         }
       }
@@ -110667,6 +110878,7 @@
             "description": "Only active, or only inactive, sport leagues."
           }
         ],
+        "security": [],
         "responses": {
           "200": {
             "description": "Sport leagues matching the filters.",
@@ -110772,6 +110984,16 @@
               }
             }
           },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Standard API error envelope.",
             "content": {
@@ -110819,6 +111041,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SportLeagueResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
                 }
               }
             }
@@ -110896,6 +111128,16 @@
         "responses": {
           "204": {
             "description": "Default Response"
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
           },
           "403": {
             "description": "Standard API error envelope.",
@@ -112047,6 +112289,16 @@
               }
             }
           },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Standard API error envelope.",
             "content": {
@@ -112096,6 +112348,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ParticipantListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
                 }
               }
             }
@@ -113031,6 +113293,7 @@
             "description": "Only offers of this contest type, and only the pages left with one (#2507): the Clutch Card page's calendar asks for CLUTCH_CARD. Omitted: every offer."
           }
         ],
+        "security": [],
         "responses": {
           "200": {
             "description": "The active event pages.",
@@ -113085,6 +113348,7 @@
             "description": "The page's stored URL segment, unique site-wide, such as championship-weekend."
           }
         ],
+        "security": [],
         "responses": {
           "200": {
             "description": "One event page.",
@@ -113140,6 +113404,7 @@
           }
         ],
         "deprecated": true,
+        "security": [],
         "responses": {
           "200": {
             "description": "One event page.",
@@ -113229,6 +113494,16 @@
               }
             }
           },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Standard API error envelope.",
             "content": {
@@ -113275,6 +113550,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ParticipantResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
                 }
               }
             }
@@ -113373,6 +113658,16 @@
               }
             }
           },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Standard API error envelope.",
             "content": {
@@ -113407,7 +113702,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -113421,6 +113717,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ParticipantResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
                 }
               }
             }
@@ -113457,7 +113763,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -113471,6 +113778,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ParticipantResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
                 }
               }
             }
@@ -113529,6 +113846,16 @@
           "204": {
             "description": "Default Response"
           },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Standard API error envelope.",
             "content": {
@@ -113583,7 +113910,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -113597,6 +113925,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ParticipantProviderMappingListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
                 }
               }
             }
@@ -113653,7 +113991,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -116322,6 +116661,12 @@
             }
           }
         },
+        "security": [
+          {},
+          {
+            "BearerAuth": []
+          }
+        ],
         "responses": {
           "204": {
             "description": "Default Response"
@@ -116377,6 +116722,7 @@
             }
           }
         },
+        "security": [],
         "responses": {
           "200": {
             "description": "Minimal success response envelope.",
@@ -116429,6 +116775,7 @@
             }
           }
         },
+        "security": [],
         "responses": {
           "200": {
             "description": "Minimal success response envelope.",
@@ -116483,6 +116830,7 @@
             "description": "The token from the email's unsubscribe link."
           }
         ],
+        "security": [],
         "responses": {
           "200": {
             "description": "The category the unsubscribe link turned off.",
@@ -117705,7 +118053,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",
@@ -117797,7 +118146,8 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
             "name": "id",

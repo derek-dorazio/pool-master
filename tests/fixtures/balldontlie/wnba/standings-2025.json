@@ -3,14 +3,14 @@
     {
       "team": {
         "id": 8,
-        "conference": "Western",
+        "conference": "Western Conference",
         "city": "Minnesota",
         "name": "Lynx",
         "full_name": "Minnesota Lynx",
         "abbreviation": "MIN"
       },
       "season": 2025,
-      "conference": "Western",
+      "conference": "Western Conference",
       "wins": 34,
       "losses": 10,
       "win_percentage": 0.773,
@@ -19,14 +19,14 @@
     {
       "team": {
         "id": 7,
-        "conference": "Western",
+        "conference": "Western Conference",
         "city": "Las Vegas",
         "name": "Aces",
         "full_name": "Las Vegas Aces",
         "abbreviation": "LVA"
       },
       "season": 2025,
-      "conference": "Western",
+      "conference": "Western Conference",
       "wins": 30,
       "losses": 14,
       "win_percentage": 0.682,
@@ -35,14 +35,14 @@
     {
       "team": {
         "id": 1,
-        "conference": "Eastern",
+        "conference": "Eastern Conference",
         "city": "Atlanta",
         "name": "Dream",
         "full_name": "Atlanta Dream",
         "abbreviation": "ATL"
       },
       "season": 2025,
-      "conference": "Eastern",
+      "conference": "Eastern Conference",
       "wins": 30,
       "losses": 14,
       "win_percentage": 0.682,
@@ -51,14 +51,14 @@
     {
       "team": {
         "id": 10,
-        "conference": "Western",
+        "conference": "Western Conference",
         "city": "Phoenix",
         "name": "Mercury",
         "full_name": "Phoenix Mercury",
         "abbreviation": "PHX"
       },
       "season": 2025,
-      "conference": "Western",
+      "conference": "Western Conference",
       "wins": 27,
       "losses": 17,
       "win_percentage": 0.614,
@@ -67,14 +67,14 @@
     {
       "team": {
         "id": 9,
-        "conference": "Eastern",
+        "conference": "Eastern Conference",
         "city": "New York",
         "name": "Liberty",
         "full_name": "New York Liberty",
         "abbreviation": "NYL"
       },
       "season": 2025,
-      "conference": "Eastern",
+      "conference": "Eastern Conference",
       "wins": 27,
       "losses": 17,
       "win_percentage": 0.614,
@@ -83,14 +83,14 @@
     {
       "team": {
         "id": 5,
-        "conference": "Eastern",
+        "conference": "Eastern Conference",
         "city": "Indiana",
         "name": "Fever",
         "full_name": "Indiana Fever",
         "abbreviation": "IND"
       },
       "season": 2025,
-      "conference": "Eastern",
+      "conference": "Eastern Conference",
       "wins": 24,
       "losses": 20,
       "win_percentage": 0.545,
@@ -99,14 +99,14 @@
     {
       "team": {
         "id": 11,
-        "conference": "Western",
+        "conference": "Western Conference",
         "city": "Seattle",
         "name": "Storm",
         "full_name": "Seattle Storm",
         "abbreviation": "SEA"
       },
       "season": 2025,
-      "conference": "Western",
+      "conference": "Western Conference",
       "wins": 23,
       "losses": 21,
       "win_percentage": 0.523,
@@ -115,14 +115,14 @@
     {
       "team": {
         "id": 18,
-        "conference": "Western",
+        "conference": "Western Conference",
         "city": "Golden State",
         "name": "Valkyries",
         "full_name": "Golden State Valkyries",
         "abbreviation": "GSV"
       },
       "season": 2025,
-      "conference": "Western",
+      "conference": "Western Conference",
       "wins": 23,
       "losses": 21,
       "win_percentage": 0.523,
@@ -131,14 +131,14 @@
     {
       "team": {
         "id": 3,
-        "conference": "Western",
+        "conference": "Western Conference",
         "city": "Dallas",
         "name": "Wings",
         "full_name": "Dallas Wings",
         "abbreviation": "DAL"
       },
       "season": 2025,
-      "conference": "Western",
+      "conference": "Western Conference",
       "wins": 10,
       "losses": 34,
       "win_percentage": 0.227

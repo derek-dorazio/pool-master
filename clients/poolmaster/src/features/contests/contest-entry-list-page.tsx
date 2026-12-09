@@ -51,7 +51,6 @@ import { useOpenEntryRows } from './use-open-entry-rows';
 import { useLandOnEntry, useLinkedEntry } from './use-linked-entry';
 import { MineMarker } from './mine-marker';
 import { isContestFull } from './my-contest-entry';
-import { areContestEntriesOpen } from './contest-status';
 import { CONTEST_TYPE_ICONS } from './contest-type-icons';
 import { SquaresBoardView } from './squares-board-view';
 import { firstEntryAction } from './start-entry-action';
@@ -323,7 +322,8 @@ export function ContestEntryListPage() {
   const contest = contestQuery.data;
   const schedule = contestSchedule(contest);
   const entries = contestEntriesQuery.data?.entries ?? [];
-  const entriesOpen = areContestEntriesOpen(contest, schedule?.startsAt);
+  // Whether the contest takes entries now is the API's answer (#2881).
+  const entriesOpen = contest.entriesOpen === true;
   // The cap counts every team's drafts too: its plan's (#947), or its expansion (#987).
   const entryCount = contest.allEntryCount ?? entries.length;
   const entryCap = contest.entriesPerContest;

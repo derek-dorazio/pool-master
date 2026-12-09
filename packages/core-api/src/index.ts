@@ -6,6 +6,7 @@ import { PrismaClient } from '@prisma/client';
 // Core plugins
 import { healthPlugin } from './plugins/health';
 import { swaggerPlugin } from './plugins/swagger';
+import { idPathParametersPlugin } from './plugins/id-path-parameters';
 import { schemaComponentsPlugin } from './plugins/schema-components';
 import { authGuard } from './plugins/auth-guard';
 import { etagPlugin } from './plugins/etag-support';
@@ -435,13 +436,16 @@ export function buildApp(options: BuildAppOptions = {}) {
   app.register(requestJobStart);
   app.register(requestQueryUsage);
   app.register(swaggerPlugin);
+  // Before every route, so each id in a route path is a UUID checked before the route runs (#2863).
+  app.register(idPathParametersPlugin);
   // The shared DTO components, once on the root: each route module's own registration then adds
   // nothing, so modules share one copy and one set of schema compilers (#2555).
   app.register(schemaComponentsPlugin);
+  // Before every route, so it documents each one's session as it is declared (#2818).
+  app.register(authGuard);
   app.register(healthPlugin);
   app.register(versionModule, { prefix: '/version', operationId: 'getRootVersion' });
   app.register(etagPlugin);
-  app.register(authGuard);
   // Before every module, so it sees every root admin route (#1834).
   app.register(rootAdminRateLimitPlugin);
   app.register(requestLoggingContext);

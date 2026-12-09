@@ -736,12 +736,13 @@ describe('SportEventService.importProviderSeason', () => {
     expect(result.created[0].event).toEqual(expect.objectContaining({ startDate: slate[0].startDate }));
   });
 
-  it('places a game with no code in the window that holds it, confirms a tentative window and dates its slot only by a game between two seeds on the event\'s field, and names the date-window slots still needing dates (#2012)', async () => {
+  it('places a game with no code in the window that holds it, confirms a tentative window and dates its slot only by a game between two seeds on the event\'s field, and says which date-window slots still need dates (#2012)', async () => {
     const { store, service, sportLeague } = setup();
     const kickoff = slate[0].startDate;
     const window = (status: SlotWindowStatus) => ({ startsAt: new Date(kickoff.getTime() - 60_000), endsAt: new Date(kickoff.getTime() + 60_000), status });
     const firstRound = store.addWindowSlot(sportLeague, 'ROUND_OF_16', window(SlotWindowStatus.TENTATIVE));
-    store.addWindowSlot(sportLeague, 'FINAL', null);
+    const final = store.addWindowSlot(sportLeague, 'FINAL', null);
+    const checks = (firstRoundNeedsDates: boolean) => [{ seasonSlotId: firstRound, failing: firstRoundNeedsDates }, { seasonSlotId: final, failing: true }];
     const playoffOf = (...teams: string[][]) => ({
       ...providerEvent('ncaaf-2026-cfp', 'College Football Playoff', null, kickoff, kickoff),
       providerSlots: teams.map((pair) => ({ place: null, startsAt: kickoff, endsAt: kickoff, teams: pair })),
@@ -753,7 +754,7 @@ describe('SportEventService.importProviderSeason', () => {
     expect(made.created).toHaveLength(1);
     expect(store.slotWindows.get(firstRound)?.status).toBe(SlotWindowStatus.TENTATIVE);
     expect(slotOf()?.startsAt).toBeNull();
-    expect(made.slotsNeedingDates).toEqual(['ROUND_OF_16', 'FINAL']);
+    expect(made.slotsNeedingDates).toEqual(checks(true));
 
     // Seeds placed: another bowl in the window, between unseeded schools, still confirms nothing.
     const eventId = made.created[0].event.id;
@@ -761,13 +762,13 @@ describe('SportEventService.importProviderSeason', () => {
     store.addParticipant(sportLeague.sportId, 'Unseeded', { externalId: '9' });
     const bowl = await service.importProviderSeason(importOf(sportLeague, [playoffOf(['9', '8'])]));
     expect(store.slotWindows.get(firstRound)?.status).toBe(SlotWindowStatus.TENTATIVE);
-    expect(bowl.slotsNeedingDates).toEqual(['ROUND_OF_16', 'FINAL']);
+    expect(bowl.slotsNeedingDates).toEqual(checks(true));
 
     // The game between the two seeds confirms the window and dates the slot.
     const seeded = await service.importProviderSeason(importOf(sportLeague, [playoffOf(['9', '8'], ['1', '2'])]));
     expect(store.slotWindows.get(firstRound)?.status).toBe(SlotWindowStatus.CONFIRMED);
     expect(slotOf()?.startsAt).toEqual(kickoff);
-    expect(seeded.slotsNeedingDates).toEqual(['FINAL']);
+    expect(seeded.slotsNeedingDates).toEqual(checks(false));
   });
 
   it('makes no event that crosses competitions: a slate reaching the bowls and the CFP makes the CFP event on the CFP slot alone, and the bowls an event of their own, named for their competition, only once their games are confirmed, while the linked CFP event never takes the bowls slot (#2154, #2349)', async () => {
@@ -863,7 +864,7 @@ describe('SportEventService.importProviderSeason', () => {
     expect((await service.importProviderSeason(importOf(sportLeague, slate))).slotsNeedingDates).toBeNull();
   });
 
-  it('names the conference slots whose conference has no team in the Season, none once each has teams, and null for a Season with no conference slot', async () => {
+  it('says of each conference slot whether its conference has no team in the Season, none once each has teams, and null for a Season with no conference slot', async () => {
     const { store, service, sportLeague } = setup();
     const [east, west] = slotsFor(store, sportLeague, slate.slice(0, 2));
     const keys = (await service.importProviderSeason(importOf(sportLeague, slate))).slotsWithoutConferenceTeams;
@@ -875,8 +876,8 @@ describe('SportEventService.importProviderSeason', () => {
     store.slotConferenceTeams.set(expectDefined(west), new Set(['3']));
     const filled = (await service.importProviderSeason(importOf(sportLeague, slate))).slotsWithoutConferenceTeams;
 
-    expect(missing).toEqual([expectDefined(store.seasonSlots.find((slot) => slot.id === west)).key]);
-    expect(filled).toEqual([]);
+    expect(missing).toEqual([{ seasonSlotId: east, failing: false }, { seasonSlotId: west, failing: true }]);
+    expect(filled).toEqual([{ seasonSlotId: east, failing: false }, { seasonSlotId: west, failing: false }]);
   });
 
   it('reports a started provider event that is already linked as already linked, so the linked event keeps updating', async () => {

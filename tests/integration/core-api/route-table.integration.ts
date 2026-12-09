@@ -12,15 +12,32 @@
  * `updated_at`, or, for a table with no `updated_at`, a hash of all its rows, so an update to a
  * row there shows too.
  *
+ * #2818 adds three more, on every route:
+ *
+ * - **No session is refused.** Every route the spec does not mark public (its `security`) answers its
+ *   documented 401 AUTH_SESSION_REQUIRED to a caller with no session, and writes nothing.
+ * - **The wrong role is refused.** A route whose gate holds it to commissioners refuses a member,
+ *   and one held to root admins refuses a commissioner, with a documented 403, writing nothing. The
+ *   gates are read from the running app's hooks (`route-table-gates.ts`).
+ * - **A double submit writes one send's rows.** Every create route (one that documents 201) sent
+ *   twice at once writes what one send writes, succeeds once, and refuses the other with a typed
+ *   4xx, never a 500 (`route-table-creates.ts` builds a fresh request for each send).
+ *
  * A route added to the API is in the table automatically; `route-table-exceptions.ts` is the only
- * way out, each entry with its reason. Background: scan findings C4, J1, C7, C8 and F1 (a route
- * that served another league's row, or wrote to an inactive league).
+ * way out, each entry with its reason. An entry naming an open defect keeps the route in its check,
+ * which must still fail, so the day the fix lands the suite says to delete the entry (#2903).
+ * Background: scan findings C4, J1, C7, C8 and F1 (a route that served another league's row, or
+ * wrote to an inactive league).
  */
+import { isDeepStrictEqual } from 'node:util';
 import type { Response } from 'light-my-request';
 import { cleanupTestData, deliverQueuedIntegrationEmail, drainBackgroundJobs, getApp, getPrisma, setupIntegrationTests, teardownIntegrationTests, withoutJsonBodyHeaders, type TestUserResult } from '../helpers';
 import { idsForPath, seedRouteTableWorld, type RouteTableLeague, type RouteTableWorld, type LeagueScopedId } from '../route-table-fixture';
 import { requestFor, routeTable, type IdValues, type Route, type SampleValues } from '../route-table-requests';
 import { ROUTE_TABLE_EXCEPTIONS, type RouteTableCheck, type RouteTableException } from '../route-table-exceptions';
+import { routeKey, routeRoles, type RouteRole } from '../route-table-gates';
+import { CREATE_BUILDER_OPERATIONS, createCallFor, createdSportLeagueIds, sendCreate } from '../route-table-creates';
+import { deleteTestSportLeagues } from '../../support/test-slots';
 import { LEAGUE_READ_ONLY } from '../../../packages/core-api/src/modules/leagues/league-read-only';
 
 // No mocks.
@@ -28,9 +45,20 @@ import { LEAGUE_READ_ONLY } from '../../../packages/core-api/src/modules/leagues
 const ROUTES = routeTable();
 const LEAGUE_ROUTES = ROUTES.filter((route) => route.scopedIds.length > 0);
 const WRITE_ROUTES = LEAGUE_ROUTES.filter((route) => route.method !== 'GET');
+/**
+ * Every route that needs a session: the spec's global BearerAuth. A public route's operation says
+ * it needs none (`security: []`) or takes one optionally (an empty requirement among its own).
+ */
+const SESSION_ROUTES = ROUTES.filter(({ operation: { security } }) => security === undefined
+  || (security.length > 0 && !security.some((requirement) => Object.keys(requirement as object).length === 0)));
+/** The create routes: each documents 201 Created. */
+const CREATE_ROUTES = ROUTES.filter((route) => route.documented.includes(201));
 
 let world: RouteTableWorld;
 let writeSnapshotSql: string;
+let rowCountSql: string;
+/** The role each route's gates hold it to, read from the running app. */
+let roles: Map<string, RouteRole>;
 
 beforeAll(async () => {
   await setupIntegrationTests();
@@ -51,10 +79,14 @@ beforeAll(async () => {
     ORDER BY t.table_name`;
   writeSnapshotSql = tables.map(({ table_name: table, has_updated_at: hasUpdatedAt }) =>
     `SELECT '${table}' AS name, count(*)::int AS rows, ${hasUpdatedAt ? 'max(updated_at)::text' : 'coalesce(sum(hashtext(row_data::text)::bigint), 0)::text'} AS updated FROM "${table}" row_data`).join(' UNION ALL ');
+  rowCountSql = tables.map(({ table_name: table }) => `SELECT '${table}' AS name, count(*)::int AS rows FROM "${table}"`).join(' UNION ALL ');
+  roles = routeRoles(getApp());
 }, 120_000);
 
 afterAll(async () => {
+  // The test data first: it takes the events made in the suite's own sport leagues, which hold their slots.
   await cleanupTestData();
+  await deleteTestSportLeagues(getPrisma(), createdSportLeagueIds);
   await teardownIntegrationTests();
 });
 
@@ -86,6 +118,21 @@ function exceptionFor(route: Route, check: RouteTableCheck, swapped?: readonly L
     && (entry.swapped === undefined || (swapped?.length === 1 && swapped[0] === entry.swapped)));
 }
 
+/**
+ * Asserts a check's outcome for a route. With no known defect, the route answers what the check
+ * expects. With one, the check still runs and must still fail: once it passes, the fix has landed and
+ * the exception naming the defect must go, so a fixed route can't stay out of the table (#2903).
+ */
+function expectOutcome(exception: RouteTableException | undefined, outcome: unknown, expected: unknown): void {
+  if (exception?.defect === undefined) {
+    expect(outcome).toEqual(expected);
+    return;
+  }
+  const fixed = isDeepStrictEqual(outcome, expected);
+  expect({ defect: exception.defect, ...(fixed ? { fixed: `defect #${String(exception.defect)} is fixed: delete ${exception.operationId}'s ${exception.check} exception` } : {}) })
+    .toEqual({ defect: exception.defect });
+}
+
 /** The answer a refused call gives: its status, its typed code, and nothing else in the body. */
 function refusalOf(response: Response): { status: number; code: unknown; bodyKeys: string[] } {
   const body = response.json<{ error?: { code?: unknown } }>();
@@ -111,7 +158,7 @@ function mixedIds(path: string, swapped: readonly LeagueScopedId[]): IdValues {
 }
 
 const crossLeagueCases = LEAGUE_ROUTES.flatMap((route) => crossLeagueVariants(route)
-  .filter((variant) => { const entry = exceptionFor(route, 'crossLeague', variant.swapped); return entry === undefined || entry.expect !== undefined; })
+  .filter((variant) => { const entry = exceptionFor(route, 'crossLeague', variant.swapped); return entry === undefined || entry.expect !== undefined || entry.defect !== undefined; })
   .map((variant) => ({ name: `${route.method} ${route.path} (${route.operationId}) with ${variant.label}`, route, variant })));
 
 describe('route table: another league\'s id is refused', () => {
@@ -120,23 +167,21 @@ describe('route table: another league\'s id is refused', () => {
     const response = await call(route, world.a.commissioner, requestFor(route, mixedIds(route.path, variant.swapped), valuesOf(world.a)));
     const after = await writeSnapshot();
 
-    const expected = exceptionFor(route, 'crossLeague', variant.swapped)?.expect;
+    const exception = exceptionFor(route, 'crossLeague', variant.swapped);
+    const expected = exception?.expect;
     const refusal = refusalOf(response);
+    const wrote = !isDeepStrictEqual(after, before);
     if (expected === undefined) {
-      expect({ ...refusal, refused: [403, 404].includes(refusal.status), documented: route.documented.includes(refusal.status) }).toMatchObject({
-        refused: true,
-        documented: true,
-        code: expect.any(String) as string,
-        bodyKeys: ['error'],
-      });
+      expectOutcome(exception,
+        { refused: [403, 404].includes(refusal.status), documented: route.documented.includes(refusal.status), typed: typeof refusal.code === 'string', bodyKeys: refusal.bodyKeys, wrote },
+        { refused: true, documented: true, typed: true, bodyKeys: ['error'], wrote: false });
     } else if (expected.code === undefined) {
       // A read the route answers for the caller's own league: none of league B's rows in it.
       const theirs = Object.values(idsForPath(world.b, route.path)).filter((id) => response.body.includes(id));
-      expect({ status: response.statusCode, theirs }).toEqual({ status: expected.status, theirs: [] });
+      expect({ status: response.statusCode, theirs, wrote }).toEqual({ status: expected.status, theirs: [], wrote: false });
     } else {
-      expect(refusal).toEqual({ status: expected.status, code: expected.code, bodyKeys: ['error'] });
+      expect({ ...refusal, wrote }).toEqual({ status: expected.status, code: expected.code, bodyKeys: ['error'], wrote: false });
     }
-    expect(after).toEqual(before);
   });
 });
 
@@ -148,7 +193,7 @@ const INACTIVE_CALLERS: readonly { check: InactiveCheck; label: string; caller: 
 type InactiveCheck = Extract<RouteTableCheck, 'inactiveWrite' | 'inactiveWriteAsRootAdmin'>;
 
 const inactiveWriteCases = INACTIVE_CALLERS.flatMap(({ check, label, caller }) => WRITE_ROUTES
-  .filter((route) => exceptionFor(route, check)?.expect !== undefined || exceptionFor(route, check) === undefined)
+  .filter((route) => { const entry = exceptionFor(route, check); return entry === undefined || entry.expect !== undefined || entry.defect !== undefined; })
   .map((route) => ({ name: `${route.method} ${route.path} (${route.operationId}) by ${label}`, route, check, caller })));
 
 describe('route table: writes to an inactive league are refused', () => {
@@ -157,9 +202,87 @@ describe('route table: writes to an inactive league are refused', () => {
     const response = await call(route, caller(), requestFor(route, idsForPath(world.b, route.path), valuesOf(world.b)));
     const after = await writeSnapshot();
 
-    const expected = exceptionFor(route, check)?.expect ?? { status: LEAGUE_READ_ONLY.statusCode, code: LEAGUE_READ_ONLY.code };
-    expect(refusalOf(response)).toEqual({ status: expected.status, code: expected.code, bodyKeys: ['error'] });
+    const exception = exceptionFor(route, check);
+    const expected = exception?.expect ?? { status: LEAGUE_READ_ONLY.statusCode, code: LEAGUE_READ_ONLY.code };
+    expectOutcome(exception, { ...refusalOf(response), wrote: !isDeepStrictEqual(after, before) }, { status: expected.status, code: expected.code, bodyKeys: ['error'], wrote: false });
+  });
+});
+
+describe('route table: a caller with no session is refused', () => {
+  test.each(SESSION_ROUTES.map((route) => ({ name: `${route.method} ${route.path} (${route.operationId})`, route })))('$name answers its documented 401 AUTH_SESSION_REQUIRED and writes nothing', async ({ route }) => {
+    const request = requestFor(route, idsForPath(world.a, route.path), valuesOf(world.a));
+    const before = await writeSnapshot();
+    const response = await getApp().inject({
+      method: route.method,
+      url: request.url,
+      ...(request.payload === undefined ? {} : { headers: { 'content-type': 'application/json' }, payload: request.payload as object }),
+    });
+    const after = await writeSnapshot();
+
+    expect({ ...refusalOf(response), documented: route.documented.includes(401) }).toEqual({ status: 401, code: 'AUTH_SESSION_REQUIRED', bodyKeys: ['error'], documented: true });
     expect(after).toEqual(before);
+  });
+});
+
+/** Who is one role short of each role a gate holds a route to, and what the gate answers them. */
+const ONE_ROLE_SHORT: Readonly<Record<RouteRole, { label: string; caller: () => TestUserResult; code: string; atLeast: number }>> = {
+  commissioner: { label: 'a member of the league', caller: () => world.a.member, code: 'LEAGUE_PERMISSION_DENIED', atLeast: 30 },
+  rootAdmin: { label: 'a commissioner, not a root admin', caller: () => world.a.commissioner, code: 'ROOT_ADMIN_ACCESS_REQUIRED', atLeast: 100 },
+};
+
+describe('route table: a caller without the role a route\'s gate asks for is refused', () => {
+  // The roles are read from the running app's hooks, so the routes are found in the test, not listed before it.
+  test.each(Object.entries(ONE_ROLE_SHORT).map(([role, short]) => ({ role: role as RouteRole, ...short })))('every $role route refuses $label with a documented 403 $code and writes nothing', async ({ role, caller, code, atLeast }) => {
+    const gated = ROUTES.filter((route) => roles.get(routeKey(route.method, route.path)) === role);
+    const wrong: unknown[] = [];
+    for (const route of gated) {
+      const before = route.method === 'GET' ? undefined : await writeSnapshot();
+      const response = await call(route, caller(), requestFor(route, idsForPath(world.a, route.path), valuesOf(world.a)));
+      const after = route.method === 'GET' ? undefined : await writeSnapshot();
+      const wrote = Object.keys(after ?? {}).filter((table) => after?.[table] !== before?.[table]).map((table) => `${table}: ${before?.[table] ?? '-'} -> ${after?.[table] ?? '-'}`);
+      const answer = { ...refusalOf(response), documented: route.documented.includes(403), wrote };
+      const expected = { status: 403, code, bodyKeys: ['error'], documented: true, wrote: [] };
+      if (JSON.stringify(answer) !== JSON.stringify(expected)) wrong.push({ route: `${route.method} ${route.path} (${route.operationId})`, ...answer });
+    }
+    expect({ wrong, enough: gated.length >= atLeast }).toEqual({ wrong: [], enough: true });
+  });
+});
+
+async function rowCounts(): Promise<Record<string, number>> {
+  const rows = await getPrisma().$queryRawUnsafe<{ name: string; rows: number }[]>(rowCountSql);
+  return Object.fromEntries(rows.map(({ name, rows: count }) => [name, count]));
+}
+
+/** The rows each table gained or lost while `send` ran, with every job and email it queued done. */
+async function rowsWrittenBy(send: () => Promise<Response[]>): Promise<{ responses: Response[]; written: Record<string, number> }> {
+  const before = await rowCounts();
+  const responses = await send();
+  await drainBackgroundJobs();
+  await deliverQueuedIntegrationEmail();
+  const after = await rowCounts();
+  const written = Object.fromEntries(Object.entries(after).filter(([table, count]) => count !== before[table]).map(([table, count]) => [table, count - (before[table] ?? 0)]));
+  return { responses, written };
+}
+
+const doubleSubmitCases = CREATE_ROUTES
+  .filter((route) => { const entry = exceptionFor(route, 'doubleSubmit'); return entry === undefined || entry.defect !== undefined; })
+  .map((route) => ({ name: `${route.method} ${route.path} (${route.operationId})`, route }));
+
+describe('route table: a create sent twice at once writes what one send writes', () => {
+  test.each(doubleSubmitCases)('$name sent twice at once writes what one send writes, succeeds at least once, and refuses any other with a typed documented 4xx, never a 500', async ({ route }) => {
+    const context = { world, route, defaultCaller: roles.get(routeKey(route.method, route.path)) === 'rootAdmin' ? world.rootAdmin : world.a.commissioner, values: valuesOf(world.a) };
+    const once = await createCallFor(context);
+    const single = await rowsWrittenBy(async () => [await sendCreate(route, once)]);
+    const twice = await createCallFor(context);
+    const double = await rowsWrittenBy(() => Promise.all([sendCreate(route, twice), sendCreate(route, twice)]));
+
+    expect(single.responses.map((response) => response.statusCode)).toEqual([201]);
+    // Every answer of the two is a 201 or a typed, documented 4xx with only its error in the body.
+    const untyped = double.responses.filter((response) => response.statusCode !== 201).map(refusalOf).filter((refusal) => !(refusal.status < 500
+      && route.documented.includes(refusal.status) && typeof refusal.code === 'string' && isDeepStrictEqual(refusal.bodyKeys, ['error'])));
+    expectOutcome(exceptionFor(route, 'doubleSubmit'),
+      { succeeded: double.responses.some((response) => response.statusCode === 201), untyped, written: double.written },
+      { succeeded: true, untyped: [], written: single.written });
   });
 });
 
@@ -168,11 +291,21 @@ describe('route table: the exceptions list', () => {
     const stale = ROUTE_TABLE_EXCEPTIONS.filter((entry) => {
       const route = ROUTES.find((each) => each.operationId === entry.operationId);
       if (route === undefined || (entry.swapped !== undefined && !route.scopedIds.includes(entry.swapped))) return true;
-      return !(entry.check === 'crossLeague' ? LEAGUE_ROUTES : WRITE_ROUTES).includes(route);
+      const checked = entry.check === 'crossLeague' ? LEAGUE_ROUTES : entry.check === 'doubleSubmit' ? CREATE_ROUTES : WRITE_ROUTES;
+      return !checked.includes(route);
     });
     const keys = ROUTE_TABLE_EXCEPTIONS.map((entry) => `${entry.operationId} ${entry.check}`);
-    expect({ stale, duplicates: keys.filter((key, index) => keys.indexOf(key) !== index), unexplained: ROUTE_TABLE_EXCEPTIONS.filter((entry) => entry.reason.trim() === '') })
-      .toEqual({ stale: [], duplicates: [], unexplained: [] });
+    expect({
+      stale,
+      duplicates: keys.filter((key, index) => keys.indexOf(key) !== index),
+      unexplained: ROUTE_TABLE_EXCEPTIONS.filter((entry) => entry.reason.trim() === ''),
+      // A known defect is still checked and must still fail; an expected answer would be asserted instead.
+      defectWithAnswer: ROUTE_TABLE_EXCEPTIONS.filter((entry) => entry.defect !== undefined && entry.expect !== undefined),
+    }).toEqual({ stale: [], duplicates: [], unexplained: [], defectWithAnswer: [] });
+  });
+
+  test('names a request builder only for a create route in the API', () => {
+    expect(CREATE_BUILDER_OPERATIONS.filter((operationId) => !CREATE_ROUTES.some((route) => route.operationId === operationId))).toEqual([]);
   });
 
   test('the table holds every league route in the API', () => {

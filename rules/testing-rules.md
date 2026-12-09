@@ -541,7 +541,7 @@ each test type says how to write it.
 | Unit | Domain event handler test and the pinned handler map (§8) | This event in, these job requests out; the map changes only on purpose | The work the jobs do | adds or changes a follow-up | every push, no DB |
 | Repository integration | Postgres test per case (`tests/integration/core-api`; *The unit/repository boundary* below, §6, §9C) | Each case a repository method serves (its port doc's `Cases:` list) against Postgres: each filter, join, order, aggregate and write, and the mapping between Prisma rows and domain types. Gates: every query call runs in one (`check-query-call-sites`), every listed case is named by one (`rules:check:query-cases`) | Business decisions made on the results | adds or changes a repository method or its query | CI shards, real DB |
 | Repository integration | Migration test (`model-change-rules.md` *Migration Rules For Backend Model Cleanup*) | The migration applies to a database holding the rows the old model allowed, and leaves them right | Code that reads the new shape | adds a migration that moves rows from one shape to another | CI shards, real DB |
-| Route integration | Route test (`app.inject`; §6, §10) | A route's auth, validation, typed refusals and league scoping, against stored rows. Gate: every refusal code and finding kind is asserted by a route or FAPI test (`rules:check:untested-rules`). The route table test (`tests/integration/core-api/route-table.integration.ts`) runs every route in the generated API: another league's id is refused with a typed 403 or 404, and every write to an inactive league is refused, each writing nothing; a new route is in it automatically, and only an entry with its reason in `tests/integration/route-table-exceptions.ts` leaves it out | Every branch of the logic behind it (unit) | adds or changes a route | CI shards, real DB |
+| Route integration | Route test (`app.inject`; §6, §10) | A route's auth, validation, typed refusals and league scoping, against stored rows. Gate: every refusal code and finding kind is asserted by a route or FAPI test (`rules:check:untested-rules`). The route table test (`tests/integration/core-api/route-table.integration.ts`) runs every route in the generated API: another league's id is refused with a typed 403 or 404, every write to an inactive league is refused, a caller with no session gets 401 and one without the role a route's gate asks for gets 403, each writing nothing, and every create sent twice at once writes what one send writes, never answering 500; a new route is in it automatically, and only an entry with its reason in `tests/integration/route-table-exceptions.ts` leaves it out. An entry for an open defect names its ticket and keeps the route in the check, which must still fail, so the fix fails the suite until the entry is deleted | Every branch of the logic behind it (unit) | adds or changes a route | CI shards, real DB |
 | Route integration | Query scaling test (§9B) | A read holding an array costs the same statements at 2 rows and 20 | What the rows say | adds or changes a GET whose response holds an array | CI shards, real DB |
 | Route integration | Job test (§6, §8A) | A job does its work against stored rows, is harmless run twice, and handles data that arrives late. Gate: every job type has a `[run-twice]` test (`rules:check:job-repeat-tests`) | Every branch of the handler's logic (unit) | adds or changes a job type | CI shards, real DB |
 | Contract | Contract verification (§4) | Live request and response shapes against the shared DTO schemas, on representative endpoints | Behaviour | adds or changes a DTO or a route's shape | CI, real DB |
@@ -1349,11 +1349,9 @@ directly. It counts as tested when a test's own code called it against Postgres,
 through a service the test called. A query a route ran for an `app.inject` call does not count (it
 is the route's test, §2), nor does anything a contract-verification file runs. The integration
 run records each file's calls (`tests/integration/query-call-site-recorder.ts`) and
-`scripts/check-query-call-sites.mjs` checks them in the `service-integration-tests` job. The calls
-untested when the gate began are listed in `scripts/query-call-site-baseline.json` with their
-ticket; the list only shrinks, so a new or changed query (its key is
-`<file>#<method>#<model>.<operation>`) needs its test in the same PR, and a test that lands for a
-listed call takes its line out. Locally, after one full unsharded integration run:
+`scripts/check-query-call-sites.mjs` checks them in the `service-integration-tests` job. It has no
+baseline: every query call is tested, so a new or changed query (its key is
+`<file>#<method>#<model>.<operation>`) needs its test in the same PR. Locally, after one full unsharded integration run:
 `npm run queries:check` (or `node scripts/check-query-call-sites.mjs --untested` for the list).
 What the gate cannot see, review holds: a query a `tests/support` helper runs while seeding (for
 example through a core-api service) counts as tested though nothing asserts on it, and a query
@@ -1369,14 +1367,14 @@ has too many (*Forks that ask different questions* below):
 
 ```ts
 /**
- * The provider's events a notification from it may sync.
+ * The events a game's notification is about: those of the asked ids the provider syncs.
  * Cases:
  * - live-only: `IN_PROGRESS` events only, as the scheduled live-score sweep reads them
  * - due-to-start: also `SCHEDULED` auto-lifecycle events that start by `startedBy`
  */
-findLiveNotifiedEvents(query: ProviderNotifiedEventQuery): Promise<ProviderNotifiedEvent[]>;
+findNotifiedEventsOfGames(query: GameNotifiedEventQuery): Promise<ProviderNotifiedEvent[]>;
 
-describe('PrismaSportEventRepository.findLiveNotifiedEvents', () => {
+describe('PrismaSportEventRepository.findNotifiedEventsOfGames', () => {
   it('[live-only] returns an in-progress event and leaves a scheduled one out', ...);
   it('[due-to-start] returns a scheduled auto-lifecycle event that starts by the given time', ...);
 });
@@ -1388,8 +1386,7 @@ the method with its repository, `<Class or port>.<method>` (`PrismaLeagueReposit
 or `LeagueRepository.extendPlanRenewal`) or the method nested under a describe naming its class or
 port (`describe('PrismaLeagueRepository') > describe('extendPlanRenewal')`), so a test of one repository's `findById` never proves a
 same-named case on another's. A function outside any class is named by its name alone. `npm run rules:check:query-cases` (`scripts/check-query-cases.mjs`) fails a forked query
-method whose `Cases:` list has fewer than two cases, and a case no test names. The forked methods without
-cases when the check began are in `scripts/query-case-baseline.json`, which only shrinks. The
+method whose `Cases:` list has fewer than two cases, and a case no test names. It has no baseline. The
 check reads forks syntactically, so a where built by a helper function or passed in hides its
 forks from it; name those cases anyway, and a review holds that.
 
@@ -1414,9 +1411,9 @@ into named methods, each with fewer cases: `architecture-rules.md` §5 *One func
   and each `ProviderSyncFindingKind` is a business rule with a name, and an integration test
   (`app.inject`, or the real job or sync) or a functional test makes the API refuse with it, or
   raise it, and asserts it. A new code lands with that test. `npm run rules:check:untested-rules`
-  (`scripts/check-untested-rules.mjs`, in `rules:check`) fails a code no such test names;
-  `scripts/untested-rules-baseline.json` lists those untested when the check came in, the
-  unreachable ones with #2738, and only shrinks.
+  (`scripts/check-untested-rules.mjs`, in `rules:check`) fails a code no such test names. It has
+  no baseline or allow list: a code no request can reach is dead code, so it is deleted and the
+  guard that threw it throws a plain `Error` (a 500, the broken row or caller it is).
 
 ### Frontend
 

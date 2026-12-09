@@ -213,6 +213,12 @@ export interface ModelEventName {
   name: string | null;
 }
 
+/** One Season slot a sync check reads (#2909): its id, and whether the check finds it wanting. */
+export interface SlotCheck {
+  seasonSlotId: string;
+  failing: boolean;
+}
+
 export interface ProviderSeasonImport {
   created: SportEventAdminSummary[];
   /** Each provider event left alone, with the feed's name for it (null for a Season's slate, #2442). */
@@ -234,15 +240,16 @@ export interface ProviderSeasonImport {
   /** Each confirmed game a seated playoff slot would also take: kept where it was confirmed, and reported (#2349). */
   conflicted: Array<ProviderSlotPlay & { eventName: string | null }>;
   /**
-   * The keys of the slots placed by date window that still need their dates after this import
-   * (#2012, #1924); null when the Season has no slot placed by date window.
+   * The Season's slots placed by date window, each with whether it still needs its dates after this
+   * import (#2012, #1924, #2909); null when the Season has no slot placed by date window.
    */
-  slotsNeedingDates: string[] | null;
+  slotsNeedingDates: SlotCheck[] | null;
   /**
-   * The keys of the slots whose competition names a conference no team holds in the Season yet
-   * (#2052), which place no game; null when no slot's competition names a conference.
+   * The Season's slots whose competition names a conference, each with whether no team holds that
+   * conference in the Season yet (#2052, #2909), so it places no game; null when no slot's
+   * competition names a conference.
    */
-  slotsWithoutConferenceTeams: string[] | null;
+  slotsWithoutConferenceTeams: SlotCheck[] | null;
   /**
    * Each tournament name no NAME_PATTERN mapping placed (#2011), once per normalized name: matched
    * by none, ambiguous (more than one slot, or a slot another tournament already has), or matched
@@ -672,13 +679,14 @@ export class SportEventService {
     const slotsByEvent = written.length === 0 ? new Map<string, SportLeagueSeasonSlot[]>() : await this.deps.sportEvents.findSlots(written.map(({ event }) => event.id));
     const created = written.map((summary) => ({ ...summary, slots: slotsByEvent.get(summary.event.id) ?? [] }));
     // A window this import confirmed no longer needs its dates.
-    const slotsNeedingDates = !slots.some((slot) => slot.placedByWindow) ? null : slots
-      .filter((slot) => slotNeedsDates(confirmedWindows.has(slot.seasonSlotId) && slot.window !== null ? { ...slot, window: { ...slot.window, status: SlotWindowStatus.CONFIRMED } } : slot))
-      .map((slot) => slot.key);
+    const windowSlots = slots.filter((slot) => slot.placedByWindow);
+    const slotsNeedingDates = windowSlots.length === 0 ? null : windowSlots.map((slot) => ({
+      seasonSlotId: slot.seasonSlotId,
+      failing: slotNeedsDates(confirmedWindows.has(slot.seasonSlotId) && slot.window !== null ? { ...slot, window: { ...slot.window, status: SlotWindowStatus.CONFIRMED } } : slot),
+    }));
     const conferenceSlots = slots.filter((slot) => slot.conferenceTeams !== null);
     const slotsWithoutConferenceTeams = conferenceSlots.length === 0 ? null : conferenceSlots
-      .filter((slot) => slot.conferenceTeams?.size === 0)
-      .map((slot) => slot.key);
+      .map((slot) => ({ seasonSlotId: slot.seasonSlotId, failing: slot.conferenceTeams?.size === 0 }));
 
     this.deps.logger?.info(
       {
@@ -1259,8 +1267,9 @@ export class SportEventService {
       throw new SportEventError(`Sport league ${sportLeagueId} was not found.`, 'SPORT_LEAGUE_NOT_FOUND', 404);
     }
     const sport = (await this.deps.sports.findById(sportLeague.sportId))?.sport;
+    // The sport league's sport is a foreign key: none is a broken row (a 500).
     if (sport === undefined) {
-      throw new SportEventError(`Sport league ${sportLeagueId} belongs to no known sport.`, 'SPORT_NOT_FOUND', 404);
+      throw new Error(`Sport league ${sportLeagueId} belongs to no known sport.`);
     }
     return { sportLeague, sport };
   }
