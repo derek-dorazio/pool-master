@@ -39,8 +39,8 @@ async function buildApp(): Promise<FastifyInstance> {
   await app.register((scope) => {
     scope.get('/', async () => ({ eventPages: [] }));
     scope.get('/:sportUrlSegment/:sportLeagueUrlSegment/:urlSegment', async () => ({ eventPage: {} }));
-    scope.get('/:sportUrlSegment/:urlSegment', async (request, reply) => {
-      const { urlSegment } = request.params as { urlSegment: string };
+    scope.get<{ Params: { urlSegment: string } }>('/:sportUrlSegment/:urlSegment', async (request, reply) => {
+      const { urlSegment } = request.params;
       if (urlSegment === 'missing') return reply.status(404).send({ code: 'EVENT_PAGE_NOT_FOUND' });
       // A page whose next offer closes this many seconds from now.
       const closesIn = { 'closes-in-2-minutes': 120, 'closes-in-20-minutes': 1200, 'closes-in-2-hours': 7200, 'closed-a-second-ago': -1 }[urlSegment];

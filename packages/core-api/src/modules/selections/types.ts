@@ -160,7 +160,6 @@ export interface SelectionView {
   /** Whether a random draw can run now, by the rule the draw route enforces (#2854); false for other contest types. */
   drawOpen: boolean;
   rosterSize: number;
-  isCommissioner: boolean;
   status: SelectionStatus;
   entries: SelectionEntry[];
   picks: PickHistoryRow[];

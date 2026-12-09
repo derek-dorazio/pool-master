@@ -18,11 +18,46 @@ export function contractGapsAgainst(spec: VendorSpec, presentByRequest: Readonly
     types: Set<string>;
   }
 
+  function isSchema(value: unknown): value is JsonSchema {
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
+  }
+
+  /** The list at `key`, or undefined when the node has none. */
+  function listAt(schema: JsonSchema, key: string): unknown[] | undefined {
+    const value = schema[key];
+    return Array.isArray(value) ? value : undefined;
+  }
+
+  /** The schemas listed at `key` (`anyOf`, `allOf`), or undefined when the node has none. */
+  function schemasAt(schema: JsonSchema, key: string): JsonSchema[] | undefined {
+    return listAt(schema, key)?.filter(isSchema);
+  }
+
+  /** The strings listed at `key` (`type`, `required`). */
+  function stringsAt(schema: JsonSchema, key: string): string[] {
+    return (listAt(schema, key) ?? []).filter((entry) => typeof entry === 'string');
+  }
+
+  function stringAt(schema: JsonSchema, key: string): string | undefined {
+    const value = schema[key];
+    return typeof value === 'string' ? value : undefined;
+  }
+
+  /** The schema at `key` (`items`), or an empty one when the node has none. */
+  function schemaAt(schema: JsonSchema, key: string): JsonSchema {
+    const value = schema[key];
+    return isSchema(value) ? value : {};
+  }
+
+  /** The property schemas of an object node. */
+  function propertiesOf(schema: JsonSchema): Record<string, JsonSchema> {
+    const properties = schemaAt(schema, 'properties');
+    return Object.fromEntries(Object.entries(properties).filter((entry): entry is [string, JsonSchema] => isSchema(entry[1])));
+  }
+
   function typesOf(schema: JsonSchema): Set<string> {
-    const type = schema['type'];
-    if (Array.isArray(type)) return new Set(type as string[]);
-    if (typeof type === 'string') return new Set([type]);
-    return new Set();
+    const type = stringAt(schema, 'type');
+    return new Set(type === undefined ? stringsAt(schema, 'type') : [type]);
   }
 
   function resolveVendor(node: JsonSchema): VendorNode {
@@ -30,13 +65,15 @@ export function contractGapsAgainst(spec: VendorSpec, presentByRequest: Readonly
       return resolveVendor(spec.resolveRef(node['$ref']));
     }
     // The vendor wraps a described `$ref` as `allOf: [{ $ref }]`; one branch is that branch.
-    if (Array.isArray(node['allOf'])) {
-      const branches = node['allOf'] as JsonSchema[];
+    const allOf = schemasAt(node, 'allOf');
+    if (allOf) {
+      const branches = allOf;
       if (branches.length !== 1) throw new Error(`Unsupported vendor allOf: ${JSON.stringify(node)}`);
       return resolveVendor(branches[0]);
     }
-    if (Array.isArray(node['anyOf'])) {
-      const branches = (node['anyOf'] as JsonSchema[]).map(resolveVendor);
+    const vendorAnyOf = schemasAt(node, 'anyOf');
+    if (vendorAnyOf) {
+      const branches = vendorAnyOf.map(resolveVendor);
       const nonNull = branches.filter((branch) => !(branch.types.size === 1 && branch.types.has('null')));
       if (nonNull.length !== 1) throw new Error(`Unsupported vendor anyOf: ${JSON.stringify(node)}`);
       const types = new Set(nonNull[0].types);
@@ -52,8 +89,9 @@ export function contractGapsAgainst(spec: VendorSpec, presentByRequest: Readonly
    * union of its branches' types.
    */
   function resolveOurs(node: JsonSchema): VendorNode {
-    if (Array.isArray(node['anyOf'])) {
-      const branches = (node['anyOf'] as JsonSchema[]).map(resolveOurs);
+    const ourAnyOf = schemasAt(node, 'anyOf');
+    if (ourAnyOf) {
+      const branches = ourAnyOf.map(resolveOurs);
       const types = new Set(branches.flatMap((branch) => [...branch.types]));
       const nonNull = branches.filter((branch) => !(branch.types.size === 1 && branch.types.has('null')));
       return { schema: nonNull[0]?.schema ?? node, types };
@@ -80,8 +118,8 @@ export function contractGapsAgainst(spec: VendorSpec, presentByRequest: Readonly
       gaps.push(`${at}: a side states no type (ours ${[...our.types].join('|')}, vendor ${[...theirs.types].join('|')})`);
     }
 
-    const ourEnum = our.schema['enum'] as unknown[] | undefined;
-    const theirEnum = theirs.schema['enum'] as unknown[] | undefined;
+    const ourEnum = listAt(our.schema, 'enum');
+    const theirEnum = listAt(theirs.schema, 'enum');
     if (ourEnum && !theirEnum) {
       gaps.push(`${at}: the adapter accepts only [${ourEnum.join(', ')}], but the vendor documents no fixed set`);
     }
@@ -90,18 +128,18 @@ export function contractGapsAgainst(spec: VendorSpec, presentByRequest: Readonly
         if (!ourEnum.includes(value)) gaps.push(`${at}: the vendor documents ${JSON.stringify(value)}, which the adapter does not handle`);
       }
     }
-    const ourFormat = our.schema['format'] as string | undefined;
-    const theirFormat = theirs.schema['format'] as string | undefined;
+    const ourFormat = stringAt(our.schema, 'format');
+    const theirFormat = stringAt(theirs.schema, 'format');
     if (ourFormat && ourFormat !== theirFormat) {
       gaps.push(`${at}: the adapter reads format ${ourFormat}; the vendor documents ${theirFormat ?? 'none'}`);
     }
 
     if (our.types.has('object')) {
-      const ourProperties = (our.schema['properties'] ?? {}) as Record<string, JsonSchema>;
-      const theirProperties = (theirs.schema['properties'] ?? {}) as Record<string, JsonSchema>;
-      const ourRequired = new Set((our.schema['required'] ?? []) as string[]);
+      const ourProperties = propertiesOf(our.schema);
+      const theirProperties = propertiesOf(theirs.schema);
+      const ourRequired = new Set(stringsAt(our.schema, 'required'));
       // No `required` list means the vendor requires nothing on that component.
-      const theirRequired = new Set((theirs.schema['required'] ?? []) as string[]);
+      const theirRequired = new Set(stringsAt(theirs.schema, 'required'));
       for (const [name, property] of Object.entries(ourProperties)) {
         const field = `${at}.${name}`;
         if (!(name in theirProperties)) {
@@ -116,7 +154,7 @@ export function contractGapsAgainst(spec: VendorSpec, presentByRequest: Readonly
     }
 
     if (our.types.has('array')) {
-      gaps.push(...contractGaps(our.schema['items'] as JsonSchema, theirs.schema['items'] as JsonSchema, `${at}[]`));
+      gaps.push(...contractGaps(schemaAt(our.schema, 'items'), schemaAt(theirs.schema, 'items'), `${at}[]`));
     }
     return gaps;
   }

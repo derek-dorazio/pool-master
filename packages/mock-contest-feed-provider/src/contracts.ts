@@ -580,6 +580,25 @@ export const liveReplayResponseSchema = {
   },
 } as const;
 
+export const scenarioListResponseSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['scenarios'],
+  properties: {
+    scenarios: { type: 'array', items: scenarioSummarySchema },
+  },
+} as const;
+
+export const eventListResponseSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['scenarioId', 'events'],
+  properties: {
+    scenarioId: { type: 'string' },
+    events: { type: 'array', items: eventSummarySchema },
+  },
+} as const;
+
 export const eventResponseSchema = {
   type: 'object',
   additionalProperties: false,

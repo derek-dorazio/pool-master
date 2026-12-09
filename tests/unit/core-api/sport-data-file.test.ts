@@ -404,7 +404,7 @@ describe('sport data bracket', () => {
   it('refuses a play-in team with a seed line, a play-in game with one team or no winner link, and a winner linked to a seat a team holds or from a game no team starts in', () => {
     const file = playInFile();
     const [event] = file.sportLeagues[0].events;
-    Object.assign(event.field[4] as object, { playIn: { matchNumber: 1, sideNumber: 1 }, seed: 16 });
+    Object.assign(expectDefined(event.field[4]), { playIn: { matchNumber: 1, sideNumber: 1 }, seed: 16 });
     event.playInLinks = [{ matchNumber: 2, toSeedGroup: 'REGION_1', toSeed: 16 }];
 
     expect(problemsOf(file)).toEqual([

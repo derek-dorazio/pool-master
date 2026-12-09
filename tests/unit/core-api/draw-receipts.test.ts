@@ -12,6 +12,7 @@ import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/b
 import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
 import { DrawReceipts } from '../../../packages/core-api/src/modules/selections/draw-receipts';
 import { sweepstakesDrawReceiptsJobHandler } from '../../../packages/core-api/src/modules/selections/draw-receipts-job-handler';
+import { SweepstakesDrawReceiptsJobPayloadSchema } from '../../../packages/core-api/src/modules/selections/draw-receipts-job';
 import { fakeLogger } from '../../support/fake-logger';
 import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { fakeContestRepo } from '../../support/repo-fakes';
@@ -43,7 +44,7 @@ function setup(contestIds: string[], failing: readonly string[] = [], owing: Par
     await new BackgroundJobRunner({ jobs: jobRows, handlers: jobHandlers({ SWEEPSTAKES_DRAW_RECEIPTS: sweepstakesDrawReceiptsJobHandler(step) }), logger: fakeLogger() }).drain();
   };
   const jobsOf = (contestId: string) => jobRows.rows
-    .filter((row) => row.type === BackgroundJobType.SWEEPSTAKES_DRAW_RECEIPTS && (row.payload as { contestId: string }).contestId === contestId)
+    .filter((row) => row.type === BackgroundJobType.SWEEPSTAKES_DRAW_RECEIPTS && SweepstakesDrawReceiptsJobPayloadSchema.parse(row.payload).contestId === contestId)
     .map(({ status, attempts }) => ({ status, attempts }));
   return { step, contests, sendDrawReceipts, logger, queued, sweep, jobsOf };
 }

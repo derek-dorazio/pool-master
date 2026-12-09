@@ -31,7 +31,7 @@ import { SelectionError } from '../../../packages/core-api/src/modules/selection
 import { expectDefined } from '../../support/expect-defined';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { InMemoryGamePicks } from '../../support/in-memory-game-picks';
-import { fakeLogger } from '../../support/fake-logger';
+import { callsLogging, fakeLogger } from '../../support/fake-logger';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import { testDomainEvents } from '../../support/domain-events';
 import { inMemoryBackgroundJobs, TEST_JOB_START, testCurrentJobStart } from '../../support/in-memory-background-jobs';
@@ -498,7 +498,7 @@ describe('PredictionService — a submitted week before the first kickoff', () =
   it('logs a return to draft once the write that makes it has committed, and not for a write that fails', async () => {
     const context = setup();
     await submitFullWeek(context);
-    const returnedToDraft = () => context.logger.info.mock.calls.filter(([fields]) => (fields as { action?: string }).action === 'prediction.returnedToDraft');
+    const returnedToDraft = () => callsLogging(context.logger.info, 'prediction.returnedToDraft');
 
     // A confidence change that repeats a value sends the week back to draft.
     context.failNextWrite();

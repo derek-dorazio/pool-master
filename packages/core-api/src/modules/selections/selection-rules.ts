@@ -28,10 +28,6 @@ import type {
   SelectionParticipant,
 } from './types';
 
-export function isCommissionerRole(role: unknown): boolean {
-  return role === 'COMMISSIONER';
-}
-
 /**
  * The contest's lifecycle status as the selection room shows it. A room is COMPLETE once every
  * entry has a full roster even while the contest itself is still OPEN — the roster being

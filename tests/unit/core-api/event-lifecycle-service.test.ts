@@ -35,6 +35,7 @@ import { fakeLogger } from '../../support/fake-logger';
 import { mockFn } from '../../support/mock-fn';
 import { NO_SETTLE_JOBS } from '../../support/event-settlement';
 import { slotOfRound } from '../../support/round-slots';
+import { ContestReopenedEmailsJobPayloadSchema } from '../../../packages/core-api/src/modules/notifications/contest-email-job-requests';
 
 const STARTED_EVENT_START = new Date('2026-05-02T20:00:00.000Z');
 
@@ -83,7 +84,7 @@ function reopenedStarts(transitionStatuses: ContestRepository['transitionStatuse
   return jest.mocked(transitionStatuses).mock.calls.flatMap(([ids, transition]) => (transition.jobs?.(ids) ?? [])
     .filter((job) => job.type === BackgroundJobType.CONTEST_REOPENED_EMAILS)
     .map((job) => {
-      const payload = job.payload as { contestId: string; startsAt: string };
+      const payload = ContestReopenedEmailsJobPayloadSchema.parse(job.payload);
       return { contestId: payload.contestId, startsAt: payload.startsAt };
     }));
 }

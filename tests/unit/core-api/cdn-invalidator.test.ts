@@ -7,7 +7,7 @@ import {
 } from '../../../packages/core-api/src/core/cdn-invalidator';
 import { PublicReadPath } from '../../../packages/core-api/src/core/public-cache';
 import { expectDefined } from '../../support/expect-defined';
-import { fakeLogger } from '../../support/fake-logger';
+import { fakeLogger, loggedEntries } from '../../support/fake-logger';
 
 // #1181 — what an admin save asks CloudFront to clear, and when. The AWS client is a stand-in
 // that records each CreateInvalidation it is sent.
@@ -150,7 +150,7 @@ describe('CloudFrontInvalidator', () => {
 
     // The first send, the settled one, and one retry of each: four, and no fifth.
     expect(client.commands).toHaveLength(4);
-    expect(logger.error.mock.calls.map(([entry]) => (entry as { data: { round: string } }).data.round).sort()).toEqual(['first', 'settled']);
+    expect(loggedEntries(logger.error).map((entry) => String(entry.data?.['round'])).sort()).toEqual(['first', 'settled']);
   });
 
   it('sends nothing for a save that changed no public read', async () => {

@@ -326,7 +326,6 @@ describe('selection handlers', () => {
     acceptsPicks: true,
     drawOpen: false,
     rosterSize: 6,
-    isCommissioner: false,
     status: SelectionStatus.LIVE,
     entries: [],
     picks: [],

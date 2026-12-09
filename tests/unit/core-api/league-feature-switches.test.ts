@@ -18,7 +18,8 @@ import { buildLeague } from '../../factories';
 import { stubInstance } from '../../support/stub-instance';
 import { asFastifyReply, asFastifyRequest } from '../../support/fastify-doubles';
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import type { UpdateLeagueFeatureSwitchesRequest } from '@poolmaster/shared/dto';
+import { LeagueResponseSchema, type UpdateLeagueFeatureSwitchesRequest } from '@poolmaster/shared/dto';
+import { expectMatchesSchema } from '../../support/expect-matches-schema';
 
 const entitlements = new PlanEntitlementsService({ leagues: { findById: async () => null }, readConfig: () => PLAN_SETTINGS.defaults({}) });
 
@@ -189,7 +190,7 @@ describe('the league feature switches route handler (#2667)', () => {
     await handler(request('league-1', { championshipSwitch: 'ON', cupsSwitch: 'OFF' }), answer.reply);
 
     expect(update).toHaveBeenCalledWith('league-1', { championshipSwitch: 'ON', cupsSwitch: 'OFF' });
-    const body = answer.sent[0] as { league: { cupsSwitch: string; planEntitlements: { features: string[]; switchedOff: string[] } } };
+    const body = expectMatchesSchema(LeagueResponseSchema, answer.sent[0]);
     expect(body.league.cupsSwitch).toBe('OFF');
     expect(body.league.planEntitlements.switchedOff.sort()).toEqual([PlanFeature.CUP_STANDINGS, PlanFeature.TROPHY_SHELF].sort());
     expect(body.league.planEntitlements.features).not.toContain(PlanFeature.CUP_STANDINGS);

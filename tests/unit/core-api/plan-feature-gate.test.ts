@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { LeagueFeatureSwitch, LeaguePlan, PlanFeature } from '@poolmaster/shared/domain';
 import { PlanEntitlementsService } from '../../../packages/core-api/src/modules/plans/plan-entitlements-service';
 import { describePlanFeatureGate, featuresNeeded, requirePlanFeatures } from '../../../packages/core-api/src/modules/plans/plan-feature-gate';
@@ -123,7 +124,7 @@ describe('requirePlanFeatures', () => {
     });
     const closedYears = { isClosed: jest.fn(({ championshipYear }: { championshipYear: number }) => Promise.resolve(championshipYear === 2024)) };
     const hook = requirePlanFeatures(service, [PlanFeature.CHAMPIONSHIP], {
-      year: { yearOf: (request) => (request.query as { year: number }).year, closedYears },
+      year: { yearOf: (request) => z.object({ year: z.number() }).parse(request.query).year, closedYears },
     });
 
     const closed = await run(hook, { params: { id: league.id }, query: { year: 2024 } });
@@ -146,7 +147,7 @@ describe('requirePlanFeatures', () => {
     const closedYears = { isClosed: jest.fn(() => Promise.resolve(true)) };
     const cupYears: Partial<Record<string, number>> = { 'cup-2024': 2024 };
     const hook = requirePlanFeatures(service, [PlanFeature.CHAMPIONSHIP], {
-      year: { yearOf: (request) => Promise.resolve(cupYears[(request.params as { cupId: string }).cupId]), closedYears },
+      year: { yearOf: (request) => Promise.resolve(cupYears[z.object({ cupId: z.string() }).parse(request.params).cupId]), closedYears },
     });
 
     const closed = await run(hook, { params: { id: league.id, cupId: 'cup-2024' } });

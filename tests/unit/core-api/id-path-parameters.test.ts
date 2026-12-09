@@ -55,7 +55,7 @@ describe('idPathParametersPlugin: requests', () => {
     app.setErrorHandler(globalErrorHandler);
     await app.register(idPathParametersPlugin);
     const reached: string[] = [];
-    app.get('/things/:thingId', async (request) => { reached.push((request.params as { thingId: string }).thingId); return { ok: true }; });
+    app.get<{ Params: { thingId: string } }>('/things/:thingId', async (request) => { reached.push(request.params.thingId); return { ok: true }; });
     await app.ready();
 
     const malformed = await app.inject({ method: 'GET', url: '/things/undefined' });

@@ -12,6 +12,7 @@ import { createClient, createConfig, type Client } from '@poolmaster/shared/gene
 import { listActivity, loginUser } from '@poolmaster/shared/generated/hey-api';
 import { PrismaClient } from '@prisma/client';
 import { startSmtpSinkServer, type CapturedMail, type SmtpSinkServer } from '../support/smtp-sink';
+import { z } from 'zod';
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const CORE_API = path.join(ROOT, 'packages', 'core-api');
@@ -108,7 +109,7 @@ export async function startSeasonServer(options: { apiKey?: string; certPath: st
   while (Date.now() - started < SERVER_START_BUDGET_MS) {
     if (child.exitCode !== null) throw new Error(`The season server exited with ${String(child.exitCode)}`);
     if (fs.existsSync(stateFile)) {
-      const state = JSON.parse(fs.readFileSync(stateFile, 'utf8')) as { baseUrl: string };
+      const state = z.object({ baseUrl: z.string() }).parse(JSON.parse(fs.readFileSync(stateFile, 'utf8')));
       return {
         ...state,
         async stop() {

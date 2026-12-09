@@ -26,20 +26,24 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { z } from 'zod';
 
 const ROOT = join(__dirname, '../../..');
 
-interface OpenApiDoc {
-  components?: { schemas?: Record<string, unknown> };
-  paths: Record<string, Record<string, {
-    operationId?: string;
-    responses?: Record<string, { content?: Record<string, { schema?: { $ref?: string } }> }>;
-  }>>;
-}
+const OpenApiDocSchema = z.object({
+  components: z.object({ schemas: z.record(z.string(), z.unknown()).optional() }).optional(),
+  paths: z.record(z.string(), z.record(z.string(), z.object({
+    operationId: z.string().optional(),
+    responses: z.record(z.string(), z.object({
+      content: z.record(z.string(), z.object({ schema: z.object({ $ref: z.string().optional() }).optional() })).optional(),
+    })).optional(),
+  }))),
+});
+type OpenApiDoc = z.infer<typeof OpenApiDocSchema>;
 
-const openapi = JSON.parse(
+const openapi = OpenApiDocSchema.parse(JSON.parse(
   readFileSync(join(ROOT, 'packages/shared/generated/openapi.json'), 'utf8'),
-) as OpenApiDoc;
+));
 const generatedTypes = readFileSync(
   join(ROOT, 'packages/shared/generated/hey-api/types.gen.ts'),
   'utf8',
