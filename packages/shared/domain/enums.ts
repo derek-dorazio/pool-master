@@ -1493,9 +1493,9 @@ export const ProviderSyncFindingKind = {
   GAMES_UNPLACED: 'GAMES_UNPLACED',
   /**
    * A Season still open or to come has slots its provider places by date window whose window is
-   * missing or still tentative (#2012, #1924): games in them may not be placed. WARNING; it
-   * resolves once every such slot of the Season has a confirmed window. Subject: league, Provider
-   * and the provider's id for the Season.
+   * missing or still tentative (#2012, #1924): games in them may not be placed. WARNING, one per
+   * such slot (#2909); a slot's resolves once its window is confirmed. Subject: league, Provider and
+   * the Season slot.
    */
   SLOT_DATES_NEEDED: 'SLOT_DATES_NEEDED',
   /**
@@ -1570,8 +1570,8 @@ export const ProviderSyncFindingKind = {
    * A Season still open or to come has slots whose competition names a conference that no team
    * holds in the Season yet (#2052): the slots place no game, since a conference's slot takes only
    * its teams' games and the field sync writes a team's Season conference. WARNING; it resolves once
-   * every such slot's conference has teams. Subject: league, Provider and the provider's id for the
-   * Season, naming the slots.
+   * the slot's conference has teams. One per such slot (#2909). Subject: league, Provider and the
+   * Season slot.
    */
   CONFERENCE_TEAMS_MISSING: 'CONFERENCE_TEAMS_MISSING',
   /**
@@ -1781,6 +1781,16 @@ export const ProviderSyncFindingKind = {
    */
   ROSTER_PLAYER_TEAMS_UNSTATED: 'ROSTER_PLAYER_TEAMS_UNSTATED',
   /**
+   * A Season with no team rows whose teams no game the events sync read names (#2907): a team gets
+   * its Season row only from a game of the Season, so the Season has no teams for its seats and
+   * conference slots. Its slate names none yet (a series league before its playoffs) and the
+   * league's provider reads no regular-season games, or read none over the Season's dates. WARNING,
+   * one per league, Provider and the provider's id for the Season, raised only once the Season has
+   * started (before then a schedule not yet posted is expected, and only logged); it resolves once
+   * the Season has team rows. Nothing is guessed from the teams list.
+   */
+  SEASON_TEAMS_UNSOURCED: 'SEASON_TEAMS_UNSOURCED',
+  /**
    * A final game whose periods the feed sends do not fit it (#2476): their count of periods of play
    * is not its slot's, or its periods do not add up to its final score. The game's score is
    * written; its periods are not, and any written while it was played are cleared, so a squares
@@ -1858,9 +1868,11 @@ export const ProviderSyncFindingKind = {
   /**
    * A championship year is past its settle date and a contest in this sport league that the year
    * counts is still not final (#2666): the year cannot settle, nor any league's year end run, until
-   * it goes final. WARNING, one per sport league. Raised by the daily year check, which names the
-   * contests in its log; resolved by the check once the year settles. A root admin settles or
-   * cancels the contest.
+   * it goes final. WARNING, one per sport league. Raised by the year's CHECK_CHAMPIONSHIP_YEAR job
+   * (#2922), which names the contests in its log; resolved by that job once the sport league no
+   * longer holds the year. A root admin settles or cancels the contest. Its subject names no year:
+   * two OPEN years due at once share one finding per sport league, and one year's check can resolve
+   * what the other's raised until the next hourly check raises it again.
    */
   CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST: 'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST',
   /**
@@ -3036,7 +3048,7 @@ export const BackgroundJobType = {
   REFRESH_SEASON_COMPETITION_STATUS: 'REFRESH_SEASON_COMPETITION_STATUS',
   /** Recomputes a Season phase's status from its competitions after one of them moved (#2158). */
   REFRESH_SEASON_PHASE_STATUS: 'REFRESH_SEASON_PHASE_STATUS',
-  /** The year end of one league's championship year (#2021, #2666): queued by the hourly year check once the year is past its settle date. */
+  /** The year end of one league's championship year (#2021, #2666): queued by the year's CHECK_CHAMPIONSHIP_YEAR job once the year is past its settle date and every counted contest is final. */
   CLOSE_LEAGUE_CHAMPIONSHIP_YEAR: 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR',
   /** Sends one league's year in review once its championship year closes (#2666): queued by the close. */
   YEAR_IN_REVIEW_EMAILS: 'YEAR_IN_REVIEW_EMAILS',
@@ -3065,6 +3077,8 @@ export const BackgroundJobType = {
   RECHECK_ALL_REMINDERS: 'RECHECK_ALL_REMINDERS',
   /** Checks one contest's entry reminders and queues those due (#2848): queued by the entry reminder sweep, one job per contest whose check has come. */
   CONTEST_ENTRY_REMINDERS: 'CONTEST_ENTRY_REMINDERS',
+  /** Checks one OPEN championship year past its settle date (#2922): waits on its unfinished contests, queues its leagues' year ends, or settles it. Queued by the hourly year check, one job per due year. */
+  CHECK_CHAMPIONSHIP_YEAR: 'CHECK_CHAMPIONSHIP_YEAR',
   /** Draws one Sweepstakes still undrawn as its cutoff comes, unless it is drawn already (#2700): queued by the Sweepstakes automatic draw sweep. */
   DRAW_SWEEPSTAKES: 'DRAW_SWEEPSTAKES',
 } as const;

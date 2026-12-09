@@ -1,7 +1,7 @@
 import { Sport } from '../../../../packages/shared/domain';
 import { BalldontlieContractError } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
 import { nhlGameListSchema, nhlTeamListSchema, type NhlGame } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/nhl-contract';
-import { isNhlFranchise, toNhlPlayoffGame, toNhlPlayoffTeam } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/nhl-mapping';
+import { toNhlPlayoffGame, toNhlPlayoffTeam } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/nhl-mapping';
 import { toPlayoffSeriesGames } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/series-playoffs';
 import { toPlayoffsEvent } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/series-playoffs';
 import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
@@ -49,14 +49,6 @@ describe('toNhlPlayoffTeam', () => {
   it('refuses a team with no id or no full name, naming the field and the path', () => {
     expect(() => toNhlPlayoffTeam({ full_name: 'Florida Panthers' }, '/nhl/v1/teams')).toThrow(new BalldontlieContractError('/nhl/v1/teams', ['a team has no id']));
     expect(() => toNhlPlayoffTeam({ id: 7 }, '/nhl/v1/teams')).toThrow(new BalldontlieContractError('/nhl/v1/teams', ['team 7 has no full_name']));
-  });
-});
-
-describe('isNhlFranchise', () => {
-  it('keeps a team in a conference and leaves out one in none, as a folded or moved franchise is', () => {
-    expect(isNhlFranchise(florida)).toBe(true);
-    expect(isNhlFranchise({ ...florida, conference_name: null })).toBe(false);
-    expect(isNhlFranchise({ ...florida, conference_name: '' })).toBe(false);
   });
 });
 

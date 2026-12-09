@@ -71580,6 +71580,7 @@
               "EVENT_NAME_MISSING",
               "ROSTER_TEAM_NOT_IN_SEASON",
               "ROSTER_PLAYER_TEAMS_UNSTATED",
+              "SEASON_TEAMS_UNSOURCED",
               "PERIOD_SCORES_DISAGREE",
               "CUP_CHANGED_AFTER_CROWNING",
               "CUP_WAITING_ON_CONTEST",
@@ -72258,6 +72259,7 @@
                     "EVENT_NAME_MISSING",
                     "ROSTER_TEAM_NOT_IN_SEASON",
                     "ROSTER_PLAYER_TEAMS_UNSTATED",
+                    "SEASON_TEAMS_UNSOURCED",
                     "PERIOD_SCORES_DISAGREE",
                     "CUP_CHANGED_AFTER_CROWNING",
                     "CUP_WAITING_ON_CONTEST",
@@ -72789,6 +72791,7 @@
                   "EVENT_NAME_MISSING",
                   "ROSTER_TEAM_NOT_IN_SEASON",
                   "ROSTER_PLAYER_TEAMS_UNSTATED",
+                  "SEASON_TEAMS_UNSOURCED",
                   "PERIOD_SCORES_DISAGREE",
                   "CUP_CHANGED_AFTER_CROWNING",
                   "CUP_WAITING_ON_CONTEST",
@@ -73537,6 +73540,7 @@
                     "EVENT_NAME_MISSING",
                     "ROSTER_TEAM_NOT_IN_SEASON",
                     "ROSTER_PLAYER_TEAMS_UNSTATED",
+                    "SEASON_TEAMS_UNSOURCED",
                     "PERIOD_SCORES_DISAGREE",
                     "CUP_CHANGED_AFTER_CROWNING",
                     "CUP_WAITING_ON_CONTEST",
@@ -74174,6 +74178,7 @@
                         "EVENT_NAME_MISSING",
                         "ROSTER_TEAM_NOT_IN_SEASON",
                         "ROSTER_PLAYER_TEAMS_UNSTATED",
+                        "SEASON_TEAMS_UNSOURCED",
                         "PERIOD_SCORES_DISAGREE",
                         "CUP_CHANGED_AFTER_CROWNING",
                         "CUP_WAITING_ON_CONTEST",
@@ -95406,6 +95411,7 @@
               "DRAW_SQUARES_BOARD",
               "RECHECK_ALL_REMINDERS",
               "CONTEST_ENTRY_REMINDERS",
+              "CHECK_CHAMPIONSHIP_YEAR",
               "DRAW_SWEEPSTAKES"
             ],
             "description": "The job's handler. Its kind follows from it."
@@ -95777,6 +95783,7 @@
                     "DRAW_SQUARES_BOARD",
                     "RECHECK_ALL_REMINDERS",
                     "CONTEST_ENTRY_REMINDERS",
+                    "CHECK_CHAMPIONSHIP_YEAR",
                     "DRAW_SWEEPSTAKES"
                   ],
                   "description": "The job's handler. Its kind follows from it."
@@ -96107,6 +96114,7 @@
                   "DRAW_SQUARES_BOARD",
                   "RECHECK_ALL_REMINDERS",
                   "CONTEST_ENTRY_REMINDERS",
+                  "CHECK_CHAMPIONSHIP_YEAR",
                   "DRAW_SWEEPSTAKES"
                 ],
                 "description": "The job's handler. Its kind follows from it."
@@ -109538,7 +109546,7 @@
         "tags": [
           "Events"
         ],
-        "description": "A root admin sets the date window of one Season slot its league's selected provider places by date window (#2149, the Season read's `placedByWindow`), from the league's published schedule: from (inclusive), to (exclusive), and whether it is the published dates (CONFIRMED) or a best guess (TENTATIVE). The three parts are written together. The next events sync places the slot's games by it, and resolves the Season's SLOT_DATES_NEEDED finding once every such slot is confirmed; the write runs no sync. The change and who made it are logged. 404 SEASON_SLOT_NOT_FOUND; 409 SEASON_SLOT_TAKES_NO_WINDOW for a slot not placed by date window, and SEASON_SLOT_WINDOW_LOCKED once the slot has completed; 422 SEASON_SLOT_WINDOW_INVALID when it does not end after it starts, and SEASON_SLOT_WINDOW_OVERLAPS when it overlaps the window of another date-window slot of the same Season competition (the sync places a game in the first window holding it). Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.",
+        "description": "A root admin sets the date window of one Season slot its league's selected provider places by date window (#2149, the Season read's `placedByWindow`), from the league's published schedule: from (inclusive), to (exclusive), and whether it is the published dates (CONFIRMED) or a best guess (TENTATIVE). The three parts are written together. The next events sync places the slot's games by it, and once it is CONFIRMED resolves the slot's SLOT_DATES_NEEDED finding; the write runs no sync. The change and who made it are logged. 404 SEASON_SLOT_NOT_FOUND; 409 SEASON_SLOT_TAKES_NO_WINDOW for a slot not placed by date window, and SEASON_SLOT_WINDOW_LOCKED once the slot has completed; 422 SEASON_SLOT_WINDOW_INVALID when it does not end after it starts, and SEASON_SLOT_WINDOW_OVERLAPS when it overlaps the window of another date-window slot of the same Season competition (the sync places a game in the first window holding it). Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.",
         "requestBody": {
           "required": true,
           "content": {

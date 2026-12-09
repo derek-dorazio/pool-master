@@ -8,6 +8,10 @@ import type {
   SquadOwnerInvitation,
 } from '@poolmaster/shared/domain';
 import { SquadOwnerInvitationStatus as SharedSquadOwnerInvitationStatus } from '@poolmaster/shared/domain';
+import { refusingTakenKeys, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
+
+/** One PENDING invitation per address in a league: the migration's partial unique index (#2870). */
+const PENDING_INVITATION_KEYS: readonly UniqueIndexKey[] = [{ columns: ['league_id', 'email'], key: UniqueKey.PENDING_INVITATION }];
 
 export class PrismaSquadOwnerInvitationRepository
   implements SquadOwnerInvitationRepository
@@ -60,7 +64,7 @@ export class PrismaSquadOwnerInvitationRepository
   async create(
     invitation: Omit<SquadOwnerInvitation, 'id' | 'createdAt' | 'updatedAt'>,
   ): Promise<SquadOwnerInvitation> {
-    const row = await this.prisma.squadOwnerInvitation.create({
+    const row = await refusingTakenKeys(PENDING_INVITATION_KEYS, () => this.prisma.squadOwnerInvitation.create({
       data: {
         leagueId: invitation.leagueId,
         squadId: invitation.squadId,
@@ -73,7 +77,7 @@ export class PrismaSquadOwnerInvitationRepository
         acceptedBy: invitation.acceptedBy,
         replacementForUserId: invitation.replacementForUserId,
       },
-    });
+    }));
     return mapToInvitation(row);
   }
 

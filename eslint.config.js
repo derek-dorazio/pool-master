@@ -48,12 +48,6 @@ const NAME_MATCH_BASELINE = Object.fromEntries(
     .filter(([key]) => !key.startsWith('$')),
 );
 
-// The `as unknown as` casts each test file may still have, by repo path (shrink-only).
-const TEST_DOUBLE_CAST_BASELINE = Object.fromEntries(
-  Object.entries(JSON.parse(readFileSync(new URL('./eslint-rules/test-double-cast-baseline.json', import.meta.url), 'utf8')))
-    .filter(([key]) => !key.startsWith('$')),
-);
-
 // #2113: the raw SQL markers each production file may have, by repo path.
 const RAW_SQL_BASELINE = Object.fromEntries(
   Object.entries(JSON.parse(readFileSync(new URL('./eslint-rules/raw-sql-baseline.json', import.meta.url), 'utf8')))
@@ -1003,12 +997,12 @@ export default tseslint.config(
     },
   },
   {
-    // No `as unknown as` in tests (rules/testing-rules.md §1B): typed builders instead. The shared
-    // escape hatches hold the one cast each; files that still have casts sit on a shrink-only baseline.
+    // No `as unknown as` and no `as never` in tests (rules/testing-rules.md §1B): typed builders
+    // instead. The shared escape hatches hold the one cast each. No baseline: every cast fails.
     files: ['tests/**/*.{ts,tsx}', 'clients/poolmaster/src/**/*.test.{ts,tsx}', 'clients/poolmaster/src/test/**/*.{ts,tsx}'],
     ignores: ['tests/support/prisma-double.ts', 'tests/support/fastify-doubles.ts'],
     plugins: { poolmaster },
-    rules: { 'poolmaster/no-test-double-cast': ['error', { baseline: TEST_DOUBLE_CAST_BASELINE }] },
+    rules: { 'poolmaster/no-test-double-cast': 'error' },
   },
   {
     // A test builds its Fastify app with tests/support/test-fastify.ts, which carries the app's
@@ -1017,6 +1011,18 @@ export default tseslint.config(
     // its own controller.
     files: ['tests/**/*.{ts,tsx}'],
     ignores: ['tests/support/test-fastify.ts', 'tests/unit/core-api/serializer-cache.test.ts'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        paths: [{ name: 'fastify', importNames: ['default'], message: 'Build a test app with buildTestFastify() from tests/support/test-fastify.ts.' }],
+        // asRouteRequest hands out a stub request as `never`, which fits any handler: only
+        // callHandler (tests/support/handler-call.ts) may use it (#2884).
+        patterns: [{ group: ['**/fastify-doubles'], importNames: ['asRouteRequest'], message: 'Call a route handler with callHandler from tests/support/handler-call.ts, not asRouteRequest.' }],
+      }],
+    },
+  },
+  {
+    // The one file that may import asRouteRequest (see above).
+    files: ['tests/support/handler-call.ts'],
     rules: {
       'no-restricted-imports': ['error', {
         paths: [{ name: 'fastify', importNames: ['default'], message: 'Build a test app with buildTestFastify() from tests/support/test-fastify.ts.' }],

@@ -146,7 +146,7 @@ function service(overrides: Partial<ProviderSyncFindingServiceDeps> = {}) {
       findById: async (id) => (id === 'participant-1' ? participant() : id === 'elsewhere' ? participant({ id, sportLeagueId: 'league-2', name: 'Kai Moss' }) : null),
       bindProviderMapping: async (participantId, providerId, externalId) => {
         bound.push([participantId, providerId, externalId]);
-        return { id: 'mapping-1', participantId, sportLeagueId: LEAGUE.id, providerId, externalId, createdAt: NOW, updatedAt: NOW } as never;
+        return { id: 'mapping-1', participantId, sportLeagueId: LEAGUE.id, participantType: ParticipantType.INDIVIDUAL, providerId, providerName: PROVIDER.name, externalId, mappedAt: NOW, createdAt: NOW, updatedAt: NOW };
       },
     },
     jobs: testJobQueue(),
@@ -199,7 +199,7 @@ describe('providerSyncFindingActions for missing rating history', () => {
 });
 
 describe('a finding kind\'s own-row subject columns', () => {
-  it('declares for every kind which of our own rows it names: the rating and roster-team findings their team, the slot findings (the three a Re-settle corrects, the two a FINAL\'s champion raises, the unnamed-event finding, the missing first game and the missing final box score among them) their slot, and the cup findings their cup', () => {
+  it('declares for every kind which of our own rows it names: the rating and roster-team findings their team, the slot findings (the three a Re-settle corrects, the two a FINAL\'s champion raises, the unnamed-event finding, the missing first game, the missing final box score, and the undated and conference-less slots among them) their slot, and the cup findings their cup', () => {
     // A raise naming none of our rows fits every kind but those that declare one; each of those
     // fits once it names exactly its own columns.
     const columns = ['participantId', 'seasonSlotId', 'cupId'] as const;
@@ -225,6 +225,8 @@ describe('a finding kind\'s own-row subject columns', () => {
       ProviderSyncFindingKind.CUP_WAITING_ON_CONTEST,
       ProviderSyncFindingKind.FIRST_GAME_NOT_FOUND,
       ProviderSyncFindingKind.FINAL_BOX_SCORE_MISSING,
+      ProviderSyncFindingKind.SLOT_DATES_NEEDED,
+      ProviderSyncFindingKind.CONFERENCE_TEAMS_MISSING,
     ].sort());
     expect(Object.fromEntries(fitting)).toEqual({
       [ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING]: 'participantId',
@@ -241,6 +243,8 @@ describe('a finding kind\'s own-row subject columns', () => {
       [ProviderSyncFindingKind.CHAMPION_CHANGED]: 'seasonSlotId',
       [ProviderSyncFindingKind.FIRST_GAME_NOT_FOUND]: 'seasonSlotId',
       [ProviderSyncFindingKind.FINAL_BOX_SCORE_MISSING]: 'seasonSlotId',
+      [ProviderSyncFindingKind.SLOT_DATES_NEEDED]: 'seasonSlotId',
+      [ProviderSyncFindingKind.CONFERENCE_TEAMS_MISSING]: 'seasonSlotId',
     });
   });
 
@@ -371,7 +375,7 @@ describe('ProviderSyncFindingService holding a synced Game\'s periods for a root
 
   it('reads which of an event\'s Games hold a WAIVED finding at the source\'s Provider, and none for a source with no Provider row', async () => {
     const { findings, table } = service();
-    table.rows.push(finding({ kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, status: ProviderSyncFindingStatus.WAIVED, providerValue: 'g1', sportEvent: { id: 'event-1' } as never }));
+    table.rows.push(finding({ kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, status: ProviderSyncFindingStatus.WAIVED, providerValue: 'g1', sportEvent: { id: 'event-1', name: 'The Masters', weekName: null } }));
     const input = { kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, sportEventId: 'event-1', providerValues: ['g1', 'g2'] };
 
     await expect(findings.waivedValuesOfSource(providerSourceIdOf(PROVIDER.code), input)).resolves.toEqual(new Set(['g1']));
@@ -535,6 +539,17 @@ describe('ProviderSyncFindingService for one Season slot (#2158)', () => {
     await findings.resolveOfSeasonSlots({ kind: ProviderSyncFindingKind.FINAL_BOX_SCORE_MISSING, seasonSlotIds: ['slot-1', 'slot-2'] });
 
     expect(table.resolved).toEqual([{ kind: ProviderSyncFindingKind.FINAL_BOX_SCORE_MISSING, seasonSlotIds: ['slot-1', 'slot-2'] }]);
+  });
+});
+
+describe('ProviderSyncFindingService for several sport leagues (#2922)', () => {
+  it('resolves several sport leagues\' open findings of one kind in one statement, and touches none for no leagues', async () => {
+    const { findings, table } = service();
+
+    await expect(findings.resolveOfLeagues({ kind: ProviderSyncFindingKind.CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST, sportLeagueIds: [] })).resolves.toBe(0);
+    await findings.resolveOfLeagues({ kind: ProviderSyncFindingKind.CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST, sportLeagueIds: ['nfl', 'nba'] });
+
+    expect(table.resolved).toEqual([{ kind: ProviderSyncFindingKind.CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST, sportLeagueIds: ['nfl', 'nba'] }]);
   });
 });
 

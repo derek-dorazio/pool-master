@@ -15,6 +15,7 @@ import {
 import { BackgroundJobQueue, InvalidBackgroundJobPayloadError } from '../../../packages/core-api/src/modules/background-jobs';
 import { inMemoryBackgroundJobs, TEST_JOB_START, testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { buildContest, buildCoveredSlot, buildContestConfiguration } from '../../factories';
+import type { BackgroundJobPayload } from '../../../packages/core-api/src/modules/background-jobs/background-job-payloads';
 import { fakeLogger } from '../../support/fake-logger';
 import { fakeContestConfigurationRepo } from '../../support/repo-fakes';
 
@@ -203,7 +204,12 @@ describe('contest email job requests', () => {
         start: TEST_JOB_START,
         dedupeKey: 'CONTEST_EVENT_CHANGED_EMAILS:contest-1:sport-event-1:cancelled-2026-04-16T11:40:00.000Z',
       });
-      expect(() => queue.request(BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS, { contestId: 'contest-1', sportEventId: 'sport-event-1', change: { kind: 'CANCELLED' } } as never))
+      // A payload whose change lost its start, as a stored job written before the field could hold.
+      const noStart: BackgroundJobPayload<typeof BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS> = {
+        contestId: 'contest-1', sportEventId: 'sport-event-1', change: { kind: 'CANCELLED', startsAt: '2026-04-16T11:40:00.000Z' },
+      };
+      Reflect.deleteProperty(noStart.change, 'startsAt');
+      expect(() => queue.request(BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS, noStart))
         .toThrow(InvalidBackgroundJobPayloadError);
     });
   });
