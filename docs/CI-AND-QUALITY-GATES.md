@@ -702,6 +702,23 @@ test or delete it.
 Migration cost was zero: the repo had no skipped tests when this landed, so the
 ban locked in the existing state rather than demanding a cleanup.
 
+### Known flaky tests (#2798)
+
+A test that fails now and then is not skipped either: it keeps running, and its entry in
+[`tests/flaky-tests.json`](../tests/flaky-tests.json) makes it a tracked defect, with the open
+ticket that fixes it, the day it was first seen, the day it is to be fixed by and what is known of
+its cause (`rules/testing-rules.md` §1C *Known flaky tests are tracked, never skipped*). Nothing in
+the test runners reads the list.
+
+- **On PRs:** `npm run rules:check:flaky-tests` (in `rules:check`) checks the list's shape with no
+  network: each entry's test file exists and its title is written there, its dates and ticket are
+  well formed, and no test is listed twice. A PR that renames or deletes a listed test updates its
+  entry.
+- **Daily:** the **Known flaky tests** workflow (`.github/workflows/flaky-tests.yml`) runs at
+  07:37 UTC and by hand. It also fails on a ticket that is closed or not an issue, and on an entry
+  past its fix-by date, naming it OVERDUE. It is not a PR gate, so a date passing never blocks an
+  unrelated PR; the daily CI check reads its result.
+
 ## Detail: the review triggers check (advisory)
 
 This check runs only on `pull_request` events. It calls
@@ -1141,7 +1158,7 @@ Query Runs In A Repository Test*.
   removes it fails the integration run at once with a message naming the recorder.
 - **Named cases:** `npm run rules:check:query-cases` (in `rules:check`) fails a query method whose
   selecting arguments fork but whose port method has fewer than two cases in its `Cases:` list, and a case no
-  integration test title carries as `[<case>]`. Baseline: `scripts/query-case-baseline.json`.
+  integration test title carries as `[<case>]` under a title naming `<Class or port>.<method>`, or the method nested under one naming the class or port. Baseline: `scripts/query-case-baseline.json`.
 - **Job run-twice tests:** `npm run rules:check:job-repeat-tests` (in `rules:check`) fails a
   `BackgroundJobType` that no integration test title names with `[run-twice]` (`rules/testing-rules.md`
   §8A). Baseline: `scripts/job-repeat-baseline.json`.
@@ -1194,6 +1211,8 @@ eslint-rules/no-bare-ui-controls.mjs — gate 4 (migrated from scripts/)
 scripts/check-form-query-mirror.mjs  — gate 5
 scripts/check-openapi-fresh.mjs      — gate 6
 scripts/check-plan-references.mjs    — plan references (warn-only, #147)
+scripts/check-flaky-tests.mjs        — known flaky tests list (shape on PRs; tickets and
+                                        fix-by dates daily, .github/workflows/flaky-tests.yml)
 scripts/check-pr-review-triggers.mjs    — review triggers gate (PRs only)
 scripts/check-schema-migration-drift.mjs — schema/migration drift gate (#340),
                                           run by the schema-migration-drift job

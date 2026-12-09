@@ -640,7 +640,8 @@ describe('game scores from a provider', () => {
       ['UPDATE sport_event_round_match_game_side_results', 4],
       // Each game's own status on its Game (#2007), one row each, as for its match.
       ['UPDATE sport_event_round_match_games', 2],
-      ['UPDATE sport_event_round_matches', 2],
+      // The matches going live, in one statement for the status they share (#2831).
+      ['UPDATE sport_event_round_matches', 1],
     ]);
     const [first, second] = await viewsOf(matches, event.id);
     expect(first).toMatchObject({ status: MatchStatus.POSTPONED, homeScore: null, awayScore: null });

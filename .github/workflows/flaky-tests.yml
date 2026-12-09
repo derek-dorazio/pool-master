@@ -1,0 +1,37 @@
+# Known flaky tests (tests/flaky-tests.json): each one a tracked defect with an open ticket and a
+# fix-by date (rules/testing-rules.md §1C *Known flaky tests are tracked, never skipped*).
+#
+# Daily at 07:37 UTC (about 2:37 AM Eastern), and by hand. It fails when an entry is past its fix-by
+# date, names a ticket that is closed or not an issue, or names a test that no longer exists. It is
+# not a pull request gate, so a date passing never blocks an unrelated PR; the shape of the list is
+# checked on PRs by `npm run rules:check`. The daily CI check reads its result. See
+# docs/CI-AND-QUALITY-GATES.md.
+name: Known flaky tests
+
+on:
+  schedule:
+    # Off the hour and half hour, when GitHub's scheduler is busiest and delays or drops runs.
+    - cron: '37 7 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: read
+
+jobs:
+  check:
+    name: check the known flaky tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: 'npm'
+      - run: npm ci
+      - name: Check each entry's test, ticket and fix-by date
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: node scripts/check-flaky-tests.mjs
