@@ -174,6 +174,19 @@ describe('the pending invitation index', () => {
       .rejects.toBeInstanceOf(PendingInvitationTakenError);
   });
 
+  it('passes any other refusal through as it is: a taken invite code, or a league that does not exist', async () => {
+    const { commissioner, leagueId } = await leagueWithCommissioner('Index Passes');
+    const first = await repository().create(emailed(leagueId, commissioner.user.id, 'code.taken@integration.test'));
+    const sameCode = { ...emailed(leagueId, commissioner.user.id, 'code.taker@integration.test'), inviteCode: first.inviteCode };
+
+    const codeTaken = await repository().create(sameCode).catch((error: unknown) => error);
+    expect(codeTaken).not.toBeInstanceOf(PendingInvitationTakenError);
+    expect(codeTaken).toMatchObject({ code: 'P2002' });
+    const noLeague = await repository().create(emailed(randomUUID(), commissioner.user.id, 'no.league@integration.test')).catch((error: unknown) => error);
+    expect(noLeague).not.toBeInstanceOf(PendingInvitationTakenError);
+    expect(noLeague).toMatchObject({ code: 'P2003' });
+  });
+
   it('allows a new pending invitation once the address\'s last one is no longer pending, and any number of join links', async () => {
     const { commissioner, leagueId } = await leagueWithCommissioner('Index Allows');
     const email = 'index.allows@integration.test';
