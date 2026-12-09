@@ -8,10 +8,12 @@ import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/b
 import { createEmailOutbox, EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
 import { createMemberJoinedNotices } from '../../../packages/core-api/src/modules/notifications';
 import { fakeLogger } from '../../support/fake-logger';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, deliverQueuedIntegrationEmail, getAppPrisma, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { seedLeagueWithTeams } from '../list-route-seeds';
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import { recordStatements, statementCounts, statementsOn, StatementVerb } from '../statement-log';
+import { expectSecondRunWritesNothing } from '../run-twice';
+import { MemberJoinedNextDayJobPayloadSchema } from '../../../packages/core-api/src/modules/notifications/member-joined-job';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -28,7 +30,8 @@ function memberJoinedNotices() {
   const prisma = getAppPrisma();
   const logger = fakeLogger();
   const readConfig = () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
-  const { email } = createEmailOutbox({ prisma, readConfig, planEntitlements: integrationPlanEntitlements(prisma), env: process.env, logger });
+  // The suite's own sender delivers what this queues, so deliverQueuedIntegrationEmail waits for it.
+  const { email } = createEmailOutbox({ prisma, readConfig, planEntitlements: integrationPlanEntitlements(prisma), env: process.env, logger, wakesSender: false });
   return createMemberJoinedNotices(prisma, { email, jobs: integrationBackgroundJobs(prisma).queue, readConfig, appBaseUrl: 'https://app.example.test', logger });
 }
 
@@ -40,7 +43,7 @@ async function busyLeague() {
 }
 
 const queuedFor = async (leagueIds: readonly string[]) => (await getPrisma().backgroundJob.findMany({ where: { type: 'LEAGUE_MEMBER_JOINED_EMAILS' }, select: { payload: true } }))
-  .map(({ payload }) => (payload as { leagueId: string }).leagueId)
+  .map(({ payload }) => MemberJoinedNextDayJobPayloadSchema.parse(payload).leagueId)
   .filter((leagueId) => leagueIds.includes(leagueId))
   .sort();
 
@@ -59,12 +62,15 @@ describe('New member joined, the next day (#2851)', () => {
     await expect(queuedFor(ours)).resolves.toEqual([...ours].sort());
   });
 
-  it('LEAGUE_MEMBER_JOINED_EMAILS [run-twice]: a league\'s next day email run again for the same day sends its commissioners no second email', async () => {
+  it('LEAGUE_MEMBER_JOINED_EMAILS [run-twice]: a league\'s next day email run again for the same day sends its commissioners no second email and writes nothing', async () => {
     const notices = memberJoinedNotices();
     const league = await busyLeague();
 
     const first = await notices.tellNextDay(league.id, '2026-06-01');
-    const second = await notices.tellNextDay(league.id, '2026-06-01');
+    // The first run's email reaches the sink first, so its send is not taken for a second write.
+    await deliverQueuedIntegrationEmail();
+    // The second run writes no row anywhere, not only no second email.
+    const second = await expectSecondRunWritesNothing(() => notices.tellNextDay(league.id, '2026-06-01'));
 
     expect(first).toMatchObject({ changedCount: 4, result: { joins: 4 } });
     expect(second).toBe(DISCARD_BACKGROUND_JOB);
