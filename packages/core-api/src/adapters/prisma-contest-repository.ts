@@ -426,10 +426,18 @@ export class PrismaContestRepository implements ContestRepository {
     });
   }
 
-  async findDrawReceiptsPending(): Promise<DrawOwingReceipts[]> {
+  async findDrawReceiptsPendingIds(): Promise<string[]> {
     const rows = await this.prisma.contestDraw.findMany({
       where: { receiptsPendingContestSeasonSlotId: { not: null } },
       orderBy: [{ drawnAt: 'asc' }, { contestId: 'asc' }],
+      select: { contestId: true },
+    });
+    return rows.map((row) => row.contestId);
+  }
+
+  async findDrawReceiptsPendingOf(contestId: string): Promise<DrawOwingReceipts | null> {
+    const row = await this.prisma.contestDraw.findFirst({
+      where: { contestId, receiptsPendingContestSeasonSlotId: { not: null } },
       select: {
         contestId: true,
         receiptsFailedAttempts: true,
@@ -437,11 +445,11 @@ export class PrismaContestRepository implements ContestRepository {
       },
     });
     // The dealt slot's event: a covered slot keeps its event, so only a slot since re-homed has none.
-    return rows.map((row) => ({
+    return row === null ? null : {
       contestId: row.contestId,
       sportEventId: row.receiptsPendingContestSeasonSlot?.seasonSlot.eventSlot?.sportEventId ?? null,
       failedAttempts: row.receiptsFailedAttempts,
-    }));
+    };
   }
 
   async clearDrawReceiptsPending(contestIds: readonly string[]): Promise<void> {

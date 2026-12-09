@@ -3055,6 +3055,8 @@ export const BackgroundJobType = {
   RECHECK_ALL_REMINDERS: 'RECHECK_ALL_REMINDERS',
   /** Checks one contest's entry reminders and queues those due (#2848): queued by the entry reminder sweep, one job per contest whose check has come. */
   CONTEST_ENTRY_REMINDERS: 'CONTEST_ENTRY_REMINDERS',
+  /** Sends one Sweepstakes draw's receipts (#2853): queued by the receipts sweep, one job per draw still owing them. */
+  SWEEPSTAKES_DRAW_RECEIPTS: 'SWEEPSTAKES_DRAW_RECEIPTS',
   /** Draws one Sweepstakes still undrawn as its cutoff comes, unless it is drawn already (#2700): queued by the Sweepstakes automatic draw sweep. */
   DRAW_SWEEPSTAKES: 'DRAW_SWEEPSTAKES',
 } as const;

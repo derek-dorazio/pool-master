@@ -5,6 +5,7 @@
  */
 
 import type { DomainEvents } from '../domain-events';
+import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
 import type { PrismaClient } from '@prisma/client';
 import type { FastifyBaseLogger } from 'fastify';
 import { PrismaBracketSeatRepository } from '../../adapters/prisma-bracket-seat-repository';
@@ -60,15 +61,16 @@ export function createSelectionService(
   });
 }
 
-/** The clock-driven sweep that sends sweepstakes draws' receipts (#1171), on its own timer and lock. */
+/** The clock-driven sweep that queues sweepstakes draws' receipts jobs (#1171, #2853), and their handler. */
 export function createDrawReceipts(
   prisma: PrismaClient,
   logger: FastifyBaseLogger,
-  options: { planEntitlements: PlanEntitlementsService; domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>; email: EmailService; appBaseUrl: string },
+  options: { planEntitlements: PlanEntitlementsService; domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>; email: EmailService; appBaseUrl: string; jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'> },
 ): DrawReceipts {
   return new DrawReceipts({
     contests: new PrismaContestRepository(prisma),
     selections: createSelectionService(prisma, logger, options),
+    jobs: options.jobs,
     logger,
   });
 }

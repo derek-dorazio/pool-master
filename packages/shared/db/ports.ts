@@ -742,13 +742,19 @@ export interface ContestRepository {
    */
   recheckReminders(scope: { contestIds: readonly string[] } | { sportEventId: string } | { everyOpenContest: true }, at: Date): Promise<void>;
   /**
-   * The drawn sweepstakes contests whose entries' receipts are still to send (#1171), with the
-   * event dealt and the sweeps failed so far (#1361), oldest draw first.
+   * The ids of the drawn sweepstakes contests whose entries' receipts are still to send (#1171),
+   * oldest draw first: the receipts sweep queues one job per contest (#2853).
    */
-  findDrawReceiptsPending(): Promise<DrawOwingReceipts[]>;
+  findDrawReceiptsPendingIds(): Promise<string[]>;
+  /**
+   * The contest's draw, when its entries' receipts are still to send (#1171), with the event dealt
+   * and the tries failed so far (#1361): what one draw's receipts job reads (#2853). Null when the
+   * contest has no draw or its receipts are sent or given up on.
+   */
+  findDrawReceiptsPendingOf(contestId: string): Promise<DrawOwingReceipts | null>;
   /** Marks the contests' draws as owing no receipts (#1171), sent or given up on, in one write. */
   clearDrawReceiptsPending(contestIds: readonly string[]): Promise<void>;
-  /** Counts one more failed sweep on each of the contests' draws still owing receipts (#1361), in one write. */
+  /** Counts one more failed try on each of the contests' draws still owing receipts (#1361), in one write. */
   recordDrawReceiptsFailed(contestIds: readonly string[]): Promise<void>;
   /**
    * Creates the contest unless the league's plan has no room for its sports league in its season

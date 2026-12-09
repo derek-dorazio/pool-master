@@ -939,6 +939,7 @@ export const enUS = {
       DRAW_SQUARES_BOARD: 'Squares draw',
       DRAW_SWEEPSTAKES: 'Sweepstakes draw',
       CONTEST_ENTRY_REMINDERS: 'Entry reminders',
+      SWEEPSTAKES_DRAW_RECEIPTS: 'Sweepstakes draw receipts',
     },
     BackgroundJobKind: {
       SYNC: 'Sync',
