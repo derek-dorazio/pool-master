@@ -175,7 +175,11 @@ test('a synced fixed playoff with first-round byes, placed by date windows, is s
   expect(active.vendor.unscripted).toEqual([]);
   expect(active.vendor.violations).toEqual([]);
   expect(active.vendor.failures).toEqual([]);
-  expect(unexpected(await openFindings(active.admin), roundSlots)).toEqual([]);
+  // Every playoff game the vendor sent is a final match of the event's bracket, so an unplaced-games
+  // finding left open can only be the regular-season games', which no slot here places.
+  const { matches } = await must(getEventBracket({ client: active.admin, path: { eventId } }), 'Read the bracket');
+  expect(matches.filter((match) => match.isFinal).length).toBe(world.games.filter((game) => game.week === PLAYOFF_WEEK).length);
+  expect(unexpected(await openFindings(active.admin), league.id, roundSlots)).toEqual([]);
   for (const { castLeague, bracket, rosters, drawn, squares, survivor } of plays) {
     const winners = await settledWinners(castLeague, year, [bracket, survivor, ...rosters, drawn].map((contest) => contest.id), 120_000);
     // Every contest the results decide is won by the league's BEST members: alone in South, tied
@@ -256,14 +260,16 @@ async function nextRound(active: SeasonRun, world: NcaafWorld, eventId: string, 
 
 /**
  * The open findings the row does not expect: the league's other Seasons' window slots wait for their
- * dates (a warning about each), and the regular-season games, which no slot here places, are
- * reported unplaced; anything else is unexpected.
+ * dates (a warning about each), and the league's regular-season games, which no slot here places,
+ * are reported unplaced; anything else is unexpected. The unplaced-games finding is one per Season
+ * and names no game, so it cannot say which games it holds: the row checks first that every playoff
+ * game is a final match of the bracket, which leaves only the regular-season games for it to hold.
  */
-function unexpected(findings: Awaited<ReturnType<typeof openFindings>>, roundSlots: readonly SeasonSlot[]) {
+function unexpected(findings: Awaited<ReturnType<typeof openFindings>>, sportLeagueId: string, roundSlots: readonly SeasonSlot[]) {
   const roundSlotIds = new Set(roundSlots.map((slot) => slot.id));
   return findings.flatMap((finding) => {
     const waiting = finding.kind === 'SLOT_DATES_NEEDED' && finding.seasonSlot !== null && !roundSlotIds.has(finding.seasonSlot.id);
-    const regularSeason = finding.kind === 'GAMES_UNPLACED' && finding.severity === 'INFO';
+    const regularSeason = finding.kind === 'GAMES_UNPLACED' && finding.severity === 'INFO' && finding.sportLeague.id === sportLeagueId;
     return waiting || regularSeason ? [] : [{ kind: finding.kind, severity: finding.severity, value: finding.providerValue, names: finding.providerValueName, slot: finding.seasonSlot?.name ?? finding.seasonSlot?.id, event: finding.sportEvent?.id }];
   });
 }

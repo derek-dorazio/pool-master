@@ -50,7 +50,6 @@ const WIN = [75, 60] as const;
 const CHAMPIONSHIP = [72, 61] as const;
 /** The championship's corrected score after it is final: the winner stands, the total moves by one. */
 const CORRECTED_CHAMPIONSHIP = [73, 61] as const;
-/** The setups every league plays, by key. */
 /** One tournament league as the row plays it: its vendor, its league and the setups its contests are made from. */
 export interface NcaaTournamentDialect {
   /** How its vendor serves it; the vendor's prefix is also the provider league's code. */

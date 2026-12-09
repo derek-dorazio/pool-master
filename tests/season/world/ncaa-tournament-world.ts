@@ -49,17 +49,19 @@ export interface NcaaGameRow {
 
 /**
  * How a league's vendor document serves its tournament: under which prefix, whether its bracket
- * names regions (the men's does; the women's document has none), and whether its games are scored
- * by the half (the men's) or by the quarter (the women's).
+ * names regions (the men's does; the women's document has none), whether its games list marks a
+ * postseason game (the men's does; the women's has no such field), and whether its games are
+ * scored by the half (the men's) or by the quarter (the women's).
  */
 export interface NcaaVendorDialect {
   prefix: 'ncaab' | 'ncaaw';
   bracketRegions: boolean;
+  postseasonField: boolean;
   periods: 'HALVES' | 'QUARTERS';
 }
 
-export const NCAAB_VENDOR: NcaaVendorDialect = { prefix: 'ncaab', bracketRegions: true, periods: 'HALVES' };
-export const NCAAW_VENDOR: NcaaVendorDialect = { prefix: 'ncaaw', bracketRegions: false, periods: 'QUARTERS' };
+export const NCAAB_VENDOR: NcaaVendorDialect = { prefix: 'ncaab', bracketRegions: true, postseasonField: true, periods: 'HALVES' };
+export const NCAAW_VENDOR: NcaaVendorDialect = { prefix: 'ncaaw', bracketRegions: false, postseasonField: false, periods: 'QUARTERS' };
 
 /** Throws on a filter this world does not apply, so a request it would answer wrongly is loud. */
 function onlyFilters(request: FakeRequest, known: readonly string[]): void {
@@ -194,8 +196,7 @@ export class NcaaTournamentWorld {
       id: game.id,
       date: game.at.toISOString(),
       season: game.season,
-      // The men's document marks a postseason game; the women's has no such field.
-      ...(halves && { postseason: game.round !== null }),
+      ...(this.dialect.postseasonField && { postseason: game.round !== null }),
       status: final ? 'post' : 'pre',
       status_state: game.state,
       home_team: game.home.team,
