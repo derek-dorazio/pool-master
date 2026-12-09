@@ -1,7 +1,6 @@
 {
   "packages/core-api/src/adapters/prisma-background-job-repository.ts#PrismaBackgroundJobRepository.findActivity": "#2812",
   "packages/core-api/src/adapters/prisma-bracket-seat-repository.ts#PrismaBracketSeatRepository.findForSeasonSlot": "#2813",
-  "packages/core-api/src/adapters/prisma-bracket-seat-repository.ts#PrismaBracketSeatRepository.seasonTeamIds": "#2813",
   "packages/core-api/src/adapters/prisma-championship-repository.ts#PrismaChampionshipRepository.findByLeagueYear": "#2815",
   "packages/core-api/src/adapters/prisma-championship-repository.ts#PrismaChampionshipRepository.findCupContestIds": "#2815",
   "packages/core-api/src/adapters/prisma-championship-repository.ts#PrismaChampionshipRepository.findFinalContests": "#2815",
@@ -18,18 +17,14 @@
   "packages/core-api/src/adapters/prisma-league-membership-repository.ts#PrismaLeagueMembershipRepository.findByLeagues": "#2816",
   "packages/core-api/src/adapters/prisma-participant-repository.ts#PrismaParticipantRepository.search": "#2814",
   "packages/core-api/src/adapters/prisma-player-rating-repository.ts#PrismaPlayerRatingRepository.findUnfilledWeekSlots": "#2814",
-  "packages/core-api/src/adapters/prisma-poll-rank-reader.ts#PrismaPollRankReader.findUnfinishedRankedContests": "#2816",
   "packages/core-api/src/adapters/prisma-provider-sync-run-repository.ts#PrismaProviderSyncRunRepository.findAll": "#2814",
   "packages/core-api/src/adapters/prisma-sport-catalog-repositories.ts#PrismaSportEventRepository.findAll": "#2814",
   "packages/core-api/src/adapters/prisma-sport-catalog-repositories.ts#PrismaSportEventRepository.findLiveNotifiedEvents": "#2814",
   "packages/core-api/src/adapters/prisma-sport-catalog-repositories.ts#PrismaSportLeagueRepository.findAll": "#2814",
-  "packages/core-api/src/adapters/prisma-sport-league-season-repository.ts#copyPlayInLinks": "#2813",
   "packages/core-api/src/adapters/prisma-sport-league-season-repository.ts#PrismaSportLeagueSeasonRepository.findCompetitionsAwaitingFirstGame": "#2813",
   "packages/core-api/src/adapters/prisma-squad-membership-repository.ts#PrismaSquadMembershipRepository.findBySquad": "#2816",
   "packages/core-api/src/adapters/prisma-squad-membership-repository.ts#PrismaSquadMembershipRepository.findBySquads": "#2816",
   "packages/core-api/src/adapters/prisma-squad-repository.ts#PrismaSquadRepository.findByLeague": "#2816",
-  "packages/core-api/src/adapters/prisma-standing-rewrite.ts#rewriteStandings": "#2816",
   "packages/core-api/src/adapters/prisma-user-repository.ts#PrismaUserRepository.findActiveByLeagues": "#2816",
-  "packages/core-api/src/adapters/seat-seeds.ts#loadSeatSeeds": "#2813",
   "packages/core-api/src/modules/users/user-lifecycle.ts#revokeUserSessions": "#2816"
 }

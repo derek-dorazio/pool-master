@@ -372,6 +372,30 @@ from ordinary control flow — so it stays a review item:
 - Re-disabling a test that was re-enabled in a prior slice is a regression: surface it to
   the user rather than handling it in the diff.
 
+### Known flaky tests are tracked, never skipped
+
+A test that fails and then passes on a re-run of the same commit is a defect, in the test or
+in the code, that has not been found yet. "Flake" is never where it ends.
+
+- **Listed in the same turn.** Whoever sees such a failure adds the test to
+  `tests/flaky-tests.json`, with a ticket opened for it, in the same turn: `file` and `test`
+  (its title as written in the file), `ticket` (an open issue whose only scope is that
+  test's fix), `firstSeen`, `fixBy` (a date, normally two weeks out) and `cause` (what is
+  known, with the run that showed it). A test already listed gets the new run added to its
+  ticket. "Flake", "flaky" or "passed on re-run" is never a PR's or a ticket's closing note.
+- **Tracked, not quarantined.** The list changes nothing about how a test runs: no runner
+  reads it, and no listed test is skipped, retried or moved out of the gate. It still fails
+  its PR when it fails, and being listed earns it no extra re-run.
+- **Removed with the fix.** The PR that fixes the test removes its entry, and its ticket
+  closes with that PR. The fix follows §3 *Defect Verification Protocol*, which for a flaky
+  test means showing the cause (a race, a leftover, an ordering) and a test that pins it.
+- **Enforcement.** `scripts/check-flaky-tests.mjs`: on PRs (`rules:check`) it checks each
+  entry's test still exists and its fields are well formed; daily
+  (`.github/workflows/flaky-tests.yml`) it also fails on a ticket that is not open and on an
+  entry past its `fixBy` date, which the daily CI check reports. A date passing never blocks
+  an unrelated PR. An overdue entry is fixed or its date moved, on its ticket, with the
+  reason.
+
 ---
 
 ## 1D. Tests Follow The Code They Test
@@ -1337,15 +1361,18 @@ has too many (*Forks that ask different questions* below):
  */
 findLiveNotifiedEvents(query: ProviderNotifiedEventQuery): Promise<ProviderNotifiedEvent[]>;
 
-describe('findLiveNotifiedEvents', () => {
+describe('PrismaSportEventRepository.findLiveNotifiedEvents', () => {
   it('[live-only] returns an in-progress event and leaves a scheduled one out', ...);
   it('[due-to-start] returns a scheduled auto-lifecycle event that starts by the given time', ...);
 });
 ```
 
 Each case's test seeds a row the case must return and a row it must leave out. A case name is
-kebab-case; the test's title path (its `describe` titles and its own) names the method and carries
-`[<case>]`. `npm run rules:check:query-cases` (`scripts/check-query-cases.mjs`) fails a forked query
+kebab-case; the test's title path (its `describe` titles and its own) carries `[<case>]` and names
+the method with its repository, `<Class or port>.<method>` (`PrismaLeagueRepository.extendPlanRenewal`
+or `LeagueRepository.extendPlanRenewal`) or the method nested under a describe naming its class or
+port (`describe('PrismaLeagueRepository') > describe('extendPlanRenewal')`), so a test of one repository's `findById` never proves a
+same-named case on another's. A function outside any class is named by its name alone. `npm run rules:check:query-cases` (`scripts/check-query-cases.mjs`) fails a forked query
 method whose `Cases:` list has fewer than two cases, and a case no test names. The forked methods without
 cases when the check began are in `scripts/query-case-baseline.json`, which only shrinks. The
 check reads forks syntactically, so a where built by a helper function or passed in hides its

@@ -1,0 +1,21 @@
+{
+  "$comment": "Known flaky tests: each one a tracked defect with an open ticket and a fix-by date (rules/testing-rules.md §1C *Known flaky tests are tracked, never skipped*). An entry changes nothing about how its test runs. Checked by scripts/check-flaky-tests.mjs. The fix's PR removes its entry.",
+  "tests": [
+    {
+      "file": "tests/integration/core-api/sync-tick.integration.ts",
+      "test": "reads and writes in the same statements however many player-pick leagues and covered events are due",
+      "ticket": 2840,
+      "firstSeen": "2026-12-03",
+      "fixBy": "2026-12-23",
+      "cause": "The file's index-plan check (teardownIntegrationTests) sometimes finds sport_league_season_competition_slots read by walking the whole seat_target_key index: the planner's choice follows the table's statistics, which depend on what earlier files in the shard left behind. Seen on main run 47064265865 attempt 1, green on re-run."
+    },
+    {
+      "file": "tests/functional/cups.functional.ts",
+      "test": "makes the season's cup with its first contest, lists it by championship year (refusing the old seasonYear parameter with 400), then ranks squads on STANDARD points from settled races, sharing 1st on a tie and moving the climber, and writes the league championship year alike; a new points profile rescores the open cup and year, and a closed year and crowned cup keep theirs",
+      "ticket": 2841,
+      "firstSeen": "2026-12-07",
+      "fixBy": "2026-12-23",
+      "cause": "After runYearEnd the year sometimes still reads open (isOver false), or the year's standing reads points from a rescore that landed late (2800 for 250). runYearEnd re-queues the year end up to five times, which points at the year end racing the settle and crown jobs. Seen in runs 47739531289 and 47752824516."
+    }
+  ]
+}
