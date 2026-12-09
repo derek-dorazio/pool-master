@@ -87,7 +87,7 @@ async function codesOfRecordedLeagues(): Promise<LeagueCodes[]> {
   const mappings = await getPrisma().sportLeagueProviderMapping.findMany({
     where: { providerLeague: { provider: { code: ProviderCode.BALLDONTLIE }, code: { in: [...recorded.keys()] } } },
     select: {
-      sportLeague: { select: { name: true } },
+      sportLeague: { select: { name: true, _count: { select: { conferences: true } } } },
       providerLeague: { select: { code: true, name: true, sport: { select: { sport: true } } } },
       conferenceCodes: { select: { providerCode: true, conferenceId: true } },
       divisionCodes: { select: { providerCode: true, conferenceId: true } },
@@ -97,7 +97,9 @@ async function codesOfRecordedLeagues(): Promise<LeagueCodes[]> {
   for (const mapping of mappings) {
     const { code, name, sport } = mapping.providerLeague;
     const recording = recorded.get(code);
-    if (recording === undefined || !isBalldontlieLeagueCode(code)) continue;
+    // A league with no conferences writes every team with none, whatever the feed sends: its codes
+    // are never read. That is also every league another suite makes on the same provider league.
+    if (recording === undefined || !isBalldontlieLeagueCode(code) || mapping.sportLeague._count.conferences === 0) continue;
     const conferenceCodeOf = new Map(mapping.conferenceCodes.map((row) => [row.conferenceId, row.providerCode]));
     const participants = await participantsOf({ code, sport: sport.sport, name }, recording);
     codes.push({
@@ -127,8 +129,8 @@ afterAll(async () => {
 });
 
 describe('Reference data conference provider codes against the recorded feed', () => {
-  it('reads every league with a recorded teams response and seeded conferences, so the check below covers every league it can', () => {
-    expect(leagues.filter((league) => league.seededConferences.size > 0).length).toBeGreaterThan(0);
+  it('reads every league with a recorded teams response and conferences, so the check below covers every league it can', () => {
+    expect(leagues.length).toBeGreaterThan(0);
   });
 
   it('maps every conference code a recorded team carries to a seeded conference of its league, so no synced team is left out of its conference', () => {
