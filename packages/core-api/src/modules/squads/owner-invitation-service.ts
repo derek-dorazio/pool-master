@@ -140,6 +140,11 @@ export class SquadOwnerInvitationService {
     // account is seated first and its invitation written already accepted, in one write (#2685:
     // writing it pending and then accepting it put the route over the per-request query budget).
     const { invitation, joined } = await this.membershipTransaction.run(async (repos) => {
+      // An existing account is seated now, so the league's row lock comes first: the same
+      // invitation sent twice at once both passed the member check above, and the second waits
+      // here, then finds the account a member in `provisionOwnerOnSquad` and is refused as a
+      // repeat is (#2896). An address with no account writes a pending invitation instead.
+      if (existingUser) await repos.leagueMemberships.lockLeague(input.leagueId);
       const joined = existingUser ? await this.provisionOwnerOnSquad(repos, input.leagueId, input.squadId, existingUser.id) : null;
       const invitation = await repos.squadOwnerInvitations.create({
         leagueId: input.leagueId,
