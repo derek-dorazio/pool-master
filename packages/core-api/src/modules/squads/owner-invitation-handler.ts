@@ -134,11 +134,11 @@ export function createRegisterAndAcceptOwnerInvitationHandler(
 
     const { inviteCode, username, password, firstName, lastName, timezone, locale } = request.body;
     registration.signInRateLimit.assertSignUpAllowed(request.ip);
-    const { email } = await service.requireInvitationForRegistration(inviteCode);
+    const { email, ...pending } = await service.requireInvitationForRegistration(inviteCode);
 
     const registered = await registration.authService.register(username, email, password, firstName, lastName, { timezone, locale });
     try {
-      await service.acceptInvitation(inviteCode, registered.user.id);
+      await service.acceptForRegisteredInvitee(pending, registered.user.id);
     } catch (error) {
       logger.error({
         action: 'squadOwnerInvitationRoute.registerAndAccept.provisioningFailed',
