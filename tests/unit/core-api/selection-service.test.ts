@@ -25,7 +25,8 @@ import {
   ContestDrawEntriesChangedError,
 } from '../../../packages/core-api/src/modules/contest-entry-picks';
 import type { SelectionServiceDeps } from '../../../packages/core-api/src/modules/selections/service';
-import type { EntrySubmittedReceiptInput } from '../../../packages/core-api/src/modules/contests/service';
+import type { ContestService } from '../../../packages/core-api/src/modules/contests/service';
+import { expectDefined } from '../../support/expect-defined';
 import { SportEventTierService } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
 import { ContestEntryPickService } from '../../../packages/core-api/src/modules/contest-entry-picks';
 import { buildCoveredSlot, buildMembership } from '../../factories';
@@ -812,7 +813,7 @@ describe('#324 SelectionService.selectPick — placing, replacing, and nothing t
 
     await service.selectPick(pickChange());
 
-    const reads = (deps.picks.findByEntriesWithParticipant as jest.Mock).mock.calls as Array<[string[]]>;
+    const reads = jest.mocked(deps.picks.findByEntriesWithParticipant).mock.calls;
     expect(reads.map(([entryIds]) => entryIds)).toEqual([[ENTRY_ID]]);
     expect(changeEntryPick).toHaveBeenCalledTimes(1);
     expect(changeEntryPick).toHaveBeenCalledWith(expect.objectContaining({ entryId: ENTRY_ID, sportEventId: EVENT_ID, contestSeasonSlotId: ENTRY_SLOT_ID }));
@@ -978,7 +979,7 @@ describe('SelectionService.submitEntry — an entry counts only once its owner s
   });
 
   it('sends the Entry submitted confirmation once, when a draft is submitted, and not on a repeat submit', async () => {
-    const sendEntrySubmittedEmails = jest.fn().mockResolvedValue(undefined);
+    const sendEntrySubmittedEmails = mockFn<ContestService['sendEntrySubmittedEmails']>(async () => undefined);
     const first = setup({ configuration: ONE_PER_TIER, picks: COMPLETE });
     first.deps.entryReceipts = { sendEntrySubmittedEmails };
 
@@ -992,13 +993,13 @@ describe('SelectionService.submitEntry — an entry counts only once its owner s
   });
 
   it('hands the confirmation the contest, event, rules, valuations and owners the submit already read, so the email reads none of them again', async () => {
-    const sendEntrySubmittedEmails = jest.fn().mockResolvedValue(undefined);
+    const sendEntrySubmittedEmails = mockFn<ContestService['sendEntrySubmittedEmails']>(async () => undefined);
     const { service, deps } = setup({ configuration: ONE_PER_TIER, picks: COMPLETE });
     deps.entryReceipts = { sendEntrySubmittedEmails };
 
     await service.submitEntry(submitEntryInput());
 
-    const [[receipt]] = sendEntrySubmittedEmails.mock.calls as Array<[EntrySubmittedReceiptInput]>;
+    const [receipt] = expectDefined(sendEntrySubmittedEmails.mock.calls[0]);
     expect(receipt.contest.id).toBe(CONTEST_ID);
     expect(receipt.sportEvent.id).toBe(EVENT_ID);
     expect(receipt.configuration?.rules).toEqual(ONE_PER_TIER.rules);
@@ -1009,14 +1010,14 @@ describe('SelectionService.submitEntry — an entry counts only once its owner s
   });
 
   it('reads the event\'s picks once on a submit, and hands the same picks to the lineup check, the confirmation and the room (#1254)', async () => {
-    const sendEntrySubmittedEmails = jest.fn().mockResolvedValue(undefined);
+    const sendEntrySubmittedEmails = mockFn<ContestService['sendEntrySubmittedEmails']>(async () => undefined);
     const { service, deps } = setup({ configuration: ONE_PER_TIER, picks: COMPLETE });
     deps.entryReceipts = { sendEntrySubmittedEmails };
 
     const view = await service.submitEntry(submitEntryInput());
 
     expect(deps.picks.findByEntriesWithParticipant).toHaveBeenCalledTimes(1);
-    const [[receipt]] = sendEntrySubmittedEmails.mock.calls as Array<[EntrySubmittedReceiptInput]>;
+    const [receipt] = expectDefined(sendEntrySubmittedEmails.mock.calls[0]);
     expect(receipt.picks.map((row) => row.id).sort()).toEqual(COMPLETE.map((row) => row.id).sort());
     expect(view.entries.find((row) => row.id === ENTRY_ID)?.pickCount).toBe(COMPLETE.length);
   });
@@ -1346,7 +1347,7 @@ describe('SelectionService.runDraw — the random draw deals every entry its pic
       pick('pick-2', 'p-b', 'sep-b', { entryId: OTHER_ENTRY_ID, lineupSlot: 1 }),
     ];
     const context = setup({ ...DRAW, entries: [...DRAW.entries], picks: dealt });
-    const sendEntrySubmittedEmails = jest.fn().mockResolvedValue(undefined);
+    const sendEntrySubmittedEmails = mockFn<ContestService['sendEntrySubmittedEmails']>(async () => undefined);
     context.deps.entryReceipts = { sendEntrySubmittedEmails };
 
     const view = await context.service.runDraw(runDraw);
@@ -1592,13 +1593,13 @@ describe('SelectionService.sendDrawReceipts — the lifecycle sweep sends a draw
 
   it('hands every entry of the drawn contest to one receipt batch, with the drawn contest, the rules, the owners and the dealt picks read once', async () => {
     const { service, deps } = setup(DRAWN);
-    const sendEntrySubmittedEmails = jest.fn().mockResolvedValue(undefined);
+    const sendEntrySubmittedEmails = mockFn<ContestService['sendEntrySubmittedEmails']>(async () => undefined);
     deps.entryReceipts = { sendEntrySubmittedEmails };
 
     await service.sendDrawReceipts({ contestId: CONTEST_ID, sportEventId: EVENT_ID });
 
     expect(sendEntrySubmittedEmails).toHaveBeenCalledTimes(1);
-    const [[receipt]] = sendEntrySubmittedEmails.mock.calls as Array<[EntrySubmittedReceiptInput]>;
+    const [receipt] = expectDefined(sendEntrySubmittedEmails.mock.calls[0]);
     expect(receipt.contest).toMatchObject({ id: CONTEST_ID, drawnAt: RECORDED_DRAW_AT });
     expect(receipt.sportEvent.id).toBe(EVENT_ID);
     expect(receipt.configuration?.rules).toEqual(DRAWN.configuration.rules);
@@ -1616,12 +1617,12 @@ describe('SelectionService.sendDrawReceipts — the lifecycle sweep sends a draw
       { ...eventStarting(new Date('2026-04-01T12:01:00.000Z')), status: 'IN_PROGRESS' },
       { ...eventStarting(new Date('2099-01-01T00:00:00.000Z')), id: 'event-2' },
     ]);
-    const sendEntrySubmittedEmails = jest.fn().mockResolvedValue(undefined);
+    const sendEntrySubmittedEmails = mockFn<ContestService['sendEntrySubmittedEmails']>(async () => undefined);
     deps.entryReceipts = { sendEntrySubmittedEmails };
 
     await service.sendDrawReceipts({ contestId: CONTEST_ID, sportEventId: EVENT_ID });
 
-    const [[receipt]] = sendEntrySubmittedEmails.mock.calls as Array<[EntrySubmittedReceiptInput]>;
+    const [receipt] = expectDefined(sendEntrySubmittedEmails.mock.calls[0]);
     expect(receipt.sportEvent.id).toBe(EVENT_ID);
     expect(receipt.picks.map((row) => row.id)).toEqual(['pick-1', 'pick-2']);
   });
@@ -1674,7 +1675,7 @@ describe('SelectionService — what one pick reads (#1196)', () => {
 
     await service.selectPick(pickChange({ sportEventParticipantId: 'sep-a' }));
 
-    const reads = (deps.picks.findByEntriesWithParticipant as jest.Mock).mock.calls as Array<[string[], { sportEventId?: string } | undefined]>;
+    const reads = jest.mocked(deps.picks.findByEntriesWithParticipant).mock.calls;
     expect(reads.length).toBeGreaterThan(0);
     expect(reads.every(([, read]) => read?.sportEventId === EVENT_ID)).toBe(true);
   });

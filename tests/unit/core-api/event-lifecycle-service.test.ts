@@ -36,6 +36,7 @@ import { mockFn } from '../../support/mock-fn';
 import { NO_SETTLE_JOBS } from '../../support/event-settlement';
 import { slotOfRound } from '../../support/round-slots';
 import { ContestReopenedEmailsJobPayloadSchema } from '../../../packages/core-api/src/modules/notifications/contest-email-job-requests';
+import { z } from 'zod';
 
 const STARTED_EVENT_START = new Date('2026-05-02T20:00:00.000Z');
 
@@ -1157,7 +1158,7 @@ describe('EventLifecycleService — a live contest reopens when its cutoff moves
     deps.contests.transitionStatuses = move;
     await follow(deps, sportEvents);
 
-    expect((written as Array<{ type: string; payload: { contestId?: string; id?: string } }>).map(({ type, payload }) => [type, payload.contestId ?? payload.id]))
+    expect(z.array(z.object({ type: z.string(), payload: z.object({ contestId: z.string().optional(), id: z.string().optional() }) })).parse(written).map(({ type, payload }) => [type, payload.contestId ?? payload.id]))
       .toEqual([[BackgroundJobType.CONTEST_REOPENED_EMAILS, 'contest-1'], [BackgroundJobType.REBUILD_LEADERBOARDS, 'contest-1']]);
   });
 

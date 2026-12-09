@@ -7,6 +7,7 @@ import { bindApiMocks } from '@/test/msw-api';
 import { AuthContext } from '@/features/auth/auth-context';
 import { dismissAllToasts, Toaster } from '@/features/shared/ui';
 import { RootAdminNotificationsPage } from './root-admin-notifications-page';
+import { z } from 'zod';
 
 const {
   getSettingsGroupMock,
@@ -410,7 +411,7 @@ describe('Notifications page: Email settings', () => {
     fireEvent.click(screen.getByTestId('root-admin-email-settings-save'));
 
     await waitFor(() => expect(updateSettingsGroupMock).toHaveBeenCalledTimes(1));
-    const [request] = updateSettingsGroupMock.mock.calls[0] as [{ body: { value: { allowedRecipients: string[] } } }];
+    const request = z.object({ body: z.object({ value: z.object({ allowedRecipients: z.array(z.string()) }) }) }).parse(updateSettingsGroupMock.mock.calls[0]?.[0]);
     expect(request.body.value.allowedRecipients).toEqual(['derek+alice@gmail.com', '@simulator.amazonses.com']);
   });
 
@@ -423,7 +424,7 @@ describe('Notifications page: Email settings', () => {
     fireEvent.click(screen.getByTestId('root-admin-email-settings-save'));
 
     await waitFor(() => expect(updateSettingsGroupMock).toHaveBeenCalledTimes(1));
-    const [request] = updateSettingsGroupMock.mock.calls[0] as [{ body: { value: { sendRatePerSecond: number } } }];
+    const request = z.object({ body: z.object({ value: z.object({ sendRatePerSecond: z.number() }) }) }).parse(updateSettingsGroupMock.mock.calls[0]?.[0]);
     expect(request.body.value.sendRatePerSecond).toBe(5);
   });
 
@@ -460,7 +461,7 @@ describe('Notifications page: Email settings', () => {
     fireEvent.click(screen.getByTestId('root-admin-email-settings-save'));
 
     await waitFor(() => expect(updateSettingsGroupMock).toHaveBeenCalledTimes(1));
-    const [request] = updateSettingsGroupMock.mock.calls[0] as [{ body: { value: { standingsBufferMinutes: number } } }];
+    const request = z.object({ body: z.object({ value: z.object({ standingsBufferMinutes: z.number() }) }) }).parse(updateSettingsGroupMock.mock.calls[0]?.[0]);
     expect(request.body.value.standingsBufferMinutes).toBe(45);
   });
 
@@ -479,7 +480,7 @@ describe('Notifications page: Email settings', () => {
     fireEvent.change(field, { target: { value: '12' } });
     fireEvent.click(screen.getByTestId('root-admin-email-settings-save'));
     await waitFor(() => expect(updateSettingsGroupMock).toHaveBeenCalledTimes(1));
-    const [request] = updateSettingsGroupMock.mock.calls[0] as [{ body: { value: { rescheduleNoticeGapHours: number } } }];
+    const request = z.object({ body: z.object({ value: z.object({ rescheduleNoticeGapHours: z.number() }) }) }).parse(updateSettingsGroupMock.mock.calls[0]?.[0]);
     expect(request.body.value.rescheduleNoticeGapHours).toBe(12);
   });
 
@@ -498,7 +499,7 @@ describe('Notifications page: Email settings', () => {
     fireEvent.change(field, { target: { value: '5' } });
     fireEvent.click(screen.getByTestId('root-admin-email-settings-save'));
     await waitFor(() => expect(updateSettingsGroupMock).toHaveBeenCalledTimes(1));
-    const [request] = updateSettingsGroupMock.mock.calls[0] as [{ body: { value: { weeklyDigestHour: number } } }];
+    const request = z.object({ body: z.object({ value: z.object({ weeklyDigestHour: z.number() }) }) }).parse(updateSettingsGroupMock.mock.calls[0]?.[0]);
     expect(request.body.value.weeklyDigestHour).toBe(5);
   });
 
@@ -524,7 +525,7 @@ describe('Notifications page: Email settings', () => {
     fireEvent.click(screen.getByTestId('root-admin-email-settings-save'));
 
     await waitFor(() => expect(updateSettingsGroupMock).toHaveBeenCalledTimes(1));
-    const [request] = updateSettingsGroupMock.mock.calls[0] as [{ body: { value: { entryReminderHours: number[] } } }];
+    const request = z.object({ body: z.object({ value: z.object({ entryReminderHours: z.array(z.number()) }) }) }).parse(updateSettingsGroupMock.mock.calls[0]?.[0]);
     expect(request.body.value.entryReminderHours).toEqual([72, 24, 2]);
   });
 
@@ -589,7 +590,7 @@ describe('Notifications page: Email settings', () => {
     fireEvent.click(screen.getByTestId('root-admin-email-settings-save'));
 
     await waitFor(() => expect(updateSettingsGroupMock).toHaveBeenCalledTimes(2));
-    const [retry] = updateSettingsGroupMock.mock.calls[1] as [{ body: { expectedUpdatedAt: string | null } }];
+    const retry = z.object({ body: z.object({ expectedUpdatedAt: z.string().nullable() }) }).parse(updateSettingsGroupMock.mock.calls[1]?.[0]);
     expect(retry.body.expectedUpdatedAt).toBe('2026-10-07T14:00:00.000Z');
   });
 });

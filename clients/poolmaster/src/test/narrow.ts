@@ -8,3 +8,9 @@ export function instanceOf<T>(value: unknown, type: abstract new (...args: never
   if (value instanceof type) return value;
   throw new Error(`Expected an instance of ${type.name}, but got ${String(value)}`);
 }
+
+/** `value`, or a thrown error naming `what` when it is null or undefined (as tests/support/expect-defined.ts). */
+export function expectDefined<T>(value: T, what = 'value'): NonNullable<T> {
+  if (value === undefined || value === null) throw new Error(`Expected ${what} to be defined`);
+  return value;
+}

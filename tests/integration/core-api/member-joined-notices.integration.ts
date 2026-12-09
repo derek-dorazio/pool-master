@@ -1,0 +1,79 @@
+/**
+ * The next day's "New member joined" email against Postgres (#2851): the sweep queues one
+ * LEAGUE_MEMBER_JOINED_EMAILS job per league with a busy day's joins not told at once, in the same
+ * statements however many leagues are due, and each job tells its own league's commissioners once.
+ */
+import { expect } from '@jest/globals';
+import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs';
+import { createEmailOutbox, EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
+import { createMemberJoinedNotices } from '../../../packages/core-api/src/modules/notifications';
+import { fakeLogger } from '../../support/fake-logger';
+import { cleanupTestData, deliverQueuedIntegrationEmail, getAppPrisma, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { seedLeagueWithTeams } from '../list-route-seeds';
+import { integrationPlanEntitlements } from '../plan-entitlements';
+import { recordStatements, statementCounts, statementsOn, StatementVerb } from '../statement-log';
+import { expectSecondRunWritesNothing } from '../run-twice';
+import { MemberJoinedNextDayJobPayloadSchema } from '../../../packages/core-api/src/modules/notifications/member-joined-job';
+
+beforeAll(() => setupIntegrationTests());
+afterAll(async () => {
+  await cleanupTestData();
+  await teardownIntegrationTests();
+});
+
+/** 8am US Eastern on Tuesday 2026-06-02, past the overnight hour, long before any other suite's joins. */
+const NOW = new Date('2026-06-02T12:00:00.000Z');
+/** Noon US Eastern on Monday 2026-06-01: the day before NOW, whose joins the sweep tells of. */
+const YESTERDAY_NOON = new Date('2026-06-01T16:00:00.000Z');
+
+function memberJoinedNotices() {
+  const prisma = getAppPrisma();
+  const logger = fakeLogger();
+  const readConfig = () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
+  // The suite's own sender delivers what this queues, so deliverQueuedIntegrationEmail waits for it.
+  const { email } = createEmailOutbox({ prisma, readConfig, planEntitlements: integrationPlanEntitlements(prisma), env: process.env, logger, wakesSender: false });
+  return createMemberJoinedNotices(prisma, { email, jobs: integrationBackgroundJobs(prisma).queue, readConfig, appBaseUrl: 'https://app.example.test', logger });
+}
+
+/** A league four people joined yesterday, none told at once, so its next day email is due. */
+async function busyLeague() {
+  const { league } = await seedLeagueWithTeams(4);
+  await getPrisma().leagueMembership.updateMany({ where: { leagueId: league.id, role: 'MEMBER' }, data: { joinedAt: YESTERDAY_NOON } });
+  return league;
+}
+
+const queuedFor = async (leagueIds: readonly string[]) => (await getPrisma().backgroundJob.findMany({ where: { type: 'LEAGUE_MEMBER_JOINED_EMAILS' }, select: { payload: true } }))
+  .map(({ payload }) => MemberJoinedNextDayJobPayloadSchema.parse(payload).leagueId)
+  .filter((leagueId) => leagueIds.includes(leagueId))
+  .sort();
+
+describe('New member joined, the next day (#2851)', () => {
+  it('queues one next day job per busy league, in the same statements whether one league is due or three', async () => {
+    const notices = memberJoinedNotices();
+    const first = await busyLeague();
+    const { statements: oneDue } = await recordStatements(() => notices.queueDue(NOW));
+    const more = [await busyLeague(), await busyLeague()];
+    const { statements: threeDue } = await recordStatements(() => notices.queueDue(NOW));
+
+    // One read of the recent joins, one of who was told that day, one of each join's own, and one insert of the jobs.
+    expect(statementCounts(threeDue)).toEqual(statementCounts(oneDue));
+    expect(statementsOn(threeDue, StatementVerb.INSERT, 'background_jobs')).toHaveLength(1);
+    const ours = [first.id, ...more.map((league) => league.id)];
+    await expect(queuedFor(ours)).resolves.toEqual([...ours].sort());
+  });
+
+  it('LEAGUE_MEMBER_JOINED_EMAILS [run-twice]: a league\'s next day email run again for the same day sends its commissioners no second email and writes nothing', async () => {
+    const notices = memberJoinedNotices();
+    const league = await busyLeague();
+
+    const first = await notices.tellNextDay(league.id, '2026-06-01');
+    // The first run's email reaches the sink first, so its send is not taken for a second write.
+    await deliverQueuedIntegrationEmail();
+    // The second run writes no row anywhere, not only no second email.
+    const second = await expectSecondRunWritesNothing(() => notices.tellNextDay(league.id, '2026-06-01'));
+
+    expect(first).toMatchObject({ changedCount: 4, result: { joins: 4 } });
+    expect(second).toBe(DISCARD_BACKGROUND_JOB);
+    await expect(getPrisma().emailMessage.count({ where: { templateKey: 'LEAGUE_MEMBER_JOINED', leagueId: league.id } })).resolves.toBe(1);
+  });
+});
