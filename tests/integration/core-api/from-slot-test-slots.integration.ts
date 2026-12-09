@@ -17,6 +17,7 @@ import { LEVEL_TEST_DEFINITION_KEY, testSlotDefinitionId, uniqueTestSlotLabel, w
 import { copiedRulesConfigurationId } from '../../support/rules-configuration';
 import { copiedScoringConfigurationId } from '../../support/scoring-configuration';
 import { createMatchRow } from '../../support/match-rows';
+import { COVERING_TEMPLATE_KEY } from '../../support/sync-slots';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import {
   buildCreateLeaguePayload,
@@ -40,7 +41,8 @@ beforeEach(() => cleanupTestData());
 
 /**
  * A football sport league with one test week definition and a FROM_SLOT survivor setup listing
- * it, its scoring and rules copied from the NFL's seeded survivor setup.
+ * it, its scoring and rules copied from the NFL's seeded survivor setup. The setup's key is the
+ * one test cleanup removes, which takes the league with it, so no later suite lists the setup.
  */
 async function survivorLeague() {
   const prisma = getPrisma();
@@ -53,7 +55,7 @@ async function survivorLeague() {
   const template = await prisma.contestConfigTemplate.create({
     data: {
       sportLeagueId: sportLeague.id, contestType: ContestType.SURVIVOR, coverageMode: TemplateCoverageMode.FROM_SLOT, active: true,
-      templateKey: `from-slot-survivor-${randomUUID().slice(0, 8)}`, name: 'Survivor', description: 'A test survivor setup.', sortOrder: 1,
+      templateKey: COVERING_TEMPLATE_KEY, name: 'Survivor', description: 'A test survivor setup.', sortOrder: 1,
       scoringConfigurationId: await copiedScoringConfigurationId(prisma, seeded.scoringConfigurationId),
       rulesConfigurationId: await copiedRulesConfigurationId(prisma, seeded.rulesConfigurationId),
     },
