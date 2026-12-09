@@ -13,11 +13,13 @@ import {
   NBA_PLAYOFFS_SEASON_TYPE,
   NBA_REGULAR_SEASON_TYPE,
   nbaGameListSchema,
+  nbaPlayerListSchema,
   nbaTeamListSchema,
   type NbaGame,
   type NbaTeam,
 } from './nba-contract';
 import { START_END_DATE_REQUEST } from './provider-slot-places';
+import { readRoster } from './roster-read';
 import { type PlayoffGame, type PlayoffTeam } from './series-playoffs';
 import type { PlayoffsSource, SeriesLeaguePaths } from './series-playoffs-reader';
 import { teamConference } from './team-conference';
@@ -66,10 +68,10 @@ export function toNbaPlayoffGame(game: NbaGame, path: string): PlayoffGame {
 }
 
 /**
- * The NBA's reads: a season's playoff games, its play-in games (#2369), and every team. Its feed
- * sends no seed: a root admin sets them (#2182).
+ * The NBA's reads: a season's playoff games, its play-in games (#2369), every team, and its active
+ * players (#2777). Its feed sends no seed: a root admin sets them (#2182).
  */
-export function nbaPlayoffsSource(client: BalldontlieClient, paths: SeriesLeaguePaths): PlayoffsSource {
+export function nbaPlayoffsSource(client: BalldontlieClient, paths: SeriesLeaguePaths & { readonly activePlayers: string }): PlayoffsSource {
   return {
     seasonTypeRequest: {
       param: 'season_type',
@@ -86,5 +88,13 @@ export function nbaPlayoffsSource(client: BalldontlieClient, paths: SeriesLeague
       const page = await client.get(paths.teams, {}, nbaTeamListSchema);
       return toNbaPlayoffTeams(page.data, paths.teams);
     },
+    // The vendor states an NBA player's position code in `position`.
+    roster: () => readRoster(client, paths.activePlayers, {}, nbaPlayerListSchema, (player) => ({
+      id: player.id,
+      firstName: player.first_name,
+      lastName: player.last_name,
+      positionCode: player.position,
+      team: player.team === undefined ? undefined : { id: player.team.id, name: player.team.full_name },
+    })),
   };
 }

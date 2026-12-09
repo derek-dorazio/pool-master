@@ -1,0 +1,136 @@
+{
+  "data": [
+    {
+      "id": 175,
+      "first_name": "Shai",
+      "last_name": "Gilgeous-Alexander",
+      "position": "G",
+      "height": "6-6",
+      "weight": "195",
+      "jersey_number": "2",
+      "college": "Kentucky",
+      "country": "Canada",
+      "draft_year": 2018,
+      "draft_round": 1,
+      "draft_number": 11,
+      "team": {
+        "id": 21,
+        "conference": "West",
+        "division": "Northwest",
+        "city": "Oklahoma City",
+        "name": "Thunder",
+        "full_name": "Oklahoma City Thunder",
+        "abbreviation": "OKC"
+      }
+    },
+    {
+      "id": 3547269,
+      "first_name": "Jalen",
+      "last_name": "Williams",
+      "position": "G-F",
+      "height": "6-6",
+      "weight": "195",
+      "jersey_number": "2",
+      "college": "Kentucky",
+      "country": "Canada",
+      "draft_year": 2018,
+      "draft_round": 1,
+      "draft_number": 11,
+      "team": {
+        "id": 21,
+        "conference": "West",
+        "division": "Northwest",
+        "city": "Oklahoma City",
+        "name": "Thunder",
+        "full_name": "Oklahoma City Thunder",
+        "abbreviation": "OKC"
+      }
+    },
+    {
+      "id": 56677822,
+      "first_name": "Chet",
+      "last_name": "Holmgren",
+      "position": "F-C",
+      "height": "6-6",
+      "weight": "195",
+      "jersey_number": "2",
+      "college": "Kentucky",
+      "country": "Canada",
+      "draft_year": 2018,
+      "draft_round": 1,
+      "draft_number": 11,
+      "team": {
+        "id": 21,
+        "conference": "West",
+        "division": "Northwest",
+        "city": "Oklahoma City",
+        "name": "Thunder",
+        "full_name": "Oklahoma City Thunder",
+        "abbreviation": "OKC"
+      }
+    },
+    {
+      "id": 210,
+      "first_name": "Tyrese",
+      "last_name": "Haliburton",
+      "position": "G",
+      "height": "6-6",
+      "weight": "195",
+      "jersey_number": "2",
+      "college": "Kentucky",
+      "country": "Canada",
+      "draft_year": 2018,
+      "draft_round": 1,
+      "draft_number": 11,
+      "team": {
+        "id": 12,
+        "conference": "East",
+        "division": "Central",
+        "city": "Indiana",
+        "name": "Pacers",
+        "full_name": "Indiana Pacers",
+        "abbreviation": "IND"
+      }
+    },
+    {
+      "id": 666,
+      "first_name": "Myles",
+      "last_name": "Turner",
+      "position": "C",
+      "height": "6-6",
+      "weight": "195",
+      "jersey_number": "2",
+      "college": "Kentucky",
+      "country": "Canada",
+      "draft_year": 2018,
+      "draft_round": 1,
+      "draft_number": 11,
+      "team": {
+        "id": 12,
+        "conference": "East",
+        "division": "Central",
+        "city": "Indiana",
+        "name": "Pacers",
+        "full_name": "Indiana Pacers",
+        "abbreviation": "IND"
+      }
+    },
+    {
+      "id": 9999,
+      "first_name": "Free",
+      "last_name": "Agent",
+      "position": "F",
+      "height": "6-6",
+      "weight": "195",
+      "jersey_number": "2",
+      "college": "Kentucky",
+      "country": "Canada",
+      "draft_year": 2018,
+      "draft_round": 1,
+      "draft_number": 11
+    }
+  ],
+  "meta": {
+    "per_page": 25
+  }
+}

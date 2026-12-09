@@ -1,0 +1,112 @@
+{
+  "data": [
+    {
+      "id": 501,
+      "first_name": "Vladimir",
+      "last_name": "Guerrero Jr.",
+      "full_name": "Vladimir Guerrero Jr.",
+      "debut_year": 2019,
+      "jersey": "27",
+      "college": "None",
+      "position": "1B",
+      "active": true,
+      "birth_place": "Montreal, Canada",
+      "dob": "16/3/1999",
+      "age": 26,
+      "height": "6' 2\"",
+      "weight": "250 lbs",
+      "draft": "Undrafted",
+      "bats_throws": "Right/Right",
+      "team": {
+        "id": 14,
+        "slug": "toronto-blue-jays",
+        "abbreviation": "TOR",
+        "display_name": "Toronto Blue Jays",
+        "short_display_name": "Jays",
+        "name": "Jays",
+        "location": "Toronto Blue",
+        "league": "American",
+        "division": "East"
+      }
+    },
+    {
+      "id": 502,
+      "first_name": "Bo",
+      "last_name": "Bichette",
+      "full_name": "Bo Bichette",
+      "debut_year": 2019,
+      "jersey": "27",
+      "college": "None",
+      "position": "SS",
+      "active": true,
+      "birth_place": "Montreal, Canada",
+      "dob": "16/3/1999",
+      "age": 26,
+      "height": "6' 2\"",
+      "weight": "250 lbs",
+      "draft": "Undrafted",
+      "bats_throws": "Right/Right",
+      "team": {
+        "id": 14,
+        "slug": "toronto-blue-jays",
+        "abbreviation": "TOR",
+        "display_name": "Toronto Blue Jays",
+        "short_display_name": "Jays",
+        "name": "Jays",
+        "location": "Toronto Blue",
+        "league": "American",
+        "division": "East"
+      }
+    },
+    {
+      "id": 503,
+      "first_name": "Kevin",
+      "last_name": "Gausman",
+      "full_name": "Kevin Gausman",
+      "debut_year": 2019,
+      "jersey": "27",
+      "college": "None",
+      "position": "SP",
+      "active": true,
+      "birth_place": "Montreal, Canada",
+      "dob": "16/3/1999",
+      "age": 26,
+      "height": "6' 2\"",
+      "weight": "250 lbs",
+      "draft": "Undrafted",
+      "bats_throws": "Right/Right",
+      "team": {
+        "id": 14,
+        "slug": "toronto-blue-jays",
+        "abbreviation": "TOR",
+        "display_name": "Toronto Blue Jays",
+        "short_display_name": "Jays",
+        "name": "Jays",
+        "location": "Toronto Blue",
+        "league": "American",
+        "division": "East"
+      }
+    },
+    {
+      "id": 504,
+      "first_name": "Free",
+      "last_name": "Agent",
+      "full_name": "Free Agent",
+      "debut_year": 2019,
+      "jersey": "27",
+      "college": "None",
+      "position": "LF",
+      "active": true,
+      "birth_place": "Montreal, Canada",
+      "dob": "16/3/1999",
+      "age": 26,
+      "height": "6' 2\"",
+      "weight": "250 lbs",
+      "draft": "Undrafted",
+      "bats_throws": "Right/Right"
+    }
+  ],
+  "meta": {
+    "per_page": 25
+  }
+}

@@ -10,11 +10,12 @@
  */
 
 import { BalldontlieContractError, type BalldontlieClient } from './balldontlie-client';
-import { MLB_LEAGUES, mlbGameListSchema, mlbTeamListSchema, type MlbGame, type MlbTeam } from './mlb-contract';
+import { MLB_LEAGUES, mlbGameListSchema, mlbPlayerListSchema, mlbTeamListSchema, type MlbGame, type MlbTeam } from './mlb-contract';
 import { type PlayoffGame, type PlayoffTeam } from './series-playoffs';
 import type { PlayoffsSource, SeriesLeaguePaths } from './series-playoffs-reader';
 import { teamConference } from './team-conference';
 import { POSTSEASON_FLAG_REQUEST } from './provider-slot-places';
+import { readRoster } from './roster-read';
 
 /** A field the document leaves optional but without which a row cannot be placed or scored. */
 function required<Value>(value: Value | undefined, path: string, row: string, field: string): Value {
@@ -54,10 +55,10 @@ export function isMlbClub(team: MlbTeam): boolean {
 }
 
 /**
- * MLB's two reads: a season's games of the season types its slot mappings name, asked for by the
- * `postseason` flag (#2442), and every club (the teams list's others left out).
+ * MLB's reads: a season's games of the season types its slot mappings name, asked for by the
+ * `postseason` flag (#2442), every club (the teams list's others left out), and its active players (#2777).
  */
-export function mlbPostseasonSource(client: BalldontlieClient, paths: SeriesLeaguePaths): PlayoffsSource {
+export function mlbPostseasonSource(client: BalldontlieClient, paths: SeriesLeaguePaths & { readonly activePlayers: string }): PlayoffsSource {
   return {
     seasonTypeRequest: POSTSEASON_FLAG_REQUEST,
     dateRequest: { kind: 'DATES', param: 'dates[]' },
@@ -69,5 +70,13 @@ export function mlbPostseasonSource(client: BalldontlieClient, paths: SeriesLeag
       const page = await client.get(paths.teams, {}, mlbTeamListSchema);
       return page.data.filter(isMlbClub).map((team) => toMlbPlayoffTeam(team, paths.teams));
     },
+    // The vendor states an MLB player's position code in `position`, and a club's full name in `display_name`.
+    roster: () => readRoster(client, paths.activePlayers, {}, mlbPlayerListSchema, (player) => ({
+      id: player.id,
+      firstName: player.first_name,
+      lastName: player.last_name,
+      positionCode: player.position,
+      team: player.team === undefined ? undefined : { id: player.team.id, name: player.team.display_name },
+    })),
   };
 }

@@ -15,13 +15,13 @@ import {
   toNflFieldParticipants,
   toNflPlayoffSeeds,
   toNflPostseasonDetail,
-  toNflRosterPlayer,
   toNflSlotDetail,
   toNflSportEvents,
   toNflTeamParticipant,
 } from './nfl-mapping';
 import { participantFeedId } from './participant-feed-id';
 import { readSeasonGames } from './provider-slot-places';
+import { readRoster } from './roster-read';
 
 /** The endpoints a weekly league with standings and a roster is read from: its league's row of the vendor's paths, handed in by the adapter (#2442). */
 export interface WeeklyLeaguePaths {
@@ -84,7 +84,13 @@ export class NflReader {
    * league's current Season, the only one the roster sync reads.
    */
   async roster(): Promise<ProviderRosterPlayer[]> {
-    const players = await this.client.getAllPages(this.paths.activePlayers, {}, nflPlayerListSchema);
-    return players.map((player) => toNflRosterPlayer(player, this.paths.activePlayers));
+    // The vendor states an NFL player's position code in `position_abbreviation`.
+    return readRoster(this.client, this.paths.activePlayers, {}, nflPlayerListSchema, (player) => ({
+      id: player.id,
+      firstName: player.first_name,
+      lastName: player.last_name,
+      positionCode: player.position_abbreviation,
+      team: player.team === undefined ? undefined : { id: player.team.id, name: player.team.full_name },
+    }));
   }
 }
