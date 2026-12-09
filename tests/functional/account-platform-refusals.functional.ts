@@ -8,7 +8,6 @@ import {
   getSettingsGroup,
   updateLeagueCupSettings,
   updateProviderSettings,
-  updateSettingsGroup,
   updateSportLeague,
   updateUserPreferences,
 } from '@poolmaster/shared/generated/hey-api';
@@ -198,7 +197,14 @@ describe('Root admin platform refusals (#2687)', () => {
     const admin = await rootAdmin();
     const plans = expectDefined((await getSettingsGroup({ client: admin.client, path: { key: 'PLAN_CONFIG' } })).data);
 
-    const saved = await updateSettingsGroup({ client: admin.client, path: { key: 'INGESTION_SCHEDULE_CONFIG' }, body: { key: 'PLAN_CONFIG', value: plans.value, expectedUpdatedAt: plans.updatedAt } as never });
+    // The SDK's types tie the body's group to the path's, so the mismatch goes through the client it wraps.
+    const saved = await admin.client.put({
+      security: [{ scheme: 'bearer', type: 'http' }],
+      url: '/api/v1/platform/settings/{key}',
+      path: { key: 'INGESTION_SCHEDULE_CONFIG' },
+      headers: { 'Content-Type': 'application/json' },
+      body: { key: 'PLAN_CONFIG', value: plans.value, expectedUpdatedAt: plans.updatedAt },
+    });
 
     expectFunctionalError(saved, { status: 400, code: 'SETTINGS_KEY_MISMATCH' });
   });

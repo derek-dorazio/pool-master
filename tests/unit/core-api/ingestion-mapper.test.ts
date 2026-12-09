@@ -126,7 +126,7 @@ describe('the provider, unmapped participant and provider event mappers', () => 
   });
 
   it('sends a run\'s stored details alongside the run', () => {
-    const details = { warnings: ['late'] } as never;
+    const details: Record<string, unknown> = { warnings: ['late'] };
 
     expect(toProviderSyncRunDetailDto({ ...buildRun(), details })).toEqual(expect.objectContaining({ id: 'run-1', details }));
   });

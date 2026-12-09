@@ -1,5 +1,5 @@
 /**
- * No `as unknown as` in tests (rules/testing-rules.md §1B *Test doubles are typed by the contract
+ * No `as unknown as` and no `as never` in tests (rules/testing-rules.md §1B *Test doubles are typed by the contract
  * they stand in for*).
  *
  * A double cast tells the compiler to stop checking: a fixture missing fields, or carrying a shape
@@ -10,11 +10,19 @@
  * `asPrismaClient` (`tests/support/prisma-double.ts`), `asFastifyRequest` and `asFastifyReply`
  * (`tests/support/fastify-doubles.ts`). Those files are not linted by this rule.
  *
- * The casts each test file still has are counted per file (`eslint-rules/test-double-cast-baseline.json`).
+ * `as never` does the same as a double cast (the value fits any type) and has no baseline: every
+ * one is reported.
+ *
+ * The `as unknown as` casts each test file still has are counted per file (`eslint-rules/test-double-cast-baseline.json`).
  * The count only goes down: the baseline ratchet refuses a raise unless `scripts/baseline-raises.json`
  * declares it with its reason.
  */
 import { relative, sep } from 'node:path';
+
+/** `x as never` or `<never>x`: a value made to fit any type at all, so nothing is checked. */
+function isNeverCast(node) {
+  return (node.type === 'TSAsExpression' || node.type === 'TSTypeAssertion') && node.typeAnnotation.type === 'TSNeverKeyword';
+}
 
 function isUnknownCast(node) {
   return (node.type === 'TSAsExpression' || node.type === 'TSTypeAssertion')
@@ -31,6 +39,8 @@ export default {
       additionalProperties: false,
     }],
     messages: {
+      neverCast:
+        '`as never` turns off the type check as `as unknown as` does: the value fits any parameter, so a fixture can lack fields or carry a shape production never returns. Build the object with a typed builder from tests/factories, or use a typed double (rules/testing-rules.md §1B).',
       doubleCast:
         '`as unknown as` turns off the type check, so a fixture can lack fields or carry a shape production never returns. Build the object with a typed builder from tests/factories, overriding the fields the test is about, or use asPrismaClient / asFastifyRequest (rules/testing-rules.md §1B).',
       overBaseline:
@@ -45,6 +55,7 @@ export default {
     const allowed = baseline[file] ?? 0;
     const casts = [];
     const visit = (node) => {
+      if (isNeverCast(node)) context.report({ node, messageId: 'neverCast' });
       if (isUnknownCast(node.expression)) casts.push(node);
     };
     return {

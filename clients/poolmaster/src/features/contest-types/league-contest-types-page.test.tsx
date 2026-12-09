@@ -3,7 +3,7 @@ import { everySportContestTypes } from '@/test/sport-play';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { bindApiMocks } from '@/test/msw-api';
+import { apiMockResult, bindApiMocks } from '@/test/msw-api';
 import { WEEK_SLOT_ID, openingsUnderWay, sportSlotId, templateSlotFixture, withEventOpenings } from '@/features/contests/test/contest-admin-fixtures';
 import { SPORT_BLURBS } from './sport-blurbs';
 import { LeagueContestTypesPage } from './league-contest-types-page';
@@ -24,7 +24,7 @@ const { getLeagueByCodeMock, listContestConfigTemplatesMock, listEventsMock, lis
 bindApiMocks({
   getLeagueByCode: getLeagueByCodeMock,
   listContestConfigTemplates: listContestConfigTemplatesMock,
-  listEvents: vi.fn(async (options: Record<string, unknown>) => withEventOpenings<unknown>(await (listEventsMock as (options: unknown) => unknown)(options)) as never),
+  listEvents: vi.fn(async (options: Record<string, unknown>) => withEventOpenings(apiMockResult(await listEventsMock(options)))),
   listSportLeagues: listSportLeaguesMock,
 });
 

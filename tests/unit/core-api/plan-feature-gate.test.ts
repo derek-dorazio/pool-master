@@ -4,25 +4,31 @@ import { describePlanFeatureGate, featuresNeeded, requirePlanFeatures } from '..
 import { PLAN_SETTINGS } from '../../../packages/core-api/src/modules/plans/plan-settings';
 import { buildLeague } from '../../factories';
 import { fakeLogger } from '../../support/fake-logger';
+import { asFastifyReply, asFastifyRequest } from '../../support/fastify-doubles';
+import { buildTestFastify } from '../../support/test-fastify';
+import { type FastifyReply } from 'fastify';
 
 // The plan feature gate (#948): a route whose features the league's plan lacks answers 403
 // PLAN_FEATURE_NOT_INCLUDED naming the missing feature, and an earlier year also needs PAST_YEARS.
 
+/** A reply that records the status and payload it was given. */
 function createReply() {
-  const reply = {
+  const recorded: { payload: unknown } = { payload: undefined };
+  const reply: FastifyReply = asFastifyReply({
     statusCode: 200,
-    payload: undefined as unknown,
     status(code: number) {
       reply.statusCode = code;
       return reply;
     },
-    send(payload: unknown) {
-      reply.payload = payload;
+    send(payload?: unknown) {
+      recorded.payload = payload;
       return reply;
     },
-  };
-  return reply;
+  });
+  return { reply, recorded };
 }
+
+const APP = buildTestFastify();
 
 function entitlementsFor(plan: LeaguePlan, switches: Partial<Pick<ReturnType<typeof buildLeague>, 'championshipSwitch' | 'cupsSwitch'>> = {}) {
   const league = buildLeague({ plan, ...switches });
@@ -34,19 +40,19 @@ function entitlementsFor(plan: LeaguePlan, switches: Partial<Pick<ReturnType<typ
 }
 
 async function run(hook: ReturnType<typeof requirePlanFeatures>, request: { params: Record<string, unknown>; query?: Record<string, unknown>; isRootAdmin?: boolean }) {
-  const reply = createReply();
+  const { reply, recorded } = createReply();
   const logger = fakeLogger();
   await hook.call(
-    {} as never,
-    {
+    APP,
+    asFastifyRequest({
       authUser: { userId: 'user-1', email: 'user-1@unit.test', isRootAdmin: request.isRootAdmin ?? false, sessionId: null },
       params: request.params,
       query: request.query ?? {},
       log: logger,
-    } as never,
-    reply as never,
+    }),
+    reply,
   );
-  return { reply, logger };
+  return { reply: { statusCode: reply.statusCode, payload: recorded.payload }, logger };
 }
 
 describe('featuresNeeded', () => {

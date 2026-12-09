@@ -14,6 +14,9 @@ import {
   readSesEventsTopicArn,
 } from '../../../packages/core-api/src/modules/email';
 import { fakeLogger } from '../../support/fake-logger';
+import nodemailer from 'nodemailer';
+import type SMTPTransport from 'nodemailer/lib/smtp-transport';
+import type Mail from 'nodemailer/lib/mailer';
 
 describe('pool-master-7ij mail delivery provider configuration', () => {
   it('selects SMTP for local Mailpit-friendly delivery', () => {
@@ -315,10 +318,27 @@ describe('SMTP mail delivery provider', () => {
     metadata: { templateKey: 'LEAGUE_MEMBER_INVITE' as const, contestId: 'contest-1', entryId: 'entry-1' },
   };
 
+  /**
+   * A real SMTP transport that never connects: its sendMail answers as the test says. sendMail is
+   * overloaded (callback and promise forms), so a spy on it types its answer as the callback
+   * form's `void`; the promise form the provider calls is set in its place instead.
+   */
+  function smtpTransport(answer: (mail: Mail.Options) => Promise<SMTPTransport.SentMessageInfo>) {
+    const transport = nodemailer.createTransport({ host: 'mailpit', port: 1025, secure: false });
+    const sendMail = jest.fn(answer);
+    Reflect.set(transport, 'sendMail', sendMail);
+    return { transport, sendMail };
+  }
+
+  /** What the SMTP server answers for an email it took. */
+  function sentInfo(messageId: string): SMTPTransport.SentMessageInfo {
+    return { envelope: { from: 'officeleague@qa.example.com', to: ['member@example.com'] }, messageId, accepted: ['member@example.com'], rejected: [], pending: [], response: '250 OK', envelopeTime: 4, messageTime: 12, messageSize: 2048 };
+  }
+
   it('submits one email with its one-click unsubscribe headers, and answers with the server\'s message id', async () => {
-    const sendMail = jest.fn().mockResolvedValue({ messageId: '<smtp-1@mailpit>' });
+    const { transport, sendMail } = smtpTransport(async () => sentInfo('<smtp-1@mailpit>'));
     const logger = fakeLogger();
-    const provider = new SmtpMailDeliveryProvider(smtp, { sendMail } as never, logger);
+    const provider = new SmtpMailDeliveryProvider(smtp, transport, logger);
 
     await expect(provider.send(message)).resolves.toEqual({ provider: 'smtp', messageId: '<smtp-1@mailpit>' });
 
@@ -333,8 +353,11 @@ describe('SMTP mail delivery provider', () => {
   });
 
   it('answers no message id when the server gives none, and no headers on an email a member cannot turn off', async () => {
-    const sendMail = jest.fn().mockResolvedValue({});
-    const provider = new SmtpMailDeliveryProvider(smtp, { sendMail } as never);
+    // A server answer with no message id: the field is taken off, as some servers leave it out.
+    const info = sentInfo('');
+    Reflect.deleteProperty(info, 'messageId');
+    const { transport, sendMail } = smtpTransport(async () => info);
+    const provider = new SmtpMailDeliveryProvider(smtp, transport);
 
     await expect(provider.send({ ...message, listUnsubscribeUrl: undefined })).resolves.toEqual({ provider: 'smtp', messageId: undefined });
     expect(sendMail).toHaveBeenCalledWith(expect.objectContaining({ headers: {} }));
@@ -342,7 +365,10 @@ describe('SMTP mail delivery provider', () => {
 
   it('reports a failed submission as a MailDeliveryError carrying its cause', async () => {
     const refusal = new Error('connection refused');
-    const provider = new SmtpMailDeliveryProvider(smtp, { sendMail: () => Promise.reject(refusal) } as never, fakeLogger());
+    const { transport } = smtpTransport(async () => {
+      throw refusal;
+    });
+    const provider = new SmtpMailDeliveryProvider(smtp, transport, fakeLogger());
 
     await expect(provider.send(message)).rejects.toMatchObject({ cause: refusal });
     await expect(provider.send(message)).rejects.toBeInstanceOf(MailDeliveryError);

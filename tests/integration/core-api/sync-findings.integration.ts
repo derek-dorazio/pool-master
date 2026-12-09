@@ -3,6 +3,7 @@
  * raises it, what a raise does to a resolved or waived finding, the retention cleanup, the startup
  * webhook check, and the root admin's routes over them. No mocks.
  */
+import { buildProviderMapping } from '../../factories';
 import { testDomainEvents, testJobQueue } from '../../support/domain-events';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
@@ -495,7 +496,7 @@ describe('the startup webhook check', () => {
       slotNamePatterns: new PrismaSlotNamePatternRepository(getPrisma()),
       now: () => NOW,
     });
-    const syncedLeagues = synced.map(({ id }) => ({ id, selectedProviderMapping: { providerCode: ProviderCode.BALLDONTLIE } as never }));
+    const syncedLeagues = synced.map(({ id }) => ({ id, selectedProviderMapping: buildProviderMapping({ providerCode: ProviderCode.BALLDONTLIE }) }));
 
     await service.checkWebhookSecrets({ syncedLeagues, isMissingSecret: () => true });
     const raised = await getPrisma().providerSyncFinding.findMany({ where: { sportLeagueId: league.id } });
@@ -522,7 +523,7 @@ describe('the startup webhook check, a league dropped from the synced set', () =
       slotNamePatterns: new PrismaSlotNamePatternRepository(getPrisma()),
       now: () => NOW,
     });
-    const synced = (ids: string[]) => ids.map((id) => ({ id, selectedProviderMapping: { providerCode: ProviderCode.BALLDONTLIE } as never }));
+    const synced = (ids: string[]) => ids.map((id) => ({ id, selectedProviderMapping: buildProviderMapping({ providerCode: ProviderCode.BALLDONTLIE }) }));
 
     await service.checkWebhookSecrets({ syncedLeagues: synced([kept.id, dropped.id]), isMissingSecret: () => true });
     await service.checkWebhookSecrets({ syncedLeagues: synced([kept.id]), isMissingSecret: () => true });

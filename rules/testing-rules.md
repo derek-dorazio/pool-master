@@ -310,14 +310,18 @@ type-aware rules hold `tests/**` to this.
   in `scripts/computed-test-writes-baseline.json`, which only goes down. The check reads the
   object literal written as `data` (or `create`/`update`), so `const data = { seedGroupId };
   create({ data })` gets past it; review holds that.
-- Never clear a type error or lint finding with `as X` or `as unknown as T` on a double. That
-  makes the double lie about the contract, which is worse than `any` because it is invisible.
+- Never clear a type error or lint finding with `as X`, `as unknown as T` or `as never` on a
+  double. That makes the double lie about the contract, which is worse than `any` because it is
+  invisible. (`as never` fits any parameter, so it is the same escape hatch in one step.)
 - **A domain object** comes from its typed builder in `tests/factories` (`buildLeague({ id })`):
   one per domain type, returning a complete, valid object, with overrides for the fields the
   test is about. A type with no builder yet gets one in the PR that first needs it. The lint
-  rule `poolmaster/no-test-double-cast` refuses `as unknown as` in tests; the shared escape
-  hatches above (`asPrismaClient`, `asFastifyRequest`, `asFastifyReply`) hold the one cast each
-  and are exempt. Files that still had casts when the rule came in are counted in
+  rule `poolmaster/no-test-double-cast` refuses `as unknown as` and `as never` in tests; the
+  shared escape hatches above (`asPrismaClient`, `asFastifyRequest`, `asFastifyReply`,
+  `asRouteRequest`) hold the one cast each and are exempt. `as never` has no baseline: a new one
+  fails lint. A request the generated SDK refuses goes through its raw client
+  (`client.put({ url, path, body, security, headers })`); a value outside its type is set on a
+  valid object with `Reflect.set`. Files that still had casts when the rule came in are counted in
   `eslint-rules/test-double-cast-baseline.json`, which only goes down.
 
 ---
@@ -537,7 +541,7 @@ each test type says how to write it.
 
 | Layer | Test type | Owns | Does not own | Required when the change… | Runs |
 |---|---|---|---|---|---|
-| Unit | Logic test (`tests/unit`; §1B, §7) | How a service, calculator, mapper or job handler reacts to every case of data its dependencies can return: every branch of business logic, against port doubles and typed builders. Gates, for all test code: no `as unknown as` (`poolmaster/no-test-double-cast`), no hand-set computed column (`rules:check:computed-test-writes`) | Queries, ORM mapping, or what a repository returns for given rows | adds or changes any logic | every push, no DB |
+| Unit | Logic test (`tests/unit`; §1B, §7) | How a service, calculator, mapper or job handler reacts to every case of data its dependencies can return: every branch of business logic, against port doubles and typed builders. Gates, for all test code: no `as unknown as` or `as never` (`poolmaster/no-test-double-cast`), no hand-set computed column (`rules:check:computed-test-writes`) | Queries, ORM mapping, or what a repository returns for given rows | adds or changes any logic | every push, no DB |
 | Unit | Domain event handler test and the pinned handler map (§8) | This event in, these job requests out; the map changes only on purpose | The work the jobs do | adds or changes a follow-up | every push, no DB |
 | Repository integration | Postgres test per case (`tests/integration/core-api`; *The unit/repository boundary* below, §6, §9C) | Each case a repository method serves (its port doc's `Cases:` list) against Postgres: each filter, join, order, aggregate and write, and the mapping between Prisma rows and domain types. Gates: every query call runs in one (`check-query-call-sites`), every listed case is named by one (`rules:check:query-cases`) | Business decisions made on the results | adds or changes a repository method or its query | CI shards, real DB |
 | Repository integration | Migration test (`model-change-rules.md` *Migration Rules For Backend Model Cleanup*) | The migration applies to a database holding the rows the old model allowed, and leaves them right | Code that reads the new shape | adds a migration that moves rows from one shape to another | CI shards, real DB |

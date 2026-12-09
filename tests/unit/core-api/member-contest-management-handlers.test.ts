@@ -13,6 +13,7 @@ import { createMemberHandlers } from '../../../packages/core-api/src/modules/lea
 import { MemberService } from '../../../packages/core-api/src/modules/leagues/member-service';
 import { mapLeagueMembershipToDto } from '../../../packages/core-api/src/mappers/leagues-extra.mapper';
 import { buildContestManagementDetailDto, buildContestOffering, buildMembership, buildUser } from '../../factories';
+import { mockFn } from '../../support/mock-fn';
 import { authUser, callHandler, stubRequest } from '../../support/handler-call';
 import { refusal } from '../../support/refusal';
 import { fakeUserRepo } from '../../support/repo-fakes';
@@ -190,7 +191,7 @@ describe('contest management handlers', () => {
   });
 
   it('answers with only the league\'s contest already on a template\'s offering on a slot, and null when there is none', async () => {
-    const offeringAtSlot = jest.fn((..._args: unknown[]) => Promise.resolve({
+    const offeringAtSlot = mockFn<ContestManagementService['offeringAtSlot']>(() => Promise.resolve({
       offering: buildContestOffering({ templateId: 't1', seasonSlotIds: ['slot-1'], teams: [], startsAt: new Date('2027-02-07T23:30:00.000Z'), endsAt: null }),
       existingContestId: 'c1',
     }));
@@ -201,7 +202,7 @@ describe('contest management handlers', () => {
     expect(offeringAtSlot).toHaveBeenCalledWith({ leagueId: 'league-1', templateId: 't1', seasonSlotId: 'slot-1' });
     expect(reply.body).toEqual({ existingContestId: 'c1' });
 
-    offeringAtSlot.mockResolvedValueOnce({ offering: null, existingContestId: null } as never);
+    offeringAtSlot.mockResolvedValueOnce({ offering: null, existingContestId: null });
     const none = await callHandler(handlers.getOfferingAtSlot, stubRequest({ params: { id: 'league-1' }, query: { templateId: 't1', seasonSlotId: 'slot-9' } }));
     expect(none.body).toEqual({ existingContestId: null });
   });

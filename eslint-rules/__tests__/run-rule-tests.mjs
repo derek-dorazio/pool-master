@@ -1666,6 +1666,14 @@ ruleTester.run('no-test-double-cast', noTestDoubleCast, {
   ],
   invalid: [
     { code: 'const repo = {} as unknown as LeagueRepository;', errors: [{ messageId: 'doubleCast' }] },
+    // `as never` fits any parameter, so it is the same escape hatch, and no baseline holds it.
+    { code: 'service.handle({ id: "l1" } as never);', errors: [{ messageId: 'neverCast' }] },
+    {
+      code: 'const repo = {} as never;',
+      filename: 'old.test.ts',
+      options: [{ baseline: { 'old.test.ts': 1 } }],
+      errors: [{ messageId: 'underBaseline' }, { messageId: 'neverCast' }],
+    },
     {
       // A file that dropped a cast must lower its entry, so the cast cannot come back unnoticed.
       code: 'const repo = {} as unknown as LeagueRepository;',
