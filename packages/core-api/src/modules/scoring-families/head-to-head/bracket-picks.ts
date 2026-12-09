@@ -1,5 +1,5 @@
 /**
- * Bracket picks (#721, plans/knockout-and-pickem-design.md §5.2 Q5.3): an entry fills in the winner
+ * Bracket picks (#721, the #599 knockout plan §5.2 Q5.3): an entry fills in the winner
  * of every game of a knockout before it starts, all the way to the final. The pure rules, all here:
  *
  * - **Which teams a game offers** is the entry's own earlier picks: a side a link fills holds the

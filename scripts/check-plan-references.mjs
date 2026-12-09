@@ -1,6 +1,10 @@
 /**
  * #147 — a permanent document may cite a plan only if the citation survives the plan's deletion.
  *
+ * LEGACY ONLY. Plans now live on their epic issue and `plans/` is always empty (ADR-0015,
+ * `rules:check:no-plan-files`), so this check only polices old citations of plan files deleted
+ * before then. Retire it once `git grep 'plans/'` over the permanent roots finds none.
+ *
  * Plans are slice-life: `plans/NN-*.md` is deleted when its epic closes (ADR-0002). A permanent
  * document that cites one becomes a dangling pointer on a schedule, and reads as authoritative
  * the whole time (`rules/workflow-rules.md` §0, governing rule 2). Git is the archive, so the

@@ -4,7 +4,7 @@ import { AppSettingsService } from '../../../packages/core-api/src/modules/platf
 import { fakeLogger } from '../../support/fake-logger';
 import { inMemoryRuntimeConfigs } from '../../support/in-memory-runtime-configs';
 
-// The Payments settings group and the offers worked out from it (#987, plans/payments.md §3, §4).
+// The Payments settings group and the offers worked out from it (#987, the #931 plan §3, §4).
 
 const defaults = BILLING_SETTINGS.defaults({});
 

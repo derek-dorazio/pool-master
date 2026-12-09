@@ -1,5 +1,5 @@
 /**
- * SportEventBracketService — an event's bracket (#698, plans/knockout-and-pickem-design.md §2):
+ * SportEventBracketService — an event's bracket (#698, the #599 knockout plan §2):
  * its matches, round by round, and where each winner moves on to. Only an event whose sport plays
  * a bracket has one (422 SPORT_EVENT_NOT_BRACKET otherwise).
  *

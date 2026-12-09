@@ -22,7 +22,7 @@ All agents working in this repo should:
 - **Rules live in the model, not in code.** Identify things by id, code or key, never by name or array position; never build or parse id strings; a fact about a particular sport, league or season is a model row or column, not a constant, `Record` or branch; every derived fact is computed once and read everywhere, so the web app reads what the API decides rather than re-deriving it. The web app holds no domain values at all (no option lists, ranges, limits, defaults, thresholds, penalties or scoring numbers); it owns only display strings and pure layout constants. See `rules/domain-model-conventions-rules.md` §17 *Rules Live In The Model, Not In Code*.
 - Fix the real architecture and contract problems first; only adjust tests after the production behavior is correct.
 - Keep OpenAPI, shared DTOs, mappers, generated clients, and frontend/backend usage in sync.
-- Update the GitHub issue (status, comments) when working against an existing epic or slice. Plans are narrative only; they do not carry task tables (see `rules/workflow-rules.md` §1, `docs/adr/0002-plans-as-narrative-delete-after-epic-closes.md`, and `docs/adr/0006-github-issues-as-live-task-tracker.md`).
+- Update the GitHub issue (status, comments) when working against an existing epic or slice. A plan lives on its epic issue as narrative; it does not carry task tables, and there are no plan files in the repo (see `rules/workflow-rules.md` §1 *Plans live on the epic issue*, `docs/adr/0015-plans-live-on-the-epic-issue.md`, and `docs/adr/0006-github-issues-as-live-task-tracker.md`).
 - Keep documentation and rules in sync when architecture, workflow, or testing patterns change.
 
 ## Read the Rules Your Task Touches
@@ -74,7 +74,7 @@ rule scanner fails, read the section it names — the scanner output *is* the ro
 **Rarely needed:** `product-requirements-rules.md` governs the pre-implementation
 definition layers — discovery, refined requirements, tech specs — and is written to be read
 as skip-by-default. Most work here is incremental and skips all three; the narrative goes in
-the plan file instead. Reach for it, and the `define-a-feature` skill, only when framing a
+the epic's plan instead. Reach for it, and the `define-a-feature` skill, only when framing a
 genuinely new product surface with new actors or domain concepts.
 
 ## Task Skills
@@ -136,11 +136,11 @@ Important:
 
 ## Workflow Expectations
 
-- Check whether the work is already tracked in GitHub Issues and/or `plans/`, and update the relevant issues as work starts and finishes. Plans are narrative only — they do not carry task rows.
+- Check whether the work is already tracked in GitHub Issues (an epic's plan is on the epic), and update the relevant issues as work starts and finishes. Plans are narrative only — they do not carry task rows.
 - At the start of a resumed session, re-read `rules/working-style.md` to restore the expected collaboration style and continuity defaults before implementing.
 - When a refactor changes architecture, testing patterns, or developer workflow, update the matching `rules/*.md` files in the same effort.
 - Do not maintain competing instruction sets across `AGENTS.md`, `CLAUDE.md`, `rules/`, and `.claude/skills/`.
-- Treat `requirements/` and `tech-specs/` as design inputs and handoff artifacts; GitHub Issues is the live execution/refinement tracker and `plans/` remain the narrative execution context.
+- Treat `requirements/` and `tech-specs/` as design inputs and handoff artifacts; GitHub Issues is the live execution/refinement tracker, and an epic's plan on the epic issue is the narrative execution context.
 - **Web-app-only tickets in an opted-in UI epic target the open `ui-batch/<n>` branch, not `main`**, and land on `main` in batches, per `rules/workflow-rules.md` §6 *UI batch branches*.
 - **Every change goes through a PR; not every PR needs a review.** `main` refuses direct pushes (no bypass). Narrative plan updates during execution, research docs and trivial doc fixes take the fast lane: a PR the author merges once green (about two minutes), with no review, per `rules/workflow-rules.md §6` *What skips the PR flow*. Substantive plan, rule, ADR, or persona changes go through review — and when in doubt, the agent asks the user (per *Substantive plan or rule change — ask before fast-laning*).
 
@@ -166,7 +166,6 @@ same section, *The pre-commit hook*.
 - `tests/`: unit, integration, and functional coverage
 - `requirements/`: product discovery inputs, overview artifacts, and refined product requirements
 - `tech-specs/`: technical specification artifacts for approved features
-- `plans/`: tracked implementation plans
 - `rules/`: detailed policy and architecture guidance — the one canonical home per rule
 - `docs/`: operational reference (CI, logging, email, domain operations) and `docs/adr/`, the Architecture Decision Records
 - `.claude/skills/`: task skills — how this repo does a given kind of work

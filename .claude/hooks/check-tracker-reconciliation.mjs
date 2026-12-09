@@ -2,12 +2,10 @@
 /**
  * Stop hook — tracker reconciliation reminder.
  *
- * Two drift checks, both of which the workflow previously asked an agent to
- * remember at closeout (rules/workflow-rules.md §1, §5):
- *
- *   1. An issue referenced by this branch's commits is still open.
- *   2. A plan file's tracking issue is closed or missing — per ADR-0002 the
- *      plan should have been deleted, or per §5 the issue should exist.
+ * One drift check the workflow previously asked an agent to remember at
+ * closeout (rules/workflow-rules.md §1): an issue referenced by this branch's
+ * commits is still open. (Plans live on their epic issue, so there are no plan
+ * files to reconcile; ADR-0015.)
  *
  * This is a REMINDER, NOT A GATE. It always exits 0. It cannot tell a
  * genuinely-unfinished issue from one a `Closes #NN` in an unmerged PR body
@@ -35,12 +33,10 @@
  * "nothing to report" as the same empty output, so a missing `gh` binary
  * rendered the hook inert for weeks without a single visible symptom.
  *
- * Cost is one issue listing per session Stop, regardless of how many plans exist.
+ * Cost is one issue listing per session Stop.
  */
 
 import { execFileSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 
 const TIMEOUT_MS = 5000;
 const MAX_PAGES = 5;
@@ -201,27 +197,6 @@ function issuesReferencedByBranchCommits() {
   return [...found].sort((a, b) => a - b);
 }
 
-function plansWithTrackingIssues() {
-  let files;
-  try {
-    files = readdirSync('plans').filter((f) => /^\d+-.*\.md$/.test(f));
-  } catch {
-    return [];
-  }
-  const out = [];
-  for (const file of files) {
-    let head;
-    try {
-      head = readFileSync(join('plans', file), 'utf8').split('\n').slice(0, 15).join('\n');
-    } catch {
-      continue;
-    }
-    const m = head.match(/\*\*Tracking issue:\*\*\s*#(\d{1,6})/);
-    out.push({ file, issue: m ? Number(m[1]) : null });
-  }
-  return out;
-}
-
 /** The hook's only output channel. Always exits 0 -- this reports, never gates. */
 function emit(text) {
   process.stdout.write(JSON.stringify({ systemMessage: text }));
@@ -231,8 +206,8 @@ function skip(reason) {
   emit(
     'Tracker reconciliation DID NOT RUN.\n'
     + `  Reason: ${reason}\n`
-    + '  This check reports drift between plans/ and the issue tracker '
-    + '(workflow-rules.md §1, §5). While it is skipped, that drift is unchecked — '
+    + '  This check reports issues this branch names that are still open '
+    + '(workflow-rules.md §1). While it is skipped, that drift is unchecked — '
     + 'a silent skip is what let this hook sit inert once already (#143).',
   );
 }
@@ -255,17 +230,6 @@ function main() {
     const issue = issues.get(number);
     if (issue?.state === 'OPEN') {
       lines.push(`  #${number} is still open — "${issue.title}"`);
-    }
-  }
-
-  for (const { file, issue } of plansWithTrackingIssues()) {
-    if (issue === null) {
-      lines.push(`  plans/${file} declares no tracking issue (workflow-rules.md §5)`);
-      continue;
-    }
-    const state = issues.get(issue);
-    if (state && state.state !== 'OPEN') {
-      lines.push(`  plans/${file} tracks #${issue}, which is closed — delete the plan (ADR-0002)`);
     }
   }
 

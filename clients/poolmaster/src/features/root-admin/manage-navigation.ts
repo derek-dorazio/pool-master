@@ -17,7 +17,7 @@ type ManageSectionDefinition = {
 };
 
 /**
- * Every sport's Manage pages sit under one path (plans/racing-sports.md Q9.6): its events,
+ * Every sport's Manage pages sit under one path (the #599 racing plan Q9.6): its events,
  * their field, tiers and results, its participants and its sport leagues. One copy of each
  * page serves every sport; the page reads the sport's words from its definition. A sport is
  * addressed by its stored URL segment (SportDto.urlSegment), which every DTO that links to one

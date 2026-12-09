@@ -1,5 +1,5 @@
 /**
- * MatchResultService — the admin's results for a bracket event (#699, plans/knockout-and-pickem-design.md
+ * MatchResultService — the admin's results for a bracket event (#699, the #599 knockout plan
  * §3.3), the head-to-head counterpart of racing's finishing order. The admin marks a match's winner,
  * with both scores or neither (a series' score is games won), or a game of a week as a tie (#792)
  * with its level scores; saving it, all or none:

@@ -2,7 +2,7 @@ import { Sport } from '../enums';
 import type { SportDefinition } from './sport-definition';
 
 /**
- * Auto racing (#624, plans/racing-sports.md §3): car racing, one race per event, a field of up to
+ * Auto racing (#624, the #599 racing plan §3): car racing, one race per event, a field of up to
  * 40 cars, scored by finishing place from the contest's points table. Each series (NASCAR Cup
  * Series, IndyCar, and Formula 1 from #625) is a sport league with its own official points presets
  * as contest templates.

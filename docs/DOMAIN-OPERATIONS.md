@@ -1061,7 +1061,7 @@ and by the seeded-template test. A slot definition a template covers cannot be d
 ### EventPage — `event-pages`
 
 A public page for one event a fan would name, Championship Weekend at
-`/play/football/nfl/championship-weekend` (#1007, #2466, `plans/event-landing-pages.md`). A
+`/play/football/nfl/championship-weekend` (#1007, #2466, the #998 plan). A
 curated grouping: the page names one slot definition of one sport league (#2010, #2050), and its
 `EventPageOffer` rows carry only the page and a contest template of that league (the template
 holds the coverage), with a sort order and one
@@ -1158,7 +1158,7 @@ place cannot both get it. The cap is read when the entry is created: moving the 
 the next entry in at once, and moving it down removes no entry, which can still be renamed,
 picked and submitted.
 
-**An expansion raises one contest's cap** (#980, `plans/payments.md` §4). A `contest_expansions`
+**An expansion raises one contest's cap** (#980, the #931 plan §4). A `contest_expansions`
 row says the contest takes up to its band; the cap is the higher of the plan's and the
 contest's highest band (`contestEntriesCap` in the plan entitlements service), so an expansion
 never lowers a cap and a plan with more room always wins. Rows are append-only: a step up adds
@@ -1393,7 +1393,7 @@ the year's final contests each choice counts). The Trophy case's help says which
 
 ### League championship — `championship`
 
-A league's championship across every sport (#863, `plans/season-cups.md`): the 2026 Derek's Pool
+A league's championship across every sport (#863): the 2026 Derek's Pool
 Cup, named by `League.cupName` ("<league name> Cup" at creation). A contest counts in its
 championship year (#2021): `Contest.championshipYear`, copied from its Season when it is made and
 held to it by the `(sport_league_season_id, championship_year)` key, so an NFL contest settled with
@@ -1447,8 +1447,7 @@ all read the closed years, never the calendar. Squads rank on points, then 1sts,
 | Get a squad's year | `member` | `getSquadYear`, `GET /leagues/:id/history/squads/:squadId?year=` (#872): the squad's row of the championship year (place of N, points, points behind 1st, movement since before the latest counted contest, finish matrix row, and the year's counted and still-to-go contests) and its row of each cup of the season with that year (place of N, points, movement, trophy). Read through the same services as the Championship and Points race tabs, so the squad page and the league pages agree. `championship` is null for an inactive squad that placed in nothing. A squad of another league is 404 `SQUAD_NOT_FOUND` |
 | Get a squad's history | `member` | `getSquadHistory`, `GET /leagues/:id/history/squads/:squadId/years` (#872): the squad's medals all time over every contest it placed in, counted or not, shown as "All contests" (its 1sts, 2nds, 3rds and top tens, from `medalsOf`, #2022), its trophy shelf (`TrophyKind` `CHAMPIONSHIP` for a championship finished 1st to 3rd with points in a year that is over, `CUP` for a crowned cup's trophy, each with its `CupTrophy` place), and its year as `getSquadYear` reads it for every year the league has a championship or a cup season in, newest first. A squad of another league is 404 `SQUAD_NOT_FOUND` |
 
-**Hidden by plan (#948).** Each view above belongs to a `PlanFeature`
-(`plans/season-cups.md` §7), and its route answers 403 `PLAN_FEATURE_NOT_INCLUDED`, with the
+**Hidden by plan (#948).** Each view above belongs to a `PlanFeature`, and its route answers 403 `PLAN_FEATURE_NOT_INCLUDED`, with the
 missing feature in `details.feature` and never a plan name, unless the league's plan has it:
 `CUP_STANDINGS` for the cup reads, `CHAMPIONSHIP` for the championship,
 `TROPHY_SHELF` for perpetual trophies and a squad's history, `ALL_TIME_SUMMARY`, `RECORD_BOOK`. A championship year the league has closed

@@ -62,7 +62,7 @@ export type LogoutRequest = z.infer<typeof LogoutRequestSchema>;
 
 /**
  * How long an emailed reset link works (#847). Short, so a forwarded or leaked link is soon
- * useless (plans/password-recovery.md Q2.2). The API sets it; the screens quote it.
+ * useless. The API sets it; the screens quote it.
  */
 export const PASSWORD_RESET_LINK_MINUTES = 10;
 

@@ -1,5 +1,5 @@
 /**
- * ContestExpansionService (#987): a contest's entry cap and its expansions (plans/payments.md
+ * ContestExpansionService (#987): a contest's entry cap and its expansions (the #931 plan
  * §4, §5). A commissioner expands a contest to a band on its plan's price list while it still
  * takes entries; a root admin can give any expansion free, with a reason. Payments are off until
  * checkout is built (#981), so a commissioner's expansion is free and its history line says so:
@@ -164,7 +164,7 @@ export class ContestExpansionService {
     const [entitlements, state, expandable] = await Promise.all([
       this.deps.planEntitlements.forLeague(contest.leagueId),
       this.deps.expansions.findState(contest.id),
-      // Until it stops taking entries: a draft has not started taking them (plans/payments.md Q6).
+      // Until it stops taking entries: a draft has not started taking them (the #931 plan Q6).
       contest.status === ContestStatus.DRAFT ? true : this.deps.entryWindow.areEntriesOpen(contest),
     ]);
     const config = this.deps.readConfig();

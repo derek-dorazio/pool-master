@@ -1,6 +1,6 @@
 /**
- * The token in an email's "Stop these emails" link and List-Unsubscribe header (#844 slice 5,
- * plans/email-delivery-ses.md §7). It names one user and one category, works without signing in
+ * The token in an email's "Stop these emails" link and List-Unsubscribe header (#844 slice 5).
+ * It names one user and one category, works without signing in
  * and never expires, so it can do one thing only: turn that category off for that user.
  *
  * It is an HMAC over the user id and the category with a key derived from JWT_SECRET for this

@@ -1,7 +1,7 @@
 import type { ContestExpansionOffer, ExpansionPrice } from '@poolmaster/shared/dto';
 
 /**
- * The bands a contest can be expanded to (plans/payments.md §4): those on its plan's price list
+ * The bands a contest can be expanded to (the #931 plan §4): those on its plan's price list
  * above its cap now, smallest first. A step up costs the band's price less what was paid for the
  * contest's expansions so far (#2412): an expansion given free earns no credit, and a price change
  * never moves the credit. A step never costs less than nothing.

@@ -7,7 +7,7 @@ import { generatePassword, registerFreshUser } from './helpers/user-session';
 import { newRunId, e2eEmail, e2eUsername } from './helpers/test-marker';
 
 /**
- * #848 — "Forgot password?" end to end (plans/password-recovery.md): a person who forgot their
+ * #848 — "Forgot password?" end to end: a person who forgot their
  * password asks for a link, opens it from the email, chooses a new password and signs in with it.
  * The email is read from the local stack's Mailpit, so this spec is untagged and never runs
  * against QA.

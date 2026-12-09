@@ -30,7 +30,7 @@ export const PLAN_SETTINGS = defineSettingsGroup<PlanConfig>({
   // The public Plans page reads this group (`listLeaguePlans`).
   publicReads: [PublicReadPath.PLANS],
   schema: PlanSettingsSchema,
-  // Derek's plan matrix (2026-10-24, plans/payments.md §3): every plan capped, the basics free,
+  // Derek's plan matrix (2026-10-24, the #931 plan §3): every plan capped, the basics free,
   // the rest from Pro, the all-years summary and record book from Premium.
   defaults: () => ({
     caps: {

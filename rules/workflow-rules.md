@@ -15,17 +15,18 @@ The repository uses layered artifacts. Each artifact has a clear lifetime and a 
 | Permanent, local | Code comments at the implementation site | Life of the code | Why *this* code is shaped this way — hidden constraints, non-obvious invariants, mechanisms that would surprise a reader |
 | Permanent | Top-level `requirements/product-requirements/*.md` — `domain-concepts.md`, `roles-and-actors.md`, `navigation-and-entry-points.md`, `glossary.md` | Months–years | What is *true* about the product: domain invariants, actors, information architecture. Durable despite the directory name — a relocation to a home named for what they are is tracked, not yet done |
 | Feature-life | `requirements/product-requirements/features/<feature>/` | Weeks–months (during active feature development) | Product intent for a *major* feature; retire/delete when the feature stabilizes |
-| Slice-life | `plans/NN-*.md` | Days–weeks (a single feature reorg or major effort) | Narrative execution context paired with a tracking issue; **deleted** when the parent epic issue closes |
+| Slice-life | The epic issue's plan (its body, or a comment the body links) | Days–weeks (a single feature reorg or major effort) | Narrative execution context; closes with the epic. Not a file in this repo — see `§1` *Plans live on the epic issue* |
+| Drafting | Project files `designs/` (outside the repo) | Until the plan is approved, or the scan or mockup is acted on | Plan drafts and their review notes, HTML mockups, screenshots, scan reports. Never cited as the record: an approved plan is posted on its epic |
 | Pre-implementation | `tech-specs/features/<feature>/` | Up to ship | Technical framing before implementation; **deleted** when the implementation lands |
 | Live | GitHub Issues | Hours–days | Current task state, slice list, status. Not a file in this repo — see `§1` |
 
 ### Governing rules
 
 1. **One canonical home per concept.** If you're writing the same thing in two files, pick one and link from the other. Business rules live in `requirements/.../business-rules.md`. Task status and task lists live in GitHub Issues. Architecture decisions live in `rules/` or `docs/adr/`. The generated SDK + domain types are the API contract. The code + tests are the behavioral spec.
-2. **Short-lived artifacts reference long-lived ones, never the reverse.** Plans reference rules, not vice versa. Issue comments reference plans, not vice versa. When a permanent document must cite a plan as history, the citation carries its own retrieval command — `` `git show <sha>^:plans/NN-name.md` ``, where `<sha>` is the commit that deleted it — so it survives the deletion; a citation of a plan's *content* as current truth is a sign that content belongs in a rule, an ADR, or a code comment instead. `rules:check:plan-references` (warn-only: CI prints its findings but does not fail on them) flags a `plans/NN` reference under `docs/`, `rules/`, `requirements/`, `tech-specs/`, `AGENTS.md`, `CLAUDE.md`, or any `README.md` under `packages/` or `clients/` whose plan is absent and which has no such command within three lines. Accepted ADRs are exempt: they are immutable, and git retrieval is the accepted path for their history. Find the deleting commit with full history (`git log --all --diff-filter=D -- 'plans/NN-*'`); a shallow clone reports nothing and makes a plan that existed look like one that never did.
-3. **Delete on ship, don't archive.** When a plan's parent epic issue closes, the plan file is deleted in the same commit (or the next cleanup slice). When a tech spec's implementation lands on main, the spec is deleted. Git preserves history; `git show <sha>:path/to/file` retrieves any prior version. Archival directories are anti-patterns — files in the tree get read.
+2. **Short-lived artifacts reference long-lived ones, never the reverse.** Plans reference rules, not vice versa. A permanent document never cites a plan as current truth; what it needs from one moves into a rule, an ADR, the schema's `///` comments or a code comment. The `plans/` folder is retired; when a permanent document must cite an old plan file as history, the citation carries its own retrieval command — `` `git show <sha>^:plans/NN-name.md` ``, where `<sha>` is the commit that deleted it — so it survives the deletion; a citation of a plan's *content* as current truth is a sign that content belongs in a rule, an ADR, or a code comment instead. `rules:check:plan-references` (warn-only: CI prints its findings but does not fail on them) flags a `plans/NN` reference under `docs/`, `rules/`, `requirements/`, `tech-specs/`, `AGENTS.md`, `CLAUDE.md`, or any `README.md` under `packages/` or `clients/` whose plan is absent and which has no such command within three lines. Accepted ADRs are exempt: they are immutable, and git retrieval is the accepted path for their history. Find the deleting commit with full history (`git log --all --diff-filter=D -- 'plans/NN-*'`); a shallow clone reports nothing and makes a plan that existed look like one that never did.
+3. **Delete on ship, don't archive.** A plan lives on its epic issue and closes with it. When a tech spec's implementation lands on main, the spec is deleted. Git preserves history; `git show <sha>:path/to/file` retrieves any prior version. Archival directories are anti-patterns — files in the tree get read.
 4. **Capture durable decisions as ADRs.** Decisions that outlast a single slice (architectural choices, cross-cutting patterns, hard boundaries) are written as Architecture Decision Records in `docs/adr/`. Once accepted, ADRs are immutable; supersede with a new ADR rather than editing.
-5. **Rules absorb what plans learn.** If a plan introduces a durable pattern (a new convention, a hard boundary, a reusable approach), update `rules/` or write an ADR in the same effort. Don't leave the pattern only in the plan — it will be deleted when the epic closes.
+5. **Rules absorb what plans learn.** If a plan introduces a durable pattern (a new convention, a hard boundary, a reusable approach), update `rules/` or write an ADR in the same effort. Don't leave the pattern only in the plan — nobody reads a closed epic.
 6. **Delete-on-ship applies to production source too.** When a replacement UI,
    route, service, helper, or workflow ships, remove the superseded production
    source in the same slice unless a follow-up issue explicitly owns the
@@ -77,35 +78,37 @@ The repository uses layered artifacts. Each artifact has a clear lifetime and a 
 
 ## 1. Plans and the Issue Tracker
 
-### Plans are narrative; GitHub Issues is live task state
+### Plans live on the epic issue
 
-- **A plan file** (`plans/NN-*.md`), when the effort warrants one, is the narrative companion to a tracking issue: scope, rationale, architecture, site maps, tile mappings, open questions, references. Plans do **not** contain task tables.
-- **The tracking issue** owns the task list as sub-issues, with statuses and comments.
-- When a plan exists, it carries a one-line header at the top referencing its tracking issue (`#NN`); the issue links back to its plan in its body.
+- **A plan**, when the effort warrants one, is the narrative of an epic: scope, rationale,
+  architecture, site maps, settled decisions, open questions, references. It lives **on the epic
+  issue**: in its body, or in one comment the body links to when the body is the slice list.
+  Plans do **not** contain task tables; the epic's sub-issues are the task list.
+- **No plan files in the repo.** The `plans/` folder is retired: a plan in the repo outlived its
+  epic, and one in project files was invisible to agents working in the repo. Agents read a plan
+  with `gh api repos/{owner}/{repo}/issues/{n}` (and `/comments`).
+- **Drafts and mockups** are written in project files under `designs/` while a plan is being
+  worked out and reviewed. Once approved, the plan text is posted on the epic and the epic
+  is what tickets, builders and reviewers cite. A mockup the plan relies on is shown in the epic
+  as an image (a screenshot of an HTML mockup), not only as a path to a project file.
 
-### Pick the right shape: issue / epic / plan + epic
+### Pick the right shape: issue / epic / epic with a plan
 
-Not every effort needs all three artifacts. Match the shape to the work.
+Not every effort needs all three. Match the shape to the work.
 
-- **One issue, no epic, no plan.** Single-slice work: a typo fix, a small bug fix, a one-file refactor, a routine dependency bump, a single follow-up. The issue body and its comments carry all the context needed.
-- **One epic issue + sub-issues, no plan file.** Small efforts (≈2–3 slices) with no architectural narrative: a contained CRUD addition, a small targeted refactor, a couple of related cleanup slices. The epic body carries scope and sequencing; each sub-issue carries its own slice context.
-- **Plan file + epic issue + sub-issues.** Major efforts: feature reorgs, new feature areas with site maps, cross-cutting refactors, anything that benefits from diagrams, authority models, tile-to-destination mappings, or a "settled decisions" section.
+- **One issue, no epic.** Single-slice work: a typo fix, a small bug fix, a one-file refactor, a routine dependency bump, a single follow-up. The issue body and its comments carry all the context needed.
+- **One epic issue + sub-issues, scope only.** Small efforts (≈2–3 slices) with no architectural narrative. The epic body carries scope and sequencing; each sub-issue carries its own slice context.
+- **Epic issue with a plan + sub-issues.** Major efforts: feature reorgs, new feature areas with site maps, cross-cutting refactors, anything that benefits from diagrams, authority models, tile-to-destination mappings, or a "settled decisions" section.
 
-Promote a small effort to a plan file when:
+Give an epic a plan when:
 
 - It grows past about three slices.
 - A non-obvious architectural choice is being made.
-- The narrative would benefit from a Mermaid diagram, site map, or structured pattern explanation.
-- You catch yourself wanting to write more than a couple of paragraphs in an issue body — that paragraph wants to be a markdown file.
+- The narrative would benefit from a Mermaid diagram (GitHub renders them in issues), a site map, or a structured pattern explanation.
 
-When in doubt, start small (issue-only or epic-only). It's cheaper to add a plan file later than to delete an empty one.
+### What a plan contains
 
-### Plan file structure
-
-A plan file typically contains:
-
-- **Tracking issue:** `#NN` — the parent epic issue
-- **Purpose** — why this plan exists
+- **Purpose** — why this effort exists
 - **Governing principles** — link to relevant rules/ADRs
 - **Site map / structural references** (where applicable)
 - **Architecture or pattern narrative** (authority models, URL structures, etc.)
@@ -113,7 +116,7 @@ A plan file typically contains:
 - **Settled decisions** — one line each, the model and design decisions the plan builds on, so an implementer or reviewer can trace a suspected gap against them (*Raising a gap in a settled plan or model*, below)
 - **Open questions** (unresolved product/contract calls)
 
-What a plan file does **not** contain:
+What a plan does **not** contain:
 
 - Task tables with slice numbers, status columns, or Done markers
 - Duplicated rule text
@@ -121,18 +124,16 @@ What a plan file does **not** contain:
 
 ### GitHub Issues is the canonical task state
 
-- Every active slice is a sub-issue of its plan's epic issue.
+- Every active slice is a sub-issue of its epic.
 - Status transitions happen on the issue as work starts and completes: assign it when starting, close it when done.
 - Slice context, scope changes, and closeout notes go in issue comments.
-- When a slice closes, the plan file is not edited — the issue's closing comment captures the execution record. The plan file is updated only when scope, architecture, or open questions change.
+- When a slice closes, the plan is not edited — the issue's closing comment captures the execution record. The plan is edited only when scope, architecture, or open questions change.
 
-### When a plan dies
+### When an epic closes
 
-- When the parent epic issue closes (all sub-issues closed), the plan file is **deleted** in a cleanup commit.
-- Durable patterns/decisions the plan established must be codified before deletion, in whichever layer fits per `§0` governing rule 7: `rules/` for conventions that constrain code not yet written, `docs/adr/` for decisions with rejected alternatives, or a **code comment at the canonical implementation site** for a mechanism that is fully encapsulated and test-guarded. A plan that introduced a new convention without codifying it somewhere is not ready to be deleted.
+- Durable patterns and decisions the plan established are codified **before the epic closes**, in whichever layer fits per `§0` governing rule 7: the schema's `///` comments for a model fact, `rules/` for conventions that constrain code not yet written, `docs/adr/` for decisions with rejected alternatives, or a **code comment at the canonical implementation site** for a mechanism that is fully encapsulated and test-guarded. An epic whose plan introduced a convention without codifying it somewhere is not ready to close.
 - A well-placed code comment satisfies this requirement. It is often the *better* choice for a self-contained mechanism: `rules/` prose describing one implementation in one place is read by nobody doing feature work and drifts silently, while a comment is read by whoever opens the file and moves with the code. See `packages/shared/openapi/nullable-to-3-1.ts` for the reference example.
-- git preserves the deleted file; it can be retrieved via `git log` / `git show` if historical context is needed.
-- Do **not** move completed plans to `plans/archive/`. Archive directories grow and get read; deletion is the enforcement mechanism.
+- The epic's drafts in `designs/` are then listed for the owner to keep or delete (a project-file delete cannot be undone).
 
 ### Tracker conventions: epics, slices, sizing, naming
 
@@ -141,7 +142,7 @@ What a plan file does **not** contain:
 **Sizing.** Aim for slices that close in 1–3 hours of focused work and produce one coherent commit. Layer-granularity is the default unit (schema + migration is one slice; service + repo is another; DTOs are another; mappers are another; route schemas are another; each test layer is a separate slice when meaningful coverage is being added). Bundle layers in one slice only when the layers are trivially small.
 
 **Naming.**
-- Epics: short imperative noun phrase that names the effort. Examples: "Root admin elevation", "Test data hygiene", "Contest event feed integration". Avoid date prefixes, internal version numbers, or references to the plan file number — issue numbers are stable and the plan file may be deleted later.
+- Epics: short imperative noun phrase that names the effort. Examples: "Root admin elevation", "Test data hygiene", "Contest event feed integration". Avoid date prefixes or internal version numbers.
 - Slices: short imperative phrase describing what the slice produces. Each title should make sense without reading the parent epic.
 
 ### Grounding a plan in code before it is reviewed
@@ -309,7 +310,7 @@ through. The `wide-scan` skill sequences them.
 
 - Use one epic issue per active feature lane or cross-module initiative.
 - Use sub-issues for refinement questions, design decisions, implementation slices, and verification/review slices.
-- Keep the resolved truth in `requirements/`, `tech-specs/`, or `plans/` as appropriate; do not let the tracker become the only durable home for product or technical decisions.
+- Keep the resolved truth in `requirements/`, `tech-specs/`, or the epic's plan as appropriate; do not let the tracker become the only durable home for product or technical decisions.
 - When a tracked question is resolved, update the corresponding document in the same effort or immediately after.
 - When a plan already exists for the lane, keep the plan narrative in sync with the tracker for material milestones and direction changes.
 
@@ -344,7 +345,7 @@ So dependencies are prose, written where a reader will hit them:
   common case of "can I start this yet".
 - Declare a dependency only when a slice genuinely cannot start until another closes (e.g.,
   DTO depends on schema; UI depends on regenerated SDK). "Should be done in this order for
-  cleanliness" is narrative — that belongs in the plan file.
+  cleanliness" is narrative — that belongs in the epic's plan.
 - Cross-epic dependencies are allowed and useful. A slice in Epic A blocked by a slice in
   Epic B is the right way to model genuine coupling between efforts.
 - Circular dependencies are a smell. If two issues block each other, one of them is sized
@@ -546,7 +547,7 @@ Before marking any backend slice task `Done`, run through this checklist for eve
 - [ ] Every doc update triggered by this slice is in *this* PR, not a follow-up. Triggers include: README change, skill update, rule cross-reference, API doc revision, setup-guide line, ADR cross-link.
 - [ ] Standalone doc-only PRs are not used as a workaround for "I forgot to update the README" — the doc update belongs with the code change that triggered it (per `§6 Docs ride with code`).
 - [ ] If the slice changed architecture, testing patterns, or developer workflow, the matching `rules/*.md` files were updated in the same diff (per `§2 Rule and Documentation Maintenance`).
-- [ ] If the slice deviates from an active plan, the plan file was updated in the same diff or the deviation was explicitly noted in the issue's closing comment.
+- [ ] If the slice deviates from its epic's plan, the plan on the epic was edited or the deviation was explicitly noted in the issue's closing comment.
 
 A slice that lands the schema and service logic correctly but skips DTOs, mappers, or tests is `In Progress`, not `Done`.
 
@@ -620,35 +621,10 @@ not mistaken for a regression the new slice introduced.
 - If failures already exist, say so before coding starts, and keep pre-existing failures
   distinct from ones the slice caused.
 
-### Plan Deletion And Durable-Decision Capture
+### Durable-Decision Capture
 
-- Plans are execution tools, not long-lived policy documents. Durable rules belong in `rules/` or `docs/adr/`, not in active plans.
-- When the parent epic issue closes (all sub-issues closed or deferred), the plan file is **deleted** in the same commit (or an immediately following cleanup commit).
-- Before deleting a plan, verify that durable patterns, conventions, or boundaries the plan introduced have been codified in `rules/` (for patterns) or `docs/adr/` (for cross-cutting decisions). A plan that introduced durable guidance without updating those layers is not ready to delete.
-- Do **not** move plans to an archive directory. Git preserves deleted files; archives just replicate the clutter problem under a different name.
-- For historical context, rely on `git log` and `git show`. If a specific decision warrants permanent attention, write an ADR.
-
-**A drift scan is a shortlist, never a decision.** The `Stop` hook
-(`.claude/hooks/check-tracker-reconciliation.mjs`) reports plans whose tracking issue is
-closed, plans declaring no tracking issue, and open issues referenced by the branch's
-commits. It anchors on the plan's `**Tracking issue:** #NN` declaration line, which is the
-only reliable signal — an earlier version scanned for the first tracker ID anywhere in the
-header and silently truncated nested IDs, reporting a plan as belonging to a *different*,
-still-open epic. It produced that wrong answer twice before anyone fixed the instrument.
-
-So: open the plan's header and read its declared issue before acting on any deletion the
-scan suggests. The hook reports; it never deletes.
-
-**The generalisable half:** noting a tool's defect is not fixing it. The first truncation
-was spotted, corrected by hand for that one plan, and the scan was left alone — so it
-produced the same error on the very next input. A one-off correction to one result leaves
-the instrument free to repeat itself.
-
----
-
-## 2. Rule and Documentation Maintenance
-
-Rules are part of the codebase contract.
+- Plans are execution tools, not long-lived policy documents. Durable rules belong in `rules/`, `docs/adr/` or the schema's `///` comments, not in a plan.
+- Before an epic closes, verify that durable patterns, conventions, or boundaries its plan introduced have been codified (*When an epic closes*, §1). An epic whose plan introduced durable guidance without updating those layers is not ready to close.
 
 ### What belongs in a rule
 
@@ -734,7 +710,7 @@ A skill must not cite:
 | Not this | Because |
 |---|---|
 | A GitHub issue number | Issues close, and a closed issue explains nothing to a later reader |
-| `plans/NN-*.md` | Deleted when the parent epic closes (ADR-0002) |
+| A plan, or a `plans/` or `designs/` path | A plan lives on an epic and closes with it; `designs/` is outside the repo |
 | `tech-specs/**` | Deleted when the implementation ships (ADR-0003) |
 | A feature directory under `requirements/` | Retired when the feature stabilizes |
 | An ADR | Permanent, but a decision's rationale is not a work instruction. Put the instruction in a rule and let the rule carry the ADR link |
@@ -777,12 +753,12 @@ are governed by `product-requirements-rules.md` §0, which is written to be read
 skip-by-default, and the authoring workflow is the `define-a-feature` skill.
 
 Do not run the definition pass on work that fits inside an existing feature. Capture that
-narrative in the plan file.
+narrative in the epic's plan.
 
 Artifact lifetimes for every layer are in §0 *Document Lifecycle* above. The two that matter
 most often:
 
-- `plans/NN-*.md` — narrative companion to an epic issue; **deleted when the epic closes**
+- An epic's plan — narrative on the epic issue; **closes with the epic**
 - GitHub Issues — live task state, always
 
 `requirements/` and `tech-specs/` are never a substitute for tracker state. Once
@@ -864,7 +840,7 @@ made in the slice, not a handoff.
 ## 2A. Source-Of-Truth Priority
 
 - `rules/` and `docs/adr/` are the authoritative durable guidance.
-- Active `plans/` files are authoritative narrative context for work in flight; they are paired with an epic issue that owns task state.
+- An open epic's plan is the authoritative narrative context for work in flight; its sub-issues own task state.
 - GitHub Issues is the canonical source for task status and slice lists.
 - For product intent: `requirements/product-requirements/features/<feature>/` is authoritative for *major* features while they are active; for code/behavioral contract, generated SDK/types + code + tests are authoritative; active plan prose never overrides either.
 - Treat `docs/` as reference material only unless an active rule or ADR explicitly promotes a doc as current source of truth.
@@ -994,12 +970,10 @@ Query GitHub Issues. An agent with the GitHub MCP tools uses `list_issues` /
 `issue_read`; from a shell it is `gh`:
 
 - `gh issue list` — currently open issues across all epics
-- `gh issue view <NN>` — full context for one issue, including its parent epic's plan reference
-- `gh issue view <NN>` on an epic — its sub-issues; use this to see the slice list for a plan
+- `gh issue view <NN>` — full context for one issue, including a link to its parent epic
+- `gh issue view <NN>` on an epic — its plan and its sub-issues
 
-Do not maintain a list of "active plan prefixes" in this rule file — that list drifts. Active plans are exactly the files currently present in `plans/`. Each of those plans links to its tracking issue in its header; that issue's sub-issues are the live tasks.
-
-If a plan exists without an associated tracking issue, that is a drift bug to fix: either create the issue or delete the plan. The `Stop` hook checks for this.
+Active plans are exactly the open epics that carry one; do not keep a list of them anywhere else.
 
 ---
 
@@ -1029,9 +1003,6 @@ What a small change skips is the *review*, not the PR.
 
 **Fast lane (PR, no review, the author merges on green):**
 
-- `plans/<NN>-*.md` — narrative plan files updated *during* execution: mid-slice notes,
-  status updates, deferred-section additions, completion notes. New plan files of
-  substantial size should land with their first slice (see *Docs ride with code* below).
 - `requirements/` and `tech-specs/` artifacts under active design discussion (before
   implementation begins), and research documents.
 - Trivial typo, link, or formatting fixes anywhere in `docs/` or `rules/` that do not change

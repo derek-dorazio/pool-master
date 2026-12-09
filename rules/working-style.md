@@ -60,7 +60,7 @@ The goal is not rigid ceremony. The goal is to reduce ambiguity about whether:
 
 ## 3. Execution Preferences
 
-- `requirements/`, `tech-specs/`, `plans/`, and GitHub Issues should each keep their
+- `requirements/`, `tech-specs/`, and GitHub Issues (with each epic's plan) should each keep their
   own role
 - GitHub Issues is the live tracker for active slices and larger-lane refinement
 - use issues for stable question/decision IDs when a discussion spans multiple

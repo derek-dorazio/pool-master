@@ -6,7 +6,7 @@ import { chromium } from 'playwright';
 import { loadAppModule } from './load-app-module.mjs';
 
 /**
- * Draws the How to Play pictures system email links to (`plans/email-redesign.md`) into
+ * Draws the How to Play pictures system email links to into
  * `public/email/`, and records what each was drawn from in `public/email/drawn.json`. Run it by
  * hand when an illustration or its colours change, and commit the files:
  * `node scripts/render-email-images.mjs` from `clients/poolmaster`.
