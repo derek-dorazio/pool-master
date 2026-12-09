@@ -56,8 +56,11 @@ test('a synced postseason\'s bracket, playoff survivor, rosters, squares and Clu
   const firstWeek = league.slots.find((slot) => slot.place?.seasonType === 'REGULAR_SEASON')?.place?.place;
   if (firstWeek == null) throw new Error('The NFL Season has no regular-season week');
   const regularSeasonDay = new Date(Date.now() - 12 * 60 * 60 * 1000);
-  for (let index = 0; index + 1 < world.teams.length; index += 2) {
-    world.play(world.schedule(year, { postseason: false, week: firstWeek }, world.teams[index], world.teams[index + 1], regularSeasonDay), 'final', 20, 17);
+  // Each team against the next, the last against the first, so an odd count leaves no team out.
+  for (const [index, team] of world.teams.entries()) {
+    if (index % 2 === 0 || index === world.teams.length - 1) {
+      world.play(world.schedule(year, { postseason: false, week: firstWeek }, team, world.teams[(index + 1) % world.teams.length], regularSeasonDay), 'final', 20, 17);
+    }
   }
   const scheduleRound = (round: number, pairs: ReadonlyArray<readonly [NflTeam, NflTeam]>, at: Date) => pairs.map(([home, visitor]) => world.schedule(year, { postseason: true, week: weekOf(round) }, home, visitor, at));
   let kickoff = new Date(Date.now() + FIRST_ROUND_LEAD_MS);
