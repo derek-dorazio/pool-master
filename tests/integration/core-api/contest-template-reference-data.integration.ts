@@ -154,6 +154,26 @@ const POINTS_BY_SERIES: Record<string, number[]> = {
 };
 
 describe('Seeded contest templates and their sport leagues', () => {
+  it('gives every sport league offering an active player-pick template a scoring, rating and player tier profile, and rates no players in a league offering none', async () => {
+    // A league's later rounds' player tier sets are built only after its players are rated, so a
+    // league without a rating profile could never open a Clutch Card past its first round.
+    const leagues = await getPrisma().sportLeague.findMany({
+      select: {
+        name: true,
+        platformScoringProfileId: true,
+        platformRatingProfileId: true,
+        playerPlatformTierProfileId: true,
+        contestConfigTemplates: { where: { active: true, contestType: { in: [...PLAYER_PICK_CONTEST_TYPES] } }, select: { id: true } },
+      },
+      orderBy: { name: 'asc' },
+    });
+    const offering = leagues.filter((league) => league.contestConfigTemplates.length > 0);
+
+    expect(offering.length).toBeGreaterThan(1);
+    expect(offering.filter((league) => league.platformScoringProfileId === null || league.platformRatingProfileId === null || league.playerPlatformTierProfileId === null).map((league) => league.name)).toEqual([]);
+    expect(leagues.filter((league) => league.contestConfigTemplates.length === 0 && league.platformRatingProfileId !== null).map((league) => league.name)).toEqual([]);
+  });
+
   it('seeds auto racing\'s three series, each with a budget, a tiered and a random-draw template of its own, every one the default of its format', async () => {
     const templates = await getPrisma().contestConfigTemplate.findMany({
       where: { sportLeague: { sport: { sport: Sport.AUTO_RACING } } },
@@ -260,7 +280,7 @@ describe('Seeded contest templates and their sport leagues', () => {
   });
 });
 
-// No multi-tournament field pools (#2010, ADR 0014): the majors and Grand Slam pools are deleted;
+// No multi-tournament field pools (#2010, domain-model-concepts §4 *Not in the model*): the majors and Grand Slam pools are deleted;
 // a league runs one contest per major and the Majors or Grand Slam Cup adds them up.
 describe('Seeded multi-tournament pools', () => {
   it('seeds no majors pool on the PGA TOUR or the LPGA Tour and no Grand Slams pool on the ATP or the WTA', async () => {

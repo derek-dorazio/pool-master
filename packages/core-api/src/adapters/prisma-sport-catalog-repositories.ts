@@ -101,7 +101,7 @@ function isAutoLifecycleCandidate(event: SportEvent): event is AutoLifecycleCand
 
 type Db = PrismaClient;
 
-/** An active sport league whose events a provider's sync creates (ADR 0011): it has a selected provider mapping (#1997). */
+/** An active sport league whose events a provider's sync creates (domain-model-concepts §1 *The sync owns events*): it has a selected provider mapping (#1997). */
 const EVENT_SYNCED_LEAGUE = { isActive: true, selectedProviderMappingId: { not: null } } satisfies Prisma.SportLeagueWhereInput;
 
 /**

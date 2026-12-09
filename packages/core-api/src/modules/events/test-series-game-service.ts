@@ -7,7 +7,7 @@
  * what a fed Game says: a Game made changes its event's Games, and a decided Game is decided for
  * the boards and contests that wait on it. One writer per Game: a single-game match's Game 1 is
  * the match result route's, so this write refuses it; and the series' result stays that route's,
- * never worked out from the Games. A real event's Games come from its feed alone (ADR 0013): the
+ * never worked out from the Games. A real event's Games come from its feed alone (domain-model-concepts §4 *Not in the model*): the
  * route checks first that the event is a test event (`SportEventService.requireTestEvent`).
  */
 import { randomUUID } from 'node:crypto';

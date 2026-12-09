@@ -999,7 +999,7 @@ describe('Contract verification (root admin)', () => {
       });
       expect(sportSyncRes.statusCode).toBe(404);
 
-      // ADR-0009 — the stale provider event cleanup is retired with the sync that made stale events.
+      // The stale provider event cleanup is retired with the sync that made stale events.
       const cleanupRes = await app.inject({
         method: 'POST',
         url: '/api/v1/ingestion/stale-events/cleanup',
