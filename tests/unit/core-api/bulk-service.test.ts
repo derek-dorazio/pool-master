@@ -38,7 +38,6 @@ function createMockInvitationRepo(overrides: Partial<LeagueInvitationRepository>
     createMany: mockFn<LeagueInvitationRepository['createMany']>(async (inputs) => inputs.map((input) => ({
       ...input, id: 'new-invite', createdAt: new Date(), updatedAt: new Date(),
     }))),
-    update: jest.fn().mockResolvedValue(buildInvitation()),
     ...overrides,
   });
 }

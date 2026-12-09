@@ -390,7 +390,12 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
       row.leagueId === leagueId && row.email !== undefined && emails.includes(row.email) && row.status === InvitationStatus.PENDING),
     create: async (row) => leagueInvitations.insert(row),
     createMany: async (rows) => rows.map(({ id, ...row }) => leagueInvitations.insert(row, id)),
-    update: async (id, updates) => leagueInvitations.patch(id, updates),
+    revokePending: async (id) => leagueInvitations.get(id)?.status === InvitationStatus.PENDING
+      ? leagueInvitations.patch(id, { status: InvitationStatus.REVOKED })
+      : null,
+    renewPending: async (id, terms) => leagueInvitations.get(id)?.status === InvitationStatus.PENDING
+      ? leagueInvitations.patch(id, terms)
+      : null,
     recordUse: async (seen, acceptance) => {
       const invitation = leagueInvitations.get(seen.id);
       if (!invitation || invitation.status !== InvitationStatus.PENDING) return null;
@@ -417,7 +422,12 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
       return pending.length;
     },
     create: async (row) => ownerInvitations.insert(row),
-    update: async (id, updates) => ownerInvitations.patch(id, updates),
+    revokePending: async (id) => ownerInvitations.get(id)?.status === SquadOwnerInvitationStatus.PENDING
+      ? ownerInvitations.patch(id, { status: SquadOwnerInvitationStatus.REVOKED })
+      : null,
+    acceptPending: async (id, acceptance) => ownerInvitations.get(id)?.status === SquadOwnerInvitationStatus.PENDING
+      ? ownerInvitations.patch(id, { status: SquadOwnerInvitationStatus.ACCEPTED, ...acceptance })
+      : null,
   };
 
   const transactionState = { open: 0, delegating: 0 };
@@ -442,7 +452,8 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
   squadMembershipRepo.create = outsideTransactionGuard('squadMemberships.create', squadMembershipRepo.create);
   squadMembershipRepo.update = outsideTransactionGuard('squadMemberships.update', squadMembershipRepo.update);
   ownerInvitationRepo.create = outsideTransactionGuard('ownerInvitations.create', ownerInvitationRepo.create);
-  ownerInvitationRepo.update = outsideTransactionGuard('ownerInvitations.update', ownerInvitationRepo.update);
+  ownerInvitationRepo.revokePending = outsideTransactionGuard('ownerInvitations.revokePending', ownerInvitationRepo.revokePending);
+  ownerInvitationRepo.acceptPending = outsideTransactionGuard('ownerInvitations.acceptPending', ownerInvitationRepo.acceptPending);
   ownerInvitationRepo.revokePendingBySquad = outsideTransactionGuard('ownerInvitations.revokePendingBySquad', ownerInvitationRepo.revokePendingBySquad);
 
   /**

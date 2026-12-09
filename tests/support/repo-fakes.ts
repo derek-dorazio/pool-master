@@ -82,8 +82,8 @@ import type {
   SquadRepository,
   UserRepository,
 } from '@poolmaster/shared/db';
-import type { Contest, ContestEntry, LeagueInvitation } from '@poolmaster/shared/domain';
-import { InvitationStatus } from '@poolmaster/shared/domain';
+import type { Contest, ContestEntry, LeagueInvitation, SquadOwnerInvitation } from '@poolmaster/shared/domain';
+import { InvitationStatus, SquadOwnerInvitationStatus } from '@poolmaster/shared/domain';
 
 /** Echoes a create input back with the fields a repository would have assigned. */
 function echoCreate(idPrefix: string) {
@@ -204,16 +204,24 @@ export function fakeSquadMembershipRepo(
 export function fakeSquadOwnerInvitationRepo(
   overrides: Partial<SquadOwnerInvitationRepository> = {},
 ): SquadOwnerInvitationRepository {
-  return {
+  // A status move applies to the invitation `findById` answers, only while it reads PENDING.
+  const movePending = (to: SquadOwnerInvitationStatus) =>
+    jest.fn(async (id: string, acceptance?: { acceptedBy: string; acceptedAt: Date }): Promise<SquadOwnerInvitation | null> => {
+      const invitation: SquadOwnerInvitation | null = await repo.findById(id);
+      return invitation?.status === SquadOwnerInvitationStatus.PENDING ? { ...invitation, ...acceptance, status: to } : null;
+    });
+  const repo: SquadOwnerInvitationRepository = {
     findById: one(),
     findByLeague: many(),
     findByCode: one(),
     findPendingByLeagueAndEmail: one(),
     revokePendingBySquad: jest.fn().mockResolvedValue(0),
     create: echoCreate('squad-owner-invitation'),
-    update: echoUpdate(),
+    revokePending: movePending(SquadOwnerInvitationStatus.REVOKED),
+    acceptPending: movePending(SquadOwnerInvitationStatus.ACCEPTED),
     ...overrides,
   };
+  return repo;
 }
 
 /**
@@ -246,7 +254,7 @@ export function passThroughMembershipTransaction<D extends MembershipRepositorie
 export function withPassThroughJoins<D extends {
   leagues: Pick<LeagueRepository, 'create'>;
   memberships: Pick<LeagueMembershipRepository, 'create' | 'update' | 'lockLeague' | 'findByLeagueAndUser'>;
-  invitations?: Pick<LeagueInvitationRepository, 'recordUse'>;
+  invitations?: Pick<LeagueInvitationRepository, 'recordUse' | 'findById'>;
   squads?: SquadRepository;
   squadMemberships?: SquadMembershipRepository;
 }>(deps: D): Omit<D, 'squads' | 'squadMemberships'> & { joins: LeagueJoinTransaction } {
@@ -290,7 +298,15 @@ export function fakeLeagueInvitationRepo(
     findPendingByEmails: many(),
     create: echoCreate('league-invitation'),
     createMany: echoCreateMany('league-invitation'),
-    update: echoUpdate(),
+    // A status move applies to the invitation `findById` answers, only while it reads PENDING.
+    revokePending: jest.fn(async (id: string) => {
+      const invitation = await repo.findById(id);
+      return invitation?.status === InvitationStatus.PENDING ? { ...invitation, status: InvitationStatus.REVOKED } : null;
+    }),
+    renewPending: jest.fn(async (id: string, terms: { inviteCode: string; expiresAt: Date }) => {
+      const invitation = await repo.findById(id);
+      return invitation?.status === InvitationStatus.PENDING ? { ...invitation, ...terms } : null;
+    }),
     recordUse: jest.fn(async (seen: LeagueInvitation, use: { acceptedBy: string; acceptedAt: Date }) => {
       const invitation = await repo.findById(seen.id);
       if (!invitation || invitation.status !== InvitationStatus.PENDING) return null;
@@ -298,7 +314,7 @@ export function fakeLeagueInvitationRepo(
       if (limited && invitation.currentUses >= invitation.maxUses) return null;
       const currentUses = invitation.currentUses + 1;
       const lastUse = limited && currentUses >= invitation.maxUses;
-      return repo.update(invitation.id, { ...use, currentUses, ...(lastUse ? { status: InvitationStatus.ACCEPTED } : {}) });
+      return { ...invitation, ...use, currentUses, ...(lastUse ? { status: InvitationStatus.ACCEPTED } : {}) };
     }),
     ...overrides,
   };

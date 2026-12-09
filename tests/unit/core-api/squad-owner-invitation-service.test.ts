@@ -110,6 +110,20 @@ function createSquadMembershipRepo(
   });
 }
 
+/** The invitation row a status move answers, as the database holds it. */
+function storedInvitation(id: string) {
+  return {
+    id,
+    leagueId: 'league-1',
+    squadId: 'squad-1',
+    email: 'invitee@example.com',
+    inviteCode: 'invite-code',
+    invitedBy: 'user-1',
+    createdAt: new Date('2026-04-16T00:00:00Z'),
+    updatedAt: new Date('2026-04-16T00:00:00Z'),
+  };
+}
+
 function createInvitationRepo(
   overrides: Partial<SquadOwnerInvitationRepository> = {},
 ): SquadOwnerInvitationRepository {
@@ -120,17 +134,14 @@ function createInvitationRepo(
       createdAt: new Date('2026-04-16T00:00:00Z'),
       updatedAt: new Date('2026-04-16T00:00:00Z'),
     })),
-    update: mockFn<SquadOwnerInvitationRepository['update']>(async (id, updates) => ({
-      id,
-      leagueId: 'league-1',
-      squadId: 'squad-1',
-      email: 'invitee@example.com',
-      inviteCode: 'invite-code',
+    acceptPending: mockFn<SquadOwnerInvitationRepository['acceptPending']>(async (id, acceptance) => ({
+      ...storedInvitation(id),
       status: SquadOwnerInvitationStatus.ACCEPTED,
-      invitedBy: 'user-1',
-      createdAt: new Date('2026-04-16T00:00:00Z'),
-      updatedAt: new Date('2026-04-16T00:00:00Z'),
-      ...updates,
+      ...acceptance,
+    })),
+    revokePending: mockFn<SquadOwnerInvitationRepository['revokePending']>(async (id) => ({
+      ...storedInvitation(id),
+      status: SquadOwnerInvitationStatus.REVOKED,
     })),
     ...overrides,
   });
@@ -264,7 +275,7 @@ describe('SquadOwnerInvitationService', () => {
       status: SquadOwnerInvitationStatus.ACCEPTED,
       acceptedBy: 'user-9',
     }));
-    expect(invitationRepo.update).not.toHaveBeenCalled();
+    expect(invitationRepo.acceptPending).not.toHaveBeenCalled();
     expect(result.status).toBe(SquadOwnerInvitationStatus.ACCEPTED);
   });
 
@@ -368,7 +379,8 @@ describe('SquadOwnerInvitationService', () => {
         code: 'SQUAD_OWNER_INVITATION_EXPIRED',
       });
       // Expiry is read from expiresAt every time (#2411), never stored.
-      expect(invitationRepo.update).not.toHaveBeenCalled();
+      expect(invitationRepo.revokePending).not.toHaveBeenCalled();
+      expect(invitationRepo.acceptPending).not.toHaveBeenCalled();
     });
 
     it('refuses an unknown invite code', async () => {

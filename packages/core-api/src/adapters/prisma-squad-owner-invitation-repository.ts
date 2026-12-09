@@ -81,25 +81,32 @@ export class PrismaSquadOwnerInvitationRepository
     return mapToInvitation(row);
   }
 
-  async update(
-    id: string,
-    updates: Partial<SquadOwnerInvitation>,
-  ): Promise<SquadOwnerInvitation> {
-    const row = await this.prisma.squadOwnerInvitation.update({
-      where: { id },
-      data: {
-        ...(updates.status !== undefined && { status: updates.status }),
-        ...(updates.acceptedAt !== undefined && { acceptedAt: updates.acceptedAt }),
-        ...(updates.acceptedBy !== undefined && { acceptedBy: updates.acceptedBy }),
-        ...(updates.expiresAt !== undefined && { expiresAt: updates.expiresAt }),
-        ...(updates.replacementForUserId !== undefined && {
-          replacementForUserId: updates.replacementForUserId,
-        }),
-      },
-    });
-    return mapToInvitation(row);
+  async revokePending(id: string): Promise<SquadOwnerInvitation | null> {
+    return this.movePending(id, { status: SharedSquadOwnerInvitationStatus.REVOKED });
   }
 
+  async acceptPending(id: string, acceptance: { acceptedBy: string; acceptedAt: Date }): Promise<SquadOwnerInvitation | null> {
+    return this.movePending(id, {
+      status: SharedSquadOwnerInvitationStatus.ACCEPTED,
+      acceptedBy: acceptance.acceptedBy,
+      acceptedAt: acceptance.acceptedAt,
+    });
+  }
+
+  /**
+   * One write that applies only while the invitation is still PENDING (#2981): a request that read
+   * it PENDING before another committed its acceptance or revoke matches no row, so it answers null.
+   */
+  private async movePending(
+    id: string,
+    data: Prisma.SquadOwnerInvitationUncheckedUpdateManyInput,
+  ): Promise<SquadOwnerInvitation | null> {
+    const rows = await this.prisma.squadOwnerInvitation.updateManyAndReturn({
+      where: { id, status: SharedSquadOwnerInvitationStatus.PENDING },
+      data,
+    });
+    return rows.length > 0 ? mapToInvitation(rows[0]) : null;
+  }
 }
 
 function mapToInvitation(row: PrismaSquadOwnerInvitation): SquadOwnerInvitation {
