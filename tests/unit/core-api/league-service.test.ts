@@ -18,6 +18,8 @@ import {
 } from '../../support/repo-fakes';
 import { ALL_CONTESTS_PROFILE, InMemoryChampionshipProfiles, InMemoryPointsProfiles, passThroughCupSettings, STANDARD_PROFILE } from '../../support/points-profiles';
 import { asPrismaClient } from '../../support/prisma-double';
+import { UniqueKey } from '../../../packages/core-api/src/core/unique-key-taken';
+import { takenKeyError } from '../../support/unique-key-taken';
 import { mockFn } from '../../support/mock-fn';
 
 /** The league service's deps with pass-through joins and the platform profiles. */
@@ -209,6 +211,32 @@ describe('LeagueService', () => {
 
       expect(leagueRepo.create).not.toHaveBeenCalled();
       expect(membershipRepo.create).not.toHaveBeenCalled();
+    });
+
+    it('answers a create sent at the same moment as another that took the code first with 409 LEAGUE_CODE_CONFLICT, as the check does', async () => {
+      const service = new LeagueService(leagueDeps({
+        leagues: createMockLeagueRepo({ create: jest.fn().mockRejectedValue(await takenKeyError(UniqueKey.LEAGUE_CODE)) }),
+        memberships: createMockMembershipRepo(),
+        squads: createMockSquadRepo(),
+        squadMemberships: createMockSquadMembershipRepo(),
+        users: createProvisioningUsers(),
+      }));
+
+      await expect(service.createLeague({ createdBy: 'user-1', name: 'My League', leagueCode: 'MYLEAGUE' }))
+        .rejects.toMatchObject({ code: 'LEAGUE_CODE_CONFLICT', statusCode: 409 });
+    });
+
+    it('lets any other failure of the league write go on as it was', async () => {
+      const down = new Error('database down');
+      const service = new LeagueService(leagueDeps({
+        leagues: createMockLeagueRepo({ create: jest.fn().mockRejectedValue(down) }),
+        memberships: createMockMembershipRepo(),
+        squads: createMockSquadRepo(),
+        squadMemberships: createMockSquadMembershipRepo(),
+        users: createProvisioningUsers(),
+      }));
+
+      await expect(service.createLeague({ createdBy: 'user-1', name: 'My League', leagueCode: 'MYLEAGUE' })).rejects.toBe(down);
     });
   });
 

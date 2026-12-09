@@ -12,12 +12,14 @@ import {
   LeagueMembershipStatus,
   SquadMembershipStatus,
   TeamIconKey,
+  type SquadMembership,
 } from '@poolmaster/shared/domain';
 import type { SquadDto, SquadMembershipDto } from '@poolmaster/shared/dto';
 import { lockContestRows } from '../../adapters';
 import { forgetReads, ReadMemoKey } from '../../core/request-read-memo';
+import { takenKeyOf, UniqueKey } from '../../core/unique-key-taken';
 import { toSquadDetailsDto, toSquadMembershipDto } from '../../mappers/squads.mapper';
-import { SquadNotFoundError, SquadOperationError } from './errors';
+import { activeSquadConflictError, SquadNotFoundError, SquadOperationError, squadNameTakenError } from './errors';
 import { assertSquadNameAvailable, resolveAvailableDefaultSquadName } from './squad-name';
 import {
   inactivateLeagueMemberUnit,
@@ -146,6 +148,13 @@ export class SquadService {
         joinedAt: new Date(),
       });
       return created;
+    }).catch((error: unknown) => {
+      // A create sent at the same moment passed the checks above too and took the name or the
+      // member's one team per league first (#2869): answer as the checks do.
+      const taken = takenKeyOf(error);
+      if (taken === UniqueKey.SQUAD_NAME) throw squadNameTakenError(name);
+      if (taken === UniqueKey.SQUAD_MEMBERSHIP) throw activeSquadConflictError();
+      throw error;
     });
 
     const squadDto = await this.getSquadDetails(leagueId, squad.id);
@@ -327,13 +336,21 @@ export class SquadService {
       return this.loadSquadMembershipDto(reactivated);
     }
 
-    const created = await this.squadMembershipRepo.create({
-      squadId,
-      leagueId,
-      userId: targetUserId,
-      status: SquadMembershipStatus.ACTIVE,
-      joinedAt: new Date(),
-    });
+    let created: SquadMembership;
+    try {
+      created = await this.squadMembershipRepo.create({
+        squadId,
+        leagueId,
+        userId: targetUserId,
+        status: SquadMembershipStatus.ACTIVE,
+        joinedAt: new Date(),
+      });
+    } catch (error) {
+      if (takenKeyOf(error) !== UniqueKey.SQUAD_MEMBERSHIP) throw error;
+      // The same add sent at the same moment seated them first (#2869). The create forgot the
+      // remembered read of their seat, so adding again answers exactly as a repeat does.
+      return this.addOwner(leagueId, squadId, actor, targetUserId);
+    }
     const membershipDto = await this.loadSquadMembershipDto(created);
     this.logger?.info({
       action: 'squad.addOwner.success',
@@ -563,10 +580,7 @@ export class SquadService {
         action: 'squad.ensureJoinable.activeConflict',
         data: { leagueId, userId, squadId: existing.squadId },
       }, 'Rejected squad creation because user already belongs to an active squad');
-      throw new SquadOperationError(
-        'User already belongs to a squad in this league',
-        'SQUAD_MEMBERSHIP_CONFLICT',
-      );
+      throw activeSquadConflictError();
     }
     if (existing && existing.status === SquadMembershipStatus.INACTIVE) {
       this.logger?.warn({
