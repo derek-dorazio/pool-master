@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import ts from 'typescript';
 
-import { argumentsFork, casesOf, checkQueryCases } from './check-query-cases.mjs';
+import { argumentsFork, casesOf, checkQueryCases, namesMethod } from './check-query-cases.mjs';
 
 function firstQueryCall(code) {
   const source = ts.createSourceFile('x.ts', code, ts.ScriptTarget.Latest, true);
@@ -103,5 +103,13 @@ describe('checkQueryCases', () => {
     const cases = [{ name: 'a' }, { name: 'b' }];
     const result = checkQueryCases({ methods: [method({ cases })], titlePaths: ['find > [a]', 'find > [b]'], baseline: { 'a.ts#R.find': 'x' } });
     assert.deepEqual(result.nowDocumented, ['a.ts#R.find']);
+  });
+});
+
+describe('namesMethod', () => {
+  it('matches a method named as a whole word only, so findByIds is not met by a findByIdsForUser title', () => {
+    assert.equal(namesMethod('PrismaLeagueRepository.findByIds [one-id]', 'findByIds'), true);
+    assert.equal(namesMethod('findByIdsForUser [one-id]', 'findByIds'), false);
+    assert.equal(namesMethod('findByIds: answers [one-id]', 'findByIds'), true);
   });
 });

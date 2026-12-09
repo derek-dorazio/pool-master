@@ -299,7 +299,9 @@ type-aware rules hold `tests/**` to this.
   (`scripts/check-computed-test-writes.mjs`, in `rules:check`) fails a Prisma write in test code
   that sets one, unless the line before says why the real computation cannot run:
   `// poolmaster-allow-computed-write: <why>`. Writes found when the check came in are counted
-  in `scripts/computed-test-writes-baseline.json`, which only goes down.
+  in `scripts/computed-test-writes-baseline.json`, which only goes down. The check reads the
+  object literal written as `data` (or `create`/`update`), so `const data = { seedGroupId };
+  create({ data })` gets past it; review holds that.
 - Never clear a type error or lint finding with `as X` or `as unknown as T` on a double. That
   makes the double lie about the contract, which is worse than `any` because it is invisible.
 - **A domain object** comes from its typed builder in `tests/factories` (`buildLeague({ id })`):
@@ -1314,6 +1316,9 @@ ticket; the list only shrinks, so a new or changed query (its key is
 `<file>#<method>#<model>.<operation>`) needs its test in the same PR, and a test that lands for a
 listed call takes its line out. Locally, after one full unsharded integration run:
 `npm run queries:check` (or `node scripts/check-query-call-sites.mjs --untested` for the list).
+What the gate cannot see, review holds: a query a `tests/support` helper runs while seeding (for
+example through a core-api service) counts as tested though nothing asserts on it, and a query
+the test calls but never awaits loses the test from its stack and counts as untested.
 
 **Name each case of a query.** A query whose selecting arguments fork (a ternary, `&&`, `||` or `??`
 in its `where`, `orderBy`, `take` and the like, or in a local it builds them in) can send several

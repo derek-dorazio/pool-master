@@ -1667,6 +1667,13 @@ ruleTester.run('no-test-double-cast', noTestDoubleCast, {
   invalid: [
     { code: 'const repo = {} as unknown as LeagueRepository;', errors: [{ messageId: 'doubleCast' }] },
     {
+      // A file that dropped a cast must lower its entry, so the cast cannot come back unnoticed.
+      code: 'const repo = {} as unknown as LeagueRepository;',
+      filename: 'old.test.ts',
+      options: [{ baseline: { 'old.test.ts': 2 } }],
+      errors: [{ messageId: 'underBaseline' }],
+    },
+    {
       code: 'const a = {} as unknown as A;\nconst b = {} as unknown as B;',
       filename: 'old.test.ts',
       options: [{ baseline: { 'old.test.ts': 1 } }],

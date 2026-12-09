@@ -28,7 +28,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { findQueryCallSites } from './query-call-sites.mjs';
+import { findQueryCallSites, QUERY_OPERATIONS } from './query-call-sites.mjs';
 
 export const BASELINE_FILE = 'scripts/query-call-site-baseline.json';
 /** Contract verification checks response shapes; it is not a test of the queries it happens to run. */
@@ -83,6 +83,40 @@ export function matchRecords(sites, records, { field = 'directLocations' } = {})
   return { tested, unmatched: [...unmatched].sort() };
 }
 
+/**
+ * Sorts the recorded locations that match no query call by what their source line holds:
+ * - `raw`: a `$queryRaw` / `$executeRaw` call. Raw SQL is outside this gate; `poolmaster/no-raw-sql` and its
+ *   allow marker govern it.
+ * - `missed`: a line that reads like a model query call the inventory did not find (a receiver it could not
+ *   type). The gate fails on these, since such a call is never checked.
+ * - `caller`: a line with no query on it (a wrapper such as the request read memo, or a frame Prisma's stack
+ *   reached before the query's own). Harmless: an unmatched location marks no call tested, so the worst it
+ *   does is leave a call reported untested.
+ */
+export function classifyUnmatched(locations, readLine) {
+  const operations = [...QUERY_OPERATIONS].join('|');
+  const queryCall = new RegExp(`\\.\\s*(${operations})\\s*(<[^>]*>)?\\s*\\(`);
+  const result = { raw: [], missed: [], caller: [] };
+  for (const location of locations) {
+    const [file, line] = location.split(':');
+    const text = readLine(file, Number(line)) ?? '';
+    if (/\$(query|execute)Raw/.test(text)) result.raw.push(location);
+    else if (queryCall.test(text)) result.missed.push(location);
+    else result.caller.push(location);
+  }
+  return result;
+}
+
+/** The shard directories that sent no records, when `expected` shards (named `...-shard-<n>`) should have. */
+export function missingShards(dir, expected) {
+  const present = new Set(
+    (existsSync(dir) ? readdirSync(dir, { withFileTypes: true }) : [])
+      .filter((entry) => entry.isDirectory() && readdirSync(join(dir, entry.name)).some((name) => name.endsWith('.json')))
+      .map((entry) => Number(entry.name.match(/shard-(\d+)$/)?.[1])),
+  );
+  return Array.from({ length: expected }, (_, index) => index + 1).filter((shard) => !present.has(shard));
+}
+
 /** The gate's findings: `{ untestedNew, nowTested, gone, untested }`, each a sorted key list. */
 export function checkQueryCallSites({ sites, tested, baseline }) {
   const keys = new Set(sites.map((site) => site.key));
@@ -108,9 +142,20 @@ export function groupByFolder(keys) {
 }
 
 function main(argv) {
-  const mode = argv[0]?.startsWith('--') ? argv[0] : '--check';
+  const mode = argv.find((arg) => arg === '--untested' || arg === '--write-baseline') ?? '--check';
+  const shardsArg = argv.find((arg) => arg.startsWith('--shards='));
   const dirs = argv.filter((arg) => !arg.startsWith('--'));
   if (dirs.length === 0) dirs.push('coverage/query-call-sites');
+  if (shardsArg) {
+    const missing = dirs.flatMap((dir) => missingShards(dir, Number(shardsArg.split('=')[1])));
+    if (missing.length > 0) {
+      console.error(
+        `Query call-site records missing for shard ${missing.join(', ')}: that shard failed or was cancelled, so its ` +
+          'test files would look untested. Fix the shard first; this gate runs on a full set.',
+      );
+      return 1;
+    }
+  }
   const records = readRecords(dirs);
   if (records.length === 0) {
     console.error(`No query call-site records in ${dirs.join(', ')}: run the integration suite first.`);
@@ -118,7 +163,7 @@ function main(argv) {
   }
   const sites = findQueryCallSites();
   const { tested, unmatched } = matchRecords(sites, records);
-  const ranAtAll = matchRecords(sites, records, { field: 'locations' }).tested;
+  const { tested: ranAtAll, unmatched: unmatchedAtAll } = matchRecords(sites, records, { field: 'locations' });
   const baseline = existsSync(BASELINE_FILE) ? JSON.parse(readFileSync(BASELINE_FILE, 'utf8')) : {};
   const result = checkQueryCallSites({ sites, tested, baseline });
 
@@ -148,8 +193,19 @@ function main(argv) {
     `Repository query gate: ${sites.length - result.untested.length} of ${sites.length} query calls run in a repository test; ` +
       `${result.untested.length - result.untestedNew.length} untested in the baseline (${BASELINE_FILE}).`,
   );
-  if (unmatched.length > 0) {
-    console.log(`(${unmatched.length} recorded locations match no query call; the source changed after the run?)`);
+  const sourceLines = new Map();
+  const readLine = (file, line) => {
+    if (!sourceLines.has(file)) sourceLines.set(file, existsSync(file) ? readFileSync(file, 'utf8').split('\n') : []);
+    return sourceLines.get(file)[line - 1];
+  };
+  const unplaced = classifyUnmatched([...new Set([...unmatched, ...unmatchedAtAll])].sort(), readLine);
+  if (unplaced.raw.length + unplaced.caller.length > 0) {
+    console.log(
+      `\n${unplaced.raw.length + unplaced.caller.length} recorded locations match no query call and are safe to leave: ` +
+        'raw SQL is outside this gate, and a caller frame marks no call tested.',
+    );
+    for (const location of unplaced.raw) console.log(`  raw SQL  ${location}`);
+    for (const location of unplaced.caller) console.log(`  caller   ${location}`);
   }
   let failed = false;
   const report = (title, keys, advice) => {
@@ -164,6 +220,12 @@ function main(argv) {
     result.untestedNew,
     'Add a repository integration test that calls each one against Postgres with seeded rows and asserts what it ' +
       'returns or writes; a route test running it does not count (rules/testing-rules.md §9C).',
+  );
+  report(
+    'Recorded query calls the inventory missed',
+    unplaced.missed,
+    'scripts/query-call-sites.mjs found no query call on these lines, so the gate never checks them. Give the ' +
+      'receiver its Prisma delegate type (or teach the inventory the shape) so the call is listed.',
   );
   report(
     'Baseline entries that are now tested',

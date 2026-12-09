@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, it } from 'node:test';
 
-import { checkQueryCallSites, groupByFolder, matchRecords } from './check-query-call-sites.mjs';
+import { checkQueryCallSites, classifyUnmatched, groupByFolder, matchRecords, missingShards } from './check-query-call-sites.mjs';
 
 const site = (file, enclosing, call, line, column = 10) => ({
   key: `packages/core-api/src/${file}#${enclosing}#${call}`,
@@ -82,5 +85,32 @@ describe('groupByFolder', () => {
   it('groups untested query calls by their source folder for ticketing', () => {
     const groups = groupByFolder([countOpen.key, 'packages/core-api/src/modules/auth/auth-service.ts#A.b#user.update']);
     assert.deepEqual([...groups.keys()], ['adapters', 'modules/auth']);
+  });
+});
+
+describe('classifyUnmatched', () => {
+  const lines = {
+    'a.ts': ['await tx.$queryRaw`SELECT 1`;', 'const rows = await client.league.findMany({ where });', 'return load();'],
+  };
+  const readLine = (file, line) => lines[file]?.[line - 1];
+
+  it('fails a line that reads like a model query the inventory missed, and leaves raw SQL and caller frames as safe', () => {
+    assert.deepEqual(classifyUnmatched(['a.ts:1:1', 'a.ts:2:5', 'a.ts:3:8'], readLine), {
+      raw: ['a.ts:1:1'],
+      missed: ['a.ts:2:5'],
+      caller: ['a.ts:3:8'],
+    });
+  });
+});
+
+describe('missingShards', () => {
+  it('names each expected shard that sent no records, so a failed shard stops the gate instead of flooding it', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'shards-'));
+    for (const shard of [1, 3]) {
+      mkdirSync(join(dir, `query-call-sites-shard-${shard}`));
+      writeFileSync(join(dir, `query-call-sites-shard-${shard}`, 'r.json'), '{}');
+    }
+    mkdirSync(join(dir, 'query-call-sites-shard-2'));
+    assert.deepEqual(missingShards(dir, 4), [2, 4]);
   });
 });

@@ -359,6 +359,7 @@ jobs:
       # The repository query gate's records: which core-api query calls each test file ran
       # (tests/integration/query-call-site-recorder.ts). `service-integration-tests` checks all six.
       - name: Upload shard query call sites
+        # Only a passing shard uploads (a failed one's records are partial); the gate then refuses a short set by name.
         uses: actions/upload-artifact@v7
         with:
           name: query-call-sites-shard-${{ matrix.shard }}
@@ -423,7 +424,7 @@ jobs:
 
       - name: Check every query runs in a repository test
         if: ${{ !cancelled() }}
-        run: node scripts/check-query-call-sites.mjs coverage/query-call-sites
+        run: node scripts/check-query-call-sites.mjs --shards=6 coverage/query-call-sites
 
       # #2103 -- every backend and shared file at 80% lines and 80% branches, and job code at
       # 100% / 96%, judged on the unit and integration runs merged: a file counts as covered by

@@ -35,6 +35,8 @@ export default {
         '`as unknown as` turns off the type check, so a fixture can lack fields or carry a shape production never returns. Build the object with a typed builder from tests/factories, overriding the fields the test is about, or use asPrismaClient / asFastifyRequest (rules/testing-rules.md §1B).',
       overBaseline:
         'This file has {{found}} `as unknown as` casts and eslint-rules/test-double-cast-baseline.json allows {{allowed}}. Replace the new one with a typed builder (rules/testing-rules.md §1B).',
+      underBaseline:
+        'This file has {{found}} `as unknown as` casts and eslint-rules/test-double-cast-baseline.json allows {{allowed}}. Lower its entry to {{found}} (delete it at 0), so the casts removed cannot come back.',
     },
   },
   create(context) {
@@ -55,6 +57,8 @@ export default {
         }
         if (casts.length > allowed) {
           for (const node of casts) context.report({ node, messageId: 'overBaseline', data: { found: casts.length, allowed } });
+        } else if (casts.length < allowed) {
+          context.report({ loc: { line: 1, column: 0 }, messageId: 'underBaseline', data: { found: casts.length, allowed } });
         }
       },
     };

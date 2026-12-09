@@ -18,12 +18,26 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
+import ts from 'typescript';
+
 import { walkFiles } from './rule-check-utils.mjs';
 
 export const UNTESTED_RULES_BASELINE_FILE = 'scripts/untested-rules-baseline.json';
 const ERROR_CODES_FILE = 'packages/shared/dto/api-error-codes.ts';
 const ENUMS_FILE = 'packages/shared/domain/enums.ts';
 const TEST_ROOTS = ['tests/integration', 'tests/functional'];
+
+/** A test file's code with its comments left out, so a code named only in a comment does not count as asserted. */
+export function codeWithoutComments(text) {
+  const words = [];
+  const visit = (node) => {
+    if (ts.isIdentifier(node) || ts.isPrivateIdentifier(node)) words.push(node.text);
+    else if (ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node) || ts.isRegularExpressionLiteral(node)) words.push(node.text);
+    ts.forEachChild(node, visit);
+  };
+  visit(ts.createSourceFile('test.ts', text, ts.ScriptTarget.Latest, false, ts.ScriptKind.TSX));
+  return words.join(' ');
+}
 
 /** The quoted codes in `API_ERROR_CODES`. */
 export function readErrorCodes(text) {
@@ -55,7 +69,7 @@ export function findUntestedRules({ errorCodes, findingKinds, testText }) {
 function main(argv) {
   const errorCodes = readErrorCodes(readFileSync(ERROR_CODES_FILE, 'utf8'));
   const findingKinds = readFindingKinds(readFileSync(ENUMS_FILE, 'utf8'));
-  const testText = walkFiles(TEST_ROOTS, { extensions: ['ts'] }).map((file) => readFileSync(file, 'utf8')).join('\n');
+  const testText = walkFiles(TEST_ROOTS, { extensions: ['ts'] }).map((file) => codeWithoutComments(readFileSync(file, 'utf8'))).join('\n');
   const untested = findUntestedRules({ errorCodes, findingKinds, testText });
   const baseline = existsSync(UNTESTED_RULES_BASELINE_FILE) ? JSON.parse(readFileSync(UNTESTED_RULES_BASELINE_FILE, 'utf8')) : {};
   if (argv.includes('--write-baseline')) {

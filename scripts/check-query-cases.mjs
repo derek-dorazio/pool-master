@@ -187,6 +187,11 @@ export function readTestTitlePaths(files) {
 }
 
 /** Findings: `{ undocumented, invalid, untestedCases, nowDocumented, gone }`. */
+/** A title path names a method as a whole word, so `findByIds` is not met by `findByIdsForUser`. */
+export function namesMethod(path, methodName) {
+  return new RegExp(`(^|[^A-Za-z0-9_$])${methodName.replace(/\$/g, '\\$')}([^A-Za-z0-9_$]|$)`).test(path);
+}
+
 export function checkQueryCases({ methods, titlePaths, baseline }) {
   const undocumented = [];
   const invalid = [];
@@ -195,7 +200,7 @@ export function checkQueryCases({ methods, titlePaths, baseline }) {
   for (const method of methods) {
     for (const { name } of method.cases) {
       if (!CASE_NAME.test(name)) invalid.push(`${method.documentedAt} ${method.name}: case "${name}" is not a kebab-case name`);
-      else if (!titlePaths.some((path) => path.includes(method.name) && path.includes(`[${name}]`))) {
+      else if (!titlePaths.some((path) => namesMethod(path, method.name) && path.includes(`[${name}]`))) {
         untestedCases.push(`${method.documentedAt} ${method.name} [${name}]`);
       }
     }
