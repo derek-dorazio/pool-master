@@ -119,6 +119,7 @@ function coverableSlots(template: ContestConfigTemplate, seasonSlots: readonly O
       seasonCompetitionId: row.seasonCompetitionId,
       sportEventId: row.sportEventId,
       isTestData: row.slot.isTestData,
+      startsAt: row.slot.startsAt,
       phase: place.phase,
       competitionOrderIndex: place.competitionOrderIndex,
       slotKind: place.slotKind,

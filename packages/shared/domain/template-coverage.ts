@@ -167,8 +167,27 @@ export interface CoverableSeasonSlot extends CoveredSlot {
   seasonCompetitionId: string;
   /** The event covering it; null while it is free. */
   sportEventId: string | null;
-  /** A test slot (QA only): FROM_SLOT runs on through slots of its own kind only. */
+  /**
+   * A test slot (QA only): FROM_SLOT runs on through slots of its own kind only, and from a test
+   * slot only through the test slots the contest's chosen events hold (#2855).
+   */
   isTestData: boolean;
+  /** Its first game's start; null until it is scheduled. Orders slots of one definition (#2855). */
+  startsAt: Date | null;
+}
+
+/**
+ * Season slots in play order (#2855): by their definitions (`compareCoveredSlots`), then, between
+ * slots of one definition (a Season's test slots: QA holds one per test-data load), by start, an
+ * unscheduled one last, then by id, so the order never rests on the order rows were read in.
+ */
+function compareCoverableSeasonSlots(
+  left: Pick<CoverableSeasonSlot, keyof CoveredSlot | 'id' | 'startsAt'>,
+  right: Pick<CoverableSeasonSlot, keyof CoveredSlot | 'id' | 'startsAt'>,
+): number {
+  return compareCoveredSlots(left, right)
+    || (left.startsAt?.getTime() ?? Number.MAX_SAFE_INTEGER) - (right.startsAt?.getTime() ?? Number.MAX_SAFE_INTEGER)
+    || left.id.localeCompare(right.id);
 }
 
 /**
@@ -176,8 +195,11 @@ export interface CoverableSeasonSlot extends CoveredSlot {
  * slots ∩ the chosen events' Season slots under ONE_SLOT (the one chosen) and ALL_LISTED (all of
  * them); under FROM_SLOT the listed Season slots from the starting slot on, ending with the
  * starting slot's competition (a survivor started in the last regular week never runs into the
- * postseason), whether or not an event holds them yet. The starting slot is the one chosen, or
- * the events' first listed slot. Resolved once, at creation: no later slot joins a contest.
+ * postseason), whether or not an event holds them yet. A test starting slot runs on only through
+ * the test slots the chosen events hold (#2855): QA holds many test slots of one definition, one
+ * per test-data load, and a contest never covers another load's. The starting slot is the one
+ * chosen, or the events' first listed slot. Resolved once, at creation: no later slot joins a
+ * contest.
  */
 export function resolveCoveredSeasonSlots(
   template: { coverageMode: TemplateCoverageMode; slotDefinitionIds: readonly string[] },
@@ -185,7 +207,7 @@ export function resolveCoveredSeasonSlots(
 ): { seasonSlotIds: string[] } | { problem: ContestCoverageProblem } {
   const listed = [...choice.seasonSlots]
     .filter((slot) => template.slotDefinitionIds.includes(slot.slotDefinitionId))
-    .sort(compareCoveredSlots);
+    .sort(compareCoverableSeasonSlots);
   const ofEvent = listed.filter((slot) => slot.sportEventId !== null && choice.sportEventIds.includes(slot.sportEventId));
   const chosenId = choice.startingSlotId ?? null;
   const chosen = chosenId === null ? undefined : ofEvent.find((slot) => slot.id === chosenId);
@@ -204,7 +226,8 @@ export function resolveCoveredSeasonSlots(
     }
     case TemplateCoverageMode.FROM_SLOT: {
       const start = chosen ?? ofEvent[0];
-      const competition = listed.filter((slot) => slot.seasonCompetitionId === start.seasonCompetitionId && slot.isTestData === start.isTestData);
+      const runsThrough = start.isTestData ? ofEvent : listed;
+      const competition = runsThrough.filter((slot) => slot.seasonCompetitionId === start.seasonCompetitionId && slot.isTestData === start.isTestData);
       return { seasonSlotIds: competition.slice(competition.indexOf(start)).map((slot) => slot.id) };
     }
   }
