@@ -83,8 +83,8 @@ describe('casesOf', () => {
 describe('checkQueryCases', () => {
   const method = (overrides) => ({ id: 'a.ts#R.find', name: 'find', forked: true, cases: [], documentedAt: 'p.ts:1', ...overrides });
 
-  it('fails a forked query method that names no cases and is not baselined', () => {
-    const result = checkQueryCases({ methods: [method()], titlePaths: [], baseline: {} });
+  it('fails a forked query method that names no cases', () => {
+    const result = checkQueryCases({ methods: [method()], titlePaths: [] });
     assert.deepEqual(result.undocumented, ['a.ts#R.find (p.ts:1)']);
   });
 
@@ -93,7 +93,6 @@ describe('checkQueryCases', () => {
     const result = checkQueryCases({
       methods: [method({ cases })],
       titlePaths: ['find > [live-only] returns an in-progress event'],
-      baseline: {},
     });
     assert.deepEqual(result.untestedCases, ['p.ts:1 find [due-to-start]']);
   });
@@ -103,20 +102,13 @@ describe('checkQueryCases', () => {
     const result = checkQueryCases({
       methods: [method({ cases })],
       titlePaths: ['find > [live-only] returns an in-progress event', 'find > [due-to-start] returns a scheduled event due by then'],
-      baseline: {},
     });
     assert.deepEqual([result.undocumented, result.untestedCases, result.invalid], [[], [], []]);
   });
 
   it('refuses a case name that is not kebab-case', () => {
-    const result = checkQueryCases({ methods: [method({ cases: [{ name: 'LiveOnly' }, { name: 'x' }] })], titlePaths: [], baseline: {} });
+    const result = checkQueryCases({ methods: [method({ cases: [{ name: 'LiveOnly' }, { name: 'x' }] })], titlePaths: [] });
     assert.equal(result.invalid.length, 1);
-  });
-
-  it('fails a baseline entry once its method names its cases, so the baseline only shrinks', () => {
-    const cases = [{ name: 'a' }, { name: 'b' }];
-    const result = checkQueryCases({ methods: [method({ cases })], titlePaths: ['find > [a]', 'find > [b]'], baseline: { 'a.ts#R.find': 'x' } });
-    assert.deepEqual(result.nowDocumented, ['a.ts#R.find']);
   });
 });
 
@@ -164,12 +156,12 @@ describe('checkQueryCases with owners', () => {
   const method = { id: 'a.ts#PrismaLeagueRepository.find', name: 'find', owners: ['PrismaLeagueRepository', 'LeagueRepository'], forked: true, cases, documentedAt: 'p.ts:1' };
 
   it('fails a case proved only under another repository\'s describe', () => {
-    const result = checkQueryCases({ methods: [method], titlePaths: ['PrismaContestRepository.find > [a]', 'PrismaLeagueRepository.find > [b]'], baseline: {} });
+    const result = checkQueryCases({ methods: [method], titlePaths: ['PrismaContestRepository.find > [a]', 'PrismaLeagueRepository.find > [b]'] });
     assert.deepEqual(result.untestedCases, ['p.ts:1 find [a]']);
   });
 
   it('passes when each case is proved under its own repository\'s describe', () => {
-    const result = checkQueryCases({ methods: [method], titlePaths: ['PrismaLeagueRepository.find > [a]', 'LeagueRepository.find > [b]'], baseline: {} });
+    const result = checkQueryCases({ methods: [method], titlePaths: ['PrismaLeagueRepository.find > [a]', 'LeagueRepository.find > [b]'] });
     assert.deepEqual(result.untestedCases, []);
   });
 });

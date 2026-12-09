@@ -14,23 +14,18 @@
  *      service that calls it, against Postgres). A query a route ran for an `app.inject` call does
  *      not count, and nothing a contract-verification file ran counts.
  *
- * `scripts/query-call-site-baseline.json` lists the calls that were untested when the gate began,
- * each with the ticket that tests it. It only shrinks. The check fails on:
- *   - an untested call that is not in the baseline (a new query, or a changed one whose key moved),
- *   - a baseline entry that is now tested (take it out), or that no longer exists.
+ * There is no baseline: the check fails on any untested call.
  *
  * Usage:
  *   node scripts/check-query-call-sites.mjs <records dir>...      check
  *   node scripts/check-query-call-sites.mjs --untested <dir>...   print untested calls by folder
- *   node scripts/check-query-call-sites.mjs --write-baseline <dir>...  rewrite the baseline (setup only)
  */
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { findQueryCallSites, QUERY_OPERATIONS } from './query-call-sites.mjs';
 
-export const BASELINE_FILE = 'scripts/query-call-site-baseline.json';
 /** Contract verification checks response shapes; it is not a test of the queries it happens to run. */
 export const EXCLUDED_TEST_FILE = /(^|\/)contract-verification[^/]*\.integration\.ts$/;
 
@@ -117,16 +112,9 @@ export function missingShards(dir, expected) {
   return Array.from({ length: expected }, (_, index) => index + 1).filter((shard) => !present.has(shard));
 }
 
-/** The gate's findings: `{ untestedNew, nowTested, gone, untested }`, each a sorted key list. */
-export function checkQueryCallSites({ sites, tested, baseline }) {
-  const keys = new Set(sites.map((site) => site.key));
-  const untested = sites.filter((site) => !tested.has(site.key)).map((site) => site.key);
-  return {
-    untested,
-    untestedNew: untested.filter((key) => !(key in baseline)),
-    nowTested: Object.keys(baseline).filter((key) => keys.has(key) && tested.has(key)).sort(),
-    gone: Object.keys(baseline).filter((key) => !keys.has(key)).sort(),
-  };
+/** The keys of the query calls no repository test ran, in inventory order. */
+export function untestedQueryCalls({ sites, tested }) {
+  return sites.filter((site) => !tested.has(site.key)).map((site) => site.key);
 }
 
 /** Untested keys grouped by source folder, for ticketing. */
@@ -142,7 +130,7 @@ export function groupByFolder(keys) {
 }
 
 function main(argv) {
-  const mode = argv.find((arg) => arg === '--untested' || arg === '--write-baseline') ?? '--check';
+  const mode = argv.find((arg) => arg === '--untested') ?? '--check';
   const shardsArg = argv.find((arg) => arg.startsWith('--shards='));
   const dirs = argv.filter((arg) => !arg.startsWith('--'));
   if (dirs.length === 0) dirs.push('coverage/query-call-sites');
@@ -164,34 +152,26 @@ function main(argv) {
   const sites = findQueryCallSites();
   const { tested, unmatched } = matchRecords(sites, records);
   const { tested: ranAtAll, unmatched: unmatchedAtAll } = matchRecords(sites, records, { field: 'locations' });
-  const baseline = existsSync(BASELINE_FILE) ? JSON.parse(readFileSync(BASELINE_FILE, 'utf8')) : {};
-  const result = checkQueryCallSites({ sites, tested, baseline });
+  const untested = untestedQueryCalls({ sites, tested });
 
   if (mode === '--untested') {
-    for (const [folder, keys] of groupByFolder(result.untested)) {
+    for (const [folder, keys] of groupByFolder(untested)) {
       console.log(`\n${folder} (${keys.length})`);
       for (const key of keys) {
         const note = ranAtAll.has(key) ? 'route only' : 'never runs';
         console.log(`  ${key.slice(key.indexOf('#') + 1)}  [${key.split('#')[0].split('/').at(-1)}] ${note}`);
       }
     }
-    const viaRouteOnly = result.untested.filter((key) => ranAtAll.has(key)).length;
+    const viaRouteOnly = untested.filter((key) => ranAtAll.has(key)).length;
     console.log(
-      `\n${result.untested.length} of ${sites.length} query calls have no repository test; ` +
-        `${viaRouteOnly} of them run only through a route, ${result.untested.length - viaRouteOnly} never run.`,
+      `\n${untested.length} of ${sites.length} query calls have no repository test; ` +
+        `${viaRouteOnly} of them run only through a route, ${untested.length - viaRouteOnly} never run.`,
     );
     return 0;
   }
-  if (mode === '--write-baseline') {
-    const next = Object.fromEntries(result.untested.map((key) => [key, baseline[key] ?? 'untested when the gate began']));
-    writeFileSync(BASELINE_FILE, `${JSON.stringify(next, null, 2)}\n`);
-    console.log(`Wrote ${result.untested.length} untested query calls to ${BASELINE_FILE}.`);
-    return 0;
-  }
-
   console.log(
-    `Repository query gate: ${sites.length - result.untested.length} of ${sites.length} query calls run in a repository test; ` +
-      `${result.untested.length - result.untestedNew.length} untested in the baseline (${BASELINE_FILE}).`,
+    `Repository query gate: ${sites.length - untested.length} of ${sites.length} query calls run in a repository test; ` +
+      `${untested.length} untested.`,
   );
   const sourceLines = new Map();
   const readLine = (file, line) => {
@@ -217,7 +197,7 @@ function main(argv) {
   };
   report(
     'Query calls no repository test runs',
-    result.untestedNew,
+    untested,
     'Add a repository integration test that calls each one against Postgres with seeded rows and asserts what it ' +
       'returns or writes; a route test running it does not count (rules/testing-rules.md §9C).',
   );
@@ -227,12 +207,6 @@ function main(argv) {
     'scripts/query-call-sites.mjs found no query call on these lines, so the gate never checks them. Give the ' +
       'receiver its Prisma delegate type (or teach the inventory the shape) so the call is listed.',
   );
-  report(
-    'Baseline entries that are now tested',
-    result.nowTested,
-    `Remove them from ${BASELINE_FILE}: the baseline only shrinks.`,
-  );
-  report('Baseline entries that no longer exist', result.gone, `Remove them from ${BASELINE_FILE}.`);
   return failed ? 1 : 0;
 }
 
