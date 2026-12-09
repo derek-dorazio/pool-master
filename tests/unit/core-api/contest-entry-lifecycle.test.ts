@@ -3,6 +3,7 @@
  * who may enter, rename, set a tiebreaker on and leave a contest, in which contest statuses,
  * and what the reads show to whom. Tests assert the stored rows, not the calls made.
  */
+import { CORRECT_PICK_SCORING } from '../../support/scoring-fixtures';
 import {
   ContestService,
   ContestEntryNotFoundError,
@@ -679,6 +680,22 @@ describe('ContestService entries — the viewer\'s own entries and the counts a 
     const live = world.addContest(league.id, { status: ContestStatus.OPEN, ...world.coverageOfEvents(contest.sportEventIds) });
     world.addConfiguration(live.id);
     const mine = await service.createEntry(live.id, owner.id);
+    world.contests.set(live.id, { ...live, status: ContestStatus.ACTIVE });
+
+    const result = await service.listMyLeagueEntries(league.id, owner.id);
+
+    expect(result.entries.map((entry) => entry.id)).toEqual([mine.id]);
+    expect(result.places).toEqual([]);
+  });
+  it('lists the viewer\'s live entry with no place, and still lists it, when its contest\'s scoring is one the leaderboard cannot rank', async () => {
+    const { world, league, owner, service } = setup();
+    // The event has started, so picks are revealed; a correct-pick scoring ranks no roster lineup:
+    // CONTEST_LEADERBOARD_SCORING_MISMATCH, logged, and the entry has no place.
+    const event = world.addSportEvent({ startDate: new Date(Date.now() + 60 * 60 * 1000) });
+    const live = world.addContest(league.id, { status: ContestStatus.OPEN, ...world.coverageOfEvents([event.id]) });
+    world.addConfiguration(live.id, { scoring: CORRECT_PICK_SCORING });
+    const mine = await service.createEntry(live.id, owner.id);
+    world.sportEvents.set(event.id, { ...event, startDate: new Date(Date.now() - 60 * 60 * 1000) });
     world.contests.set(live.id, { ...live, status: ContestStatus.ACTIVE });
 
     const result = await service.listMyLeagueEntries(league.id, owner.id);
