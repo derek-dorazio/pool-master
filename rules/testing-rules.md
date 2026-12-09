@@ -1369,14 +1369,14 @@ has too many (*Forks that ask different questions* below):
 
 ```ts
 /**
- * The provider's events a notification from it may sync.
+ * The events a game's notification is about: those of the asked ids the provider syncs.
  * Cases:
  * - live-only: `IN_PROGRESS` events only, as the scheduled live-score sweep reads them
  * - due-to-start: also `SCHEDULED` auto-lifecycle events that start by `startedBy`
  */
-findLiveNotifiedEvents(query: ProviderNotifiedEventQuery): Promise<ProviderNotifiedEvent[]>;
+findNotifiedEventsOfGames(query: GameNotifiedEventQuery): Promise<ProviderNotifiedEvent[]>;
 
-describe('PrismaSportEventRepository.findLiveNotifiedEvents', () => {
+describe('PrismaSportEventRepository.findNotifiedEventsOfGames', () => {
   it('[live-only] returns an in-progress event and leaves a scheduled one out', ...);
   it('[due-to-start] returns a scheduled auto-lifecycle event that starts by the given time', ...);
 });
@@ -1414,9 +1414,9 @@ into named methods, each with fewer cases: `architecture-rules.md` §5 *One func
   and each `ProviderSyncFindingKind` is a business rule with a name, and an integration test
   (`app.inject`, or the real job or sync) or a functional test makes the API refuse with it, or
   raise it, and asserts it. A new code lands with that test. `npm run rules:check:untested-rules`
-  (`scripts/check-untested-rules.mjs`, in `rules:check`) fails a code no such test names;
-  `scripts/untested-rules-baseline.json` lists those untested when the check came in, the
-  unreachable ones with #2738, and only shrinks.
+  (`scripts/check-untested-rules.mjs`, in `rules:check`) fails a code no such test names. It has
+  no baseline or allow list: a code no request can reach is dead code, so it is deleted and the
+  guard that threw it throws a plain `Error` (a 500, the broken row or caller it is).
 
 ### Frontend
 

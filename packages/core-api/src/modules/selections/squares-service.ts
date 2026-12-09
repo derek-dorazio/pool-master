@@ -370,7 +370,7 @@ export class SquaresService {
     const periods = match?.slot.periods ?? null;
     if (!match || !game || rules?.contestType !== ContestType.SQUARES || periods === null) {
       this.deps.logger?.error({ action: 'squares.context.invalid', data: { contestId, hasGame: game !== undefined, hasRules: rules?.contestType === ContestType.SQUARES } }, 'A squares contest is missing its Game, its rules or its slot\'s periods');
-      throw selectionErrors.selectionConfigInvalid(contestId);
+      throw selectionErrors.selectionConfigBroken(contestId);
     }
     return { contest, maxSquaresPerEntry: rules.maxSquaresPerEntry, sportEvent, match, game, periods, entries, squares, draw, isCommissioner };
   }

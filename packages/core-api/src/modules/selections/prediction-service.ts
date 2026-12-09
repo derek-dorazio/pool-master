@@ -1077,7 +1077,7 @@ export class PredictionService {
     const sportEvent = sportEvents.at(0);
     if (!sportEvent) throw selectionErrors.eventNotInContest(sportEventId, contestId);
     const rules = configuration?.rules;
-    if (rules?.contestType !== contestType) throw selectionErrors.selectionConfigInvalid(contestId);
+    if (rules?.contestType !== contestType) throw selectionErrors.selectionConfigBroken(contestId);
     const setup = this.weekSetup(rules, weekPickBasis(contestId, rules, configuration?.scoring ?? null), scope, sportEvent, matches, field, fedPlaces, await this.pollsFor(rules, sportEventId));
     const now = this.now();
     // The week's picks are those on its own slot's games, voided ones included.
