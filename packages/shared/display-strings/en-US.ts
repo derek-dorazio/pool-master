@@ -941,6 +941,7 @@ export const enUS = {
       DRAW_SQUARES_BOARD: 'Squares draw',
       DRAW_SWEEPSTAKES: 'Sweepstakes draw',
       CONTEST_ENTRY_REMINDERS: 'Entry reminders',
+      CHECK_CHAMPIONSHIP_YEAR: 'Championship year check',
     },
     BackgroundJobKind: {
       SYNC: 'Sync',
