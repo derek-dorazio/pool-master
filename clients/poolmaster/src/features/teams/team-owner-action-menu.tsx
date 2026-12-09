@@ -59,7 +59,7 @@ export function TeamOwnerActionMenu({
   const changeRoleMutation = useInvalidatingMutation({
     mutationFn: async (nextRole: LeagueRole) => {
       const response = await changeMemberRole({
-        path: { id: leagueId, uid: ownerUserId },
+        path: { id: leagueId, userId: ownerUserId },
         body: { role: nextRole },
       });
 

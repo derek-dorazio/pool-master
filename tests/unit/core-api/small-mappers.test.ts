@@ -33,7 +33,7 @@ import {
   RaceResultRowError,
 } from '@poolmaster/shared/domain';
 import { SportLeaguePositionDtoSchema } from '@poolmaster/shared/dto';
-import { buildContest, buildEmailMessage, buildLeague, buildProviderMapping, buildSportLeague, buildUser } from '../../factories';
+import { buildBracketLeaderboard, buildContest, buildEmailMessage, buildLeague, buildPickEmLeaderboard, buildProviderMapping, buildSportLeague, buildSurvivorLeaderboard, buildUser } from '../../factories';
 import { ALL_CONTESTS_PROFILE, STANDARD_PROFILE } from '../../support/points-profiles';
 import { toAuthResponse, toTokenRefreshResponse } from '../../../packages/core-api/src/mappers/auth.mapper';
 import { toLeaguePaymentListResponse, toUserPaymentListResponse } from '../../../packages/core-api/src/mappers/billing.mapper';
@@ -462,14 +462,14 @@ describe('sport catalog mappers', () => {
 });
 
 describe('the stored leaderboards answer with the board they hold', () => {
-  it.each([
-    ['bracket', toBracketLeaderboardSnapshotResponse],
-    ['pick\'em', toPickEmLeaderboardSnapshotResponse],
-    ['survivor', toSurvivorLeaderboardSnapshotResponse],
-  ] as const)('a %s snapshot answers with its board unchanged', (_label, map) => {
-    const board = { contestId: 'c1' } as never;
+  it('a bracket, pick\'em and survivor snapshot each answers with its board unchanged', () => {
+    const bracket = buildBracketLeaderboard();
+    const pickEm = buildPickEmLeaderboard();
+    const survivor = buildSurvivorLeaderboard();
 
-    expect((map as (snapshot: { board: never }) => unknown)({ board })).toBe(board);
+    expect(toBracketLeaderboardSnapshotResponse({ board: bracket })).toBe(bracket);
+    expect(toPickEmLeaderboardSnapshotResponse({ board: pickEm })).toBe(pickEm);
+    expect(toSurvivorLeaderboardSnapshotResponse({ board: survivor })).toBe(survivor);
   });
 });
 

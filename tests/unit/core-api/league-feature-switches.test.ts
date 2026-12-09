@@ -16,6 +16,9 @@ import { LeagueNotFoundError } from '../../../packages/core-api/src/modules/leag
 import { createLeagueFeatureSwitchHandler } from '../../../packages/core-api/src/modules/leagues/feature-switch-handler';
 import { buildLeague } from '../../factories';
 import { stubInstance } from '../../support/stub-instance';
+import { asFastifyReply, asFastifyRequest } from '../../support/fastify-doubles';
+import type { FastifyReply, FastifyRequest } from 'fastify';
+import type { UpdateLeagueFeatureSwitchesRequest } from '@poolmaster/shared/dto';
 
 const entitlements = new PlanEntitlementsService({ leagues: { findById: async () => null }, readConfig: () => PLAN_SETTINGS.defaults({}) });
 
@@ -158,9 +161,19 @@ describe('LeagueFeatureSwitchService (#2667)', () => {
 });
 
 describe('the league feature switches route handler (#2667)', () => {
+  /** A reply that records what it was sent. */
   function reply() {
     const sent: unknown[] = [];
-    return { sent, send: jest.fn((body: unknown) => { sent.push(body); return undefined; }) };
+    const send = jest.fn((body?: unknown) => {
+      sent.push(body);
+      return fastifyReply;
+    });
+    const fastifyReply: FastifyReply = asFastifyReply({ send });
+    return { sent, send, reply: fastifyReply };
+  }
+
+  function request(id: string, body: UpdateLeagueFeatureSwitchesRequest) {
+    return asFastifyRequest<FastifyRequest<{ Params: { id: string }; Body: UpdateLeagueFeatureSwitchesRequest }>>({ params: { id }, body });
   }
 
   it('answers the saved league with its features worked out from the switches, so the screen hides the part at once', async () => {
@@ -173,7 +186,7 @@ describe('the league feature switches route handler (#2667)', () => {
     );
     const answer = reply();
 
-    await handler({ params: { id: 'league-1' }, body: { championshipSwitch: 'ON', cupsSwitch: 'OFF' } } as never, answer as never);
+    await handler(request('league-1', { championshipSwitch: 'ON', cupsSwitch: 'OFF' }), answer.reply);
 
     expect(update).toHaveBeenCalledWith('league-1', { championshipSwitch: 'ON', cupsSwitch: 'OFF' });
     const body = answer.sent[0] as { league: { cupsSwitch: string; planEntitlements: { features: string[]; switchedOff: string[] } } };
@@ -191,7 +204,7 @@ describe('the league feature switches route handler (#2667)', () => {
     );
     const answer = reply();
 
-    await expect(handler({ params: { id: 'league-9' }, body: { championshipSwitch: 'ON', cupsSwitch: 'ON' } } as never, answer as never)).rejects.toBe(refusal);
+    await expect(handler(request('league-9', { championshipSwitch: 'ON', cupsSwitch: 'ON' }), answer.reply)).rejects.toBe(refusal);
     expect(answer.send).not.toHaveBeenCalled();
   });
 });

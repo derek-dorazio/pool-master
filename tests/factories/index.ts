@@ -20,6 +20,7 @@ import type {
   LeagueInvitation,
   LeagueMembership,
   PayoutConfig,
+  SportConfig,
   User,
 } from '@poolmaster/shared/domain/types';
 import type { CupContest, SportEventParticipantView } from '@poolmaster/shared/db';
@@ -288,6 +289,19 @@ export function buildSportEvent(overrides: Partial<SportEvent> = {}): SportEvent
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),
     ...sportPlay(sport),
+    ...overrides,
+  };
+}
+
+/** A sport row: its URL segment and display order are the sport's own, as its reference row has them. */
+export function buildSportConfig(overrides: Partial<SportConfig> = {}): SportConfig {
+  const sport = overrides.sport ?? Sport.GOLF;
+  return {
+    id: `sport-${sport.toLowerCase()}`,
+    sport,
+    ...sportRowKeys(sport),
+    createdAt: new Date('2026-01-01'),
+    updatedAt: new Date('2026-01-01'),
     ...overrides,
   };
 }
