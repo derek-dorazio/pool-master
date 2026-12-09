@@ -4,7 +4,7 @@
  * and no contest moved, and the job, once run, takes the squares contest on the game live.
  */
 import { expect } from '@jest/globals';
-import { BackgroundJobStatus, BackgroundJobType, ContestStatus, ContestType, SportEventStatus, matchPlaceOf } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, ContestStatus, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ContestType, SportEventStatus, matchPlaceOf } from '@poolmaster/shared/domain';
 import { PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters';
 import { createMatchResultService } from '../../../packages/core-api/src/modules/events/wiring';
 import { expectDefined } from '../../support/expect-defined';
@@ -92,7 +92,7 @@ describe('a saved result or quarter score takes contests past cutoff live throug
     expect(await contestStatus(contest.id)).toBe(ContestStatus.ACTIVE);
   });
 
-  it('settles the squares contest only after a go-live job took it live, with its "Contest is live" job, when the game\'s settle job finds its go-live job lost (#2927)', async () => {
+  it('raises CONTEST_NOT_LIVE_AT_SETTLE and settles the squares contest only after a go-live job took it live, with its "Contest is live" job, when the game\'s settle job finds its go-live job lost (#2927)', async () => {
     const { event, game, contest } = await seedSquaresPastKickoff();
     await matchResults().recordResult(event.id, matchPlaceOf(game), { winnerSideNumber: HOME_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: 17 }, { sideNumber: HOME_SIDE, score: 20 }] });
     // The go-live job is lost: the settle job runs with none waiting.
@@ -105,6 +105,9 @@ describe('a saved result or quarter score takes contests past cutoff live throug
     const waiting = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.SETTLE_GAME_CONTESTS, status: BackgroundJobStatus.QUEUED }, select: { id: true, runAt: true } });
     expect(waiting).toHaveLength(1);
     expect(expectDefined(waiting[0]).runAt.getTime()).toBeGreaterThan(Date.now());
+    // A root admin is told a contest reached settlement not live, with no go-live job left (#2927).
+    await expect(getPrisma().providerSyncFinding.findMany({ where: { sportEventId: event.id, kind: ProviderSyncFindingKind.CONTEST_NOT_LIVE_AT_SETTLE }, select: { severity: true } }))
+      .resolves.toEqual([{ severity: ProviderSyncFindingSeverity.ERROR }]);
 
     // Its minute passes.
     await getPrisma().backgroundJob.update({ where: { id: expectDefined(waiting[0]).id }, data: { runAt: new Date() } });

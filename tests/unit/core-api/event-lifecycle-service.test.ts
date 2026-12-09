@@ -488,7 +488,7 @@ describe('EventLifecycleService — the job that settles a finished slot\'s cont
     expect(contests.contests.transitionStatuses).not.toHaveBeenCalled();
   });
 
-  it('queues the go-live job and looks again in a minute when a covering contest is still OPEN and no go-live job is due, so a go-live job that cannot move it is not run again and again (#2927)', async () => {
+  it('raises CONTEST_NOT_LIVE_AT_SETTLE, queues the go-live job and looks again in a minute when a covering contest is still OPEN and no go-live job is due, so a go-live job that cannot move it is not run again and again (#2927)', async () => {
     const contests = contestDeps({ startedContest: true });
     jest.mocked(contests.contests.findIdsCoveringSeasonSlot).mockResolvedValue(['contest-1']);
     const jobs = startedJobs();
@@ -501,6 +501,22 @@ describe('EventLifecycleService — the job that settles a finished slot\'s cont
     expect(answer).toEqual(new RunAgainLater(new Date(now.getTime() + 60_000), '1 contest(s) not live yet'));
     expect(enqueueAll.mock.calls).toEqual([[[settleContestRow('contest-2', settleAt)]], [[activateJob]]]);
     expect(contests.contests.transitionStatuses).not.toHaveBeenCalled();
+    expect(contests.findings.raise).toHaveBeenCalledWith([expect.objectContaining({
+      kind: ProviderSyncFindingKind.CONTEST_NOT_LIVE_AT_SETTLE,
+      severity: ProviderSyncFindingSeverity.ERROR,
+      sportEventId: 'sport-event-1',
+    })]);
+  });
+
+  it('raises no finding while the event\'s go-live job is due, since it may yet take the contest live (#2927)', async () => {
+    const contests = contestDeps({ startedContest: true });
+    jest.mocked(contests.contests.findIdsCoveringSeasonSlot).mockResolvedValue(['contest-1']);
+    const jobs = startedJobs();
+    jest.spyOn(jobs, 'hasActiveJob').mockResolvedValue(true);
+
+    await lifecycleService(contests, seededEvents({ status: SportEventStatus.COMPLETED }).sportEvents, fakeLogger(), jobs, fakeSettlement()).settleSlotContests(payload(true), new Date(settleAt.getTime() + 5_000));
+
+    expect(contests.findings.raise).not.toHaveBeenCalled();
   });
 
   it('gives up waiting a day after the slot completed while a covering contest is still OPEN: it logs an error and settles only the live ones (#2927)', async () => {

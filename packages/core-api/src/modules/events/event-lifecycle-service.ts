@@ -330,8 +330,8 @@ export class EventLifecycleService {
    * yet (a slot that went from scheduled to completed in one write queues both at once), or it ran
    * and could not take them live, or it was lost. Settling never takes a contest live, so the job
    * runs again for them: at once while the event's go-live job runs or is due (jobs run in order
-   * of their run time, so it runs after that job); otherwise it queues a go-live job and looks
-   * again in `GO_LIVE_RECHECK_MS`, so a go-live job that cannot move the contest is not run again
+   * of their run time, so it runs after that job); otherwise it raises CONTEST_NOT_LIVE_AT_SETTLE,
+   * queues a go-live job and looks again in `GO_LIVE_RECHECK_MS`, so a go-live job that cannot move the contest is not run again
    * and again. Past `GO_LIVE_WAIT_MS` from the finish it gives up and logs an error, since the
    * contests never went live. Answers undefined when nothing waits.
    */
@@ -350,10 +350,34 @@ export class EventLifecycleService {
       return undefined;
     }
     if (!goLivePending) {
+      // No go-live job is left, so it ran and could not take them live, or it was lost: a defect a root admin sees.
+      await this.raiseContestNotLiveAtSettle(sportEventId, notLive);
       // poolmaster-allow-direct-job: a settle job that finds its contests not live and no go-live job queues one and waits for it (#2927)
       await this.settlement.jobs.enqueueAll([activateEventContestsJob(this.settlement.jobs, sportEventId)]);
     }
     return new RunAgainLater(new Date(now.getTime() + (goLivePending ? 0 : GO_LIVE_RECHECK_MS)), `${notLive.size} contest(s) not live yet`);
+  }
+
+  /**
+   * One CONTEST_NOT_LIVE_AT_SETTLE error for the event (#2927): a settle job found contests it
+   * settles still OPEN with no go-live job left to take them live.
+   */
+  private async raiseContestNotLiveAtSettle(sportEventId: string, notLive: ReadonlySet<string>): Promise<void> {
+    const sportEvent = await this.sportEvents.findById(sportEventId);
+    if (!sportEvent) return;
+    this.logger?.error(
+      { action: 'events.settle.contestNotLiveRaised', data: { sportEventId, contestIds: [...notLive] } },
+      'A settle job found contests still OPEN with no go-live job left: raised CONTEST_NOT_LIVE_AT_SETTLE',
+    );
+    await this.contestDeps.findings.raise([{
+      kind: ProviderSyncFindingKind.CONTEST_NOT_LIVE_AT_SETTLE,
+      severity: ProviderSyncFindingSeverity.ERROR,
+      sportLeagueId: sportEvent.sportLeagueId,
+      sportEventId,
+      providerId: null,
+      providerValue: null,
+      providerValueName: null,
+    }]);
   }
 
   /**
