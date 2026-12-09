@@ -6,6 +6,8 @@
  */
 import type { CurrentSeasonSlot } from '@poolmaster/shared/db';
 import {
+  BackgroundJobStatus,
+  BackgroundJobType,
   ContestOpening,
   ContestOpeningReason,
   ContestStatus,
@@ -28,6 +30,9 @@ import {
 } from '@poolmaster/shared/domain';
 import type { ContestOffering } from '../../../packages/core-api/src/modules/contest-management/offerings';
 import type { ContestOfferingsRead } from '../../../packages/core-api/src/modules/contest-management/offerings-reader';
+import { BackgroundJobQueue, BackgroundJobRunner, DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs';
+import { commissionerNoticesJobHandler } from '../../../packages/core-api/src/modules/notifications/commissioner-notices-job-handler';
+import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { EMAIL_SETTINGS, EmailService } from '../../../packages/core-api/src/modules/email';
 import { CommissionerNotices, type CommissionerNoticeDeps } from '../../../packages/core-api/src/modules/notifications';
 import { expectDefined } from '../../support/expect-defined';
@@ -87,7 +92,11 @@ describe('CommissionerNotices', () => {
     sportLeagueReads = 0;
   });
 
-  function notices(overrides: Partial<CommissionerNoticeDeps> = {}): CommissionerNotices {
+  /**
+   * The notices as the app runs them (#2850): `queueDue(now)` is one sweep at `now`, which queues
+   * each due league's notices as a LEAGUE_COMMISSIONER_NOTICES job, then runs every job queued.
+   */
+  function notices(overrides: Partial<CommissionerNoticeDeps> = {}) {
     const config = EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
     const logger = fakeLogger();
     const email = new EmailService({
@@ -101,7 +110,9 @@ describe('CommissionerNotices', () => {
       unsubscribe: TEST_UNSUBSCRIBE,
       logger,
     });
-    return new CommissionerNotices({
+    const jobRows = inMemoryBackgroundJobs();
+    const service = new CommissionerNotices({
+      jobs: new BackgroundJobQueue({ jobs: jobRows, currentStart: testCurrentJobStart }),
       sportEvents: world.sportEventRepo(),
       contests: world.contestRepo(),
       configurations: world.configurationRepo(),
@@ -125,6 +136,23 @@ describe('CommissionerNotices', () => {
       logger,
       ...overrides,
     });
+    return {
+      service,
+      jobRows,
+      logger,
+      /** Runs every job queued, at `now`. */
+      async runJobs(now: Date): Promise<void> {
+        await new BackgroundJobRunner({
+          jobs: jobRows,
+          handlers: jobHandlers({ LEAGUE_COMMISSIONER_NOTICES: commissionerNoticesJobHandler(service, () => now) }),
+          logger: fakeLogger(),
+        }).drain();
+      },
+      async queueDue(now: Date): Promise<void> {
+        await service.queueDue(now);
+        await this.runJobs(now);
+      },
+    };
   }
 
   /**
@@ -209,13 +237,20 @@ describe('CommissionerNotices', () => {
     const users = world.userRepo();
     const reads = {
       contestsOnEvents: jest.spyOn(contests, 'findBySportEvents'),
-      contestsOnEvent: jest.spyOn(contests, 'findBySportEvent'),
+      contestsOfLeague: jest.spyOn(contests, 'findLeagueContestsOnSportEvents'),
       memberships: jest.spyOn(memberships, 'findByLeagues'),
       users: jest.spyOn(users, 'findActiveByLeagues'),
       toldByPrefix: jest.spyOn(outbox, 'findLeaguesTold'),
     };
     const counts = () => Object.fromEntries(Object.entries(reads).map(([name, read]) => [name, read.mock.calls.length]));
-    return { deps: { contests, memberships, users }, counts };
+    /** The leagues each league-keyed read named, one list per call. */
+    const leaguesNamed = () => ({
+      contestsOfLeague: reads.contestsOfLeague.mock.calls.map(([leagueId]) => [leagueId]),
+      memberships: reads.memberships.mock.calls.map(([leagueIds]) => [...leagueIds]),
+      users: reads.users.mock.calls.map(([leagueIds]) => [...leagueIds]),
+    });
+    const reset = () => { for (const read of Object.values(reads)) read.mockClear(); };
+    return { deps: { contests, memberships, users }, counts, leaguesNamed, reset };
   }
 
   function person(leagueId: string, firstName: string, role: LeagueRole = LeagueRole.COMMISSIONER) {
@@ -318,7 +353,7 @@ describe('CommissionerNotices', () => {
       expect(textTo('EVENT_COMING_UP', jordan.id, family)).not.toContain('Last year');
     });
 
-    it("reads last year's winners of every league's contests on the previous edition in one read, however many contests (#1336)", async () => {
+    it("reads last year's winners of the league's contests on the previous edition in one read, however many contests (#1336)", async () => {
       const office = world.addLeague({ name: 'Office League' });
       const casey = person(office.id, 'Casey');
       const previous = event({ name: 'The Masters', sportLeagueSeasonId: 'season-2025', championshipYear: 2025, status: SportEventStatus.COMPLETED, startDate: new Date('2025-04-10T12:00:00.000Z') });
@@ -366,18 +401,26 @@ describe('CommissionerNotices', () => {
   });
 
   describe('Ready for contests (C2)', () => {
-    it('reads the contests on every ready event, the leagues told of each event and every league\'s commissioners once a run, however many events and leagues (#1255)', async () => {
+    it('reads the contests on every ready event and the leagues told of each event once for the sweep, reading no commissioner, then reads each league\'s contests and commissioners in a job of its own naming only that league (#1255, #2850)', async () => {
       const leagues = [world.addLeague({ name: 'Office League' }), world.addLeague({ name: 'Club League' }), world.addLeague({ name: 'Busy League' })];
       const commissioners = leagues.map((league, index) => person(league.id, `Commissioner${index}`));
       const masters = event({ name: 'The Masters', startDate: inDays(5) });
       event({ name: 'RBC Heritage', startDate: inDays(6) });
       event({ name: 'Valspar Championship', startDate: inDays(9), status: SportEventStatus.DRAFT });
       world.addContest(expectDefined(leagues[2]).id, { status: ContestStatus.DRAFT, sportEventIds: [masters.id] });
-      const { deps, counts } = spiedReads();
+      const { deps, counts, leaguesNamed, reset } = spiedReads();
+      const run = notices(deps);
 
-      await notices(deps).queueDue(NOW);
+      await run.service.queueDue(NOW);
+      expect(counts()).toEqual({ contestsOnEvents: 1, contestsOfLeague: 0, memberships: 0, users: 0, toldByPrefix: 2 });
+      reset();
+      await run.runJobs(NOW);
 
-      expect(counts()).toEqual({ contestsOnEvents: 1, contestsOnEvent: 0, memberships: 1, users: 1, toldByPrefix: 2 });
+      expect(counts()).toMatchObject({ contestsOnEvents: 0 });
+      const ownLeague = (named: string[][]) => named.every((ids) => ids.length === 1);
+      const named = leaguesNamed();
+      expect([ownLeague(named.contestsOfLeague), ownLeague(named.memberships), ownLeague(named.users)]).toEqual([true, true, true]);
+      expect(new Set(named.memberships.flat())).toEqual(new Set(leagues.map((league) => league.id)));
       expect(sent('EVENT_READY_FOR_CONTESTS')).toHaveLength(5);
       expect(new Set(sent('EVENT_COMING_UP').map(({ userId }) => userId))).toEqual(new Set(commissioners.map((user) => user.id)));
     });
@@ -604,7 +647,7 @@ describe('CommissionerNotices', () => {
   });
 
   describe('Weekly digest', () => {
-    it('reads the contests on every upcoming event and every digest league\'s commissioners once, however many events and leagues (#1255)', async () => {
+    it('reads no contest and no commissioner in the sweep, then each digest league\'s own contests and commissioners in its own job, however many events (#1255, #2850)', async () => {
       for (const name of ['Office League', 'Club League']) {
         const league = world.addLeague({ name, eventEmailDelivery: EventEmailDelivery.WEEKLY_DIGEST });
         person(league.id, `${name} Commissioner`);
@@ -612,12 +655,18 @@ describe('CommissionerNotices', () => {
       event({ name: 'The Masters', startDate: mondayPlus(2) });
       event({ name: 'RBC Heritage', startDate: mondayPlus(4) });
       event({ name: 'Valspar Championship', startDate: mondayPlus(6) });
-      const { deps, counts } = spiedReads();
+      const { deps, counts, leaguesNamed, reset } = spiedReads();
+      const run = notices(deps);
 
-      await notices(deps).queueDue(MONDAY);
+      await run.service.queueDue(MONDAY);
+      expect(counts()).toMatchObject({ contestsOnEvents: 0, contestsOfLeague: 0, memberships: 0, users: 0 });
+      reset();
+      await run.runJobs(MONDAY);
 
       expect(sent('EVENT_WEEKLY_DIGEST')).toHaveLength(2);
-      expect(counts()).toMatchObject({ contestsOnEvents: 1, contestsOnEvent: 0, memberships: 1, users: 1 });
+      // One read of each per league's job, every one naming that league alone.
+      expect(counts()).toMatchObject({ contestsOnEvents: 0, contestsOfLeague: 2, memberships: 2, users: 2 });
+      expect(leaguesNamed().memberships.every((ids) => ids.length === 1)).toBe(true);
     });
 
     it('reads no events, contests or commissioners on a later sweep of a Monday whose digests were all sent (#1169)', async () => {
@@ -739,6 +788,50 @@ describe('CommissionerNotices', () => {
     });
   });
 
+  describe('Each league in a job of its own (#2850)', () => {
+    it('fails a league\'s notices job for good when its email cannot be sent, logging it, with no runner retry, while another league\'s job still sends: the next sweep is the retry', async () => {
+      const failing = world.addLeague({ name: 'Failing League' });
+      const fine = world.addLeague({ name: 'Fine League' });
+      person(failing.id, 'Nora');
+      const omar = person(fine.id, 'Omar');
+      event({ name: 'The Masters', startDate: inDays(9), status: SportEventStatus.DRAFT });
+      const users = world.userRepo();
+      const run = notices({
+        users: {
+          ...users,
+          findActiveByLeagues: async (leagueIds, roles) => {
+            if (leagueIds.includes(failing.id)) throw new Error('connection reset');
+            return users.findActiveByLeagues(leagueIds, roles);
+          },
+        },
+      });
+
+      await run.queueDue(NOW);
+
+      expect(sent('EVENT_COMING_UP').map(({ userId }) => userId)).toEqual([omar.id]);
+      expect(run.jobRows.rows.filter((row) => row.type === BackgroundJobType.LEAGUE_COMMISSIONER_NOTICES).map(({ status, attempts, payload }) => ({ status, attempts, payload })))
+        .toEqual(expect.arrayContaining([
+          { status: BackgroundJobStatus.FAILED, attempts: 1, payload: { leagueId: failing.id } },
+          { status: BackgroundJobStatus.SUCCEEDED, attempts: 1, payload: { leagueId: fine.id } },
+        ]));
+      expect(run.logger.error).toHaveBeenCalledWith(expect.objectContaining({ action: 'email.commissionerEventNotices.failed' }), expect.any(String));
+    });
+
+    it('sends nothing from a league\'s job run again once it has been told, or after the league closed', async () => {
+      const office = world.addLeague({ name: 'Office League' });
+      person(office.id, 'Casey');
+      event({ name: 'The Masters', startDate: inDays(9), status: SportEventStatus.DRAFT });
+      const { service } = notices();
+
+      await expect(service.noticeLeague(office.id, NOW)).resolves.toMatchObject({ changedCount: 1 });
+      await expect(service.noticeLeague(office.id, NOW)).resolves.toBe(DISCARD_BACKGROUND_JOB);
+      office.isActive = false;
+      await expect(service.noticeLeague(office.id, NOW)).resolves.toBe(DISCARD_BACKGROUND_JOB);
+
+      expect(sent('EVENT_COMING_UP')).toHaveLength(1);
+    });
+  });
+
   describe("Your contest isn't open yet (C4)", () => {
     it("tells only the contest's league's commissioners once, 48 hours before a draft contest's picks close", async () => {
       const office = world.addLeague({ name: 'Office League', leagueCode: 'OFFICE24' });
@@ -760,7 +853,7 @@ describe('CommissionerNotices', () => {
       expect(text).toContain(`Open contest: https://app.example.test/league/OFFICE24/admin/contests/${contest.id}`);
     });
 
-    it('reads every due draft contest\'s rules, told check, league and commissioners in one read each, and reads no member who is not a commissioner, however many contests and leagues (#1336)', async () => {
+    it('reads every due draft contest\'s rules, told check and league in one read each for the sweep, then each league\'s own drafts and commissioners in its own job, reading no member who is not a commissioner (#1336, #2850)', async () => {
       const leagues = [world.addLeague({ name: 'Office League' }), world.addLeague({ name: 'Family League' }), world.addLeague({ name: 'Golf League' })];
       const commissioners = leagues.map((league, index) => person(league.id, `Commish${String(index)}`));
       for (const league of leagues) person(league.id, `${league.name} Member`, LeagueRole.MEMBER);
@@ -773,7 +866,10 @@ describe('CommissionerNotices', () => {
       const leagueRepo = world.leagueRepo();
       const memberships = world.membershipRepo();
       const users = world.userRepo();
+      const contests = world.contestRepo();
       const reads = {
+        drafts: jest.spyOn(contests, 'findDraftsStartingBy'),
+        leagueDrafts: jest.spyOn(contests, 'findLeagueDraftsStartingBy'),
         rules: jest.spyOn(configurations, 'findByContests'),
         rulesOfOne: jest.spyOn(configurations, 'findByContest'),
         leagues: jest.spyOn(leagueRepo, 'findByIds'),
@@ -784,12 +880,19 @@ describe('CommissionerNotices', () => {
         users: jest.spyOn(users, 'findActiveByLeagues'),
       };
 
-      await notices({ configurations, leagues: leagueRepo, memberships, users }).queueDue(NOW);
+      const run = notices({ configurations, contests, leagues: leagueRepo, memberships, users });
+      const counts = () => Object.fromEntries(Object.entries(reads).map(([name, read]) => [name, read.mock.calls.length]));
+
+      await run.service.queueDue(NOW);
+      expect(counts()).toEqual({ drafts: 1, leagueDrafts: 0, rules: 1, rulesOfOne: 0, leagues: 1, leagueById: 0, told: 0, toldForContest: 1, memberships: 0, users: 0 });
+      for (const read of Object.values(reads)) read.mockClear();
+      await run.runJobs(NOW);
 
       expect(sent('CONTEST_NOT_OPEN')).toHaveLength(6);
-      expect(Object.fromEntries(Object.entries(reads).map(([name, read]) => [name, read.mock.calls.length])))
-        .toEqual({ rules: 1, rulesOfOne: 0, leagues: 1, leagueById: 0, told: 0, toldForContest: 1, memberships: 1, users: 1 });
-      const readUsers = await users.findActiveByLeagues(...expectDefined(reads.users.mock.calls[0]));
+      // One of each read per league's job, for its own two drafts.
+      expect(counts()).toEqual({ drafts: 0, leagueDrafts: 3, rules: 3, rulesOfOne: 0, leagues: 3, leagueById: 0, told: 0, toldForContest: 3, memberships: 3, users: 3 });
+      // Each job's read answers again with the same leagues, to see whom it read.
+      const readUsers = (await Promise.all(reads.users.mock.calls.map((args) => users.findActiveByLeagues(...args)))).flat();
       expect(new Set(readUsers.map((user) => user.id))).toEqual(new Set(commissioners.map((user) => user.id)));
     });
 
