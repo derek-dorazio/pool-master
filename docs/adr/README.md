@@ -23,7 +23,7 @@ history keeps the files (`git log --all --diff-filter=D -- docs/adr/`). See
 
 - **Short.** Target ~1 page. Title, status, context, decision, consequences, alternatives considered.
 - **Numbered.** `NNNN-kebab-case-title.md`, sequential. Numbers of deleted records are not reused.
-- **Immutable once accepted.** Do not edit an accepted ADR. When the decision changes, write a new ADR that supersedes it, and delete the old one once nothing cites it; git keeps it.
+- **Immutable once accepted.** Do not edit an accepted ADR. When the decision changes, write a new ADR that supersedes it, and delete the old one once nothing cites it (a history line in a kept ADR does not count); git keeps it.
 - **Architecture only.** Cross-tier patterns, platform and tool choices, where a kind of rule lives. Not how a feature behaves, not a product choice, not a model meaning, not process.
 
 ## Statuses

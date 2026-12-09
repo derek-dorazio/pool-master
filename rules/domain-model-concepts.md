@@ -572,11 +572,13 @@ operations and their codes are in `docs/DOMAIN-OPERATIONS.md`.
   fallback if a trophy's identity ever needs to survive a structure change.
 - **Results come only from the feed; no manual result entry.** The feed is the one writer of a
   real event's results, box scores and status; there are no manual result panels or uploads,
-  and a league with no feed is not offered. A feed failure raises a `ProviderSyncFinding`. A
-  feed's mistake waits for the feed to fix it, and one it never fixes stands. Test events get
-  their results from test data; the two real-event exceptions (period scores a feed sends late
-  or never, as one-off remediation, and facts no feed states, such as playoff seeds) are in
-  `domain-model-conventions-rules.md` §17 *Real-world facts are fed or entered, never inferred*.
+  and a league with no feed is not offered. A feed failure raises a `ProviderSyncFinding`, and a
+  feed's mistake is fixed by the feed. Test events get their results from test data. On a real
+  event a root admin writes a result only in the two exceptions of
+  `domain-model-conventions-rules.md` §17 *Real-world facts are fed or entered, never inferred*: a
+  one-off remediation of an unforeseen feed failure (never a designed path) and period scores
+  for a real big game, both behind a waived finding. Facts no feed states (playoff seeds, a
+  slot's games the feed names no place for) are entered, and are not results.
 - **A correction after settlement is a Re-settle, never automatic.** The feed's new value is
   always stored and settled results stay frozen; a root admin's Re-settle of the slot settles
   every contest on it again (finishes, medals, cups, the Championship), is recorded, and tells

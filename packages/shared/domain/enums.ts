@@ -720,7 +720,7 @@ export type ContestType = (typeof ContestType)[keyof typeof ContestType];
 export const ContestTypeOrder = alphabeticalOrder('ContestType');
 
 /**
- * How a contest made from a template covers the template's slot definitions (#2010, plan §7).
+ * How a contest made from a template covers the template's slot definitions (#2010; `rules/domain-model-concepts.md` §1 *What the chain means*).
  * ONE_SLOT: the commissioner picks one of them (tiered, budget, sweepstakes, squares, a week's
  * pick'em). ALL_LISTED: every listed slot of one event (a bracket, a whole-playoffs pool).
  * FROM_SLOT: a starting slot and every later listed slot of its Season (survivor). Mirrors
