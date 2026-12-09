@@ -6510,8 +6510,8 @@ model SportLeagueSeasonCompetitionSlot {
   /// How far the slot has got, from its Matches (one rule per scoring family). COMPLETED is final, and
   /// a CANCELLED slot counts for nothing. A slot the feed never fills (no Match placed, none
   /// cancelled) stays open: nothing infers it was not played. When an open or live contest covers
-  /// it, SLOT_HAS_NO_GAMES tells a root admin once it is the overdue wait past its end (`sync-tick.ts`,
-  /// #2383), and they cancel or complete it.
+  /// it, SLOT_HAS_NO_GAMES tells a root admin once it is the overdue wait past its end
+  /// (`provider-findings-check.ts`, #2383), and they cancel or complete it.
   /// Source: COMPUTED (`SlotStatusService`, from its Matches) | ADMIN (status by hand). Write: SYNCED.
   status                         PrismaSeasonSlotStatus  @default(SCHEDULED)
   /// When a root admin last set the status by hand (#2013), and who; null while its Matches set it.
