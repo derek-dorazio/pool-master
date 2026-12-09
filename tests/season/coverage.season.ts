@@ -1,9 +1,9 @@
 /**
  * The coverage guard (test code): every contest type a feed league's setups offer, read through
- * the API from a fresh environment, against the rows that play them (`rows.ts`). A row naming a
- * setup nothing offers fails the run. A setup no row plays is listed, and written to the CI job's
- * summary, but does not fail it yet: the guard turns strict once every feed league has its row
- * (#2744). Each feed league's sync is turned on first, to the provider league its slots are mapped
+ * the API from a fresh environment, against the rows that play them (`rows.ts`). A setup no row
+ * plays fails the run, unless `PENDING` holds it against the open ticket that blocks it; so does a
+ * pending entry a row now plays or nothing offers, and a row naming a setup nothing offers. The
+ * pending pairs are listed and written to the CI job's summary. Each feed league's sync is turned on first, to the provider league its slots are mapped
  * to, since a Clutch Card setup is offered only by a league synced from a feed that scores players.
  * So the guard writes to the environment it reads: harmless, since `SeasonRun.start` makes a fresh
  * one for this file alone and no other row shares it. The vendor here serves nothing: the syncs the
@@ -13,7 +13,7 @@ import { appendFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { getSportLeagueStructure, listContestConfigTemplates, listSportLeagues, updateSportLeague } from '@poolmaster/shared/generated/hey-api';
 import { must } from './harness';
-import { COVERED } from './rows';
+import { COVERED, PENDING } from './rows';
 import { SeasonRun } from './run';
 
 let run: SeasonRun | undefined;
@@ -24,7 +24,7 @@ afterAll(async () => {
 
 const pairKey = (league: string, contestType: string) => `${league} ${contestType}`;
 
-test('every feed league\'s contest types are listed against the rows that play them, and every row plays one on offer from a file that is there', async () => {
+test('every contest type a feed league offers is played by a row or held by an open ticket, every pending one is still offered and unplayed, and every row plays one on offer from a file that is there', async () => {
   run = await SeasonRun.start([], () => ({}));
   const admin = run.admin;
   const offered = new Set<string>();
@@ -43,12 +43,20 @@ test('every feed league\'s contest types are listed against the rows that play t
   }
 
   const covered = new Set(COVERED.map((each) => pairKey(each.league, each.contestType)));
+  const pending = new Map(PENDING.map((each) => [pairKey(each.league, each.contestType), each.blockedBy]));
   const uncovered = [...offered].filter((pair) => !covered.has(pair)).sort();
-  const report = [`Full-season suite coverage: ${String(offered.size - uncovered.length)} of ${String(offered.size)} feed league contest types have a row.`, ...uncovered.map((pair) => `- no row: ${pair}`)].join('\n');
+  const report = [
+    `Full-season suite coverage: ${String(offered.size - uncovered.length)} of ${String(offered.size)} feed league contest types have a row.`,
+    ...uncovered.map((pair) => `- no row: ${pair}${pending.has(pair) ? ` (pending ${pending.get(pair) ?? ''})` : ''}`),
+  ].join('\n');
   process.stdout.write(`${report}\n`);
   const summary = process.env['GITHUB_STEP_SUMMARY'];
   if (summary) appendFileSync(summary, `${report}\n`);
 
+  // Every offered type no row plays is held by its ticket; a pending entry a row plays, or that is
+  // no longer offered, comes off the list.
+  expect(uncovered.filter((pair) => !pending.has(pair))).toEqual([]);
+  expect([...pending.keys()].filter((pair) => covered.has(pair) || !offered.has(pair))).toEqual([]);
   expect(COVERED.filter((each) => !offered.has(pairKey(each.league, each.contestType)))).toEqual([]);
   expect(COVERED.filter((each) => !existsSync(path.join(__dirname, each.row)))).toEqual([]);
 });

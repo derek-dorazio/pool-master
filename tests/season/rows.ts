@@ -1,7 +1,8 @@
 /**
  * What the suite's rows play (test code): each feed league's contest types, by the league's URL
  * segment, and the row file that plays them. `coverage.season.ts` reads this against what the
- * reference data offers. A row's change to what it plays changes this list in the same PR.
+ * reference data offers, and fails on any offered type that is neither here nor in `PENDING`. A
+ * row's change to what it plays changes this list in the same PR.
  */
 import type { ContestConfigTemplateListResponse } from '@poolmaster/shared/generated/hey-api';
 
@@ -39,16 +40,19 @@ export const COVERED: readonly CoveredSetup[] = [
   { league: 'wnba', contestType: 'BRACKET', row: 'wnba-playoffs.season.ts' },
   { league: 'wnba', contestType: 'SURVIVOR', row: 'wnba-playoffs.season.ts' },
   { league: 'wnba', contestType: 'RANDOM_DRAW', row: 'wnba-playoffs.season.ts' },
+  { league: 'wnba', contestType: 'CLUTCH_CARD', row: 'wnba-playoffs.season.ts' },
   { league: 'nhl', contestType: 'BRACKET', row: 'nhl-playoffs.season.ts' },
   { league: 'nhl', contestType: 'SURVIVOR', row: 'nhl-playoffs.season.ts' },
   { league: 'nhl', contestType: 'RANDOM_DRAW', row: 'nhl-playoffs.season.ts' },
   { league: 'nhl', contestType: 'TIERED', row: 'nhl-playoffs.season.ts' },
   { league: 'nhl', contestType: 'BUDGET_PICK', row: 'nhl-playoffs.season.ts' },
+  { league: 'nhl', contestType: 'CLUTCH_CARD', row: 'nhl-playoffs.season.ts' },
   { league: 'mlb', contestType: 'BRACKET', row: 'mlb-playoffs.season.ts' },
   { league: 'mlb', contestType: 'SURVIVOR', row: 'mlb-playoffs.season.ts' },
   { league: 'mlb', contestType: 'RANDOM_DRAW', row: 'mlb-playoffs.season.ts' },
   { league: 'mlb', contestType: 'TIERED', row: 'mlb-playoffs.season.ts' },
   { league: 'mlb', contestType: 'BUDGET_PICK', row: 'mlb-playoffs.season.ts' },
+  { league: 'mlb', contestType: 'CLUTCH_CARD', row: 'mlb-playoffs.season.ts' },
   { league: 'nba', contestType: 'BRACKET', row: 'nba-playoffs.season.ts' },
   { league: 'nba', contestType: 'SURVIVOR', row: 'nba-playoffs.season.ts' },
   { league: 'nba', contestType: 'RANDOM_DRAW', row: 'nba-playoffs.season.ts' },
@@ -67,4 +71,26 @@ export const COVERED: readonly CoveredSetup[] = [
   { league: 'ncaawb', contestType: 'TIERED', row: 'ncaa-women-tournament.season.ts' },
   { league: 'ncaawb', contestType: 'BUDGET_PICK', row: 'ncaa-women-tournament.season.ts' },
   { league: 'ncaawb', contestType: 'SQUARES', row: 'ncaa-women-tournament.season.ts' },
+];
+
+/** A contest type on offer that no row can play yet, held by an open ticket outside the suite. */
+export interface PendingSetup {
+  league: string;
+  contestType: CoveredSetup['contestType'];
+  /** The open ticket that blocks it ("#2930"): the entry comes off when it closes. */
+  blockedBy: string;
+}
+
+/**
+ * The offered contest types no row plays yet, each blocked by an open ticket: the only exceptions
+ * the coverage guard allows. The guard fails on an entry here that a row now covers or that is no
+ * longer offered, so the list only shrinks.
+ */
+export const PENDING: readonly PendingSetup[] = [
+  // No NCAA roster read: a Clutch Card has no players to pick.
+  { league: 'ncaamb', contestType: 'CLUTCH_CARD', blockedBy: '#2930' },
+  { league: 'ncaawb', contestType: 'CLUTCH_CARD', blockedBy: '#2930' },
+  { league: 'ncaamf', contestType: 'CLUTCH_CARD', blockedBy: '#2930' },
+  // The World Cup's one event can't release before its group stage, so none of its contests opens.
+  ...(['PICK_EM', 'SURVIVOR', 'BRACKET', 'TIERED', 'BUDGET_PICK', 'RANDOM_DRAW', 'CLUTCH_CARD'] as const).map((contestType) => ({ league: 'world-cup', contestType, blockedBy: '#2971' })),
 ];
