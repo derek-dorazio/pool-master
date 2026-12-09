@@ -1,6 +1,6 @@
-import { BackgroundJobType, CompetitionFieldSource, ProviderSyncFindingKind, HomeAway, MatchSide, MatchStatus, PeriodKind, ProviderCode, ProviderGameState, type BackgroundJobRequest, type SportEventRoundMatch } from '@poolmaster/shared/domain';
+import { BackgroundJobType, CompetitionFieldSource, ProviderSyncFindingKind, HomeAway, MatchSide, MatchStatus, PeriodKind, ProviderCode, ProviderGameState, ParticipantType, type BackgroundJobRequest, type ParticipantProviderMapping, type SportEventRoundMatch } from '@poolmaster/shared/domain';
 import type { GamePeriodScoreUpdate, GameScoreUpdate } from '@poolmaster/shared/dto';
-import type { GameIdScope, MatchStatusWrite, ProviderMappedGame, SportEventRoundMatchGameScoreWrite, SportEventRoundMatchGameSync } from '@poolmaster/shared/db';
+import type { GameIdScope, MatchStatusWrite, ProviderMappedGame, ProviderMappingScope, SportEventRoundMatchGameScoreWrite, SportEventRoundMatchGameSync } from '@poolmaster/shared/db';
 import { writeGameScores, type GameScoreWriterDeps } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/game-score-writer';
 import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
 import { bracketMatches } from '../../support/bracket-fixtures';
@@ -10,6 +10,7 @@ import { fakeLogger } from '../../support/fake-logger';
 import { testDomainEvents } from '../../support/domain-events';
 import { homeAwayResult, withHomeAway, type HomeAwayFields } from '../../support/match-sides';
 import { finalChampionRefreshJob, slotStatusRefreshJob, voidUnplayedGamePicksJob } from '../../support/slot-tiebreaker-jobs';
+import { buildSportEventParticipant } from '../../factories';
 
 // A provider's final for a match's Game is written through the admin's result path (#1496); a
 // provider game id is the Game it is mapped to (#2007).
@@ -83,10 +84,13 @@ function mappedOf(applySync: jest.Mock<Promise<void>, [SportEventRoundMatchGameS
 function writer(matches: SportEventRoundMatch[], unmappedTeams: readonly string[] = [], elsewhere: readonly ProviderMappedGame[] = [], waived: readonly string[] = []) {
   const recordResult = jest.fn<ReturnType<GameScoreWriterDeps['results']['recordResult']>, Parameters<GameScoreWriterDeps['results']['recordResult']>>()
     .mockResolvedValue([]);
-  const findByIds = jest.fn(async (ids: readonly string[]) => ids.map((id) => ({ id, participantId: id.replace('sep-', 'p-') })));
-  const findByProviderExternalIds = jest.fn(async (providerId: string, _scope: unknown, ids: readonly string[]) => ids
+  const findByIds = jest.fn(async (ids: readonly string[]) => ids.map((id) => buildSportEventParticipant({ id, sportEventId: EVENT_ID, participantId: id.replace('sep-', 'p-') })));
+  const findByProviderExternalIds = jest.fn(async (providerCode: ProviderCode, _scope: ProviderMappingScope, ids: readonly string[]) => ids
     .filter((id) => !unmappedTeams.includes(id))
-    .map((externalId) => ({ id: `map-${externalId}`, providerId, externalId, participantId: externalId.replace('bdl-', 'p-') })));
+    .map((externalId): ParticipantProviderMapping => ({
+      id: `map-${externalId}`, participantId: externalId.replace('bdl-', 'p-'), sportLeagueId: 'league-nfl', participantType: ParticipantType.TEAM,
+      providerId: 'balldontlie', providerName: providerCode, externalId, mappedAt: NOW, createdAt: NOW, updatedAt: NOW,
+    })));
   const logger = fakeLogger();
   const applySync = jest.fn<Promise<void>, [SportEventRoundMatchGameSync, (readonly BackgroundJobRequest[])?]>().mockResolvedValue();
   const waivedValuesOfSource = jest.fn(async (_source: string, input: { providerValues: readonly string[] }) => new Set(input.providerValues.filter((value) => waived.includes(value))));
@@ -99,7 +103,7 @@ function writer(matches: SportEventRoundMatch[], unmappedTeams: readonly string[
     findByProviderExternalIds: jest.fn(async (_code: string, _scope: GameIdScope, ids: readonly string[]) => elsewhere.filter((each) => each.externalId !== null && ids.includes(each.externalId))),
     applySync,
   };
-  const deps = {
+  const deps: GameScoreWriterDeps = {
     providerId: 'balldontlie',
     matches: { findBySportEvent: jest.fn(async () => matches), applyStatuses: async (statuses: readonly MatchStatusWrite[], jobs: readonly BackgroundJobRequest[] = []) => { statusJobs.push([...jobs]); await applyStatuses(statuses); } },
     games,
@@ -111,7 +115,7 @@ function writer(matches: SportEventRoundMatch[], unmappedTeams: readonly string[
     domainEvents: testDomainEvents(),
     now: () => NOW,
     logger,
-  } as unknown as GameScoreWriterDeps;
+  };
   return { deps, recordResult, findByIds, findByProviderExternalIds, applySync, applyStatuses, statusJobs, logger, waivedValuesOfSource, raiseIfSettled };
 }
 

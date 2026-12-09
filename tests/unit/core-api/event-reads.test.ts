@@ -10,7 +10,7 @@ import {
   readOncePerKey,
   readTiersOnce,
 } from '../../../packages/core-api/src/modules/events/event-reads';
-import type { SportEventTierGroup } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
+import { buildSportEventTierGroup } from '../../factories';
 
 function event(id: string): SportEvent {
   return { id, name: `Event ${id}` } as SportEvent;
@@ -104,7 +104,7 @@ describe('fan-out event reads', () => {
 
 describe('readTiersOnce', () => {
   it('reads each event\'s set once per choice of slot and gives later callers that answer, while a different slot or coverage reads again', async () => {
-    const load = jest.fn(async (sportEventId: string) => [{ sportEventId } as unknown as SportEventTierGroup]);
+    const load = jest.fn(async (sportEventId: string) => [buildSportEventTierGroup({ sportEventId })]);
     const tiers = readTiersOnce({ getEffectiveTiersForSportEvent: load, salaryCaps: jest.fn() });
 
     await Promise.all([

@@ -6,7 +6,6 @@
  */
 
 import { expect } from '@jest/globals';
-import type { PrismaClient } from '@prisma/client';
 import {
   BackgroundJobStatus,
   BackgroundJobType,
@@ -16,6 +15,7 @@ import {
   ProviderSyncRunOutcomeCode,
   ProviderSyncRunStatus,
   Sport,
+  SportEventStatus,
   type SportEvent,
   EventGrouping,
   type ProviderEventScope,
@@ -40,20 +40,22 @@ import { fakeSportEventRepo } from '../../support/repo-fakes';
 import { SCHEDULED_SCORES_RUN } from '../../support/sync-run-fixtures';
 import { syncRunOutcome } from '../../support/sync-run-payload';
 import { reg } from '../../support/provider-places';
+import { asPrismaClient } from '../../support/prisma-double';
+import { buildSportEvent } from '../../factories';
 
 const EVENT_ID = '0b6f3d2a-4c1e-4a8b-9d27-5e3f1c8a6b40';
 
 /** One of our events, linked to its league's provider under `golf-open-2026`. */
 function linkedEvent(overrides: Partial<SportEvent> = {}): SportEvent {
-  return {
+  return buildSportEvent({
     id: EVENT_ID,
     sportLeagueId: 'pga-tour',
     sport: Sport.GOLF,
-    status: 'IN_PROGRESS',
+    status: SportEventStatus.IN_PROGRESS,
     syncProviderId: 'balldontlie',
     providerMappings: [{ providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', externalId: 'golf-open-2026' }],
     ...overrides,
-  } as unknown as SportEvent;
+  });
 }
 
 const COMPLETED_FEED: IngestionJobRecord = {
@@ -238,7 +240,7 @@ describe('a Sync now\'s event sync jobs (#1441)', () => {
 
   it('runs outside the submitting request\'s read memo, so the background sync reads afresh', async () => {
     // Stands in for the root Prisma client, the only one whose reads are remembered.
-    const root = { $transaction: jest.fn() } as unknown as PrismaClient;
+    const root = asPrismaClient({ $transaction: jest.fn() });
     const load = jest.fn(async () => linkedEvent());
     const runEventSync = jest.fn(async () => {
       await memoizedRead(root, `${ReadMemoKey.sportEvent}${EVENT_ID}`, load);

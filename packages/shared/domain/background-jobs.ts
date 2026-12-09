@@ -150,6 +150,7 @@ export const BACKGROUND_JOB_KINDS = {
   [BackgroundJobType.REMAP_PROVIDER]: BackgroundJobKind.SYNC,
   [BackgroundJobType.DRAW_SQUARES_BOARD]: BackgroundJobKind.OTHER,
   [BackgroundJobType.DRAW_SWEEPSTAKES]: BackgroundJobKind.OTHER,
+  [BackgroundJobType.CONTEST_ENTRY_REMINDERS]: BackgroundJobKind.EMAIL,
 } as const satisfies Record<BackgroundJobType, BackgroundJobKind>;
 
 /**
@@ -202,6 +203,7 @@ export const BACKGROUND_JOB_RECORDS_SYNC_RUNS = {
   [BackgroundJobType.REMAP_PROVIDER]: false,
   [BackgroundJobType.DRAW_SQUARES_BOARD]: false,
   [BackgroundJobType.DRAW_SWEEPSTAKES]: false,
+  [BackgroundJobType.CONTEST_ENTRY_REMINDERS]: false,
 } as const satisfies Record<BackgroundJobType, boolean>;
 
 /**

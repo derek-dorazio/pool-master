@@ -16,6 +16,46 @@
       "firstSeen": "2026-12-07",
       "fixBy": "2026-12-23",
       "cause": "After runYearEnd the year sometimes still reads open (isOver false), or the year's standing reads points from a rescore that landed late (2800 for 250). runYearEnd re-queues the year end up to five times, which points at the year end racing the settle and crown jobs. Seen in runs 47739531289 and 47752824516."
+    },
+    {
+      "file": "tests/functional/test-participants.functional.ts",
+      "test": "puts every test player in a test league with a submitted entry in each upcoming race, and a second run changes nothing",
+      "ticket": 2876,
+      "firstSeen": "2026-12-09",
+      "fixBy": "2026-12-23",
+      "cause": "Its whole functional shard ran 3-5x slower than recorded (PR 2856, job 148055570050), so it timed out at 30 s (it needs about 7 s) along with three other suites, and the job was cancelled. Green on re-run. Points at the runner or a server doing stray work, not this test."
+    },
+    {
+      "file": "tests/functional/bracket-pool.functional.ts",
+      "test": "fills in a 16-team bracket with its tiebreaker before tip-off and before any game has a start time, scores it round by round as max possible points shrink, and settles it with the tiebreaker deciding a tie on points, and re-settles it on a corrected final total that levels the tiebreaker",
+      "ticket": 2876,
+      "firstSeen": "2026-12-09",
+      "fixBy": "2026-12-23",
+      "cause": "Timed out at 30 s in the same functional shard as test-participants (PR 2856, job 148055570050), which ran 3-5x slower than its recorded durations from the start; green on re-run. Shard-wide, not this test."
+    },
+    {
+      "file": "tests/functional/bracket-pool.functional.ts",
+      "test": "pairs a reseeded round from each entry's own picks, as the NFL's Divisional round is, and settles the contest on the real reseeded results",
+      "ticket": 2876,
+      "firstSeen": "2026-12-09",
+      "fixBy": "2026-12-23",
+      "cause": "Timed out at 30 s in the same functional shard as test-participants (PR 2856, job 148055570050), which ran 3-5x slower than its recorded durations from the start; green on re-run. Shard-wide, not this test."
+    },
+    {
+      "file": "tests/functional/bracket-pool.functional.ts",
+      "test": "leaves an event's play-in out of a bracket whose template covers the rounds after it, scoring its first covered round at the first round value",
+      "ticket": 2876,
+      "firstSeen": "2026-12-09",
+      "fixBy": "2026-12-23",
+      "cause": "Timed out at 30 s in the same functional shard as test-participants (PR 2856, job 148055570050), which ran 3-5x slower than its recorded durations from the start; green on re-run. Shard-wide, not this test."
+    },
+    {
+      "file": "tests/functional/pick-em-season.functional.ts",
+      "test": "settles two confidence weeks, each with its weekly winner decided by points then the last game's tiebreaker, and completes the contest on season totals summed over the weeks that no later result correction moves",
+      "ticket": 2876,
+      "firstSeen": "2026-12-09",
+      "fixBy": "2026-12-23",
+      "cause": "Timed out at 30 s in the same functional shard as test-participants (PR 2856, job 148055570050), which ran 3-5x slower than its recorded durations from the start; green on re-run. Shard-wide, not this test."
     }
   ]
 }

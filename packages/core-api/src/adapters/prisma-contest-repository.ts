@@ -389,32 +389,29 @@ export class PrismaContestRepository implements ContestRepository {
     return rows.map((row) => row.id);
   }
 
-  async findReminderChecksDue(now: Date): Promise<Contest[]> {
+  async findReminderCheckIdsDue(now: Date): Promise<string[]> {
     const rows = await this.prisma.contest.findMany({
       where: { nextReminderAt: { lte: now } },
       orderBy: [{ nextReminderAt: 'asc' }, { id: 'asc' }],
-      include: CONTEST_INCLUDE,
+      select: { id: true },
     });
-    return rows.map(mapToContest);
+    return rows.map((row) => row.id);
   }
 
-  async scheduleReminderChecks(schedule: readonly ReminderCheck[], sweptAt: Date): Promise<void> {
-    // Prisma has no update of many rows to different values, so the contests are written in one
-    // statement per distinct time, in one transaction. A sweep's contests share few times: those
-    // on one event come due together and move on to its next reminder together.
-    const byTime = new Map<number | null, string[]>();
-    for (const { contestId, at } of schedule) {
-      const key = at === null ? null : at.getTime();
-      byTime.set(key, [...(byTime.get(key) ?? []), contestId]);
-    }
-    if (byTime.size === 0) return;
-    await this.prisma.$transaction([...byTime].map(([time, contestIds]) =>
-      // poolmaster-allow-query-in-loop: one statement per distinct reminder time, which Prisma cannot set in one
-      this.prisma.contest.updateMany({
-        // A check moved past the sweep's time was rechecked while it ran, so it is kept.
-        where: { id: { in: contestIds }, nextReminderAt: { lte: sweptAt } },
-        data: { nextReminderAt: time === null ? null : new Date(time) },
-      })));
+  async findReminderCheckDue(contestId: string, now: Date): Promise<Contest | null> {
+    const row = await this.prisma.contest.findFirst({
+      where: { id: contestId, nextReminderAt: { lte: now } },
+      include: CONTEST_INCLUDE,
+    });
+    return row === null ? null : mapToContest(row);
+  }
+
+  async scheduleReminderCheck({ contestId, at }: ReminderCheck, sweptAt: Date): Promise<void> {
+    await this.prisma.contest.updateMany({
+      // A check moved past the job's time was rechecked while it ran, so it is kept.
+      where: { id: contestId, nextReminderAt: { lte: sweptAt } },
+      data: { nextReminderAt: at },
+    });
   }
 
   async recheckReminders(scope: { contestIds: readonly string[] } | { sportEventId: string } | { everyOpenContest: true }, at: Date): Promise<void> {

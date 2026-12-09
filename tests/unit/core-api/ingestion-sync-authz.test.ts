@@ -1,5 +1,4 @@
 import jwt from 'jsonwebtoken';
-import type { PrismaClient } from '@prisma/client';
 import {
   ErrorEnvelopeSchema,
   ProviderManualSyncSubmissionResponseSchema,
@@ -8,11 +7,13 @@ import {
 import { ingestionModule } from '../../../packages/core-api/src/modules/ingestion/routes';
 import { globalErrorHandler } from '../../../packages/core-api/src/core/error-handler';
 import { authGuard } from '../../../packages/core-api/src/plugins/auth-guard';
-import type { IngestionService } from '../../../packages/core-api/src/modules/ingestion/ingestion-service';
-import type { ProviderRegistry } from '../../../packages/core-api/src/modules/ingestion/core/provider-registry';
-import type { ProviderSettingsService } from '../../../packages/core-api/src/modules/ingestion/provider-settings-service';
+import { IngestionService } from '../../../packages/core-api/src/modules/ingestion/ingestion-service';
+import { ProviderRegistry } from '../../../packages/core-api/src/modules/ingestion/core/provider-registry';
+import { ProviderSettingsService } from '../../../packages/core-api/src/modules/ingestion/provider-settings-service';
 import { SyncRequestValidationError } from '../../../packages/core-api/src/modules/ingestion/core/sync-orchestrator';
 import { buildTestFastify } from '../../support/test-fastify';
+import { asPrismaClient } from '../../support/prisma-double';
+import { stubInstance } from '../../support/stub-instance';
 
 const EVENT_ID = '00000000-0000-4000-8000-0000000000e1';
 const JWT_SECRET = 'poolmaster-dev-secret-change-in-production';
@@ -54,7 +55,7 @@ async function buildIngestionSyncApp() {
   const providerSettings = { updateProvider: jest.fn(), updateLeague: jest.fn() };
   // No `user.findUnique` stub: authorization reads the token claim and never the row (A10).
   // The decoration stays because the module expects the instance to carry a Prisma client.
-  const prisma = {} as unknown as PrismaClient;
+  const prisma = asPrismaClient({});
 
   app.decorate('prisma', prisma);
   app.setErrorHandler(globalErrorHandler);
@@ -63,12 +64,12 @@ async function buildIngestionSyncApp() {
   await app.register(authGuard);
   await app.register(ingestionModule, {
     prefix: '/api/v1/ingestion',
-    ingestionService: providerService as unknown as IngestionService,
-    providerRegistry: {} as unknown as ProviderRegistry,
+    ingestionService: stubInstance(IngestionService, providerService),
+    providerRegistry: stubInstance(ProviderRegistry, {}),
     leagueEventsSync: { syncNow: jest.fn() },
     providerRemap: { queue: jest.fn() },
     activity: { present: jest.fn() },
-    providerSettings: providerSettings as unknown as ProviderSettingsService,
+    providerSettings: stubInstance(ProviderSettingsService, providerSettings),
   });
   await app.ready();
 

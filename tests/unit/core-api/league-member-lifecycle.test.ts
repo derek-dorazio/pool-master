@@ -3,7 +3,6 @@ import type {
   SquadMembershipRepository,
   SquadRepository,
 } from '@poolmaster/shared/db';
-import type { FastifyBaseLogger } from 'fastify';
 import {
   LeagueMembershipStatus,
   LeagueRole,
@@ -19,6 +18,7 @@ import {
   fakeSquadMembershipRepo,
   fakeSquadRepo,
 } from '../../support/repo-fakes';
+import { fakeLogger } from '../../support/fake-logger';
 
 function createMembershipRepo(
   overrides: Partial<LeagueMembershipRepository> = {},
@@ -175,8 +175,7 @@ describe('league member lifecycle helpers', () => {
   });
 
   it('skips a member with no squad membership or an inactive one, writing nothing and logging why', async () => {
-    const warn = jest.fn();
-    const logger = { debug: jest.fn(), warn, info: jest.fn() } as unknown as FastifyBaseLogger;
+    const logger = fakeLogger();
     const inactive = { id: 'squad-membership-1', squadId: 'squad-1', status: SquadMembershipStatus.INACTIVE };
     const squadMembershipRepo = createSquadMembershipRepo({
       findByLeagueAndUser: jest.fn().mockResolvedValueOnce(null).mockResolvedValueOnce(inactive),
@@ -188,8 +187,7 @@ describe('league member lifecycle helpers', () => {
     await expect(deactivateSquadMembershipForLeagueMember(input)).resolves.toBeNull();
 
     expect(squadMembershipRepo.update).not.toHaveBeenCalled();
-    expect(warn.mock.calls.map(([entry]) => (entry as { data: { reason: string } }).data.reason))
-      .toEqual(['membership_missing', 'status:INACTIVE']);
+    expect(logger.warn.mock.calls.map(([entry]) => entry)).toMatchObject([{ data: { reason: 'membership_missing' } }, { data: { reason: 'status:INACTIVE' } }]);
   });
 
   /**
