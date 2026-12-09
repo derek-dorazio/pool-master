@@ -130,8 +130,8 @@ describe('League lifecycle and code refusals (#2687)', () => {
     const stranger = await buildRegisteredUser();
     await leaveLeague({ client: member.client, path: { id: league.id } });
 
-    const strangerRole = await changeMemberRole({ client: commissioner.client, path: { id: league.id, uid: stranger.userId }, body: { role: 'COMMISSIONER' } });
-    const leftRole = await changeMemberRole({ client: commissioner.client, path: { id: league.id, uid: member.userId }, body: { role: 'COMMISSIONER' } });
+    const strangerRole = await changeMemberRole({ client: commissioner.client, path: { id: league.id, userId: stranger.userId }, body: { role: 'COMMISSIONER' } });
+    const leftRole = await changeMemberRole({ client: commissioner.client, path: { id: league.id, userId: member.userId }, body: { role: 'COMMISSIONER' } });
 
     expectFunctionalError(strangerRole, { status: 404, code: 'LEAGUE_MEMBER_NOT_FOUND' });
     expectFunctionalError(leftRole, { status: 400, code: 'LEAGUE_MEMBER_INACTIVE' });
