@@ -340,7 +340,7 @@ describe('Event page header and tabs', () => {
     });
 
     expect(await screen.findByTestId('activity-job-00000000-0000-4000-8000-00000000a001', {}, { timeout: 5_000 })).toBeInTheDocument();
-    const [options] = listActivityMock.mock.calls[0] as [{ query: Record<string, string> }];
+    const options = z.object({ query: z.record(z.string(), z.string()) }).parse(listActivityMock.mock.calls[0]?.[0]);
     expect(options.query['sportEventId']).toBe('tour-1');
     await waitFor(() => expect(screen.getByTestId('root-admin-event-tab-activity')).toHaveTextContent('Activity 1'));
   });

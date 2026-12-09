@@ -32,6 +32,9 @@ import { buildPlayerTierSetsJobHandler } from '../../../packages/core-api/src/mo
 import { settleContestJobHandler } from '../../../packages/core-api/src/modules/contests/settle-slot-job-requests';
 import { recheckAllRemindersJobHandler, recheckEventRemindersJobHandler } from '../../../packages/core-api/src/modules/notifications/recheck-reminders-job';
 import { reg } from '../../support/provider-places';
+import { instanceOf } from '../../support/narrow';
+import { mockFn } from '../../support/mock-fn';
+import type { ContestRepository } from '@poolmaster/shared/db';
 
 const START = new Date('2026-05-02T20:00:00.000Z');
 const SETTLE_AT = new Date('2026-05-04T23:00:00.000Z');
@@ -1163,7 +1166,7 @@ describe('buildPlayerTierSetsJobHandler', () => {
 
 describe('recheckEventRemindersJobHandler', () => {
   it('marks the event\'s open and live contests due for the reminder sweep at the job\'s run time and reports no count of its own', async () => {
-    const recheckReminders = jest.fn().mockResolvedValue(undefined);
+    const recheckReminders = mockFn<ContestRepository['recheckReminders']>(async () => undefined);
     const now = new Date('2026-12-02T10:00:00.000Z');
 
     await expect(recheckEventRemindersJobHandler({ recheckReminders }, () => now)({ sportEventId: 'sport-event-1' })).resolves.toEqual({ changedCount: 0 });
@@ -1171,12 +1174,12 @@ describe('recheckEventRemindersJobHandler', () => {
   });
 
   it('marks them due at the clock\'s time when given no clock of its own', async () => {
-    const recheckReminders = jest.fn().mockResolvedValue(undefined);
+    const recheckReminders = mockFn<ContestRepository['recheckReminders']>(async () => undefined);
     const before = Date.now();
 
     await recheckEventRemindersJobHandler({ recheckReminders })({ sportEventId: 'sport-event-1' });
 
-    const [[, at]] = recheckReminders.mock.calls as [[unknown, Date]];
+    const at = instanceOf(recheckReminders.mock.calls[0]?.[1], Date);
     expect(at.getTime()).toBeGreaterThanOrEqual(before);
   });
 });
@@ -1209,7 +1212,7 @@ describe('recheck-all-reminders', () => {
   });
 
   it('marks every open and live contest due for the reminder sweep at the job\'s run time and reports no count of its own', async () => {
-    const recheckReminders = jest.fn().mockResolvedValue(undefined);
+    const recheckReminders = mockFn<ContestRepository['recheckReminders']>(async () => undefined);
     const now = new Date('2026-12-05T10:00:00.000Z');
 
     await expect(recheckAllRemindersJobHandler({ recheckReminders }, () => now)()).resolves.toEqual({ changedCount: 0 });
@@ -1217,12 +1220,12 @@ describe('recheck-all-reminders', () => {
   });
 
   it('marks them due at the clock\'s time when given no clock of its own', async () => {
-    const recheckReminders = jest.fn().mockResolvedValue(undefined);
+    const recheckReminders = mockFn<ContestRepository['recheckReminders']>(async () => undefined);
     const before = Date.now();
 
     await recheckAllRemindersJobHandler({ recheckReminders })();
 
-    const [[, at]] = recheckReminders.mock.calls as [[unknown, Date]];
+    const at = instanceOf(recheckReminders.mock.calls[0]?.[1], Date);
     expect(at.getTime()).toBeGreaterThanOrEqual(before);
   });
 });
