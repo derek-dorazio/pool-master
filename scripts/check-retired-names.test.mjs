@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { compareWithBaseline, countUses, isCountedSource, ratchetBaseline, readBaseline } from './check-retired-names.mjs';
+import { closeEpic, compareWithBaseline, countUses, epicOf, isCountedSource, ratchetBaseline, readBaseline } from './check-retired-names.mjs';
 
 describe('check-retired-names', () => {
   it('counts production source in the API, shared code and the web app, but not tests or generated clients', () => {
@@ -25,13 +25,36 @@ describe('check-retired-names', () => {
   });
 
   it('reports a name used more than its baseline as a new use, and one used less as an entry to lower', () => {
-    const { over, under } = compareWithBaseline({ a: 3, b: 1 }, { a: 2, b: 2 }, { a: '#1', b: '#2' });
+    const { over, under } = compareWithBaseline({ a: 3, b: 1 }, { a: 2, b: 2 }, { a: 'epic #9: #1: x', b: 'epic #9: #2: y' });
     assert.deepEqual(over, [{ name: 'a', count: 3, allowed: 2 }]);
     assert.deepEqual(under, [{ name: 'b', count: 1, allowed: 2 }]);
   });
 
   it('refuses a retired name that has no owner ticket', () => {
     assert.deepEqual(compareWithBaseline({ a: 1 }, { a: 1 }, {}).unowned, ['a']);
+  });
+
+  it('refuses an owner that does not name its epic first, so every entry can be removed when its epic closes', () => {
+    const owners = { a: '#2006 (9): slot name', b: 'epic #1917: #2006 (9): slot name' };
+    assert.deepEqual(compareWithBaseline({ a: 0, b: 0 }, { a: 0, b: 0 }, owners).unowned, ['a']);
+    assert.equal(epicOf(owners.b), '1917');
+    assert.equal(epicOf(owners.a), undefined);
+  });
+
+  it('removes a closing epic\'s names and owners and keeps every other epic\'s', () => {
+    const owners = { a: 'epic #1: #2: x', b: 'epic #1: #3: y', c: 'epic #4: #5: z' };
+    const closed = closeEpic('1', { a: 0, b: 0, c: 2 }, { a: 0, b: 0, c: 2 }, owners);
+    assert.deepEqual(closed.removed, ['a', 'b']);
+    assert.deepEqual(closed.baseline, { c: 2 });
+    assert.deepEqual(closed.owners, { c: 'epic #4: #5: z' });
+  });
+
+  it('refuses to close an epic while a name it retired is still used, and removes nothing', () => {
+    const owners = { a: 'epic #1: #2: x', b: 'epic #1: #3: y' };
+    const closed = closeEpic('1', { a: 0, b: 3 }, { a: 0, b: 3 }, owners);
+    assert.deepEqual(closed.inUse, [{ name: 'b', count: 3 }]);
+    assert.deepEqual(closed.removed, []);
+    assert.deepEqual(closed.baseline, { a: 0, b: 3 });
   });
 
   it('only lowers entries when updating, and keeps a name that reaches no uses at 0 so it cannot come back', () => {
