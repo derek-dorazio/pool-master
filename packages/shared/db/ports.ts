@@ -1088,8 +1088,9 @@ export interface GamePickVoid {
   reason: PredictionVoidReason;
 }
 
-/** A pick a void reached: its entry and its game. */
+/** A pick a void reached: its contest, its entry and its game. */
 export interface VoidedGamePick {
+  contestId: string;
   contestEntryId: string;
   sportEventRoundMatchId: string;
 }
@@ -1102,17 +1103,28 @@ export interface ContestEntryRoundMatchPredictionRepository {
   /** Several entries' picks on several events' games, each with its event and team: a survivor season's read (#719). */
   findByEntriesAndEvents(contestEntryIds: readonly string[], sportEventIds: readonly string[]): Promise<ContestEntrySeasonPrediction[]>;
   /**
+   * The contests of the given types with a standing (not voided) pick on the games (#2916): the
+   * contests a void of them would reach. One read.
+   */
+  findContestsToVoid(sportEventRoundMatchIds: readonly string[], contestTypes: readonly ContestType[]): Promise<string[]>;
+  /**
    * Voids the standing picks on the games, each with its reason, of entries in contests of the
    * given types (#2016), all stamped `at`. A pick already voided keeps its first void. Answers
-   * each pick voided now. `jobs` (the boards to rebuild) are written in the same transaction,
-   * and only when a pick was voided.
+   * each pick voided now. `jobsFor` is given the contests a pick was voided in, and the jobs it
+   * answers (the boards to rebuild, each contest's reopen, #2916) are written in the same
+   * transaction, only when a pick was voided.
    */
-  voidOnMatches(voids: readonly GamePickVoid[], contestTypes: readonly ContestType[], at: Date, jobs: readonly BackgroundJobRequest[]): Promise<VoidedGamePick[]>;
+  voidOnMatches(
+    voids: readonly GamePickVoid[],
+    contestTypes: readonly ContestType[],
+    at: Date,
+    jobsFor: (voidedContestIds: readonly string[]) => readonly BackgroundJobRequest[],
+  ): Promise<VoidedGamePick[]>;
   /**
-   * Every voided pick on the games, of entries in contests of the given types, whenever it was
-   * voided (#2691): the weeks a void reached, for a void run that finishes an earlier try's reopens.
+   * Every voided pick of the contest on the games, whenever it was voided (#2691, #2916): the
+   * weeks a void reached, for a reopen run that finishes an earlier try's reopens.
    */
-  findVoidedOnMatches(sportEventRoundMatchIds: readonly string[], contestTypes: readonly ContestType[]): Promise<VoidedGamePick[]>;
+  findVoidedOnMatches(sportEventRoundMatchIds: readonly string[], contestId: string): Promise<VoidedGamePick[]>;
   /** Whether any entry, in any contest, has a pick on the game: its spread is then fixed (#720). */
   hasAnyOnMatch(sportEventRoundMatchId: string): Promise<boolean>;
   save(change: ContestEntryRoundMatchPredictionSave): Promise<ContestEntryRoundMatchPredictionSaveResult>;

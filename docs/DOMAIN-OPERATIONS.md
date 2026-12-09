@@ -1312,7 +1312,9 @@ A pick'em or survivor pick on a game that will not be played in its week is void
 feed marks the game `POSTPONED`, or every Game of it moves to another week. The write that says
 so queues `VOID_UNPLAYED_GAME_PICKS` for the event (`GAMES_POSTPONED_OR_MOVED`), whose job stamps
 each standing pick on those games with `voidedAt` and `voidReason` (`GAME_POSTPONED` or
-`GAME_MOVED`), with the event's board rebuild in the same write. The game leaves the week's
+`GAME_MOVED`), with the event's board rebuild and one `REOPEN_VOIDED_ENTRY_WEEKS` job per
+contest it voided in (#2916) in the same write; each contest's job sends its own weeks back to
+draft, as below. The game leaves the week's
 games, so the week needs one pick fewer; a voided pick scores nothing, and in a survivor pool
 its week is survived and its team is not used. Before the week's first kickoff, a submitted
 week the void leaves short (a confidence pool's values no longer 1 to the game count) goes back

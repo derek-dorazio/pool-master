@@ -95394,7 +95394,8 @@
               "DRAW_SQUARES_BOARD",
               "RECHECK_ALL_REMINDERS",
               "CONTEST_ENTRY_REMINDERS",
-              "DRAW_SWEEPSTAKES"
+              "DRAW_SWEEPSTAKES",
+              "REOPEN_VOIDED_ENTRY_WEEKS"
             ],
             "description": "The job's handler. Its kind follows from it."
           },
@@ -95765,7 +95766,8 @@
                     "DRAW_SQUARES_BOARD",
                     "RECHECK_ALL_REMINDERS",
                     "CONTEST_ENTRY_REMINDERS",
-                    "DRAW_SWEEPSTAKES"
+                    "DRAW_SWEEPSTAKES",
+                    "REOPEN_VOIDED_ENTRY_WEEKS"
                   ],
                   "description": "The job's handler. Its kind follows from it."
                 },
@@ -96095,7 +96097,8 @@
                   "DRAW_SQUARES_BOARD",
                   "RECHECK_ALL_REMINDERS",
                   "CONTEST_ENTRY_REMINDERS",
-                  "DRAW_SWEEPSTAKES"
+                  "DRAW_SWEEPSTAKES",
+                  "REOPEN_VOIDED_ENTRY_WEEKS"
                 ],
                 "description": "The job's handler. Its kind follows from it."
               },

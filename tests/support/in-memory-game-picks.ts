@@ -222,24 +222,29 @@ export class InMemoryGamePicks {
       findByEntriesAndEvents: async (contestEntryIds, sportEventIds) => seasonPredictions(contestEntryIds, sportEventIds),
       hasAnyOnMatch: async (sportEventRoundMatchId) => [...this.predictions.values()].some((row) => row.sportEventRoundMatchId === sportEventRoundMatchId),
       // Mirrors the adapter: standing picks only, of entries in contests of the given types.
-      voidOnMatches: async (voids, contestTypes, at, jobs) => {
+      // Mirrors the adapter: the contests of the given types with a standing pick on the games.
+      findContestsToVoid: async (sportEventRoundMatchIds, contestTypes) => [...new Set([...this.predictions.values()].flatMap((row) => {
+        const contestId = this.world.entries.get(row.contestEntryId)?.contestId;
+        const contestType = contestId === undefined ? undefined : this.world.contests.get(contestId)?.contestType;
+        if (row.void !== null || !sportEventRoundMatchIds.includes(row.sportEventRoundMatchId) || contestId === undefined || contestType === undefined || !contestTypes.some((type) => type === contestType)) return [];
+        return [contestId];
+      }))].sort(),
+      voidOnMatches: async (voids, contestTypes, at, jobsFor) => {
         const voided = [...this.predictions.entries()].flatMap(([rowKey, row]) => {
           const reason = voids.find((each) => each.sportEventRoundMatchId === row.sportEventRoundMatchId)?.reason;
           const contestId = this.world.entries.get(row.contestEntryId)?.contestId;
           const contestType = contestId === undefined ? undefined : this.world.contests.get(contestId)?.contestType;
-          if (reason === undefined || row.void !== null || contestType === undefined || !contestTypes.some((type) => type === contestType)) return [];
+          if (reason === undefined || row.void !== null || contestId === undefined || contestType === undefined || !contestTypes.some((type) => type === contestType)) return [];
           this.predictions.set(rowKey, { ...row, void: { at, reason } });
-          return [{ contestEntryId: row.contestEntryId, sportEventRoundMatchId: row.sportEventRoundMatchId }];
+          return [{ contestId, contestEntryId: row.contestEntryId, sportEventRoundMatchId: row.sportEventRoundMatchId }];
         });
-        if (voided.length > 0) this.writtenJobs.push(...jobs);
+        if (voided.length > 0) this.writtenJobs.push(...jobsFor([...new Set(voided.map((pick) => pick.contestId))]));
         return voided;
       },
-      // Mirrors the adapter: voided picks only, whenever voided, of entries in contests of the given types.
-      findVoidedOnMatches: async (sportEventRoundMatchIds, contestTypes) => [...this.predictions.values()].flatMap((row) => {
-        const contestId = this.world.entries.get(row.contestEntryId)?.contestId;
-        const contestType = contestId === undefined ? undefined : this.world.contests.get(contestId)?.contestType;
-        if (row.void === null || !sportEventRoundMatchIds.includes(row.sportEventRoundMatchId) || contestType === undefined || !contestTypes.some((type) => type === contestType)) return [];
-        return [{ contestEntryId: row.contestEntryId, sportEventRoundMatchId: row.sportEventRoundMatchId }];
+      // Mirrors the adapter: the contest's voided picks only, whenever voided.
+      findVoidedOnMatches: async (sportEventRoundMatchIds, contestId) => [...this.predictions.values()].flatMap((row) => {
+        if (row.void === null || !sportEventRoundMatchIds.includes(row.sportEventRoundMatchId) || this.world.entries.get(row.contestEntryId)?.contestId !== contestId) return [];
+        return [{ contestId, contestEntryId: row.contestEntryId, sportEventRoundMatchId: row.sportEventRoundMatchId }];
       }),
       save: async ({ contestEntryId, sportEventId, contestSeasonSlotId, seasonSportEventIds, at: when, decide }) => {
         // Mirrors the adapter: the season, when asked for, is read once under the lock (#1326).
