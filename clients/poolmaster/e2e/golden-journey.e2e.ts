@@ -209,7 +209,7 @@ test.describe('the member journey, acts 1-3', { tag: '@smoke' }, () => {
     });
     journey.playerIds = playerIds;
 
-    // plans/147, #2003 — a tournament is one Season's edition on a tour, made in its current Season.
+    // #2003 — a tournament is one Season's edition on a tour, made in its current Season.
     const { eventId, championshipYear } = await test.step('create a tournament on the tour, in its current Season', async () => {
       const now = new Date();
       const start = addDays(now, 7);
