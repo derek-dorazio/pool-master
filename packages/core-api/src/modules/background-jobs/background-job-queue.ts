@@ -140,15 +140,15 @@ export class BackgroundJobQueue {
     return written;
   }
 
-  /**
-   * A root admin's retry of a FAILED job (#2432): queued again, due now, and the runner woken so
-   * it runs at once rather than at the next poll. Wakes nothing when the job was not requeued.
-   */
   /** Whether a job of `type` about this event runs, or is queued due by `now` (#2927). */
   hasActiveJob(type: BackgroundJobType, sportEventId: string, now: Date): Promise<boolean> {
     return this.options.jobs.hasActiveJob({ type, sportEventId, now });
   }
 
+  /**
+   * A root admin's retry of a FAILED job (#2432): queued again, due now, and the runner woken so
+   * it runs at once rather than at the next poll. Wakes nothing when the job was not requeued.
+   */
   async requeueFailed(jobId: string): Promise<BackgroundJobRequeue> {
     const requeue = await this.options.jobs.requeueFailed(jobId, new Date());
     if (requeue.outcome === 'REQUEUED') this.queued();
