@@ -7,14 +7,15 @@
  * `orderBy`, `take` and the like)
  * names each case it can send, and a repository test proves each by name:
  *
- *   - The method's port declaration (or the method itself when its class implements no port) carries
- *     one JSDoc `@case <name> <what it selects>` tag per case, `<name>` in kebab-case.
+ *   - The method's port declaration (or the method itself when its class implements no port) has a
+ *     `Cases:` list in its JSDoc, one `- <name>: <what it selects>` line per case, `<name>` in
+ *     kebab-case.
  *   - Some integration test's title path (its `describe` titles and its own) names the method and
  *     carries `[<name>]`, e.g. `describe('findLiveNotifiedEvents') > it('[due-to-start] returns a
  *     scheduled auto-lifecycle event that starts by the given time')`.
  *
- * It fails on a forked query method with fewer than two `@case` tags, and on a `@case` no test title
- * names. `scripts/query-case-baseline.json` lists the forked methods that had no cases when the check
+ * It fails on a forked query method whose `Cases:` list has fewer than two cases, and on a case no
+ * test title names. `scripts/query-case-baseline.json` lists the forked methods that had no cases when the check
  * began; it only shrinks.
  *
  * Usage: `node scripts/check-query-cases.mjs` (`--write-baseline` at setup only, `--list` for tickets).
@@ -88,16 +89,25 @@ export function argumentsFork(call) {
   });
 }
 
-/** `@case` tags of a declaration's JSDoc: `[{ name, text }]`. */
+/**
+ * The cases a declaration's JSDoc lists: `[{ name, text }]` from a `Cases:` line followed by one
+ * `- <name>: <what it selects>` line per case.
+ */
 export function casesOf(declaration) {
-  return ts
-    .getJSDocTags(declaration)
-    .filter((tag) => tag.tagName.text === 'case')
-    .map((tag) => {
-      const comment = typeof tag.comment === 'string' ? tag.comment : ts.getTextOfJSDocComment(tag.comment) ?? '';
-      const [name = '', ...rest] = comment.trim().split(/\s+/);
-      return { name, text: rest.join(' ') };
-    });
+  const cases = [];
+  for (const doc of ts.getJSDocCommentsAndTags(declaration)) {
+    if (!ts.isJSDoc(doc)) continue;
+    const text = typeof doc.comment === 'string' ? doc.comment : ts.getTextOfJSDocComment(doc.comment) ?? '';
+    const lines = text.split('\n').map((line) => line.trim());
+    const at = lines.findIndex((line) => /^Cases:\s*$/.test(line));
+    if (at < 0) continue;
+    for (const line of lines.slice(at + 1)) {
+      const item = /^-\s+`?([^`:\s]+)`?:?\s*(.*)$/.exec(line);
+      if (!item) break;
+      cases.push({ name: item[1], text: item[2] });
+    }
+  }
+  return cases;
 }
 
 function methodName(owner) {
@@ -184,7 +194,7 @@ export function checkQueryCases({ methods, titlePaths, baseline }) {
   const ids = new Set(methods.map((method) => method.id));
   for (const method of methods) {
     for (const { name } of method.cases) {
-      if (!CASE_NAME.test(name)) invalid.push(`${method.documentedAt} ${method.name}: "@case ${name}" is not a kebab-case name`);
+      if (!CASE_NAME.test(name)) invalid.push(`${method.documentedAt} ${method.name}: case "${name}" is not a kebab-case name`);
       else if (!titlePaths.some((path) => path.includes(method.name) && path.includes(`[${name}]`))) {
         untestedCases.push(`${method.documentedAt} ${method.name} [${name}]`);
       }
@@ -226,10 +236,10 @@ function main(argv) {
   report(
     'Query methods whose arguments fork but name no cases',
     result.undocumented,
-    'Add one "@case <name> <what it selects>" JSDoc tag per case to the port method (or the method, with no port), ' +
+    'Add a "Cases:" list to the port method\'s JSDoc (or the method\'s, with no port), one "- <name>: <what it selects>" line per case, ' +
       'or split the method if its forks ask different questions (rules/testing-rules.md §9C).',
   );
-  report('Case names that are not kebab-case', result.invalid, 'Name each case in kebab-case, e.g. "@case live-only ...".');
+  report('Case names that are not kebab-case', result.invalid, 'Name each case in kebab-case, e.g. "- live-only: ...".');
   report(
     'Named cases no repository test names',
     result.untestedCases,

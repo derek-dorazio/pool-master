@@ -1140,7 +1140,7 @@ Query Runs In A Repository Test*.
   or gone. The recorder reads `PrismaClient._request`, a Prisma internal: a Prisma upgrade that
   removes it fails the integration run at once with a message naming the recorder.
 - **Named cases:** `npm run rules:check:query-cases` (in `rules:check`) fails a query method whose
-  selecting arguments fork but whose port method has fewer than two `@case` tags, and a `@case` no
+  selecting arguments fork but whose port method has fewer than two cases in its `Cases:` list, and a case no
   integration test title carries as `[<case>]`. Baseline: `scripts/query-case-baseline.json`.
 - **Job run-twice tests:** `npm run rules:check:job-repeat-tests` (in `rules:check`) fails a
   `BackgroundJobType` that no integration test title names with `[run-twice]` (`rules/testing-rules.md`

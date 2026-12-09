@@ -503,13 +503,13 @@ each test type says how to write it.
 
 | Layer | Test type | Owns | Does not own | Required when the change… | Runs |
 |---|---|---|---|---|---|
-| Unit | Logic test (`tests/unit`; §1B, §7) | How a service, calculator, mapper or job handler reacts to every case of data its dependencies can return: every branch of business logic, against port doubles | Queries, ORM mapping, or what a repository returns for given rows | adds or changes any logic | every push, no DB |
+| Unit | Logic test (`tests/unit`; §1B, §7) | How a service, calculator, mapper or job handler reacts to every case of data its dependencies can return: every branch of business logic, against port doubles and typed builders. Gates, for all test code: no `as unknown as` (`poolmaster/no-test-double-cast`), no hand-set computed column (`rules:check:computed-test-writes`) | Queries, ORM mapping, or what a repository returns for given rows | adds or changes any logic | every push, no DB |
 | Unit | Domain event handler test and the pinned handler map (§8) | This event in, these job requests out; the map changes only on purpose | The work the jobs do | adds or changes a follow-up | every push, no DB |
-| Repository integration | Postgres test per case (`tests/integration/core-api`; *The unit/repository boundary* below, §6) | Each case a repository method serves (its port doc's `Cases:` list) against Postgres: each filter, join, order, aggregate and write, and the mapping between Prisma rows and domain types | Business decisions made on the results | adds or changes a repository method or its query | CI shards, real DB |
+| Repository integration | Postgres test per case (`tests/integration/core-api`; *The unit/repository boundary* below, §6, §9C) | Each case a repository method serves (its port doc's `Cases:` list) against Postgres: each filter, join, order, aggregate and write, and the mapping between Prisma rows and domain types. Gates: every query call runs in one (`check-query-call-sites`), every listed case is named by one (`rules:check:query-cases`) | Business decisions made on the results | adds or changes a repository method or its query | CI shards, real DB |
 | Repository integration | Migration test (`model-change-rules.md` *Migration Rules For Backend Model Cleanup*) | The migration applies to a database holding the rows the old model allowed, and leaves them right | Code that reads the new shape | adds a migration that moves rows from one shape to another | CI shards, real DB |
-| Route integration | Route test (`app.inject`; §6) | A route's auth, validation, typed refusals and league scoping, against stored rows | Every branch of the logic behind it (unit) | adds or changes a route | CI shards, real DB |
+| Route integration | Route test (`app.inject`; §6, §10) | A route's auth, validation, typed refusals and league scoping, against stored rows. Gate: every refusal code and finding kind is asserted by a route or FAPI test (`rules:check:untested-rules`) | Every branch of the logic behind it (unit) | adds or changes a route | CI shards, real DB |
 | Route integration | Query scaling test (§9B) | A read holding an array costs the same statements at 2 rows and 20 | What the rows say | adds or changes a GET whose response holds an array | CI shards, real DB |
-| Route integration | Job test (§6) | A job does its work against stored rows, is harmless run twice, and handles data that arrives late | Every branch of the handler's logic (unit) | adds or changes a job type | CI shards, real DB |
+| Route integration | Job test (§6, §8A) | A job does its work against stored rows, is harmless run twice, and handles data that arrives late. Gate: every job type has a `[run-twice]` test (`rules:check:job-repeat-tests`) | Every branch of the handler's logic (unit) | adds or changes a job type | CI shards, real DB |
 | Contract | Contract verification (§4) | Live request and response shapes against the shared DTO schemas, on representative endpoints | Behaviour | adds or changes a DTO or a route's shape | CI, real DB |
 | FAPI | Functional API flow (`tests/functional`; §6 *Backend Functional API Tests*) | A user flow through the generated SDK over real HTTP | Exhaustive branches or query cases | adds or changes a user flow, or a step of one | CI shards, real DB |
 | Full season | Season row (`tests/season`; its README) | A whole season for one league shape from a fresh database: league, email invites, contests from setups, picks, results through the sync from a fake provider vendor, settlement, re-settle, the year's close; the wiring across modules, jobs and sweeps | A branch's cases (unit) | adds a contest type, a league shape or a settle path | nightly and on demand (`season.yml`), not a PR gate: kickoffs and locks run on real time |
@@ -1318,14 +1318,17 @@ listed call takes its line out. Locally, after one full unsharded integration ru
 **Name each case of a query.** A query whose selecting arguments fork (a ternary, `&&`, `||` or `??`
 in its `where`, `orderBy`, `take` and the like, or in a local it builds them in) can send several
 different queries, and one test of it proves one. So its port method (or the method itself, when
-its class implements no port) names each case with a JSDoc tag, and a repository test names each
-case in its title:
+its class implements no port) lists its cases in a `Cases:` list in its JSDoc, one
+`- <name>: <what it selects>` line per case, and a repository test names each case in its title.
+A method with one shape needs no list. Listing the cases is also how a writer sees that a method
+has too many (*Forks that ask different questions* below):
 
 ```ts
 /**
  * The provider's events a notification from it may sync.
- * @case live-only `IN_PROGRESS` events only, as the scheduled live-score sweep reads them
- * @case due-to-start also `SCHEDULED` auto-lifecycle events that start by `startedBy`
+ * Cases:
+ * - live-only: `IN_PROGRESS` events only, as the scheduled live-score sweep reads them
+ * - due-to-start: also `SCHEDULED` auto-lifecycle events that start by `startedBy`
  */
 findLiveNotifiedEvents(query: ProviderNotifiedEventQuery): Promise<ProviderNotifiedEvent[]>;
 
@@ -1338,7 +1341,7 @@ describe('findLiveNotifiedEvents', () => {
 Each case's test seeds a row the case must return and a row it must leave out. A case name is
 kebab-case; the test's title path (its `describe` titles and its own) names the method and carries
 `[<case>]`. `npm run rules:check:query-cases` (`scripts/check-query-cases.mjs`) fails a forked query
-method with fewer than two `@case` tags and a `@case` no test names. The forked methods without
+method whose `Cases:` list has fewer than two cases, and a case no test names. The forked methods without
 cases when the check began are in `scripts/query-case-baseline.json`, which only shrinks. The
 check reads forks syntactically, so a where built by a helper function or passed in hides its
 forks from it; name those cases anyway, and a review holds that.

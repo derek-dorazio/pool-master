@@ -52,12 +52,13 @@ describe('argumentsFork', () => {
 });
 
 describe('casesOf', () => {
-  it('reads each @case tag as a name and its description', () => {
+  it('reads each line of the Cases: list as a name and its description', () => {
     const method = firstMethod(`interface P {
       /**
        * Events a notification may sync.
-       * @case live-only in-progress events only
-       * @case due-to-start scheduled ones that start by then
+       * Cases:
+       * - live-only: in-progress events only
+       * - due-to-start: scheduled ones that start by then
        */
       find(q: string): Promise<void>;
     }`);
