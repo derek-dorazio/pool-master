@@ -57,6 +57,7 @@ import { PrismaContestResettleRepository } from './adapters/prisma-contest-reset
 import { SlotResettleService } from './modules/events/slot-resettle-service';
 import { ChampionshipYearCloseService } from './modules/championship/year-close-service';
 import { ChampionshipYearSettleScheduler } from './modules/championship/year-settle-service';
+import { ChampionshipYearCheck } from './modules/championship/year-check-service';
 import { CupCrowningService } from './modules/cups/cup-crowning-service';
 import { ProviderRemapService } from './modules/ingestion/remap/provider-remap-service';
 import { PrismaProviderRemapRepository } from './adapters/prisma-provider-remap-repository';
@@ -137,7 +138,7 @@ import { SweepstakesAutoDrawScheduler } from './modules/selections/sweepstakes-a
 import { drawSweepstakesJobHandler } from './modules/selections/sweepstakes-draw-job-handler';
 import { SportEventAutoReleaseScheduler } from './modules/events/sport-event-auto-release-scheduler';
 import { releaseSportEventJobHandler } from './modules/events/release-sport-event-job';
-import { voidUnplayedGamePicksJobHandler } from './modules/selections/void-game-picks-job';
+import { reopenVoidedEntryWeeksJobHandler, voidUnplayedGamePicksJobHandler } from './modules/selections/void-game-picks-job';
 import { ProviderSeasonScheduleReader } from './modules/events/provider-season-schedule-reader';
 import { SyncTick } from './modules/ingestion/sync-tick';
 import { EventSyncJobs } from './modules/ingestion/event-sync-jobs';
@@ -355,6 +356,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     cups: new PrismaCupRepository(prisma),
     standings: createCupService(prisma, app.log, planEntitlements),
     findings: syncFindings,
+    jobs: backgroundJobs,
     logger: app.log,
   });
   // One set of event services for the admin routes, the synced event creation sweep and the draft event notices.
@@ -502,13 +504,19 @@ export function buildApp(options: BuildAppOptions = {}) {
     jobLock,
     logger: app.log,
   });
-  // Each championship year settles once past its settle date (#2666): the check queues each league's year end.
+  // Each championship year settles once past its settle date (#2666): the hourly check queues one
+  // check job per due year (#2922), which queues each league's year end and then settles the year.
   const championshipYearSettleScheduler = new ChampionshipYearSettleScheduler({
     years: new PrismaChampionshipYearRepository(prisma),
     jobs: backgroundJobs,
-    findings: syncFindings,
     jobLock,
     logger: app.log,
+  });
+  const championshipYearCheck = new ChampionshipYearCheck({
+    years: new PrismaChampionshipYearRepository(prisma),
+    jobs: backgroundJobs,
+    findings: syncFindings,
+    logger: app.log.child({ module: 'championship.yearCheck' }),
   });
   const syncedFieldValuation = new SyncedFieldValuationService({
     sportEvents: new PrismaSportEventRepository(prisma),
@@ -671,6 +679,7 @@ export function buildApp(options: BuildAppOptions = {}) {
       RECHECK_EVENT_REMINDERS: recheckEventRemindersJobHandler(new PrismaContestRepository(prisma)),
       RECHECK_ALL_REMINDERS: recheckAllRemindersJobHandler(new PrismaContestRepository(prisma)),
       VOID_UNPLAYED_GAME_PICKS: voidUnplayedGamePicksJobHandler(gamePickVoids),
+      REOPEN_VOIDED_ENTRY_WEEKS: reopenVoidedEntryWeeksJobHandler(gamePickVoids),
       SYNC_LEAGUE_ROSTER: (payload, context) => leagueRosterSync.run(payload, context),
       SYNC_EVENT_BOX_SCORES: (payload, context) => eventBoxScoreSync.run(payload, context),
       REFRESH_SLOT_STATUS: (payload) => slotStatuses.refreshSlots(payload.sportEventId),
@@ -678,6 +687,7 @@ export function buildApp(options: BuildAppOptions = {}) {
       REFRESH_SEASON_COMPETITION_STATUS: (payload) => seasonCompetitionStatuses.refreshCompetitions(payload),
       REFRESH_SEASON_PHASE_STATUS: (payload) => seasonCompetitionStatuses.refreshPhase(payload.seasonPhaseId),
       CLOSE_LEAGUE_CHAMPIONSHIP_YEAR: (payload) => championshipYears.closeJobYear(payload),
+      CHECK_CHAMPIONSHIP_YEAR: (payload) => championshipYearCheck.checkJobYear(payload),
       YEAR_IN_REVIEW_EMAILS: (payload) => yearReviews.sendJobYear(payload),
       CROWN_DUE_CUPS: (payload) => cupCrowning.crownDueCups(payload),
       FLAG_CROWNED_CUP_CORRECTION: (payload) => cupCrowning.flagCrownedCupCorrection(payload),

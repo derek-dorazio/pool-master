@@ -260,9 +260,13 @@ export class EventLifecycleService {
   /**
    * The SETTLE_GAME_CONTESTS job: settles the squares contests on one Game as the Game stands
    * when the job runs. A contest already COMPLETED is not settled again, so a retry after a
-   * failure part way settles only the rest.
+   * failure part way settles only the rest. The event's contests still open past their cutoff at
+   * the Game's decision go live first, as a completed slot's do, so a squares contest whose game
+   * ends before any go-live job runs is told it went live (E1) before it is told it finished.
    */
   async settleFinishedGameContests(payload: SettleGameContestsJobPayload): Promise<BackgroundJobOutcome> {
+    const sportEvent = await this.sportEvents.findById(payload.sportEventId);
+    if (sportEvent) await this.activateContestsPastCutoff(sportEvent, new Date(payload.completedAt));
     const contestIds = await this.settlement.contestSettlement.squaresContestIdsToSettleOnGame(payload.sportEventRoundMatchGameId);
     // poolmaster-allow-direct-job: a decided Game's job fans out one settle job per squares contest on it (#2691)
     const queued = await this.settlement.jobs.enqueueAll(contestIds.map((contestId) => settleGameContestJob(this.settlement.jobs, { ...payload, contestId })));

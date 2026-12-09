@@ -1316,7 +1316,9 @@ A pick'em or survivor pick on a game that will not be played in its week is void
 feed marks the game `POSTPONED`, or every Game of it moves to another week. The write that says
 so queues `VOID_UNPLAYED_GAME_PICKS` for the event (`GAMES_POSTPONED_OR_MOVED`), whose job stamps
 each standing pick on those games with `voidedAt` and `voidReason` (`GAME_POSTPONED` or
-`GAME_MOVED`), with the event's board rebuild in the same write. The game leaves the week's
+`GAME_MOVED`), with the event's board rebuild and one `REOPEN_VOIDED_ENTRY_WEEKS` job per
+contest it voided in (#2916) in the same write; each contest's job sends its own weeks back to
+draft, as below. The game leaves the week's
 games, so the week needs one pick fewer; a voided pick scores nothing, and in a survivor pool
 its week is survived and its team is not used. Before the week's first kickoff, a submitted
 week the void leaves short (a confidence pool's values no longer 1 to the game count) goes back
@@ -1370,14 +1372,17 @@ written before `crownedAt`; any other is `AFTER_CROWNING` and changes nothing.
 Nobody crowns a cup (#2036): it crowns on its own once it is due (`CupService.crowningOf`): every
 real slot it covers has finished (completed or cancelled) and every contest it counts is final. A
 contest going `COMPLETED` and a real slot reaching a settled status each queue `CROWN_DUE_CUPS`
-(`CupCrowningService.crownDueCups`), which crowns each due open cup the contest counts or the slot
-covers, of every league, guarded on `OPEN` so it lands once. A cup with nobody placed still crowns,
+(`CupCrowningService.crownDueCups`). A contest's run crowns each due open cup the contest counts,
+guarded on `OPEN` so it lands once. A slot's run reaches every office league's open cups covering
+the slot, so it crowns none itself: it queues one `CROWN_DUE_CUPS` run per cup (dedupe key
+`CROWN_DUE_CUPS:CUP:<cupId>`) in one insert, and each crowns its own cup, so one league's cup
+waiting or failing never holds another's (#2915). A cup with nobody placed still crowns,
 with zero standings. The crowning write carries `CUP_CROWNED`'s follow-up, `CLOSE_LEAGUE_CHAMPIONSHIP_YEAR`:
 a championship year closes only once every cup of the year has crowned. A root admin's Re-settle of a
 contest a crowned cup counts (`CONTEST_RESULTS_CORRECTED`) queues `FLAG_CROWNED_CUP_CORRECTION`, which
 raises a `CUP_CHANGED_AFTER_CROWNING` finding naming the re-settled slot and the cup; the crowned
 standings stay. A cup whose covered slots have all finished but whose counted contest never goes
-final would hold its year open unseen: the slot's crowning job waits until two days after the last
+final would hold its year open unseen: the cup's own crowning job waits until two days after the last
 covered slot ends (`CUP_CROWNING_GRACE_MS`) and then raises `CUP_WAITING_ON_CONTEST` naming the cup,
 which resolves when the cup crowns. A finding about a cup names it by `cupId`, a typed subject column.
 
@@ -1413,8 +1418,10 @@ Medals, records and the Hall of Lame count every finish whichever is picked. A c
 own: its settle date is the latest end of its real (non-test, not cancelled) Season slots, each
 plus its provider league's `statCorrectionHours` (`championshipYearSettlesAt`; never stored, and
 none while a real slot has no end date). The hourly year check (`ChampionshipYearSettleScheduler`)
-reads each OPEN year past its settle date: a counted contest still not final (a draft that can
-never open aside) raises `CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST` per sport league and waits;
+only finds each OPEN year past its settle date and queues one `CHECK_CHAMPIONSHIP_YEAR` job per
+year (#2922). The job (`ChampionshipYearCheck`) reads the year again: a counted contest still not
+final (a draft that can never open aside) raises `CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST` per sport
+league and waits for the next hourly check, resolving the other sport leagues' in one statement;
 otherwise it queues one `CLOSE_LEAGUE_CHAMPIONSHIP_YEAR` per league with a final contest in the
 year not yet closed, and once every such league has closed it marks the year `SETTLED`
 (`settledAt`) and resolves those findings. A root admin reads every year, newest first, on the Sports page's Championship years tab (`listPlatformChampionshipYears`, `GET /championship-years`): its status, settle date, `settledAt` and, while OPEN, the counted contests not final yet (drafts that can never open left out), in three reads whatever the count. Nothing there changes a year. The year-end job closes a league's year once every

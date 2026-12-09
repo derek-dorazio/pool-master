@@ -41,6 +41,13 @@ export const DomainEventType = {
    */
   MATCH_GAME_DECIDED: 'MATCH_GAME_DECIDED',
   /**
+   * A score at the end of one period of a game was entered or corrected (#772): the game is under
+   * way, or was played. Said by the match result service's period score write, a root admin's. A
+   * squares contest on the game goes live at its kickoff (#711), so its event's contests past
+   * their cutoff go live (#2914).
+   */
+  GAME_PERIOD_SCORED: 'GAME_PERIOD_SCORED',
+  /**
    * A contest entry's week of picks for one event moved status: submitted, or sent back to draft by
    * a change its picks no longer pass (`PredictionService`). A pick saved without moving it is not one.
    */
@@ -66,6 +73,11 @@ export const DomainEventType = {
    * live scores write's. Picks on them are voided.
    */
   GAMES_POSTPONED_OR_MOVED: 'GAMES_POSTPONED_OR_MOVED',
+  /**
+   * The void of an event's unplayed games voided picks of the contest (#2916): weeks it left short
+   * go back to draft while their picks are open. One event per contest the void reached.
+   */
+  GAME_PICKS_VOIDED: 'GAME_PICKS_VOIDED',
   /**
    * Event slots' tiebreaker games were replaced by other Games (#2016): by the rule after a schedule
    * change or a lost game, or by a root admin's choice (`SlotTiebreakerService`). A slot given its
@@ -179,6 +191,11 @@ export interface GameDecided {
   decidedAt: Date;
 }
 
+export interface GamePeriodScored {
+  type: typeof DomainEventType.GAME_PERIOD_SCORED;
+  sportEventId: string;
+}
+
 export interface MatchGameDecided {
   type: typeof DomainEventType.MATCH_GAME_DECIDED;
   sportEventId: string;
@@ -243,6 +260,12 @@ export interface MatchStatusChanged {
 export interface GamesPostponedOrMoved {
   type: typeof DomainEventType.GAMES_POSTPONED_OR_MOVED;
   sportEventId: string;
+}
+
+export interface GamePicksVoided {
+  type: typeof DomainEventType.GAME_PICKS_VOIDED;
+  sportEventId: string;
+  contestId: string;
 }
 
 /** One slot's tiebreaker game replaced by another. */
@@ -411,7 +434,7 @@ export interface LeagueChampionshipYearClosed {
   championshipYear: number;
 }
 
-export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | SportEventResultsChanged | SportEventGamesChanged | GameDecided | MatchGameDecided | ContestEntrySlotStatusChanged | ContestStatusChanged | SportEventFieldSynced | ParticipantProviderMapped | MatchStatusChanged | GamesPostponedOrMoved | SlotTiebreakerGamesChanged | SeasonSlotStatusChanged | SeasonCompetitionStatusChanged | SeasonSlotsRescheduled | SeasonSlotFoundUnplayed | SportEventAutoLifecycleSwitchedOn | GamePlayerStatsChanged | GamePlayerScoresWritten | PlayerFieldRowsWritten | PlayerRatingsWritten | ContestResultsCorrected | SportLeagueSeasonCreated | EntryReminderHoursChanged | LeagueChampionshipYearClosed;
+export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | SportEventResultsChanged | SportEventGamesChanged | GameDecided | MatchGameDecided | GamePeriodScored | ContestEntrySlotStatusChanged | ContestStatusChanged | SportEventFieldSynced | ParticipantProviderMapped | MatchStatusChanged | GamesPostponedOrMoved | GamePicksVoided | SlotTiebreakerGamesChanged | SeasonSlotStatusChanged | SeasonCompetitionStatusChanged | SeasonSlotsRescheduled | SeasonSlotFoundUnplayed | SportEventAutoLifecycleSwitchedOn | GamePlayerStatsChanged | GamePlayerScoresWritten | PlayerFieldRowsWritten | PlayerRatingsWritten | ContestResultsCorrected | SportLeagueSeasonCreated | EntryReminderHoursChanged | LeagueChampionshipYearClosed;
 
 /** The member of `DomainEvent` whose type is `T`. */
 export type DomainEventOf<T extends DomainEventType> = Extract<DomainEvent, { type: T }>;

@@ -25,14 +25,14 @@ describe('logger: sinks by runtime mode, and the context stamped on each line', 
 
   async function loggerOptions(mode: string) {
     vi.resetModules();
-    const created: Array<{ sinks: unknown[]; getContext: () => { route?: string } }> = [];
+    const created: Array<Parameters<typeof Logger.createLogger>[0]> = [];
     vi.doMock('@/lib/config', async (importOriginal) => {
       const actual = await importOriginal<typeof Config>();
       return { ...actual, poolMasterConfig: { ...actual.poolMasterConfig, mode } };
     });
     vi.doMock('./logger', async (importOriginal) => {
       const actual = await importOriginal<typeof Logger>();
-      return { ...actual, createLogger: (options: (typeof created)[number]) => { created.push(options); return actual.createLogger(options as never); } };
+      return { ...actual, createLogger: (options: (typeof created)[number]) => { created.push(options); return actual.createLogger(options); } };
     });
     await import('./index');
     return created[0];

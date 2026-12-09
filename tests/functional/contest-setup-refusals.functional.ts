@@ -326,7 +326,14 @@ describe('SDK Functional: a root admin\'s change to a contest type is refused wh
       { status: 422, code: 'CONTEST_CONFIG_TEMPLATE_RULES_MISMATCH' },
     );
     expectFunctionalError(
-      await updateContestConfigTemplate({ client: a, path: { templateId: nascarTiered.id }, body: { configuration: { ...nascarTiered.configuration, scoring: pgaTiered.scoring } as never } }),
+      // The SDK's types refuse a scoring the template's sport has no use for, so the request goes through the client it wraps.
+      await a.put({
+        security: [{ scheme: 'bearer', type: 'http' }],
+        url: '/api/v1/contest-config-templates/{templateId}',
+        path: { templateId: nascarTiered.id },
+        headers: { 'Content-Type': 'application/json' },
+        body: { configuration: { ...nascarTiered.configuration, scoring: pgaTiered.scoring } },
+      }),
       { status: 422, code: 'CONTEST_CONFIG_TEMPLATE_SCORING_MISMATCH' },
     );
     expectFunctionalError(

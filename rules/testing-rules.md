@@ -310,15 +310,27 @@ type-aware rules hold `tests/**` to this.
   in `scripts/computed-test-writes-baseline.json`, which only goes down. The check reads the
   object literal written as `data` (or `create`/`update`), so `const data = { seedGroupId };
   create({ data })` gets past it; review holds that.
-- Never clear a type error or lint finding with `as X` or `as unknown as T` on a double. That
-  makes the double lie about the contract, which is worse than `any` because it is invisible.
+- Never clear a type error or lint finding with `as X`, `as unknown as T` or `as never` on a
+  double. That makes the double lie about the contract, which is worse than `any` because it is
+  invisible. (`as never` fits any parameter, so it is the same escape hatch in one step.)
 - **A domain object** comes from its typed builder in `tests/factories` (`buildLeague({ id })`):
   one per domain type, returning a complete, valid object, with overrides for the fields the
   test is about. A type with no builder yet gets one in the PR that first needs it. The lint
-  rule `poolmaster/no-test-double-cast` refuses `as unknown as` in tests; the shared escape
-  hatches above (`asPrismaClient`, `asFastifyRequest`, `asFastifyReply`) hold the one cast each
-  and are exempt. Files that still had casts when the rule came in are counted in
-  `eslint-rules/test-double-cast-baseline.json`, which only goes down.
+  rule `poolmaster/no-test-double-cast` refuses `as unknown as` and `as never` in tests; the
+  shared escape hatches above (`asPrismaClient`, `asFastifyRequest`, `asFastifyReply`,
+  `asRouteRequest`) hold the one cast each and are exempt. There is no baseline: a new cast
+  fails lint. A request the generated SDK refuses goes through its raw client
+  (`client.put({ url, path, body, security, headers })`).
+- **`Reflect.set`, `Reflect.get` and `Reflect.deleteProperty` are not a way round the type
+  check.** Writing or removing a member with them, or reading one the type does not declare, is
+  allowed in a test only for a value deliberately outside its type or a member deliberately
+  absent: a stored status the enum no longer has, a navigator with no `sendBeacon`, a server
+  answer missing a field, a retired export that must stay gone. Start from a complete, valid
+  object (a builder's), change only that one member, and say in a comment on the line what is
+  out of type and why the test needs it. A fixture that merely lacks fields gets them from its
+  builder instead. Their ordinary uses need no comment: forwarding in a `Proxy` trap, restoring a
+  global the test replaced, and a fake copying a typed patch onto its row. Review refuses any
+  other use.
 
 ---
 
@@ -537,11 +549,11 @@ each test type says how to write it.
 
 | Layer | Test type | Owns | Does not own | Required when the change… | Runs |
 |---|---|---|---|---|---|
-| Unit | Logic test (`tests/unit`; §1B, §7) | How a service, calculator, mapper or job handler reacts to every case of data its dependencies can return: every branch of business logic, against port doubles and typed builders. Gates, for all test code: no `as unknown as` (`poolmaster/no-test-double-cast`), no hand-set computed column (`rules:check:computed-test-writes`) | Queries, ORM mapping, or what a repository returns for given rows | adds or changes any logic | every push, no DB |
+| Unit | Logic test (`tests/unit`; §1B, §7) | How a service, calculator, mapper or job handler reacts to every case of data its dependencies can return: every branch of business logic, against port doubles and typed builders. Gates, for all test code: no `as unknown as` or `as never` (`poolmaster/no-test-double-cast`), no hand-set computed column (`rules:check:computed-test-writes`) | Queries, ORM mapping, or what a repository returns for given rows | adds or changes any logic | every push, no DB |
 | Unit | Domain event handler test and the pinned handler map (§8) | This event in, these job requests out; the map changes only on purpose | The work the jobs do | adds or changes a follow-up | every push, no DB |
 | Repository integration | Postgres test per case (`tests/integration/core-api`; *The unit/repository boundary* below, §6, §9C) | Each case a repository method serves (its port doc's `Cases:` list) against Postgres: each filter, join, order, aggregate and write, and the mapping between Prisma rows and domain types. Gates: every query call runs in one (`check-query-call-sites`), every listed case is named by one (`rules:check:query-cases`) | Business decisions made on the results | adds or changes a repository method or its query | CI shards, real DB |
 | Repository integration | Migration test (`model-change-rules.md` *Migration Rules For Backend Model Cleanup*) | The migration applies to a database holding the rows the old model allowed, and leaves them right | Code that reads the new shape | adds a migration that moves rows from one shape to another | CI shards, real DB |
-| Route integration | Route test (`app.inject`; §6, §10) | A route's auth, validation, typed refusals and league scoping, against stored rows. Gate: every refusal code and finding kind is asserted by a route or FAPI test (`rules:check:untested-rules`). The route table test (`tests/integration/core-api/route-table.integration.ts`) runs every route in the generated API: another league's id is refused with a typed 403 or 404, every write to an inactive league is refused, a caller with no session gets 401 and one without the role a route's gate asks for gets 403, each writing nothing, and every create sent twice at once writes what one send writes, never answering 500; a new route is in it automatically, and only an entry with its reason in `tests/integration/route-table-exceptions.ts` leaves it out. An entry for an open defect names its ticket and keeps the route in the check, which must still fail, so the fix fails the suite until the entry is deleted | Every branch of the logic behind it (unit) | adds or changes a route | CI shards, real DB |
+| Route integration | Route test (`app.inject`; §6, §10) | A route's auth, validation, typed refusals and league scoping, against stored rows. Gate: every refusal code and finding kind is asserted by a route or FAPI test (`rules:check:untested-rules`). The route table test (`tests/integration/core-api/route-table.integration.ts`) runs every route in the generated API: another league's id is refused with a typed 403 or 404, every write to an inactive league is refused, a caller with no session gets 401 and one without the role a route's gate asks for gets 403, each writing nothing, a malformed id in a route path answers 400 before the route runs, and every create sent twice at once writes what one send writes, never answering 500; a new route is in it automatically, and only an entry with its reason in `tests/integration/route-table-exceptions.ts` leaves it out. An entry for an open defect names its ticket and keeps the route in the check, which must still fail, so the fix fails the suite until the entry is deleted | Every branch of the logic behind it (unit) | adds or changes a route | CI shards, real DB |
 | Route integration | Query scaling test (§9B) | A read holding an array costs the same statements at 2 rows and 20 | What the rows say | adds or changes a GET whose response holds an array | CI shards, real DB |
 | Route integration | Job test (§6, §8A) | A job does its work against stored rows, is harmless run twice, and handles data that arrives late. Gate: every job type has a `[run-twice]` test (`rules:check:job-repeat-tests`) | Every branch of the handler's logic (unit) | adds or changes a job type | CI shards, real DB |
 | Contract | Contract verification (§4) | Live request and response shapes against the shared DTO schemas, on representative endpoints | Behaviour | adds or changes a DTO or a route's shape | CI, real DB |

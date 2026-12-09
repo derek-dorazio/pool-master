@@ -35,7 +35,7 @@ import { backgroundJobsInsert, insertBackgroundJobs } from '../../../adapters/pr
 import { DomainEventType, type DomainEvents } from '../../domain-events';
 import { PublicReadPath } from '../../../core/public-cache';
 import type { ProviderSyncFindingService } from '../findings/provider-sync-finding-service';
-import { writeSeasonTeams, type SeasonTeamWrite } from './season-teams';
+import { seasonTeamIdsOfGames, writeSeasonTeams, type SeasonTeamWrite } from './season-teams';
 import { writePlayerFieldRows } from './player-field-rows';
 import { FIELD_ROWS, forgettingFieldRows } from '../../../adapters/field-rows';
 
@@ -73,11 +73,13 @@ export class IngestionPersistence {
    * Season row, with its conference and division where the league has conferences, as an event's
    * field sync does; a team's existing row stands. A bracket's seats are set from this list, so it
    * exists before any playoff event does. Codes the league has no row for raise the same findings as
-   * there. Nothing for a league whose participants are not teams.
+   * there. Nothing for a league whose participants are not teams. Only a team in `playing`, the
+   * teams the Season's games name (`seasonTeamIdsOfGames`, #2907), gets a row; every listed team is
+   * still written as the league's participant.
    */
   async persistSeasonTeams(
     teams: readonly ProviderParticipant[],
-    scope: { sportLeagueSeasonId: string; providerId: string },
+    scope: { sportLeagueSeasonId: string; providerId: string; playing: ReadonlySet<string> },
   ): Promise<{ created: number }> {
     if (teams.length === 0) return { created: 0 };
     const season = await this.prisma.sportLeagueSeason.findUnique({
@@ -91,6 +93,7 @@ export class IngestionPersistence {
       sportLeagueId: sportLeague.id,
       sportLeagueSeasonId: scope.sportLeagueSeasonId,
       providerSourceId: scope.providerId,
+      playing: scope.playing,
       teams: teams.flatMap((participant) => {
         const participantId = participantIdByKey.get(providerKey(participant));
         return participantId === undefined ? [] : [{ participantId, participant }];
@@ -98,6 +101,11 @@ export class IngestionPersistence {
     });
     await this.settleSeasonTeamFindings(scope.providerId, sportLeague.id, written);
     return { created: written.created };
+  }
+
+  /** Whether the Season has any team row yet (#2907): until it has, the events sync reads its regular season for them. */
+  async hasSeasonTeams(sportLeagueSeasonId: string): Promise<boolean> {
+    return (await this.prisma.sportLeagueSeasonTeam.findFirst({ where: { sportLeagueSeasonId }, select: { id: true } })) !== null;
   }
 
   /**
@@ -323,13 +331,15 @@ export class IngestionPersistence {
       id: sportLeague.id,
       participantType: sportLeague.participantType,
     });
-    // Each team's row in the event's Season, from the same team payload (#2052, #2336); a league of
-    // individuals has no Season teams.
+    // Each team's row in the event's Season, from the same team payload (#2052, #2336), for the teams
+    // its games name (#2907): a field can list a team no game of it names (the edition's whole teams
+    // list, a team on a bye). A league of individuals has no Season teams.
     if (sportLeague.participantType === ParticipantType.TEAM) {
       const seasonTeams = await writeSeasonTeams(this.prisma, {
         sportLeagueId: sportLeague.id,
         sportLeagueSeasonId: persistedEvent.sportLeagueSeasonId,
         providerSourceId: detail.providerId,
+        playing: seasonTeamIdsOfGames((detail.games ?? []).map((game) => ({ teams: [game.homeTeamExternalId, game.awayTeamExternalId] }))),
         teams: detail.participants.flatMap((participant) => {
           const participantId = participantIdByKey.get(providerKey(participant));
           return participantId === undefined ? [] : [{ participantId, participant }];

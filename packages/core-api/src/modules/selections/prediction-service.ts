@@ -78,6 +78,7 @@ import type {
   ContestEntryRoundMatchPredictionChange,
   BracketSeatRepository,
   ContestEntryRoundMatchPredictionRepository,
+  GamePickVoid,
   ContestEntryRoundMatchPredictionSidedWrite,
   ContestEntryRoundMatchPredictionWrite,
   ContestEntryRepository,
@@ -136,7 +137,7 @@ export interface PredictionServiceDeps {
    * What follows a week submitted or sent back to draft (#1946), collected before the write and
    * written in its transaction: the contest's board rebuild among them (#1435, #1466).
    */
-  domainEvents: Pick<DomainEvents, 'collect'>;
+  domainEvents: Pick<DomainEvents, 'collect' | 'collectEach'>;
   now?: () => Date;
   logger?: FastifyBaseLogger;
 }
@@ -559,12 +560,6 @@ function slateView(slate: WeekSetup['slate']): GamePicksSlate | null {
 }
 
 /** Owns a prediction entry's game picks: reading the week, saving, clearing and submitting. */
-/**
- * How many voided weeks the void job looks at between renewals of its lease (#2691): each is about
- * four reads and a locked write, so 50 take well under the five-minute lease.
- */
-const REOPENS_PER_LEASE = 50;
-
 export class PredictionService {
   constructor(private readonly deps: PredictionServiceDeps) {}
 
@@ -717,28 +712,49 @@ export class PredictionService {
 
   /**
    * Voids the picks on the event's games the feed postponed or moved to another slot (#2016), in
-   * every pool that voids them, and sends each week a void leaves short of a pick back to DRAFT
-   * while its picks are open, so its reminders ask for a new one. After the week's first kickoff
-   * a void leaves the week as it is: a voided survivor pick survives it, and uses up no team. The
-   * void job's handler: a pick already voided is left alone, so running it again changes nothing.
-   * The voids are one write; the weeks are reopened one by one across every league, so the job
-   * renews its lease every `REOPENS_PER_LEASE` of them (#2691), and stops if another try took it.
-   * The weeks looked at are those of every voided pick on these games, not only this run's, so a
-   * try that takes over from one that stopped part way reopens the weeks it did not reach.
+   * every pool that voids them, in one write with the event's board rebuild and one
+   * `REOPEN_VOIDED_ENTRY_WEEKS` job per contest it voided in (#2916), which sends that contest's
+   * weeks the void left short back to DRAFT. The void job's handler: a pick already voided is left
+   * alone, so running it again voids nothing and queues nothing. A fixed number of statements,
+   * however many contests the games' picks are in.
    */
-  async voidUnplayedGamePicks(sportEventId: string, lease: { renewLease: () => Promise<boolean> }): Promise<{ voidedCount: number; reopenedCount: number }> {
-    const matches = await this.deps.matches.findBySportEvent(sportEventId);
-    const voids = matches.flatMap((match) => {
-      const reason = gamePickVoidReasonOf(match);
-      return reason === null ? [] : [{ sportEventRoundMatchId: match.id, reason }];
-    });
-    if (voids.length === 0) return { voidedCount: 0, reopenedCount: 0 };
+  async voidUnplayedGamePicks(sportEventId: string): Promise<{ voidedCount: number; contestCount: number }> {
+    const voids = this.unplayedGameVoids(await this.deps.matches.findBySportEvent(sportEventId));
+    if (voids.length === 0) return { voidedCount: 0, contestCount: 0 };
+    const contestIds = await this.deps.predictions.findContestsToVoid(voids.map((each) => each.sportEventRoundMatchId), VOIDING_CONTEST_TYPES);
+    if (contestIds.length === 0) return { voidedCount: 0, contestCount: 0 };
     // A void changes what the event's boards count, whether or not a week moves (#2016).
     const rebuild = await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId });
-    const voided = await this.deps.predictions.voidOnMatches(voids, VOIDING_CONTEST_TYPES, this.now(), rebuild.jobs);
-    if (voided.length > 0) rebuild.queued();
-    // Every voided pick on these games, an earlier try's too (#2691): a week it left un-reopened is reopened now.
-    const reached = await this.deps.predictions.findVoidedOnMatches(voids.map((each) => each.sportEventRoundMatchId), VOIDING_CONTEST_TYPES);
+    const reopens = await this.deps.domainEvents.collectEach(
+      contestIds.map((contestId) => ({ type: DomainEventType.GAME_PICKS_VOIDED, sportEventId, contestId })),
+      (event) => event.contestId,
+    );
+    const voided = await this.deps.predictions.voidOnMatches(voids, contestIds, this.now(), (voidedContestIds) => [...rebuild.jobs, ...reopens.jobsFor(voidedContestIds)]);
+    if (voided.length === 0) return { voidedCount: 0, contestCount: 0 };
+    // One write, one wake: the runner claims every job the write queued.
+    if (rebuild.jobs.length > 0) rebuild.queued();
+    else reopens.queued();
+    const contestCount = new Set(voided.map((pick) => pick.contestId)).size;
+    this.deps.logger?.info(
+      { action: 'prediction.voided', data: { sportEventId, voidedCount: voided.length, contestCount } },
+      'Voided the picks on games postponed or moved to another slot',
+    );
+    return { voidedCount: voided.length, contestCount };
+  }
+
+  /**
+   * Sends the contest's submitted weeks a void on the event's games left short back to DRAFT while
+   * their picks are open (#2916), so their reminders ask for a new pick. After a week's first
+   * kickoff a void leaves it as it is: a voided survivor pick survives it, and uses up no team. The
+   * weeks looked at are those of every voided pick of the contest on these games, not only the
+   * latest void's, so a run that takes over from one that stopped part way reopens the weeks it did
+   * not reach, and a run again reopens nothing.
+   */
+  async reopenVoidedEntryWeeks(sportEventId: string, contestId: string): Promise<{ reopenedCount: number }> {
+    const matches = await this.deps.matches.findBySportEvent(sportEventId);
+    const voids = this.unplayedGameVoids(matches);
+    if (voids.length === 0) return { reopenedCount: 0 };
+    const reached = await this.deps.predictions.findVoidedOnMatches(voids.map((each) => each.sportEventRoundMatchId), contestId);
     // Each week a void reached is its own slot's (#2016, 18.A0): one reopen per entry and slot.
     const seasonSlotOfMatch = new Map(matches.map((match) => [match.id, match.slot.seasonSlotId]));
     const slotsByEntry = new Map<string, Set<string>>();
@@ -747,23 +763,20 @@ export class PredictionService {
       if (seasonSlotId !== undefined) slotsByEntry.set(pick.contestEntryId, (slotsByEntry.get(pick.contestEntryId) ?? new Set<string>()).add(seasonSlotId));
     }
     let reopenedCount = 0;
-    let looked = 0;
     for (const [contestEntryId, seasonSlotIds] of slotsByEntry) {
       for (const seasonSlotId of seasonSlotIds) {
-        if (looked > 0 && looked % REOPENS_PER_LEASE === 0 && !await lease.renewLease()) {
-          throw new Error(`Another try took over voiding event ${sportEventId}'s unplayed game picks`);
-        }
-        looked += 1;
         if (await this.reopenVoidedWeek(contestEntryId, seasonSlotId)) reopenedCount += 1;
       }
     }
-    if (voided.length > 0) {
-      this.deps.logger?.info(
-        { action: 'prediction.voided', data: { sportEventId, voidedCount: voided.length, reopenedCount } },
-        'Voided the picks on games postponed or moved to another slot',
-      );
-    }
-    return { voidedCount: voided.length, reopenedCount };
+    return { reopenedCount };
+  }
+
+  /** The event's games that will not be played in their slot, each with the reason its picks are voided. */
+  private unplayedGameVoids(matches: readonly SportEventRoundMatch[]): GamePickVoid[] {
+    return matches.flatMap((match) => {
+      const reason = gamePickVoidReasonOf(match);
+      return reason === null ? [] : [{ sportEventRoundMatchId: match.id, reason }];
+    });
   }
 
   /**
