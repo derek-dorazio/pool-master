@@ -3121,9 +3121,9 @@ model ParticipantProviderMapping {
 // =============================================================================
 
 /// A league's contest on one Season of one sport league: how its entries pick, what it covers, and how
-/// far it has got (Set up, Open, Live, Final on screen). Used to cover whole events, one squares
-/// match or a bracket's starting round, each stored its own way; now it covers Season slots, and
-/// ContestSeasonSlot is the only record of what (#1917).
+/// far it has got (Set up, Open, Live, Final on screen). Used to mean a contest on whole events, one
+/// squares match or a bracket's starting round, each stored its own way; now it covers Season slots,
+/// and ContestSeasonSlot is the only record of what (#1917).
 /// Definitive for: a contest, its type and its status.
 model Contest {
   id                       String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -4816,8 +4816,8 @@ model SportEventRound {
 }
 
 /// One game or match of an event, played in one of its rounds (#698). Core event data, beside the
-/// round schedule. A best-of series used to be one match with no game rows; now it is one match
-/// whose games are Game rows (#1917). Its two sides are SportEventRoundMatchSide rows (#2046), its games
+/// round schedule. Used to mean a whole best-of series with no game rows; now one match whose games
+/// are Game rows (#1917). Its two sides are SportEventRoundMatchSide rows (#2046), its games
 /// SportEventRoundMatchGame rows with each side's result. In a bracket it is also a slot:
 /// `advancesToMatchId`/`advancesToSideNumber` name the next match and the side its winner fills
 /// (null for the final). Database check: both or neither. That the next match belongs to the

@@ -482,8 +482,8 @@ not choices (the small-field even split) stay in code, not in a definition.
 - **Season, year**: a Season is one real season of a sport league (`SportLeagueSeason`); its
   `championshipYear` is the year its title is won. A league's **championship year** groups the
   contests of a year across sport leagues. A cup's year is its Season's championship year
-  (#2516). None of them is "the current year" from a clock. It used to be: a league's "current
-  year" (`currentEventYear`) and an event's year were bare numbers; now a Season is a row (#1917).
+  (#2516). None of them is "the current year" from a clock. Used to mean a bare number (a league's
+  "current year", `currentEventYear`, and an event's year); now a Season is a row (#1917).
 - **Event**: a `SportEvent`, which can cover several slots (a whole postseason). An "event
   page" (`EventPage`, `/play/...`) is a curated public page for one event a fan would name.
 - **Round**: an event's scoring unit (`SportEventRound`), a knockout round (a slot of kind
@@ -502,9 +502,9 @@ not choices (the small-field even split) stay in code, not in a definition.
   a contest and its template as `contestType`. It was `SelectionType` until #2192; "selection"
   now names only the picking process. The contest format (`ROSTER`, `PREDICTION`, `SQUARES`) is
   a grouping the type decides, never stored.
-- **Clutch Card**: the contest type `CLUTCH_CARD`, played on the team league itself. It used to
-  mean a stat pool sport league per playoff round, synced from its parent league; now there are
-  no such leagues, and a card covers the parent league's slots (#1917).
+- **Clutch Card**: the contest type `CLUTCH_CARD`, played on the team league itself.
+  Used to mean a stat pool sport league per playoff round, synced from its parent league; now
+  there are no such leagues, and a card covers the parent league's slots (#1917).
 - **Member**: a league member (`LeagueMembership`) or a squad member, which is the same as a
   squad owner (`SquadMembership`).
 - **Player / golfer**: a `Participant`, never a league member.
