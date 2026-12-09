@@ -501,7 +501,8 @@ export interface LeagueInvitationRepository {
  */
 export interface LeagueJoinRepositories {
   leagues: Pick<LeagueRepository, 'create'>;
-  leagueMemberships: Pick<LeagueMembershipRepository, 'create' | 'update'>;
+  /** `lockLeague` and the membership read behind it serialize joins to one league (#2948). */
+  leagueMemberships: Pick<LeagueMembershipRepository, 'create' | 'update' | 'lockLeague' | 'findByLeagueAndUser'>;
   squads: SquadRepository;
   squadMemberships: SquadMembershipRepository;
   leagueInvitations: Pick<LeagueInvitationRepository, 'recordUse'>;

@@ -243,7 +243,7 @@ export function passThroughMembershipTransaction<D extends MembershipRepositorie
  */
 export function withPassThroughJoins<D extends {
   leagues: Pick<LeagueRepository, 'create'>;
-  memberships: Pick<LeagueMembershipRepository, 'create' | 'update'>;
+  memberships: Pick<LeagueMembershipRepository, 'create' | 'update' | 'lockLeague' | 'findByLeagueAndUser'>;
   invitations?: Pick<LeagueInvitationRepository, 'recordUse'>;
   squads?: SquadRepository;
   squadMemberships?: SquadMembershipRepository;
