@@ -203,13 +203,13 @@ test('act 1: the root admin builds a knockout tournament from the 2025 WNBA play
     return id;
   });
 
-  await test.step('the league scores its players by its sport\'s composite and rates them by no profile until one is picked, and the Profiles page lists the scoring and rating profiles read only', async () => {
+  await test.step('the league scores its players by its sport\'s composite and rates them by the standard profile, and the Profiles page lists the scoring and rating profiles read only', async () => {
     // A migration names a composite for each league that takes players (one with playing positions,
-    // #2027, #2030), as every basketball league now does; a rating profile follows its first
-    // player-pick template (#2028), which this league has none of, so that picker offers None.
+    // #2027, #2030), as every basketball league now does, and a rating profile for each league
+    // offering a player-pick template (#2028, #2828), as this league does with its Clutch Cards.
     await page.getByTestId(`root-admin-sports-settings-${leagueId}`).click();
     await expect(page.getByTestId('root-admin-sport-league-settings-scoring-profile')).toContainText('Triple Threat');
-    await expect(page.getByTestId('root-admin-sport-league-settings-rating-profile')).toContainText('None');
+    await expect(page.getByTestId('root-admin-sport-league-settings-rating-profile')).toContainText('Standard');
     await page.getByTestId('root-admin-sport-league-settings').getByRole('button', { name: 'Close', exact: true }).click();
     await page.getByTestId('root-admin-sports-tab-profiles').click();
     const scoringProfiles = page.getByTestId('root-admin-scoring-profiles');
