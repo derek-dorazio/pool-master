@@ -1,6 +1,6 @@
 # ADR 0002: Plans Are Narrative; Deleted When The Parent Beads Epic Closes
 
-- **Status:** Accepted
+- **Status:** Superseded by ADR-0015
 - **Date:** 2026-04-24
 
 ## Context

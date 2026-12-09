@@ -1131,7 +1131,7 @@ export const EMAIL_TEMPLATES: EmailTemplateRegistry = {
     render: renderLeagueMemberJoinedEmail,
   },
   CONTEST_EXPANDED: {
-    // About the league's account, so always sent (plans/payments.md §8).
+    // About the league's account, so always sent (the #931 plan §8).
     category: EmailCategory.ACCOUNT,
     planFeature: null,
     settingsSwitch: true,

@@ -2,7 +2,7 @@ import { Sport } from '../enums';
 import type { SportDefinition } from './sport-definition';
 
 /**
- * Basketball (#698, plans/knockout-and-pickem-design.md §3.5): teams playing a knockout bracket,
+ * Basketball (#698, the #599 knockout plan §3.5): teams playing a knockout bracket,
  * scored by the head-to-head family from the bracket's matches. The NCAA Division I men's and
  * women's tournaments are its sport leagues, and the NBA and WNBA playoffs are two more (#706): a
  * series is one match, its scores the games each side won. A round is named by the slot it is

@@ -1,5 +1,5 @@
 /**
- * Event pages (#1007, `plans/event-landing-pages.md`): public pages for one event a fan would
+ * Event pages (#1007, the #998 plan): public pages for one event a fan would
  * name, at `/play/<sport URL segment>/<sport league URL segment>/<page URL segment>` (#2466). Each lists offers, a contest setup on one sport league's
  * series, shown with that series' next edition.
  */

@@ -1,5 +1,5 @@
 /**
- * Password recovery by email (#847, plans/password-recovery.md).
+ * Password recovery by email (#847).
  *
  * A person who forgot their password asks for a link by email or username, and the link sets a
  * new one. The link is the whole authority, so it is a random 256-bit token stored only as its

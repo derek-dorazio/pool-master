@@ -1,5 +1,5 @@
 /**
- * Event pages (#1007, `plans/event-landing-pages.md`): public pages for one event a fan would
+ * Event pages (#1007, the #998 plan): public pages for one event a fan would
  * name, each with its ways to play. Public reads: nothing here is about a league or a user.
  */
 import { z } from 'zod';

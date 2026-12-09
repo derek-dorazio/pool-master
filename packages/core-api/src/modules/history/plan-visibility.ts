@@ -1,7 +1,7 @@
 /**
  * What a squad page shows of a squad's rows on the league's plan (#948): pure functions over the
  * views HistoryService reads. A lower plan hides rows; it never deletes them, so the same read on
- * a higher plan shows them again (plans/monetization-strategy.md, *Moving to a lower plan*).
+ * a higher plan shows them again (the #581 plan, *Moving to a lower plan*).
  */
 
 import { PlanFeature } from '@poolmaster/shared/domain';

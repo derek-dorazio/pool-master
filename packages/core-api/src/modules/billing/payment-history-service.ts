@@ -1,6 +1,6 @@
 /**
  * PaymentHistoryService (#987): a league's payment history for its commissioners, and the
- * payments a user made across their leagues for their Account page (plans/payments.md §8).
+ * payments a user made across their leagues for their Account page (the #931 plan §8).
  * Every line is a real record: $0 lines say they were free, and no card data is kept.
  */
 

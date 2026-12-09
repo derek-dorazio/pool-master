@@ -112,7 +112,7 @@ category, the same for all their leagues (#844 slice 5, Q7.1). The switchable ca
 suppression list and records an email in a category the recipient turned off as `SKIPPED` with
 the reason `OPTED_OUT`.
 
-An email whose `PlanFeature` the league's plan lacks (*Plans* in `plans/monetization-strategy.md`)
+An email whose `PlanFeature` the league's plan lacks (*Plans* in the #581 plan)
 is recorded as `SKIPPED` with the reason `NOT_IN_PLAN` (#948), checked after the template switch;
 account and membership emails have no feature and always go.
 
@@ -758,7 +758,7 @@ were told in one read, and a league whose joins were all told at once is due not
 no further (#1169).
 
 **Contest expanded** (`CONTEST_EXPANDED`, #987, category Account, so always sent, on every plan)
-tells a league's commissioners when one of its contests is expanded (plans/payments.md §8): the
+tells a league's commissioners when one of its contests is expanded (the #931 plan §8): the
 contest, its new entry cap and who expanded it, that it is in the payment history, and a link to
 Manage contest. Whoever expanded it is not told; a root admin's free grant names Poolmaster
 rather than the admin and goes to every commissioner. It is queued after the expansion is
@@ -782,7 +782,7 @@ league's Plan page; the last one says it ends tomorrow. Only active leagues not 
 league that missed one gets only the most urgent one due, with the days really left. Its subject (league, renewal date and
 reminder; per person) sends each once, and a root admin extending the gift starts them over
 for the new date. The same sweep then moves every league whose date has passed to Free
-(`docs/DOMAIN-OPERATIONS.md`). No email follows the move itself (`plans/payments.md` Q9).
+(`docs/DOMAIN-OPERATIONS.md`). No email follows the move itself (the #931 plan Q9).
 
 The year in review (`YEAR_IN_REVIEW`, #872, #2666, category Results) goes out by itself when a
 league's championship year closes: the close queues a `YEAR_IN_REVIEW_EMAILS` job in its own

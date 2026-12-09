@@ -1,5 +1,5 @@
 /**
- * When a round of games is finished (#877, `plans/email-notifications.md` Q3.11): there is no
+ * When a round of games is finished (#877): there is no
  * round-level record, so it is read off the round's games. A round is finished once every one of
  * its games has its result or was cancelled, and it finished when the last of them was written: a
  * game records no result time of its own, so its last write is when its result went in.

@@ -1,6 +1,6 @@
 /**
  * BILLING_CONFIG (#987): whether payments are on, each plan's subscription price (#1885) and
- * each plan's expansion price list (plans/payments.md §3, §9). Root admins change it on the
+ * each plan's expansion price list (the #931 plan §3, §9). Root admins change it on the
  * Pricing page; the contest expansion service reads it on every call.
  */
 
@@ -33,7 +33,7 @@ const BillingSettingsSchema = BillingConfigSchema.superRefine((config, context) 
   }
 });
 
-/** Derek's price lists (2026-10-24, plans/payments.md §3), in US cents. */
+/** Derek's price lists (2026-10-24, the #931 plan §3), in US cents. */
 const dollars = (entriesPerContest: number, price: number) => ({ entriesPerContest, priceCents: price * 100 });
 
 export const BILLING_SETTINGS = defineSettingsGroup<BillingConfig>({

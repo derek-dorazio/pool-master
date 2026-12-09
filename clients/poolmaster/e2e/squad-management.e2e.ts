@@ -8,7 +8,7 @@ import { registerFreshUser } from './helpers/user-session';
 import { newRunId, e2eName, e2eEmail, e2eUsername, e2eLeagueCode } from './helpers/test-marker';
 
 /**
- * #363 — squad management against the real API (plans/core-squad-management-e2e.md): the owner
+ * #363 — squad management against the real API: the owner
  * renames their squad, changes its icon and brings in a co-owner by invite code; the
  * commissioner inactivates it; the root admin deletes it.
  *

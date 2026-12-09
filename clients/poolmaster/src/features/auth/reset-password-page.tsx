@@ -42,7 +42,7 @@ function DeadLinkState() {
 }
 
 /**
- * Sets a new password from a reset link (#848, plans/password-recovery.md). On success every
+ * Sets a new password from a reset link (#848). On success every
  * session of the account is signed out, including this browser's, and the page sends the
  * person to sign in with the new password.
  */

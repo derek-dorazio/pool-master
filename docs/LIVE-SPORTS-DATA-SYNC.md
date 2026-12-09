@@ -3,7 +3,7 @@
 How a sport league's data gets from a provider (BALLDONTLIE) into PoolMaster: which leagues
 sync, what each sync writes, what starts it, and what a new league adds. It describes `main` and
 is written for reviewing provider PRs. Derek's standing decisions for the provider are in §8
-(also in the BALLDONTLIE plan, `plans/live-sports-data-balldontlie.md`, until epic #1494 closes); the background jobs named here are
+(also in the BALLDONTLIE plan on epic #1494); the background jobs named here are
 specified in [`BACKGROUND-JOBS.md`](BACKGROUND-JOBS.md).
 
 ## The short version

@@ -52,7 +52,7 @@ Not ADR candidates:
 *(Add a one-line summary here when a new ADR lands.)*
 
 - [ADR-0001 — Beads as the live task tracker](./0001-beads-as-live-task-tracker.md) *(superseded by ADR-0006)*
-- [ADR-0002 — Plans are narrative; deleted after their tracking epic closes](./0002-plans-as-narrative-delete-after-epic-closes.md)
+- [ADR-0002 — Plans are narrative; deleted after their tracking epic closes](./0002-plans-as-narrative-delete-after-epic-closes.md) *(superseded by ADR-0015)*
 - [ADR-0003 — Tech specs are pre-implementation only; deleted after ship](./0003-tech-specs-pre-implementation-only.md)
 - [ADR-0005 — Cross-tier log correlation via client trace/request IDs](./0005-cross-tier-log-correlation.md)
 - [ADR-0006 — GitHub Issues as the live task tracker](./0006-github-issues-as-live-task-tracker.md) *(supersedes ADR-0001)*
@@ -64,3 +64,4 @@ Not ADR candidates:
 - [ADR-0012 — Leagues have Seasons, Phases and Slots; contests cover slots; Clutch Card is a contest type](./0012-season-phase-slot-model-contests-cover-slots.md) *(amends ADR-0011; amended by ADR-0013)*
 - [ADR-0013 — Templates list slots with a coverage mode; results come only from the feed](./0013-templates-list-slots-results-only-from-feed.md) *(amends ADR-0012; amended by ADR-0014)*
 - [ADR-0014 — No multi-event field pools; cups sum the per-event contests](./0014-no-multi-event-field-pools.md) *(amends ADR-0013)*
+- [ADR-0015 — Plans live on the epic issue, not in the repo](./0015-plans-live-on-the-epic-issue.md) *(supersedes ADR-0002)*

@@ -1,5 +1,5 @@
 /**
- * Which categories of email a member gets (#844 slice 5, plans/email-delivery-ses.md §7, Q7.1):
+ * Which categories of email a member gets (#844 slice 5):
  * one switch per category a member can turn off, the same for every league, set on their account
  * or by an email's one-click unsubscribe. Account and membership emails have no switch.
  *

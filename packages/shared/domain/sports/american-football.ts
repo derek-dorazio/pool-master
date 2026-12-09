@@ -2,7 +2,7 @@ import { Sport } from '../enums';
 import type { SportDefinition } from './sport-definition';
 
 /**
- * American football (#702, plans/knockout-and-pickem-design.md §3.5): teams playing a knockout
+ * American football (#702, the #599 knockout plan §3.5): teams playing a knockout
  * bracket, scored by the head-to-head family from the bracket's matches. A regular-season week
  * is its own event of one round whose games form no bracket (#715), for pick'em contests. The NFL is its sport
  * league, and reseeds after Wild Card weekend and again after the Divisional round (its

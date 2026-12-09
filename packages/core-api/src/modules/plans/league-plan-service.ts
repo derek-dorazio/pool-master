@@ -2,13 +2,13 @@
  * LeaguePlanService (#945): moves a league to another plan. Any commissioner of the league, or a
  * root admin, may pick a plan at any time, free; it applies at once, and every change is logged
  * with who made it. Moving to the plan the league is already on changes and logs nothing. A plan
- * not offered yet (Platinum, plans/payments.md §3) only a root admin may set.
+ * not offered yet (Platinum, the #931 plan §3) only a root admin may set.
  *
  * It also extends gifted plans (#986): a root admin moves one league's renewal date, or that of
  * every league whose gift still runs, out to some months from now. A date never moves earlier,
  * and every move is logged with who made it and to when.
  *
- * Once a league's date has passed, it moves to Free (#986, plans/payments.md §3): the plan preview
+ * Once a league's date has passed, it moves to Free (#986, the #931 plan §3): the plan preview
  * notices' sweep (`PLAN_PREVIEW_NOTICES`) calls `moveEndedToFree`, after the reminders. There is no grace period, and
  * each move is logged as a plan change made by no one.
  */
@@ -20,13 +20,13 @@ import { LeagueNotFoundError, LeagueOperationError } from '../leagues/service';
 import type { PlanEntitlementsService } from './plan-entitlements-service';
 
 /**
- * How long the Premium gift every new league starts with runs (plans/payments.md §3). The
+ * How long the Premium gift every new league starts with runs (the #931 plan §3). The
  * `leagues.plan_renews_at` column default adds the same six months at signup.
  */
 export const PREMIUM_PREVIEW_PERIOD_MONTHS = 6;
 
 /**
- * The plan every new league is gifted from signup (plans/payments.md §3): the `leagues.plan`
+ * The plan every new league is gifted from signup (the #931 plan §3): the `leagues.plan`
  * column default. The public plan list names it so the Plans page can highlight it (#1614).
  */
 export const PREVIEW_PLAN: LeaguePlan = LeaguePlan.PREMIUM;
