@@ -142,17 +142,20 @@ project files, never in the repo, and each belongs to one issue:
 
 - **One folder per issue:** `designs/<issue#>-<short-name>/` (`designs/2749-bye-seats/`). No
   loose files at the top of `designs/`; work with no ticket yet (a new scan) gets a tracking issue
-  first. The issue names its folder ("Working files: `designs/2749-bye-seats/`").
+  first. The issue names its folder ("Working files: `designs/2749-bye-seats/`"). A slice
+  works in its epic's folder, which goes when the epic closes, so closing a slice never deletes
+  files the epic still needs; a ticket with no epic has its own folder.
 - **Nothing in the folder is the record.** Before the issue closes, what must outlast it moves to
   its permanent home: the plan onto the epic, a decision into the schema's `///` comments, a rule
-  or an ADR, and a mockup a rule relies on into the repo as an image.
+  or an ADR, and a mockup a rule relies on into the repo as an image. An issue reopened after
+  its folder is gone loses nothing that matters: its record is on the issue.
 - **At close, the folder goes.** A project-file delete cannot be undone, and a thread's safety
   mode refuses it without the owner, so the thread that closes the issue posts a one-tap decision
   card ("Delete `designs/2749-bye-seats/`? Issue closed") and deletes on the owner's tap.
 - **Weekly sweep, the backstop.** The weekly dependency run lists every folder whose issue is
   closed and was closed at least 14 days ago (read from GitHub, never assumed), and puts them on
-  one card. A folder whose issue is open, reopened or unreadable is never offered; a loose file
-  with no issue number is listed for the owner to place or delete. The sweep normally finds
+  one card. A folder whose issue is open, reopened or unreadable is never offered; a folder or
+  loose file with no issue number is listed for the owner to place under an issue or delete. The sweep normally finds
   nothing: a hit is a close-out that was missed.
 
 ### Tracker conventions: epics, slices, sizing, naming
