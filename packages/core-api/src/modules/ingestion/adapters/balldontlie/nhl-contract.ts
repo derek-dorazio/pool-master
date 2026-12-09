@@ -40,7 +40,7 @@ const nhlPlayerTeamSchema = nhlTeamSchema.extend({
 });
 
 /** `NHLPlayer`, from `/nhl/v1/players` asked for a season (#2777): every team they played for that season. */
-export const nhlPlayerSchema = z.object({
+const nhlPlayerSchema = z.object({
   id: z.number().int().optional(),
   first_name: z.string().optional(),
   last_name: z.string().optional(),

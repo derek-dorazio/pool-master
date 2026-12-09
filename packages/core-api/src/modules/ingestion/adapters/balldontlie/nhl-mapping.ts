@@ -84,7 +84,7 @@ export function isNhlFranchise(team: NhlTeam): boolean {
  * list order is not a fact (Derek, 12-09), and the roster sync leaves them off with a warning. The
  * vendor states the position code in `position_code`.
  */
-export function toNhlRosterRow(player: NhlPlayer, season: number | undefined): VendorRosterRow {
+function toNhlRosterRow(player: NhlPlayer, season: number | undefined): VendorRosterRow {
   const teams = new Map((player.teams ?? [])
     .filter((team) => team.id !== undefined && (season === undefined || team.season === season))
     .map((team) => [team.id, team]));
