@@ -5,6 +5,7 @@ import { extractErrorMessage, throwApiError } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { buildLeagueContestEntryPath } from '@/features/leagues/league-routing';
 import { Button, Notice } from '@/features/shared/ui';
+import type { StartEntryAction } from './start-entry-action';
 import { entryWriteKeys } from './use-contest-entries';
 
 function refusal(error: Error | null) {
@@ -17,6 +18,7 @@ function refusal(error: Error | null) {
  * as the team's entry limit, shows beneath it and the viewer stays where they are.
  */
 export function StartEntryButton({
+  action,
   contestId,
   label,
   leagueCode,
@@ -24,6 +26,7 @@ export function StartEntryButton({
   testId,
   variant,
 }: {
+  action: StartEntryAction;
   contestId: string;
   label: string;
   leagueCode: string;
@@ -50,6 +53,7 @@ export function StartEntryButton({
   return (
     <div className="flex flex-col items-start gap-2">
       <Button
+        data-action={action}
         data-testid={testId}
         isLoading={startEntry.isPending}
         // The mutation's own error state shows a refusal.
