@@ -14,7 +14,7 @@ afterAll(async () => {
   await run?.stop();
 });
 
-test('the WNBA\'s synced best-of-series postseason: its bracket, playoff survivor and random draw are set up, picked round by round, played and settled through the API', async () => {
+test('the WNBA\'s synced best-of-series postseason: its bracket, playoff survivor and random draw are set up in two leagues, picked round by round, played and settled through the API', async () => {
   // Enough teams for every seat, and the opening night of each reference Season it has begun, as the vendor lists it.
-  run = await playSeriesPostseason({ dialect: WNBA_DIALECT, teamCount: 12, referenceOpeners: [[2025, '2025-05-16T23:00:00Z'], [2026, '2026-05-15T23:00:00Z']] });
+  run = await playSeriesPostseason({ dialect: WNBA_DIALECT, teamCount: 12, referenceOpeners: [[2025, '2025-05-16T23:00:00Z'], [2026, '2026-05-15T23:00:00Z']], rosterSetups: [] });
 });

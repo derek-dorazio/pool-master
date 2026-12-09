@@ -19,13 +19,13 @@ import {
   type SeasonSlotBracketSeatsResponse,
 } from '@poolmaster/shared/generated/hey-api';
 import { awaitJobsIdle, must, sleep } from './harness';
-import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, seasonCast, settledWinners, keysLeaning, type CastLeague, openFindings, pickBySeed, seasonSlots, syncAndRelease, syncEvents, syncField, syncScores, type Member, type SeasonSlot, type SyncedLeague } from './journey';
+import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, entrySlotOf, pickRoster, seasonCast, settledWinners, keysLeaning, type CastLeague, openFindings, pickBySeed, seasonSlots, syncAndRelease, syncEvents, syncField, syncScores, type Member, type SeasonSlot, type SyncedLeague } from './journey';
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep } from './sweeps';
 import { SeriesWorld, type SeriesDialect, type SeriesGameRow, type SeriesTeam } from './world/series-world';
 
-/** Time from scheduling the first wave's games to their start: enough to release, set up and pick. */
-const FIRST_WAVE_LEAD_MS = 2 * 60 * 1000;
+/** Time from scheduling a setting-up wave's games to their start: enough to release, set up both leagues' contests and pick. */
+const FIRST_WAVE_LEAD_MS = 3 * 60 * 1000;
 /** Time from scheduling a later wave's games to their start: enough to sync and pick. */
 const NEXT_WAVE_LEAD_MS = 75 * 1000;
 /** The slot kinds a postseason plays, in the order it plays them: a wave is one kind's matches. */
@@ -41,6 +41,8 @@ export interface SeriesPostseason {
    * lists a regular-season game on it before the run starts.
    */
   referenceOpeners: ReadonlyArray<readonly [number, string]>;
+  /** The league's team roster setups (tiered, budget), each set up in both leagues once the first round's teams are decided; none where the league offers none. */
+  rosterSetups: readonly string[];
 }
 
 /** One match to play: its two teams, the better seed first, and the games a sweep of it takes. */
@@ -90,7 +92,7 @@ interface LeaguePlay {
   picked: Set<string>;
 }
 
-async function playOn(active: SeasonRun, world: SeriesWorld, { dialect }: SeriesPostseason): Promise<void> {
+async function playOn(active: SeasonRun, world: SeriesWorld, { dialect, rosterSetups }: SeriesPostseason): Promise<void> {
   const year = await championshipYearOfItsOwn(active.admin);
   const league = await addSyncedSeason(active, dialect.code, dialect.code, year);
   const seriesGamesOf = (slot: SeasonSlot) => league.slots.find((each) => each.key === slot.key)?.seriesGames ?? 1;
@@ -124,9 +126,11 @@ async function playOn(active: SeasonRun, world: SeriesWorld, { dialect }: Series
   };
 
   let released = false;
+  let corrected = false;
   let wave = earliest(seatedMatches(world, slots, seats, seriesGamesOf));
   while (wave.length > 0) {
-    const lead = playoffEventId === undefined ? FIRST_WAVE_LEAD_MS : NEXT_WAVE_LEAD_MS;
+    // A wave that sets contests up (the release's, and the first past any play-in) needs the longer lead.
+    const lead = playoffEventId === undefined || plays.some((own) => own.drawn === undefined) ? FIRST_WAVE_LEAD_MS : NEXT_WAVE_LEAD_MS;
     const startsAt = new Date(Date.now() + lead);
     const games = wave.flatMap((match) => Array.from({ length: match.games }, (_, game) => world.schedule(year, match.slotKind === 'PLAY_IN' ? 'playIn' : 'postseason', match.winner.team, match.loser.team, new Date(startsAt.getTime() + game * 1000))));
     await syncEvents(active, league);
@@ -168,6 +172,13 @@ async function playOn(active: SeasonRun, world: SeriesWorld, { dialect }: Series
         for (const member of castLeague.members) await enter(member, drawn.id);
         await must(runContestDraw({ client: castLeague.commissioner.client, path: { contestId: drawn.id } }), 'Run the draw');
         own.contests.push(survivor, drawn);
+        // Team rosters: each member the best seeds or the worst.
+        for (const templateKey of rosterSetups) {
+          const roster = await contestFromSetup(castLeague.commissioner.client, castLeague.leagueId, league.id, templateKey, [playoffEventId], `${castLeague.name} ${templateKey}`);
+          const entrySlotId = await entrySlotOf(castLeague.commissioner.client, roster.id);
+          for (const [member, lean] of castLeague.leans) await pickRoster(member, roster.id, await enter(member, roster.id), entrySlotId, lean);
+          own.contests.push(roster);
+        }
       }
       await pickSurvivor(own, wave[0].seasonSlotId);
     }
@@ -175,6 +186,21 @@ async function playOn(active: SeasonRun, world: SeriesWorld, { dialect }: Series
     await sleep(Math.max(0, startsAt.getTime() + 5_000 - Date.now()));
     for (const game of games) world.finish(game, 5, 2);
     await syncScores(active, [playoffEventId]);
+    if (!corrected && wave[0].slotKind !== 'PLAY_IN') {
+      // A correction mid-postseason: once the first round past any play-in is final (its slot
+      // COMPLETED, its contests settled on it), the vendor corrects its first series' first game's
+      // score, the winner standing. A series' result is its wins, which did not change, so the
+      // sync stores the corrected score and raises nothing: no settled result moved.
+      corrected = true;
+      const [first] = wave;
+      expect((await seasonSlots(active.admin, league)).find((slot) => slot.id === first.seasonSlotId)?.status).toBe('COMPLETED');
+      world.finish(games[0], 6, 2);
+      await syncScores(active, [playoffEventId]);
+      const { matches } = await must(getEventBracket({ client: active.admin, path: { eventId: playoffEventId } }), 'Read the bracket');
+      const series = matches.find((match) => match.slot.seasonSlotId === first.seasonSlotId && match.matchNumber === first.matchNumber);
+      expect(series?.games.find((game) => game.gameNumber === 1)?.sideResults.find((side) => side.homeAway === 'HOME')?.score).toBe(6);
+      expect(await openFindings(active.admin)).toEqual([]);
+    }
     wave = earliest(await bracketMatches(active, world, playoffEventId, await seasonSlots(active.admin, league), seriesGamesOf));
   }
 
@@ -185,7 +211,7 @@ async function playOn(active: SeasonRun, world: SeriesWorld, { dialect }: Series
   for (const { castLeague, contests, drawn } of plays) {
     if (drawn === undefined) throw new Error('No wave played a round the random draw covers');
     const winners = await settledWinners(castLeague, year, contests.map((contest) => contest.id), 120_000);
-    // The bracket and survivor go to every member who picked the better seed: tied where two did.
+    // The bracket, survivor and team rosters go to every member who picked the better seeds: shared where two did.
     const decided = contests.filter((contest) => contest.id !== drawn);
     expect(decided.map((contest) => [contest.name, winners(contest.id)])).toEqual(decided.map((contest) => [contest.name, keysLeaning(castLeague, 'BEST')]));
     const drawWinners = winners(drawn) ?? [];
