@@ -16,6 +16,14 @@
       "firstSeen": "2026-12-07",
       "fixBy": "2026-12-23",
       "cause": "After runYearEnd the year sometimes still reads open (isOver false), or the year's standing reads points from a rescore that landed late (2800 for 250). runYearEnd re-queues the year end up to five times, which points at the year end racing the settle and crown jobs. Seen in runs 47739531289 and 47752824516."
+    },
+    {
+      "file": "tests/functional/test-participants.functional.ts",
+      "test": "puts every test player in a test league with a submitted entry in each upcoming race, and a second run changes nothing",
+      "ticket": 2876,
+      "firstSeen": "2026-12-09",
+      "fixBy": "2026-12-23",
+      "cause": "Its whole functional shard ran 3-5x slower than recorded (PR 2856, job 148055570050), so it timed out at 30 s (it needs about 7 s) along with three other suites, and the job was cancelled. Green on re-run. Points at the runner or a server doing stray work, not this test."
     }
   ]
 }
