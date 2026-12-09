@@ -93,7 +93,7 @@ describe('Default team provisioning', () => {
     const { squad } = world.addMember({ league, user });
     world.tables.squads.remove(squad.id);
 
-    await expect(provisioningErrorCode(provision(world, league.id, user.id))).resolves.toBe('SQUAD_MEMBERSHIP_ORPHANED');
+    await expect(provision(world, league.id, user.id)).rejects.toThrow(/which does not exist/);
   });
 
   it('refuses to provision a team for a user with no last name, because the team cannot be named', async () => {

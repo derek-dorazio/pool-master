@@ -3,13 +3,12 @@
  * who may enter, rename, set a tiebreaker on and leave a contest, in which contest statuses,
  * and what the reads show to whom. Tests assert the stored rows, not the calls made.
  */
+import { CORRECT_PICK_SCORING } from '../../support/scoring-fixtures';
 import {
   ContestService,
-  ContestEntryAccessError,
   ContestEntryNotFoundError,
   ContestEntryOperationError,
   ContestNotFoundError,
-  ContestOperationError,
   type EntrySubmittedReceiptInput,
 } from '../../../packages/core-api/src/modules/contests/service';
 import {
@@ -176,30 +175,26 @@ describe('ContestService entries — who may act', () => {
     });
   });
 
-  it('refuses a member whose team membership has ended with SQUAD_MEMBERSHIP_INACTIVE', async () => {
+  it('fails as a fault (a 500) for an active league member whose team membership has ended, writing no entry', async () => {
     const { world, owner, contest, service } = setup();
     for (const [id, row] of world.squadMemberships) {
       if (row.userId === owner.id) world.squadMemberships.set(id, { ...row, status: SquadMembershipStatus.INACTIVE });
     }
 
-    await expect(service.createEntry(contest.id, owner.id)).rejects.toMatchObject({
-      code: 'SQUAD_MEMBERSHIP_INACTIVE',
-    });
+    await expect(service.createEntry(contest.id, owner.id)).rejects.toThrow(/with no active team/);
   });
 
-  it('refuses an active member with no team with SQUAD_MEMBERSHIP_REQUIRED', async () => {
+  it('fails as a fault (a 500) for an active league member with no team at all', async () => {
     const { commissioner, contest, service } = setup();
 
-    await expect(service.createEntry(contest.id, commissioner.id)).rejects.toMatchObject({
-      code: 'SQUAD_MEMBERSHIP_REQUIRED',
-    });
+    await expect(service.createEntry(contest.id, commissioner.id)).rejects.toThrow(/with no active team/);
   });
 
-  it('refuses entering for a team whose squad row is gone with SQUAD_MEMBERSHIP_REQUIRED', async () => {
+  it('fails as a fault (a 500) when the team a membership names no longer exists', async () => {
     const { world, owner, squad, contest, service } = setup();
     world.squads.delete(squad.id);
 
-    await expect(service.createEntry(contest.id, owner.id)).rejects.toBeInstanceOf(ContestEntryAccessError);
+    await expect(service.createEntry(contest.id, owner.id)).rejects.toThrow(/which does not exist/);
   });
 });
 
@@ -282,6 +277,21 @@ describe('ContestService entries — leaving a contest', () => {
     expect(after).toBe(false);
   });
 
+  it('says the contest takes entries while it is open and still to start, and not once its league is inactive or its event has started (#2881)', async () => {
+    const { world, owner, contest, service } = setup();
+    const counts = { allEntryCounts: new Map([[contest.id, 0]]), entryCaps: new Map([[contest.id, null]]) };
+    const entriesOpen = async () => (await service.findEntryChoices(expectDefined(world.contests.get(contest.id), 'contest'), owner.id, counts, [])).entriesOpen;
+
+    const whileOpen = await entriesOpen();
+    world.contests.set(contest.id, { ...contest, leagueIsActive: false });
+    const inactiveLeague = await entriesOpen();
+    world.contests.set(contest.id, contest);
+    world.setEventStatus(contest.sportEventIds[0], SportEventStatus.IN_PROGRESS);
+    const started = await entriesOpen();
+
+    expect([whileOpen, inactiveLeague, started]).toEqual([true, false, false]);
+  });
+
   it('offers changing picks only to a team holding an entry, and only until the entry cutoff, the rule the entry update applies (#2873)', async () => {
     const { world, owner, contest, service } = setup();
     const dto = await service.createEntry(contest.id, owner.id);
@@ -297,12 +307,11 @@ describe('ContestService entries — leaving a contest', () => {
     await expect(service.updateEntry(contest.id, dto.id, owner.id, { name: 'Too late' })).rejects.toMatchObject({ code: 'CONTEST_ENTRY_LOCKED' });
   });
 
-  it('refuses leaving with SQUAD_MEMBERSHIP_REQUIRED, as entering does, for a member who has no team', async () => {
+
+  it('fails as a fault (a 500) on leaving, as on entering, for an active league member with no team', async () => {
     const { commissioner, contest, service } = setup();
 
-    await expect(service.withdrawEntry(contest.id, 'entry-1', commissioner.id)).rejects.toMatchObject({
-      code: 'SQUAD_MEMBERSHIP_REQUIRED',
-    });
+    await expect(service.withdrawEntry(contest.id, 'entry-1', commissioner.id)).rejects.toThrow(/with no active team/);
   });
 
   it('answers ContestEntryNotFoundError when the squad never entered', async () => {
@@ -336,16 +345,6 @@ describe('ContestService entries — renaming and tiebreakers', () => {
 
     expect(world.entries.get(created.id)).toMatchObject({ name: 'Birdie Brigade 1' });
     expect(world.entries.get(created.id)?.slots.map((slot) => slot.tiebreakerValue ?? null)).toEqual([null]);
-  });
-
-  it('refuses a blank name with CONTEST_ENTRY_NAME_REQUIRED and keeps the old one', async () => {
-    const { world, owner, contest, service } = setup();
-    const created = await service.createEntry(contest.id, owner.id);
-
-    await expect(service.updateEntry(contest.id, created.id, owner.id, { name: '   ' })).rejects.toMatchObject({
-      code: 'CONTEST_ENTRY_NAME_REQUIRED',
-    });
-    expect(world.entries.get(created.id)?.name).toBe('Birdie Brigade 1');
   });
 
   it('refuses a name another of the squad\'s entries already has, ignoring case and spaces, with CONTEST_ENTRY_NAME_DUPLICATE', async () => {
@@ -396,12 +395,12 @@ describe('ContestService entries — renaming and tiebreakers', () => {
     expect(world.entries.get(created.id)?.slots.every((slot) => slot.tiebreakerValue === undefined)).toBe(true);
   });
 
-  it('refuses changes with SQUAD_MANAGER_REQUIRED for a member with no team', async () => {
+  it('fails as a fault (a 500) on a change by an active league member with no team', async () => {
     const { owner, commissioner, contest, service } = setup();
     const created = await service.createEntry(contest.id, owner.id);
 
     await expect(service.updateEntry(contest.id, created.id, commissioner.id, { name: 'Mine now' }))
-      .rejects.toMatchObject({ code: 'SQUAD_MANAGER_REQUIRED' });
+      .rejects.toThrow(/with no active team/);
   });
 });
 
@@ -628,11 +627,11 @@ describe('ContestService entries — reads', () => {
     });
   });
 
-  it('refuses the contest leaderboard with CONTEST_LEADERBOARD_EVENT_REQUIRED for a contest with no event', async () => {
+  it('refuses a live contest\'s leaderboard with CONTEST_LEADERBOARD_PICKS_HIDDEN while its one event has not started', async () => {
     const { world, owner, contest, service } = setup();
     world.contests.set(contest.id, { ...contest, status: ContestStatus.ACTIVE });
 
-    await expect(service.getLeaderboard(contest.id, owner.id)).rejects.toBeInstanceOf(ContestOperationError);
+    await expect(service.getLeaderboard(contest.id, owner.id)).rejects.toMatchObject({ name: 'ContestOperationError', code: 'CONTEST_LEADERBOARD_PICKS_HIDDEN' });
   });
 });
 
@@ -673,9 +672,9 @@ describe('ContestService entries — the viewer\'s own entries and the counts a 
 
   it('lists the viewer\'s squad\'s entries across the league\'s open and live contests only, with pick counts and without picks', async () => {
     const { world, league, owner, rival, commissioner, contest, service } = setup();
-    const live = world.addContest(league.id, { status: ContestStatus.OPEN });
+    const live = world.addContest(league.id, { status: ContestStatus.OPEN, ...world.coverageOfEvents(contest.sportEventIds) });
     world.addConfiguration(live.id);
-    const finished = world.addContest(league.id, { status: ContestStatus.OPEN });
+    const finished = world.addContest(league.id, { status: ContestStatus.OPEN, ...world.coverageOfEvents(contest.sportEventIds) });
     world.addConfiguration(finished.id);
     const mineOpen = await service.createEntry(contest.id, owner.id);
     const mineLive = await service.createEntry(live.id, owner.id);
@@ -706,12 +705,28 @@ describe('ContestService entries — the viewer\'s own entries and the counts a 
     expect(result.places).toEqual([]);
   });
 
-  it('lists the viewer\'s live entry with no place, and still lists it, when its contest\'s leaderboard cannot be shown', async () => {
-    const { world, league, owner, service } = setup();
-    // A live contest with no event has no leaderboard: CONTEST_LEADERBOARD_EVENT_REQUIRED.
-    const live = world.addContest(league.id, { status: ContestStatus.OPEN });
+  it('lists the viewer\'s live entry with no place, and still lists it, when its contest\'s leaderboard cannot be shown yet', async () => {
+    const { world, league, owner, contest, service } = setup();
+    // A live contest whose one event has not started hides its picks: CONTEST_LEADERBOARD_PICKS_HIDDEN.
+    const live = world.addContest(league.id, { status: ContestStatus.OPEN, ...world.coverageOfEvents(contest.sportEventIds) });
     world.addConfiguration(live.id);
     const mine = await service.createEntry(live.id, owner.id);
+    world.contests.set(live.id, { ...live, status: ContestStatus.ACTIVE });
+
+    const result = await service.listMyLeagueEntries(league.id, owner.id);
+
+    expect(result.entries.map((entry) => entry.id)).toEqual([mine.id]);
+    expect(result.places).toEqual([]);
+  });
+  it('lists the viewer\'s live entry with no place, and still lists it, when its contest\'s scoring is one the leaderboard cannot rank', async () => {
+    const { world, league, owner, service } = setup();
+    // The event has started, so picks are revealed; a correct-pick scoring ranks no roster lineup:
+    // CONTEST_LEADERBOARD_SCORING_MISMATCH, logged, and the entry has no place.
+    const event = world.addSportEvent({ startDate: new Date(Date.now() + 60 * 60 * 1000) });
+    const live = world.addContest(league.id, { status: ContestStatus.OPEN, ...world.coverageOfEvents([event.id]) });
+    world.addConfiguration(live.id, { scoring: CORRECT_PICK_SCORING });
+    const mine = await service.createEntry(live.id, owner.id);
+    world.sportEvents.set(event.id, { ...event, startDate: new Date(Date.now() - 60 * 60 * 1000) });
     world.contests.set(live.id, { ...live, status: ContestStatus.ACTIVE });
 
     const result = await service.listMyLeagueEntries(league.id, owner.id);

@@ -21,7 +21,6 @@ import {
   rosterProgressItems,
 } from './contest-entry-helpers';
 import { TiebreakerField } from './contest-entry-selection';
-import { areContestEntriesOpen } from './contest-status';
 import { ContestEntryFrame } from './contest-header';
 import { useContestLeagueCode } from './use-contest-league';
 import { contestEventStart, contestRosterParticipantNoun } from './contest-sport';
@@ -427,7 +426,8 @@ export function RosterContestEntryPage() {
   const shownEvent = contest.sportEvents.find((sportEvent) => sportEvent.sportEventId === shownEventId) ?? null;
   // The entry's name and tiebreaker are the contest's: they lock when its first event starts. A
   // random draw closes entries when it deals, even though the contest stays open until tee-off.
-  const detailsEditable = areContestEntriesOpen({ status: contest.status, drawnAt: contest.drawnAt ?? selectionState.drawnAt }, schedule?.startsAt);
+  // Whether the entry's name and tiebreaker can still change is the API's answer (#2881).
+  const detailsEditable = contest.entriesOpen === true;
   // The shown event's picks are its own (#713): open while the API's selection state says they
   // are (#2633: `acceptsPicks`, the rule the pick writes check, which a dealt draw closes), and
   // closed here too once the start passes with the page still open.

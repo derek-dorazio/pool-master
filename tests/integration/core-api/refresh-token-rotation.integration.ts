@@ -291,3 +291,29 @@ describe('refresh-token reuse racing a rotation (#1264)', () => {
     expect(live).toBe(0);
   });
 });
+
+describe('AuthService.login', () => {
+  it('signs in with the password stored for the user it finds, and refuses the right password typed for another user', async () => {
+    const service = buildAuthService();
+    const { user } = await createTestUser({ password: 'Right-Password-1' });
+    const { user: other } = await createTestUser({ password: 'Other-Password-1' });
+
+    const signedIn = await service.login(user.email, 'Right-Password-1');
+
+    expect(signedIn.user.id).toBe(user.id);
+    await expect(service.login(other.email, 'Right-Password-1')).rejects.toMatchObject({ code: 'INVALID_CREDENTIALS' });
+  });
+});
+
+describe('UserService.setRootAdmin', () => {
+  it('makes the named user a root admin and leaves another user as they were', async () => {
+    const { user: actor } = await createTestUser({ isRootAdmin: true });
+    const { user: target } = await createTestUser();
+    const { user: bystander } = await createTestUser();
+
+    await buildUserService().setRootAdmin({ userId: actor.id, isRootAdmin: true }, target.id, true);
+
+    const rows = await getPrisma().user.findMany({ where: { id: { in: [target.id, bystander.id] } }, select: { id: true, isRootAdmin: true } });
+    expect(Object.fromEntries(rows.map((row) => [row.id, row.isRootAdmin]))).toEqual({ [target.id]: true, [bystander.id]: false });
+  });
+});
