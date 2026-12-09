@@ -292,7 +292,7 @@ export async function entrySlotOf(client: Client, contestId: string): Promise<st
  * it: a squares contest on `squaresGameId`, and one starting at a later Season slot than the
  * events' first at `startingSlotId`.
  */
-export async function contestFromSetup(commissioner: Client, leagueId: string, sportLeagueId: string, templateKey: string, sportEventIds: string[], name: string, squaresGameId?: string, startingSlotId?: string) {
+export async function contestFromSetup(commissioner: Client, leagueId: string, sportLeagueId: string, templateKey: string, sportEventIds: string[], name: string, { squaresGameId, startingSlotId }: { squaresGameId?: string; startingSlotId?: string } = {}) {
   const { templates } = await must(listContestConfigTemplates({ client: commissioner, query: { sportLeagueId, active: true } }), 'List the contest setups');
   const template = templates.find((each) => each.templateKey === templateKey);
   if (!template) throw new Error(`The league offers no setup ${templateKey}`);

@@ -182,7 +182,7 @@ test('a synced single-game tournament with play-ins and named regions is seated,
         // boxes, then the commissioner draws the digits, which closes claiming.
         const { defaultSportEventRoundMatchGameId: gameId } = await must(listEventSquaresGames({ client: commissioner, path: { eventId } }), 'List the squares games');
         if (gameId === null) throw new Error('The championship offers no squares game');
-        const squares = await contestFromSetup(commissioner, castLeague.leagueId, league.id, SQUARES, [eventId], `${castLeague.name} Squares`, gameId);
+        const squares = await contestFromSetup(commissioner, castLeague.leagueId, league.id, SQUARES, [eventId], `${castLeague.name} Squares`, { squaresGameId: gameId });
         for (const [row, member] of castLeague.members.entries()) {
           const contestEntryId = await enter(member, squares.id);
           for (let column = 0; column < 10; column += 1) {
@@ -266,7 +266,7 @@ test('a synced single-game tournament with play-ins and named regions is seated,
 
 /** A survivor set up from the event's first covered slot, or from `startingSlotId`, every member entered. */
 async function survivorOf(castLeague: CastLeague, sportLeagueId: string, eventId: string, name: string, startingSlotId?: string): Promise<LeaguePlay['survivors'][number]> {
-  const survivor = await contestFromSetup(castLeague.commissioner.client, castLeague.leagueId, sportLeagueId, SURVIVOR, [eventId], name, undefined, startingSlotId);
+  const survivor = await contestFromSetup(castLeague.commissioner.client, castLeague.leagueId, sportLeagueId, SURVIVOR, [eventId], name, { startingSlotId });
   const entries = new Map<Member, string>();
   for (const [member] of castLeague.leans) entries.set(member, await enter(member, survivor.id));
   return { id: survivor.id, entries, picked: new Set() };

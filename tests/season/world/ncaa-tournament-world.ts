@@ -72,6 +72,8 @@ export class NcaaTournamentWorld {
       full_name: `College ${String(index + 1)} Hoopers`,
       abbreviation: `CH${String(index + 1)}`,
     }));
+    // The row finds a team by its full name (the API's seats name teams only so), so no two may share one.
+    if (new Set(this.teams.map((team) => team.full_name)).size !== this.teams.length) throw new Error('Two of the world\'s teams share a full name');
   }
 
   teamNamed(fullName: string): NcaaTeam {

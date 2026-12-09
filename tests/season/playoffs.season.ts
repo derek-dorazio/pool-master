@@ -134,7 +134,7 @@ test('a synced postseason\'s bracket, playoff survivor, rosters, squares and Clu
 
     // Squares on the first Wild Card game, in both leagues: each member claims a row of ten
     // boxes, then the commissioner draws the digits, which closes claiming.
-    const squares = await contestFromSetup(commissioner, leagueId, league.id, 'nfl-squares', [playoffEventId], `${castLeague.name} Squares`, squaresGameId);
+    const squares = await contestFromSetup(commissioner, leagueId, league.id, 'nfl-squares', [playoffEventId], `${castLeague.name} Squares`, { squaresGameId });
     for (const [row, member] of members.entries()) {
       const contestEntryId = await enter(member, squares.id);
       for (let column = 0; column < 10; column += 1) {
