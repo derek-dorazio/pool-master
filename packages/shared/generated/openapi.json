@@ -96981,6 +96981,7 @@
   "paths": {
     "/health": {
       "get": {
+        "security": [],
         "responses": {
           "200": {
             "description": "Default Response"
@@ -96996,6 +96997,7 @@
           "Version"
         ],
         "description": "Returns non-secret deployment metadata for the core API service so QA and operators can diagnose stale releases, SHA mismatches, and build provenance.",
+        "security": [],
         "responses": {
           "200": {
             "description": "Public service version metadata for deployment and stale-release diagnostics.",
@@ -97028,6 +97030,7 @@
             }
           }
         },
+        "security": [],
         "responses": {
           "201": {
             "description": "Successful authentication response returned after registration or login.",
@@ -97090,6 +97093,7 @@
             }
           }
         },
+        "security": [],
         "responses": {
           "200": {
             "description": "Successful authentication response returned after registration or login.",
@@ -97132,6 +97136,7 @@
           "Auth"
         ],
         "description": "Rotates the refresh-token session forward and returns a new token bundle. Browser clients normally rely on the refresh cookie rather than sending a body payload.",
+        "security": [],
         "responses": {
           "200": {
             "description": "Token refresh response carrying the rotated access, refresh and CSRF tokens.",
@@ -97164,6 +97169,7 @@
           "Auth"
         ],
         "description": "Revokes the current refresh-token session so the browser or client must authenticate again before making further authenticated requests.",
+        "security": [],
         "responses": {
           "200": {
             "description": "Minimal success response envelope.",
@@ -97206,6 +97212,7 @@
             }
           }
         },
+        "security": [],
         "responses": {
           "202": {
             "description": "The answer to a password reset request, the same whether or not an account matched.",
@@ -97258,6 +97265,7 @@
             }
           }
         },
+        "security": [],
         "responses": {
           "200": {
             "description": "Minimal success response envelope.",
@@ -97310,6 +97318,7 @@
             }
           }
         },
+        "security": [],
         "responses": {
           "200": {
             "description": "Minimal success response envelope.",
@@ -98668,6 +98677,7 @@
           "Version"
         ],
         "description": "Returns non-secret deployment metadata for the core API service so QA and operators can diagnose stale releases, SHA mismatches, and build provenance.",
+        "security": [],
         "responses": {
           "200": {
             "description": "Public service version metadata for deployment and stale-release diagnostics.",
@@ -100072,6 +100082,16 @@
               }
             }
           },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Standard API error envelope.",
             "content": {
@@ -100109,6 +100129,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ListLeagueInvitationsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
                 }
               }
             }
@@ -100161,6 +100191,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ResendLeagueInvitationResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
                 }
               }
             }
@@ -100248,6 +100288,16 @@
               }
             }
           },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Standard API error envelope.",
             "content": {
@@ -100295,6 +100345,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SuccessResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
                 }
               }
             }
@@ -100444,6 +100504,16 @@
               }
             }
           },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Standard API error envelope.",
             "content": {
@@ -100580,6 +100650,16 @@
               }
             }
           },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Standard API error envelope.",
             "content": {
@@ -100601,6 +100681,7 @@
           "Plans"
         ],
         "description": "Every league plan, lowest first (FREE, PRO, PREMIUM, PLATINUM), with its caps and features under the current plan settings, for the public Plans page and the comparison a commissioner picks a plan from; also which plan every new league is gifted and for how long, and each plan's contest expansion prices from the payments settings. Public: no session is needed, and it holds nothing about any league or user.",
+        "security": [],
         "responses": {
           "200": {
             "description": "What each league plan allows, which plan new leagues are gifted and for how long, and what expanding a contest costs on each plan.",
@@ -101999,6 +102080,7 @@
           "Invitations"
         ],
         "description": "Returns the minimal league identity and invitation state needed to render the public `/invite/<inviteCode>` entry flow before or after authentication.",
+        "security": [],
         "parameters": [
           {
             "schema": {
@@ -102113,6 +102195,7 @@
           "Squads"
         ],
         "description": "Returns the minimal league and squad identity needed to render the public co-owner invitation flow before or after authentication.",
+        "security": [],
         "parameters": [
           {
             "schema": {
@@ -102237,6 +102320,7 @@
             }
           }
         },
+        "security": [],
         "responses": {
           "201": {
             "description": "Successful authentication response returned after registration or login.",
@@ -103561,7 +103645,7 @@
         "tags": [
           "Contests"
         ],
-        "description": "Withdraws the named entry of the authenticated user's team, with its picks, boxes and predictions, until the contest's entry cutoff, for every contest type (#2673): the contest is OPEN, undrawn, and its first covered game has not started; 400 CONTEST_ENTRY_LOCKED after that. A team holding several entries withdraws only the one named. 404 CONTEST_ENTRY_NOT_FOUND for an entry that is not one of the team's. `canWithdraw` on the contest read gives the same answer. Acting for a squad needs an ACTIVE league membership and an ACTIVE squad membership: 403 LEAGUE_MEMBERSHIP_REQUIRED, LEAGUE_MEMBERSHIP_INACTIVE, SQUAD_MEMBERSHIP_INACTIVE, or SQUAD_MEMBERSHIP_REQUIRED when the caller has no squad.",
+        "description": "Withdraws the named entry of the authenticated user's team, with its picks, boxes and predictions, until the contest's entry cutoff, for every contest type (#2673): the contest is OPEN, undrawn, and its first covered game has not started; 400 CONTEST_ENTRY_LOCKED after that. A team holding several entries withdraws only the one named. 404 CONTEST_ENTRY_NOT_FOUND for an entry that is not one of the team's. `canWithdraw` on the contest read gives the same answer. Acting for the caller's squad needs an ACTIVE league membership, which always comes with an ACTIVE squad membership: 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise.",
         "parameters": [
           {
             "schema": {
@@ -103641,7 +103725,7 @@
         "tags": [
           "Contests"
         ],
-        "description": "Updates mutable contest-entry fields such as name and tiebreaker prediction while the contest is OPEN and its event has not reached its scheduled start (400 CONTEST_ENTRY_LOCKED otherwise). Acting for a squad needs an ACTIVE league membership and an ACTIVE squad membership: 403 LEAGUE_MEMBERSHIP_REQUIRED, LEAGUE_MEMBERSHIP_INACTIVE, SQUAD_MEMBERSHIP_INACTIVE, or SQUAD_MANAGER_REQUIRED when the caller has no squad. A tiebreaker guess is refused with 400 CONTEST_TIEBREAKER_NOT_TAKEN on a contest with no tiebreaker, and 422 CONTEST_TIEBREAKER_OUT_OF_RANGE outside the contest's tiebreaker range (`tiebreaker` on the contest read). Active members of the contest's league only (root admins bypass): 401 AUTH_SESSION_REQUIRED with no session, 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise, before an inactive league's 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE.",
+        "description": "Updates mutable contest-entry fields such as name and tiebreaker prediction while the contest is OPEN and its event has not reached its scheduled start (400 CONTEST_ENTRY_LOCKED otherwise). Acting for the caller's squad needs an ACTIVE league membership, which always comes with an ACTIVE squad membership: 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. A tiebreaker guess is refused with 400 CONTEST_TIEBREAKER_NOT_TAKEN on a contest with no tiebreaker, and 422 CONTEST_TIEBREAKER_OUT_OF_RANGE outside the contest's tiebreaker range (`tiebreaker` on the contest read). Active members of the contest's league only (root admins bypass): 401 AUTH_SESSION_REQUIRED with no session, 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise, before an inactive league's 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE.",
         "requestBody": {
           "required": true,
           "content": {
@@ -103777,7 +103861,7 @@
             }
           },
           "400": {
-            "description": "CONTEST_FORMAT_MISMATCH (a prediction contest: a bracket, a pick'em pool and a survivor pool have their own leaderboards, getBracketLeaderboard, getPickEmLeaderboard and getSurvivorLeaderboard), CONTEST_EVENT_NOT_IN_CONTEST (the asked-for event is not one the contest covers), CONTEST_LEADERBOARD_PICKS_HIDDEN (no event's picks are revealed yet, or not the asked-for one's), _EVENT_REQUIRED, _COUNTING_RULE_MISSING, _SCORING_MISSING (the contest has no configuration to score by) or _SCORING_MISMATCH (its scoring definition scores no participant).",
+            "description": "CONTEST_FORMAT_MISMATCH (a prediction contest: a bracket, a pick'em pool and a survivor pool have their own leaderboards, getBracketLeaderboard, getPickEmLeaderboard and getSurvivorLeaderboard), CONTEST_EVENT_NOT_IN_CONTEST (the asked-for event is not one the contest covers), CONTEST_LEADERBOARD_PICKS_HIDDEN (no event's picks are revealed yet, or not the asked-for one's) or CONTEST_LEADERBOARD_SCORING_MISMATCH (its scoring definition scores no participant).",
             "content": {
               "application/json": {
                 "schema": {
@@ -103850,7 +103934,7 @@
             }
           },
           "400": {
-            "description": "CONTEST_FORMAT_MISMATCH (not a bracket contest), CONTEST_LEADERBOARD_PICKS_HIDDEN (the event has not started), CONTEST_LEADERBOARD_SCORING_MISSING (no configuration to score by) or _SCORING_MISMATCH (its scoring is not knockout round points).",
+            "description": "CONTEST_FORMAT_MISMATCH (not a bracket contest), CONTEST_LEADERBOARD_PICKS_HIDDEN (the event has not started) or CONTEST_LEADERBOARD_SCORING_MISMATCH (its scoring is not knockout round points).",
             "content": {
               "application/json": {
                 "schema": {
@@ -104045,7 +104129,7 @@
         "tags": [
           "Contests"
         ],
-        "description": "Creates a new contest entry for the authenticated user. This route never returns an existing entry; clients should use the GET entry endpoints to inspect current entry state before or after creation. Entries change only while the contest is OPEN and before its event's scheduled start: 400 CONTEST_ENTRY_LOCKED otherwise. Acting for a squad needs an ACTIVE league membership and an ACTIVE squad membership: 403 LEAGUE_MEMBERSHIP_REQUIRED, LEAGUE_MEMBERSHIP_INACTIVE, SQUAD_MEMBERSHIP_INACTIVE, or SQUAD_MEMBERSHIP_REQUIRED when the caller has no squad. 409 CONTEST_ENTRY_LIMIT_REACHED when the squad holds the contest's most entries per squad, and 409 CONTEST_FULL when the contest holds its league plan's entries per contest (#947), drafts included; entries already in stay and stay editable.",
+        "description": "Creates a new contest entry for the authenticated user. This route never returns an existing entry; clients should use the GET entry endpoints to inspect current entry state before or after creation. Entries change only while the contest is OPEN and before its event's scheduled start: 400 CONTEST_ENTRY_LOCKED otherwise. Acting for the caller's squad needs an ACTIVE league membership, which always comes with an ACTIVE squad membership: 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 409 CONTEST_ENTRY_LIMIT_REACHED when the squad holds the contest's most entries per squad, and 409 CONTEST_FULL when the contest holds its league plan's entries per contest (#947), drafts included; entries already in stay and stay editable.",
         "parameters": [
           {
             "schema": {
@@ -105248,6 +105332,7 @@
             "description": "Only active (true) or inactive (false) templates. Omitted: both. The create flow asks for active ones."
           }
         ],
+        "security": [],
         "responses": {
           "200": {
             "description": "Available seeded contest templates for commissioner create flow.",
@@ -110726,6 +110811,16 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
           }
         }
       }
@@ -110771,6 +110866,7 @@
             "description": "Only active, or only inactive, sport leagues."
           }
         ],
+        "security": [],
         "responses": {
           "200": {
             "description": "Sport leagues matching the filters.",
@@ -110876,6 +110972,16 @@
               }
             }
           },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Standard API error envelope.",
             "content": {
@@ -110923,6 +111029,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SportLeagueResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
                 }
               }
             }
@@ -111000,6 +111116,16 @@
         "responses": {
           "204": {
             "description": "Default Response"
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
           },
           "403": {
             "description": "Standard API error envelope.",
@@ -112151,6 +112277,16 @@
               }
             }
           },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Standard API error envelope.",
             "content": {
@@ -112200,6 +112336,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ParticipantListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
                 }
               }
             }
@@ -113135,6 +113281,7 @@
             "description": "Only offers of this contest type, and only the pages left with one (#2507): the Clutch Card page's calendar asks for CLUTCH_CARD. Omitted: every offer."
           }
         ],
+        "security": [],
         "responses": {
           "200": {
             "description": "The active event pages.",
@@ -113189,6 +113336,7 @@
             "description": "The page's stored URL segment, unique site-wide, such as championship-weekend."
           }
         ],
+        "security": [],
         "responses": {
           "200": {
             "description": "One event page.",
@@ -113244,6 +113392,7 @@
           }
         ],
         "deprecated": true,
+        "security": [],
         "responses": {
           "200": {
             "description": "One event page.",
@@ -113333,6 +113482,16 @@
               }
             }
           },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Standard API error envelope.",
             "content": {
@@ -113379,6 +113538,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ParticipantResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
                 }
               }
             }
@@ -113477,6 +113646,16 @@
               }
             }
           },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Standard API error envelope.",
             "content": {
@@ -113530,6 +113709,16 @@
               }
             }
           },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Standard API error envelope.",
             "content": {
@@ -113577,6 +113766,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ParticipantResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
                 }
               }
             }
@@ -113634,6 +113833,16 @@
         "responses": {
           "204": {
             "description": "Default Response"
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
           },
           "403": {
             "description": "Standard API error envelope.",
@@ -113704,6 +113913,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ParticipantProviderMappingListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
                 }
               }
             }
@@ -116430,6 +116649,12 @@
             }
           }
         },
+        "security": [
+          {},
+          {
+            "BearerAuth": []
+          }
+        ],
         "responses": {
           "204": {
             "description": "Default Response"
@@ -116485,6 +116710,7 @@
             }
           }
         },
+        "security": [],
         "responses": {
           "200": {
             "description": "Minimal success response envelope.",
@@ -116537,6 +116763,7 @@
             }
           }
         },
+        "security": [],
         "responses": {
           "200": {
             "description": "Minimal success response envelope.",
@@ -116591,6 +116818,7 @@
             "description": "The token from the email's unsubscribe link."
           }
         ],
+        "security": [],
         "responses": {
           "200": {
             "description": "The category the unsubscribe link turned off.",

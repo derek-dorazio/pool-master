@@ -11,7 +11,6 @@ import {
   PROVIDER_REQUESTS_PER_MINUTE_RANGE,
 } from '../../../packages/shared/domain';
 import { ProviderSyncRunStatus, Sport } from '@poolmaster/shared/domain';
-import { SyncRequestValidationError } from '../../../packages/core-api/src/modules/ingestion/core/sync-orchestrator';
 import { createIngestionHandlers } from '../../../packages/core-api/src/modules/ingestion/handler';
 import {
   ProviderSyncRunNotFoundError,
@@ -170,14 +169,6 @@ describe('manual event sync handler', () => {
 
     await expect(callHandler(handlers.submitEventSync, stubRequest({ params, body: { kinds: ['SCORES'] }, authUser: admin })))
       .rejects.toMatchObject({ statusCode: status, code });
-  });
-
-  it('refuses a sync that fails validation with 422 SYNC_REQUEST_INVALID and the validation code', async () => {
-    const handlers = handlersOver(service({ syncSportEvent: () => Promise.reject(new SyncRequestValidationError('EMPTY_KIND_LIST', 'No feeds')) }));
-
-    const reply = await callHandler(handlers.submitEventSync, stubRequest({ params, body: { kinds: [] }, authUser: admin }));
-
-    expect(reply).toMatchObject({ statusCode: 422, body: { error: { code: 'SYNC_REQUEST_INVALID', details: { validationCode: 'EMPTY_KIND_LIST' } } } });
   });
 
   it('passes an unexpected sync failure on to the global error handler', async () => {

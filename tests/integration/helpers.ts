@@ -438,9 +438,9 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   testApp.register(requestJobStart);
   // Before every route, as in index.ts: each id in a route path is a UUID (#2863).
   testApp.register(idPathParametersPlugin);
+  testApp.register(authGuard);
   testApp.register(healthPlugin);
   testApp.register(etagPlugin);
-  testApp.register(authGuard);
   testApp.register(rootAdminRateLimitPlugin);
   testApp.setErrorHandler(globalErrorHandler);
 

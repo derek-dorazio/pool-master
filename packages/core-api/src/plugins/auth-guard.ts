@@ -8,7 +8,8 @@
 
 import fp from 'fastify-plugin';
 import jwt, { type JwtPayload } from 'jsonwebtoken';
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest, RouteOptions } from 'fastify';
+import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { readJwtSecret } from '../core/config';
 import { sendError } from '../core/error-handler';
 import {
@@ -198,9 +199,33 @@ export function verifyAccessToken(accessToken: string, jwtSecret: string): AuthU
 // Plugin
 // ---------------------------------------------------------------------------
 
+/**
+ * The API documents which routes need a session (#2818), from the public set above, so the spec
+ * says it rather than every route's schema: a public route's operation needs no security (`[]`), or
+ * takes a session optionally (`[{}, BearerAuth]`); every other route keeps the spec's global
+ * BearerAuth and documents the 401 it answers without one, unless it has no response map to
+ * document it in.
+ */
+function documentSession(routeOptions: RouteOptions): void {
+  const { schema } = routeOptions;
+  const methods = Array.isArray(routeOptions.method) ? routeOptions.method : [routeOptions.method];
+  const signatures = methods.map((method) => routeSignature(method, routeOptions.url));
+  // A new schema object, never a write into one: modules share response maps between routes.
+  if (methods.every((method) => isPublicRoute(method, routeOptions.url))) {
+    const optional = signatures.every((signature) => PUBLIC_ROUTE_OPTIONAL_AUTH_PATTERNS.some((pattern) => pattern.test(signature)));
+    routeOptions.schema = { ...schema, security: optional ? [{}, { BearerAuth: [] }] : [] };
+    return;
+  }
+  const response = schema?.response;
+  if (schema === undefined || response === undefined || typeof response !== 'object' || response === null || '401' in response) return;
+  routeOptions.schema = { ...schema, response: { ...(response as Record<string, unknown>), 401: schemaRef('ErrorEnvelope') } };
+}
+
 function authGuardPlugin(fastify: FastifyInstance): void {
   // pool-master-rop.76.1 — single bootstrap source, throws if unset.
   const jwtSecret = readJwtSecret();
+
+  fastify.addHook('onRoute', documentSession);
 
   fastify.decorateRequest('authUser', undefined);
 
