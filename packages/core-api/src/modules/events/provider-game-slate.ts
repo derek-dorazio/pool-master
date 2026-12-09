@@ -123,7 +123,7 @@ export interface ProviderGameSlateInput {
 }
 
 /**
- * A synced sport league's event takes its games from its provider (ADR 0011, #1728): a game
+ * A synced sport league's event takes its games from its provider (domain-model-concepts §1 *The sync owns events*, #1728): a game
  * week's games (an NFL week, a Premier League matchweek) become the event's matches, as an admin
  * would load them through `loadBracket`. Each provider game is matched to a stored match by its
  * two teams, whichever side each is on. While the event is a draft and the provider's pairings

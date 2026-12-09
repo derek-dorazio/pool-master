@@ -380,7 +380,7 @@ describe('Opening a contest (#1355)', () => {
     });
     expect(created.statusCode).toBe(201);
     const contestId = created.json<ContestResponse>().contest.id;
-    // A template covers one tournament now (ADR 0014); a contest made before that covers two.
+    // A template covers one tournament now (domain-model-concepts §4 *Not in the model*); a contest made before that covers two.
     await coverEvents(getPrisma(), contestId, [second.id]);
 
     const { response, statements } = await measureRequest({

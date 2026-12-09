@@ -507,7 +507,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     logger: app.log.child({ module: 'events.syncedFieldValuation' }),
   });
   // A field sync's follow-ups, in its job: a synced league's event takes its games once its field
-  // is in (ADR 0011, #1728), then its tiers and prices from that field (#1822, #1952).
+  // is in (domain-model-concepts §1 *The sync owns events*, #1728), then its tiers and prices from that field (#1822, #1952).
   const syncedFieldFollowUps = new SyncedFieldFollowUps({
     providerGames: sportEventServices.providerGames,
     valuation: syncedFieldValuation,

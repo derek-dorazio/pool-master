@@ -51,7 +51,7 @@ const SPORT_LEAGUE_SEASON_PARAMS = {
 
 export interface SportLeaguesModuleOptions {
   cdn: CdnInvalidator;
-  /** The provider leagues a sport league's event sync may name (ADR 0011, #1997). */
+  /** The provider leagues a sport league's event sync may name (domain-model-concepts §1 *The sync owns events*, #1997). */
   providers: SportDataProviderLookup;
   /** The League page's syncs read (#1865): which providers' webhooks drive their live scores. */
   /** The providers whose webhooks are on now. */
@@ -168,7 +168,7 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
       tags: TAGS,
       summary: 'Update a sport league',
       description: 'The current Season is never set here: the daily recompute sets it (#2003). '
-        + 'syncProviderLeagueId turns the league\'s event sync on with a provider league (ADR 0011, #1997), mapping the league to it when it is not yet, or off with null: '
+        + 'syncProviderLeagueId turns the league\'s event sync on with a provider league (#1997), mapping the league to it when it is not yet, or off with null: '
         + '404 PROVIDER_LEAGUE_NOT_FOUND for one that does not exist, 422 PROVIDER_SPORT_MISMATCH for one of another sport, 422 PROVIDER_NOT_FOUND while it or its provider is switched off or not running, 409 PROVIDER_SWITCH_NOT_READY when it switches a synced league to another provider league before the newest re-map of the league onto it has finished, or while the league has an open ERROR finding (#2032). '
         + '422 SPORT_LEAGUE_NOT_SYNCED when the save turns the league on with no provider league, or turns an active league\'s sync off without turning the league off with it: every active league is provider-synced (#2624). '
         + 'autoReleaseDaysBeforeStart sets how many days before its next slot to start a synced draft event is released on its own once its ready checks pass (#2049), within the league\'s autoReleaseDaysRange, or null for never (#1823). '

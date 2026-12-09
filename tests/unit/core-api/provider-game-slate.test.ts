@@ -15,7 +15,7 @@ import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider
 import { moveEventStatus } from '../../support/sport-event-status';
 import { post, reg } from '../../support/provider-places';
 
-// A synced league's game week takes its games from its provider (ADR 0011, #1728), against an
+// A synced league's game week takes its games from its provider (domain-model-concepts §1 *The sync owns events*, #1728), against an
 // in-memory store and the real bracket service: what a draft loads and replaces, what a released
 // week still takes (kickoffs only), and every event it leaves alone. The NFL and Premier League
 // readers' games are proved in their own mapping tests; the field load's call into this against

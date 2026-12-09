@@ -74,7 +74,7 @@ export interface EventsModuleOptions {
 }
 
 const TAGS = ['Events'];
-/** The kept admin result writes refuse a real event (#2074, ADR 0013): results come only from the feed. */
+/** The kept admin result writes refuse a real event (#2074, domain-model-concepts §4 *Not in the model*): results come only from the feed. */
 const TEST_EVENT_ONLY = 'Test events only (#2074): an event that covers no test slot takes its results from the feed alone, 409 SPORT_EVENT_NOT_TEST_DATA.';
 
 function errors(...statuses: number[]) {
@@ -932,7 +932,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     schema: {
       tags: TAGS,
       summary: 'Re-settle a slot',
-      description: 'A root admin re-settles one of the event\'s COMPLETED slots after a result in it was corrected (18.B, ADR 0013): every contest covering it is settled again '
+      description: 'A root admin re-settles one of the event\'s COMPLETED slots after a result in it was corrected (18.B): every contest covering it is settled again '
         + 'from its results as they now stand, completed ones included, its standings, totals and championship finishes rewritten through the one settlement path, '
         + 'and its league\'s commissioners are told "Results corrected". A contest in a championship year its league has closed is skipped (yearClosed). '
         + 'The Re-settle is recorded with the root admin and the contests it changes, and runs in background jobs; once every contest is settled again, '
@@ -1026,7 +1026,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     schema: {
       tags: TAGS,
       summary: 'Enter a game\'s score at the end of a period',
-      description: 'On a test event, the admin\'s own result path. On a synced event (#2476), a one-off remediation (ADR 0013) for a game whose feed sends its periods late or not at all: '
+      description: 'On a test event, the admin\'s own result path. On a synced event (#2476), a one-off remediation for a game whose feed sends its periods late or not at all: '
         + 'the Game\'s periods are then the admin\'s, and the scores sync leaves them as entered while the waived PERIOD_SCORES_DISAGREE finding it leaves on the Game stays waived; reopening or resolving that finding hands them back to the feed. The final score stays the feed\'s. '
         + 'Both sides\' score at the end of one period before the last (the end of the first, second or third quarter in American football), as the scoreboard shows it. '
         + 'It can be entered while the game is played and corrected after it; re-sending it changes it. Squares pools read it. '

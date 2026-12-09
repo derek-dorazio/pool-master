@@ -9,7 +9,7 @@
  * #1997), become its events in that Season (`SportEventService.importProviderSeason`, the one
  * creation path: rounds and default tiers seeded alike, and a re-run skips what is there),
  * and the events already linked keep their provider's name, venue and dates
- * (`SportEventService.keepProviderEventsCurrent`, ADR 0011). Nothing works out a season from
+ * (`SportEventService.keepProviderEventsCurrent`, domain-model-concepts §1 *The sync owns events*). Nothing works out a season from
  * today's date: when the league's last Season mapped to its provider has ended and no later one is
  * mapped, the job raises one SEASON_MISSING ERROR finding, which resolves once a root admin (#1995)
  * or a migration adds the next Season.
