@@ -17,8 +17,9 @@
  *   owner, as a guard: any use of it coming back fails the check.
  *
  * The guard lasts as long as its epic. When the epic closes, `--close-epic E` removes its entries
- * and their owners, and refuses while any of them still has a use: a name must be gone from
- * production source before its epic can close (rules/workflow-rules.md §1 *When an epic closes*).
+ * and their owners, and refuses while any of them still has a use, or while `schema.prisma` or the
+ * concepts doc still holds a "Used to mean …; now … (#E)" line: a name must be gone from
+ * production source, and an old meaning from the docs, before its epic can close (rules/workflow-rules.md §1 *When an epic closes*).
  *
  * A name is added to the file, with its owner, when a plan or a code pass retires it, and the new
  * entry is declared in `scripts/baseline-raises.json` (reason "retired by #N"):
@@ -78,6 +79,18 @@ export function closeEpic(epic, counts, baseline, owners) {
   return { removed: names, inUse, baseline: keep(baseline), owners: keep(owners) };
 }
 
+/** Where a changed meaning keeps its "Used to mean …; now … (#E)" line. */
+export const MEANING_FILES = ['packages/core-api/prisma/schema.prisma', 'rules/domain-model-concepts.md'];
+
+const MEANING_LINE = /Used to mean\b[\s\S]{0,800}?\(#(\d+)\)/g;
+
+/** The line numbers of each "Used to mean …; now … (#E)" line in a text that names the epic. */
+export function meaningLinesOf(text, epic) {
+  return [...text.matchAll(MEANING_LINE)]
+    .filter((match) => match[1] === String(epic))
+    .map((match) => text.slice(0, match.index).split('\n').length);
+}
+
 /** Names whose count is above the baseline, below it, or listed without an owner that names its epic. */
 export function compareWithBaseline(counts, baseline, owners) {
   const over = [];
@@ -124,7 +137,12 @@ function main() {
     for (const { name, count } of closed.inUse) {
       console.error(`${name} is still used ${count} times. Epic #${epic} retired it, so remove every use before the epic closes.`);
     }
-    if (closed.inUse.length > 0) process.exit(1);
+    const meanings = MEANING_FILES.flatMap((file) =>
+      meaningLinesOf(readFileSync(join(repoRoot, file), 'utf8'), epic).map((line) => `${file}:${line}`));
+    for (const where of meanings) {
+      console.error(`${where}: a "Used to mean …; now … (#${epic})" line. Delete it in the PR that closes the epic.`);
+    }
+    if (closed.inUse.length > 0 || meanings.length > 0) process.exit(1);
     const next = { $comment: parsed.$comment, $owners: closed.owners, ...closed.baseline };
     writeFileSync(join(repoRoot, BASELINE_FILE), `${JSON.stringify(next, null, 2)}\n`);
     console.log(`Epic #${epic} closed: removed ${closed.removed.length} retired names from ${BASELINE_FILE}.`);

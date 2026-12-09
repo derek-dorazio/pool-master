@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { closeEpic, compareWithBaseline, countUses, epicOf, isCountedSource, ratchetBaseline, readBaseline } from './check-retired-names.mjs';
+import { closeEpic, compareWithBaseline, countUses, epicOf, meaningLinesOf, isCountedSource, ratchetBaseline, readBaseline } from './check-retired-names.mjs';
 
 describe('check-retired-names', () => {
   it('counts production source in the API, shared code and the web app, but not tests or generated clients', () => {
@@ -65,5 +65,19 @@ describe('check-retired-names', () => {
     const { counts, owners } = readBaseline(JSON.stringify({ $comment: 'x', $owners: { a: '#1' }, a: 2 }));
     assert.deepEqual(counts, { a: 2 });
     assert.deepEqual(owners, { a: '#1' });
+  });
+
+  it('finds each "Used to mean" line that names the closing epic, across comment lines, and no other epic\'s', () => {
+    const text = [
+      'model A {',
+      '/// Used to mean one edition of a series; now an event in one Season',
+      '/// covering its slots (#1917).',
+      '/// Used to mean a bare number; now a row (#2000).',
+      '/// Cites #1917 without an old meaning.',
+      '}',
+    ].join('\n');
+    assert.deepEqual(meaningLinesOf(text, '1917'), [2]);
+    assert.deepEqual(meaningLinesOf(text, '2000'), [4]);
+    assert.deepEqual(meaningLinesOf(text, '42'), []);
   });
 });

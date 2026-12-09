@@ -153,16 +153,17 @@ What a plan does **not** contain:
   3. Its retired names and its "used to mean" lines are removed. `node
      scripts/check-retired-names.mjs --close-epic <n>` removes the epic's entries from
      `scripts/retired-names.json` and refuses while any of them still has a use, so a name must
-     have no use left in production source before the epic can close. The "used to mean …; now
-     …" lines that name the epic (`(#<n>)`) are deleted from the `///` comments and the concepts
-     doc in the same PR.
+     have no use left in production source before the epic can close. It also refuses while a
+     "Used to mean …; now … (#<n>)" line naming the epic is left in `schema.prisma` or the
+     concepts doc, and lists each one: delete them in the same PR.
   4. The plan comment on the epic is final: it says what was built, not what was planned.
   5. The working folder is deleted through the close card (*Working files*, below).
 - **Retired names and changed meanings last as long as their epic.** Each entry in
   `scripts/retired-names.json` names its epic first (`"epic #1917: #2006 (9): …"`; a ticket with
-  no epic is its own epic), and each "used to mean …; now …" line names the epic that changed
-  the meaning. While the epic runs they stop old names and old meanings coming back; once it
-  closes, the code and the docs say only what is true now, and git keeps the history.
+  no epic is its own epic), and each changed meaning is one line in exactly the form "Used to
+  mean …; now … (#<epic>)", so the close check can find it. While the epic runs they stop old
+  names and old meanings coming back; once it closes, the code and the docs say only what is
+  true now, and git keeps the history.
 
 ### Working files
 
