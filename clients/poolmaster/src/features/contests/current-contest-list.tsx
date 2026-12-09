@@ -37,7 +37,6 @@ export function CurrentContestList({
   hasTeam,
   leagueCode,
   myEntries,
-  now,
   testIdPrefix,
 }: {
   /** Whether the viewer commissions the league, so a full contest offers Expand. */
@@ -49,7 +48,6 @@ export function CurrentContestList({
   hasTeam: boolean;
   leagueCode: string;
   myEntries: Pick<MyContestEntries, 'bestPlaceByContestId' | 'entriesByContestId' | 'placeByEntryId' | 'state'>;
-  now: Date;
   testIdPrefix: string;
 }) {
   if (!contests.length) {
@@ -68,7 +66,6 @@ export function CurrentContestList({
           hasTeam,
           leagueCode,
           myEntries: entries,
-          now,
           placeByEntryId: myEntries.placeByEntryId,
         });
         return (
