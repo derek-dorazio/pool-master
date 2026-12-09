@@ -185,7 +185,11 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
     if (statuses.length === 0) return;
     // The matches given the same status share one statement, however many a sync found live.
     const idsByStatus = new Map<MatchStatus, string[]>();
-    for (const { id, status } of statuses) idsByStatus.set(status, [...(idsByStatus.get(status) ?? []), id]);
+    for (const { id, status } of statuses) {
+      const ids = idsByStatus.get(status) ?? [];
+      ids.push(id);
+      idsByStatus.set(status, ids);
+    }
     await this.prisma.$transaction([
       // poolmaster-allow-query-in-loop: one statement per distinct match status, a handful of statuses at most
       ...[...idsByStatus].map(([status, ids]) => this.prisma.sportEventRoundMatch.updateMany({
