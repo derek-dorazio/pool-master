@@ -284,7 +284,7 @@ export class MatchResultService {
    * A result entered by hand, through the root admin's results route: as `recordResult`, and 409
    * MATCH_CANCELLED for a cancelled game, which has no score (#2683). The feed's finals go through
    * `recordResult`, which takes them on a cancelled game too: the provider is the source of truth
-   * (ADR 0013), so a final it sends after cancelling the game reverses the cancellation.
+   * (domain-model-concepts §4 *Not in the model*), so a final it sends after cancelling the game reverses the cancellation.
    */
   async enterResult(sportEventId: string, place: MatchPlace, input: MatchResultInput): Promise<SportEventRoundMatch[]> {
     const { sportEvent, bracket, match } = await this.loadResultMatch(sportEventId, place);

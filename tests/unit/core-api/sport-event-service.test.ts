@@ -477,7 +477,7 @@ describe('SportEventService.importProviderSeason', () => {
     expect(result.unmatched).toEqual([{ place: post(9), eventName: 'Preseason Week 1' }]);
   });
 
-  it('creates no event for a slot no contest template lists, though the slot still takes its games\' dates (ADR 0011)', async () => {
+  it('creates no event for a slot no contest template lists, though the slot still takes its games\' dates', async () => {
     const { store, service, sportLeague } = setup();
     const slotId = store.addSyncSlot(sportLeague, slate[0].externalId, { covered: false });
 

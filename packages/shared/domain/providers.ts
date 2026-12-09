@@ -121,7 +121,7 @@ export interface EventFeedRef {
 }
 
 /**
- * Where the event is read at its sport league's sync provider (#2004, #2338, ADR 0011): undefined
+ * Where the event is read at its sport league's sync provider (#2004, #2338, domain-model-concepts §1 *The sync owns events*): undefined
  * for an event no provider syncs (`syncProviderId` absent: a test event, or a league no provider
  * syncs). An event the provider names keeps its id; one found by its Season slots has none.
  */
@@ -203,7 +203,7 @@ function withinCorrectionWindow(event: { endDate?: Date; syncCorrectionHours?: n
 }
 
 /**
- * Whether an event's details come from its provider's sync (ADR 0011): it is not a test event and
+ * Whether an event's details come from its provider's sync (domain-model-concepts §1 *The sync owns events*): it is not a test event and
  * its sport league is synced by a provider (`syncProviderId`, set only then, #2338), whether the
  * provider names the event by an id of its own or it is found by its Season slots. The provider
  * wins over an admin's edit to such an event's name, venue and dates (`rules/architecture-rules.md`

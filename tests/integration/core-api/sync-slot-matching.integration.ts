@@ -488,7 +488,7 @@ describe('The events sync matches games to Season slots by provider code (#2005)
     expect(statementCounts(many.statements)).toEqual(statementCounts(few.statements));
   });
 
-  it('creates no event for a slot no contest template lists, though the slot takes its games\' dates (ADR 0011)', async () => {
+  it('creates no event for a slot no contest template lists, though the slot takes its games\' dates', async () => {
     const { league, slotIdOf } = await footballLeague([{ place: reg(6), covered: false }]);
     const week = slateEvent('nfl-2027-week-6', 'NFL Week 6', [play(reg(6), '2027-10-14T00:15:00Z', '2027-10-19T00:15:00Z')]);
 

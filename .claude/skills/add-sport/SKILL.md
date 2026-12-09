@@ -76,7 +76,7 @@ no seed, so a sport seeded by odds needs only its odds before pricing.
    - Any sport: a contest across several slots of a Season, whose entries submit per event
      (an NFL pick'em or survivor across weeks). Which slots a template covers is its
      `ContestConfigTemplateSlot` rows and `coverageMode`, so the sport adds nothing for it; a
-     field pool never spans events (ADR 0014).
+     field pool never spans events (`rules/domain-model-concepts.md` §4 *Not in the model*).
    A new contest type is separate work through the selection-engine registry, not part of
    adding a sport.
    Which of these a league should offer, and how many variations of each, is a judgement, not a
