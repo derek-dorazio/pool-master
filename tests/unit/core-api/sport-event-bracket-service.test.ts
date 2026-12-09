@@ -10,7 +10,7 @@ import {
 } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import { expectDefined } from '../../support/expect-defined';
 import { InMemorySportEvents, NO_BRACKET_SEATS, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
-import { eventRebuildJob } from '../../support/recording-leaderboard-rebuilds';
+import { eventLiveStandingsJob, eventRebuildJob } from '../../support/recording-leaderboard-rebuilds';
 import { remindersRecheckJob, slotDatesRefreshJob, slotTiebreakersRefreshJob } from '../../support/slot-tiebreaker-jobs';
 import { RecordingDomainEvents } from '../../support/recording-domain-events';
 
@@ -636,7 +636,7 @@ describe('SportEventBracketService — leaderboard rebuild (#1466)', () => {
   }
   const mark = (context: ReturnType<typeof setup>) => ({ jobs: context.store.backgroundJobs.length, woken: context.domainEvents.changedSportEventIds.length });
   /** A write of the event's games also runs its slots' tiebreaker rule again (#2048) and dates its slots from their Games (#2689). */
-  const gamesWritten = (sportEventId: string) => ({ jobs: [eventRebuildJob(sportEventId), slotTiebreakersRefreshJob(sportEventId), remindersRecheckJob(sportEventId), slotDatesRefreshJob(sportEventId)], woken: [sportEventId] });
+  const gamesWritten = (sportEventId: string) => ({ jobs: [eventRebuildJob(sportEventId), eventLiveStandingsJob(sportEventId), slotTiebreakersRefreshJob(sportEventId), remindersRecheckJob(sportEventId), slotDatesRefreshJob(sportEventId)], woken: [sportEventId] });
 
   it('writes the event\'s rebuild and tiebreaker jobs with a loaded bracket and with a match edit, waking the runner after each', async () => {
     const context = setup();

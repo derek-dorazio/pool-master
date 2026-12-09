@@ -37,8 +37,10 @@ import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/b
 import { EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
 import { recheckAllRemindersJobHandler, recheckEventRemindersJobHandler } from '../../../packages/core-api/src/modules/notifications/recheck-reminders-job';
 import { expectSecondRunWritesNothing } from '../run-twice';
+import { ContestLiveStandingsJobPayloadSchema } from '../../../packages/core-api/src/modules/notifications/live-standings-job-requests';
 import { CommissionerNoticesJobPayloadSchema } from '../../../packages/core-api/src/modules/notifications/commissioner-notices-job';
-import { contestStartedEmailsJob, createCommissionerNotices, createContestEmailJobs, createContestNotices, createEntryReminders } from '../../../packages/core-api/src/modules/notifications';
+import { contestStartedEmailsJob, createCommissionerNotices, createContestEmailJobs, createContestNotices, createEntryReminders, createLiveStandings } from '../../../packages/core-api/src/modules/notifications';
+import { integrationPlanEntitlements } from '../plan-entitlements';
 import { fakeLogger } from '../../support/fake-logger';
 import { contestEntryRemindersJobHandler } from '../../../packages/core-api/src/modules/notifications/entry-reminders-job-handler';
 import { contestTemplateId, coverageOfEvents, createContestRow, fixtureTemplateId, writeFixtureConfiguration, standingSlotOfEventRow, entrySlotOfEventInFixture } from '../../support/contest-rows';
@@ -271,23 +273,6 @@ describe('ContestRepository', () => {
     });
 
     expect(pending.map((contest) => contest.id)).toEqual([open.id, live.id]);
-  });
-
-  it('finds every league\'s contests in the given statuses, oldest first, with their events', async () => {
-    const first = await createLeagueAndEvent();
-    const second = await createLeagueAndEvent();
-    const open = await createContest(first.league.id, first.event.id, 'Open', ContestStatus.OPEN);
-    await createContest(first.league.id, first.event.id, 'Draft', ContestStatus.DRAFT);
-    const live = await createContest(second.league.id, second.event.id, 'Live', ContestStatus.ACTIVE);
-    await createContest(second.league.id, second.event.id, 'Completed', ContestStatus.COMPLETED);
-
-    const found = await repos().contests.findByStatuses([ContestStatus.OPEN, ContestStatus.ACTIVE]);
-
-    const ours = found.filter((contest) => [first.league.id, second.league.id].includes(contest.leagueId));
-    expect(ours.map((contest) => [contest.id, contest.sportEventIds])).toEqual([
-      [open.id, [first.event.id]],
-      [live.id, [second.event.id]],
-    ]);
   });
 
   describe('entry reminder checks (#1170)', () => {
@@ -2356,6 +2341,65 @@ describe('EventLifecycleService — an event cancelled under a contest (#845 C7)
     const toMember = send.mock.calls.find(([message]) => message.to === member.user.email)?.[0];
     expect(toMember?.subject).toBe(`Cancelled: ${event.name}`);
     expect(toMember?.text).toContain(`${event.name} has been cancelled. It counts for nothing in Season Pool.`);
+  });
+});
+
+describe('Live standings, a job per live contest (#2849)', () => {
+  function liveStandings() {
+    const jobs = integrationBackgroundJobs();
+    return createLiveStandings(getAppPrisma(), {
+      email: emailServiceOver({ providerName: 'smtp', send: mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail' })) }),
+      jobs: jobs.queue,
+      readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),
+      appBaseUrl: 'https://app.example.test',
+      logger: fakeLogger(),
+      planEntitlements: integrationPlanEntitlements(),
+    });
+  }
+  /** The contests among `contestIds` with a check queued: other suites' contests may have some too. */
+  const queuedFor = async (contestIds: readonly string[]) => (await getPrisma().backgroundJob.findMany({ where: { type: 'CONTEST_LIVE_STANDINGS' }, select: { payload: true } }))
+    .map(({ payload }) => ContestLiveStandingsJobPayloadSchema.parse(payload).contestId)
+    .filter((contestId) => contestIds.includes(contestId))
+    .sort();
+
+  it('queues one check per live contest on an event whose results were written, in the same statements however many are live, and none more for a write in the same minute', async () => {
+    const one = await createLeagueAndEvent();
+    const three = await createLeagueAndEvent();
+    const single = [await createContest(one.league.id, one.event.id, 'Lone Live Pool')];
+    const several = await Promise.all(['One', 'Two', 'Three'].map((name) => createContest(three.league.id, three.event.id, `${name} Live Pool`)));
+    await createContest(three.league.id, three.event.id, 'Open Pool', ContestStatus.OPEN);
+    const standings = liveStandings();
+    const now = new Date('2026-06-01T12:00:00.000Z');
+
+    const { statements: oneLive } = await recordStatements(() => standings.queueEventContests(one.event.id, now));
+    const { statements: threeLive } = await recordStatements(() => standings.queueEventContests(three.event.id, now));
+    await standings.queueEventContests(three.event.id, now);
+
+    // One read of the event's contests and one insert of their checks, whether one is live or three.
+    expect(statementCounts(threeLive)).toEqual(statementCounts(oneLive));
+    expect(statementsOn(threeLive, StatementVerb.INSERT, 'background_jobs')).toHaveLength(1);
+    const ids = [...single, ...several].map((contest) => contest.id);
+    await expect(queuedFor(ids)).resolves.toEqual([...ids].sort());
+  });
+
+  it('SPORT_EVENT_LIVE_STANDINGS [run-twice]: an event\'s job run again at the same time queues no second check', async () => {
+    const { league, event } = await createLeagueAndEvent();
+    await createContest(league.id, event.id, 'Twice Told Pool');
+    const standings = liveStandings();
+    const now = new Date('2026-06-01T12:00:00.000Z');
+
+    await standings.queueEventContests(event.id, now);
+    await expectSecondRunWritesNothing(() => standings.queueEventContests(event.id, now));
+  });
+
+  it('CONTEST_LIVE_STANDINGS [run-twice]: a live contest\'s check with nothing due writes nothing, run once or twice', async () => {
+    const { league, event } = await createLeagueAndEvent();
+    const contest = await createContest(league.id, event.id, 'Quiet Live Pool');
+    const standings = liveStandings();
+    const now = new Date('2026-06-01T12:00:00.000Z');
+
+    await expect(standings.tellContest(contest.id, now)).resolves.toBe(DISCARD_BACKGROUND_JOB);
+    await expectSecondRunWritesNothing(() => standings.tellContest(contest.id, now));
   });
 });
 

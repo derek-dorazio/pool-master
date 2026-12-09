@@ -181,8 +181,10 @@ export function createEntryReceipts(prisma: PrismaClient, options: {
   });
 }
 
+/** Live standings (#877), told by jobs a results write queues (#2849), not by a sweep. */
 export function createLiveStandings(prisma: PrismaClient, options: {
   email: EmailService;
+  jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
   readConfig: () => EmailConfig;
   appBaseUrl: string;
   logger: FastifyBaseLogger;
@@ -261,10 +263,9 @@ export function createDueNotifications(prisma: PrismaClient, options: {
   commissionerNotices: CommissionerNotices;
   releaseReadiness: DraftEventNoticeDeps['releaseReadiness'];
 }): NamedDueNotifications[] {
-  const { email, readConfig, appBaseUrl, logger, planEntitlements } = options;
+  const { email, appBaseUrl, logger } = options;
   return [
     { kind: DueNotificationKind.ENTRY_REMINDERS, notifications: options.entryReminders },
-    { kind: DueNotificationKind.LIVE_STANDINGS, notifications: createLiveStandings(prisma, { email, readConfig, appBaseUrl, logger, planEntitlements }) },
     { kind: DueNotificationKind.COMMISSIONER_NOTICES, notifications: options.commissionerNotices },
     { kind: DueNotificationKind.DRAFT_EVENT_NOTICES, notifications: createDraftEventNotices(prisma, { email, appBaseUrl, logger, releaseReadiness: options.releaseReadiness }) },
     { kind: DueNotificationKind.MEMBER_JOINED_NOTICES, notifications: options.memberJoined },

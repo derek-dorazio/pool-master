@@ -948,6 +948,8 @@ export const enUS = {
       LEAGUE_PLAN_PREVIEW_ENDING_EMAILS: 'Premium preview ending emails',
       LEAGUE_MEMBER_JOINED_EMAILS: 'New member emails',
       LEAGUE_COMMISSIONER_NOTICES: 'Commissioner emails',
+      SPORT_EVENT_LIVE_STANDINGS: 'Live standings (event)',
+      CONTEST_LIVE_STANDINGS: 'Live standings',
     },
     BackgroundJobKind: {
       SYNC: 'Sync',

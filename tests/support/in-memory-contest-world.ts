@@ -535,8 +535,6 @@ export class InMemoryContestWorld {
           && (!filter?.excludeStatuses || !filter.excludeStatuses.includes(contest.status))).map((contest) => contest.id),
       findBySportEvents: async (sportEventIds) =>
         [...this.contests.values()].filter((contest) => contest.sportEventIds.some((sportEventId) => sportEventIds.includes(sportEventId))),
-      findByStatuses: async (statuses) =>
-        [...this.contests.values()].filter((contest) => statuses.includes(contest.status)),
       findLeagueContestsOnSportEvents: async (leagueId, sportEventIds) =>
         [...this.contests.values()].filter((contest) => contest.leagueId === leagueId && contest.sportEventIds.some((sportEventId) => sportEventIds.includes(sportEventId))),
       findDraftsStartingBy: async (query) => this.draftsStartingBy(query),

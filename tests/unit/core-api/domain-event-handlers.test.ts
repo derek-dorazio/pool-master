@@ -117,6 +117,14 @@ const REMINDERS_RECHECK = {
   start: TEST_JOB_START,
   dedupeKey: 'RECHECK_EVENT_REMINDERS:sport-event-1',
 };
+const LIVE_STANDINGS = {
+  type: BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS,
+  payload: { sportEventId: 'sport-event-1' },
+  sportEventId: 'sport-event-1',
+  runAt: undefined,
+  start: TEST_JOB_START,
+  dedupeKey: 'SPORT_EVENT_LIVE_STANDINGS:sport-event-1',
+};
 const SLOT_DATES_REFRESH = {
   type: BackgroundJobType.REFRESH_SEASON_SLOT_DATES,
   payload: { sportEventId: 'sport-event-1' },
@@ -139,9 +147,9 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
         'build-player-tier-sets-on-release',
       ],
       SPORT_EVENT_RESCHEDULED: ['tell-leagues-event-rescheduled', 'reopen-rescheduled-event-contests', 'time-rescheduled-event-go-live'],
-      SPORT_EVENT_RESULTS_CHANGED: ['rebuild-leaderboards-for-changed-results'],
+      SPORT_EVENT_RESULTS_CHANGED: ['rebuild-leaderboards-for-changed-results', 'tell-live-standings-for-changed-results'],
       SPORT_EVENT_GAMES_CHANGED: ['refresh-slot-tiebreakers', 'recheck-event-reminders', 'refresh-season-slot-dates'],
-      GAME_DECIDED: ['rebuild-leaderboards-for-decided-game', 'refresh-slot-tiebreakers-for-decided-game', 'recheck-event-reminders-for-decided-game', 'activate-decided-game-contests'],
+      GAME_DECIDED: ['rebuild-leaderboards-for-decided-game', 'refresh-slot-tiebreakers-for-decided-game', 'recheck-event-reminders-for-decided-game', 'activate-decided-game-contests', 'tell-live-standings-for-decided-game'],
       MATCH_GAME_DECIDED: ['settle-decided-game-contests'],
       GAME_PERIOD_SCORED: ['activate-period-scored-contests'],
       CONTEST_ENTRY_SLOT_STATUS_CHANGED: ['rebuild-contest-leaderboards'],
@@ -742,12 +750,12 @@ describe('SPORT_EVENT_RESCHEDULED handlers', () => {
 });
 
 describe('SPORT_EVENT_RESULTS_CHANGED handlers', () => {
-  it('rebuilds the event\'s boards on every change to a score, result, standing, field or game, and the write that changed it wakes the runner once committed', async () => {
+  it('rebuilds the event\'s boards and tells its live contests their standings on every change to a score, result, standing, field or game, and the write that changed it wakes the runner once committed', async () => {
     const { queue, events } = domainEvents();
 
     const written = await events.collect(resultsChanged);
 
-    expect(written.jobs).toEqual([EVENT_REBUILD]);
+    expect(written.jobs).toEqual([EVENT_REBUILD, LIVE_STANDINGS]);
     expect(queue.queued).not.toHaveBeenCalled();
     written.queued();
     expect(queue.queued).toHaveBeenCalledTimes(1);
@@ -755,10 +763,10 @@ describe('SPORT_EVENT_RESULTS_CHANGED handlers', () => {
 });
 
 describe('GAME_DECIDED handlers', () => {
-  it('rebuilds its event\'s boards, runs its slots\' tiebreaker rule, looks again at its contests\' reminders and asks for its contests past cutoff to go live, and settles no squares contest, whoever decided the match', async () => {
+  it('rebuilds its event\'s boards, runs its slots\' tiebreaker rule, looks again at its contests\' reminders, asks for its contests past cutoff to go live and tells its live contests their standings, and settles no squares contest, whoever decided the match', async () => {
     const { events } = domainEvents();
 
-    expect((await events.collect(gameDecided)).jobs).toEqual([EVENT_REBUILD, SLOT_TIEBREAKERS_REFRESH, REMINDERS_RECHECK, eventContestsActivationJob('sport-event-1')]);
+    expect((await events.collect(gameDecided)).jobs).toEqual([EVENT_REBUILD, SLOT_TIEBREAKERS_REFRESH, REMINDERS_RECHECK, eventContestsActivationJob('sport-event-1'), LIVE_STANDINGS]);
   });
 });
 
@@ -793,7 +801,7 @@ describe('MATCH_GAME_DECIDED handlers', () => {
     const written = await events.collectAll([gameDecided, decidedGame('game-1-g1'), decidedGame('game-1-g2')]);
 
     expect(typesOf(written.jobs)).toEqual([
-      BackgroundJobType.REBUILD_LEADERBOARDS, BackgroundJobType.REFRESH_SLOT_TIEBREAKERS, BackgroundJobType.RECHECK_EVENT_REMINDERS, BackgroundJobType.ACTIVATE_EVENT_CONTESTS,
+      BackgroundJobType.REBUILD_LEADERBOARDS, BackgroundJobType.REFRESH_SLOT_TIEBREAKERS, BackgroundJobType.RECHECK_EVENT_REMINDERS, BackgroundJobType.ACTIVATE_EVENT_CONTESTS, BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS,
       BackgroundJobType.SETTLE_GAME_CONTESTS, BackgroundJobType.SETTLE_GAME_CONTESTS,
     ]);
     written.queued();
@@ -1056,6 +1064,7 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
       '| `SPORT_EVENT_RESCHEDULED` | `reopen-rescheduled-event-contests` | `REOPEN_EVENT_CONTESTS` |',
       '| `SPORT_EVENT_RESCHEDULED` | `time-rescheduled-event-go-live` | `ACTIVATE_EVENT_CONTESTS` |',
       '| `SPORT_EVENT_RESULTS_CHANGED` | `rebuild-leaderboards-for-changed-results` | `REBUILD_LEADERBOARDS` |',
+      '| `SPORT_EVENT_RESULTS_CHANGED` | `tell-live-standings-for-changed-results` | `SPORT_EVENT_LIVE_STANDINGS` |',
       '| `SPORT_EVENT_GAMES_CHANGED` | `refresh-slot-tiebreakers` | `REFRESH_SLOT_TIEBREAKERS` |',
       '| `SPORT_EVENT_GAMES_CHANGED` | `recheck-event-reminders` | `RECHECK_EVENT_REMINDERS` |',
       '| `SPORT_EVENT_GAMES_CHANGED` | `refresh-season-slot-dates` | `REFRESH_SEASON_SLOT_DATES` |',
@@ -1063,6 +1072,7 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
       '| `GAME_DECIDED` | `refresh-slot-tiebreakers-for-decided-game` | `REFRESH_SLOT_TIEBREAKERS` |',
       '| `GAME_DECIDED` | `recheck-event-reminders-for-decided-game` | `RECHECK_EVENT_REMINDERS` |',
       '| `GAME_DECIDED` | `activate-decided-game-contests` | `ACTIVATE_EVENT_CONTESTS` |',
+      '| `GAME_DECIDED` | `tell-live-standings-for-decided-game` | `SPORT_EVENT_LIVE_STANDINGS` |',
       '| `MATCH_GAME_DECIDED` | `settle-decided-game-contests` | `SETTLE_GAME_CONTESTS` |',
       '| `GAME_PERIOD_SCORED` | `activate-period-scored-contests` | `ACTIVATE_EVENT_CONTESTS` |',
       '| `CONTEST_ENTRY_SLOT_STATUS_CHANGED` | `rebuild-contest-leaderboards` | `REBUILD_LEADERBOARDS` |',
