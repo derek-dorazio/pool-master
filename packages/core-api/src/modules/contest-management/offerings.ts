@@ -11,6 +11,7 @@ import {
   SlotKind,
   TemplateCoverageMode,
   formatContestTypeName,
+  compareSlotStarts,
   resolveCoveredSeasonSlots,
   type ContestConfigTemplate,
   type ContestScoring,
@@ -193,7 +194,7 @@ export function offeringsOf(
     });
   });
   return offerings
-    .sort((left, right) => compareStarts(left.offering.startsAt, right.offering.startsAt) || left.templateIndex - right.templateIndex)
+    .sort((left, right) => compareSlotStarts(left.offering.startsAt, right.offering.startsAt) || left.templateIndex - right.templateIndex)
     .map(({ offering }) => offering);
 }
 
@@ -234,10 +235,4 @@ export function offeringEventsOf(
     const next = slotToStartNext(eventSlots.get(sportEventId) ?? [], event, now);
     return [{ sportEventId, nextSlotName: next === null ? null : testSlotName(next) }];
   });
-}
-
-/** Sooner first; an offering whose slots have no dates yet last. */
-function compareStarts(left: Date | null, right: Date | null): number {
-  if (left === null || right === null) return (left === null ? 1 : 0) - (right === null ? 1 : 0);
-  return left.getTime() - right.getTime();
 }

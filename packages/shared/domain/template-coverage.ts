@@ -176,6 +176,12 @@ export interface CoverableSeasonSlot extends CoveredSlot {
   startsAt: Date | null;
 }
 
+/** Two starts in time order, a missing start (a slot not scheduled yet) last. */
+export function compareSlotStarts(left: Date | null, right: Date | null): number {
+  if (left === null || right === null) return (left === null ? 1 : 0) - (right === null ? 1 : 0);
+  return left.getTime() - right.getTime();
+}
+
 /**
  * Season slots in play order (#2855): by their definitions (`compareCoveredSlots`), then, between
  * slots of one definition (a Season's test slots: QA holds one per test-data load), by start, an
@@ -186,7 +192,7 @@ function compareCoverableSeasonSlots(
   right: Pick<CoverableSeasonSlot, keyof CoveredSlot | 'id' | 'startsAt'>,
 ): number {
   return compareCoveredSlots(left, right)
-    || (left.startsAt?.getTime() ?? Number.MAX_SAFE_INTEGER) - (right.startsAt?.getTime() ?? Number.MAX_SAFE_INTEGER)
+    || compareSlotStarts(left.startsAt, right.startsAt)
     || left.id.localeCompare(right.id);
 }
 
