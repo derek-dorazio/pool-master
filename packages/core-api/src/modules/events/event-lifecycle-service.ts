@@ -45,6 +45,7 @@ import type { JobsForWrite } from '../background-jobs';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 import { CONTEST_STATUSES_AT_CUTOFF, CONTEST_STATUSES_STARTABLE, type EventContestsJobPayload } from './event-contests-job-requests';
+import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 
 export interface FinishedSportEventSettlement {
   /** The contests a finished slot settles (18.A): every one covering it still to complete, squares aside. */
@@ -308,18 +309,21 @@ export class EventLifecycleService {
    * nothing here. A scheduled
    * one may have a slot under way before its own status follows, and each contest's window says
    * whether it has started. One already completed did start, so its contests still go live first,
-   * as they would have inline. A retry finds the contests already live and moves none.
+   * as they would have inline. A retry finds the contests already live and moves none. A run that
+   * moves nothing, or skips the event, leaves no job row (#1865): the sweep queues one per due event.
    */
-  async activateEventContests(payload: EventContestsJobPayload, now: Date = new Date()): Promise<BackgroundJobOutcome> {
+  async activateEventContests(payload: EventContestsJobPayload, now: Date = new Date()): Promise<BackgroundJobAnswer> {
     const sportEvent = await this.sportEvents.findById(payload.sportEventId);
     if (!sportEvent || !ACTIVATABLE_EVENT_STATUSES.includes(sportEvent.status)) {
       this.logger?.info(
         { action: 'events.activateContests.skipped', data: { sportEventId: payload.sportEventId, status: sportEvent?.status ?? null } },
         'Skipped taking an event\'s contests live because the event is gone or no longer under way',
       );
-      return { changedCount: 0 };
+      return DISCARD_BACKGROUND_JOB;
     }
-    return { changedCount: await this.activateContestsPastCutoff(sportEvent, now) };
+    // A sweep's pass over an event with nothing past its cutoff yet leaves no job row (#1865).
+    const changedCount = await this.activateContestsPastCutoff(sportEvent, now);
+    return changedCount === 0 ? DISCARD_BACKGROUND_JOB : { changedCount };
   }
 
   /**
