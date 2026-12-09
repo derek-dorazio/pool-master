@@ -538,6 +538,17 @@ describe('ProviderSyncFindingService for one Season slot (#2158)', () => {
   });
 });
 
+describe('ProviderSyncFindingService for several sport leagues (#2922)', () => {
+  it('resolves several sport leagues\' open findings of one kind in one statement, and touches none for no leagues', async () => {
+    const { findings, table } = service();
+
+    await expect(findings.resolveOfLeagues({ kind: ProviderSyncFindingKind.CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST, sportLeagueIds: [] })).resolves.toBe(0);
+    await findings.resolveOfLeagues({ kind: ProviderSyncFindingKind.CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST, sportLeagueIds: ['nfl', 'nba'] });
+
+    expect(table.resolved).toEqual([{ kind: ProviderSyncFindingKind.CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST, sportLeagueIds: ['nfl', 'nba'] }]);
+  });
+});
+
 describe('The resolve mapped participant findings job', () => {
   const payload = { sportLeagueId: 'nfl', providerId: PROVIDER.id, externalIds: ['p-1'] };
 

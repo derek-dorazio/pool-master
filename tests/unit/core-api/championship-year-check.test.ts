@@ -7,6 +7,7 @@ import type { ChampionshipYearRepository, ChampionshipYearUnfinishedContest } fr
 import { BackgroundJobType, ContestStatus, JobTrigger, ProviderSyncFindingKind, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { ChampionshipYearCheck } from '../../../packages/core-api/src/modules/championship/year-check-service';
+import { fakeLogger } from '../../support/fake-logger';
 
 const NOW = new Date('2027-02-20T12:00:00.000Z');
 const ENDED = new Date('2027-02-15T04:00:00.000Z');
@@ -111,5 +112,23 @@ describe('CHECK_CHAMPIONSHIP_YEAR job (#2922)', () => {
     const { check } = build({ settle: async () => false });
 
     await expect(check.checkJobYear({ championshipYear: 2026 })).resolves.toBe(DISCARD_BACKGROUND_JOB);
+  });
+
+  it('checks against the clock when no time is given, and logs the year it settled', async () => {
+    const logger = fakeLogger();
+    const check = new ChampionshipYearCheck({
+      years: {
+        readSettleSeasons: async () => new Map([[2020, [{ sportLeagueId: 'nfl', slotCount: 1, datedSlotCount: 1, latestEndsAt: new Date('2021-02-08T00:00:00.000Z'), statCorrectionHours: 48 }]]]),
+        findUnfinishedContests: async () => [],
+        findLeaguesToClose: async () => [],
+        settle: async () => true,
+      },
+      jobs: { request: (type, payload) => ({ type, payload, start: { trigger: JobTrigger.SCHEDULE } }), enqueueAll: async (requests) => requests.length },
+      findings: { raise: async () => undefined, resolveOfLeagues: async () => 0 },
+      logger,
+    });
+
+    await expect(check.checkYear(2020)).resolves.toEqual({ outcome: 'SETTLED', changedCount: 1 });
+    expect(logger.info).toHaveBeenCalledWith(expect.objectContaining({ action: 'championship.year.settled' }), 'Settled a championship year');
   });
 });

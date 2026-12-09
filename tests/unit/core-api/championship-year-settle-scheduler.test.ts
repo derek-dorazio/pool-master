@@ -7,13 +7,14 @@
 import type { ChampionshipYearRepository } from '@poolmaster/shared/db';
 import { BackgroundJobType, JobTrigger, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import { ChampionshipYearSettleScheduler } from '../../../packages/core-api/src/modules/championship/year-settle-service';
+import { fakeLogger } from '../../support/fake-logger';
 
 const NOW = new Date('2027-02-20T12:00:00.000Z');
 const ENDED = new Date('2027-02-15T04:00:00.000Z');
 
 type SweepReads = Pick<ChampionshipYearRepository, 'findOpenYears' | 'readSettleSeasons' | 'findClosedYearsWithoutStandings'>;
 
-function build(years: Partial<SweepReads>) {
+function build(years: Partial<SweepReads>, logger = fakeLogger()) {
   const queued: BackgroundJobRequest[] = [];
   let inserts = 0;
   const repo: SweepReads = {
@@ -33,9 +34,10 @@ function build(years: Partial<SweepReads>) {
       enqueueAll: async (requests) => { if (requests.length > 0) inserts += 1; queued.push(...requests); return requests.length; },
     },
     jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
+    logger,
     now: () => NOW,
   });
-  return { scheduler, queued, inserts: () => inserts };
+  return { scheduler, queued, inserts: () => inserts, logger };
 }
 
 describe('ChampionshipYearSettleScheduler (#2666, #2922)', () => {
@@ -89,6 +91,28 @@ describe('ChampionshipYearSettleScheduler (#2666, #2922)', () => {
     const none = build({ findOpenYears: async () => [] });
     await none.scheduler.checkYears();
     expect(none.queued).toEqual([]);
+  });
+
+  it('logs the open years, the due ones and how many checks it queued, and queues none for a year with no Season to read', async () => {
+    const { scheduler, queued, logger } = build({ findOpenYears: async () => [2026, 2030], readSettleSeasons: async () => new Map() });
+
+    await expect(scheduler.checkYears()).resolves.toEqual([]);
+    expect(queued).toEqual([]);
+    expect(logger.info).toHaveBeenCalledWith({ action: 'championship.yearCheck.ran', data: { openYears: [2026, 2030], dueYears: [], queuedCount: 0 } }, 'Championship year check finished');
+  });
+
+  it('checks against the clock when no time is given: a year whose last slot ended long ago is due', async () => {
+    const scheduler = new ChampionshipYearSettleScheduler({
+      years: {
+        findOpenYears: async () => [2020],
+        readSettleSeasons: async () => new Map([[2020, [{ sportLeagueId: 'nfl', slotCount: 1, datedSlotCount: 1, latestEndsAt: new Date('2021-02-08T00:00:00.000Z'), statCorrectionHours: 48 }]]]),
+        findClosedYearsWithoutStandings: async () => [],
+      },
+      jobs: { request: (type, payload, options) => ({ type, payload, dedupeKey: options?.dedupeKey, start: { trigger: JobTrigger.SCHEDULE } }), enqueueAll: async (requests) => requests.length },
+      jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
+    });
+
+    await expect(scheduler.checkYears()).resolves.toEqual([2020]);
   });
 
   it('runs on the timer only on the task holding its lock, and starts and stops cleanly', async () => {
