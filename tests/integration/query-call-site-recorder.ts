@@ -22,11 +22,10 @@ import { PrismaClient } from '@prisma/client';
 
 const repoRoot = join(__dirname, '..', '..');
 const sourceRoot = join(repoRoot, 'packages', 'core-api', 'src') + sep;
-const outputDir = process.env.QUERY_CALL_SITES_DIR ?? join(repoRoot, 'coverage', 'query-call-sites');
+const outputDir = process.env['QUERY_CALL_SITES_DIR'] ?? join(repoRoot, 'coverage', 'query-call-sites');
 const framePattern = /\(?((?:\/|[A-Za-z]:\\)[^():]+\.ts):(\d+):(\d+)\)?$/;
 
 type RequestParams = { callsite?: { _error?: Error } };
-type RequestingClient = { _request(params: RequestParams): Promise<unknown> };
 
 const testsRoot = join(repoRoot, 'tests') + sep;
 const locations = new Set<string>();
@@ -53,14 +52,15 @@ export function calledFromTestCode(stack: string): boolean {
   });
 }
 
-const prototype = PrismaClient.prototype as unknown as RequestingClient;
-const request = prototype._request;
+// `_request` is a Prisma internal, so it is reached by name rather than through the client's type.
+const prototype: object = PrismaClient.prototype;
+const request: unknown = Reflect.get(prototype, '_request');
 if (typeof request !== 'function') {
   throw new Error('PrismaClient._request is gone: the query call-site recorder needs updating for this Prisma version.');
 }
 // Transaction and extension frames sit between the call and Prisma's capture.
 Error.stackTraceLimit = Math.max(Error.stackTraceLimit, 100);
-prototype._request = function recordQueryCallSite(this: RequestingClient, params: RequestParams) {
+Reflect.set(prototype, '_request', function recordQueryCallSite(this: unknown, params: RequestParams): unknown {
   const stack = params.callsite?._error?.stack;
   if (stack && !stacksSeen.has(stack)) {
     stacksSeen.add(stack);
@@ -70,8 +70,9 @@ prototype._request = function recordQueryCallSite(this: RequestingClient, params
       if (calledFromTestCode(stack)) directLocations.add(location);
     }
   }
-  return request.call(this, params);
-};
+  const result: unknown = Reflect.apply(request, this, [params]);
+  return result;
+});
 
 afterAll(() => {
   const testFile = relative(repoRoot, expect.getState().testPath ?? 'unknown').split(sep).join('/');

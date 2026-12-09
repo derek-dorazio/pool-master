@@ -14,7 +14,6 @@
   "tests/functional/cups.functional.ts": 1,
   "tests/integration/core-api/background-jobs.integration.ts": 2,
   "tests/integration/core-api/contest-repositories.integration.ts": 1,
-  "tests/integration/query-call-site-recorder.ts": 1,
   "tests/support/handler-call.ts": 2,
   "tests/support/in-memory-sport-events.ts": 2,
   "tests/unit/core-api/auth-route-handlers.test.ts": 3,
