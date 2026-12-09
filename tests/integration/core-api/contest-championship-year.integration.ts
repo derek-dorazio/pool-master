@@ -346,7 +346,7 @@ describe('the hourly championship year check against Postgres (#2666)', () => {
   it('[late-data] holds a fed league\'s year through its provider league\'s stat correction window after the last slot ends, then queues and closes the league\'s year once, and a second close writes nothing', async () => {
     // A year of this test's own, so the year settled above does not answer for it.
     const year = await datedYear(YEAR + 1);
-    const providerLeague = await getPrisma().providerLeague.findFirstOrThrow({ where: { statCorrectionHours: { gt: 0 } }, select: { id: true, statCorrectionHours: true } });
+    const providerLeague = await getPrisma().providerLeague.findFirstOrThrow({ where: { statCorrectionHours: { gt: 0 } }, select: { id: true, statCorrectionHours: true }, orderBy: { id: 'asc' } });
     const mapping = await getPrisma().sportLeagueProviderMapping.create({ data: { sportLeagueId: year.sportLeague.id, providerLeagueId: providerLeague.id } });
     await getPrisma().sportLeague.update({ where: { id: year.sportLeague.id }, data: { selectedProviderMappingId: mapping.id } });
     await year.contest('Super Bowl pool', 'COMPLETED', year.superBowl.seasonSlotId);
