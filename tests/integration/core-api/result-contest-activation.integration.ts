@@ -14,7 +14,7 @@ import { contestOnEvents, contestTemplateId } from '../../support/contest-rows';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { squaresGameCreate } from '../../support/squares-game-row';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationEventLifecycle, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, drainBackgroundJobs, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationEventLifecycle, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { HOUR, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 
 beforeAll(() => setupIntegrationTests());
@@ -90,5 +90,23 @@ describe('a saved result or quarter score takes contests past cutoff live throug
     // The job, run as the runner runs it.
     await integrationEventLifecycle().activateEventContests({ sportEventId: event.id });
     expect(await contestStatus(contest.id)).toBe(ContestStatus.ACTIVE);
+  });
+
+  it('takes the squares contest live, with its "Contest is live" job, before settling it when the game\'s settle jobs run before any go-live job', async () => {
+    const { event, game, contest } = await seedSquaresPastKickoff();
+    await matchResults().recordResult(event.id, matchPlaceOf(game), { winnerSideNumber: HOME_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: 17 }, { sideNumber: HOME_SIDE, score: 20 }] });
+    // The settle jobs win the race: the go-live job never runs first.
+    await getPrisma().backgroundJob.deleteMany({ where: { type: BackgroundJobType.ACTIVATE_EVENT_CONTESTS } });
+
+    await drainBackgroundJobs();
+
+    const prisma = getPrisma();
+    expect(await contestStatus(contest.id)).toBe(ContestStatus.COMPLETED);
+    const started = await prisma.backgroundJob.findMany({ where: { type: BackgroundJobType.CONTEST_STARTED_EMAILS, payload: { path: ['contestId'], equals: contest.id } }, select: { createdAt: true } });
+    const settled = await prisma.backgroundJob.findMany({ where: { type: BackgroundJobType.SETTLE_GAME_CONTEST, payload: { path: ['contestId'], equals: contest.id } }, select: { createdAt: true } });
+    expect(started).toHaveLength(1);
+    expect(settled).toHaveLength(1);
+    // Told it went live before its settlement was even queued.
+    expect(expectDefined(started[0]).createdAt.getTime()).toBeLessThanOrEqual(expectDefined(settled[0]).createdAt.getTime());
   });
 });
