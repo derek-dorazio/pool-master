@@ -1,44 +1,59 @@
 /**
- * The voided picks job's handler (#2016): what a run reports to the job runner, over
- * `PredictionService.voidUnplayedGamePicks`.
+ * The voided picks jobs' handlers (#2016, #2916): what a run reports to the job runner, over
+ * `PredictionService.voidUnplayedGamePicks` and `PredictionService.reopenVoidedEntryWeeks`.
  */
 import { expect } from '@jest/globals';
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs';
-import { voidUnplayedGamePicksJobHandler } from '../../../packages/core-api/src/modules/selections/void-game-picks-job';
+import { reopenVoidedEntryWeeksJobHandler, voidUnplayedGamePicksJobHandler } from '../../../packages/core-api/src/modules/selections/void-game-picks-job';
 
-const handlerVoiding = (voidedCount: number, reopenedCount: number) => {
+const handlerVoiding = (voidedCount: number, contestCount: number) => {
   const asked: string[] = [];
-  const leases: unknown[] = [];
   const handler = voidUnplayedGamePicksJobHandler({
-    voidUnplayedGamePicks: async (sportEventId, lease) => {
+    voidUnplayedGamePicks: async (sportEventId) => {
       asked.push(sportEventId);
-      leases.push(lease);
-      return { voidedCount, reopenedCount };
+      return { voidedCount, contestCount };
     },
   });
-  return { handler, asked, leases };
+  return { handler, asked };
 };
 
-const context = { renewLease: async () => true };
+const handlerReopening = (reopenedCount: number) => {
+  const asked: Array<[string, string]> = [];
+  const handler = reopenVoidedEntryWeeksJobHandler({
+    reopenVoidedEntryWeeks: async (sportEventId, contestId) => {
+      asked.push([sportEventId, contestId]);
+      return { reopenedCount };
+    },
+  });
+  return { handler, asked };
+};
 
 describe('voidUnplayedGamePicksJobHandler', () => {
-  it('reports the picks a run voided as its changes, with the weeks it sent back to draft as its result', async () => {
-    const { handler, asked } = handlerVoiding(3, 1);
+  it('reports the picks a run voided as its changes, with the contests it queued a reopen for as its result', async () => {
+    const { handler, asked } = handlerVoiding(3, 2);
 
-    await expect(handler({ sportEventId: 'week-9' }, context)).resolves.toEqual({ changedCount: 3, result: { reopenedCount: 1 } });
+    await expect(handler({ sportEventId: 'week-9' })).resolves.toEqual({ changedCount: 3, result: { contestCount: 2 } });
     expect(asked).toEqual(['week-9']);
-  });
-
-  it('hands the run its job lease, so a long run of reopened weeks can renew it and stop when another try takes the job', async () => {
-    const { handler, leases } = handlerVoiding(3, 1);
-
-    await handler({ sportEventId: 'week-9' }, context);
-    expect(leases).toEqual([context]);
   });
 
   it('discards a run that voided nothing, so a status change that postponed no game leaves no row on Activity', async () => {
     const { handler } = handlerVoiding(0, 0);
 
-    await expect(handler({ sportEventId: 'week-9' }, context)).resolves.toBe(DISCARD_BACKGROUND_JOB);
+    await expect(handler({ sportEventId: 'week-9' })).resolves.toBe(DISCARD_BACKGROUND_JOB);
+  });
+});
+
+describe('reopenVoidedEntryWeeksJobHandler', () => {
+  it('reports the weeks a run sent back to draft as its changes, for the contest the job names', async () => {
+    const { handler, asked } = handlerReopening(2);
+
+    await expect(handler({ sportEventId: 'week-9', contestId: 'contest-1' })).resolves.toEqual({ changedCount: 2 });
+    expect(asked).toEqual([['week-9', 'contest-1']]);
+  });
+
+  it('discards a run that reopened no week, as a run again after its weeks went back to draft does', async () => {
+    const { handler } = handlerReopening(0);
+
+    await expect(handler({ sportEventId: 'week-9', contestId: 'contest-1' })).resolves.toBe(DISCARD_BACKGROUND_JOB);
   });
 });
