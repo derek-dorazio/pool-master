@@ -202,7 +202,8 @@ export function ManageContestPage() {
       />
 
       <SectionCard
-        trailing={isNotOpen ? (
+        // Whether the rules can still be edited is the API's rule (#2873): in Set up only.
+        trailing={managedContest.canEditRules ? (
           <LinkButton
             data-testid="manage-contest-edit"
             isDisabled={!league.isActive}

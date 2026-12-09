@@ -150,15 +150,16 @@ export function createContestHandlers(contestService: ContestService) {
     }, 'contest get route completed');
     const currentSlotId = contestService.findCurrentSlotIds([contest], eventsById).get(contest.id) ?? null;
     // The start is derived from the cutoff, never stored (#2015): get, update and create each compute it.
-    const [starts, picking, { canEnter, canWithdraw }] = await Promise.all([
+    const [starts, picking, { canEnter, canWithdraw, canEditPicks }, canManage] = await Promise.all([
       contestService.findContestStarts([contest], eventsById),
       contestService.findSlotPickWindows(contest, eventsById),
       contestService.findEntryChoices(contest, request.authUser?.userId, { allEntryCounts: new Map([[contest.id, entrySummary.totals.allEntryCount]]), entryCaps }, entrySummary.myEntryIds),
+      contestService.canManageContests(contest.leagueId, readContestViewer(request)),
     ]);
     const startsAt = starts.get(contest.id) ?? null;
     // The slot taking picks now (#2641), by the same windows the covered slots carry.
     const openPickSlotId = contestService.openPickSlotOf(contest, picking.pickWindows);
-    return reply.send(toContestResponse(contest, eventsById, { entriesPerContest: entryCaps.get(contest.id) ?? null, currentSlotId, openPickSlotId, startsAt, canEnter, canWithdraw }, { ...entrySummary, tierSetSeasonSlots, ...picking }));
+    return reply.send(toContestResponse(contest, eventsById, { entriesPerContest: entryCaps.get(contest.id) ?? null, currentSlotId, openPickSlotId, startsAt, canEnter, canWithdraw, canEditPicks, canManage }, { ...entrySummary, tierSetSeasonSlots, ...picking }));
   }
 
   async function listEntries(

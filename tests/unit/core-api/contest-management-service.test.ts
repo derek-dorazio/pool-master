@@ -968,6 +968,12 @@ describe('ContestManagementService', () => {
       expect(tiered.polls.findPollRankCountOfSeason).not.toHaveBeenCalled();
     });
 
+    it('tells the manage page its rules can be edited only in Set up, by the rule updateContestConfiguration applies (#2873)', async () => {
+      await expect(buildService().service.getContest('league-1', 'contest-1')).resolves.toMatchObject({ canEditRules: true });
+      await expect(buildService({ status: ContestStatus.OPEN }).service.getContest('league-1', 'contest-1')).resolves.toMatchObject({ canEditRules: false });
+      await expect(buildService({ status: ContestStatus.ACTIVE }).service.getContest('league-1', 'contest-1')).resolves.toMatchObject({ canEditRules: false });
+    });
+
     it('tells the manage page Change event is offered only for a contest in Set up that is not squares, by the rule setContestCoverage applies (#2634)', async () => {
       await expect(buildService().service.getContest('league-1', 'contest-1')).resolves.toMatchObject({ canChangeCoverage: true });
       await expect(buildService({ status: ContestStatus.OPEN }).service.getContest('league-1', 'contest-1')).resolves.toMatchObject({ canChangeCoverage: false });

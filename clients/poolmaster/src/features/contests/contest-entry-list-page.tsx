@@ -117,6 +117,7 @@ function EntryRow({
   lineupValues,
   onToggle,
 }: {
+  /** Whether the API says the viewer can change their entries' picks now (`canEditPicks`, #2873); ✎ on their own rows. */
   canEdit: boolean;
   /** Whether the API says the viewer can withdraw their entries now (#2673); shown on their own rows. */
   canWithdraw: boolean;
@@ -328,6 +329,8 @@ export function ContestEntryListPage() {
   const canCreateEntry = contest.canEnter === true;
   // And who can withdraw one (#2673): until the entry cutoff, for every contest type.
   const canWithdraw = contest.canWithdraw === true;
+  // And who can change their entries' picks (#2873): the same cutoff, as the entry update applies it.
+  const canEditPicks = contest.canEditPicks === true;
   const hasMine = myEntryIds.length > 0;
   const expandableIds = opensToPicks(contest) ? myEntryIds : [];
   const linkedMineId = myEntryIds.find((entryId) => entryId === linkedEntry.entryId) ?? null;
@@ -338,7 +341,8 @@ export function ContestEntryListPage() {
     }
   });
   const isSetUp = contest.status === ContestStatus.DRAFT;
-  const canManage = viewer.isCommissioner || viewer.isRootAdmin;
+  // Whether the viewer manages the contest is the API's answer (#2873): its commissioners and root admins.
+  const canManage = contest.canManage === true;
   const countFigure = entryCap === null
     ? formatNumber(entryCount, locale)
     : displayString('page.contests.listCountOfCap', { entered: formatNumber(entryCount, locale), cap: formatPlanLimit(entryCap, locale) });
@@ -421,11 +425,11 @@ export function ContestEntryListPage() {
         ) : null
       ) : contest.contestType === ContestType.SQUARES ? (
         <SquaresBoardView
-          canManage={viewer.isCommissioner || viewer.isRootAdmin}
+          canManage={canManage}
           contest={contest}
           // Before lock a member's link opens only their own entry; a commissioner's opens any
           // entry, which they then claim boxes for.
-          linkedEntryId={viewer.isCommissioner || viewer.isRootAdmin ? linkedEntry.entryId : linkedMineId}
+          linkedEntryId={canManage ? linkedEntry.entryId : linkedMineId}
           myEntryIds={contest.myEntryIds ?? []}
         />
       ) : (
@@ -455,7 +459,7 @@ export function ContestEntryListPage() {
           ) : (
             entries.map((entry) => (
               <EntryRow
-                canEdit={entriesOpen}
+                canEdit={canEditPicks}
                 canWithdraw={canWithdraw}
                 contest={contest}
                 currentEventId={currentEventId}

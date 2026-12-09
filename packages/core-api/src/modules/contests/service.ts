@@ -367,7 +367,7 @@ export class ContestService {
     if (
       viewer
       && contest.status === ContestStatus.DRAFT
-      && !(await this.canSeeDraftContests(contest.leagueId, viewer))
+      && !(await this.canManageContests(contest.leagueId, viewer))
     ) {
       this.logger.warn({ contestId, userId: viewer.userId }, 'contest get hid a draft contest from a member');
       return null;
@@ -385,7 +385,7 @@ export class ContestService {
     const contests = finishedYear === undefined
       ? await this.deps.contests.findCurrentByLeague(leagueId, this.now())
       : await this.deps.contests.findFinishedByLeague(leagueId, finishedYear);
-    if (await this.canSeeDraftContests(leagueId, viewer)) {
+    if (await this.canManageContests(leagueId, viewer)) {
       return contests;
     }
     return contests.filter((contest) => contest.status !== ContestStatus.DRAFT);
@@ -410,7 +410,13 @@ export class ContestService {
   }
 
   /** A draft contest is its commissioners' alone until they open it (#117); root admins see all. */
-  private async canSeeDraftContests(leagueId: string, viewer: ContestViewer): Promise<boolean> {
+  /**
+   * Whether the viewer manages the league's contests (#2873): a root admin, or an active
+   * commissioner of the league, the access the contest-management routes' `requireCommissioner`
+   * gate grants. Only they see a contest in Set up (#117), and the single-contest read answers
+   * `canManage` from it, so a client offers its manage page on this answer alone.
+   */
+  async canManageContests(leagueId: string, viewer: ContestViewer): Promise<boolean> {
     if (viewer.isRootAdmin) {
       return true;
     }
@@ -1785,17 +1791,20 @@ export class ContestService {
    * are open: start one (`findCanEnter`), and withdraw one of their team's entries (#2673), by the
    * rule `withdrawEntry` applies: the team holds an entry (`myEntryIds`, as the contest read gives
    * them) and the contest's entries are open, which is until its entry cutoff, for every contest
-   * type. The web offers "Withdraw" on each of the viewer's entries only on this answer.
+   * type. The web offers "Withdraw" on each of the viewer's entries only on this answer. Their
+   * entries' picks and names change by the same rule (`updateEntry`, #2873), so `canEditPicks`
+   * is that answer too: the web offers ✎ on the viewer's own entries only on it.
    */
   async findEntryChoices(
     contest: Contest,
     userId: string | undefined,
     counts: { allEntryCounts: ReadonlyMap<string, number>; entryCaps: ReadonlyMap<string, number | null> },
     myEntryIds: readonly string[],
-  ): Promise<{ canEnter: boolean; canWithdraw: boolean }> {
+  ): Promise<{ canEnter: boolean; canWithdraw: boolean; canEditPicks: boolean }> {
     const open = await this.filterEntriesOpen([contest]);
     const canEnter = await this.findCanEnter([contest], userId, counts, open);
-    return { canEnter: canEnter.get(contest.id) ?? false, canWithdraw: myEntryIds.length > 0 && open.length > 0 };
+    const ownEntriesOpen = myEntryIds.length > 0 && open.length > 0;
+    return { canEnter: canEnter.get(contest.id) ?? false, canWithdraw: ownEntriesOpen, canEditPicks: ownEntriesOpen };
   }
 
   /**
