@@ -1413,8 +1413,10 @@ Medals, records and the Hall of Lame count every finish whichever is picked. A c
 own: its settle date is the latest end of its real (non-test, not cancelled) Season slots, each
 plus its provider league's `statCorrectionHours` (`championshipYearSettlesAt`; never stored, and
 none while a real slot has no end date). The hourly year check (`ChampionshipYearSettleScheduler`)
-reads each OPEN year past its settle date: a counted contest still not final (a draft that can
-never open aside) raises `CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST` per sport league and waits;
+only finds each OPEN year past its settle date and queues one `CHECK_CHAMPIONSHIP_YEAR` job per
+year (#2922). The job (`ChampionshipYearCheck`) reads the year again: a counted contest still not
+final (a draft that can never open aside) raises `CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST` per sport
+league and waits for the next hourly check, resolving the other sport leagues' in one statement;
 otherwise it queues one `CLOSE_LEAGUE_CHAMPIONSHIP_YEAR` per league with a final contest in the
 year not yet closed, and once every such league has closed it marks the year `SETTLED`
 (`settledAt`) and resolves those findings. A root admin reads every year, newest first, on the Sports page's Championship years tab (`listPlatformChampionshipYears`, `GET /championship-years`): its status, settle date, `settledAt` and, while OPEN, the counted contests not final yet (drafts that can never open left out), in three reads whatever the count. Nothing there changes a year. The year-end job closes a league's year once every

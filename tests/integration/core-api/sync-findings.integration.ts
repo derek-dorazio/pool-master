@@ -371,6 +371,29 @@ describe('the sync findings table', () => {
     expect(found?.participant).toEqual({ id: kept.id, name: 'Kept Team' });
   });
 
+  it('resolves the OPEN findings of the kind of any of several sport leagues in one statement, leaving another league\'s and another kind\'s open', async () => {
+    const prisma = getPrisma();
+    const [first, second, other] = [await golfLeague(), await golfLeague(), await golfLeague()];
+    const waiting = (sportLeagueId: string, kind: ProviderSyncFindingKind = ProviderSyncFindingKind.CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST): ProviderSyncFindingRaise => ({
+      kind, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId, sportEventId: null, providerId: null, providerValue: null, providerValueName: null,
+    });
+    await repository().raise([waiting(first.id), waiting(second.id), waiting(other.id), waiting(first.id, ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING)], NOW);
+
+    const resolved = await repository().resolveOpen({ kind: ProviderSyncFindingKind.CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST, sportLeagueIds: [first.id, second.id] }, NOW);
+
+    expect(resolved).toBe(2);
+    const rows = await prisma.providerSyncFinding.findMany({ where: { sportLeagueId: { in: [first.id, second.id, other.id] } }, select: { sportLeagueId: true, kind: true, status: true } });
+    expect(rows).toEqual(expect.arrayContaining([
+      { sportLeagueId: first.id, kind: ProviderSyncFindingKind.CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST, status: ProviderSyncFindingStatus.RESOLVED },
+      { sportLeagueId: second.id, kind: ProviderSyncFindingKind.CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST, status: ProviderSyncFindingStatus.RESOLVED },
+      { sportLeagueId: other.id, kind: ProviderSyncFindingKind.CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST, status: ProviderSyncFindingStatus.OPEN },
+      { sportLeagueId: first.id, kind: ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING, status: ProviderSyncFindingStatus.OPEN },
+    ]));
+    expect(rows).toHaveLength(4);
+    // Given with every league but some, both narrow: a league in both lists is left open.
+    await expect(repository().resolveOpen({ kind: ProviderSyncFindingKind.CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST, sportLeagueIds: [other.id], exceptSportLeagueIds: [other.id] }, NOW)).resolves.toBe(0);
+  });
+
   it('refuses, in the database, a finding naming a team or a Season slot of another league than its own', async () => {
     const prisma = getPrisma();
     const [own, other] = [await golfLeague(), await golfLeague()];

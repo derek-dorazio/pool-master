@@ -57,6 +57,7 @@ import { PrismaContestResettleRepository } from './adapters/prisma-contest-reset
 import { SlotResettleService } from './modules/events/slot-resettle-service';
 import { ChampionshipYearCloseService } from './modules/championship/year-close-service';
 import { ChampionshipYearSettleScheduler } from './modules/championship/year-settle-service';
+import { ChampionshipYearCheck } from './modules/championship/year-check-service';
 import { CupCrowningService } from './modules/cups/cup-crowning-service';
 import { ProviderRemapService } from './modules/ingestion/remap/provider-remap-service';
 import { PrismaProviderRemapRepository } from './adapters/prisma-provider-remap-repository';
@@ -503,13 +504,19 @@ export function buildApp(options: BuildAppOptions = {}) {
     jobLock,
     logger: app.log,
   });
-  // Each championship year settles once past its settle date (#2666): the check queues each league's year end.
+  // Each championship year settles once past its settle date (#2666): the hourly check queues one
+  // check job per due year (#2922), which queues each league's year end and then settles the year.
   const championshipYearSettleScheduler = new ChampionshipYearSettleScheduler({
     years: new PrismaChampionshipYearRepository(prisma),
     jobs: backgroundJobs,
-    findings: syncFindings,
     jobLock,
     logger: app.log,
+  });
+  const championshipYearCheck = new ChampionshipYearCheck({
+    years: new PrismaChampionshipYearRepository(prisma),
+    jobs: backgroundJobs,
+    findings: syncFindings,
+    logger: app.log.child({ module: 'championship.yearCheck' }),
   });
   const syncedFieldValuation = new SyncedFieldValuationService({
     sportEvents: new PrismaSportEventRepository(prisma),
@@ -692,6 +699,7 @@ export function buildApp(options: BuildAppOptions = {}) {
       REFRESH_SEASON_COMPETITION_STATUS: (payload) => seasonCompetitionStatuses.refreshCompetitions(payload),
       REFRESH_SEASON_PHASE_STATUS: (payload) => seasonCompetitionStatuses.refreshPhase(payload.seasonPhaseId),
       CLOSE_LEAGUE_CHAMPIONSHIP_YEAR: (payload) => championshipYears.closeJobYear(payload),
+      CHECK_CHAMPIONSHIP_YEAR: (payload) => championshipYearCheck.checkJobYear(payload),
       YEAR_IN_REVIEW_EMAILS: (payload) => yearReviews.sendJobYear(payload),
       CROWN_DUE_CUPS: (payload) => cupCrowning.crownDueCups(payload),
       FLAG_CROWNED_CUP_CORRECTION: (payload) => cupCrowning.flagCrownedCupCorrection(payload),

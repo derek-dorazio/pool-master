@@ -428,6 +428,15 @@ export class ProviderSyncFindingService {
   }
 
   /**
+   * Checks on several sport leagues no longer find what they raised (#2922): those leagues' OPEN
+   * findings of the kind resolve, in one statement. Returns how many did.
+   */
+  async resolveOfLeagues(input: { kind: ProviderSyncFindingKind; sportLeagueIds: readonly string[] }): Promise<number> {
+    if (input.sportLeagueIds.length === 0) return 0;
+    return this.deps.repository.resolveOpen({ kind: input.kind, sportLeagueIds: input.sportLeagueIds }, this.now());
+  }
+
+  /**
    * An app check on a league no longer finds what it raised (#2028): the league's OPEN findings of
    * the kind resolve, but those about one of `exceptParticipantIds` (#2347), in one statement.
    * Returns how many did.

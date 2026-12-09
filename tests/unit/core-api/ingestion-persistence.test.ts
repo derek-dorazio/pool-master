@@ -712,7 +712,7 @@ describe('IngestionPersistence: a Season\'s team list from the league\'s teams',
     const prisma = seasonPrisma('TEAM');
     const findings = { checkEventParticipantsOfSource: jest.fn(), raiseOfSource: jest.fn(async (_source: string, _rows: readonly unknown[]) => undefined), resolveOfSource: jest.fn(async (_source: string, _input: unknown) => 0) };
 
-    await expect(persistence(prisma, findings).persistSeasonTeams([team('1', 'AFC'), team('2', 'UFL')], { sportLeagueSeasonId: 'season-1', providerId: 'balldontlie' }))
+    await expect(persistence(prisma, findings).persistSeasonTeams([team('1', 'AFC'), team('2', 'UFL')], { sportLeagueSeasonId: 'season-1', providerId: 'balldontlie', playing: new Set(['1', '2']) }))
       .resolves.toEqual({ created: 1 });
 
     const created = prisma.participant.createMany.mock.calls.flatMap(([{ data }]) => data as Array<{ name: string; sportLeagueId: string; participantType: string }>);
@@ -726,11 +726,11 @@ describe('IngestionPersistence: a Season\'s team list from the league\'s teams',
 
   it('reads and writes nothing for no teams, and writes nothing for a league whose participants are not teams or a Season that is gone', async () => {
     const none = seasonPrisma('TEAM');
-    await expect(persistence(none).persistSeasonTeams([], { sportLeagueSeasonId: 'season-1', providerId: 'balldontlie' })).resolves.toEqual({ created: 0 });
+    await expect(persistence(none).persistSeasonTeams([], { sportLeagueSeasonId: 'season-1', providerId: 'balldontlie', playing: new Set(['1', '2']) })).resolves.toEqual({ created: 0 });
     expect(none.sportLeagueSeason.findUnique).not.toHaveBeenCalled();
 
     for (const prisma of [seasonPrisma('INDIVIDUAL'), seasonPrisma(null)]) {
-      await expect(persistence(prisma).persistSeasonTeams([team('1', 'AFC')], { sportLeagueSeasonId: 'season-1', providerId: 'balldontlie' })).resolves.toEqual({ created: 0 });
+      await expect(persistence(prisma).persistSeasonTeams([team('1', 'AFC')], { sportLeagueSeasonId: 'season-1', providerId: 'balldontlie', playing: new Set(['1', '2']) })).resolves.toEqual({ created: 0 });
       expect(prisma.participant.createMany).not.toHaveBeenCalled();
       expect(prisma.sportLeagueSeasonTeam.createMany).not.toHaveBeenCalled();
     }
