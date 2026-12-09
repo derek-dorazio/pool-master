@@ -74,6 +74,7 @@ describe('inviting a co-owner who has an account, twice at once', () => {
 
     expect(sent.statuses).toEqual([201, 400]);
     expect(sent.refusal).toBe('SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT');
+    expect(sent.again.json<ErrorEnvelope>().error.code).toBe(sent.refusal);
     expect(sent).toMatchObject({ seats: 1, invitations: 1, addedEmails: 1 });
   });
 });
