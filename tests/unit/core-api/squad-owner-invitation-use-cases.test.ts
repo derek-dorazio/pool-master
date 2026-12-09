@@ -19,6 +19,8 @@ import { fakeLogger } from '../../support/fake-logger';
 import type { EmailService } from '../../../packages/core-api/src/modules/email';
 import type { FastifyBaseLogger } from 'fastify';
 import { expectDefined } from '../../support/expect-defined';
+import { UniqueKey } from '../../../packages/core-api/src/core/unique-key-taken';
+import { takenKeyError } from '../../support/unique-key-taken';
 import { commissionerActor, ownerActor, rootAdminActor } from '../../support/squad-actors';
 
 /**
@@ -758,6 +760,20 @@ describe('SquadOwnerInvitationService — preview, registration and acceptance',
     await expect(setup.service.acceptInvitation(invitation.inviteCode, setup.commissioner.id))
       .rejects.toMatchObject({ code: 'SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT' });
     expect(setup.world.tables.ownerInvitations.get(invitation.id)?.status).toBe(SquadOwnerInvitationStatus.PENDING);
+  });
+
+  it.each([
+    ['leagueMembership', UniqueKey.LEAGUE_MEMBERSHIP],
+    ['squadMembership', UniqueKey.SQUAD_MEMBERSHIP],
+  ] as const)('answers an accept sent at the same moment as another whose %s write lost %s with SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT, as the check does', async (table, key) => {
+    const setup = leagueWithTwoTeams();
+    const invitation = seedOwnerInvitation(setup);
+    const newcomer = setup.world.addUser({ email: 'newcomer@example.com' });
+    const repository = table === 'leagueMembership' ? setup.world.memberships : setup.world.squadMemberships;
+    jest.spyOn(repository, 'create').mockRejectedValueOnce(await takenKeyError(key));
+
+    await expect(setup.service.acceptInvitation(invitation.inviteCode, newcomer.id))
+      .rejects.toMatchObject({ code: 'SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT', statusCode: 400 });
   });
 });
 

@@ -12,12 +12,15 @@ import {
   LeagueMembershipStatus,
   SquadMembershipStatus,
   TeamIconKey,
+  type Squad,
+  type SquadMembership,
 } from '@poolmaster/shared/domain';
 import type { SquadDto, SquadMembershipDto } from '@poolmaster/shared/dto';
 import { lockContestRows } from '../../adapters';
 import { forgetReads, ReadMemoKey } from '../../core/request-read-memo';
+import { takenKeyOf, UniqueKey } from '../../core/unique-key-taken';
 import { toSquadDetailsDto, toSquadMembershipDto } from '../../mappers/squads.mapper';
-import { SquadNotFoundError, SquadOperationError } from './errors';
+import { activeSquadConflictError, SquadNotFoundError, SquadOperationError, squadNameTakenError } from './errors';
 import { assertSquadNameAvailable, resolveAvailableDefaultSquadName } from './squad-name';
 import {
   inactivateLeagueMemberUnit,
@@ -146,6 +149,13 @@ export class SquadService {
         joinedAt: new Date(),
       });
       return created;
+    }).catch((error: unknown) => {
+      // A create sent at the same moment passed the checks above too and took the name or the
+      // member's one team per league first (#2869): answer as the checks do.
+      const taken = takenKeyOf(error);
+      if (taken === UniqueKey.SQUAD_NAME) throw squadNameTakenError(name);
+      if (taken === UniqueKey.SQUAD_MEMBERSHIP) throw activeSquadConflictError();
+      throw error;
     });
 
     const squadDto = await this.getSquadDetails(leagueId, squad.id);
@@ -294,52 +304,73 @@ export class SquadService {
 
     const existingLeagueMembership = await this.squadMembershipRepo.findByLeagueAndUser(leagueId, targetUserId);
     if (existingLeagueMembership) {
-      if (existingLeagueMembership.squadId !== squadId) {
-        this.logger?.warn({
-          action: 'squad.addOwner.conflict',
-          data: { leagueId, squadId, actorUserId, targetUserId, existingSquadId: existingLeagueMembership.squadId },
-        }, 'Cannot add owner who already belongs to another squad');
-        throw new SquadOperationError(
-          'That user is already a member of this league',
-          'SQUAD_MEMBERSHIP_CONFLICT',
-        );
-      }
+      return this.answerExistingSeat(squad, existingLeagueMembership, actorUserId);
+    }
 
-      if (existingLeagueMembership.status === SquadMembershipStatus.ACTIVE) {
-        this.logger?.info({
-          action: 'squad.addOwner.alreadyActive',
-          data: { leagueId, squadId, actorUserId, targetUserId },
-        }, 'Owner already active in squad');
-        return this.loadSquadMembershipDto(existingLeagueMembership);
-      }
-
-      const reactivated = await this.squadMembershipRepo.update(existingLeagueMembership.id, {
+    let created: SquadMembership;
+    try {
+      created = await this.squadMembershipRepo.create({
+        squadId,
+        leagueId,
+        userId: targetUserId,
         status: SquadMembershipStatus.ACTIVE,
         joinedAt: new Date(),
       });
-      if (!squad.isActive) {
-        await this.squadRepo.update(squadId, { isActive: true });
-      }
-      this.logger?.info({
-        action: 'squad.addOwner.reactivated',
-        data: { leagueId, squadId, actorUserId, targetUserId },
-      }, 'Reactivated historical squad owner');
-      return this.loadSquadMembershipDto(reactivated);
+    } catch (error) {
+      if (takenKeyOf(error) !== UniqueKey.SQUAD_MEMBERSHIP) throw error;
+      // The same add sent at the same moment seated them first (#2869). The create forgot the
+      // remembered read of their seat, so one fresh read answers exactly as a repeat does.
+      const seated = await this.squadMembershipRepo.findByLeagueAndUser(leagueId, targetUserId);
+      if (!seated) throw error;
+      return this.answerExistingSeat(squad, seated, actorUserId);
     }
-
-    const created = await this.squadMembershipRepo.create({
-      squadId,
-      leagueId,
-      userId: targetUserId,
-      status: SquadMembershipStatus.ACTIVE,
-      joinedAt: new Date(),
-    });
     const membershipDto = await this.loadSquadMembershipDto(created);
     this.logger?.info({
       action: 'squad.addOwner.success',
       data: { leagueId, squadId, actorUserId, targetUserId },
     }, 'Added squad owner');
     return membershipDto;
+  }
+
+  /**
+   * Adding an owner who already has a seat in the league: a seat on another team is refused, an
+   * active seat on this team is the answer as it stands, and an inactive one is reactivated with
+   * its team.
+   */
+  private async answerExistingSeat(squad: Squad, existing: SquadMembership, actorUserId: string): Promise<SquadMembershipDto> {
+    const { leagueId, id: squadId } = squad;
+    const targetUserId = existing.userId;
+    if (existing.squadId !== squadId) {
+      this.logger?.warn({
+        action: 'squad.addOwner.conflict',
+        data: { leagueId, squadId, actorUserId, targetUserId, existingSquadId: existing.squadId },
+      }, 'Cannot add owner who already belongs to another squad');
+      throw new SquadOperationError(
+        'That user is already a member of this league',
+        'SQUAD_MEMBERSHIP_CONFLICT',
+      );
+    }
+
+    if (existing.status === SquadMembershipStatus.ACTIVE) {
+      this.logger?.info({
+        action: 'squad.addOwner.alreadyActive',
+        data: { leagueId, squadId, actorUserId, targetUserId },
+      }, 'Owner already active in squad');
+      return this.loadSquadMembershipDto(existing);
+    }
+
+    const reactivated = await this.squadMembershipRepo.update(existing.id, {
+      status: SquadMembershipStatus.ACTIVE,
+      joinedAt: new Date(),
+    });
+    if (!squad.isActive) {
+      await this.squadRepo.update(squadId, { isActive: true });
+    }
+    this.logger?.info({
+      action: 'squad.addOwner.reactivated',
+      data: { leagueId, squadId, actorUserId, targetUserId },
+    }, 'Reactivated historical squad owner');
+    return this.loadSquadMembershipDto(reactivated);
   }
 
   async removeOwner(
@@ -568,10 +599,7 @@ export class SquadService {
         action: 'squad.ensureJoinable.activeConflict',
         data: { leagueId, userId, squadId: existing.squadId },
       }, 'Rejected squad creation because user already belongs to an active squad');
-      throw new SquadOperationError(
-        'User already belongs to a squad in this league',
-        'SQUAD_MEMBERSHIP_CONFLICT',
-      );
+      throw activeSquadConflictError();
     }
     if (existing) {
       throw new Error(`Active league member ${userId} holds an ended squad membership in league ${leagueId}.`);

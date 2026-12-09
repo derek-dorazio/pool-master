@@ -4,6 +4,10 @@ import type { Squad } from '@poolmaster/shared/domain';
 import { forgettingReads, memoizedRead, ReadMemoKey } from '../core/request-read-memo';
 import { mapToSquadMembership } from './prisma-squad-membership-repository';
 import { mapToUser } from './prisma-user-repository';
+import { refusingTakenKeys, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
+
+/** A team created at the same moment as another of its name names the name it lost (#2869). */
+const SQUAD_UNIQUE_KEYS: readonly UniqueIndexKey[] = [{ columns: ['league_id', 'name'], key: UniqueKey.SQUAD_NAME }];
 
 /**
  * A squad's owners, in join order, each with their user and their role in the squad's league
@@ -85,7 +89,7 @@ export class PrismaSquadRepository implements SquadRepository {
   }
 
   async create(squad: Omit<Squad, 'id' | 'createdAt' | 'updatedAt'>): Promise<Squad> {
-    const row = await this.prisma.squad.create({
+    const row = await refusingTakenKeys(SQUAD_UNIQUE_KEYS, () => this.prisma.squad.create({
       data: {
         leagueId: squad.leagueId,
         createdBy: squad.createdBy,
@@ -93,7 +97,7 @@ export class PrismaSquadRepository implements SquadRepository {
         iconKey: squad.iconKey,
         isActive: squad.isActive,
       },
-    });
+    }));
     return mapToSquad(row);
   }
 

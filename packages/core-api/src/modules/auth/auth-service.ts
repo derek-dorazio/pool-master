@@ -24,6 +24,7 @@ import { AuthProvider, isKnownLocale, isKnownTimeZone, isSuspendedAccount, UserS
 import { readJwtSecret } from '../../core/config';
 import { lockMemberRow } from '../../adapters';
 import { hashRefreshToken } from './refresh-token-hash';
+import { takenKeyOf, UniqueKey } from '../../core/unique-key-taken';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
 
 // ---------------------------------------------------------------------------
@@ -133,7 +134,14 @@ export class AuthService {
       authProvider: AuthProvider.EMAIL,
       ...(preferences.timezone !== undefined && { timezone: preferences.timezone }),
       ...(preferences.locale !== undefined && { locale: preferences.locale }),
-    }, { passwordHash });
+    }, { passwordHash }).catch((error: unknown) => {
+      // A sign-up sent at the same moment passed the check above too and took the address or
+      // username first (#2869): answer as the check does.
+      const taken = takenKeyOf(error);
+      if (taken === UniqueKey.USER_EMAIL) throw emailTakenError();
+      if (taken === UniqueKey.USER_USERNAME) throw usernameTakenError();
+      throw error;
+    });
 
     const tokens = await this.startSession(user);
     this.logger?.info({
@@ -434,7 +442,7 @@ export class AuthService {
           conflictingUserId: emailCollision.id,
         },
       }, 'Rejected registration for duplicate email');
-      throw new AuthError('Email is already in use', 'ACCOUNT_EMAIL_TAKEN', 409);
+      throw emailTakenError();
     }
 
     if (normalizedUsername === normalizedEmail) {
@@ -451,9 +459,19 @@ export class AuthService {
           conflictingUserId: usernameCollision.id,
         },
       }, 'Rejected registration for duplicate username');
-      throw new AuthError('Username is already in use', 'ACCOUNT_USERNAME_TAKEN', 409);
+      throw usernameTakenError();
     }
   }
+}
+
+/** The refusal of a sign-up whose email address an account already holds. */
+function emailTakenError(): AuthError {
+  return new AuthError('Email is already in use', 'ACCOUNT_EMAIL_TAKEN', 409);
+}
+
+/** The refusal of a sign-up whose username an account already holds. */
+function usernameTakenError(): AuthError {
+  return new AuthError('Username is already in use', 'ACCOUNT_USERNAME_TAKEN', 409);
 }
 
 // ---------------------------------------------------------------------------

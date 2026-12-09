@@ -22,6 +22,7 @@ import { sportRowKeys } from '../../support/sport-rows';
 import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationEventLifecycle, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { ErrorEnvelopeSchema, SportEventResponseSchema } from '@poolmaster/shared/dto';
 import { recordStatements, statementCounts } from '../statement-log';
+import { expectSecondRunWritesNothing } from '../run-twice';
 
 // Status bubbling (#2013) against real Postgres: Matches move their Season slot, and slots move
 // their event through the event lifecycle, each a guarded write carrying the next refresh. No mocks.
@@ -294,5 +295,30 @@ describe('a root admin releasing a draft whose slot is already under way (#2049)
     expect(refreshes).toBe(1);
     await service().refreshEvent(event.id);
     expect(await eventStatus(event.id)).toBe(SportEventStatus.IN_PROGRESS);
+  });
+});
+
+describe('the status refresh jobs run twice (#2810)', () => {
+  describe('REFRESH_SLOT_STATUS job', () => {
+    it('[run-twice] a second refresh after a Match going live started the slot moves nothing and queues no second event refresh or activation', async () => {
+      const { event, matchIds, seasonSlotId } = await week(2);
+      await moveMatches(event.id, [{ id: expectDefined(matchIds[0], 'match'), status: MatchStatus.IN_PROGRESS }]);
+      await expect(service().refreshSlots(event.id)).resolves.toEqual({ changedCount: 1 });
+      expect(await seasonSlotStatus(seasonSlotId)).toBe(SeasonSlotStatus.IN_PROGRESS);
+
+      await expect(expectSecondRunWritesNothing(() => service().refreshSlots(event.id))).resolves.toEqual({ changedCount: 0 });
+    });
+  });
+
+  describe('REFRESH_EVENT_STATUS job', () => {
+    it('[run-twice] a second refresh after the event went live moves nothing and queues nothing', async () => {
+      const { event, matchIds } = await week(2);
+      await moveMatches(event.id, [{ id: expectDefined(matchIds[0], 'match'), status: MatchStatus.IN_PROGRESS }]);
+      await service().refreshSlots(event.id);
+      await expect(service().refreshEvent(event.id)).resolves.toEqual({ changedCount: 1 });
+      expect(await eventStatus(event.id)).toBe(SportEventStatus.IN_PROGRESS);
+
+      await expect(expectSecondRunWritesNothing(() => service().refreshEvent(event.id))).resolves.toEqual({ changedCount: 0 });
+    });
   });
 });
