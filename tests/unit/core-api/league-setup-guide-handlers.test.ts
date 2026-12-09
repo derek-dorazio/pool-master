@@ -6,9 +6,10 @@
 import { expect } from '@jest/globals';
 import { LeagueSetupStep, LeagueSetupStepDoneBy } from '@poolmaster/shared/domain';
 import { createLeagueSetupGuideHandlers } from '../../../packages/core-api/src/modules/leagues/setup-guide-handler';
-import type { LeagueSetupGuide, LeagueSetupGuideService } from '../../../packages/core-api/src/modules/leagues/setup-guide-service';
+import { LeagueSetupGuideService, type LeagueSetupGuide } from '../../../packages/core-api/src/modules/leagues/setup-guide-service';
 import { authUser, callHandler, stubRequest } from '../../support/handler-call';
 import { refusal } from '../../support/refusal';
+import { stubInstance } from '../../support/stub-instance';
 
 const GUIDE: LeagueSetupGuide = {
   isShown: true,
@@ -22,7 +23,7 @@ const GUIDE: LeagueSetupGuide = {
 function handlersOver(answer: () => Promise<LeagueSetupGuide>) {
   const work = () => jest.fn((_leagueId: string) => answer());
   const fake = { read: work(), confirmSettings: work(), dismiss: work() };
-  return { fake, handlers: createLeagueSetupGuideHandlers(fake as unknown as LeagueSetupGuideService) };
+  return { fake, handlers: createLeagueSetupGuideHandlers(stubInstance(LeagueSetupGuideService, fake)) };
 }
 
 const request = () => stubRequest({ params: { id: 'league-1' }, authUser: authUser('commish') });

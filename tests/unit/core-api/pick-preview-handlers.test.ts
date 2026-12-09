@@ -7,11 +7,12 @@ import { expect } from '@jest/globals';
 import { HomeAway, MatchStatus, PickEmMode, ContestType } from '@poolmaster/shared/domain';
 import { GamePickPreviewResponseSchema, RosterPickPreviewResponseSchema } from '@poolmaster/shared/dto';
 import { createPickPreviewHandlers } from '../../../packages/core-api/src/modules/selections/preview-handler';
-import type { GamesPreview, PredictionService } from '../../../packages/core-api/src/modules/selections/prediction-service';
-import type { SelectionService } from '../../../packages/core-api/src/modules/selections/service';
+import { PredictionService, type GamesPreview } from '../../../packages/core-api/src/modules/selections/prediction-service';
+import { SelectionService } from '../../../packages/core-api/src/modules/selections/service';
 import type { LineupPreview } from '../../../packages/core-api/src/modules/selections/types';
 import { callHandler, stubRequest } from '../../support/handler-call';
 import { slotOfRound } from '../../support/round-slots';
+import { stubInstance } from '../../support/stub-instance';
 
 const EVENT = '00000000-0000-4000-8000-000000000001';
 const GAME = '00000000-0000-4000-8000-000000000002';
@@ -69,7 +70,7 @@ function gamesPreview(withPick: boolean): GamesPreview {
 function setup(games: GamesPreview) {
   const selections = { previewLineup: jest.fn((..._args: unknown[]) => Promise.resolve(LINEUP)) };
   const predictions = { previewGames: jest.fn((..._args: unknown[]) => Promise.resolve(games)) };
-  const handlers = createPickPreviewHandlers(selections as unknown as SelectionService, predictions as unknown as PredictionService);
+  const handlers = createPickPreviewHandlers(stubInstance(SelectionService, selections), stubInstance(PredictionService, predictions));
   return { selections, predictions, handlers };
 }
 
