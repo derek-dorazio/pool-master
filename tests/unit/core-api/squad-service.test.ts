@@ -245,7 +245,7 @@ describe('SquadService', () => {
     }));
 
     await expect(service.createSquad('league-1', 'user-1', {})).rejects.toThrow(
-      new SquadOperationError('User already belongs to a squad in this league'),
+      new SquadOperationError('User already belongs to a squad in this league', 'SQUAD_MEMBERSHIP_CONFLICT'),
     );
   });
 

@@ -103,7 +103,7 @@ describe('tiered selection engine — roster size', () => {
     expect(tieredSelectionEngine.rosterSize({ configuration: configuration(), tiers })).toBe(5);
   });
 
-  it('gives a contest with no tiers a roster of 0, which SELECTION_CONFIG_INVALID rests on', () => {
+  it('gives a contest with no tiers a roster of 0, which the room treats as a fault', () => {
     expect(tieredSelectionEngine.rosterSize({ configuration: configuration(), tiers: [] })).toBe(0);
   });
 });
