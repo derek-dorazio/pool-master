@@ -23,6 +23,7 @@ import { PrismaBackgroundJobRepository, PrismaPlayerRatingRepository, PrismaSpor
 import { syncLeagueTo } from '../../support/league-sync';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs/background-job-queue';
 import { jobDeferredUntilOf } from '../../../packages/core-api/src/modules/background-jobs/job-error-type';
+import { expectSecondRunWritesNothing } from '../run-twice';
 import { RatingBoxScoreBackfill } from '../../../packages/core-api/src/modules/player-ratings/rating-box-score-backfill';
 import { BackfillRatingBoxScoresJobPayloadSchema } from '../../../packages/core-api/src/modules/player-ratings/rating-box-score-backfill-job';
 import { testCurrentJobStart } from '../../support/in-memory-background-jobs';
@@ -38,7 +39,6 @@ import { insertTestSportLeague } from '../../support/test-sport-league';
 import { oneEventSlotId } from '../../support/test-slots';
 import { expectSameStatementCount } from '../query-scaling';
 import { cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
-import { expectSecondRunWritesNothing } from '../run-twice';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -451,5 +451,21 @@ describe('RATE_LEAGUE_PLAYERS job', () => {
     })).resolves.toMatchObject({ playersRated: 4, ratingsChanged: 0 });
     const added = await getPrisma().backgroundJob.findMany({ where: { id: { notIn: jobsBefore.map((job) => job.id) } }, select: { type: true } });
     expect(added).toEqual([{ type: BackgroundJobType.BUILD_PLAYER_TIER_SETS }]);
+  });
+});
+
+describe('BACKFILL_RATING_BOX_SCORES job', () => {
+  it('[run-twice] a retry after the backfill read the last missing week reads no Game again, writes no stat row and queues no second rating run', async () => {
+    const fixture = await ratedLeague({ teams: 2, playersPerTeam: 2, weeks: 2 });
+    await fixture.boxScore(1, () => 9);
+    const run = await backfillOf(fixture);
+    const payload = { sportLeagueId: fixture.league.id, askedGameIds: [], rowsWritten: 0 };
+
+    await run.backfill.run(payload, run.context);
+    expect(run.asked).toEqual([expectDefined(fixture.weeks[1], 'week 2').games.map((game) => game.id)]);
+    await expect(getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.RATE_LEAGUE_PLAYERS, sportLeagueId: fixture.league.id } })).resolves.toBe(1);
+
+    await expectSecondRunWritesNothing(() => run.backfill.run(payload, run.context));
+    expect(run.asked).toHaveLength(1);
   });
 });

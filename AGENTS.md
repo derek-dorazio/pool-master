@@ -58,7 +58,9 @@ The **Non-Negotiables** above apply to every slice regardless of what it touches
 **Before you plan, build or review anything that reads, writes or works out a fact**, look
 up who owns it: the model's comment in `packages/core-api/prisma/schema.prisma` (what each
 table is definitive for, where each field comes from, and PENDING REFACTOR where it is
-moving) and the concept→owner index in `packages/shared/domain/README.md`. Call the owner;
+moving), the concepts and for-now product choices in `rules/domain-model-concepts.md`, and the
+concept→owner index in `packages/shared/domain/README.md`. In Claude Code, opening or editing code
+that uses a Prisma model shows its `///` comments and concepts text (`.claude/hooks/model-context.mjs`). Call the owner;
 never clone, re-derive or re-source the fact. A planner names the owner in the ticket, an
 implementer calls it, and a reviewer rejects a diff that computes a fact its owner already
 gives (`domain-model-conventions-rules.md` §17 *One computation per fact*).

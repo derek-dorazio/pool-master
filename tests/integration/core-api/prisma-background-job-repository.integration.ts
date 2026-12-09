@@ -1,0 +1,130 @@
+/**
+ * The background job repository's Activity read (#1819) against real Postgres, one test per named
+ * case of `findActivity`: each filter narrows the jobs created inside the window, and each case
+ * seeds a job it must return and one it must leave out. The jobs are dated in 2019, a window no
+ * other suite writes in. No mocks.
+ */
+import { randomUUID } from 'node:crypto';
+import { BackgroundJobStatus, BackgroundJobType, eventDatesFromSlots, Sport } from '@poolmaster/shared/domain';
+import { LeaderboardRebuildSubject } from '../../../packages/core-api/src/modules/contests/leaderboard-rebuild-job-requests';
+import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
+import { testCurrentJobStart } from '../../support/in-memory-background-jobs';
+import { PrismaBackgroundJobRepository } from '../../../packages/core-api/src/adapters';
+import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { sportLeagueRowDefaults } from '../../support/league-profiles';
+import { sportRowKeys } from '../../support/sport-rows';
+import { fixtureSeasonId } from '../../support/event-edition';
+import { expectDefined } from '../../support/expect-defined';
+import { sportPlay } from '../../support/sport-play';
+
+const jobIds: string[] = [];
+beforeAll(() => setupIntegrationTests());
+afterAll(async () => {
+  await getPrisma().backgroundJob.deleteMany({ where: { id: { in: jobIds } } });
+  await cleanupTestData();
+  await teardownIntegrationTests();
+});
+
+const HOUR = 60 * 60 * 1000;
+const NOON = new Date('2019-06-15T12:00:00Z').getTime();
+const at = (hoursBefore: number) => new Date(NOON - hoursBefore * HOUR);
+const WINDOW = { createdFrom: at(24), createdTo: at(0) };
+const repository = () => new PrismaBackgroundJobRepository(getAppPrisma());
+const ids = (jobs: ReadonlyArray<{ id: string }>) => jobs.map((job) => job.id);
+
+async function league(withEvent: boolean) {
+  const prisma = getPrisma();
+  const sport = await prisma.sport.upsert({ where: { sport: Sport.GOLF }, create: { sport: Sport.GOLF, ...sportRowKeys(Sport.GOLF) }, update: {} });
+  const sportLeague = await prisma.sportLeague.create({
+    data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: `Activity Cases ${randomUUID().slice(0, 8)}` },
+  });
+  const event = withEvent
+    // Its dates as the events service works them out from its slots' (one slot starting at noon).
+    ? await prisma.sportEvent.create({ data: { sportLeagueId: sportLeague.id, sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeague.id, 2019), name: 'Activity Cases Event', ...expectDefined(eventDatesFromSlots([{ startsAt: at(0), endsAt: null }])) } })
+    : null;
+  return { sportLeagueId: sportLeague.id, sportEventId: event?.id ?? null };
+}
+
+/**
+ * A job queued as the app queues it, so its league or event is the one its payload names
+ * (`BACKGROUND_JOB_SCOPES`), then dated and finished as the test needs.
+ */
+async function job(input: { scope: { sportLeagueId: string } | { sportEventId: string } | 'none'; createdAt: Date; type?: typeof BackgroundJobType.SYNC_EVENT_FIELD | typeof BackgroundJobType.SYNC_EVENT_SCORES; status?: BackgroundJobStatus }) {
+  const repository = new PrismaBackgroundJobRepository(getAppPrisma());
+  const queue = new BackgroundJobQueue({ jobs: repository, currentStart: testCurrentJobStart });
+  const request = input.scope === 'none'
+    ? queue.request(BackgroundJobType.REBUILD_LEADERBOARDS, { subject: LeaderboardRebuildSubject.CONTEST, id: randomUUID() })
+    : 'sportLeagueId' in input.scope
+      ? queue.request(BackgroundJobType.SYNC_LEAGUE_EVENTS, { sportLeagueId: input.scope.sportLeagueId })
+      : queue.request(input.type ?? BackgroundJobType.SYNC_EVENT_FIELD, { sportEventId: input.scope.sportEventId });
+  const queued = await repository.enqueueReturning(request);
+  jobIds.push(queued.id);
+  const finished = input.status === BackgroundJobStatus.FAILED || input.status === BackgroundJobStatus.SUCCEEDED;
+  return getPrisma().backgroundJob.update({
+    where: { id: queued.id },
+    // A finished job has its finish time (a check constraint).
+    data: { createdAt: input.createdAt, status: input.status ?? BackgroundJobStatus.QUEUED, completedAt: finished ? input.createdAt : null },
+  });
+}
+
+describe('PrismaBackgroundJobRepository.findActivity', () => {
+  it('[window-only] returns every job created inside the window, newest first, and leaves out one created before it', async () => {
+    const { sportLeagueId, sportEventId } = await league(true);
+    const older = await job({ createdAt: at(3), scope: { sportEventId: expectDefined(sportEventId) } });
+    const newer = await job({ createdAt: at(1), scope: { sportLeagueId } });
+    const unscoped = await job({ createdAt: at(2), scope: 'none' });
+    const outside = await job({ createdAt: at(30), scope: { sportLeagueId } });
+
+    const found = ids(await repository().findActivity(WINDOW));
+
+    expect(found.filter((id) => jobIds.includes(id))).toEqual([newer.id, unscoped.id, older.id]);
+    expect(found).not.toContain(outside.id);
+  });
+
+  it('[by-type] returns only the jobs of the given types', async () => {
+    const { sportEventId } = await league(true);
+    const field = await job({ createdAt: at(1), scope: { sportEventId: expectDefined(sportEventId) } });
+    const scores = await job({ createdAt: at(1), scope: { sportEventId: expectDefined(sportEventId) }, type: BackgroundJobType.SYNC_EVENT_SCORES });
+
+    const found = ids(await repository().findActivity({ ...WINDOW, sportEventId: expectDefined(sportEventId), types: [BackgroundJobType.SYNC_EVENT_FIELD] }));
+
+    expect(found).toEqual([field.id]);
+    expect(found).not.toContain(scores.id);
+  });
+
+  it('[by-status] returns only the jobs in the given status', async () => {
+    const { sportLeagueId } = await league(false);
+    const failed = await job({ createdAt: at(1), scope: { sportLeagueId }, status: BackgroundJobStatus.FAILED });
+    await job({ createdAt: at(2), scope: { sportLeagueId }, status: BackgroundJobStatus.SUCCEEDED });
+
+    await expect(repository().findActivity({ ...WINDOW, sportLeagueId, status: BackgroundJobStatus.FAILED }).then(ids)).resolves.toEqual([failed.id]);
+  });
+
+  it('[by-event] returns only the event\'s own jobs, leaving out its league\'s', async () => {
+    const { sportLeagueId, sportEventId } = await league(true);
+    const eventJob = await job({ createdAt: at(1), scope: { sportEventId: expectDefined(sportEventId) } });
+    await job({ createdAt: at(1), scope: { sportLeagueId } });
+
+    await expect(repository().findActivity({ ...WINDOW, sportEventId: expectDefined(sportEventId) }).then(ids)).resolves.toEqual([eventJob.id]);
+  });
+
+  it('[by-league] returns the league\'s own jobs and its events\' jobs, leaving out another league\'s', async () => {
+    const mine = await league(true);
+    const other = await league(true);
+    const own = await job({ createdAt: at(1), scope: { sportLeagueId: mine.sportLeagueId } });
+    const ofEvent = await job({ createdAt: at(2), scope: { sportEventId: expectDefined(mine.sportEventId) } });
+    await job({ createdAt: at(1), scope: { sportLeagueId: other.sportLeagueId } });
+    await job({ createdAt: at(1), scope: { sportEventId: expectDefined(other.sportEventId) } });
+
+    await expect(repository().findActivity({ ...WINDOW, sportLeagueId: mine.sportLeagueId }).then(ids)).resolves.toEqual([own.id, ofEvent.id]);
+  });
+
+  it('[league-without-events] returns a league with no events by its own jobs alone, leaving out another league\'s', async () => {
+    const empty = await league(false);
+    const other = await league(true);
+    const own = await job({ createdAt: at(1), scope: { sportLeagueId: empty.sportLeagueId } });
+    await job({ createdAt: at(1), scope: { sportEventId: expectDefined(other.sportEventId) } });
+
+    await expect(repository().findActivity({ ...WINDOW, sportLeagueId: empty.sportLeagueId }).then(ids)).resolves.toEqual([own.id]);
+  });
+});

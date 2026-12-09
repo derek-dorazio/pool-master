@@ -1,0 +1,98 @@
+# Weekly check that BALLDONTLIE's feed still matches what the adapter was built and tested on (#2797).
+# The vendor versions by URL path and publishes no changelog or deprecation notice, so this looks:
+#
+# 1. `npm run balldontlie:contract-check`, without the key: each league's published OpenAPI
+#    document against the vendored copy the contract tests run on.
+# 2. `npm run balldontlie:drift-check`, with the key: fetches every recorded response again
+#    (packages/core-api/scripts/balldontlie-recordings.ts), compares each one's shape (fields,
+#    types, nullability, codes seen; never values) with the committed file's, parses it with the
+#    sync's schema, and flags any path the adapter calls that a document lists a newer version of.
+#
+# On any difference it opens one issue labelled feed-drift, or comments on the open one, with the
+# report. With nothing to report it is silent. It never edits a fixture: re-record by hand with
+# `npm run balldontlie:record` once the change is understood. Mondays at 10:00 UTC, and by hand.
+# Needs the BALLDONTLIE_API_KEY secret; the free plan's key reads every recorded endpoint.
+name: BALLDONTLIE feed drift
+
+on:
+  schedule:
+    - cron: '0 10 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: balldontlie-feed-drift
+  cancel-in-progress: false
+
+jobs:
+  drift:
+    name: drift
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: 'npm'
+      - run: npm ci
+      - run: npm run build --workspace @poolmaster/shared
+
+      # The live part of the contract check reads endpoints the free plan refuses, so it runs
+      # without the key here; the drift check below parses every free endpoint with the key.
+      - name: Compare the vendor documents
+        id: documents
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          npm run -s balldontlie:contract-check 2>&1 | tee documents.txt
+
+      - name: Re-record and compare shapes
+        id: shapes
+        continue-on-error: true
+        env:
+          BALLDONTLIE_API_KEY: ${{ secrets.BALLDONTLIE_API_KEY }}
+        run: npm run -s balldontlie:drift-check -- --report shapes.md
+
+      - name: Open or update the feed-drift issue
+        if: steps.documents.outcome == 'failure' || steps.shapes.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          {
+            echo "The weekly BALLDONTLIE drift check found a difference ([run]($RUN_URL))."
+            echo
+            if [ -s shapes.md ]; then
+              echo '## Recorded responses'
+              echo
+              cat shapes.md
+              echo
+            elif [ '${{ steps.shapes.outcome }}' = 'failure' ]; then
+              echo '## Recorded responses'
+              echo
+              echo 'The drift check failed without a report: see the run log.'
+              echo
+            fi
+            if [ '${{ steps.documents.outcome }}' = 'failure' ]; then
+              echo '## Vendor documents'
+              echo
+              echo '```'
+              grep -E 'CHANGED|answered|Error' documents.txt || echo 'The document check failed: see the run log.'
+              echo '```'
+              echo
+            fi
+            echo 'Next: read the change, re-record with `npm run balldontlie:record` (or refresh a document with `npm run balldontlie:contract-check -- --update-spec`), and let the mapping and contract tests say what moved. See tests/fixtures/balldontlie/README.md.'
+          } > body.md
+          repo='${{ github.repository }}'
+          gh api "repos/$repo/labels" -f name=feed-drift -f color=d93f0b -f description='BALLDONTLIE feed differs from the recorded fixtures' >/dev/null 2>&1 || true
+          number=$(gh api "repos/$repo/issues?labels=feed-drift&state=open&per_page=1" --jq '.[0].number // empty')
+          if [ -n "$number" ]; then
+            gh api "repos/$repo/issues/$number/comments" -F body=@body.md >/dev/null
+            echo "Commented on #$number"
+          else
+            gh api "repos/$repo/issues" -f title='BALLDONTLIE feed drift' -F body=@body.md -f 'labels[]=feed-drift' --jq '.html_url'
+          fi

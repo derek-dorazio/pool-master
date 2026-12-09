@@ -1,6 +1,8 @@
 import { CompetitionStatusState } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/competition-status';
-import { nbaTeamListSchema } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/nba-contract';
+import { nbaGameListSchema, nbaTeamListSchema } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/nba-contract';
 import { toNbaPlayoffGame, toNbaPlayoffTeam, toNbaPlayoffTeams } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/nba-mapping';
+import { toPlayInGames, toPlayoffSeriesGames } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/series-playoffs';
+import { readRecordedResponse } from '../../../support/balldontlie-vendor-spec';
 import { BALLDONTLIE_PATHS } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-endpoints';
 
 /**
@@ -59,5 +61,25 @@ describe('NBA playoffs normalizers', () => {
     });
 
     expect(toNbaPlayoffTeams(page.data, BALLDONTLIE_PATHS.nba.teams).map((team) => team.name)).toEqual(['Oklahoma City Thunder', 'Indiana Pacers']);
+  });
+});
+
+describe('NBA games and teams as the live feed sends them (recorded, #2797)', () => {
+  const gamesIn = (file: string) => nbaGameListSchema.parse(readRecordedResponse('nba', file)).data.map((game) => toNbaPlayoffGame(game, BALLDONTLIE_PATHS.nba.games));
+
+  it('groups the recorded 2024 playoffs\' games into the 15 series of a full bracket', () => {
+    expect(toPlayoffSeriesGames(gamesIn('recorded-games-2024-playoffs.json'))).toHaveLength(15);
+  });
+
+  it('reads the recorded play-in\'s six games as play-in games though the feed marks each postseason false, so no series filter may drop them', () => {
+    const playIn = gamesIn('recorded-games-2024-play-in.json');
+    expect(playIn.map((game) => game.postseason)).toEqual([false, false, false, false, false, false]);
+    expect(toPlayInGames(playIn)).toHaveLength(6);
+  });
+
+  it('keeps the 30 current franchises of the recorded teams list, which also lists defunct ones', () => {
+    const teams = nbaTeamListSchema.parse(readRecordedResponse('nba', 'recorded-teams.json')).data;
+    expect(teams.length).toBeGreaterThan(30);
+    expect(toNbaPlayoffTeams(teams, BALLDONTLIE_PATHS.nba.teams)).toHaveLength(30);
   });
 });

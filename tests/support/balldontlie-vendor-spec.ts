@@ -159,3 +159,13 @@ export function readBalldontlieFixture(league: string, file: string): unknown {
 export function describeErrors(validate: ValidateFunction): string {
   return (validate.errors ?? []).map((error) => `${error.instancePath || '(root)'} ${error.message ?? ''}`).join('\n');
 }
+
+/**
+ * The response of a recorded fixture (`<league>/recorded-*.json`, #2797): what the live feed sent,
+ * kept verbatim under the request that fetched it. The tests read it as a sync reads the feed.
+ */
+export function readRecordedResponse(league: string, file: string): unknown {
+  const recorded = readBalldontlieFixture(league, file);
+  if (recorded === null || typeof recorded !== 'object' || !('response' in recorded)) throw new Error(`${league}/${file} is not a recorded response`);
+  return recorded.response;
+}

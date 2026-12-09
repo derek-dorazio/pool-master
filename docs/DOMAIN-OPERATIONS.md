@@ -709,7 +709,8 @@ A player's score in a Game, `SportEventRoundMatchGamePlayerScore`, is written by
 `SCORE_GAME_PLAYERS` job: a box score write that changes a Game's stat rows collects
 `GAME_PLAYER_STATS_CHANGED` in its transaction, and the job scores those Games under the league's
 profile and every profile a contest not yet final covering the Game's slot names, replacing only
-those rows. The sum is taken in whole numbers and rounded down once per Game; scores are keyed by
+those rows. One such job waits per event and set of Games (its dedupe key hashes the Games, #2808),
+so a box score read again before its scoring job has run queues nothing more. The sum is taken in whole numbers and rounded down once per Game; scores are keyed by
 player and Game, so a card over several slots of one event sums by player
 (`docs/BACKGROUND-JOBS.md`). A scoring that would write the rows the Games already hold, and marks
 no Game final for the first time, writes nothing and queues no rebuild or rating (#2809), so a
