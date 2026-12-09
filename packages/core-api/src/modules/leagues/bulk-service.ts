@@ -11,6 +11,7 @@ import type {
 } from '@poolmaster/shared/db';
 import { InvitationStatus, InviteType } from '@poolmaster/shared/domain';
 import { randomUUID } from 'node:crypto';
+import { answeringAsRepeat } from '../../core/pending-invitation-race';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
 
 // --- CSV Member Import (08-029) ---
@@ -41,8 +42,19 @@ export class BulkService {
     private readonly invitationRepo: LeagueInvitationRepository,
   ) {}
 
-  /** Imports members from parsed CSV rows, creating invitations for new emails. */
+  /**
+   * Imports members from parsed CSV rows, creating invitations for new emails. The same rows sent
+   * twice at once invite each address once: the losing request answers as a repeat (#2870).
+   */
   async importMembersFromCsv(
+    leagueId: string,
+    invitedBy: string,
+    rows: CsvImportRow[],
+  ): Promise<CsvImportResult> {
+    return answeringAsRepeat(() => this.importMembersOnce(leagueId, invitedBy, rows));
+  }
+
+  private async importMembersOnce(
     leagueId: string,
     invitedBy: string,
     rows: CsvImportRow[],

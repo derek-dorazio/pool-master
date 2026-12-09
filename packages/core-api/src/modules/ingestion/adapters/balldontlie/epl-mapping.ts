@@ -20,7 +20,7 @@ import { BalldontlieContractError } from './balldontlie-client';
 import { bothTeamsStated, CompetitionStatusState, GAME_STATE_BY_STATUS, hasStarted } from './competition-status';
 import { EPL_MATCHES_ENDPOINT, type SoccerMatch, type SoccerTeam } from './soccer-contract';
 import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
-import { participantFeedId } from './participant-feed-id';
+import { participantFeedId, teamsNamedBy } from './participant-feed-id';
 import { gamePlaceOf, slotPlaysOf } from './provider-slot-places';
 
 /** A field the document leaves optional but without which a row cannot be used. */
@@ -52,6 +52,7 @@ export function toEplGamesEvent(sport: Sport, externalId: string, matches: reado
       const place = gamePlaceOf(EPL_MATCHES_ENDPOINT, match);
       return place === null ? [] : [{ place, start: times[index] }];
     })),
+    teams: teamsNamedBy(matches.flatMap((match) => [match.home_team_id, match.away_team_id])),
   };
 }
 

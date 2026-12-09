@@ -62,8 +62,8 @@ describe('feedIdsOfCandidates', () => {
 
   it('reads nothing when no row is matched by feed id, or there are no candidates', async () => {
     const repo = mappings([]);
-    await expect(feedIdsOfCandidates([{ participantId: 'p-1', externalId: 'ext-1' }, { participantId: 'p-3' }], field, repo as never)).resolves.toEqual(new Map());
-    await expect(feedIdsOfCandidates([{ externalId: 'ext-1' }], [], repo as never)).resolves.toEqual(new Map());
+    await expect(feedIdsOfCandidates([{ participantId: 'p-1', externalId: 'ext-1' }, { participantId: 'p-3' }], field, repo)).resolves.toEqual(new Map());
+    await expect(feedIdsOfCandidates([{ externalId: 'ext-1' }], [], repo)).resolves.toEqual(new Map());
     expect(repo.findByParticipantIds).not.toHaveBeenCalled();
   });
 });

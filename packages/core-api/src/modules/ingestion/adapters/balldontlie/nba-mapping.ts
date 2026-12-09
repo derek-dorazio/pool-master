@@ -8,7 +8,6 @@
 import { ProviderSeasonType } from '@poolmaster/shared/domain';
 import { BalldontlieContractError, type BalldontlieClient } from './balldontlie-client';
 import {
-  NBA_CONFERENCES,
   NBA_PLAY_IN_SEASON_TYPE,
   NBA_PLAYOFFS_SEASON_TYPE,
   NBA_REGULAR_SEASON_TYPE,
@@ -40,11 +39,12 @@ export function toNbaPlayoffTeam(team: NbaTeam, path: string): PlayoffTeam {
   };
 }
 
-/** The league's current teams from the teams list, leaving out any franchise in no conference now. */
+/**
+ * Every team of the teams list, defunct franchises included (#2907): who plays a Season is the
+ * Season's games, never the list, so none is left out here by its conference.
+ */
 export function toNbaPlayoffTeams(teams: readonly NbaTeam[], path: string): PlayoffTeam[] {
-  return teams
-    .filter((team) => team.conference !== undefined && NBA_CONFERENCES.includes(team.conference))
-    .map((team) => toNbaPlayoffTeam(team, path));
+  return teams.map((team) => toNbaPlayoffTeam(team, path));
 }
 
 export function toNbaPlayoffGame(game: NbaGame, path: string): PlayoffGame {
