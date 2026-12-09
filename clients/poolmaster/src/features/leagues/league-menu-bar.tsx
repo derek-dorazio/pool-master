@@ -16,7 +16,7 @@ export function LeagueMenuBar({ leagueCode }: { leagueCode: string }) {
   const { viewer } = useLeagueContext(leagueCode);
   // The context says whether the viewer has a squad (#1165), so the menu reads no team list.
   const hasSquad = Boolean(viewer.mySquadId);
-  const canOpenCommissionerTools = viewer.isCommissioner || viewer.isRootAdmin;
+  const canOpenCommissionerTools = viewer.managesLeague;
 
   return (
     <LeagueMenu

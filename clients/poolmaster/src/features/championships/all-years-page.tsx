@@ -63,14 +63,14 @@ export function AllYearsPage() {
   const years = summaryQuery.data ? historyYearsOnShow(summaryQuery.data.years) : [];
   const recordBook = hasPlanFeature(league, PlanFeature.RECORD_BOOK)
     ? <RecordBook leagueId={league?.id ?? ''} />
-    : <PlanLockedNotice feature={PlanFeature.RECORD_BOOK} isCommissioner={viewer.isCommissioner} leagueCode={leagueCode} />;
+    : <PlanLockedNotice feature={PlanFeature.RECORD_BOOK} managesLeague={viewer.managesLeague} leagueCode={leagueCode} />;
 
   return (
     <section className="space-y-6" data-testid="all-years-page">
       <ChampionshipsHeader currentYear={calendarQuery.data?.currentYear ?? null} leagueCode={leagueCode} tab="allYears" title={displayString('page.championships.allYearsAllYears')} />
       {!hasSummary ? (
         <>
-          <PlanLockedNotice feature={PlanFeature.ALL_TIME_SUMMARY} isCommissioner={viewer.isCommissioner} leagueCode={leagueCode} />
+          <PlanLockedNotice feature={PlanFeature.ALL_TIME_SUMMARY} managesLeague={viewer.managesLeague} leagueCode={leagueCode} />
           {recordBook}
         </>
       ) : summaryQuery.isError ? (

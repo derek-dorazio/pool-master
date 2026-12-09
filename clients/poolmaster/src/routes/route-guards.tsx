@@ -153,7 +153,7 @@ export function CommissionerRouteGuard() {
   const { query, viewer } = useLeagueContext(leagueCode);
   const leagueContext = useLeagueContextGuard(query, { loadingBody: displayString('page.shared.routeGuardsLoadingCommissionerTools') });
   const isReady = leagueContext.state === 'ready';
-  const isAllowed = viewer.isCommissioner || viewer.isRootAdmin;
+  const isAllowed = viewer.managesLeague;
   const logger = useMemo(() => getLogger().child({
     feature: 'commissioner-route-guard',
   }), []);

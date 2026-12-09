@@ -71,7 +71,7 @@ export function EditChampionshipSettingsPage() {
     return <Navigate replace to={buildLeagueAdminPath(league.leagueCode)} />;
   }
   if (!hasPlanFeature(league, PlanFeature.CUP_SETTINGS)) {
-    return <PlanLockedNotice feature={PlanFeature.CUP_SETTINGS} isCommissioner={viewer.isCommissioner} leagueCode={league.leagueCode} />;
+    return <PlanLockedNotice feature={PlanFeature.CUP_SETTINGS} managesLeague={viewer.managesLeague} leagueCode={league.leagueCode} />;
   }
   return <ChampionshipSettingsLoader league={league} />;
 }

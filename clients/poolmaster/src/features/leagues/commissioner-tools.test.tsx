@@ -160,7 +160,7 @@ function primeMocks({
   refreshTokenMock.mockResolvedValue({ data: null });
   getLeagueByCodeMock.mockResolvedValue(apiSuccess(getLeagueByCodeData(
     buildLeague({ isActive, ...league }),
-    { membership: buildLeagueMembership({ role: leagueRole }) },
+    { membership: buildLeagueMembership({ role: leagueRole }), managesLeague: isRootAdmin || leagueRole === 'COMMISSIONER' },
   )));
   listSportLeaguesMock.mockResolvedValue(apiSuccess({ sportLeagues: SPORT_LEAGUES }));
   getLeagueSetupGuideMock.mockResolvedValue(apiSuccess({ guide: { isShown: false, steps: [] } }));

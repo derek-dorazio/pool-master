@@ -1,7 +1,7 @@
 import { displayString } from '@poolmaster/shared/display-strings';
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
-import { PlanFeature } from '@poolmaster/shared/domain';
+import { LeagueRole, PlanFeature } from '@poolmaster/shared/domain';
 import { useMyContestEntries } from '@/features/contests/use-contest-entries';
 import { useLeagueContestsQuery } from '@/features/contests/use-league-contests-query';
 import {
@@ -70,7 +70,11 @@ export function LeagueHomePage() {
   }, [leagueCode, leagueQuery.error, leagueQuery.isError, logger]);
 
   // The setup guide is a commissioner's alone (#2705); a member's Home keeps its own empty state.
-  const setupGuideShown = useLeagueSetupGuideQuery(leagueId, { enabled: viewer.isCommissioner }).data?.isShown === true;
+  // The setup guide is a commissioner's own onboarding (#2705): it follows the viewer's own
+  // membership edge, so a root admin looking in, who manages the league, never reads it.
+  const setupGuideShown = useLeagueSetupGuideQuery(leagueId, {
+    enabled: viewer.membership?.role === LeagueRole.COMMISSIONER,
+  }).data?.isShown === true;
   const myEntries = useMyContestEntries(leagueId, viewer.mySquadId !== null);
   const finals = useRecentlyFinalContests(leagueId, viewer.mySquadId, now);
   // The cups card reads the league's current championship year (#2021), never the clock's.
@@ -81,7 +85,7 @@ export function LeagueHomePage() {
     return leagueContext.element;
   }
 
-  const showDrafts = viewer.isCommissioner || viewer.isRootAdmin;
+  const showDrafts = viewer.managesLeague;
   const { heroes, more } = splitHomeContests(contestsQuery.data ?? [], { showDrafts });
   const focusContestId = searchParams.get('focus');
   const hasTeam = viewer.mySquadId !== null;
@@ -101,7 +105,7 @@ export function LeagueHomePage() {
           <p>{displayString('page.leagues.homeYouCanStill')}</p>
         </Notice>
       ) : null}
-      {viewer.isCommissioner ? <OpensSoonCard leagueCode={leagueCode} /> : null}
+      {viewer.managesLeague ? <OpensSoonCard leagueCode={leagueCode} /> : null}
 
       <PageHeader
         description={league.description?.trim() ? (
@@ -139,7 +143,7 @@ export function LeagueHomePage() {
             {/* The guide replaces the empty contests line while it shows; with contests, both show. */}
             {more.length || finals.length || (!heroes.length && !setupGuideShown) ? (
               <MoreContestsCard
-                canExpand={viewer.isCommissioner}
+                canExpand={viewer.managesLeague}
                 contests={more}
                 finals={finals}
                 focusContestId={focusContestId}

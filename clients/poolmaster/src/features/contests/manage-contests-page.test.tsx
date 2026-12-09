@@ -95,7 +95,7 @@ function primeCommonMocks({
   getLeagueByCodeMock.mockResolvedValue(apiSuccess(getLeagueByCodeData(
     buildLeague({ isActive: leagueActive }),
     // Two active teams; a third, inactive one is not counted (#1165).
-    { membership: buildLeagueMembership({ role: leagueRole }), activeTeamCount: 2 },
+    { membership: buildLeagueMembership({ role: leagueRole }), activeTeamCount: 2, managesLeague: isRootAdmin || leagueRole === 'COMMISSIONER' },
   )));
   listContestFinishedYearsMock.mockResolvedValue(apiSuccess({ years: [] }));
 }
