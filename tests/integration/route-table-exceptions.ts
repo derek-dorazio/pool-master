@@ -35,7 +35,6 @@ const ROOT_ADMIN_ONLY = 'Root admin only: the commissioner is refused by role fi
 const INVITATIONS_INACTIVE = 'Invitations refuse an inactive league with their own typed code, LEAGUE_INACTIVE, which the web app shows as "reactivate it first".';
 const PREVIEW = 'A preview writes nothing: it is a POST only because it carries the unsaved setup form, so it answers an inactive league\'s commissioner as any other read does.';
 const ROOT_ADMIN_BILLING = 'A root admin\'s free grant on the league\'s plan or a contest\'s size is taken in an inactive league too, so the league comes back with it (#2694: "Reactivating soon").';
-const RACE_500 = 'Open defect #2869: the second of two sends at once loses at a unique constraint and answers 500, not the typed refusal a later repeat gets. The fix deletes this entry.';
 const RACE_DUPLICATE = 'Open defect #2870: two sends at once write two pending invitations and send two emails; a later repeat writes nothing. The fix deletes this entry.';
 const REPEATABLE = 'Each send is a new row by design, with no key that makes two the same: a repeat afterwards makes another too. A double tap is held off by the pending state the web shows while it waits (react-ui-rules.md *Pending UI Is Required*).';
 const ALREADY_INACTIVE = 'Inactivating an inactive league is refused as already done.';
@@ -88,8 +87,6 @@ export const ROUTE_TABLE_EXCEPTIONS: readonly RouteTableException[] = [
     reason: 'entryId only chooses whose picks the room shows; one it may not show (another league\'s included) falls back to the caller\'s own, as documented. The test asserts no row of league B is in the answer.',
     expect: { status: 200 },
   },
-  ...['registerUser', 'createLeague', 'createLeagueSquad', 'addSquadOwner', 'registerWithTeamOwnerInvitation', 'acceptTeamOwnerInvitation']
-    .map((operationId) => ({ operationId, check: 'doubleSubmit' as const, reason: RACE_500 })),
   ...['sendLeagueInvitations', 'importMembers', 'createSquadOwnerInvitation', 'replaceSquadOwner']
     .map((operationId) => ({ operationId, check: 'doubleSubmit' as const, reason: RACE_DUPLICATE })),
   ...['generateInviteLink', 'enterContest', 'createContest', 'createParticipant']
