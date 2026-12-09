@@ -19,6 +19,7 @@ import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/backg
 import { SyncTick } from '../../../packages/core-api/src/modules/ingestion/sync-tick';
 import { ProviderFindingsCheck } from '../../../packages/core-api/src/modules/ingestion/findings/provider-findings-check';
 import { CheckProviderFindingsJobPayloadSchema } from '../../../packages/core-api/src/modules/ingestion/findings/provider-findings-job';
+import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { INGESTION_SCHEDULE_SETTINGS } from '../../../packages/core-api/src/modules/platform/ingestion-config-service';
 import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { findUnindexedScans } from '../index-check';
@@ -497,13 +498,15 @@ describe('the Games that may be overdue (#2013)', () => {
       findings,
       now: () => now,
     });
-    /** One tick, then each findings check it queued, run and taken off the table. */
+    /** One tick, then each findings check it queued, run and taken off the table; answers what each run answered. */
     const tickAndCheck = async () => {
       await syncTick.tick();
       const queued = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.CHECK_PROVIDER_FINDINGS, status: 'QUEUED' } });
       expect(queued).toHaveLength(1);
-      for (const job of queued) await check.run(CheckProviderFindingsJobPayloadSchema.parse(job.payload));
+      const answers: BackgroundJobAnswer[] = [];
+      for (const job of queued) answers.push(await check.run(CheckProviderFindingsJobPayloadSchema.parse(job.payload)));
       await getPrisma().backgroundJob.deleteMany({ where: { id: { in: queued.map((job) => job.id) } } });
+      return answers;
     };
     return { provider, syncTick: { tick: tickAndCheck }, advance: (ms: number) => { now = new Date(now.getTime() + ms); } };
   }
@@ -563,6 +566,33 @@ describe('the Games that may be overdue (#2013)', () => {
     await syncTick.tick();
     expect(await findingsOf(ProviderSyncFindingKind.GAME_POSTPONED_NO_DATE, league.sportLeagueId)).toEqual([expect.objectContaining({ status: ProviderSyncFindingStatus.RESOLVED, providerValue: 'bdl-postponed' })]);
   });
+  it('CHECK_PROVIDER_FINDINGS [run-twice]: a second run over the same overdue Game and empty covered slot opens and resolves nothing, leaves no row, and keeps both findings open as they were', async () => {
+    const league = await syncedLeague();
+    const event = await linkedEventStarting(league, at(-30 * HOUR));
+    const game = await gameOf(event, { status: MatchStatus.IN_PROGRESS, scheduledDate: startEnding(OVERDUE_AFTER_MS + 30_000) });
+    await mapGame(game.id, 'bdl-run-twice');
+    await coveredSlotEnded(league, OVERDUE_AFTER_MS + 30_000);
+    const { syncTick, advance } = await realTick();
+    const openFindings = () => getPrisma().providerSyncFinding.findMany({
+      where: { sportLeagueId: league.sportLeagueId },
+      select: { id: true, kind: true, status: true, firstSeenAt: true },
+      orderBy: { kind: 'asc' },
+    });
+
+    const [first] = await syncTick.tick();
+    const afterFirst = await openFindings();
+    advance(60_000);
+    const [second] = await syncTick.tick();
+
+    expect(first).toEqual(expect.objectContaining({ changedCount: 2 }));
+    expect(afterFirst.map((finding) => [finding.kind, finding.status])).toEqual([
+      [ProviderSyncFindingKind.GAME_OVERDUE, ProviderSyncFindingStatus.OPEN],
+      [ProviderSyncFindingKind.SLOT_HAS_NO_GAMES, ProviderSyncFindingStatus.OPEN],
+    ]);
+    expect(second).toBe(DISCARD_BACKGROUND_JOB);
+    expect(await openFindings()).toEqual(afterFirst);
+  });
+
   it('raises SLOT_HAS_NO_GAMES on a covered slot a whole overdue wait past its end with no Game, and resolves it once a Game is placed in it, or a root admin cancels it', async () => {
     const league = await syncedLeague();
     const prisma = getPrisma();
