@@ -198,6 +198,7 @@ const KIND_ACTIONS: Readonly<Record<ProviderSyncFindingKind, readonly ProviderSy
   [ProviderSyncFindingKind.EVENT_START_FLAPPING]: [],
   [ProviderSyncFindingKind.CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST]: [],
   [ProviderSyncFindingKind.SWEEPSTAKES_CANNOT_DRAW]: [],
+  [ProviderSyncFindingKind.ROSTER_PLAYER_TEAMS_UNSTATED]: [],
 };
 
 /** A subject column that names one of our own rows (#2347), as opposed to what the feed sent. */
@@ -270,6 +271,8 @@ const KIND_OWN_SUBJECTS: Readonly<Record<ProviderSyncFindingKind, readonly Provi
   [ProviderSyncFindingKind.EVENT_START_FLAPPING]: [],
   [ProviderSyncFindingKind.CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST]: [],
   [ProviderSyncFindingKind.SWEEPSTAKES_CANNOT_DRAW]: [],
+  // The player's feed id, in providerValue: a player left off the roster may have no row of ours.
+  [ProviderSyncFindingKind.ROSTER_PLAYER_TEAMS_UNSTATED]: [],
 };
 
 /**

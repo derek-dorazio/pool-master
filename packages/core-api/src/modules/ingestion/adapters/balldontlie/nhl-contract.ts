@@ -31,6 +31,29 @@ export const nhlTeamListSchema = z.object({
   meta: balldontliePaginationSchema.optional(),
 });
 
+/**
+ * A team on an `NHLPlayer`'s `teams`: the team, and the one season the player played for it. The
+ * document gives it no date and no current marker, and promises no order.
+ */
+const nhlPlayerTeamSchema = nhlTeamSchema.extend({
+  season: z.number().int().nullable().optional(),
+});
+
+/** `NHLPlayer`, from `/nhl/v1/players` asked for a season (#2777): every team they played for that season. */
+export const nhlPlayerSchema = z.object({
+  id: z.number().int().optional(),
+  first_name: z.string().optional(),
+  last_name: z.string().optional(),
+  position_code: z.string().optional(),
+  teams: z.array(nhlPlayerTeamSchema).nullable().optional(),
+});
+export type NhlPlayer = z.infer<typeof nhlPlayerSchema>;
+
+export const nhlPlayerListSchema = z.object({
+  data: z.array(nhlPlayerSchema),
+  meta: balldontliePaginationSchema.optional(),
+});
+
 /** What a game's `start_time_utc` must be for its start to be read: an instant (#2779). */
 export const nhlStartInstantSchema = z.iso.datetime({ offset: true });
 

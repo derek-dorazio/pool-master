@@ -24,7 +24,7 @@ export const BALLDONTLIE_PATHS = {
   // poolmaster-allow-league-name: the vendor's WNBA endpoints, under the provider league code
   wnba: { games: '/wnba/v1/games', teams: '/wnba/v1/teams', standings: '/wnba/v1/standings', activePlayers: '/wnba/v1/players/active', stats: '/wnba/v1/player_stats' },
   // poolmaster-allow-league-name: the vendor's NHL endpoints, under the provider league code
-  nhl: { games: '/nhl/v1/games', teams: '/nhl/v1/teams', stats: '/nhl/v1/box_scores' },
+  nhl: { games: '/nhl/v1/games', teams: '/nhl/v1/teams', players: '/nhl/v1/players', stats: '/nhl/v1/box_scores' },
   // poolmaster-allow-league-name: the vendor's MLB endpoints, under the provider league code
   mlb: { games: '/mlb/v1/games', teams: '/mlb/v1/teams', activePlayers: '/mlb/v1/players/active', stats: '/mlb/v1/stats' },
   // poolmaster-allow-league-name: the vendor's Premier League endpoints, under the provider league code
