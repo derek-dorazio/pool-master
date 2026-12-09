@@ -2811,9 +2811,8 @@ model PlatformRatingProfile {
   /// shown to commissioners or members.
   /// Source: MIGRATION. Write: ONCE.
   description         String   @db.VarChar(500)
-  /// How many of the team's latest completed Games the rating looks at: the player's team now, so
-  /// a player traded mid-season is rated on the new team's Games and the Games before the trade
-  /// count 0.
+  /// How many latest completed Games the rating looks at, each of the team the player was on at
+  /// the time, so a trade carries the old team's Games up to the trade (`player-rating-service.ts`).
   /// Source: MIGRATION | ADMIN (rating profile numbers). Write: UPDATED.
   gamesCounted        Int      @map("games_counted")
   /// How many of the lowest values in that window are dropped before averaging; fewer than
@@ -6492,8 +6491,9 @@ model SportLeagueSeasonCompetitionSlot {
   windowStatus                   PrismaSlotWindowStatus? @map("window_status")
   /// How far the slot has got, from its Matches (one rule per scoring family). COMPLETED is final, and
   /// a CANCELLED slot counts for nothing. A slot the feed never fills (no Match placed, none
-  /// cancelled) stays open: nothing infers it was not played; GAMES_NOT_SYNCED tells a root admin,
-  /// who cancels or completes it.
+  /// cancelled) stays open: nothing infers it was not played. When an open or live contest covers
+  /// it, SLOT_HAS_NO_GAMES tells a root admin once it is the overdue wait past its end (`sync-tick.ts`,
+  /// #2383), and they cancel or complete it.
   /// Source: COMPUTED (`SlotStatusService`, from its Matches) | ADMIN (status by hand). Write: SYNCED.
   status                         PrismaSeasonSlotStatus  @default(SCHEDULED)
   /// When a root admin last set the status by hand (#2013), and who; null while its Matches set it.

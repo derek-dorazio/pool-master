@@ -340,8 +340,9 @@ a sport registry lists them.
   league per slot set, listing every format whose offering covers exactly that set and can
   open, and none for a set the league already has a contest on. A weekly competition is
   announced once, for its first week.
-- **A slot's pick window has no opening time.** It opens when its matchups are known, and the
-  notice is sent by the write that makes them known, never by a clock.
+- **A slot's pick window has no opening time.** It opens when its matchups are known. The
+  write that makes them known queues `RECHECK_EVENT_REMINDERS`, and the reminder sweep sends
+  members the window-opened notice on its next pass; no clock opens the window.
 
 ### A league is a tenant
 
