@@ -48,6 +48,11 @@ describe('the shared roster read', () => {
     expect((await toProviderRosterPlayer(row({ positionCode: '' }), PATH)).positionCode).toBeNull();
   });
 
+  it('says a player listed on several teams with none stated has no team stated, and says nothing of it for any other player', async () => {
+    expect(await toProviderRosterPlayer(row({ team: undefined, teamsUnstated: true }), PATH)).toMatchObject({ teamExternalId: null, teamName: null, teamsUnstated: true });
+    expect(await toProviderRosterPlayer(row(), PATH)).not.toHaveProperty('teamsUnstated');
+  });
+
   it('refuses a player with no id, or no name, as a broken reply naming the endpoint', async () => {
     await expect(toProviderRosterPlayer(row({ id: undefined }), PATH)).rejects.toThrow(BalldontlieContractError);
     await expect(toProviderRosterPlayer(row({ id: undefined }), PATH)).rejects.toThrow(/no id/);
