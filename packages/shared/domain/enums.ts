@@ -1781,6 +1781,16 @@ export const ProviderSyncFindingKind = {
    */
   ROSTER_PLAYER_TEAMS_UNSTATED: 'ROSTER_PLAYER_TEAMS_UNSTATED',
   /**
+   * A Season with no team rows whose teams no game the events sync read names (#2907): a team gets
+   * its Season row only from a game of the Season, so the Season has no teams for its seats and
+   * conference slots. Its slate names none yet (a series league before its playoffs) and the
+   * league's provider reads no regular-season games, or read none over the Season's dates. WARNING,
+   * one per league, Provider and the provider's id for the Season, raised only once the Season has
+   * started (before then a schedule not yet posted is expected, and only logged); it resolves once
+   * the Season has team rows. Nothing is guessed from the teams list.
+   */
+  SEASON_TEAMS_UNSOURCED: 'SEASON_TEAMS_UNSOURCED',
+  /**
    * A final game whose periods the feed sends do not fit it (#2476): their count of periods of play
    * is not its slot's, or its periods do not add up to its final score. The game's score is
    * written; its periods are not, and any written while it was played are cleared, so a squares

@@ -25,7 +25,7 @@ import { BalldontlieContractError } from './balldontlie-client';
 import { bothTeamsStated, CompetitionStatusState, GAME_STATE_BY_STATUS, hasStarted } from './competition-status';
 import { WORLD_CUP_MATCHES_ENDPOINT, type FifaMatch, type FifaStanding, type FifaTeam } from './fifa-world-cup-contract';
 import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
-import { participantFeedId } from './participant-feed-id';
+import { participantFeedId, teamsNamedBy } from './participant-feed-id';
 import { gamePlaceOf, gameStartOf, slotPlaysOf, startsInSpan } from './provider-slot-places';
 
 /** A field the document leaves optional but without which a row cannot be used. */
@@ -64,6 +64,7 @@ export function toWorldCupGamesEvent(sport: Sport, externalId: string, matches: 
         return place === null ? [] : [{ place, start: times[index] }];
       })),
     ].sort((left, right) => left.startsAt.getTime() - right.startsAt.getTime()),
+    teams: teamsNamedBy(matches.flatMap((match) => [match.home_team?.id, match.away_team?.id])),
   };
 }
 

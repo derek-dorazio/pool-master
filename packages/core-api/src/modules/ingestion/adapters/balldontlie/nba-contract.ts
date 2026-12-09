@@ -29,9 +29,6 @@ export const NBA_PLAYOFFS_SEASON_TYPE = 'playoffs';
  */
 export const NBA_PLAY_IN_SEASON_TYPE = 'playin';
 
-/** The conferences of the league as it is now; a team in neither is no longer playing. */
-export const NBA_CONFERENCES: readonly string[] = ['East', 'West'];
-
 /**
  * `NBATeam`, from `/nba/v1/teams` and on each side of a game. The document gives `conference`
  * and `division` as enums, but they are read as any string: the teams list may also hold defunct
