@@ -7,6 +7,7 @@
 import type { EventWeekName } from '../domain/event-name';
 import type { ProviderSyncFindingOpenCount } from './provider-sync-finding-ports';
 import type {
+  ContestStatus,
   TierSetKind,
   SeasonSlotStartTiming,
   SlotWindow,
@@ -437,17 +438,13 @@ export interface SportEventRepository {
    */
   findNotifiedEventsOfGames(query: GameNotifiedEventQuery): Promise<ProviderNotifiedEvent[]>;
   /**
-   * The events whose contests the lifecycle scheduler takes live at their cutoffs: `SCHEDULED` or
-   * `IN_PROGRESS`, held ones included, since a hold stops only the event's status (#2642). Unordered.
+   * The events the lifecycle sweep queues a go-live job for (#2913): `IN_PROGRESS`, or `SCHEDULED`
+   * with a start by `now` (no contest window on an event opens before its start), that a contest
+   * in one of `contestStatuses` covers. Held events too, since a hold stops only the event's own
+   * status (#2642). Ids only, unordered: the job reads each event again.
    */
-  findAutoLifecycleCandidates(): Promise<AutoLifecycleCandidate[]>;
+  findIdsWithContestsAtCutoff(now: Date, contestStatuses: readonly ContestStatus[]): Promise<string[]>;
 }
-
-/** A status in which the lifecycle scheduler takes an event's contests live. */
-export type AutoLifecycleStatus = typeof SportEventStatus.SCHEDULED | typeof SportEventStatus.IN_PROGRESS;
-
-/** An event whose contests the lifecycle scheduler may take live, its status narrowed so the scheduler's switch is checked whole. */
-export type AutoLifecycleCandidate = SportEvent & { status: AutoLifecycleStatus };
 
 export interface SportEventRoundSchedule {
   roundNumber: number;

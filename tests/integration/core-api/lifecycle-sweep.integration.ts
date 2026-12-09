@@ -26,6 +26,7 @@ import {
 } from '../../../packages/core-api/src/modules/notifications';
 import { createDrawReceipts } from '../../../packages/core-api/src/modules/selections/wiring';
 import { fakeLogger } from '../../support/fake-logger';
+import { recordStatements } from '../statement-log';
 import { contestEntryRemindersJobHandler } from '../../../packages/core-api/src/modules/notifications/entry-reminders-job-handler';
 import { integrationSettlementWiring, cleanupTestData, createTestUser, getAppPrisma, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationEmailConfig, integrationSyncFindings } from '../helpers';
 import { DAY, HOUR, seedEventWithField, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
@@ -118,6 +119,8 @@ function lifecycleSweep(now: Date) {
     CONTEST_SETTLED_EMAILS: (payload) => contestEmailJobs.contestSettled(payload),
     CONTEST_EVENT_CHANGED_EMAILS: (payload) => contestEmailJobs.contestEventChanged(payload),
     CONTEST_REOPENED_EMAILS: (payload) => contestEmailJobs.contestReopened(payload),
+    // The go-live job the lifecycle sweep queues per event (#2913).
+    ACTIVATE_EVENT_CONTESTS: (payload) => eventLifecycleService.activateEventContests(payload, now),
   });
   // What follows each change (#1946), as index.ts wires it.
   const domainEvents = new DomainEvents({
@@ -134,7 +137,7 @@ function lifecycleSweep(now: Date) {
   });
   const scheduler = new EventLifecycleScheduler({
     sportEvents: new PrismaSportEventRepository(prisma),
-    eventLifecycleService,
+    jobs: jobs.queue,
     jobLock,
     logger,
     now: () => now,
@@ -393,6 +396,30 @@ describe('event lifecycle sweep through the app client (#1303)', () => {
     expect(sent[0]?.subject).toMatch(/ picks are open: /);
     await expect(getPrisma().emailSubjectContestSlot.findMany({ where: { emailMessageId: expectDefined(sent[0]).id }, select: { contestId: true, contestSeasonSlotId: true } }))
       .resolves.toEqual([{ contestId: season.id, contestSeasonSlotId: weekTwoSlot }]);
+  });
+
+  it('queues one go-live job per event with an open contest past its start in the same number of statements for one event as for three, and none more on a second sweep before they run (#2913)', async () => {
+    const { league } = await seedLeagueWithTeams(1);
+    const dueWeeks = async (count: number) => {
+      const weeks = await Promise.all(Array.from({ length: count }, () => seedFootballWeek({ games: 1, startDate: new Date(Date.now() - 2 * HOUR), status: SportEventStatus.IN_PROGRESS })));
+      for (const week of weeks) await contestOn(league.id, [week.event.id], ContestStatus.OPEN);
+      return weeks.map((week) => week.event.id);
+    };
+    const goLiveJobs = async (sportEventIds: readonly string[]) => (await getPrisma().backgroundJob.findMany({
+      where: { type: 'ACTIVATE_EVENT_CONTESTS', sportEventId: { in: [...sportEventIds] } },
+      select: { sportEventId: true },
+    })).map((job) => job.sportEventId ?? '').sort((a, b) => a.localeCompare(b));
+
+    const one = await dueWeeks(1);
+    // No runner here, so every job the sweep queues is still waiting when the next sweep comes.
+    const scheduler = new EventLifecycleScheduler({ sportEvents: new PrismaSportEventRepository(getAppPrisma()), jobs: integrationBackgroundJobs().queue, jobLock, logger: fakeLogger() });
+    const { statements: forOne } = await recordStatements(() => scheduler.runSweep());
+    const three = await dueWeeks(3);
+    const { statements: forFour } = await recordStatements(() => scheduler.runSweep());
+    await scheduler.runSweep();
+
+    expect(await goLiveJobs([...one, ...three])).toEqual([...one, ...three].sort((a, b) => a.localeCompare(b)));
+    expect(forFour.length).toBe(forOne.length);
   });
 
   it('runs a sweep with nothing due as a no-op, sending no email and logging no failure', async () => {

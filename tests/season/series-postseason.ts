@@ -104,6 +104,16 @@ interface LeaguePlay {
 
 async function playOn(active: SeasonRun, world: SeriesWorld, { dialect, rosterSetups, clutchCards = {} }: SeriesPostseason): Promise<void> {
   const year = await championshipYearOfItsOwn(active.admin);
+  // The Season's teams are the teams its games name (#2907), and a series league's slate is its
+  // postseason: the vendor lists a regular-season game for every team on the Season's first day,
+  // which the run's Season (moved to start yesterday) holds.
+  const regularSeasonDay = new Date(Date.now() - 12 * 60 * 60 * 1000);
+  // Each team against the next, the last against the first, so an odd count leaves no team out.
+  for (const [index, team] of world.teams.entries()) {
+    if (index % 2 === 0 || index === world.teams.length - 1) {
+      world.finish(world.schedule(year, 'regular', team, world.teams[(index + 1) % world.teams.length], regularSeasonDay), 80, 70);
+    }
+  }
   const picksPlayers = Object.keys(clutchCards).length > 0;
   // The roster and box score syncs every minute, so a Clutch Card's players and stats are read in time.
   if (picksPlayers) await must(updateIngestionSchedule({ client: active.admin, body: { ROSTER: { intervals: { IN_SEASON: { intervalMinutes: 1 } } }, BOX_SCORES: { enabled: true, intervals: { IN_SEASON: { intervalMinutes: 1 } } } } }), 'Sync rosters and box scores every minute');

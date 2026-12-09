@@ -41,7 +41,6 @@ import type {
   PlatformPricingProfileRepository,
   PlayerRatingRepository,
   PlatformTierProfileRepository,
-  AutoLifecycleCandidate,
 } from '@poolmaster/shared/db';
 import { TEST_PROVIDER_ROWS } from './balldontlie-provider-rows';
 import type { SportEventBracketServiceDeps } from '../../packages/core-api/src/modules/events/sport-event-bracket-service';
@@ -207,6 +206,11 @@ export class InMemorySportEvents {
    * contest coverage is Postgres's, tested in the repository test.
    */
   coveredAtProvider = new Map<string, CoveredProviderEvent[]>();
+  /**
+   * The events a contest at its cutoff covers, as a test sets them (#2913): contest coverage is
+   * Postgres's, tested in the repository test.
+   */
+  coveredAtCutoff = new Set<string>();
 
   /**
    * A Season slot of the league's current Season (#2004): a test slot unless `isTestData` is
@@ -898,9 +902,10 @@ export class InMemorySportEvents {
         else this.autoReleaseChecks.set(sportEventId, check);
       },
       findAutoReleaseCheck: async (sportEventId) => this.autoReleaseChecks.get(sportEventId) ?? null,
-      findAutoLifecycleCandidates: async () => this.events.filter((row): row is AutoLifecycleCandidate => (
-        row.status === 'SCHEDULED' || row.status === 'IN_PROGRESS'
-      )),
+      findIdsWithContestsAtCutoff: async (now) => this.events
+        .filter((row) => this.coveredAtCutoff.has(row.id))
+        .filter((row) => row.status === 'IN_PROGRESS' || (row.status === 'SCHEDULED' && row.startDate <= now))
+        .map((row) => row.id),
     };
   }
 

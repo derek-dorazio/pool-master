@@ -1,4 +1,5 @@
 import { legacyMatch, squaresGameOf } from '../../support/match-sides';
+import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import type { ContestRepository, ContestStatusTransition } from '@poolmaster/shared/db';
 import {
   BackgroundJobType,
@@ -657,7 +658,7 @@ describe('EventLifecycleService taking contests live', () => {
     expect(contests.contests.transitionStatuses).not.toHaveBeenCalled();
   });
 
-  it('writes no contest-started email job when the contest is already active, and wakes the runner only for the status change\'s own follow-ups', async () => {
+  it('writes no contest-started email job when the contest is already active, leaves no job row for the go-live run that moved nothing, and wakes the runner only for the status change\'s own follow-ups', async () => {
     const { sportEvents } = seededEvents({ status: SportEventStatus.SCHEDULED });
     const written: unknown[] = [];
     const jobs = startedJobs();
@@ -668,7 +669,7 @@ describe('EventLifecycleService taking contests live', () => {
       toStatus: SportEventStatus.IN_PROGRESS,
       actor: { type: 'SYSTEM' },
     });
-    expect(await service.activateEventContests({ sportEventId: 'sport-event-1' })).toEqual({ changedCount: 0 });
+    expect(await service.activateEventContests({ sportEventId: 'sport-event-1' })).toBe(DISCARD_BACKGROUND_JOB);
 
     expect(written).toEqual([]);
     expect(jobs.queued).toHaveBeenCalledTimes(1);
@@ -693,19 +694,19 @@ describe('EventLifecycleService taking contests live', () => {
 });
 
 describe('EventLifecycleService — the job that takes an event\'s contests live (#1952)', () => {
-  it('takes no contest live once the event is cancelled or gone, and still does for one already completed', async () => {
+  it('takes no contest live once the event is cancelled or gone, leaving no job row, and still does for one already completed', async () => {
     const { sportEvents: cancelled } = seededEvents({ status: SportEventStatus.CANCELLED });
     const contests = contestDeps({ startedContest: true });
-    expect(await lifecycleService(contests, cancelled, fakeLogger()).activateEventContests({ sportEventId: 'sport-event-1' })).toEqual({ changedCount: 0 });
+    expect(await lifecycleService(contests, cancelled, fakeLogger()).activateEventContests({ sportEventId: 'sport-event-1' })).toBe(DISCARD_BACKGROUND_JOB);
     expect(contests.contests.transitionStatuses).not.toHaveBeenCalled();
     expect(await lifecycleService(contestDeps({ startedContest: true }), new InMemorySportEvents().sportEventRepo(), fakeLogger())
-      .activateEventContests({ sportEventId: 'sport-event-1' })).toEqual({ changedCount: 0 });
+      .activateEventContests({ sportEventId: 'sport-event-1' })).toBe(DISCARD_BACKGROUND_JOB);
 
     const { sportEvents } = seededEvents({ status: SportEventStatus.COMPLETED });
     expect(await lifecycleService(contestDeps({ startedContest: true }), sportEvents, fakeLogger()).activateEventContests({ sportEventId: 'sport-event-1' })).toEqual({ changedCount: 1 });
   });
 
-  it('takes a scheduled event\'s contest live once the slot it covers is under way, before the event\'s own status follows, and none whose slot is still to start (#2013)', async () => {
+  it('takes a scheduled event\'s contest live once the slot it covers is under way, before the event\'s own status follows, and none whose slot is still to start, leaving no job row then (#2013)', async () => {
     const later = new Date(Date.now() + 7 * 24 * 60 * 60_000);
     const { sportEvents } = seededEvents({ status: SportEventStatus.SCHEDULED, startDate: later });
     const onSlot = (status: SeasonSlotStatus) => buildContest({
@@ -719,7 +720,7 @@ describe('EventLifecycleService — the job that takes an event\'s contests live
     };
 
     const waiting = contests(SeasonSlotStatus.SCHEDULED);
-    expect(await lifecycleService(waiting, sportEvents, fakeLogger()).activateEventContests({ sportEventId: 'sport-event-1' })).toEqual({ changedCount: 0 });
+    expect(await lifecycleService(waiting, sportEvents, fakeLogger()).activateEventContests({ sportEventId: 'sport-event-1' })).toBe(DISCARD_BACKGROUND_JOB);
     expect(await lifecycleService(contests(SeasonSlotStatus.IN_PROGRESS), sportEvents, fakeLogger()).activateEventContests({ sportEventId: 'sport-event-1' })).toEqual({ changedCount: 1 });
   });
 });
