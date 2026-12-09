@@ -230,8 +230,8 @@ and in the integration test app.
   listed in the same script's `NON_ID_PATH_PARAMETERS`, so a row key under another name (`uid`
   once was) fails the check instead of reaching Prisma.
 - `rules:check:id-path-parameters` holds the generated API to this, and
-  `tests/integration/core-api/route-path-ids.integration.ts` calls every such route with a
-  malformed id.
+  the route table test (`tests/integration/core-api/route-table.integration.ts`) calls every such
+  route with a malformed id.
 
 ### Mapper File Requirement
 

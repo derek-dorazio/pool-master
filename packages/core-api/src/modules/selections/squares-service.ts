@@ -16,6 +16,7 @@
  * recorded once, under the contest lock, and its receipts go out once.
  */
 
+import { managesLeague } from '../leagues/league-manager';
 import { randomBytes } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
@@ -34,7 +35,6 @@ import type {
 } from '@poolmaster/shared/db';
 import {
   ContestStatus,
-  LeagueMembershipStatus,
   MatchStatus,
   ContestType,
   SQUARES_GRID_SIZE,
@@ -61,7 +61,6 @@ import { gameWindow } from '../contests/entry-window';
 import { AUTO_DRAW_LEAD_MS } from './auto-draw';
 import { seededShuffle } from './selection-engines/random-draw';
 import { SelectionError, selectionErrors } from './selection-errors';
-import { isCommissionerRole } from './selection-rules';
 import type { SquaresDrawnNotice } from '../notifications/entry-receipts';
 import { isLeagueReadOnly } from '../leagues/league-read-only';
 
@@ -308,7 +307,7 @@ export class SquaresService {
     if (!isDrawOpen(context)) return 'closed';
     // The game's window (`gameWindow`): a postponed game waiting for its new date has no kickoff to draw before (#2701).
     const now = this.now();
-    const kickoffDue = hasSportEventStarted(gameWindow(context.game, context.sportEvent, now), new Date(now.getTime() + AUTO_DRAW_LEAD_MS));
+    const kickoffDue = hasSportEventStarted(gameWindow(context.game, context.match, context.sportEvent, now), new Date(now.getTime() + AUTO_DRAW_LEAD_MS));
     if (!kickoffDue && !isBoardFull(context)) return 'notDue';
     return (await this.recordDraw(context, null)).outcome;
   }
@@ -463,7 +462,7 @@ export class SquaresService {
       && !isLeagueReadOnly({ isActive: context.contest.leagueIsActive })
       && context.draw === null
       // A postponed game waiting for its new date keeps claims open (#2701).
-      && !hasSportEventStarted(gameWindow(context.game, context.sportEvent, now), now);
+      && !hasSportEventStarted(gameWindow(context.game, context.match, context.sportEvent, now), now);
   }
 
   private assertClaimsOpen(context: SquaresContext): void {
@@ -482,8 +481,7 @@ export class SquaresService {
   /** An active commissioner of the contest's league, or a root admin, who may act for anyone. */
   private async isCommissioner(contest: Contest, actor: SquaresReader): Promise<boolean> {
     if (actor === AUTOMATIC_DRAW || actor.isRootAdmin) return true;
-    const membership = await this.deps.memberships.findByLeagueAndUser(contest.leagueId, actor.userId);
-    return membership?.status === LeagueMembershipStatus.ACTIVE && isCommissionerRole(membership.role);
+    return managesLeague(actor, await this.deps.memberships.findByLeagueAndUser(contest.leagueId, actor.userId));
   }
 
   private now(): Date {

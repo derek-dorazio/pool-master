@@ -186,7 +186,9 @@ function setup(rules: { reuseTeamsOnceAllUsed?: boolean; lives?: number } = {}) 
   // status change queues the void job (#2016), run here as the job runner would.
   const postpone = async (game: SportEventRoundMatch) => {
     games.putMatches([{ ...expectDefined(games.matches.get(game.id)), status: MatchStatus.POSTPONED }]);
-    await predictions.voidUnplayedGamePicks(game.sportEventId, { renewLease: async () => true });
+    await predictions.voidUnplayedGamePicks(game.sportEventId);
+    // The void queues the pool's reopen job (#2916), run here as the runner would.
+    await predictions.reopenVoidedEntryWeeks(game.sportEventId, contest.id);
   };
   /** Moves a week's event, and its slot with it, as the slot refresh does (18.A). */
   const setEventStatus = (sportEventId: string, status: SportEventStatus) => world.setEventStatus(sportEventId, status);
@@ -594,21 +596,20 @@ describe('PredictionService — a survivor week', () => {
     expect((await context.predictions.submitGamePicks(context.input('Alice'))).status).toBe(ContestEntryStatus.SUBMITTED);
   });
 
-  it('reopens the week a void left short when a retried void run finds the pick already voided by a try that stopped before reopening it', async () => {
+  it('reopens the week a void left short when the pool\'s reopen job finds the pick voided by an earlier void run, not only a new void\'s, and reopens nothing a second time', async () => {
     const context = beforeWeek3();
     const { g5 } = context.gamesByNumber;
     await context.predictions.saveGamePicks({ ...context.input('Alice'), picks: [context.pickOf(g5, 'Raiders')] });
     await context.predictions.submitGamePicks(context.input('Alice'));
-    // The first try voids the pick and its lease is taken before it reopens the week.
+    // An earlier void run voided the pick; the pool's reopen job has not run.
     context.games.putMatches([{ ...expectDefined(context.games.matches.get(g5.id)), status: MatchStatus.POSTPONED }]);
-    await context.games.predictionRepo().voidOnMatches([{ sportEventRoundMatchId: g5.id, reason: PredictionVoidReason.GAME_POSTPONED }], [ContestType.SURVIVOR], WEEK_3, []);
+    await context.games.predictionRepo().voidOnMatches([{ sportEventRoundMatchId: g5.id, reason: PredictionVoidReason.GAME_POSTPONED }], [context.contest.id], WEEK_3, () => []);
     expect((await context.predictions.getGamePicks(context.input('Alice'))).status).toBe(ContestEntryStatus.SUBMITTED);
+    expect(await context.predictions.voidUnplayedGamePicks(context.week3.id)).toEqual({ voidedCount: 0, contestCount: 0 });
 
-    const retry = await context.predictions.voidUnplayedGamePicks(context.week3.id, { renewLease: async () => true });
-
-    expect(retry).toEqual({ voidedCount: 0, reopenedCount: 1 });
+    expect(await context.predictions.reopenVoidedEntryWeeks(context.week3.id, context.contest.id)).toEqual({ reopenedCount: 1 });
     expect((await context.predictions.getGamePicks(context.input('Alice'))).status).toBe(ContestEntryStatus.DRAFT);
-    expect(await context.predictions.voidUnplayedGamePicks(context.week3.id, { renewLease: async () => true })).toEqual({ voidedCount: 0, reopenedCount: 0 });
+    expect(await context.predictions.reopenVoidedEntryWeeks(context.week3.id, context.contest.id)).toEqual({ reopenedCount: 0 });
   });
 
   it('lets an entry whose pick is voided after the week started survive the week, with its team not used up', async () => {
@@ -633,7 +634,7 @@ describe('PredictionService — a survivor week', () => {
     const { g5 } = context.gamesByNumber;
     await context.predictions.saveGamePicks({ ...context.input('Alice'), picks: [context.pickOf(g5, 'Raiders')] });
 
-    expect(await context.predictions.voidUnplayedGamePicks(context.week3.id, { renewLease: async () => true })).toEqual({ voidedCount: 0, reopenedCount: 0 });
+    expect(await context.predictions.voidUnplayedGamePicks(context.week3.id)).toEqual({ voidedCount: 0, contestCount: 0 });
   });
 
   it('hides the teams an entry has used from another team\'s members, as they could show picks not yet revealed', async () => {

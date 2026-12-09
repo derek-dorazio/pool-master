@@ -25,7 +25,7 @@ import { ResolveMappedParticipantFindingsJobPayloadSchema } from '../ingestion/f
 import { RefreshSeasonSlotDatesJobPayloadSchema } from '../events/season-slot-dates-job';
 import { RefreshSlotTiebreakersJobPayloadSchema } from '../events/slot-tiebreaker-job';
 import { RecheckAllRemindersJobPayloadSchema, RecheckEventRemindersJobPayloadSchema } from '../notifications/recheck-reminders-job';
-import { VoidUnplayedGamePicksJobPayloadSchema } from '../selections/void-game-picks-job';
+import { ReopenVoidedEntryWeeksJobPayloadSchema, VoidUnplayedGamePicksJobPayloadSchema } from '../selections/void-game-picks-job';
 import { SyncLeagueRosterJobPayloadSchema } from '../ingestion/roster/league-roster-sync-job';
 import { RefreshStatusJobPayloadSchema } from '../events/status-refresh-job-requests';
 import { RefreshSeasonCompetitionStatusJobPayloadSchema, RefreshSeasonPhaseStatusJobPayloadSchema, SeasonCompetitionRefreshOf } from '../events/season-competition-status-job-requests';
@@ -40,6 +40,7 @@ import { CrownDueCupsJobPayloadSchema, CrownDueCupsOf, FlagCrownedCupCorrectionJ
 import { RemapProviderJobPayloadSchema } from '../ingestion/remap/provider-remap-job-requests';
 import { DrawSquaresBoardJobPayloadSchema } from '../selections/squares-draw-job';
 import { ContestEntryRemindersJobPayloadSchema } from '../notifications/entry-reminder-job';
+import { SweepstakesDrawReceiptsJobPayloadSchema } from '../selections/draw-receipts-job';
 import { CheckChampionshipYearJobPayloadSchema } from '../championship/year-check-job-requests';
 import { DrawSweepstakesJobPayloadSchema } from '../selections/sweepstakes-draw-job';
 
@@ -88,6 +89,8 @@ export const BACKGROUND_JOB_PAYLOADS = {
   [BackgroundJobType.DRAW_SQUARES_BOARD]: DrawSquaresBoardJobPayloadSchema,
   [BackgroundJobType.DRAW_SWEEPSTAKES]: DrawSweepstakesJobPayloadSchema,
   [BackgroundJobType.CONTEST_ENTRY_REMINDERS]: ContestEntryRemindersJobPayloadSchema,
+  [BackgroundJobType.SWEEPSTAKES_DRAW_RECEIPTS]: SweepstakesDrawReceiptsJobPayloadSchema,
+  [BackgroundJobType.REOPEN_VOIDED_ENTRY_WEEKS]: ReopenVoidedEntryWeeksJobPayloadSchema,
   [BackgroundJobType.CHECK_CHAMPIONSHIP_YEAR]: CheckChampionshipYearJobPayloadSchema,
 } as const satisfies Record<BackgroundJobType, z.ZodType>;
 
@@ -147,7 +150,7 @@ export const BACKGROUND_JOB_SCOPES: {
   [BackgroundJobType.BACKFILL_RATING_BOX_SCORES]: ({ sportLeagueId }) => ({ sportLeagueId }),
   [BackgroundJobType.BUILD_PLAYER_TIER_SETS]: ({ sportLeagueId }) => ({ sportLeagueId }),
   // A contest's cups are one league's; a slot's reach every league with a cup on its Season.
-  [BackgroundJobType.CROWN_DUE_CUPS]: (payload) => (payload.of === CrownDueCupsOf.SEASON_SLOT ? { sportLeagueId: payload.sportLeagueId } : {}),
+  [BackgroundJobType.CROWN_DUE_CUPS]: (payload) => (payload.of === CrownDueCupsOf.CONTEST ? {} : { sportLeagueId: payload.sportLeagueId }),
   [BackgroundJobType.FLAG_CROWNED_CUP_CORRECTION]: () => ({}),
   [BackgroundJobType.REMAP_PROVIDER]: ({ sportLeagueId }) => ({ sportLeagueId }),
   // The sweep reads only the board's contest, so the job names no event.
@@ -156,6 +159,9 @@ export const BACKGROUND_JOB_SCOPES: {
   [BackgroundJobType.DRAW_SWEEPSTAKES]: () => ({}),
   // The sweep reads only the contest, so the job names no event.
   [BackgroundJobType.CONTEST_ENTRY_REMINDERS]: () => ({}),
+  // The sweep reads only the contest's draw, so the job names no event.
+  [BackgroundJobType.SWEEPSTAKES_DRAW_RECEIPTS]: () => ({}),
+  [BackgroundJobType.REOPEN_VOIDED_ENTRY_WEEKS]: ({ sportEventId }) => ({ sportEventId }),
   // A championship year spans every sport league, so the job names none.
   [BackgroundJobType.CHECK_CHAMPIONSHIP_YEAR]: () => ({}),
 };

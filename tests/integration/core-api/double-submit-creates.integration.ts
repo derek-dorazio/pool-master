@@ -118,7 +118,7 @@ describe('a create sent twice at once', () => {
     await expect(getPrisma().squadMembership.count({ where: { leagueId, userId: owner.user.id } })).resolves.toBe(1);
   });
 
-  it('acceptTeamOwnerInvitation seats the invitee once and refuses the other request with 400 SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT, not a 500', async () => {
+  it('acceptTeamOwnerInvitation seats the invitee once and refuses the other request with 400 SQUAD_OWNER_INVITATION_ALREADY_ACCEPTED, as an accept sent again does, not a 500', async () => {
     const { commissioner, leagueId, squadId } = await leagueWithCommissioner();
     const invitee = await createTestUser({ displayName: 'Invited Owner' });
     const invitation = await getPrisma().squadOwnerInvitation.create({
@@ -128,7 +128,7 @@ describe('a create sent twice at once', () => {
 
     const { other } = successAndOther(await Promise.all([send(), send()]), 201);
 
-    expect(refusal(other)).toEqual([400, 'SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT']);
+    expect(refusal(other)).toEqual([400, 'SQUAD_OWNER_INVITATION_ALREADY_ACCEPTED']);
     await expect(getPrisma().leagueMembership.count({ where: { leagueId, userId: invitee.user.id } })).resolves.toBe(1);
     await expect(getPrisma().squadMembership.count({ where: { leagueId, userId: invitee.user.id } })).resolves.toBe(1);
   });

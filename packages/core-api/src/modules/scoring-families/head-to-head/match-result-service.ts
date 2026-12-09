@@ -75,12 +75,10 @@ import {
   isPlayedByLosers,
   sidesSetAt,
   playsKnockoutRounds,
-  SCHEDULED_OR_LIVE_SPORT_EVENT_STATUSES,
 } from '@poolmaster/shared/domain';
 import { SportEventError } from '../../events/errors';
-import type { EventLifecycleService } from '../../events/event-lifecycle-service';
 import type { JobsForWrite } from '../../background-jobs/background-job-queue';
-import { DomainEventType, type DomainEvents } from '../../domain-events';
+import { DomainEventType, type DomainEvent, type DomainEvents } from '../../domain-events';
 import { formsNoBracket } from '../../events/sport-event-bracket-service';
 import type { SettledSlotCorrections } from '../settled-slot-corrections';
 
@@ -110,12 +108,6 @@ export type PeriodScoreInput = readonly { sideNumber: number; score: number }[];
 export interface MatchResultServiceDeps {
   sportEvents: Pick<SportEventRepository, 'findById'>;
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'applyResult' | 'saveGamePeriodScores'>;
-  /**
-   * Starts the event's contests whose cutoff a result shows has passed (#721): a period score puts
-   * a squares contest on that game live even where the scheduler leaves the event to an admin (#711). A game's result
-   * or cancellation is a GAME_DECIDED, which settles the squares contests played on it.
-   */
-  contestActivation: Pick<EventLifecycleService, 'activateContestsPastCutoff'>;
   /** What follows each result and score it writes (#1946): the app's one map. */
   domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>;
   /** Raises a result corrected on a completed Match whose slot has settled, for a root admin (18.B). */
@@ -203,9 +195,6 @@ function withSideScores(game: SportEventRoundMatchGame, scores: readonly GameSid
 
 /** Whether a loaded game sends its winner on to a later match. */
 const linksOn = (match: SportEventRoundMatch): boolean => match.advancesToMatchId !== null;
-
-/** The event statuses a saved result takes contests live in: scheduled, with a slot under way before the event follows it (#2013), and in progress. */
-const TAKES_RESULTS = SCHEDULED_OR_LIVE_SPORT_EVENT_STATUSES;
 
 /**
  * Every team's standing in a week of games that forms no bracket: no place, since a week has no
@@ -375,14 +364,10 @@ export class MatchResultService {
     // The game is decided: what follows (its squares contests' settling, the boards' rebuild) is
     // written with its result.
     const jobs = await this.decided(sportEventId, match.id, result.gameOne === null ? [] : [result.gameOne.gameId], now);
+    // Its contests past their cutoff go live by the GAME_DECIDED handler's job, written with it (#2914).
     const after = await this.write(sportEventId, bracket, result, sideFills, jobs.jobs);
     jobs.queued();
     this.deps.logger?.info({ sportEventId, ...place, winnerSideNumber: input.winnerSideNumber, ending, winnerChanges, corrects }, 'Saved a match result');
-    // The bracket as written stands in for a read of it (#1355). A scheduled event's slot can be
-    // under way before the event follows it (#2013), so its contests are asked too.
-    if (TAKES_RESULTS.includes(sportEvent.status)) {
-      await this.deps.contestActivation.activateContestsPastCutoff(sportEvent, now, after);
-    }
     return after;
   }
 
@@ -445,7 +430,7 @@ export class MatchResultService {
    * for a score below an earlier period's or above a later one's or the final score.
    */
   async recordPeriodScore(sportEventId: string, place: MatchPlace, periodNumber: number, input: PeriodScoreInput): Promise<SportEventRoundMatch[]> {
-    const { sportEvent, match, periods } = await this.requirePeriod(sportEventId, place, periodNumber);
+    const { match, periods } = await this.requirePeriod(sportEventId, place, periodNumber);
     if (match.sides.some((side) => side.sportEventParticipantId === null)) {
       this.deps.logger?.warn({ sportEventId, ...place, periodNumber }, 'Refused a period score for a game whose teams are not both known');
       throw new SportEventError(
@@ -471,14 +456,15 @@ export class MatchResultService {
     if (match.status === MatchStatus.COMPLETED) {
       await this.deps.settledSlots.raiseIfSettled(sportEventId, [], [{ id: write.gameId, seasonSlotId: match.slot.seasonSlotId }]);
     }
-    const jobs = match.status === MatchStatus.COMPLETED ? await this.decided(sportEventId, match.id, [write.gameId], now) : await this.rebuild(sportEventId);
+    // A scored period means the game is under way: a squares contest on it goes live (#711), by the
+    // GAME_PERIOD_SCORED handler's job, written with the score (#2914).
+    const scored: DomainEvent = { type: DomainEventType.GAME_PERIOD_SCORED, sportEventId };
+    const jobs = await this.deps.domainEvents.collectAll(match.status === MatchStatus.COMPLETED
+      ? [...decidedEvents(sportEventId, match.id, [write.gameId], now), scored]
+      : [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }, scored]);
     await this.deps.matches.saveGamePeriodScores(write, jobs.jobs);
     jobs.queued();
     this.deps.logger?.info({ sportEventId, ...place, periodNumber }, 'Saved a period score');
-    // A scored period means the game is under way: a squares contest on it goes live (#711).
-    if (TAKES_RESULTS.includes(sportEvent.status)) {
-      await this.deps.contestActivation.activateContestsPastCutoff(sportEvent, now);
-    }
     return this.deps.matches.findBySportEvent(sportEventId);
   }
 
@@ -487,8 +473,8 @@ export class MatchResultService {
     sportEventId: string,
     place: MatchPlace,
     periodNumber: number,
-  ): Promise<{ sportEvent: SportEvent; match: SportEventRoundMatch; periods: SlotPeriods }> {
-    const sportEvent = await this.requireReleasedBracketEvent(sportEventId);
+  ): Promise<{ match: SportEventRoundMatch; periods: SlotPeriods }> {
+    await this.requireReleasedBracketEvent(sportEventId);
     const match = this.requireMatch(sportEventId, await this.deps.matches.findBySportEvent(sportEventId), place);
     // The game's periods are its slot's (#2047).
     const periods = match.slot.periods;
@@ -512,7 +498,7 @@ export class MatchResultService {
       this.deps.logger?.warn({ sportEventId, ...place }, 'Refused a period score for a cancelled game');
       throw new SportEventError(`${describeMatchPlace(place, { sentenceStart: true })} was cancelled, so it has no score.`, 'MATCH_CANCELLED', 409);
     }
-    return { sportEvent, match, periods };
+    return { match, periods };
   }
 
   /**
@@ -563,15 +549,7 @@ export class MatchResultService {
    * with it (#2019): a single game's Game 1, never a series' Games, which the score sync decides.
    */
   private async decided(sportEventId: string, sportEventRoundMatchId: string, gameIds: readonly string[], decidedAt: Date): Promise<JobsForWrite> {
-    return this.deps.domainEvents.collectAll([
-      { type: DomainEventType.GAME_DECIDED, sportEventId, sportEventRoundMatchId, decidedAt },
-      ...gameIds.map((sportEventRoundMatchGameId) => ({ type: DomainEventType.MATCH_GAME_DECIDED, sportEventId, sportEventRoundMatchGameId, decidedAt })),
-    ]);
-  }
-
-  /** What follows a change to a game that decides nothing: the boards' rebuild (#1466). */
-  private rebuild(sportEventId: string): Promise<JobsForWrite> {
-    return this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId });
+    return this.deps.domainEvents.collectAll(decidedEvents(sportEventId, sportEventRoundMatchId, gameIds, decidedAt));
   }
 
   private assertNextMatchOpen(sportEventId: string, bracket: readonly SportEventRoundMatch[], match: SportEventRoundMatch): void {
@@ -796,4 +774,12 @@ function describeFinalBelowPeriods(
   const higher = runningRegularPeriods(gameNumbered(match, 1))
     .find((period) => finals.some((side) => (period.totals.get(side.sideNumber) ?? 0) > side.score));
   return higher ? `a side's final score is lower than at the end of ${periodNoun(periods.unit).one} ${higher.periodNumber}` : null;
+}
+
+/** A game decided, and each of its Games named (#2019): what a result, a cancellation or a later period score says. */
+function decidedEvents(sportEventId: string, sportEventRoundMatchId: string, gameIds: readonly string[], decidedAt: Date): DomainEvent[] {
+  return [
+    { type: DomainEventType.GAME_DECIDED, sportEventId, sportEventRoundMatchId, decidedAt },
+    ...gameIds.map((sportEventRoundMatchGameId) => ({ type: DomainEventType.MATCH_GAME_DECIDED, sportEventId, sportEventRoundMatchGameId, decidedAt })),
+  ];
 }

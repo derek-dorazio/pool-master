@@ -14,6 +14,7 @@ import type {
 import { ContestEntryStatus, MatchStatus, ContestType, PeriodKind, SQUARES_GRID_SIZE, type ContestEntrySquare, type ContestSquaresDraw, type ContestSquaresWinner, ACTIVE_LEAGUE_CONTEST_STATUSES, DECIDED_MATCH_STATUSES } from '@poolmaster/shared/domain';
 import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
 import { lockContestRow } from './contest-row-lock';
+import { gameKickoffWhere } from './prisma-game-kickoff';
 
 export class PrismaSquaresRepository implements ContestSquaresRepository {
   constructor(private readonly prisma: PrismaClient) {}
@@ -122,12 +123,13 @@ export class PrismaSquaresRepository implements ContestSquaresRepository {
               ...drawOpenGame,
               OR: [
                 { status: MatchStatus.IN_PROGRESS },
-                { status: MatchStatus.SCHEDULED, scheduledDate: { lte: kickoffBy } },
-                { status: MatchStatus.SCHEDULED, scheduledDate: null, eventSlot: { sportEvent: { startDate: { lte: kickoffBy } } } },
+                // By the Game's kickoff (`gameKickoffWhere`: Game 1's is its match's), else its event's start.
+                { status: MatchStatus.SCHEDULED, AND: [gameKickoffWhere({ lte: kickoffBy })] },
+                { status: MatchStatus.SCHEDULED, AND: [gameKickoffWhere(null)], eventSlot: { sportEvent: { startDate: { lte: kickoffBy } } } },
                 // A postponed game (#1791) draws before its new kickoff as a scheduled one does, but
                 // one whose kickoff has passed waits for its new date (`gameWindow`, #2701).
-                { status: MatchStatus.POSTPONED, scheduledDate: { gt: now, lte: kickoffBy } },
-                { status: MatchStatus.POSTPONED, scheduledDate: null, eventSlot: { sportEvent: { startDate: { gt: now, lte: kickoffBy } } } },
+                { status: MatchStatus.POSTPONED, AND: [gameKickoffWhere({ gt: now, lte: kickoffBy })] },
+                { status: MatchStatus.POSTPONED, AND: [gameKickoffWhere(null)], eventSlot: { sportEvent: { startDate: { gt: now, lte: kickoffBy } } } },
               ],
             },
           },
