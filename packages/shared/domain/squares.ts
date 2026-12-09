@@ -2,6 +2,7 @@ import { MatchStatus, PeriodKind, SlotKind } from './enums';
 import { gameScoreOf, hasPeriodScores, runningPeriodScores } from './match-sides';
 import { SQUARES_GRID_SIZE } from './contest-rules';
 import { isMatchUnplayed } from './match-status';
+import { gameKickoffOf } from './slot-matching';
 import type { SportEventRoundMatch, SportEventRoundMatchGame } from './sport-catalog-types';
 
 /**
@@ -190,14 +191,14 @@ export interface SquaresGameChoice {
  * Game 1 of the soonest match. Create contest lists these, and create accepts only one of them.
  */
 export function squaresGameChoices(matches: readonly SportEventRoundMatch[], now: Date): SquaresGameChoice[] {
-  const kickoff = ({ game }: SquaresGameChoice) => game.scheduledDate?.getTime() ?? Number.POSITIVE_INFINITY;
+  const kickoff = ({ game, match }: SquaresGameChoice) => gameKickoffOf(game, match)?.getTime() ?? Number.POSITIVE_INFINITY;
   const isFinal = ({ match }: SquaresGameChoice) => Number(match.slot.slotKind === SlotKind.FINAL);
   return matches
     .filter((match) => match.slot.squaresEligible)
     .flatMap((match) => match.games.map((game) => ({ game, match })))
-    .filter(({ game }) => isMatchUnplayed(game.status)
+    .filter(({ game, match }) => isMatchUnplayed(game.status)
       && !hasPeriodScores({ games: [game] })
-      && (game.scheduledDate === null || game.scheduledDate.getTime() > now.getTime()))
+      && (gameKickoffOf(game, match)?.getTime() ?? Number.POSITIVE_INFINITY) > now.getTime())
     .sort((left, right) => isFinal(right) - isFinal(left)
       || kickoff(left) - kickoff(right)
       || left.match.roundNumber - right.match.roundNumber

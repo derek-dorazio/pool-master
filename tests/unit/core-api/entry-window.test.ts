@@ -16,6 +16,7 @@ import {
   contestCutoff,
   contestWindowReadsGames,
   cutoffTiming,
+  gameWindow,
   hasRoundMatchStarted,
   isContestPickingOver,
   PickWindowScope,
@@ -418,6 +419,28 @@ describe('cutoffTiming — a squares contest closes at its one game\'s kickoff (
 
     expect(cutoffTiming(SUPER_BOWL, playoffs, [scored], NOW).status).toBe(SportEventStatus.IN_PROGRESS);
     expect(hasMatchStarted(scored, playoffs, NOW)).toBe(true);
+  });
+
+  it('closes a squares contest on a later round\'s Game 1 at its match\'s kickoff, though the Game holds no time of its own and the event began days before (#2923)', () => {
+    const final = game('super-bowl', 6);
+    const [gameOne] = final.games;
+    const undatedGameOne = { ...final, games: [{ ...gameOne, scheduledDate: null }] };
+
+    const timing = cutoffTiming(SUPER_BOWL, playoffs, [undatedGameOne], NOW);
+
+    expect(timing).toEqual({ status: SportEventStatus.SCHEDULED, startDate: new Date(NOW.getTime() + 6 * HOUR) });
+    expect(areContestEntriesOpen({ leagueIsActive: true, status: ContestStatus.OPEN }, [timing], NOW)).toBe(true);
+    expect(areContestEntriesOpen({ leagueIsActive: true, status: ContestStatus.OPEN }, [timing], new Date(NOW.getTime() + 6 * HOUR))).toBe(false);
+  });
+
+  it('times a squares game by gameWindow: Game 1 at its match\'s kickoff over its own column, a later series game at its own (#2923)', () => {
+    const match = { scheduledDate: new Date(NOW.getTime() + 6 * HOUR) };
+    const own = new Date(NOW.getTime() + 30 * HOUR);
+    const gameOf = (gameNumber: number) => ({ id: `g${String(gameNumber)}`, gameNumber, status: MatchStatus.SCHEDULED, scheduledDate: own, sideResults: [] });
+
+    expect(gameWindow(gameOf(1), match, playoffs, NOW)).toEqual({ status: SportEventStatus.SCHEDULED, startDate: match.scheduledDate });
+    expect(gameWindow(gameOf(2), match, playoffs, NOW)).toEqual({ status: SportEventStatus.SCHEDULED, startDate: own });
+    expect(gameWindow(gameOf(1), { scheduledDate: null }, playoffs, NOW)).toEqual({ status: SportEventStatus.SCHEDULED, startDate: playoffs.startDate });
   });
 
   it('times a game with no time of its own at the event\'s start', () => {

@@ -308,7 +308,7 @@ export class SquaresService {
     if (!isDrawOpen(context)) return 'closed';
     // The game's window (`gameWindow`): a postponed game waiting for its new date has no kickoff to draw before (#2701).
     const now = this.now();
-    const kickoffDue = hasSportEventStarted(gameWindow(context.game, context.sportEvent, now), new Date(now.getTime() + AUTO_DRAW_LEAD_MS));
+    const kickoffDue = hasSportEventStarted(gameWindow(context.game, context.match, context.sportEvent, now), new Date(now.getTime() + AUTO_DRAW_LEAD_MS));
     if (!kickoffDue && !isBoardFull(context)) return 'notDue';
     return (await this.recordDraw(context, null)).outcome;
   }
@@ -463,7 +463,7 @@ export class SquaresService {
       && !isLeagueReadOnly({ isActive: context.contest.leagueIsActive })
       && context.draw === null
       // A postponed game waiting for its new date keeps claims open (#2701).
-      && !hasSportEventStarted(gameWindow(context.game, context.sportEvent, now), now);
+      && !hasSportEventStarted(gameWindow(context.game, context.match, context.sportEvent, now), now);
   }
 
   private assertClaimsOpen(context: SquaresContext): void {
