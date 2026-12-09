@@ -542,7 +542,7 @@ describe('The rating box score backfill handler (#2029)', () => {
     expect(backfillMissing.when?.(written(ProviderCode.BALLDONTLIE))).toBe(true);
     expect(await backfillMissing.jobs(written(ProviderCode.BALLDONTLIE), { queue, sportEventChanged: NOBODY_TOLD })).toEqual([expect.objectContaining({
       type: BackgroundJobType.BACKFILL_RATING_BOX_SCORES,
-      payload: { sportLeagueId: 'league-1', askedGameIds: [], rowsWritten: 0 },
+      payload: { sportLeagueId: 'league-1', askedGameIds: [] },
       providerId: 'provider-row-1',
       dedupeKey: 'BACKFILL_RATING_BOX_SCORES:league-1',
     })]);
