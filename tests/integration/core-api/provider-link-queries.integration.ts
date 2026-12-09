@@ -84,13 +84,18 @@ describe('ProviderSyncRunRepository.findAll', () => {
     expect(labels(await repo.findAll({ createdFrom: windowStart, createdTo: windowEnd, sport: Sport.GOLF }))).toEqual(['failed', 'late', 'early']);
   });
 
-  it('narrows the window to one provider or one status', async () => {
+  it('narrows the window to one provider\'s runs, and none for a provider with no runs', async () => {
     const repo = await seedRuns();
     const window = { createdFrom: windowStart, createdTo: windowEnd };
 
     expect(labels(await repo.findAll({ ...window, providerId: BALLDONTLIE_TEST_PROVIDER_ID }))).toEqual(['failed', 'other-sport', 'late', 'early']);
     expect(labels(await repo.findAll({ ...window, providerId: randomUUID() }))).toEqual([]);
-    expect(labels(await repo.findAll({ ...window, status: ProviderSyncRunStatus.FAILED }))).toEqual(['failed']);
+  });
+
+  it('narrows the window to one status\'s runs, leaving out the others', async () => {
+    const repo = await seedRuns();
+
+    expect(labels(await repo.findAll({ createdFrom: windowStart, createdTo: windowEnd, status: ProviderSyncRunStatus.FAILED }))).toEqual(['failed']);
   });
 
   it('names each run\'s Provider row, and reads its event id from the sport event it is linked to', async () => {

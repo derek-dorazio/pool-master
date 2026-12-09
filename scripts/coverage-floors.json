@@ -8,8 +8,7 @@
       "branches": 80,
       "exceptions": {
         "packages/core-api/src/adapters/prisma-provider-remap-repository.ts": {
-          "reason": "A provider switch's re-map (#2032): its Game, event, player and cross-provider slot game reads compare two Provider rows, and Provider.code has one value, so the integration suite can only run the within-one-vendor path. The unit tests cover the rest (merged floor met). #2814's repository tests run the writes and, through a second provider row id, the cross-provider read. Raise branches to 80 with #2517, once a second vendor's row exists.",
-          "lines": 90,
+          "reason": "A provider switch's re-map (#2032): the reads of the team, event, player and Season mappings at the target provider (their ?? null arms) need mapping rows whose providerId is a second Provider row, and Provider.code has one value, so Postgres can hold none. #2814's tests run every query, the writes and the cross-provider slot-game read; the unit tests cover the rest (merged floor met). Raise branches to 80 with #2517, once a second vendor's row exists.",
           "branches": 56
         },
         "packages/core-api/src/adapters/prisma-sport-league-overview-reader.ts": {
