@@ -1,7 +1,7 @@
 import { enumLabel } from '@poolmaster/shared/display-strings';
 import { PlanFeature, ContestType } from '@poolmaster/shared/domain';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ContestDto, ContestExpansionResponse, ContestManagementDetailDto, ContestOfferingDto, SportEventDto } from '@/lib/api';
@@ -561,7 +561,7 @@ describe('Commissioner tools › Contests › one contest › Entries', () => {
 describe('Commissioner tools › Contests › one random-draw contest', () => {
   const DRAWN_AT = '2099-04-08T15:00:00.000Z';
 
-  function primeDrawMocks(drawnAt: string | null = null) {
+  function primeDrawMocks(drawnAt: string | null = null, drawOpen = true) {
     primeMocks({
       // Two entries, both drafts until the draw deals them their picks.
       contest: buildContest({ name: 'Masters Sweepstake', contestType: ContestType.RANDOM_DRAW, status: 'OPEN', drawnAt, allEntryCount: 2 }),
@@ -578,10 +578,10 @@ describe('Commissioner tools › Contests › one random-draw contest', () => {
       }),
     });
     // The room is never drawn here: the card must read the draw from the contest itself.
-    getSelectionStateMock.mockResolvedValue(apiSuccess(buildSelectionState({ drawnAt: null })));
+    getSelectionStateMock.mockResolvedValue(apiSuccess(buildSelectionState({ drawnAt: null, drawOpen })));
   }
 
-  it('reads the random-draw rules and offers Run draw for an open contest not yet drawn', async () => {
+  it('reads the random-draw rules and offers Run draw for an open contest not yet drawn, when the API says the draw can run', async () => {
     primeDrawMocks();
 
     renderAt('/league/BIGDAWGS/admin/contests/contest-1');
@@ -591,6 +591,19 @@ describe('Commissioner tools › Contests › one random-draw contest', () => {
     expect(screen.getByTestId('manage-contest-format')).toHaveTextContent(enumLabel('ContestType', ContestType.RANDOM_DRAW));
     expect(screen.getByTestId('manage-contest-rules')).toHaveTextContent('The draw deals each entry 3 golfers at random. The best 2 scores count.');
     expect(screen.getByTestId('manage-contest-event-row')).toHaveTextContent('Entries close when you run the draw');
+  });
+
+  it('offers no Run draw for an open contest not yet drawn when the API says the draw cannot run now', async () => {
+    primeDrawMocks(null, false);
+
+    renderAt('/league/BIGDAWGS/admin/contests/contest-1');
+
+    expect(await screen.findByText('2 entries waiting for the draw')).toBeInTheDocument();
+    // Let the room's answer land, so the button is missing because of `drawOpen`, not because it is still loading.
+    await waitFor(() => expect(getSelectionStateMock).toHaveBeenCalled());
+    await act(() => new Promise((resolve) => { setTimeout(resolve, 0); }));
+    expect(screen.getByTestId('contest-view-in-league')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Run draw' })).not.toBeInTheDocument();
   });
 
   it('runs the draw only after a confirm that says it is final and closes entries, then shows when it ran', async () => {

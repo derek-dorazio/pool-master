@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
 import { ContestDtoSchema } from '@poolmaster/shared/dto';
-import type { ContestConfigTemplateDto, ContestManagementResponse, ContestResponse, SquaresBoardResponse } from '@poolmaster/shared/generated/hey-api';
+import type { ContestConfigTemplateDto, ContestManagementResponse, ContestResponse, SelectionStateResponse, SquaresBoardResponse } from '@poolmaster/shared/generated/hey-api';
 import { adminApiHeaders, attempt, type AuthHeaders, type Log } from './helpers/admin-api';
 import { adminSignIn, readAdminCredentials, type AdminCredentials } from './helpers/admin-session';
 import {
@@ -224,11 +224,14 @@ async function readAsViewer(viewer: Viewer, row: Row): Promise<ViewerReads> {
   const squares = contest?.contestType === 'SQUARES' && contest.status !== 'DRAFT'
     ? await viewer.call<SquaresBoardResponse>('get', `/api/v1/selections/${row.contestId}/squares`)
     : null;
-  return { isCommissioner: viewer.role === 'commissioner', contest, managed, squares };
+  const room = contest?.contestType === 'RANDOM_DRAW' && contest.status !== 'DRAFT'
+    ? await viewer.call<SelectionStateResponse>('get', `/api/v1/selections/${row.contestId}`)
+    : null;
+  return { isCommissioner: viewer.role === 'commissioner', contest, managed, squares, room };
 }
 
 /** The API's answers an action rule reads, for a failure message. */
-function describeReads({ contest, managed, squares }: ViewerReads): string {
+function describeReads({ contest, managed, squares, room }: ViewerReads): string {
   return JSON.stringify({
     status: contest?.status ?? managed?.status ?? null,
     canEnter: contest?.canEnter,
@@ -242,6 +245,7 @@ function describeReads({ contest, managed, squares }: ViewerReads): string {
     canChangeCoverage: managed?.canChangeCoverage,
     canChangeBoxLimit: managed?.canChangeBoxLimit,
     drawOpen: squares?.drawOpen,
+    roomDrawOpen: room?.drawOpen,
   });
 }
 
