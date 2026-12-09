@@ -11,7 +11,7 @@ specified in [`BACKGROUND-JOBS.md`](BACKGROUND-JOBS.md).
 - **Every active sport league is synced, or switched off.** A league is synced when a root admin
   sets its `event_sync_provider_id`. Leagues no provider covers are inactive (*Switched-off
   leagues*). Formula 1 is the one active league without a feed: an admin runs its events.
-- **The sync owns a synced league's events** (ADR 0011). It creates them, keeps their name,
+- **The sync owns a synced league's events** (domain-model-concepts §1 *The sync owns events*). It creates them, keeps their name,
   venue and dates current, loads their fields and games, and tiers and prices the field while
   the event is a draft. **The provider wins** over an admin's edit of those details. A sync never
   sets status: status follows the dates. A draft releases itself once its ready checks pass.
@@ -435,7 +435,7 @@ For each provider event:
   `sport_events` row in the Season it was read for, on the league (`sport_league_id`), playing its
   matched slots (`sport_event_slots`, dates from those slots), kept under the provider's id for
   it: a `sport_event_provider_mappings` row under the league's selected provider mapping, written
-  in the same transaction (ADR 0011).
+  in the same transaction (domain-model-concepts §1 *The sync owns events*).
 - **New, but no slot matched** (`NO_SLOT`), **no active template lists its slot**
   (`NO_TEMPLATE`), or **its slot already has an event** (`SLOT_TAKEN`): never created. The
   slot still takes the games' dates. In a competition played as one event, a slot no template
@@ -449,7 +449,7 @@ For each provider event:
   slot no event plays yet, so a playoff event gains each later round as its games arrive.
   - **A held event's dates stay fed (#1735).** An admin's hold (`autoLifecycleEnabled` off) holds
     its **status** only: its start, end, rounds and Game times still follow the feed through its
-    slots, the one computation of its dates (ADR 0013). Skipping the dates under a hold would make
+    slots, the one computation of its dates (domain-model-concepts §4 *Not in the model*). Skipping the dates under a hold would make
     the event disagree with its own slots.
   - **A feed that keeps moving a start (#1735).** Every move is written, and reopens a contest a
     later start moves back past its cutoff, as any move does. Only the members' change email waits:
@@ -873,7 +873,7 @@ column. Each finding names its sport league; its event, Provider row and the fee
   `data: []`) raises one Season-level finding instead, with no event and the Season's provider id,
   so the alarm pages once; it resolves once the feed lists events again. A Season slate's events hold no id of their own
   (#2338), so a slot game league's missing games are `SLOT_HAS_NO_GAMES`'s instead. The finding
-  offers no fix of its own: the provider is the source of truth (ADR 0013), and any one-off
+  offers no fix of its own: the provider is the source of truth (domain-model-concepts §4 *Not in the model*), and any one-off
   recovery is a separately scoped ticket.
 - **Alert.** An ERROR that opens logs `ingestion.syncFinding.errorOpened`; a CloudWatch metric
   filter and alarm (`infrastructure/terraform/monitoring.tf`) send it to the alerts topic.
@@ -939,7 +939,7 @@ of play as its slot's period count, and each side's periods adding up to its sco
 not, the Game's periods are cleared (so a squares pool waits rather than settles on bad numbers)
 and `PERIOD_SCORES_DISAGREE` (WARNING, on the event and the provider's game id) is raised; the
 first sync whose periods fit writes them and resolves it. A root admin who waives the finding has
-entered the periods by hand as a one-off remediation (ADR 0013), and the sync then leaves them as
+entered the periods by hand as a one-off remediation (domain-model-concepts §4 *Not in the model*), and the sync then leaves them as
 they are, live or final. A root admin's score at the end of a period on a synced Game (the
 period-score route, for a game whose feed sends its quarters only at the final whistle) takes the
 Game's periods over the same way: it leaves the Game's `PERIOD_SCORES_DISAGREE` finding waived with
@@ -1131,7 +1131,7 @@ Derek's decisions for the provider (2026-11-09 to 11-12), as recorded in the BAL
 
 - **A provider's final completes a match by itself**, advancing the winner. Each match records who
   set its result (#1531): an admin's correction stands, and a later provider final that disagrees
-  is logged, not written. Results come from the provider (ADR 0013).
+  is logged, not written. Results come from the provider (domain-model-concepts §4 *Not in the model*).
 - **Live scores show on brackets**, read-only: a live game puts `IN_PROGRESS` and its score on its
   match with no winner.
 - **Webhooks**: start, period end (halftime for soccer) and end for a game league; tournament and

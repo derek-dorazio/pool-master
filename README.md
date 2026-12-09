@@ -36,7 +36,8 @@ the one people read.
 | How to work in this repo — agents and humans alike | [`AGENTS.md`](AGENTS.md), which routes to the right file in [`rules/`](rules/) by task |
 | Architecture, layers, and what each is forbidden to hold | [`rules/architecture-rules.md`](rules/architecture-rules.md) |
 | The gates to run before a push | [`rules/workflow-rules.md`](rules/workflow-rules.md) §3 *Required Local Validation Before Push* |
-| Why a durable decision was made | [`docs/adr/`](docs/adr/) |
+| What the model means: one table or column, and concepts and product choices that span tables | the `///` comments in [`schema.prisma`](packages/core-api/prisma/schema.prisma), and [`rules/domain-model-concepts.md`](rules/domain-model-concepts.md) |
+| Why an architecture choice was made | [`docs/adr/`](docs/adr/) |
 | What each domain object permits, and to whom | [`docs/DOMAIN-OPERATIONS.md`](docs/DOMAIN-OPERATIONS.md) |
 | CI jobs, branch protection, and gate failures | [`docs/CI-AND-QUALITY-GATES.md`](docs/CI-AND-QUALITY-GATES.md) |
 | Querying an environment's database from a laptop (tunnel, psql aliases, read-only user) | [`docs/DATABASE-ACCESS.md`](docs/DATABASE-ACCESS.md) |

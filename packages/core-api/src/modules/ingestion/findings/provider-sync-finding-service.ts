@@ -462,7 +462,7 @@ export class ProviderSyncFindingService {
    * A root admin takes a synced Game's periods over from the feed (#2476): its PERIOD_SCORES_DISAGREE
    * finding at each Provider that maps the Game is raised and waived in their name, with a note
    * saying so, and the scores sync leaves the Game's periods as the admin enters them while it stays
-   * waived (`waivedValuesOfSource`). The one-off remediation ADR 0013 allows; reopening or resolving
+   * waived (`waivedValuesOfSource`). The one-off remediation domain-model-concepts §4 *Not in the model* allows; reopening or resolving
    * the finding hands the periods back to the feed. Two statements, and none for no mapping.
    */
   async holdGamePeriodsForRootAdmin(input: {

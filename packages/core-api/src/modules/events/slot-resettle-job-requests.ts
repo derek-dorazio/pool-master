@@ -1,5 +1,5 @@
 /**
- * The jobs of a root admin's Re-settle of a Season slot (18.B, ADR 0013). The request queues
+ * The jobs of a root admin's Re-settle of a Season slot (18.B, domain-model-concepts §4 *Not in the model*). The request queues
  * RESETTLE_SLOT_CONTESTS, which queues one RESETTLE_CONTEST per contest covering the slot, as
  * 18.A's slot job fans out, and one CLOSE_RESETTLED_SLOT_FINDINGS that closes the slot's findings
  * once every contest has been settled again. A slot can be covered by hundreds of contests across

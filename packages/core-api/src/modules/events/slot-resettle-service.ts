@@ -1,5 +1,5 @@
 /**
- * Re-settle (18.B, plan §9c, ADR 0013): a root admin corrects a Season slot whose results changed
+ * Re-settle (18.B, plan §9c, domain-model-concepts §4 *Not in the model*): a root admin corrects a Season slot whose results changed
  * after it completed. The feed's new value is always stored and settled results stay frozen until
  * then; a finding (`RESETTLE_FINDING_KINDS`) tells a root admin, who re-settles the slot here.
  *

@@ -86,7 +86,7 @@ export interface SportEvent extends DomainEntity {
   participantType: ParticipantType;
   scoringFamily: ScoringFamily;
   /**
-   * The provider whose sync keeps this event (ADR 0011, #2338): its sport league's sync provider,
+   * The provider whose sync keeps this event (domain-model-concepts §1 *The sync owns events*, #2338): its sport league's sync provider,
    * read through the league; absent for a test event and when no provider syncs the league. Read
    * through `isProviderSyncedEvent` and `eventFeedRef`.
    */
