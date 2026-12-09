@@ -576,13 +576,13 @@ export class PrismaContestRepository implements ContestRepository {
     }));
   }
 
-  async deleteAbandonedDraftsBatch(lastEventStartedBefore: Date, limit: number): Promise<DeletedDraftContest[]> {
-    const where = abandonedDraftWhere(lastEventStartedBefore);
+  async deleteAbandonedDraftsBatch(lastSlotStartedBefore: Date, limit: number): Promise<DeletedDraftContest[]> {
+    const where = abandonedDraftWhere(lastSlotStartedBefore);
     const candidates = await this.prisma.contest.findMany({ where, select: { id: true }, orderBy: { id: 'asc' }, take: limit });
     if (candidates.length === 0) return [];
     return this.prisma.$transaction(async (tx) => {
       // The candidates were chosen before the locks. A commissioner may have opened one or given
-      // it a later event meanwhile, so the batch is read again under them.
+      // it a later slot meanwhile, so the batch is read again under them.
       await lockContestRowsAtOnce(tx, candidates.map((contest) => contest.id));
       const drafts = await tx.contest.findMany({
         where: { id: { in: candidates.map((contest) => contest.id) }, ...where },
@@ -626,13 +626,28 @@ function draftsStartingByWhere({ startsAfter, startsBy, createdBy, slotStatuses,
   };
 }
 
-/** A DRAFT contest with at least one event, every one of which started before the cutoff (#1195). */
-function abandonedDraftWhere(lastEventStartedBefore: Date): Prisma.ContestWhereInput {
+/**
+ * A DRAFT contest covering at least one Season slot, every one of which started before the cutoff
+ * (#1195, #2976). A draft closes by its own covered slots, never its event's start: on a
+ * season-long event whose first slot is long past, a draft on a slot still to come is kept. A
+ * synced slot goes by its own start, whatever its status, since one in play, decided or called off
+ * that long ago can never open a contest; one the sync has given no start yet has no date to age
+ * by and is kept. A test slot, which the sync never schedules, goes by its event's start, as the
+ * one slot rule (`hasSeasonSlotStarted`) reads it.
+ */
+function abandonedDraftWhere(lastSlotStartedBefore: Date): Prisma.ContestWhereInput {
   return {
     status: ContestStatus.DRAFT,
     seasonSlots: {
-      some: { seasonSlot: { eventSlot: { isNot: null } } },
-      none: { seasonSlot: { eventSlot: { sportEvent: { startDate: { gte: lastEventStartedBefore } } } } },
+      some: {},
+      every: {
+        seasonSlot: {
+          OR: [
+            { isTestData: false, startsAt: { lt: lastSlotStartedBefore } },
+            { isTestData: true, eventSlot: { sportEvent: { startDate: { lt: lastSlotStartedBefore } } } },
+          ],
+        },
+      },
     },
   };
 }

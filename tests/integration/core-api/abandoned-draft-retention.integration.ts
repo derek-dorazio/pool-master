@@ -1,8 +1,9 @@
 /**
  * #1195 — the nightly cleanup's abandoned-draft step against Postgres: a DRAFT contest whose last
- * event started more than 90 days ago is deleted with its own setup rows (event links,
- * configuration, scoring rules, prize definitions), in set-based deletes. Newer drafts, drafts
- * with no event, and contests that were opened are kept, at any age.
+ * covered Season slot started more than 90 days ago is deleted with its own setup rows (slot
+ * links, configuration, scoring rules, prize definitions), in set-based deletes. Newer drafts,
+ * drafts with no slot, and contests that were opened are kept, at any age. A draft ages by its own
+ * covered slots, never its event's start (#2976).
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
@@ -12,6 +13,8 @@ import { AbandonedDraftRetention } from '../../../packages/core-api/src/modules/
 import { expectDefined } from '../../support/expect-defined';
 import { fakeLogger } from '../../support/fake-logger';
 import { holdContestLocks, waitUntilBlockedBy } from '../contest-lock';
+import { expectSecondRunWritesNothing } from '../run-twice';
+import { linkTestSlot } from '../../support/test-slots';
 import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { DAY, seedEventWithField, seedLeagueWithTeams } from '../list-route-seeds';
 import { contestOnEvents, fixtureTemplateId } from '../../support/contest-rows';
@@ -33,8 +36,21 @@ const CONTEST_NAME_PREFIX = 'Retention ';
 
 /** A contest of `status` in the league on the events, set up as the commissioner's form leaves one. */
 async function seedContest(leagueId: string, status: ContestStatus, sportEventIds: readonly string[]) {
+  return seedContestCovering(leagueId, status, await contestOnEvents(getPrisma(), sportEventIds));
+}
+
+/** A contest of `status` in the league covering exactly these Season slots of one Season. */
+async function seedContestOnSlots(leagueId: string, status: ContestStatus, sportLeagueSeasonId: string, seasonSlotIds: readonly string[]) {
+  const { championshipYear } = await getPrisma().sportLeagueSeason.findUniqueOrThrow({ where: { id: sportLeagueSeasonId }, select: { championshipYear: true } });
+  return seedContestCovering(leagueId, status, {
+    sportLeagueSeasonId,
+    championshipYear,
+    seasonSlots: { create: seasonSlotIds.map((sportLeagueSeasonCompetitionSlotId) => ({ sportLeagueSeasonCompetitionSlotId })) },
+  });
+}
+
+async function seedContestCovering(leagueId: string, status: ContestStatus, coverage: Awaited<ReturnType<typeof contestOnEvents>>) {
   const prisma = getPrisma();
-  const coverage = await contestOnEvents(prisma, sportEventIds);
   const { sportLeagueId } = await prisma.sportLeagueSeason.findUniqueOrThrow({ where: { id: coverage.sportLeagueSeasonId }, select: { sportLeagueId: true } });
   const templateId = await fixtureTemplateId(prisma, { sportLeagueId, contestType: 'TIERED' });
   return prisma.contest.create({
@@ -58,6 +74,19 @@ async function seedContest(leagueId: string, status: ContestStatus, sportEventId
 
 async function eventStarted(daysAgo: number) {
   return (await seedEventWithField(0, { startsInDays: -daysAgo })).event;
+}
+
+/**
+ * A season-long event whose first synced slot started `firstDaysAgo` days ago, with a second
+ * synced slot of its own starting `secondInDays` days from now (negative: in the past), as the
+ * sync leaves each slot's start its first game's. The event's own start is its first slot's.
+ */
+async function seasonLongEvent(firstDaysAgo: number, secondInDays: number) {
+  const prisma = getPrisma();
+  const event = await eventStarted(firstDaysAgo);
+  const first = await linkTestSlot(prisma, event, false);
+  const second = await linkTestSlot(prisma, { ...event, startDate: new Date(Date.now() + secondInDays * DAY) }, false);
+  return { event, first, second };
 }
 
 function retention() {
@@ -109,6 +138,61 @@ describe('abandoned draft contest retention (#1195)', () => {
     expect(await retention().purge(now)).toBe(0);
 
     expect(await remainingContestIds()).toEqual(kept.map((contest) => contest.id).sort());
+  });
+
+  it('keeps a draft on a slot that starts next week though its season-long event started 100 days ago, and one covering that slot with an old one (#2976)', async () => {
+    const { league } = await seedLeagueWithTeams(0);
+    const { event, first, second } = await seasonLongEvent(100, 7);
+    const kept = [
+      await seedContestOnSlots(league.id, ContestStatus.DRAFT, event.sportLeagueSeasonId, [second]),
+      await seedContestOnSlots(league.id, ContestStatus.DRAFT, event.sportLeagueSeasonId, [first, second]),
+    ];
+
+    expect(await retention().purge(new Date())).toBe(0);
+
+    expect(await remainingContestIds()).toEqual(kept.map((contest) => contest.id).sort());
+  });
+
+  it('deletes a draft on a season-long event once every slot it covers started more than 90 days ago, and keeps one on its slot that started 10 days ago (#2976)', async () => {
+    const { league } = await seedLeagueWithTeams(0);
+    const { event, first, second } = await seasonLongEvent(120, -10);
+    const old = await linkTestSlot(getPrisma(), { ...event, startDate: new Date(Date.now() - 100 * DAY) }, false);
+    const abandoned = await seedContestOnSlots(league.id, ContestStatus.DRAFT, event.sportLeagueSeasonId, [first, old]);
+    const recent = await seedContestOnSlots(league.id, ContestStatus.DRAFT, event.sportLeagueSeasonId, [second]);
+
+    expect(await retention().purge(new Date())).toBe(1);
+
+    expect(await remainingContestIds()).toEqual([recent.id]);
+    await expect(getPrisma().contestSeasonSlot.count({ where: { contestId: abandoned.id } })).resolves.toBe(0);
+  });
+
+  it('ages a draft on a test slot by its event\'s start, which the sync never schedules', async () => {
+    const { league } = await seedLeagueWithTeams(0);
+    const prisma = getPrisma();
+    const oldEvent = await eventStarted(100);
+    const recentEvent = await eventStarted(10);
+    // Each test slot's own start says the opposite of its event's, so only the event's start can decide.
+    const oldSlot = await linkTestSlot(prisma, { ...oldEvent, startDate: new Date(Date.now() - 10 * DAY) });
+    const recentSlot = await linkTestSlot(prisma, { ...recentEvent, startDate: new Date(Date.now() - 100 * DAY) });
+    await seedContestOnSlots(league.id, ContestStatus.DRAFT, oldEvent.sportLeagueSeasonId, [oldSlot]);
+    const kept = await seedContestOnSlots(league.id, ContestStatus.DRAFT, recentEvent.sportLeagueSeasonId, [recentSlot]);
+
+    expect(await retention().purge(new Date())).toBe(1);
+
+    expect(await remainingContestIds()).toEqual([kept.id]);
+  });
+
+  it('[run-twice] a second cleanup after it deleted the abandoned drafts deletes nothing more and writes nothing', async () => {
+    const { league } = await seedLeagueWithTeams(0);
+    const { event, first, second } = await seasonLongEvent(100, 7);
+    await seedContestOnSlots(league.id, ContestStatus.DRAFT, event.sportLeagueSeasonId, [first]);
+    const kept = await seedContestOnSlots(league.id, ContestStatus.DRAFT, event.sportLeagueSeasonId, [second]);
+    const now = new Date();
+
+    expect(await retention().purge(now)).toBe(1);
+    expect(await expectSecondRunWritesNothing(() => retention().purge(now))).toBe(0);
+
+    expect(await remainingContestIds()).toEqual([kept.id]);
   });
 
   it('keeps a draft with no event, which has no start date to age by', async () => {
