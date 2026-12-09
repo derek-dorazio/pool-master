@@ -1,6 +1,6 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { AuthUser } from '../../packages/core-api/src/plugins/auth-guard';
-import { asFastifyReply, asFastifyRequest } from './fastify-doubles';
+import { asFastifyReply, asFastifyRequest, asRouteRequest } from './fastify-doubles';
 import { fakeLogger } from './fake-logger';
 import type { SquadActor } from '../../packages/core-api/src/modules/squads/squad-actor';
 
@@ -65,15 +65,16 @@ export function stubRequest(fields: StubRequest = {}): FastifyRequest {
   return asFastifyRequest({ id: 'req-1', method: 'POST', url: '/api/v1/test', routeOptions: { url: '/api/v1/test' }, ip: '127.0.0.1', headers: {}, ...rest, log, contextLogger: contextLogger === false ? undefined : log });
 }
 
-type AnyHandler = (request: never, reply: FastifyReply) => unknown;
-
 /**
  * Runs `handler` and answers what it sent: the status (200 unless set), the body (the reply's,
- * or what the handler returned when it returns its answer instead) and the headers.
+ * or what the handler returned when it returns its answer instead) and the headers. The stub
+ * request stands in for the handler's own route request type. A test often picks its handler
+ * from a union (`handlers[name]`), so callHandler takes any route's: the only request type they
+ * all accept is `never`, and that is the type the stub is given here.
  */
-export async function callHandler(handler: AnyHandler, request: FastifyRequest): Promise<RecordedReply> {
+export async function callHandler(handler: (request: never, reply: FastifyReply) => unknown, request: FastifyRequest): Promise<RecordedReply> {
   const { reply, recorded } = replyDouble();
-  const returned: unknown = await handler(request as never, reply);
+  const returned: unknown = await handler(asRouteRequest(request), reply);
   if (recorded.body === undefined && returned !== reply) recorded.body = returned;
   return recorded;
 }

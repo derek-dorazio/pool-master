@@ -123,6 +123,10 @@ const SEASON_SLOT_SEATS: SeasonSlotSeats = {
 
 function fakes() {
   const fn = <T>(value: T) => jest.fn((..._args: unknown[]) => Promise.resolve(value));
+  // A service these tests never reach: it fits any method that answers a promise, and fails if called.
+  const notCalledHere = async (): Promise<never> => {
+    throw new Error('These tests do not call this service.');
+  };
   const services = {
     sportEvents: {
       listEvents: fn([summary]),
@@ -203,10 +207,10 @@ function fakes() {
     services: typedServices,
     ingestion: stubInstance(IngestionService, ingestion),
     eventOverviews,
-    slotTiebreakers: { listSlotTiebreakers: fn([]), chooseTiebreakerGame: fn(undefined as never) },
+    slotTiebreakers: { listSlotTiebreakers: fn([]), chooseTiebreakerGame: notCalledHere },
     slotStatuses,
     slotResettles,
-    slotGames: { slotGames: fn(undefined as never), setSlotGames: fn(undefined as never) },
+    slotGames: { slotGames: notCalledHere, setSlotGames: notCalledHere },
     slotWindows,
   });
   return { services, ingestion, eventOverviews, slotStatuses, slotResettles, slotWindows, handlers };
@@ -617,7 +621,7 @@ describe('admin result writes on a test event only (#2074)', () => {
       [handlers.applyRaceResults, stubRequest({ params, body: { rows: [] } })],
     ] as const;
     for (const [handler, request] of writes) {
-      await expect(callHandler(handler as never, request)).rejects.toBe(notTest);
+      await expect(callHandler(handler, request)).rejects.toBe(notTest);
     }
 
     expect(services.sportEvents.requireTestEvent).toHaveBeenCalledTimes(writes.length);

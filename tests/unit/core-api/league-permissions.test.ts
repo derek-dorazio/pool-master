@@ -26,38 +26,45 @@ import {
   fakeSquadRepo,
 } from '../../support/repo-fakes';
 import { fakeLogger } from '../../support/fake-logger';
+import { asFastifyReply, asFastifyRequest } from '../../support/fastify-doubles';
+import { buildTestFastify } from '../../support/test-fastify';
+import { type FastifyReply, type FastifyRequest, type preHandlerAsyncHookHandler } from 'fastify';
 
-function createReply() {
-  let statusCode = 200;
-  let payload: unknown;
-  const reply = {
-    get statusCode() {
-      return statusCode;
-    },
-    set statusCode(value: number) {
-      statusCode = value;
-    },
-    get payload() {
-      return payload;
-    },
+/** The payload each reply double was sent, read back by the assertions. */
+const sentPayloads = new WeakMap<FastifyReply, unknown>();
+
+function createReply(): FastifyReply {
+  const reply: FastifyReply = asFastifyReply({
+    statusCode: 200,
     status(code: number) {
-      statusCode = code;
-      return this;
+      reply.statusCode = code;
+      return reply;
     },
-    send(nextPayload: unknown) {
-      payload = nextPayload;
-      return this;
+    send(payload?: unknown) {
+      sentPayloads.set(reply, payload);
+      return reply;
     },
-  };
+  });
   return reply;
 }
 
+function payloadOf(reply: FastifyReply): unknown {
+  return sentPayloads.get(reply);
+}
+
+/** Runs a preHandler hook as Fastify does, bound to an app. */
+async function runHook(hook: preHandlerAsyncHookHandler, request: FastifyRequest, reply: FastifyReply): Promise<void> {
+  await hook.call(APP, request, reply);
+}
+
+const APP = buildTestFastify();
+
 function expectReplyError(
-  reply: ReturnType<typeof createReply>,
+  reply: FastifyReply,
   code: string,
   message: string,
 ) {
-  expect(reply.payload).toEqual({
+  expect(payloadOf(reply)).toEqual({
     error: {
       code,
       message,
@@ -73,17 +80,17 @@ describe('league permissions', () => {
     });
     const hook = requireMemberOfLeague(repo, leagueFromPath);
     const reply = createReply();
-    await hook.call(
-      {} as never,
-      {
+    await runHook(
+      hook,
+      asFastifyRequest({
         authUser: { userId: 'user-1', email: 'user-1@integration.test', isRootAdmin: false, sessionId: null },
         params: { id: 'league-1' },
         log: fakeLogger(),
-      } as never,
-      reply as never,
+      }),
+      reply,
     );
     expect(reply.statusCode).toBe(200);
-    expect(reply.payload).toBeUndefined();
+    expect(payloadOf(reply)).toBeUndefined();
   });
 
   it('rejects non-members on requireMemberOfLeague with the league from the path', async () => {
@@ -92,14 +99,14 @@ describe('league permissions', () => {
     });
     const hook = requireMemberOfLeague(repo, leagueFromPath);
     const reply = createReply();
-    await hook.call(
-      {} as never,
-      {
+    await runHook(
+      hook,
+      asFastifyRequest({
         authUser: { userId: 'outsider', email: 'outsider@integration.test', isRootAdmin: false, sessionId: null },
         params: { id: 'league-1' },
         log: fakeLogger(),
-      } as never,
-      reply as never,
+      }),
+      reply,
     );
     expect(reply.statusCode).toBe(403);
     expectReplyError(
@@ -117,14 +124,14 @@ describe('league permissions', () => {
     });
     const hook = requireMemberOfLeague(repo, leagueFromPath);
     const reply = createReply();
-    await hook.call(
-      {} as never,
-      {
+    await runHook(
+      hook,
+      asFastifyRequest({
         authUser: { userId: 'user-1', email: 'user-1@integration.test', isRootAdmin: false, sessionId: null },
         params: { id: 'league-1' },
         log: fakeLogger(),
-      } as never,
-      reply as never,
+      }),
+      reply,
     );
     expect(reply.statusCode).toBe(403);
     expectReplyError(reply, 'LEAGUE_MEMBERSHIP_INACTIVE', 'Your membership in this league is inactive');
@@ -134,14 +141,14 @@ describe('league permissions', () => {
     const repo = fakeLeagueMembershipRepo();
     const hook = requireMemberOfLeague(repo, leagueFromPath);
     const reply = createReply();
-    await hook.call(
-      {} as never,
-      {
+    await runHook(
+      hook,
+      asFastifyRequest({
         headers: {},
         params: { id: 'league-1' },
         log: fakeLogger(),
-      } as never,
-      reply as never,
+      }),
+      reply,
     );
     expect(reply.statusCode).toBe(401);
     expectReplyError(reply, 'AUTH_SESSION_REQUIRED', 'Authenticated session required');
@@ -151,19 +158,19 @@ describe('league permissions', () => {
     const repo = fakeLeagueMembershipRepo();
     const hook = requireCommissioner(repo);
     const reply = createReply();
-    await expect(hook.call(
-      {} as never,
-      {
+    await expect(runHook(
+      hook,
+      asFastifyRequest({
         authUser: { userId: 'user-1', email: 'user-1@integration.test', isRootAdmin: false, sessionId: null },
         params: {},
         method: 'GET',
         url: '/no-league',
         routeOptions: { url: '/no-league' },
         log: fakeLogger(),
-      } as never,
-      reply as never,
+      }),
+      reply,
     )).rejects.toThrow('League gate mounted on GET /no-league, which has no :id');
-    expect(reply.payload).toBeUndefined();
+    expect(payloadOf(reply)).toBeUndefined();
   });
 
   it('allows commissioners through requireCommissioner', async () => {
@@ -175,17 +182,17 @@ describe('league permissions', () => {
     });
     const hook = requireCommissioner(repo);
     const reply = createReply();
-    await hook.call(
-      {} as never,
-      {
+    await runHook(
+      hook,
+      asFastifyRequest({
         authUser: { userId: 'user-1', email: 'user-1@integration.test', isRootAdmin: false, sessionId: null },
         params: { id: 'league-1' },
         log: fakeLogger(),
-      } as never,
-      reply as never,
+      }),
+      reply,
     );
     expect(reply.statusCode).toBe(200);
-    expect(reply.payload).toBeUndefined();
+    expect(payloadOf(reply)).toBeUndefined();
   });
 
   it('rejects regular members on requireCommissioner', async () => {
@@ -195,14 +202,14 @@ describe('league permissions', () => {
     });
     const hook = requireCommissioner(repo);
     const reply = createReply();
-    await hook.call(
-      {} as never,
-      {
+    await runHook(
+      hook,
+      asFastifyRequest({
         authUser: { userId: 'user-1', email: 'user-1@integration.test', isRootAdmin: false, sessionId: null },
         params: { id: 'league-1' },
         log: fakeLogger(),
-      } as never,
-      reply as never,
+      }),
+      reply,
     );
     expect(reply.statusCode).toBe(403);
     expectReplyError(reply, 'LEAGUE_PERMISSION_DENIED', 'You do not have permission for this action');
@@ -233,9 +240,9 @@ describe('contest-scoped league permissions (#193)', () => {
     const authUser = options.authUser === undefined
       ? { userId: 'user-1', isRootAdmin: false }
       : options.authUser;
-    await hook.call(
-      {} as never,
-      {
+    await runHook(
+      hook,
+      asFastifyRequest({
         authUser: authUser
           ? { ...authUser, email: `${authUser.userId}@integration.test`, sessionId: null }
           : undefined,
@@ -244,8 +251,8 @@ describe('contest-scoped league permissions (#193)', () => {
         url: '/no-contest',
         routeOptions: { url: '/no-contest' },
         log: fakeLogger(),
-      } as never,
-      reply as never,
+      }),
+      reply,
     );
     return { reply, findById, findByLeagueAndUser };
   }
@@ -260,7 +267,7 @@ describe('contest-scoped league permissions (#193)', () => {
         membership: buildMembership({ role: LeagueRole.MEMBER }),
       });
       expect(reply.statusCode).toBe(200);
-      expect(reply.payload).toBeUndefined();
+      expect(payloadOf(reply)).toBeUndefined();
       expect(findById).toHaveBeenCalledWith('contest-1');
       expect(findByLeagueAndUser).toHaveBeenCalledWith('league-1', 'user-1');
     });
@@ -270,7 +277,7 @@ describe('contest-scoped league permissions (#193)', () => {
         membership: buildMembership({ role: LeagueRole.COMMISSIONER }),
       });
       expect(reply.statusCode).toBe(200);
-      expect(reply.payload).toBeUndefined();
+      expect(payloadOf(reply)).toBeUndefined();
     });
 
     it('rejects a caller with no membership in the contest\'s league with 403', async () => {
@@ -316,7 +323,7 @@ describe('contest-scoped league permissions (#193)', () => {
         authUser: { userId: 'admin-1', isRootAdmin: true },
       });
       expect(reply.statusCode).toBe(200);
-      expect(reply.payload).toBeUndefined();
+      expect(payloadOf(reply)).toBeUndefined();
       expect(findByLeagueAndUser).not.toHaveBeenCalled();
     });
   });
@@ -327,7 +334,7 @@ describe('contest-scoped league permissions (#193)', () => {
         membership: buildMembership({ role: LeagueRole.COMMISSIONER }),
       });
       expect(reply.statusCode).toBe(200);
-      expect(reply.payload).toBeUndefined();
+      expect(payloadOf(reply)).toBeUndefined();
     });
 
     it('rejects an active member who is not a commissioner with 403', async () => {
@@ -396,21 +403,21 @@ describe('requireMemberOfSquad (#292)', () => {
     const authUser = options.authUser === undefined
       ? { userId: 'user-1', isRootAdmin: false }
       : options.authUser;
-    const request: { squadActor?: unknown } & Record<string, unknown> = {
+    const request = asFastifyRequest({
       authUser: authUser
         ? { ...authUser, email: `${authUser.userId}@integration.test`, sessionId: null }
         : undefined,
       params: { id: 'league-1', squadId: 'squad-1' },
       log: fakeLogger(),
-    };
-    await hook.call({} as never, request as never, reply as never);
+    });
+    await runHook(hook, request, reply);
     return { reply, request, findById, findBySquadAndUser, findByLeagueAndUser };
   }
 
   it('admits an active owner of the squad who is an active league member, handing on an OWNER actor for that squad', async () => {
     const { reply, request, findBySquadAndUser } = await runSquadGate({ squadMembershipStatus: SquadMembershipStatus.ACTIVE });
     expect(reply.statusCode).toBe(200);
-    expect(reply.payload).toBeUndefined();
+    expect(payloadOf(reply)).toBeUndefined();
     expect(findBySquadAndUser).toHaveBeenCalledWith('squad-1', 'user-1');
     expect(request.squadActor).toEqual(ownerActor('user-1', 'squad-1'));
   });
@@ -507,12 +514,12 @@ describe('requireSquadActorInLeague and requireManagerOfInvitationSquad (#2410)'
       ? requireSquadActorInLeague(squadMemberships, memberships)
       : requireManagerOfInvitationSquad({ findById: findInvitation }, squadMemberships, memberships);
     const reply = createReply();
-    const request: { squadActor?: unknown } & Record<string, unknown> = {
+    const request = asFastifyRequest({
       authUser: { userId: 'user-1', email: 'user-1@integration.test', isRootAdmin: options.isRootAdmin ?? false, sessionId: null },
       params: { id: 'league-1', invitationId: 'invitation-1' },
       log: fakeLogger(),
-    };
-    await hook.call({} as never, request as never, reply as never);
+    });
+    await runHook(hook, request, reply);
     return { reply, request, findByLeagueAndUser, findSquadMembership };
   }
 
@@ -583,14 +590,14 @@ describe('existingLeagueFromPath', () => {
       existingLeagueFromPath(fakeLeagueRepo({ findById })),
     );
     const reply = createReply();
-    await hook.call(
-      {} as never,
-      {
+    await runHook(
+      hook,
+      asFastifyRequest({
         authUser: { userId: 'user-1', email: 'user-1@integration.test', isRootAdmin: options.isRootAdmin ?? false, sessionId: null },
         params: { id: 'league-1' },
         log: fakeLogger(),
-      } as never,
-      reply as never,
+      }),
+      reply,
     );
     return { reply, findById, findByLeagueAndUser };
   }
@@ -598,7 +605,7 @@ describe('existingLeagueFromPath', () => {
   it('lets a member through when the league exists', async () => {
     const { reply, findById } = await runLeagueGate({ leagueExists: true });
     expect(reply.statusCode).toBe(200);
-    expect(reply.payload).toBeUndefined();
+    expect(payloadOf(reply)).toBeUndefined();
     expect(findById).toHaveBeenCalledWith('league-1');
   });
 
@@ -624,15 +631,15 @@ describe('requireWritableLeague with the league of the caller\'s own membership'
     const findByLeagueAndUser = jest.fn().mockResolvedValue(membership);
     const hook = requireWritableLeague(fakeLeagueRepo({ findById }), leagueOfCallerMembership(fakeLeagueMembershipRepo({ findByLeagueAndUser })));
     const reply = createReply();
-    await hook.call(
-      {} as never,
-      {
-        authUser: options.signedIn === false ? undefined : { userId: 'user-1', email: 'user-1@integration.test', isRootAdmin: false, sessionId: null },
+    await runHook(
+      hook,
+      asFastifyRequest({
+        ...(options.signedIn === false ? {} : { authUser: { userId: 'user-1', email: 'user-1@integration.test', isRootAdmin: false, sessionId: null } }),
         params: { id: 'league-1' },
         routeOptions: { url: '/api/v1/leagues/:id/members/me' },
         log: fakeLogger(),
-      } as never,
-      reply as never,
+      }),
+      reply,
     );
     return { reply, findById, findByLeagueAndUser };
   }
@@ -645,16 +652,16 @@ describe('requireWritableLeague with the league of the caller\'s own membership'
 
   it('lets an active member of an active league through', async () => {
     const { reply } = await runLeaveGate({ membership: 'active', leagueActive: true });
-    expect([reply.statusCode, reply.payload]).toEqual([200, undefined]);
+    expect([reply.statusCode, payloadOf(reply)]).toEqual([200, undefined]);
   });
 
   it.each(['none', 'inactive'] as const)('leaves a caller with membership %s to the handler\'s own refusal, without reading the league', async (membership) => {
     const { reply, findById } = await runLeaveGate({ membership, leagueActive: false });
-    expect([reply.statusCode, reply.payload, findById.mock.calls.length]).toEqual([200, undefined, 0]);
+    expect([reply.statusCode, payloadOf(reply), findById.mock.calls.length]).toEqual([200, undefined, 0]);
   });
 
   it('leaves a caller with no session to the handler, reading nothing', async () => {
     const { reply, findByLeagueAndUser } = await runLeaveGate({ membership: 'active', leagueActive: false, signedIn: false });
-    expect([reply.statusCode, reply.payload, findByLeagueAndUser.mock.calls.length]).toEqual([200, undefined, 0]);
+    expect([reply.statusCode, payloadOf(reply), findByLeagueAndUser.mock.calls.length]).toEqual([200, undefined, 0]);
   });
 });

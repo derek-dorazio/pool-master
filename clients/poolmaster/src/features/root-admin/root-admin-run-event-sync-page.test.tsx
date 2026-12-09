@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
 import { RootAdminRunEventSyncPage } from './root-admin-run-event-sync-page';
-import type { SportLeagueOverviewDto } from '@/lib/api';
+import type { SportLeagueDto, SportLeagueOverviewDto } from '@/lib/api';
 import { sportLeagueFixture } from './sport-test-fixtures';
 
 const {
@@ -98,8 +98,8 @@ describe('RootAdminRunEventSyncPage', () => {
     listSportLeagueOverviewsMock.mockReset();
     submitEventSyncMock.mockReset();
     listEventsMock.mockReset();
-    listSportLeaguesMock.mockImplementation(({ query }: { query: { sport: string } }) => Promise.resolve({
-      data: { sportLeagues: [sportLeagueFixture({ id: `league-${query.sport}`, sport: query.sport as never, currentSeasonId: 'season-2026' })] },
+    listSportLeaguesMock.mockImplementation(({ query }: { query: { sport: SportLeagueDto['sport'] } }) => Promise.resolve({
+      data: { sportLeagues: [sportLeagueFixture({ id: `league-${query.sport}`, sport: query.sport, currentSeasonId: 'season-2026' })] },
     }));
     listSportLeagueSeasonsMock.mockResolvedValue({ data: { seasons: SEASONS } });
 
