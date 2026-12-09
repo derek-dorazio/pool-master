@@ -51,8 +51,11 @@ import { DISCARD_BACKGROUND_JOB, RunAgainLater, type BackgroundJobAnswer } from 
 export interface FinishedSportEventSettlement {
   /** The contests a finished slot settles (18.A): every one covering it still to complete, squares aside. */
   contestIdsToSettleOnSlot(seasonSlotId: string): Promise<string[]>;
-  /** The squares contests a decided Game settles (#711, #2019, #2691), by id; none once it is no longer decided. */
-  squaresContestIdsToSettleOnGame(sportEventRoundMatchGameId: string): Promise<string[]>;
+  /**
+   * The squares contests a decided Game settles (#711, #2019, #2691), by id, none once it is no
+   * longer decided; and whether the Game was cancelled (#2927).
+   */
+  squaresContestsToSettleOnGame(sportEventRoundMatchGameId: string): Promise<{ contestIds: string[]; gameCancelled: boolean }>;
   /** Settles one squares contest on its decided Game (#2691); answers whether it completed. */
   settleGameContest(input: { contestId: string; sportEventId: string; sportEventRoundMatchGameId: string; completedAt: Date }): Promise<boolean>;
 }
@@ -271,8 +274,13 @@ export class EventLifecycleService {
    * (`waitForGoLive`), so it is told it went live (E1) before it is told it finished.
    */
   async settleFinishedGameContests(payload: SettleGameContestsJobPayload, now: Date = new Date()): Promise<BackgroundJobAnswer> {
-    const { notLive, goLivePending } = await this.contestsNotLive(payload.sportEventId, now, async () => (await this.contestDeps.contests.findSquaresOnGames([payload.sportEventRoundMatchGameId], { statuses: [ContestStatus.OPEN] })).map((contest) => contest.id));
-    const contestIds = (await this.settlement.contestSettlement.squaresContestIdsToSettleOnGame(payload.sportEventRoundMatchGameId)).filter((contestId) => !notLive.has(contestId));
+    const toSettle = await this.settlement.contestSettlement.squaresContestsToSettleOnGame(payload.sportEventRoundMatchGameId);
+    // A Game cancelled before its kickoff never takes its contests live: they settle as they stand,
+    // Final with no winners (#743), as a cancelled slot's do.
+    const { notLive, goLivePending } = toSettle.gameCancelled
+      ? { notLive: new Set<string>(), goLivePending: false }
+      : await this.contestsNotLive(payload.sportEventId, now, async () => (await this.contestDeps.contests.findSquaresOnGames([payload.sportEventRoundMatchGameId], { statuses: [ContestStatus.OPEN] })).map((contest) => contest.id));
+    const contestIds = toSettle.contestIds.filter((contestId) => !notLive.has(contestId));
     // poolmaster-allow-direct-job: a decided Game's job fans out one settle job per squares contest on it (#2691)
     const queued = await this.settlement.jobs.enqueueAll(contestIds.map((contestId) => settleGameContestJob(this.settlement.jobs, { ...payload, contestId })));
     this.logger?.info(
@@ -351,7 +359,7 @@ export class EventLifecycleService {
     }
     if (!goLivePending) {
       // No go-live job is left, so it ran and could not take them live, or it was lost: a defect a root admin sees.
-      await this.raiseContestNotLiveAtSettle(sportEventId, notLive);
+      await this.raiseContestNotLiveAtSettle(sportEventId);
       // poolmaster-allow-direct-job: a settle job that finds its contests not live and no go-live job queues one and waits for it (#2927)
       await this.settlement.jobs.enqueueAll([activateEventContestsJob(this.settlement.jobs, sportEventId)]);
     }
@@ -362,13 +370,10 @@ export class EventLifecycleService {
    * One CONTEST_NOT_LIVE_AT_SETTLE error for the event (#2927): a settle job found contests it
    * settles still OPEN with no go-live job left to take them live.
    */
-  private async raiseContestNotLiveAtSettle(sportEventId: string, notLive: ReadonlySet<string>): Promise<void> {
+  private async raiseContestNotLiveAtSettle(sportEventId: string): Promise<void> {
     const sportEvent = await this.sportEvents.findById(sportEventId);
     if (!sportEvent) return;
-    this.logger?.error(
-      { action: 'events.settle.contestNotLiveRaised', data: { sportEventId, contestIds: [...notLive] } },
-      'A settle job found contests still OPEN with no go-live job left: raised CONTEST_NOT_LIVE_AT_SETTLE',
-    );
+    // The finding service logs the error once, when the finding opens.
     await this.contestDeps.findings.raise([{
       kind: ProviderSyncFindingKind.CONTEST_NOT_LIVE_AT_SETTLE,
       severity: ProviderSyncFindingSeverity.ERROR,
