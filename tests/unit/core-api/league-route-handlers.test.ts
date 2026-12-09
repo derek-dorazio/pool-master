@@ -5,15 +5,16 @@
  * reaches the global error handler unchanged.
  */
 import { expect } from '@jest/globals';
-import type { SquadMembershipRepository, SquadRepository, UserRepository } from '@poolmaster/shared/db';
-import { LeagueMembershipStatus, PlanFeature, SquadMembershipStatus } from '@poolmaster/shared/domain';
-import type { LeaguePlanService } from '../../../packages/core-api/src/modules/plans/league-plan-service';
+import { LeagueIconKey, LeagueMembershipStatus, PlanFeature, SquadMembershipStatus } from '@poolmaster/shared/domain';
+import { LeaguePlanService } from '../../../packages/core-api/src/modules/plans/league-plan-service';
 import { PlanFeatureNotIncludedError } from '../../../packages/core-api/src/modules/plans/plan-feature-error';
 import { createLeagueHandlers } from '../../../packages/core-api/src/modules/leagues/handler';
-import { LeagueNotFoundError, LeagueOperationError, type LeagueService } from '../../../packages/core-api/src/modules/leagues/service';
+import { LeagueNotFoundError, LeagueOperationError, LeagueService } from '../../../packages/core-api/src/modules/leagues/service';
 import { buildLeague, buildMembership, buildUser } from '../../factories';
 import { authUser, callHandler, stubRequest } from '../../support/handler-call';
 import { platinumEntitlements } from '../../support/plan-entitlements';
+import { fakeSquadMembershipRepo, fakeSquadRepo, fakeUserRepo } from '../../support/repo-fakes';
+import { stubInstance } from '../../support/stub-instance';
 
 const AT = new Date('2026-04-10T12:00:00.000Z');
 const boom = new Error('database down');
@@ -27,8 +28,8 @@ const squadEdge = {
 const me = authUser('user-1');
 const admin = authUser('admin', { isRootAdmin: true });
 
-function leagueService(overrides: Record<string, unknown> = {}) {
-  return {
+function leagueService(overrides: Partial<LeagueService> = {}) {
+  const defaults = {
     listLeagues: jest.fn((..._args: unknown[]) => Promise.resolve([
       { league, membership, ...counts },
       { league: buildLeague({ id: 'league-2' }), membership: null, ...counts },
@@ -42,30 +43,30 @@ function leagueService(overrides: Record<string, unknown> = {}) {
     updateLeagueDetails: jest.fn((..._args: unknown[]) => Promise.resolve(league)),
     updateCupSettings: jest.fn((..._args: unknown[]) => Promise.resolve(league)),
     deleteInactiveLeague: jest.fn((..._args: unknown[]) => Promise.resolve()),
-    ...overrides,
-  };
+  } satisfies Partial<LeagueService>;
+  return Object.assign(defaults, overrides);
 }
-function planService(overrides: Record<string, unknown> = {}) {
-  return {
+function planService(overrides: Partial<LeaguePlanService> = {}) {
+  const defaults = {
     changePlan: jest.fn((..._args: unknown[]) => Promise.resolve(league)),
     extendRenewal: jest.fn((..._args: unknown[]) => Promise.resolve(league)),
     extendRunningRenewals: jest.fn((..._args: unknown[]) => Promise.resolve({ extendedCount: 3, renewsAt: AT })),
-    ...overrides,
-  };
+  } satisfies Partial<LeaguePlanService>;
+  return Object.assign(defaults, overrides);
 }
 interface Repos { viewer?: boolean; squadEdge?: boolean }
 function handlersOver(service = leagueService(), plans = planService(), repos: Repos = {}) {
   const { viewer = true, squadEdge: hasEdge = true } = repos;
-  const users = { findById: (id: string) => Promise.resolve(viewer ? buildUser({ id }) : null) };
-  const squads = { countActiveByLeague: () => Promise.resolve(5) };
-  const squadMemberships = { findByLeagueAndUserWithSquadName: () => Promise.resolve(hasEdge ? squadEdge : null) };
+  const users = fakeUserRepo({ findById: (id: string) => Promise.resolve(viewer ? buildUser({ id }) : null) });
+  const squads = fakeSquadRepo({ countActiveByLeague: () => Promise.resolve(5) });
+  const squadMemberships = fakeSquadMembershipRepo({ findByLeagueAndUserWithSquadName: () => Promise.resolve(hasEdge ? squadEdge : null) });
   return createLeagueHandlers(
-    service as unknown as LeagueService,
-    squads as unknown as SquadRepository,
-    squadMemberships as unknown as SquadMembershipRepository,
-    users as unknown as UserRepository,
+    stubInstance(LeagueService, service),
+    squads,
+    squadMemberships,
+    users,
     platinumEntitlements(),
-    plans as unknown as LeaguePlanService,
+    stubInstance(LeaguePlanService, plans),
   );
 }
 
@@ -219,17 +220,19 @@ describe('league write handlers', () => {
   });
 
   it('passes the league, the details and the confirming code on to the service', async () => {
+    const details = { name: 'Renamed', iconKey: LeagueIconKey.GOLF_FLAG };
+    const cupSettings = { cupName: 'Office Cup', platformPointsProfileId: 'points-standard', customPoints: null, platformChampionshipProfileId: 'champ-all', hallOfLameVisible: true };
     const fake = leagueService();
     const handlers = handlersOver(fake);
 
-    await callHandler(handlers.updateLeagueDetails, stubRequest({ params: { id: 'league-1' }, body: { name: 'Renamed' }, contextLogger: false }));
-    await callHandler(handlers.updateLeagueCupSettings, stubRequest({ params: { id: 'league-1' }, body: { cupPointsScale: 'STANDARD' }, contextLogger: false }));
+    await callHandler(handlers.updateLeagueDetails, stubRequest({ params: { id: 'league-1' }, body: details, contextLogger: false }));
+    await callHandler(handlers.updateLeagueCupSettings, stubRequest({ params: { id: 'league-1' }, body: cupSettings, contextLogger: false }));
     for (const handler of ['inactivateLeague', 'activateLeague', 'deleteLeague'] as const) {
       await callHandler(handlers[handler], stubRequest({ params: { id: 'league-1' }, body: { leagueCode: 'OFFICE' }, contextLogger: false }));
     }
 
-    expect(fake.updateLeagueDetails).toHaveBeenCalledWith('league-1', { name: 'Renamed' });
-    expect(fake.updateCupSettings).toHaveBeenCalledWith('league-1', { cupPointsScale: 'STANDARD' }, expect.any(Set));
+    expect(fake.updateLeagueDetails).toHaveBeenCalledWith('league-1', details);
+    expect(fake.updateCupSettings).toHaveBeenCalledWith('league-1', cupSettings, expect.any(Set));
     expect(fake.deleteInactiveLeague).toHaveBeenCalledWith('league-1', 'OFFICE');
   });
 
