@@ -270,7 +270,15 @@ type-aware rules hold `tests/**` to this.
   `tests/fixtures/balldontlie/`, each of which must fit that document; a fixture the vendor
   could never send proves nothing about the contract. Each league's contract test compares the
   adapter's schemas with the document's components through `contractGapsAgainst`
-  (`tests/support/balldontlie-contract-gaps.ts`).
+  (`tests/support/balldontlie-contract-gaps.ts`). The exception is a **recorded** fixture
+  (`<league>/recorded-*.json`): a response the live feed really sent, saved verbatim under the
+  request that fetched it by `npm run balldontlie:record`. The vendor's document is not reliable
+  (scores and quarters it calls integers come as null), so each league's mapping tests also read
+  its recorded files, and where a recorded response departs from the document the adapter is held
+  to the feed; the schema's comment and the fixtures README record that departure and why. **A defect
+  caused by a feed response the adapter did not expect saves that response as a recorded fixture,
+  and its failing-first test (§3) reads it.** The weekly `BALLDONTLIE feed drift` workflow
+  re-records every recorded response and raises a change in its shape.
 - **A collaborator typed as a class** (private fields, so no literal can be one) is
   `stubInstance(Class, { method: jest.fn() })` from `tests/support/stub-instance.ts`.
 - **A Fastify request or reply** stays an uncast literal and crosses over once at the call
@@ -674,6 +682,7 @@ The failing test goes in the layer that most naturally proves the defect:
 - API-visible bug → functional API test
 - Persistence/query bug → repository integration test
 - Pure logic bug → unit test
+- A feed response the adapter did not expect → a unit test reading that response, recorded (§1B *Test doubles are typed by the contract they stand in for*)
 - UI bug → frontend integration / Playwright test
 
 Adding the test only at a layer where it cannot actually catch the defect (e.g., a unit test for a bug that only reproduces with a real DB) does not satisfy this rule.
