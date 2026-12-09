@@ -1,0 +1,99 @@
+/**
+ * A background job run a second time writes nothing more (rules/testing-rules.md §8A *Background
+ * Jobs Run Twice*).
+ *
+ * The runner retries a job whose try failed or was cut off, a sweep queues the same work again, and
+ * two writers can each queue one. A `[run-twice]` test runs the job, then runs it again and asserts
+ * the database is as the first run left it: every row of every table, the email outbox and the job
+ * table included. A row the second run may rightly write (the sync run each try records, a
+ * last-seen time a re-read refreshes) is named with the reason in `except` or `ignoreColumns`, so the
+ * test says what a retry does write rather than skipping a table quietly.
+ */
+import { expect } from '@jest/globals';
+import { getPrisma } from './helpers';
+
+/** Tables no job writes and the tests' own bookkeeping, left out of every fingerprint. */
+const NEVER_COMPARED = new Set(['_prisma_migrations']);
+
+export interface RowsLeftOut {
+  /** Tables whose rows a second run rightly adds or changes, each with the reason. */
+  except?: Readonly<Record<string, string>>;
+  /**
+   * Tables a second run rightly adds rows to, each with the reason, such as the sync run each try
+   * records: every row there before is still there unchanged, and only new rows may appear.
+   */
+  addsOnly?: Readonly<Record<string, string>>;
+  /** Columns a second run rightly rewrites, by table, each with the reason. */
+  ignoreColumns?: Readonly<Record<string, { columns: readonly string[]; reason: string }>>;
+}
+
+/** Each table's row count and a hash of its rows (less the columns left out), by table name. */
+export async function tableFingerprints(leftOut: RowsLeftOut = {}): Promise<Record<string, string>> {
+  const prisma = getPrisma();
+  const tables = await prisma.$queryRaw<{ table_name: string }[]>`
+    SELECT table_name FROM information_schema.tables
+    WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
+    ORDER BY table_name`;
+  const compared = tables.map((row) => row.table_name)
+    .filter((name) => !NEVER_COMPARED.has(name) && !(name in (leftOut.except ?? {})) && !(name in (leftOut.addsOnly ?? {})));
+  const parts = compared.map((name) => {
+    if (!/^[a-z_][a-z0-9_]*$/.test(name)) throw new Error(`Unexpected table name ${name}`);
+    const dropped = leftOut.ignoreColumns?.[name]?.columns ?? [];
+    for (const column of dropped) if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(column)) throw new Error(`Unexpected column name ${column}`);
+    const row = dropped.reduce((json, column) => `(${json} - '${column}')`, 'to_jsonb(t)');
+    return `SELECT '${name}' AS name, count(*)::text || ':' || md5(coalesce(string_agg(${row}::text, '|' ORDER BY ${row}::text), '')) AS print FROM "${name}" t`;
+  });
+  const rows = await prisma.$queryRawUnsafe<{ name: string; print: string }[]>(parts.join('\nUNION ALL\n'));
+  return Object.fromEntries(rows.map((row) => [row.name, row.print]));
+}
+
+/** Every row of `tables`, as JSON text, by table name: read only to say what a second run changed. */
+async function tableRows(tables: readonly string[]): Promise<Map<string, Set<string>>> {
+  const out = new Map<string, Set<string>>();
+  for (const name of tables) {
+    // poolmaster-allow-query-in-loop: a failure report reads each changed table once
+    const rows = await getPrisma().$queryRawUnsafe<{ row: string }[]>(`SELECT to_jsonb(t)::text AS row FROM "${name}" t`);
+    out.set(name, new Set(rows.map((row) => row.row)));
+  }
+  return out;
+}
+
+/**
+ * Runs `second` and asserts it wrote nothing: every table compared reads as it did before. Answers
+ * what `second` answered, for the test to check its result too.
+ */
+export async function expectSecondRunWritesNothing<Result>(second: () => Promise<Result>, leftOut: RowsLeftOut = {}): Promise<Result> {
+  const before = await tableFingerprints(leftOut);
+  const beforeRows = await tableRows(Object.keys(before));
+  const addsOnly = Object.keys(leftOut.addsOnly ?? {});
+  const keptBefore = await tableRows(addsOnly);
+  const result = await second();
+  const keptAfter = await tableRows(addsOnly);
+  for (const name of addsOnly) {
+    const lost = [...(keptBefore.get(name) ?? [])].filter((row) => keptAfter.get(name)?.has(row) !== true);
+    expect({ table: name, changedOrRemoved: lost }).toEqual({ table: name, changedOrRemoved: [] });
+  }
+  const after = await tableFingerprints(leftOut);
+  const changed = Object.keys({ ...before, ...after }).filter((name) => before[name] !== after[name]);
+  if (changed.length > 0) {
+    const afterRows = await tableRows(changed);
+    const report = changed.map((name) => {
+      const gone = [...(beforeRows.get(name) ?? [])].filter((row) => afterRows.get(name)?.has(row) !== true);
+      const added = [...(afterRows.get(name) ?? [])].filter((row) => beforeRows.get(name)?.has(row) !== true);
+      return `${name}:\n  before: ${gone.join('\n          ')}\n  after:  ${added.join('\n          ')}`;
+    });
+    expect(report).toEqual([]);
+  }
+  return result;
+}
+
+/** Each try of a sync job records a sync run of its own: the rows such a job's second run rightly adds. */
+export const SYNC_RUN_PER_TRY = { provider_sync_runs: 'each try records a sync run of its own' } as const;
+
+/** A re-read stamps when the feed last listed each row: the one column a second read rightly moves. */
+export const LAST_LISTED = { columns: ['last_seen_at', 'updated_at'], reason: 'a re-read stamps when the feed last listed each row' } as const;
+
+/** A finding raised again is seen again: its count and last-seen time move, and nothing else. */
+export const FINDING_SEEN_AGAIN = {
+  provider_sync_findings: { columns: ['seen_count', 'last_seen_at', 'updated_at'], reason: 'a finding raised again counts one more sighting' },
+} as const;

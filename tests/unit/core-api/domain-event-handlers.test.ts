@@ -421,6 +421,20 @@ describe('Status bubbling handlers (#2013)', () => {
     ]);
   });
 
+  it('the same Games of an event asked to be scored twice share one dedupe key, so a box score read again before its scoring job runs queues none, while other Games or another final read get a key of their own', async () => {
+    const [score] = DOMAIN_EVENT_HANDLERS.GAME_PLAYER_STATS_CHANGED;
+    const keyOf = async (sportEventRoundMatchGameIds: readonly string[], finalBoxScoreGameIds: readonly string[]) => {
+      const [job] = await score.jobs({ type: DomainEventType.GAME_PLAYER_STATS_CHANGED, sportLeagueId: 'league-nfl', events: [{ sportEventId: 'event-1', sportEventRoundMatchGameIds, finalBoxScoreGameIds }] }, { queue: watchedQueue(), sportEventChanged: NOBODY_TOLD });
+      return job.dedupeKey;
+    };
+
+    const first = await keyOf(['game-a', 'game-b'], ['game-a']);
+    expect(first).toMatch(/^SCORE_GAME_PLAYERS:event-1:[0-9a-f]{64}$/);
+    expect(await keyOf(['game-b', 'game-a'], ['game-a'])).toBe(first);
+    expect(await keyOf(['game-a'], ['game-a'])).not.toBe(first);
+    expect(await keyOf(['game-a', 'game-b'], [])).not.toBe(first);
+  });
+
   it('an event switched back to its automatic lifecycle queues one refresh of its slots and one of its status, so both catch up with its Matches', async () => {
     const [catchUp] = DOMAIN_EVENT_HANDLERS.SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON;
     const switchedOn = { type: DomainEventType.SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON, sportEventId: 'event-1' } as const;
