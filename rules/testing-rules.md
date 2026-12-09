@@ -1369,14 +1369,14 @@ has too many (*Forks that ask different questions* below):
 
 ```ts
 /**
- * The provider's events a notification from it may sync.
+ * The events a game's notification is about: those of the asked ids the provider syncs.
  * Cases:
  * - live-only: `IN_PROGRESS` events only, as the scheduled live-score sweep reads them
  * - due-to-start: also `SCHEDULED` auto-lifecycle events that start by `startedBy`
  */
-findLiveNotifiedEvents(query: ProviderNotifiedEventQuery): Promise<ProviderNotifiedEvent[]>;
+findNotifiedEventsOfGames(query: GameNotifiedEventQuery): Promise<ProviderNotifiedEvent[]>;
 
-describe('PrismaSportEventRepository.findLiveNotifiedEvents', () => {
+describe('PrismaSportEventRepository.findNotifiedEventsOfGames', () => {
   it('[live-only] returns an in-progress event and leaves a scheduled one out', ...);
   it('[due-to-start] returns a scheduled auto-lifecycle event that starts by the given time', ...);
 });
