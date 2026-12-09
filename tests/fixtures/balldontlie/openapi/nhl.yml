@@ -1,5 +1,5 @@
 # Vendored copy of BALLDONTLIE's published NHL OpenAPI document, unchanged below this header.
-# Source: https://www.balldontlie.io/openapi/nhl.yml, fetched 2026-11-12 (sha256 13c47cd7bc9ddfa886aab6bcceff70d45ee5c3472123150edc502c580f6d2525).
+# Source: https://www.balldontlie.io/openapi/nhl.yml, fetched 2026-12-09 (sha256 fc4fca459f47ed2c3d3ee6d79cb45620d0e13f5e2d43a533b4e525e5179a8d3f).
 # The contract tests hold the adapter to it. Refresh it with `npm run balldontlie:contract-check -- --update-spec`.
 openapi: 3.1.0
 info:
@@ -781,9 +781,11 @@ components:
         time_remaining:
           type: string
           nullable: true
+          description: Game snapshot clock, independent of the latest play clock. Falls back to "00:00" when unavailable; zero alone does not establish the end of a period or game. No clock-running flag or source-update timestamp is exposed.
         in_intermission:
           type: boolean
           nullable: true
+          description: Whether the game is in intermission, included when available.
         postseason:
           type: boolean
     NHLPlay:
@@ -793,18 +795,21 @@ components:
           type: integer
         order:
           type: integer
-          description: Sequential play number (1, 2, 3, ...)
+          description: Position in the current snapshot (1, 2, 3, ...). Can change when plays are inserted, removed, or reordered; not a stable play ID.
         period:
           type: integer
         period_type:
           type: string
           nullable: true
+          description: REG for 20-minute regulation periods, OT for five-minute regular-season or 20-minute playoff overtime periods, and SO for shootouts. Shootouts are not running timed periods.
         time_in_period:
           type: string
           nullable: true
+          description: Elapsed time at the play in MM:SS, counting up from 00:00 in REG and OT. Null when unavailable. Do not interpret SO clocks as elapsed game time.
         time_remaining:
           type: string
           nullable: true
+          description: Remaining time at the play in MM:SS, counting down in REG and OT. Null when unavailable. Do not interpret SO clocks as remaining game time.
         situation:
           type: object
           nullable: true
@@ -2060,7 +2065,7 @@ paths:
   /nhl/v1/plays:
     get:
       summary: Get NHL play-by-play data
-      description: Returns play-by-play data for a specific game. Plays are returned in chronological order with a sequential order field starting from 1.
+      description: Returns the complete available play-by-play snapshot for a game without pagination, in chronological order. The sequential order field starts from 1 and is not a stable play ID. Plays have no stable ID, revision marker, or update timestamp. Re-fetching and comparing snapshots detects available differences, not every intermediate change. Boundary records such as period-start, period-end, and game-end are returned when available and are not guaranteed for every boundary.
       tags:
         - NHL
       parameters:

@@ -95,6 +95,7 @@ describe('SDK Functional: the 2025 NCAA singles championships', () => {
     });
   });
 
+  // Loads two whole 64-player draws over HTTP and reloads them: 15-22 s in CI, over half the 30 s default.
   it('loads both 64-player draws in six NCAA-named rounds, 16 seeds with the 9-16 group sharing seed 9, every match played, Zheng and Brantmeier the champions, and a reload changes nothing', async () => {
     const admin = await buildRegisteredUser({ displayName: 'College Tennis Director' });
     await promoteToRootAdmin(admin);
@@ -143,5 +144,5 @@ describe('SDK Functional: the 2025 NCAA singles championships', () => {
 
     const again = await loadSportData(file, { getClient: () => Promise.resolve(admin.client), now: new Date(), mode: LoadMode.DRY_RUN });
     expect(again.filter((row) => row.action !== LoadAction.SKIP)).toEqual([]);
-  });
+  }, 60_000);
 });

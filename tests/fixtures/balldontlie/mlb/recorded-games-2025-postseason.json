@@ -1,0 +1,5579 @@
+{
+  "recording": {
+    "endpoint": "/mlb/v1/games",
+    "query": "seasons[]=2025&postseason=true&per_page=100",
+    "recordedOn": "2026-12-09",
+    "covers": "the whole 2025 postseason, the Wild Card Series to the World Series, extra-inning games included"
+  },
+  "response": {
+    "data": [
+      {
+        "id": 4506563,
+        "home_team_name": "Cleveland Guardians",
+        "away_team_name": "Detroit Tigers",
+        "home_team": {
+          "id": 8,
+          "slug": "cleveland-guardians",
+          "abbreviation": "CLE",
+          "display_name": "Cleveland Guardians",
+          "short_display_name": "Guardians",
+          "name": "Guardians",
+          "location": "Cleveland",
+          "league": "American",
+          "division": "Central"
+        },
+        "away_team": {
+          "id": 10,
+          "slug": "detroit-tigers",
+          "abbreviation": "DET",
+          "display_name": "Detroit Tigers",
+          "short_display_name": "Tigers",
+          "name": "Tigers",
+          "location": "Detroit",
+          "league": "American",
+          "division": "Central"
+        },
+        "season": 2025,
+        "postseason": true,
+        "season_type": "postseason",
+        "date": "2025-09-30T17:00:00.000Z",
+        "home_team_data": {
+          "hits": 4,
+          "runs": 1,
+          "errors": 2,
+          "inning_scores": [
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "away_team_data": {
+          "hits": 5,
+          "runs": 2,
+          "errors": 1,
+          "inning_scores": [
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0
+          ]
+        },
+        "venue": "Progressive Field",
+        "attendance": 26186,
+        "conference_play": false,
+        "status": "STATUS_FINAL",
+        "status_state": "final",
+        "period": 9,
+        "clock": 0,
+        "display_clock": "0:00",
+        "scoring_summary": [
+          {
+            "play": "Torkelson singled to left, Carpenter scored.",
+            "inning": "top",
+            "period": "1st",
+            "away_score": 1,
+            "home_score": 0
+          },
+          {
+            "play": "Arias reached on infield single to pitcher, Martínez scored, Ramírez to third.",
+            "inning": "bottom",
+            "period": "4th",
+            "away_score": 1,
+            "home_score": 1
+          },
+          {
+            "play": "McKinstry hit sacrifice bunt to first, Greene scored, Pérez to second.",
+            "inning": "top",
+            "period": "7th",
+            "away_score": 2,
+            "home_score": 1
+          }
+        ]
+      },
+      {
+        "id": 4506564,
+        "home_team_name": "Chicago Cubs",
+        "away_team_name": "San Diego Padres",
+        "home_team": {
+          "id": 5,
+          "slug": "chicago-cubs",
+          "abbreviation": "CHC",
+          "display_name": "Chicago Cubs",
+          "short_display_name": "Cubs",
+          "name": "Cubs",
+          "location": "Chicago",
+          "league": "National",
+          "division": "Central"
+        },
+        "away_team": {
+          "id": 23,
+          "slug": "san-diego-padres",
+          "abbreviation": "SD",
+          "display_name": "San Diego Padres",
+          "short_display_name": "Padres",
+          "name": "Padres",
+          "location": "San Diego",
+          "league": "National",
+          "division": "West"
+        },
+        "season": 2025,
+        "postseason": true,
+        "season_type": "postseason",
+        "date": "2025-09-30T19:00:00.000Z",
+        "home_team_data": {
+          "hits": 6,
+          "runs": 3,
+          "errors": 1,
+          "inning_scores": [
+            0,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            1
+          ]
+        },
+        "away_team_data": {
+          "hits": 4,
+          "runs": 1,
+          "errors": 0,
+          "inning_scores": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "venue": "Wrigley Field",
+        "attendance": 39114,
+        "conference_play": false,
+        "status": "STATUS_FINAL",
+        "status_state": "final",
+        "period": 9,
+        "clock": 0,
+        "display_clock": "0:00",
+        "scoring_summary": [
+          {
+            "play": "Bogaerts doubled to center, Merrill scored, Bogaerts safe at third on throwing error by center fielder Crow-Armstrong.",
+            "inning": "top",
+            "period": "2nd",
+            "away_score": 1,
+            "home_score": 0
+          },
+          {
+            "play": "Suzuki homered to center (424 feet).",
+            "inning": "bottom",
+            "period": "5th",
+            "away_score": 1,
+            "home_score": 1
+          },
+          {
+            "play": "Kelly homered to left center (377 feet).",
+            "inning": "bottom",
+            "period": "5th",
+            "away_score": 1,
+            "home_score": 2
+          },
+          {
+            "play": "Hoerner hit sacrifice fly to center, Swanson scored.",
+            "inning": "bottom",
+            "period": "8th",
+            "away_score": 1,
+            "home_score": 3
+          }
+        ]
+      },
+      {
+        "id": 4506565,
+        "home_team_name": "New York Yankees",
+        "away_team_name": "Boston Red Sox",
+        "home_team": {
+          "id": 19,
+          "slug": "new-york-yankees",
+          "abbreviation": "NYY",
+          "display_name": "New York Yankees",
+          "short_display_name": "Yankees",
+          "name": "Yankees",
+          "location": "New York",
+          "league": "American",
+          "division": "East"
+        },
+        "away_team": {
+          "id": 4,
+          "slug": "boston-red-sox",
+          "abbreviation": "BOS",
+          "display_name": "Boston Red Sox",
+          "short_display_name": "Red Sox",
+          "name": "Red Sox",
+          "location": "Boston",
+          "league": "American",
+          "division": "East"
+        },
+        "season": 2025,
+        "postseason": true,
+        "season_type": "postseason",
+        "date": "2025-09-30T22:00:00.000Z",
+        "home_team_data": {
+          "hits": 7,
+          "runs": 1,
+          "errors": 0,
+          "inning_scores": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "away_team_data": {
+          "hits": 8,
+          "runs": 3,
+          "errors": 0,
+          "inning_scores": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            2,
+            0,
+            1
+          ]
+        },
+        "venue": "Yankee Stadium",
+        "attendance": 47027,
+        "conference_play": false,
+        "status": "STATUS_FINAL",
+        "status_state": "final",
+        "period": 9,
+        "clock": 0,
+        "display_clock": "0:00",
+        "scoring_summary": [
+          {
+            "play": "Volpe homered to right (382 feet).",
+            "inning": "bottom",
+            "period": "2nd",
+            "away_score": 0,
+            "home_score": 1
+          },
+          {
+            "play": "Yoshida singled to center, Rafaela scored and Sogard scored.",
+            "inning": "top",
+            "period": "7th",
+            "away_score": 2,
+            "home_score": 1
+          },
+          {
+            "play": "Bregman doubled to left, Story scored.",
+            "inning": "top",
+            "period": "9th",
+            "away_score": 3,
+            "home_score": 1
+          }
+        ]
+      },
+      {
+        "id": 4506566,
+        "home_team_name": "Los Angeles Dodgers",
+        "away_team_name": "Cincinnati Reds",
+        "home_team": {
+          "id": 14,
+          "slug": "los-angeles-dodgers",
+          "abbreviation": "LAD",
+          "display_name": "Los Angeles Dodgers",
+          "short_display_name": "Dodgers",
+          "name": "Dodgers",
+          "location": "Los Angeles",
+          "league": "National",
+          "division": "West"
+        },
+        "away_team": {
+          "id": 7,
+          "slug": "cincinnati-reds",
+          "abbreviation": "CIN",
+          "display_name": "Cincinnati Reds",
+          "short_display_name": "Reds",
+          "name": "Reds",
+          "location": "Cincinnati",
+          "league": "National",
+          "division": "Central"
+        },
+        "season": 2025,
+        "postseason": true,
+        "season_type": "postseason",
+        "date": "2025-10-01T01:00:00.000Z",
+        "home_team_data": {
+          "hits": 15,
+          "runs": 10,
+          "errors": 0,
+          "inning_scores": [
+            1,
+            0,
+            4,
+            0,
+            1,
+            2,
+            2,
+            0
+          ]
+        },
+        "away_team_data": {
+          "hits": 7,
+          "runs": 5,
+          "errors": 1,
+          "inning_scores": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            2,
+            3,
+            0
+          ]
+        },
+        "venue": "Dodger Stadium",
+        "attendance": 50555,
+        "conference_play": false,
+        "status": "STATUS_FINAL",
+        "status_state": "final",
+        "period": 9,
+        "clock": 0,
+        "display_clock": "0:00",
+        "scoring_summary": [
+          {
+            "play": "Ohtani homered to right (375 feet).",
+            "inning": "bottom",
+            "period": "1st",
+            "away_score": 0,
+            "home_score": 1
+          },
+          {
+            "play": "T. Hernández homered to left (390 feet), Freeman scored and Muncy scored.",
+            "inning": "bottom",
+            "period": "3rd",
+            "away_score": 0,
+            "home_score": 4
+          },
+          {
+            "play": "Edman homered to right (388 feet).",
+            "inning": "bottom",
+            "period": "3rd",
+            "away_score": 0,
+            "home_score": 5
+          },
+          {
+            "play": "T. Hernández homered to right center (390 feet).",
+            "inning": "bottom",
+            "period": "5th",
+            "away_score": 0,
+            "home_score": 6
+          },
+          {
+            "play": "Ohtani homered to right center (454 feet), E. Hernández scored.",
+            "inning": "bottom",
+            "period": "6th",
+            "away_score": 0,
+            "home_score": 8
+          },
+          {
+            "play": "De La Cruz grounded into fielder's choice to shortstop, Hays scored, Steer out at second.",
+            "inning": "top",
+            "period": "7th",
+            "away_score": 1,
+            "home_score": 8
+          },
+          {
+            "play": "Stephenson doubled to left, De La Cruz scored.",
+            "inning": "top",
+            "period": "7th",
+            "away_score": 2,
+            "home_score": 8
+          },
+          {
+            "play": "Call singled to right, Rojas scored on throwing error by right fielder Marte, Call to third.",
+            "inning": "bottom",
+            "period": "7th",
+            "away_score": 2,
+            "home_score": 9
+          },
+          {
+            "play": "Rortvedt singled to left, Call scored.",
+            "inning": "bottom",
+            "period": "7th",
+            "away_score": 2,
+            "home_score": 10
+          },
+          {
+            "play": "Stewart walked, McLain scored, Andujar to second, Marte to third.",
+            "inning": "top",
+            "period": "8th",
+            "away_score": 3,
+            "home_score": 10
+          },
+          {
+            "play": "Steer singled to center, Marte scored, Stewart to second, Andujar to third.",
+            "inning": "top",
+            "period": "8th",
+            "away_score": 4,
+            "home_score": 10
+          },
+          {
+            "play": "De La Cruz walked, Andujar scored, Steer to second, Stewart to third.",
+            "inning": "top",
+            "period": "8th",
+            "away_score": 5,
+            "home_score": 10
+          }
+        ]
+      },
+      {
+        "id": 4509085,
+        "home_team_name": "Cleveland Guardians",
+        "away_team_name": "Detroit Tigers",
+        "home_team": {
+          "id": 8,
+          "slug": "cleveland-guardians",
+          "abbreviation": "CLE",
+          "display_name": "Cleveland Guardians",
+          "short_display_name": "Guardians",
+          "name": "Guardians",
+          "location": "Cleveland",
+          "league": "American",
+          "division": "Central"
+        },
+        "away_team": {
+          "id": 10,
+          "slug": "detroit-tigers",
+          "abbreviation": "DET",
+          "display_name": "Detroit Tigers",
+          "short_display_name": "Tigers",
+          "name": "Tigers",
+          "location": "Detroit",
+          "league": "American",
+          "division": "Central"
+        },
+        "season": 2025,
+        "postseason": true,
+        "season_type": "postseason",
+        "date": "2025-10-01T17:00:00.000Z",
+        "home_team_data": {
+          "hits": 6,
+          "runs": 6,
+          "errors": 2,
+          "inning_scores": [
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            5
+          ]
+        },
+        "away_team_data": {
+          "hits": 7,
+          "runs": 1,
+          "errors": 0,
+          "inning_scores": [
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "venue": "Progressive Field",
+        "attendance": 26669,
+        "conference_play": false,
+        "status": "STATUS_FINAL",
+        "status_state": "final",
+        "period": 9,
+        "clock": 0,
+        "display_clock": "0:00",
+        "scoring_summary": [
+          {
+            "play": "Valera homered to center (424 feet).",
+            "inning": "bottom",
+            "period": "1st",
+            "away_score": 0,
+            "home_score": 1
+          },
+          {
+            "play": "Báez singled to center, Greene scored, Dingler to third, McKinstry thrown out at third.",
+            "inning": "top",
+            "period": "4th",
+            "away_score": 1,
+            "home_score": 1
+          },
+          {
+            "play": "Rocchio homered to right (376 feet).",
+            "inning": "bottom",
+            "period": "8th",
+            "away_score": 1,
+            "home_score": 2
+          },
+          {
+            "play": "Schneemann doubled to right, Kwan scored.",
+            "inning": "bottom",
+            "period": "8th",
+            "away_score": 1,
+            "home_score": 3
+          },
+          {
+            "play": "Naylor homered to right (360 feet), Schneemann scored and Ramírez scored.",
+            "inning": "bottom",
+            "period": "8th",
+            "away_score": 1,
+            "home_score": 6
+          }
+        ]
+      },
+      {
+        "id": 4509086,
+        "home_team_name": "Chicago Cubs",
+        "away_team_name": "San Diego Padres",
+        "home_team": {
+          "id": 5,
+          "slug": "chicago-cubs",
+          "abbreviation": "CHC",
+          "display_name": "Chicago Cubs",
+          "short_display_name": "Cubs",
+          "name": "Cubs",
+          "location": "Chicago",
+          "league": "National",
+          "division": "Central"
+        },
+        "away_team": {
+          "id": 23,
+          "slug": "san-diego-padres",
+          "abbreviation": "SD",
+          "display_name": "San Diego Padres",
+          "short_display_name": "Padres",
+          "name": "Padres",
+          "location": "San Diego",
+          "league": "National",
+          "division": "West"
+        },
+        "season": 2025,
+        "postseason": true,
+        "season_type": "postseason",
+        "date": "2025-10-01T19:00:00.000Z",
+        "home_team_data": {
+          "hits": 4,
+          "runs": 0,
+          "errors": 0,
+          "inning_scores": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "away_team_data": {
+          "hits": 7,
+          "runs": 3,
+          "errors": 0,
+          "inning_scores": [
+            1,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "venue": "Wrigley Field",
+        "attendance": 41083,
+        "conference_play": false,
+        "status": "STATUS_FINAL",
+        "status_state": "final",
+        "period": 9,
+        "clock": 0,
+        "display_clock": "0:00",
+        "scoring_summary": [
+          {
+            "play": "Merrill hit sacrifice fly to right, Tatis Jr. scored, Arraez to third.",
+            "inning": "top",
+            "period": "1st",
+            "away_score": 1,
+            "home_score": 0
+          },
+          {
+            "play": "Machado homered to left (403 feet), Tatis Jr. scored.",
+            "inning": "top",
+            "period": "5th",
+            "away_score": 3,
+            "home_score": 0
+          }
+        ]
+      },
+      {
+        "id": 4509087,
+        "home_team_name": "New York Yankees",
+        "away_team_name": "Boston Red Sox",
+        "home_team": {
+          "id": 19,
+          "slug": "new-york-yankees",
+          "abbreviation": "NYY",
+          "display_name": "New York Yankees",
+          "short_display_name": "Yankees",
+          "name": "Yankees",
+          "location": "New York",
+          "league": "American",
+          "division": "East"
+        },
+        "away_team": {
+          "id": 4,
+          "slug": "boston-red-sox",
+          "abbreviation": "BOS",
+          "display_name": "Boston Red Sox",
+          "short_display_name": "Red Sox",
+          "name": "Red Sox",
+          "location": "Boston",
+          "league": "American",
+          "division": "East"
+        },
+        "season": 2025,
+        "postseason": true,
+        "season_type": "postseason",
+        "date": "2025-10-01T22:00:00.000Z",
+        "home_team_data": {
+          "hits": 10,
+          "runs": 4,
+          "errors": 1,
+          "inning_scores": [
+            2,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            1
+          ]
+        },
+        "away_team_data": {
+          "hits": 6,
+          "runs": 3,
+          "errors": 0,
+          "inning_scores": [
+            0,
+            0,
+            2,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0
+          ]
+        },
+        "venue": "Yankee Stadium",
+        "attendance": 47993,
+        "conference_play": false,
+        "status": "STATUS_FINAL",
+        "status_state": "final",
+        "period": 9,
+        "clock": 0,
+        "display_clock": "0:00",
+        "scoring_summary": [
+          {
+            "play": "Rice homered to right (364 feet), Bellinger scored.",
+            "inning": "bottom",
+            "period": "1st",
+            "away_score": 0,
+            "home_score": 2
+          },
+          {
+            "play": "Story singled to center, Duran and Rafaela scored, Sogard to second.",
+            "inning": "top",
+            "period": "3rd",
+            "away_score": 2,
+            "home_score": 2
+          },
+          {
+            "play": "Judge singled to left, Grisham scored.",
+            "inning": "bottom",
+            "period": "5th",
+            "away_score": 2,
+            "home_score": 3
+          },
+          {
+            "play": "Story homered to left center (381 feet).",
+            "inning": "top",
+            "period": "6th",
+            "away_score": 3,
+            "home_score": 3
+          },
+          {
+            "play": "Wells singled to right, Chisholm Jr. scored.",
+            "inning": "bottom",
+            "period": "8th",
+            "away_score": 3,
+            "home_score": 4
+          }
+        ]
+      },
+      {
+        "id": 4509088,
+        "home_team_name": "Los Angeles Dodgers",
+        "away_team_name": "Cincinnati Reds",
+        "home_team": {
+          "id": 14,
+          "slug": "los-angeles-dodgers",
+          "abbreviation": "LAD",
+          "display_name": "Los Angeles Dodgers",
+          "short_display_name": "Dodgers",
+          "name": "Dodgers",
+          "location": "Los Angeles",
+          "league": "National",
+          "division": "West"
+        },
+        "away_team": {
+          "id": 7,
+          "slug": "cincinnati-reds",
+          "abbreviation": "CIN",
+          "display_name": "Cincinnati Reds",
+          "short_display_name": "Reds",
+          "name": "Reds",
+          "location": "Cincinnati",
+          "league": "National",
+          "division": "Central"
+        },
+        "season": 2025,
+        "postseason": true,
+        "season_type": "postseason",
+        "date": "2025-10-02T01:00:00.000Z",
+        "home_team_data": {
+          "hits": 13,
+          "runs": 8,
+          "errors": 3,
+          "inning_scores": [
+            0,
+            0,
+            1,
+            2,
+            0,
+            4,
+            1,
+            0
+          ]
+        },
+        "away_team_data": {
+          "hits": 6,
+          "runs": 4,
+          "errors": 1,
+          "inning_scores": [
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            2,
+            0
+          ]
+        },
+        "venue": "Dodger Stadium",
+        "attendance": 50465,
+        "conference_play": false,
+        "status": "STATUS_FINAL",
+        "status_state": "final",
+        "period": 9,
+        "clock": 0,
+        "display_clock": "0:00",
+        "scoring_summary": [
+          {
+            "play": "Stewart singled to right, Lux scored and Hays scored.",
+            "inning": "top",
+            "period": "1st",
+            "away_score": 2,
+            "home_score": 0
+          },
+          {
+            "play": "Betts singled to center, Rortvedt scored.",
+            "inning": "bottom",
+            "period": "3rd",
+            "away_score": 2,
+            "home_score": 1
+          },
+          {
+            "play": "E. Hernández doubled to center, Muncy scored.",
+            "inning": "bottom",
+            "period": "4th",
+            "away_score": 2,
+            "home_score": 2
+          },
+          {
+            "play": "Rojas singled to right, E. Hernández scored.",
+            "inning": "bottom",
+            "period": "4th",
+            "away_score": 2,
+            "home_score": 3
+          },
+          {
+            "play": "Ohtani singled to right, E. Hernández scored, Rortvedt to third.",
+            "inning": "bottom",
+            "period": "6th",
+            "away_score": 2,
+            "home_score": 4
+          },
+          {
+            "play": "Betts doubled to left, Rortvedt scored, Ohtani to third.",
+            "inning": "bottom",
+            "period": "6th",
+            "away_score": 2,
+            "home_score": 5
+          },
+          {
+            "play": "T. Hernández doubled to center, Ohtani scored and Betts scored, Freeman to third.",
+            "inning": "bottom",
+            "period": "6th",
+            "away_score": 2,
+            "home_score": 7
+          },
+          {
+            "play": "Betts doubled to left, Rojas scored, Ohtani to third.",
+            "inning": "bottom",
+            "period": "7th",
+            "away_score": 2,
+            "home_score": 8
+          },
+          {
+            "play": "Stewart singled to right, Lux scored, Hays to second.",
+            "inning": "top",
+            "period": "8th",
+            "away_score": 3,
+            "home_score": 8
+          },
+          {
+            "play": "Stephenson hit sacrifice fly to left, Hays scored.",
+            "inning": "top",
+            "period": "8th",
+            "away_score": 4,
+            "home_score": 8
+          }
+        ]
+      },
+      {
+        "id": 4509089,
+        "home_team_name": "Cleveland Guardians",
+        "away_team_name": "Detroit Tigers",
+        "home_team": {
+          "id": 8,
+          "slug": "cleveland-guardians",
+          "abbreviation": "CLE",
+          "display_name": "Cleveland Guardians",
+          "short_display_name": "Guardians",
+          "name": "Guardians",
+          "location": "Cleveland",
+          "league": "American",
+          "division": "Central"
+        },
+        "away_team": {
+          "id": 10,
+          "slug": "detroit-tigers",
+          "abbreviation": "DET",
+          "display_name": "Detroit Tigers",
+          "short_display_name": "Tigers",
+          "name": "Tigers",
+          "location": "Detroit",
+          "league": "American",
+          "division": "Central"
+        },
+        "season": 2025,
+        "postseason": true,
+        "season_type": "postseason",
+        "date": "2025-10-02T19:00:00.000Z",
+        "home_team_data": {
+          "hits": 6,
+          "runs": 3,
+          "errors": 0,
+          "inning_scores": [
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            2,
+            0
+          ]
+        },
+        "away_team_data": {
+          "hits": 10,
+          "runs": 6,
+          "errors": 1,
+          "inning_scores": [
+            0,
+            0,
+            1,
+            0,
+            0,
+            1,
+            4,
+            0,
+            0
+          ]
+        },
+        "venue": "Progressive Field",
+        "attendance": 29891,
+        "conference_play": false,
+        "status": "STATUS_FINAL",
+        "status_state": "final",
+        "period": 9,
+        "clock": 0,
+        "display_clock": "0:00",
+        "scoring_summary": [
+          {
+            "play": "Carpenter doubled to second, Meadows scored, Torres to third.",
+            "inning": "top",
+            "period": "3rd",
+            "away_score": 1,
+            "home_score": 0
+          },
+          {
+            "play": "Ramírez singled to right, Valera scored.",
+            "inning": "bottom",
+            "period": "4th",
+            "away_score": 1,
+            "home_score": 1
+          },
+          {
+            "play": "Dingler homered to center (401 feet).",
+            "inning": "top",
+            "period": "6th",
+            "away_score": 2,
+            "home_score": 1
+          },
+          {
+            "play": "Pérez singled to right, Báez scored and Meadows scored, Carpenter to third.",
+            "inning": "top",
+            "period": "7th",
+            "away_score": 4,
+            "home_score": 1
+          },
+          {
+            "play": "Torkelson singled to left, Carpenter scored, Pérez to third.",
+            "inning": "top",
+            "period": "7th",
+            "away_score": 5,
+            "home_score": 1
+          },
+          {
+            "play": "Greene singled to right, Pérez scored, Torkelson to second.",
+            "inning": "top",
+            "period": "7th",
+            "away_score": 6,
+            "home_score": 1
+          },
+          {
+            "play": "Rocchio scored on error and Kwan scored on error, Ramírez safe at first on error by pitcher Vest, Ramírez out at second on runner's fielder's choice.",
+            "inning": "bottom",
+            "period": "8th",
+            "away_score": 6,
+            "home_score": 3
+          }
+        ]
+      },
+      {
+        "id": 4509090,
+        "home_team_name": "Chicago Cubs",
+        "away_team_name": "San Diego Padres",
+        "home_team": {
+          "id": 5,
+          "slug": "chicago-cubs",
+          "abbreviation": "CHC",
+          "display_name": "Chicago Cubs",
+          "short_display_name": "Cubs",
+          "name": "Cubs",
+          "location": "Chicago",
+          "league": "National",
+          "division": "Central"
+        },
+        "away_team": {
+          "id": 23,
+          "slug": "san-diego-padres",
+          "abbreviation": "SD",
+          "display_name": "San Diego Padres",
+          "short_display_name": "Padres",
+          "name": "Padres",
+          "location": "San Diego",
+          "league": "National",
+          "division": "West"
+        },
+        "season": 2025,
+        "postseason": true,
+        "season_type": "postseason",
+        "date": "2025-10-02T21:00:00.000Z",
+        "home_team_data": {
+          "hits": 13,
+          "runs": 3,
+          "errors": 0,
+          "inning_scores": [
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0
+          ]
+        },
+        "away_team_data": {
+          "hits": 7,
+          "runs": 1,
+          "errors": 0,
+          "inning_scores": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        "venue": "Wrigley Field",
+        "attendance": 40895,
+        "conference_play": false,
+        "status": "STATUS_FINAL",
+        "status_state": "final",
+        "period": 9,
+        "clock": 0,
+        "display_clock": "0:00",
+        "scoring_summary": [
+          {
+            "play": "Crow-Armstrong singled to center, Tucker scored, Kelly to second, Suzuki to third.",
+            "inning": "bottom",
+            "period": "2nd",
+            "away_score": 0,
+            "home_score": 1
+          },
+          {
+            "play": "Swanson walked, Suzuki scored, Crow-Armstrong to second, Kelly to third.",
+            "inning": "bottom",
+            "period": "2nd",
+            "away_score": 0,
+            "home_score": 2
+          },
+          {
+            "play": "Busch homered to right center (400 feet).",
+            "inning": "bottom",
+            "period": "7th",
+            "away_score": 0,
+            "home_score": 3
+          },
+          {
+            "play": "Merrill homered to right center (369 feet).",
+            "inning": "top",
+            "period": "9th",
+            "away_score": 1,
+            "home_score": 3
+          }
+        ]
+      },
+      {
+        "id": 4509091,
+        "home_team_name": "New York Yankees",
+        "away_team_name": "Boston Red Sox",
+        "home_team": {
+          "id": 19,
+          "slug": "new-york-yankees",
+          "abbreviation": "NYY",
+          "display_name": "New York Yankees",
+          "short_display_name": "Yankees",
+          "name": "Yankees",
+          "location": "New York",
+          "league": "American",
+          "division": "East"
+        },
+        "away_team": {
+          "id": 4,
+          "slug": "boston-red-sox",
+          "abbreviation": "BOS",
+          "display_name": "Boston Red Sox",
+          "short_display_name": "Red Sox",
+          "name": "Red Sox",
+          "location": "Boston",
+          "league": "American",
+          "division": "East"
+        },
+        "season": 2025,
+        "postseason": true,
+        "season_type": "postseason",
+        "date": "2025-10-03T00:00:00.000Z",
+        "home_team_data": {
+          "hits": 8,
+          "runs": 4,
+          "errors": 1,
+          "inning_scores": [
+            0,
+            0,
+            0,
+            4,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "away_team_data": {
+          "hits": 5,
+          "runs": 0,
+          "errors": 2,
+          "inning_scores": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "venue": "Yankee Stadium",
+        "attendance": 48833,
+        "conference_play": false,
+        "status": "STATUS_FINAL",
+        "status_state": "final",
+        "period": 9,
+        "clock": 0,
+        "display_clock": "0:00",
+        "scoring_summary": [
+          {
+            "play": "Rosario singled to left, Bellinger scored, Stanton to second.",
+            "inning": "bottom",
+            "period": "4th",
+            "away_score": 0,
+            "home_score": 1
+          },
+          {
+            "play": "Volpe singled to right, Stanton scored, Chisholm Jr. to second, Rosario to third.",
+            "inning": "bottom",
+            "period": "4th",
+            "away_score": 0,
+            "home_score": 2
+          },
+          {
+            "play": "Wells grounded into fielder's choice to first, Chisholm Jr. scored on fielding error by first baseman Lowe and Rosario scored, Volpe to second.",
+            "inning": "bottom",
+            "period": "4th",
+            "away_score": 0,
+            "home_score": 4
+          }
+        ]
+      },
+      {
+        "id": 4576968,
+        "home_team_name": "Milwaukee Brewers",
+        "away_team_name": "Chicago Cubs",
+        "home_team": {
+          "id": 16,
+          "slug": "milwaukee-brewers",
+          "abbreviation": "MIL",
+          "display_name": "Milwaukee Brewers",
+          "short_display_name": "Brewers",
+          "name": "Brewers",
+          "location": "Milwaukee",
+          "league": "National",
+          "division": "Central"
+        },
+        "away_team": {
+          "id": 5,
+          "slug": "chicago-cubs",
+          "abbreviation": "CHC",
+          "display_name": "Chicago Cubs",
+          "short_display_name": "Cubs",
+          "name": "Cubs",
+          "location": "Chicago",
+          "league": "National",
+          "division": "Central"
+        },
+        "season": 2025,
+        "postseason": true,
+        "season_type": "postseason",
+        "date": "2025-10-04T18:08:00.000Z",
+        "home_team_data": {
+          "hits": 13,
+          "runs": 9,
+          "errors": 0,
+          "inning_scores": [
+            6,
+            3,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "away_team_data": {
+          "hits": 6,
+          "runs": 3,
+          "errors": 1,
+          "inning_scores": [
+            1,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ]
+        },
+        "venue": "American Family Field",
+        "attendance": 42678,
+        "conference_play": false,
+        "status": "STATUS_FINAL",
+        "status_state": "final",
+        "period": 9,
+        "clock": 0,
+        "display_clock": "0:00",
+        "scoring_summary": [
+          {
+            "play": "Busch homered to right center (385 feet).",
+            "inning": "top",
+            "period": "1st",
+            "away_score": 1,
+            "home_score": 0
+          },
+          {
+            "play": "Turang doubled to right, Chourio scored.",
+            "inning": "bottom",
+            "period": "1st",
+            "away_score": 1,
+            "home_score": 1
+          },
+          {
+            "play": "Contreras doubled to center, Turang scored.",
+            "inning": "bottom",
+            "period": "1st",
+            "away_score": 1,
+            "home_score": 2
+          },
+          {
+            "play": "Frelick safe at first on fielding error by second baseman Hoerner, Contreras scored, Vaughn to second.",
+            "inning": "bottom",
+            "period": "1st",
+            "away_score": 1,
+            "home_score": 3
+          },
+          {
+            "play": "Perkins singled to center, Vaughn scored, Frelick to third.",
+            "inning": "bottom",
+            "period": "1st",
+            "away_score": 1,
+            "home_score": 4
+          },
+          {
+            "play": "Chourio singled to left, Frelick scored and Perkins scored, Ortiz to second.",
+            "inning": "bottom",
+            "period": "1st",
+            "away_score": 1,
+            "home_score": 6
+          },
+          {
+            "play": "Durbin singled to center, Contreras scored and Yelich scored, Vaughn to second.",
+            "inning": "bottom",
+            "period": "2nd",
+            "away_score": 1,
+            "home_score": 8
+          },
+          {
+            "play": "Chourio reached on infield single to third, Vaughn scored, Ortiz to second, Durbin to third.",
+            "inning": "bottom",
+            "period": "2nd",
+            "away_score": 1,
+            "home_score": 9
+          },
+          {
+            "play": "Happ homered to center (415 feet).",
+            "inning": "top",
+            "period": "6th",
+            "away_score": 2,
+            "home_score": 9
+          },
+          {
+            "play": "Hoerner homered to left (404 feet).",
+            "inning": "top",
+            "period": "8th",
+            "away_score": 3,
+            "home_score": 9
+          }
+        ]
+      },
+      {
+        "id": 4576969,
+        "home_team_name": "Toronto Blue Jays",
+        "away_team_name": "New York Yankees",
+        "home_team": {
+          "id": 29,
+          "slug": "toronto-blue-jays",
+          "abbreviation": "TOR",
+          "display_name": "Toronto Blue Jays",
+          "short_display_name": "Blue Jays",
+          "name": "Blue Jays",
+          "location": "Toronto",
+          "league": "American",
+          "division": "East"
+        },
+        "away_team": {
+          "id": 19,
+          "slug": "new-york-yankees",
+          "abbreviation": "NYY",
+          "display_name": "New York Yankees",
+          "short_display_name": "Yankees",
+          "name": "Yankees",
+          "location": "New York",
+          "league": "American",
+          "division": "East"
+        },
+        "season": 2025,
+        "postseason": true,
+        "season_type": "postseason",
+        "date": "2025-10-04T20:08:00.000Z",
+        "home_team_data": {
+          "hits": 14,
+          "runs": 10,
+          "errors": 0,
+          "inning_scores": [
+            1,
+            1,
+            0,
+            0,
+            0,
+            0,
+            4,
+            4
+          ]
+        },
+        "away_team_data": {
+          "hits": 6,
+          "runs": 1,
+          "errors": 0,
+          "inning_scores": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0
+          ]
+        },
+        "venue": "Rogers Centre",
+        "attendance": 44655,
+        "conference_play": false,
+        "status": "STATUS_FINAL",
+        "status_state": "final",
+        "period": 9,
+        "clock": 0,
+        "display_clock": "0:00",
+        "scoring_summary": [
+          {
+            "play": "Guerrero Jr. homered to left (369 feet).",
+            "inning": "bottom",
+            "period": "1st",
+            "away_score": 0,
+            "home_score": 1
+          },
+          {
+            "play": "Kirk homered to left (394 feet).",
+            "inning": "bottom",
+            "period": "2nd",
+            "away_score": 0,
+            "home_score": 2
+          },
+          {
+            "play": "Bellinger walked, Volpe scored, Grisham to second, Wells to third.",
+            "inning": "top",
+            "period": "6th",
+            "away_score": 1,
+            "home_score": 2
+          },
+          {
+            "play": "Giménez singled to right, Varsho scored, Straw to second.",
+            "inning": "bottom",
+            "period": "7th",
+            "away_score": 1,
+            "home_score": 3
+          },
+          {
+            "play": "Lukes doubled to right, Giménez scored and Clement scored, Springer to third.",
+            "inning": "bottom",
+            "period": "7th",
+            "away_score": 1,
+            "home_score": 5
+          },
+          {
+            "play": "Guerrero Jr. hit sacrifice fly to center, Springer scored, Lukes to third.",
+            "inning": "bottom",
+            "period": "7th",
+            "away_score": 1,
+            "home_score": 6
+          },
+          {
+            "play": "Kirk homered to left (377 feet).",
+            "inning": "bottom",
+            "period": "8th",
+            "away_score": 1,
+            "home_score": 7
+          },
+          {
+            "play": "Giménez doubled to left, Varsho scored, Straw to third.",
+            "inning": "bottom",
+            "period": "8th",
+            "away_score": 1,
+            "home_score": 8
+          },
+          {
+            "play": "Clement hit sacrifice fly to center, Straw scored.",
+            "inning": "bottom",
+            "period": "8th",
+            "away_score": 1,
+            "home_score": 9
+          },
+          {
+            "play": "Lukes singled to center, Giménez scored.",
+            "inning": "bottom",
+            "period": "8th",
+            "away_score": 1,
+            "home_score": 10
+          }
+        ]
+      },
+      {
+        "id": 4576970,
+        "home_team_name": "Philadelphia Phillies",
+        "away_team_name": "Los Angeles Dodgers",
+        "home_team": {
+          "id": 21,
+          "slug": "philadelphia-phillies",
+          "abbreviation": "PHI",
+          "display_name": "Philadelphia Phillies",
+          "short_display_name": "Phillies",
+          "name": "Phillies",
+          "location": "Philadelphia",
+          "league": "National",
+          "division": "East"
+        },
+        "away_team": {
+          "id": 14,
+          "slug": "los-angeles-dodgers",
+          "abbreviation": "LAD",
+          "display_name": "Los Angeles Dodgers",
+          "short_display_name": "Dodgers",
+          "name": "Dodgers",
+          "location": "Los Angeles",
+          "league": "National",
+          "division": "West"
+        },
+        "season": 2025,
+        "postseason": true,
+        "season_type": "postseason",
+        "date": "2025-10-04T22:38:00.000Z",
+        "home_team_data": {
+          "hits": 6,
+          "runs": 3,
+          "errors": 0,
+          "inning_scores": [
+            0,
+            3,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "away_team_data": {
+          "hits": 6,
+          "runs": 5,
+          "errors": 0,
+          "inning_scores": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            2,
+            3,
+            0,
+            0
+          ]
+        },
+        "venue": "Citizens Bank Park",
+        "attendance": 45777,
+        "conference_play": false,
+        "status": "STATUS_FINAL",
+        "status_state": "final",
+        "period": 9,
+        "clock": 0,
+        "display_clock": "0:00",
+        "scoring_summary": [
+          {
+            "play": "Realmuto tripled to center, Bohm scored and Marsh scored.",
+            "inning": "bottom",
+            "period": "2nd",
+            "away_score": 0,
+            "home_score": 2
+          },
+          {
+            "play": "Bader hit sacrifice fly to left, Realmuto scored.",
+            "inning": "bottom",
+            "period": "2nd",
+            "away_score": 0,
+            "home_score": 3
+          },
+          {
+            "play": "E. Hernández doubled to left, Edman scored and Freeman scored.",
+            "inning": "top",
+            "period": "6th",
+            "away_score": 2,
+            "home_score": 3
+          },
+          {
+            "play": "T. Hernández homered to right center (394 feet), Pages scored and Smith scored.",
+            "inning": "top",
+            "period": "7th",
+            "away_score": 5,
+            "home_score": 3
+          }
+        ]
+      },
+      {
+        "id": 4576971,
+        "home_team_name": "Seattle Mariners",
+        "away_team_name": "Detroit Tigers",
+        "home_team": {
+          "id": 25,
+          "slug": "seattle-mariners",
+          "abbreviation": "SEA",
+          "display_name": "Seattle Mariners",
+          "short_display_name": "Mariners",
+          "name": "Mariners",
+          "location": "Seattle",
+          "league": "American",
+          "division": "West"
+        },
+        "away_team": {
+          "id": 10,
+          "slug": "detroit-tigers",
+          "abbreviation": "DET",
+          "display_name": "Detroit Tigers",
+          "short_display_name": "Tigers",
+          "name": "Tigers",
+          "location": "Detroit",
+          "league": "American",
+          "division": "Central"
+        },
+        "season": 2025,
+        "postseason": true,
+        "season_type": "postseason",
+        "date": "2025-10-05T00:38:00.000Z",
+        "home_team_data": {
+          "hits": 6,
+          "runs": 2,
+          "errors": 0,
+          "inning_scores": [
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "away_team_data": {
+          "hits": 7,
+          "runs": 3,
+          "errors": 0,
+          "inning_scores": [
+            0,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        "venue": "T-Mobile Park",
+        "attendance": 47290,
+        "conference_play": false,
+        "status": "STATUS_FINAL",
+        "status_state": "final",
+        "period": 11,
+        "clock": 0,
+        "display_clock": "0:00",
+        "scoring_summary": [
+          {
+            "play": "Rodríguez homered to center (413 feet).",
+            "inning": "bottom",
+            "period": "4th",
+            "away_score": 0,
+            "home_score": 1
+          },
+          {
+            "play": "Carpenter homered to right center (409 feet), Meadows scored.",
+            "inning": "top",
+            "period": "5th",
+            "away_score": 2,
+            "home_score": 1
+          },
+          {
+            "play": "Rodríguez singled to right, Arozarena scored, Raleigh to second.",
+            "inning": "bottom",
+            "period": "6th",
+            "away_score": 2,
+            "home_score": 2
+          },
+          {
+            "play": "McKinstry singled to center, Torkelson scored.",
+            "inning": "top",
+            "period": "11th",
+            "away_score": 3,
+            "home_score": 2
+          }
+        ]
+      },
+      {
+        "id": 4576972,
+        "home_team_name": "Toronto Blue Jays",
+        "away_team_name": "New York Yankees",
+        "home_team": {
+          "id": 29,
+          "slug": "toronto-blue-jays",
+          "abbreviation": "TOR",
+          "display_name": "Toronto Blue Jays",
+          "short_display_name": "Blue Jays",
+          "name": "Blue Jays",
+          "location": "Toronto",
+          "league": "American",
+          "division": "East"
+        },
+        "away_team": {
+          "id": 19,
+          "slug": "new-york-yankees",
+          "abbreviation": "NYY",
+          "display_name": "New York Yankees",
+          "short_display_name": "Yankees",
+          "name": "Yankees",
+          "location": "New York",
+          "league": "American",
+          "division": "East"
+        },
+        "season": 2025,
+        "postseason": true,
+        "season_type": "postseason",
+        "date": "2025-10-05T20:08:00.000Z",
+        "home_team_data": {
+          "hits": 15,
+          "runs": 13,
+          "errors": 1,
+          "inning_scores": [
+            0,
+            2,
+            3,
+            6,
+            1,
+            1,
+            0,
+            0
+          ]
+        },
+        "away_team_data": {
+          "hits": 10,
+          "runs": 7,
+          "errors": 1,
+          "inning_scores": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            2,
+            5,
+            0,
+            0
+          ]
+        },
+        "venue": "Rogers Centre",
+        "attendance": 44764,
+        "conference_play": false,
+        "status": "STATUS_FINAL",
+        "status_state": "final",
+        "period": 9,
+        "clock": 0,
+        "display_clock": "0:00",
+        "scoring_summary": [
+          {
+            "play": "Clement homered to left (354 feet), Varsho scored.",
+            "inning": "bottom",
+            "period": "2nd",
+            "away_score": 0,
+            "home_score": 2
+          },
+          {
+            "play": "Kirk grounded out to first, Schneider scored, Guerrero Jr. to second.",
+            "inning": "bottom",
+            "period": "3rd",
+            "away_score": 0,
+            "home_score": 3
+          },
+          {
+            "play": "Varsho doubled to right, Guerrero Jr. scored.",
+            "inning": "bottom",
+            "period": "3rd",
+            "away_score": 0,
+            "home_score": 4
+          },
+          {
+            "play": "Clement singled to left, Varsho scored, Clement to second.",
+            "inning": "bottom",
+            "period": "3rd",
+            "away_score": 0,
+            "home_score": 5
+          },
+          {
+            "play": "Guerrero Jr. homered to left (415 feet), Giménez scored, Straw scored and Springer scored.",
+            "inning": "bottom",
+            "period": "4th",
+            "away_score": 0,
+            "home_score": 9
+          },
+          {
+            "play": "Varsho homered to right center (407 feet), Kirk scored.",
+            "inning": "bottom",
+            "period": "4th",
+            "away_score": 0,
+            "home_score": 11
+          },
+          {
+            "play": "Springer homered to center (403 feet).",
+            "inning": "bottom",
+            "period": "5th",
+            "away_score": 0,
+            "home_score": 12
+          },
+          {
+            "play": "Bellinger homered to right (370 feet), Judge scored.",
+            "inning": "top",
+            "period": "6th",
+            "away_score": 2,
+            "home_score": 12
+          },
+          {
+            "play": "Varsho homered to right (346 feet).",
+            "inning": "bottom",
+            "period": "6th",
+            "away_score": 2,
+            "home_score": 13
+          },
+          {
+            "play": "Judge singled to center, McMahon scored, Grisham to second, Goldschmidt to third.",
+            "inning": "top",
+            "period": "7th",
+            "away_score": 3,
+            "home_score": 13
+          },
+          {
+            "play": "Bellinger hit sacrifice fly to left, Goldschmidt scored.",
+            "inning": "top",
+            "period": "7th",
+            "away_score": 4,
+            "home_score": 13
+          },
+          {
+            "play": "Rice doubled to right, Grisham scored, Judge to third.",
+            "inning": "top",
+            "period": "7th",
+            "away_score": 5,
+            "home_score": 13
+          },
+          {
+            "play": "Stanton singled to left, Judge scored and Rice scored.",
+            "inning": "top",
+            "period": "7th",
+            "away_score": 7,
+            "home_score": 13
+          }
+        ]
+      },
+      {
+        "id": 4576973,
+        "home_team_name": "Seattle Mariners",
+        "away_team_name": "Detroit Tigers",
+        "home_team": {
+          "id": 25,
+          "slug": "seattle-mariners",
+          "abbreviation": "SEA",
+          "display_name": "Seattle Mariners",
+          "short_display_name": "Mariners",
+          "name": "Mariners",
+          "location": "Seattle",
+          "league": "American",
+          "division": "West"
+        },
+        "away_team": {
+          "id": 10,
+          "slug": "detroit-tigers",
+          "abbreviation": "DET",
+          "display_name": "Detroit Tigers",
+          "short_display_name": "Tigers",
+          "name": "Tigers",
+          "location": "Detroit",
+          "league": "American",
+          "division": "Central"
+        },
+        "season": 2025,
+        "postseason": true,
+        "season_type": "postseason",
+        "date": "2025-10-06T00:03:00.000Z",
+        "home_team_data": {
+          "hits": 8,
+          "runs": 3,
+          "errors": 1,
+          "inning_scores": [
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0,
+            1
+          ]
+        },
+        "away_team_data": {
+          "hits": 3,
+          "runs": 2,
+          "errors": 0,
+          "inning_scores": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            2,
+            0
+          ]
+        },
+        "venue": "T-Mobile Park",
+        "attendance": 47371,
+        "conference_play": false,
+        "status": "STATUS_FINAL",
+        "status_state": "final",
+        "period": 9,
+        "clock": 0,
+        "display_clock": "0:00",
+        "scoring_summary": [
+          {
+            "play": "Polanco homered to left center (392 feet).",
+            "inning": "bottom",
+            "period": "4th",
+            "away_score": 0,
+            "home_score": 1
+          },
+          {
+            "play": "Polanco homered to left (369 feet).",
+            "inning": "bottom",
+            "period": "6th",
+            "away_score": 0,
+            "home_score": 2
+          },
+          {
+            "play": "Torkelson doubled to right, Greene scored and Torres scored.",
+            "inning": "top",
+            "period": "8th",
+            "away_score": 2,
+            "home_score": 2
+          },
+          {
+            "play": "Rodríguez doubled to left, Raleigh scored.",
+            "inning": "bottom",
+            "period": "8th",
+            "away_score": 2,
+            "home_score": 3
+          }
+        ]
+      },
+      {
+        "id": 4576975,
+        "home_team_name": "Philadelphia Phillies",
+        "away_team_name": "Los Angeles Dodgers",
+        "home_team": {
+          "id": 21,
+          "slug": "philadelphia-phillies",
+          "abbreviation": "PHI",
+          "display_name": "Philadelphia Phillies",
+          "short_display_name": "Phillies",
+          "name": "Phillies",
+          "location": "Philadelphia",
+          "league": "National",
+          "division": "East"
+        },
+        "away_team": {
+          "id": 14,
+          "slug": "los-angeles-dodgers",
+          "abbreviation": "LAD",
+          "display_name": "Los Angeles Dodgers",
+          "short_display_name": "Dodgers",
+          "name": "Dodgers",
+          "location": "Los Angeles",
+          "league": "National",
+          "division": "West"
+        },
+        "season": 2025,
+        "postseason": true,
+        "season_type": "postseason",
+        "date": "2025-10-06T22:08:00.000Z",
+        "home_team_data": {
+          "hits": 7,
+          "runs": 3,
+          "errors": 0,
+          "inning_scores": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            2
+          ]
+        },
+        "away_team_data": {
+          "hits": 7,
+          "runs": 4,
+          "errors": 0,
+          "inning_scores": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            4,
+            0,
+            0
+          ]
+        },
+        "venue": "Citizens Bank Park",
+        "attendance": 45653,
+        "conference_play": false,
+        "status": "STATUS_FINAL",
+        "status_state": "final",
+        "period": 9,
+        "clock": 0,
+        "display_clock": "0:00",
+        "scoring_summary": [
+          {
+            "play": "E. Hernández grounded into fielder's choice to shortstop, T. Hernández scored, Freeman to third.",
+            "inning": "top",
+            "period": "7th",
+            "away_score": 1,
+            "home_score": 0
+          },
+          {
+            "play": "Smith singled to left, E. Hernández scored and Freeman scored, Muncy to second.",
+            "inning": "top",
+            "period": "7th",
+            "away_score": 3,
+            "home_score": 0
+          },
+          {
+            "play": "Ohtani singled to right, Muncy scored, Smith to third.",
+            "inning": "top",
+            "period": "7th",
+            "away_score": 4,
+            "home_score": 0
+          },
+          {
+            "play": "Turner singled to center, Kepler scored.",
+            "inning": "bottom",
+            "period": "8th",
+            "away_score": 4,
+            "home_score": 1
+          },
+          {
+            "play": "Castellanos doubled to left, Bohm scored and Realmuto scored.",
+            "inning": "bottom",
+            "period": "9th",
+            "away_score": 4,
+            "home_score": 3
+          }
+        ]
+      },
+      {
+        "id": 4576974,
+        "home_team_name": "Milwaukee Brewers",
+        "away_team_name": "Chicago Cubs",
+        "home_team": {
+          "id": 16,
+          "slug": "milwaukee-brewers",
+          "abbreviation": "MIL",
+          "display_name": "Milwaukee Brewers",
+          "short_display_name": "Brewers",
+          "name": "Brewers",
+          "location": "Milwaukee",
+          "league": "National",
+          "division": "Central"
+        },
+        "away_team": {
+          "id": 5,
+          "slug": "chicago-cubs",
+          "abbreviation": "CHC",
+          "display_name": "Chicago Cubs",
+          "short_display_name": "Cubs",
+          "name": "Cubs",
+          "location": "Chicago",
+          "league": "National",
+          "division": "Central"
+        },
+        "season": 2025,
+        "postseason": true,
+        "season_type": "postseason",
+        "date": "2025-10-07T01:08:00.000Z",
+        "home_team_data": {
+          "hits": 11,
+          "runs": 7,
+          "errors": 0,
+          "inning_scores": [
+            3,
+            0,
+            1,
+            3,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "away_team_data": {
+          "hits": 4,
+          "runs": 3,
+          "errors": 1,
+          "inning_scores": [
+            3,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "venue": "American Family Field",
+        "attendance": 42787,
+        "conference_play": false,
+        "status": "STATUS_FINAL",
+        "status_state": "final",
+        "period": 9,
+        "clock": 0,
+        "display_clock": "0:00",
+        "scoring_summary": [
+          {
+            "play": "Suzuki homered to left center (440 feet), Hoerner scored and Tucker scored.",
+            "inning": "top",
+            "period": "1st",
+            "away_score": 3,
+            "home_score": 0
+          },
+          {
+            "play": "Vaughn homered to left (382 feet), Contreras scored and Yelich scored.",
+            "inning": "bottom",
+            "period": "1st",
+            "away_score": 3,
+            "home_score": 3
+          },
+          {
+            "play": "Contreras homered to left (411 feet).",
+            "inning": "bottom",
+            "period": "3rd",
+            "away_score": 3,
+            "home_score": 4
+          },
+          {
+            "play": "Chourio homered to center (419 feet), Durbin scored and Ortiz scored.",
+            "inning": "bottom",
+            "period": "4th",
+            "away_score": 3,
+            "home_score": 7
+          }
+        ]
+      },
+      {
+        "id": 4509102,
+        "home_team_name": "Detroit Tigers",
+        "away_team_name": "Seattle Mariners",
+        "home_team": {
+          "id": 10,
+          "slug": "detroit-tigers",
+          "abbreviation": "DET",
+          "display_name": "Detroit Tigers",
+          "short_display_name": "Tigers",
+          "name": "Tigers",
+          "location": "Detroit",
+          "league": "American",
+          "division": "Central"
+        },
+        "away_team": {
+          "id": 25,
+          "slug": "seattle-mariners",
+          "abbreviation": "SEA",
+          "display_name": "Seattle Mariners",
+          "short_display_name": "Mariners",
+          "name": "Mariners",
+          "location": "Seattle",
+          "league": "American",
+          "division": "West"
+        },
+        "season": 2025,
+        "postseason": true,
+        "season_type": "postseason",
+        "date": "2025-10-07T20:08:00.000Z",
+        "home_team_data": {
+          "hits": 7,
+          "runs": 4,
+          "errors": 2,
+          "inning_scores": [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            3
+          ]
+        },
+        "away_team_data": {
+          "hits": 8,
+          "runs": 8,
+          "errors": 0,
+          "inning_scores": [
+            0,
+            0,
+            2,
+            2,
+            0,
+            1,
+            0,
+            1,
+            2
+          ]
+        },
+        "venue": "Comerica Park",
+        "attendance": 41525,
+        "conference_play": false,
+        "status": "STATUS_FINAL",
+        "status_state": "final",
+        "period": 9,
+        "clock": 0,
+        "display_clock": "0:00",
+        "scoring_summary": [
+          {
+            "play": "Crawford singled to left, Robles scored on throwing error by left fielder Greene, Crawford to second.",
+            "inning": "top",
+            "period": "3rd",
+            "away_score": 1,
+            "home_score": 0
+          },
+          {
+            "play": "Arozarena singled to center, Crawford scored.",
+            "inning": "top",
+            "period": "3rd",
+            "away_score": 2,
+            "home_score": 0
+          },
+          {
+            "play": "Suárez homered to left center (422 feet).",
+            "inning": "top",
+            "period": "4th",
+            "away_score": 3,
+            "home_score": 0
+          },
+          {
+            "play": "Raleigh singled to center, Canzone scored, Crawford to second.",
+            "inning": "top",
+            "period": "4th",
+            "away_score": 4,
+            "home_score": 0
+          },
+          {
+            "play": "Carpenter grounded into fielder's choice to second, Dingler scored, Báez out at second.",
+            "inning": "bottom",
+            "period": "5th",
+            "away_score": 4,
+            "home_score": 1
+          },
+          {
+            "play": "Crawford homered to right (397 feet).",
+            "inning": "top",
+            "period": "6th",
+            "away_score": 5,
+            "home_score": 1
+          },
+          {
+            "play": "Crawford hit sacrifice fly to left, Raley scored.",
+            "inning": "top",
+            "period": "8th",
+            "away_score": 6,
+            "home_score": 1
+          },
+          {
+            "play": "Raleigh homered to left center (391 feet), Arozarena scored.",
+            "inning": "top",
+            "period": "9th",
+            "away_score": 8,
+            "home_score": 1
+          },
+          {
+            "play": "Torkelson doubled to right, Jones scored and Rogers scored.",
+            "inning": "bottom",
+            "period": "9th",
+            "away_score": 8,
+            "home_score": 3
+          },
+          {
+            "play": "Ibáñez singled to right, Torkelson scored.",
+            "inning": "bottom",
+            "period": "9th",
+            "away_score": 8,
+            "home_score": 4
+          }
+        ]
+      },
+      {
+        "id": 4509101,
+        "home_team_name": "New York Yankees",
+        "away_team_name": "Toronto Blue Jays",
+        "home_team": {
+          "id": 19,
+          "slug": "new-york-yankees",
+          "abbreviation": "NYY",
+          "display_name": "New York Yankees",
+          "short_display_name": "Yankees",
+          "name": "Yankees",
+          "location": "New York",
+          "league": "American",
+          "division": "East"
+        },
+        "away_team": {
+          "id": 29,
+          "slug": "toronto-blue-jays",
+          "abbreviation": "TOR",
+          "display_name": "Toronto Blue Jays",
+          "short_display_name": "Blue Jays",
+          "name": "Blue Jays",
+          "location": "Toronto",
+          "league": "American",
+          "division": "East"
+        },
+        "season": 2025,
+        "postseason": true,
+        "season_type": "postseason",
+        "date": "2025-10-08T00:08:00.000Z",
+        "home_team_data": {
+          "hits": 12,
+          "runs": 9,
+          "errors": 0,
+          "inning_scores": [
+            1,
+            0,
+            2,
+            3,
+            2,
+            1,
+            0,
+            0
+          ]
+        },
+        "away_team_data": {
+          "hits": 9,
+          "runs": 6,
+          "errors": 2,
+          "inning_scores": [
+            2,
+            0,
+            4,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "venue": "Yankee Stadium",
+        "attendance": 47399,
+        "conference_play": false,
+        "status": "STATUS_FINAL",
+        "status_state": "final",
+        "period": 9,
+        "clock": 0,
+        "display_clock": "0:00",
+        "scoring_summary": [
+          {
+            "play": "Guerrero Jr. homered to center (427 feet), Schneider scored.",
+            "inning": "top",
+            "period": "1st",
+            "away_score": 2,
+            "home_score": 0
+          },
+          {
+            "play": "Stanton singled to left, Judge scored, Rice to second.",
+            "inning": "bottom",
+            "period": "1st",
+            "away_score": 2,
+            "home_score": 1
+          },
+          {
+            "play": "Varsho singled to center, Schneider scored, Guerrero Jr. to second.",
+            "inning": "top",
+            "period": "3rd",
+            "away_score": 3,
+            "home_score": 1
+          },
+          {
+            "play": "Clement singled to left, Guerrero Jr. scored, Clement to second, Varsho to third.",
+            "inning": "top",
+            "period": "3rd",
+            "away_score": 4,
+            "home_score": 1
+          },
+          {
+            "play": "Santander singled to right, Varsho scored and Clement scored.",
+            "inning": "top",
+            "period": "3rd",
+            "away_score": 6,
+            "home_score": 1
+          },
+          {
+            "play": "Judge doubled to left, Grisham scored.",
+            "inning": "bottom",
+            "period": "3rd",
+            "away_score": 6,
+            "home_score": 2
+          },
+          {
+            "play": "Stanton hit sacrifice fly to center, Bellinger scored.",
+            "inning": "bottom",
+            "period": "3rd",
+            "away_score": 6,
+            "home_score": 3
+          },
+          {
+            "play": "Judge homered to left (386 feet), Wells scored and Grisham scored.",
+            "inning": "bottom",
+            "period": "4th",
+            "away_score": 6,
+            "home_score": 6
+          },
+          {
+            "play": "Chisholm Jr. homered to right (409 feet).",
+            "inning": "bottom",
+            "period": "5th",
+            "away_score": 6,
+            "home_score": 7
+          },
+          {
+            "play": "Wells singled to right, Rosario scored, Wells thrown out at second.",
+            "inning": "bottom",
+            "period": "5th",
+            "away_score": 6,
+            "home_score": 8
+          },
+          {
+            "play": "Rice hit sacrifice fly to right, Judge scored.",
+            "inning": "bottom",
+            "period": "6th",
+            "away_score": 6,
+            "home_score": 9
+          }
+        ]
+      },
+      {
+        "id": 4509104,
+        "home_team_name": "Detroit Tigers",
+        "away_team_name": "Seattle Mariners",
+        "home_team": {
+          "id": 10,
+          "slug": "detroit-tigers",
+          "abbreviation": "DET",
+          "display_name": "Detroit Tigers",
+          "short_display_name": "Tigers",
+          "name": "Tigers",
+          "location": "Detroit",
+          "league": "American",
+          "division": "Central"
+        },
+        "away_team": {
+          "id": 25,
+          "slug": "seattle-mariners",
+          "abbreviation": "SEA",
+          "display_name": "Seattle Mariners",
+          "short_display_name": "Mariners",
+          "name": "Mariners",
+          "location": "Seattle",
+          "league": "American",
+          "division": "West"
+        },
+        "season": 2025,
+        "postseason": true,
+        "season_type": "postseason",
+        "date": "2025-10-08T19:08:00.000Z",
+        "home_team_data": {
+          "hits": 13,
+          "runs": 9,
+          "errors": 0,
+          "inning_scores": [
+            0,
+            0,
+            0,
+            0,
+            3,
+            4,
+            1,
+            1
+          ]
+        },
+        "away_team_data": {
+          "hits": 8,
+          "runs": 3,
+          "errors": 0,
+          "inning_scores": [
+            0,
+            1,
+            0,
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "venue": "Comerica Park",
+        "attendance": 37069,
+        "conference_play": false,
+        "status": "STATUS_FINAL",
+        "status_state": "final",
+        "period": 9,
+        "clock": 0,
+        "display_clock": "0:00",
+        "scoring_summary": [
+          {
+            "play": "Canzone singled to right, Naylor scored.",
+            "inning": "top",
+            "period": "2nd",
+            "away_score": 1,
+            "home_score": 0
+          },
+          {
+            "play": "Robles grounded into double play, shortstop to second to first, Naylor scored, Garver out at second, Suárez to third.",
+            "inning": "top",
+            "period": "4th",
+            "away_score": 2,
+            "home_score": 0
+          },
+          {
+            "play": "Raleigh singled to right, Arozarena scored.",
+            "inning": "top",
+            "period": "5th",
+            "away_score": 3,
+            "home_score": 0
+          },
+          {
+            "play": "Dingler doubled to left, McKinstry scored.",
+            "inning": "bottom",
+            "period": "5th",
+            "away_score": 3,
+            "home_score": 1
+          },
+          {
+            "play": "Jones doubled to left, Dingler scored.",
+            "inning": "bottom",
+            "period": "5th",
+            "away_score": 3,
+            "home_score": 2
+          },
+          {
+            "play": "Báez singled to left, Jones scored.",
+            "inning": "bottom",
+            "period": "5th",
+            "away_score": 3,
+            "home_score": 3
+          },
+          {
+            "play": "Greene homered to right center (454 feet).",
+            "inning": "bottom",
+            "period": "6th",
+            "away_score": 3,
+            "home_score": 4
+          },
+          {
+            "play": "McKinstry singled to right, Torkelson scored.",
+            "inning": "bottom",
+            "period": "6th",
+            "away_score": 3,
+            "home_score": 5
+          },
+          {
+            "play": "Báez homered to left (385 feet), Pérez scored.",
+            "inning": "bottom",
+            "period": "6th",
+            "away_score": 3,
+            "home_score": 7
+          },
+          {
+            "play": "Torres homered to right (344 feet).",
+            "inning": "bottom",
+            "period": "7th",
+            "away_score": 3,
+            "home_score": 8
+          },
+          {
+            "play": "Báez grounded into fielder's choice to third, McKinstry scored, Dingler out at second.",
+            "inning": "bottom",
+            "period": "8th",
+            "away_score": 3,
+            "home_score": 9
+          }
+        ]
+      },
+      {
+        "id": 4509105,
+        "home_team_name": "Chicago Cubs",
+        "away_team_name": "Milwaukee Brewers",
+        "home_team": {
+          "id": 5,
+          "slug": "chicago-cubs",
+          "abbreviation": "CHC",
+          "display_name": "Chicago Cubs",
+          "short_display_name": "Cubs",
+          "name": "Cubs",
+          "location": "Chicago",
+          "league": "National",
+          "division": "Central"
+        },
+        "away_team": {
+          "id": 16,
+          "slug": "milwaukee-brewers",
+          "abbreviation": "MIL",
+          "display_name": "Milwaukee Brewers",
+          "short_display_name": "Brewers",
+          "name": "Brewers",
+          "location": "Milwaukee",
+          "league": "National",
+          "division": "Central"
+        },
+        "season": 2025,
+        "postseason": true,
+        "season_type": "postseason",
+        "date": "2025-10-08T21:08:00.000Z",
+        "home_team_data": {
+          "hits": 8,
+          "runs": 4,
+          "errors": 0,
+          "inning_scores": [
+            4,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "away_team_data": {
+          "hits": 7,
+          "runs": 3,
+          "errors": 0,
+          "inning_scores": [
+            1,
+            0,
+            0,
+            1,
+            0,
+            0,
+            1,
+            0,
+            0
+          ]
+        },
+        "venue": "Wrigley Field",
+        "attendance": 40737,
+        "conference_play": false,
+        "status": "STATUS_FINAL",
+        "status_state": "final",
+        "period": 9,
+        "clock": 0,
+        "display_clock": "0:00",
+        "scoring_summary": [
+          {
+            "play": "Frelick hit sacrifice fly to left, Yelich scored.",
+            "inning": "top",
+            "period": "1st",
+            "away_score": 1,
+            "home_score": 0
+          },
+          {
+            "play": "Busch homered to right center (377 feet).",
+            "inning": "bottom",
+            "period": "1st",
+            "away_score": 1,
+            "home_score": 1
+          },
+          {
+            "play": "Crow-Armstrong singled to right, Hoerner scored and Tucker scored, Happ to third.",
+            "inning": "bottom",
+            "period": "1st",
+            "away_score": 1,
+            "home_score": 3
+          },
+          {
+            "play": "Happ scored on Mears wild pitch, Crow-Armstrong stole second.",
+            "inning": "bottom",
+            "period": "1st",
+            "away_score": 1,
+            "home_score": 4
+          },
+          {
+            "play": "Happ scored on Mears wild pitch, Crow-Armstrong stole second.",
+            "inning": "bottom",
+            "period": "1st",
+            "away_score": 1,
+            "home_score": 4
+          },
+          {
+            "play": "Happ scored on Mears wild pitch, Crow-Armstrong stole second.",
+            "inning": "bottom",
+            "period": "1st",
+            "away_score": 1,
+            "home_score": 4
+          },
+          {
+            "play": "Bauers singled to center, Frelick scored, Durbin to third.",
+            "inning": "top",
+            "period": "4th",
+            "away_score": 2,
+            "home_score": 4
+          },
+          {
+            "play": "Bauers homered to left center (364 feet).",
+            "inning": "top",
+            "period": "7th",
+            "away_score": 3,
+            "home_score": 4
+          }
+        ]
+      },
+      {
+        "id": 4509103,
+        "home_team_name": "New York Yankees",
+        "away_team_name": "Toronto Blue Jays",
+        "home_team": {
+          "id": 19,
+          "slug": "new-york-yankees",
+          "abbreviation": "NYY",
+          "display_name": "New York Yankees",
+          "short_display_name": "Yankees",
+          "name": "Yankees",
+          "location": "New York",
+          "league": "American",
+          "division": "East"
+        },
+        "away_team": {
+          "id": 29,
+          "slug": "toronto-blue-jays",
+          "abbreviation": "TOR",
+          "display_name": "Toronto Blue Jays",
+          "short_display_name": "Blue Jays",
+          "name": "Blue Jays",
+          "location": "Toronto",
+          "league": "American",
+          "division": "East"
+        },
+        "season": 2025,
+        "postseason": true,
+        "season_type": "postseason",
+        "date": "2025-10-08T23:08:00.000Z",
+        "home_team_data": {
+          "hits": 6,
+          "runs": 2,
+          "errors": 1,
+          "inning_scores": [
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        "away_team_data": {
+          "hits": 12,
+          "runs": 5,
+          "errors": 0,
+          "inning_scores": [
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            2,
+            1,
+            0
+          ]
+        },
+        "venue": "Yankee Stadium",
+        "attendance": 47823,
+        "conference_play": false,
+        "status": "STATUS_FINAL",
+        "status_state": "final",
+        "period": 9,
+        "clock": 0,
+        "display_clock": "0:00",
+        "scoring_summary": [
+          {
+            "play": "Guerrero Jr. singled to right, Springer scored.",
+            "inning": "top",
+            "period": "1st",
+            "away_score": 1,
+            "home_score": 0
+          },
+          {
+            "play": "McMahon homered to right (357 feet).",
+            "inning": "bottom",
+            "period": "3rd",
+            "away_score": 1,
+            "home_score": 1
+          },
+          {
+            "play": "Springer hit sacrifice fly to center, Clement scored.",
+            "inning": "top",
+            "period": "5th",
+            "away_score": 2,
+            "home_score": 1
+          },
+          {
+            "play": "Lukes singled to center, Clement scored and Giménez scored.",
+            "inning": "top",
+            "period": "7th",
+            "away_score": 4,
+            "home_score": 1
+          },
+          {
+            "play": "Straw singled to right, Kirk scored.",
+            "inning": "top",
+            "period": "8th",
+            "away_score": 5,
+            "home_score": 1
+          },
+          {
+            "play": "Judge singled to left, Domínguez scored.",
+            "inning": "bottom",
+            "period": "9th",
+            "away_score": 5,
+            "home_score": 2
+          }
+        ]
+      },
+      {
+        "id": 4509106,
+        "home_team_name": "Los Angeles Dodgers",
+        "away_team_name": "Philadelphia Phillies",
+        "home_team": {
+          "id": 14,
+          "slug": "los-angeles-dodgers",
+          "abbreviation": "LAD",
+          "display_name": "Los Angeles Dodgers",
+          "short_display_name": "Dodgers",
+          "name": "Dodgers",
+          "location": "Los Angeles",
+          "league": "National",
+          "division": "West"
+        },
+        "away_team": {
+          "id": 21,
+          "slug": "philadelphia-phillies",
+          "abbreviation": "PHI",
+          "display_name": "Philadelphia Phillies",
+          "short_display_name": "Phillies",
+          "name": "Phillies",
+          "location": "Philadelphia",
+          "league": "National",
+          "division": "East"
+        },
+        "season": 2025,
+        "postseason": true,
+        "season_type": "postseason",
+        "date": "2025-10-09T01:08:00.000Z",
+        "home_team_data": {
+          "hits": 8,
+          "runs": 2,
+          "errors": 2,
+          "inning_scores": [
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        "away_team_data": {
+          "hits": 12,
+          "runs": 8,
+          "errors": 0,
+          "inning_scores": [
+            0,
+            0,
+            0,
+            3,
+            0,
+            0,
+            0,
+            5,
+            0
+          ]
+        },
+        "venue": "Dodger Stadium",
+        "attendance": 53689,
+        "conference_play": false,
+        "status": "STATUS_FINAL",
+        "status_state": "final",
+        "period": 9,
+        "clock": 0,
+        "display_clock": "0:00",
+        "scoring_summary": [
+          {
+            "play": "Edman homered to left center (393 feet).",
+            "inning": "bottom",
+            "period": "3rd",
+            "away_score": 0,
+            "home_score": 1
+          },
+          {
+            "play": "Schwarber homered to right (455 feet).",
+            "inning": "top",
+            "period": "4th",
+            "away_score": 1,
+            "home_score": 1
+          },
+          {
+            "play": "Bohm singled to center, Harper scored on throwing error by center fielder Pages, Bohm to third.",
+            "inning": "top",
+            "period": "4th",
+            "away_score": 2,
+            "home_score": 1
+          },
+          {
+            "play": "Marsh hit sacrifice fly to left, Bohm scored.",
+            "inning": "top",
+            "period": "4th",
+            "away_score": 3,
+            "home_score": 1
+          },
+          {
+            "play": "Realmuto homered to left center (407 feet).",
+            "inning": "top",
+            "period": "8th",
+            "away_score": 4,
+            "home_score": 1
+          },
+          {
+            "play": "Turner singled to right, Kepler scored and Castellanos scored.",
+            "inning": "top",
+            "period": "8th",
+            "away_score": 6,
+            "home_score": 1
+          },
+          {
+            "play": "Schwarber homered to right (368 feet), Turner scored.",
+            "inning": "top",
+            "period": "8th",
+            "away_score": 8,
+            "home_score": 1
+          },
+          {
+            "play": "Edman singled to left, E. Hernández scored, Muncy to third.",
+            "inning": "bottom",
+            "period": "9th",
+            "away_score": 8,
+            "home_score": 2
+          }
+        ]
+      },
+      {
+        "id": 4418025,
+        "home_team_name": "Los Angeles Dodgers",
+        "away_team_name": "Philadelphia Phillies",
+        "home_team": {
+          "id": 14,
+          "slug": "los-angeles-dodgers",
+          "abbreviation": "LAD",
+          "display_name": "Los Angeles Dodgers",
+          "short_display_name": "Dodgers",
+          "name": "Dodgers",
+          "location": "Los Angeles",
+          "league": "National",
+          "division": "West"
+        },
+        "away_team": {
+          "id": 21,
+          "slug": "philadelphia-phillies",
+          "abbreviation": "PHI",
+          "display_name": "Philadelphia Phillies",
+          "short_display_name": "Phillies",
+          "name": "Phillies",
+          "location": "Philadelphia",
+          "league": "National",
+          "division": "East"
+        },
+        "season": 2025,
+        "postseason": true,
+        "season_type": "postseason",
+        "date": "2025-10-09T22:08:00.000Z",
+        "home_team_data": {
+          "hits": 7,
+          "runs": 2,
+          "errors": 1,
+          "inning_scores": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        "away_team_data": {
+          "hits": 4,
+          "runs": 1,
+          "errors": 2,
+          "inning_scores": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "venue": "Dodger Stadium",
+        "attendance": 50563,
+        "conference_play": false,
+        "status": "STATUS_FINAL",
+        "status_state": "final",
+        "period": 11,
+        "clock": 0,
+        "display_clock": "0:00",
+        "scoring_summary": [
+          {
+            "play": "Castellanos doubled to left, Kepler scored.",
+            "inning": "top",
+            "period": "7th",
+            "away_score": 1,
+            "home_score": 0
+          },
+          {
+            "play": "Betts walked, Dean scored, Ohtani to second, E. Hernández to third.",
+            "inning": "bottom",
+            "period": "7th",
+            "away_score": 1,
+            "home_score": 1
+          },
+          {
+            "play": "Kim scored on error, Pages safe at first on fielding error by pitcher Kerkering, E. Hernández to second, Muncy to third.",
+            "inning": "bottom",
+            "period": "11th",
+            "away_score": 1,
+            "home_score": 2
+          }
+        ]
+      },
+      {
+        "id": 4418024,
+        "home_team_name": "Chicago Cubs",
+        "away_team_name": "Milwaukee Brewers",
+        "home_team": {
+          "id": 5,
+          "slug": "chicago-cubs",
+          "abbreviation": "CHC",
+          "display_name": "Chicago Cubs",
+          "short_display_name": "Cubs",
+          "name": "Cubs",
+          "location": "Chicago",
+          "league": "National",
+          "division": "Central"
+        },
+        "away_team": {
+          "id": 16,
+          "slug": "milwaukee-brewers",
+          "abbreviation": "MIL",
+          "display_name": "Milwaukee Brewers",
+          "short_display_name": "Brewers",
+          "name": "Brewers",
+          "location": "Milwaukee",
+          "league": "National",
+          "division": "Central"
+        },
+        "season": 2025,
+        "postseason": true,
+        "season_type": "postseason",
+        "date": "2025-10-10T01:08:00.000Z",
+        "home_team_data": {
+          "hits": 10,
+          "runs": 6,
+          "errors": 0,
+          "inning_scores": [
+            3,
+            0,
+            0,
+            0,
+            0,
+            1,
+            1,
+            1
+          ]
+        },
+        "away_team_data": {
+          "hits": 3,
+          "runs": 0,
+          "errors": 1,
+          "inning_scores": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "venue": "Wrigley Field",
+        "attendance": 41770,
+        "conference_play": false,
+        "status": "STATUS_FINAL",
+        "status_state": "final",
+        "period": 9,
+        "clock": 0,
+        "display_clock": "0:00",
+        "scoring_summary": [
+          {
+            "play": "Happ homered to right (410 feet), Hoerner scored and Tucker scored.",
+            "inning": "bottom",
+            "period": "1st",
+            "away_score": 0,
+            "home_score": 3
+          },
+          {
+            "play": "Shaw singled to center, Kelly scored, Swanson to second.",
+            "inning": "bottom",
+            "period": "6th",
+            "away_score": 0,
+            "home_score": 4
+          },
+          {
+            "play": "Tucker homered to center (414 feet).",
+            "inning": "bottom",
+            "period": "7th",
+            "away_score": 0,
+            "home_score": 5
+          },
+          {
+            "play": "Busch homered to center (401 feet).",
+            "inning": "bottom",
+            "period": "8th",
+            "away_score": 0,
+            "home_score": 6
+          }
+        ]
+      },
+      {
+        "id": 4576985,
+        "home_team_name": "Seattle Mariners",
+        "away_team_name": "Detroit Tigers",
+        "home_team": {
+          "id": 25,
+          "slug": "seattle-mariners",
+          "abbreviation": "SEA",
+          "display_name": "Seattle Mariners",
+          "short_display_name": "Mariners",
+          "name": "Mariners",
+          "location": "Seattle",
+          "league": "American",
+          "division": "West"
+        },
+        "away_team": {
+          "id": 10,
+          "slug": "detroit-tigers",
+          "abbreviation": "DET",
+          "display_name": "Detroit Tigers",
+          "short_display_name": "Tigers",
+          "name": "Tigers",
+          "location": "Detroit",
+          "league": "American",
+          "division": "Central"
+        },
+        "season": 2025,
+        "postseason": true,
+        "season_type": "postseason",
+        "date": "2025-10-11T00:08:00.000Z",
+        "home_team_data": {
+          "hits": 8,
+          "runs": 3,
+          "errors": 0,
+          "inning_scores": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        "away_team_data": {
+          "hits": 8,
+          "runs": 2,
+          "errors": 2,
+          "inning_scores": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "venue": "T-Mobile Park",
+        "attendance": 47025,
+        "conference_play": false,
+        "status": "STATUS_FINAL",
+        "status_state": "final",
+        "period": 15,
+        "clock": 0,
+        "display_clock": "0:00",
+        "scoring_summary": [
+          {
+            "play": "Garver hit sacrifice fly to center, Naylor scored.",
+            "inning": "bottom",
+            "period": "2nd",
+            "away_score": 0,
+            "home_score": 1
+          },
+          {
+            "play": "Carpenter homered to center (411 feet), Báez scored.",
+            "inning": "top",
+            "period": "6th",
+            "away_score": 2,
+            "home_score": 1
+          },
+          {
+            "play": "Rivas singled to left, Polanco scored, Naylor to second.",
+            "inning": "bottom",
+            "period": "7th",
+            "away_score": 2,
+            "home_score": 2
+          },
+          {
+            "play": "Polanco singled to right, Crawford scored, Rodríguez to second, Arozarena to third.",
+            "inning": "bottom",
+            "period": "15th",
+            "away_score": 2,
+            "home_score": 3
+          }
+        ]
+      },
+      {
+        "id": 4576986,
+        "home_team_name": "Milwaukee Brewers",
+        "away_team_name": "Chicago Cubs",
+        "home_team": {
+          "id": 16,
+          "slug": "milwaukee-brewers",
+          "abbreviation": "MIL",
+          "display_name": "Milwaukee Brewers",
+          "short_display_name": "Brewers",
+          "name": "Brewers",
+          "location": "Milwaukee",
+          "league": "National",
+          "division": "Central"
+        },
+        "away_team": {
+          "id": 5,
+          "slug": "chicago-cubs",
+          "abbreviation": "CHC",
+          "display_name": "Chicago Cubs",
+          "short_display_name": "Cubs",
+          "name": "Cubs",
+          "location": "Chicago",
+          "league": "National",
+          "division": "Central"
+        },
+        "season": 2025,
+        "postseason": true,
+        "season_type": "postseason",
+        "date": "2025-10-12T00:08:00.000Z",
+        "home_team_data": {
+          "hits": 6,
+          "runs": 3,
+          "errors": 0,
+          "inning_scores": [
+            1,
+            0,
+            0,
+            1,
+            0,
+            0,
+            1,
+            0
+          ]
+        },
+        "away_team_data": {
+          "hits": 4,
+          "runs": 1,
+          "errors": 2,
+          "inning_scores": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "venue": "American Family Field",
+        "attendance": 42743,
+        "conference_play": false,
+        "status": "STATUS_FINAL",
+        "status_state": "final",
+        "period": 9,
+        "clock": 0,
+        "display_clock": "0:00",
+        "scoring_summary": [
+          {
+            "play": "Contreras homered to left center (389 feet).",
+            "inning": "bottom",
+            "period": "1st",
+            "away_score": 0,
+            "home_score": 1
+          },
+          {
+            "play": "Suzuki homered to right center (390 feet).",
+            "inning": "top",
+            "period": "2nd",
+            "away_score": 1,
+            "home_score": 1
+          },
+          {
+            "play": "Vaughn homered to left (383 feet).",
+            "inning": "bottom",
+            "period": "4th",
+            "away_score": 1,
+            "home_score": 2
+          },
+          {
+            "play": "Turang homered to center (416 feet).",
+            "inning": "bottom",
+            "period": "7th",
+            "away_score": 1,
+            "home_score": 3
+          }
+        ]
+      },
+      {
+        "id": 4710265,
+        "home_team_name": "Toronto Blue Jays",
+        "away_team_name": "Seattle Mariners",
+        "home_team": {
+          "id": 29,
+          "slug": "toronto-blue-jays",
+          "abbreviation": "TOR",
+          "display_name": "Toronto Blue Jays",
+          "short_display_name": "Blue Jays",
+          "name": "Blue Jays",
+          "location": "Toronto",
+          "league": "American",
+          "division": "East"
+        },
+        "away_team": {
+          "id": 25,
+          "slug": "seattle-mariners",
+          "abbreviation": "SEA",
+          "display_name": "Seattle Mariners",
+          "short_display_name": "Mariners",
+          "name": "Mariners",
+          "location": "Seattle",
+          "league": "American",
+          "division": "West"
+        },
+        "season": 2025,
+        "postseason": true,
+        "season_type": "postseason",
+        "date": "2025-10-13T00:03:00.000Z",
+        "home_team_data": {
+          "hits": 2,
+          "runs": 1,
+          "errors": 0,
+          "inning_scores": [
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "away_team_data": {
+          "hits": 7,
+          "runs": 3,
+          "errors": 1,
+          "inning_scores": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            2,
+            0,
+            1,
+            0
+          ]
+        },
+        "venue": "Rogers Centre",
+        "attendance": 44474,
+        "conference_play": false,
+        "status": "STATUS_FINAL",
+        "status_state": "final",
+        "period": 9,
+        "clock": 0,
+        "display_clock": "0:00",
+        "scoring_summary": [
+          {
+            "play": "Springer homered to right (385 feet).",
+            "inning": "bottom",
+            "period": "1st",
+            "away_score": 0,
+            "home_score": 1
+          },
+          {
+            "play": "Raleigh homered to right center (420 feet).",
+            "inning": "top",
+            "period": "6th",
+            "away_score": 1,
+            "home_score": 1
+          },
+          {
+            "play": "Polanco singled to left, Rodríguez scored.",
+            "inning": "top",
+            "period": "6th",
+            "away_score": 2,
+            "home_score": 1
+          },
+          {
+            "play": "Polanco singled to right, Arozarena scored, Rodríguez to second.",
+            "inning": "top",
+            "period": "8th",
+            "away_score": 3,
+            "home_score": 1
+          }
+        ]
+      },
+      {
+        "id": 4723002,
+        "home_team_name": "Toronto Blue Jays",
+        "away_team_name": "Seattle Mariners",
+        "home_team": {
+          "id": 29,
+          "slug": "toronto-blue-jays",
+          "abbreviation": "TOR",
+          "display_name": "Toronto Blue Jays",
+          "short_display_name": "Blue Jays",
+          "name": "Blue Jays",
+          "location": "Toronto",
+          "league": "American",
+          "division": "East"
+        },
+        "away_team": {
+          "id": 25,
+          "slug": "seattle-mariners",
+          "abbreviation": "SEA",
+          "display_name": "Seattle Mariners",
+          "short_display_name": "Mariners",
+          "name": "Mariners",
+          "location": "Seattle",
+          "league": "American",
+          "division": "West"
+        },
+        "season": 2025,
+        "postseason": true,
+        "season_type": "postseason",
+        "date": "2025-10-13T21:03:00.000Z",
+        "home_team_data": {
+          "hits": 6,
+          "runs": 3,
+          "errors": 1,
+          "inning_scores": [
+            2,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "away_team_data": {
+          "hits": 10,
+          "runs": 10,
+          "errors": 1,
+          "inning_scores": [
+            3,
+            0,
+            0,
+            0,
+            3,
+            1,
+            3,
+            0,
+            0
+          ]
+        },
+        "venue": "Rogers Centre",
+        "attendance": 44814,
+        "conference_play": false,
+        "status": "STATUS_FINAL",
+        "status_state": "final",
+        "period": 9,
+        "clock": 0,
+        "display_clock": "0:00",
+        "scoring_summary": [
+          {
+            "play": "Rodríguez homered to left (370 feet), Arozarena scored and Raleigh scored.",
+            "inning": "top",
+            "period": "1st",
+            "away_score": 3,
+            "home_score": 0
+          },
+          {
+            "play": "Lukes reached on infield single to first, Springer scored on throwing error by first baseman Naylor, Lukes to second.",
+            "inning": "bottom",
+            "period": "1st",
+            "away_score": 3,
+            "home_score": 1
+          },
+          {
+            "play": "Kirk singled to center, Lukes scored.",
+            "inning": "bottom",
+            "period": "1st",
+            "away_score": 3,
+            "home_score": 2
+          },
+          {
+            "play": "Lukes singled to right, Clement scored, Springer to third.",
+            "inning": "bottom",
+            "period": "2nd",
+            "away_score": 3,
+            "home_score": 3
+          },
+          {
+            "play": "Polanco homered to center (400 feet), Arozarena scored and Raleigh scored.",
+            "inning": "top",
+            "period": "5th",
+            "away_score": 6,
+            "home_score": 3
+          },
+          {
+            "play": "Crawford singled to left, Rivas scored.",
+            "inning": "top",
+            "period": "6th",
+            "away_score": 7,
+            "home_score": 3
+          },
+          {
+            "play": "Naylor homered to right (359 feet), Polanco scored.",
+            "inning": "top",
+            "period": "7th",
+            "away_score": 9,
+            "home_score": 3
+          },
+          {
+            "play": "Crawford hit sacrifice fly to center, Suárez scored.",
+            "inning": "top",
+            "period": "7th",
+            "away_score": 10,
+            "home_score": 3
+          }
+        ]
+      },
+      {
+        "id": 4723003,
+        "home_team_name": "Milwaukee Brewers",
+        "away_team_name": "Los Angeles Dodgers",
+        "home_team": {
+          "id": 16,
+          "slug": "milwaukee-brewers",
+          "abbreviation": "MIL",
+          "display_name": "Milwaukee Brewers",
+          "short_display_name": "Brewers",
+          "name": "Brewers",
+          "location": "Milwaukee",
+          "league": "National",
+          "division": "Central"
+        },
+        "away_team": {
+          "id": 14,
+          "slug": "los-angeles-dodgers",
+          "abbreviation": "LAD",
+          "display_name": "Los Angeles Dodgers",
+          "short_display_name": "Dodgers",
+          "name": "Dodgers",
+          "location": "Los Angeles",
+          "league": "National",
+          "division": "West"
+        },
+        "season": 2025,
+        "postseason": true,
+        "season_type": "postseason",
+        "date": "2025-10-14T00:08:00.000Z",
+        "home_team_data": {
+          "hits": 2,
+          "runs": 1,
+          "errors": 0,
+          "inning_scores": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        "away_team_data": {
+          "hits": 7,
+          "runs": 2,
+          "errors": 0,
+          "inning_scores": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            1
+          ]
+        },
+        "venue": "American Family Field",
+        "attendance": 41737,
+        "conference_play": false,
+        "status": "STATUS_FINAL",
+        "status_state": "final",
+        "period": 9,
+        "clock": 0,
+        "display_clock": "0:00",
+        "scoring_summary": [
+          {
+            "play": "Freeman homered to right (362 feet).",
+            "inning": "top",
+            "period": "6th",
+            "away_score": 1,
+            "home_score": 0
+          },
+          {
+            "play": "Betts walked, Muncy scored, Ohtani to second, E. Hernández to third.",
+            "inning": "top",
+            "period": "9th",
+            "away_score": 2,
+            "home_score": 0
+          },
+          {
+            "play": "Chourio hit sacrifice fly to center, Collins scored, Lockridge to third.",
+            "inning": "bottom",
+            "period": "9th",
+            "away_score": 2,
+            "home_score": 1
+          }
+        ]
+      },
+      {
+        "id": 4723004,
+        "home_team_name": "Milwaukee Brewers",
+        "away_team_name": "Los Angeles Dodgers",
+        "home_team": {
+          "id": 16,
+          "slug": "milwaukee-brewers",
+          "abbreviation": "MIL",
+          "display_name": "Milwaukee Brewers",
+          "short_display_name": "Brewers",
+          "name": "Brewers",
+          "location": "Milwaukee",
+          "league": "National",
+          "division": "Central"
+        },
+        "away_team": {
+          "id": 14,
+          "slug": "los-angeles-dodgers",
+          "abbreviation": "LAD",
+          "display_name": "Los Angeles Dodgers",
+          "short_display_name": "Dodgers",
+          "name": "Dodgers",
+          "location": "Los Angeles",
+          "league": "National",
+          "division": "West"
+        },
+        "season": 2025,
+        "postseason": true,
+        "season_type": "postseason",
+        "date": "2025-10-15T00:08:00.000Z",
+        "home_team_data": {
+          "hits": 3,
+          "runs": 1,
+          "errors": 1,
+          "inning_scores": [
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "away_team_data": {
+          "hits": 11,
+          "runs": 5,
+          "errors": 1,
+          "inning_scores": [
+            0,
+            2,
+            0,
+            0,
+            0,
+            1,
+            1,
+            1,
+            0
+          ]
+        },
+        "venue": "American Family Field",
+        "attendance": 41427,
+        "conference_play": false,
+        "status": "STATUS_FINAL",
+        "status_state": "final",
+        "period": 9,
+        "clock": 0,
+        "display_clock": "0:00",
+        "scoring_summary": [
+          {
+            "play": "Chourio homered to right center (389 feet).",
+            "inning": "bottom",
+            "period": "1st",
+            "away_score": 0,
+            "home_score": 1
+          },
+          {
+            "play": "T. Hernández homered to left (377 feet).",
+            "inning": "top",
+            "period": "2nd",
+            "away_score": 1,
+            "home_score": 1
+          },
+          {
+            "play": "Pages doubled to right, E. Hernández scored.",
+            "inning": "top",
+            "period": "2nd",
+            "away_score": 2,
+            "home_score": 1
+          },
+          {
+            "play": "Muncy homered to center (412 feet).",
+            "inning": "top",
+            "period": "6th",
+            "away_score": 3,
+            "home_score": 1
+          },
+          {
+            "play": "Ohtani singled to right, E. Hernández scored.",
+            "inning": "top",
+            "period": "7th",
+            "away_score": 4,
+            "home_score": 1
+          },
+          {
+            "play": "Edman singled to right, Smith scored, Muncy to third.",
+            "inning": "top",
+            "period": "8th",
+            "away_score": 5,
+            "home_score": 1
+          }
+        ]
+      },
+      {
+        "id": 4676532,
+        "home_team_name": "Seattle Mariners",
+        "away_team_name": "Toronto Blue Jays",
+        "home_team": {
+          "id": 25,
+          "slug": "seattle-mariners",
+          "abbreviation": "SEA",
+          "display_name": "Seattle Mariners",
+          "short_display_name": "Mariners",
+          "name": "Mariners",
+          "location": "Seattle",
+          "league": "American",
+          "division": "West"
+        },
+        "away_team": {
+          "id": 29,
+          "slug": "toronto-blue-jays",
+          "abbreviation": "TOR",
+          "display_name": "Toronto Blue Jays",
+          "short_display_name": "Blue Jays",
+          "name": "Blue Jays",
+          "location": "Toronto",
+          "league": "American",
+          "division": "East"
+        },
+        "season": 2025,
+        "postseason": true,
+        "season_type": "postseason",
+        "date": "2025-10-16T00:08:00.000Z",
+        "home_team_data": {
+          "hits": 8,
+          "runs": 4,
+          "errors": 1,
+          "inning_scores": [
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            2,
+            0
+          ]
+        },
+        "away_team_data": {
+          "hits": 18,
+          "runs": 13,
+          "errors": 0,
+          "inning_scores": [
+            0,
+            0,
+            5,
+            1,
+            2,
+            4,
+            0,
+            0,
+            1
+          ]
+        },
+        "venue": "T-Mobile Park",
+        "attendance": 46471,
+        "conference_play": false,
+        "status": "STATUS_FINAL",
+        "status_state": "final",
+        "period": 9,
+        "clock": 0,
+        "display_clock": "0:00",
+        "scoring_summary": [
+          {
+            "play": "Rodríguez homered to left (414 feet), Arozarena scored.",
+            "inning": "bottom",
+            "period": "1st",
+            "away_score": 0,
+            "home_score": 2
+          },
+          {
+            "play": "Giménez homered to right center (399 feet), Clement scored.",
+            "inning": "top",
+            "period": "3rd",
+            "away_score": 2,
+            "home_score": 2
+          },
+          {
+            "play": "Lukes scored on Kirby wild pitch, Kirk to second on wild pitch by Kirby, Guerrero Jr. to third on wild pitch by Kirby.",
+            "inning": "top",
+            "period": "3rd",
+            "away_score": 3,
+            "home_score": 2
+          },
+          {
+            "play": "Lukes scored, Kirk to second, Guerrero Jr. to third on wild pitch by Kirby.",
+            "inning": "top",
+            "period": "3rd",
+            "away_score": 3,
+            "home_score": 2
+          },
+          {
+            "play": "Varsho doubled to right, Guerrero Jr. scored and Kirk scored.",
+            "inning": "top",
+            "period": "3rd",
+            "away_score": 5,
+            "home_score": 2
+          },
+          {
+            "play": "Springer homered to center (431 feet).",
+            "inning": "top",
+            "period": "4th",
+            "away_score": 6,
+            "home_score": 2
+          },
+          {
+            "play": "Guerrero Jr. homered to center (406 feet).",
+            "inning": "top",
+            "period": "5th",
+            "away_score": 7,
+            "home_score": 2
+          },
+          {
+            "play": "Clement singled to right, Santander scored, Kirk thrown out at third.",
+            "inning": "top",
+            "period": "5th",
+            "away_score": 8,
+            "home_score": 2
+          },
+          {
+            "play": "Lukes grounded out to first, Giménez scored, Springer to second.",
+            "inning": "top",
+            "period": "6th",
+            "away_score": 9,
+            "home_score": 2
+          },
+          {
+            "play": "Kirk homered to right (354 feet), Springer scored and Guerrero Jr. scored.",
+            "inning": "top",
+            "period": "6th",
+            "away_score": 12,
+            "home_score": 2
+          },
+          {
+            "play": "Arozarena homered to left center (396 feet).",
+            "inning": "bottom",
+            "period": "8th",
+            "away_score": 12,
+            "home_score": 3
+          },
+          {
+            "play": "Raleigh homered to right (337 feet).",
+            "inning": "bottom",
+            "period": "8th",
+            "away_score": 12,
+            "home_score": 4
+          },
+          {
+            "play": "Barger homered to right center (414 feet).",
+            "inning": "top",
+            "period": "9th",
+            "away_score": 13,
+            "home_score": 4
+          }
+        ]
+      },
+      {
+        "id": 4723007,
+        "home_team_name": "Los Angeles Dodgers",
+        "away_team_name": "Milwaukee Brewers",
+        "home_team": {
+          "id": 14,
+          "slug": "los-angeles-dodgers",
+          "abbreviation": "LAD",
+          "display_name": "Los Angeles Dodgers",
+          "short_display_name": "Dodgers",
+          "name": "Dodgers",
+          "location": "Los Angeles",
+          "league": "National",
+          "division": "West"
+        },
+        "away_team": {
+          "id": 16,
+          "slug": "milwaukee-brewers",
+          "abbreviation": "MIL",
+          "display_name": "Milwaukee Brewers",
+          "short_display_name": "Brewers",
+          "name": "Brewers",
+          "location": "Milwaukee",
+          "league": "National",
+          "division": "Central"
+        },
+        "season": 2025,
+        "postseason": true,
+        "season_type": "postseason",
+        "date": "2025-10-16T22:08:00.000Z",
+        "home_team_data": {
+          "hits": 5,
+          "runs": 3,
+          "errors": 1,
+          "inning_scores": [
+            1,
+            0,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0
+          ]
+        },
+        "away_team_data": {
+          "hits": 4,
+          "runs": 1,
+          "errors": 1,
+          "inning_scores": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "venue": "Dodger Stadium",
+        "attendance": 51251,
+        "conference_play": false,
+        "status": "STATUS_FINAL",
+        "status_state": "final",
+        "period": 9,
+        "clock": 0,
+        "display_clock": "0:00",
+        "scoring_summary": [
+          {
+            "play": "Betts doubled to right, Ohtani scored.",
+            "inning": "bottom",
+            "period": "1st",
+            "away_score": 0,
+            "home_score": 1
+          },
+          {
+            "play": "Bauers singled to center, Durbin scored.",
+            "inning": "top",
+            "period": "2nd",
+            "away_score": 1,
+            "home_score": 1
+          },
+          {
+            "play": "Edman singled to center, Smith scored, Freeman to third.",
+            "inning": "bottom",
+            "period": "6th",
+            "away_score": 1,
+            "home_score": 2
+          },
+          {
+            "play": "Freeman scored on pickoff error by pitcher Uribe.",
+            "inning": "bottom",
+            "period": "6th",
+            "away_score": 1,
+            "home_score": 3
+          },
+          {
+            "play": "Freeman scored on pickoff error by pitcher Uribe.",
+            "inning": "bottom",
+            "period": "6th",
+            "away_score": 1,
+            "home_score": 3
+          }
+        ]
+      },
+      {
+        "id": 4723006,
+        "home_team_name": "Seattle Mariners",
+        "away_team_name": "Toronto Blue Jays",
+        "home_team": {
+          "id": 25,
+          "slug": "seattle-mariners",
+          "abbreviation": "SEA",
+          "display_name": "Seattle Mariners",
+          "short_display_name": "Mariners",
+          "name": "Mariners",
+          "location": "Seattle",
+          "league": "American",
+          "division": "West"
+        },
+        "away_team": {
+          "id": 29,
+          "slug": "toronto-blue-jays",
+          "abbreviation": "TOR",
+          "display_name": "Toronto Blue Jays",
+          "short_display_name": "Blue Jays",
+          "name": "Blue Jays",
+          "location": "Toronto",
+          "league": "American",
+          "division": "East"
+        },
+        "season": 2025,
+        "postseason": true,
+        "season_type": "postseason",
+        "date": "2025-10-17T00:33:00.000Z",
+        "home_team_data": {
+          "hits": 5,
+          "runs": 2,
+          "errors": 0,
+          "inning_scores": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0
+          ]
+        },
+        "away_team_data": {
+          "hits": 11,
+          "runs": 8,
+          "errors": 0,
+          "inning_scores": [
+            0,
+            0,
+            3,
+            2,
+            0,
+            0,
+            1,
+            2,
+            0
+          ]
+        },
+        "venue": "T-Mobile Park",
+        "attendance": 46981,
+        "conference_play": false,
+        "status": "STATUS_FINAL",
+        "status_state": "final",
+        "period": 9,
+        "clock": 0,
+        "display_clock": "0:00",
+        "scoring_summary": [
+          {
+            "play": "Naylor homered to center (394 feet).",
+            "inning": "bottom",
+            "period": "2nd",
+            "away_score": 0,
+            "home_score": 1
+          },
+          {
+            "play": "Giménez homered to right (364 feet), Kiner-Falefa scored.",
+            "inning": "top",
+            "period": "3rd",
+            "away_score": 2,
+            "home_score": 1
+          },
+          {
+            "play": "Varsho walked, Lukes scored, Kirk to second, Guerrero Jr. to third.",
+            "inning": "top",
+            "period": "3rd",
+            "away_score": 3,
+            "home_score": 1
+          },
+          {
+            "play": "Springer doubled to left, Kiner-Falefa scored.",
+            "inning": "top",
+            "period": "4th",
+            "away_score": 4,
+            "home_score": 1
+          },
+          {
+            "play": "Springer scored on Brash wild pitch.",
+            "inning": "top",
+            "period": "4th",
+            "away_score": 5,
+            "home_score": 1
+          },
+          {
+            "play": "Springer scored on Brash wild pitch.",
+            "inning": "top",
+            "period": "4th",
+            "away_score": 5,
+            "home_score": 1
+          },
+          {
+            "play": "Suárez singled to right, Polanco scored, Naylor thrown out at third.",
+            "inning": "bottom",
+            "period": "6th",
+            "away_score": 5,
+            "home_score": 2
+          },
+          {
+            "play": "Guerrero Jr. homered to right center (359 feet).",
+            "inning": "top",
+            "period": "7th",
+            "away_score": 6,
+            "home_score": 2
+          },
+          {
+            "play": "Giménez singled to center, Clement scored and Straw scored.",
+            "inning": "top",
+            "period": "8th",
+            "away_score": 8,
+            "home_score": 2
+          }
+        ]
+      },
+      {
+        "id": 4723008,
+        "home_team_name": "Seattle Mariners",
+        "away_team_name": "Toronto Blue Jays",
+        "home_team": {
+          "id": 25,
+          "slug": "seattle-mariners",
+          "abbreviation": "SEA",
+          "display_name": "Seattle Mariners",
+          "short_display_name": "Mariners",
+          "name": "Mariners",
+          "location": "Seattle",
+          "league": "American",
+          "division": "West"
+        },
+        "away_team": {
+          "id": 29,
+          "slug": "toronto-blue-jays",
+          "abbreviation": "TOR",
+          "display_name": "Toronto Blue Jays",
+          "short_display_name": "Blue Jays",
+          "name": "Blue Jays",
+          "location": "Toronto",
+          "league": "American",
+          "division": "East"
+        },
+        "season": 2025,
+        "postseason": true,
+        "season_type": "postseason",
+        "date": "2025-10-17T22:08:00.000Z",
+        "home_team_data": {
+          "hits": 5,
+          "runs": 6,
+          "errors": 0,
+          "inning_scores": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            5
+          ]
+        },
+        "away_team_data": {
+          "hits": 7,
+          "runs": 2,
+          "errors": 0,
+          "inning_scores": [
+            0,
+            0,
+            0,
+            0,
+            1,
+            1,
+            0,
+            0,
+            0
+          ]
+        },
+        "venue": "T-Mobile Park",
+        "attendance": 46758,
+        "conference_play": false,
+        "status": "STATUS_FINAL",
+        "status_state": "final",
+        "period": 9,
+        "clock": 0,
+        "display_clock": "0:00",
+        "scoring_summary": [
+          {
+            "play": "Suárez homered to left center (396 feet).",
+            "inning": "bottom",
+            "period": "2nd",
+            "away_score": 0,
+            "home_score": 1
+          },
+          {
+            "play": "Springer doubled to center, Barger scored.",
+            "inning": "top",
+            "period": "5th",
+            "away_score": 1,
+            "home_score": 1
+          },
+          {
+            "play": "Clement singled to right, Kirk scored, Clement to second.",
+            "inning": "top",
+            "period": "6th",
+            "away_score": 2,
+            "home_score": 1
+          },
+          {
+            "play": "Raleigh homered to left (348 feet).",
+            "inning": "bottom",
+            "period": "8th",
+            "away_score": 2,
+            "home_score": 2
+          },
+          {
+            "play": "Suárez homered to right (351 feet), Polanco scored, Naylor scored and Arozarena scored.",
+            "inning": "bottom",
+            "period": "8th",
+            "away_score": 2,
+            "home_score": 6
+          }
+        ]
+      },
+      {
+        "id": 4723009,
+        "home_team_name": "Los Angeles Dodgers",
+        "away_team_name": "Milwaukee Brewers",
+        "home_team": {
+          "id": 14,
+          "slug": "los-angeles-dodgers",
+          "abbreviation": "LAD",
+          "display_name": "Los Angeles Dodgers",
+          "short_display_name": "Dodgers",
+          "name": "Dodgers",
+          "location": "Los Angeles",
+          "league": "National",
+          "division": "West"
+        },
+        "away_team": {
+          "id": 16,
+          "slug": "milwaukee-brewers",
+          "abbreviation": "MIL",
+          "display_name": "Milwaukee Brewers",
+          "short_display_name": "Brewers",
+          "name": "Brewers",
+          "location": "Milwaukee",
+          "league": "National",
+          "division": "Central"
+        },
+        "season": 2025,
+        "postseason": true,
+        "season_type": "postseason",
+        "date": "2025-10-18T00:38:00.000Z",
+        "home_team_data": {
+          "hits": 9,
+          "runs": 5,
+          "errors": 0,
+          "inning_scores": [
+            3,
+            0,
+            0,
+            1,
+            0,
+            0,
+            1,
+            0
+          ]
+        },
+        "away_team_data": {
+          "hits": 5,
+          "runs": 1,
+          "errors": 0,
+          "inning_scores": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0
+          ]
+        },
+        "venue": "Dodger Stadium",
+        "attendance": 52883,
+        "conference_play": false,
+        "status": "STATUS_FINAL",
+        "status_state": "final",
+        "period": 9,
+        "clock": 0,
+        "display_clock": "0:00",
+        "scoring_summary": [
+          {
+            "play": "Ohtani homered to right (446 feet).",
+            "inning": "bottom",
+            "period": "1st",
+            "away_score": 0,
+            "home_score": 1
+          },
+          {
+            "play": "Edman singled to center, Betts scored, Smith to third.",
+            "inning": "bottom",
+            "period": "1st",
+            "away_score": 0,
+            "home_score": 2
+          },
+          {
+            "play": "T. Hernández grounded out to first, Smith scored, Edman to second.",
+            "inning": "bottom",
+            "period": "1st",
+            "away_score": 0,
+            "home_score": 3
+          },
+          {
+            "play": "Ohtani homered to right center (469 feet).",
+            "inning": "bottom",
+            "period": "4th",
+            "away_score": 0,
+            "home_score": 4
+          },
+          {
+            "play": "Ohtani homered to center (427 feet).",
+            "inning": "bottom",
+            "period": "7th",
+            "away_score": 0,
+            "home_score": 5
+          },
+          {
+            "play": "Turang grounded into fielder's choice to second, Durbin scored, Monasterio out at second.",
+            "inning": "top",
+            "period": "8th",
+            "away_score": 1,
+            "home_score": 5
+          }
+        ]
+      },
+      {
+        "id": 4710275,
+        "home_team_name": "Toronto Blue Jays",
+        "away_team_name": "Seattle Mariners",
+        "home_team": {
+          "id": 29,
+          "slug": "toronto-blue-jays",
+          "abbreviation": "TOR",
+          "display_name": "Toronto Blue Jays",
+          "short_display_name": "Blue Jays",
+          "name": "Blue Jays",
+          "location": "Toronto",
+          "league": "American",
+          "division": "East"
+        },
+        "away_team": {
+          "id": 25,
+          "slug": "seattle-mariners",
+          "abbreviation": "SEA",
+          "display_name": "Seattle Mariners",
+          "short_display_name": "Mariners",
+          "name": "Mariners",
+          "location": "Seattle",
+          "league": "American",
+          "division": "West"
+        },
+        "season": 2025,
+        "postseason": true,
+        "season_type": "postseason",
+        "date": "2025-10-20T00:03:00.000Z",
+        "home_team_data": {
+          "hits": 11,
+          "runs": 6,
+          "errors": 0,
+          "inning_scores": [
+            0,
+            2,
+            2,
+            0,
+            1,
+            0,
+            1,
+            0
+          ]
+        },
+        "away_team_data": {
+          "hits": 7,
+          "runs": 2,
+          "errors": 3,
+          "inning_scores": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0
+          ]
+        },
+        "venue": "Rogers Centre",
+        "attendance": 44764,
+        "conference_play": false,
+        "status": "STATUS_FINAL",
+        "status_state": "final",
+        "period": 9,
+        "clock": 0,
+        "display_clock": "0:00",
+        "scoring_summary": [
+          {
+            "play": "Barger singled to right, Varsho scored, Clement to third.",
+            "inning": "bottom",
+            "period": "2nd",
+            "away_score": 0,
+            "home_score": 1
+          },
+          {
+            "play": "Kiner-Falefa reached on infield single to shortstop, Clement scored, Barger to second.",
+            "inning": "bottom",
+            "period": "2nd",
+            "away_score": 0,
+            "home_score": 2
+          },
+          {
+            "play": "Barger homered to right center (403 feet), Clement scored.",
+            "inning": "bottom",
+            "period": "3rd",
+            "away_score": 0,
+            "home_score": 4
+          },
+          {
+            "play": "Guerrero Jr. homered to left (384 feet).",
+            "inning": "bottom",
+            "period": "5th",
+            "away_score": 0,
+            "home_score": 5
+          },
+          {
+            "play": "Naylor homered to right (389 feet).",
+            "inning": "top",
+            "period": "6th",
+            "away_score": 1,
+            "home_score": 5
+          },
+          {
+            "play": "Suárez reached on infield single to first, Arozarena scored.",
+            "inning": "top",
+            "period": "6th",
+            "away_score": 2,
+            "home_score": 5
+          },
+          {
+            "play": "Guerrero Jr. scored on throwing error by catcher Raleigh, Kirk to second on wild pitch by Brash.",
+            "inning": "bottom",
+            "period": "7th",
+            "away_score": 2,
+            "home_score": 6
+          },
+          {
+            "play": "Guerrero Jr. scored on throwing error by catcher Raleigh, Kirk to second on wild pitch by Brash.",
+            "inning": "bottom",
+            "period": "7th",
+            "away_score": 2,
+            "home_score": 6
+          }
+        ]
+      },
+      {
+        "id": 4723012,
+        "home_team_name": "Toronto Blue Jays",
+        "away_team_name": "Seattle Mariners",
+        "home_team": {
+          "id": 29,
+          "slug": "toronto-blue-jays",
+          "abbreviation": "TOR",
+          "display_name": "Toronto Blue Jays",
+          "short_display_name": "Blue Jays",
+          "name": "Blue Jays",
+          "location": "Toronto",
+          "league": "American",
+          "division": "East"
+        },
+        "away_team": {
+          "id": 25,
+          "slug": "seattle-mariners",
+          "abbreviation": "SEA",
+          "display_name": "Seattle Mariners",
+          "short_display_name": "Mariners",
+          "name": "Mariners",
+          "location": "Seattle",
+          "league": "American",
+          "division": "West"
+        },
+        "season": 2025,
+        "postseason": true,
+        "season_type": "postseason",
+        "date": "2025-10-21T00:10:00.000Z",
+        "home_team_data": {
+          "hits": 10,
+          "runs": 4,
+          "errors": 0,
+          "inning_scores": [
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            3,
+            0
+          ]
+        },
+        "away_team_data": {
+          "hits": 8,
+          "runs": 3,
+          "errors": 0,
+          "inning_scores": [
+            1,
+            0,
+            1,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "venue": "Rogers Centre",
+        "attendance": 44770,
+        "conference_play": false,
+        "status": "STATUS_FINAL",
+        "status_state": "final",
+        "period": 9,
+        "clock": 0,
+        "display_clock": "0:00",
+        "scoring_summary": [
+          {
+            "play": "Naylor singled to right, Rodríguez scored.",
+            "inning": "top",
+            "period": "1st",
+            "away_score": 1,
+            "home_score": 0
+          },
+          {
+            "play": "Varsho singled to center, Springer scored, Guerrero Jr. to third.",
+            "inning": "bottom",
+            "period": "1st",
+            "away_score": 1,
+            "home_score": 1
+          },
+          {
+            "play": "Rodríguez homered to left center (423 feet).",
+            "inning": "top",
+            "period": "3rd",
+            "away_score": 2,
+            "home_score": 1
+          },
+          {
+            "play": "Raleigh homered to right (381 feet).",
+            "inning": "top",
+            "period": "5th",
+            "away_score": 3,
+            "home_score": 1
+          },
+          {
+            "play": "Springer homered to left center (381 feet), Barger scored and Kiner-Falefa scored.",
+            "inning": "bottom",
+            "period": "7th",
+            "away_score": 3,
+            "home_score": 4
+          }
+        ]
+      },
+      {
+        "id": 4854113,
+        "home_team_name": "Toronto Blue Jays",
+        "away_team_name": "Los Angeles Dodgers",
+        "home_team": {
+          "id": 29,
+          "slug": "toronto-blue-jays",
+          "abbreviation": "TOR",
+          "display_name": "Toronto Blue Jays",
+          "short_display_name": "Blue Jays",
+          "name": "Blue Jays",
+          "location": "Toronto",
+          "league": "American",
+          "division": "East"
+        },
+        "away_team": {
+          "id": 14,
+          "slug": "los-angeles-dodgers",
+          "abbreviation": "LAD",
+          "display_name": "Los Angeles Dodgers",
+          "short_display_name": "Dodgers",
+          "name": "Dodgers",
+          "location": "Los Angeles",
+          "league": "National",
+          "division": "West"
+        },
+        "season": 2025,
+        "postseason": true,
+        "season_type": "postseason",
+        "date": "2025-10-25T00:00:00.000Z",
+        "home_team_data": {
+          "hits": 14,
+          "runs": 11,
+          "errors": 0,
+          "inning_scores": [
+            0,
+            0,
+            0,
+            2,
+            0,
+            9,
+            0,
+            0
+          ]
+        },
+        "away_team_data": {
+          "hits": 6,
+          "runs": 4,
+          "errors": 0,
+          "inning_scores": [
+            0,
+            1,
+            1,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0
+          ]
+        },
+        "venue": "Rogers Centre",
+        "attendance": 44353,
+        "conference_play": false,
+        "status": "STATUS_FINAL",
+        "status_state": "final",
+        "period": 9,
+        "clock": 0,
+        "display_clock": "0:00",
+        "scoring_summary": [
+          {
+            "play": "E. Hernández singled to center, T. Hernández scored, Muncy to second.",
+            "inning": "top",
+            "period": "2nd",
+            "away_score": 1,
+            "home_score": 0
+          },
+          {
+            "play": "Smith singled to right, Betts scored, Smith to second, Freeman thrown out at third.",
+            "inning": "top",
+            "period": "3rd",
+            "away_score": 2,
+            "home_score": 0
+          },
+          {
+            "play": "Varsho homered to center (423 feet), Kirk scored.",
+            "inning": "bottom",
+            "period": "4th",
+            "away_score": 2,
+            "home_score": 2
+          },
+          {
+            "play": "Clement singled to center, Kiner-Falefa scored, Varsho to second, Kirk to third.",
+            "inning": "bottom",
+            "period": "6th",
+            "away_score": 2,
+            "home_score": 3
+          },
+          {
+            "play": "Lukes walked, Kirk scored, Clement to second, Varsho to third.",
+            "inning": "bottom",
+            "period": "6th",
+            "away_score": 2,
+            "home_score": 4
+          },
+          {
+            "play": "Giménez singled to right, Varsho scored, Lukes to second, Clement to third.",
+            "inning": "bottom",
+            "period": "6th",
+            "away_score": 2,
+            "home_score": 5
+          },
+          {
+            "play": "Barger homered to center (413 feet), Lukes scored, Giménez scored and Springer scored.",
+            "inning": "bottom",
+            "period": "6th",
+            "away_score": 2,
+            "home_score": 9
+          },
+          {
+            "play": "Kirk homered to center (403 feet), Guerrero Jr. scored.",
+            "inning": "bottom",
+            "period": "6th",
+            "away_score": 2,
+            "home_score": 11
+          },
+          {
+            "play": "Ohtani homered to right (357 feet), Edman scored.",
+            "inning": "top",
+            "period": "7th",
+            "away_score": 4,
+            "home_score": 11
+          }
+        ]
+      },
+      {
+        "id": 4854114,
+        "home_team_name": "Toronto Blue Jays",
+        "away_team_name": "Los Angeles Dodgers",
+        "home_team": {
+          "id": 29,
+          "slug": "toronto-blue-jays",
+          "abbreviation": "TOR",
+          "display_name": "Toronto Blue Jays",
+          "short_display_name": "Blue Jays",
+          "name": "Blue Jays",
+          "location": "Toronto",
+          "league": "American",
+          "division": "East"
+        },
+        "away_team": {
+          "id": 14,
+          "slug": "los-angeles-dodgers",
+          "abbreviation": "LAD",
+          "display_name": "Los Angeles Dodgers",
+          "short_display_name": "Dodgers",
+          "name": "Dodgers",
+          "location": "Los Angeles",
+          "league": "National",
+          "division": "West"
+        },
+        "season": 2025,
+        "postseason": true,
+        "season_type": "postseason",
+        "date": "2025-10-26T00:00:00.000Z",
+        "home_team_data": {
+          "hits": 4,
+          "runs": 1,
+          "errors": 0,
+          "inning_scores": [
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "away_team_data": {
+          "hits": 6,
+          "runs": 5,
+          "errors": 0,
+          "inning_scores": [
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            2,
+            2,
+            0
+          ]
+        },
+        "venue": "Rogers Centre",
+        "attendance": 44607,
+        "conference_play": false,
+        "status": "STATUS_FINAL",
+        "status_state": "final",
+        "period": 9,
+        "clock": 0,
+        "display_clock": "0:00",
+        "scoring_summary": [
+          {
+            "play": "Smith singled to center, Freeman scored.",
+            "inning": "top",
+            "period": "1st",
+            "away_score": 1,
+            "home_score": 0
+          },
+          {
+            "play": "Kirk hit sacrifice fly to center, Springer scored.",
+            "inning": "bottom",
+            "period": "3rd",
+            "away_score": 1,
+            "home_score": 1
+          },
+          {
+            "play": "Smith homered to left (404 feet).",
+            "inning": "top",
+            "period": "7th",
+            "away_score": 2,
+            "home_score": 1
+          },
+          {
+            "play": "Muncy homered to left (351 feet).",
+            "inning": "top",
+            "period": "7th",
+            "away_score": 3,
+            "home_score": 1
+          },
+          {
+            "play": "Pages scored on Hoffman wild pitch, Betts to second on wild pitch by Hoffman, Ohtani to third on wild pitch by Hoffman.",
+            "inning": "top",
+            "period": "8th",
+            "away_score": 4,
+            "home_score": 1
+          },
+          {
+            "play": "Pages scored on Hoffman wild pitch, Betts to second, Ohtani to third.",
+            "inning": "top",
+            "period": "8th",
+            "away_score": 4,
+            "home_score": 1
+          },
+          {
+            "play": "Smith grounded into fielder's choice to shortstop, Ohtani scored, Freeman out at second, Betts to third.",
+            "inning": "top",
+            "period": "8th",
+            "away_score": 5,
+            "home_score": 1
+          }
+        ]
+      },
+      {
+        "id": 4854115,
+        "home_team_name": "Los Angeles Dodgers",
+        "away_team_name": "Toronto Blue Jays",
+        "home_team": {
+          "id": 14,
+          "slug": "los-angeles-dodgers",
+          "abbreviation": "LAD",
+          "display_name": "Los Angeles Dodgers",
+          "short_display_name": "Dodgers",
+          "name": "Dodgers",
+          "location": "Los Angeles",
+          "league": "National",
+          "division": "West"
+        },
+        "away_team": {
+          "id": 29,
+          "slug": "toronto-blue-jays",
+          "abbreviation": "TOR",
+          "display_name": "Toronto Blue Jays",
+          "short_display_name": "Blue Jays",
+          "name": "Blue Jays",
+          "location": "Toronto",
+          "league": "American",
+          "division": "East"
+        },
+        "season": 2025,
+        "postseason": true,
+        "season_type": "postseason",
+        "date": "2025-10-28T00:00:00.000Z",
+        "home_team_data": {
+          "hits": 16,
+          "runs": 6,
+          "errors": 2,
+          "inning_scores": [
+            0,
+            1,
+            1,
+            0,
+            2,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        "away_team_data": {
+          "hits": 15,
+          "runs": 5,
+          "errors": 0,
+          "inning_scores": [
+            0,
+            0,
+            0,
+            4,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "venue": "Dodger Stadium",
+        "attendance": 52654,
+        "conference_play": false,
+        "status": "STATUS_FINAL",
+        "status_state": "final",
+        "period": 18,
+        "clock": 0,
+        "display_clock": "0:00",
+        "scoring_summary": [
+          {
+            "play": "T. Hernández homered to left (412 feet).",
+            "inning": "bottom",
+            "period": "2nd",
+            "away_score": 0,
+            "home_score": 1
+          },
+          {
+            "play": "Ohtani homered to right (389 feet).",
+            "inning": "bottom",
+            "period": "3rd",
+            "away_score": 0,
+            "home_score": 2
+          },
+          {
+            "play": "Kirk homered to center (394 feet), Guerrero Jr. scored and Bichette scored.",
+            "inning": "top",
+            "period": "4th",
+            "away_score": 3,
+            "home_score": 2
+          },
+          {
+            "play": "Giménez hit sacrifice fly to center, Barger scored, Clement to second.",
+            "inning": "top",
+            "period": "4th",
+            "away_score": 4,
+            "home_score": 2
+          },
+          {
+            "play": "Ohtani doubled to left, E. Hernández scored.",
+            "inning": "bottom",
+            "period": "5th",
+            "away_score": 4,
+            "home_score": 3
+          },
+          {
+            "play": "Freeman singled to right, Ohtani scored.",
+            "inning": "bottom",
+            "period": "5th",
+            "away_score": 4,
+            "home_score": 4
+          },
+          {
+            "play": "Bichette singled to right, Guerrero Jr. scored.",
+            "inning": "top",
+            "period": "7th",
+            "away_score": 5,
+            "home_score": 4
+          },
+          {
+            "play": "Ohtani homered to left center (401 feet).",
+            "inning": "bottom",
+            "period": "7th",
+            "away_score": 5,
+            "home_score": 5
+          },
+          {
+            "play": "Freeman homered to center (406 feet).",
+            "inning": "bottom",
+            "period": "18th",
+            "away_score": 5,
+            "home_score": 6
+          }
+        ]
+      },
+      {
+        "id": 4854116,
+        "home_team_name": "Los Angeles Dodgers",
+        "away_team_name": "Toronto Blue Jays",
+        "home_team": {
+          "id": 14,
+          "slug": "los-angeles-dodgers",
+          "abbreviation": "LAD",
+          "display_name": "Los Angeles Dodgers",
+          "short_display_name": "Dodgers",
+          "name": "Dodgers",
+          "location": "Los Angeles",
+          "league": "National",
+          "division": "West"
+        },
+        "away_team": {
+          "id": 29,
+          "slug": "toronto-blue-jays",
+          "abbreviation": "TOR",
+          "display_name": "Toronto Blue Jays",
+          "short_display_name": "Blue Jays",
+          "name": "Blue Jays",
+          "location": "Toronto",
+          "league": "American",
+          "division": "East"
+        },
+        "season": 2025,
+        "postseason": true,
+        "season_type": "postseason",
+        "date": "2025-10-29T00:00:00.000Z",
+        "home_team_data": {
+          "hits": 6,
+          "runs": 2,
+          "errors": 0,
+          "inning_scores": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        "away_team_data": {
+          "hits": 11,
+          "runs": 6,
+          "errors": 0,
+          "inning_scores": [
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            4,
+            0,
+            0
+          ]
+        },
+        "venue": "Dodger Stadium",
+        "attendance": 52552,
+        "conference_play": false,
+        "status": "STATUS_FINAL",
+        "status_state": "final",
+        "period": 9,
+        "clock": 0,
+        "display_clock": "0:00",
+        "scoring_summary": [
+          {
+            "play": "E. Hernández hit sacrifice fly to right, Muncy scored.",
+            "inning": "bottom",
+            "period": "2nd",
+            "away_score": 0,
+            "home_score": 1
+          },
+          {
+            "play": "Guerrero Jr. homered to left center (395 feet), Lukes scored.",
+            "inning": "top",
+            "period": "3rd",
+            "away_score": 2,
+            "home_score": 1
+          },
+          {
+            "play": "Giménez singled to left, Varsho scored, Clement to third.",
+            "inning": "top",
+            "period": "7th",
+            "away_score": 3,
+            "home_score": 1
+          },
+          {
+            "play": "France grounded out to second, Clement scored, Giménez to second.",
+            "inning": "top",
+            "period": "7th",
+            "away_score": 4,
+            "home_score": 1
+          },
+          {
+            "play": "Bichette singled to left, Giménez scored, Guerrero Jr. to third.",
+            "inning": "top",
+            "period": "7th",
+            "away_score": 5,
+            "home_score": 1
+          },
+          {
+            "play": "Barger singled to left, Guerrero Jr. scored, Bichette to second.",
+            "inning": "top",
+            "period": "7th",
+            "away_score": 6,
+            "home_score": 1
+          },
+          {
+            "play": "Edman grounded out to third, T. Hernández scored.",
+            "inning": "bottom",
+            "period": "9th",
+            "away_score": 6,
+            "home_score": 2
+          }
+        ]
+      },
+      {
+        "id": 4854117,
+        "home_team_name": "Los Angeles Dodgers",
+        "away_team_name": "Toronto Blue Jays",
+        "home_team": {
+          "id": 14,
+          "slug": "los-angeles-dodgers",
+          "abbreviation": "LAD",
+          "display_name": "Los Angeles Dodgers",
+          "short_display_name": "Dodgers",
+          "name": "Dodgers",
+          "location": "Los Angeles",
+          "league": "National",
+          "division": "West"
+        },
+        "away_team": {
+          "id": 29,
+          "slug": "toronto-blue-jays",
+          "abbreviation": "TOR",
+          "display_name": "Toronto Blue Jays",
+          "short_display_name": "Blue Jays",
+          "name": "Blue Jays",
+          "location": "Toronto",
+          "league": "American",
+          "division": "East"
+        },
+        "season": 2025,
+        "postseason": true,
+        "season_type": "postseason",
+        "date": "2025-10-30T00:00:00.000Z",
+        "home_team_data": {
+          "hits": 4,
+          "runs": 1,
+          "errors": 0,
+          "inning_scores": [
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "away_team_data": {
+          "hits": 9,
+          "runs": 6,
+          "errors": 0,
+          "inning_scores": [
+            2,
+            0,
+            0,
+            1,
+            0,
+            0,
+            2,
+            1,
+            0
+          ]
+        },
+        "venue": "Dodger Stadium",
+        "attendance": 52175,
+        "conference_play": false,
+        "status": "STATUS_FINAL",
+        "status_state": "final",
+        "period": 9,
+        "clock": 0,
+        "display_clock": "0:00",
+        "scoring_summary": [
+          {
+            "play": "Schneider homered to left (373 feet).",
+            "inning": "top",
+            "period": "1st",
+            "away_score": 1,
+            "home_score": 0
+          },
+          {
+            "play": "Guerrero Jr. homered to left (394 feet).",
+            "inning": "top",
+            "period": "1st",
+            "away_score": 2,
+            "home_score": 0
+          },
+          {
+            "play": "E. Hernández homered to left (407 feet).",
+            "inning": "bottom",
+            "period": "3rd",
+            "away_score": 2,
+            "home_score": 1
+          },
+          {
+            "play": "Clement hit sacrifice fly to center, Varsho scored.",
+            "inning": "top",
+            "period": "4th",
+            "away_score": 3,
+            "home_score": 1
+          },
+          {
+            "play": "Guerrero Jr. walked, Barger scored on Henriquez wild pitch, Giménez to second.",
+            "inning": "top",
+            "period": "7th",
+            "away_score": 4,
+            "home_score": 1
+          },
+          {
+            "play": "Bichette singled to right, Giménez scored, Guerrero Jr. to third.",
+            "inning": "top",
+            "period": "7th",
+            "away_score": 5,
+            "home_score": 1
+          },
+          {
+            "play": "Kiner-Falefa singled to left, Clement scored.",
+            "inning": "top",
+            "period": "8th",
+            "away_score": 6,
+            "home_score": 1
+          }
+        ]
+      },
+      {
+        "id": 4854118,
+        "home_team_name": "Toronto Blue Jays",
+        "away_team_name": "Los Angeles Dodgers",
+        "home_team": {
+          "id": 29,
+          "slug": "toronto-blue-jays",
+          "abbreviation": "TOR",
+          "display_name": "Toronto Blue Jays",
+          "short_display_name": "Blue Jays",
+          "name": "Blue Jays",
+          "location": "Toronto",
+          "league": "American",
+          "division": "East"
+        },
+        "away_team": {
+          "id": 14,
+          "slug": "los-angeles-dodgers",
+          "abbreviation": "LAD",
+          "display_name": "Los Angeles Dodgers",
+          "short_display_name": "Dodgers",
+          "name": "Dodgers",
+          "location": "Los Angeles",
+          "league": "National",
+          "division": "West"
+        },
+        "season": 2025,
+        "postseason": true,
+        "season_type": "postseason",
+        "date": "2025-11-01T00:00:00.000Z",
+        "home_team_data": {
+          "hits": 8,
+          "runs": 1,
+          "errors": 0,
+          "inning_scores": [
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "away_team_data": {
+          "hits": 4,
+          "runs": 3,
+          "errors": 1,
+          "inning_scores": [
+            0,
+            0,
+            3,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "venue": "Rogers Centre",
+        "attendance": 44710,
+        "conference_play": false,
+        "status": "STATUS_FINAL",
+        "status_state": "final",
+        "period": 9,
+        "clock": 0,
+        "display_clock": "0:00",
+        "scoring_summary": [
+          {
+            "play": "Smith doubled to left, Edman scored, Ohtani to third.",
+            "inning": "top",
+            "period": "3rd",
+            "away_score": 1,
+            "home_score": 0
+          },
+          {
+            "play": "Betts singled to left, Ohtani scored and Smith scored, Freeman to second.",
+            "inning": "top",
+            "period": "3rd",
+            "away_score": 3,
+            "home_score": 0
+          },
+          {
+            "play": "Springer singled to center, Barger scored.",
+            "inning": "bottom",
+            "period": "3rd",
+            "away_score": 3,
+            "home_score": 1
+          }
+        ]
+      },
+      {
+        "id": 4854119,
+        "home_team_name": "Toronto Blue Jays",
+        "away_team_name": "Los Angeles Dodgers",
+        "home_team": {
+          "id": 29,
+          "slug": "toronto-blue-jays",
+          "abbreviation": "TOR",
+          "display_name": "Toronto Blue Jays",
+          "short_display_name": "Blue Jays",
+          "name": "Blue Jays",
+          "location": "Toronto",
+          "league": "American",
+          "division": "East"
+        },
+        "away_team": {
+          "id": 14,
+          "slug": "los-angeles-dodgers",
+          "abbreviation": "LAD",
+          "display_name": "Los Angeles Dodgers",
+          "short_display_name": "Dodgers",
+          "name": "Dodgers",
+          "location": "Los Angeles",
+          "league": "National",
+          "division": "West"
+        },
+        "season": 2025,
+        "postseason": true,
+        "season_type": "postseason",
+        "date": "2025-11-02T00:00:00.000Z",
+        "home_team_data": {
+          "hits": 14,
+          "runs": 4,
+          "errors": 0,
+          "inning_scores": [
+            0,
+            0,
+            3,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "away_team_data": {
+          "hits": 11,
+          "runs": 5,
+          "errors": 0,
+          "inning_scores": [
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0,
+            1,
+            1,
+            0,
+            1
+          ]
+        },
+        "venue": "Rogers Centre",
+        "attendance": 44713,
+        "conference_play": false,
+        "status": "STATUS_FINAL",
+        "status_state": "final",
+        "period": 11,
+        "clock": 0,
+        "display_clock": "0:00",
+        "scoring_summary": [
+          {
+            "play": "Bichette homered to center (442 feet), Springer scored and Guerrero Jr. scored.",
+            "inning": "bottom",
+            "period": "3rd",
+            "away_score": 0,
+            "home_score": 3
+          },
+          {
+            "play": "T. Hernández hit sacrifice fly to center, Smith scored.",
+            "inning": "top",
+            "period": "4th",
+            "away_score": 1,
+            "home_score": 3
+          },
+          {
+            "play": "Edman hit sacrifice fly to center, Betts scored.",
+            "inning": "top",
+            "period": "6th",
+            "away_score": 2,
+            "home_score": 3
+          },
+          {
+            "play": "Giménez doubled to right, Clement scored.",
+            "inning": "bottom",
+            "period": "6th",
+            "away_score": 2,
+            "home_score": 4
+          },
+          {
+            "play": "Muncy homered to right (373 feet).",
+            "inning": "top",
+            "period": "8th",
+            "away_score": 3,
+            "home_score": 4
+          },
+          {
+            "play": "Rojas homered to left (387 feet).",
+            "inning": "top",
+            "period": "9th",
+            "away_score": 4,
+            "home_score": 4
+          },
+          {
+            "play": "Smith homered to left (366 feet).",
+            "inning": "top",
+            "period": "11th",
+            "away_score": 5,
+            "home_score": 4
+          }
+        ]
+      }
+    ],
+    "meta": {
+      "per_page": 100
+    }
+  }
+}

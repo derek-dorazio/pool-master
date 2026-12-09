@@ -33,6 +33,7 @@ export function WithdrawEntryButton({ contestId, entryId, entryName }: { contest
     <>
       <Button
         aria-label={displayString('page.contests.withdrawEntryOf', { name: entryName })}
+        data-action="withdraw"
         data-testid={`contest-board-withdraw-entry-${entryId}`}
         onClick={() => {
           withdraw.reset();
