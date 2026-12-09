@@ -712,8 +712,8 @@ describe('Finishing an event (#1355, #1448, 18.A)', () => {
       // The slot completes its Season competition, which completes its phase (#2158).
       { type: 'REFRESH_SEASON_COMPETITION_STATUS', status: 'SUCCEEDED' },
       { type: 'REFRESH_SEASON_PHASE_STATUS', status: 'SUCCEEDED' },
-      // The completed slot and the contest gone final each look for a cup due to crown (#2036).
-      { type: 'CROWN_DUE_CUPS', status: 'SUCCEEDED' },
+      // The completed slot and the contest gone final each look for a cup due to crown (#2036). No
+      // open cup covers the slot, so its run queues no cup's run and leaves no row (#2915).
       { type: 'CROWN_DUE_CUPS', status: 'SUCCEEDED' },
     ]);
     await expect(contestEmails(contestId)).resolves.toEqual([{ templateKey: 'CONTEST_RESULTS', recipientUserId: commissionerId }]);
