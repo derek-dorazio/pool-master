@@ -23,6 +23,7 @@ import { PrismaSlotStatusRepository } from '../../../packages/core-api/src/adapt
 import { SlotStatusService } from '../../../packages/core-api/src/modules/events/slot-status-service';
 import { createEventLifecycleService } from '../../../packages/core-api/src/modules/events/wiring';
 import { recordStatements, statementCounts } from '../statement-log';
+import { expectSecondRunWritesNothing, SYNC_RUN_PER_TRY } from '../run-twice';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { NO_SETTLE_JOBS } from '../../support/event-settlement';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -1143,5 +1144,32 @@ describe('PrismaSportEventRoundMatchGameRepository notifications and provider id
 
     const marked = await getPrisma().sportEventRoundMatchGame.findMany({ where: { id: { in: [g1, g2] } }, select: { id: true, lastProviderNotificationAt: true } });
     expect(new Map(marked.map((game) => [game.id, game.lastProviderNotificationAt]))).toEqual(new Map([[g1, receivedAt], [g2, null]]));
+  });
+});
+
+describe('SYNC_EVENT_SCORES job', () => {
+  it('[run-twice] a retry that reads the same scores writes no score, status, result or job again, only its own sync run', async () => {
+    const { event, externalId, teamId, matches } = await linkedBracket(Sport.BASKETBALL, `Scores Twice League ${randomUUID().slice(0, 8)}`);
+    const prisma = getPrisma();
+    const mapping = await prisma.sportLeagueProviderMapping.findFirstOrThrow({ where: { sportLeagueId: event.sportLeagueId }, select: { id: true } });
+    await prisma.sportLeague.update({ where: { id: event.sportLeagueId }, data: { selectedProviderMappingId: mapping.id } });
+    const games: GameScoreUpdate[] = [
+      { providerGameId: 'g1', homeTeamExternalId: teamId('Houston'), awayTeamExternalId: teamId('Duke'), state: ProviderGameState.FINAL, homeScore: 67, awayScore: 70 },
+      { providerGameId: 'g2', homeTeamExternalId: teamId('Auburn'), awayTeamExternalId: teamId('Florida'), state: ProviderGameState.IN_PROGRESS, homeScore: 40, awayScore: 38 },
+    ];
+    const provider = fakeSportDataProvider({ providerId: PROVIDER, getLiveScores: jest.fn(async () => ({ category: 'GAME' as const, externalEventId: externalId, games })) });
+    const eventSyncJobs = integrationEventSyncJobs(registryWith(provider), {
+      onEventDetail: () => Promise.reject(new Error('a scores job loads no event detail')),
+      onLiveScores: (result, scope) => publishResult(result, scope),
+    }, { schedule: { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults({})) }, findings: integrationSyncFindings() });
+    const jobId = randomUUID();
+    const run = (attempt: number) => eventSyncJobs.run(ProviderSyncKind.SCORES, { sportEventId: event.id }, { jobId, attempt, trigger: JobTrigger.SYSTEM });
+
+    await run(1);
+    const [first, second] = await viewsOf(matches, event.id);
+    expect(first).toMatchObject({ status: MatchStatus.COMPLETED, homeScore: 70, awayScore: 67 });
+    expect(second).toMatchObject({ status: MatchStatus.IN_PROGRESS, homeScore: 40, awayScore: 38 });
+
+    await expectSecondRunWritesNothing(() => run(2), { addsOnly: SYNC_RUN_PER_TRY });
   });
 });

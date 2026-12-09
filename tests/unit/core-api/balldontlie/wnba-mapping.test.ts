@@ -5,7 +5,7 @@ import { wnbaGameListSchema, wnbaTeamListSchema, type WnbaGame } from '../../../
 import { isWnbaFranchise, toWnbaPlayoffGame, toWnbaPlayoffTeam } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/wnba-mapping';
 import { toPlayoffSeriesGames } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/series-playoffs';
 import { toPlayoffsEvent } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/series-playoffs';
-import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
+import { readBalldontlieFixture, readRecordedResponse } from '../../../support/balldontlie-vendor-spec';
 import { BALLDONTLIE_PATHS } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-endpoints';
 
 /** The row at `index`; a fixture without one is a broken fixture. */
@@ -109,5 +109,22 @@ describe('toWnbaPlayoffGame', () => {
       startDate: new Date('2025-09-14T23:30:00.000Z'),
       endDate: new Date('2025-10-09T23:30:00.000Z'),
     });
+  });
+});
+
+describe('the WNBA as the live feed sends it (recorded, #2797)', () => {
+  const games = wnbaGameListSchema.parse(readRecordedResponse('wnba', 'recorded-games-2025-playoffs.json')).data.map((game) => toWnbaPlayoffGame(game, BALLDONTLIE_PATHS.wnba.games));
+
+  it('groups the recorded 2025 playoffs\' games into the 7 series of that year\'s bracket, every game marked a playoff game', () => {
+    expect(games.every((game) => game.postseason)).toBe(true);
+    expect(toPlayoffSeriesGames(games)).toHaveLength(7);
+  });
+
+  it('parses the recorded teams list, whose all-star, national and placeholder sides the feed sends with a null conference, and keeps only the conference teams as franchises', () => {
+    const teams = wnbaTeamListSchema.parse(readRecordedResponse('wnba', 'recorded-teams.json')).data;
+    const franchises = teams.filter(isWnbaFranchise).map((team) => team.full_name);
+    expect(franchises).toContain('Las Vegas Aces');
+    expect(franchises).not.toContain('TEAM CLARK');
+    expect(franchises).not.toContain('TBD');
   });
 });

@@ -40,6 +40,7 @@ import { createMatchRow } from '../../support/match-rows';
 import { createRoundRows } from '../../support/sport-event-rows';
 import { expectDefined } from '../../support/expect-defined';
 import { cleanupTestData, createTestUser, getApp, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { expectSecondRunWritesNothing, FINDING_SEEN_AGAIN } from '../run-twice';
 import { recordStatements } from '../statement-log';
 
 const NOW = new Date('2026-12-04T12:00:00.000Z');
@@ -445,5 +446,24 @@ describe('The re-map\'s writes (#2032)', () => {
       { seasonSlotId: slot2, currentExternalId: 'g-2', externalIdAtTarget: null },
     ]));
     expect(games).toHaveLength(2);
+  });
+});
+
+describe('REMAP_PROVIDER job', () => {
+  it('[run-twice] a second re-map onto the same provider league confirms no slot game again and raises nothing new, only seeing its open finding once more', async () => {
+    const league = await footballLeague();
+    const prisma = getPrisma();
+    // A position the new provider league has no code for: an ERROR the run raises, and raises again.
+    await positionMappedAt(league.id, 'QB', [league.currentMappingId]);
+    const bowl = await testSlotId(prisma, league.id, new Date('2026-12-31T20:00:00.000Z'));
+    await prisma.sportLeagueSeasonCompetitionSlotGameProviderMapping.create({ data: { sportLeagueId: league.id, sportLeagueSeasonCompetitionSlotId: bowl, sportLeagueProviderMappingId: league.currentMappingId, externalId: 'g-501' } });
+    const payload = { sportLeagueId: league.id, sportLeagueProviderMappingId: league.nextMappingId };
+
+    const first = await remapService().run(payload);
+    expect(first.result).toEqual(expect.objectContaining({ slotGamesConfirmed: 1 }));
+    expect((await openFindings(league.id)).map((finding) => finding.severity)).toEqual([ProviderSyncFindingSeverity.ERROR]);
+
+    const again = await expectSecondRunWritesNothing(() => remapService().run(payload), { ignoreColumns: FINDING_SEEN_AGAIN });
+    expect(again.result).toEqual(expect.objectContaining({ slotGamesConfirmed: 0 }));
   });
 });

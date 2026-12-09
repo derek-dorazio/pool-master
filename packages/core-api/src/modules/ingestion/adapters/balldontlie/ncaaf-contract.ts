@@ -24,7 +24,9 @@ import { competitionStatusStateSchema, feedGameScoreSchema } from './competition
 /** `NCAAFTeam`, from `/ncaaf/v1/teams` and on each side of a game. */
 export const ncaafTeamSchema = z.object({
   id: z.number().int().optional(),
-  conference: z.string().optional(),
+  // The document says a string; the live teams list sends the conference's numeric id, and null
+  // for a team in none (recorded 2026-12-09, #2797). Each is read; a code is kept exactly as sent.
+  conference: z.union([z.string(), z.number().int()]).nullable().optional(),
   full_name: z.string().optional(),
   abbreviation: z.string().optional(),
 });
