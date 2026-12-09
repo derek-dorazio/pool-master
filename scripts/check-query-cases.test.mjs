@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import ts from 'typescript';
 
-import { argumentsFork, casesOf, checkQueryCases, namesMethod } from './check-query-cases.mjs';
+import { argumentsFork, casesOf, checkQueryCases, namesMethod, namesOwnMethod } from './check-query-cases.mjs';
 
 function firstQueryCall(code) {
   const source = ts.createSourceFile('x.ts', code, ts.ScriptTarget.Latest, true);
@@ -111,5 +111,41 @@ describe('namesMethod', () => {
     assert.equal(namesMethod('PrismaLeagueRepository.findByIds [one-id]', 'findByIds'), true);
     assert.equal(namesMethod('findByIdsForUser [one-id]', 'findByIds'), false);
     assert.equal(namesMethod('findByIds: answers [one-id]', 'findByIds'), true);
+  });
+});
+
+describe('namesOwnMethod', () => {
+  const method = { name: 'findById', owners: ['PrismaLeagueRepository', 'LeagueRepository'] };
+
+  it('counts a case title under its own class or port, written <Owner>.<method>', () => {
+    assert.equal(namesOwnMethod('PrismaLeagueRepository.findById > [by-id] returns the league', method), true);
+    assert.equal(namesOwnMethod('LeagueRepository.findById > [by-id] returns the league', method), true);
+  });
+
+  it('does not count a case title under another repository with a same-named method', () => {
+    assert.equal(namesOwnMethod('PrismaContestRepository.findById > [by-id] returns the contest', method), false);
+  });
+
+  it('does not count a bare method describe for a method of a class, since it names no repository', () => {
+    assert.equal(namesOwnMethod('findById > [by-id] returns the league', method), false);
+  });
+
+  it('counts a function outside any class by its name alone', () => {
+    assert.equal(namesOwnMethod('copyPlayInLinks > [one-link] copies it', { name: 'copyPlayInLinks', owners: [] }), true);
+  });
+});
+
+describe('checkQueryCases with owners', () => {
+  const cases = [{ name: 'a' }, { name: 'b' }];
+  const method = { id: 'a.ts#PrismaLeagueRepository.find', name: 'find', owners: ['PrismaLeagueRepository', 'LeagueRepository'], forked: true, cases, documentedAt: 'p.ts:1' };
+
+  it('fails a case proved only under another repository\'s describe', () => {
+    const result = checkQueryCases({ methods: [method], titlePaths: ['PrismaContestRepository.find > [a]', 'PrismaLeagueRepository.find > [b]'], baseline: {} });
+    assert.deepEqual(result.untestedCases, ['p.ts:1 find [a]']);
+  });
+
+  it('passes when each case is proved under its own repository\'s describe', () => {
+    const result = checkQueryCases({ methods: [method], titlePaths: ['PrismaLeagueRepository.find > [a]', 'LeagueRepository.find > [b]'], baseline: {} });
+    assert.deepEqual(result.untestedCases, []);
   });
 });

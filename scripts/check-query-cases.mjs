@@ -10,9 +10,11 @@
  *   - The method's port declaration (or the method itself when its class implements no port) has a
  *     `Cases:` list in its JSDoc, one `- <name>: <what it selects>` line per case, `<name>` in
  *     kebab-case.
- *   - Some integration test's title path (its `describe` titles and its own) names the method and
- *     carries `[<name>]`, e.g. `describe('findLiveNotifiedEvents') > it('[due-to-start] returns a
- *     scheduled auto-lifecycle event that starts by the given time')`.
+ *   - Some integration test's title path (its `describe` titles and its own) names the method with
+ *     its class or port, `<Owner>.<method>`, and carries `[<name>]`, e.g.
+ *     `describe('PrismaSportEventRepository.findLiveNotifiedEvents') > it('[due-to-start] returns a
+ *     scheduled auto-lifecycle event that starts by the given time')`. A function outside a class
+ *     is named by its name alone.
  *
  * It fails on a forked query method whose `Cases:` list has fewer than two cases, and on a case no
  * test title names. `scripts/query-case-baseline.json` lists the forked methods that had no cases when the check
@@ -116,7 +118,7 @@ function methodName(owner) {
   return null;
 }
 
-/** The port members a class method implements (same name on an `implements` interface). */
+/** The port members a class method implements (same name on an `implements` interface), with each port's name. */
 function portDeclarations(checker, owner) {
   if (!ts.isMethodDeclaration(owner) || !ts.isClassLike(owner.parent)) return [];
   const name = owner.name.getText();
@@ -125,10 +127,21 @@ function portDeclarations(checker, owner) {
     if (clause.token !== ts.SyntaxKind.ImplementsKeyword) continue;
     for (const heritage of clause.types) {
       const member = checker.getTypeAtLocation(heritage).getProperty(name);
-      for (const declaration of member?.getDeclarations() ?? []) declarations.push(declaration);
+      const port = heritage.expression.getText().split('.').pop();
+      for (const declaration of member?.getDeclarations() ?? []) declarations.push({ declaration, port });
     }
   }
   return declarations;
+}
+
+/**
+ * The names that qualify a method in a case test's title: its class and every port it implements
+ * (`PrismaLeagueRepository`, `LeagueRepository`). A function outside a class has none, and its own
+ * name is the whole of it.
+ */
+function ownerNames(owner, ports) {
+  if (!ts.isMethodDeclaration(owner) || !ts.isClassLike(owner.parent) || !owner.parent.name) return [];
+  return [owner.parent.name.getText(), ...new Set(ports.map(({ port }) => port))];
 }
 
 function where(declaration) {
@@ -138,8 +151,9 @@ function where(declaration) {
 }
 
 /**
- * Every query method: `{ id, name, forked, cases: [{ name, text }], documentedAt }`, `id` being
- * `<file>#<enclosing>` of its query calls and the cases read from its port declaration when it has one.
+ * Every query method: `{ id, name, owners, forked, cases: [{ name, text }], documentedAt }`, `id`
+ * being `<file>#<enclosing>` of its query calls, `owners` its class and port names, and the cases
+ * read from its port declaration when it has one.
  */
 export function findQueryMethods(program = createProgram()) {
   const checker = program.getTypeChecker();
@@ -149,10 +163,12 @@ export function findQueryMethods(program = createProgram()) {
     const id = `${site.file}#${site.enclosing}`;
     if (!methods.has(id)) {
       const ports = portDeclarations(checker, site.owner);
-      const documented = ports.find((declaration) => casesOf(declaration).length > 0) ?? ports[0] ?? site.owner;
+      const declarations = ports.map(({ declaration }) => declaration);
+      const documented = declarations.find((declaration) => casesOf(declaration).length > 0) ?? declarations[0] ?? site.owner;
       methods.set(id, {
         id,
         name: methodName(site.owner),
+        owners: ownerNames(site.owner, ports),
         forked: false,
         cases: casesOf(documented),
         documentedAt: where(documented),
@@ -186,13 +202,25 @@ export function readTestTitlePaths(files) {
   return paths;
 }
 
-/** Findings: `{ undocumented, invalid, untestedCases, nowDocumented, gone }`. */
 /** A title path names a method as a whole word, so `findByIds` is not met by `findByIdsForUser`. */
 export function namesMethod(path, methodName) {
   const escaped = methodName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return new RegExp(`(^|[^A-Za-z0-9_$])${escaped}([^A-Za-z0-9_$]|$)`).test(path);
 }
 
+/**
+ * A title path names the method of its own repository: `<Class or port>.<method>` as whole words
+ * (`PrismaLeagueRepository.extendPlanRenewal` or `LeagueRepository.extendPlanRenewal`), so a
+ * `describe('findById')` for one repository does not prove a same-named case on another. A method
+ * of no class (`owners` empty) is named by its function name alone.
+ */
+export function namesOwnMethod(path, method) {
+  const owners = method.owners ?? [];
+  if (owners.length === 0) return namesMethod(path, method.name);
+  return owners.some((owner) => namesMethod(path, `${owner}.${method.name}`));
+}
+
+/** Findings: `{ undocumented, invalid, untestedCases, nowDocumented, gone }`. */
 export function checkQueryCases({ methods, titlePaths, baseline }) {
   const undocumented = [];
   const invalid = [];
@@ -201,7 +229,7 @@ export function checkQueryCases({ methods, titlePaths, baseline }) {
   for (const method of methods) {
     for (const { name } of method.cases) {
       if (!CASE_NAME.test(name)) invalid.push(`${method.documentedAt} ${method.name}: case "${name}" is not a kebab-case name`);
-      else if (!titlePaths.some((path) => namesMethod(path, method.name) && path.includes(`[${name}]`))) {
+      else if (!titlePaths.some((path) => namesOwnMethod(path, method) && path.includes(`[${name}]`))) {
         untestedCases.push(`${method.documentedAt} ${method.name} [${name}]`);
       }
     }
@@ -249,7 +277,7 @@ function main(argv) {
   report(
     'Named cases no repository test names',
     result.untestedCases,
-    'Add a repository integration test whose describe/it titles name the method and carry "[<case>]".',
+    'Add a repository integration test whose describe/it titles name "<Class or port>.<method>" and carry "[<case>]".',
   );
   report('Baseline entries that now name their cases', result.nowDocumented, `Remove them from ${CASE_BASELINE_FILE}.`);
   report('Baseline entries that no longer exist or no longer fork', result.gone, `Remove them from ${CASE_BASELINE_FILE}.`);
