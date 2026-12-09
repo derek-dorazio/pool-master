@@ -272,6 +272,22 @@ not tell what was being asked, and each answer moved further from the settled de
   thing and the data or code another (a template removed but its slot flag still set), that
   mismatch is a finding, not a question. A pre-review checks each question for this before it
   reaches the owner.
+- **A Model question quotes the model.** It quotes, word for word, the `///` comment of every
+  table and column it is about and the `rules/domain-model-concepts.md` text that names them,
+  and says why that text does not already answer it. The model-context hook
+  (`.claude/hooks/model-context.mjs`) shows exactly that text whenever an agent opens or edits
+  code that reads or writes a model, so the quote costs nothing. A question that cannot quote the
+  model has not looked at it.
+- **A second agent repeats the search before a Model question reaches the owner.** Another
+  agent, not the one asking, runs the same decision-record search from the question alone. If it
+  finds the answer, the question is withdrawn and the answer written into the plan or ticket
+  with its source; only a question both searches miss goes to the owner. In #2749 a settled
+  meaning (the 1 seed's seat names no match) reached the owner as an open question because only
+  the asker searched.
+- **No migration on a table merges while a Model question about it is open.** A pull request
+  whose migration touches a table waits while a Model question about that table is open with the
+  owner, so the answer is never overtaken by a schema it would have changed. Work that does not
+  depend on the answer carries on meanwhile.
 - **The escalation format.** A question escalated to the owner gives, in this order:
   **Ticket** (the issue number), **Kind**, **Description** (what the ticket does), **Issue**
   (the one problem), **Options**, and **Recommendation and rationale**. Work that does not
