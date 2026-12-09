@@ -13,7 +13,7 @@ skipped the second. Review rounds that read only the plan cannot find a missing 
 second list is built before anyone reviews (`rules/workflow-rules.md` §1 *Grounding a plan in
 code before it is reviewed*). The design rules are `rules/domain-model-conventions-rules.md`
 §17 *Rules Live In The Model, Not In Code* and `rules/workflow-rules.md` §1 *One global
-solution, never one sport's*. The plan is drafted in project files (`designs/`) and, once
+solution, never one sport's*. The plan is drafted in its issue's working folder (`designs/<issue#>-<short-name>/`) and, once
 approved, posted on the epic issue, which is its home (`rules/workflow-rules.md` §1 *Plans live
 on the epic issue*); mockups it relies on go in the epic as screenshots.
 

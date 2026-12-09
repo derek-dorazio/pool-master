@@ -29,6 +29,24 @@ export const wnbaTeamListSchema = z.object({
   data: z.array(wnbaTeamSchema),
 });
 
+/**
+ * `WNBAPlayer` from `/wnba/v1/players/active` (#2777): an active player with their team and the
+ * position code a roster row's position is mapped from (`position_abbreviation`: G, F-C …; its
+ * `position` spells the position out).
+ */
+const wnbaPlayerSchema = z.object({
+  id: z.number().int().optional(),
+  first_name: z.string().optional(),
+  last_name: z.string().optional(),
+  position_abbreviation: z.string().optional(),
+  team: wnbaTeamSchema.optional(),
+});
+
+export const wnbaPlayerListSchema = z.object({
+  data: z.array(wnbaPlayerSchema),
+  meta: balldontliePaginationSchema.optional(),
+});
+
 /** `WNBAStanding` from `/wnba/v1/standings`: a team's playoff seed, one ranking across the league. */
 export const wnbaStandingSchema = z.object({
   team: wnbaTeamSchema.optional(),

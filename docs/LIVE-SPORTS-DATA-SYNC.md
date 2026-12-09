@@ -591,7 +591,11 @@ current Season's roster rows (`SportLeagueSeasonParticipantTeam`): one per playe
 player's team and position. It runs only for a league whose selected provider mapping names
 position codes (`SportLeaguePositionProviderMapping`); the League page lists the Rosters sync only
 for those leagues. It reads the provider's roster for the current Season's provider id
-(BALLDONTLIE: NFL `players/active`, which takes no season and answers today's rosters), and:
+(BALLDONTLIE: the NFL's, NBA's, WNBA's and MLB's `players/active`, each taking no season and
+answering today's rosters, through the one roster read `adapters/balldontlie/roster-read.ts`, #2777;
+each league's contract names only the vendor field its position code is in. The NHL has no active
+players list and reads no roster yet. Every `players/active` needs a paid plan: the free key's 401
+is `ProviderLeagueRefusedError`), and:
 
 - keeps a player only when the feed sends a position code the league maps to a position that is
   eligible for a field, and a team. A code the league has no position for is not one of its
