@@ -1,5 +1,5 @@
 /**
- * The port for a root admin's Re-settle of a Season slot (18.B, ADR 0013): the contests it reaches,
+ * The port for a root admin's Re-settle of a Season slot (18.B, domain-model-concepts §4 *Not in the model*): the contests it reaches,
  * when each was last re-settled, and a contest's re-settle marked done. A Re-settle keeps no record
  * of its own: its jobs' rows are its record, and `Contest.resettledAt` is when each contest was
  * last settled again.

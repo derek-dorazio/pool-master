@@ -341,7 +341,7 @@ interface SportEventDetailParts {
 }
 
 /**
- * One match of an event as its provider schedules it (ADR 0011, #1728): the provider's games of
+ * One match of an event as its provider schedules it (domain-model-concepts §1 *The sync owns events*, #1728): the provider's games of
  * it, the round it is in, both teams by the provider's external id, and its kickoff.
  */
 export interface ProviderScheduledGame {

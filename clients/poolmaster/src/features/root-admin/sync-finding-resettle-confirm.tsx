@@ -26,7 +26,7 @@ function ResettleContests({ plan, testId }: { plan: SlotResettleResponse; testId
 }
 
 /**
- * Re-settle's confirm on a finding (18.B, ADR 0013): it lists the contests covering the finding's
+ * Re-settle's confirm on a finding (18.B, domain-model-concepts §4 *Not in the model*): it lists the contests covering the finding's
  * slot, from the API's preview, and says which stand because their league closed that year. Yes
  * queues the Re-settle; the finding resolves once every contest is settled again.
  */

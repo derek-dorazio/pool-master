@@ -405,7 +405,7 @@ function createTestBoxScoreService(
 export function buildSportLeagueService(
   prisma: PrismaClient,
   logger: FastifyBaseLogger | undefined,
-  /** The provider leagues a sport league's event sync may name (ADR 0011, #1997). */
+  /** The provider leagues a sport league's event sync may name (domain-model-concepts §1 *The sync owns events*, #1997). */
   providers: SportDataProviderLookup,
 ): SportLeagueService {
   return new SportLeagueService({
