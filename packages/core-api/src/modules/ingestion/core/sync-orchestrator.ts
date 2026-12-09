@@ -68,7 +68,7 @@ export type SyncRequestValidationCode =
   | 'EMPTY_KIND_LIST'
   | 'INVALID_EVENT_ID';
 
-export class SyncRequestValidationError extends Error {
+class SyncRequestValidationError extends Error {
   /** Activity's Error column (#1861). */
   readonly jobErrorType = JobErrorType.BAD_DATA;
 

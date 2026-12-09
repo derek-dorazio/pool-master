@@ -9,20 +9,18 @@
  * when an integration or functional test (`tests/integration`, `tests/functional`) names it, as a
  * string (`'MATCH_CANCELLED'`) or a member (`ProviderSyncFindingKind.GAMES_UNPLACED`).
  *
- * `scripts/untested-rules-baseline.json` lists the codes no test named when the check began, the
- * unreachable ones (#2738) among them, each with its reason. It only shrinks: a new code lands
- * with the test that asserts it, and a test for a listed code takes its line out.
+ * There is no baseline and no allow list (#2820): a new code lands with the test that asserts it,
+ * and a code no request can reach is dead code to delete, its guard a plain `Error` (a 500).
  *
- * Usage: `node scripts/check-untested-rules.mjs` (`--write-baseline` at setup only).
+ * Usage: `node scripts/check-untested-rules.mjs`
  */
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 import ts from 'typescript';
 
 import { walkFiles } from './rule-check-utils.mjs';
 
-export const UNTESTED_RULES_BASELINE_FILE = 'scripts/untested-rules-baseline.json';
 const ERROR_CODES_FILE = 'packages/shared/dto/api-error-codes.ts';
 const ENUMS_FILE = 'packages/shared/domain/enums.ts';
 const TEST_ROOTS = ['tests/integration', 'tests/functional'];
@@ -66,43 +64,25 @@ export function findUntestedRules({ errorCodes, findingKinds, testText }) {
   ].sort();
 }
 
-function main(argv) {
+function main() {
   const errorCodes = readErrorCodes(readFileSync(ERROR_CODES_FILE, 'utf8'));
   const findingKinds = readFindingKinds(readFileSync(ENUMS_FILE, 'utf8'));
   const testText = walkFiles(TEST_ROOTS, { extensions: ['ts'] }).map((file) => codeWithoutComments(readFileSync(file, 'utf8'))).join('\n');
   const untested = findUntestedRules({ errorCodes, findingKinds, testText });
-  const baseline = existsSync(UNTESTED_RULES_BASELINE_FILE) ? JSON.parse(readFileSync(UNTESTED_RULES_BASELINE_FILE, 'utf8')) : {};
-  if (argv.includes('--write-baseline')) {
-    const next = Object.fromEntries(untested.map((key) => [key, baseline[key] ?? 'no API test asserted it when the check began']));
-    writeFileSync(UNTESTED_RULES_BASELINE_FILE, `${JSON.stringify(next, null, 2)}\n`);
-    console.log(`Wrote ${untested.length} untested rules to ${UNTESTED_RULES_BASELINE_FILE}.`);
-    return 0;
-  }
   const all = errorCodes.length + findingKinds.length;
   console.log(
     `Untested rules: ${untested.length} of ${all} (${errorCodes.length} refusal codes, ${findingKinds.length} finding kinds) ` +
-      `named by no integration or functional test; ${Object.keys(baseline).length} in ${UNTESTED_RULES_BASELINE_FILE}.`,
+      'named by no integration or functional test.',
   );
-  const known = new Set([...errorCodes.map((c) => `error:${c}`), ...findingKinds.map((k) => `finding:${k}`)]);
-  const untestedNew = untested.filter((key) => !(key in baseline));
-  const nowTested = Object.keys(baseline).filter((key) => known.has(key) && !untested.includes(key));
-  const gone = Object.keys(baseline).filter((key) => !known.has(key));
-  let failed = false;
-  const report = (title, keys, advice) => {
-    if (keys.length === 0) return;
-    failed = true;
-    console.error(`\n${title} (${keys.length}):\n${keys.map((key) => `  ${key}`).join('\n')}\n${advice}`);
-  };
-  report(
-    'Refusal codes or finding kinds no API test asserts',
-    untestedNew,
-    'Add an integration (app.inject, or the real job or sync) or functional test that makes the API refuse with the code, or raise the finding, and asserts it.',
+  if (untested.length === 0) return 0;
+  console.error(
+    `\nRefusal codes or finding kinds no API test asserts (${untested.length}):\n${untested.map((key) => `  ${key}`).join('\n')}\n` +
+      'Add an integration (app.inject, or the real job or sync) or functional test that makes the API refuse with the code, ' +
+      'or raise the finding, and asserts it. A code no request can reach is dead code: delete it, and let its guard throw a plain Error (a 500).',
   );
-  report('Baseline entries now asserted by a test', nowTested, `Remove them from ${UNTESTED_RULES_BASELINE_FILE}.`);
-  report('Baseline entries that no longer exist', gone, `Remove them from ${UNTESTED_RULES_BASELINE_FILE}.`);
-  return failed ? 1 : 0;
+  return 1;
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  process.exitCode = main(process.argv.slice(2));
+  process.exitCode = main();
 }

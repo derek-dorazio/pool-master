@@ -4,7 +4,7 @@
  */
 import { beforeEach, expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { ProviderSyncFindingKind, ProviderSyncFindingSeverity, SeasonSlotStatus, Sport } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SeasonSlotStatus, Sport } from '@poolmaster/shared/domain';
 import type { ChampionshipYearAdminListResponse } from '@poolmaster/shared/dto';
 import { PrismaChampionshipYearRepository, PrismaLeagueChampionshipYearRepository } from '../../../packages/core-api/src/adapters';
 import { ChampionshipYearSettleScheduler } from '../../../packages/core-api/src/modules/championship/year-settle-service';
@@ -13,7 +13,7 @@ import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/b
 import { ChampionshipYearCloseService } from '../../../packages/core-api/src/modules/championship/year-close-service';
 import { createChampionshipService } from '../../../packages/core-api/src/modules/championship/wiring';
 import { SeasonCompetitionRefreshOf } from '../../../packages/core-api/src/modules/events/season-competition-status-job-requests';
-import { cleanupTestData, createTestUser, ensureSeasonCupDefinition, getApp, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSeasonCompetitionStatuses, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, createTestUser, deliverQueuedIntegrationEmail, ensureSeasonCupDefinition, getApp, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSeasonCompetitionStatuses, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { fixtureSeasonId } from '../../support/event-edition';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportPlay } from '../../support/sport-play';
@@ -23,7 +23,7 @@ import { anySeasonId } from '../../support/contest-rows';
 import { StatementVerb, recordStatements, statementsOn } from '../statement-log';
 import { testDomainEvents } from '../../support/domain-events';
 import { CLOSED_ON_DEFAULTS, STANDARD_PROFILE, TOP_TEN_PROFILE } from '../../support/points-profiles';
-import { FINDING_SEEN_AGAIN, expectSecondRunWritesNothing } from '../run-twice';
+import { FINDING_SEEN_AGAIN, expectJobQueuedAgainWritesNothing, expectSecondRunWritesNothing } from '../run-twice';
 
 beforeAll(async () => {
   await setupIntegrationTests();
@@ -219,6 +219,33 @@ describe('the year-end job against Postgres (#2021, #2666)', () => {
   });
 });
 
+describe('the year-end jobs run twice (#2811)', () => {
+  const AFTER_SUPER_BOWL = new Date('2026-02-10T12:00:00.000Z');
+
+  describe('CLOSE_LEAGUE_CHAMPIONSHIP_YEAR job', () => {
+    it('[run-twice] a second close of a closed year writes no standing again and queues no second year in review', async () => {
+      const year = await footballYear();
+      await getPrisma().squad.create({ data: { leagueId: year.league.id, name: 'Falcons', createdBy: await commissionerOf(year.league.id) } });
+      await year.contest('Super Bowl pool', 'COMPLETED', year.superBowl.seasonSlotId);
+      await expect(closer(AFTER_SUPER_BOWL).closeJobYear(year.key)).resolves.toEqual({ changedCount: 1 });
+
+      await expect(expectSecondRunWritesNothing(() => closer(AFTER_SUPER_BOWL).closeJobYear(year.key))).resolves.toEqual({ changedCount: 0 });
+    });
+  });
+
+  describe('YEAR_IN_REVIEW_EMAILS job', () => {
+    it('[run-twice] queued again after it sent the closed year\'s review, it sends no second email', async () => {
+      const year = await footballYear();
+      await getPrisma().squad.create({ data: { leagueId: year.league.id, name: 'Ravens', createdBy: await commissionerOf(year.league.id) } });
+      await year.contest('Super Bowl pool', 'COMPLETED', year.superBowl.seasonSlotId);
+      await closer(AFTER_SUPER_BOWL).closeJobYear(year.key);
+      await deliverQueuedIntegrationEmail();
+
+      await expectJobQueuedAgainWritesNothing(BackgroundJobType.YEAR_IN_REVIEW_EMAILS, { sportLeagueId: null, payload: { path: ['leagueId'], equals: year.league.id } });
+    });
+  });
+});
+
 describe('the hourly championship year check against Postgres (#2666)', () => {
   // A year of its own, so the check reads only this file's Seasons and contests.
   const YEAR = 2087;
@@ -279,7 +306,7 @@ describe('the hourly championship year check against Postgres (#2666)', () => {
     await expect(check(AFTER_SETTLE).checkYear(YEAR - 1)).resolves.toMatchObject({ outcome: 'NOT_DUE' });
   });
 
-  it('waits before the settle date, raises a finding past it while a contest is live, queues each league\'s year end once all are final, and settles the year once every league closed', async () => {
+  it('[late-data] waits before the settle date, raises a finding past it while a contest is live, queues each league\'s year end once all are final, closes the league\'s year once however often its job runs, and settles the year once every league closed', async () => {
     const year = await datedYear();
     const live = await year.contest('Super Bowl pool', 'ACTIVE', year.superBowl.seasonSlotId);
     await year.contest('Forgotten draft', 'DRAFT', year.superBowl.seasonSlotId);
@@ -316,9 +343,35 @@ describe('the hourly championship year check against Postgres (#2666)', () => {
     })).toEqual([{ type: 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR', payload: { leagueId: year.league.id, championshipYear: YEAR } }]);
 
     await expect(closer(AFTER_SETTLE).closeJobYear(year.key)).resolves.toEqual({ changedCount: 1 });
+    await expect(expectSecondRunWritesNothing(() => closer(AFTER_SETTLE).closeJobYear(year.key))).resolves.toEqual({ changedCount: 0 });
     await expect(new PrismaChampionshipYearRepository(getAppPrisma()).findLeaguesToClose(YEAR)).resolves.toEqual([]);
     await expect(check(AFTER_SETTLE).checkYear(YEAR)).resolves.toMatchObject({ outcome: 'SETTLED' });
     expect(await getPrisma().championshipYear.findUniqueOrThrow({ where: { id: YEAR }, select: { status: true, settledAt: true } })).toEqual({ status: 'SETTLED', settledAt: AFTER_SETTLE });
+  });
+
+  it('[late-data] holds a fed league\'s year through its provider league\'s stat correction window after the last slot ends, then queues and closes the league\'s year once, and a second close writes nothing', async () => {
+    // A year of this test's own, so the year settled above does not answer for it.
+    const year = await datedYear(YEAR + 1);
+    const providerLeague = await getPrisma().providerLeague.findFirstOrThrow({ where: { statCorrectionHours: { gt: 0 } }, select: { id: true, statCorrectionHours: true }, orderBy: { id: 'asc' } });
+    const mapping = await getPrisma().sportLeagueProviderMapping.create({ data: { sportLeagueId: year.sportLeague.id, providerLeagueId: providerLeague.id } });
+    await getPrisma().sportLeague.update({ where: { id: year.sportLeague.id }, data: { selectedProviderMappingId: mapping.id } });
+    await year.contest('Super Bowl pool', 'COMPLETED', year.superBowl.seasonSlotId);
+    await getPrisma().sportEvent.update({ where: { id: year.superBowl.event.id }, data: { status: 'COMPLETED' } });
+    const windowCloses = SUPER_BOWL_ENDS.getTime() + providerLeague.statCorrectionHours * 60 * 60_000;
+    const insideWindow = new Date(windowCloses - 60 * 60_000);
+    const afterWindow = new Date(windowCloses + 60 * 60_000);
+    const closeJobs = () => getPrisma().backgroundJob.count({ where: { dedupeKey: `CLOSE_LEAGUE_CHAMPIONSHIP_YEAR:${year.league.id}:${String(YEAR + 1)}` } });
+
+    // Every contest is final and the last slot has ended, but a stat correction may still land.
+    await expect(check(insideWindow).checkYear(YEAR + 1)).resolves.toMatchObject({ outcome: 'NOT_DUE' });
+    await expect(closeJobs()).resolves.toBe(0);
+
+    await expect(check(afterWindow).checkYear(YEAR + 1)).resolves.toMatchObject({ outcome: 'CLOSING_LEAGUES' });
+    await expect(check(afterWindow).checkYear(YEAR + 1)).resolves.toMatchObject({ outcome: 'CLOSING_LEAGUES' });
+    await expect(closeJobs()).resolves.toBe(1);
+
+    await expect(closer(afterWindow).closeJobYear(year.key)).resolves.toEqual({ changedCount: 1 });
+    await expect(expectSecondRunWritesNothing(() => closer(afterWindow).closeJobYear(year.key))).resolves.toEqual({ changedCount: 0 });
   });
 
   it('the hourly check only queues one CHECK_CHAMPIONSHIP_YEAR job per year past its settle date, held to one waiting per year, and writes nothing else', async () => {

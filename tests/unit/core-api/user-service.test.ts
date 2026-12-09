@@ -301,7 +301,7 @@ describe('passwords', () => {
     })).rejects.toMatchObject({ code: 'USER_WRITE_FORBIDDEN', statusCode: 403 });
   });
 
-  it('rejects a wrong current password, a mismatched confirmation, and a passwordless account', async () => {
+  it('rejects a wrong current password and a mismatched confirmation, and fails as a fault (a 500) on an account with no password hash', async () => {
     const users = fakeUserRepo({ findById: jest.fn().mockResolvedValue(buildUser()) });
     const hashed = await bcrypt.hash('CurrentPass123!', 10);
 
@@ -324,7 +324,7 @@ describe('passwords', () => {
         currentPassword: 'AnyPass123!',
         newPassword: 'NewPass456!',
         confirmNewPassword: 'NewPass456!',
-      })).rejects.toMatchObject({ code: 'ACCOUNT_PASSWORD_UNAVAILABLE', statusCode: 409 });
+      })).rejects.toThrow(/has no password hash/);
   });
 
   it('has a root admin\'s reset email the person the reset link and answer what came of it, writing no password and ending no session', async () => {
