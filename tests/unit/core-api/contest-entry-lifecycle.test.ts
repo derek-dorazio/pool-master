@@ -277,6 +277,21 @@ describe('ContestService entries — leaving a contest', () => {
     expect(after).toBe(false);
   });
 
+  it('says the contest takes entries while it is open and still to start, and not once its league is inactive or its event has started (#2881)', async () => {
+    const { world, owner, contest, service } = setup();
+    const counts = { allEntryCounts: new Map([[contest.id, 0]]), entryCaps: new Map([[contest.id, null]]) };
+    const entriesOpen = async () => (await service.findEntryChoices(expectDefined(world.contests.get(contest.id), 'contest'), owner.id, counts, [])).entriesOpen;
+
+    const whileOpen = await entriesOpen();
+    world.contests.set(contest.id, { ...contest, leagueIsActive: false });
+    const inactiveLeague = await entriesOpen();
+    world.contests.set(contest.id, contest);
+    world.setEventStatus(contest.sportEventIds[0], SportEventStatus.IN_PROGRESS);
+    const started = await entriesOpen();
+
+    expect([whileOpen, inactiveLeague, started]).toEqual([true, false, false]);
+  });
+
   it('offers changing picks only to a team holding an entry, and only until the entry cutoff, the rule the entry update applies (#2873)', async () => {
     const { world, owner, contest, service } = setup();
     const dto = await service.createEntry(contest.id, owner.id);
