@@ -1862,9 +1862,9 @@ describe('ContestEntryPickRepository — read-only', () => {
   });
 
   it('has no write method, so ContestEntryPickService stays the only way a pick is inserted or deleted (plans/117 §7.1)', () => {
-    const port = repos().picks as unknown as Record<string, unknown>;
+    const port = repos().picks;
     for (const write of ['create', 'createMany', 'upsert', 'update', 'delete']) {
-      expect(port[write]).toBeUndefined();
+      expect(Reflect.get(port, write)).toBeUndefined();
     }
   });
 });

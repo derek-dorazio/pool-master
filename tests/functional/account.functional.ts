@@ -137,10 +137,13 @@ describe('SDK Functional: Account Lifecycle', () => {
     const user = await buildRegisteredUser({ displayName: 'Appearance Invalid User' });
     const cookieClient = createCookieSessionClient(user.login.tokens);
 
-    const response = await updateUserPreferences({
-      client: cookieClient,
+    // The SDK's types refuse the value, so the request goes through the client it wraps.
+    const response = await cookieClient.put({
+      security: [{ scheme: 'bearer', type: 'http' }],
+      url: '/api/v1/users/{userId}/preferences',
       path: { userId: 'me' },
-      body: { colorScheme: 'SEPIA' as unknown as 'DARK' },
+      headers: { 'Content-Type': 'application/json' },
+      body: { colorScheme: 'SEPIA' },
     });
 
     expect(response.response?.status).toBe(400);
