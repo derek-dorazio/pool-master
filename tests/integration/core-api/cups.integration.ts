@@ -173,7 +173,8 @@ describe('PrismaCupRepository (#841)', () => {
     ]);
   });
 
-  it('[every-year] [one-year] findLeagueContests reads every contest of the league\'s cups with its season and sports league by first event start, leaving out drafts, or one season\'s alone (#1166)', async () => {
+  /** A league's cup contests in two seasons and two tours, plus a draft. */
+  async function seedCupContests() {
     const prisma = getPrisma();
     const repo = new PrismaCupRepository(getAppPrisma());
     const { league, contest } = await seedLeague();
@@ -188,9 +189,13 @@ describe('PrismaCupRepository (#841)', () => {
       update: {},
     });
     await contest('Other tour', { sportLeagueId: otherTour.id, startDate: '2026-05-01T12:00:00.000Z' });
+    return { repo, league, sportLeagueId };
+  }
+
+  it('[every-year] findLeagueContests reads every contest of the league\'s cups in every season with its season and sports league by first event start, leaving out drafts (#1166)', async () => {
+    const { repo, league, sportLeagueId } = await seedCupContests();
 
     const all = await repo.findLeagueContests(league.id);
-    const season = await repo.findLeagueContests(league.id, 2026);
 
     expect(all.map((row) => [row.contest.name, row.championshipYear, row.sportLeagueId === sportLeagueId ? 'tour' : 'other', row.contest.completedAt?.toISOString() ?? null])).toEqual([
       ['Last season', 2025, 'tour', '2026-04-12T23:00:00.000Z'],
@@ -198,6 +203,13 @@ describe('PrismaCupRepository (#841)', () => {
       ['Other tour', 2026, 'other', '2026-04-12T23:00:00.000Z'],
       ['Open', 2026, 'tour', null],
     ]);
+  });
+
+  it('[one-year] findLeagueContests reads one season\'s cup contests alone, leaving out another season\'s and drafts (#1166)', async () => {
+    const { repo, league, sportLeagueId } = await seedCupContests();
+
+    const season = await repo.findLeagueContests(league.id, 2026);
+
     expect(season.map((row) => row.contest.name)).toEqual(['Masters', 'Other tour', 'Open']);
     expect(season.find((row) => row.contest.name === 'Masters')?.contest).toEqual(
       (await repo.findContests({ leagueId: league.id, championshipYear: 2026, sportLeagueId })).find((row) => row.name === 'Masters'),

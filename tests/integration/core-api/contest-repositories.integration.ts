@@ -313,7 +313,7 @@ describe('ContestRepository', () => {
       await expect(nextReminderAtOf(contest.id)).resolves.toEqual(rechecked);
     });
 
-    it('[on-event] [named-contests] recheckReminders rechecks only the open and live contests named or on the event, leaving drafts, finished contests and other events alone', async () => {
+    it('[on-event] recheckReminders rechecks only the open and live contests on the event, leaving drafts, finished contests and other events alone', async () => {
       const { league, event, suffix } = await createLeagueAndEvent();
       const other = await createLaterEvent(suffix);
       const open = await createContest(league.id, event.id, 'Open', ContestStatus.OPEN);
@@ -324,12 +324,21 @@ describe('ContestRepository', () => {
       const at = new Date('2026-06-01T12:00:00.000Z');
 
       await repos().contests.recheckReminders({ sportEventId: event.id }, at);
-      const byEvent = await Promise.all([open, live, draft, done, elsewhere].map((contest) => nextReminderAtOf(contest.id)));
+
+      await expect(Promise.all([open, live, draft, done, elsewhere].map((contest) => nextReminderAtOf(contest.id)))).resolves.toEqual([at, at, null, null, null]);
+    });
+
+    it('[named-contests] recheckReminders rechecks only the named open and live contests, leaving a named draft and a contest not named alone', async () => {
+      const { league, event, suffix } = await createLeagueAndEvent();
+      const other = await createLaterEvent(suffix);
+      const draft = await createContest(league.id, event.id, 'Draft', ContestStatus.DRAFT);
+      const elsewhere = await createContest(league.id, other.event.id, 'Elsewhere', ContestStatus.OPEN);
+      const notNamed = await createContest(league.id, other.event.id, 'Not Named', ContestStatus.OPEN);
+      const at = new Date('2026-06-01T12:00:00.000Z');
+
       await repos().contests.recheckReminders({ contestIds: [elsewhere.id, draft.id] }, at);
 
-      expect(byEvent).toEqual([at, at, null, null, null]);
-      await expect(nextReminderAtOf(elsewhere.id)).resolves.toEqual(at);
-      await expect(nextReminderAtOf(draft.id)).resolves.toBeNull();
+      await expect(Promise.all([elsewhere, draft, notNamed].map((contest) => nextReminderAtOf(contest.id)))).resolves.toEqual([at, null, null]);
     });
 
     it('[every-open-contest] recheckReminders rechecks every open and live contest on any event when asked for all of them, leaving drafts and finished contests alone', async () => {
@@ -1112,18 +1121,25 @@ describe('ContestConfigTemplateRepository', () => {
     ]);
   });
 
-  it("[one-league] [every-template] list returns only a sport league's own templates, never another league's copy of the same setup, and every template unfiltered", async () => {
+  it("[one-league] list returns only a sport league's own templates, never another league's copy of the same setup", async () => {
     const { pga, lpga } = await createGolfLeagues();
     await createTemplate('lpga', [], 1, lpga.id);
     await createTemplate('pga', [], 2, pga.id);
-    const repo = new PrismaContestConfigTemplateRepository(getAppPrisma());
 
-    const forLpga = await repo.list({ sportLeagueId: lpga.id });
-    const unfiltered = await repo.list({ });
+    const forLpga = await new PrismaContestConfigTemplateRepository(getAppPrisma()).list({ sportLeagueId: lpga.id });
 
     expect(ours(forLpga).map((template) => [template.templateKey, template.sportLeagueId])).toEqual([
       [`${prefix}lpga`, lpga.id],
     ]);
+  });
+
+  it('[every-template] list returns every sport league\'s templates when given no filter', async () => {
+    const { pga, lpga } = await createGolfLeagues();
+    await createTemplate('lpga', [], 1, lpga.id);
+    await createTemplate('pga', [], 2, pga.id);
+
+    const unfiltered = await new PrismaContestConfigTemplateRepository(getAppPrisma()).list({ });
+
     expect(ours(unfiltered).map((template) => template.templateKey)).toEqual([`${prefix}lpga`, `${prefix}pga`]);
   });
 
@@ -1163,7 +1179,7 @@ describe('ContestConfigTemplateRepository', () => {
     await expect(getPrisma().sportLeague.delete({ where: { id: lpga.id } })).rejects.toThrow();
   });
 
-  it('[by-activity] updates only the fields given, and a retired template leaves the active list', async () => {
+  it('[by-activity] updates only the fields given, and list returns the active templates or the switched-off ones as asked, a retired template only in the latter', async () => {
     const kept = await createTemplate('kept', [], 0);
     const retired = await createTemplate('retired', [], 1);
     const repo = new PrismaContestConfigTemplateRepository(getAppPrisma());
@@ -1179,6 +1195,8 @@ describe('ContestConfigTemplateRepository', () => {
     }));
     const active = await repo.list({ active: true });
     expect(ours(active).map((template) => template.id)).toEqual([kept.id]);
+    const switchedOff = await repo.list({ active: false });
+    expect(ours(switchedOff).map((template) => template.id)).toEqual([retired.id]);
   });
 
   it('reads a template by id with its rules and slots, and null for no template', async () => {
@@ -1783,7 +1801,8 @@ describe('ContestEntryPickRepository — read-only', () => {
     await expect(repos().picks.countByEntries([])).resolves.toEqual(new Map());
   });
 
-  it('[one-event] [every-event] findByEntriesWithParticipant reads only the named event\'s picks when given one, and every event\'s without (#1196)', async () => {
+  /** One entry of a two-event contest, with a pick in each event. */
+  async function seasonPicks() {
     const prisma = getPrisma();
     const { league, squads, event, field, suffix } = await createLeagueAndEvent();
     const later = await createLaterEvent(suffix);
@@ -1795,13 +1814,24 @@ describe('ContestEntryPickRepository — read-only', () => {
     const second = await prisma.contestEntryPick.create({
       data: { entryId: entry.id, sportEventParticipantId: later.field[0].id, pickedAt: new Date('2026-07-01T12:00:00.000Z') },
     });
+    return { event, later, entry, first, second };
+  }
+
+  it('[one-event] findByEntriesWithParticipant reads only the named event\'s picks, leaving out the other event\'s (#1196)', async () => {
+    const { event, later, entry, first, second } = await seasonPicks();
 
     const inFirst = await repos().picks.findByEntriesWithParticipant([entry.id], { sportEventId: event.id });
     const inLater = await repos().picks.findByEntriesWithParticipant([entry.id], { sportEventId: later.event.id });
-    const all = await repos().picks.findByEntriesWithParticipant([entry.id]);
 
     expect(inFirst.map((pick) => [pick.id, pick.sportEventId])).toEqual([[first.id, event.id]]);
     expect(inLater.map((pick) => [pick.id, pick.sportEventId])).toEqual([[second.id, later.event.id]]);
+  });
+
+  it('[every-event] findByEntriesWithParticipant reads every event\'s picks when no event is named (#1196)', async () => {
+    const { entry, first, second } = await seasonPicks();
+
+    const all = await repos().picks.findByEntriesWithParticipant([entry.id]);
+
     expect(all.map((pick) => pick.id)).toEqual([first.id, second.id]);
   });
 
