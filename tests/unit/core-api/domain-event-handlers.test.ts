@@ -23,7 +23,7 @@ import {
   withDomainEventTable,
 } from '../../../packages/core-api/src/modules/domain-events/domain-event-table';
 import { inMemoryBackgroundJobs, TEST_JOB_START, testCurrentJobStart } from '../../support/in-memory-background-jobs';
-import { slotTiebreakersRefreshJob } from '../../support/slot-tiebreaker-jobs';
+import { eventContestsActivationJob, slotTiebreakersRefreshJob } from '../../support/slot-tiebreaker-jobs';
 import { NOBODY_TOLD } from '../../support/domain-events';
 import { eventChangedJob, recordingSportEventChangedNotice } from '../../support/sport-event-changed-notice';
 import { expectDefined } from '../../support/expect-defined';
@@ -138,8 +138,9 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
       SPORT_EVENT_RESCHEDULED: ['tell-leagues-event-rescheduled', 'reopen-rescheduled-event-contests'],
       SPORT_EVENT_RESULTS_CHANGED: ['rebuild-leaderboards-for-changed-results'],
       SPORT_EVENT_GAMES_CHANGED: ['refresh-slot-tiebreakers', 'recheck-event-reminders', 'refresh-season-slot-dates'],
-      GAME_DECIDED: ['rebuild-leaderboards-for-decided-game', 'refresh-slot-tiebreakers-for-decided-game', 'recheck-event-reminders-for-decided-game'],
+      GAME_DECIDED: ['rebuild-leaderboards-for-decided-game', 'refresh-slot-tiebreakers-for-decided-game', 'recheck-event-reminders-for-decided-game', 'activate-decided-game-contests'],
       MATCH_GAME_DECIDED: ['settle-decided-game-contests'],
+      GAME_PERIOD_SCORED: ['activate-period-scored-contests'],
       CONTEST_ENTRY_SLOT_STATUS_CHANGED: ['rebuild-contest-leaderboards'],
       CONTEST_STATUS_CHANGED: [
         'tell-league-contest-started',
@@ -750,10 +751,19 @@ describe('SPORT_EVENT_RESULTS_CHANGED handlers', () => {
 });
 
 describe('GAME_DECIDED handlers', () => {
-  it('rebuilds its event\'s boards, runs its slots\' tiebreaker rule and looks again at its contests\' reminders, and settles no squares contest, whoever decided the match', async () => {
+  it('rebuilds its event\'s boards, runs its slots\' tiebreaker rule, looks again at its contests\' reminders and asks for its contests past cutoff to go live, and settles no squares contest, whoever decided the match', async () => {
     const { events } = domainEvents();
 
-    expect((await events.collect(gameDecided)).jobs).toEqual([EVENT_REBUILD, SLOT_TIEBREAKERS_REFRESH, REMINDERS_RECHECK]);
+    expect((await events.collect(gameDecided)).jobs).toEqual([EVENT_REBUILD, SLOT_TIEBREAKERS_REFRESH, REMINDERS_RECHECK, eventContestsActivationJob('sport-event-1')]);
+  });
+});
+
+describe('GAME_PERIOD_SCORED handlers', () => {
+  it('asks for its event\'s contests past cutoff to go live, one job waiting per event however many period scores are saved', async () => {
+    const { events } = domainEvents();
+    const periodScored = { type: DomainEventType.GAME_PERIOD_SCORED, sportEventId: 'sport-event-1' } as const;
+
+    expect((await events.collectAll([periodScored, periodScored])).jobs).toEqual([eventContestsActivationJob('sport-event-1')]);
   });
 });
 
@@ -779,7 +789,7 @@ describe('MATCH_GAME_DECIDED handlers', () => {
     const written = await events.collectAll([gameDecided, decidedGame('game-1-g1'), decidedGame('game-1-g2')]);
 
     expect(typesOf(written.jobs)).toEqual([
-      BackgroundJobType.REBUILD_LEADERBOARDS, BackgroundJobType.REFRESH_SLOT_TIEBREAKERS, BackgroundJobType.RECHECK_EVENT_REMINDERS,
+      BackgroundJobType.REBUILD_LEADERBOARDS, BackgroundJobType.REFRESH_SLOT_TIEBREAKERS, BackgroundJobType.RECHECK_EVENT_REMINDERS, BackgroundJobType.ACTIVATE_EVENT_CONTESTS,
       BackgroundJobType.SETTLE_GAME_CONTESTS, BackgroundJobType.SETTLE_GAME_CONTESTS,
     ]);
     written.queued();
@@ -1038,7 +1048,9 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
       '| `GAME_DECIDED` | `rebuild-leaderboards-for-decided-game` | `REBUILD_LEADERBOARDS` |',
       '| `GAME_DECIDED` | `refresh-slot-tiebreakers-for-decided-game` | `REFRESH_SLOT_TIEBREAKERS` |',
       '| `GAME_DECIDED` | `recheck-event-reminders-for-decided-game` | `RECHECK_EVENT_REMINDERS` |',
+      '| `GAME_DECIDED` | `activate-decided-game-contests` | `ACTIVATE_EVENT_CONTESTS` |',
       '| `MATCH_GAME_DECIDED` | `settle-decided-game-contests` | `SETTLE_GAME_CONTESTS` |',
+      '| `GAME_PERIOD_SCORED` | `activate-period-scored-contests` | `ACTIVATE_EVENT_CONTESTS` |',
       '| `CONTEST_ENTRY_SLOT_STATUS_CHANGED` | `rebuild-contest-leaderboards` | `REBUILD_LEADERBOARDS` |',
       '| `CONTEST_STATUS_CHANGED` | `tell-league-contest-started` | `CONTEST_STARTED_EMAILS` |',
       '| `CONTEST_STATUS_CHANGED` | `tell-league-contest-reopened` | `CONTEST_REOPENED_EMAILS` |',
@@ -1082,7 +1094,7 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
   });
 
   it('says so on purpose for an event type nothing follows', () => {
-    const nothingFollows: DomainEventHandlerMap = { SPORT_EVENT_STATUS_CHANGED: [], SPORT_EVENT_RESCHEDULED: [], SPORT_EVENT_RESULTS_CHANGED: [], SPORT_EVENT_GAMES_CHANGED: [], GAME_DECIDED: [], MATCH_GAME_DECIDED: [], CONTEST_ENTRY_SLOT_STATUS_CHANGED: [], CONTEST_STATUS_CHANGED: [], SPORT_EVENT_FIELD_SYNCED: [], PARTICIPANT_PROVIDER_MAPPED: [], MATCH_STATUS_CHANGED: [], GAMES_POSTPONED_OR_MOVED: [], GAME_PICKS_VOIDED: [], SLOT_TIEBREAKER_GAMES_CHANGED: [], SEASON_SLOT_STATUS_CHANGED: [], SEASON_SLOTS_RESCHEDULED: [], SEASON_SLOT_FOUND_UNPLAYED: [], SEASON_COMPETITION_STATUS_CHANGED: [], SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON: [], GAME_PLAYER_STATS_CHANGED: [], GAME_PLAYER_SCORES_WRITTEN: [], PLAYER_FIELD_ROWS_WRITTEN: [], PLAYER_RATINGS_WRITTEN: [], CONTEST_RESULTS_CORRECTED: [], SPORT_LEAGUE_SEASON_CREATED: [], ENTRY_REMINDER_HOURS_CHANGED: [], LEAGUE_CHAMPIONSHIP_YEAR_CLOSED: [] };
+    const nothingFollows: DomainEventHandlerMap = { SPORT_EVENT_STATUS_CHANGED: [], SPORT_EVENT_RESCHEDULED: [], SPORT_EVENT_RESULTS_CHANGED: [], SPORT_EVENT_GAMES_CHANGED: [], GAME_DECIDED: [], MATCH_GAME_DECIDED: [], GAME_PERIOD_SCORED: [], CONTEST_ENTRY_SLOT_STATUS_CHANGED: [], CONTEST_STATUS_CHANGED: [], SPORT_EVENT_FIELD_SYNCED: [], PARTICIPANT_PROVIDER_MAPPED: [], MATCH_STATUS_CHANGED: [], GAMES_POSTPONED_OR_MOVED: [], GAME_PICKS_VOIDED: [], SLOT_TIEBREAKER_GAMES_CHANGED: [], SEASON_SLOT_STATUS_CHANGED: [], SEASON_SLOTS_RESCHEDULED: [], SEASON_SLOT_FOUND_UNPLAYED: [], SEASON_COMPETITION_STATUS_CHANGED: [], SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON: [], GAME_PLAYER_STATS_CHANGED: [], GAME_PLAYER_SCORES_WRITTEN: [], PLAYER_FIELD_ROWS_WRITTEN: [], PLAYER_RATINGS_WRITTEN: [], CONTEST_RESULTS_CORRECTED: [], SPORT_LEAGUE_SEASON_CREATED: [], ENTRY_REMINDER_HOURS_CHANGED: [], LEAGUE_CHAMPIONSHIP_YEAR_CLOSED: [] };
 
     expect(renderDomainEventTable(nothingFollows)).toContain('| `SPORT_EVENT_RESCHEDULED` | none | none |');
   });

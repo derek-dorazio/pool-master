@@ -488,9 +488,11 @@ were drawn automatically when the grid filled or five minutes before kickoff (#1
 box sends nothing, except the claim that fills the grid, which draws. A squares draw
 queues its receipts in one batch as it answers. A sweepstakes draw only marks itself as owing them,
 recording the event it dealt (`contest_draws.receipts_pending_sport_event_id`, #1171): the next
-receipts sweep (`DRAW_RECEIPTS`, a clock-driven email sweep), up to five minutes later, queues every dealt entry's receipt for that event in one
-batch, even once the event has started, and clears the mark. A sweep that cannot queue
-them keeps the mark and the next sweep tries again; the receipt's subject (the entry's submission for the event) keeps it from
+receipts sweep (`DRAW_RECEIPTS`, a clock-driven email sweep), up to five minutes later, queues one
+`SWEEPSTAKES_DRAW_RECEIPTS` job per draw owing them (#2853), and each job queues every dealt
+entry's receipt for its draw's event in one batch, even once the event has started, and clears
+the mark. A job that cannot queue them keeps the mark and the next sweep tries again, for up to
+an hour of tries; the receipt's subject (the entry's submission for the event) keeps it from
 going twice.
 
 "New contest open" emails (#845) are queued when a commissioner opens a contest (`DRAFT` to

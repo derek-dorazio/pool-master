@@ -34,6 +34,7 @@ import { contestOnEvents, contestTemplateId, entrySlotOfEventRow, standingSlotOf
 import { linkTestSlot, oneEventSlotId } from '../../support/test-slots';
 import { PICK_EM_SCORING, newScoringConfigurationId, newScoringConfigurationIds, templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
+import { sweepstakesDrawReceiptsJobHandler } from '../../../packages/core-api/src/modules/selections/draw-receipts-job-handler';
 
 let jobLock: PostgresJobLock;
 
@@ -110,6 +111,9 @@ function lifecycleSweep(now: Date) {
   const entryReminders = createEntryReminders(prisma, { email, jobs: jobs.queue, readConfig, appBaseUrl, logger });
   const runner = jobs.runWith({
     CONTEST_ENTRY_REMINDERS: contestEntryRemindersJobHandler(entryReminders, () => now),
+    // Each draw's receipts are a job the receipts sweep queues (#2853).
+    // Read when the job runs: the receipts sweep is built below, once the domain events exist.
+    SWEEPSTAKES_DRAW_RECEIPTS: (payload) => sweepstakesDrawReceiptsJobHandler(drawReceipts)(payload),
     CONTEST_STARTED_EMAILS: (payload) => contestEmailJobs.contestStarted(payload),
     CONTEST_SETTLED_EMAILS: (payload) => contestEmailJobs.contestSettled(payload),
     CONTEST_EVENT_CHANGED_EMAILS: (payload) => contestEmailJobs.contestEventChanged(payload),
@@ -120,6 +124,7 @@ function lifecycleSweep(now: Date) {
     queue: jobs.queue,
     sportEventChanged: contestNotices,
   });
+  const drawReceipts = createDrawReceipts(prisma, logger, { email, appBaseUrl, planEntitlements, domainEvents, jobs: jobs.queue });
   const eventLifecycleService = createEventLifecycleService(prisma, {
     domainEvents,
     logger,
@@ -146,7 +151,7 @@ function lifecycleSweep(now: Date) {
       entryReminders,
       releaseReadiness: createSportEventServices(prisma, logger, eventLifecycleService, domainEvents, integrationSyncFindings(prisma), integrationEmailConfig).sportEvents,
     }),
-    { kind: DueNotificationKind.DRAW_RECEIPTS, notifications: createDrawReceipts(prisma, logger, { email, appBaseUrl, planEntitlements, domainEvents }) },
+    { kind: DueNotificationKind.DRAW_RECEIPTS, notifications: drawReceipts },
   ].map((due) => new DueNotificationsScheduler({ ...due, jobLock, logger, now: () => now }));
   /** The lifecycle sweep, then every kind's sweep, as their timers would run them. */
   const sweep = async (): Promise<void> => {

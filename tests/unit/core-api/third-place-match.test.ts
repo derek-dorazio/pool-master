@@ -9,7 +9,7 @@ import { expect } from '@jest/globals';
 import { HomeAway, MatchSideOutcome, ParticipantStandingStatus, SlotKind, Sport, SportEventStatus, type SportEventRoundMatch } from '@poolmaster/shared/domain';
 import { findBracketProblems, SportEventBracketService, type BracketMatchInput } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import { bracketStandings, MatchResultService } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
-import { NO_CONTEST_ACTIVATION, testDomainEvents } from '../../support/domain-events';
+import { testDomainEvents } from '../../support/domain-events';
 import { expectDefined } from '../../support/expect-defined';
 import { InMemorySportEvents, NO_BRACKET_SEATS, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
 
@@ -66,7 +66,7 @@ async function setup() {
   });
   const loaded = await brackets.loadBracket(event.id, knockout({ a, b, c, d }));
   event.status = SportEventStatus.IN_PROGRESS;
-  const results = new MatchResultService({ ...NO_SETTLED_SLOTS, domainEvents: testDomainEvents(), contestActivation: NO_CONTEST_ACTIVATION, sportEvents: store.sportEventRepo(), matches: store.matchRepo(), now: () => AS_OF });
+  const results = new MatchResultService({ ...NO_SETTLED_SLOTS, domainEvents: testDomainEvents(), sportEvents: store.sportEventRepo(), matches: store.matchRepo(), now: () => AS_OF });
   const win = (roundNumber: number, matchNumber: number, winnerSideNumber: number) => results.recordResult(event.id, { roundNumber, matchNumber }, {
     winnerSideNumber,
     sides: [{ sideNumber: 1, score: winnerSideNumber === 1 ? 2 : 1 }, { sideNumber: 2, score: winnerSideNumber === 2 ? 2 : 1 }],

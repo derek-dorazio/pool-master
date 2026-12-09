@@ -49,6 +49,25 @@ export const activateSlotContestsHandler: DomainEventHandler<typeof DomainEventT
 };
 
 /**
+ * A game decided was played (#2914): an admin's or a provider's result, through the match result
+ * write. A contest whose cutoff is that game's kickoff (a squares contest, #711) or its slot's
+ * first game goes live, by the same job as a slot's start, deduplicated with it. A slot already
+ * under way moves no status, so this is what takes a squares contest on a later game of it live.
+ */
+export const activateDecidedGameContestsHandler: DomainEventHandler<typeof DomainEventType.GAME_DECIDED> = {
+  key: 'activate-decided-game-contests',
+  queues: [BackgroundJobType.ACTIVATE_EVENT_CONTESTS],
+  jobs: (event, { queue }) => [eventContestsJob(queue, BackgroundJobType.ACTIVATE_EVENT_CONTESTS, event.sportEventId)],
+};
+
+/** A scored period means the game is under way (#772, #2914): a squares contest on it goes live at its kickoff (#711). */
+export const activatePeriodScoredContestsHandler: DomainEventHandler<typeof DomainEventType.GAME_PERIOD_SCORED> = {
+  key: 'activate-period-scored-contests',
+  queues: [BackgroundJobType.ACTIVATE_EVENT_CONTESTS],
+  jobs: (event, { queue }) => [eventContestsJob(queue, BackgroundJobType.ACTIVATE_EVENT_CONTESTS, event.sportEventId)],
+};
+
+/**
  * Slots moved to a later start reopen the live contests whose cutoff moved back past now (#2015):
  * one job per event with a slot moved later, which reads the event and its contests as they then
  * stand. A slot dated for the first time or moved earlier reopens nothing.
