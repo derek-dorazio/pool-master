@@ -941,6 +941,7 @@ export const enUS = {
       DRAW_SQUARES_BOARD: 'Squares draw',
       DRAW_SWEEPSTAKES: 'Sweepstakes draw',
       CONTEST_ENTRY_REMINDERS: 'Entry reminders',
+      CHECK_PROVIDER_FINDINGS: 'Provider findings check',
       SWEEPSTAKES_DRAW_RECEIPTS: 'Sweepstakes draw receipts',
       REOPEN_VOIDED_ENTRY_WEEKS: 'Weeks reopened after voided picks',
       CHECK_CHAMPIONSHIP_YEAR: 'Championship year check',

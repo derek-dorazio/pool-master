@@ -43,6 +43,7 @@ import { ContestEntryRemindersJobPayloadSchema } from '../notifications/entry-re
 import { SweepstakesDrawReceiptsJobPayloadSchema } from '../selections/draw-receipts-job';
 import { CheckChampionshipYearJobPayloadSchema } from '../championship/year-check-job-requests';
 import { DrawSweepstakesJobPayloadSchema } from '../selections/sweepstakes-draw-job';
+import { CheckProviderFindingsJobPayloadSchema } from '../ingestion/findings/provider-findings-job';
 
 export const BACKGROUND_JOB_PAYLOADS = {
   [BackgroundJobType.SYNC_EVENT_FIELD]: EventSyncJobPayloadSchema,
@@ -89,6 +90,7 @@ export const BACKGROUND_JOB_PAYLOADS = {
   [BackgroundJobType.DRAW_SQUARES_BOARD]: DrawSquaresBoardJobPayloadSchema,
   [BackgroundJobType.DRAW_SWEEPSTAKES]: DrawSweepstakesJobPayloadSchema,
   [BackgroundJobType.CONTEST_ENTRY_REMINDERS]: ContestEntryRemindersJobPayloadSchema,
+  [BackgroundJobType.CHECK_PROVIDER_FINDINGS]: CheckProviderFindingsJobPayloadSchema,
   [BackgroundJobType.SWEEPSTAKES_DRAW_RECEIPTS]: SweepstakesDrawReceiptsJobPayloadSchema,
   [BackgroundJobType.REOPEN_VOIDED_ENTRY_WEEKS]: ReopenVoidedEntryWeeksJobPayloadSchema,
   [BackgroundJobType.CHECK_CHAMPIONSHIP_YEAR]: CheckChampionshipYearJobPayloadSchema,
@@ -159,6 +161,8 @@ export const BACKGROUND_JOB_SCOPES: {
   [BackgroundJobType.DRAW_SWEEPSTAKES]: () => ({}),
   // The sweep reads only the contest, so the job names no event.
   [BackgroundJobType.CONTEST_ENTRY_REMINDERS]: () => ({}),
+  // One provider's leagues, so the job names no one league; it is keyed to its Provider row.
+  [BackgroundJobType.CHECK_PROVIDER_FINDINGS]: () => ({}),
   // The sweep reads only the contest's draw, so the job names no event.
   [BackgroundJobType.SWEEPSTAKES_DRAW_RECEIPTS]: () => ({}),
   [BackgroundJobType.REOPEN_VOIDED_ENTRY_WEEKS]: ({ sportEventId }) => ({ sportEventId }),
