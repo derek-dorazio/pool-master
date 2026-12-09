@@ -95434,6 +95434,7 @@
               "LEAGUE_COMMISSIONER_NOTICES",
               "SPORT_EVENT_LIVE_STANDINGS",
               "CONTEST_LIVE_STANDINGS",
+              "SPORT_EVENT_STILL_DRAFT_EMAILS",
               "DRAW_SWEEPSTAKES",
               "CHECK_PROVIDER_FINDINGS",
               "REOPEN_VOIDED_ENTRY_WEEKS"
@@ -95814,6 +95815,7 @@
                     "LEAGUE_COMMISSIONER_NOTICES",
                     "SPORT_EVENT_LIVE_STANDINGS",
                     "CONTEST_LIVE_STANDINGS",
+                    "SPORT_EVENT_STILL_DRAFT_EMAILS",
                     "DRAW_SWEEPSTAKES",
                     "CHECK_PROVIDER_FINDINGS",
                     "REOPEN_VOIDED_ENTRY_WEEKS"
@@ -96153,6 +96155,7 @@
                   "LEAGUE_COMMISSIONER_NOTICES",
                   "SPORT_EVENT_LIVE_STANDINGS",
                   "CONTEST_LIVE_STANDINGS",
+                  "SPORT_EVENT_STILL_DRAFT_EMAILS",
                   "DRAW_SWEEPSTAKES",
                   "CHECK_PROVIDER_FINDINGS",
                   "REOPEN_VOIDED_ENTRY_WEEKS"
