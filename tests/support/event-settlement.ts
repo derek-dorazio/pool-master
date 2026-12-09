@@ -24,5 +24,8 @@ export const NO_SETTLE_JOBS: EventSettlementDeps = {
     enqueueAll: async () => {
       throw new Error('This test runs no settle job, but contest settle jobs were queued: pass the job queue it watches');
     },
+    hasActiveJob: async () => {
+      throw new Error('This test runs no settle job, but a settle job looked for the go-live job: pass the job queue it watches');
+    },
   },
 };

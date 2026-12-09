@@ -61,7 +61,7 @@ export class BackgroundJobQueue {
   private runner?: { wake(): void };
 
   constructor(private readonly options: {
-    jobs: Pick<BackgroundJobRepository, 'enqueue' | 'enqueueAll' | 'enqueueReturning' | 'requeueFailed'>;
+    jobs: Pick<BackgroundJobRepository, 'enqueue' | 'enqueueAll' | 'enqueueReturning' | 'requeueFailed' | 'hasActiveJob'>;
     /** What started the work in progress, for a job queued without its own `start` (#1861). */
     currentStart: () => JobStart;
     /**
@@ -138,6 +138,11 @@ export class BackgroundJobQueue {
     const written = await this.options.jobs.enqueueAll(requests);
     this.queued();
     return written;
+  }
+
+  /** Whether a job of `type` about this event runs, or is queued due by `now` (#2927). */
+  hasActiveJob(type: BackgroundJobType, sportEventId: string, now: Date): Promise<boolean> {
+    return this.options.jobs.hasActiveJob({ type, sportEventId, now });
   }
 
   /**
