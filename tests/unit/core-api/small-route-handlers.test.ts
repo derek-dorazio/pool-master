@@ -324,6 +324,7 @@ describe('selection handlers', () => {
     contest: buildContest({ id: 'c1', name: 'Pool' }),
     sportEventId: 'ev1',
     acceptsPicks: true,
+    drawOpen: false,
     rosterSize: 6,
     isCommissioner: false,
     status: SelectionStatus.LIVE,
