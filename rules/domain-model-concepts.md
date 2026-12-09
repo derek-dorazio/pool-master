@@ -210,6 +210,75 @@ Two readings of this chain have both been held at once, so it is worth stating p
   player stops scoring when their team is out. It is scored by the sum of each picked player's
   Game scores (`COMPOSITE_TOTAL`, the league's scoring profile) in every covered Game.
 
+### Playoff brackets: seats, sides and links
+
+A playoff bracket is held in three layers, and one word belongs to each.
+
+- **The league's format (definition, set by migration).** A postseason competition's slots are
+  its rounds, in order, each with its pairing (`FIXED` or `RESEEDED`). Its **seed groups** are
+  the sub-brackets seeds are counted in (the AFC, MLB's American League, a March Madness
+  quarter, or the whole league), never divisions: a team's division is a fact about the team,
+  and the bracket only knows how the playoffs are run. Its **seats** say where each seed starts:
+  "AL 4 starts in Wild Card match 1 on side 1". A bye is a seed's seat on a later round opposite
+  a fed side, not a separate concept.
+- **The Season (copied from the format).** Each Season slot copies its seats, and each Season
+  seat records the Season team holding that seed this year. A Season's yearly facts (which
+  team holds a seed, a third-placed World Cup team's group, a March Madness quarter's name, which
+  First Four game feeds which seat) are set on the Season rows, never on the definition.
+- **The event (the bracket being played).** Its matches and sides are built from the Season
+  seats: each seated team's field row goes on the side its seat names, and every other side is
+  filled by an earlier match's winner. **A seat says where a seed starts; a side is where a team
+  actually plays in a match.**
+
+How the rounds connect is one global rule over the ordered slots, not data per league: if the
+next `FIXED` round has half as many matches, matches 2n-1 and 2n feed match n; if it has the same
+number, match n feeds match n's side with no seat. A `PLAY_IN` slot is never linked by that rule
+(its winners and losers go where the Season's **play-in links** say, to a main-round seat or
+another play-in match's side), a `THIRD_PLACE` match takes the semifinal losers (semifinal n's to
+side n), and a `RESEEDED` round's matches are paired from seeds as the round before ends.
+
+- **Seeds and matchups are never derived.** A seed comes from the feed where the provider league
+  sends seeds (a root admin loads them), else a root admin or the `set-bracket-seeds` skill enters
+  it from the published bracket; nothing computes one from standings, results, ranks or the order
+  of games. Every path is started by a root admin and ends in the same Season seat rows, which
+  stay correctable until the event is released. A team holds one real seat per Season
+  competition, and its seed is read from that seat everywhere (field order, tiers, the upset
+  bonus, bracket picks), never copied onto its field row.
+- **A feed game belongs to a bracket match only when its two teams are exactly the match's two
+  sides and it kicks off after both sides were set** (`teamSetAt`), so an earlier regular-season
+  meeting never links. Two games that both fit are not told apart by order: the slot raises
+  `GAMES_UNPLACED` for a root admin to confirm.
+- **Where a competition's field comes from** is the competition's `fieldSource`: the feed's teams
+  (`FEED`), or the teams a root admin seats (`SEATS`, the CFP), in which case seating a team puts
+  it on the field.
+- **A member picks a play-in-fed seat, not a play-in team** ("16 South"), so a pick means the same
+  before and after the play-in is played.
+- **Whether a postseason is over is the model's, never an adapter's.** A Game's status is fed; a
+  Match completes from its Games and the slot's series format, a slot from its Matches, and the
+  event from its slots.
+- **Before a bracket can be released:** the format's rows exist, the Season's seats are copied and
+  every one holds a team (or is fed by a play-in link), every per-Season group name is set, the
+  draft event has a field row for every seated team, and the bracket is built with every match
+  linked to where its winner goes.
+
+### What a league offers
+
+An **offering** is a contest setup (template) together with the Season slots it would cover
+now, resolved by its coverage mode: one per listed slot not yet finished (`ONE_SLOT`), one per
+event holding listed slots (`ALL_LISTED`), or one per starting slot not yet started
+(`FROM_SLOT`). It is computed by the API, never stored, through the same coverage resolution a
+contest's creation runs, so an offering and the contest made from it cannot differ. Create
+contest, How to Play and the Contest types page all read which formats a league or sport offers
+from it (a sport's offer is the union of its leagues' active setups); nothing in the web app or
+a sport registry lists them.
+
+- **Notices go per set of covered slots**, not per event: one "ready for contests" email per
+  league per slot set, listing every format whose offering covers exactly that set and can
+  open, and none for a set the league already has a contest on. A weekly competition is
+  announced once, for its first week.
+- **A slot's pick window has no opening time.** It opens when its matchups are known, and the
+  notice is sent by the write that makes them known, never by a clock.
+
 ### A league is a tenant
 
 Everything on the pool side belongs to one league, and nothing built for members or
@@ -349,7 +418,8 @@ not choices (the small-field even split) stay in code, not in a definition.
 - **Season, year**: a Season is one real season of a sport league (`SportLeagueSeason`); its
   `championshipYear` is the year its title is won. A league's **championship year** groups the
   contests of a year across sport leagues. A cup's year is its Season's championship year
-  (#2516). None of them is "the current year" from a clock.
+  (#2516). None of them is "the current year" from a clock. It used to be: a league's "current
+  year" (`currentEventYear`) and an event's year were bare numbers; now a Season is a row (#1917).
 - **Event**: a `SportEvent`, which can cover several slots (a whole postseason). An "event
   page" (`EventPage`, `/play/...`) is a curated public page for one event a fan would name.
 - **Round**: an event's scoring unit (`SportEventRound`), a knockout round (a slot of kind
@@ -368,6 +438,9 @@ not choices (the small-field even split) stay in code, not in a definition.
   a contest and its template as `contestType`. It was `SelectionType` until #2192; "selection"
   now names only the picking process. The contest format (`ROSTER`, `PREDICTION`, `SQUARES`) is
   a grouping the type decides, never stored.
+- **Clutch Card**: the contest type `CLUTCH_CARD`, played on the team league itself. It used to
+  mean a stat pool sport league per playoff round, synced from its parent league; now there are
+  no such leagues, and a card covers the parent league's slots (#1917).
 - **Member**: a league member (`LeagueMembership`) or a squad member, which is the same as a
   squad owner (`SquadMembership`).
 - **Player / golfer**: a `Participant`, never a league member.
@@ -507,4 +580,10 @@ Shapes agreed so that later work uses them, but not built now:
 - **Team-cup lineups** (`…GameSideLineupPlayer`): which players played for a side in one Game,
   such as a team match-play pairing. Built when match play is synced.
 - **Injuries** (#1934): a player's availability. Until then injured and reserve players stay
-  pickable.
+  pickable. If wanted, they come as a fed roster-row status that is shown only and never
+  blocks a pick.
+- **More college conference tournaments** (#2155): only the men's tournaments of the Big East,
+  Big Ten, ACC, SEC and Big 12 are set up, each a competition in the league's
+  `POSTSEASON_CONFERENCE` phase offering brackets only. Women's tournaments and other
+  conferences are added as rows when wanted; conference membership is always the Season's
+  conference rows, never a typed team list.
