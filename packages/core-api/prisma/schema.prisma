@@ -281,6 +281,7 @@ enum PrismaBackgroundJobType {
   CHECK_CHAMPIONSHIP_YEAR
   LEAGUE_PLAN_PREVIEW_ENDING_EMAILS
   LEAGUE_MEMBER_JOINED_EMAILS
+  LEAGUE_COMMISSIONER_NOTICES
 }
 
 enum PrismaBackgroundJobStatus {
@@ -2828,7 +2829,8 @@ model PlatformRatingProfile {
   /// shown to commissioners or members.
   /// Source: MIGRATION. Write: ONCE.
   description         String   @db.VarChar(500)
-  /// How many of the team's latest completed Games the rating looks at.
+  /// How many latest completed Games the rating looks at, each of the team the player was on at
+  /// the time, so a trade carries the old team's Games up to the trade (`player-rating-service.ts`).
   /// Source: MIGRATION | ADMIN (rating profile numbers). Write: UPDATED.
   gamesCounted        Int      @map("games_counted")
   /// How many of the lowest values in that window are dropped before averaging; fewer than
@@ -3138,7 +3140,9 @@ model ParticipantProviderMapping {
 // =============================================================================
 
 /// A league's contest on one Season of one sport league: how its entries pick, what it covers, and how
-/// far it has got (Set up, Open, Live, Final on screen).
+/// far it has got (Set up, Open, Live, Final on screen). Used to mean a contest on whole events, one
+/// squares match or a bracket's starting round, each stored its own way; now it covers Season slots,
+/// and ContestSeasonSlot is the only record of what (#1917).
 /// Definitive for: a contest, its type and its status.
 model Contest {
   id                       String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -4523,6 +4527,9 @@ model ContestEntryPick {
 
 /// One real-world event a contest is played on: a week of games, a postseason, a golf tournament, a
 /// Grand Prix. Made by the events sync from its provider, or by a root admin on test slots.
+/// Used to mean one edition of a recurring series in a year (an event year and an EventSeries
+/// matched by name); now an event in one Season covering one or more of its slots, whose identity
+/// across Seasons is its slots' definitions (#1917).
 /// Definitive for: a sport event, its lifecycle status and its release.
 model SportEvent {
   id                      String                         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -4828,7 +4835,8 @@ model SportEventRound {
 }
 
 /// One game or match of an event, played in one of its rounds (#698). Core event data, beside the
-/// round schedule. Its two sides are SportEventRoundMatchSide rows (#2046), its games
+/// round schedule. Used to mean a whole best-of series with no game rows; now one match whose games
+/// are Game rows (#1917). Its two sides are SportEventRoundMatchSide rows (#2046), its games
 /// SportEventRoundMatchGame rows with each side's result. In a bracket it is also a slot:
 /// `advancesToMatchId`/`advancesToSideNumber` name the next match and the side its winner fills
 /// (null for the final). Database check: both or neither. That the next match belongs to the
@@ -6273,7 +6281,9 @@ model SportLeagueSeason {
   id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: FK (SportLeague). Write: ONCE.
   sportLeagueId    String   @map("sport_league_id") @db.Uuid
-  /// What screens call it ("2025-26", "2026"), so no screen builds a Season label.
+  /// What screens call it ("2025-26", "2026"), so no screen builds a Season label. The admin types
+  /// the next Season's name; it is never proposed from the previous name, which nothing parses
+  /// (the API proposes only the championship year and dates, which the admin confirms).
   /// Source: MIGRATION | ADMIN (the next Season, #1995). Write: ONCE.
   name             String   @db.VarChar(32)
   /// The championship year the Season counts for (Derek 2026-11-24, #2666): NFL 2025 is 2025,
@@ -6325,7 +6335,8 @@ model SportLeagueSeasonProviderMapping {
   sportLeagueSeasonId          String   @map("sport_league_season_id") @db.Uuid
   /// Source: FK (SportLeagueProviderMapping). Write: ONCE.
   sportLeagueProviderMappingId String   @map("sport_league_provider_mapping_id") @db.Uuid
-  /// The provider's season id as it sends it (BALLDONTLIE's `season`).
+  /// The provider's season id as it sends it (BALLDONTLIE's `season`). Typed by the admin, never
+  /// proposed from the previous Season's id.
   /// Source: MIGRATION | ADMIN (typed with the next Season, #1995, or for another mapping, #2596). Write: ONCE.
   providerSeasonId             String   @map("provider_season_id") @db.VarChar(64)
   createdAt                    DateTime @default(now()) @map("created_at") @db.Timestamptz
@@ -6498,6 +6509,11 @@ model SportLeagueSeasonCompetitionSlot {
   /// Whether the window is the published dates or a best guess; set exactly when the window is.
   /// Source: MIGRATION | ADMIN (a root admin sets the window, #2149) | COMPUTED (the events sync confirms a TENTATIVE window once a play is placed in it). Write: UPDATED.
   windowStatus                   PrismaSlotWindowStatus? @map("window_status")
+  /// How far the slot has got, from its Matches (one rule per scoring family). COMPLETED is final, and
+  /// a CANCELLED slot counts for nothing. A slot the feed never fills (no Match placed, none
+  /// cancelled) stays open: nothing infers it was not played. When an open or live contest covers
+  /// it, SLOT_HAS_NO_GAMES tells a root admin once it is the overdue wait past its end
+  /// (`provider-findings-check.ts`, #2383), and they cancel or complete it.
   /// Source: COMPUTED (`SlotStatusService`, from its Matches) | ADMIN (status by hand). Write: SYNCED.
   status                         PrismaSeasonSlotStatus  @default(SCHEDULED)
   /// When a root admin last set the status by hand (#2013), and who; null while its Matches set it.

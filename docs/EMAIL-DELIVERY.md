@@ -734,6 +734,13 @@ and is matched whole, so two orders of one set are one set. A set whose slots ch
 told of (a slot added to the Season, or one cancelled inside a set that covers several) is a
 different set, so the league is told of it again: intended, not a lost subject.
 
+Their sweep sends none of them itself (#2850): it works out which leagues are due C1, C2, the
+digest or C4, in the same reads however many leagues there are, and queues one
+`LEAGUE_COMMISSIONER_NOTICES` job per league. The job works that league's notices out again,
+reading only its own contests, drafts, told checks and commissioners, and sends them. A notice
+whose send fails does not stop the league's others; the job then fails for good, and the next
+sweep queues a fresh one while the league is still due.
+
 The same settings choose the delivery (`eventEmailDelivery`): `PER_EVENT`, C1 and C2 as above
 (the default), or `WEEKLY_DIGEST`, which gets neither. A digest league's commissioners get
 **Coming up** (`EVENT_WEEKLY_DIGEST`, category Commissioner updates) on Monday from

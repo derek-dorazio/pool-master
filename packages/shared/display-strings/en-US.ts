@@ -948,6 +948,7 @@ export const enUS = {
       CHECK_CHAMPIONSHIP_YEAR: 'Championship year check',
       LEAGUE_PLAN_PREVIEW_ENDING_EMAILS: 'Premium preview ending emails',
       LEAGUE_MEMBER_JOINED_EMAILS: 'New member emails',
+      LEAGUE_COMMISSIONER_NOTICES: 'Commissioner emails',
     },
     BackgroundJobKind: {
       SYNC: 'Sync',

@@ -3091,6 +3091,8 @@ export const BackgroundJobType = {
   LEAGUE_PLAN_PREVIEW_ENDING_EMAILS: 'LEAGUE_PLAN_PREVIEW_ENDING_EMAILS',
   /** Tells one league's commissioners of a busy day's joins not told at once (#2851): queued by the member joined sweep, one job per league and day. */
   LEAGUE_MEMBER_JOINED_EMAILS: 'LEAGUE_MEMBER_JOINED_EMAILS',
+  /** Sends one league's commissioner notices due now (C1, C2, the weekly digest, C4) (#2850): queued by the commissioner notices sweep, one job per league due one. */
+  LEAGUE_COMMISSIONER_NOTICES: 'LEAGUE_COMMISSIONER_NOTICES',
   /** Draws one Sweepstakes still undrawn as its cutoff comes, unless it is drawn already (#2700): queued by the Sweepstakes automatic draw sweep. */
   DRAW_SWEEPSTAKES: 'DRAW_SWEEPSTAKES',
   /** Raises and resolves one provider's clock-driven sync findings (#2921): queued by the sync tick, one job per provider with a synced league. */

@@ -118,7 +118,7 @@
   "own:packages/core-api/src/modules/notifications/contest-email-job-requests.ts": 4,
   "own:packages/core-api/src/modules/notifications/due-notifications-scheduler.ts": 4,
   "own:packages/core-api/src/modules/notifications/entry-reminders.ts": 1,
-  "own:packages/core-api/src/modules/notifications/wiring.ts": 3,
+  "own:packages/core-api/src/modules/notifications/wiring.ts": 2,
   "own:packages/core-api/src/modules/participants/service.ts": 1,
   "own:packages/core-api/src/modules/plans/plan-entitlements-service.ts": 1,
   "own:packages/core-api/src/modules/plans/plan-feature-gate.ts": 1,

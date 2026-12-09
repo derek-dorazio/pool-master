@@ -117,6 +117,8 @@ export function createContestEmailJobs(prisma: PrismaClient, options: {
 
 export function createCommissionerNotices(prisma: PrismaClient, options: {
   email: EmailService;
+  /** Where the sweep queues each league's notices (#2850). */
+  jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
   readConfig: () => EmailConfig;
   appBaseUrl: string;
   logger: FastifyBaseLogger;
@@ -255,13 +257,15 @@ export function createDueNotifications(prisma: PrismaClient, options: {
   entryReminders: EntryReminders;
   /** The app's own preview notices, whose jobs the runner hands each league's reminder (#2852). */
   planPreviewNotices: PlanPreviewNotices;
+  /** The app's own commissioner notices, whose jobs the runner hands each league's notices (#2850). */
+  commissionerNotices: CommissionerNotices;
   releaseReadiness: DraftEventNoticeDeps['releaseReadiness'];
 }): NamedDueNotifications[] {
   const { email, readConfig, appBaseUrl, logger, planEntitlements } = options;
   return [
     { kind: DueNotificationKind.ENTRY_REMINDERS, notifications: options.entryReminders },
     { kind: DueNotificationKind.LIVE_STANDINGS, notifications: createLiveStandings(prisma, { email, readConfig, appBaseUrl, logger, planEntitlements }) },
-    { kind: DueNotificationKind.COMMISSIONER_NOTICES, notifications: createCommissionerNotices(prisma, { email, readConfig, appBaseUrl, logger }) },
+    { kind: DueNotificationKind.COMMISSIONER_NOTICES, notifications: options.commissionerNotices },
     { kind: DueNotificationKind.DRAFT_EVENT_NOTICES, notifications: createDraftEventNotices(prisma, { email, appBaseUrl, logger, releaseReadiness: options.releaseReadiness }) },
     { kind: DueNotificationKind.MEMBER_JOINED_NOTICES, notifications: options.memberJoined },
     { kind: DueNotificationKind.PLAN_PREVIEW_NOTICES, notifications: options.planPreviewNotices },
