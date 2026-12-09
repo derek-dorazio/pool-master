@@ -755,11 +755,29 @@ describe('SquadOwnerInvitationService — preview, registration and acceptance',
 
   it('refuses acceptance by someone already in the league, leaving the invitation pending', async () => {
     const setup = leagueWithTwoTeams();
-    const invitation = seedOwnerInvitation(setup);
+    const invitation = seedOwnerInvitation(setup, { email: setup.commissioner.email });
 
     await expect(setup.service.acceptInvitation(invitation.inviteCode, setup.commissioner.id))
       .rejects.toMatchObject({ code: 'SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT' });
     expect(setup.world.tables.ownerInvitations.get(invitation.id)?.status).toBe(SquadOwnerInvitationStatus.PENDING);
+  });
+
+  it.each([
+    ['accepted', { status: SquadOwnerInvitationStatus.ACCEPTED }, 'SQUAD_OWNER_INVITATION_ALREADY_ACCEPTED'],
+    ['revoked', { status: SquadOwnerInvitationStatus.REVOKED }, 'SQUAD_OWNER_INVITATION_REVOKED'],
+    ['deleted', null, 'SQUAD_OWNER_INVITATION_REVOKED'],
+  ] as const)('refuses an accept whose invitation was %s while it waited for the league lock, seating no one', async (_, change, code) => {
+    const setup = leagueWithTwoTeams();
+    const invitation = seedOwnerInvitation(setup);
+    const newcomer = setup.world.addUser({ email: 'newcomer@example.com' });
+    const pending = setup.world.tables.ownerInvitations.get(invitation.id);
+    jest.spyOn(setup.world.ownerInvitations, 'findById')
+      .mockResolvedValueOnce(change && pending ? { ...pending, ...change } : null);
+
+    await expect(setup.service.acceptInvitation(invitation.inviteCode, newcomer.id))
+      .rejects.toMatchObject({ code, statusCode: 400 });
+    expect(setup.world.membershipOf(setup.league.id, newcomer.id)).toBeNull();
+    expect(ownersOf(setup.world, setup.ownerSquad.id)).toEqual([setup.owner.id]);
   });
 
   it.each([

@@ -442,7 +442,8 @@ export class SquadOwnerInvitationService {
   async acceptInvitation(inviteCode: string, userId: string): Promise<TeamOwnerInvitationDto> {
     const { invitation, squad } = await this.requirePendingInvitation(inviteCode);
 
-    await this.rejectIfCurrentLeagueMember(invitation.leagueId, userId);
+    // An account already a member is refused inside the transaction, under the league's row lock
+    // (`provisionOwnerOnSquad`), not read here first as well (#2926).
     // The invitation is for the address it was sent to; a forwarded code must not admit someone
     // else. Registration enforces the same by creating the account with the invited email.
     const user = await this.users.findById(userId);
@@ -451,14 +452,23 @@ export class SquadOwnerInvitationService {
       throw refusedInvitationError(emailRefusal);
     }
     // One transaction, so the user is seated on the team exactly when the invitation is accepted.
-    const { accepted, joined } = await this.membershipTransaction.run(async (repos) => ({
-      joined: await this.provisionOwnerOnSquad(repos, invitation.leagueId, invitation.squadId, userId),
-      accepted: await repos.squadOwnerInvitations.update(invitation.id, {
-        status: SharedSquadOwnerInvitationStatus.ACCEPTED,
-        acceptedAt: new Date(),
-        acceptedBy: userId,
-      }),
-    })).catch((error: unknown) => {
+    const { accepted, joined } = await this.membershipTransaction.run(async (repos) => {
+      // The league's row lock first, then the invitation read again behind it: of the same accept
+      // sent twice at once, both passed the pending check above, and the second waits here and
+      // finds the invitation accepted, as an accept sent again afterwards does (#2926).
+      await repos.leagueMemberships.lockLeague(invitation.leagueId);
+      const current = await repos.squadOwnerInvitations.findById(invitation.id);
+      const refusal = current ? acceptRefusalOf(current, new Date()) : InvitationRefusal.REVOKED;
+      if (refusal) throw refusedInvitationError(refusal);
+      return {
+        joined: await this.provisionOwnerOnSquad(repos, invitation.leagueId, invitation.squadId, userId),
+        accepted: await repos.squadOwnerInvitations.update(invitation.id, {
+          status: SharedSquadOwnerInvitationStatus.ACCEPTED,
+          acceptedAt: new Date(),
+          acceptedBy: userId,
+        }),
+      };
+    }).catch((error: unknown) => {
       // An accept sent at the same moment passed the checks above too and seated them first
       // (#2869): answer as the league member check does.
       const taken = takenKeyOf(error);
