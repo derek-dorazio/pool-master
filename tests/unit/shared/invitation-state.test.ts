@@ -30,7 +30,9 @@ describe('invitationStateOf', () => {
 
 describe('invitationStateOf on a status it does not know', () => {
   it('throws rather than answering a state, so a new stored status cannot read as pending', () => {
-    const unknown = { status: 'ARCHIVED' } as unknown as Parameters<typeof invitationStateOf>[0];
-    expect(() => invitationStateOf(unknown, NOW)).toThrow();
+    // A stored status outside the type: written into a valid row, as a newer database could hold it.
+    const stored: Parameters<typeof invitationStateOf>[0] = { status: 'PENDING', expiresAt: NOW };
+    Reflect.set(stored, 'status', 'ARCHIVED');
+    expect(() => invitationStateOf(stored, NOW)).toThrow();
   });
 });
