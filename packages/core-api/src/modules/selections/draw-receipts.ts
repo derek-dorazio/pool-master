@@ -21,7 +21,6 @@ import { JobErrorType } from '@poolmaster/shared/domain';
 import { errorMessage } from '../../core/error-message';
 import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
 import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
-import { PermanentBackgroundJobError } from '../background-jobs/background-job-runner';
 import { sweepstakesDrawReceiptsJob } from './draw-receipts-job';
 
 /** The most receipts tries a draw is given: twelve five-minute sweeps, an hour (#1361). */
@@ -52,9 +51,10 @@ export class DrawReceipts implements DueNotifications {
 
   /**
    * One draw's receipts, the SWEEPSTAKES_DRAW_RECEIPTS job (#2853). A draw no longer owing them
-   * leaves no row. A send that fails counts one more failed try and fails the job for good, with
-   * no runner retry: the sweep is the retry, five minutes later while the draw still owes them,
-   * until the most tries a draw is given, when its mark is cleared with a warning.
+   * leaves no row. A send that fails counts one more failed try and throws, and its handler
+   * (`sweepstakesDrawReceiptsJobHandler`) fails the job for good: the sweep is the retry, five
+   * minutes later while the draw still owes them, until the most tries a draw is given, when its
+   * mark is cleared with a warning.
    */
   async sendForContest(contestId: string): Promise<BackgroundJobAnswer> {
     const pending = await this.deps.contests.findDrawReceiptsPendingOf(contestId);
@@ -85,7 +85,7 @@ export class DrawReceipts implements DueNotifications {
         action: 'email.drawReceipts.failed',
         data: { contestId, sportEventId, failedAttempts: attempts, error: errorMessage(error) },
       }, 'Failed to queue a sweepstakes draw\'s receipts; the next sweep tries again');
-      throw new PermanentBackgroundJobError('The sweepstakes draw\'s receipts failed', { cause: error });
+      throw error;
     }
     await this.deps.contests.clearDrawReceiptsPending([contestId]);
     this.deps.logger?.info({ action: 'email.drawReceipts.sent', data: { contestId } }, 'Queued a sweepstakes draw\'s receipts');

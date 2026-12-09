@@ -1,7 +1,8 @@
 /**
  * The job that sends one Sweepstakes draw's receipts (#2853): its payload and the request the
- * receipts sweep queues. Its handler is `DrawReceipts.sendForContest`, which reads the draw's mark
- * again when the job runs, so a draw whose receipts another try already sent queues nothing.
+ * receipts sweep queues. Its handler, `sweepstakesDrawReceiptsJobHandler`, runs
+ * `DrawReceipts.sendForContest`, which reads the draw's mark again when the job runs, so a draw
+ * whose receipts another try already sent queues nothing.
  */
 
 import { z } from 'zod';

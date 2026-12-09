@@ -134,6 +134,7 @@ import { SquaresAutoDrawScheduler } from './modules/selections/squares-auto-draw
 import { drawSquaresBoardJobHandler } from './modules/selections/squares-draw-job-handler';
 import { SweepstakesAutoDrawScheduler } from './modules/selections/sweepstakes-auto-draw-scheduler';
 import { drawSweepstakesJobHandler } from './modules/selections/sweepstakes-draw-job-handler';
+import { sweepstakesDrawReceiptsJobHandler } from './modules/selections/draw-receipts-job-handler';
 import { SportEventAutoReleaseScheduler } from './modules/events/sport-event-auto-release-scheduler';
 import { releaseSportEventJobHandler } from './modules/events/release-sport-event-job';
 import { voidUnplayedGamePicksJobHandler } from './modules/selections/void-game-picks-job';
@@ -682,7 +683,7 @@ export function buildApp(options: BuildAppOptions = {}) {
       REMAP_PROVIDER: (payload) => providerRemap.run(payload),
       DRAW_SQUARES_BOARD: drawSquaresBoardJobHandler(squaresAutoDraws, app.log.child({ module: 'squares.autoDraw' })),
       CONTEST_ENTRY_REMINDERS: contestEntryRemindersJobHandler(entryReminders, () => new Date()),
-      SWEEPSTAKES_DRAW_RECEIPTS: (payload) => drawReceipts.sendForContest(payload.contestId),
+      SWEEPSTAKES_DRAW_RECEIPTS: sweepstakesDrawReceiptsJobHandler(drawReceipts),
       DRAW_SWEEPSTAKES: drawSweepstakesJobHandler(sweepstakesAutoDraws, syncFindings, app.log.child({ module: 'sweepstakes.autoDraw' })),
       REOPEN_EVENT_CONTESTS: (payload) => eventLifecycleService.reopenEventContests(payload),
       SCORE_GAME_PLAYERS: async (payload) => {

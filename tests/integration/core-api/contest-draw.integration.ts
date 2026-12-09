@@ -38,6 +38,7 @@ import { templateScoringConfigurationId } from '../../support/scoring-configurat
 import { contestRebuildJob } from '../../support/recording-leaderboard-rebuilds';
 import { testDomainEvents } from '../../support/domain-events';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
+import { sweepstakesDrawReceiptsJobHandler } from '../../../packages/core-api/src/modules/selections/draw-receipts-job-handler';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -351,7 +352,7 @@ describe('sweepstakes receipts, queued by the draw for the lifecycle sweep (#117
       drawReceipts,
       /** One receipts sweep as the app runs it (#2853): the sweep queues each draw's job, then the jobs run. */
       sweepReceipts: async () => {
-        runner ??= jobs.runWith({ SWEEPSTAKES_DRAW_RECEIPTS: (payload) => drawReceipts.sendForContest(payload.contestId) });
+        runner ??= jobs.runWith({ SWEEPSTAKES_DRAW_RECEIPTS: sweepstakesDrawReceiptsJobHandler(drawReceipts) });
         await drawReceipts.queueDue();
         await runner.drain();
       },

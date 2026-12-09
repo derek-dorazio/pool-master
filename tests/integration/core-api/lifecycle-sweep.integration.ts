@@ -34,6 +34,7 @@ import { contestOnEvents, contestTemplateId, entrySlotOfEventRow, standingSlotOf
 import { linkTestSlot, oneEventSlotId } from '../../support/test-slots';
 import { PICK_EM_SCORING, newScoringConfigurationId, newScoringConfigurationIds, templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
+import { sweepstakesDrawReceiptsJobHandler } from '../../../packages/core-api/src/modules/selections/draw-receipts-job-handler';
 
 let jobLock: PostgresJobLock;
 
@@ -111,7 +112,8 @@ function lifecycleSweep(now: Date) {
   const runner = jobs.runWith({
     CONTEST_ENTRY_REMINDERS: contestEntryRemindersJobHandler(entryReminders, () => now),
     // Each draw's receipts are a job the receipts sweep queues (#2853).
-    SWEEPSTAKES_DRAW_RECEIPTS: (payload) => drawReceipts.sendForContest(payload.contestId),
+    // Read when the job runs: the receipts sweep is built below, once the domain events exist.
+    SWEEPSTAKES_DRAW_RECEIPTS: (payload) => sweepstakesDrawReceiptsJobHandler(drawReceipts)(payload),
     CONTEST_STARTED_EMAILS: (payload) => contestEmailJobs.contestStarted(payload),
     CONTEST_SETTLED_EMAILS: (payload) => contestEmailJobs.contestSettled(payload),
     CONTEST_EVENT_CHANGED_EMAILS: (payload) => contestEmailJobs.contestEventChanged(payload),

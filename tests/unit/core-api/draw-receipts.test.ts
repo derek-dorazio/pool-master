@@ -5,14 +5,15 @@
  * the next sweep, until it has failed the most tries a draw is given (#1361): then its mark is
  * cleared with a warning.
  */
-import { BackgroundJobType, JobErrorType } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, JobErrorType } from '@poolmaster/shared/domain';
 import type { DrawOwingReceipts, PendingDrawReceipts } from '@poolmaster/shared/db';
-import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
+import { BackgroundJobQueue, BackgroundJobRunner } from '../../../packages/core-api/src/modules/background-jobs';
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
 import { DrawReceipts } from '../../../packages/core-api/src/modules/selections/draw-receipts';
+import { sweepstakesDrawReceiptsJobHandler } from '../../../packages/core-api/src/modules/selections/draw-receipts-job-handler';
 import { fakeLogger } from '../../support/fake-logger';
-import { inMemoryBackgroundJobs, testCurrentJobStart } from '../../support/in-memory-background-jobs';
+import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { fakeContestRepo } from '../../support/repo-fakes';
 
 /** The tries a draw is given: twelve five-minute sweeps, an hour. */
@@ -36,7 +37,15 @@ function setup(contestIds: string[], failing: readonly string[] = [], owing: Par
   const jobRows = inMemoryBackgroundJobs();
   const step = new DrawReceipts({ contests, selections: { sendDrawReceipts }, jobs: new BackgroundJobQueue({ jobs: jobRows, currentStart: testCurrentJobStart }), logger });
   const queued = () => jobRows.rows.filter((row) => row.type === BackgroundJobType.SWEEPSTAKES_DRAW_RECEIPTS).map((row) => row.payload);
-  return { step, contests, sendDrawReceipts, logger, queued };
+  /** One sweep as the app runs it: the sweep queues each draw's job, and the runner runs them all. */
+  const sweep = async (): Promise<void> => {
+    await step.queueDue();
+    await new BackgroundJobRunner({ jobs: jobRows, handlers: jobHandlers({ SWEEPSTAKES_DRAW_RECEIPTS: sweepstakesDrawReceiptsJobHandler(step) }), logger: fakeLogger() }).drain();
+  };
+  const jobsOf = (contestId: string) => jobRows.rows
+    .filter((row) => row.type === BackgroundJobType.SWEEPSTAKES_DRAW_RECEIPTS && (row.payload as { contestId: string }).contestId === contestId)
+    .map(({ status, attempts }) => ({ status, attempts }));
+  return { step, contests, sendDrawReceipts, logger, queued, sweep, jobsOf };
 }
 
 describe('DrawReceipts.queueDue', () => {
@@ -78,10 +87,10 @@ describe('DrawReceipts.sendForContest, the SWEEPSTAKES_DRAW_RECEIPTS job', () =>
     expect(contests.clearDrawReceiptsPending).not.toHaveBeenCalled();
   });
 
-  it('keeps the mark of a draw whose receipts could not be queued, counting and logging the failure, and fails its job with no runner retry', async () => {
+  it('keeps the mark of a draw whose receipts could not be queued, counting and logging the failure, and throws it', async () => {
     const { step, contests, logger } = setup(['contest-1'], ['contest-1'], { 'contest-1': { failedAttempts: DRAW_RECEIPTS_MAX_ATTEMPTS - 2 } });
 
-    await expect(step.sendForContest('contest-1')).rejects.toBeInstanceOf(PermanentBackgroundJobError);
+    await expect(step.sendForContest('contest-1')).rejects.toThrow('database unavailable');
 
     expect(contests.recordDrawReceiptsFailed).toHaveBeenCalledWith(['contest-1']);
     expect(contests.clearDrawReceiptsPending).not.toHaveBeenCalled();
@@ -115,5 +124,28 @@ describe('DrawReceipts.sendForContest, the SWEEPSTAKES_DRAW_RECEIPTS job', () =>
       { action: 'email.drawReceipts.abandoned', data: { contestId: 'contest-1', sportEventId: null } },
       expect.any(String),
     );
+  });
+});
+
+describe('sweepstakesDrawReceiptsJobHandler, the SWEEPSTAKES_DRAW_RECEIPTS job as the runner runs it', () => {
+  it('fails the job of a draw whose receipts could not be queued for good, with no runner retry, while the other draw sends', async () => {
+    const { sweep, contests, jobsOf } = setup(['contest-1', 'contest-2'], ['contest-1']);
+
+    await sweep();
+
+    expect(jobsOf('contest-1')).toEqual([{ status: BackgroundJobStatus.FAILED, attempts: 1 }]);
+    expect(jobsOf('contest-2')).toEqual([{ status: BackgroundJobStatus.SUCCEEDED, attempts: 1 }]);
+    expect(contests.clearDrawReceiptsPending).toHaveBeenCalledWith(['contest-2']);
+  });
+
+  it('fails the job of a draw whose mark could not be read for good, with no runner retry, sending nothing', async () => {
+    const { step, sweep, contests, sendDrawReceipts, jobsOf } = setup(['contest-1']);
+    jest.mocked(contests.findDrawReceiptsPendingOf).mockRejectedValue(new Error('database unavailable'));
+
+    await sweep();
+
+    expect(jobsOf('contest-1')).toEqual([{ status: BackgroundJobStatus.FAILED, attempts: 1 }]);
+    expect(sendDrawReceipts).not.toHaveBeenCalled();
+    await expect(sweepstakesDrawReceiptsJobHandler(step)({ contestId: 'contest-1' })).rejects.toBeInstanceOf(PermanentBackgroundJobError);
   });
 });
