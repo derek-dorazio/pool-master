@@ -128,3 +128,26 @@ describe('PrismaBackgroundJobRepository.findActivity', () => {
     await expect(repository().findActivity({ ...WINDOW, sportLeagueId: empty.sportLeagueId }).then(ids)).resolves.toEqual([own.id]);
   });
 });
+
+describe('PrismaBackgroundJobRepository.hasActiveJob', () => {
+  it('answers whether a job of the type about the event runs or is queued due by now, and not for one queued later, finished, of another type or another event (#2927)', async () => {
+    const { sportEventId } = await league(true);
+    const other = await league(true);
+    const eventId = expectDefined(sportEventId);
+    const now = at(0);
+    const active = (sportEventIdAsked: string) => repository().hasActiveJob({ type: BackgroundJobType.SYNC_EVENT_FIELD, sportEventId: sportEventIdAsked, now });
+
+    await job({ scope: { sportEventId: eventId }, createdAt: at(2), status: BackgroundJobStatus.SUCCEEDED });
+    await job({ scope: { sportEventId: eventId }, createdAt: at(2), type: BackgroundJobType.SYNC_EVENT_SCORES });
+    await job({ scope: { sportEventId: expectDefined(other.sportEventId) }, createdAt: at(2) });
+    const later = await job({ scope: { sportEventId: eventId }, createdAt: at(2) });
+    await getPrisma().backgroundJob.update({ where: { id: later.id }, data: { runAt: new Date(now.getTime() + HOUR) } });
+    await expect(active(eventId)).resolves.toBe(false);
+
+    await getPrisma().backgroundJob.update({ where: { id: later.id }, data: { runAt: now } });
+    await expect(active(eventId)).resolves.toBe(true);
+
+    await getPrisma().backgroundJob.update({ where: { id: later.id }, data: { runAt: new Date(now.getTime() + HOUR), status: BackgroundJobStatus.RUNNING, leaseUntil: new Date(now.getTime() + HOUR), startedAt: now } });
+    await expect(active(eventId)).resolves.toBe(true);
+  });
+});
