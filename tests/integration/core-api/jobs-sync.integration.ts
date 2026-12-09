@@ -1,0 +1,113 @@
+/**
+ * The provider sync jobs run twice (rules/testing-rules.md §8A): each job runs against Postgres,
+ * then again, and the second run writes nothing more than the sync run every try records. Only the
+ * provider is stood in for. docs/BACKGROUND-JOBS.md's "Why a retry is safe" column is the claim
+ * each test holds the job to.
+ */
+import { expect } from '@jest/globals';
+import { randomUUID } from 'node:crypto';
+import {
+  BackgroundJobType, JobTrigger, ParticipantType, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, Sport,
+} from '@poolmaster/shared/domain';
+import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs';
+import { resolveMappedParticipantFindingsJobHandler } from '../../../packages/core-api/src/modules/ingestion/findings/mapped-participant-findings-job';
+import { PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
+import { PrismaSportLeagueRosterRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-roster-repository';
+import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
+import { PrismaProviderSyncRunRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-run-repository';
+import type { ProviderRosterPlayer } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
+import { LeagueRosterSync } from '../../../packages/core-api/src/modules/ingestion/roster/league-roster-sync';
+import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
+import { testDomainEvents } from '../../support/domain-events';
+import { syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
+import { insertTestSportLeague } from '../../support/test-sport-league';
+import {
+  cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests,
+} from '../helpers';
+import { expectSecondRunWritesNothing, LAST_LISTED, SYNC_RUN_PER_TRY } from '../run-twice';
+
+beforeAll(() => setupIntegrationTests());
+afterAll(async () => {
+  await cleanupTestData();
+  await teardownIntegrationTests();
+});
+beforeEach(() => cleanupTestData());
+
+
+const jobContext = () => ({ jobId: randomUUID(), attempt: 1, trigger: JobTrigger.SCHEDULE, renewLease: async () => true });
+
+describe('SYNC_LEAGUE_ROSTER job', () => {
+  /** A synced football league with a current Season, an eligible QB position and the Chiefs in its team list, mapped from feed id 17. */
+  async function rosteredLeague() {
+    const prisma = getPrisma();
+    const league = await insertTestSportLeague(prisma, { sport: Sport.FOOTBALL, name: `Roster Twice ${randomUUID().slice(0, 8)}`, championshipYear: 2025 });
+    const mappingId = await syncLeagueTo(prisma, league.id, 'nfl');
+    const [seasonId] = await syncSeasonsTo(prisma, league.id, mappingId, [2026]);
+    const provider = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { id: true } });
+    const position = await prisma.sportLeaguePosition.create({ data: { sportLeagueId: league.id, code: 'QB', displayOrder: 1, isFieldEligible: true } });
+    await prisma.sportLeaguePositionProviderMapping.create({ data: { sportLeagueId: league.id, sportLeaguePositionId: position.id, sportLeagueProviderMappingId: mappingId, providerCode: 'QB' } });
+    const chiefs = await prisma.participant.create({ data: { sportLeagueId: league.id, name: 'Kansas City Chiefs', participantType: ParticipantType.TEAM } });
+    await prisma.participantProviderMapping.create({ data: { participantId: chiefs.id, sportLeagueId: league.id, participantType: ParticipantType.TEAM, providerId: provider.id, externalId: '17' } });
+    await prisma.sportLeagueSeasonTeam.create({ data: { sportLeagueId: league.id, sportLeagueSeasonId: seasonId, participantId: chiefs.id } });
+    return { league, seasonId };
+  }
+
+  it('[run-twice] a second run of the same roster makes no second player, roster row, mapping or mapped-player job, and only refreshes when each player was last listed', async () => {
+    const { league, seasonId } = await rosteredLeague();
+    const appPrisma = getAppPrisma();
+    const roster: ProviderRosterPlayer[] = [
+      { externalId: '33', name: 'Patrick Mahomes', teamExternalId: '17', teamName: 'Kansas City Chiefs', positionCode: 'QB' },
+      { externalId: '34', name: 'Carson Wentz', teamExternalId: '17', teamName: 'Kansas City Chiefs', positionCode: 'QB' },
+    ];
+    const findings = integrationSyncFindings(appPrisma);
+    const sync = new LeagueRosterSync({
+      sportLeagues: new PrismaSportLeagueRepository(appPrisma),
+      seasons: new PrismaSportLeagueSeasonRepository(appPrisma),
+      rosterSource: { listSeasonRoster: async () => roster },
+      rosters: new PrismaSportLeagueRosterRepository(appPrisma),
+      findings,
+      runLedger: new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(appPrisma), undefined, findings),
+      domainEvents: testDomainEvents({ queue: integrationBackgroundJobs(appPrisma).queue }),
+    });
+
+    const first = await sync.run({ sportLeagueId: league.id }, jobContext());
+    expect(first.result).toMatchObject({ playersCreated: 2 });
+    await expect(getPrisma().sportLeagueSeasonParticipantTeam.count({ where: { sportLeagueSeasonId: seasonId } })).resolves.toBe(2);
+    await expect(getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.RESOLVE_MAPPED_PARTICIPANT_FINDINGS, sportLeagueId: league.id } })).resolves.toBe(1);
+
+    const second = await expectSecondRunWritesNothing(() => sync.run({ sportLeagueId: league.id }, jobContext()), {
+      addsOnly: SYNC_RUN_PER_TRY,
+      ignoreColumns: {
+        sport_league_season_participant_teams: LAST_LISTED,
+        participant_provider_mappings: LAST_LISTED,
+      },
+    });
+    expect(second.result).toMatchObject({ playersCreated: 0 });
+  });
+});
+
+describe('RESOLVE_MAPPED_PARTICIPANT_FINDINGS job', () => {
+  it('[run-twice] a second run resolves nothing more, leaves the finding of an id not mapped open, and keeps no row of its try', async () => {
+    const prisma = getPrisma();
+    const league = await insertTestSportLeague(prisma, { sport: Sport.FOOTBALL, name: `Mapped Twice ${randomUUID().slice(0, 8)}`, championshipYear: 2025 });
+    const provider = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { id: true } });
+    const findings = integrationSyncFindings(getAppPrisma());
+    await findings.raise(['33', '99'].map((providerValue) => ({
+      kind: ProviderSyncFindingKind.UNMAPPED_PARTICIPANT,
+      severity: ProviderSyncFindingSeverity.WARNING,
+      sportLeagueId: league.id,
+      sportEventId: null,
+      providerId: provider.id,
+      providerValue,
+      providerValueName: null,
+    })));
+    const handler = resolveMappedParticipantFindingsJobHandler(findings);
+    const payload = { sportLeagueId: league.id, providerId: provider.id, externalIds: ['33'] };
+
+    await expect(handler(payload)).resolves.toEqual({ changedCount: 1 });
+
+    await expect(expectSecondRunWritesNothing(() => handler(payload))).resolves.toBe(DISCARD_BACKGROUND_JOB);
+    const open = await prisma.providerSyncFinding.findMany({ where: { sportLeagueId: league.id, status: ProviderSyncFindingStatus.OPEN }, select: { providerValue: true } });
+    expect(open).toEqual([{ providerValue: '99' }]);
+  });
+});
