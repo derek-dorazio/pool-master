@@ -224,7 +224,7 @@ export function SquaresBoardView({
           : displayString('page.contests.squaresBoardHelp')}
         title={board.claimsOpen ? displayString('page.contests.squaresClaimYourBoxes') : displayString('page.contests.squaresTheBoard')}
         trailing={board.drawOpen && canManage ? (
-          <Button data-testid="squares-draw" onClick={() => setIsDrawConfirmOpen(true)} size="sm">
+          <Button data-action="draw-numbers" data-testid="squares-draw" onClick={() => setIsDrawConfirmOpen(true)} size="sm">
             {displayString('page.contests.squaresDrawNumbers')}
           </Button>
         ) : undefined}

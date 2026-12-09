@@ -77,6 +77,10 @@ A re-run is justified when a job died before any test body ran, or when it passe
 exact commit earlier. Otherwise a failure is real. Never skip, disable, or quarantine a test
 to get green — `rules/testing-rules.md` §1C *Test-Disable Discipline*, which permits no skip at all.
 
+A test that failed and then passed on a re-run of the same commit goes on the known flaky
+tests list with its own ticket, in the same turn (`rules/testing-rules.md` §1C *Known flaky
+tests are tracked, never skipped*); a test already on it gets the run added to its ticket.
+
 ## Done is more than green
 
 A slice is not done because CI passed:
