@@ -8,7 +8,8 @@
 
 import fp from 'fastify-plugin';
 import jwt, { type JwtPayload } from 'jsonwebtoken';
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest, RouteOptions } from 'fastify';
+import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { readJwtSecret } from '../core/config';
 import { sendError } from '../core/error-handler';
 import {
@@ -139,7 +140,12 @@ function routeSignature(method: string, url: string): string {
   return `${method.toUpperCase()} ${normalized}`;
 }
 
-function isPublicRoute(method: string, url: string): boolean {
+/**
+ * Whether a request reaches its route with no session: the public set above. Every other route
+ * answers 401 `AUTH_SESSION_REQUIRED` to a caller without one; the route table test reads this to
+ * know which (#2818).
+ */
+export function isPublicRoute(method: string, url: string): boolean {
   const signature = routeSignature(method, url);
   const path = signature.slice(signature.indexOf(' ') + 1);
   return path.startsWith('/health')
@@ -198,9 +204,27 @@ export function verifyAccessToken(accessToken: string, jwtSecret: string): AuthU
 // Plugin
 // ---------------------------------------------------------------------------
 
+/**
+ * Every route that needs a session documents the 401 it answers without one (#2818): a route's
+ * own schema need not say it, as no route decides it. A route with no response map documents
+ * nothing, so it is left as it is.
+ */
+function documentSessionRequired(routeOptions: RouteOptions): void {
+  const { schema } = routeOptions;
+  const methods = Array.isArray(routeOptions.method) ? routeOptions.method : [routeOptions.method];
+  if (schema?.response === undefined || typeof schema.response !== 'object' || schema.response === null) return;
+  if (methods.every((method) => isPublicRoute(method, routeOptions.url))) return;
+  const response = schema.response as Record<string, unknown>;
+  if ('401' in response) return;
+  // A new schema object, never a write into one: modules share response maps between routes.
+  routeOptions.schema = { ...schema, response: { ...response, 401: schemaRef('ErrorEnvelope') } };
+}
+
 function authGuardPlugin(fastify: FastifyInstance): void {
   // pool-master-rop.76.1 — single bootstrap source, throws if unset.
   const jwtSecret = readJwtSecret();
+
+  fastify.addHook('onRoute', documentSessionRequired);
 
   fastify.decorateRequest('authUser', undefined);
 

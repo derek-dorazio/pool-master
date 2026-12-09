@@ -12,6 +12,17 @@
  * `updated_at`, or, for a table with no `updated_at`, a hash of all its rows, so an update to a
  * row there shows too.
  *
+ * #2818 adds three more, on every route:
+ *
+ * - **No session is refused.** Every route the auth guard does not list as public answers its
+ *   documented 401 AUTH_SESSION_REQUIRED to a caller with no session, and writes nothing.
+ * - **The wrong role is refused.** A route whose gate holds it to commissioners refuses a member,
+ *   and one held to root admins refuses a commissioner, with a documented 403, writing nothing. The
+ *   gates are read from the running app's hooks (`route-table-gates.ts`).
+ * - **A double submit writes one send's rows.** Every create route (one that documents 201) sent
+ *   twice at once writes what one send writes, succeeds once, and refuses the other with a typed
+ *   4xx, never a 500 (`route-table-creates.ts` builds a fresh request for each send).
+ *
  * A route added to the API is in the table automatically; `route-table-exceptions.ts` is the only
  * way out, each entry with its reason. Background: scan findings C4, J1, C7, C8 and F1 (a route
  * that served another league's row, or wrote to an inactive league).
@@ -21,16 +32,27 @@ import { cleanupTestData, deliverQueuedIntegrationEmail, drainBackgroundJobs, ge
 import { idsForPath, seedRouteTableWorld, type RouteTableLeague, type RouteTableWorld, type LeagueScopedId } from '../route-table-fixture';
 import { requestFor, routeTable, type IdValues, type Route, type SampleValues } from '../route-table-requests';
 import { ROUTE_TABLE_EXCEPTIONS, type RouteTableCheck, type RouteTableException } from '../route-table-exceptions';
+import { routeKey, routeRoles, type RouteRole } from '../route-table-gates';
+import { CREATE_BUILDER_OPERATIONS, createCallFor, createdSportLeagueIds, sendCreate } from '../route-table-creates';
+import { deleteTestSportLeagues } from '../../support/test-slots';
 import { LEAGUE_READ_ONLY } from '../../../packages/core-api/src/modules/leagues/league-read-only';
+import { isPublicRoute } from '../../../packages/core-api/src/plugins/auth-guard';
 
 // No mocks.
 
 const ROUTES = routeTable();
 const LEAGUE_ROUTES = ROUTES.filter((route) => route.scopedIds.length > 0);
 const WRITE_ROUTES = LEAGUE_ROUTES.filter((route) => route.method !== 'GET');
+/** Every route but the few the auth guard lets in without a session. */
+const SESSION_ROUTES = ROUTES.filter((route) => !isPublicRoute(route.method, route.path));
+/** The create routes: each documents 201 Created. */
+const CREATE_ROUTES = ROUTES.filter((route) => route.documented.includes(201));
 
 let world: RouteTableWorld;
 let writeSnapshotSql: string;
+let rowCountSql: string;
+/** The role each route's gates hold it to, read from the running app. */
+let roles: Map<string, RouteRole>;
 
 beforeAll(async () => {
   await setupIntegrationTests();
@@ -51,9 +73,12 @@ beforeAll(async () => {
     ORDER BY t.table_name`;
   writeSnapshotSql = tables.map(({ table_name: table, has_updated_at: hasUpdatedAt }) =>
     `SELECT '${table}' AS name, count(*)::int AS rows, ${hasUpdatedAt ? 'max(updated_at)::text' : 'coalesce(sum(hashtext(row_data::text)::bigint), 0)::text'} AS updated FROM "${table}" row_data`).join(' UNION ALL ');
+  rowCountSql = tables.map(({ table_name: table }) => `SELECT '${table}' AS name, count(*)::int AS rows FROM "${table}"`).join(' UNION ALL ');
+  roles = routeRoles(getApp());
 }, 120_000);
 
 afterAll(async () => {
+  await deleteTestSportLeagues(getPrisma(), createdSportLeagueIds);
   await cleanupTestData();
   await teardownIntegrationTests();
 });
@@ -163,16 +188,100 @@ describe('route table: writes to an inactive league are refused', () => {
   });
 });
 
+describe('route table: a caller with no session is refused', () => {
+  test.each(SESSION_ROUTES.map((route) => ({ name: `${route.method} ${route.path} (${route.operationId})`, route })))('$name answers its documented 401 AUTH_SESSION_REQUIRED and writes nothing', async ({ route }) => {
+    const request = requestFor(route, idsForPath(world.a, route.path), valuesOf(world.a));
+    const before = await writeSnapshot();
+    const response = await getApp().inject({
+      method: route.method,
+      url: request.url,
+      ...(request.payload === undefined ? {} : { headers: { 'content-type': 'application/json' }, payload: request.payload as object }),
+    });
+    const after = await writeSnapshot();
+
+    expect({ ...refusalOf(response), documented: route.documented.includes(401) }).toEqual({ status: 401, code: 'AUTH_SESSION_REQUIRED', bodyKeys: ['error'], documented: true });
+    expect(after).toEqual(before);
+  });
+});
+
+/** Who is one role short of each role a gate holds a route to, and what the gate answers them. */
+const ONE_ROLE_SHORT: Readonly<Record<RouteRole, { label: string; caller: () => TestUserResult; code: string; atLeast: number }>> = {
+  commissioner: { label: 'a member of the league', caller: () => world.a.member, code: 'LEAGUE_PERMISSION_DENIED', atLeast: 30 },
+  rootAdmin: { label: 'a commissioner, not a root admin', caller: () => world.a.commissioner, code: 'ROOT_ADMIN_ACCESS_REQUIRED', atLeast: 100 },
+};
+
+describe('route table: a caller without the role a route\'s gate asks for is refused', () => {
+  // The roles are read from the running app's hooks, so the routes are found in the test, not listed before it.
+  test.each(Object.entries(ONE_ROLE_SHORT).map(([role, short]) => ({ role: role as RouteRole, ...short })))('every $role route refuses $label with a documented 403 $code and writes nothing', async ({ role, caller, code, atLeast }) => {
+    const gated = ROUTES.filter((route) => roles.get(routeKey(route.method, route.path)) === role);
+    const wrong: unknown[] = [];
+    for (const route of gated) {
+      const before = route.method === 'GET' ? undefined : await writeSnapshot();
+      const response = await call(route, caller(), requestFor(route, idsForPath(world.a, route.path), valuesOf(world.a)));
+      const after = route.method === 'GET' ? undefined : await writeSnapshot();
+      const answer = { ...refusalOf(response), documented: route.documented.includes(403), wrote: JSON.stringify(after) !== JSON.stringify(before) };
+      const expected = { status: 403, code, bodyKeys: ['error'], documented: true, wrote: false };
+      if (JSON.stringify(answer) !== JSON.stringify(expected)) wrong.push({ route: `${route.method} ${route.path} (${route.operationId})`, ...answer });
+    }
+    expect({ wrong, enough: gated.length >= atLeast }).toEqual({ wrong: [], enough: true });
+  });
+});
+
+async function rowCounts(): Promise<Record<string, number>> {
+  const rows = await getPrisma().$queryRawUnsafe<{ name: string; rows: number }[]>(rowCountSql);
+  return Object.fromEntries(rows.map(({ name, rows: count }) => [name, count]));
+}
+
+/** The rows each table gained or lost while `send` ran, with every job and email it queued done. */
+async function rowsWrittenBy(send: () => Promise<Response[]>): Promise<{ responses: Response[]; written: Record<string, number> }> {
+  const before = await rowCounts();
+  const responses = await send();
+  await drainBackgroundJobs();
+  await deliverQueuedIntegrationEmail();
+  const after = await rowCounts();
+  const written = Object.fromEntries(Object.entries(after).filter(([table, count]) => count !== before[table]).map(([table, count]) => [table, count - (before[table] ?? 0)]));
+  return { responses, written };
+}
+
+const doubleSubmitCases = CREATE_ROUTES
+  .filter((route) => exceptionFor(route, 'doubleSubmit') === undefined)
+  .map((route) => ({ name: `${route.method} ${route.path} (${route.operationId})`, route }));
+
+describe('route table: a create sent twice at once writes what one send writes', () => {
+  test.each(doubleSubmitCases)('$name sent twice at once writes what one send writes, succeeds at least once, and refuses any other with a typed documented 4xx, never a 500', async ({ route }) => {
+    const context = { world, route, defaultCaller: roles.get(routeKey(route.method, route.path)) === 'rootAdmin' ? world.rootAdmin : world.a.commissioner, values: valuesOf(world.a) };
+    const once = await createCallFor(context);
+    const single = await rowsWrittenBy(async () => [await sendCreate(route, once)]);
+    const twice = await createCallFor(context);
+    const double = await rowsWrittenBy(() => Promise.all([sendCreate(route, twice), sendCreate(route, twice)]));
+
+    const answers = double.responses.map((response) => (response.statusCode < 300
+      ? { status: response.statusCode }
+      : { ...refusalOf(response), typed: response.statusCode < 500 && route.documented.includes(response.statusCode) }));
+    expect(single.responses.map((response) => response.statusCode)).toEqual([201]);
+    expect({ succeeded: answers.some((answer) => answer.status === 201), answers }).toMatchObject({
+      succeeded: true,
+      answers: answers.map((answer) => (answer.status < 300 ? { status: 201 } : { typed: true, code: expect.any(String) as string, bodyKeys: ['error'] })),
+    });
+    expect(double.written).toEqual(single.written);
+  });
+});
+
 describe('route table: the exceptions list', () => {
   test('names only routes in the API, each for a check the route runs, once, with a reason', () => {
     const stale = ROUTE_TABLE_EXCEPTIONS.filter((entry) => {
       const route = ROUTES.find((each) => each.operationId === entry.operationId);
       if (route === undefined || (entry.swapped !== undefined && !route.scopedIds.includes(entry.swapped))) return true;
-      return !(entry.check === 'crossLeague' ? LEAGUE_ROUTES : WRITE_ROUTES).includes(route);
+      const checked = entry.check === 'crossLeague' ? LEAGUE_ROUTES : entry.check === 'doubleSubmit' ? CREATE_ROUTES : WRITE_ROUTES;
+      return !checked.includes(route);
     });
     const keys = ROUTE_TABLE_EXCEPTIONS.map((entry) => `${entry.operationId} ${entry.check}`);
     expect({ stale, duplicates: keys.filter((key, index) => keys.indexOf(key) !== index), unexplained: ROUTE_TABLE_EXCEPTIONS.filter((entry) => entry.reason.trim() === '') })
       .toEqual({ stale: [], duplicates: [], unexplained: [] });
+  });
+
+  test('names a request builder only for a create route in the API', () => {
+    expect(CREATE_BUILDER_OPERATIONS.filter((operationId) => !CREATE_ROUTES.some((route) => route.operationId === operationId))).toEqual([]);
   });
 
   test('the table holds every league route in the API', () => {
