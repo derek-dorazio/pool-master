@@ -194,6 +194,37 @@ describe('a Game\'s box score', () => {
     }
   });
 
+  it('writes two Games\' stat rows while a score sync updates the same Games in the other order, both finishing without a deadlock', async () => {
+    const { league, games, roster } = await footballWeek(2);
+    const prisma = getPrisma();
+    const [low, high] = [...games].sort((a, b) => (a.id < b.id ? -1 : 1));
+    const sides = await prisma.sportEventRoundMatchSide.findMany({ where: { sportEventRoundMatchId: { in: [low.sportEventRoundMatchId, high.sportEventRoundMatchId] } }, select: { id: true, sportEventRoundMatchId: true } });
+    const sideOf = (game: typeof low) => sides.find((side) => side.sportEventRoundMatchId === game.sportEventRoundMatchId)?.id ?? '';
+    let firstUpdated: () => void = () => undefined;
+    const holdingHigh = new Promise<void>((resolve) => { firstUpdated = resolve; });
+
+    // A score sync updates an event's Games one at a time, in the feed's order: here the higher id
+    // first, then, while it still holds that Game's row, the lower one.
+    const scoreSync = prisma.$transaction(async (tx) => {
+      await tx.sportEventRoundMatchGame.update({ where: { id: high.id }, data: { lastProviderNotificationAt: new Date() } });
+      firstUpdated();
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      await tx.sportEventRoundMatchGame.update({ where: { id: low.id }, data: { lastProviderNotificationAt: new Date() } });
+    }, { timeout: 15_000 });
+    await holdingHigh;
+    const boxScores = new PrismaGamePlayerStatRepository(prisma).replaceGameStats({
+      sportLeagueId: league.id,
+      sportEventRoundMatchGameIds: [low.id, high.id],
+      rows: [low, high].flatMap((game) => roster.map((player) => ({ sportEventRoundMatchId: game.sportEventRoundMatchId, sportEventRoundMatchGameId: game.id, sportEventRoundMatchSideId: sideOf(game), participantId: player.id, stat: SportStat.PASSING_YARDS, value: 300 }))),
+      jobs: [],
+    });
+
+    const results = await Promise.allSettled([scoreSync, boxScores]);
+
+    expect(results.map((result) => (result.status === 'rejected' ? String(result.reason) : result.status))).toEqual(['fulfilled', 'fulfilled']);
+    expect((await statRows(league.id)).length).toBe(roster.length * 2);
+  });
+
   it('reads nothing and writes nothing for no Games or no feed ids, and refuses a stat row of a Game it was not asked to rewrite', async () => {
     const { league, games, roster } = await footballWeek(1);
     const repo = new PrismaGamePlayerStatRepository(getPrisma());
