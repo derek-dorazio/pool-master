@@ -1,7 +1,7 @@
 /**
  * RootAdminPeriodEntry — a root admin's score at the end of a period (#772, #2476). On a test event
  * it is the admin's own result path, as it always was. On a synced event it is the one-off
- * remediation ADR 0013 allows, for a game whose feed sends its periods late or not at all (the
+ * remediation domain-model-concepts §4 *Not in the model* allows, for a game whose feed sends its periods late or not at all (the
  * NFL's sends quarters only at the final whistle): the score is written as on a test event, and
  * the Game's periods are then taken over from the feed (`holdGamePeriodsForRootAdmin`), so the
  * scores sync leaves them as the admin enters them until the waived PERIOD_SCORES_DISAGREE finding

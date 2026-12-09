@@ -273,7 +273,7 @@ describe('the event\'s rounds and tiers on the wire', () => {
   });
 });
 
-describe('SportEvent provider sync on the wire (ADR 0011)', () => {
+describe('SportEvent provider sync on the wire', () => {
   it('names an event\'s provider when its sport league\'s sync provider syncs it, and sends every provider\'s id', () => {
     const dto = mapSportEventToDto(summary(event({ syncProviderId: 'balldontlie', syncProviderName: 'BALLDONTLIE' }), 72));
 

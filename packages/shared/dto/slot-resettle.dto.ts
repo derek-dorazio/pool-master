@@ -1,5 +1,5 @@
 /**
- * A root admin's Re-settle of a Season slot (18.B, ADR 0013): the contests it reaches, as its
+ * A root admin's Re-settle of a Season slot (18.B, domain-model-concepts §4 *Not in the model*): the contests it reaches, as its
  * confirm lists them and its answer reports them.
  */
 import { z } from 'zod';

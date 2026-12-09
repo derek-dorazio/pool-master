@@ -13,7 +13,7 @@
  * resolve.
  *
  * A test event's Games are not waited on: their box scores are a root admin's, never read from a
- * feed (ADR 0013), so they are as final as they will be.
+ * feed (domain-model-concepts §4 *Not in the model*), so they are as final as they will be.
  */
 
 import type { FinalBoxScoreAwaitedGame, GamePlayerStatRepository } from '@poolmaster/shared/db';
