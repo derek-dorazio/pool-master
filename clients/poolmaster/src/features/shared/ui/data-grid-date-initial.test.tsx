@@ -54,12 +54,12 @@ describe("DataGrid date column that opens on a span", () => {
   });
 
   it("tells the page the filters it shows on its first render and after each change, the date span with the instants it covers", async () => {
-    const onFiltersChange = vi.fn();
+    const onFiltersChange = vi.fn<(filters: ColumnFiltersState) => void>();
     const before = Date.now();
     renderGrid(onFiltersChange);
 
     expect(onFiltersChange).toHaveBeenCalledTimes(1);
-    const [[first]] = onFiltersChange.mock.calls as [[ColumnFiltersState]];
+    const [first] = onFiltersChange.mock.calls[0] ?? [[]];
     expect(first).toHaveLength(1);
     expect(first[0]).toMatchObject({ id: "started", value: { kind: "date", span: { kind: "relative", toward: "past", amount: 1, unit: "d" } } });
     const { from } = z.object({ from: z.number() }).parse(first[0].value);

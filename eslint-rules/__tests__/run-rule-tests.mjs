@@ -1659,6 +1659,10 @@ const castDeclarations = `
   declare const caught: unknown;
   declare const parsed: any;
   declare const contest: { id: string; name: string };
+  declare const rows: any[];
+  declare const items: readonly unknown[];
+  declare const pair: [string, any];
+  declare const names: string[];
 `;
 // No `as unknown as` and no `as never` in tests: a typed builder instead. No baseline. The rule
 // needs type information, so every case runs typed (#2935 review: without it the rule throws).
@@ -1671,6 +1675,8 @@ typedRuleTester.run('no-test-double-cast', noTestDoubleCast, {
     { code: `${castDeclarations} const c = contest as Contest;`, filename: typedFixture },
     // `as const`, `as unknown` and `as any` claim nothing.
     { code: `${castDeclarations} const ids = ['a'] as const; const u = parsed as unknown;`, filename: typedFixture },
+    // An array whose element type is known: TypeScript checks it (#2952).
+    { code: `${castDeclarations} const n = names as readonly string[];`, filename: typedFixture },
   ],
   invalid: [
     { code: 'const repo = {} as unknown as LeagueRepository;', filename: typedFixture, errors: [{ messageId: 'doubleCast' }] },
@@ -1692,6 +1698,17 @@ typedRuleTester.run('no-test-double-cast', noTestDoubleCast, {
       errors: [
         { messageId: 'narrowCast', data: { source: 'any', target: 'Contest' } },
         { messageId: 'narrowCast', data: { source: 'any', target: 'Contest' } },
+      ],
+    },
+    {
+      // #2952: an array or tuple of unchecked elements claims each one.
+      code: `${castDeclarations} const a = rows as Contest[]; const b = items as readonly Contest[]; const c = pair as [string, Contest]; const d = [rows] as Contest[][];`,
+      filename: typedFixture,
+      errors: [
+        { messageId: 'narrowCast', data: { source: 'any[]', target: 'Contest[]' } },
+        { messageId: 'narrowCast', data: { source: 'unknown[]', target: 'readonly Contest[]' } },
+        { messageId: 'narrowCast', data: { source: '[…, any]', target: '[string, Contest]' } },
+        { messageId: 'narrowCast', data: { source: 'any[][]', target: 'Contest[][]' } },
       ],
     },
   ],
