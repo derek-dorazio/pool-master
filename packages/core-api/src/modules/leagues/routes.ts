@@ -592,7 +592,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
     handler: member.listMembers,
   });
 
-  fastify.put('/:id/members/:uid/role', {
+  fastify.put('/:id/members/:userId/role', {
     schema: {
       tags: ['Leagues'],
       summary: 'Change a member role and permissions',

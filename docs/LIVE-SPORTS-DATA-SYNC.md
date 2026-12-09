@@ -345,8 +345,8 @@ slot lets it (`canEndTied`), though the knockout forms a bracket. Games no slot 
 per league and Season, counting only games inside the Season's span, so a waiver covers one
 Season's known bowls and never a later Season's gap (inclusion only: the other bowls share the
 playoff's days). A Season the sync reads with a date-window slot that has no window, or a tentative one,
-raises one `SLOT_DATES_NEEDED` WARNING naming the slots, which resolves once every window is
-confirmed; the Structure tab flags those slots (`needsDates`). A seated event's field is the seeds
+raises a `SLOT_DATES_NEEDED` WARNING about each such slot, which resolves once that slot's window
+is confirmed (#2909: one per slot, so no list of slot keys is packed into a name); the Structure tab flags those slots (`needsDates`). A seated event's field is the seeds
 placed on it: it takes no new team from its feed, and the feed only refreshes the rows already
 there (#1715). An event with no seats and no slot placed by rest of phase takes its whole field and every
 game from its feed, date-window slots or not (#2241). Any game placed outside its Season's span raises one
@@ -363,8 +363,8 @@ passes it by for the next slot whose window holds it, or is unplaced; a coded ga
 teams and holds another conference's team is unplaced. The teams are read in the same query as the
 slots, so the filter adds no statement. A Season whose conference slots have no team in their
 conference yet (the field sync writes a team's Season conference, so a new Season starts empty)
-places nothing in them and raises one `CONFERENCE_TEAMS_MISSING` WARNING naming the slots, which
-resolves once each has teams.
+places nothing in them and raises a `CONFERENCE_TEAMS_MISSING` WARNING about each such slot, which
+resolves once its conference has teams.
 
 **The rest of a phase: confirmed games (#2154, #2349).** A slot whose mapping row is `REST_OF_PHASE`
 (a season's bowls, a weekend of conference title games in their own `POSTSEASON_CONFERENCE` phase)
@@ -834,7 +834,7 @@ column. Each finding names its sport league; its event, Provider row and the fee
   pattern matches; its action is Link to existing) and `SLOT_NAME_AMBIGUOUS` (ERROR, a name that
   matches more than one slot) and `SLOT_SEASON_COMPETITION_MISSING` (ERROR, a matched slot whose competition the
   Season lacks), all three *Tournaments matched by name* above, and `SLOT_OUTSIDE_SEASON` (WARNING),
-  `GAMES_UNPLACED` (INFO) and `SLOT_DATES_NEEDED` (WARNING, resolved once the Season's windows are
+  `GAMES_UNPLACED` (INFO) and `SLOT_DATES_NEEDED` (WARNING, one per slot, resolved once its window is
   confirmed), all three *Matching by date window* above. Two are checked on an event by each sync that
   could see them, raised as a WARNING when it does and resolved when a later one does not:
   `NO_PROVIDER_PARTICIPANTS` (a completed FIELD run whose provider sent no field) and
