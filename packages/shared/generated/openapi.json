@@ -71580,6 +71580,7 @@
               "EVENT_NAME_MISSING",
               "ROSTER_TEAM_NOT_IN_SEASON",
               "ROSTER_PLAYER_TEAMS_UNSTATED",
+              "SEASON_TEAMS_UNSOURCED",
               "PERIOD_SCORES_DISAGREE",
               "CUP_CHANGED_AFTER_CROWNING",
               "CUP_WAITING_ON_CONTEST",
@@ -72258,6 +72259,7 @@
                     "EVENT_NAME_MISSING",
                     "ROSTER_TEAM_NOT_IN_SEASON",
                     "ROSTER_PLAYER_TEAMS_UNSTATED",
+                    "SEASON_TEAMS_UNSOURCED",
                     "PERIOD_SCORES_DISAGREE",
                     "CUP_CHANGED_AFTER_CROWNING",
                     "CUP_WAITING_ON_CONTEST",
@@ -72789,6 +72791,7 @@
                   "EVENT_NAME_MISSING",
                   "ROSTER_TEAM_NOT_IN_SEASON",
                   "ROSTER_PLAYER_TEAMS_UNSTATED",
+                  "SEASON_TEAMS_UNSOURCED",
                   "PERIOD_SCORES_DISAGREE",
                   "CUP_CHANGED_AFTER_CROWNING",
                   "CUP_WAITING_ON_CONTEST",
@@ -73537,6 +73540,7 @@
                     "EVENT_NAME_MISSING",
                     "ROSTER_TEAM_NOT_IN_SEASON",
                     "ROSTER_PLAYER_TEAMS_UNSTATED",
+                    "SEASON_TEAMS_UNSOURCED",
                     "PERIOD_SCORES_DISAGREE",
                     "CUP_CHANGED_AFTER_CROWNING",
                     "CUP_WAITING_ON_CONTEST",
@@ -74174,6 +74178,7 @@
                         "EVENT_NAME_MISSING",
                         "ROSTER_TEAM_NOT_IN_SEASON",
                         "ROSTER_PLAYER_TEAMS_UNSTATED",
+                        "SEASON_TEAMS_UNSOURCED",
                         "PERIOD_SCORES_DISAGREE",
                         "CUP_CHANGED_AFTER_CROWNING",
                         "CUP_WAITING_ON_CONTEST",
@@ -95407,6 +95412,7 @@
               "RECHECK_ALL_REMINDERS",
               "CONTEST_ENTRY_REMINDERS",
               "SWEEPSTAKES_DRAW_RECEIPTS",
+              "CHECK_CHAMPIONSHIP_YEAR",
               "DRAW_SWEEPSTAKES"
             ],
             "description": "The job's handler. Its kind follows from it."
@@ -95779,6 +95785,7 @@
                     "RECHECK_ALL_REMINDERS",
                     "CONTEST_ENTRY_REMINDERS",
                     "SWEEPSTAKES_DRAW_RECEIPTS",
+                    "CHECK_CHAMPIONSHIP_YEAR",
                     "DRAW_SWEEPSTAKES"
                   ],
                   "description": "The job's handler. Its kind follows from it."
@@ -96110,6 +96117,7 @@
                   "RECHECK_ALL_REMINDERS",
                   "CONTEST_ENTRY_REMINDERS",
                   "SWEEPSTAKES_DRAW_RECEIPTS",
+                  "CHECK_CHAMPIONSHIP_YEAR",
                   "DRAW_SWEEPSTAKES"
                 ],
                 "description": "The job's handler. Its kind follows from it."
