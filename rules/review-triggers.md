@@ -342,8 +342,9 @@ classes; this is what is specific to *this* codebase.
 ## 7. Reviewing for architectural fit
 
 Apply when the diff touches shared contracts, crosses a module boundary, changes
-infrastructure, builds web app UI, names a sport or league, or departs from an active
-plan. Skip it otherwise — most slices sit inside one module and need none of this.
+infrastructure, builds web app UI, names a sport or league, adds or changes a repository
+method or a function's parameters, or departs from an active plan. Skip it otherwise — most
+slices sit inside one module and need none of this.
 
 - **Plan alignment** — does the slice implement the decision its plan records, or has it
   quietly broadened? Scope creep is easiest to see against the plan, not the diff.
@@ -367,6 +368,11 @@ plan. Skip it otherwise — most slices sit inside one module and need none of t
 - **Cross-cutting consistency** — error envelope shape, lifecycle naming, list-envelope
   policy, timezone handling. A slice that invents a local variant of an established pattern
   costs more later than it saved.
+- **One function per question** — does a new or changed function, above all a repository
+  method, serve different callers' questions through a mode parameter (a boolean, an optional
+  field or a union that switches which rows, rules or side effects apply)? Ask for it to be
+  split into named functions, each with its own tests (`architecture-rules.md` §5 *One
+  function per question*).
 - **Second copies** — does this diff build a second copy of an existing component (a card,
   row, table, leaderboard or section with the same shape)? Name the original. See
   `react-ui-rules.md` §5 *Component Reuse Threshold*.

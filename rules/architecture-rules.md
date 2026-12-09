@@ -629,6 +629,34 @@ Each of these was a real defect, and each reads as plausible code.
   features that never wrote to them. An endpoint whose data can only arrive by someone
   inserting rows by hand is not an endpoint.
 
+### One function per question
+
+Write code for testability: many small, named functions, each answering one question, rather
+than one function that serves very different situations through flags and optional arguments.
+Every branch a function takes multiplies the cases a test has to cover, and a caller of one
+situation silently depends on the code of all the others.
+
+- **Split by the question, not by the shared code.** When callers ask different questions, give
+  each one its own function named for that question, even if their bodies start out alike. Share
+  the common part as a helper they both call.
+- **No mode parameters.** A boolean, an optional field or a union that switches which rows, rules
+  or side effects apply (`{ externalId } | { sportEventIds }`, `includeScheduled?: boolean`) is two
+  functions folded into one. Split them. A parameter that narrows the same question (a date, a
+  limit, an id list) is fine.
+- **Repositories are held to this hardest.** One repository method runs one query shape. A
+  method whose `where` is assembled from forks for different callers is split into a method
+  per caller's question, and each is tested against Postgres for its own cases
+  (`testing-rules.md` §2 *Test Layers*).
+- **Name what it answers.** The name says which question and for whom
+  (`findEventsOfNotifiedGames`, not `findEvents(query)`), so a reader and a reviewer can tell
+  what the function must and must not return without reading its body.
+
+The defect this prevents: `findLiveNotifiedEvents` served both an event notification (by the
+provider's event id) and a game notification (by the Games' events) through one union argument,
+and gated whether scheduled events were included with an optional `startedBy`, giving four query
+shapes in one method. The game case kept a filter only the event case needed, so game webhooks
+synced nothing for any game league. Neither case had its own test.
+
 ### DTOs and routes
 
 **One canonical DTO per entity and per edge — not per caller, view or access level — and no
