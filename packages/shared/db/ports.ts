@@ -274,8 +274,13 @@ export interface LeagueRepository {
   /**
    * Every active league not on Free whose renewal date is after `after` and at or before
    * `through`, soonest first: the leagues whose commissioners hear their preview period is ending (#986).
+   * Given `leagueIds`, only those leagues: one league's reminder job reads its own (#2852).
+   *
+   * Cases:
+   * - every-league: every league ending in the window, for the sweep
+   * - given-leagues: only the given leagues ending in the window, for one league's job
    */
-  findPlansEndingBetween(after: Date, through: Date): Promise<League[]>;
+  findPlansEndingBetween(after: Date, through: Date, leagueIds?: readonly string[]): Promise<League[]>;
 
   /**
    * Moves every league not on Free whose renewal date is at or before `now` to Free (#986), each

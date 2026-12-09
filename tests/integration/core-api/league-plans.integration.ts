@@ -595,25 +595,43 @@ describe('League plans', () => {
     expect(await getPrisma().leaguePlanChange.count({ where: { leagueId: league.id } })).toBe(0);
   });
 
-  it('finds the active leagues not on Free whose preview period ends within the window, soonest first, for the reminders', async () => {
-    const repo = new PrismaLeagueRepository(getAppPrisma());
-    const now = new Date();
-    const at = (days: number) => new Date(now.getTime() + days * 24 * 60 * 60_000);
-    const { league: inWeek } = await createLeague();
-    const { league: tomorrow } = await createLeague();
-    const { league: free } = await createLeague();
-    const { league: inactive } = await createLeague();
-    const { league: later } = await createLeague();
-    await getPrisma().league.update({ where: { id: inWeek.id }, data: { planRenewsAt: at(7) } });
-    await getPrisma().league.update({ where: { id: tomorrow.id }, data: { planRenewsAt: at(1), plan: LeaguePlan.PRO } });
-    await getPrisma().league.update({ where: { id: free.id }, data: { planRenewsAt: at(2), plan: LeaguePlan.FREE } });
-    await getPrisma().league.update({ where: { id: inactive.id }, data: { planRenewsAt: at(2), isActive: false } });
-    await getPrisma().league.update({ where: { id: later.id }, data: { planRenewsAt: at(40) } });
-    const mine = new Set([inWeek.id, tomorrow.id, free.id, inactive.id, later.id]);
+  describe('PrismaLeagueRepository.findPlansEndingBetween', () => {
+    it('[every-league] finds the active leagues not on Free whose preview period ends within the window, soonest first, for the reminders', async () => {
+      const repo = new PrismaLeagueRepository(getAppPrisma());
+      const now = new Date();
+      const at = (days: number) => new Date(now.getTime() + days * 24 * 60 * 60_000);
+      const { league: inWeek } = await createLeague();
+      const { league: tomorrow } = await createLeague();
+      const { league: free } = await createLeague();
+      const { league: inactive } = await createLeague();
+      const { league: later } = await createLeague();
+      await getPrisma().league.update({ where: { id: inWeek.id }, data: { planRenewsAt: at(7) } });
+      await getPrisma().league.update({ where: { id: tomorrow.id }, data: { planRenewsAt: at(1), plan: LeaguePlan.PRO } });
+      await getPrisma().league.update({ where: { id: free.id }, data: { planRenewsAt: at(2), plan: LeaguePlan.FREE } });
+      await getPrisma().league.update({ where: { id: inactive.id }, data: { planRenewsAt: at(2), isActive: false } });
+      await getPrisma().league.update({ where: { id: later.id }, data: { planRenewsAt: at(40) } });
+      const mine = new Set([inWeek.id, tomorrow.id, free.id, inactive.id, later.id]);
 
-    const ending = await repo.findPlansEndingBetween(now, at(31));
+      const ending = await repo.findPlansEndingBetween(now, at(31));
 
-    expect(ending.filter((league) => mine.has(league.id)).map((league) => league.id)).toEqual([tomorrow.id, inWeek.id]);
+      expect(ending.filter((league) => mine.has(league.id)).map((league) => league.id)).toEqual([tomorrow.id, inWeek.id]);
+    });
+
+    it('[given-leagues] finds only the given leagues among those ending within the window, still leaving out one on Free', async () => {
+      const repo = new PrismaLeagueRepository(getAppPrisma());
+      const now = new Date();
+      const at = (days: number) => new Date(now.getTime() + days * 24 * 60 * 60_000);
+      const { league: asked } = await createLeague();
+      const { league: notAsked } = await createLeague();
+      const { league: free } = await createLeague();
+      await getPrisma().league.update({ where: { id: asked.id }, data: { planRenewsAt: at(7) } });
+      await getPrisma().league.update({ where: { id: notAsked.id }, data: { planRenewsAt: at(7) } });
+      await getPrisma().league.update({ where: { id: free.id }, data: { planRenewsAt: at(7), plan: LeaguePlan.FREE } });
+
+      const ending = await repo.findPlansEndingBetween(now, at(31), [asked.id, free.id]);
+
+      expect(ending.map((league) => league.id)).toEqual([asked.id]);
+    });
   });
 
   it('refuses a commissioner extending every gift with 403', async () => {
