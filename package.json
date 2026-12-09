@@ -26,6 +26,8 @@
     "seed:golf": "node --import tsx packages/core-api/scripts/seed-golf/cli.ts",
     "seed:golf:build": "node --import tsx packages/core-api/scripts/seed-golf/build-golf-2026.ts",
     "balldontlie:contract-check": "node --import tsx packages/core-api/scripts/balldontlie-contract-check.ts",
+    "balldontlie:record": "node --import tsx packages/core-api/scripts/balldontlie-record.ts",
+    "balldontlie:drift-check": "node --import tsx packages/core-api/scripts/balldontlie-record.ts --drift-check",
     "db:studio": "cd packages/core-api && DATABASE_URL=postgresql://postgres:postgres@localhost:5432/poolmaster npx prisma studio",
     "lint": "eslint 'packages/**/*.ts' 'scripts/**/*.ts' 'tests/**/*.{ts,tsx}' 'clients/poolmaster/src/**/*.{ts,tsx}' 'clients/poolmaster/e2e/**/*.ts' 'clients/poolmaster/*.config.ts' 'clients/poolmaster/.storybook/*.{ts,tsx}' --max-warnings 0",
     "rules:check:route-discipline": "node scripts/check-route-discipline.mjs --warn-only",

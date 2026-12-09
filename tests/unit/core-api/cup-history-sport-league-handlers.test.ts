@@ -12,25 +12,30 @@ import {
   CupCrownedError,
   CupNotFoundError,
   CupSquadNotFoundError,
-  type CupService,
+  CupService,
+  type CupProjectionView,
+  type CupView,
 } from '../../../packages/core-api/src/modules/cups/service';
 import { createHistoryHandlers } from '../../../packages/core-api/src/modules/history/handler';
-import { HistorySquadNotFoundError, HistorySquadRequiredError, type HistoryService } from '../../../packages/core-api/src/modules/history/service';
-import type { PlanEntitlements } from '../../../packages/core-api/src/modules/plans/plan-entitlements-service';
-import type { SportLeagueService } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-service';
+import { HistorySquadNotFoundError, HistorySquadRequiredError, HistoryService, type RecurringSportLeagueView, type SquadYearView } from '../../../packages/core-api/src/modules/history/service';
+import { SportLeagueService, type SportLeagueSummary } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-service';
 import { SportLeagueOverviewService } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-overview';
 import { SportLeaguePageService } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-page';
-import type { SeasonAdminService } from '../../../packages/core-api/src/modules/sport-catalog/season-admin-service';
+import { SeasonAdminService } from '../../../packages/core-api/src/modules/sport-catalog/season-admin-service';
 import { buildSportLeagueHandlers } from '../../../packages/core-api/src/modules/sport-leagues/handler';
+import { buildCup, buildCupDefinition, buildParticipant, buildSportLeague, buildSquad } from '../../factories';
 import { authUser, callHandler, stubRequest } from '../../support/handler-call';
+import { entitlementsWith } from '../../support/plan-entitlements';
+import { stubInstance } from '../../support/stub-instance';
 
 const boom = new Error('database down');
-const definition = {
+const definition = buildCupDefinition({
   id: 'pga-season-cup', sportLeagueId: 'pga', key: 'SEASON', coverage: CupCoverage.ALL_SLOTS, nameKind: CupName.SEASON,
   properName: null, slotDefinitionIds: [], contestTypes: [ContestType.TIERED],
-};
-const cupView = {
-  cup: { id: 'cup-1', leagueId: 'league-1', championshipYear: 2026, sportLeagueId: 'pga', cupDefinitionId: definition.id, status: CupStatus.OPEN, crownedAt: null },
+});
+const eagles = buildSquad({ id: 's1', name: 'Eagles' });
+const cupView: CupView = {
+  cup: buildCup({ id: 'cup-1', leagueId: 'league-1', championshipYear: 2026, sportLeagueId: 'pga', cupDefinitionId: definition.id, status: CupStatus.OPEN, crownedAt: null }),
   definition,
   sportLeagueName: 'PGA Tour',
   standings: [],
@@ -45,10 +50,10 @@ describe('cup handlers', () => {
   const service = {
     listSeasonCups: jest.fn((..._args: unknown[]) => Promise.resolve([cupView])),
     listChampionshipYears: jest.fn((..._args: unknown[]) => Promise.resolve([2026, 2025])),
-    getSquadPoints: jest.fn((..._args: unknown[]) => Promise.resolve({ cup: cupView.cup, definition, sportLeagueName: 'PGA Tour', squad: { id: 's1', name: 'Eagles' }, points: 12, contests: [] })),
-    getProjection: jest.fn((..._args: unknown[]) => Promise.resolve({ cup: cupView.cup, contests: [], standings: [] })),
-  };
-  const handlers = createCupHandlers(service as unknown as CupService);
+    getSquadPoints: jest.fn((..._args: unknown[]) => Promise.resolve({ cup: cupView.cup, definition, sportLeagueName: 'PGA Tour', squad: eagles, points: 12, contests: [] })),
+    getProjection: jest.fn((..._args: unknown[]) => Promise.resolve<CupProjectionView>({ cup: cupView.cup, contests: [], standings: [] })),
+  } satisfies Partial<CupService>;
+  const handlers = createCupHandlers(stubInstance(CupService, service));
   const cupParams = { id: 'league-1', cupId: 'cup-1' };
 
   it('lists a season\'s cups and the seasons that have any', async () => {
@@ -77,7 +82,7 @@ describe('cup handlers', () => {
     ['a missing squad with 404', 'getCupSquadPoints', 'getSquadPoints', new CupSquadNotFoundError('No squad'), 404],
     ['a projection of a crowned cup with 409', 'getCupProjection', 'getProjection', new CupCrownedError('Crowned'), 409],
   ] as const)('answers %s and the error\'s own code', async (_label, handler, method, error, status) => {
-    const failing = createCupHandlers({ [method]: () => Promise.reject(error) } as unknown as CupService);
+    const failing = createCupHandlers(stubInstance(CupService, { [method]: () => Promise.reject(error) }));
 
     const reply = await callHandler(failing[handler], stubRequest({ params: { ...cupParams, squadId: 's1' }, query: {} }));
 
@@ -85,7 +90,7 @@ describe('cup handlers', () => {
   });
 
   it('passes an unexpected cup failure on to the global error handler', async () => {
-    const failing = createCupHandlers({ getProjection: () => Promise.reject(boom) } as unknown as CupService);
+    const failing = createCupHandlers(stubInstance(CupService, { getProjection: () => Promise.reject(boom) }));
 
     await expect(callHandler(failing.getCupProjection, stubRequest({ params: cupParams }))).rejects.toBe(boom);
   });
@@ -94,29 +99,31 @@ describe('cup handlers', () => {
 describe('history handlers', () => {
   const thisYear = 2026;
   // A year is over once the league closed it (#2021); 2001 is long closed.
-  const squadYear = (year: number) => ({ squad: { id: 's1' }, year, isOver: year < thisYear, championship: null, cups: [] });
-  const recurringSportLeague = {
+  const squadYear = (year: number): SquadYearView => ({ squad: eagles, year, isOver: year < thisYear, championship: null, cups: [] });
+  const recurringSportLeague: RecurringSportLeagueView = {
     sportLeagueId: 'pga',
     sportLeagueName: 'PGA Tour',
     recurringContests: [{
       templateId: 'masters-tiered',
       slotDefinitionIds: ['masters'],
       name: 'Masters Tiered',
-      contestType: 'TIERED',
-      seasons: [{ seasonId: 'season-2026', seasonName: '2026', year: 2026, finishes: [{ contestId: 'contest-1', squadId: 's1', place: 2, tied: true, rankedEntryCount: 9 }] }],
+      contestType: ContestType.TIERED,
+      seasons: [{ seasonId: 'season-2026', seasonName: '2026', year: 2026, finishes: [{ contestId: 'contest-1', place: 2, tied: true, rankedEntryCount: 9 }] }],
     }],
   };
   const service = {
     getPerpetualTrophies: jest.fn((..._args: unknown[]) => Promise.resolve([])),
     getRecords: jest.fn((..._args: unknown[]) => Promise.resolve([])),
-    getSquadHistory: jest.fn((..._args: unknown[]) => Promise.resolve({ squad: { id: 's1' }, medals: [], trophies: [], years: [squadYear(thisYear), squadYear(2001)] })),
-    getSquadYear: jest.fn((..._args: unknown[]) => Promise.resolve({ ...squadYear(thisYear), cups: [{ view: cupView, contestsCounted: 1, standing: null }] })),
+    getSquadHistory: jest.fn((..._args: unknown[]) => Promise.resolve({ squad: eagles, medals: { firsts: 0, seconds: 0, thirds: 0, topTens: 0 }, trophies: [], years: [squadYear(thisYear), squadYear(2001)] })),
+    getSquadYear: jest.fn((..._args: unknown[]) => Promise.resolve({ ...squadYear(thisYear), cups: [{ view: cupView, contestsCounted: 1, standing: {
+      squad: eagles, position: 1, tied: false, displayPosition: '1', points: 12, wins: 0, podiums: 0, contestsCounted: 1, movement: null, pointsAfter: [12], trophy: null,
+    } }] })),
     getSquadRecurringContests: jest.fn((..._args: unknown[]) => Promise.resolve([recurringSportLeague])),
     getSummary: jest.fn((..._args: unknown[]) => Promise.resolve({ tiles: [], years: [] })),
     listYearContests: jest.fn((..._args: unknown[]) => Promise.resolve([])),
-  };
-  const plan = (features: PlanFeature[]) => ({ forLeague: () => Promise.resolve({ features: new Set(features) } as unknown as PlanEntitlements) });
-  const handlers = createHistoryHandlers(service as unknown as HistoryService, plan([]));
+  } satisfies Partial<HistoryService>;
+  const plan = (features: PlanFeature[]) => ({ forLeague: () => Promise.resolve(entitlementsWith(features)) });
+  const handlers = createHistoryHandlers(stubInstance(HistoryService, service), plan([]));
 
   it('lists the league\'s perpetual trophies, records and summary', async () => {
     const params = { id: 'league-1' };
@@ -135,7 +142,7 @@ describe('history handlers', () => {
   });
 
   it('keeps a squad\'s earlier years and its cups when the plan has them', async () => {
-    const full = createHistoryHandlers(service as unknown as HistoryService, plan([PlanFeature.PAST_YEARS, PlanFeature.CUP_STANDINGS]));
+    const full = createHistoryHandlers(stubInstance(HistoryService, service), plan([PlanFeature.PAST_YEARS, PlanFeature.CUP_STANDINGS]));
 
     const history = await callHandler(full.getSquadHistory, stubRequest({ params: { id: 'league-1', squadId: 's1' } }));
 
@@ -165,8 +172,8 @@ describe('history handlers', () => {
     ['getSquadYear', 'getSquadYear'],
     ['listContestResults', 'listYearContests'],
   ] as const)('%s answers a squad that is not in the league with 404 SQUAD_NOT_FOUND and passes anything else on', async (handler, method) => {
-    const notFound = createHistoryHandlers({ [method]: () => Promise.reject(new HistorySquadNotFoundError('No squad')) } as unknown as HistoryService, plan([]));
-    const broken = createHistoryHandlers({ [method]: () => Promise.reject(boom) } as unknown as HistoryService, plan([]));
+    const notFound = createHistoryHandlers(stubInstance(HistoryService, { [method]: () => Promise.reject(new HistorySquadNotFoundError('No squad')) }), plan([]));
+    const broken = createHistoryHandlers(stubInstance(HistoryService, { [method]: () => Promise.reject(boom) }), plan([]));
     const request = () => stubRequest({ params: { id: 'league-1', squadId: 's1' }, query: { year: 2026 } });
 
     expect(await callHandler(notFound[handler], request())).toMatchObject({ statusCode: 404, body: { error: { code: 'SQUAD_NOT_FOUND' } } });
@@ -175,7 +182,7 @@ describe('history handlers', () => {
 
   it('lists a year\'s contest results filtered by squad and place, and refuses a place filter with no squad with 400 SQUAD_ID_REQUIRED', async () => {
     const ok = await callHandler(handlers.listContestResults, stubRequest({ params: { id: 'league-1' }, query: { year: 2026, squadId: 's1', place: 1 } }));
-    const failing = createHistoryHandlers({ listYearContests: () => Promise.reject(new HistorySquadRequiredError('Name a squad')) } as unknown as HistoryService, plan([]));
+    const failing = createHistoryHandlers(stubInstance(HistoryService, { listYearContests: () => Promise.reject(new HistorySquadRequiredError('Name a squad')) }), plan([]));
 
     const refused = await callHandler(failing.listContestResults, stubRequest({ params: { id: 'league-1' }, query: { year: 2026, place: 1 } }));
 
@@ -199,11 +206,11 @@ describe('history handlers', () => {
 
 describe('sport league handlers', () => {
   const AT = new Date('2026-01-01T00:00:00.000Z');
-  const sportLeague = { id: 'sl1', sport: Sport.GOLF, contestTypes: [], createdAt: AT, updatedAt: AT };
-  const participant = {
-    id: 'p1', sportLeagueId: 'sl1', ranking: 1, name: 'One', participantType: 'INDIVIDUAL', status: 'ACTIVE', externalIds: {},
-    createdAt: AT, updatedAt: AT,
+  const sportLeague: SportLeagueSummary = {
+    ...buildSportLeague({ id: 'sl1', createdAt: AT, updatedAt: AT }),
+    sport: Sport.GOLF, sportUrlSegment: 'golf', sportDisplayOrder: 4, participantCount: 1, sportEventCount: 0, contestTypes: [],
   };
+  const participant = buildParticipant({ id: 'p1', sportLeagueId: 'sl1', ranking: 1, name: 'One', createdAt: AT, updatedAt: AT });
   const testSlot = {
     id: 'slot-1', slotDefinitionId: 'def-1', key: 'test-1', slotKind: SlotKind.TOURNAMENT, weekNumber: null, name: null,
     startsAt: AT, endsAt: null, status: SeasonSlotStatus.SCHEDULED, statusSetAt: null, seriesFormat: SeriesFormat.SINGLE_GAME, seriesGames: 1,
@@ -218,7 +225,7 @@ describe('sport league handlers', () => {
     updateRankings: jest.fn((..._args: unknown[]) => Promise.resolve([participant])),
     createTestSlot: jest.fn((..._args: unknown[]) => Promise.resolve(testSlot)),
     deleteTestSlot: jest.fn((..._args: unknown[]) => Promise.resolve()),
-  };
+  } satisfies Partial<SportLeagueService>;
   const overviews = new SportLeagueOverviewService({
     reader: {
       readFacts: async () => ({
@@ -282,8 +289,8 @@ describe('sport league handlers', () => {
     })),
     create: jest.fn((..._args: unknown[]) => Promise.resolve('season-new')),
     addProviderSeasonId: jest.fn((..._args: unknown[]) => Promise.resolve('season-mapping-new')),
-  };
-  const handlers = buildSportLeagueHandlers(service as unknown as SportLeagueService, new ReadCache<SportLeagueListResponse>(60_000), overviews, page, seasonAdmin as unknown as SeasonAdminService);
+  } satisfies Partial<SeasonAdminService>;
+  const handlers = buildSportLeagueHandlers(stubInstance(SportLeagueService, service), new ReadCache<SportLeagueListResponse>(60_000), overviews, page, stubInstance(SeasonAdminService, seasonAdmin));
   const params = { sportLeagueId: 'sl1' };
 
   it('answers the root admin\'s overview with every sport league mapped to its row', async () => {

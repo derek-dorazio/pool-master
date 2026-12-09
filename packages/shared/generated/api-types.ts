@@ -21965,6 +21965,8 @@ export interface components {
              * @description When a random-draw contest's draw dealt its picks, closing its entries and revealing every entry's picks. Null until then, and always for other contest types.
              */
             drawnAt: string | null;
+            /** @description Whether a random-draw contest's draw can run now, the rule runContestDraw enforces: not drawn yet, the contest OPEN, its event not started, and at least one entry. False for other contest types. A client offers Run draw from this and works out no rule of its own; a field too small to deal every entry is refused only when the draw runs. */
+            drawOpen: boolean;
             isCommissioner?: boolean;
             rosterSize: number;
             /** @enum {string} */
