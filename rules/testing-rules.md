@@ -289,8 +289,26 @@ type-aware rules hold `tests/**` to this.
   `expectDefined(value)` from `tests/support/expect-defined.ts`, not `value!`. It fails at
   that line with a clear message instead of a `TypeError` further on; ESLint's
   `no-non-null-assertion` forbids the `!`.
+- **Test data sets inputs, never computed values.** A column whose schema doc says
+  `Source: COMPUTED (...)` (alone or beside another source) is filled by the code that computes
+  it, so a fixture, builder, test or the test-data loader sets the inputs and lets that code
+  run: a match's teams and seats, not its conference; a Game's scores, not its outcome. In #2749
+  the test data hand-set each NFL playoff match's `SportEventRoundMatch.seedGroupId`, so the
+  tests agreed with the fixture rather than the code and a release defect shipped. Builders
+  leave COMPUTED fields to the code. `npm run rules:check:computed-test-writes`
+  (`scripts/check-computed-test-writes.mjs`, in `rules:check`) fails a Prisma write in test code
+  that sets one, unless the line before says why the real computation cannot run:
+  `// poolmaster-allow-computed-write: <why>`. Writes found when the check came in are counted
+  in `scripts/computed-test-writes-baseline.json`, which only goes down.
 - Never clear a type error or lint finding with `as X` or `as unknown as T` on a double. That
   makes the double lie about the contract, which is worse than `any` because it is invisible.
+- **A domain object** comes from its typed builder in `tests/factories` (`buildLeague({ id })`):
+  one per domain type, returning a complete, valid object, with overrides for the fields the
+  test is about. A type with no builder yet gets one in the PR that first needs it. The lint
+  rule `poolmaster/no-test-double-cast` refuses `as unknown as` in tests; the shared escape
+  hatches above (`asPrismaClient`, `asFastifyRequest`, `asFastifyReply`) hold the one cast each
+  and are exempt. Files that still had casts when the rule came in are counted in
+  `eslint-rules/test-double-cast-baseline.json`, which only goes down.
 
 ---
 
@@ -495,7 +513,8 @@ never evidence that the real query returns that. So **every repository method a 
 has its own repository integration test against Postgres**, covering each case the services rely
 on (for example "a Game's notification finds its event when the event has no provider
 mapping"). A unit test passing with a scripted answer and no repository test behind it is a
-missing test, not a covered one. This binds every new or changed repository method, and a review
+missing test, not a covered one. This binds every new or changed repository method; CI holds it
+for every query call and each named case (§9C *Every Query Runs In A Repository Test*), and a review
 enforces it (`review-triggers.md` §10). An older method found without such a test is filed as a
 test-gap ticket; it does not put unrelated PRs out of policy.
 
@@ -1128,6 +1147,30 @@ Follow-up work goes through the domain event handler map (`architecture-rules.md
 
 ---
 
+## 8A. Background Jobs Run Twice, And Wait For Late Data
+
+Every job type in `docs/BACKGROUND-JOBS.md` says why a retry is safe. The runner retries a job
+whose try failed or was cut off, a sweep queues the same work again, and two writers can each queue
+one; a claim the docs make and no test checks is how a second email or a double settle ships.
+
+- **Run twice.** Every `BackgroundJobType` has an integration test against Postgres that runs the
+  job, runs it again, and asserts the second run wrote and queued nothing more: no second email in
+  the outbox, no second standings row, no second job, the same result. Its title path names the
+  type and carries `[run-twice]`, e.g. `describe('SETTLE_CONTEST job') > it('[run-twice] a second
+  run settles nothing more and queues no second results email')`. `npm run
+  rules:check:job-repeat-tests` (`scripts/check-job-repeat-tests.mjs`, in `rules:check`) fails a type
+  with none; `scripts/job-repeat-baseline.json` lists the types without one when the check began,
+  and only shrinks. A new job type lands with its run-twice test.
+- **Late data.** A job that reads what another job or a feed writes (a box score after a Game's
+  final, a settlement an hour after the slot finished, a poll after its week's games) has a test
+  where that data arrives late: the job runs before it, then again after it, and the outcome is
+  the one the data calls for (the job waits, or a later run does the work it could not). Its title
+  carries `[late-data]`. The job-timing scan's T1 to T4 are the cases this rule comes from. A
+  review holds it; no check reads it, since which data a job waits on is in the handler, not a
+  declaration.
+
+---
+
 ## 9. Integration Test Depth Requirement
 
 See §6 *Integration Depth Requirement*.
@@ -1231,6 +1274,60 @@ timing them, so it catches the per-row read at any data size.
 
 ---
 
+## 9C. Every Query Runs In A Repository Test
+
+§2 says every repository method has its own repository integration test. Two CI gates hold that
+for every Prisma query in `packages/core-api/src`, because line coverage cannot (§2 *Line coverage
+cannot see a query*), and a rule alone did not: code-scan finding A1 shipped a wrong
+`findLiveNotifiedEvents` query that only a mocked repository had ever answered.
+
+**Every query call runs in a repository test.** A query call is one Prisma model operation in
+source (`db.contest.findMany(...)`), wherever it sits: an adapter, or a service that still queries
+directly. It counts as tested when a test's own code called it against Postgres, directly or
+through a service the test called. A query a route ran for an `app.inject` call does not count (it
+is the route's test, §2), nor does anything a contract-verification file runs. The integration
+run records each file's calls (`tests/integration/query-call-site-recorder.ts`) and
+`scripts/check-query-call-sites.mjs` checks them in the `service-integration-tests` job. The calls
+untested when the gate began are listed in `scripts/query-call-site-baseline.json` with their
+ticket; the list only shrinks, so a new or changed query (its key is
+`<file>#<method>#<model>.<operation>`) needs its test in the same PR, and a test that lands for a
+listed call takes its line out. Locally, after one full unsharded integration run:
+`npm run queries:check` (or `node scripts/check-query-call-sites.mjs --untested` for the list).
+
+**Name each case of a query.** A query whose selecting arguments fork (a ternary, `&&`, `||` or `??`
+in its `where`, `orderBy`, `take` and the like, or in a local it builds them in) can send several
+different queries, and one test of it proves one. So its port method (or the method itself, when
+its class implements no port) names each case with a JSDoc tag, and a repository test names each
+case in its title:
+
+```ts
+/**
+ * The provider's events a notification from it may sync.
+ * @case live-only `IN_PROGRESS` events only, as the scheduled live-score sweep reads them
+ * @case due-to-start also `SCHEDULED` auto-lifecycle events that start by `startedBy`
+ */
+findLiveNotifiedEvents(query: ProviderNotifiedEventQuery): Promise<ProviderNotifiedEvent[]>;
+
+describe('findLiveNotifiedEvents', () => {
+  it('[live-only] returns an in-progress event and leaves a scheduled one out', ...);
+  it('[due-to-start] returns a scheduled auto-lifecycle event that starts by the given time', ...);
+});
+```
+
+Each case's test seeds a row the case must return and a row it must leave out. A case name is
+kebab-case; the test's title path (its `describe` titles and its own) names the method and carries
+`[<case>]`. `npm run rules:check:query-cases` (`scripts/check-query-cases.mjs`) fails a forked query
+method with fewer than two `@case` tags and a `@case` no test names. The forked methods without
+cases when the check began are in `scripts/query-case-baseline.json`, which only shrinks. The
+check reads forks syntactically, so a where built by a helper function or passed in hides its
+forks from it; name those cases anyway, and a review holds that.
+
+**Forks that ask different questions are different methods.** When the cases of a method are not
+refinements of one question (a different lookup key, a different caller's set of rows), split it
+into named methods, each with fewer cases: `architecture-rules.md` §5 *One function per question*.
+
+---
+
 ## 10. What Must Be Tested
 
 ### Backend
@@ -1242,6 +1339,13 @@ timing them, so it catches the per-row read at any data size.
 - Persistence for changed model fields
 - League isolation (formerly tenant isolation)
 - Critical business flows as documented in use-case companions
+- **Every refusal and finding is asserted.** Each `ApiErrorCode` (`packages/shared/dto/api-error-codes.ts`)
+  and each `ProviderSyncFindingKind` is a business rule with a name, and an integration test
+  (`app.inject`, or the real job or sync) or a functional test makes the API refuse with it, or
+  raise it, and asserts it. A new code lands with that test. `npm run rules:check:untested-rules`
+  (`scripts/check-untested-rules.mjs`, in `rules:check`) fails a code no such test names;
+  `scripts/untested-rules-baseline.json` lists those untested when the check came in, the
+  unreachable ones with #2738, and only shrinks.
 
 ### Frontend
 

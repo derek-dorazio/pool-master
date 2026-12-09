@@ -356,6 +356,16 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      # The repository query gate's records: which core-api query calls each test file ran
+      # (tests/integration/query-call-site-recorder.ts). `service-integration-tests` checks all six.
+      - name: Upload shard query call sites
+        uses: actions/upload-artifact@v7
+        with:
+          name: query-call-sites-shard-${{ matrix.shard }}
+          path: coverage/query-call-sites
+          if-no-files-found: error
+          retention-days: 7
+
   # The required check and deploy-publish-images' dependency keep this name, so sharding
   # changed neither. It skips whenever the shards skip, which branch protection counts as
   # passing, exactly as the unsharded job did: on a PR with no service change, and when
@@ -397,6 +407,21 @@ jobs:
 
       - name: Check per-file coverage floors
         run: node scripts/check-coverage-floors.mjs coverage/service-integration-merged/coverage-final.json
+
+      # Every Prisma query call in core-api runs in an integration test other than contract
+      # verification; the untested ones still waiting for their ticket are listed in
+      # scripts/query-call-site-baseline.json, which only shrinks (rules/testing-rules.md §9C).
+      # Runs even when the floor above fails, so one run reports both.
+      - name: Download shard query call sites
+        if: ${{ !cancelled() }}
+        uses: actions/download-artifact@v8
+        with:
+          pattern: query-call-sites-shard-*
+          path: coverage/query-call-sites
+
+      - name: Check every query runs in a repository test
+        if: ${{ !cancelled() }}
+        run: node scripts/check-query-call-sites.mjs coverage/query-call-sites
 
       # #2103 -- every backend and shared file at 80% lines and 80% branches, and job code at
       # 100% / 96%, judged on the unit and integration runs merged: a file counts as covered by

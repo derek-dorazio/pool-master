@@ -1,0 +1,245 @@
+/**
+ * Named query cases (rules/testing-rules.md §9C *Every Query Runs In A Repository Test*, *Name each
+ * case of a query*).
+ *
+ * A Prisma `where` is one expression, so line coverage marks every case of it covered whichever
+ * ran. So a query whose selecting arguments fork (a ternary, `&&`, `||` or `??` in its `where`,
+ * `orderBy`, `take` and the like)
+ * names each case it can send, and a repository test proves each by name:
+ *
+ *   - The method's port declaration (or the method itself when its class implements no port) carries
+ *     one JSDoc `@case <name> <what it selects>` tag per case, `<name>` in kebab-case.
+ *   - Some integration test's title path (its `describe` titles and its own) names the method and
+ *     carries `[<name>]`, e.g. `describe('findLiveNotifiedEvents') > it('[due-to-start] returns a
+ *     scheduled auto-lifecycle event that starts by the given time')`.
+ *
+ * It fails on a forked query method with fewer than two `@case` tags, and on a `@case` no test title
+ * names. `scripts/query-case-baseline.json` lists the forked methods that had no cases when the check
+ * began; it only shrinks.
+ *
+ * Usage: `node scripts/check-query-cases.mjs` (`--write-baseline` at setup only, `--list` for tickets).
+ */
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import ts from 'typescript';
+
+import { walkFiles } from './rule-check-utils.mjs';
+import { createProgram, findQueryCallSites } from './query-call-sites.mjs';
+
+export const CASE_BASELINE_FILE = 'scripts/query-case-baseline.json';
+const CASE_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const FORKING_OPERATORS = new Set([
+  ts.SyntaxKind.AmpersandAmpersandToken,
+  ts.SyntaxKind.BarBarToken,
+  ts.SyntaxKind.QuestionQuestionToken,
+]);
+
+/** The argument keys that choose rows or their order: a fork in one is a case of the query. */
+const SELECTING_KEYS = new Set(['where', 'orderBy', 'cursor', 'take', 'skip', 'distinct', 'by', 'having']);
+
+/** The initializer of a `const`/`let` named `identifier` declared in the function around it, or null. */
+function localInitializer(identifier) {
+  let scope = identifier.parent;
+  while (scope && !ts.isFunctionLike(scope)) scope = scope.parent;
+  if (!scope) return null;
+  let found = null;
+  const visit = (node) => {
+    if (found) return;
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.name.text === identifier.text && node.initializer) found = node.initializer;
+    else ts.forEachChild(node, visit);
+  };
+  visit(scope);
+  return found;
+}
+
+function forksIn(node) {
+  let forks = false;
+  const followed = new Set();
+  const visit = (current) => {
+    if (forks || ts.isFunctionLike(current)) return;
+    // A where built in a local first (`const where = { ... }`) forks where it was built.
+    if (ts.isIdentifier(current) && !followed.has(current.text)) {
+      followed.add(current.text);
+      const initializer = localInitializer(current);
+      if (initializer) visit(initializer);
+      return;
+    }
+    if (ts.isConditionalExpression(current)) forks = true;
+    else if (ts.isBinaryExpression(current) && FORKING_OPERATORS.has(current.operatorToken.kind)) forks = true;
+    else ts.forEachChild(current, visit);
+  };
+  visit(node);
+  return forks;
+}
+
+/**
+ * Whether the call's selecting arguments fork: a conditional or `&&`/`||`/`??` in its `where`,
+ * `orderBy`, `take` and the like (or in a spread that may add one), outside any nested function.
+ * A fork in `data`, `select` or `include` changes what is written or returned, not which rows.
+ */
+export function argumentsFork(call) {
+  const [argument] = call.arguments;
+  if (!argument || !ts.isObjectLiteralExpression(argument)) return false;
+  return argument.properties.some((property) => {
+    if (ts.isSpreadAssignment(property)) return forksIn(property.expression);
+    if (ts.isPropertyAssignment(property) && SELECTING_KEYS.has(property.name.getText())) return forksIn(property.initializer);
+    if (ts.isShorthandPropertyAssignment(property) && SELECTING_KEYS.has(property.name.text)) return forksIn(property.name);
+    return false;
+  });
+}
+
+/** `@case` tags of a declaration's JSDoc: `[{ name, text }]`. */
+export function casesOf(declaration) {
+  return ts
+    .getJSDocTags(declaration)
+    .filter((tag) => tag.tagName.text === 'case')
+    .map((tag) => {
+      const comment = typeof tag.comment === 'string' ? tag.comment : ts.getTextOfJSDocComment(tag.comment) ?? '';
+      const [name = '', ...rest] = comment.trim().split(/\s+/);
+      return { name, text: rest.join(' ') };
+    });
+}
+
+function methodName(owner) {
+  if (ts.isMethodDeclaration(owner) || ts.isFunctionDeclaration(owner)) return owner.name?.getText() ?? null;
+  if (owner.parent && 'name' in owner.parent && owner.parent.name) return owner.parent.name.getText();
+  return null;
+}
+
+/** The port members a class method implements (same name on an `implements` interface). */
+function portDeclarations(checker, owner) {
+  if (!ts.isMethodDeclaration(owner) || !ts.isClassLike(owner.parent)) return [];
+  const name = owner.name.getText();
+  const declarations = [];
+  for (const clause of owner.parent.heritageClauses ?? []) {
+    if (clause.token !== ts.SyntaxKind.ImplementsKeyword) continue;
+    for (const heritage of clause.types) {
+      const member = checker.getTypeAtLocation(heritage).getProperty(name);
+      for (const declaration of member?.getDeclarations() ?? []) declarations.push(declaration);
+    }
+  }
+  return declarations;
+}
+
+function where(declaration) {
+  const source = declaration.getSourceFile();
+  const { line } = source.getLineAndCharacterOfPosition(declaration.getStart(source));
+  return `${source.fileName.replace(`${process.cwd()}/`, '')}:${line + 1}`;
+}
+
+/**
+ * Every query method: `{ id, name, forked, cases: [{ name, text }], documentedAt }`, `id` being
+ * `<file>#<enclosing>` of its query calls and the cases read from its port declaration when it has one.
+ */
+export function findQueryMethods(program = createProgram()) {
+  const checker = program.getTypeChecker();
+  const methods = new Map();
+  for (const site of findQueryCallSites(program)) {
+    if (!site.owner) continue;
+    const id = `${site.file}#${site.enclosing}`;
+    if (!methods.has(id)) {
+      const ports = portDeclarations(checker, site.owner);
+      const documented = ports.find((declaration) => casesOf(declaration).length > 0) ?? ports[0] ?? site.owner;
+      methods.set(id, {
+        id,
+        name: methodName(site.owner),
+        forked: false,
+        cases: casesOf(documented),
+        documentedAt: where(documented),
+      });
+    }
+    if (argumentsFork(site.call)) methods.get(id).forked = true;
+  }
+  return [...methods.values()].sort((a, b) => a.id.localeCompare(b.id));
+}
+
+/** Title paths (`describe > … > it`) of every test in `files`. */
+export function readTestTitlePaths(files) {
+  const paths = [];
+  for (const file of files) {
+    const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
+    const visit = (node, titles) => {
+      if (ts.isCallExpression(node)) {
+        const callee = node.expression.getText(source).split('.')[0];
+        const [first] = node.arguments;
+        if (['describe', 'it', 'test'].includes(callee) && first && ts.isStringLiteralLike(first)) {
+          const next = [...titles, first.text];
+          if (callee !== 'describe') paths.push(next.join(' > '));
+          for (const argument of node.arguments.slice(1)) visit(argument, next);
+          return;
+        }
+      }
+      ts.forEachChild(node, (child) => visit(child, titles));
+    };
+    visit(source, []);
+  }
+  return paths;
+}
+
+/** Findings: `{ undocumented, invalid, untestedCases, nowDocumented, gone }`. */
+export function checkQueryCases({ methods, titlePaths, baseline }) {
+  const undocumented = [];
+  const invalid = [];
+  const untestedCases = [];
+  const ids = new Set(methods.map((method) => method.id));
+  for (const method of methods) {
+    for (const { name } of method.cases) {
+      if (!CASE_NAME.test(name)) invalid.push(`${method.documentedAt} ${method.name}: "@case ${name}" is not a kebab-case name`);
+      else if (!titlePaths.some((path) => path.includes(method.name) && path.includes(`[${name}]`))) {
+        untestedCases.push(`${method.documentedAt} ${method.name} [${name}]`);
+      }
+    }
+    if (method.forked && method.cases.length < 2 && !(method.id in baseline)) undocumented.push(`${method.id} (${method.documentedAt})`);
+  }
+  const nowDocumented = Object.keys(baseline).filter((id) => methods.some((m) => m.id === id && m.cases.length >= 2));
+  const gone = Object.keys(baseline).filter((id) => !ids.has(id) || !methods.find((m) => m.id === id).forked);
+  return { undocumented, invalid, untestedCases, nowDocumented, gone };
+}
+
+function main(argv) {
+  const methods = findQueryMethods();
+  const baseline = existsSync(CASE_BASELINE_FILE) ? JSON.parse(readFileSync(CASE_BASELINE_FILE, 'utf8')) : {};
+  if (argv.includes('--write-baseline')) {
+    const next = Object.fromEntries(
+      methods.filter((m) => m.forked && m.cases.length < 2).map((m) => [m.id, baseline[m.id] ?? 'forked with no named cases when the check began']),
+    );
+    writeFileSync(CASE_BASELINE_FILE, `${JSON.stringify(next, null, 2)}\n`);
+    console.log(`Wrote ${Object.keys(next).length} forked query methods to ${CASE_BASELINE_FILE}.`);
+    return 0;
+  }
+  if (argv.includes('--list')) {
+    for (const method of methods.filter((m) => m.forked)) console.log(`${method.id}\t${method.cases.map((c) => c.name).join(',') || '(no cases)'}`);
+    return 0;
+  }
+  const titlePaths = readTestTitlePaths(walkFiles(['tests/integration'], { include: (path) => path.endsWith('.integration.ts') }));
+  const result = checkQueryCases({ methods, titlePaths, baseline });
+  const forked = methods.filter((m) => m.forked).length;
+  console.log(`Query cases: ${methods.length} query methods, ${forked} with forked arguments; ${Object.keys(baseline).length} still in ${CASE_BASELINE_FILE}.`);
+  let failed = false;
+  const report = (title, lines, advice) => {
+    if (lines.length === 0) return;
+    failed = true;
+    console.error(`\n${title} (${lines.length}):`);
+    for (const line of lines) console.error(`  ${line}`);
+    console.error(advice);
+  };
+  report(
+    'Query methods whose arguments fork but name no cases',
+    result.undocumented,
+    'Add one "@case <name> <what it selects>" JSDoc tag per case to the port method (or the method, with no port), ' +
+      'or split the method if its forks ask different questions (rules/testing-rules.md §9C).',
+  );
+  report('Case names that are not kebab-case', result.invalid, 'Name each case in kebab-case, e.g. "@case live-only ...".');
+  report(
+    'Named cases no repository test names',
+    result.untestedCases,
+    'Add a repository integration test whose describe/it titles name the method and carry "[<case>]".',
+  );
+  report('Baseline entries that now name their cases', result.nowDocumented, `Remove them from ${CASE_BASELINE_FILE}.`);
+  report('Baseline entries that no longer exist or no longer fork', result.gone, `Remove them from ${CASE_BASELINE_FILE}.`);
+  return failed ? 1 : 0;
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  process.exitCode = main(process.argv.slice(2));
+}

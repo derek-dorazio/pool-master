@@ -19,6 +19,9 @@ module.exports = {
     '^@poolmaster/shared/(.*)$': '<rootDir>/packages/shared/$1',
   },
   globalSetup: '<rootDir>/tests/support/version-info-global-setup.cjs',
+  // Records which core-api query calls each file runs, for the repository query gate
+  // (rules/testing-rules.md §9C, scripts/check-query-call-sites.mjs).
+  setupFilesAfterEnv: ['<rootDir>/tests/integration/query-call-site-recorder.ts'],
   // #2441 — `--shard` splits by recorded file duration, not by file count.
   testSequencer: '<rootDir>/tests/support/duration-sequencer.cjs',
   testTimeout: 30_000,
