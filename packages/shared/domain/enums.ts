@@ -3080,6 +3080,8 @@ export const BackgroundJobType = {
   CHECK_CHAMPIONSHIP_YEAR: 'CHECK_CHAMPIONSHIP_YEAR',
   /** Reminds one league's commissioners that its Premium preview period is ending (#2852): queued by the preview notices sweep, one job per league due a reminder. */
   LEAGUE_PLAN_PREVIEW_ENDING_EMAILS: 'LEAGUE_PLAN_PREVIEW_ENDING_EMAILS',
+  /** Tells one league's commissioners of a busy day's joins not told at once (#2851): queued by the member joined sweep, one job per league and day. */
+  LEAGUE_MEMBER_JOINED_EMAILS: 'LEAGUE_MEMBER_JOINED_EMAILS',
   /** Draws one Sweepstakes still undrawn as its cutoff comes, unless it is drawn already (#2700): queued by the Sweepstakes automatic draw sweep. */
   DRAW_SWEEPSTAKES: 'DRAW_SWEEPSTAKES',
   /** Raises and resolves one provider's clock-driven sync findings (#2921): queued by the sync tick, one job per provider with a synced league. */

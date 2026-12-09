@@ -206,6 +206,8 @@ export function createLiveStandings(prisma: PrismaClient, options: {
 
 export function createMemberJoinedNotices(prisma: PrismaClient, options: {
   email: EmailService;
+  /** Where the sweep queues each league's next day email (#2851). */
+  jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
   readConfig: () => EmailConfig;
   appBaseUrl: string;
   logger: FastifyBaseLogger;
