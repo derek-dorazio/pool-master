@@ -41,7 +41,6 @@
   "packages/core-api/src/adapters/prisma-squad-owner-invitation-repository.ts#PrismaSquadOwnerInvitationRepository.create#squadOwnerInvitation.create": "#2816",
   "packages/core-api/src/adapters/prisma-squad-owner-invitation-repository.ts#PrismaSquadOwnerInvitationRepository.findByLeague#squadOwnerInvitation.findMany": "#2816",
   "packages/core-api/src/adapters/prisma-squad-owner-invitation-repository.ts#PrismaSquadOwnerInvitationRepository.findPendingByLeagueAndEmail#squadOwnerInvitation.findFirst": "#2816",
-  "packages/core-api/src/adapters/prisma-user-repository.ts#PrismaUserRepository.create#user.create": "#2816",
   "packages/core-api/src/adapters/prisma-user-repository.ts#PrismaUserRepository.findByEmail#user.findUnique": "#2816",
   "packages/core-api/src/modules/auth/auth-service.ts#AuthService.readCredentials#user.findUnique": "#2816",
   "packages/core-api/src/modules/squads/service.ts#SquadService.deleteInactiveSquad#contestEntry.deleteMany": "#2816",

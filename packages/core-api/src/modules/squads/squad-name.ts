@@ -19,7 +19,7 @@
  */
 import type { SquadRepository } from '@poolmaster/shared/db';
 import { formatPersonName } from '@poolmaster/shared/domain';
-import { SquadOperationError } from './errors';
+import { squadNameTakenError } from './errors';
 
 /** Upper bound on default-name disambiguation attempts before giving up. */
 const MAX_DEFAULT_NAME_ATTEMPTS = 50;
@@ -44,10 +44,7 @@ export async function assertSquadNameAvailable(
   if (!existing || existing.id === options.excludeSquadId) {
     return;
   }
-  throw new SquadOperationError(
-    `Someone in this league already uses the name "${name}"`,
-    'SQUAD_NAME_TAKEN',
-  );
+  throw squadNameTakenError(name);
 }
 
 /** A new team is named after its owner, by the one person-name rule (#2413). */

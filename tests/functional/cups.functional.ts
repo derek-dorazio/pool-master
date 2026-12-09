@@ -263,7 +263,13 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
     ]);
     const memberSquadId = expectDefined(afterOne.cups[0]?.standings[0]).squadId;
     // The year is the championship year by name: the old seasonYear parameter is refused.
-    const byOldName = await listCups({ client: member.client, path: { id: league.id }, query: { seasonYear: SEASON } as unknown as { championshipYear: number } });
+    // The SDK's types no longer have the old name, so the request goes through the client it wraps.
+    const byOldName = await member.client.get({
+      security: [{ scheme: 'bearer', type: 'http' }],
+      url: '/api/v1/leagues/{id}/cups/',
+      path: { id: league.id },
+      query: { seasonYear: SEASON },
+    });
     expect(byOldName.response?.status).toBe(400);
     // The year picker offers the season.
     expect(CupSeasonListResponseSchema.parse(expectDefined((await listCupSeasons({ client: member.client, path: { id: league.id } })).data)).championshipYears)

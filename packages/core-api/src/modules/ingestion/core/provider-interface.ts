@@ -417,8 +417,14 @@ export interface ProviderRosterPlayer {
   /** The provider's own id for the player. */
   externalId: string;
   name: string;
-  /** The provider's id for the player's team; null when the feed lists them on no team. */
+  /** The provider's id for the player's team; null when the feed lists them on no team, or on several with none stated (`teamsUnstated`). */
   teamExternalId: string | null;
+  /**
+   * True when the feed lists the player on several teams in the Season and does not say which is
+   * theirs now (#2777): `teamExternalId` is then null, and the roster sync leaves the player off
+   * with a warning naming them. Absent when the feed states the team, or lists none.
+   */
+  teamsUnstated?: true;
   /** The team's name as the feed sends it with the player, so a finding about an unmapped team names it; null when it sends none. */
   teamName: string | null;
   /** The provider's code for the player's position, mapped to a league position by its provider code rows; null when the feed sends none. */

@@ -19,7 +19,7 @@ import {
 // contest type's sentence and suggested name is pinned here, edge by edge.
 
 const golfer: SportNoun = { one: 'golfer', many: 'golfers' };
-const rules = (value: Record<string, unknown>) => value as unknown as ContestRules;
+const rules = (value: ContestRules): ContestRules => value;
 const tiered = (picksPerTier: number, countedScores: number) =>
   rules({ contestType: ContestType.TIERED, picksPerTier, countedScores });
 
