@@ -39,8 +39,9 @@ import { generatePassword } from './helpers/user-session';
  * The world is built through the API, never the UI (this spec does not test setup): one sport
  * league, the one offering the most contest types; one event of one game between two test teams
  * per slot the rows' templates play; and a league per contest type, each with one contest, its
- * commissioner and one member. The steps run in order, each moving every contest on together, so
- * the file is serial. Not tagged `@smoke`: it writes data, which only the local stack should see.
+ * commissioner and one member. One test walks the statuses in order, each a step that moves every
+ * contest on together; its checks are soft, so a screen wrong in one status still lets the later
+ * statuses be checked. Not tagged `@smoke`: it writes data, which only the local stack should see.
  */
 
 const CONTEST_TYPES = ContestDtoSchema.shape.contestType.options;
@@ -77,7 +78,6 @@ type World = {
   viewers: Viewer[];
 };
 
-test.describe.configure({ mode: 'serial' });
 test.use({ actionTimeout: 20_000 });
 
 let admin: AdminCredentials | undefined;
@@ -113,11 +113,6 @@ test.afterAll(async ({ playwright }, testInfo) => {
   }
 });
 
-function requireWorld(): World {
-  if (!world) throw new Error('the world was not built; the later steps have nothing to check');
-  return world;
-}
-
 /** Registers an account through the API and answers calls signed as it. */
 async function registerViewer(api: APIRequestContext, runId: string, role: Viewer['role']): Promise<Omit<Viewer, 'page'>> {
   const tag = role === 'commissioner' ? 'xc' : 'xm';
@@ -135,13 +130,14 @@ async function signedInPage(browser: Browser, baseURL: string | undefined, viewe
   return page;
 }
 
-test('the world: a contest of every served type, each in its own league, on released games', async ({ playwright, browser }, testInfo) => {
-  test.setTimeout(180_000);
+/**
+ * Builds the world through the API: a contest of every served contest type, each in its own
+ * league with its commissioner and one member, on released games.
+ */
+async function buildWorld(api: APIRequestContext, browser: Browser, baseURL: string | undefined): Promise<World> {
   admin = readAdminCredentials();
   const runId = newRunId();
   created.runId = runId;
-  const baseURL = testInfo.project.use.baseURL;
-  const api = await playwright.request.newContext({ baseURL });
   const adminHeaders: AuthHeaders | null = await adminApiHeaders(api, admin);
   if (!adminHeaders) throw new Error('the root admin could not sign in to the API');
   const adminCall = signedCalls(api, adminHeaders);
@@ -209,7 +205,8 @@ test('the world: a contest of every served type, each in its own league, on rele
       { ...member, page: await signedInPage(browser, baseURL, member) },
     ],
   };
-});
+  return world;
+}
 
 /** What the API answers the viewer about the row's contest now. */
 async function readAsViewer(viewer: Viewer, row: Row): Promise<ViewerReads> {
@@ -303,22 +300,29 @@ const MOVE_TO: Record<(typeof STATUSES)[number], (state: World) => Promise<void>
   },
 };
 
-for (const status of STATUSES) {
-  test(`${status}: every contest type's screens show no error and offer exactly the actions the API allows each viewer`, async () => {
-    test.setTimeout(300_000);
-    const state = requireWorld();
+test('every contest type the API serves, in every status it reaches: each screen shows no error and offers exactly the actions the API allows each viewer', async ({ playwright, browser }, testInfo) => {
+  test.setTimeout(900_000);
+  const api = await playwright.request.newContext({ baseURL: testInfo.project.use.baseURL });
+  try {
+    const state = await test.step('build the world through the API', () => buildWorld(api, browser, testInfo.project.use.baseURL));
     for (const [contestType, reason] of state.skipped) {
       test.info().annotations.push({ type: 'skipped row', description: `${contestType}: ${reason}` });
     }
-    await MOVE_TO[status](state);
-    await waitForStatus(state, status);
-    await checkEveryRow(state, status === 'OPEN' ? 'open, nobody entered' : status.toLowerCase());
-
-    if (status === 'OPEN') {
-      // A team at its entry limit is offered no new entry, which only the API knows (#2633).
-      const member = state.viewers.find((viewer) => viewer.role === 'member');
-      for (const row of state.rows) await member?.call('post', `/api/v1/contests/${row.contestId}/entries/me`, {});
-      await checkEveryRow(state, 'open, the member entered');
+    // Each status is a step, not a test, so a screen that fails in one still lets the next run.
+    for (const status of STATUSES) {
+      await test.step(`${status}: every row's screens`, async () => {
+        await MOVE_TO[status](state);
+        await waitForStatus(state, status);
+        await checkEveryRow(state, status === 'OPEN' ? 'open, nobody entered' : status.toLowerCase());
+        if (status === 'OPEN') {
+          // A team at its entry limit is offered no new entry, which only the API knows (#2633).
+          const member = state.viewers.find((viewer) => viewer.role === 'member');
+          for (const row of state.rows) await member?.call('post', `/api/v1/contests/${row.contestId}/entries/me`, {});
+          await checkEveryRow(state, 'open, the member entered');
+        }
+      });
     }
-  });
-}
+  } finally {
+    await api.dispose();
+  }
+});
