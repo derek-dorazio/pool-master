@@ -34,8 +34,6 @@ import type {
   SportEventReleaseFacts,
   ProviderNotifiedEvent,
   ProviderNotifiedEventQuery,
-  AutoLifecycleCandidate,
-  AutoLifecycleStatus,
   SportEventRepository,
   SportEventRoundRepository,
   SportEventRoundCreate,
@@ -74,7 +72,7 @@ import type {
   SportLeagueProviderMapping,
   SportLeagueSeasonSlot,
   SlotPricing,
-  SlotTierSettings, CompetitionFormat
+  SlotTierSettings, CompetitionFormat, ContestStatus
 } from '@poolmaster/shared/domain';
 import { ACTIVE_LEAGUE_CONTEST_STATUSES, eventNameOf, chooseTierSetSlot, chooseTierSetSlots, choosePlayerSetSlots, compareCoveredSlots, tierSetContestTypes, TierSetKind, compareMatchPlaces, compareSeasonSlots, isTestEvent, nextSlotToStart, providerCodeOfSourceId, providerSourceIdOf, requireProviderCodeOfSourceId, slotPeriodsOf, SeasonSlotStatus, slotTierLayoutOf, SportEventParticipantStatus, STARTED_SEASON_SLOT_STATUSES, seatsHoldingRelease, SportEventStatus, SlotKind, ValuationSource } from '@poolmaster/shared/domain';
 import { eventSearchWords } from '@poolmaster/shared/display-strings';
@@ -92,12 +90,6 @@ import { COVERS_TEST_SLOT, ROUND_EVENT_SLOT_SELECT, SEASON_SLOT_SELECT, toRoundS
 import { SLOT_PLACE_SELECT, slotPlaceOf } from './slot-place-select';
 import { eventNameIn, eventNamesOf } from './event-names';
 
-/** The statuses the lifecycle scheduler moves an event on from. */
-const AUTO_LIFECYCLE_STATUSES: readonly AutoLifecycleStatus[] = [SportEventStatus.SCHEDULED, SportEventStatus.IN_PROGRESS];
-
-function isAutoLifecycleCandidate(event: SportEvent): event is AutoLifecycleCandidate {
-  return (AUTO_LIFECYCLE_STATUSES as readonly SportEventStatus[]).includes(event.status);
-}
 
 type Db = PrismaClient;
 
@@ -968,14 +960,19 @@ export class PrismaSportEventRepository implements SportEventRepository {
     }));
   }
 
-  async findAutoLifecycleCandidates(): Promise<AutoLifecycleCandidate[]> {
+  async findIdsWithContestsAtCutoff(now: Date, contestStatuses: readonly ContestStatus[]): Promise<string[]> {
     const rows = await this.prisma.sportEvent.findMany({
-      // Held events too (#2642): a hold stops only the event's own status, never its contests going live.
-      where: { status: { in: [...AUTO_LIFECYCLE_STATUSES] } },
-      include: SPORT_EVENT_INCLUDE,
+      where: {
+        // Held events too (#2642): a hold stops only the event's own status, never its contests going live.
+        OR: [
+          { status: SportEventStatus.IN_PROGRESS },
+          { status: SportEventStatus.SCHEDULED, startDate: { lte: now } },
+        ],
+        slots: { some: { seasonSlot: { contestSlots: { some: { contest: { status: { in: [...contestStatuses] } } } } } } },
+      },
+      select: { id: true },
     });
-    // The query keeps to these statuses; the filter tells the type so.
-    return rows.map(toSportEvent).filter(isAutoLifecycleCandidate);
+    return rows.map((row) => row.id);
   }
 }
 

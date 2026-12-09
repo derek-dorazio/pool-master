@@ -44,7 +44,7 @@ import { settleGameContestJob, type SettleGameContestJobPayload, type SettleGame
 import type { JobsForWrite } from '../background-jobs';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
 import { DomainEventType, type DomainEvents } from '../domain-events';
-import type { EventContestsJobPayload } from './event-contests-job-requests';
+import { CONTEST_STATUSES_AT_CUTOFF, CONTEST_STATUSES_STARTABLE, type EventContestsJobPayload } from './event-contests-job-requests';
 
 export interface FinishedSportEventSettlement {
   /** The contests a finished slot settles (18.A): every one covering it still to complete, squares aside. */
@@ -121,9 +121,9 @@ export interface EventLifecycleContestDeps {
 }
 
 /** A contest starts from OPEN; any other status is left where it is. */
-const STARTABLE: readonly ContestStatus[] = [ContestStatus.OPEN];
-/** The contests read at a cutoff: those that go live, and drafts that may never open (#2015). */
-const AT_CUTOFF: readonly ContestStatus[] = [...STARTABLE, ContestStatus.DRAFT];
+const STARTABLE: readonly ContestStatus[] = CONTEST_STATUSES_STARTABLE;
+/** The contests read at a cutoff (`CONTEST_STATUSES_AT_CUTOFF`): the lifecycle sweep finds events by the same list. */
+const AT_CUTOFF: readonly ContestStatus[] = CONTEST_STATUSES_AT_CUTOFF;
 /** A live contest is the only kind a later cutoff takes back to OPEN (#1792, #2015). */
 const REOPENABLE: readonly ContestStatus[] = [ContestStatus.ACTIVE];
 
@@ -315,7 +315,7 @@ export class EventLifecycleService {
    * whether it has started. One already completed did start, so its contests still go live first,
    * as they would have inline. A retry finds the contests already live and moves none.
    */
-  async activateEventContests(payload: EventContestsJobPayload): Promise<BackgroundJobOutcome> {
+  async activateEventContests(payload: EventContestsJobPayload, now: Date = new Date()): Promise<BackgroundJobOutcome> {
     const sportEvent = await this.sportEvents.findById(payload.sportEventId);
     if (!sportEvent || !ACTIVATABLE_EVENT_STATUSES.includes(sportEvent.status)) {
       this.logger?.info(
@@ -324,7 +324,7 @@ export class EventLifecycleService {
       );
       return { changedCount: 0 };
     }
-    return { changedCount: await this.activateContestsPastCutoff(sportEvent) };
+    return { changedCount: await this.activateContestsPastCutoff(sportEvent, now) };
   }
 
   /**
@@ -415,7 +415,7 @@ export class EventLifecycleService {
 
   /**
    * The event's OPEN contests go live at their cutoff (#721): every contest when the event starts,
-   * and a squares contest at its game's kickoff (#711), which comes while the event is under way, so the lifecycle scheduler asks again on each sweep of an event in progress.
+   * and a squares contest at its game's kickoff (#711), which comes while the event is under way, so the lifecycle sweep queues this job again for an event in progress (#2913).
    * `knownGames`, the event's games as a caller just wrote them, saves reading them. Answers how
    * many contests went live.
    */

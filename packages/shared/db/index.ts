@@ -221,8 +221,6 @@ export type {
   TierAssignment,
   PlatformTierProfileRepository,
   PlatformTierProfileWrite,
-  AutoLifecycleCandidate,
-  AutoLifecycleStatus,
 } from './sport-catalog-ports';
 export type {
   CustomerLeagueCommissioner,
