@@ -1,4 +1,4 @@
-import { expect, type Page, type Response } from '@playwright/test';
+import { expect, type Page, type Request, type Response } from '@playwright/test';
 import type { ContestDto, ContestManagementResponse, SquaresBoardResponse } from '@poolmaster/shared/generated/hey-api';
 
 /**
@@ -88,19 +88,44 @@ export async function offeredActions(page: Page): Promise<string[]> {
 /** A display-strings key (`page.contests.listFull`) or an enum code (`RANDOM_DRAW`) shown as text. */
 const RAW_KEY = /\b(?:page|word|enum|error|email)\.[a-z][A-Za-z]*\.[A-Za-z]|\b[A-Z][A-Z0-9]+_[A-Z0-9_]+\b/;
 
+/** How long a screen makes no API call before its reads count as settled. */
+const QUIET_MS = 300;
+
 /**
- * Watches every API answer a page gets while it is open: a 4xx or 5xx is a screen calling a route
- * that refuses it, or one that fails.
+ * Watches every API call a page makes while it is open: a 4xx or 5xx is a screen calling a route
+ * that refuses it, or one that fails. `quietFor` is how long no API call has been waiting for an
+ * answer (0 while one is).
  */
-export function watchFailedRequests(page: Page): { failures: string[]; stop: () => void } {
+export function watchFailedRequests(page: Page): { failures: string[]; quietFor: () => number; stop: () => void } {
   const failures: string[] = [];
+  const pending = new Set<Request>();
+  let lastSettled = Date.now();
+  const isApi = (request: Request) => new URL(request.url()).pathname.startsWith('/api/');
+  const onRequest = (request: Request) => {
+    if (isApi(request)) pending.add(request);
+  };
+  const onSettled = (request: Request) => {
+    if (pending.delete(request)) lastSettled = Date.now();
+  };
   const onResponse = (response: Response) => {
-    if (response.status() >= 400 && new URL(response.url()).pathname.startsWith('/api/')) {
+    if (response.status() >= 400 && isApi(response.request())) {
       failures.push(`${response.request().method()} ${new URL(response.url()).pathname} answered ${response.status()}`);
     }
   };
+  page.on('request', onRequest);
+  page.on('requestfinished', onSettled);
+  page.on('requestfailed', onSettled);
   page.on('response', onResponse);
-  return { failures, stop: () => page.off('response', onResponse) };
+  return {
+    failures,
+    quietFor: () => (pending.size > 0 ? 0 : Date.now() - lastSettled),
+    stop: () => {
+      page.off('request', onRequest);
+      page.off('requestfinished', onSettled);
+      page.off('requestfailed', onSettled);
+      page.off('response', onResponse);
+    },
+  };
 }
 
 /**
@@ -113,7 +138,9 @@ export async function openHealthyScreen(page: Page, path: string, landmarks: rea
     await page.goto(path);
     const [first, ...rest] = landmarks;
     await expect(rest.reduce((either, testId) => either.or(page.getByTestId(testId)), page.getByTestId(first)).first()).toBeVisible();
-    await page.waitForLoadState('networkidle');
+    // The screen's own API reads have all answered and none has followed for a moment, rather than
+    // `networkidle`, which Playwright discourages and which also waits on assets and other hosts.
+    await expect.poll(() => watch.quietFor(), { message: `${path} finishes its API reads` }).toBeGreaterThanOrEqual(QUIET_MS);
     expect.soft(await page.locator('[role="alert"]').count(), `${path} shows an error card`).toBe(0);
     const text = await page.locator('body').innerText();
     const raw = RAW_KEY.exec(text);

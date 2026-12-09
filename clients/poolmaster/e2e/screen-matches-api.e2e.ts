@@ -210,7 +210,14 @@ async function buildWorld(api: APIRequestContext, browser: Browser, baseURL: str
 
 /** What the API answers the viewer about the row's contest now. */
 async function readAsViewer(viewer: Viewer, row: Row): Promise<ViewerReads> {
-  const contest = await viewer.call<ContestResponse>('get', `/api/v1/contests/${row.contestId}`).then((read) => read.contest, () => null);
+  const contest = await viewer.call<ContestResponse>('get', `/api/v1/contests/${row.contestId}`).then(
+    (read) => read.contest,
+    (error: unknown) => {
+      // Only a member may be refused the read, before the contest opens; any other failure fails the row.
+      if (viewer.role === 'member' && error instanceof Error && error.message.includes(' failed: 404 ')) return null;
+      throw error;
+    },
+  );
   const managed = viewer.role === 'commissioner'
     ? (await viewer.call<ContestManagementResponse>('get', `/api/v1/leagues/${row.leagueId}/contest-management/contests/${row.contestId}`)).contest
     : null;

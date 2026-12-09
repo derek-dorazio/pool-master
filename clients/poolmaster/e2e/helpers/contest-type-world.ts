@@ -69,8 +69,9 @@ export function templateFor(templates: readonly ContestConfigTemplateDto[], spor
 }
 
 /**
- * The slot definition a row's event plays: its template's last listed slot, a single game (a
- * final, a bowl, a week's last game) in every league, which a field of two teams can fill.
+ * The slot definition a row's event plays: its template's last listed slot. The model states no
+ * game count on a slot definition, so this is a choice, not a fact: `buildGameEvent` asserts the
+ * event it releases there holds exactly one game, and fails naming the definition when it does not.
  */
 export function eventDefinitionOf(template: ContestConfigTemplateDto): string {
   const last = template.slots.at(-1);
@@ -124,6 +125,10 @@ export async function buildGameEvent(
     matches: [bracketLoadMatch({ ...GAME, home: rowIds[0], away: rowIds[1], isNeutralSite: true, scheduledDate: input.startsAt, advancesTo: null })],
   });
   await admin('post', `/api/v1/events/${event.id}/release`);
+  const { games } = await admin<{ games: unknown[] }>('get', `/api/v1/events/${event.id}/squares-games`);
+  if (games.length !== 1) {
+    throw new Error(`slot definition ${input.slotDefinitionId} released with ${games.length} games, not one: pick a single-game definition for its row`);
+  }
   return { eventId: event.id, seasonSlotId: slot.id };
 }
 
@@ -160,7 +165,11 @@ export async function createContestOn(
   return contest.id;
 }
 
-/** The rules that count picks: a field of two teams holds at most two. */
+/**
+ * The rules keys that count members of the field per entry, capped at the field's size. The rules
+ * bounds (`rulesLimits`) carry no field size, so the list is the spec's: a rules key that counts
+ * picks from the field is added here, or its row fails with the API's field-out-of-range refusal.
+ */
 const PICK_COUNT_KEYS = new Set(['rosterSize', 'countedScores', 'picksPerEntry']);
 
 /** Starts the event's slot and scores the game's first period, which takes a squares grid live at kickoff too. */
