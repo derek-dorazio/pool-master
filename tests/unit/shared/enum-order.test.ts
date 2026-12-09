@@ -88,14 +88,14 @@ const ORDERED_BY_ROW: Readonly<Record<string, string>> = {
 
 describe('every shared enum declares its order', () => {
   it('declares no order in code for an enum its reference rows order', () => {
-    const declared = enums as unknown as Record<string, unknown>;
+    const declared: Record<string, unknown> = { ...enums };
     for (const name of Object.keys(ORDERED_BY_ROW)) {
       expect(declared[`${name}Order`]).toBeUndefined();
     }
   });
 
 
-  const declared = enums as unknown as Record<string, unknown>;
+  const declared: Record<string, unknown> = { ...enums };
 
   it.each(sharedEnums().filter(([name]) => !(name in ORDERED_BY_ROW)))('%s has an order beside it: a place for every value, or the alphabetical marker', (name, values) => {
     const order = declared[`${name}Order`] as EnumOrder<string> | undefined;
@@ -169,7 +169,7 @@ function prismaEnums(): Map<string, string[]> {
 }
 
 describe('database enums declare their values in the shared order', () => {
-  const declared = enums as unknown as Record<string, unknown>;
+  const declared: Record<string, unknown> = { ...enums };
   const database = prismaEnums();
   const pairs = sharedEnums().flatMap(([name]) => {
     const order = declared[`${name}Order`] as EnumOrder<string> | undefined;
