@@ -10,7 +10,11 @@
  * test says what a retry does write rather than skipping a table quietly.
  */
 import { expect } from '@jest/globals';
-import { getPrisma } from './helpers';
+import type { Prisma } from '@prisma/client';
+import { BackgroundJobStatus, type BackgroundJobType } from '@poolmaster/shared/domain';
+import { PrismaBackgroundJobRepository } from '../../packages/core-api/src/adapters/prisma-background-job-repository';
+import { testCurrentJobStart } from '../support/in-memory-background-jobs';
+import { deliverQueuedIntegrationEmail, drainBackgroundJobs, getAppPrisma, getPrisma } from './helpers';
 
 /** Tables no job writes and the tests' own bookkeeping, left out of every fingerprint. */
 const NEVER_COMPARED = new Set(['_prisma_migrations']);
@@ -95,3 +99,72 @@ export const LAST_LISTED = { columns: ['last_seen_at', 'updated_at'], reason: 'a
 export const FINDING_SEEN_AGAIN = {
   provider_sync_findings: { columns: ['seen_count', 'last_seen_at', 'updated_at'], reason: 'a finding raised again counts one more sighting' },
 } as const;
+
+
+/**
+ * Queues each job of `type` that `where` names and that already succeeded once more, as a second
+ * writer or a sweep would, runs it on the app's job runner, and asserts the second run wrote
+ * nothing: every table reads as before, and the job table holds only the copies besides what it
+ * held. Every copy, and every job it queued, must end SUCCEEDED or discarded: a run that throws or
+ * waits rolls back and would otherwise pass. Answers the copies as they ended (a discarded job's
+ * row is gone).
+ */
+export async function expectJobQueuedAgainWritesNothing(
+  type: BackgroundJobType,
+  where: Prisma.BackgroundJobWhereInput,
+  leftOut: RowsLeftOut & {
+    /** Job types the second run rightly queues again, each with the reason; they run too, and must write nothing either. */
+    mayQueue?: Partial<Record<BackgroundJobType, string>>;
+  } = {},
+): Promise<Array<{ id: string; status: string; result: Prisma.JsonValue }>> {
+  const prisma = getPrisma();
+  await drainBackgroundJobs();
+  // The first run's emails reach the sink before the tables are read, so the send is not taken for a second write.
+  await deliverQueuedIntegrationEmail();
+  const done = await prisma.backgroundJob.findMany({ where: { ...where, type, status: BackgroundJobStatus.SUCCEEDED }, orderBy: { createdAt: 'asc' } });
+  expect(done.length).toBeGreaterThan(0);
+  const withoutJobs = { ...leftOut, addsOnly: { ...leftOut.addsOnly, background_jobs: 'the copies are added; every other row added is checked below' } };
+  const jobsBefore = await tableRows(['background_jobs']);
+  const copyIds: string[] = [];
+  const jobs = new PrismaBackgroundJobRepository(getAppPrisma());
+  await expectSecondRunWritesNothing(async () => {
+    for (const job of done) {
+      // poolmaster-allow-query-in-loop: one copy per job the first run left
+      const copy = await jobs.enqueueReturning({
+        type: job.type,
+        payload: job.payload,
+        start: testCurrentJobStart(),
+        runAt: new Date(Date.now() - 1_000),
+        ...(job.sportEventId !== null && { sportEventId: job.sportEventId }),
+        ...(job.sportLeagueId !== null && { sportLeagueId: job.sportLeagueId }),
+        ...(job.providerId !== null && { providerId: job.providerId }),
+      });
+      copyIds.push(copy.id);
+    }
+    await drainBackgroundJobs();
+    // A job the run rightly queued for later (mayQueue) is brought forward and run now, so it is checked too.
+    const mayQueue = Object.keys(leftOut.mayQueue ?? {}) as BackgroundJobType[];
+    if (mayQueue.length > 0) {
+      await prisma.backgroundJob.updateMany({ where: { type: { in: mayQueue }, status: BackgroundJobStatus.QUEUED, runAt: { gt: new Date() } }, data: { runAt: new Date() } });
+      await drainBackgroundJobs();
+    }
+    await deliverQueuedIntegrationEmail();
+  }, withoutJobs);
+  const jobsAfter = await tableRows(['background_jobs']);
+  const lost = [...(jobsBefore.get('background_jobs') ?? [])].filter((row) => jobsAfter.get('background_jobs')?.has(row) !== true);
+  const idsBefore = new Set([...(jobsBefore.get('background_jobs') ?? [])].map((row) => (JSON.parse(row) as { id: string }).id));
+  const added = [...(jobsAfter.get('background_jobs') ?? [])]
+    .map((row) => JSON.parse(row) as { id: string; type: string })
+    .filter((row) => !idsBefore.has(row.id));
+  const queuedAgain = added.filter((row) => !copyIds.includes(row.id) && !(row.type in (leftOut.mayQueue ?? {})));
+  expect({ changedOrRemoved: lost, addedBesidesTheCopies: queuedAgain.map((row) => row.type) })
+    .toEqual({ changedOrRemoved: [], addedBesidesTheCopies: [] });
+  // A second run that throws or waits rolls back and so writes nothing too: every copy, and every job
+  // it rightly queued, must have succeeded or been discarded (its row gone) for the run to count.
+  const ran = await prisma.backgroundJob.findMany({
+    where: { id: { in: [...copyIds, ...added.map((row) => row.id)] } },
+    select: { type: true, status: true, lastError: true },
+  });
+  expect(ran.filter((job) => job.status !== BackgroundJobStatus.SUCCEEDED)).toEqual([]);
+  return prisma.backgroundJob.findMany({ where: { id: { in: copyIds } }, select: { id: true, status: true, result: true } });
+}

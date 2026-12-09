@@ -31,18 +31,24 @@ export class PrismaContestLeaderboardSnapshotRepository<Board> implements Contes
 
   async findKeysByContestsOrEvents(contestIds: readonly string[], sportEventIds: readonly string[]): Promise<ContestLeaderboardSnapshotKey[]> {
     // The contests on the events first, by the event index: an OR across the two would read every snapshot.
-    const onEvents = sportEventIds.length === 0 ? [] : await this.prisma.contestSeasonSlot.findMany({
-      where: { seasonSlot: { eventSlot: { sportEventId: { in: [...new Set(sportEventIds)] } } } },
-      select: { contestId: true },
-      distinct: ['contestId'],
-    });
-    const named = [...new Set([...contestIds, ...onEvents.map((row) => row.contestId)])];
+    const named = [...new Set([...contestIds, ...await this.findContestIdsOnEvents(sportEventIds)])];
     if (named.length === 0) return [];
     return this.prisma.contestLeaderboardSnapshot.findMany({
       where: { contestId: { in: named } },
       select: { contestId: true, contestSeasonSlotId: true },
       orderBy: [{ contestId: 'asc' }, { contestSeasonSlotId: { sort: 'asc', nulls: 'first' } }],
     });
+  }
+
+  /** The contests covering a slot of any of the events, each once; none for no events. */
+  private async findContestIdsOnEvents(sportEventIds: readonly string[]): Promise<string[]> {
+    if (sportEventIds.length === 0) return [];
+    const rows = await this.prisma.contestSeasonSlot.findMany({
+      where: { seasonSlot: { eventSlot: { sportEventId: { in: [...new Set(sportEventIds)] } } } },
+      select: { contestId: true },
+      distinct: ['contestId'],
+    });
+    return rows.map((row) => row.contestId);
   }
 
   async save(write: ContestLeaderboardSnapshotWrite<Board>): Promise<ContestLeaderboardSnapshot<Board> | null> {

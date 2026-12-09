@@ -54,6 +54,16 @@ describe('points profiles (#2035)', () => {
     expect((await repo.findForLeague(other.id)).map((profile) => profile.id)).not.toContain(own.id);
   });
 
+  it('lists the platform points profiles by code and leaves out a league\'s own', async () => {
+    const repo = new PrismaPointsProfileRepository(getAppPrisma());
+    const own = await repo.findOrCreateForLeague((await seedLeague()).id, placesOf([9, 4]));
+
+    const platform = await repo.findPlatform();
+
+    expect(platform).toEqual([FIELD_BEATEN_PROFILE, STANDARD_PROFILE, TOP_TEN_PROFILE]);
+    expect(platform.map((profile) => profile.id)).not.toContain(own.id);
+  });
+
   it('removes a league\'s own profile nothing names, keeps one a league or closed year names with how many do, and never removes a platform one', async () => {
     const repo = new PrismaPointsProfileRepository(getAppPrisma());
     const league = await seedLeague();

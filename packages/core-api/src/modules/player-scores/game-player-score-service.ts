@@ -78,9 +78,10 @@ export class GamePlayerScoreService {
       }
       return { gamesScored: 0, rowsWritten: 0 };
     }
-    const [weights, statRows] = await Promise.all([
+    const [weights, statRows, stored] = await Promise.all([
       this.deps.scores.findProfileWeights([...new Set(games.flatMap((game) => game.platformScoringProfileIds))]),
       this.deps.stats.findGameStats(games.map((game) => game.sportEventRoundMatchGameId)),
+      this.deps.scores.findGameScores(games),
     ]);
 
     // Each Game's players, each with their stats in it.
@@ -99,6 +100,10 @@ export class GamePlayerScoreService {
         platformScoringProfileId,
         value: compositeScore(weights.get(platformScoringProfileId) ?? [], stats),
       }))));
+    // The same rows again, with no Game newly read final, write and queue nothing (#2809): a retry
+    // or a second job for the same Games changes no score, so nothing that reads them runs again.
+    const newlyFinal = finalBoxScoreGameIds.filter((gameId) => leagueGames.some((game) => game.sportEventRoundMatchGameId === gameId && !game.finalBoxScoreRead));
+    if (newlyFinal.length === 0 && sameScoreRows(stored, rows)) return { gamesScored: games.length, rowsWritten: 0 };
     const followUps = await this.deps.domainEvents.collect({
       type: DomainEventType.GAME_PLAYER_SCORES_WRITTEN,
       sportLeagueId: input.sportLeagueId,
@@ -110,4 +115,16 @@ export class GamePlayerScoreService {
     followUps.queued();
     return { gamesScored: games.length, rowsWritten: rows.length };
   }
+}
+
+/** A score row's key and value, for comparing what a Game holds with what a scoring would write. */
+function scoreRowKey(row: GamePlayerScoreRow): string {
+  return JSON.stringify([row.sportEventRoundMatchGameId, row.participantId, row.platformScoringProfileId, row.value]);
+}
+
+/** Whether the rows stored are exactly the rows a scoring would write, in any order. */
+function sameScoreRows(stored: readonly GamePlayerScoreRow[], rows: readonly GamePlayerScoreRow[]): boolean {
+  if (stored.length !== rows.length) return false;
+  const keys = new Set(stored.map(scoreRowKey));
+  return rows.every((row) => keys.has(scoreRowKey(row)));
 }

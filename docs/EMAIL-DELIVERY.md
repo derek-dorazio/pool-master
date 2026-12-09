@@ -566,12 +566,14 @@ added offset helps only the contests that have not yet reached it: the sweep sen
 reminder due (`dueReminderHours`), so a 72-hour offset added two days before a contest closes is
 never sent, its 48-hour reminder being the latest and already gone.
 
-A sweep reads only the contests whose `next_reminder_at` has come (#1170), never every open and
-live contest. A contest is looked at as it opens, when its events change, when an event's start
+A sweep reads only the ids of the contests whose `next_reminder_at` has come (#1170), never every
+open and live contest, and queues one `CONTEST_ENTRY_REMINDERS` job per contest (#2848): the
+sweep works out no contest's reminders itself, so its cost does not grow with the contests due,
+and one slow or failing contest holds up no other. A contest is looked at as it opens, when its events change, when an event's start
 or a game's time moves, and when its quiet hours after opening end; each look sends what is due
 and sets the contest's next reminder time, or clears it when none is left. A contest no longer
 open or live is cleared the next time it comes up. A look that fails keeps its time, so the next
-sweep tries again; a recheck made while a sweep runs is kept over the time that sweep worked out.
+sweep tries again; a recheck made while a contest's job runs is kept over the time the job worked out.
 
 Who is told depends on the format:
 
