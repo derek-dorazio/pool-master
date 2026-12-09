@@ -152,6 +152,13 @@ export function findQueryCallSites(program = createProgram()) {
     };
     visit(sourceFile);
   }
+  if (sites.length === 0) {
+    // An empty inventory means the type checker could not see Prisma's delegate types, almost
+    // always because the Prisma client was not generated. Passing then would wave every query through.
+    throw new Error(
+      'Found no Prisma query calls in packages/core-api/src. Run `npx prisma generate --schema=packages/core-api/prisma/schema.prisma` first.',
+    );
+  }
   return sites.sort((a, b) => a.key.localeCompare(b.key));
 }
 

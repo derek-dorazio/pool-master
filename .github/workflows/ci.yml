@@ -393,6 +393,8 @@ jobs:
           node-version-file: .nvmrc
           cache: 'npm'
       - run: npm ci
+      # The query gate reads Prisma's generated delegate types to find every query call.
+      - run: npx prisma generate --schema=packages/core-api/prisma/schema.prisma
 
       - name: Download shard coverage
         uses: actions/download-artifact@v8
