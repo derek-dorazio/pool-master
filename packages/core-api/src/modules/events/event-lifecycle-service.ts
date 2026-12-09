@@ -120,6 +120,8 @@ export interface EventLifecycleContestDeps {
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
   /** Where a draft field contest that can never open is raised (#2015). */
   findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent'>;
+  /** Where the go-live job queues itself again at the next contest's cutoff (#2927). */
+  goLiveJobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
 }
 
 /** A contest starts from OPEN; any other status is left where it is. */
@@ -364,6 +366,9 @@ export class EventLifecycleService {
    * whether it has started. One already completed did start, so its contests still go live first,
    * as they would have inline. A retry finds the contests already live and moves none. A run that
    * moves nothing, or skips the event, leaves no job row (#1865): the sweep queues one per due event.
+   * It then queues itself again at the earliest cutoff still ahead of an OPEN contest on the event
+   * (#2927), so each contest goes live at its cutoff rather than at the sweep's next pass. Anything
+   * that sets or moves a cutoff queues it to run now, which works out that time again.
    */
   async activateEventContests(payload: EventContestsJobPayload, now: Date = new Date()): Promise<BackgroundJobAnswer> {
     const sportEvent = await this.sportEvents.findById(payload.sportEventId);
@@ -374,9 +379,13 @@ export class EventLifecycleService {
       );
       return DISCARD_BACKGROUND_JOB;
     }
+    const { activated, nextCutoff } = await this.goLive(sportEvent, now);
+    if (nextCutoff !== undefined) {
+      // poolmaster-allow-direct-job: the go-live job continues as one more, at the next contest's cutoff (#2927)
+      await this.contestDeps.goLiveJobs.enqueueAll([activateEventContestsJob(this.contestDeps.goLiveJobs, sportEvent.id, nextCutoff)]);
+    }
     // A sweep's pass over an event with nothing past its cutoff yet leaves no job row (#1865).
-    const changedCount = await this.activateContestsPastCutoff(sportEvent, now);
-    return changedCount === 0 ? DISCARD_BACKGROUND_JOB : { changedCount };
+    return activated === 0 ? DISCARD_BACKGROUND_JOB : { changedCount: activated };
   }
 
   /**
@@ -476,6 +485,20 @@ export class EventLifecycleService {
     now: Date = new Date(),
     knownGames?: readonly SportEventRoundMatch[],
   ): Promise<number> {
+    return (await this.goLive(sportEvent, now, knownGames)).activated;
+  }
+
+  /**
+   * `activateContestsPastCutoff`, answering also the earliest cutoff still ahead of an OPEN
+   * contest on the event (#2927): when the go-live job runs next. A contest whose window has no
+   * start yet (its slot not dated) has no time: its slot's start queues the job (#2013).
+   */
+  private async goLive(
+    sportEvent: SportEvent,
+    now: Date,
+    knownGames?: readonly SportEventRoundMatch[],
+  ): Promise<{ activated: number; nextCutoff?: Date }> {
+    let nextCutoff: number | undefined;
     const atCutoff = await this.contestDeps.contests.findBySportEvent(sportEvent.id, { statuses: AT_CUTOFF });
     const candidates = atCutoff.filter((contest) => STARTABLE.includes(contest.status));
     let games: readonly SportEventRoundMatch[] | undefined = knownGames;
@@ -498,6 +521,8 @@ export class EventLifecycleService {
         now,
       );
       if (!hasSportEventStarted(window, now)) {
+        const startsAt = window.startDate?.getTime();
+        if (startsAt !== undefined && startsAt > now.getTime()) nextCutoff = Math.min(nextCutoff ?? startsAt, startsAt);
         continue;
       }
       // A window that started with no start yet (its slot under way before the sync scheduled it) starts now.
@@ -530,7 +555,7 @@ export class EventLifecycleService {
       }
     }
     await this.checkFieldContestsThatCannotOpen(sportEvent, atCutoff.filter((contest) => contest.status === ContestStatus.DRAFT), now, games);
-    return activatedCount;
+    return { activated: activatedCount, ...(nextCutoff !== undefined && { nextCutoff: new Date(nextCutoff) }) };
   }
 
   /**
