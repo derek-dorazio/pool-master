@@ -158,7 +158,9 @@ describe('shared user delete cascade (#202)', () => {
     expect(counts).toEqual({ leagueCount: 0, squadMembershipCount: 0, createdSquadCount: 0 });
     expect(hasUserDeleteDependencies(counts)).toBe(false);
   });
+});
 
+describe('revokeUserSessions', () => {
   it('[every-session] revokeUserSessions revokes only live sessions and reports how many', async () => {
     const prisma = getPrisma();
     const { user } = await createTestUser({ lastName: 'Sessions' });
@@ -184,9 +186,7 @@ describe('shared user delete cascade (#202)', () => {
     // Idempotent: nothing live left to revoke.
     await expect(revokeUserSessions(getAppPrisma(), user.id)).resolves.toBe(0);
   });
-});
 
-describe('revokeUserSessions', () => {
   it('[keep-one] revokes every live session but the one kept, leaving another user\'s session live', async () => {
     const prisma = getPrisma();
     const { user } = await createTestUser({ lastName: 'Keeps' });
