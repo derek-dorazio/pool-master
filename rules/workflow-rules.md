@@ -553,7 +553,7 @@ A slice that lands the schema and service logic correctly but skips DTOs, mapper
 For user-facing or workflow-heavy slices, "tests" also means the team can
 explain where the end-to-end use case is proven:
 
-- unit/data integration/contract coverage may prove sub-layers
+- unit, repository and route integration, and contract coverage may prove sub-layers
 - functional API should prove the API-facing user journey
 - browser E2E should prove at least one truthful connected UI workflow when the
   released feature is intended to be browser-usable

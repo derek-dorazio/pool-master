@@ -491,7 +491,7 @@ All error responses must follow a consistent envelope so frontend clients can ha
 - The envelope is `ErrorEnvelopeSchema` in `packages/shared/dto/errors.dto.ts`, published once as the `ErrorEnvelope` component. Route schemas reference it with `schemaRef('ErrorEnvelope')` (spread it with a `description` to name the codes a status carries); never inline it.
 - Fastify's global error handler should format unhandled errors into this envelope where practical, and new route work should not bypass that standard.
 - Route schemas must declare error response shapes for the most relevant statuses such as `400`, `401`, `403`, and `404`.
-- Functional API, contract-verification, or data integration tests must validate representative error response shapes, not just success paths.
+- Functional API, contract-verification, or route integration tests must validate representative error response shapes, not just success paths.
 
 ### Typed Error Class Discipline
 
@@ -541,7 +541,7 @@ Rules:
 
 - Do not keep tests that only lock in outdated manual wrapper behavior.
 - Do not keep tests that validate copied path strings without exercising real request construction.
-- Replace stale tests with contract verification, data integration, or FAPI coverage where that provides better signal.
+- Replace stale tests with contract verification, repository or route integration, or FAPI coverage where that provides better signal.
 
 ---
 

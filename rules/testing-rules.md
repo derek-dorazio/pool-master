@@ -14,7 +14,7 @@ All services and clients must follow these testing standards. This document defi
 |---|---|
 | Jest | unit and integration test runner |
 | Fastify `inject` | request/response integration testing |
-| Prisma test DB / local infra | persistence-backed data integration tests |
+| Prisma test DB / local infra | repository and route integration tests |
 | `nock` / service mocks | external dependency isolation where needed |
 
 ### Frontend — PoolMaster Web
@@ -476,13 +476,39 @@ Do not set a count as a goal in either direction. Let it fall out, then explain 
 
 ### Backend
 
-| Suite | Scope | Real DB | Notes |
+Each layer owns one job. A behaviour is proven in the layer that owns it, and no other layer's
+test stands in for it.
+
+| Suite | Owns | Does not own | Real DB |
 |---|---|---|---|
-| Unit | function/service behavior in isolation | no | mock dependencies intentionally; prove business logic here |
-| Data Integration | persistence-layer behavior through real DB queries, repositories, and lower-level route/service reads/writes | yes | persistence-layer unit proof: CRUD, query correctness, filtering, sorting, joins, aggregations, fallback queries, and integrity constraints |
-| Contract Verification | live response/request shape vs DTO schema on representative endpoints | yes | thin API-boundary schema-alignment gate; implemented as integration-style suites |
-| Functional API (FAPI) | full service-stack verification through the generated SDK and real HTTP | yes | emulates real web/mobile SDK consumers and proves API-exposed flows, not exhaustive branch/query permutations |
-| Full season (`tests/season`) | a whole season's journey from a fresh database: league, email invites, contests from setups, picks, results through the sync from a fake provider vendor, settlement, re-settle, the championship year's close | yes (its own) | proves the wiring across modules, jobs and sweeps, one row per contest type; never a branch's cases, which stay in unit suites. Not a PR gate: nightly and on demand (`.github/workflows/season.yml`, `npm run test:season`), because kickoffs and pick locks run on real time. See `tests/season/README.md` |
+| Unit (`tests/unit`) | How a service, calculator, mapper or job handler reacts to every case of data its dependencies can return: every branch of business logic | Queries, ORM mapping, or what a repository returns for given rows | no |
+| Repository integration (`tests/integration/core-api`: a test that calls a repository method against Postgres with rows it seeded, whatever the file is named) | Every repository method against Postgres: each filter, join, order, aggregate and write it performs, and the mapping between Prisma rows and domain types | Business decisions made on the results | yes |
+| Route integration (`app.inject` against Postgres) | A route's auth, validation and typed refusals, and a job or sync run for real against stored rows | Every branch of the logic behind it (unit) | yes |
+| Contract verification | Live request and response shapes against the shared DTO schemas, on representative endpoints | Behaviour | yes |
+| Functional API (FAPI) | A user flow through the generated SDK over real HTTP | Exhaustive branches or query cases | yes |
+| Full season (`tests/season`) | A whole season's journey from a fresh database: league, email invites, contests from setups, picks, results through the sync from a fake provider vendor, settlement, re-settle, the championship year's close. Proves the wiring across modules, jobs and sweeps, one row per contest type. Not a PR gate: nightly and on demand (`.github/workflows/season.yml`, `npm run test:season`), because kickoffs and pick locks run on real time. See `tests/season/README.md` | A branch's cases, which stay in unit suites | yes (its own) |
+
+**The unit/repository boundary.** A unit test replaces a repository with a double typed by its
+port (§1B *Test doubles are typed by the contract they stand in for*), so the domain types are
+the same objects the real repository returns. The double answers what the test scripts; it is
+never evidence that the real query returns that. So **every repository method a service calls
+has its own repository integration test against Postgres**, covering each case the services rely
+on (for example "a Game's notification finds its event when the event has no provider
+mapping"). A unit test passing with a scripted answer and no repository test behind it is a
+missing test, not a covered one. This binds every new or changed repository method, and a review
+enforces it (`review-triggers.md` §10). An older method found without such a test is filed as a
+test-gap ticket; it does not put unrelated PRs out of policy.
+
+**Line coverage cannot see a query.** A Prisma `where` is one expression, so any call to the
+method marks its filters covered whatever case ran. The repository coverage floor (§6
+*Repository Coverage Floor*) is a floor; it is not the proof that each case of a query was
+tested. A review checks that a new or changed repository method has a test of the case the
+change is about.
+
+**In-memory fakes** (`tests/support/in-memory-*.ts`) are port doubles that store rows so a
+service test can read back what it wrote. They are unit-layer doubles like any other: they prove
+nothing about a query. Keep a fake's own filtering to what its port's contract documents, and
+when a repository method's query changes, its repository integration test changes with it.
 
 ### Frontend
 
@@ -595,7 +621,7 @@ The intent is reviewable proof that the test actually catches the defect — not
 The failing test goes in the layer that most naturally proves the defect:
 
 - API-visible bug → functional API test
-- Persistence/query bug → data integration test
+- Persistence/query bug → repository integration test
 - Pure logic bug → unit test
 - UI bug → frontend integration / Playwright test
 
@@ -757,7 +783,7 @@ Minimum expectation before deployment:
 Acceptable proof layers vary by behavior:
 
 - unit: business logic and validation branches
-- data integration: persistence/query semantics
+- repository integration: persistence/query semantics
 - contract verification: DTO/runtime shape proof
 - functional API: truthful API-level user journey proof
 - browser E2E: truthful connected browser workflow proof
@@ -871,7 +897,7 @@ lower layers, stop expanding E2E and strengthen the lower-layer tests first.
 **Do not use FAPI when:**
 - the only value is proving a DTO shape on a representative endpoint
 - the assertion is mainly about DB persistence internals rather than a client-visible workflow
-- the goal is exhaustive logic-branch or query-permutation coverage that belongs in unit or data integration tests
+- the goal is exhaustive logic-branch or query-permutation coverage that belongs in unit or repository integration tests
 
 **Data strategy:**
 - Functional tests must create all the data they need through real routes or approved test builders.
@@ -911,47 +937,36 @@ Functional suites should prioritize durable critical-path journeys covering:
 
 The exact set of required flows may evolve with the active product scope and should follow the current plans.
 
-### Backend Data Integration Tests
+### Backend Repository and Route Integration Tests
 
-Data integration tests live under `tests/integration/core-api/*.integration.ts`.
+Both live under `tests/integration/core-api/*.integration.ts` and run against Postgres. What each
+owns is §2 *Test Layers*; this section says what to keep.
 
-Treat data integration as the persistence-layer unit suite.
+**Repository integration** is the persistence-layer unit suite: CRUD, query correctness
+(filtering, sorting, joins, aggregation), DB-backed fallbacks, and persistence-edge constraints
+such as uniqueness, cascade deletes, recalculation persistence and read-model materialization.
+Keep these permanently for scoring results and recalculation, ingestion persistence, history read
+fallbacks, roster-pick persistence, sport-event participant queries and standings read models.
 
-Use data integration when the test needs to prove something that should be validated at the persistence or lower-level runtime boundary:
+**Route integration** calls a route with `Fastify.inject()` (or runs a job or sync for real) and
+inspects the database: auth, validation, typed refusals, and lower-level state transitions that
+are not product journeys on their own.
 
-- repository and persistence correctness
-- CRUD behavior
-- query correctness
-- filtering, sorting, joins/includes, and aggregation behavior
-- DB-backed fallback behavior
-- lower-level state transitions that are not meaningful product journeys on their own
-- persistence-edge constraints such as uniqueness, cascade/delete behavior, recalculation persistence, or read-model materialization
-- route behavior that is still best exercised with `Fastify.inject()` and direct DB inspection
+Do not keep a route integration test if FAPI now proves the same workflow, error behaviour and
+client-visible outcome with equal or better confidence, or if it exists only because a pre-SDK
+strategy once needed it. A repository integration test is never replaced by FAPI: FAPI does not
+pin each case of a query.
 
-Do not keep a data integration test if:
-- FAPI now proves the same workflow, error behavior, and client-visible outcome with equal or better confidence
-- the test exists only because a weaker pre-SDK strategy once needed it
+### Integration Depth Requirement
 
-Prefer to keep data integration tests for:
-- scoring persistence/recalculation
-- repository-heavy ingestion persistence
-- history fallback logic
-- draft/roster persistence details that are more about stored state than client workflow
-- query/read-model correctness where the main proof is “this returns the correct data from the real DB”
-- representative permanent keep areas such as scoring results/recalculation, ingestion persistence, history read fallbacks, roster-pick persistence, sport-event participant repository queries, standings read models, and lower-level contest-management configuration flows
+An integration file proves a meaningful slice, not a single happy-path stub.
 
-### Data Integration Depth Requirement
-
-Data integration files should prove a meaningful slice of persistence or lower-level runtime behavior, not stop at a single happy-path stub.
-
-- Prefer `3-5` substantial cases per file when the surface naturally supports it.
-- Cover the relevant mix of:
-  - happy path
-  - negative validation path
-  - permission/authorization path where applicable
-  - not-found or missing-state path where applicable
-- It is acceptable for a highly focused persistence file to have fewer cases when the subject is intentionally narrow, but that should be the exception rather than the default.
-- Do not create placeholder data-integration files that only prove one trivial success path and leave the real persistence/query behavior untested.
+- **Repository integration:** each method's cases the services rely on (each filter, the empty
+  result, the missing row), not one call.
+- **Route integration:** happy path, validation refusal with its typed code, permission refusal
+  (401/403) and not-found, where each applies.
+- Prefer 3-5 substantial cases per file; a narrowly focused file may have fewer, as the exception.
+- Do not create placeholder files that prove one trivial success path.
 
 ### Repository Coverage Floor
 
@@ -975,40 +990,12 @@ npm run coverage:floors:check
 The floors are Babel counts (Jest's default provider); a V8 run counts per line, so its numbers
 are not comparable. `docs/CI-AND-QUALITY-GATES.md` covers the CI side and the sharded reproduction.
 
-### Backend Suite Placement Heuristics
+### Backend Suite Placement
 
-When choosing a backend suite, use this order:
-
-1. `Unit`
-- isolated logic
-- no DB
-- deterministic business-rule branches
-- exhaustive business-logic coverage should live here when the logic can be proven without the DB
-
-2. `Data Integration`
-- persistence-layer unit proof
-- CRUD and query behavior
-- DB-backed edge cases
-- lower-level route/service transitions that are not primary client journeys
-
-3. `Contract Verification`
-- DTO/OpenAPI alignment on representative endpoints
-- response schema drift detection
-- thin request/response shape checks
-
-4. `Functional API (FAPI)`
-- generated SDK
-- real HTTP
-- real product workflows
-- auth/session behavior
-- cross-endpoint business journeys
-- client-visible error handling
-- representative parameter combinations
-- not exhaustive permutations already proven by unit/data integration
-
-If a test could fit in both `Data Integration` and `FAPI`, prefer:
-- `FAPI` for user/client workflows
-- `Data Integration` for persistence edges, query correctness, and lower-level state invariants
+Choose the suite from §2 *Test Layers*: the layer that owns the behaviour. Where a test could sit
+in route integration or FAPI, prefer FAPI for user and client workflows, and route integration for
+lower-level state invariants and refusals best checked against stored rows. Query correctness is
+always repository integration.
 
 Redundancy between suites is acceptable when each suite is true to its purpose. Do not delete a test merely because another layer also touches the same feature area. Remove a test only when it no longer serves its intended suite role.
 
@@ -1143,14 +1130,7 @@ Follow-up work goes through the domain event handler map (`architecture-rules.md
 
 ## 9. Integration Test Depth Requirement
 
-Integration test files must not be single-case stubs. Each integration test file for a domain should include at minimum:
-
-- **Happy path:** The primary use case succeeds with valid inputs.
-- **Validation/negative path:** The endpoint rejects invalid input with the correct status code and error shape.
-- **Permission/authorization path:** The endpoint returns 401 or 403 for unauthorized callers (where applicable).
-- **Not-found path:** The endpoint returns 404 for non-existent resources (where applicable).
-
-A single `it()` block per integration file is a sign the test is incomplete. Aim for 3–5 test cases per domain integration file covering the paths above.
+See §6 *Integration Depth Requirement*.
 
 ---
 
