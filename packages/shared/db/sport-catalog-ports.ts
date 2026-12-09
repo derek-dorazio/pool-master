@@ -101,7 +101,7 @@ export interface SportLeagueRepository {
   findByIds(ids: readonly string[]): Promise<SportLeague[]>;
   /** Ordered by name. */
   findAll(filters: SportLeagueFilters): Promise<SportLeague[]>;
-  /** The active sport leagues whose events a provider's sync creates (ADR 0011, #1725), by name. */
+  /** The active sport leagues whose events a provider's sync creates (domain-model-concepts §1 *The sync owns events*, #1725), by name. */
   findEventSynced(): Promise<SportLeague[]>;
   update(id: string, updates: SportLeagueUpdate): Promise<SportLeague>;
   /**

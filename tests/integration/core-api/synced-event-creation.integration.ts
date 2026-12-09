@@ -25,7 +25,7 @@ import { NO_SETTLE_JOBS } from '../../support/event-settlement';
 import { createEventLifecycleService, createSportEventServices } from '../../../packages/core-api/src/modules/events/wiring';
 import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 
-// A synced sport league's events created by the sync tick (ADR 0011, #1725, #2009) against real
+// A synced sport league's events created by the sync tick (domain-model-concepts §1 *The sync owns events*, #1725, #2009) against real
 // Postgres: the tick queues one events sync job per synced league (#1819), the job runner runs
 // them, and they write the league's events; a second tick writes nothing. The provider's tour list is the one stand-in: which provider events
 // belong to a league's tour is ProviderSeasonScheduleReader's, tested on its own.
@@ -142,7 +142,7 @@ function buildScheduler(feed: { shiftDays: number; name?: string; dropped?: bool
   return { scheduler, listSeasonEvents, leagueEventsSync, runner, notice };
 }
 
-describe('Synced event creation (ADR 0011)', () => {
+describe('Synced event creation', () => {
   it('creates each synced league\'s events for its current Season and the next as linked drafts in those Seasons, and nothing for leagues not synced or inactive', async () => {
     const synced = await golfLeague();
     const unsynced = await golfLeague({ synced: false });

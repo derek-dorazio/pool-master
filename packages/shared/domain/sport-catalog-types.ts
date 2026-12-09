@@ -46,7 +46,7 @@ export interface SportLeague extends DomainEntity {
   timeZone: string;
   isActive: boolean;
   /**
-   * The provider league whose sync creates and keeps its events (ADR 0011, #1997): one of its own
+   * The provider league whose sync creates and keeps its events (domain-model-concepts §1 *The sync owns events*, #1997): one of its own
    * provider mappings. Null: the league is not synced.
    */
   selectedProviderMapping: SportLeagueProviderMapping | null;

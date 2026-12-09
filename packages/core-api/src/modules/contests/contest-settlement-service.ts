@@ -250,7 +250,7 @@ export class ContestSettlementService {
   }
 
   /**
-   * Re-settles one contest on a Season slot a root admin corrected (18.B, ADR 0013): the slot's
+   * Re-settles one contest on a Season slot a root admin corrected (18.B, domain-model-concepts §4 *Not in the model*): the slot's
    * frozen standings are written again from its results as they now stand, through the same path
    * that settled them, and so are the contest's totals and its championship finishes once it has
    * gone final; its other slots keep theirs. A completed contest stays COMPLETED. A squares contest
