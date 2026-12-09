@@ -99,7 +99,13 @@ export interface SportLeagueRepository {
   findById(id: string): Promise<SportLeague | null>;
   /** The sports leagues with these ids that exist. */
   findByIds(ids: readonly string[]): Promise<SportLeague[]>;
-  /** Ordered by name. */
+  /**
+   * Ordered by name.
+   * Cases:
+   * - every-league: no filter, every sport league
+   * - one-sport: the leagues of the named sport
+   * - by-activity: the leagues switched on, or off, as asked
+   */
   findAll(filters: SportLeagueFilters): Promise<SportLeague[]>;
   /** The active sport leagues whose events a provider's sync creates (domain-model-concepts §1 *The sync owns events*, #1725), by name. */
   findEventSynced(): Promise<SportLeague[]>;
@@ -308,7 +314,21 @@ export interface SportEventRepository {
    * for an event the provider does not sync, or one with no confirmed game.
    */
   findPlacedGames(sportEventId: string, providerId: string): Promise<ReadonlyArray<{ seasonSlotId: string; providerGameId: string }>>;
-  /** Ordered by start date, then name. */
+  /**
+   * Ordered by start date, then name. Each filter narrows the one list; a caller names a sport,
+   * a sport league, a Season or statuses, so the list never reads every event (#1180).
+   * Cases:
+   * - by-sport: the events of the named sport's leagues
+   * - by-status: the events in one of the named statuses
+   * - by-league: the events of the named sport league
+   * - active-leagues-only: the events of sport leagues switched on
+   * - by-season: the events of the named Season
+   * - by-slot-definition: the events owning a Season slot of a named slot definition
+   * - search: the events whose name, league or week number the search's words match
+   * - released-only: the events past DRAFT
+   * - start-window: the events starting from and before the given times
+   * - slot-to-start: the events with a slot still to start within the given window
+   */
   findAll(filters: SportEventFilters): Promise<SportEvent[]>;
   /**
    * Creates the events in one insert, all or none, answering them in the order given (#1253).

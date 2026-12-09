@@ -554,7 +554,13 @@ export interface ParticipantFeedId {
 export interface ParticipantRepository {
   findById(id: string): Promise<Participant | null>;
   findByIds(ids: readonly string[]): Promise<Participant[]>;
-  /** Whole result, narrowed by the query and filters — never paged (§16). Ordered by name. */
+  /**
+   * Whole result, narrowed by the query and filters — never paged (§16). Ordered by name.
+   * Cases:
+   * - every-league: no league named, matches from every sport league
+   * - one-league: the matches of the named sport league only
+   * - one-status: also only the participants of the named status
+   */
   search(query: string, filters: ParticipantSearchFilters): Promise<Participant[]>;
   /**
    * A sport league's roster (#1853), test participants left out (#2096), or with `testData` only

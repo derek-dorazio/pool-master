@@ -70,7 +70,7 @@ describe('ProviderSyncRunRepository.findAll', () => {
 
   const labels = (runs: Array<{ stats: Record<string, number> }>) => runs.map((run) => RUN_LABELS[run.stats['label'] ?? -1]);
 
-  it('keeps only runs created inside the window, most recently submitted first whatever their start', async () => {
+  it('[every-sport] keeps only runs created inside the window, of every sport, most recently submitted first whatever their start', async () => {
     const repo = await seedRuns();
 
     const runs = await repo.findAll({ createdFrom: windowStart, createdTo: windowEnd });
@@ -78,13 +78,18 @@ describe('ProviderSyncRunRepository.findAll', () => {
     expect(labels(runs)).toEqual(['failed', 'other-sport', 'late', 'early']);
   });
 
-  it('narrows the window to one provider, one sport or one status', async () => {
+  it('[one-sport] narrows the window to the runs of one sport\'s leagues, leaving another sport\'s run out', async () => {
+    const repo = await seedRuns();
+
+    expect(labels(await repo.findAll({ createdFrom: windowStart, createdTo: windowEnd, sport: Sport.GOLF }))).toEqual(['failed', 'late', 'early']);
+  });
+
+  it('narrows the window to one provider or one status', async () => {
     const repo = await seedRuns();
     const window = { createdFrom: windowStart, createdTo: windowEnd };
 
     expect(labels(await repo.findAll({ ...window, providerId: BALLDONTLIE_TEST_PROVIDER_ID }))).toEqual(['failed', 'other-sport', 'late', 'early']);
     expect(labels(await repo.findAll({ ...window, providerId: randomUUID() }))).toEqual([]);
-    expect(labels(await repo.findAll({ ...window, sport: Sport.GOLF }))).toEqual(['failed', 'late', 'early']);
     expect(labels(await repo.findAll({ ...window, status: ProviderSyncRunStatus.FAILED }))).toEqual(['failed']);
   });
 
@@ -112,6 +117,32 @@ describe('ProviderSyncRunRepository.findAll', () => {
     expect(linked).toMatchObject({ providerId: BALLDONTLIE_TEST_PROVIDER_ID, providerName: 'BALLDONTLIE', sportEventId: event.id, eventId: externalId });
     expect(unlinked).toMatchObject({ providerId: BALLDONTLIE_TEST_PROVIDER_ID, providerName: 'BALLDONTLIE', sportEventId: null, eventId: null });
     await expect(repo.findById(linked.id)).resolves.toMatchObject({ providerName: 'BALLDONTLIE', eventId: externalId });
+  });
+});
+
+describe('ProviderSyncRunRepository.failInterrupted', () => {
+  it('fails the named runs still submitted or in progress as interrupted, and leaves a finished one and an unnamed one as they were', async () => {
+    const repo = new PrismaProviderSyncRunRepository(getAppPrisma());
+    const run = async (status: ProviderSyncRunStatus) => (await repo.create({
+      ...SCHEDULED_SCORES_RUN, sportLeagueId: await fixtureTourId(getPrisma(), Sport.GOLF), providerCode: ProviderCode.BALLDONTLIE,
+      status, startedAt: null, completedAt: null, ...syncRunOutcome(),
+    })).id;
+    const [submitted, running, finished, unnamed] = [
+      await run(ProviderSyncRunStatus.SUBMITTED), await run(ProviderSyncRunStatus.IN_PROGRESS),
+      await run(ProviderSyncRunStatus.COMPLETED), await run(ProviderSyncRunStatus.IN_PROGRESS),
+    ];
+    const completedAt = new Date('2026-05-01T09:00:00.000Z');
+
+    const failed = await repo.failInterrupted([submitted, running, finished], { completedAt, errorMessage: 'Restarted mid-run' });
+
+    expect([...failed].sort()).toEqual([submitted, running].sort());
+    const rows = await getPrisma().providerSyncRun.findMany({ where: { id: { in: [submitted, running, finished, unnamed] } }, select: { id: true, status: true, outcomeCode: true, errorMessage: true } });
+    expect(new Map(rows.map((row) => [row.id, row.status]))).toEqual(new Map([
+      [submitted, ProviderSyncRunStatus.FAILED], [running, ProviderSyncRunStatus.FAILED],
+      [finished, ProviderSyncRunStatus.COMPLETED], [unnamed, ProviderSyncRunStatus.IN_PROGRESS],
+    ]));
+    expect(rows.find((row) => row.id === running)).toMatchObject({ outcomeCode: 'INTERRUPTED', errorMessage: 'Restarted mid-run' });
+    await expect(repo.failInterrupted([], { completedAt, errorMessage: 'none' })).resolves.toEqual([]);
   });
 });
 
