@@ -518,7 +518,7 @@ each test type says how to write it.
 | Web unit | Component, hook or utility test (§5) | Local UI logic and component behaviour | What the API answers | adds or changes UI logic | every push |
 | Web integration | Page test with MSW (§5) | A page's loading, empty and error states, forms and mutations against the generated client's real shapes | Whether the API really answers that | adds or changes a page or a flow on it | every push |
 | Browser | Journey (§6 *Browser E2E Tests*) | A real user completes a use case through the built app and the real API | Every branch or state of a screen | adds or changes a user journey | pre-merge, local stack with a throwaway DB |
-| Browser | Screen-matches-API row (§6 *Browser E2E Tests*) | For each contest type and state, a member's and a commissioner's pages show no error card, raw key or failed request, and offer exactly the actions the API allows | The rules behind those actions (unit, route) | adds a contest type or state, or changes which actions a page offers | pre-merge, local stack with a throwaway DB |
+| Browser | Screen-matches-API row (`clients/poolmaster/e2e/screen-matches-api.e2e.ts`; §6 *Browser E2E Tests*) | For each contest type and state, a member's and a commissioner's pages show no error card, raw key or failed request, and offer exactly the actions the API allows | The rules behind those actions (unit, route) | adds a contest type or state, adds an action control (it carries `data-action` and its rule in `e2e/helpers/screen-actions.ts`), or changes which actions a page offers | pre-merge, local stack with a throwaway DB |
 | Browser | `@smoke` deploy gate (§6 *Browser E2E Tests*) | The deployed stack boots and a root admin can sign in | Any product behaviour; it writes no data | changes deployment, boot or sign-in | after a QA deploy |
 | Any | Failing-first defect test (§3 *Defect Verification Protocol*) | The defect fails on the old code and passes on the fix, in the row where the defect lived | Anything beyond the defect | fixes a defect | with that row |
 
@@ -1053,7 +1053,13 @@ that, and it caught nothing. Two kinds of browser test earn their place:
   offer an action the API refuses. One data-driven spec covers every type and state; a new
   contest type or state is a new row, not a new test. Defects this catches: League Home's live
   tile calling the wrong standings route for pick'em, survivor and squares; "Add entry" offered
-  at the entry limit; a Sweepstakes saying "Make your picks" with nothing to pick.
+  at the entry limit; a Sweepstakes saying "Make your picks" with nothing to pick. The spec is
+  `clients/poolmaster/e2e/screen-matches-api.e2e.ts`. Its rows come from the contract
+  (`ContestDto`'s contest types and statuses), and every control that acts on a contest carries
+  `data-action` naming the action, so the spec compares the set a screen offers with the set the
+  API allows. A new action control gets a `data-action` and its rule in
+  `e2e/helpers/screen-actions.ts`, read only from API answers; a screen showing a `data-action`
+  the spec has no rule for fails, never passes.
 
 **Data strategy:**
 - E2E tests must create their own data through real UI flows whenever possible (register → create league → invite → etc.).
