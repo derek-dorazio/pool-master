@@ -3,13 +3,13 @@
  * itself, has a read memo per run (#1200) and survives a failure. The event lifecycle sweep and
  * each clock-driven email kind (#845) run on one.
  */
-import type { PrismaClient } from '@prisma/client';
 import { LockedSweep, type LockedSweepOptions } from '../../../packages/core-api/src/core/locked-sweep';
 import { memoizedRead, ReadMemoKey } from '../../../packages/core-api/src/core/request-read-memo';
 import { currentJobStart } from '../../../packages/core-api/src/core/job-start';
 import { JobTrigger, type JobStart } from '@poolmaster/shared/domain';
 import { fakeLogger } from '../../support/fake-logger';
 import { heldElsewhere, heldHere } from '../../support/job-locks';
+import { asPrismaClient } from '../../support/prisma-double';
 
 const INTERVAL_MS = 60 * 1000;
 
@@ -94,7 +94,7 @@ describe('LockedSweep', () => {
 
   it('gives each run its own read memo, so a read the run repeats is made once per run', async () => {
     // Stands in for the root Prisma client, the only one whose reads are remembered.
-    const root = { $transaction: jest.fn() } as unknown as PrismaClient;
+    const root = asPrismaClient({ $transaction: jest.fn() });
     const load = jest.fn(async () => ({ name: 'NFL' }));
     const read = () => memoizedRead(root, `${ReadMemoKey.sportLeague}nfl`, load);
     const sweep = lockedSweep(async () => { await read(); await read(); });

@@ -15,10 +15,15 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
  * is checked against its declared type (`params: { providerId: 123 }` fails). What this does
  * NOT check: a bare `jest.fn()` method is `jest.Mock<any, any>` and fits any signature, and
  * the members left out are simply absent at run time. This replaces `as any`; it is not a
- * licence to cast anything else.
+ * licence to cast anything else. A request's `routeOptions` is partial too: a handler or hook
+ * reads its `url`, never the whole route definition.
  */
+export type FastifyRequestDouble<R extends FastifyRequest> = Partial<Omit<R, 'routeOptions'>> & {
+  routeOptions?: Partial<R['routeOptions']>;
+};
+
 export function asFastifyRequest<R extends FastifyRequest = FastifyRequest>(
-  double: Partial<R>,
+  double: FastifyRequestDouble<R>,
 ): R {
   return double as R;
 }

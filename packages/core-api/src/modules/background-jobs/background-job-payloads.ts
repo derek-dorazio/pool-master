@@ -39,6 +39,7 @@ import { YearInReviewEmailsJobPayloadSchema } from '../history/year-review-job-r
 import { CrownDueCupsJobPayloadSchema, CrownDueCupsOf, FlagCrownedCupCorrectionJobPayloadSchema } from '../cups/cup-crowning-job-requests';
 import { RemapProviderJobPayloadSchema } from '../ingestion/remap/provider-remap-job-requests';
 import { DrawSquaresBoardJobPayloadSchema } from '../selections/squares-draw-job';
+import { ContestEntryRemindersJobPayloadSchema } from '../notifications/entry-reminder-job';
 import { DrawSweepstakesJobPayloadSchema } from '../selections/sweepstakes-draw-job';
 
 export const BACKGROUND_JOB_PAYLOADS = {
@@ -85,6 +86,7 @@ export const BACKGROUND_JOB_PAYLOADS = {
   [BackgroundJobType.REMAP_PROVIDER]: RemapProviderJobPayloadSchema,
   [BackgroundJobType.DRAW_SQUARES_BOARD]: DrawSquaresBoardJobPayloadSchema,
   [BackgroundJobType.DRAW_SWEEPSTAKES]: DrawSweepstakesJobPayloadSchema,
+  [BackgroundJobType.CONTEST_ENTRY_REMINDERS]: ContestEntryRemindersJobPayloadSchema,
 } as const satisfies Record<BackgroundJobType, z.ZodType>;
 
 /** What a job of type `T` carries. */
@@ -150,4 +152,6 @@ export const BACKGROUND_JOB_SCOPES: {
   [BackgroundJobType.DRAW_SQUARES_BOARD]: () => ({}),
   // The sweep reads only the contest, so the job names no event.
   [BackgroundJobType.DRAW_SWEEPSTAKES]: () => ({}),
+  // The sweep reads only the contest, so the job names no event.
+  [BackgroundJobType.CONTEST_ENTRY_REMINDERS]: () => ({}),
 };

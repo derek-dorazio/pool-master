@@ -4,7 +4,6 @@
  * against Postgres in the selection integration suites.
  */
 import { Prisma } from '@prisma/client';
-import type { FastifyBaseLogger } from 'fastify';
 import { ContestEntryStatus } from '@poolmaster/shared/domain';
 import {
   ContestDrawAlreadyRunError,
@@ -14,6 +13,7 @@ import {
   ContestEntryPickService,
 } from '../../../packages/core-api/src/modules/contest-entry-picks/service';
 import { asPrismaClient } from '../../support/prisma-double';
+import { fakeLogger } from '../../support/fake-logger';
 
 const AT = new Date('2026-11-09T18:00:00.000Z');
 const DRAWN_AT = new Date('2026-11-09T18:05:00.000Z');
@@ -54,9 +54,9 @@ function fakeTx(options: {
 }
 
 function serviceOver(tx: ReturnType<typeof fakeTx>) {
-  const logger = { info: jest.fn((_entry: { action: string; data: Record<string, unknown> }, _message: string) => undefined) };
+  const logger = fakeLogger();
   const prisma = asPrismaClient({ $transaction: jest.fn((work: (client: unknown) => Promise<unknown>) => work(tx)) });
-  return { service: new ContestEntryPickService(prisma, logger as unknown as FastifyBaseLogger), logger };
+  return { service: new ContestEntryPickService(prisma, logger), logger };
 }
 
 const draftEntry: EntryRow = { contestId: 'contest-1', contest: { contestFormat: 'ROSTER' }, slots: [] };
@@ -117,7 +117,7 @@ describe('ContestEntryPickService.changeEntryPick', () => {
     expect(result).toEqual({ picksChanged: true, status: ContestEntryStatus.SUBMITTED, submittedAt, statusChanged: false });
     expect(tx.contestEntryPick.create).not.toHaveBeenCalled();
     expect(tx.contestEntrySlot.upsert).not.toHaveBeenCalled();
-    expect(logger.info.mock.calls[0][0].data).toEqual({ entryId: 'entry-1', contestId: 'contest-1', removedPickId: 'pick-old', addedSportEventParticipantId: null });
+    expect(logger.info.mock.calls[0]?.[0]).toMatchObject({ data: { entryId: 'entry-1', contestId: 'contest-1', removedPickId: 'pick-old', addedSportEventParticipantId: null } });
   });
 
   it('when decide answers null nothing is written or logged, and a status settled back to DRAFT clears the submit time', async () => {
@@ -155,7 +155,7 @@ describe('ContestEntryPickService.changeEntryPick', () => {
     });
 
     expect(tx.contestEntryPick.delete).not.toHaveBeenCalled();
-    expect(logger.info.mock.calls[0][0].data).toMatchObject({ removedPickId: null, addedSportEventParticipantId: 'sep-new' });
+    expect(logger.info.mock.calls[0]?.[0]).toMatchObject({ data: { removedPickId: null, addedSportEventParticipantId: 'sep-new' } });
   });
 
   it('refuses with ContestEntryPickEntryMissingError when the entry is gone', async () => {

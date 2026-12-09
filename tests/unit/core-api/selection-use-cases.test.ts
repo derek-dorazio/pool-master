@@ -1,19 +1,18 @@
-import { buildCoveredSlot } from '../../factories';
+import { buildCoveredSlot, buildSportEvent, buildSportEventTierGroup } from '../../factories';
 import { sportEventSlots } from '../../support/sport-play';
-import { ContestEntryStatus, ContestStatus, ContestType, Sport, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ContestStatus, ContestType, Sport, SportEventParticipantStatus, SportEventStatus } from '@poolmaster/shared/domain';
 import type {
   Contest,
   ContestConfiguration,
   LeagueMembership,
   Participant,
-  SportEvent,
   SportEventParticipant,
   SquadMembership,
 } from '@poolmaster/shared/domain';
 import type { ContestEntryPickWithParticipant, ContestEntryWithSquad } from '@poolmaster/shared/db';
 import { SelectionService } from '../../../packages/core-api/src/modules/selections/service';
-import type { SportEventTierService } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
-import type { ContestEntryPickService, EntryEventSettleInput, EntryPickChangeInput } from '../../../packages/core-api/src/modules/contest-entry-picks';
+import { SportEventTierService } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
+import { ContestEntryPickService, type EntryEventSettleInput, type EntryPickChangeInput } from '../../../packages/core-api/src/modules/contest-entry-picks';
 import { testDomainEvents } from '../../support/domain-events';
 import { toSelectionPickResponse, toSelectionStateResponse } from '../../../packages/core-api/src/mappers/selections.mapper';
 import {
@@ -26,6 +25,7 @@ import {
   fakeSportEventParticipantRepo,
   fakeSquadMembershipRepo,
 } from '../../support/repo-fakes';
+import { stubInstance } from '../../support/stub-instance';
 
 // Selection use cases, played through SelectionService against a small stateful world.
 //
@@ -167,7 +167,7 @@ function buildWorld(options: WorldOptions = {}) {
     status: 'ACTIVE',
     ...TIMESTAMPS,
   }));
-  const tierGroups = TIERS.map((tier) => ({
+  const tierGroups = TIERS.map((tier) => buildSportEventTierGroup({
     tierKey: tier.key,
     tierNumber: tier.number,
     participants: tier.golfers.map((golfer, index) => ({
@@ -194,13 +194,13 @@ function buildWorld(options: WorldOptions = {}) {
   const fieldRowById = new Map(field.map((row) => [row.id, row]));
   const participantById = new Map(participants.map((participant) => [participant.id, participant]));
 
-  const sportEvent = {
+  const sportEvent = buildSportEvent({
     id: EVENT_ID,
-    sport: 'GOLF',
-    status: 'SCHEDULED',
+    sport: Sport.GOLF,
+    status: SportEventStatus.SCHEDULED,
     slotDefinitions: sportEventSlots(Sport.GOLF),
     startDate: options.eventStartDate ?? new Date(NOW.getTime() + 24 * 60 * 60 * 1000),
-  } as unknown as SportEvent;
+  });
   // Each entry's status per event, as the locked writes leave it.
   const statuses = new Map<string, ContestEntryStatus>();
   const lockedPicks = (entryId: string, sportEventId: string) => picks
@@ -252,7 +252,7 @@ function buildWorld(options: WorldOptions = {}) {
         picks.filter((pick) => entryIds.includes(pick.entryId)
           && (options?.sportEventId === undefined || pick.sportEventId === options.sportEventId)),
     }),
-    pickWrites: {
+    pickWrites: stubInstance(ContestEntryPickService, {
       // Decides on the entry's picks in the event, then applies the write, as the lock-holding service does.
       changeEntryPick: async ({ entryId, sportEventId, contestSeasonSlotId, at, decide, settle }: EntryPickChangeInput) => {
         const write = decide(lockedPicks(entryId, sportEventId));
@@ -286,10 +286,10 @@ function buildWorld(options: WorldOptions = {}) {
       },
       settleEntryEvent: async ({ entryId, sportEventId, contestSeasonSlotId, at, settle }: EntryEventSettleInput) =>
         settleStatus(entryId, contestSeasonSlotId, at, false, (status) => settle({ picks: lockedPicks(entryId, sportEventId), status })),
-    } as unknown as ContestEntryPickService,
-    tiers: {
-      getEffectiveTiersAndValuations: async () => ({ tiers: tierGroups, valuations }),
-    } as unknown as SportEventTierService,
+    }),
+    tiers: stubInstance(SportEventTierService, {
+      getEffectiveTiersAndValuations: async () => ({ tiers: tierGroups, valuations, salaryCap: null }),
+    }),
     domainEvents: testDomainEvents(),
   };
   const service = new SelectionService(deps);

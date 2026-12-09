@@ -1,5 +1,4 @@
 import { buildTestFastify } from '../../support/test-fastify';
-import type { PrismaClient } from '@prisma/client';
 import {
   forgetAllReads,
   forgetReads,
@@ -12,15 +11,16 @@ import {
   runWithReadMemo,
 } from '../../../packages/core-api/src/core/request-read-memo';
 import { requestReadMemo } from '../../../packages/core-api/src/plugins/request-read-memo';
+import { asPrismaClient } from '../../support/prisma-double';
 
 // The request read memo (#1176): within one request a point read is made once and shared, a
 // write forgets what it touches, and nothing is remembered outside a request or inside a
 // transaction.
 
 /** Stands in for the root Prisma client, which is the only one with `$transaction`. */
-const ROOT = { $transaction: jest.fn() } as unknown as PrismaClient;
+const ROOT = asPrismaClient({ $transaction: jest.fn() });
 /** Stands in for an interactive transaction's client, which has none. */
-const TX = {} as unknown as PrismaClient;
+const TX = asPrismaClient({});
 
 function counter() {
   let reads = 0;

@@ -31,6 +31,9 @@ export interface ContestResettleRepository {
    * The contests covering the slot that a Re-settle would reach, with whether each one's year
    * closed, optionally only those of one type in one status: a slot still in play reaches only its
    * COMPLETED squares contests, which settled with their Game (#2019).
+   * Cases:
+   * - every-started: no filter, every contest on the slot past DRAFT
+   * - one-type-status: only the contests of the named type in the named status
    */
   findCandidates(seasonSlotId: string, only?: ResettleCandidateFilter): Promise<ResettleCandidate[]>;
   /** When a Re-settle last settled the contest again; null for one never re-settled or gone. */
