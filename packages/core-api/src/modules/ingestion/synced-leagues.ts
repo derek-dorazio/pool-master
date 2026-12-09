@@ -1,0 +1,32 @@
+/**
+ * Which sport leagues are synced here (#2073): each active league whose selected provider mapping
+ * names a provider running on this task. The sync tick and the provider findings check (#2921)
+ * both start from this one list.
+ */
+
+import type { SyncedLeagueRef } from '@poolmaster/shared/db';
+import type { ProviderCode, SportLeague } from '@poolmaster/shared/domain';
+
+/** A synced league, with the provider its selected mapping names. */
+export interface SyncedLeagueMapping extends SyncedLeagueRef {
+  providerCode: ProviderCode;
+  /** The feed's id for its provider, as the league's mapping carries it. */
+  providerId: string;
+  /** The provider's league (`providerLeagues.id`), whose Provider row settings pace the league. */
+  providerLeagueId: string;
+}
+
+/** Each active league synced from a provider running here, in the order given. */
+export function syncedLeagueMappings(leagues: readonly SportLeague[], runningProviderCodes: ReadonlySet<ProviderCode>): SyncedLeagueMapping[] {
+  return leagues.flatMap((league) => {
+    const mapping = league.selectedProviderMapping;
+    if (!league.isActive || mapping === null || !runningProviderCodes.has(mapping.providerCode)) return [];
+    return [{
+      sportLeagueId: league.id,
+      sportLeagueProviderMappingId: mapping.id,
+      providerCode: mapping.providerCode,
+      providerId: mapping.providerId,
+      providerLeagueId: mapping.providerLeagueId,
+    }];
+  });
+}

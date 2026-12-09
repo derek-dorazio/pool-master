@@ -687,8 +687,8 @@ Game is read again on each interval through that window, so a late stat correcti
 one that lands after settlement raises `STATS_CHANGED_AFTER_SETTLEMENT`. It queues one `SYNC_EVENT_BOX_SCORES` job per event naming those
 Games, paced by the `BOX_SCORES` interval since the event's latest one; the job
 (`event-box-score-sync.ts`) records one `BOX_SCORES` sync run. A league whose provider's plan has
-no player stats queues nothing and raises `PROVIDER_PLAN_HAS_NO_STATS` on each tick, which its
-first read that succeeds resolves. A league offering no player-pick contest makes no stats call,
+no player stats queues nothing, and its provider's findings check raises `PROVIDER_PLAN_HAS_NO_STATS`
+each tick, which its first read that succeeds resolves. A league offering no player-pick contest makes no stats call,
 and its League page lists no Box scores sync.
 
 **Rating windows** (#2029). Box scores are also read for the Games a rating window needs: each
@@ -732,13 +732,24 @@ fixed few statements however many leagues and events are due (`PrismaSyncDueWork
 carries only our own ids; the event's id at its provider is read when the job runs. A scores job
 runs only while live scores are on; a field job always runs (#2086).
 
+**The provider findings check (#2921).** The tick writes no finding itself. Each tick it queues one
+`CHECK_PROVIDER_FINDINGS` job per provider with a synced league (payload: the provider's code;
+dedupe key `CHECK_PROVIDER_FINDINGS:<providerCode>`, so a tick before the job runs queues nothing).
+The job (`ProviderFindingsCheck` in `ingestion/findings/provider-findings-check.ts`) reads every
+league synced from the provider when it runs, the same set its resolves cover, and raises and resolves the clock-driven
+findings below (overdue, postponed with no date, covered slot with no Games, quiet live scores, plan
+with no player stats) under each league's feed. A slow findings write never delays the syncs the
+tick queues, and one that fails shows as a FAILED job on Activity; the next tick queues a fresh one,
+so a check that keeps failing leaves one FAILED row per provider each minute: one problem.
+A run that opens and resolves nothing leaves no row.
+
 **Overdue (#2013).** A Game is overdue when it is still scheduled or in progress more than 4 hours
 after it should have ended: its scheduled start plus its provider league's `typicalGameMinutes`. A
 finished, cancelled or postponed Game never is, nor one with no start. One function:
-`gameOverdueExpectedEnd` in `packages/shared/domain/game-overdue.ts`. The sync tick reads the
+`gameOverdueExpectedEnd` in `packages/shared/domain/game-overdue.ts`. The provider findings check reads the
 synced leagues' unfinished linked Games that started before the wait (`findOverdueGames`), raises a
 `GAME_OVERDUE` WARNING on each overdue Game under its provider's game id, once per 4-hour wait it
-stays so, and on every tick resolves the Provider's other `GAME_OVERDUE` findings, since their Games
+stays so, and on every run resolves the Provider's other `GAME_OVERDUE` findings, since their Games
 are no longer overdue. The Sports page counts them under Findings; there is no event-level Overdue
 chip.
 
@@ -747,16 +758,16 @@ chip.
 turns away rate limited, or one refused by its open circuit, writes nothing, so the Game stays
 scheduled and becomes overdue instead. Events have no postponed status of their own. A Game still
 `POSTPONED` more than 24 hours after its scheduled start (`gamePostponedWaitStart`, same file) raises
-a `GAME_POSTPONED_NO_DATE` WARNING from the same tick read, once per 24-hour wait, and resolves once
+a `GAME_POSTPONED_NO_DATE` WARNING from the same read, once per 24-hour wait, and resolves once
 the feed moves the Game to a new date or takes it out of `POSTPONED`. Its action, Complete slot,
 opens the event's Slots tab: a root admin completes the slot whose Game will not be played (the
 event completes once its other slots have), then resolves the finding.
 
 **A covered slot with no Games (#2383).** A Season slot that an open or live contest covers, still
 scheduled or in progress more than 4 hours after its end with no Game in it, means the feed never
-filled it, so its contests cannot settle. The sync tick reads such slots (`findCoveredSlotsWithoutGames`;
+filled it, so its contests cannot settle. The provider findings check reads such slots (`findCoveredSlotsWithoutGames`;
 a test slot never counts). It raises a `SLOT_HAS_NO_GAMES` WARNING naming the Season slot, once per
-4-hour wait, and on every tick resolves the Provider's other `SLOT_HAS_NO_GAMES` findings, whose slots
+4-hour wait, and on every run resolves the Provider's other `SLOT_HAS_NO_GAMES` findings, whose slots
 now have a Game or were completed or cancelled. Nothing infers that the slot was not played: a root
 admin completes or cancels it. A slot with no dates has no end, so this check never reads it. A slot
 placed by date window is reported by `SLOT_DATES_NEEDED` until its window is confirmed. A slot placed
@@ -845,7 +856,7 @@ column. Each finding names its sport league; its event, Provider row and the fee
   could see them, raised as a WARNING when it does and resolved when a later one does not:
   `NO_PROVIDER_PARTICIPANTS` (a completed FIELD run whose provider sent no field) and
   `GAMES_NOT_SYNCED` (the field's follow-up job could not load the games the provider listed).
-  `NO_PROVIDER_LIVE_SCORES` (#2094) is a WARNING the sync tick raises on an event in play whose
+  `NO_PROVIDER_LIVE_SCORES` (#2094) is a WARNING the provider findings check raises on an event in play whose
   scores no completed run has changed, and whose provider has sent no notification, for its
   provider league's `quietAfterMinutes` (counted from play getting under way, or the later of the
   two), once per quiet window; a poll with no updates inside the window raises nothing, since a
