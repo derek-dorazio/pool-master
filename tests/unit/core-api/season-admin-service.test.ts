@@ -1,8 +1,8 @@
 import type { NextSeasonCreate, NextSeasonFacts, NextSeasonFactsSeason, SeasonProviderIdAdd, SeasonProviderIdAddOutcome, SeasonProviderIdFacts, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
-import type { FastifyBaseLogger } from 'fastify';
 import { SeasonAdminService, type NextSeasonInput } from '../../../packages/core-api/src/modules/sport-catalog/season-admin-service';
 import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events/domain-event';
 import { SportCatalogError } from '../../../packages/core-api/src/modules/sport-catalog/errors';
+import { fakeLogger } from '../../support/fake-logger';
 
 // The next Season a root admin adds (#1995): what the form is prefilled with, which entries are
 // refused before anything is written, and that the write carries the follow-up sync, the current
@@ -53,7 +53,7 @@ function build(options: { seasons?: NextSeasonFactsSeason[]; selectedProviderMap
   const queued = jest.fn();
   const job = { type: 'SYNC_LEAGUE_EVENTS' };
   const domainEvents = { collect: jest.fn(async () => ({ jobs: [job], queued })) };
-  const logger = { info: jest.fn() } as unknown as FastifyBaseLogger;
+  const logger = fakeLogger();
   const service = new SeasonAdminService({
     seasons: repo,
     domainEvents: domainEvents as never,

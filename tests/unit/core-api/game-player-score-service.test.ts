@@ -3,7 +3,7 @@ import type { GamePlayerScoreRepository, GamePlayerStatRepository } from '@poolm
 import { GamePlayerScoreService } from '../../../packages/core-api/src/modules/player-scores/game-player-score-service';
 import { testDomainEvents } from '../../support/domain-events';
 
-const GAME = { sportEventRoundMatchGameId: 'game-1', sportEventRoundMatchId: 'match-1', sportLeagueId: 'league-1', platformScoringProfileIds: ['profile-1'], inRatingWindow: false, sportEventId: 'event-1', contestScored: false };
+const GAME = { sportEventRoundMatchGameId: 'game-1', sportEventRoundMatchId: 'match-1', sportLeagueId: 'league-1', platformScoringProfileIds: ['profile-1'], inRatingWindow: false, sportEventId: 'event-1', contestScored: false, finalBoxScoreRead: false };
 
 /** A score store whose write is refused by a scoring alongside for its first `conflicts` tries. */
 function scoresRefusing(conflicts: number) {
@@ -12,6 +12,7 @@ function scoresRefusing(conflicts: number) {
   const scores: GamePlayerScoreRepository = {
     findCompositeTotals: async () => [],
     findScoringGames: async () => [GAME],
+    findGameScores: async () => [],
     findProfileWeights: async () => new Map([['profile-1', [{ stat: SportStat.GOALS, points: 2, perUnits: 1 }]]]),
     replaceGameScores: async (input) => {
       writes.push(input.rows);
@@ -59,6 +60,7 @@ describe('GamePlayerScoreService.scoreGames over the Games it is asked for', () 
     const scores: GamePlayerScoreRepository = {
       findCompositeTotals: async () => [],
     findScoringGames: async () => [{ ...GAME, sportLeagueId: 'league-2' }, { ...GAME, sportEventRoundMatchGameId: 'game-2', platformScoringProfileIds: [] }],
+      findGameScores: async () => [],
       findProfileWeights: async () => new Map(),
       replaceGameScores: async (input) => { writes.push(input); return true; },
     };
@@ -76,6 +78,7 @@ describe('GamePlayerScoreService.scoreGames over the Games it is asked for', () 
         { ...GAME, platformScoringProfileIds: ['profile-1', 'profile-empty'] },
         { ...GAME, sportEventRoundMatchGameId: 'game-quiet', platformScoringProfileIds: ['profile-1'] },
       ],
+      findGameScores: async () => [],
       findProfileWeights: async () => new Map([['profile-1', [{ stat: SportStat.GOALS, points: 2, perUnits: 1 }, { stat: SportStat.ASSISTS, points: 1, perUnits: 1 }]]]),
       replaceGameScores: async (input) => { written = [...input.rows]; return true; },
     };
@@ -98,6 +101,7 @@ describe('GamePlayerScoreService.scoreGames and the league\'s ratings', () => {
     const scores: GamePlayerScoreRepository = {
       findCompositeTotals: async () => [],
     findScoringGames: async () => [{ ...GAME, inRatingWindow, contestScored }],
+      findGameScores: async () => [],
       findProfileWeights: async () => new Map([['profile-1', [{ stat: SportStat.GOALS, points: 2, perUnits: 1 }]]]),
       replaceGameScores: async (input) => { jobs.push(...(input.jobs ?? [])); return true; },
     };
@@ -126,6 +130,7 @@ describe('GamePlayerScoreService.scoreGames for a Game\'s first box score read s
     const scores: GamePlayerScoreRepository = {
       findCompositeTotals: async () => [],
       findScoringGames: async () => [GAME],
+      findGameScores: async () => [],
       findProfileWeights: async () => new Map([['profile-1', [{ stat: SportStat.GOALS, points: 2, perUnits: 1 }]]]),
       replaceGameScores: async (input) => { writes.push(input); return true; },
     };
@@ -141,6 +146,7 @@ describe('GamePlayerScoreService.scoreGames for a Game\'s first box score read s
     const scores: GamePlayerScoreRepository = {
       findCompositeTotals: async () => [],
       findScoringGames: async () => [{ ...GAME, platformScoringProfileIds: [] }, { ...GAME, sportEventRoundMatchGameId: 'game-other', sportLeagueId: 'league-2' }],
+      findGameScores: async () => [],
       findProfileWeights: async () => new Map(),
       replaceGameScores: async (input) => { writes.push(input); return true; },
     };
@@ -149,5 +155,48 @@ describe('GamePlayerScoreService.scoreGames for a Game\'s first box score read s
     await expect(service.scoreGames({ sportLeagueId: 'league-1', sportEventRoundMatchGameIds: ['game-1', 'game-other'], finalBoxScoreGameIds: ['game-1', 'game-other'] }))
       .resolves.toEqual({ gamesScored: 0, rowsWritten: 0 });
     expect(writes).toEqual([{ sportLeagueId: 'league-1', games: [], rows: [], finalBoxScoreGameIds: ['game-1'], scoredAt: NOW }]);
+  });
+});
+
+describe('GamePlayerScoreService.scoreGames over scores already stored', () => {
+  const stats: Pick<GamePlayerStatRepository, 'findGameStats'> = {
+    findGameStats: async () => [{ sportEventRoundMatchId: 'match-1', sportEventRoundMatchGameId: 'game-1', sportEventRoundMatchSideId: 'side-1', participantId: 'player-1', stat: SportStat.GOALS, value: 3 }],
+  };
+  const storedRow = { sportEventRoundMatchId: 'match-1', sportEventRoundMatchGameId: 'game-1', participantId: 'player-1', platformScoringProfileId: 'profile-1', value: 6 };
+  const scoringOver = (stored: typeof storedRow[], game: typeof GAME = { ...GAME, inRatingWindow: true, contestScored: true }) => {
+    const writes: Array<Parameters<GamePlayerScoreRepository['replaceGameScores']>[0]> = [];
+    const scores: GamePlayerScoreRepository = {
+      findCompositeTotals: async () => [],
+      findScoringGames: async () => [game],
+      findGameScores: async () => stored,
+      findProfileWeights: async () => new Map([['profile-1', [{ stat: SportStat.GOALS, points: 2, perUnits: 1 }]]]),
+      replaceGameScores: async (input) => { writes.push(input); return true; },
+    };
+    return { service: new GamePlayerScoreService({ scores, stats, domainEvents: testDomainEvents() }), writes };
+  };
+
+  it('writes nothing and queues no rebuild or rating when the Game already holds the same scores', async () => {
+    const { service, writes } = scoringOver([storedRow]);
+    await expect(service.scoreGames({ sportLeagueId: 'league-1', sportEventRoundMatchGameIds: ['game-1'] })).resolves.toEqual({ gamesScored: 1, rowsWritten: 0 });
+    expect(writes).toEqual([]);
+  });
+
+  it('writes the same scores again, with their follow-ups, when the Game is newly read final, so the mark commits', async () => {
+    const { service, writes } = scoringOver([storedRow]);
+    await expect(service.scoreGames({ sportLeagueId: 'league-1', sportEventRoundMatchGameIds: ['game-1'], finalBoxScoreGameIds: ['game-1'] })).resolves.toEqual({ gamesScored: 1, rowsWritten: 1 });
+    expect(writes.map((write) => write.finalBoxScoreGameIds)).toEqual([['game-1']]);
+    expect(writes[0]?.jobs?.length).toBeGreaterThan(0);
+  });
+
+  it('writes nothing when the Game named final was already marked and its scores are the same', async () => {
+    const { service, writes } = scoringOver([storedRow], { ...GAME, finalBoxScoreRead: true });
+    await expect(service.scoreGames({ sportLeagueId: 'league-1', sportEventRoundMatchGameIds: ['game-1'], finalBoxScoreGameIds: ['game-1'] })).resolves.toEqual({ gamesScored: 1, rowsWritten: 0 });
+    expect(writes).toEqual([]);
+  });
+
+  it('writes the scores when a stored value differs', async () => {
+    const { service, writes } = scoringOver([{ ...storedRow, value: 4 }]);
+    await expect(service.scoreGames({ sportLeagueId: 'league-1', sportEventRoundMatchGameIds: ['game-1'] })).resolves.toEqual({ gamesScored: 1, rowsWritten: 1 });
+    expect(writes.map((write) => write.rows)).toEqual([[expect.objectContaining({ value: 6 })]]);
   });
 });

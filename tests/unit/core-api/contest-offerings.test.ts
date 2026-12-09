@@ -10,6 +10,9 @@ import {
   ContestType,
   PickEmMode,
   LeaguePhase,
+  ParticipantType,
+  ScoringFamily,
+  Sport,
   MatchFormat,
   ScoringDefinition,
   SeasonSlotStatus,
@@ -30,7 +33,7 @@ import {
 import type { SeasonSlotTeam } from '@poolmaster/shared/db';
 import { toContestOfferingDto } from '../../../packages/core-api/src/mappers/contest-management.mapper';
 import { ContestOfferingsReader } from '../../../packages/core-api/src/modules/contest-management/offerings-reader';
-import type { ContestCreateSportEventReader } from '../../../packages/core-api/src/modules/contest-management/service';
+import type { ContestCreateSportEventState } from '../../../packages/core-api/src/modules/contest-management/service';
 
 const NOW = new Date('2026-12-01T12:00:00.000Z');
 const LEAGUE = 'league-nfl';
@@ -347,7 +350,10 @@ describe('ContestOfferingsReader', () => {
         findEventSlotTeams: jest.fn(async (_sportEventIds: readonly string[]) => new Map([['slot-week-1', [{ participantId: 'team-kc', name: 'Kansas City Chiefs' }]]])),
       },
       sportEvents: {
-        findByIds: jest.fn(async (_sportEventIds: readonly string[]) => events as unknown as Awaited<ReturnType<ContestCreateSportEventReader['findByIds']>>),
+        findByIds: jest.fn(async (_sportEventIds: readonly string[]) => events.map((each): ContestCreateSportEventState => ({
+          ...each, sport: Sport.FOOTBALL, sportLeagueId: LEAGUE, sportLeagueSeasonId: 'season-2026', championshipYear: 2026,
+          slotDefinitionIds: [], participantType: ParticipantType.TEAM, scoringFamily: ScoringFamily.HEAD_TO_HEAD,
+        }))),
         findSlots: jest.fn(async () => new Map(events.map((each) => [each.id, seasonSlots.filter((row) => row.sportEventId === each.id).map((row) => row.slot)]))),
       },
       clutchCardOffering: { findOfferingLeagueIds: jest.fn(async (ids: readonly string[]) => new Set(ids.filter((id) => options.clutchCardLeagueIds?.includes(id) ?? true))) },

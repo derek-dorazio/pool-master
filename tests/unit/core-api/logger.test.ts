@@ -1,5 +1,4 @@
 import { expect } from '@jest/globals';
-import { type FastifyReply, type FastifyRequest } from 'fastify';
 import { Writable } from 'node:stream';
 import {
   buildRequestLogBindings,
@@ -8,6 +7,8 @@ import {
 import { globalErrorHandler } from '../../../packages/core-api/src/core/error-handler';
 import { LeagueNotFoundError } from '../../../packages/core-api/src/modules/leagues/service';
 import { buildTestFastify } from '../../support/test-fastify';
+import { fakeLogger } from '../../support/fake-logger';
+import { asFastifyReply, asFastifyRequest } from '../../support/fastify-doubles';
 
 describe('core-api logging foundation', () => {
   describe('createFastifyLoggerOptions', () => {
@@ -55,7 +56,7 @@ describe('core-api logging foundation', () => {
 
   describe('buildRequestLogBindings', () => {
     it('includes authenticated request context when a member session is present', () => {
-      const request = {
+      const request = asFastifyRequest({
         id: 'req-123',
         method: 'POST',
         url: '/api/v1/leagues/league-1/contests?draft=true',
@@ -71,7 +72,7 @@ describe('core-api logging foundation', () => {
           isRootAdmin: false,
           sessionId: 'session-123',
         },
-      } as unknown as FastifyRequest;
+      });
 
       expect(buildRequestLogBindings(request)).toEqual({
         reqId: 'req-123',
@@ -89,21 +90,21 @@ describe('core-api logging foundation', () => {
 
   describe('globalErrorHandler', () => {
     it('logs expected 4xx paths at warn', () => {
-      const warn = jest.fn();
-      const error = jest.fn();
-      const request = {
+      const log = fakeLogger();
+      const { warn, error } = log;
+      const request = asFastifyRequest({
         id: 'req-warn',
         method: 'GET',
         url: '/api/v1/leagues/missing',
         ip: '127.0.0.1',
         headers: {},
         routeOptions: { url: '/api/v1/leagues/:id' },
-        log: { warn, error },
-      } as unknown as FastifyRequest;
-      const reply = {
+        log,
+      });
+      const reply = asFastifyReply({
         status: jest.fn().mockReturnThis(),
         send: jest.fn(),
-      } as unknown as FastifyReply;
+      });
       // A domain not-found error declares its own code and 404; the handler reads them as given.
       const missingLeagueError = new LeagueNotFoundError('missing');
 
@@ -123,22 +124,22 @@ describe('core-api logging foundation', () => {
     });
 
     it('logs unexpected 5xx paths at error', () => {
-      const warn = jest.fn();
-      const error = jest.fn();
-      const request = {
+      const contextLogger = fakeLogger();
+      const { warn, error } = contextLogger;
+      const request = asFastifyRequest({
         id: 'req-error',
         method: 'POST',
         url: '/api/v1/ingestion/sports/GOLF/events/event-1/sync',
         ip: '127.0.0.1',
         headers: {},
         routeOptions: { url: '/api/v1/ingestion/sports/:sport/events/:eventId/sync' },
-        contextLogger: { warn, error },
-        log: { warn: jest.fn(), error: jest.fn() },
-      } as unknown as FastifyRequest;
-      const reply = {
+        contextLogger,
+        log: fakeLogger(),
+      });
+      const reply = asFastifyReply({
         status: jest.fn().mockReturnThis(),
         send: jest.fn(),
-      } as unknown as FastifyReply;
+      });
       const unexpectedError = new Error('Provider timed out');
 
       globalErrorHandler(unexpectedError, request, reply);

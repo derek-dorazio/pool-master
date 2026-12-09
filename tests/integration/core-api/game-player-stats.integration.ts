@@ -616,6 +616,28 @@ describe('a Game\'s player scores', () => {
     ]);
   });
 
+  describe('SCORE_GAME_PLAYERS job', () => {
+    it('[run-twice] a second scoring of the same Games writes no score row, marks no Game final again and queues nothing more', async () => {
+      const { league, games } = await footballWeek(1);
+      await getPrisma().sportLeague.update({ where: { id: league.id }, data: { platformScoringProfileId: await profileId('REDZONE') } });
+      const { sync } = boxScoreSync(() => [
+        { providerGameId: '7001', playerExternalId: '100', playerName: null, teamExternalId: CHIEFS_FEED_ID, stats: [{ stat: SportStat.PASSING_YARDS, value: 290 }, { stat: SportStat.PASSING_TOUCHDOWNS, value: 2 }] },
+      ]);
+      await sync.syncGames(league.id, [games[0].id]);
+      const scoring = new GamePlayerScoreService({
+        scores: new PrismaGamePlayerScoreRepository(getAppPrisma()),
+        stats: new PrismaGamePlayerStatRepository(getAppPrisma()),
+        domainEvents: testDomainEvents({ queue: integrationBackgroundJobs().queue }),
+      });
+      const payload = { sportLeagueId: league.id, sportEventRoundMatchGameIds: [games[0].id], finalBoxScoreGameIds: [games[0].id] };
+
+      await expect(scoring.scoreGames(payload)).resolves.toEqual({ gamesScored: 1, rowsWritten: 1 });
+      expect((await getPrisma().sportEventRoundMatchGame.findUniqueOrThrow({ where: { id: games[0].id }, select: { finalBoxScoreAt: true } })).finalBoxScoreAt).toEqual(expect.any(Date));
+
+      await expect(expectSecondRunWritesNothing(() => scoring.scoreGames(payload))).resolves.toMatchObject({ rowsWritten: 0 });
+    });
+  });
+
   it('rewrites only the scored Game\'s rows when its box score changes, keeping every other Game\'s', async () => {
     const { league, games } = await footballWeek(1);
     await getPrisma().sportLeague.update({ where: { id: league.id }, data: { platformScoringProfileId: await profileId('REDZONE') } });
@@ -775,6 +797,24 @@ describe('the player score reads and writes with nothing to do', () => {
     })).resolves.toBe(false);
 
     expect((await scoreRows(league.id)).map((score) => [score.profile.code, score.value])).toEqual([['REDZONE', 5]]);
+  });
+
+  it('reads back the rows each Game holds under the profiles named for it, and leaves out another profile\'s rows on the same Game and another Game\'s rows', async () => {
+    const { league, games, roster } = await footballWeek(1);
+    const [first, second] = [games[0], games[1]];
+    const repository = new PrismaGamePlayerScoreRepository(getPrisma());
+    const [redzone, hatTrick] = [await profileId('REDZONE'), await profileId('HAT_TRICK')];
+    const row = (game: typeof first, platformScoringProfileId: string, value: number) => ({
+      sportEventRoundMatchId: game.sportEventRoundMatchId, sportEventRoundMatchGameId: game.id, participantId: roster[0].id, platformScoringProfileId, value,
+    });
+    await repository.replaceGameScores({
+      sportLeagueId: league.id,
+      games: [{ sportEventRoundMatchGameId: first.id, platformScoringProfileIds: [redzone, hatTrick] }, { sportEventRoundMatchGameId: second.id, platformScoringProfileIds: [redzone] }],
+      rows: [row(first, redzone, 5), row(first, hatTrick, 1), row(second, redzone, 7)],
+    });
+
+    await expect(repository.findGameScores([{ sportEventRoundMatchGameId: first.id, platformScoringProfileIds: [redzone] }])).resolves.toEqual([row(first, redzone, 5)]);
+    await expect(repository.findGameScores([{ sportEventRoundMatchGameId: first.id, platformScoringProfileIds: [] }])).resolves.toEqual([]);
   });
 });
 

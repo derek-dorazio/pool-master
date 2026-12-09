@@ -15,6 +15,7 @@ import { LeagueFeatureSwitchService } from '../../../packages/core-api/src/modul
 import { LeagueNotFoundError } from '../../../packages/core-api/src/modules/leagues/service';
 import { createLeagueFeatureSwitchHandler } from '../../../packages/core-api/src/modules/leagues/feature-switch-handler';
 import { buildLeague } from '../../factories';
+import { stubInstance } from '../../support/stub-instance';
 
 const entitlements = new PlanEntitlementsService({ leagues: { findById: async () => null }, readConfig: () => PLAN_SETTINGS.defaults({}) });
 
@@ -166,7 +167,7 @@ describe('the league feature switches route handler (#2667)', () => {
     const league = buildLeague({ id: 'league-1', plan: LeaguePlan.PLATINUM, cupsSwitch: LeagueFeatureSwitch.OFF });
     const update = jest.fn(async (_leagueId: string) => league);
     const handler = createLeagueFeatureSwitchHandler(
-      { update } as unknown as LeagueFeatureSwitchService,
+      stubInstance(LeagueFeatureSwitchService, { update }),
       entitlements,
       { countActivityFor: async () => ({ memberCount: 1, activeContestCount: 0 }) },
     );
@@ -184,7 +185,7 @@ describe('the league feature switches route handler (#2667)', () => {
   it('passes the service\'s refusal on unchanged and answers nothing', async () => {
     const refusal = new LeagueNotFoundError('league-9');
     const handler = createLeagueFeatureSwitchHandler(
-      { update: jest.fn(async () => { throw refusal; }) } as unknown as LeagueFeatureSwitchService,
+      stubInstance(LeagueFeatureSwitchService, { update: jest.fn(async () => { throw refusal; }) }),
       entitlements,
       { countActivityFor: async () => { throw new Error('not reached'); } },
     );

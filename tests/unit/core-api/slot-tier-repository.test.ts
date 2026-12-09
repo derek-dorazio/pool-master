@@ -1,7 +1,7 @@
-import type { PrismaClient } from '@prisma/client';
 import { PrismaSportEventSlotTierRepository } from '../../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
 import { runWithReadMemo } from '../../../packages/core-api/src/core/request-read-memo';
 import { TierSetKind } from '@poolmaster/shared/domain';
+import { asPrismaClient } from '../../support/prisma-double';
 
 // The slot tier repository's request-scoped reads (#2107): a contest's rules check and its reply
 // ask for the same slots' tiers, so the read is made once per request and a tier write forgets it;
@@ -25,11 +25,11 @@ function fakePrisma() {
     { sportEventSlotId: 'slot-a', setKind: 'FIELD', sportEventSlotTierId: 't1', _count: { _all: 4 } },
     { sportEventSlotId: 'slot-a', setKind: 'FIELD', sportEventSlotTierId: null, _count: { _all: 2 } },
   ]));
-  const prisma = {
+  const prisma = asPrismaClient({
     $transaction: jest.fn(),
     sportEventSlotTier: { findMany, createMany },
     sportEventSlotParticipantValuation: { groupBy },
-  } as unknown as PrismaClient;
+  });
   return { prisma, findMany, createMany, groupBy };
 }
 

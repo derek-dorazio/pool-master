@@ -837,10 +837,12 @@ describe('SportEventTierService — the field changing between assignments', () 
     const second = store.addToField(event.id, 'p-second');
     const first = store.addToField(event.id, 'p-first');
     await store.valuationRepo().assignTiers(store.tierSetSlotOf(event.id), [
-      { sportEventParticipantId: unordered.id, sportEventSlotTierId: tier.id, tierOrderIndex: null as unknown as number, source: 'MANUAL' },
+      { sportEventParticipantId: unordered.id, sportEventSlotTierId: tier.id, tierOrderIndex: 3, source: 'MANUAL' },
       { sportEventParticipantId: second.id, sportEventSlotTierId: tier.id, tierOrderIndex: 2, source: 'MANUAL' },
       { sportEventParticipantId: first.id, sportEventSlotTierId: tier.id, tierOrderIndex: 1, source: 'MANUAL' },
     ]);
+    // A stored row may hold no order index (the column is nullable); no assignment writes one so.
+    expectDefined(store.valuationRows.find((row) => row.sportEventParticipantId === unordered.id)).tierOrderIndex = null;
 
     const [group] = await service.getEffectiveTiersForSportEvent(event.id);
 
