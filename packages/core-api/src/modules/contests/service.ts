@@ -411,8 +411,9 @@ export class ContestService {
 
   /**
    * Whether the viewer manages the league's contests (#2873): `managesLeague` (#2894), the rule
-   * the contest-management routes' `requireCommissioner` gate applies. Only they see a contest in Set up (#117), and the single-contest read answers
-   * `canManage` from it, so a client offers its manage page on this answer alone.
+   * the contest-management routes' `requireCommissioner` gate applies. Only they see a contest
+   * in Set up (#117), and the single-contest read answers `canManage` from it, so a client
+   * offers its manage page on this answer alone.
    */
   async canManageContests(leagueId: string, viewer: ContestViewer): Promise<boolean> {
     const membership = viewer.isRootAdmin ? null : await this.deps.memberships.findByLeagueAndUser(leagueId, viewer.userId);
