@@ -24,7 +24,7 @@ import { publishLiveScoreUpdate } from '../../../packages/core-api/src/modules/i
 import { headToHeadScoringFamily } from '../../../packages/core-api/src/modules/scoring-families/head-to-head';
 import { createEventLifecycleService } from '../../../packages/core-api/src/modules/events/wiring';
 import { createPredictionService } from '../../../packages/core-api/src/modules/selections/wiring';
-import { voidUnplayedGamePicksJobHandler } from '../../../packages/core-api/src/modules/selections/void-game-picks-job';
+import { reopenVoidedEntryWeeksJobHandler, voidUnplayedGamePicksJobHandler } from '../../../packages/core-api/src/modules/selections/void-game-picks-job';
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { contestOnEvents, contestTemplateId, entrySlotOfEventInFixture } from '../../support/contest-rows';
@@ -142,7 +142,7 @@ async function enteredContest(contestType: typeof ContestType.PICK_EM | typeof C
     where: { contestEntryId: entry.id, sportEventRoundMatchId: game.id }, select: { voidedAt: true, voidReason: true },
   });
   const viewOf = (week: Week) => ({ contestId: contest.id, entryId: entry.id, sportEventId: week.event.id, contestSeasonSlotId: slotOf(week), actorUserId: owner.userId });
-  return { weekStatus, picksOf, viewOf };
+  return { contestId: contest.id, weekStatus, picksOf, viewOf };
 }
 
 /** The provider's games written as the app writes them, for the week the scores job is about. */
@@ -170,7 +170,8 @@ async function runVoidJobs() {
   const others = await getPrisma().backgroundJob.findMany({ where: { type: { not: BackgroundJobType.VOID_UNPLAYED_GAME_PICKS } }, select: { type: true } });
   const runner = integrationBackgroundJobs().runWith({
     ...Object.fromEntries(others.map(({ type }) => [type, async () => ({ changedCount: 0 })])),
-    VOID_UNPLAYED_GAME_PICKS: async (payload, context) => ({ changedCount: (await predictions.voidUnplayedGamePicks(payload.sportEventId, context)).voidedCount }),
+    VOID_UNPLAYED_GAME_PICKS: async (payload) => ({ changedCount: (await predictions.voidUnplayedGamePicks(payload.sportEventId)).voidedCount }),
+    REOPEN_VOIDED_ENTRY_WEEKS: async (payload) => ({ changedCount: (await predictions.reopenVoidedEntryWeeks(payload.sportEventId, payload.contestId)).reopenedCount }),
   });
   await runner.drain();
   return queued.map(({ payload }) => payload);
@@ -243,24 +244,141 @@ describe('the slot a moved game went to, read for voided picks (#2016)', () => {
   });
 });
 
+/** A survivor pool over weeks 1 and 2 whose entry's week 1 is SUBMITTED on week 1's first game, `count` of them. */
+async function survivorPools(count: number, weeks: readonly Week[]) {
+  const pools = [];
+  for (let index = 0; index < count; index += 1) {
+    // poolmaster-allow-query-in-loop: fixture pools, each its own league
+    pools.push(await enteredContest(ContestType.SURVIVOR, weeks));
+  }
+  return pools;
+}
+
+/** Postpones the game through the provider's write, as the feed does. */
+async function postpone(week: Awaited<ReturnType<typeof providerWeek>>, game: Game) {
+  await publish(week.event.id, [{
+    providerGameId: await week.providerGameId(game), homeTeamExternalId: week.teamId(game, HOME_SIDE), awayTeamExternalId: week.teamId(game, AWAY_SIDE),
+    state: ProviderGameState.POSTPONED, homeScore: null, awayScore: null,
+  }]);
+}
+
+const predictionsOnApp = () => createPredictionService(getAppPrisma(), fakeLogger(), { domainEvents: testDomainEvents({ queue: integrationBackgroundJobs().queue }) });
+
+const reopenJobPayloads = async () => (await getPrisma().backgroundJob.findMany({
+  where: { type: BackgroundJobType.REOPEN_VOIDED_ENTRY_WEEKS }, select: { payload: true }, orderBy: { createdAt: 'asc' },
+})).map(({ payload }) => payload);
+
+const ENTRY_LOCK = { contest_entries: { columns: ['updated_at'], reason: 'the week is read under the entry\'s row lock, which a stamp of updated_at takes' } };
+
 describe('VOID_UNPLAYED_GAME_PICKS job', () => {
-  it('[run-twice] a second run after the picks are voided voids nothing more, reopens no week and queues no second rebuild', async () => {
+  it('voids the picks in every pool on the event in one write and queues one REOPEN_VOIDED_ENTRY_WEEKS job per pool it voided in, reopening no pool\'s week itself (#2916)', async () => {
+    const week1 = await providerWeek(WEEK_1);
+    const week2 = await providerWeek(WEEK_2);
+    const [first, second] = await survivorPools(2, [week1, week2]);
+    await postpone(week1, expectDefined(week1.games[0]));
+    await getPrisma().backgroundJob.deleteMany({ where: { type: BackgroundJobType.VOID_UNPLAYED_GAME_PICKS } });
+
+    await expect(voidUnplayedGamePicksJobHandler(predictionsOnApp())({ sportEventId: week1.event.id })).resolves.toEqual({ changedCount: 2, result: { contestCount: 2 } });
+
+    expect(await reopenJobPayloads()).toEqual(expect.arrayContaining([
+      { sportEventId: week1.event.id, contestId: expectDefined(first).contestId },
+      { sportEventId: week1.event.id, contestId: expectDefined(second).contestId },
+    ]));
+    expect(await reopenJobPayloads()).toHaveLength(2);
+    expect([await expectDefined(first).weekStatus(week1), await expectDefined(second).weekStatus(week1)]).toEqual([ContestEntryStatus.SUBMITTED, ContestEntryStatus.SUBMITTED]);
+  });
+
+  it('voids the picks of 2 and of 20 pools on the event, and queues their reopen jobs, in the same statements (#2916)', async () => {
+    await expectSameStatementCount({
+      seed: async (rows) => {
+        const week1 = await providerWeek(WEEK_1);
+        const week2 = await providerWeek(WEEK_2);
+        await survivorPools(rows, [week1, week2]);
+        await postpone(week1, expectDefined(week1.games[0]));
+        return week1.event.id;
+      },
+      call: (sportEventId) => predictionsOnApp().voidUnplayedGamePicks(sportEventId),
+      rowsShown: (result) => result.contestCount,
+    });
+  });
+
+  it('[run-twice] a second run after the picks are voided voids nothing more and queues no second rebuild or reopen job', async () => {
     const week = await providerWeek(WEEK_1);
     const postponed = expectDefined(week.games[0]);
     const { picksOf } = await enteredContest(ContestType.PICK_EM, [week]);
-    await publish(week.event.id, [{
-      providerGameId: await week.providerGameId(postponed), homeTeamExternalId: week.teamId(postponed, HOME_SIDE), awayTeamExternalId: week.teamId(postponed, AWAY_SIDE),
-      state: ProviderGameState.POSTPONED, homeScore: null, awayScore: null,
-    }]);
-    const predictions = createPredictionService(getAppPrisma(), fakeLogger(), { domainEvents: testDomainEvents({ queue: integrationBackgroundJobs().queue }) });
-    const handler = voidUnplayedGamePicksJobHandler(predictions);
-    const lease = { renewLease: async () => true };
+    await postpone(week, postponed);
+    const handler = voidUnplayedGamePicksJobHandler(predictionsOnApp());
 
-    await expect(handler({ sportEventId: week.event.id }, lease)).resolves.toMatchObject({ changedCount: 1 });
+    await expect(handler({ sportEventId: week.event.id })).resolves.toMatchObject({ changedCount: 1 });
     expect(await picksOf(postponed)).toEqual([{ voidedAt: expect.any(Date), voidReason: PredictionVoidReason.GAME_POSTPONED }]);
 
-    await expect(expectSecondRunWritesNothing(() => handler({ sportEventId: week.event.id }, lease), {
-      ignoreColumns: { contest_entries: { columns: ['updated_at'], reason: 'the week is read under the entry\'s row lock, which a stamp of updated_at takes' } },
-    })).resolves.toBe(DISCARD_BACKGROUND_JOB);
+    await expect(expectSecondRunWritesNothing(() => handler({ sportEventId: week.event.id }))).resolves.toBe(DISCARD_BACKGROUND_JOB);
+  });
+
+  it('[late-data] a second game postponed after the first void ran voids its picks and queues the pool\'s reopen job again, which reopens what the new void left short', async () => {
+    const week1 = await providerWeek(WEEK_1);
+    const week2 = await providerWeek(WEEK_2);
+    const [firstGame, secondGame] = week1.games.map((game) => expectDefined(game));
+    const pool = expectDefined((await survivorPools(1, [week1, week2]))[0]);
+    const predictions = predictionsOnApp();
+    // The pool's pick is on the second game; the first game's postponement voids nothing of it.
+    await getPrisma().contestEntryRoundMatchPrediction.updateMany({
+      where: { sportEventRoundMatchId: expectDefined(firstGame).id },
+      data: { sportEventRoundMatchId: expectDefined(secondGame).id, sportEventParticipantId: expectDefined(rowSideTeam(expectDefined(secondGame), HOME_SIDE) ?? undefined), sportEventRoundMatchSideId: rowSideId(expectDefined(secondGame), HOME_SIDE) },
+    });
+    await postpone(week1, expectDefined(firstGame));
+    await expect(predictions.voidUnplayedGamePicks(week1.event.id)).resolves.toEqual({ voidedCount: 0, contestCount: 0 });
+
+    await postpone(week1, expectDefined(secondGame));
+    await expect(predictions.voidUnplayedGamePicks(week1.event.id)).resolves.toEqual({ voidedCount: 1, contestCount: 1 });
+    expect(await reopenJobPayloads()).toEqual([{ sportEventId: week1.event.id, contestId: pool.contestId }]);
+    await expect(predictions.reopenVoidedEntryWeeks(week1.event.id, pool.contestId)).resolves.toEqual({ reopenedCount: 1 });
+    expect(await pool.weekStatus(week1)).toBe(ContestEntryStatus.DRAFT);
+  });
+});
+
+describe('REOPEN_VOIDED_ENTRY_WEEKS job', () => {
+  it('sends back to draft only its own pool\'s week a void left short, before the week\'s first kickoff, leaving another pool on the event for its own job (#2916)', async () => {
+    const week1 = await providerWeek(WEEK_1);
+    const week2 = await providerWeek(WEEK_2);
+    const [first, second] = (await survivorPools(2, [week1, week2])).map((pool) => expectDefined(pool));
+    await postpone(week1, expectDefined(week1.games[0]));
+    const predictions = predictionsOnApp();
+    await predictions.voidUnplayedGamePicks(week1.event.id);
+    const reopen = reopenVoidedEntryWeeksJobHandler(predictions);
+
+    await expect(reopen({ sportEventId: week1.event.id, contestId: expectDefined(first).contestId })).resolves.toEqual({ changedCount: 1 });
+    expect([await expectDefined(first).weekStatus(week1), await expectDefined(second).weekStatus(week1)]).toEqual([ContestEntryStatus.DRAFT, ContestEntryStatus.SUBMITTED]);
+    await expect(reopen({ sportEventId: week1.event.id, contestId: expectDefined(second).contestId })).resolves.toEqual({ changedCount: 1 });
+    expect(await expectDefined(second).weekStatus(week1)).toBe(ContestEntryStatus.DRAFT);
+  });
+
+  it('[run-twice] a second run after the pool\'s week went back to draft reopens nothing and writes nothing', async () => {
+    const week1 = await providerWeek(WEEK_1);
+    const week2 = await providerWeek(WEEK_2);
+    const pool = expectDefined((await survivorPools(1, [week1, week2]))[0]);
+    await postpone(week1, expectDefined(week1.games[0]));
+    const predictions = predictionsOnApp();
+    await predictions.voidUnplayedGamePicks(week1.event.id);
+    const reopen = reopenVoidedEntryWeeksJobHandler(predictions);
+    await expect(reopen({ sportEventId: week1.event.id, contestId: pool.contestId })).resolves.toEqual({ changedCount: 1 });
+
+    await expect(expectSecondRunWritesNothing(() => reopen({ sportEventId: week1.event.id, contestId: pool.contestId }), { ignoreColumns: ENTRY_LOCK }))
+      .resolves.toBe(DISCARD_BACKGROUND_JOB);
+  });
+
+  it('[late-data] reopens a week whose pick an earlier void run voided before it was lost, reading every voided pick of its pool on the games, not only a new void\'s', async () => {
+    const week1 = await providerWeek(WEEK_1);
+    const week2 = await providerWeek(WEEK_2);
+    const pool = expectDefined((await survivorPools(1, [week1, week2]))[0]);
+    const postponed = expectDefined(week1.games[0]);
+    await postpone(week1, postponed);
+    const predictions = predictionsOnApp();
+    await predictions.voidUnplayedGamePicks(week1.event.id);
+    // The event job ran again (its picks already voided) before the pool's job: nothing is voided again.
+    await expect(predictions.voidUnplayedGamePicks(week1.event.id)).resolves.toEqual({ voidedCount: 0, contestCount: 0 });
+
+    await expect(predictions.reopenVoidedEntryWeeks(week1.event.id, pool.contestId)).resolves.toEqual({ reopenedCount: 1 });
+    expect(await pool.weekStatus(week1)).toBe(ContestEntryStatus.DRAFT);
   });
 });

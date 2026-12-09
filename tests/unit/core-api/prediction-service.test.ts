@@ -532,8 +532,6 @@ describe('PredictionService — a submitted week before the first kickoff', () =
 });
 
 /** The contest's board rebuild, as the real handler map collects it for a week that moved status. */
-/** A job lease no other try has taken: every renewal holds. */
-const HELD_LEASE = { renewLease: async () => true };
 
 describe('PredictionService.voidUnplayedGamePicks — a game postponed or moved to another week (#2016)', () => {
   /** The feed moves the game to another week, a WEEK slot named by its number: its every Game is played there now. */
@@ -555,7 +553,7 @@ describe('PredictionService.voidUnplayedGamePicks — a game postponed or moved 
     await submitFullWeek(context);
 
     moveAway(context, games.sunday);
-    expect(await service.voidUnplayedGamePicks(sportEvent.id, HELD_LEASE)).toEqual({ voidedCount: 1, reopenedCount: 0 });
+    expect(await service.voidUnplayedGamePicks(sportEvent.id)).toEqual({ voidedCount: 1, contestCount: 1 });
 
     const view = await service.getGamePicks(input);
     expect(view.games.map((game) => game.match.id)).toEqual([games.thursday.id, games.monday.id]);
@@ -571,7 +569,7 @@ describe('PredictionService.voidUnplayedGamePicks — a game postponed or moved 
     await submitFullWeek(context);
     context.setContestStatus(ContestStatus.ACTIVE);
     context.week.putMatches([{ ...expectDefined(context.week.matches.get(games.monday.id)), status: MatchStatus.POSTPONED }]);
-    await service.voidUnplayedGamePicks(sportEvent.id, HELD_LEASE);
+    await service.voidUnplayedGamePicks(sportEvent.id);
     context.setNow(at(3));
 
     // Sunday's pick switches team, keeping its 2: Thursday's 3 and Sunday's 2 are valid beside Monday's kept 1.
@@ -597,7 +595,7 @@ describe('PredictionService.voidUnplayedGamePicks — a game postponed or moved 
     const context = setup();
     const { service, input, games, sportEvent, pick } = context;
     context.week.putMatches([{ ...expectDefined(context.week.matches.get(games.monday.id)), status: MatchStatus.POSTPONED }]);
-    await service.voidUnplayedGamePicks(sportEvent.id, HELD_LEASE);
+    await service.voidUnplayedGamePicks(sportEvent.id);
 
     await service.saveGamePicks({ ...input, picks: [pick(games.thursday, 3), pick(games.sunday, 1)], tiebreakerValue: 41 });
     const view = await service.submitGamePicks(input);
@@ -613,8 +611,8 @@ describe('PredictionService.voidUnplayedGamePicks — a game postponed or moved 
     await service.submitGamePicks(input);
 
     context.week.putMatches([{ ...expectDefined(context.week.matches.get(games.sunday.id)), status: MatchStatus.POSTPONED }]);
-    expect(await service.voidUnplayedGamePicks(sportEvent.id, HELD_LEASE)).toEqual({ voidedCount: 1, reopenedCount: 0 });
-    expect(await service.voidUnplayedGamePicks(sportEvent.id, HELD_LEASE)).toEqual({ voidedCount: 0, reopenedCount: 0 });
+    expect(await service.voidUnplayedGamePicks(sportEvent.id)).toEqual({ voidedCount: 1, contestCount: 1 });
+    expect(await service.voidUnplayedGamePicks(sportEvent.id)).toEqual({ voidedCount: 0, contestCount: 0 });
 
     const view = await service.getGamePicks(input);
     expect([view.status, view.gameCount, view.pickedCount]).toEqual([ContestEntryStatus.SUBMITTED, 2, 2]);
@@ -626,12 +624,12 @@ describe('PredictionService.voidUnplayedGamePicks — a game postponed or moved 
     const { service, input, games, sportEvent, bob } = context;
     await submitFullWeek(context);
     moveAway(context, games.sunday);
-    await service.voidUnplayedGamePicks(sportEvent.id, HELD_LEASE);
+    await service.voidUnplayedGamePicks(sportEvent.id);
 
     expect((await service.getGamePicks({ ...input, actorUserId: bob.id })).voidedPicks).toEqual([]);
   });
 
-  it('writes the event\'s board rebuild with a void that moves no week, and none with a run that voids nothing', async () => {
+  it('writes the event\'s board rebuild and the pool\'s reopen job with a void, and neither with a run that voids nothing (#2916)', async () => {
     const context = setup({ mode: PickEmMode.STRAIGHT_UP });
     const { service, input, games, sportEvent, pick } = context;
     await service.saveGamePicks({ ...input, picks: [pick(games.thursday, null), pick(games.sunday, null), pick(games.monday, null)], tiebreakerValue: 41 });
@@ -640,10 +638,10 @@ describe('PredictionService.voidUnplayedGamePicks — a game postponed or moved 
     const wakesBeforeVoid = context.wakes.mock.calls.length;
 
     context.week.putMatches([{ ...expectDefined(context.week.matches.get(games.sunday.id)), status: MatchStatus.POSTPONED }]);
-    await service.voidUnplayedGamePicks(sportEvent.id, HELD_LEASE);
-    await service.voidUnplayedGamePicks(sportEvent.id, HELD_LEASE);
+    await service.voidUnplayedGamePicks(sportEvent.id);
+    await service.voidUnplayedGamePicks(sportEvent.id);
 
-    expect(context.week.writtenJobs.slice(beforeVoid)).toEqual([eventRebuildJob(sportEvent.id)]);
+    expect(context.week.writtenJobs.slice(beforeVoid)).toEqual([eventRebuildJob(sportEvent.id), reopenVoidedWeeksJob(sportEvent.id, input.contestId)]);
     expect(context.wakes.mock.calls.length - wakesBeforeVoid).toBe(1);
   });
 
@@ -652,7 +650,7 @@ describe('PredictionService.voidUnplayedGamePicks — a game postponed or moved 
     const { service, games, sportEvent } = context;
     context.week.putMatches([{ ...expectDefined(context.week.matches.get(games.sunday.id)), status: MatchStatus.POSTPONED }]);
 
-    expect(await service.voidUnplayedGamePicks(sportEvent.id, HELD_LEASE)).toEqual({ voidedCount: 0, reopenedCount: 0 });
+    expect(await service.voidUnplayedGamePicks(sportEvent.id)).toEqual({ voidedCount: 0, contestCount: 0 });
   });
 });
 
@@ -660,6 +658,15 @@ const eventRebuildJob = (sportEventId: string) => ({
   type: BackgroundJobType.REBUILD_LEADERBOARDS,
   payload: { subject: 'EVENT', id: sportEventId },
   dedupeKey: `${BackgroundJobType.REBUILD_LEADERBOARDS}:EVENT:${sportEventId}`,
+  sportEventId,
+  runAt: undefined,
+  start: TEST_JOB_START,
+});
+
+const reopenVoidedWeeksJob = (sportEventId: string, contestId: string) => ({
+  type: BackgroundJobType.REOPEN_VOIDED_ENTRY_WEEKS,
+  payload: { sportEventId, contestId },
+  dedupeKey: `${BackgroundJobType.REOPEN_VOIDED_ENTRY_WEEKS}:${sportEventId}:${contestId}`,
   sportEventId,
   runAt: undefined,
   start: TEST_JOB_START,

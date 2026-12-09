@@ -28,7 +28,7 @@ import type { NcaaBracketGame, NcaaBracketTeam, NcaaGame, NcaaTeam, NcaaTourname
 import { feedPeriodScores } from './period-scores';
 import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
 import { teamConference } from './team-conference';
-import { participantFeedId } from './participant-feed-id';
+import { participantFeedId, teamsNamedBy } from './participant-feed-id';
 import { slotPlaysOf } from './provider-slot-places';
 
 /** One of the vendor's NCAA basketball leagues: its endpoints and whether its bracket names regions. */
@@ -66,6 +66,7 @@ export function toNcaaTournamentEvent(league: NcaaTournamentLeague, sport: Sport
     providerSlots: slotPlaysOf(games.flatMap((game) => (game.date && game.round !== undefined
       ? [{ place: seasonPlace(ProviderSeasonType.POSTSEASON, game.round), start: Date.parse(game.date) }]
       : []))).concat(listedPlays),
+    teams: teamsNamedBy([...games.flatMap((game) => [game.home_team?.id, game.away_team?.id]), ...listed.flatMap((game) => [game.home_team?.id, game.visitor_team?.id])]),
   };
 }
 

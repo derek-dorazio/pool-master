@@ -18,7 +18,7 @@ import { bothTeamsStated, CompetitionStatusState, GAME_STATE_BY_STATUS, hasStart
 import { NFL_GAMES_ENDPOINT, type NflGame, type NflStanding, type NflTeam } from './nfl-contract';
 import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
 import { teamConference } from './team-conference';
-import { participantFeedId } from './participant-feed-id';
+import { participantFeedId, teamsNamedBy } from './participant-feed-id';
 import { feedPeriodScores, type FeedPeriods } from './period-scores';
 import { gamePlaceOf, slotPlaysOf } from './provider-slot-places';
 
@@ -49,6 +49,7 @@ function toNflGamesEvent(sport: Sport, externalId: string, games: readonly NflGa
       const place = gamePlaceOf(NFL_GAMES_ENDPOINT, game);
       return place === null ? [] : [{ place, start: times[index] }];
     })),
+    teams: teamsNamedBy(games.flatMap((game) => [game.home_team?.id, game.visitor_team?.id])),
   };
 }
 

@@ -128,6 +128,7 @@ afterAll(async () => {
 });
 
 describe('SDK Functional: sports league cups and the league championship (#841, #863)', () => {
+  // Runs a whole season of races, settles, rescores and a year end: about 30 s alone, so it gets its own budget.
   it('makes the season\'s cup with its first contest, lists it by championship year (refusing the old seasonYear parameter with 400), then ranks squads on STANDARD points from settled races, sharing 1st on a tie and moving the climber, and writes the league championship year alike; a new points profile rescores the open cup and year, and a closed year and crowned cup keep theirs', async () => {
     const admin = await buildRegisteredUser({ displayName: 'Cup Director' });
     await promoteToRootAdmin(admin);
@@ -560,7 +561,7 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
       [String(SEASON), [harbourContest]],
     ]);
     expect(expectDefined(expectDefined(seasons[1]).finishes[0]).place).toBe(1);
-  });
+  }, 60_000);
 
   it('refuses championship settings from a member with 403, custom points without a place or past 50 places with 400, and another league\'s own points with 422', async () => {
     const { commissioner, league } = await buildLeagueWithCommissioner({ displayName: 'Steward', leagueName: `Cup Rules ${RUN}` });

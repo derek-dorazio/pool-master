@@ -55,17 +55,17 @@ describe('PrismaSquadOwnerInvitationRepository', () => {
     expect(listed.map((invitation) => invitation.id)).toEqual([newer.id, older.id]);
   });
 
-  it('finds the newest pending invitation for an email in the league, leaving out a revoked one, another email and another league\'s', async () => {
+  // A league holds one pending invitation per email (#2870), so there is one to find.
+  it('finds the pending invitation for an email in the league, leaving out a newer revoked one, another email and another league\'s', async () => {
     const { league, commissioner, squad, other, otherSquad } = await seedSquad();
     const repo = new PrismaSquadOwnerInvitationRepository(getAppPrisma());
     const email = 'pending-owner@integration.test';
-    const older = await repo.create(invitationTo(league.id, squad.id, commissioner.id, email));
-    await getPrisma().squadOwnerInvitation.update({ where: { id: older.id }, data: { createdAt: new Date('2026-01-01T00:00:00Z') } });
-    const newest = await repo.create(invitationTo(league.id, squad.id, commissioner.id, email));
+    const pending = await repo.create(invitationTo(league.id, squad.id, commissioner.id, email));
+    await getPrisma().squadOwnerInvitation.update({ where: { id: pending.id }, data: { createdAt: new Date('2026-01-01T00:00:00Z') } });
     await repo.create(invitationTo(league.id, squad.id, commissioner.id, email, SquadOwnerInvitationStatus.REVOKED));
     await repo.create(invitationTo(other.league.id, otherSquad.id, other.commissioner.id, 'only-elsewhere@integration.test'));
 
-    await expect(repo.findPendingByLeagueAndEmail(league.id, email)).resolves.toMatchObject({ id: newest.id });
+    await expect(repo.findPendingByLeagueAndEmail(league.id, email)).resolves.toMatchObject({ id: pending.id });
     await expect(repo.findPendingByLeagueAndEmail(league.id, 'only-elsewhere@integration.test')).resolves.toBeNull();
     await expect(repo.findPendingByLeagueAndEmail(other.league.id, email)).resolves.toBeNull();
   });

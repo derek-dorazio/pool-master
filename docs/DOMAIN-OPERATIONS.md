@@ -1316,7 +1316,9 @@ A pick'em or survivor pick on a game that will not be played in its week is void
 feed marks the game `POSTPONED`, or every Game of it moves to another week. The write that says
 so queues `VOID_UNPLAYED_GAME_PICKS` for the event (`GAMES_POSTPONED_OR_MOVED`), whose job stamps
 each standing pick on those games with `voidedAt` and `voidReason` (`GAME_POSTPONED` or
-`GAME_MOVED`), with the event's board rebuild in the same write. The game leaves the week's
+`GAME_MOVED`), with the event's board rebuild and one `REOPEN_VOIDED_ENTRY_WEEKS` job per
+contest it voided in (#2916) in the same write; each contest's job sends its own weeks back to
+draft, as below. The game leaves the week's
 games, so the week needs one pick fewer; a voided pick scores nothing, and in a survivor pool
 its week is survived and its team is not used. Before the week's first kickoff, a submitted
 week the void leaves short (a confidence pool's values no longer 1 to the game count) goes back
@@ -1413,8 +1415,10 @@ Medals, records and the Hall of Lame count every finish whichever is picked. A c
 own: its settle date is the latest end of its real (non-test, not cancelled) Season slots, each
 plus its provider league's `statCorrectionHours` (`championshipYearSettlesAt`; never stored, and
 none while a real slot has no end date). The hourly year check (`ChampionshipYearSettleScheduler`)
-reads each OPEN year past its settle date: a counted contest still not final (a draft that can
-never open aside) raises `CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST` per sport league and waits;
+only finds each OPEN year past its settle date and queues one `CHECK_CHAMPIONSHIP_YEAR` job per
+year (#2922). The job (`ChampionshipYearCheck`) reads the year again: a counted contest still not
+final (a draft that can never open aside) raises `CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST` per sport
+league and waits for the next hourly check, resolving the other sport leagues' in one statement;
 otherwise it queues one `CLOSE_LEAGUE_CHAMPIONSHIP_YEAR` per league with a final contest in the
 year not yet closed, and once every such league has closed it marks the year `SETTLED`
 (`settledAt`) and resolves those findings. A root admin reads every year, newest first, on the Sports page's Championship years tab (`listPlatformChampionshipYears`, `GET /championship-years`): its status, settle date, `settledAt` and, while OPEN, the counted contests not final yet (drafts that can never open left out), in three reads whatever the count. Nothing there changes a year. The year-end job closes a league's year once every

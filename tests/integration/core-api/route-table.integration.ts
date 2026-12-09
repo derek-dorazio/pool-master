@@ -19,6 +19,10 @@
  * - **The wrong role is refused.** A route whose gate holds it to commissioners refuses a member,
  *   and one held to root admins refuses a commissioner, with a documented 403, writing nothing. The
  *   gates are read from the running app's hooks (`route-table-gates.ts`).
+ * - **A malformed path id is refused before the route runs.** Each path parameter named `id` or
+ *   `…Id`, set to a string that is not a UUID with the rest of the request valid, answers 400
+ *   FST_ERR_VALIDATION naming that parameter, never a Prisma 500 (#2863). The caller is a root
+ *   admin, whom no access gate stops before validation.
  * - **A double submit writes one send's rows.** Every create route (one that documents 201) sent
  *   twice at once writes what one send writes, succeeds once, and refuses the other with a typed
  *   4xx, never a 500 (`route-table-creates.ts` builds a fresh request for each send).
@@ -39,6 +43,7 @@ import { routeKey, routeRoles, type RouteRole } from '../route-table-gates';
 import { CREATE_BUILDER_OPERATIONS, createCallFor, createdSportLeagueIds, sendCreate } from '../route-table-creates';
 import { deleteTestSportLeagues } from '../../support/test-slots';
 import { LEAGUE_READ_ONLY } from '../../../packages/core-api/src/modules/leagues/league-read-only';
+import { isIdPathParameter } from '../../../packages/core-api/src/plugins/id-path-parameters';
 
 // No mocks.
 
@@ -205,6 +210,35 @@ describe('route table: writes to an inactive league are refused', () => {
     const exception = exceptionFor(route, check);
     const expected = exception?.expect ?? { status: LEAGUE_READ_ONLY.statusCode, code: LEAGUE_READ_ONLY.code };
     expectOutcome(exception, { ...refusalOf(response), wrote: !isDeepStrictEqual(after, before) }, { status: expected.status, code: expected.code, bodyKeys: ['error'], wrote: false });
+  });
+});
+
+/** The request for a route with one of its path ids, at `index` among the path's parameters, replaced by a string that is not a UUID. */
+function withMalformedPathId(route: Route, index: number): { url: string; payload?: unknown } {
+  const request = requestFor(route, idsForPath(world.a, route.path), valuesOf(world.a));
+  const queryAt = request.url.indexOf('?');
+  const segments = (queryAt < 0 ? request.url : request.url.slice(0, queryAt)).split('/');
+  const parameterAt = route.path.split('/').map((segment, at) => (segment.startsWith('{') ? at : -1)).filter((at) => at >= 0);
+  segments[parameterAt[index]] = 'not-a-uuid';
+  return { ...request, url: segments.join('/') + (queryAt < 0 ? '' : request.url.slice(queryAt)) };
+}
+
+const malformedIdCases = ROUTES.flatMap((route) => [...route.path.matchAll(/\{([^}]+)\}/g)]
+  .map(([, name], index) => ({ name, index }))
+  .filter(({ name }) => isIdPathParameter(name))
+  .map(({ name, index }) => ({ label: `${route.method} ${route.path} (${route.operationId}) with ${name}=not-a-uuid`, route, parameter: name, index })));
+
+describe('route table: a malformed path id is refused before the route runs', () => {
+  test('the table holds every id path parameter in the API', () => {
+    expect(malformedIdCases.length).toBeGreaterThanOrEqual(250);
+  });
+
+  test.each(malformedIdCases)('$label answers 400 FST_ERR_VALIDATION naming the id', async ({ route, parameter, index }) => {
+    const response = await call(route, world.rootAdmin, withMalformedPathId(route, index));
+
+    const body = response.json<{ error?: { code?: unknown; details?: readonly { instancePath?: string }[] } }>();
+    expect({ status: response.statusCode, code: body.error?.code, refused: (body.error?.details ?? []).map((detail) => detail.instancePath) })
+      .toEqual({ status: 400, code: 'FST_ERR_VALIDATION', refused: [`/${parameter}`] });
   });
 });
 
