@@ -154,7 +154,7 @@ export function squadsModule(fastify: FastifyInstance, opts: MailModuleOptions &
       tags: ['Squads'],
       summary: 'Update squad details',
       description:
-        'Updates mutable squad fields such as naming and presentation detail for an active squad owner, league commissioner, or root admin.',
+        'Updates mutable squad fields such as naming and presentation detail for an active squad owner, league commissioner, or root admin. 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.',
       operationId: 'updateLeagueSquad',
       body: schemaRef('UpdateSquadRequest'),
       response: {
@@ -169,12 +169,12 @@ export function squadsModule(fastify: FastifyInstance, opts: MailModuleOptions &
   });
 
   fastify.post('/:squadId/inactivate', {
-    ...commissioner,
+    preHandler: [commissioner.preHandler, writableLeague],
     schema: {
       tags: ['Squads'],
       summary: 'Inactivate a squad',
       description:
-        'Inactivates the target squad, preserves its history, removes its active owners from the league, and revokes its pending co-owner invitations so an old invite cannot revive it. Refused with LEAGUE_LAST_COMMISSIONER_REQUIRED when the squad\'s owners are every active commissioner the league has. It does NOT touch their user accounts — they can still sign in, and a commissioner can invite them back, which restores their original squad (#218).\n\n**League commissioners and root admins only (#219).** Squad owners may invite and remove co-owners on their own squad, but ending a squad also ends its owners\' league memberships, so it is league administration rather than squad management.',
+        'Inactivates the target squad, preserves its history, removes its active owners from the league, and revokes its pending co-owner invitations so an old invite cannot revive it. Refused with LEAGUE_LAST_COMMISSIONER_REQUIRED when the squad\'s owners are every active commissioner the league has. It does NOT touch their user accounts — they can still sign in, and a commissioner can invite them back, which restores their original squad (#218). 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.\n\n**League commissioners and root admins only (#219).** Squad owners may invite and remove co-owners on their own squad, but ending a squad also ends its owners\' league memberships, so it is league administration rather than squad management.',
       operationId: 'inactivateLeagueSquad',
       response: {
         200: schemaRef('SquadResponse'),
@@ -207,12 +207,12 @@ export function squadsModule(fastify: FastifyInstance, opts: MailModuleOptions &
   });
 
   fastify.post('/:squadId/members', {
-    ...squadMember,
+    ...writingSquadMember,
     schema: {
       tags: ['Squads'],
       summary: 'Add or reactivate a squad owner',
       description:
-        'Adds an owner to the squad or reactivates an existing inactive owner membership for an active squad owner, league commissioner, or root admin.',
+        'Adds an owner to the squad or reactivates an existing inactive owner membership for an active squad owner, league commissioner, or root admin. 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.',
       operationId: 'addSquadOwner',
       body: schemaRef('AddSquadMemberRequest'),
       response: {
@@ -227,12 +227,12 @@ export function squadsModule(fastify: FastifyInstance, opts: MailModuleOptions &
   });
 
   fastify.delete('/:squadId/members/:userId', {
-    ...squadMember,
+    ...writingSquadMember,
     schema: {
       tags: ['Squads'],
       summary: 'Remove a squad owner',
       description:
-        'Removes the owner relationship between the target user and squad. The backend blocks removal of the final active owner and requires squad inactivation instead.',
+        'Removes the owner relationship between the target user and squad. The backend blocks removal of the final active owner and requires squad inactivation instead. 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.',
       operationId: 'removeSquadOwner',
       response: {
         200: schemaRef('SquadMembershipResponse'),
