@@ -1,7 +1,7 @@
 import { legacyMatch, squaresGameOf } from '../../support/match-sides';
 import { eventContestsActivationJob } from '../../support/slot-tiebreaker-jobs';
 import { activateEventContestsJob } from '../../../packages/core-api/src/modules/events/event-contests-job-requests';
-import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
+import { DISCARD_BACKGROUND_JOB, RunAgainLater } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import type { ContestRepository, ContestStatusTransition } from '@poolmaster/shared/db';
 import {
   BackgroundJobType,
@@ -475,30 +475,63 @@ describe('EventLifecycleService — the job that settles a finished slot\'s cont
     expect(outcome).toEqual({ changedCount: 2 });
   });
 
-  it('takes a completed slot\'s still-open contests live, with each one\'s contest-started email job, before queuing their settlement, when the slot completed before its activation job ran', async () => {
+  it('settles the covering contests already live and takes no contest live when one is still OPEN while its go-live job is due: it runs again at once, after that job (#2927)', async () => {
     const settlement = fakeSettlement();
-    const { sportEvents } = seededEvents({ status: SportEventStatus.IN_PROGRESS, startDate: STARTED_EVENT_START });
-    const written: unknown[] = [];
-    const contests = contestDeps({ startedContest: true, written });
+    const contests = contestDeps({ startedContest: true });
+    jest.mocked(contests.contests.findIdsCoveringSeasonSlot).mockResolvedValue(['contest-1']);
+    const jobs = startedJobs();
+    const hasActiveJob = jest.spyOn(jobs, 'hasActiveJob').mockResolvedValue(true);
+    const enqueueAll = jest.spyOn(jobs, 'enqueueAll');
+    const now = new Date(settleAt.getTime() + 5_000);
 
-    await lifecycleService(contests, sportEvents, fakeLogger(), startedJobs(), settlement).settleSlotContests(payload(true));
+    const answer = await lifecycleService(contests, seededEvents({ status: SportEventStatus.IN_PROGRESS, startDate: STARTED_EVENT_START }).sportEvents, fakeLogger(), jobs, settlement).settleSlotContests(payload(true), now);
 
-    expect(written).toEqual([startedEmailsJob('contest-1'), contestRebuildJob('contest-1')]);
-    expect(expectDefined(jest.mocked(contests.contests.transitionStatuses).mock.invocationCallOrder[0]))
-      .toBeLessThan(expectDefined(settlement.contestIdsToSettleOnSlot.mock.invocationCallOrder[0]));
+    expect(answer).toEqual(new RunAgainLater(now, '1 contest(s) not live yet'));
+    expect(contests.contests.findIdsCoveringSeasonSlot).toHaveBeenCalledWith('season-slot-1', { statuses: [ContestStatus.OPEN] });
+    expect(hasActiveJob).toHaveBeenCalledWith(BackgroundJobType.ACTIVATE_EVENT_CONTESTS, 'sport-event-1', now);
+    expect(enqueueAll.mock.calls).toEqual([[[settleContestRow('contest-2', settleAt)]]]);
+    expect(contests.contests.transitionStatuses).not.toHaveBeenCalled();
   });
 
-  it('takes no contest live before settling a cancelled slot\'s contests, nor one whose event is gone', async () => {
+  it('queues the go-live job and looks again in a minute when a covering contest is still OPEN and no go-live job is due, so a go-live job that cannot move it is not run again and again (#2927)', async () => {
+    const contests = contestDeps({ startedContest: true });
+    jest.mocked(contests.contests.findIdsCoveringSeasonSlot).mockResolvedValue(['contest-1']);
+    const jobs = startedJobs();
+    jest.spyOn(jobs, 'hasActiveJob').mockResolvedValue(false);
+    const enqueueAll = jest.spyOn(jobs, 'enqueueAll');
+    const now = new Date(settleAt.getTime() + 5_000);
+
+    const answer = await lifecycleService(contests, seededEvents({ status: SportEventStatus.COMPLETED }).sportEvents, fakeLogger(), jobs, fakeSettlement()).settleSlotContests(payload(true), now);
+
+    expect(answer).toEqual(new RunAgainLater(new Date(now.getTime() + 60_000), '1 contest(s) not live yet'));
+    expect(enqueueAll.mock.calls).toEqual([[[settleContestRow('contest-2', settleAt)]], [[activateJob]]]);
+    expect(contests.contests.transitionStatuses).not.toHaveBeenCalled();
+  });
+
+  it('gives up waiting a day after the slot completed while a covering contest is still OPEN: it logs an error and settles only the live ones (#2927)', async () => {
+    const contests = contestDeps();
+    jest.mocked(contests.contests.findIdsCoveringSeasonSlot).mockResolvedValue(['contest-1']);
+    const jobs = startedJobs();
+    const enqueueAll = jest.spyOn(jobs, 'enqueueAll');
+    const logger = fakeLogger();
+
+    const answer = await lifecycleService(contests, seededEvents({ status: SportEventStatus.COMPLETED }).sportEvents, logger, jobs, fakeSettlement()).settleSlotContests(payload(true), new Date(settleAt.getTime() + 24 * 60 * 60 * 1000));
+
+    expect(answer).toEqual({ changedCount: 1 });
+    expect(enqueueAll.mock.calls).toEqual([[[settleContestRow('contest-2', settleAt)]]]);
+    expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ action: 'events.settle.contestNotLive' }), expect.any(String));
+  });
+
+  it('waits on no contest for a cancelled slot, and settles its covering contests at once', async () => {
     const settlement = fakeSettlement();
     const { sportEvents } = seededEvents({ status: SportEventStatus.IN_PROGRESS, startDate: STARTED_EVENT_START });
     const contests = contestDeps({ startedContest: true });
-    const service = lifecycleService(contests, sportEvents, fakeLogger(), startedJobs(), settlement);
+    jest.mocked(contests.contests.findIdsCoveringSeasonSlot).mockResolvedValue(['contest-1']);
 
-    await service.settleSlotContests(payload(false));
-    await service.settleSlotContests({ ...payload(true), sportEventId: 'sport-event-gone' });
+    await expect(lifecycleService(contests, sportEvents, fakeLogger(), startedJobs(), settlement).settleSlotContests(payload(false), settleAt)).resolves.toEqual({ changedCount: 2 });
 
+    expect(contests.contests.findIdsCoveringSeasonSlot).not.toHaveBeenCalled();
     expect(contests.contests.transitionStatuses).not.toHaveBeenCalled();
-    expect(settlement.contestIdsToSettleOnSlot).toHaveBeenCalledTimes(2);
   });
 
   it('lets a failure to read the slot\'s contests throw from the job, so the runner retries it', async () => {
@@ -804,28 +837,21 @@ describe('EventLifecycleService settling a decided Game\'s squares contests in a
     expect(outcome).toEqual({ changedCount: 2 });
   });
 
-  it('takes the event\'s still-open contests past cutoff live, with each one\'s contest-started email job, before queuing the Game\'s settlement, when the Game was decided before any go-live job ran', async () => {
+  it('settles the squares contests on the Game already live and takes no contest live when one is still OPEN while its go-live job is due: it runs again at once, after that job (#2927)', async () => {
     const settlement = fakeSettlement();
-    const { sportEvents } = seededEvents({ status: SportEventStatus.IN_PROGRESS, startDate: STARTED_EVENT_START });
-    const written: unknown[] = [];
-    const contests = contestDeps({ startedContest: true, written });
+    const contests = contestDeps();
+    jest.mocked(contests.contests.findSquaresOnGames).mockResolvedValue([{ ...STARTED_CONTEST, id: 'squares-1' }]);
+    const jobs = startedJobs();
+    jest.spyOn(jobs, 'hasActiveJob').mockResolvedValue(true);
+    const enqueueAll = jest.spyOn(jobs, 'enqueueAll');
+    const now = new Date(decidedAt.getTime() + 5_000);
 
-    await lifecycleService(contests, sportEvents, fakeLogger(), startedJobs(), settlement).settleFinishedGameContests(payload);
+    const answer = await lifecycleService(contests, seededEvents({ status: SportEventStatus.IN_PROGRESS, startDate: STARTED_EVENT_START }).sportEvents, fakeLogger(), jobs, settlement).settleFinishedGameContests(payload, now);
 
-    expect(written).toEqual([startedEmailsJob('contest-1'), contestRebuildJob('contest-1')]);
-    expect(expectDefined(jest.mocked(contests.contests.transitionStatuses).mock.invocationCallOrder[0]))
-      .toBeLessThan(expectDefined(settlement.squaresContestIdsToSettleOnGame.mock.invocationCallOrder[0]));
-  });
-
-  it('takes no contest live before settling a Game whose event is gone, and still queues its settlement', async () => {
-    const settlement = fakeSettlement();
-    const { sportEvents } = seededEvents({ status: SportEventStatus.IN_PROGRESS, startDate: STARTED_EVENT_START });
-    const contests = contestDeps({ startedContest: true });
-
-    await lifecycleService(contests, sportEvents, fakeLogger(), startedJobs(), settlement).settleFinishedGameContests({ ...payload, sportEventId: 'sport-event-gone' });
-
+    expect(answer).toEqual(new RunAgainLater(now, '1 contest(s) not live yet'));
+    expect(contests.contests.findSquaresOnGames).toHaveBeenCalledWith(['game-1'], { statuses: [ContestStatus.OPEN] });
+    expect(enqueueAll.mock.calls).toEqual([[[expect.objectContaining({ type: BackgroundJobType.SETTLE_GAME_CONTEST, payload: { ...payload, contestId: 'squares-2' } })]]]);
     expect(contests.contests.transitionStatuses).not.toHaveBeenCalled();
-    expect(settlement.squaresContestIdsToSettleOnGame).toHaveBeenCalledWith('game-1');
   });
 
   it('settles one squares contest when its own job runs, at the moment its job carries, and lets a failure throw so the runner retries it (#2691)', async () => {
