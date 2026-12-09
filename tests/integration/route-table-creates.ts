@@ -11,13 +11,13 @@
  */
 import { randomUUID } from 'crypto';
 import { ContestType, Sport } from '@poolmaster/shared/domain';
-import { buildContestEligibleEventTiming, buildCreateLeaguePayload, createTestUser, getApp, getPrisma, withoutJsonBodyHeaders, type TestUserResult } from './helpers';
+import { buildCreateLeaguePayload, createTestUser, getApp, getPrisma, withoutJsonBodyHeaders, type TestUserResult } from './helpers';
 import { idsForPath, type RouteTableWorld } from './route-table-fixture';
 import { requestFor, type Route, type SampleValues } from './route-table-requests';
 import { insertTestSportLeague } from '../support/test-sport-league';
 import { syncLeagueTo, syncSeasonsTo } from '../support/league-sync';
 import { ensureChampionshipYears } from '../support/championship-years';
-import { fixtureSeasonId } from '../support/event-edition';
+import { seedEventWithField } from './list-route-seeds';
 import { templateForEvent } from '../support/contest-rows';
 import { testSlotDefinitionId, testSlotId, uniqueTestSlotLabel } from '../support/test-slots';
 
@@ -119,19 +119,8 @@ const BUILDERS: Readonly<Partial<Record<string, (context: CreateContext) => Prom
     return { caller: undefined, url: '/api/v1/team-invitations/register', payload: { inviteCode, username: `rt${fresh()}`, password: 'TestPass123', firstName: 'Route', lastName: 'Create' } };
   },
   createContest: async ({ world }) => {
-    // A contest is made from a seeded template, so on an event of a seeded league (the PGA TOUR's).
-    const prisma = getPrisma();
-    const pgaTour = await prisma.sportLeague.findFirstOrThrow({ where: { name: 'PGA TOUR' }, select: { id: true } });
-    const { startDate } = buildContestEligibleEventTiming();
-    const event = await prisma.sportEvent.create({
-      data: { sportLeagueId: pgaTour.id, sportLeagueSeasonId: await fixtureSeasonId(prisma, pgaTour.id, startDate.getUTCFullYear()), name: `Route Create Open ${fresh()}`, startDate, status: 'SCHEDULED' },
-      select: { id: true },
-    });
-    // Its field, loaded: a contest is made only on an event whose field is in.
-    for (const index of [1, 2]) {
-      const golfer = await prisma.participant.create({ data: { sportLeagueId: pgaTour.id, name: `Route Create Golfer ${fresh()}`, participantType: 'INDIVIDUAL', status: 'ACTIVE' }, select: { id: true } });
-      await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: golfer.id, ranking: index } });
-    }
+    // A contest is made from a seeded template, so on an event of a seeded league (the PGA TOUR's), with its field loaded.
+    const { event } = await seedEventWithField(2, { onPgaTour: true });
     return {
       caller: world.a.commissioner,
       url: `/api/v1/leagues/${world.a.ids.id}/contests/`,
@@ -139,7 +128,7 @@ const BUILDERS: Readonly<Partial<Record<string, (context: CreateContext) => Prom
         name: `Route Create Contest ${fresh()}`,
         sportEventIds: [event.id],
         contestType: ContestType.TIERED,
-        templateId: await templateForEvent(prisma, event.id, ContestType.TIERED),
+        templateId: await templateForEvent(getPrisma(), event.id, ContestType.TIERED),
         configuration: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 2, maxEntriesPerSquad: null },
       },
     };

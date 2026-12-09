@@ -14,7 +14,7 @@
  *
  * #2818 adds three more, on every route:
  *
- * - **No session is refused.** Every route the auth guard does not list as public answers its
+ * - **No session is refused.** Every route the spec does not mark public (its `security`) answers its
  *   documented 401 AUTH_SESSION_REQUIRED to a caller with no session, and writes nothing.
  * - **The wrong role is refused.** A route whose gate holds it to commissioners refuses a member,
  *   and one held to root admins refuses a commissioner, with a documented 403, writing nothing. The
@@ -36,15 +36,18 @@ import { routeKey, routeRoles, type RouteRole } from '../route-table-gates';
 import { CREATE_BUILDER_OPERATIONS, createCallFor, createdSportLeagueIds, sendCreate } from '../route-table-creates';
 import { deleteTestSportLeagues } from '../../support/test-slots';
 import { LEAGUE_READ_ONLY } from '../../../packages/core-api/src/modules/leagues/league-read-only';
-import { isPublicRoute } from '../../../packages/core-api/src/plugins/auth-guard';
 
 // No mocks.
 
 const ROUTES = routeTable();
 const LEAGUE_ROUTES = ROUTES.filter((route) => route.scopedIds.length > 0);
 const WRITE_ROUTES = LEAGUE_ROUTES.filter((route) => route.method !== 'GET');
-/** Every route but the few the auth guard lets in without a session. */
-const SESSION_ROUTES = ROUTES.filter((route) => !isPublicRoute(route.method, route.path));
+/**
+ * Every route that needs a session: the spec's global BearerAuth. A public route's operation says
+ * it needs none (`security: []`) or takes one optionally (an empty requirement among its own).
+ */
+const SESSION_ROUTES = ROUTES.filter(({ operation: { security } }) => security === undefined
+  || (security.length > 0 && !security.some((requirement) => Object.keys(requirement as object).length === 0)));
 /** The create routes: each documents 201 Created. */
 const CREATE_ROUTES = ROUTES.filter((route) => route.documented.includes(201));
 
@@ -78,8 +81,9 @@ beforeAll(async () => {
 }, 120_000);
 
 afterAll(async () => {
-  await deleteTestSportLeagues(getPrisma(), createdSportLeagueIds);
+  // The test data first: it takes the events made in the suite's own sport leagues, which hold their slots.
   await cleanupTestData();
+  await deleteTestSportLeagues(getPrisma(), createdSportLeagueIds);
   await teardownIntegrationTests();
 });
 
@@ -219,8 +223,9 @@ describe('route table: a caller without the role a route\'s gate asks for is ref
       const before = route.method === 'GET' ? undefined : await writeSnapshot();
       const response = await call(route, caller(), requestFor(route, idsForPath(world.a, route.path), valuesOf(world.a)));
       const after = route.method === 'GET' ? undefined : await writeSnapshot();
-      const answer = { ...refusalOf(response), documented: route.documented.includes(403), wrote: JSON.stringify(after) !== JSON.stringify(before) };
-      const expected = { status: 403, code, bodyKeys: ['error'], documented: true, wrote: false };
+      const wrote = Object.keys(after ?? {}).filter((table) => after?.[table] !== before?.[table]).map((table) => `${table}: ${before?.[table] ?? '-'} -> ${after?.[table] ?? '-'}`);
+      const answer = { ...refusalOf(response), documented: route.documented.includes(403), wrote };
+      const expected = { status: 403, code, bodyKeys: ['error'], documented: true, wrote: [] };
       if (JSON.stringify(answer) !== JSON.stringify(expected)) wrong.push({ route: `${route.method} ${route.path} (${route.operationId})`, ...answer });
     }
     expect({ wrong, enough: gated.length >= atLeast }).toEqual({ wrong: [], enough: true });

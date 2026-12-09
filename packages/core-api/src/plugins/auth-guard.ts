@@ -140,12 +140,7 @@ function routeSignature(method: string, url: string): string {
   return `${method.toUpperCase()} ${normalized}`;
 }
 
-/**
- * Whether a request reaches its route with no session: the public set above. Every other route
- * answers 401 `AUTH_SESSION_REQUIRED` to a caller without one; the route table test reads this to
- * know which (#2818).
- */
-export function isPublicRoute(method: string, url: string): boolean {
+function isPublicRoute(method: string, url: string): boolean {
   const signature = routeSignature(method, url);
   const path = signature.slice(signature.indexOf(' ') + 1);
   return path.startsWith('/health')
@@ -205,26 +200,32 @@ export function verifyAccessToken(accessToken: string, jwtSecret: string): AuthU
 // ---------------------------------------------------------------------------
 
 /**
- * Every route that needs a session documents the 401 it answers without one (#2818): a route's
- * own schema need not say it, as no route decides it. A route with no response map documents
- * nothing, so it is left as it is.
+ * The API documents which routes need a session (#2818), from the public set above, so the spec
+ * says it rather than every route's schema: a public route's operation needs no security (`[]`), or
+ * takes a session optionally (`[{}, BearerAuth]`); every other route keeps the spec's global
+ * BearerAuth and documents the 401 it answers without one, unless it has no response map to
+ * document it in.
  */
-function documentSessionRequired(routeOptions: RouteOptions): void {
+function documentSession(routeOptions: RouteOptions): void {
   const { schema } = routeOptions;
   const methods = Array.isArray(routeOptions.method) ? routeOptions.method : [routeOptions.method];
-  if (schema?.response === undefined || typeof schema.response !== 'object' || schema.response === null) return;
-  if (methods.every((method) => isPublicRoute(method, routeOptions.url))) return;
-  const response = schema.response as Record<string, unknown>;
-  if ('401' in response) return;
+  const signatures = methods.map((method) => routeSignature(method, routeOptions.url));
   // A new schema object, never a write into one: modules share response maps between routes.
-  routeOptions.schema = { ...schema, response: { ...response, 401: schemaRef('ErrorEnvelope') } };
+  if (methods.every((method) => isPublicRoute(method, routeOptions.url))) {
+    const optional = signatures.every((signature) => PUBLIC_ROUTE_OPTIONAL_AUTH_PATTERNS.some((pattern) => pattern.test(signature)));
+    routeOptions.schema = { ...schema, security: optional ? [{}, { BearerAuth: [] }] : [] };
+    return;
+  }
+  const response = schema?.response;
+  if (schema === undefined || response === undefined || typeof response !== 'object' || response === null || '401' in response) return;
+  routeOptions.schema = { ...schema, response: { ...(response as Record<string, unknown>), 401: schemaRef('ErrorEnvelope') } };
 }
 
 function authGuardPlugin(fastify: FastifyInstance): void {
   // pool-master-rop.76.1 — single bootstrap source, throws if unset.
   const jwtSecret = readJwtSecret();
 
-  fastify.addHook('onRoute', documentSessionRequired);
+  fastify.addHook('onRoute', documentSession);
 
   fastify.decorateRequest('authUser', undefined);
 

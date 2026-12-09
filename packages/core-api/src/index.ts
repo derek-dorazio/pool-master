@@ -433,10 +433,11 @@ export function buildApp(options: BuildAppOptions = {}) {
   // The shared DTO components, once on the root: each route module's own registration then adds
   // nothing, so modules share one copy and one set of schema compilers (#2555).
   app.register(schemaComponentsPlugin);
+  // Before every route, so it documents each one's session as it is declared (#2818).
+  app.register(authGuard);
   app.register(healthPlugin);
   app.register(versionModule, { prefix: '/version', operationId: 'getRootVersion' });
   app.register(etagPlugin);
-  app.register(authGuard);
   // Before every module, so it sees every root admin route (#1834).
   app.register(rootAdminRateLimitPlugin);
   app.register(requestLoggingContext);
