@@ -8,6 +8,10 @@
  * - **Writes to an inactive league are refused.** League B is inactive: its commissioner's every
  *   non-GET call answers LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE and writes nothing.
  *
+ * "Writes nothing" is read from every table before and after the call: its row count and newest
+ * `updated_at`, or, for a table with no `updated_at`, a hash of all its rows, so an update to a
+ * row there shows too.
+ *
  * A route added to the API is in the table automatically; `route-table-exceptions.ts` is the only
  * way out, each entry with its reason. Background: scan findings C4, J1, C7, C8 and F1 (a route
  * that served another league's row, or wrote to an inactive league).
@@ -35,7 +39,8 @@ beforeAll(async () => {
   // The fixture's invitation emails and jobs land now, so no call's write snapshot catches them.
   await drainBackgroundJobs();
   await deliverQueuedIntegrationEmail();
-  // Every table's row count and latest update: a refused call leaves all of them as they were.
+  // Every table's row count and latest update, and for a table with no updated_at a hash of its rows,
+  // so an update there shows too: a refused call leaves all of them as they were.
   const tables = await getPrisma().$queryRaw<{ table_name: string; has_updated_at: boolean }[]>`
     SELECT t.table_name, EXISTS (
       SELECT 1 FROM information_schema.columns c
@@ -45,7 +50,7 @@ beforeAll(async () => {
     WHERE t.table_schema = 'public' AND t.table_type = 'BASE TABLE' AND t.table_name <> '_prisma_migrations'
     ORDER BY t.table_name`;
   writeSnapshotSql = tables.map(({ table_name: table, has_updated_at: hasUpdatedAt }) =>
-    `SELECT '${table}' AS name, count(*)::int AS rows, ${hasUpdatedAt ? 'max(updated_at)::text' : 'NULL::text'} AS updated FROM "${table}"`).join(' UNION ALL ');
+    `SELECT '${table}' AS name, count(*)::int AS rows, ${hasUpdatedAt ? 'max(updated_at)::text' : 'coalesce(sum(hashtext(row_data::text)::bigint), 0)::text'} AS updated FROM "${table}" row_data`).join(' UNION ALL ');
 }, 120_000);
 
 afterAll(async () => {
@@ -55,7 +60,7 @@ afterAll(async () => {
 
 async function writeSnapshot(): Promise<Record<string, string>> {
   const rows = await getPrisma().$queryRawUnsafe<{ name: string; rows: number; updated: string | null }[]>(writeSnapshotSql);
-  return Object.fromEntries(rows.map(({ name, rows: count, updated }) => [name, `${String(count)} rows, updated ${updated ?? '-'}`]));
+  return Object.fromEntries(rows.map(({ name, rows: count, updated }) => [name, `${String(count)} rows, ${updated ?? '-'}`]));
 }
 
 function valuesOf(league: RouteTableLeague): SampleValues {
@@ -93,10 +98,15 @@ function crossLeagueVariants(route: Route): { label: string; swapped: readonly L
   return route.scopedIds.length > 1 ? [...single, { label: 'all of B\'s ids', swapped: route.scopedIds }] : single;
 }
 
+/** The ids a contest decides: with another league's contest, a request names that contest's slot, event, field and game. */
+const CONTEST_TIED_IDS = ['contestSeasonSlotId', 'seasonSlotId', 'sportEventId', 'sportEventParticipantId', 'sportEventRoundMatchId'] as const;
+
+/** League A's ids for a route with `swapped` taken from league B, and B's contest-tied ids with B's contest, as a request copied from B would. */
 function mixedIds(path: string, swapped: readonly LeagueScopedId[]): IdValues {
   const ids = idsForPath(world.a, path);
   const theirs = idsForPath(world.b, path);
-  for (const key of swapped) ids[key] = theirs[key];
+  const taken = swapped.includes('contestId') ? [...swapped, ...CONTEST_TIED_IDS] : swapped;
+  for (const key of taken) ids[key] = theirs[key];
   return ids;
 }
 

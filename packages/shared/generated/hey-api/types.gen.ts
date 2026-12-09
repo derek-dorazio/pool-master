@@ -45386,6 +45386,10 @@ export type UpdateContestEntryErrors = {
     /**
      * Standard API error envelope.
      */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
     403: ErrorEnvelope;
     /**
      * Standard API error envelope.
