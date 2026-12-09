@@ -1433,6 +1433,44 @@ describe('SelectionService.runDraw — the random draw deals every entry its pic
     expect(recordDraw).not.toHaveBeenCalled();
   });
 
+  it('reports the draw open in the room while the contest is an open random draw, not drawn, before its event, with an entry', async () => {
+    const { service } = setup({ ...DRAW, entries: [...DRAW.entries] });
+
+    const view = await service.getSelectionState({ contestId: CONTEST_ID });
+
+    expect(view.drawOpen).toBe(true);
+  });
+
+  it.each([
+    ['another contest type', { contest: { contestType: ContestType.TIERED }, configuration: {} }],
+    ['a contest already drawn', { contest: { ...DRAW.contest, drawnAt: DRAWN_AT } }],
+    ['a contest past its open window', { contest: { ...DRAW.contest, status: ContestStatus.ACTIVE } }],
+    ['a contest nobody has entered', { entries: [] }],
+  ])('reports the draw closed in the room for %s, the same rule the draw refuses by', async (_case, overrides) => {
+    const { service } = setup({ ...DRAW, entries: [...DRAW.entries], ...overrides });
+
+    const view = await service.getSelectionState({ contestId: CONTEST_ID });
+
+    expect(view.drawOpen).toBe(false);
+  });
+
+  it('reports the draw closed in the room once the event has teed off', async () => {
+    const { service, deps } = setup({ ...DRAW, entries: [...DRAW.entries] });
+    (deps.sportEvents.findByIds as jest.Mock).mockResolvedValue([eventStarting(new Date('2020-01-01T00:00:00.000Z'))]);
+
+    const view = await service.getSelectionState({ contestId: CONTEST_ID });
+
+    expect(view.drawOpen).toBe(false);
+  });
+
+  it('reports the draw closed in the room it answers with once dealt', async () => {
+    const { service } = setup({ ...DRAW, entries: [...DRAW.entries] });
+
+    const view = await service.runDraw(runDraw);
+
+    expect(view.drawOpen).toBe(false);
+  });
+
   it.each<[Error, string]>([
     [new ContestDrawAlreadyRunError(CONTEST_ID), 'CONTEST_DRAW_ALREADY_RUN'],
     [new ContestDrawEntriesChangedError(CONTEST_ID), 'CONTEST_DRAW_ENTRIES_CHANGED'],
