@@ -1,10 +1,12 @@
 /**
- * The men's NCAA basketball tournament as the fake vendor serves it (test code): every Division I
+ * An NCAA basketball tournament as the fake vendor serves it (test code), the men's under `ncaab`
+ * or the women's under `ncaaw`, whose documents have the same paths and shapes: every Division I
  * team, the tournament's bracket (`/ncaab/v1/bracket`: each game's vendor round, region, date and
  * its two teams with their seeds, a side still to be decided naming no team) and the games list
  * (`/ncaab/v1/games`: the same games by the same ids, scored by the half), each reply checked
- * against `openapi/ncaab.yml`. The vendor numbers its rounds 1 (the First Four) to 7 (the
- * championship), and names regions only for the rounds played inside one. A suite step schedules a
+ * against `openapi/ncaab.yml` (or `ncaaw.yml`). Each vendor numbers its rounds its own way (the
+ * men's 1 for the First Four to 7 for the championship, the women's 0 to 6: the Season's slot
+ * mappings say which), and the men's names regions only for the rounds played inside one. A suite step schedules a
  * bracket game and finishes it; the routes read the world as it stands at each request.
  */
 import { pagedRoute, type FakeRequest, type FakeRoute } from '../../support/balldontlie-fake-api';
@@ -34,8 +36,8 @@ export type NcaaGameState = 'scheduled' | 'final';
 export interface NcaaGameRow {
   id: number;
   season: number;
-  /** The vendor's round: 1 the First Four, 2 the round of 64, ... 7 the championship. */
-  round: number;
+  /** The vendor's round, as its league's dialect numbers it (`NcaaVendorDialect`); null for a regular-season game, which the bracket never holds. */
+  round: number | null;
   region: NcaaRegion | null;
   at: Date;
   home: NcaaSide;
@@ -44,6 +46,20 @@ export interface NcaaGameRow {
   homeScore: number;
   awayScore: number;
 }
+
+/**
+ * How a league's vendor document serves its tournament: under which prefix, whether its bracket
+ * names regions (the men's does; the women's document has none), and whether its games are scored
+ * by the half (the men's) or by the quarter (the women's).
+ */
+export interface NcaaVendorDialect {
+  prefix: 'ncaab' | 'ncaaw';
+  bracketRegions: boolean;
+  periods: 'HALVES' | 'QUARTERS';
+}
+
+export const NCAAB_VENDOR: NcaaVendorDialect = { prefix: 'ncaab', bracketRegions: true, periods: 'HALVES' };
+export const NCAAW_VENDOR: NcaaVendorDialect = { prefix: 'ncaaw', bracketRegions: false, periods: 'QUARTERS' };
 
 /** Throws on a filter this world does not apply, so a request it would answer wrongly is loud. */
 function onlyFilters(request: FakeRequest, known: readonly string[]): void {
@@ -58,13 +74,19 @@ function halvesOf(total: number): [number, number] {
   return [first, total - first];
 }
 
+/** A final score sent by the quarter: even quarters, the rest in the fourth. */
+function quartersOf(total: number): [number, number, number, number] {
+  const quarter = Math.floor(total / 4);
+  return [quarter, quarter, quarter, total - 3 * quarter];
+}
+
 export class NcaaTournamentWorld {
   readonly teams: NcaaTeam[];
   readonly games: NcaaGameRow[] = [];
   private nextGameId = 910_001;
 
-  /** `count` teams, in conferences of eight. */
-  constructor(count: number) {
+  /** `count` teams, in conferences of eight, served as its vendor `dialect` serves its league. */
+  constructor(count: number, private readonly dialect: NcaaVendorDialect = NCAAB_VENDOR) {
     this.teams = Array.from({ length: count }, (_, index) => ({
       id: 4001 + index,
       conference_id: 1 + Math.floor(index / 8),
@@ -91,7 +113,7 @@ export class NcaaTournamentWorld {
 
   /** A regular-season game, listed by the games list only (the bracket holds the tournament's). */
   regularSeason(season: number, home: NcaaTeam, away: NcaaTeam, at: Date, homeScore: number, awayScore: number): void {
-    this.games.push({ id: this.nextGameId++, season, round: 0, region: null, at, home: { team: home, seed: 0 }, away: { team: away, seed: 0 }, state: 'final', homeScore, awayScore });
+    this.games.push({ id: this.nextGameId++, season, round: null, region: null, at, home: { team: home, seed: 0 }, away: { team: away, seed: 0 }, state: 'final', homeScore, awayScore });
   }
 
   /** Finishes (or corrects) a game with its final score. */
@@ -107,14 +129,14 @@ export class NcaaTournamentWorld {
   }
 
   routes(): Record<string, FakeRoute> {
-    const tournament = () => this.games.filter((game) => game.round > 0);
+    const tournament = () => this.games.filter((game) => game.round !== null);
     return {
-      '/ncaab/v1/teams': (request) => {
+      [`/${this.dialect.prefix}/v1/teams`]: (request) => {
         onlyFilters(request, []);
         return { body: { data: this.teams } };
       },
       // The bracket pages by its own cursor, its game ids: a bracket row has no `id` of its own.
-      '/ncaab/v1/bracket': (request) => {
+      [`/${this.dialect.prefix}/v1/bracket`]: (request) => {
         onlyFilters(request, ['season', 'per_page', 'cursor']);
         const season = Number(request.query.get('season'));
         const perPage = Number(request.query.get('per_page') ?? '25');
@@ -125,7 +147,7 @@ export class NcaaTournamentWorld {
         return { body: { data: page.map((game) => this.bracketRow(game)), meta: { per_page: perPage, ...(more ? { next_cursor: page[page.length - 1].id } : {}) } } };
       },
       // The games list holds a game once both its teams are known.
-      '/ncaab/v1/games': (request) => {
+      [`/${this.dialect.prefix}/v1/games`]: (request) => {
         onlyFilters(request, ['dates[]', 'start_date', 'end_date', 'per_page', 'cursor']);
         const listed = this.games.filter((game) => game.home.team !== null && game.away.team !== null);
         return pagedRoute(listed.map((game) => this.listedRow(game)), (row, query) => {
@@ -137,7 +159,7 @@ export class NcaaTournamentWorld {
         })(request);
       },
       // The box score read: no player is rostered here, so every final game's box score is empty.
-      '/ncaab/v1/player_stats': (request) => {
+      [`/${this.dialect.prefix}/v1/player_stats`]: (request) => {
         onlyFilters(request, ['game_ids[]', 'per_page', 'cursor']);
         return pagedRoute([])(request);
       },
@@ -153,8 +175,7 @@ export class NcaaTournamentWorld {
       game_id: game.id,
       season: game.season,
       round: game.round,
-      region_id: game.region?.id ?? null,
-      region_label: game.region?.label ?? null,
+      ...(this.dialect.bracketRegions && { region_id: game.region?.id ?? null, region_label: game.region?.label ?? null }),
       date: game.at.toISOString(),
       status: final ? 'post' : 'pre',
       status_state: game.state,
@@ -165,24 +186,27 @@ export class NcaaTournamentWorld {
 
   private listedRow(game: NcaaGameRow) {
     const final = game.state === 'final';
-    const [home1, home2] = halvesOf(game.homeScore);
-    const [away1, away2] = halvesOf(game.awayScore);
+    const halves = this.dialect.periods === 'HALVES';
+    const periods = (side: 'home' | 'away', total: number) => (halves
+      ? Object.fromEntries(halvesOf(total).map((points, index) => [`${side}_score_h${String(index + 1)}`, points]))
+      : { ...Object.fromEntries(quartersOf(total).map((points, index) => [`${side}_score_q${String(index + 1)}`, points])), [`${side}_score_ot`]: 0 });
     return {
       id: game.id,
       date: game.at.toISOString(),
       season: game.season,
-      postseason: game.round > 0,
+      // The men's document marks a postseason game; the women's has no such field.
+      ...(halves && { postseason: game.round !== null }),
       status: final ? 'post' : 'pre',
       status_state: game.state,
       home_team: game.home.team,
       visitor_team: game.away.team,
       // The document types a score and the period as integers, so a game not started sends none.
       ...(final && {
-        period: 2,
+        period: halves ? 2 : 4,
         home_score: game.homeScore,
         away_score: game.awayScore,
-        home_score_h1: home1, home_score_h2: home2,
-        away_score_h1: away1, away_score_h2: away2,
+        ...periods('home', game.homeScore),
+        ...periods('away', game.awayScore),
         home_ot_scores: [], away_ot_scores: [],
       }),
     };

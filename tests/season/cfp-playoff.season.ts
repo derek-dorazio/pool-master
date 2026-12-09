@@ -1,0 +1,269 @@
+/**
+ * College football's playoff (test code): a fixed twelve-team bracket whose four best seeds skip the
+ * first round, placed by the date windows a root admin sets on its rounds, seeded by the root admin
+ * (the vendor sends no seeds), released, and every contest it offers set up in both of the cast's
+ * leagues: a bracket, a playoff survivor, tiered and budget rosters, a random draw and squares on a
+ * first-round game. Each round's games are scheduled from the bracket as it stands, the better seed
+ * hosting and winning. See `season.season.ts` for what the suite proves and `README.md` for how a
+ * run is built.
+ */
+import {
+  claimSquaresBox,
+  drawSquaresNumbers,
+  getEventBracket,
+  getSeasonSlotBracketSeats,
+  getSquaresBoard,
+  listEventParticipants,
+  listEventSquaresGames,
+  runContestDraw,
+  setSeasonSlotBracketSeats,
+  setSeasonSlotWindow,
+} from '@poolmaster/shared/generated/hey-api';
+import { must, sleep } from './harness';
+import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, entrySlotOf, keysLeaning, openFindings, pickBySeed, pickRoster, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncEvents, syncField, syncScores, type CastLeague, type Member, type SeasonSlot } from './journey';
+import { SeasonRun } from './run';
+import { runAutoReleaseSweep } from './sweeps';
+import { NcaafWorld, type NcaafGameRow, type NcaafTeam } from './world/ncaaf-world';
+
+/** The playoff's rounds, in order, by their slots' keys. */
+const ROUNDS = ['ROUND_OF_16', 'QUARTERFINAL', 'SEMIFINAL', 'FINAL'] as const;
+/** Time from the run's start to the first round's window: enough to sync, seat, release, set up and pick. */
+const FIRST_WINDOW_LEAD_MS = 6 * 60 * 1000;
+/** Each round's window: long enough to play the round before, read it and pick the next. */
+const WINDOW_MS = 5 * 60 * 1000;
+/** A round's games kick off this long into its window. */
+const KICKOFF_INTO_WINDOW_MS = 20_000;
+/** The vendor's week number the playoff's games carry: one no slot maps, so only their windows place them. */
+const PLAYOFF_WEEK = 17;
+/** Every game's final score: the better seed, at home, wins 28 (7 a quarter) to 12 (3 a quarter). */
+const FINAL_SCORE = [28, 12] as const;
+
+let run: SeasonRun | undefined;
+
+afterAll(async () => {
+  await run?.stop();
+});
+
+/** One game of a round to schedule: the better seed at home. */
+interface RoundGame {
+  better: NcaafTeam;
+  worse: NcaafTeam;
+}
+
+/** One league's contests on the playoff. */
+interface LeaguePlay {
+  castLeague: CastLeague;
+  bracket: { id: string; name: string };
+  rosters: Array<{ id: string; name: string }>;
+  drawn: { id: string; name: string };
+  squares: { id: string; name: string };
+  survivor: { id: string; name: string };
+  survivorSlots: Awaited<ReturnType<typeof coveredSlots>>;
+  survivorEntries: Map<Member, string>;
+}
+
+test('a synced fixed playoff with first-round byes, placed by date windows, is seeded, set up in two leagues with every contest it offers, picked round by round, played and settled through the API', async () => {
+  const world = new NcaafWorld(4);
+  const active = await SeasonRun.start(['ncaaf'], () => world.routes());
+  run = active;
+  const year = await championshipYearOfItsOwn(active.admin);
+  // A Season's teams are those its games name (#2907): every team plays a regular-season game the
+  // day before, each against the next, the last against the first.
+  const regularSeasonDay = new Date(Date.now() - 12 * 60 * 60 * 1000);
+  for (const [index, team] of world.teams.entries()) {
+    if (index % 2 === 0 || index === world.teams.length - 1) world.finish(world.schedule(year, 1, team, world.teams[(index + 1) % world.teams.length], regularSeasonDay), 21, 14);
+  }
+  const league = await addSyncedSeason(active, 'ncaamf', 'ncaaf', year);
+
+  // The root admin sets each round's window from the published schedule, one after another.
+  const firstWindow = Date.now() + FIRST_WINDOW_LEAD_MS;
+  const windowOf = (round: number) => ({ startsAt: new Date(firstWindow + round * WINDOW_MS), endsAt: new Date(firstWindow + (round + 1) * WINDOW_MS) });
+  const roundSlots = await playoffSlots(active, league);
+  for (const [round, slot] of roundSlots.entries()) {
+    const { startsAt, endsAt } = windowOf(round);
+    await must(setSeasonSlotWindow({ client: active.admin, path: { seasonSlotId: slot.id }, body: { startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString(), status: 'CONFIRMED' } }), `Set ${slot.key}'s window`);
+  }
+
+  // The first sync maps the league's teams, so the root admin can seat them: seed n is the world's nth team.
+  await syncAndRelease(active, league, async () => undefined);
+  const seedOf = new Map(world.teams.slice(0, 12).map((team, index) => [team.id, index + 1]));
+  await seatTheField(active, world, roundSlots);
+
+  // The first round's games: each first-round match's two seats, the better seed at home. The
+  // events sync makes the playoff's event on its window, the field sync seats its field, and the
+  // next events sync places the games by their window and teams; then it is released.
+  const kickoffOf = (round: number) => new Date(windowOf(round).startsAt.getTime() + KICKOFF_INTO_WINDOW_MS);
+  let kickoff = kickoffOf(0);
+  let games = scheduleRound(world, year, [[8, 9], [5, 12], [6, 11], [7, 10]].map(([better, worse]) => ({ better: world.teams[better - 1], worse: world.teams[worse - 1] })), kickoff);
+  await syncAndRelease(active, league, async () => undefined);
+  const events = await syncAndRelease(active, league, runAutoReleaseSweep);
+  const eventId = (await playoffSlots(active, league))[0].sportEventId;
+  const event = events.find((each) => each.id === eventId);
+  if (!eventId || !event || event.status === 'DRAFT') throw new Error(`The playoff was never released (${JSON.stringify(events.map((each) => [each.name, each.status]))})`);
+
+  const cast = await seasonCast(active, 'Season Suite Playoff');
+  const { defaultSportEventRoundMatchGameId: squaresGameId } = await must(listEventSquaresGames({ client: cast[0].commissioner.client, path: { eventId } }), 'List the squares games');
+  if (squaresGameId === null) throw new Error('The playoff offers no squares game');
+
+  // Every contest type the playoff offers, set up in both leagues on the one event.
+  const plays: LeaguePlay[] = [];
+  for (const castLeague of cast) {
+    const { commissioner: { client: commissioner }, leagueId, leans, members } = castLeague;
+    // A bracket filled before the first round: the better seed of every game, or the worse.
+    const bracket = await contestFromSetup(commissioner, leagueId, league.id, 'cfp-bracket-straight-up', [eventId], `${castLeague.name} Bracket`);
+    const [bracketSlot] = await coveredSlots(commissioner, bracket.id);
+    for (const [member, lean] of leans) expect((await pickBySeed(member, bracket.id, await enter(member, bracket.id), bracketSlot.contestSeasonSlotId, lean)).status).toBe('SUBMITTED');
+
+    // Team rosters: the best seeds or the worst; and a random draw every member enters.
+    const rosters = [];
+    for (const templateKey of ['cfp-tiered-pick-3', 'cfp-budget-pick-3']) {
+      const contest = await contestFromSetup(commissioner, leagueId, league.id, templateKey, [eventId], `${castLeague.name} ${templateKey}`);
+      const entrySlotId = await entrySlotOf(commissioner, contest.id);
+      for (const [member, lean] of leans) await pickRoster(member, contest.id, await enter(member, contest.id), entrySlotId, lean);
+      rosters.push(contest);
+    }
+    const drawn = await contestFromSetup(commissioner, leagueId, league.id, 'cfp-random-draw-straight-up', [eventId], `${castLeague.name} random draw`);
+    for (const member of members) await enter(member, drawn.id);
+    await must(runContestDraw({ client: commissioner, path: { contestId: drawn.id } }), 'Run the draw');
+
+    // Squares on the default first-round game: each member claims a row of ten boxes, then the
+    // commissioner draws the digits, which closes claiming.
+    const squares = await contestFromSetup(commissioner, leagueId, league.id, 'cfp-squares', [eventId], `${castLeague.name} Squares`, { squaresGameId });
+    for (const [row, member] of members.entries()) {
+      const contestEntryId = await enter(member, squares.id);
+      for (let column = 0; column < 10; column += 1) {
+        await must(claimSquaresBox({ client: member.client, path: { contestId: squares.id, rowIndex: row, columnIndex: column }, body: { contestEntryId } }), `${member.key} claims a box`);
+      }
+    }
+    expect((await must(drawSquaresNumbers({ client: commissioner, path: { contestId: squares.id } }), 'Draw the squares digits')).digits).not.toBeNull();
+
+    // A playoff survivor, picked a round at a time as each round's games are known.
+    const survivor = await contestFromSetup(commissioner, leagueId, league.id, 'cfp-playoff-survivor', [eventId], `${castLeague.name} Survivor`);
+    const survivorSlots = await coveredSlots(commissioner, survivor.id);
+    const survivorEntries = new Map<Member, string>();
+    for (const [member] of leans) survivorEntries.set(member, await enter(member, survivor.id));
+    plays.push({ castLeague, bracket, rosters, drawn, squares, survivor, survivorSlots, survivorEntries });
+  }
+  const pickSurvivorRound = async (round: number) => {
+    for (const { castLeague, survivor, survivorSlots, survivorEntries } of plays) {
+      for (const [member, lean] of castLeague.leans) {
+        const picking = pickBySeed(member, survivor.id, survivorEntries.get(member) ?? '', survivorSlots[round].contestSeasonSlotId, lean);
+        // A WORST member picks the worse seed, who loses, so they go out in the first round and pick no later one.
+        if (round > 0 && lean === 'WORST') await expect(picking).rejects.toThrow('PREDICTION_ENTRY_ELIMINATED');
+        else await picking;
+      }
+    }
+  };
+  await pickSurvivorRound(0);
+
+  // Each round: its games kick off, the better seed wins, the scores sync reads it, and the vendor
+  // schedules the next round's games from the bracket as it now stands (a bye seed's first game).
+  for (let round = 0; round < ROUNDS.length; round += 1) {
+    if (Date.now() >= kickoff.getTime()) throw new Error(`Round ${String(round + 1)}'s setup and picks ran ${String(Date.now() - kickoff.getTime())} ms past its kickoff`);
+    await sleep(kickoff.getTime() + 5_000 - Date.now());
+    for (const game of games) world.finish(game, ...FINAL_SCORE);
+    await syncScores(active, [eventId]);
+    if (round === ROUNDS.length - 1) break;
+    kickoff = kickoffOf(round + 1);
+    games = scheduleRound(world, year, await nextRound(active, world, eventId, seedOf), kickoff);
+    // The events sync places the new games by their window and teams, and the field sync seats them.
+    await syncEvents(active, league);
+    await syncField(active, eventId);
+    await pickSurvivorRound(round + 1);
+  }
+
+  expect(active.vendor.unscripted).toEqual([]);
+  expect(active.vendor.violations).toEqual([]);
+  expect(active.vendor.failures).toEqual([]);
+  expect(unexpected(await openFindings(active.admin), roundSlots)).toEqual([]);
+  for (const { castLeague, bracket, rosters, drawn, squares, survivor } of plays) {
+    const winners = await settledWinners(castLeague, year, [bracket, survivor, ...rosters, drawn].map((contest) => contest.id), 120_000);
+    // Every contest the results decide is won by the league's BEST members: alone in South, tied
+    // (each sharing first place) in North.
+    const contests = [bracket, survivor, ...rosters];
+    expect(contests.map((contest) => [contest.name, winners(contest.id)])).toEqual(contests.map((contest) => [contest.name, keysLeaning(castLeague, 'BEST')]));
+    const drawWinners = winners(drawn.id) ?? [];
+    expect(drawWinners.length).toBeGreaterThan(0);
+    for (const winner of drawWinners) expect(castLeague.members.map((member) => member.key)).toContain(winner);
+
+    // The squares grid settled on the game's quarter scores (the home team down the side, 28 in
+    // quarters of 7; the visitor across the top, 12 in quarters of 3), each moment won by the box
+    // at those last digits: the member holding it, or nobody when it is unclaimed.
+    const board = await must(getSquaresBoard({ client: castLeague.commissioner.client, path: { contestId: squares.id } }), 'Read the squares grid');
+    expect(board.contestStatus).toBe('COMPLETED');
+    expect(board.winners.map((moment) => [moment.periodNumber, moment.rowScore, moment.columnScore])).toEqual([[1, 7, 3], [2, 14, 6], [3, 21, 9], [4, 28, 12]]);
+    const digits = board.digits;
+    if (digits === null) throw new Error('The squares digits were never drawn');
+    for (const moment of board.winners) {
+      const row = digits.rowDigits.indexOf((moment.rowScore ?? Number.NaN) % 10);
+      const column = digits.columnDigits.indexOf((moment.columnScore ?? Number.NaN) % 10);
+      // Every digit is drawn once on each side, so a missing one is a broken draw, not an empty box.
+      expect([row, column].every((index) => index >= 0)).toBe(true);
+      const holder = board.boxes.find((box) => box.rowIndex === row && box.columnIndex === column);
+      expect(moment.contestEntryId).toBe(holder?.contestEntryId ?? null);
+    }
+    expect(board.entries.reduce((sum, entry) => sum + entry.periodsWon, 0)).toBe(board.winners.filter((moment) => moment.contestEntryId !== null).length);
+  }
+});
+
+/** The run's Season slots of the playoff's rounds, in round order. */
+async function playoffSlots(active: SeasonRun, league: Parameters<typeof seasonSlots>[1]): Promise<SeasonSlot[]> {
+  const slots = await seasonSlots(active.admin, league);
+  return ROUNDS.map((key) => {
+    const slot = slots.find((each) => each.key === key);
+    if (!slot) throw new Error(`College football has no ${key} slot`);
+    return slot;
+  });
+}
+
+/** The root admin seats every seated round: each seat takes the world's team of its seed. */
+async function seatTheField(active: SeasonRun, world: NcaafWorld, roundSlots: readonly SeasonSlot[]): Promise<void> {
+  for (const slot of roundSlots.filter((each) => each.bracketSeatCount > 0)) {
+    const { slot: seats } = await must(getSeasonSlotBracketSeats({ client: active.admin, path: { seasonSlotId: slot.id } }), `Read ${slot.key}'s seats`);
+    const choices = seats.seats.map((seat) => {
+      const team = seat.seed === null ? undefined : world.teams.at(seat.seed - 1);
+      const listed = seats.teams.find((each) => each.name === team?.full_name);
+      if (!listed) throw new Error(`Seed ${String(seat.seed)} is not one of the Season's teams`);
+      return { seatId: seat.id, participantId: listed.participantId };
+    });
+    await must(setSeasonSlotBracketSeats({ client: active.admin, path: { seasonSlotId: slot.id }, body: { seats: choices } }), `Seat ${slot.key}`);
+  }
+}
+
+/** A round's games, the better seed at home, kicking off together. */
+function scheduleRound(world: NcaafWorld, year: number, round: readonly RoundGame[], at: Date): NcaafGameRow[] {
+  return round.map(({ better, worse }) => world.schedule(year, PLAYOFF_WEEK, better, worse, at));
+}
+
+/** The next round: each match of the bracket still to play whose two sides are known and which has no game yet. */
+async function nextRound(active: SeasonRun, world: NcaafWorld, eventId: string, seedOf: ReadonlyMap<number, number>): Promise<RoundGame[]> {
+  const { matches } = await must(getEventBracket({ client: active.admin, path: { eventId } }), 'Read the bracket');
+  const { participants } = await must(listEventParticipants({ client: active.admin, path: { eventId } }), 'List the field');
+  const teamOf = (fieldRowId: string | null) => {
+    const name = participants.find((each) => each.id === fieldRowId)?.participant.name;
+    return name === undefined ? undefined : world.teams.find((team) => team.full_name === name);
+  };
+  const scheduled = (a: NcaafTeam, b: NcaafTeam) => world.games.some((game) => game.week === PLAYOFF_WEEK && ((game.home === a && game.visitor === b) || (game.home === b && game.visitor === a)));
+  const seed = (team: NcaafTeam) => seedOf.get(team.id) ?? Number.MAX_SAFE_INTEGER;
+  const round = matches.flatMap((match) => {
+    const [side1, side2] = [1, 2].map((side) => teamOf(match.sides.find((each) => each.sideNumber === side)?.sportEventParticipantId ?? null));
+    if (match.isFinal || !side1 || !side2 || scheduled(side1, side2)) return [];
+    return [seed(side1) < seed(side2) ? { better: side1, worse: side2 } : { better: side2, worse: side1 }];
+  });
+  if (round.length === 0) throw new Error('The bracket holds no next game to schedule');
+  return round;
+}
+
+/**
+ * The open findings the row does not expect: the league's other Seasons' window slots wait for their
+ * dates (a warning about each), and the regular-season games, which no slot here places, are
+ * reported unplaced; anything else is unexpected.
+ */
+function unexpected(findings: Awaited<ReturnType<typeof openFindings>>, roundSlots: readonly SeasonSlot[]) {
+  const roundSlotIds = new Set(roundSlots.map((slot) => slot.id));
+  return findings.flatMap((finding) => {
+    const waiting = finding.kind === 'SLOT_DATES_NEEDED' && finding.seasonSlot !== null && !roundSlotIds.has(finding.seasonSlot.id);
+    const regularSeason = finding.kind === 'GAMES_UNPLACED' && finding.severity === 'INFO';
+    return waiting || regularSeason ? [] : [{ kind: finding.kind, severity: finding.severity, value: finding.providerValue, names: finding.providerValueName, slot: finding.seasonSlot?.name ?? finding.seasonSlot?.id, event: finding.sportEvent?.id }];
+  });
+}
