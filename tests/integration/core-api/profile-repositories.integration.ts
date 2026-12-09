@@ -294,3 +294,14 @@ describe('PrismaPlatformPricingProfileRepository', () => {
     await expect(repo.findById(profile.id)).resolves.not.toBeNull();
   });
 });
+
+describe('PrismaPlatformPricingProfileRepository.findAll', () => {
+  it('lists every pricing profile by name', async () => {
+    const stored = await getPrisma().platformPricingProfile.findMany({ select: { id: true }, orderBy: { name: 'asc' } });
+
+    const profiles = await new PrismaPlatformPricingProfileRepository(getAppPrisma()).findAll();
+
+    expect(profiles.map((profile) => profile.id)).toEqual(stored.map((profile) => profile.id));
+    expect(profiles.length).toBeGreaterThan(0);
+  });
+});

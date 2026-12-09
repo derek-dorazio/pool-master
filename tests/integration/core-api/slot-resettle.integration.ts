@@ -219,6 +219,53 @@ describe('the Re-settle repository on rows that are not there', () => {
   });
 });
 
+describe('PrismaContestResettleRepository', () => {
+  /** Week 1's slot of a season covered by an open, a completed and a draft contest of the season contest's type besides its own. */
+  async function contestsOnWeekOne() {
+    const season = await seedSeasonOfTwoWeeks();
+    const prisma = getPrisma();
+    const { leagueId } = await prisma.contest.findUniqueOrThrow({ where: { id: season.contest.id }, select: { leagueId: true } });
+    const contest = async (name: string, status: ContestStatus) => (await prisma.contest.create({
+      data: { leagueId, ...(await contestOnEvents(prisma, [season.event.id])), name, status, contestType: season.contest.contestType },
+      select: { id: true },
+    })).id;
+    const open = await contest('Open pool', ContestStatus.OPEN);
+    const completed = await contest('Completed pool', ContestStatus.COMPLETED);
+    const draft = await contest('Draft pool', ContestStatus.DRAFT);
+    return { season, seasonSlotId: expectDefined(season.contest.coveredSlots[0]).seasonSlotId, open, completed, draft };
+  }
+  const resettles = () => new PrismaContestResettleRepository(getAppPrisma());
+
+  describe('findCandidates', () => {
+    it('[every-started] reaches every contest on the slot past DRAFT, leaving the draft out', async () => {
+      const { season, seasonSlotId, open, completed, draft } = await contestsOnWeekOne();
+
+      const ids = (await resettles().findCandidates(seasonSlotId)).map((candidate) => candidate.contestId);
+
+      expect([...ids].sort()).toEqual([season.contest.id, open, completed].sort());
+      expect(ids).not.toContain(draft);
+    });
+
+    it('[one-type-status] reaches only the contests of the named type in the named status', async () => {
+      const { season, seasonSlotId, completed } = await contestsOnWeekOne();
+
+      const candidates = await resettles().findCandidates(seasonSlotId, { contestType: season.contest.contestType, status: ContestStatus.COMPLETED });
+
+      expect(candidates.map((candidate) => candidate.contestId)).toEqual([completed]);
+    });
+  });
+
+  it('records a contest\'s re-settle time with its follow-up jobs, leaving another contest unmarked', async () => {
+    const { open, completed } = await contestsOnWeekOne();
+    const at = new Date('2026-12-01T12:00:00.000Z');
+
+    await resettles().markResettled(open, at, []);
+
+    const rows = await getPrisma().contest.findMany({ where: { id: { in: [open, completed] } }, select: { id: true, resettledAt: true } });
+    expect(new Map(rows.map((row) => [row.id, row.resettledAt]))).toEqual(new Map([[open, at], [completed, null]]));
+  });
+});
+
 /** A season of two weeks, week 1 played, with `contests` contests covering week 1, for the Re-settle preview's cost. */
 async function seedContestsOnSlot(contests: number) {
   const season = await seedSeasonOfTwoWeeks();
