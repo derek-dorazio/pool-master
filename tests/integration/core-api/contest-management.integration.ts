@@ -6,6 +6,7 @@ import {
   createTestUser,
   getApp,
   getAppPrisma,
+  drainBackgroundJobs,
   getPrisma,
   setupIntegrationTests,
   teardownIntegrationTests,
@@ -24,7 +25,7 @@ import type {
   ErrorEnvelope,
   LeagueContextResponse,
 } from '@poolmaster/shared/dto';
-import { ContestStatus, ContestType, Sport, SportEventStatus } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, ContestStatus, ContestType, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import { randomUUID } from 'node:crypto';
 import { expectDefined } from '../../support/expect-defined';
 import { TEST_SCORING } from '../../support/scoring-fixtures';
@@ -285,6 +286,14 @@ describe('Contest management integration', () => {
     });
     expect(openRes.statusCode).toBe(200);
     expect(openRes.json<ContestManagementResponse>().contest.status).toBe(ContestStatus.OPEN);
+    // Opening times its go-live (#2927): the go-live job runs now, finds the cutoff ahead, and
+    // waits for it as a job of its own at the event's start.
+    await drainBackgroundJobs();
+    const { startDate: cutoff } = await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: sportEventId }, select: { startDate: true } });
+    await expect(getPrisma().backgroundJob.findMany({
+      where: { type: BackgroundJobType.ACTIVATE_EVENT_CONTESTS, sportEventId, status: BackgroundJobStatus.QUEUED },
+      select: { runAt: true, dedupeKey: true },
+    })).resolves.toEqual([{ runAt: cutoff, dedupeKey: `ACTIVATE_EVENT_CONTESTS:${sportEventId}:${cutoff.toISOString()}` }]);
 
     const entryRes = await getApp().inject({
       method: 'POST',
