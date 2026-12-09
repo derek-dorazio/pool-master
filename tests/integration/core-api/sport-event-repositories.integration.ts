@@ -2,7 +2,7 @@ import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider
 import { expect } from '@jest/globals';
 import { testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobType, CompetitionFormat, GameSideStatus, MatchStatus, ParticipantStandingStatus, SportEventParticipantStatus, ProviderCode, SeasonSlotStatus, Sport, SportEventStatus, TierSetKind, TierSpread } from '@poolmaster/shared/domain';
+import { BackgroundJobType, CompetitionFormat, ContestStatus, GameSideStatus, MatchStatus, ParticipantStandingStatus, SportEventParticipantStatus, ProviderCode, SeasonSlotStatus, Sport, SportEventStatus, TierSetKind, TierSpread } from '@poolmaster/shared/domain';
 import type { FieldSideWrite, FieldStandingWrite } from '@poolmaster/shared/db';
 import {
   PrismaFieldGameRepository,
@@ -101,13 +101,13 @@ function golferStanding(sportEventParticipantId: string, total: number, scoreToP
   return { sportEventParticipantId, position: null, displayPosition: null, status: ParticipantStandingStatus.COMPLETE, asOf: new Date(), total, scoreToPar };
 }
 
-async function createEvent(name = 'Repository Open', championshipYear?: number) {
+async function createEvent(name = 'Repository Open', championshipYear?: number, startDate = new Date('2026-06-04T12:00:00.000Z')) {
   return createSportEventRow(repos().events, {
     ...(await freshEventEdition(getPrisma(), { championshipYear })),
     name,
     venue: 'Harbour Links',
-    startDate: new Date('2026-06-04T12:00:00.000Z'),
-    endDate: new Date('2026-06-07T12:00:00.000Z'),
+    startDate,
+    endDate: new Date(startDate.getTime() + 3 * 24 * 60 * 60 * 1000),
     status: 'SCHEDULED',
     autoLifecycleEnabled: true,
   });
@@ -232,22 +232,39 @@ describe('SportEventRepository — writes', () => {
     expect(await events.findEmptyTierNumbers([slot.id, bareSlot.id])).toEqual(new Map([[slot.id, [2, 3]], [bareSlot.id, []]]));
   });
 
-  it('finds the lifecycle scheduler\'s candidates: scheduled or in progress, linked to a provider or not, and held ones too, since a hold stops only the event\'s status', async () => {
+  it('finds the events the lifecycle sweep queues a go-live job for: under way, or scheduled with its start passed, held or not, that an open or draft contest covers, in one statement with no unindexed scan', async () => {
     const { events } = repos();
-    const scheduled = await createEvent('Scheduled');
+    const now = new Date('2026-06-05T12:00:00.000Z');
+    const contestOn = async (sportEventId: string, status: ContestStatus) => {
+      const fixture = await createContestFixture(sportEventId);
+      await getPrisma().contest.update({ where: { id: fixture.contestId }, data: { status } });
+    };
     const inProgress = await createEvent('In Progress');
     await moveEventStatus(events, inProgress.id, SportEventStatus.IN_PROGRESS);
+    await contestOn(inProgress.id, ContestStatus.OPEN);
+    const started = await createEvent('Scheduled, Started');
+    await contestOn(started.id, ContestStatus.DRAFT);
+    const held = await createEvent('Held');
+    await events.update(held.id, { autoLifecycleEnabled: false });
+    await moveEventStatus(events, held.id, SportEventStatus.IN_PROGRESS);
+    await contestOn(held.id, ContestStatus.OPEN);
+    const ahead = await createEvent('Scheduled, Ahead', undefined, new Date('2026-06-11T12:00:00.000Z'));
+    await contestOn(ahead.id, ContestStatus.OPEN);
     const completed = await createEvent('Completed');
     await moveEventStatus(events, completed.id, SportEventStatus.COMPLETED);
-    const manualOverride = await createEvent('Manual Override');
-    await events.update(manualOverride.id, { autoLifecycleEnabled: false });
-    const linked = await createEvent('Linked');
-    await mapEventToProvider(getPrisma(), linked.id, { providerId: 'balldontlie', externalId: `repo-${randomUUID()}` });
+    await contestOn(completed.id, ContestStatus.OPEN);
+    const allLive = await createEvent('Only Live Contests');
+    await moveEventStatus(events, allLive.id, SportEventStatus.IN_PROGRESS);
+    await contestOn(allLive.id, ContestStatus.ACTIVE);
+    const uncovered = await createEvent('No Contest');
+    await moveEventStatus(events, uncovered.id, SportEventStatus.IN_PROGRESS);
+    const created = new Set([inProgress.id, started.id, held.id, ahead.id, completed.id, allLive.id, uncovered.id]);
 
-    const created = new Set([scheduled.id, inProgress.id, completed.id, manualOverride.id, linked.id]);
-    const candidates = (await events.findAutoLifecycleCandidates()).filter((event) => created.has(event.id));
+    const { result, statements } = await recordStatements(() => events.findIdsWithContestsAtCutoff(now, [ContestStatus.OPEN, ContestStatus.DRAFT]));
 
-    expect(candidates.map((event) => String(event.name)).sort((a, b) => a.localeCompare(b))).toEqual(['In Progress', 'Linked', 'Manual Override', 'Scheduled']);
+    expect(result.filter((id) => created.has(id)).sort((a, b) => a.localeCompare(b))).toEqual([inProgress.id, started.id, held.id].sort((a, b) => a.localeCompare(b)));
+    expect(statements).toHaveLength(1);
+    await expect(findUnindexedScans(getPrisma(), statements.map(({ sql }) => ({ sql, test: 'findIdsWithContestsAtCutoff' })))).resolves.toEqual([]);
   });
 });
 
