@@ -1,3 +1,4 @@
+import { toNestErrors } from '@hookform/resolvers';
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { Resolver } from 'react-hook-form';
 import {
@@ -82,7 +83,14 @@ const requestResolver = zodResolver(PlatformTierProfileWriteRequestSchema, { err
  * used (a capped last tier with its most, ranges with no gap) is the server's call.
  */
 export const tierProfileResolver: Resolver<TierProfileFormValues> = async (values, context, options) => {
-  const result = await requestResolver(requestOf(values), context, options as never);
-  return Object.keys(result.errors).length === 0 ? { values, errors: {} } : { values: {}, errors: result.errors as never };
+  // The request's check takes the form's options less the field names it is asked about, which
+  // are the form's; its errors are set back on the same paths in the form's own error tree.
+  const requestOptions = {
+    fields: options.fields,
+    shouldUseNativeValidation: options.shouldUseNativeValidation,
+    ...(options.criteriaMode !== undefined && { criteriaMode: options.criteriaMode }),
+  };
+  const result = await requestResolver(requestOf(values), context, requestOptions);
+  return Object.keys(result.errors).length === 0 ? { values, errors: {} } : { values: {}, errors: toNestErrors(result.errors, options) };
 };
 
