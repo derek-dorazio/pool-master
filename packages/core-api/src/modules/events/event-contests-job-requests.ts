@@ -129,7 +129,8 @@ export const timeOpenedContestGoLiveHandler: DomainEventHandler<typeof DomainEve
   key: 'time-opened-contest-go-live',
   queues: [BackgroundJobType.ACTIVATE_EVENT_CONTESTS],
   when: (event) => event.to === ContestStatus.OPEN && event.sportEventId !== undefined,
-  jobs: (event, { queue }) => goLiveTimeJobs(queue, event.sportEventId === undefined ? [] : [event.sportEventId]),
+  // `when` holds the event; the filter only narrows its type.
+  jobs: (event, { queue }) => goLiveTimeJobs(queue, [event.sportEventId].filter((sportEventId): sportEventId is string => sportEventId !== undefined)),
 };
 
 /** Slots dated or moved (#2927): a contest's cutoff is its first covered Game, so the go-live job works out its time again. */
