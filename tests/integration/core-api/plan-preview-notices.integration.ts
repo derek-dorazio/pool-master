@@ -30,7 +30,8 @@ function planPreviewNotices() {
   const logger = fakeLogger();
   const readConfig = () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
   const planEntitlements = integrationPlanEntitlements(prisma);
-  const { email } = createEmailOutbox({ prisma, readConfig, planEntitlements, env: process.env, logger });
+  // The suite's own sender delivers what this queues, so deliverQueuedIntegrationEmail waits for it.
+  const { email } = createEmailOutbox({ prisma, readConfig, planEntitlements, env: process.env, logger, wakesSender: false });
   return createPlanPreviewNotices(prisma, { email, jobs: integrationBackgroundJobs(prisma).queue, readConfig, appBaseUrl: 'https://app.example.test', logger, planEntitlements });
 }
 
