@@ -14,17 +14,9 @@ export interface RecordedReply {
   headers: Record<string, unknown>;
 }
 
-interface ReplyDouble {
-  readonly statusCode: number;
-  code: jest.Mock<ReplyDouble, [number]>;
-  status: jest.Mock<ReplyDouble, [number]>;
-  header: jest.Mock<ReplyDouble, [string, unknown]>;
-  send: jest.Mock<ReplyDouble, [unknown?]>;
-}
-
-function replyDouble(): { reply: ReplyDouble; recorded: RecordedReply } {
+function replyDouble(): { reply: FastifyReply; recorded: RecordedReply } {
   const recorded: RecordedReply = { statusCode: 200, body: undefined, headers: {} };
-  const reply: ReplyDouble = {
+  const reply: FastifyReply = asFastifyReply({
     get statusCode() {
       return recorded.statusCode;
     },
@@ -44,7 +36,7 @@ function replyDouble(): { reply: ReplyDouble; recorded: RecordedReply } {
       recorded.body = body;
       return reply;
     }),
-  };
+  });
   return { reply, recorded };
 }
 
@@ -70,7 +62,7 @@ export interface StubRequest {
 export function stubRequest(fields: StubRequest = {}): FastifyRequest {
   const { contextLogger, ...rest } = fields;
   const log = fakeLogger();
-  return asFastifyRequest({ id: 'req-1', method: 'POST', url: '/api/v1/test', routeOptions: { url: '/api/v1/test' }, ip: '127.0.0.1', headers: {}, ...rest, log, contextLogger: contextLogger === false ? undefined : log } as unknown as Partial<FastifyRequest>);
+  return asFastifyRequest({ id: 'req-1', method: 'POST', url: '/api/v1/test', routeOptions: { url: '/api/v1/test' }, ip: '127.0.0.1', headers: {}, ...rest, log, contextLogger: contextLogger === false ? undefined : log });
 }
 
 type AnyHandler = (request: never, reply: FastifyReply) => unknown;
@@ -81,7 +73,7 @@ type AnyHandler = (request: never, reply: FastifyReply) => unknown;
  */
 export async function callHandler(handler: AnyHandler, request: FastifyRequest): Promise<RecordedReply> {
   const { reply, recorded } = replyDouble();
-  const returned: unknown = await handler(request as never, asFastifyReply(reply as unknown as Partial<FastifyReply>));
+  const returned: unknown = await handler(request as never, reply);
   if (recorded.body === undefined && returned !== reply) recorded.body = returned;
   return recorded;
 }

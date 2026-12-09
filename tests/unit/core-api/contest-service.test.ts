@@ -44,7 +44,7 @@ import {
   TierSetKind,
   EmailSubjectKind,
 } from '@poolmaster/shared/domain';
-import { buildContest, buildCoveredSlot, buildMembership, buildUser } from '../../factories';
+import { buildContest, buildCoveredSlot, buildMembership, buildUser, buildSportEvent } from '../../factories';
 import {
   fakeContestConfigurationRepo,
   fakeContestEntryPickRepo,
@@ -71,6 +71,8 @@ import { contestEntriesCap } from '../../../packages/core-api/src/modules/plans/
 import { fieldReads } from '../../support/field-reads';
 import { golfRound, golfStanding } from '../../support/golf-rounds';
 import { GameSideStatus, type ParticipantStandingStatus } from '../../../packages/shared/domain';
+import { stubInstance } from '../../support/stub-instance';
+import { EmailService } from '../../../packages/core-api/src/modules/email';
 
 function createMockContestRepo(overrides: Partial<ContestRepository> = {}): ContestRepository {
   return fakeContestRepo({
@@ -663,15 +665,15 @@ describe('ContestService', () => {
         sides: [{ sideNumber: 1, sportEventParticipantId: 'bills' }, { sideNumber: 2, sportEventParticipantId: 'chiefs' }],
       };
       const divisional = { ...wildCard, slot: { seasonSlotId: 'round-2' }, sides: [{ sideNumber: 1, sportEventParticipantId: 'ravens' }, { sideNumber: 2, sportEventParticipantId: null }] };
-      const playoffs = {
-        id: 'playoffs', status: SharedDomainEnums.SportEventStatus.SCHEDULED, startDate: firstKickoff,
-        slotDefinitions: definitions.map((id) => ({ id, matchFormat: SharedDomainEnums.MatchFormat.HEAD_TO_HEAD })),
-      };
+      const playoffs = buildSportEvent({
+        id: 'playoffs', sport: Sport.FOOTBALL, status: SharedDomainEnums.SportEventStatus.SCHEDULED, startDate: firstKickoff,
+        slotDefinitions: definitions.map((id) => ({ id, slotKind: SlotKind.FINAL, canEndTied: false, periods: null, matchFormat: SharedDomainEnums.MatchFormat.HEAD_TO_HEAD })),
+      });
       const bracket = buildContest({ id: 'bracket', contestType: ContestType.BRACKET, status: ContestStatus.OPEN, sportEventIds: ['playoffs'], coveredSlots: rounds });
       const windowsAt = async (now: Date) => buildService({
         matches: { findBySportEvent: jest.fn(), findBySportEvents: jest.fn().mockResolvedValue([wildCard, divisional]) },
         now: () => now,
-      }).findSlotPickWindows(bracket, new Map([['playoffs', playoffs]]) as unknown as Parameters<ContestService['findSlotPickWindows']>[1]);
+      }).findSlotPickWindows(bracket, new Map([['playoffs', playoffs]]));
 
       const atOpen = await windowsAt(new Date(firstKickoff.getTime() - 60 * 60_000));
       expect([...atOpen.pickWindows.values()]).toEqual(rounds.map(() => ({ closesAt: firstKickoff, isOpen: true, isRevealed: false, hasClosed: false })));
@@ -688,15 +690,15 @@ describe('ContestService', () => {
         buildCoveredSlot({ seasonSlotId: 'round-1', slotDefinitionId: 'def-r1', sportEventId: 'masters', startsAt: firstStart }),
         buildCoveredSlot({ seasonSlotId: 'round-2', slotDefinitionId: 'def-r2', sportEventId: 'masters', startsAt: new Date(firstStart.getTime() + 24 * 60 * 60_000) }),
       ];
-      const masters = {
+      const masters = buildSportEvent({
         id: 'masters', status: SharedDomainEnums.SportEventStatus.SCHEDULED, startDate: firstStart,
-        slotDefinitions: ['def-r1', 'def-r2'].map((id) => ({ id, matchFormat: SharedDomainEnums.MatchFormat.FIELD })),
-      };
+        slotDefinitions: ['def-r1', 'def-r2'].map((id) => ({ id, slotKind: SlotKind.TOURNAMENT, canEndTied: true, periods: null, matchFormat: SharedDomainEnums.MatchFormat.FIELD })),
+      });
       const service = buildService({ matches: { findBySportEvent: jest.fn(), findBySportEvents: jest.fn().mockResolvedValue([]) }, now: () => new Date(firstStart.getTime() - 60_000) });
 
       const { pickWindows } = await service.findSlotPickWindows(
         buildContest({ id: 'tiered', contestType: ContestType.TIERED, status: ContestStatus.OPEN, sportEventIds: ['masters'], coveredSlots: slots }),
-        new Map([['masters', masters]]) as unknown as Parameters<ContestService['findSlotPickWindows']>[1],
+        new Map([['masters', masters]]),
       );
 
       expect([...pickWindows.values()]).toEqual([
@@ -2968,13 +2970,13 @@ describe('ContestService.sendEntrySubmittedEmails — when picks can change unti
       status: ContestStatus.OPEN,
       coveredSlots: [buildCoveredSlot({ seasonSlotId: 'championship', sportEventId: 'event-1', startsAt: championshipStart })],
     });
-    const sendMany = jest.fn(async (..._args: unknown[]) => undefined);
+    const sendMany = jest.fn(async (_key: string, _inputs: readonly unknown[]) => []);
     const service = buildService({
       leagues: fakeLeagueRepo({
         findById: jest.fn().mockResolvedValue({ id: 'league-1', name: 'Mathworks', leagueCode: 'MATHWORKS', plan: LeaguePlan.PLATINUM }),
       }),
       users: fakeUserRepo({ findByIds: jest.fn().mockResolvedValue([RECEIPT_USER]) }),
-      email: { sendMany } as unknown as ContestServiceDeps['email'],
+      email: stubInstance(EmailService, { sendMany }),
       appBaseUrl: 'https://app.primetimecommissioner.com',
     });
 
@@ -2994,7 +2996,7 @@ describe('ContestService.sendEntrySubmittedEmails — when picks can change unti
       status: ContestStatus.OPEN,
       coveredSlots: [buildCoveredSlot({ seasonSlotId: slotOfRound(2).seasonSlotId, sportEventId: STARTED_EVENT.id, startsAt: null, isTestData: true })],
     });
-    const sendMany = jest.fn(async (..._args: unknown[]) => undefined);
+    const sendMany = jest.fn(async (_key: string, _inputs: readonly unknown[]) => []);
     const service = buildService({
       leagues: fakeLeagueRepo({
         findById: jest.fn().mockResolvedValue({ id: 'league-1', name: 'Mathworks', leagueCode: 'MATHWORKS', plan: LeaguePlan.PLATINUM }),
@@ -3007,7 +3009,7 @@ describe('ContestService.sendEntrySubmittedEmails — when picks can change unti
         ]),
         findBySportEvents: jest.fn().mockResolvedValue([]),
       },
-      email: { sendMany } as unknown as ContestServiceDeps['email'],
+      email: stubInstance(EmailService, { sendMany }),
       appBaseUrl: 'https://app.primetimecommissioner.com',
     });
 

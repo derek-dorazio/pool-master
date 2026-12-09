@@ -7,6 +7,8 @@ import { PrismaBracketSeatRepository } from '../../packages/core-api/src/adapter
 import { PrismaPollRankReader } from '../../packages/core-api/src/adapters/prisma-poll-rank-reader';
 import { randomUUID } from 'node:crypto';
 import {
+  BackgroundJobStatus,
+  BackgroundJobType,
   ContestStatus,
   ContestType,
   SeasonSlotStatus,
@@ -15,6 +17,7 @@ import {
   SportEventStatus,
   contestEntrySlotStatus,
   entrySlotIdsOf,
+  matchPlaceOf,
 } from '@poolmaster/shared/domain';
 import {
   PrismaContestConfigurationRepository,
@@ -33,7 +36,7 @@ import { expect } from '@jest/globals';
 import { createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, integrationSyncFindings } from './helpers';
 import { DAY, seedLeagueWithTeams } from './list-route-seeds';
 import { testDomainEvents } from '../support/domain-events';
-import { HOME_SIDE } from '../support/match-sides';
+import { AWAY_SIDE, HOME_SIDE } from '../support/match-sides';
 import { createMatchRow, rowSideTeam, singleGameResult } from '../support/match-rows';
 import { createMatchResultService } from '../../packages/core-api/src/modules/events/wiring';
 import { contestOnEvents, contestTemplateId } from '../support/contest-rows';
@@ -163,17 +166,20 @@ export function homePicks(games: readonly Awaited<ReturnType<typeof createMatchR
 }
 
 /** Every game of `gameIds` played, the home team winning 20-17. */
-export async function playGames(sportEventId: string, gameIds: readonly string[]) {
+export async function playGames(sportEventId: string, gameIds: readonly string[], completedAt = new Date()) {
   const matches = new PrismaSportEventRoundMatchRepository(getAppPrisma());
   const games = (await matches.findBySportEvent(sportEventId)).filter((game) => gameIds.includes(game.id));
   for (const game of games) {
     // poolmaster-allow-query-in-loop: a test week's two games
-    await matches.applyResult({ result: singleGameResult(game, { winnerSideNumber: HOME_SIDE, scores: [17, 20] }), sideFills: [], standings: [] });
+    await matches.applyResult({ result: singleGameResult(game, { winnerSideNumber: HOME_SIDE, scores: [17, 20], completedAt }), sideFills: [], standings: [] });
   }
 }
 
-/** The season with the entry's home picks submitted for both weeks and every game played, home winning each. */
-export async function seasonPlayed() {
+/**
+ * The season with the entry's home picks submitted for both weeks and every game played, home
+ * winning each, each game final at `completedAt`.
+ */
+export async function seasonPlayed(completedAt = new Date()) {
   const season = await seedSeasonOfTwoWeeks();
   const service = predictionService();
   for (const week of [season.week1, season.week2]) {
@@ -182,7 +188,7 @@ export async function seasonPlayed() {
     // poolmaster-allow-query-in-loop: two weeks
     await service.submitGamePicks(week.input);
   }
-  await playGames(season.event.id, [...season.week1.games, ...season.week2.games].map((game) => game.id));
+  await playGames(season.event.id, [...season.week1.games, ...season.week2.games].map((game) => game.id), completedAt);
   const admin = await createTestUser({ displayName: 'Settle By Slot Admin', isRootAdmin: true });
   /** A root admin completes one week's Season slot, and its follow-up jobs run. */
   const completeWeek = async (week: typeof season.week1) => {
@@ -213,4 +219,32 @@ export async function seasonPlayed() {
 /** The app's Match result writer, as the sync's game scores and a root admin's test results reach it. */
 export function matchResults() {
   return createMatchResultService(getAppPrisma(), testDomainEvents(), { activateContestsPastCutoff: () => Promise.resolve(0) }, integrationSyncFindings());
+}
+
+/** Both weeks of the season completed through the root admin's slot status, and every job that followed run. */
+export async function seasonSettled() {
+  const season = await seasonPlayed();
+  await season.completeWeek(season.week1);
+  await season.completeWeek(season.week2);
+  expect((await season.settled()).contestStatus).toBe(ContestStatus.COMPLETED);
+  return season;
+}
+
+/**
+ * The settled season with week 1's first game corrected and re-settled by a root admin, every job
+ * run, the close job's first look, ten minutes on, included.
+ */
+export async function seasonResettled() {
+  const season = await seasonSettled();
+  const week1Slot = expectDefined(season.contest.coveredSlots.find((slot) => slot.contestSeasonSlotId === season.week1.input.contestSeasonSlotId));
+  const game = expectDefined((await new PrismaSportEventRoundMatchRepository(getAppPrisma()).findBySportEvent(season.event.id)).find((match) => match.id === season.week1.games[0]?.id));
+  await matchResults().recordResult(season.event.id, matchPlaceOf(game), { winnerSideNumber: AWAY_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: 24 }, { sideNumber: HOME_SIDE, score: 20 }] });
+  await drainBackgroundJobs();
+  const admin = await createTestUser({ displayName: 'Re-settle Twice Admin', isRootAdmin: true });
+  const res = await getApp().inject({ method: 'POST', url: `/api/v1/events/${season.event.id}/slots/${week1Slot.seasonSlotId}/resettle`, headers: admin.headers, payload: {} });
+  expect(res.statusCode).toBe(200);
+  await drainBackgroundJobs();
+  await getPrisma().backgroundJob.updateMany({ where: { type: BackgroundJobType.CLOSE_RESETTLED_SLOT_FINDINGS, status: BackgroundJobStatus.QUEUED }, data: { runAt: new Date() } });
+  await drainBackgroundJobs();
+  return season;
 }

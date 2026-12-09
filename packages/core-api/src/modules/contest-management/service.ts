@@ -685,7 +685,7 @@ export class ContestManagementService {
         409,
       );
     }
-    if (contest.status !== ContestStatus.DRAFT && !squaresBoxLimitOnly) {
+    if (!canChangeRules(contest) && !squaresBoxLimitOnly) {
       this.logger.warn({ contestId, status: contest.status }, 'contest management update configuration refused for a contest that is not a draft');
       throw new ContestManagementError(
         'This contest is open to the league, so its settings are locked.',
@@ -1577,6 +1577,16 @@ const CoverageChangeRefusal = {
 type CoverageChangeRefusal = (typeof CoverageChangeRefusal)[keyof typeof CoverageChangeRefusal];
 
 /**
+ * Whether a contest's rules and name may change (#117): only in Set up. Once it is open to the
+ * league, members enter against these rules, so they are locked for good. The one rule the
+ * configuration update applies and the managed-contest read reports as `canEditRules` (#2873);
+ * squares' box limit alone is `canChangeBoxLimitOnly`.
+ */
+function canChangeRules(contest: { status: ContestStatus }): boolean {
+  return contest.status === ContestStatus.DRAFT;
+}
+
+/**
  * Whether a contest past Set up may still change its box limit, and only that: an Open squares
  * contest whose digits are not drawn (#711, design Q3.3). The one rule the configuration update
  * applies and the managed-contest read reports as `canChangeBoxLimit` (#2695).
@@ -1720,6 +1730,7 @@ function buildContestManagementDetail(
     scoringBounds: contestScoringBounds(),
     salaryCap,
     openBlockedBy,
+    canEditRules: canChangeRules(contest),
     canChangeCoverage: coverageChangeRefusal(contest) === null,
     canChangeBoxLimit: canChangeBoxLimitOnly(contest),
     name: contest.name,

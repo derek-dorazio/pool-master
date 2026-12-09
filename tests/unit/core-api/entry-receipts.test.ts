@@ -12,7 +12,6 @@ import {
   ContestType,
   Sport,
   type ContestEntryRoundMatchPrediction,
-  type SportLeague,
   TiebreakerKind,
 } from '@poolmaster/shared/domain';
 import { EMAIL_SETTINGS, EmailService } from '../../../packages/core-api/src/modules/email';
@@ -23,6 +22,7 @@ import { inMemoryEmailMessages, inMemoryEmailOptOuts, inMemoryEmailSuppressions,
 import { TEST_UNSUBSCRIBE, TEST_PLAN_ENTITLEMENTS } from '../../support/email-service';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { namedSlotOfRound } from '../../support/round-slots';
+import { buildSportLeague } from '../../factories';
 
 /** The names of the slots a bracket's rounds are played in, first to final, as a test sets them (#2006). */
 let slotNames: readonly string[] = [];
@@ -131,7 +131,7 @@ describe('EntryReceipts', () => {
     return new EntryReceipts({
       leagues: world.leagueRepo(),
       ...reads,
-      sportLeagues: { findById: async () => ({ name: 'NFL' } as unknown as SportLeague) },
+      sportLeagues: { findById: async () => buildSportLeague({ name: 'NFL' }) },
       email,
       appBaseUrl: 'https://app.example.test/',
       logger,

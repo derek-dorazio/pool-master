@@ -11,8 +11,26 @@ function mutation(overrides: Partial<Parameters<typeof formPageSave<Values, unkn
   return { error: null, isError: false, isPending: false, mutate: vi.fn(), ...overrides };
 }
 
-function submitEvent() {
-  return { preventDefault: vi.fn(), persist: vi.fn() } as unknown as SubmitEvent<HTMLFormElement>;
+function submitEvent(): SubmitEvent<HTMLFormElement> {
+  const form = document.createElement('form');
+  return {
+    nativeEvent: new SubmitEvent('submit', { cancelable: true }),
+    currentTarget: form,
+    target: form,
+    submitter: null,
+    bubbles: true,
+    cancelable: true,
+    defaultPrevented: false,
+    eventPhase: 0,
+    isTrusted: false,
+    timeStamp: 0,
+    type: 'submit',
+    preventDefault: vi.fn(),
+    isDefaultPrevented: () => false,
+    stopPropagation: vi.fn(),
+    isPropagationStopped: () => false,
+    persist: vi.fn(),
+  };
 }
 
 describe('formPageSave', () => {

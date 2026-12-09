@@ -40665,6 +40665,10 @@
               null
             ]
           },
+          "canEditRules": {
+            "type": "boolean",
+            "description": "Whether the contest's rules and name may change now (#2873): true in Set up only, by the rule updateContestConfiguration applies; once the contest is open to the league its rules are locked for good. A client offers \"Edit\" on the rules only when this is true. An Open squares contest's box limit alone is `canChangeBoxLimit`."
+          },
           "canChangeCoverage": {
             "type": "boolean",
             "description": "Whether \"Change event\" would be accepted now (#2634): true for a contest in Set up that is not a squares contest, whose game fixes its event. The rule setContestCoverage applies."
@@ -40741,6 +40745,7 @@
           "scoringBounds",
           "salaryCap",
           "openBlockedBy",
+          "canEditRules",
           "canChangeCoverage",
           "canChangeBoxLimit",
           "createdAt",
@@ -42877,6 +42882,10 @@
                   null
                 ]
               },
+              "canEditRules": {
+                "type": "boolean",
+                "description": "Whether the contest's rules and name may change now (#2873): true in Set up only, by the rule updateContestConfiguration applies; once the contest is open to the league its rules are locked for good. A client offers \"Edit\" on the rules only when this is true. An Open squares contest's box limit alone is `canChangeBoxLimit`."
+              },
               "canChangeCoverage": {
                 "type": "boolean",
                 "description": "Whether \"Change event\" would be accepted now (#2634): true for a contest in Set up that is not a squares contest, whose game fixes its event. The rule setContestCoverage applies."
@@ -42953,6 +42962,7 @@
               "scoringBounds",
               "salaryCap",
               "openBlockedBy",
+              "canEditRules",
               "canChangeCoverage",
               "canChangeBoxLimit",
               "createdAt",
@@ -49833,6 +49843,14 @@
             "description": "Whether the viewer can withdraw their team's entries now (#2673), by the rule `DELETE .../entries/:entryId` applies: the team holds an entry and the contest's entries are open, which is until its entry cutoff, for every contest type (picks, boxes and predictions go with the entry). A client offers \"Withdraw\" on each of the team's own entries only when this is true. Single-contest read only.",
             "type": "boolean"
           },
+          "canEditPicks": {
+            "description": "Whether the viewer can change their team's entries now, their picks and names on the entry's pick screen (#2873), by the rule the entry update applies: the team holds an entry and the contest's entries are open, which is until its entry cutoff (the contest is Open, undrawn, its league active, and none of its events has started). A client offers ✎ (edit picks) on the team's own entries only when this is true. A live contest picked slot by slot takes the next slot's picks through `openPickSlotId` instead. Single-contest read only.",
+            "type": "boolean"
+          },
+          "canManage": {
+            "description": "Whether the viewer manages this contest (#2873): a root admin, or an active commissioner of its league, the access every contest-management route requires. A client links to the contest's manage page only when this is true. Single-contest read only.",
+            "type": "boolean"
+          },
           "isPickingOver": {
             "description": "Whether the contest takes no more picks on any covered slot (#2016): it is final, its draw has dealt them, or every slot's picks have closed. False in Set up. Single-contest read only.",
             "type": "boolean"
@@ -52361,6 +52379,14 @@
                 "description": "Whether the viewer can withdraw their team's entries now (#2673), by the rule `DELETE .../entries/:entryId` applies: the team holds an entry and the contest's entries are open, which is until its entry cutoff, for every contest type (picks, boxes and predictions go with the entry). A client offers \"Withdraw\" on each of the team's own entries only when this is true. Single-contest read only.",
                 "type": "boolean"
               },
+              "canEditPicks": {
+                "description": "Whether the viewer can change their team's entries now, their picks and names on the entry's pick screen (#2873), by the rule the entry update applies: the team holds an entry and the contest's entries are open, which is until its entry cutoff (the contest is Open, undrawn, its league active, and none of its events has started). A client offers ✎ (edit picks) on the team's own entries only when this is true. A live contest picked slot by slot takes the next slot's picks through `openPickSlotId` instead. Single-contest read only.",
+                "type": "boolean"
+              },
+              "canManage": {
+                "description": "Whether the viewer manages this contest (#2873): a root admin, or an active commissioner of its league, the access every contest-management route requires. A client links to the contest's manage page only when this is true. Single-contest read only.",
+                "type": "boolean"
+              },
               "isPickingOver": {
                 "description": "Whether the contest takes no more picks on any covered slot (#2016): it is final, its draw has dealt them, or every slot's picks have closed. False in Set up. Single-contest read only.",
                 "type": "boolean"
@@ -52846,6 +52872,14 @@
                 },
                 "canWithdraw": {
                   "description": "Whether the viewer can withdraw their team's entries now (#2673), by the rule `DELETE .../entries/:entryId` applies: the team holds an entry and the contest's entries are open, which is until its entry cutoff, for every contest type (picks, boxes and predictions go with the entry). A client offers \"Withdraw\" on each of the team's own entries only when this is true. Single-contest read only.",
+                  "type": "boolean"
+                },
+                "canEditPicks": {
+                  "description": "Whether the viewer can change their team's entries now, their picks and names on the entry's pick screen (#2873), by the rule the entry update applies: the team holds an entry and the contest's entries are open, which is until its entry cutoff (the contest is Open, undrawn, its league active, and none of its events has started). A client offers ✎ (edit picks) on the team's own entries only when this is true. A live contest picked slot by slot takes the next slot's picks through `openPickSlotId` instead. Single-contest read only.",
+                  "type": "boolean"
+                },
+                "canManage": {
+                  "description": "Whether the viewer manages this contest (#2873): a root admin, or an active commissioner of its league, the access every contest-management route requires. A client links to the contest's manage page only when this is true. Single-contest read only.",
                   "type": "boolean"
                 },
                 "isPickingOver": {
@@ -71533,6 +71567,7 @@
               "COVERED_EVENT_UNLISTED",
               "EVENT_NAME_MISSING",
               "ROSTER_TEAM_NOT_IN_SEASON",
+              "ROSTER_PLAYER_TEAMS_UNSTATED",
               "PERIOD_SCORES_DISAGREE",
               "CUP_CHANGED_AFTER_CROWNING",
               "CUP_WAITING_ON_CONTEST",
@@ -72210,6 +72245,7 @@
                     "COVERED_EVENT_UNLISTED",
                     "EVENT_NAME_MISSING",
                     "ROSTER_TEAM_NOT_IN_SEASON",
+                    "ROSTER_PLAYER_TEAMS_UNSTATED",
                     "PERIOD_SCORES_DISAGREE",
                     "CUP_CHANGED_AFTER_CROWNING",
                     "CUP_WAITING_ON_CONTEST",
@@ -72740,6 +72776,7 @@
                   "COVERED_EVENT_UNLISTED",
                   "EVENT_NAME_MISSING",
                   "ROSTER_TEAM_NOT_IN_SEASON",
+                  "ROSTER_PLAYER_TEAMS_UNSTATED",
                   "PERIOD_SCORES_DISAGREE",
                   "CUP_CHANGED_AFTER_CROWNING",
                   "CUP_WAITING_ON_CONTEST",
@@ -73487,6 +73524,7 @@
                     "COVERED_EVENT_UNLISTED",
                     "EVENT_NAME_MISSING",
                     "ROSTER_TEAM_NOT_IN_SEASON",
+                    "ROSTER_PLAYER_TEAMS_UNSTATED",
                     "PERIOD_SCORES_DISAGREE",
                     "CUP_CHANGED_AFTER_CROWNING",
                     "CUP_WAITING_ON_CONTEST",
@@ -74123,6 +74161,7 @@
                         "COVERED_EVENT_UNLISTED",
                         "EVENT_NAME_MISSING",
                         "ROSTER_TEAM_NOT_IN_SEASON",
+                        "ROSTER_PLAYER_TEAMS_UNSTATED",
                         "PERIOD_SCORES_DISAGREE",
                         "CUP_CHANGED_AFTER_CROWNING",
                         "CUP_WAITING_ON_CONTEST",

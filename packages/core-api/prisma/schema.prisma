@@ -795,6 +795,7 @@ enum PrismaProviderSyncFindingKind {
   EVENT_START_FLAPPING
   CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST
   SWEEPSTAKES_CANNOT_DRAW
+  ROSTER_PLAYER_TEAMS_UNSTATED
 }
 
 /// A player's stat in a Game's box score (#2026): SportStat.

@@ -9,12 +9,12 @@ import {
   type IngestionServiceDependencies,
 } from '../../../packages/core-api/src/modules/ingestion/ingestion-service';
 import type { ProviderSyncRunRepository } from '../../../packages/shared/db';
-import { ProviderCode, Sport, type ProviderSettings, type SportEvent } from '../../../packages/shared/domain';
+import { ProviderCode, Sport, SportEventStatus, type ProviderSettings } from '../../../packages/shared/domain';
 import { fakeSportEventRepo } from '../../support/repo-fakes';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
 import { fakeLogger } from '../../support/fake-logger';
 import { testCurrentJobStart } from '../../support/in-memory-background-jobs';
-import { buildProviderMapping, buildSportLeague } from '../../factories';
+import { buildProviderMapping, buildSportEvent, buildSportLeague } from '../../factories';
 import { balldontlieTestProvider } from '../../support/balldontlie-provider-rows';
 import { inMemorySyncRuns, type InMemorySyncRuns } from '../../support/in-memory-sync-runs';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
@@ -284,10 +284,10 @@ describe('IngestionService.getSyncRun', () => {
 
 describe('IngestionService.syncSportEvent refusals', () => {
   const EVENT_ID = '3c9e1f4a-2b7d-4e8f-a1c6-9d0b5e2f7a13';
-  const event = {
-    id: EVENT_ID, sportLeagueId: 'pga-tour', sport: Sport.GOLF, status: 'IN_PROGRESS', syncProviderId: 'balldontlie',
+  const event = buildSportEvent({
+    id: EVENT_ID, sportLeagueId: 'pga-tour', sport: Sport.GOLF, status: SportEventStatus.IN_PROGRESS, syncProviderId: 'balldontlie',
     providerMappings: [{ providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', externalId: 'golf-open-2026' }],
-  } as unknown as SportEvent;
+  });
   const sportEvents = () => fakeSportEventRepo({ findById: jest.fn().mockResolvedValue(event) });
 
   it('refuses with SportProviderNotFoundError an event whose provider is not running here, naming it, and records no run', async () => {
