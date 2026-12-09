@@ -296,6 +296,11 @@ integration app's runner has no timer: a queued job wakes it, as in the app
 drains the app's jobs first, and `holdingBackgroundJobs` holds them back while a test counts a
 request's own statements. Functional tests wait on the outcome, such as a sync run's status.
 
+Every job type has a `[run-twice]` integration test that runs it a second time and finds nothing
+more written or sent, and a job that reads another job's or a feed's data has a `[late-data]` test
+(`rules/testing-rules.md` §8A *Background Jobs Run Twice, And Wait For Late Data*;
+`npm run rules:check:job-repeat-tests` holds the first).
+
 ## Scaling out (deferred)
 
 Not built, and none of it changes the handler map: `background_jobs` is already a transactional
