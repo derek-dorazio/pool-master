@@ -14,6 +14,7 @@ import {
   withoutJsonBodyHeaders,
 } from '../helpers';
 import { keyedSlotDefinitionId } from '../../support/event-edition';
+import { holdTransaction, waitUntilBlockedBy } from '../contest-lock';
 import { syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { expectSameStatementCount } from '../query-scaling';
@@ -254,6 +255,37 @@ describe('A root admin adds a league\'s next Season', () => {
     expect((await postSeason(randomUUID(), admin, valid)).statusCode).toBe(404);
     expect((await postSeason(sportLeagueId, member, valid)).statusCode).toBe(403);
     expect(await prisma.sportLeagueSeason.count({ where: { sportLeagueId, championshipYear: 2028 } })).toBe(0);
+  });
+
+  it('refuses a Season with 409 SEASON_EXISTS when another add of the same year commits while this one is writing, adding nothing of its own', async () => {
+    const prisma = getPrisma();
+    const admin = await createTestUser({ isRootAdmin: true });
+    const { id: sportLeagueId } = await insertTestSportLeague(prisma, { sport: Sport.GOLF, name: `Next Season ${randomUUID()}`, championshipYear: 2025 });
+    const mappingId = await syncLeagueTo(prisma, sportLeagueId, 'pga');
+    await syncSeasonsTo(prisma, sportLeagueId, mappingId, [2026, 2027]);
+    // Another root admin's add of 2089 (a year no migration or other test names) has written its Season and not yet committed.
+    const other = holdTransaction(prisma, async (tx) => {
+      await tx.championshipYear.createMany({ data: [{ id: 2089 }], skipDuplicates: true });
+      await tx.sportLeagueSeason.create({ data: { sportLeagueId, name: '2089', championshipYear: 2089, startsAt: new Date('2089-01-01T00:00:00.000Z'), endsAt: new Date('2089-12-31T23:59:59.999Z') } });
+    });
+    const otherPid = await other.ready;
+
+    // This add read the league's Seasons without it, and waits behind it for the year.
+    const add = postSeason(sportLeagueId, admin, { name: '2089', championshipYear: 2089, startsAt: '2089-01-01T00:00:00.000Z', endsAt: '2089-12-31T23:59:59.999Z', providerSeasonId: '2089' });
+    try {
+      await waitUntilBlockedBy(prisma, otherPid).finally(() => other.release());
+      const res = await add;
+
+      expect({ status: res.statusCode, code: res.json<{ error: { code: string } }>().error.code }).toEqual({ status: 409, code: 'SEASON_EXISTS' });
+      const seasons = await prisma.sportLeagueSeason.findMany({ where: { sportLeagueId, championshipYear: 2089 }, select: { providerMappings: { select: { id: true } } } });
+      // Only the other add's Season, which wrote no provider mapping; this add wrote none of its own.
+      expect(seasons.map((season) => season.providerMappings)).toEqual([[]]);
+    } finally {
+      // 2089 is shared by every file in the shard's database, so its Seasons go whatever the outcome.
+      await add.catch(() => undefined);
+      const seasons = await prisma.sportLeagueSeason.findMany({ where: { sportLeagueId, championshipYear: 2089 }, select: { id: true } });
+      for (const season of seasons) await removeSeason(prisma, season.id);
+    }
   });
 
   it('writes a Season in the same statements for 2 slot definitions as for 20', async () => {

@@ -862,6 +862,31 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
       expect(withdrawContestEntryMock).toHaveBeenCalledTimes(1);
     });
 
+    it('offers Withdraw on the viewer\'s own squares entry beside the board when the API says they can withdraw, and on no other team\'s', async () => {
+      primeMocks({ contestType: 'SQUARES', entries: [MINE, THEIRS], canWithdraw: true });
+      getSquaresBoardMock.mockResolvedValue({ data: squaresBoardFixture() });
+      withdrawContestEntryMock.mockResolvedValue({ data: { contestId: 'contest-1', deleted: true } });
+
+      renderContestBoard();
+
+      expect(await screen.findByTestId('squares-grid')).toBeInTheDocument();
+      fireEvent.click(await screen.findByTestId('contest-board-withdraw-entry-entry-1'));
+      expect(screen.queryByTestId('contest-board-withdraw-entry-entry-3')).not.toBeInTheDocument();
+      fireEvent.click(await screen.findByTestId('contest-board-withdraw-entry-entry-1-confirm'));
+
+      await waitFor(() => expect(withdrawContestEntryMock).toHaveBeenCalledWith(expect.objectContaining({ path: { contestId: 'contest-1', entryId: 'entry-1' } })));
+    });
+
+    it('offers no Withdraw on a squares entry once the API says the team can no longer withdraw', async () => {
+      primeMocks({ contestType: 'SQUARES', entries: [MINE], canWithdraw: false });
+      getSquaresBoardMock.mockResolvedValue({ data: squaresBoardFixture() });
+
+      renderContestBoard();
+
+      expect(await screen.findByTestId('squares-grid')).toBeInTheDocument();
+      expect(screen.queryByTestId('contest-board-withdraw-entry-entry-1')).not.toBeInTheDocument();
+    });
+
     it('shows the refusal for the server\'s code inside the confirm dialog and keeps it open when the withdrawal is refused', async () => {
       primeMocks({ entries: [MINE], canWithdraw: true });
       withdrawContestEntryMock.mockResolvedValue({ data: undefined, error: { error: { code: 'CONTEST_ENTRY_LOCKED', message: 'Entries are locked.' } } });
