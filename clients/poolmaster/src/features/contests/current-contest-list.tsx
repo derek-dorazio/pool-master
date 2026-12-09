@@ -17,6 +17,7 @@ import {
 import { EventScheduleChip } from './event-schedule-chip';
 import { describeContestNextStep, type ContestNextStep } from './my-contest-entry';
 import { contestScheduleChipStatus } from './schedule-changes';
+import { firstEntryAction } from './start-entry-action';
 import { StartEntryButton } from './start-entry-button';
 import type { MyContestEntries } from './use-contest-entries';
 import { listedContestStartsAt } from './use-contest-schedule';
@@ -91,13 +92,13 @@ export function CurrentContestList({
 function renderActions(step: ContestNextStep, contest: ContestDto, leagueCode: string, canExpand: boolean, testId: string) {
   switch (step.kind) {
     case 'start':
-      return <StartEntryButton contestId={contest.id} label={contest.membersPick ? displayString('page.contests.currentMakePicks') : displayString('page.contests.currentJoinTheDraw')} leagueCode={leagueCode} size="sm" testId={`${testId}-make-picks`} />;
+      return <StartEntryButton action={firstEntryAction(contest.membersPick)} contestId={contest.id} label={contest.membersPick ? displayString('page.contests.currentMakePicks') : displayString('page.contests.currentJoinTheDraw')} leagueCode={leagueCode} size="sm" testId={`${testId}-make-picks`} />;
     case 'entered':
       return (
         <>
-          <LinkButton data-testid={`${testId}-edit-picks`} size="sm" to={step.edit.to}>{step.edit.label}</LinkButton>
+          <LinkButton data-action="edit-picks" data-testid={`${testId}-edit-picks`} size="sm" to={step.edit.to}>{step.edit.label}</LinkButton>
           {step.canAddEntry ? (
-            <StartEntryButton contestId={contest.id} label={displayString('page.contests.currentAddEntry')} leagueCode={leagueCode} size="sm" testId={`${testId}-add-entry`} variant="secondary" />
+            <StartEntryButton action="add-entry" contestId={contest.id} label={displayString('page.contests.currentAddEntry')} leagueCode={leagueCode} size="sm" testId={`${testId}-add-entry`} variant="secondary" />
           ) : null}
         </>
       );
@@ -115,7 +116,7 @@ function renderActions(step: ContestNextStep, contest: ContestDto, leagueCode: s
       );
     case 'standing':
       // A live contest picked week by week still asks for the week taking picks now (#2641).
-      return step.picks ? <LinkButton data-testid={`${testId}-week-picks`} size="sm" to={step.picks.to}>{step.picks.label}</LinkButton> : undefined;
+      return step.picks ? <LinkButton data-action="week-picks" data-testid={`${testId}-week-picks`} size="sm" to={step.picks.to}>{step.picks.label}</LinkButton> : undefined;
     case 'none':
     case 'note':
       return undefined;

@@ -26,6 +26,7 @@ import {
   setupIntegrationTests,
   teardownIntegrationTests,
 } from '../helpers';
+import { holdTransaction, waitUntilBlockedBy } from '../contest-lock';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -176,6 +177,32 @@ describe('League plans', () => {
     expect(stored.plan).toBe('FREE');
     const changes = await getPrisma().leaguePlanChange.findMany({ where: { leagueId: league.id } });
     expect(changes.map((change) => [change.fromPlan, change.toPlan])).toEqual([['PREMIUM', 'FREE']]);
+  });
+
+  it('refuses a commissioner\'s change with 409 LEAGUE_PLAN_CHANGED when another change moved the league while it was being made, keeping the other change and logging only it', async () => {
+    const { commissioner, league } = await createLeague();
+    const prisma = getPrisma();
+    // Another commissioner's change has moved the league to Free and not yet committed: it holds the league row.
+    const other = holdTransaction(prisma, async (tx) => {
+      await tx.league.update({ where: { id: league.id }, data: { plan: LeaguePlan.FREE } });
+      await tx.leaguePlanChange.create({ data: { leagueId: league.id, fromPlan: LeaguePlan.PREMIUM, toPlan: LeaguePlan.FREE, changeReason: LeaguePlanChangeReason.CHOSEN, changedById: commissioner.user.id } });
+    });
+    const otherPid = await other.ready;
+
+    // This change read the league on Premium, and waits behind the other for the row.
+    const change = getApp().inject({
+      method: 'PUT',
+      url: API_ROUTES.leagues.plan(league.id),
+      headers: commissioner.headers,
+      payload: { plan: LeaguePlan.PRO },
+    });
+    await waitUntilBlockedBy(prisma, otherPid).finally(() => other.release());
+    const res = await change;
+
+    expect([res.statusCode, ErrorEnvelopeSchema.parse(res.json()).error.code]).toEqual([409, 'LEAGUE_PLAN_CHANGED']);
+    expect((await prisma.league.findUniqueOrThrow({ where: { id: league.id } })).plan).toBe(LeaguePlan.FREE);
+    const changes = await prisma.leaguePlanChange.findMany({ where: { leagueId: league.id } });
+    expect(changes.map((logged) => [logged.fromPlan, logged.toPlan])).toEqual([['PREMIUM', 'FREE']]);
   });
 
   it('lists all four plans in order, lowest first, each capped and only Platinum not offered to commissioners, for the comparison table', async () => {
@@ -389,6 +416,26 @@ describe('League plans', () => {
     expect(await getPrisma().leaguePlanRenewalChange.count({ where: { leagueId: ended.id } })).toBe(0);
     expect((await getPrisma().league.findUniqueOrThrow({ where: { id: leftGift.id } })).planRenewsAt).toEqual(leftGiftRenewsAt);
     expect(await getPrisma().leaguePlanRenewalChange.count({ where: { leagueId: leftGift.id } })).toBe(0);
+  });
+
+  describe('PrismaLeagueRepository.extendRunningPlanRenewals', () => {
+    it('moves each league on a running gift that ends sooner to the new date and logs its move, leaving a league moved off the gift plan alone', async () => {
+      const rootAdmin = await createTestUser({ displayName: 'Gift Root Admin', isRootAdmin: true });
+      const { league: running } = await createLeague();
+      const { league: leftGift } = await createLeague();
+      await getPrisma().league.update({ where: { id: leftGift.id }, data: { plan: LeaguePlan.FREE } });
+      const before = await getPrisma().league.findUniqueOrThrow({ where: { id: running.id } });
+      const later = new Date(before.planRenewsAt.getTime() + 500 * 24 * 60 * 60_000);
+
+      const extended = await new PrismaLeagueRepository(getAppPrisma())
+        .extendRunningPlanRenewals({ renewsAt: later, now: new Date(), changedById: rootAdmin.user.id, giftPlan: LeaguePlan.PREMIUM });
+
+      expect(extended).toBeGreaterThanOrEqual(1);
+      expect((await getPrisma().league.findUniqueOrThrow({ where: { id: running.id } })).planRenewsAt).toEqual(later);
+      expect(await getPrisma().leaguePlanRenewalChange.findMany({ where: { leagueId: running.id } }))
+        .toEqual([expect.objectContaining({ fromRenewsAt: before.planRenewsAt, toRenewsAt: later, changedById: rootAdmin.user.id })]);
+      expect(await getPrisma().leaguePlanRenewalChange.count({ where: { leagueId: leftGift.id } })).toBe(0);
+    });
   });
 
   describe('PrismaLeagueRepository.extendPlanRenewal', () => {
