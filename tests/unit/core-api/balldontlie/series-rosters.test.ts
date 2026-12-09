@@ -70,6 +70,33 @@ describe('BalldontlieAdapter (series league rosters)', () => {
     expect(requestLine(harness.api)).toEqual([`${path}?per_page=100`]);
   });
 
+  it('reads the NHL roster from its players list asked for the Season, each player on the one team they played for that season, and no team stated for a player listed on several', async () => {
+    const harness = setup('nhl', { '/nhl/v1/players': () => ({ body: readBalldontlieFixture('nhl', 'players-2025.json') }) });
+    restore = harness.restore;
+
+    const roster = await harness.adapter.getRoster(Sport.HOCKEY, { providerLeagueCode: 'nhl', providerSeasonId: '2025' });
+
+    expect(roster).toEqual([
+      // Listed with his 2024 team too: only the Season's is read.
+      { externalId: '8478402', name: 'Connor McDavid', teamExternalId: '22', teamName: 'Edmonton Oilers', positionCode: 'C' },
+      // Two teams that season, neither stated as his now: list order is not a fact.
+      { externalId: '8470621', name: 'Corey Perry', teamExternalId: null, teamName: null, positionCode: 'R', teamsUnstated: true },
+      { externalId: '8478048', name: 'Igor Shesterkin', teamExternalId: '3', teamName: 'New York Rangers', positionCode: 'G' },
+      { externalId: '8480000', name: 'Free Agent', teamExternalId: null, teamName: null, positionCode: 'D' },
+      // One team listed twice is one team.
+      { externalId: '8481000', name: 'Listed Twice', teamExternalId: '3', teamName: 'New York Rangers', positionCode: 'L' },
+    ]);
+    expect(requestLine(harness.api)).toEqual(['/nhl/v1/players?seasons=2025&per_page=100']);
+  });
+
+  it('refuses to read the NHL roster with no Season, since its players list unfiltered names every team of a whole career, and asks the feed nothing', async () => {
+    const harness = setup('nhl', { '/nhl/v1/players': () => ({ body: readBalldontlieFixture('nhl', 'players-2025.json') }) });
+    restore = harness.restore;
+
+    await expect(harness.adapter.getRoster(Sport.HOCKEY, { providerLeagueCode: 'nhl' })).rejects.toThrow('/nhl/v1/players');
+    expect(requestLine(harness.api)).toEqual([]);
+  });
+
   it('says the plan refuses a series league when its active players read is refused', async () => {
     const harness = setup('nba', { '/nba/v1/players/active': () => ({ status: 401, body: { error: 'Unauthorized' } }) });
     restore = harness.restore;

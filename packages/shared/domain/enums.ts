@@ -1771,6 +1771,16 @@ export const ProviderSyncFindingKind = {
    */
   ROSTER_TEAM_NOT_IN_SEASON: 'ROSTER_TEAM_NOT_IN_SEASON',
   /**
+   * A roster lists a player on several teams in the Season and does not say which is theirs now
+   * (#2777): a feed whose season list names each team a player played for, with no date or current
+   * marker (BALLDONTLIE's NHL players). The roster keeps one team per player and a Season, and
+   * list order is not a fact, so the player is left off the roster. WARNING, one per league and
+   * player, raised by the roster sync only for a player whose position can be picked. Subject:
+   * league, Provider and the player's feed id in providerValue, with the feed's name for them. It
+   * resolves on the first roster sync that lists the player on one team, or no longer lists them.
+   */
+  ROSTER_PLAYER_TEAMS_UNSTATED: 'ROSTER_PLAYER_TEAMS_UNSTATED',
+  /**
    * A final game whose periods the feed sends do not fit it (#2476): their count of periods of play
    * is not its slot's, or its periods do not add up to its final score. The game's score is
    * written; its periods are not, and any written while it was played are cleared, so a squares
