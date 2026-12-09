@@ -7603,6 +7603,8 @@ export interface components {
                  */
                 updatedAt: string;
             } | null;
+            /** @description Whether the viewer is shown the league's setup guide: they hold an active COMMISSIONER membership of their own. A root admin who manages the league without one is not. A client reads the setup guide only when this is true. */
+            seesSetupGuide: boolean;
             /** @description Whether the viewer may manage this league, by the rule the commissioner routes enforce: a root admin, or an active member whose role is COMMISSIONER. A client offers commissioner tools from this and works out no rule of its own. */
             managesLeague: boolean;
             /** @description The name of the squad in squadMembership, or null when squadMembership is null. The league menu names the viewer's team from it. */
@@ -7739,6 +7741,8 @@ export interface components {
                     name: string;
                 };
             }[];
+            /** @description The returned leagues where the viewer holds an active COMMISSIONER membership. The league selector labels these, and keeps an inactive one, from this list; a client works out no rule of its own. */
+            commissionerLeagueIds: string[];
         };
         /** @description League-members response. Each member is the membership edge with the user embedded. */
         LeagueMembersResponse: {

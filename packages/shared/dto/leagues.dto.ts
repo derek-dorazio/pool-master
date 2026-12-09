@@ -322,9 +322,11 @@ export type LeagueResponse = z.infer<typeof LeagueResponseSchema>;
  * `null` for either edge means the viewer has none. A root admin reading a league they do not
  * belong to is the case that produces a null membership.
  *
- * One answer rides beside the edges, `managesLeague` (#2943): whether the viewer may run the
- * league's commissioner tools. The server decides it by the rule its commissioner routes enforce,
- * so a client reads it rather than working it out from the membership role and the user.
+ * Two answers ride beside the edges: `managesLeague` (#2943), whether the viewer may run the
+ * league's commissioner tools, by the rule the commissioner routes enforce; and
+ * `seesSetupGuide` (#2962), whether they hold an active commissioner membership of their own,
+ * which the setup guide follows. A client reads both rather than working them out from the
+ * membership role and the user.
  */
 export const LeagueContextResponseSchema = z.object({
   league: LeagueDtoSchema,
@@ -332,6 +334,8 @@ export const LeagueContextResponseSchema = z.object({
     .describe("The viewer's membership in this league, or null when they have none."),
   squadMembership: SquadMembershipDtoSchema.nullable()
     .describe("The viewer's squad membership within this league, or null when they hold none."),
+  seesSetupGuide: z.boolean()
+    .describe("Whether the viewer is shown the league's setup guide: they hold an active COMMISSIONER membership of their own. A root admin who manages the league without one is not. A client reads the setup guide only when this is true."),
   managesLeague: z.boolean()
     .describe("Whether the viewer may manage this league, by the rule the commissioner routes enforce: a root admin, or an active member whose role is COMMISSIONER. A client offers commissioner tools from this and works out no rule of its own."),
   squadName: z.string().nullable()
@@ -369,6 +373,8 @@ export const LeagueListResponseSchema = z.object({
   leagues: z.array(LeagueDtoSchema),
   memberships: z.array(LeagueMembershipDtoSchema)
     .describe("The viewer's own memberships, one per returned league."),
+  commissionerLeagueIds: z.array(z.string())
+    .describe("The returned leagues where the viewer holds an active COMMISSIONER membership. The league selector labels these, and keeps an inactive one, from this list; a client works out no rule of its own."),
 }).describe('League-list response, with the viewer\'s memberships once as an array.');
 export type LeagueListResponse = z.infer<typeof LeagueListResponseSchema>;
 

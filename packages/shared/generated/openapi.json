@@ -9813,6 +9813,10 @@
             ],
             "additionalProperties": false
           },
+          "seesSetupGuide": {
+            "type": "boolean",
+            "description": "Whether the viewer is shown the league's setup guide: they hold an active COMMISSIONER membership of their own. A root admin who manages the league without one is not. A client reads the setup guide only when this is true."
+          },
           "managesLeague": {
             "type": "boolean",
             "description": "Whether the viewer may manage this league, by the rule the commissioner routes enforce: a root admin, or an active member whose role is COMMISSIONER. A client offers commissioner tools from this and works out no rule of its own."
@@ -9835,6 +9839,7 @@
           "league",
           "membership",
           "squadMembership",
+          "seesSetupGuide",
           "managesLeague",
           "squadName",
           "activeTeamCount"
@@ -10187,11 +10192,19 @@
               "description": "A membership of a user in a league, with the member embedded."
             },
             "description": "The viewer's own memberships, one per returned league."
+          },
+          "commissionerLeagueIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The returned leagues where the viewer holds an active COMMISSIONER membership. The league selector labels these, and keeps an inactive one, from this list; a client works out no rule of its own."
           }
         },
         "required": [
           "leagues",
-          "memberships"
+          "memberships",
+          "commissionerLeagueIds"
         ],
         "additionalProperties": false,
         "description": "League-list response, with the viewer's memberships once as an array."
