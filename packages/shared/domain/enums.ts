@@ -3083,6 +3083,8 @@ export const BackgroundJobType = {
   CHECK_CHAMPIONSHIP_YEAR: 'CHECK_CHAMPIONSHIP_YEAR',
   /** Draws one Sweepstakes still undrawn as its cutoff comes, unless it is drawn already (#2700): queued by the Sweepstakes automatic draw sweep. */
   DRAW_SWEEPSTAKES: 'DRAW_SWEEPSTAKES',
+  /** Sends back to draft one contest's weeks a void of its picks on an event's games left short (#2916): queued by the void, one job per contest it voided in. */
+  REOPEN_VOIDED_ENTRY_WEEKS: 'REOPEN_VOIDED_ENTRY_WEEKS',
 } as const;
 export type BackgroundJobType = (typeof BackgroundJobType)[keyof typeof BackgroundJobType];
 /** No natural order: A to Z by its display strings. */

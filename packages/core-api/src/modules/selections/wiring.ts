@@ -78,7 +78,7 @@ export function createDrawReceipts(
 export function createPredictionService(
   prisma: PrismaClient,
   logger: FastifyBaseLogger,
-  options: { domainEvents: Pick<DomainEvents, 'collect'>; email?: EmailService; appBaseUrl?: string },
+  options: { domainEvents: Pick<DomainEvents, 'collect' | 'collectEach'>; email?: EmailService; appBaseUrl?: string },
 ): PredictionService {
   return new PredictionService({
     contests: new PrismaContestRepository(prisma),

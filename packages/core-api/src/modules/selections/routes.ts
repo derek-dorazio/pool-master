@@ -88,7 +88,7 @@ const SQUARES_REFUSALS = '404 CONTEST_NOT_FOUND (a draft is shown only to its co
 
 /** What follows an entry's lineup or prediction week submitted or sent back to draft (#1946, #1969), its board's rebuild among them (#1466). */
 export interface SelectionsModuleOptions {
-  domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>;
+  domainEvents: Pick<DomainEvents, 'collect' | 'collectAll' | 'collectEach'>;
 }
 
 export function selectionsModule(fastify: FastifyInstance, opts: MailModuleOptions & PlanModuleOptions & SelectionsModuleOptions): void {
