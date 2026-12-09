@@ -1,7 +1,7 @@
 import { displayString } from '@poolmaster/shared/display-strings';
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
-import { LeagueRole, PlanFeature } from '@poolmaster/shared/domain';
+import { PlanFeature } from '@poolmaster/shared/domain';
 import { useMyContestEntries } from '@/features/contests/use-contest-entries';
 import { useLeagueContestsQuery } from '@/features/contests/use-league-contests-query';
 import {
@@ -70,11 +70,9 @@ export function LeagueHomePage() {
   }, [leagueCode, leagueQuery.error, leagueQuery.isError, logger]);
 
   // The setup guide is a commissioner's alone (#2705); a member's Home keeps its own empty state.
-  // The setup guide is a commissioner's own onboarding (#2705): it follows the viewer's own
-  // membership edge, so a root admin looking in, who manages the league, never reads it.
-  const setupGuideShown = useLeagueSetupGuideQuery(leagueId, {
-    enabled: viewer.membership?.role === LeagueRole.COMMISSIONER,
-  }).data?.isShown === true;
+  // The setup guide is a commissioner's own onboarding (#2705): a root admin looking in, who
+  // manages the league, never reads it.
+  const setupGuideShown = useLeagueSetupGuideQuery(leagueId, { enabled: viewer.isOwnCommissioner }).data?.isShown === true;
   const myEntries = useMyContestEntries(leagueId, viewer.mySquadId !== null);
   const finals = useRecentlyFinalContests(leagueId, viewer.mySquadId, now);
   // The cups card reads the league's current championship year (#2021), never the clock's.

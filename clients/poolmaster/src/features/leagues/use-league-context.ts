@@ -1,4 +1,4 @@
-import { LeagueMembershipStatus, SquadMembershipStatus } from '@poolmaster/shared/domain';
+import { LeagueMembershipStatus, LeagueRole, SquadMembershipStatus } from '@poolmaster/shared/domain';
 import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { useEffect, useMemo } from 'react';
 import {
@@ -41,6 +41,12 @@ export interface LeagueViewer {
    * league-context read's `managesLeague`, decided by the server's rule (#2943), never by the role.
    */
   managesLeague: boolean;
+  /**
+   * An ACTIVE commissioner membership of the viewer's own: the setup guide's gate and nothing
+   * else (#2705). A root admin who manages the league without one never sees the guide. Every
+   * other commissioner tool reads `managesLeague`.
+   */
+  isOwnCommissioner: boolean;
   /** The viewer's own membership, or null when they hold none (a root admin looking in). */
   membership: LeagueMembershipDto | null;
   /** The viewer's own squad membership in this league, or null. */
@@ -161,6 +167,7 @@ function useLeagueContextQuery(options: {
       isRootAdmin,
       isMember,
       managesLeague,
+      isOwnCommissioner: isMember && membership.role === LeagueRole.COMMISSIONER,
       membership,
       squadMembership,
       mySquadId: squadMembership?.status === SquadMembershipStatus.ACTIVE ? squadMembership.squadId : null,

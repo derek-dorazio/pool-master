@@ -137,8 +137,8 @@ export function LeagueSettingsPage() {
         testId="league-settings-header"
         title={displayString('page.leagues.settingsLeagueSettings')}
       />
-      {/* The setup guide follows the viewer's own membership edge, as on League Home (#2705). */}
-      {viewer.membership?.role === LeagueRole.COMMISSIONER ? <LeagueSettingsSetupStep leagueId={league.id} /> : null}
+      {/* The setup guide is a commissioner's own onboarding, as on League Home (#2705). */}
+      {viewer.isOwnCommissioner ? <LeagueSettingsSetupStep leagueId={league.id} /> : null}
       {isInactive ? (
         <Notice data-testid="league-inactive-banner" title={displayString('page.leagues.settingsThisLeagueIs')} tone="warning">
           {displayString('page.leagues.settingsMembersCanStill')}
