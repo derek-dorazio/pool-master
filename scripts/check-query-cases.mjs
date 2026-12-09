@@ -40,19 +40,30 @@ const FORKING_OPERATORS = new Set([
 /** The argument keys that choose rows or their order: a fork in one is a case of the query. */
 const SELECTING_KEYS = new Set(['where', 'orderBy', 'cursor', 'take', 'skip', 'distinct', 'by', 'having']);
 
-/** The initializer of a `const`/`let` named `identifier` declared in the function around it, or null. */
+/**
+ * The initializer of a `const`/`let` named `identifier` declared in the function around it (not in
+ * a function nested inside it, whose locals are out of scope), or null.
+ */
 function localInitializer(identifier) {
   let scope = identifier.parent;
   while (scope && !ts.isFunctionLike(scope)) scope = scope.parent;
   if (!scope) return null;
   let found = null;
   const visit = (node) => {
-    if (found) return;
+    if (found || (node !== scope && ts.isFunctionLike(node))) return;
     if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.name.text === identifier.text && node.initializer) found = node.initializer;
     else ts.forEachChild(node, visit);
   };
   visit(scope);
   return found;
+}
+
+/** Whether an identifier names a value, not a property: `{ toSeat: ... }`'s and `a.toSeat`'s `toSeat` name none. */
+function namesValue(identifier) {
+  const { parent } = identifier;
+  if (ts.isPropertyAssignment(parent) && parent.name === identifier) return false;
+  if (ts.isPropertyAccessExpression(parent) && parent.name === identifier) return false;
+  return true;
 }
 
 function forksIn(node) {
@@ -61,7 +72,7 @@ function forksIn(node) {
   const visit = (current) => {
     if (forks || ts.isFunctionLike(current)) return;
     // A where built in a local first (`const where = { ... }`) forks where it was built.
-    if (ts.isIdentifier(current) && !followed.has(current.text)) {
+    if (ts.isIdentifier(current) && namesValue(current) && !followed.has(current.text)) {
       followed.add(current.text);
       const initializer = localInitializer(current);
       if (initializer) visit(initializer);

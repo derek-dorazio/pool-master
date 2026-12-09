@@ -46,6 +46,20 @@ describe('argumentsFork', () => {
     assert.equal(argumentsFork(firstQueryCall('async function f(a) { return db.x.findMany({ where: { id: 1 }, select: { name: a ? true : false } }); }')), false);
   });
 
+  it('does not follow a where key to a same-named local, so { toSeat: ... } is not the fork in a later const toSeat', () => {
+    assert.equal(
+      argumentsFork(firstQueryCall('async function f(ids) { const rows = await db.x.findMany({ where: { toSeat: { id: { in: ids } } } }); const toSeat = rows.length ? 1 : 2; return toSeat; }')),
+      false,
+    );
+  });
+
+  it('does not follow a name to a local declared in a nested function, which is out of scope', () => {
+    assert.equal(
+      argumentsFork(firstQueryCall('async function f(ids, links) { links.map((l) => { const ids = l ? [1] : []; return ids; }); return db.x.findMany({ where: { id: { in: ids } } }); }')),
+      false,
+    );
+  });
+
   it('ignores a fork inside a nested function such as a map callback', () => {
     assert.equal(argumentsFork(firstQueryCall('async function f(ids) { return db.x.findMany({ where: { OR: ids.map((id) => id ? { id } : {}) } }); }')), false);
   });
