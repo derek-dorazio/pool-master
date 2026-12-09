@@ -197,6 +197,17 @@ async function awaitEventContestJobs(sportEventId: string, since: Date): Promise
 }
 
 /**
+ * Waits until no settle job of the contest is waiting or running (#2864). A slot write waits for
+ * the SETTLE_CONTEST jobs created since it was sent, but a contest's settle job is deduplicated
+ * while it waits: a write that finds one queued by an earlier write joins it, and that job's
+ * creation time is older than the write. A scenario that reads a contest's settled state reads it
+ * after this, whatever wrote the job.
+ */
+export async function awaitContestSettleJobs(contestId: string): Promise<void> {
+  await awaitJobs(`Contest ${contestId}'s settle jobs`, { type: 'SETTLE_CONTEST', payload: { path: ['contestId'], equals: contestId } });
+}
+
+/**
  * Waits until every leaderboard rebuild queued since `since` has run. A write that changes what boards are
  * computed from (a score, a field, a status, a pick'em week, a settlement) rebuilds them in a job
  * after it answers (#1463), and the scenarios read the board next, as a member's next poll would.
