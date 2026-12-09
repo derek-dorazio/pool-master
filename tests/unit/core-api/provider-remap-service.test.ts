@@ -3,7 +3,7 @@
  * raises. The Prisma reads are the integration suite's.
  */
 import type { RemapConfirmedSlotGame, RemapGameMappingWrite, RemapMissingMapping, RemapPlayers, RemapProviderMapping, RemapSeasonGames, RemapUnmappedEvent } from '@poolmaster/shared/db';
-import { BackgroundJobType, JobTrigger, ProviderCode, ProviderSeasonType, ProviderSyncFindingKind, ProviderSyncFindingReason, ProviderSyncFindingSeverity, Sport, type BackgroundJob, type BackgroundJobRequest, type SportLeague } from '@poolmaster/shared/domain';
+import { BackgroundJobType, JobTrigger, ProviderCode, ProviderSeasonType, ProviderSyncFindingKind, ProviderSyncFindingReason, ProviderSyncFindingSeverity, Sport, type BackgroundJob, type SportLeague } from '@poolmaster/shared/domain';
 import type { ProviderRosterPlayer, ProviderSeasonGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { ProviderRemapService } from '../../../packages/core-api/src/modules/ingestion/remap/provider-remap-service';
 
@@ -58,7 +58,7 @@ function harness({ missing = [], seasons = [], feedBySeason = {}, unmappedEvents
       resolveLeagueKindOfProviderNotSeenSince: (input) => { resolved.push(input); return Promise.resolve(0); },
     },
     jobs: {
-      request: (type, payload, options) => ({ type, payload, ...options }) as unknown as BackgroundJobRequest,
+      request: (type, payload, options) => ({ type, payload, dedupeKey: options?.dedupeKey, runAt: options?.runAt, start: options?.start ?? { trigger: JobTrigger.SCHEDULE } }),
       enqueueRequestReturning: (request) => { queued.push(request); return Promise.resolve({ id: 'job-1' } as BackgroundJob); },
     },
     now: () => RUN_STARTED,

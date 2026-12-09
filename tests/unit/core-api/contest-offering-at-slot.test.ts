@@ -8,6 +8,9 @@ import {
   ContestStatus,
   ContestType,
   LeaguePhase,
+  ParticipantType,
+  ScoringFamily,
+  Sport,
   MatchFormat,
   ScoringDefinition,
   SeasonSlotStatus,
@@ -27,7 +30,16 @@ import {
   type OfferableSeasonSlot,
 } from '../../../packages/core-api/src/modules/contest-management/offerings';
 import { contestOnSlotSet } from '../../../packages/core-api/src/modules/contest-management/slot-set';
-import { ContestManagementService, type ContestManagementServiceDeps } from '../../../packages/core-api/src/modules/contest-management/service';
+import { ContestManagementService, type ContestCreateSportEventState, type ContestManagementServiceDeps } from '../../../packages/core-api/src/modules/contest-management/service';
+import { buildContest } from '../../factories';
+import { testRules } from '../../support/rules-configuration';
+import { InMemorySportEvents, NO_BRACKET_SEATS } from '../../support/in-memory-sport-events';
+import { fakeContestConfigTemplateRepo, fakeContestConfigurationRepo, fakeContestRepo } from '../../support/repo-fakes';
+import { stubInstance } from '../../support/stub-instance';
+import { platinumEntitlements } from '../../support/plan-entitlements';
+import { testDomainEvents } from '../../support/domain-events';
+import { createContestSportEventReader } from '../../../packages/core-api/src/modules/contest-management/contest-sport-event-reader';
+import { SportEventTierService } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
 
 const NOW = new Date('2027-01-05T12:00:00.000Z');
 const NFL = 'sport-league-nfl';
@@ -53,7 +65,7 @@ const WILD_CARD = definition('wild-card', 'Wild Card', SlotKind.QUARTERFINAL, 0)
 const CHAMPIONSHIP = definition('championship', 'Championship Weekend', SlotKind.SEMIFINAL, 1);
 const SUPER_BOWL = definition('super-bowl', 'Super Bowl', SlotKind.FINAL, 2);
 
-const CLUTCH_SCORING = { scoringDefinition: ScoringDefinition.COMPOSITE_TOTAL } as unknown as ContestConfigTemplate['scoring'];
+const CLUTCH_SCORING: ContestConfigTemplate['scoring'] = { scoringDefinition: ScoringDefinition.COMPOSITE_TOTAL, settings: {} };
 
 function template(id: string, contestType: ContestType, coverageMode: TemplateCoverageMode, slots: ContestTemplateSlot[]): ContestConfigTemplate {
   return {
@@ -70,7 +82,7 @@ function template(id: string, contestType: ContestType, coverageMode: TemplateCo
     sortOrder: 0,
     isDefault: true,
     active: true,
-    rules: { contestType: ContestType.CLUTCH_CARD } as unknown as ContestConfigTemplate['rules'],
+    rules: testRules(ContestType.CLUTCH_CARD),
     maxEntriesPerSquad: 1,
     scoring: CLUTCH_SCORING,
     tiebreaker: null,
@@ -117,7 +129,7 @@ function offerings(templates: ContestConfigTemplate[]) {
 }
 
 function contest(id: string, contestType: ContestType, coveredSeasonSlotIds: string[]): Contest {
-  return { id, leagueId: 'league-1', contestType, coveredSeasonSlotIds, sportEventIds: [PLAYOFFS], status: ContestStatus.OPEN } as unknown as Contest;
+  return buildContest({ id, leagueId: 'league-1', contestType, coveredSeasonSlotIds, sportEventIds: [PLAYOFFS], status: ContestStatus.OPEN });
 }
 
 describe('offeringAtSlot', () => {
@@ -159,25 +171,48 @@ describe('contestOnSlotSet', () => {
 
 describe('ContestManagementService.offeringAtSlot', () => {
   function service(leagueContests: Contest[], templates: ContestConfigTemplate[] = [WHOLE_PLAYOFF, SUPER_BOWL_CARD]) {
+    // The event store behind the reader holds nothing: the two reads offerings make answer the playoffs.
+    const store = new InMemorySportEvents();
+    const reader = createContestSportEventReader({
+      sportEvents: store.sportEventRepo(),
+      field: store.fieldRepo(),
+      tiers: store.tierRepo(),
+      valuations: store.valuationRepo(),
+      playerSets: { findBuiltSlotIds: async () => new Set<string>() },
+      matches: store.matchRepo(),
+      rounds: store.roundRepo(),
+      seats: { ...NO_BRACKET_SEATS.seats, findForEvent: async () => null },
+    });
     const deps = {
-      contests: { findCurrentByLeague: jest.fn(async (_leagueId: string, _now: Date) => leagueContests) },
-      configTemplates: {
+      contests: fakeContestRepo({ findCurrentByLeague: jest.fn(async (_leagueId: string, _now: Date) => leagueContests) }),
+      configTemplates: fakeContestConfigTemplateRepo({
         findById: jest.fn(async (id: string) => templates.find((each) => each.id === id) ?? null),
         list: jest.fn(async (_filter: { active?: boolean; sportLeagueId?: string }) => templates),
-      },
+      }),
+      configurations: fakeContestConfigurationRepo(),
+      tiers: stubInstance(SportEventTierService, {}),
       seasons: {
         findCurrentSeasonSlots: jest.fn(async (_slotDefinitionIds: readonly string[]) => SLOTS),
         findEventSlotTeams: jest.fn(async () => new Map()),
         findCoverableSlots: jest.fn(),
       },
       sportEventReader: {
-        findByIds: jest.fn(async () => [PLAYOFF_EVENT]),
+        ...reader,
+        findByIds: jest.fn(async (_sportEventIds: readonly string[]): Promise<ContestCreateSportEventState[]> => [{
+          ...PLAYOFF_EVENT, sport: Sport.FOOTBALL, sportLeagueId: NFL, sportLeagueSeasonId: SEASON, championshipYear: 2026,
+          slotDefinitionIds: SLOTS.map((row) => row.slot.slotDefinitionId), participantType: ParticipantType.TEAM, scoringFamily: ScoringFamily.HEAD_TO_HEAD,
+        }]),
         findSlots: jest.fn(async () => new Map([[PLAYOFFS, SLOTS.map((row) => row.slot)]])),
       },
-      clutchCardOffering: { findOfferingLeagueIds: jest.fn(async (ids: readonly string[]) => new Set(ids)) },
+      cups: { ensureCups: async () => undefined },
+      planEntitlements: platinumEntitlements(),
+      clutchCardOffering: { findOfferingLeagueIds: jest.fn(async (ids: readonly string[]) => new Set(ids)), findOfferedScoringProfileIds: async () => new Map<string, string>() },
+      polls: { findPollRankCounts: async () => new Map<string, number>(), findPollRankCountOfSeason: async () => null },
+      championshipYears: { findClosedYears: async () => [] },
+      domainEvents: testDomainEvents(),
       now: () => NOW,
-    };
-    return { deps, service: new ContestManagementService(deps as unknown as ContestManagementServiceDeps) };
+    } satisfies ContestManagementServiceDeps;
+    return { deps, service: new ContestManagementService(deps) };
   }
 
   it('lets a league with a whole-playoff Clutch Card still set up the Super Bowl\'s', async () => {

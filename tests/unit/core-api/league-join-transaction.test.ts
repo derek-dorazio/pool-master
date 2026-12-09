@@ -2,6 +2,7 @@ import type { PrismaClient } from '@prisma/client';
 import { PrismaLeagueJoinTransaction } from '../../../packages/core-api/src/adapters/prisma-league-join-transaction';
 import { LeagueMembershipCache } from '../../../packages/core-api/src/core/league-membership-cache';
 import { memoizedRead, ReadMemoKey, runWithReadMemo } from '../../../packages/core-api/src/core/request-read-memo';
+import { asPrismaClient } from '../../support/prisma-double';
 
 // What a league join forgets of the request's remembered reads (#2405): memberships and teams
 // always, the league only when the join created it, so accepting an invitation keeps the league
@@ -10,9 +11,9 @@ import { memoizedRead, ReadMemoKey, runWithReadMemo } from '../../../packages/co
 function fakePrisma() {
   const leagueCreate = jest.fn(() => Promise.resolve({ id: 'league-new' }));
   const tx = { league: { create: leagueCreate } };
-  const prisma = {
+  const prisma = asPrismaClient({
     $transaction: jest.fn((work: (client: typeof tx) => Promise<unknown>) => work(tx)),
-  } as unknown as PrismaClient;
+  });
   return { prisma, leagueCreate };
 }
 

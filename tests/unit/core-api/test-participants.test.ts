@@ -1,7 +1,7 @@
 import type { ContestConfigTemplateListResponse, SelectionStateResponse } from '@poolmaster/shared/generated/hey-api';
-import { ContestFormat, ContestType, Sport, TemplateCoverageMode } from '@poolmaster/shared/domain';
+import { ContestFormat, ContestType, ParticipantType, ScoringFamily, Sport, TemplateCoverageMode } from '@poolmaster/shared/domain';
 import { formatLoadReport, LoadAction, LoadMode, LoadSubject } from '../../../packages/core-api/scripts/seed-golf/load-report';
-import type { SportDataFile } from '../../../packages/core-api/scripts/seed-golf/sport-data-file';
+import { SportDataContent, type SportDataFile } from '../../../packages/core-api/scripts/seed-golf/sport-data-file';
 import { chooseContestTemplate, choosePicks, openWaitsForField, refuseUnlessTestTarget, testLeagueCode, testLeagueName } from '../../../packages/core-api/scripts/seed-golf/test-participants-data';
 
 type Template = ContestConfigTemplateListResponse['templates'][number];
@@ -76,13 +76,13 @@ describe('test participants: where and under what name', () => {
   });
 
   it('shows test participant rows in the report only on a run that loads them', () => {
-    const file = {
-      scope: { sport: 'HORSE_RACING', season: 2026, sportLeagues: ['US Thoroughbred'], participantType: 'INDIVIDUAL', scoringFamily: 'FINISH_POSITION', contents: ['SCHEDULE'] },
+    const file: SportDataFile = {
+      scope: { sport: Sport.HORSE_RACING, season: 2026, sportLeagues: ['US Thoroughbred'], participantType: ParticipantType.INDIVIDUAL, scoringFamily: ScoringFamily.FINISH_POSITION, contents: [SportDataContent.SCHEDULE] },
       testData: true,
       provenance: { gatheredAt: '2026-10-01', gatheredBy: 'test', sources: [{ name: 'Source', url: 'https://example.com' }] },
       sportLeagues: [],
       schemaVersion: 1,
-    } as unknown as SportDataFile;
+    };
 
     expect(formatLoadReport(file, LoadMode.APPLY, [])).not.toContain('| Entry |');
     const report = formatLoadReport(file, LoadMode.APPLY, [

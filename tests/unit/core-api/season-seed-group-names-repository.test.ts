@@ -1,5 +1,5 @@
-import type { PrismaClient } from '@prisma/client';
 import { PrismaBracketSeatRepository } from '../../../packages/core-api/src/adapters/prisma-bracket-seat-repository';
+import { asPrismaClient } from '../../support/prisma-double';
 
 // How the Season seed group names write is put together (10h.2f): cleared names in one delete,
 // each named group upserted on its Season key, all in one transaction. The SQL itself, and the
@@ -12,7 +12,7 @@ function fakePrisma() {
   const deleteMany = jest.fn((args: unknown) => ({ op: 'deleteMany', args }));
   const upsert = jest.fn((args: unknown) => ({ op: 'upsert', args }));
   const $transaction = jest.fn((operations: unknown[]) => Promise.resolve(operations));
-  const prisma = { $transaction, sportLeagueSeasonCompetitionSeedGroup: { deleteMany, upsert } } as unknown as PrismaClient;
+  const prisma = asPrismaClient({ $transaction, sportLeagueSeasonCompetitionSeedGroup: { deleteMany, upsert } });
   return { prisma, deleteMany, upsert, $transaction };
 }
 
