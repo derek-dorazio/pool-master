@@ -322,6 +322,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     contestSettlement,
     jobs: backgroundJobs,
     findings: syncFindings,
+    goLiveJobs: backgroundJobs,
   });
   // Status bubbles up from Matches to slots to the event (#2013), on the refresh jobs' handlers.
   const slotStatuses = new SlotStatusService({

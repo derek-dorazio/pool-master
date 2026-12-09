@@ -226,7 +226,11 @@ export interface ContestStatusChanged {
    */
   from: readonly ContestStatus[];
   to: ContestStatus;
-  /** The sport event whose change moved the contest, when one did: its start took it live, or its later start reopened it. */
+  /**
+   * The sport event whose change moved the contest, when one did: its start took it live, or its
+   * later start reopened it. A contest its commissioner opens carries the event of its first
+   * covered slot, whose cutoff it goes live at (#2927).
+   */
   sportEventId?: string;
   /** The contest's start as the move sets it: when a reopened contest's picks close again. */
   startsAt?: Date;

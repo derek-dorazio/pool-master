@@ -38,10 +38,21 @@ function eventContestsJob(
 
 /**
  * The go-live job for one event (#1952), deduplicated with every other request for it: what the
- * lifecycle sweep queues for each event with a contest at its cutoff (#2913).
+ * lifecycle sweep queues for each event with a contest at its cutoff (#2913). With `runAt`, the
+ * job waiting for a contest's cutoff (#2927): one per event and time, its key naming the time, so
+ * a job waiting for a later cutoff never holds back one asked for now or for an earlier cutoff.
  */
-export function activateEventContestsJob(jobs: Pick<BackgroundJobQueue, 'request'>, sportEventId: string): BackgroundJobRequest {
-  return eventContestsJob(jobs, BackgroundJobType.ACTIVATE_EVENT_CONTESTS, sportEventId);
+export function activateEventContestsJob(jobs: Pick<BackgroundJobQueue, 'request'>, sportEventId: string, runAt?: Date): BackgroundJobRequest {
+  if (runAt === undefined) return eventContestsJob(jobs, BackgroundJobType.ACTIVATE_EVENT_CONTESTS, sportEventId);
+  return jobs.request(BackgroundJobType.ACTIVATE_EVENT_CONTESTS, { sportEventId }, {
+    runAt,
+    dedupeKey: `${BackgroundJobType.ACTIVATE_EVENT_CONTESTS}:${sportEventId}:${runAt.toISOString()}`,
+  });
+}
+
+/** The go-live job, to run now, for an event a cutoff was set or moved on: it works out when to run next (#2927). */
+function goLiveTimeJobs(queue: Pick<BackgroundJobQueue, 'request'>, sportEventIds: readonly string[]): BackgroundJobRequest[] {
+  return [...new Set(sportEventIds)].map((sportEventId) => activateEventContestsJob(queue, sportEventId));
 }
 
 /** An event that starts takes its contests live at their cutoffs (#721), by this job written with the status. */
@@ -107,4 +118,39 @@ export const reopenRescheduledEventContestsHandler: DomainEventHandler<typeof Do
   queues: [BackgroundJobType.REOPEN_EVENT_CONTESTS],
   when: (event) => event.reopeningContestIds.size > 0,
   jobs: (event, { queue }) => [eventContestsJob(queue, BackgroundJobType.REOPEN_EVENT_CONTESTS, event.sportEvent.id)],
+};
+
+/**
+ * A contest moved to OPEN, by its commissioner or by a reopen (#2927): its cutoff is now one the
+ * go-live job must wait for, so the job runs now on the event that cutoff is on (`sportEventId`),
+ * works out the time, and queues itself for it.
+ */
+export const timeOpenedContestGoLiveHandler: DomainEventHandler<typeof DomainEventType.CONTEST_STATUS_CHANGED> = {
+  key: 'time-opened-contest-go-live',
+  queues: [BackgroundJobType.ACTIVATE_EVENT_CONTESTS],
+  when: (event) => event.to === ContestStatus.OPEN && event.sportEventId !== undefined,
+  jobs: (event, { queue }) => goLiveTimeJobs(queue, event.sportEventId === undefined ? [] : [event.sportEventId]),
+};
+
+/** Slots dated or moved (#2927): a contest's cutoff is its first covered Game, so the go-live job works out its time again. */
+export const timeRescheduledSlotsGoLiveHandler: DomainEventHandler<typeof DomainEventType.SEASON_SLOTS_RESCHEDULED> = {
+  key: 'time-rescheduled-slots-go-live',
+  queues: [BackgroundJobType.ACTIVATE_EVENT_CONTESTS],
+  jobs: (event, { queue }) => goLiveTimeJobs(queue, event.events.map(({ sportEventId }) => sportEventId)),
+};
+
+/** An event moved (#2927): a contest on its own timing closes at the event's start, so the go-live job works out its time again. */
+export const timeRescheduledEventGoLiveHandler: DomainEventHandler<typeof DomainEventType.SPORT_EVENT_RESCHEDULED> = {
+  key: 'time-rescheduled-event-go-live',
+  queues: [BackgroundJobType.ACTIVATE_EVENT_CONTESTS],
+  // Only an event still to finish has a cutoff ahead; a draft's contests cannot open yet.
+  when: (event) => event.sportEvent.status === SportEventStatus.SCHEDULED || event.sportEvent.status === SportEventStatus.IN_PROGRESS,
+  jobs: (event, { queue }) => goLiveTimeJobs(queue, [event.sportEvent.id]),
+};
+
+/** Games postponed or moved (#2927): a squares contest closes at its game's kickoff (#711), so the go-live job works out its time again. */
+export const timeMovedGamesGoLiveHandler: DomainEventHandler<typeof DomainEventType.GAMES_POSTPONED_OR_MOVED> = {
+  key: 'time-moved-games-go-live',
+  queues: [BackgroundJobType.ACTIVATE_EVENT_CONTESTS],
+  jobs: (event, { queue }) => goLiveTimeJobs(queue, [event.sportEventId]),
 };

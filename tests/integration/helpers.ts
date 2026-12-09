@@ -264,7 +264,8 @@ export function integrationBackgroundJobs(prisma: PrismaClient = getAppPrisma())
  * (`NO_SETTLE_JOBS`), so a settlement test builds a lifecycle with the settlement it watches.
  */
 export function integrationEventLifecycle(prisma: PrismaClient = getAppPrisma()): EventLifecycleService {
-  return createEventLifecycleService(prisma, { domainEvents: testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(prisma) });
+  const { queue } = integrationBackgroundJobs(prisma);
+  return createEventLifecycleService(prisma, { domainEvents: testDomainEvents({ queue }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(prisma), goLiveJobs: queue });
 }
 
 /**
@@ -499,6 +500,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
     contestSettlement,
     jobs: backgroundJobs.queue,
     findings: integrationSyncFindings(prisma, providerSettings),
+    goLiveJobs: backgroundJobs.queue,
   });
   // The app's event services, as index.ts wires them: the event sync's, and the automatic release job's (#1823).
   const appSportEvents = createSportEventServices(prisma, testApp.log, eventLifecycleService, domainEvents, integrationSyncFindings(prisma, providerSettings), integrationEmailConfig, providers).sportEvents;

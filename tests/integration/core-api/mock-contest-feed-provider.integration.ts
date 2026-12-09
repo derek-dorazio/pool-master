@@ -852,6 +852,7 @@ describe('mock contest feed provider event-first verification', () => {
       contestSettlement: settlement,
       jobs: backgroundJobs.queue,
       findings: integrationSyncFindings(),
+      goLiveJobs: backgroundJobs.queue,
     });
     const persistence = new IngestionPersistence(getAppPrisma(), testDomainEvents());
     const syncRunLedger = new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(getAppPrisma()));
