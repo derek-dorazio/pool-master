@@ -37,6 +37,7 @@ import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/b
 import { EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
 import { recheckAllRemindersJobHandler, recheckEventRemindersJobHandler } from '../../../packages/core-api/src/modules/notifications/recheck-reminders-job';
 import { expectSecondRunWritesNothing } from '../run-twice';
+import { CommissionerNoticesJobPayloadSchema } from '../../../packages/core-api/src/modules/notifications/commissioner-notices-job';
 import { contestStartedEmailsJob, createCommissionerNotices, createContestEmailJobs, createContestNotices, createEntryReminders } from '../../../packages/core-api/src/modules/notifications';
 import { fakeLogger } from '../../support/fake-logger';
 import { contestEntryRemindersJobHandler } from '../../../packages/core-api/src/modules/notifications/entry-reminders-job-handler';
@@ -2581,7 +2582,7 @@ describe('Commissioner notices, a job per league (#2850)', () => {
   }
 
   const queuedFor = async (leagueIds: readonly string[]) => (await getPrisma().backgroundJob.findMany({ where: { type: 'LEAGUE_COMMISSIONER_NOTICES' }, select: { payload: true } }))
-    .map(({ payload }) => (payload as { leagueId: string }).leagueId)
+    .map(({ payload }) => CommissionerNoticesJobPayloadSchema.parse(payload).leagueId)
     .filter((leagueId) => leagueIds.includes(leagueId))
     .sort();
 
@@ -2599,13 +2600,16 @@ describe('Commissioner notices, a job per league (#2850)', () => {
     await expect(queuedFor(ours)).resolves.toEqual([...ours].sort());
   });
 
-  it('LEAGUE_COMMISSIONER_NOTICES [run-twice]: a league\'s notices run again at the same time send its commissioners no second email', async () => {
+  it('LEAGUE_COMMISSIONER_NOTICES [run-twice]: a league\'s notices run again at the same time send its commissioners no second email and write nothing', async () => {
     const send = mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail' }));
     const notices = commissionerNotices(send);
     const { league, draft, owner } = await leagueWithClosingDraft();
 
     const first = await notices.noticeLeague(league.id, NOW);
-    const second = await notices.noticeLeague(league.id, NOW);
+    // The first run's email is sent first, so its send is not taken for a second write.
+    await deliverQueuedEmail();
+    // The second run writes no row anywhere, not only no second email.
+    const second = await expectSecondRunWritesNothing(() => notices.noticeLeague(league.id, NOW));
     await deliverQueuedEmail();
 
     expect(first).not.toBe(DISCARD_BACKGROUND_JOB);
