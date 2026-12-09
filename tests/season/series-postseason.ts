@@ -190,7 +190,8 @@ async function playOn(active: SeasonRun, world: SeriesWorld, { dialect, rosterSe
       // A correction mid-postseason: once the first round past any play-in is final (its slot
       // COMPLETED, its contests settled on it), the vendor corrects its first series' first game's
       // score, the winner standing. A series' result is its wins, which did not change, so the
-      // sync stores the corrected score and raises nothing: no settled result moved.
+      // sync stores the corrected score and raises nothing: no settled result moved. Nor does any
+      // live contest: the bracket, survivor and team rosters all score series wins, never game scores.
       corrected = true;
       const [first] = wave;
       expect((await seasonSlots(active.admin, league)).find((slot) => slot.id === first.seasonSlotId)?.status).toBe('COMPLETED');
