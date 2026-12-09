@@ -334,6 +334,7 @@ function primeMocks(opts?: {
         createdAt: '2026-04-15T00:00:00.000Z',
         updatedAt: '2026-04-15T00:00:00.000Z',
       },
+      managesLeague: opts?.role === 'COMMISSIONER',
       squadMembership: {
         id: 'squad-membership-1',
         squadId: myTeamId,

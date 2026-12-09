@@ -1,4 +1,4 @@
-import { LeagueIconKey, LeagueRole, TeamIconKey } from '@poolmaster/shared/domain';
+import { LeagueIconKey, LeagueMembershipStatus, LeagueRole, TeamIconKey } from '@poolmaster/shared/domain';
 import type { UserDto, MemberUserDto, GenerateInviteLinkResponse, InvitationPreviewResponse, LeagueContextResponse, LeagueDto, LeagueInvitationDto, LeagueListResponse, LeagueMembershipDto, LeagueMembershipResponse, LeagueResponse, SquadDto, SquadListResponse, SquadResponse, SuccessResponse } from '@/lib/api';
 import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
 
@@ -299,6 +299,11 @@ export function listLeaguesData(
   return { leagues, memberships };
 }
 
+/** The server's answer for a viewer who is not a root admin: an active commissioner manages. */
+function managedBy(membership: LeagueMembershipDto | null): boolean {
+  return membership?.status === LeagueMembershipStatus.ACTIVE && membership.role === LeagueRole.COMMISSIONER;
+}
+
 /**
  * #202 (A8) — the league-context read. It returns the league together with the viewer's own
  * edges in it, once, so nothing downstream repeats them.
@@ -310,13 +315,17 @@ export function getLeagueByCodeData(
     squadMembership?: LeagueSquadMember | null;
     squadName?: string | null;
     activeTeamCount?: number;
+    /** Defaults to what the server answers for the membership: an active commissioner manages. */
+    managesLeague?: boolean;
   } = {},
 ): LeagueContextResponse {
   const squadMembership = context.squadMembership ?? null;
+  const membership = context.membership ?? buildLeagueMembership({ leagueId: league.id });
   return {
     league,
-    membership: context.membership ?? buildLeagueMembership({ leagueId: league.id }),
+    membership,
     squadMembership,
+    managesLeague: context.managesLeague ?? managedBy(membership),
     squadName: squadMembership ? context.squadName ?? 'My Team' : null,
     activeTeamCount: context.activeTeamCount ?? 0,
   };
@@ -331,10 +340,12 @@ export function createLeagueData(
   league: LeagueDto,
   context: { membership?: LeagueMembershipDto | null } = {},
 ): LeagueContextResponse {
+  const membership = context.membership ?? buildLeagueMembership({ leagueId: league.id });
   return {
     league,
-    membership: context.membership ?? buildLeagueMembership({ leagueId: league.id }),
+    membership,
     squadMembership: null,
+    managesLeague: managedBy(membership),
     squadName: null,
     activeTeamCount: 0,
   };

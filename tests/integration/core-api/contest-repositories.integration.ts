@@ -35,9 +35,10 @@ import type { MailDeliveryProvider } from '../../../packages/core-api/src/module
 import { deliverQueuedEmail, emailServiceOver } from '../../support/email-service';
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
-import { contestStartedEmailsJob, createContestEmailJobs, createContestNotices, createEntryReminders } from '../../../packages/core-api/src/modules/notifications';
 import { recheckAllRemindersJobHandler, recheckEventRemindersJobHandler } from '../../../packages/core-api/src/modules/notifications/recheck-reminders-job';
 import { expectSecondRunWritesNothing } from '../run-twice';
+import { CommissionerNoticesJobPayloadSchema } from '../../../packages/core-api/src/modules/notifications/commissioner-notices-job';
+import { contestStartedEmailsJob, createCommissionerNotices, createContestEmailJobs, createContestNotices, createEntryReminders } from '../../../packages/core-api/src/modules/notifications';
 import { fakeLogger } from '../../support/fake-logger';
 import { contestEntryRemindersJobHandler } from '../../../packages/core-api/src/modules/notifications/entry-reminders-job-handler';
 import { contestTemplateId, coverageOfEvents, createContestRow, fixtureTemplateId, writeFixtureConfiguration, standingSlotOfEventRow, entrySlotOfEventInFixture } from '../../support/contest-rows';
@@ -410,6 +411,39 @@ describe('ContestRepository', () => {
     });
 
     expect(drafts.filter((contest) => contest.leagueId === league.id).map((contest) => contest.id)).toEqual([soon.id]);
+  });
+
+  it('finds one league\'s drafts starting by the time asked, as the every-league read does, and never another league\'s (#2850)', async () => {
+    const { league, event } = await createLeagueAndEvent();
+    const other = await createLeagueAndEvent();
+    const mine = await createContest(league.id, event.id, 'Mine', ContestStatus.DRAFT);
+    const theirs = await createContest(other.league.id, event.id, 'Theirs', ContestStatus.DRAFT);
+    await getPrisma().contest.updateMany({ where: { id: { in: [mine.id, theirs.id] } }, data: { createdAt: new Date('2026-06-01T00:00:00.000Z') } });
+
+    const drafts = await repos().contests.findLeagueDraftsStartingBy(league.id, {
+      startsAfter: new Date('2026-06-03T00:00:00.000Z'),
+      startsBy: new Date('2026-06-05T00:00:00.000Z'),
+      createdBy: new Date('2026-06-02T00:00:00.000Z'),
+      slotStatuses: [SeasonSlotStatus.SCHEDULED],
+      eventStatuses: [SportEventStatus.DRAFT, SportEventStatus.SCHEDULED],
+    });
+
+    expect(drafts.map((contest) => contest.id)).toEqual([mine.id]);
+  });
+
+  it('finds one league\'s contests on any of the events, each once, oldest first, and never another league\'s (#2850)', async () => {
+    const { league, event, suffix } = await createLeagueAndEvent();
+    const later = await createLaterEvent(suffix);
+    const other = await createLeagueAndEvent();
+    const first = await createContest(league.id, event.id, 'First', ContestStatus.OPEN);
+    const both = await createContest(league.id, [event.id, later.event.id], 'Both', ContestStatus.DRAFT);
+    await createContest(other.league.id, event.id, 'Theirs', ContestStatus.OPEN);
+    await createContest(league.id, other.event.id, 'Elsewhere', ContestStatus.OPEN);
+
+    const contests = await repos().contests.findLeagueContestsOnSportEvents(league.id, [event.id, later.event.id]);
+
+    expect(contests.map((contest) => contest.id)).toEqual([first.id, both.id]);
+    await expect(repos().contests.findLeagueContestsOnSportEvents(league.id, [])).resolves.toEqual([]);
   });
 
   it('finds a draft on a synced slot starting by the time asked though its event is already under way, and not one whose synced slot has started or starts later', async () => {
@@ -2514,5 +2548,74 @@ describe('Entry reminders on the Prisma adapters (#845)', () => {
     expect(ours.map((message) => message.to).sort()).toEqual([owner.user.email, drafting.user.email].sort());
     expect(ours.every((message) => message.subject === 'Picks close soon: Reminded Pool')).toBe(true);
     expect(ours.find((message) => message.to === drafting.user.email)?.text).toMatch(/Your .+ entry is (a draft with \d+ of \d+ picked|saved as a draft)\./);
+  });
+});
+
+describe('Commissioner notices, a job per league (#2850)', () => {
+  /** Before the drafts' first event, which starts 2026-06-04 noon, inside the 48 hours C4 warns of. */
+  const NOW = new Date('2026-06-03T00:00:00.000Z');
+
+  function commissionerNotices(send = mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail' }))) {
+    return createCommissionerNotices(getAppPrisma(), {
+      email: emailServiceOver({ providerName: 'smtp', send }),
+      jobs: integrationBackgroundJobs().queue,
+      readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),
+      appBaseUrl: 'https://app.example.test',
+      logger: fakeLogger(),
+    });
+  }
+
+  /** A league with a draft contest closing within 48 hours of NOW, made days ago, so its C4 is due. */
+  async function leagueWithClosingDraft() {
+    const { league, event, owner } = await createLeagueAndEvent();
+    const draft = await createContest(league.id, event.id, 'Still a Draft', ContestStatus.DRAFT);
+    await getPrisma().contest.update({ where: { id: draft.id }, data: { createdAt: new Date('2026-06-01T00:00:00.000Z') } });
+    const prisma = getPrisma();
+    await prisma.contestConfiguration.create({
+      data: {
+        scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, draft.id)),
+        contestId: draft.id,
+        templateId: await contestTemplateId(prisma, draft.id),
+        rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 }),
+      },
+    });
+    return { league, draft, owner };
+  }
+
+  const queuedFor = async (leagueIds: readonly string[]) => (await getPrisma().backgroundJob.findMany({ where: { type: 'LEAGUE_COMMISSIONER_NOTICES' }, select: { payload: true } }))
+    .map(({ payload }) => CommissionerNoticesJobPayloadSchema.parse(payload).leagueId)
+    .filter((leagueId) => leagueIds.includes(leagueId))
+    .sort();
+
+  it('queues one notices job per league due one, in the same statements whether one league is due or three, and sends nothing itself', async () => {
+    const notices = commissionerNotices();
+    const first = await leagueWithClosingDraft();
+    const { statements: oneDue } = await recordStatements(() => notices.queueDue(NOW));
+    const more = [await leagueWithClosingDraft(), await leagueWithClosingDraft()];
+    const { statements: threeDue } = await recordStatements(() => notices.queueDue(NOW));
+
+    expect(statementCounts(threeDue)).toEqual(statementCounts(oneDue));
+    expect(statementsOn(threeDue, StatementVerb.INSERT, 'background_jobs')).toHaveLength(1);
+    expect(statementsOn(threeDue, StatementVerb.INSERT, 'email_messages')).toEqual([]);
+    const ours = [first.league.id, ...more.map(({ league }) => league.id)];
+    await expect(queuedFor(ours)).resolves.toEqual([...ours].sort());
+  });
+
+  it('LEAGUE_COMMISSIONER_NOTICES [run-twice]: a league\'s notices run again at the same time send its commissioners no second email and write nothing', async () => {
+    const send = mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail' }));
+    const notices = commissionerNotices(send);
+    const { league, draft, owner } = await leagueWithClosingDraft();
+
+    const first = await notices.noticeLeague(league.id, NOW);
+    // The first run's email is sent first, so its send is not taken for a second write.
+    await deliverQueuedEmail();
+    // The second run writes no row anywhere, not only no second email.
+    const second = await expectSecondRunWritesNothing(() => notices.noticeLeague(league.id, NOW));
+    await deliverQueuedEmail();
+
+    expect(first).not.toBe(DISCARD_BACKGROUND_JOB);
+    expect(second).toBe(DISCARD_BACKGROUND_JOB);
+    const notOpen = send.mock.calls.map(([message]) => message).filter((message) => message.to === owner.user.email && message.subject.includes(draft.name));
+    expect(notOpen).toHaveLength(1);
   });
 });

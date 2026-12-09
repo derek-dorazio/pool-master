@@ -78,7 +78,7 @@ export function SquadHistorySection({
       )}
 
       {!hasShelf ? (
-        <PlanLockedNotice feature={PlanFeature.TROPHY_SHELF} isCommissioner={viewer.isCommissioner} leagueCode={leagueCode} />
+        <PlanLockedNotice feature={PlanFeature.TROPHY_SHELF} managesLeague={viewer.managesLeague} leagueCode={leagueCode} />
       ) : historyQuery.isError ? (
         <ErrorState body={displayString('page.championships.historyWeCouldnT')} onRetry={() => void historyQuery.refetch()} testId="squad-history-error" />
       ) : !historyQuery.data ? (

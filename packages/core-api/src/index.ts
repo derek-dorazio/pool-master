@@ -166,6 +166,7 @@ import {
   createContestNotices,
   createDueNotifications,
   createEntryReminders,
+  createCommissionerNotices,
   createMemberJoinedNotices,
   createPlanPreviewNotices,
   DueNotificationKind,
@@ -190,6 +191,7 @@ import { settleContestJobHandler } from './modules/contests/settle-slot-job-requ
 import { buildPlayerTierSetsJobHandler } from './modules/events/player-tier-sets-job';
 import { planPreviewEndingJobHandler } from './modules/notifications/plan-preview-ending-job-handler';
 import { memberJoinedNextDayJobHandler } from './modules/notifications/member-joined-job-handler';
+import { commissionerNoticesJobHandler } from './modules/notifications/commissioner-notices-job-handler';
 import { recheckAllRemindersJobHandler, recheckEventRemindersJobHandler } from './modules/notifications/recheck-reminders-job';
 import { contestEntryRemindersJobHandler } from './modules/notifications/entry-reminders-job-handler';
 import { scoringFamilyForEvent } from './modules/scoring-families';
@@ -402,6 +404,8 @@ export function buildApp(options: BuildAppOptions = {}) {
   const drawReceipts = createDrawReceipts(prisma, app.log, { email, appBaseUrl, planEntitlements, domainEvents, jobs: backgroundJobs });
   // Each league's Premium preview ending reminder is a job the preview notices sweep queues (#2852).
   const planPreviewNotices = createPlanPreviewNotices(prisma, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, planEntitlements });
+  // Each league's commissioner notices are a job the commissioner notices sweep queues (#2850).
+  const commissionerNotices = createCommissionerNotices(prisma, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log });
   const dueNotificationsSchedulers = staggeredDueNotificationsSchedulers([
     ...createDueNotifications(prisma, {
       email,
@@ -412,6 +416,7 @@ export function buildApp(options: BuildAppOptions = {}) {
       memberJoined,
       entryReminders,
       planPreviewNotices,
+      commissionerNotices,
       releaseReadiness: sportEventServices.sportEvents,
     }),
     // A sweepstakes draw's receipts, queued by the draw for the sweep (#1171).
@@ -721,6 +726,7 @@ export function buildApp(options: BuildAppOptions = {}) {
       SWEEPSTAKES_DRAW_RECEIPTS: sweepstakesDrawReceiptsJobHandler(drawReceipts),
       LEAGUE_PLAN_PREVIEW_ENDING_EMAILS: planPreviewEndingJobHandler(planPreviewNotices, () => new Date()),
       LEAGUE_MEMBER_JOINED_EMAILS: memberJoinedNextDayJobHandler(memberJoined),
+      LEAGUE_COMMISSIONER_NOTICES: commissionerNoticesJobHandler(commissionerNotices, () => new Date()),
       DRAW_SWEEPSTAKES: drawSweepstakesJobHandler(sweepstakesAutoDraws, syncFindings, app.log.child({ module: 'sweepstakes.autoDraw' })),
       REOPEN_EVENT_CONTESTS: (payload) => eventLifecycleService.reopenEventContests(payload),
       SCORE_GAME_PLAYERS: async (payload) => {
