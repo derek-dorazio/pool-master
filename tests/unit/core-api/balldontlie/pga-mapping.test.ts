@@ -3,6 +3,7 @@ import { CompetitionFormat, GameSideStatus, Sport } from '../../../../packages/s
 import { BalldontlieContractError } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
 import {
   pgaTournamentCompetitorListSchema,
+  pgaPlayerListSchema,
   pgaTournamentListSchema,
   pgaTournamentResultListSchema,
   type PgaTournament,
@@ -11,6 +12,7 @@ import {
 import {
   fieldPlayerIds,
   isClassifiedTournament,
+  isTournamentFinal,
   requireStrokePlay,
   toFieldParticipants,
   toGolfRoundUpdates,
@@ -19,7 +21,7 @@ import {
   UnsupportedPgaFormatError,
 } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/pga-mapping';
 import { expectDefined } from '../../../support/expect-defined';
-import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
+import { readBalldontlieFixture, readRecordedResponse } from '../../../support/balldontlie-vendor-spec';
 import { vendor } from '../../../support/provider-places';
 import { BALLDONTLIE_PATHS } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-endpoints';
 
@@ -263,5 +265,20 @@ describe('BALLDONTLIE PGA results to golf round updates', () => {
     const updates = toGolfRoundUpdates(bmw, liveResults, BALLDONTLIE_PATHS.pga.results);
     expect(updates).toHaveLength(3 + 3 + 3 + 2);
     expect(new Set(updates.map((update) => update.participantExternalId))).toEqual(new Set(['185', '75', '3', '10']));
+  });
+});
+
+describe('PGA TOUR tournaments and players as the live feed sends them (recorded, #2797)', () => {
+  it('makes an event of every recorded 2025 tournament, each one final', () => {
+    const recorded = pgaTournamentListSchema.parse(readRecordedResponse('pga', 'recorded-tournaments-2025.json')).data;
+    expect(recorded).toHaveLength(50);
+    expect(recorded.every(isClassifiedTournament)).toBe(true);
+    expect(recorded.map((each) => toSportEvent(each, Sport.GOLF, BALLDONTLIE_PATHS.pga.tournaments).externalId)).toHaveLength(50);
+    expect(recorded.every(isTournamentFinal)).toBe(true);
+  });
+
+  it('reads every recorded active player as an active golfer', () => {
+    const players = pgaPlayerListSchema.parse(readRecordedResponse('pga', 'recorded-players.json')).data;
+    expect(players.map((player) => toTourParticipant(player, Sport.GOLF).status)).toEqual(players.map(() => 'ACTIVE'));
   });
 });
