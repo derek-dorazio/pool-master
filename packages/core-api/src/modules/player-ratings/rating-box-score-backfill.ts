@@ -4,7 +4,16 @@
  * each run reads one event's missing Games through `GameBoxScoreSync`, and queues the next run one
  * BOX_SCORES interval later while Games remain. It rates nothing itself: the stat rows a read
  * writes raise GAME_PLAYER_STATS_CHANGED, whose scoring rates the league through the handler map
- * (#2918), and a read that writes none rates nothing.
+ * (#2918), so the league is rated after every run that writes rows, not once at the end, and a
+ * read that writes none rates nothing.
+ *
+ * Such a rating still finds the Games not read yet missing and asks for a backfill again. The next
+ * run waiting under the league's dedupe key absorbs that ask. Only a rating that lands while the
+ * next run is itself running (its key released at the claim) starts a fresh backfill, and the
+ * running one's own next run then dedupes away. That window is narrow: the scoring and rating
+ * chain takes seconds and a run waits a BOX_SCORES interval of minutes. The cost is a Game the
+ * provider never answers for being asked once more. It is no loop, because a backfill asks only
+ * for Games still missing.
  *
  * It runs only in a league offering a contest that picks players (`PLAYER_PICK_CONTEST_TYPES`),
  * the leagues whose box scores are read at all. It gives way to its provider's syncs: while any
