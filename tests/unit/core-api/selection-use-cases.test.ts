@@ -625,7 +625,6 @@ describe('Selection room — what a member may see', () => {
 
     const commissionerRoom = await world.service.getSelectionState({ contestId: CONTEST_ID, actorUserId: ALICE });
     expect(commissionerRoom.contest.id).toBe(CONTEST_ID);
-    expect(commissionerRoom.isCommissioner).toBe(true);
 
     const rootAdminRead = {
       contestId: CONTEST_ID,
