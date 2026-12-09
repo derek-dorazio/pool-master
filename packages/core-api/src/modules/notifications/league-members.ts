@@ -51,7 +51,7 @@ export async function activeLeagueMembersWithRoles(deps: LeagueMemberDeps, leagu
  * people come in the users read's order; a league with none has an empty list. Given `roles`,
  * only the members holding one of them are read (#1336).
  */
-export async function activeLeagueMembersByLeague(
+async function activeLeagueMembersByLeague(
   deps: LeagueMemberDeps,
   leagueIds: readonly string[],
   roles?: readonly LeagueRole[],
