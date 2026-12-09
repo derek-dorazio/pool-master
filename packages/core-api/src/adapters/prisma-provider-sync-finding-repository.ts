@@ -180,7 +180,9 @@ function openWhere(filter: ProviderSyncFindingResolveFilter): Prisma.ProviderSyn
   return {
     kind: filter.kind,
     status: ProviderSyncFindingStatus.OPEN,
-    sportLeagueId: filter.exceptSportLeagueIds === undefined ? filter.sportLeagueId : { notIn: [...filter.exceptSportLeagueIds] },
+    sportLeagueId: filter.exceptSportLeagueIds !== undefined
+      ? { notIn: [...filter.exceptSportLeagueIds] }
+      : (filter.sportLeagueIds !== undefined ? { in: [...filter.sportLeagueIds] } : filter.sportLeagueId),
     sportEventId: filter.sportEventId,
     ...(filter.sportLeagueSeasonId !== undefined && { sportEvent: { sportLeagueSeasonId: filter.sportLeagueSeasonId } }),
     providerId: filter.providerId,

@@ -1,0 +1,108 @@
+/**
+ * One championship year's check (#2666, #2922), run as the CHECK_CHAMPIONSHIP_YEAR job the hourly
+ * year check (`year-settle-service.ts`) queues for each OPEN year past its settle date
+ * (`championshipYearSettlesAt`). The job reads the year again when it runs:
+ * - not yet due (a slot's end moved later since the check queued it): it does nothing and leaves
+ *   no row;
+ * - a contest the year counts still not final holds it: one CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST
+ *   finding per sport league of those contests, and the next hourly check queues the year again;
+ *   the year's other sport leagues have theirs resolved, in one statement;
+ * - else one year-end job (CLOSE_LEAGUE_CHAMPIONSHIP_YEAR) per league with contests in the year
+ *   not yet closed, in one insert; each job's dedupe key keeps one waiting per league and year;
+ * - else, every league closed, the year is SETTLED.
+ * Run again, it writes nothing more: findings already resolved stay so, a raised finding is only
+ * seen again, a year end still waiting is not queued twice, and a SETTLED year never moves.
+ */
+
+import type { FastifyBaseLogger } from 'fastify';
+import type { ChampionshipYearRepository } from '@poolmaster/shared/db';
+import { championshipYearSettlesAt, ProviderSyncFindingKind, ProviderSyncFindingSeverity } from '@poolmaster/shared/domain';
+import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
+import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
+import type { CheckChampionshipYearJobPayload } from './year-check-job-requests';
+import { closeLeagueChampionshipYearJob } from './year-close-job-requests';
+
+export interface ChampionshipYearCheckDeps {
+  years: Pick<ChampionshipYearRepository, 'readSettleSeasons' | 'findUnfinishedContests' | 'findLeaguesToClose' | 'settle'>;
+  jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
+  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfLeagues'>;
+  logger?: FastifyBaseLogger;
+  now?: () => Date;
+}
+
+/** What one year's check did. */
+const YearCheckOutcome = {
+  NOT_DUE: 'NOT_DUE',
+  WAITING_ON_CONTESTS: 'WAITING_ON_CONTESTS',
+  CLOSING_LEAGUES: 'CLOSING_LEAGUES',
+  SETTLED: 'SETTLED',
+} as const;
+type YearCheckOutcome = (typeof YearCheckOutcome)[keyof typeof YearCheckOutcome];
+
+/** What one year's check did, and how many rows it wrote or jobs it queued. */
+interface YearCheckResult {
+  outcome: YearCheckOutcome;
+  changedCount: number;
+}
+
+export class ChampionshipYearCheck {
+  private readonly now: () => Date;
+
+  constructor(private readonly deps: ChampionshipYearCheckDeps) {
+    this.now = deps.now ?? (() => new Date());
+  }
+
+  /**
+   * The CHECK_CHAMPIONSHIP_YEAR job. A check that changed nothing (not yet due, a year end already
+   * waiting, or a year settled already) leaves no row (#1865), and nor does one waiting on contests:
+   * its finding is the record, and the hourly check would otherwise leave a row an hour per year.
+   * @jobRunner CHECK_CHAMPIONSHIP_YEAR
+   */
+  async checkJobYear({ championshipYear }: CheckChampionshipYearJobPayload): Promise<BackgroundJobAnswer> {
+    const { outcome, changedCount } = await this.checkYear(championshipYear);
+    if (changedCount === 0 || outcome === YearCheckOutcome.WAITING_ON_CONTESTS) return DISCARD_BACKGROUND_JOB;
+    return { changedCount, result: { championshipYear, outcome } };
+  }
+
+  /** Checks one OPEN year: not due yet, waiting on contests, closing its leagues, or settled. */
+  async checkYear(year: number): Promise<YearCheckResult> {
+    const now = this.now();
+    const seasons = (await this.deps.years.readSettleSeasons([year])).get(year) ?? [];
+    const settlesAt = championshipYearSettlesAt(seasons);
+    if (settlesAt === null || now.getTime() < settlesAt.getTime()) return { outcome: YearCheckOutcome.NOT_DUE, changedCount: 0 };
+    const unfinished = await this.deps.years.findUnfinishedContests([year], now);
+    const holding = new Set(unfinished.map((contest) => contest.sportLeagueId));
+    // A sport league whose contests are all final no longer holds the year, whatever another's do.
+    const released = [...new Set(seasons.map((season) => season.sportLeagueId))].filter((sportLeagueId) => !holding.has(sportLeagueId));
+    await this.deps.findings.resolveOfLeagues({ kind: ProviderSyncFindingKind.CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST, sportLeagueIds: released });
+    if (unfinished.length > 0) {
+      await this.deps.findings.raise([...holding].map((sportLeagueId) => ({
+        kind: ProviderSyncFindingKind.CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST,
+        severity: ProviderSyncFindingSeverity.WARNING,
+        sportLeagueId,
+        sportEventId: null,
+        providerId: null,
+        providerValue: null,
+        providerValueName: null,
+      })));
+      this.deps.logger?.warn(
+        { action: 'championship.year.waitingOnContests', data: { championshipYear: year, settlesAt, contestIds: unfinished.map((contest) => contest.id) } },
+        'A championship year is past its settle date and contests it counts are not final',
+      );
+      return { outcome: YearCheckOutcome.WAITING_ON_CONTESTS, changedCount: holding.size };
+    }
+    const leagueIds = await this.deps.years.findLeaguesToClose(year);
+    if (leagueIds.length > 0) {
+      // poolmaster-allow-direct-job: a due year's check fans out one year end per league still to close in it
+      const queued = await this.deps.jobs.enqueueAll(leagueIds.map((leagueId) => closeLeagueChampionshipYearJob(this.deps.jobs, { leagueId, championshipYear: year })));
+      this.deps.logger?.info({ action: 'championship.year.closingLeagues', data: { championshipYear: year, leagueCount: leagueIds.length, queuedCount: queued } }, 'Queued the year end of each league in a championship year');
+      return { outcome: YearCheckOutcome.CLOSING_LEAGUES, changedCount: queued };
+    }
+    const settled = await this.deps.years.settle(year, now);
+    if (settled) {
+      this.deps.logger?.info({ action: 'championship.year.settled', data: { championshipYear: year, settledAt: now } }, 'Settled a championship year');
+    }
+    return { outcome: YearCheckOutcome.SETTLED, changedCount: settled ? 1 : 0 };
+  }
+}
