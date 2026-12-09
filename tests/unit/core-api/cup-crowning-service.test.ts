@@ -6,7 +6,7 @@
  */
 import { BackgroundJobType, CupStatus, JobTrigger, ProviderSyncFindingKind, type BackgroundJobRequest, type Cup } from '@poolmaster/shared/domain';
 import { CupCrowningService, type CupCrowningServiceDeps } from '../../../packages/core-api/src/modules/cups/cup-crowning-service';
-import { RunAgainLater } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
+import { DISCARD_BACKGROUND_JOB, RunAgainLater } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { CUP_CROWNING_GRACE_MS, CrownDueCupsOf } from '../../../packages/core-api/src/modules/cups/cup-crowning-job-requests';
 import type { CupCrowning, CupCrowningHold } from '../../../packages/core-api/src/modules/cups/service';
 
@@ -119,10 +119,10 @@ describe('crowning the cups a finished slot covers (#2036)', () => {
     ]]);
   });
 
-  it('queues nothing when no open cup covers the slot', async () => {
+  it('queues nothing, and leaves no job row, when no open cup covers the slot', async () => {
     const { service, queued } = build({});
 
-    await expect(service.crownDueCups(SLOT_RUN)).resolves.toEqual({ changedCount: 0 });
+    await expect(service.crownDueCups(SLOT_RUN)).resolves.toBe(DISCARD_BACKGROUND_JOB);
     expect(queued).toEqual([[]]);
   });
 });
@@ -137,11 +137,11 @@ describe('one cup\'s crowning run (#2915)', () => {
     expect(crowned.map((row) => row.cupId)).toEqual(['ours']);
   });
 
-  it('crowns nothing when its cup is gone or already crowned', async () => {
+  it('crowns nothing, and leaves no job row, when its cup is gone or already crowned', async () => {
     const { service, crowned } = build({ stored: [cup('crowned', CupStatus.CROWNED)], due: ['crowned', 'gone'] });
 
-    await expect(service.crownDueCups(run('crowned'))).resolves.toEqual({ changedCount: 0 });
-    await expect(service.crownDueCups(run('gone'))).resolves.toEqual({ changedCount: 0 });
+    await expect(service.crownDueCups(run('crowned'))).resolves.toBe(DISCARD_BACKGROUND_JOB);
+    await expect(service.crownDueCups(run('gone'))).resolves.toBe(DISCARD_BACKGROUND_JOB);
     expect(crowned).toEqual([]);
   });
 });
@@ -177,10 +177,10 @@ describe('a cup whose slots have all finished but whose contest has not (#2036)'
     expect(raised).toHaveLength(1);
   });
 
-  it('raises nothing and does not wait for a cup still waiting on a slot', async () => {
+  it('raises nothing, does not wait, and leaves no job row for a cup still waiting on a slot', async () => {
     const { service, raised } = build({ stored: [cup('early')] });
 
-    await expect(service.crownDueCups({ ...CUP_RUN, cupId: 'early' })).resolves.toEqual({ changedCount: 0 });
+    await expect(service.crownDueCups({ ...CUP_RUN, cupId: 'early' })).resolves.toBe(DISCARD_BACKGROUND_JOB);
     expect(raised).toEqual([]);
   });
 });

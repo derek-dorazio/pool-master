@@ -13,7 +13,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { CupRepository } from '@poolmaster/shared/db';
 import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
 import { CupStatus, ProviderSyncFindingKind, ProviderSyncFindingSeverity, type Cup } from '@poolmaster/shared/domain';
-import { RunAgainLater, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
+import { DISCARD_BACKGROUND_JOB, RunAgainLater, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { CUP_CROWNING_GRACE_MS, CrownDueCupsOf, crownCupJob, type CrownDueCupsJobPayload, type FlagCrownedCupCorrectionJobPayload } from './cup-crowning-job-requests';
 import type { CupService } from './service';
@@ -28,6 +28,9 @@ export interface CupCrowningServiceDeps {
   now?: () => Date;
   logger?: Pick<FastifyBaseLogger, 'debug' | 'info' | 'warn'>;
 }
+
+/** A held cup's CUP_WAITING_ON_CONTEST finding is raised: its run stops. */
+const RAISED = 'RAISED';
 
 /** How many cups a run crowned or flagged, as a job answers. */
 export interface CupCrowningResult {
@@ -66,14 +69,16 @@ export class CupCrowningService {
         // poolmaster-allow-direct-job: a finished slot's job fans out one crowning job per cup covering it (#2915)
         const queued = await this.deps.jobs.enqueueAll(cups.map((cup) => crownCupJob(this.deps.jobs, cup)));
         this.deps.logger?.info({ action: 'cup.crown.slotQueued', data: { seasonSlotId: payload.seasonSlotId, cups: cups.length, queued } }, 'Queued a crowning job for each open cup covering a finished slot');
-        return { changedCount: queued };
+        return queued === 0 ? DISCARD_BACKGROUND_JOB : { changedCount: queued };
       }
       case CrownDueCupsOf.CUP: {
+        // A run that changes nothing leaves no row (#1865): a cup gone, crowned, or not due with nothing holding it.
         const cup = await this.deps.cups.findById(payload.cupId);
-        if (cup === null || cup.status !== CupStatus.OPEN) return { changedCount: 0 };
+        if (cup === null || cup.status !== CupStatus.OPEN) return DISCARD_BACKGROUND_JOB;
         if (await this.crownIfDue(cup)) return { changedCount: 1 };
-        const raiseAt = await this.raiseAtIfHeld(cup);
-        return raiseAt === null ? { changedCount: 0 } : new RunAgainLater(raiseAt, 'the cup waits on a contest that is not final yet');
+        const held = await this.raiseAtIfHeld(cup);
+        if (held === null) return DISCARD_BACKGROUND_JOB;
+        return held === RAISED ? { changedCount: 0 } : new RunAgainLater(held, 'the cup waits on a contest that is not final yet');
       }
     }
   }
@@ -117,10 +122,10 @@ export class CupCrowningService {
   /**
    * For a cup that is not due: when every slot it covers has finished and a counted contest is not
    * final, raises CUP_WAITING_ON_CONTEST once the grace period after its last slot has passed (at
-   * once when that end is unknown), else answers when to look again. Null when nothing holds it,
-   * or the finding is raised.
+   * once when that end is unknown) and answers RAISED, else answers when to look again. Null when
+   * nothing holds it.
    */
-  private async raiseAtIfHeld(cup: Cup): Promise<Date | null> {
+  private async raiseAtIfHeld(cup: Cup): Promise<Date | typeof RAISED | null> {
     const hold = await this.deps.standings.crowningHoldOf(cup);
     if (hold === null) return null;
     const raiseAt = hold.lastSlotEndsAt === null ? null : new Date(hold.lastSlotEndsAt.getTime() + CUP_CROWNING_GRACE_MS);
@@ -136,6 +141,6 @@ export class CupCrowningService {
       cupId: cup.id,
     }]);
     this.deps.logger?.warn({ action: 'cup.crown.heldByContest', data: { leagueId: cup.leagueId, cupId: cup.id, contestIds: hold.contestIds } }, 'A cup\'s slots have all finished and a contest it counts is still not final');
-    return null;
+    return RAISED;
   }
 }
