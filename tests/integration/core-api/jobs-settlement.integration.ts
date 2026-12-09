@@ -103,6 +103,11 @@ describe('SETTLE_CONTEST job, settling a week long after it finished', () => {
     await season.completeWeek(season.week1);
     const afterBuffer = new Date(settledFrom.getTime() + (readConfig().standingsBufferMinutes + 1) * 60_000);
 
+    // Timed from the games' final time, the buffer would be long past: a sweep right at the settle sends nothing.
+    await standings.queueDue(settledFrom);
+    await deliverQueuedEmail();
+    expect(sentHere()).toHaveLength(0);
+
     await standings.queueDue(afterBuffer);
     await deliverQueuedEmail();
     expect(sentHere().length).toBeGreaterThan(0);

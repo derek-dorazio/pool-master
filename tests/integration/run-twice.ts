@@ -105,7 +105,9 @@ export const FINDING_SEEN_AGAIN = {
  * Queues each job of `type` that `where` names and that already succeeded once more, as a second
  * writer or a sweep would, runs it on the app's job runner, and asserts the second run wrote
  * nothing: every table reads as before, and the job table holds only the copies besides what it
- * held. Answers the copies as they ended (a job whose handler discarded its row is gone).
+ * held. Every copy, and every job it queued, must end SUCCEEDED or discarded: a run that throws or
+ * waits rolls back and would otherwise pass. Answers the copies as they ended (a discarded job's
+ * row is gone).
  */
 export async function expectJobQueuedAgainWritesNothing(
   type: BackgroundJobType,
@@ -140,6 +142,12 @@ export async function expectJobQueuedAgainWritesNothing(
       copyIds.push(copy.id);
     }
     await drainBackgroundJobs();
+    // A job the run rightly queued for later (mayQueue) is brought forward and run now, so it is checked too.
+    const mayQueue = Object.keys(leftOut.mayQueue ?? {}) as BackgroundJobType[];
+    if (mayQueue.length > 0) {
+      await prisma.backgroundJob.updateMany({ where: { type: { in: mayQueue }, status: BackgroundJobStatus.QUEUED, runAt: { gt: new Date() } }, data: { runAt: new Date() } });
+      await drainBackgroundJobs();
+    }
     await deliverQueuedIntegrationEmail();
   }, withoutJobs);
   const jobsAfter = await tableRows(['background_jobs']);
@@ -151,5 +159,12 @@ export async function expectJobQueuedAgainWritesNothing(
   const queuedAgain = added.filter((row) => !copyIds.includes(row.id) && !(row.type in (leftOut.mayQueue ?? {})));
   expect({ changedOrRemoved: lost, addedBesidesTheCopies: queuedAgain.map((row) => row.type) })
     .toEqual({ changedOrRemoved: [], addedBesidesTheCopies: [] });
+  // A second run that throws or waits rolls back and so writes nothing too: every copy, and every job
+  // it rightly queued, must have succeeded or been discarded (its row gone) for the run to count.
+  const ran = await prisma.backgroundJob.findMany({
+    where: { id: { in: [...copyIds, ...added.map((row) => row.id)] } },
+    select: { type: true, status: true, lastError: true },
+  });
+  expect(ran.filter((job) => job.status !== BackgroundJobStatus.SUCCEEDED)).toEqual([]);
   return prisma.backgroundJob.findMany({ where: { id: { in: copyIds } }, select: { id: true, status: true, result: true } });
 }
