@@ -173,7 +173,8 @@ function DrawOpenCard({
     <LifecyclePanel
       actions={(
         <>
-          {drawState.data && entryCount !== undefined ? (
+          {/* Whether the draw can run now is the API's (`drawOpen`, #2854): the page works out no rule of its own. */}
+          {drawState.data?.drawOpen && entryCount !== undefined ? (
             <RunDrawAction
               contestId={contest.id}
               entryCount={entryCount}
