@@ -7,45 +7,35 @@
  * participants sync reads it, and its codes are held to its seeded rows both ways. No league is
  * named here: which leagues are checked is which responses are recorded.
  */
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ProviderCode, type Sport } from '@poolmaster/shared/domain';
+import { BALLDONTLIE_RECORDINGS } from '../../../packages/core-api/scripts/balldontlie-recordings';
 import { BalldontlieAdapter } from '../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
 import { BALLDONTLIE_PATHS, isBalldontlieLeagueCode } from '../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-endpoints';
 import type { ProviderParticipant } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { BALLDONTLIE_FIXTURE_DIR } from '../../support/balldontlie-vendor-spec';
 import { getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 
-/** A recorded response (#2797): the request that fetched it and what the feed answered. */
+/** A recorded response (#2797): the endpoint that answered it and what the feed sent. */
 interface Recording {
   endpoint: string;
   response: unknown;
 }
 
-/** Every recorded response under the fixtures, by the endpoint path that answered it. */
-function recordingsByEndpoint(): Map<string, Recording> {
-  const recordings = new Map<string, Recording>();
-  for (const entry of readdirSync(BALLDONTLIE_FIXTURE_DIR, { withFileTypes: true })) {
-    if (!entry.isDirectory()) continue;
-    const dir = resolve(BALLDONTLIE_FIXTURE_DIR, entry.name);
-    for (const file of readdirSync(dir).filter((name) => name.startsWith('recorded-') && name.endsWith('.json'))) {
-      const parsed = JSON.parse(readFileSync(resolve(dir, file), 'utf8')) as { recording?: { endpoint?: unknown }; response?: unknown };
-      const endpoint = parsed.recording?.endpoint;
-      if (typeof endpoint !== 'string') throw new Error(`${entry.name}/${file} names no endpoint in its recording header`);
-      recordings.set(endpoint, { endpoint, response: parsed.response });
-    }
-  }
-  return recordings;
-}
-
-/** The provider league codes whose teams endpoint has a recorded response, with that response. */
-function recordedTeamsByLeague(): Map<string, Recording> {
-  const recordings = recordingsByEndpoint();
-  const byLeague = new Map<string, Recording>();
+/**
+ * Each provider league code with every recorded response of its teams endpoint, from the list the
+ * recordings are made from. A league with more than one (two seasons' teams) is checked on all.
+ */
+function recordedTeamsByLeague(): Map<string, Recording[]> {
+  const byLeague = new Map<string, Recording[]>();
   for (const [code, paths] of Object.entries(BALLDONTLIE_PATHS)) {
     const teamsPath = 'teams' in paths ? paths.teams : undefined;
-    const recording = teamsPath === undefined ? undefined : recordings.get(teamsPath);
-    if (recording !== undefined) byLeague.set(code, recording);
+    const recordings = BALLDONTLIE_RECORDINGS.filter((recording) => recording.path === teamsPath).map((recording) => ({
+      endpoint: recording.path,
+      response: (JSON.parse(readFileSync(resolve(BALLDONTLIE_FIXTURE_DIR, recording.file), 'utf8')) as { response: unknown }).response,
+    }));
+    if (recordings.length > 0) byLeague.set(code, recordings);
   }
   return byLeague;
 }
@@ -96,12 +86,13 @@ async function codesOfRecordedLeagues(): Promise<LeagueCodes[]> {
   const codes: LeagueCodes[] = [];
   for (const mapping of mappings) {
     const { code, name, sport } = mapping.providerLeague;
-    const recording = recorded.get(code);
+    const recordings = recorded.get(code);
     // A league with no conferences writes every team with none, whatever the feed sends: its codes
     // are never read. That is also every league another suite makes on the same provider league.
-    if (recording === undefined || !isBalldontlieLeagueCode(code) || mapping.sportLeague._count.conferences === 0) continue;
+    if (recordings === undefined || !isBalldontlieLeagueCode(code) || mapping.sportLeague._count.conferences === 0) continue;
     const conferenceCodeOf = new Map(mapping.conferenceCodes.map((row) => [row.conferenceId, row.providerCode]));
-    const participants = await participantsOf({ code, sport: sport.sport, name }, recording);
+    const participants: ProviderParticipant[] = [];
+    for (const recording of recordings) participants.push(...await participantsOf({ code, sport: sport.sport, name }, recording));
     codes.push({
       league: mapping.sportLeague.name,
       seededConferences: new Set(mapping.conferenceCodes.map((row) => row.providerCode)),
