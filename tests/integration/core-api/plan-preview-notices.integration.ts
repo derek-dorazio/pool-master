@@ -9,10 +9,12 @@ import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/b
 import { createEmailOutbox, EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
 import { createPlanPreviewNotices } from '../../../packages/core-api/src/modules/notifications';
 import { fakeLogger } from '../../support/fake-logger';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, deliverQueuedIntegrationEmail, getAppPrisma, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { DAY, seedLeagueWithTeams } from '../list-route-seeds';
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import { recordStatements, statementCounts, statementsOn, StatementVerb } from '../statement-log';
+import { expectSecondRunWritesNothing } from '../run-twice';
+import { PlanPreviewEndingJobPayloadSchema } from '../../../packages/core-api/src/modules/notifications/plan-preview-ending-job';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -40,7 +42,7 @@ async function endingLeague() {
 }
 
 const queuedFor = async (leagueIds: readonly string[]) => (await getPrisma().backgroundJob.findMany({ where: { type: 'LEAGUE_PLAN_PREVIEW_ENDING_EMAILS' }, select: { payload: true } }))
-  .map(({ payload }) => (payload as { leagueId: string }).leagueId)
+  .map(({ payload }) => PlanPreviewEndingJobPayloadSchema.parse(payload).leagueId)
   .filter((leagueId) => leagueIds.includes(leagueId))
   .sort();
 
@@ -59,12 +61,15 @@ describe('Premium preview ending reminders (#2852)', () => {
     await expect(queuedFor(ours)).resolves.toEqual([...ours].sort());
   });
 
-  it('LEAGUE_PLAN_PREVIEW_ENDING_EMAILS [run-twice]: a league\'s reminder run again the same day sends its commissioners no second email', async () => {
+  it('LEAGUE_PLAN_PREVIEW_ENDING_EMAILS [run-twice]: a league\'s reminder run again the same day sends its commissioners no second email and writes nothing', async () => {
     const notices = planPreviewNotices();
     const league = await endingLeague();
 
     const first = await notices.remindLeague(league.id, NOW);
-    const second = await notices.remindLeague(league.id, NOW);
+    // The first run's email reaches the sink first, so its send is not taken for a second write.
+    await deliverQueuedIntegrationEmail();
+    // The second run writes no row anywhere, not only no second email.
+    const second = await expectSecondRunWritesNothing(() => notices.remindLeague(league.id, NOW));
 
     expect(first).toMatchObject({ changedCount: 1, result: { reminderDays: 7, daysLeft: 7 } });
     expect(second).toBe(DISCARD_BACKGROUND_JOB);
