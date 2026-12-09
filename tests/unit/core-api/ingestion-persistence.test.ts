@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events';
 import { testDomainEvents } from '../../support/domain-events';
 import { eventRebuildJob } from '../../support/recording-leaderboard-rebuilds';
@@ -545,7 +546,7 @@ describe('IngestionPersistence: provider participants with no mapping yet', () =
         // What the site holds; a sync that matched by name would read it.
         findMany: jest.fn().mockResolvedValue(siteParticipants),
         // The sync chooses each new participant's id itself (#2040), so nothing is read back.
-        createMany: jest.fn(({ data }: { data: unknown[] }) => Promise.resolve({ count: data.length })),
+        createMany: jest.fn(({ data }: { data: Prisma.ParticipantCreateManyInput[] }) => Promise.resolve({ count: data.length })),
       },
       provider: { findMany: jest.fn().mockResolvedValue([{ id: BALLDONTLIE_TEST_PROVIDER_ID, code: ProviderCode.BALLDONTLIE }]) },
       participantProviderMapping: { findMany: jest.fn().mockResolvedValue([]), createMany: jest.fn().mockResolvedValue({ count: 0 }), updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
@@ -567,7 +568,7 @@ describe('IngestionPersistence: provider participants with no mapping yet', () =
   }
 
   const createdRows = (prisma: ReturnType<typeof unmappedPrisma>) =>
-    prisma.participant.createMany.mock.calls.flatMap(([{ data }]) => data as unknown as Array<{ id: string; name: string; sportLeagueId: string; participantType: string }>);
+    prisma.participant.createMany.mock.calls.flatMap(([{ data }]) => data);
   const createdIds = (prisma: ReturnType<typeof unmappedPrisma>) => createdRows(prisma).map((row) => row.id);
   const createdNames = (prisma: ReturnType<typeof unmappedPrisma>) => createdRows(prisma).map((row) => row.name);
 

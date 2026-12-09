@@ -1,7 +1,7 @@
 import { sportPlay } from '../../support/sport-play';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { adminSlotStatusMoves, playsKnockoutRounds, SeasonSlotStatus, SlotKind, Sport } from '@poolmaster/shared/domain';
+import { adminSlotStatusMoves, playsKnockoutRounds, ParticipantType, ScoringFamily, SeasonSlotStatus, SlotKind, Sport } from '@poolmaster/shared/domain';
 import {
   dueResultMatches,
   golferRoundScore,
@@ -14,7 +14,7 @@ import {
   testSlotsToSet,
   testSeedEventNameOf,
 } from '../../../packages/core-api/scripts/seed-golf/seed-golf-data';
-import { parseSportDataFile, roundKindProblems, SportDataContent, TEST_SEED_CONTENTS, type SportDataFile } from '../../../packages/core-api/scripts/seed-golf/sport-data-file';
+import { parseSportDataFile, roundKindProblems, SportDataContent, TEST_SEED_CONTENTS, type SportDataEvent, type SportDataFile } from '../../../packages/core-api/scripts/seed-golf/sport-data-file';
 import { expectDefined } from '../../support/expect-defined';
 import { homeAwayFileMatch } from '../../support/match-requests';
 
@@ -981,15 +981,25 @@ describe('test seed results as games are played', () => {
 
   it('dates a catch-up\'s series Games by the site\'s start of the event, as the first run shifted them, not at the file\'s dates', () => {
     // The file's event starts 2025-06-04 (noon), Game 1 the next night; the site rolled it to start 2026-11-09.
-    const event = {
-      name: 'Finals', startDate: '2025-06-04', endDate: '2025-06-22',
-      matches: [{ ...withResult(1, 1), scheduledAt: '2025-06-05T00:30:00Z', games: [{ scheduledAt: '2025-06-05T00:30:00Z' }, { scheduledAt: '2025-06-22T00:00:00Z' }] }],
-    } as unknown as SportDataFile['sportLeagues'][number]['events'][number];
+    const event: SportDataEvent = {
+      key: 'finals', name: 'Finals', startDate: '2025-06-04', endDate: '2025-06-22', venue: null, location: null, rounds: 1, roundsPar: null, field: [],
+      matches: [{
+        roundNumber: 1, matchNumber: 1, sides: [], isNeutralSite: false, advancesTo: null, scheduledAt: '2025-06-05T00:30:00Z',
+        games: [{ gameNumber: 1, scheduledAt: '2025-06-05T00:30:00Z', sides: [] }, { gameNumber: 2, scheduledAt: '2025-06-22T00:00:00Z', sides: [] }],
+      }],
+    };
     const offsetDays = 523;
 
     const onSite = fileEventOnSite(event, new Date(shiftedEventDates(event, offsetDays).startDate));
 
-    const firstRun = shiftedMatchTimes({ sportLeagues: [{ events: [event] }] } as unknown as SportDataFile, offsetDays).sportLeagues[0].events[0];
+    const file: SportDataFile = {
+      schemaVersion: 1,
+      scope: { sport: Sport.BASKETBALL, season: 2025, sportLeagues: ['NBA'], participantType: ParticipantType.TEAM, scoringFamily: ScoringFamily.HEAD_TO_HEAD, contents: [SportDataContent.SCHEDULE] },
+      testData: true,
+      provenance: { gatheredAt: '2026-11-10', gatheredBy: 'unit test', sources: [{ name: 'Source', url: 'https://example.com' }] },
+      sportLeagues: [{ name: 'NBA', players: [], events: [event] }],
+    };
+    const firstRun = shiftedMatchTimes(file, offsetDays).sportLeagues[0].events[0];
     expect(onSite.matches).toEqual(firstRun.matches);
     expect(onSite.matches?.[0].games?.map((game) => game.scheduledAt)).toEqual(['2026-11-10T00:30:00.000Z', '2026-11-27T00:00:00.000Z']);
   });

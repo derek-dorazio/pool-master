@@ -480,7 +480,7 @@ describe('ContestService entries — confirmation email', () => {
 
   it('resolves without throwing when the confirmation email fails to send', async () => {
     const { world, owner, contest, service } = setupOnTieredEvent({
-      mailDelivery: { send: async () => { throw new Error('SMTP down'); } } as unknown as MailDeliveryProvider,
+      mailDelivery: { providerName: 'smtp', send: async () => { throw new Error('SMTP down'); } },
     });
     const created = await service.createEntry(contest.id, owner.id);
     completeLineup(world, created.id);

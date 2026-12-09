@@ -2,6 +2,7 @@ import { type Contest } from '@poolmaster/shared/domain';
 import type { ContestEntryStandingResult, ContestEntryWithSquad } from '@poolmaster/shared/db';
 import { readFinalStandings, type FinalStandingsReadDeps } from '../../../packages/core-api/src/modules/contests/final-standings';
 import { buildContest } from '../../factories';
+import { fakeContestConfigurationRepo } from '../../support/repo-fakes';
 
 // A settled contest's final places (#845 F1, #863): the order the championship and the final
 // results email take, from the frozen standings alone.
@@ -23,9 +24,8 @@ function deps(standings: ContestEntryStandingResult[], entries: ContestEntryWith
   return {
     standings: { findByContest: async () => standings },
     entries: { findByContestWithSquad: async () => entries },
-    configurations: { findByContest: async () => null },
-    scoringRules: { findByContestConfiguration: async () => [] },
-  } as unknown as FinalStandingsReadDeps;
+    configurations: fakeContestConfigurationRepo(),
+  };
 }
 
 const squares: Contest = buildContest({ id: 'pool' });

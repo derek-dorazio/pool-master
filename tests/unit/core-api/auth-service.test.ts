@@ -12,7 +12,6 @@
  */
 import { expect } from '@jest/globals';
 import bcrypt from 'bcryptjs';
-import type { FastifyBaseLogger } from 'fastify';
 import { type AuthError, AuthService } from '../../../packages/core-api/src/modules/auth/auth-service';
 import { hashRefreshToken } from '../../../packages/core-api/src/modules/auth/refresh-token-hash';
 import { fakeUserRepo } from '../../support/repo-fakes';
@@ -20,6 +19,7 @@ import { asPrismaClient } from '../../support/prisma-double';
 import { AuthProvider, type User } from '../../../packages/shared/domain';
 import { UniqueKey } from '../../../packages/core-api/src/core/unique-key-taken';
 import { takenKeyError } from '../../support/unique-key-taken';
+import { fakeLogger } from '../../support/fake-logger';
 
 function buildUser(overrides: Partial<User> = {}): User {
   return {
@@ -327,8 +327,8 @@ describe('AuthService', () => {
         findByIdentifier: jest.fn().mockResolvedValue(buildUser()),
         recordSignIn: jest.fn().mockRejectedValue(new Error('connection reset')),
       });
-      const warn = jest.fn();
-      const logger = { warn, info: jest.fn(), debug: jest.fn(), error: jest.fn() } as unknown as FastifyBaseLogger;
+      const logger = fakeLogger();
+      const { warn } = logger;
 
       const result = await new AuthService(users, asPrismaClient(createPrismaMock(passwordHash)), logger).login('userone', 'Password123!');
 

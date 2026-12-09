@@ -1,8 +1,8 @@
-import type { SquadRepository } from '@poolmaster/shared/db';
 import { resolveAvailableDefaultSquadName } from '../../../packages/core-api/src/modules/squads/squad-name';
+import { fakeSquadRepo } from '../../support/repo-fakes';
 
 /** A league with no team names taken yet. */
-const NO_TEAMS = { findByLeagueAndName: async () => null } as unknown as SquadRepository;
+const NO_TEAMS = fakeSquadRepo({ findByLeagueAndName: async () => null });
 
 describe('resolveAvailableDefaultSquadName', () => {
   it('names a new team after its owner, or "Unknown User" with no name', async () => {
