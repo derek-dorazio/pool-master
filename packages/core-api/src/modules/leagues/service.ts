@@ -27,6 +27,7 @@ import { RESERVED_LEAGUE_CODES } from '../email';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
 import { forgetAllReads } from '../../core/request-read-memo';
 import { leagueMembershipCache } from '../../core/league-membership-cache';
+import { takenKeyOf, UniqueKey } from '../../core/unique-key-taken';
 
 /** A league's active member and active contest counts, as the league DTO carries them. */
 export interface LeagueActivityCounts {
@@ -170,6 +171,10 @@ export class LeagueService {
         logger: this.logger,
       });
       return { league, membership };
+    }).catch((error: unknown) => {
+      // A create sent at the same moment passed the check above too and took the code first (#2869).
+      if (takenKeyOf(error) === UniqueKey.LEAGUE_CODE) throw new LeagueCodeConflictError(input.leagueCode);
+      throw error;
     });
 
     this.logger?.info({
@@ -639,7 +644,7 @@ export class LeagueOperationError extends Error {
   statusCode = 400;
   code: ApiErrorCode;
 
-  constructor(reason: string, code: ApiErrorCode = 'LEAGUE_OPERATION_INVALID', statusCode = 400) {
+  constructor(reason: string, code: ApiErrorCode, statusCode = 400) {
     super(reason);
     this.name = 'LeagueOperationError';
     this.code = code;

@@ -12,7 +12,7 @@ export class SquadOperationError extends Error {
   code: ApiErrorCode;
   readonly statusCode = 400;
 
-  constructor(message: string, code: ApiErrorCode = 'SQUAD_OPERATION_INVALID') {
+  constructor(message: string, code: ApiErrorCode) {
     super(message);
     this.name = 'SquadOperationError';
     this.code = code;
@@ -27,4 +27,14 @@ export class SquadNotFoundError extends Error {
     super(message);
     this.name = 'SquadNotFoundError';
   }
+}
+
+/** The refusal of a team name another team in the league already holds. */
+export function squadNameTakenError(name: string): SquadOperationError {
+  return new SquadOperationError(`Someone in this league already uses the name "${name}"`, 'SQUAD_NAME_TAKEN');
+}
+
+/** The refusal of a second team for a member who already has an active one in the league. */
+export function activeSquadConflictError(): SquadOperationError {
+  return new SquadOperationError('User already belongs to a squad in this league', 'SQUAD_MEMBERSHIP_CONFLICT');
 }

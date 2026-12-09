@@ -12,7 +12,6 @@ import type {
 } from '@poolmaster/shared/dto';
 import { type ProviderSettingsService } from './provider-settings-service';
 import type { IngestionService } from './ingestion-service';
-import { SyncRequestValidationError } from './core/sync-orchestrator';
 import {
   ProviderSyncRunNotFoundError,
 } from './ingestion-service';
@@ -115,15 +114,9 @@ export function createIngestionHandlers(
     const { eventId } = request.params;
     logger.debug({ eventId, requestedKinds: request.body.kinds }, 'Running manual event sync');
 
-    try {
-      const result = await ingestionService.syncSportEvent(eventId, request.body.kinds, rootAdminUserId, rootAdminEmail);
-      return reply.code(202).send(toProviderManualSyncSubmissionResponse(result));
-    } catch (err) {
-      if (err instanceof SyncRequestValidationError) {
-        logger.warn({ eventId, validationCode: err.code }, 'Manual event sync failed validation');
-        return sendError(reply, 422, 'SYNC_REQUEST_INVALID', err.message, { validationCode: err.code });
-      }
-      throw err;
-    }
+    // The route's schema requires a kind, and the actor is the signed-in root admin, so the sync
+    // request's own checks (`normalizeSyncRequest`) never refuse one made here.
+    const result = await ingestionService.syncSportEvent(eventId, request.body.kinds, rootAdminUserId, rootAdminEmail);
+    return reply.code(202).send(toProviderManualSyncSubmissionResponse(result));
   }
 }

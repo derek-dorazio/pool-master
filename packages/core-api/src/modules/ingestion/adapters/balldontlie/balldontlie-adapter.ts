@@ -18,8 +18,8 @@
  *
  * Plan tiers, as the vendor documents them: PGA tournaments and players are free, tournament
  * results need ALL-STAR, the field (`tournament_competitors`) needs GOAT; the NCAA bracket and the
- * World Cup's matches need GOAT. A roster (the NFL's, #2025; the NBA's, WNBA's and MLB's, #2777) is
- * the league's active players, each with their team and position code, read by the one roster read
+ * World Cup's matches need GOAT. A roster (the NFL's, #2025; the NBA's, WNBA's, MLB's and NHL's, #2777) is
+ * the league's active players (the NHL's season list), each with their team and position code, read by the one roster read
  * (`roster-read.ts`); every active players endpoint needs a paid plan.
  *
  * Box scores (#2026, `box-score-reader.ts`): each game league's players' stats in the games asked
@@ -194,7 +194,7 @@ interface SeasonSlateSource {
   teams(): Promise<ProviderParticipant[]>;
   playoffSeeds?(season: number): Promise<ProviderPlayoffSeed[]>;
   /** The league's roster (#2777); absent for a league whose roster is not read. */
-  roster?: (() => Promise<ProviderRosterPlayer[]>) | undefined;
+  roster?: ((season: number | undefined) => Promise<ProviderRosterPlayer[]>) | undefined;
   regularSeasonGames?(season: number, span: ProviderDateSpan): Promise<ProviderRegularSeasonGame[]>;
   /** A rating window's week event and its scores (26.4d); absent, with `regularSeasonGames`, for a league whose regular season is not read. */
   weekDetails?(providerSeasonId: string, season: number, weeks: readonly ProviderDateSpan[]): Promise<SportEventDetail | null>;

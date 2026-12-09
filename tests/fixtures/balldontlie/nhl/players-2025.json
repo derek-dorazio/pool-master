@@ -1,0 +1,137 @@
+{
+  "data": [
+    {
+      "id": 8478402,
+      "first_name": "Connor",
+      "last_name": "McDavid",
+      "full_name": "Connor McDavid",
+      "position_code": "C",
+      "shoots_catches": "L",
+      "height_in_inches": 73,
+      "weight_in_pounds": 193,
+      "birth_date": "1997-01-13",
+      "birth_place": "Richmond Hill, ON, CAN",
+      "teams": [
+        {
+          "id": 22,
+          "full_name": "Edmonton Oilers",
+          "tricode": "EDM",
+          "conference_name": "Western",
+          "division_name": "Pacific",
+          "season": 2024
+        },
+        {
+          "id": 22,
+          "full_name": "Edmonton Oilers",
+          "tricode": "EDM",
+          "conference_name": "Western",
+          "division_name": "Pacific",
+          "season": 2025
+        }
+      ],
+      "sweater_number": 97
+    },
+    {
+      "id": 8470621,
+      "first_name": "Corey",
+      "last_name": "Perry",
+      "full_name": "Corey Perry",
+      "position_code": "R",
+      "shoots_catches": "L",
+      "height_in_inches": 73,
+      "weight_in_pounds": 193,
+      "birth_date": "1997-01-13",
+      "birth_place": "Richmond Hill, ON, CAN",
+      "teams": [
+        {
+          "id": 14,
+          "full_name": "Tampa Bay Lightning",
+          "tricode": "TBL",
+          "conference_name": "Eastern",
+          "division_name": "Atlantic",
+          "season": 2025
+        },
+        {
+          "id": 26,
+          "full_name": "Los Angeles Kings",
+          "tricode": "LAK",
+          "conference_name": "Western",
+          "division_name": "Pacific",
+          "season": 2025
+        }
+      ],
+      "sweater_number": 97
+    },
+    {
+      "id": 8478048,
+      "first_name": "Igor",
+      "last_name": "Shesterkin",
+      "full_name": "Igor Shesterkin",
+      "position_code": "G",
+      "shoots_catches": "L",
+      "height_in_inches": 73,
+      "weight_in_pounds": 193,
+      "birth_date": "1997-01-13",
+      "birth_place": "Richmond Hill, ON, CAN",
+      "teams": [
+        {
+          "id": 3,
+          "full_name": "New York Rangers",
+          "tricode": "NYR",
+          "conference_name": "Eastern",
+          "division_name": "Metropolitan",
+          "season": 2025
+        }
+      ],
+      "sweater_number": 97
+    },
+    {
+      "id": 8480000,
+      "first_name": "Free",
+      "last_name": "Agent",
+      "full_name": "Free Agent",
+      "position_code": "D",
+      "shoots_catches": "L",
+      "height_in_inches": 73,
+      "weight_in_pounds": 193,
+      "birth_date": "1997-01-13",
+      "birth_place": "Richmond Hill, ON, CAN",
+      "teams": [],
+      "sweater_number": 97
+    },
+    {
+      "id": 8481000,
+      "first_name": "Listed",
+      "last_name": "Twice",
+      "full_name": "Listed Twice",
+      "position_code": "L",
+      "shoots_catches": "L",
+      "height_in_inches": 73,
+      "weight_in_pounds": 193,
+      "birth_date": "1997-01-13",
+      "birth_place": "Richmond Hill, ON, CAN",
+      "teams": [
+        {
+          "id": 3,
+          "full_name": "New York Rangers",
+          "tricode": "NYR",
+          "conference_name": "Eastern",
+          "division_name": "Metropolitan",
+          "season": 2025
+        },
+        {
+          "id": 3,
+          "full_name": "New York Rangers",
+          "tricode": "NYR",
+          "conference_name": "Eastern",
+          "division_name": "Metropolitan",
+          "season": 2025
+        }
+      ],
+      "sweater_number": 97
+    }
+  ],
+  "meta": {
+    "per_page": 100
+  }
+}

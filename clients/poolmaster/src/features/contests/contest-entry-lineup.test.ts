@@ -4,6 +4,7 @@ import type { SelectionPickResponse, SelectionStateResponse } from '@/lib/api';
 
 type PickHistoryDto = SelectionPickResponse['picks'][number];
 import { LINEUP_RULES, lineupRulesFor, mergePickChange } from './contest-entry-lineup';
+import { buildSelectionState } from './test/contest-admin-fixtures';
 
 function golfer(id: string, price: number, isSelected: boolean) {
   return {
@@ -11,6 +12,7 @@ function golfer(id: string, price: number, isSelected: boolean) {
     participantId: `participant-${id}`,
     participantName: id,
     price,
+    seedNumber: null,
     isAvailable: true,
     isSelected,
   };
@@ -20,7 +22,7 @@ function golfer(id: string, price: number, isSelected: boolean) {
 function budgetRoom(selected: string[]): SelectionStateResponse {
   const prices: Record<string, number> = { a: 50, b: 40.01, c: 10 };
   const spent = selected.reduce((sum, id) => sum + (prices[id] ?? 0), 0);
-  return {
+  return buildSelectionState({
     contestType: ContestType.BUDGET_PICK,
     selectionGroups: [{
       groupId: 'field',
@@ -40,7 +42,7 @@ function budgetRoom(selected: string[]): SelectionStateResponse {
       openSlots: 2 - selected.length,
       cheapestFill: 10,
     },
-  } as unknown as SelectionStateResponse;
+  });
 }
 
 const budget = LINEUP_RULES[ContestType.BUDGET_PICK];

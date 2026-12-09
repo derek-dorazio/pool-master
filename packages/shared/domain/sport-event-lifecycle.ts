@@ -2,7 +2,7 @@ import { SportEventStatus } from './enums';
 
 /**
  * Declared SportEvent lifecycle transitions, keyed by current status, enforced strictly by the
- * event lifecycle (`422 SPORT_EVENT_INVALID_TRANSITION` on an undeclared jump). Nothing sets an
+ * event lifecycle (an undeclared jump is a fault in its caller, a 500). Nothing sets an
  * event's status directly: a released event follows its Season slots (#2013), whichever of the
  * feed or a root admin's slot action moved them.
  *

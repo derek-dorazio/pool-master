@@ -66,12 +66,12 @@ export interface PlayoffsSource {
    */
   seeds?(season: number): Promise<ReadonlyMap<string, number>>;
   /**
-   * The league's roster (#2777): every active player with their team and position code, through
-   * the one roster read (`roster-read.ts`), for a league whose feed lists its active players. The
-   * list takes no season: it answers for the league's current Season, the only one the roster sync
-   * reads. A league without it has no roster read.
+   * The league's roster (#2777): every player with their team and position code, through the one
+   * roster read (`roster-read.ts`), for a league whose feed lists its players. An active players
+   * list takes no season and answers for the league's current Season, the only one the roster sync
+   * reads; a season list (the NHL's) is asked for `season`. A league without it has no roster read.
    */
-  roster?(): Promise<ProviderRosterPlayer[]>;
+  roster?(season: number | undefined): Promise<ProviderRosterPlayer[]>;
 }
 
 /** A league's playoffs as one event a season. */
@@ -84,7 +84,7 @@ export class PlayoffsReader {
    * like the reader's other reads: a source may have no roster read, and `seasonSlateReader` wires a
    * league's `roster` only where this is defined, so a league without one keeps answering no roster.
    */
-  get roster(): (() => Promise<ProviderRosterPlayer[]>) | undefined {
+  get roster(): ((season: number | undefined) => Promise<ProviderRosterPlayer[]>) | undefined {
     return this.source.roster?.bind(this.source);
   }
 

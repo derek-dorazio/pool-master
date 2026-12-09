@@ -42,7 +42,8 @@ import {
 } from '../email';
 import type { MemberJoinedNotices } from '../notifications/member-joined-notices';
 import { errorMessage } from '../../core/error-message';
-import { actorRunsLeague, SquadActorRole, type SquadActor } from './squad-actor';
+import { takenKeyOf, UniqueKey } from '../../core/unique-key-taken';
+import { SquadActorRole, type SquadActor } from './squad-actor';
 import {
   acceptRefusalOf,
   freshInviteTerms,
@@ -184,14 +185,10 @@ export class SquadOwnerInvitationService {
     }
 
     // A commissioner or root admin may hand a team's only owner seat to someone new, so an
-    // abandoned team can change hands. An owner replaces a co-owner, which needs two.
+    // abandoned team can change hands. An owner replaces a co-owner: the route lets in only the
+    // team's active owners and those who run the league, and the target is another active owner,
+    // so an owner acting here always leaves the team at least one.
     const activeOwners = await this.squadMembershipRepo.findBySquad(input.squadId);
-    if (activeOwners.length < 2 && !actorRunsLeague(input.actor)) {
-      throw new SquadOwnerInvitationOperationError(
-        'Replacing an owner needs at least two active owners',
-        'SQUAD_OWNER_REPLACE_REQUIRES_MULTIPLE_OWNERS',
-      );
-    }
 
     const duplicate = await this.invitationRepo.findPendingByLeagueAndEmail(
       input.leagueId,
@@ -356,11 +353,10 @@ export class SquadOwnerInvitationService {
     }
     const squad = await this.squadRepo.findById(invitation.squadId);
     const league = await this.leagues.findById(invitation.leagueId);
+    // An invitation's team and league are foreign keys that refuse a delete while it stands (a
+    // team's hard delete removes its invitations first), so a missing one is a broken row.
     if (!squad || !league) {
-      throw new SquadOwnerInvitationOperationError(
-        'This invitation is no longer available',
-        'SQUAD_OWNER_INVITATION_TARGET_MISSING',
-      );
+      throw new Error(`Co-owner invitation ${invitation.id} names a team or league that does not exist.`);
     }
     return {
       inviteCode: invitation.inviteCode,
@@ -455,7 +451,13 @@ export class SquadOwnerInvitationService {
         acceptedAt: new Date(),
         acceptedBy: userId,
       }),
-    }));
+    })).catch((error: unknown) => {
+      // An accept sent at the same moment passed the checks above too and seated them first
+      // (#2869): answer as the league member check does.
+      const taken = takenKeyOf(error);
+      if (taken === UniqueKey.LEAGUE_MEMBERSHIP || taken === UniqueKey.SQUAD_MEMBERSHIP) throw leagueMemberConflictError();
+      throw error;
+    });
     await this.memberJoined.tellJoined(joined);
     // The team as read above: seating an owner leaves its name and icon as they were.
     return toInvitationDto(accepted, squad);
@@ -519,10 +521,7 @@ export class SquadOwnerInvitationService {
   ): Promise<LeagueMembership> {
     const existingMembership = await repos.leagueMemberships.findByLeagueAndUser(leagueId, userId);
     if (existingMembership?.status === LeagueMembershipStatus.ACTIVE) {
-      throw new SquadOwnerInvitationOperationError(
-        'That user already belongs to this league',
-        'SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT',
-      );
+      throw leagueMemberConflictError();
     }
     const membership = existingMembership
       ? await repos.leagueMemberships.update(existingMembership.id, {
@@ -540,11 +539,10 @@ export class SquadOwnerInvitationService {
 
     const squadMembership = await repos.squadMemberships.findByLeagueAndUser(leagueId, userId);
     if (squadMembership) {
+      // The user was no active league member a moment ago, and an active squad membership comes
+      // only with an active league membership (`domain-model-conventions-rules.md` §12).
       if (squadMembership.status === SquadMembershipStatus.ACTIVE && squadMembership.squadId !== squadId) {
-        throw new SquadOwnerInvitationOperationError(
-          'That user is already a member of this league',
-          'SQUAD_OWNER_INVITATION_SQUAD_CONFLICT',
-        );
+        throw new Error(`User ${userId} holds an active team in league ${leagueId} without an active league membership.`);
       }
       if (squadMembership.status === SquadMembershipStatus.ACTIVE) {
         return membership;
@@ -585,15 +583,18 @@ export class SquadOwnerInvitationService {
   }
 }
 
+/** The refusal of an owner invitation for someone who already belongs to the league. */
+function leagueMemberConflictError(): SquadOwnerInvitationOperationError {
+  return new SquadOwnerInvitationOperationError('That user already belongs to this league', 'SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT');
+}
+
 function toInvitationDto(
   invitation: SquadOwnerInvitation,
   squad: Squad | undefined,
 ): TeamOwnerInvitationDto {
+  // As in the preview: the invitation's team is a foreign key, so a missing one is a broken row.
   if (!squad) {
-    throw new SquadOwnerInvitationOperationError(
-      'This invitation is no longer available',
-      'SQUAD_OWNER_INVITATION_TARGET_MISSING',
-    );
+    throw new Error(`Co-owner invitation ${invitation.id} names a team that does not exist.`);
   }
   return {
     id: invitation.id,
@@ -632,9 +633,10 @@ function refusedInvitationError(refusal: InvitationRefusal): SquadOwnerInvitatio
         'This invitation was sent to a different email address. Sign in with that address to accept it.',
         'SQUAD_OWNER_INVITATION_EMAIL_MISMATCH',
       );
-    // A co-owner invitation carries no use count, so the guard never answers EXHAUSTED for one.
+    // A co-owner invitation carries no use count, so the guard never answers EXHAUSTED for one:
+    // reaching here is a broken invariant (a 500), not a refusal a caller can get.
     case InvitationRefusal.EXHAUSTED:
-      return new SquadOwnerInvitationOperationError('Invitation has no uses left', 'SQUAD_OWNER_INVITATION_INVALID');
+      throw new Error(`The accept guard answered EXHAUSTED for a co-owner invitation, which carries no use count.`);
     default:
       return assertNever(refusal, 'invitation refusal');
   }
@@ -649,7 +651,7 @@ class SquadOwnerInvitationOperationError extends Error {
   code: ApiErrorCode;
   readonly statusCode = 400;
 
-  constructor(message: string, code: ApiErrorCode = 'SQUAD_OWNER_INVITATION_INVALID') {
+  constructor(message: string, code: ApiErrorCode) {
     super(message);
     this.code = code;
   }

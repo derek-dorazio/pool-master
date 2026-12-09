@@ -21,8 +21,3 @@ export type SquadActor =
   | { role: typeof SquadActorRole.COMMISSIONER; userId: string }
   /** `squadId` is the team the owner owns: the one the gate admitted them to. */
   | { role: typeof SquadActorRole.OWNER; userId: string; squadId: string };
-
-/** A root admin or a commissioner: someone who runs the league, not only their own team. */
-export function actorRunsLeague(actor: SquadActor): boolean {
-  return actor.role !== SquadActorRole.OWNER;
-}

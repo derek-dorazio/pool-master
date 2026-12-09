@@ -156,10 +156,12 @@ someone else owns decides who may reach it, and says so where a reader will look
     resolved actor (root admin, commissioner, or owner of which squad) through
     `requireSquadActor(request)`, and the squad services take that actor and keep only business
     rules, never re-checking roles.
-  - `requireOwnSquad(membershipRepo, squadMembershipRepo, leagueOf)` — acting for the caller's
-    own squad where the path names none (`/contests/:contestId/entries/me`, and withdrawing one of
-    its entries, `DELETE /contests/:contestId/entries/:entryId`): an ACTIVE league
-    membership and an ACTIVE squad membership in the resolved league. No commissioner bypass.
+  - Acting for the caller's own squad where the path names none (`/contests/:contestId/entries/me`,
+    and changing or withdrawing one of its entries) is gated by `requireMemberOfLeague` on the
+    contest's league (`requireContestLeagueMember`). An ACTIVE league membership always comes with
+    exactly one ACTIVE squad membership (`domain-model-conventions-rules.md` §12), so the service
+    reads the caller's squad from it; no squad there is a broken row (a 500), not a refusal. No
+    commissioner bypass: the service acts only for the caller's own squad.
 
   Root admins bypass all of them. Every rejection in a gate awaits `sendError`; a hook that sends
   without awaiting lets Fastify run the handler behind the refusal. `poolmaster/no-unawaited-send-error`
@@ -524,6 +526,14 @@ Rules:
   class/value and cover it in the appropriate test layer.
 - Unexpected programming failures can remain untyped and should flow to the
   global error handler.
+- A create that checks a unique key is free before it writes answers a create of the same row
+  sent at the same moment with the same typed refusal its check gives, never a 500: both
+  requests pass the check, and the second write loses at the unique index. The repository runs
+  its create through `refusingTakenKeys` (`packages/core-api/src/core/unique-key-taken.ts`),
+  listing each unique index it can lose with its `UniqueKey`, and the service maps
+  `takenKeyOf(error)` to its own error beside the check. The error handler never maps a Prisma
+  `P2002` itself. A create that only adds a row the caller already has (adding an owner who is
+  now seated) answers as a repeat does instead.
 
 ---
 

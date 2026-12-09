@@ -266,10 +266,11 @@ describe('network sink', () => {
 
 describe('network sink default transport', () => {
   const endpoint = 'http://localhost/api/v1/client-logs/';
-  const immediately = ((callback: () => void) => {
+  // A timer that runs its callback at once, carrying setTimeout's own properties so it is one.
+  const immediately: typeof setTimeout = Object.assign((callback: () => void) => {
     callback();
     return 0;
-  }) as unknown as typeof setTimeout;
+  }, setTimeout);
 
   afterEach(() => {
     vi.restoreAllMocks();
@@ -281,7 +282,10 @@ describe('network sink default transport', () => {
       requests.push(request.clone());
       return new HttpResponse(null, { status: 204 });
     }));
-    const sink = createNetworkSink({ endpoint, batchSize: 1, navigatorLike: { userAgent: 'vitest', sendBeacon: undefined as unknown as Navigator['sendBeacon'] } });
+    // A browser with no sendBeacon: the property is taken off, as an older browser lacks it.
+    const navigatorLike: Pick<Navigator, 'sendBeacon' | 'userAgent'> = { userAgent: 'vitest', sendBeacon: () => true };
+    Reflect.deleteProperty(navigatorLike, 'sendBeacon');
+    const sink = createNetworkSink({ endpoint, batchSize: 1, navigatorLike });
 
     sink.write('info', buildPayload(), 'sent', buildMeta());
 
