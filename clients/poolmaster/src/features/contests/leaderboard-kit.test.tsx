@@ -5,7 +5,7 @@ import type { ColumnDef } from '@tanstack/react-table';
 import { MemoryRouter } from 'react-router';
 import { ContestFormat, ContestStatus } from '@poolmaster/shared/domain';
 import { describe, expect, it, vi } from 'vitest';
-import type { ContestDto } from '@/lib/api';
+import { buildContest } from './test/contest-admin-fixtures';
 import { ApiError } from '@/lib/errors';
 import { entryColumn, isMySquadsEntry, placeColumn, totalColumn } from './leaderboard-columns';
 import { LeaderboardFrame, ScoreboardGrid, YourBestNote } from './leaderboard-kit';
@@ -175,7 +175,7 @@ describe('ScoreboardGrid', () => {
   });
 });
 
-const contest = { id: 'contest-1', myEntryIds: [], name: 'Masters Pool', sportEvents: [], coveredSlots: [], currentSlotId: null, status: ContestStatus.ACTIVE } as unknown as ContestDto;
+const contest = buildContest({ id: 'contest-1', myEntryIds: [], name: 'Masters Pool', sportEvents: [], coveredSlots: [], currentSlotId: null, status: ContestStatus.ACTIVE });
 
 function renderFrame(props: Partial<Parameters<typeof LeaderboardFrame>[0]> = {}) {
   // The frame reads the contest's league to check the URL names it (#1412); this contest names none.

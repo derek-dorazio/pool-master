@@ -594,8 +594,10 @@ for those leagues. It reads the provider's roster for the current Season's provi
 (BALLDONTLIE: the NFL's, NBA's, WNBA's and MLB's `players/active`, each taking no season and
 answering today's rosters, through the one roster read `adapters/balldontlie/roster-read.ts`, #2777;
 each league's contract names only the vendor field its position code is in. The NHL has no active
-players list and reads no roster yet. Every `players/active` needs a paid plan: the free key's 401
-is `ProviderLeagueRefusedError`), and:
+players list: its `players` endpoint is asked for the Season (`seasons`) and lists each team a player
+played for that season, each naming only its season. A player with one team that season is on it; one
+with several, whose feed says none is theirs now, has no team stated. Every `players/active` needs a
+paid plan: the free key's 401 is `ProviderLeagueRefusedError`), and:
 
 - keeps a player only when the feed sends a position code the league maps to a position that is
   eligible for a field, and a team. A code the league has no position for is not one of its
@@ -607,6 +609,11 @@ is `ProviderLeagueRefusedError`), and:
   team; the roster never makes a team or its Season row, and the next roster sync that finds the
   team in the Season (or lists no player on it) resolves it (#2422). The writer refuses a row whose
   team is not a TEAM participant of the league.
+- leaves off a player the feed lists on several teams without saying which is theirs now (the NHL's
+  season list, whose teams carry no date or current marker; list order is not a fact) and raises
+  `ROSTER_PLAYER_TEAMS_UNSTATED` (WARNING) on the league, Provider and the player's feed id, named
+  as the feed names them, one per player whose position can be picked. The next roster sync that
+  lists them on one team, or no longer lists them, resolves it (#2777).
 - creates a player named for the first time, with its provider mapping, renames one the feed names
   differently, and moves a traded one. A player the feed stops listing keeps their row, with the
   time it last listed them.

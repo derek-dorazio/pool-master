@@ -9,11 +9,23 @@ import { INGESTION_SCHEDULE_SETTINGS } from '../../../packages/core-api/src/modu
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
 import type { GameScoreUpdate, LiveScoreResult } from '@poolmaster/shared/dto';
 import {
+  PrismaContestConfigurationRepository,
+  PrismaContestEntryRepository,
+  PrismaContestEntryStandingRepository,
+  PrismaContestRepository,
+  PrismaLeagueMembershipRepository,
+  PrismaParticipantRepository,
   PrismaSportEventRoundMatchRepository,
   PrismaSportEventParticipantRepository,
   PrismaSportEventRepository,
   PrismaSportEventRoundRepository,
+  PrismaSquadMembershipRepository,
+  PrismaSquaresRepository,
 } from '../../../packages/core-api/src/adapters';
+import { SquaresService } from '../../../packages/core-api/src/modules/selections/squares-service';
+import { drawSquaresBoardJobHandler } from '../../../packages/core-api/src/modules/selections/squares-draw-job-handler';
+import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
+import { fakeLogger } from '../../support/fake-logger';
 import { publishLiveScoreUpdate } from '../../../packages/core-api/src/modules/ingestion/core/score-publisher';
 import { headToHeadScoringFamily } from '../../../packages/core-api/src/modules/scoring-families/head-to-head';
 import { expectDefined } from '../../support/expect-defined';
@@ -858,6 +870,38 @@ describe('period scores from the feed (#2476)', () => {
     });
   }
 
+  describe('DRAW_SQUARES_BOARD job', () => {
+    /** The app's squares service with its clock at `now`, as index.ts wires it for the job. */
+    const squaresAt = (now: Date) => {
+      const prisma = getAppPrisma();
+      return new SquaresService({
+        contests: new PrismaContestRepository(prisma),
+        configurations: new PrismaContestConfigurationRepository(prisma),
+        entries: new PrismaContestEntryRepository(prisma),
+        memberships: new PrismaLeagueMembershipRepository(prisma),
+        squadMemberships: new PrismaSquadMembershipRepository(prisma),
+        sportEvents: new PrismaSportEventRepository(prisma),
+        matches: new PrismaSportEventRoundMatchRepository(prisma),
+        field: new PrismaSportEventParticipantRepository(prisma),
+        participants: new PrismaParticipantRepository(prisma),
+        squares: new PrismaSquaresRepository(prisma),
+        standings: new PrismaContestEntryStandingRepository(prisma),
+        logger: fakeLogger(),
+        now: () => now,
+      });
+    };
+
+    it('[run-twice] a second run after it drew an open board at its kickoff draws nothing again, submits nothing again and queues nothing', async () => {
+      const { event, matches } = await quartersBracket(true);
+      const [game] = await viewsOf(matches, event.id);
+      const contestId = await squaresContestOn(event.id, expectDefined(game, 'g1').id);
+      const handler = drawSquaresBoardJobHandler(squaresAt(new Date('2100-01-01T00:00:00.000Z')));
+      await expect(handler({ contestId })).resolves.toEqual({ changedCount: 1, result: { outcome: 'drawn' } });
+
+      await expect(expectSecondRunWritesNothing(() => handler({ contestId }))).resolves.toBe(DISCARD_BACKGROUND_JOB);
+    });
+  });
+
   /** An OPEN squares contest on g1's match with its digits drawn, 0 to 9 down and across. */
   async function drawnSquaresOnGameOne(sportEventId: string, matches: PrismaSportEventRoundMatchRepository): Promise<string> {
     const [game] = await viewsOf(matches, sportEventId);
@@ -1129,6 +1173,45 @@ describe('period scores from the feed (#2476)', () => {
       await expectJobQueuedAgainWritesNothing(BackgroundJobType.SETTLE_GAME_CONTEST, {});
       await expect(squaresOutcome(contestId)).resolves.toEqual({ status: ContestStatus.COMPLETED, winners: QUARTER_WINNERS });
     });
+  });
+});
+
+describe('PrismaSportEventRoundMatchGameRepository notifications and provider ids', () => {
+  /** The bracket's two semifinal Games, g1's and g2's. */
+  async function semifinalGames() {
+    const { event } = await linkedBracket();
+    const games = await gamesOf(event.id);
+    const gameOf = (providerGameId: string) => expectDefined(games.find((game) => game.providerGameId === providerGameId), providerGameId).id;
+    return { event, g1: gameOf('g1'), g2: gameOf('g2') };
+  }
+
+  it('reads the provider ids a Game is mapped to, and not another Game\'s', async () => {
+    const { g1 } = await semifinalGames();
+
+    await expect(new PrismaSportEventRoundMatchGameRepository(getAppPrisma()).findProviderIdsOfGame(g1))
+      .resolves.toEqual([{ providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId: 'g1' }]);
+  });
+
+  it('records a game\'s notification on the Games it names and leaves the event\'s other Games unmarked', async () => {
+    const { event, g1, g2 } = await semifinalGames();
+    const receivedAt = new Date('2027-04-03T23:00:00.000Z');
+
+    await new PrismaSportEventRoundMatchGameRepository(getAppPrisma()).recordProviderNotification([g1], receivedAt);
+
+    const marked = await getPrisma().sportEventRoundMatchGame.findMany({ where: { sportEventId: event.id, id: { in: [g1, g2] } }, select: { id: true, lastProviderNotificationAt: true } });
+    expect(new Map(marked.map((game) => [game.id, game.lastProviderNotificationAt]))).toEqual(new Map([[g1, receivedAt], [g2, null]]));
+  });
+
+  it('records an event\'s own notification on its Games in play and leaves a Game not yet due unmarked', async () => {
+    const { event, g1, g2 } = await semifinalGames();
+    const receivedAt = new Date('2027-04-03T23:00:00.000Z');
+    await getPrisma().sportEventRoundMatchGame.update({ where: { id: g1 }, data: { status: MatchStatus.IN_PROGRESS } });
+    await getPrisma().sportEventRoundMatchGame.update({ where: { id: g2 }, data: { status: MatchStatus.SCHEDULED, scheduledDate: new Date('2027-04-10T00:00:00.000Z') } });
+
+    await new PrismaSportEventRoundMatchGameRepository(getAppPrisma()).recordEventNotification([event.id], receivedAt);
+
+    const marked = await getPrisma().sportEventRoundMatchGame.findMany({ where: { id: { in: [g1, g2] } }, select: { id: true, lastProviderNotificationAt: true } });
+    expect(new Map(marked.map((game) => [game.id, game.lastProviderNotificationAt]))).toEqual(new Map([[g1, receivedAt], [g2, null]]));
   });
 });
 

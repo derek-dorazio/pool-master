@@ -415,11 +415,11 @@ describe('ContestService.getBracketLeaderboard', () => {
     expect(error).toMatchObject({ code: 'CONTEST_FORMAT_MISMATCH' });
   });
 
-  it('refuses a bracket with no configuration to score by with CONTEST_LEADERBOARD_SCORING_MISSING, and one not scored by knockout round points with _SCORING_MISMATCH', async () => {
+  it('fails as a fault (a 500) for a bracket with no configuration to score by, and refuses one not scored by knockout round points with CONTEST_LEADERBOARD_SCORING_MISMATCH', async () => {
     const missing = setup();
     missing.world.configurations.clear();
-    expect(await refusal(missing.contestService.getBracketLeaderboard(missing.contest.id, missing.viewer.id)))
-      .toMatchObject({ code: 'CONTEST_LEADERBOARD_SCORING_MISSING' });
+    await expect(missing.contestService.getBracketLeaderboard(missing.contest.id, missing.viewer.id))
+      .rejects.toThrow(/has no configuration/);
 
     const golf = setup({ scoring: TEST_SCORING });
     expect(await refusal(golf.contestService.getBracketLeaderboard(golf.contest.id, golf.viewer.id)))
