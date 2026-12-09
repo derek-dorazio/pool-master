@@ -16,8 +16,8 @@
  * `unknown` or `any`: claiming a type for a value nothing has checked is the same escape hatch
  * (`JSON.parse(text) as Contest`, `mock.calls[0][0] as Request`). Parse it with its schema, read it
  * through a typed double or builder, or narrow it with a check. `as const` and a cast to `unknown`
- * or `any` claim nothing and pass. So does an array or tuple with an element typed `unknown` or
- * `any` (#2952): `JSON.parse(text).rows as Contest[]` is the same claim, element by element.
+ * or `any` claim nothing and pass. An array or tuple with an element typed `unknown` or `any` is
+ * reported too (#2952): `JSON.parse(text).rows as Contest[]` is the same claim, element by element.
  */
 
 // TypeScript's TypeFlags.Any and TypeFlags.Unknown.
@@ -71,7 +71,7 @@ export default {
       return untypedName(checker.getTypeAtLocation(tsNode));
     };
     /**
-     * `any` or `unknown` for such a type, and `any[]`, `unknown[]` or `[any, …]` for an array or
+     * `any` or `unknown` for such a type, and `any[]`, `unknown[]` or `[…, any]` for an array or
      * tuple with such an element (#2952): `rows as Contest[]` claims each unchecked element.
      */
     const untypedName = (type) => {

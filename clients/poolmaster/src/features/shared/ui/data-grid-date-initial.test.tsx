@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { DataGrid } from "./data-grid";
 import { filtersResolvedAt, hasClockSpan, type DateFilter } from "./data-grid-filters";
+import { expectDefined } from "@/test/narrow";
 
 // A date column that opens on a span, such as Activity's Started over the past day (#1887), and
 // the grid telling its page which filters it shows, so the page can read the window they cover.
@@ -59,7 +60,7 @@ describe("DataGrid date column that opens on a span", () => {
     renderGrid(onFiltersChange);
 
     expect(onFiltersChange).toHaveBeenCalledTimes(1);
-    const [first] = onFiltersChange.mock.calls[0] ?? [[]];
+    const [first] = expectDefined(onFiltersChange.mock.calls[0]);
     expect(first).toHaveLength(1);
     expect(first[0]).toMatchObject({ id: "started", value: { kind: "date", span: { kind: "relative", toward: "past", amount: 1, unit: "d" } } });
     const { from } = z.object({ from: z.number() }).parse(first[0].value);
