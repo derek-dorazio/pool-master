@@ -22,8 +22,8 @@ const KICKOFF_LEAD_MS = 4 * 60 * 1000;
 const PICKING_ROOM_MS = 20 * 60 * 1000;
 /** The stat correction window the reference data gives golf: the feed's date-only end needs it (see `golf.season.ts`). */
 const GOLF_STAT_CORRECTION_HOURS = 48;
-/** A year check run this late is past every slot's end and correction window, the golf tournament's included. */
-const YEAR_CHECK_AT_MS = 3 * DAY_MS;
+/** A year check run this late is past every slot's end and correction window: the golf tournament ends today, and its 48-hour window closes two days later, so four days clears it with a day to spare. */
+const YEAR_CHECK_AT_MS = 4 * DAY_MS;
 /** The NFL's warnings that are the world's, not defects (see `season.season.ts`). */
 const NFL_WARNINGS = ['BRACKET_SEATS_EMPTY', 'FIELD_HAS_NO_ORDER'];
 
@@ -113,7 +113,7 @@ test('a championship year with contests in two sports waits for both, crowns the
     expect(winners(roster.id)).toEqual(keysLeaning(castLeague, 'BEST'));
     // The golf season's cup counts the roster, and crowns on its own once its one tournament is final.
     const { cups } = await must(listCups({ client: castLeague.commissioner.client, path: { id: castLeague.leagueId }, query: { championshipYear: year } }), `List ${castLeague.name}'s cups`);
-    const seasonCup = cups.find((cup) => cup.nameKind === 'SEASON');
+    const seasonCup = cups.find((cup) => cup.sportLeagueId === pga.id && cup.nameKind === 'SEASON');
     expect([seasonCup?.status, seasonCup?.contests.map((contest) => contest.contestId)]).toEqual(['CROWNED', [roster.id]]);
   }
 
