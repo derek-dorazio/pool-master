@@ -158,7 +158,6 @@ describe('Seeded contest templates and their sport leagues', () => {
     // A league's later rounds' player tier sets are built only after its players are rated, so a
     // league without a rating profile could never open a Clutch Card past its first round.
     const leagues = await getPrisma().sportLeague.findMany({
-      where: { contestConfigTemplates: { some: {} } },
       select: {
         name: true,
         platformScoringProfileId: true,
