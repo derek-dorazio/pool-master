@@ -159,7 +159,7 @@ describe('shared user delete cascade (#202)', () => {
     expect(hasUserDeleteDependencies(counts)).toBe(false);
   });
 
-  it('revokes only live sessions and reports how many', async () => {
+  it('[every-session] revokeUserSessions revokes only live sessions and reports how many', async () => {
     const prisma = getPrisma();
     const { user } = await createTestUser({ lastName: 'Sessions' });
 
@@ -183,5 +183,23 @@ describe('shared user delete cascade (#202)', () => {
     ).resolves.toBe(0);
     // Idempotent: nothing live left to revoke.
     await expect(revokeUserSessions(getAppPrisma(), user.id)).resolves.toBe(0);
+  });
+});
+
+describe('revokeUserSessions', () => {
+  it('[keep-one] revokes every live session but the one kept, leaving another user\'s session live', async () => {
+    const prisma = getPrisma();
+    const { user } = await createTestUser({ lastName: 'Keeps' });
+    const { user: bystander } = await createTestUser({ lastName: 'Bystander' });
+    const live = (userId: string, token: string) => ({ tokenHash: hashRefreshToken(token), userId, expiresAt: new Date(Date.now() + 60_000) });
+    await prisma.refreshToken.createMany({
+      data: [live(user.id, `kept-${user.id}`), live(user.id, `other-${user.id}`), live(bystander.id, `bystander-${bystander.id}`)],
+    });
+
+    await expect(revokeUserSessions(getAppPrisma(), user.id, `kept-${user.id}`)).resolves.toBe(1);
+
+    const liveHashes = (await prisma.refreshToken.findMany({ where: { userId: { in: [user.id, bystander.id] }, revokedAt: null }, select: { tokenHash: true } }))
+      .map((row) => row.tokenHash).sort();
+    expect(liveHashes).toEqual([hashRefreshToken(`kept-${user.id}`), hashRefreshToken(`bystander-${bystander.id}`)].sort());
   });
 });
