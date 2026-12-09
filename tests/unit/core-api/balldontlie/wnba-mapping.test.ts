@@ -55,7 +55,7 @@ describe('toWnbaPlayoffTeam', () => {
       id: 7,
       name: 'Las Vegas Aces',
       abbreviation: 'LVA',
-      conference: { providerCode: 'Western' },
+      conference: { providerCode: 'Western Conference' },
     });
   });
 
