@@ -79,7 +79,11 @@ export class PlayoffsReader {
   /** `sport` is the league's Provider league row's (#2442). */
   constructor(private readonly source: PlayoffsSource, private readonly sport: Sport) {}
 
-  /** The league's roster (#2777), where its source reads one; absent otherwise. */
+  /**
+   * The league's roster (#2777), where its source reads one; absent otherwise. A getter, not a method
+   * like the reader's other reads: a source may have no roster read, and `seasonSlateReader` wires a
+   * league's `roster` only where this is defined, so a league without one keeps answering no roster.
+   */
   get roster(): (() => Promise<ProviderRosterPlayer[]>) | undefined {
     return this.source.roster?.bind(this.source);
   }
