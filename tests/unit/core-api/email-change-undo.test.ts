@@ -5,7 +5,7 @@
  */
 import { Prisma } from '@prisma/client';
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { EmailMessageStatus, EmailSubjectKind, type EmailTemplateKey, type User } from '@poolmaster/shared/domain';
+import { EmailMessageStatus, EmailSkipReason, EmailSubjectKind, type EmailSubject, type EmailTemplateKey } from '@poolmaster/shared/domain';
 import { EmailChangedBy, renderSystemEmailTemplate, type EmailChangedEmailData, type EmailSendInput } from '../../../packages/core-api/src/modules/email';
 import { EmailChangeUndoService } from '../../../packages/core-api/src/modules/auth/email-change-undo-service';
 import { AuthService } from '../../../packages/core-api/src/modules/auth/auth-service';
@@ -18,7 +18,11 @@ import { fakeLogger } from '../../support/fake-logger';
 import { stubInstance } from '../../support/stub-instance';
 import { emailServiceOver } from '../../support/email-service';
 import { asFastifyReply, asFastifyRequest } from '../../support/fastify-doubles';
-import type { EmailChangeUndoTokenIssue } from '@poolmaster/shared/db';
+import type { EmailChangeRepositories, EmailMessageRecord, EmailMessageRecordState, EmailMessageRepository, UserRepository } from '@poolmaster/shared/db';
+import type { EmailChangeUndoRequest } from '@poolmaster/shared/dto';
+import { mockFn } from '../../support/mock-fn';
+import { buildUser } from '../../factories';
+import { expectDefined } from '../../support/expect-defined';
 
 const DATA: EmailChangedEmailData = {
   firstName: 'Riley',
@@ -82,9 +86,9 @@ describe('undo link rate limit', () => {
     return { service, undo };
   }
 
-  function request(): FastifyRequest {
+  function request(): FastifyRequest<{ Body: EmailChangeUndoRequest }> {
     const logger = fakeLogger();
-    return asFastifyRequest({ body: { token: 'abc' }, ip: '203.0.113.7', headers: {}, contextLogger: logger, log: logger });
+    return asFastifyRequest<FastifyRequest<{ Body: EmailChangeUndoRequest }>>({ body: { token: 'abc' }, ip: '203.0.113.7', headers: {}, contextLogger: logger, log: logger });
   }
 
   function reply(): FastifyReply {
@@ -95,10 +99,10 @@ describe('undo link rate limit', () => {
     const { service, undo } = undoService();
     const handlers = createAuthHandlers(stubInstance(AuthService, {}), stubInstance(PasswordResetService, {}), service, new SignInRateLimit());
 
-    await handlers.undoEmailChange(request() as never, reply());
-    await handlers.undoEmailChange(request() as never, reply());
+    await handlers.undoEmailChange(request(), reply());
+    await handlers.undoEmailChange(request(), reply());
 
-    await expect(handlers.undoEmailChange(request() as never, reply())).rejects.toMatchObject({
+    await expect(handlers.undoEmailChange(request(), reply())).rejects.toMatchObject({
       statusCode: 429, code: 'EMAIL_CHANGE_UNDO_RATE_LIMITED', message: 'Too many tries. Wait a minute and try again.',
     });
     expect(undo).toHaveBeenCalledTimes(2);
@@ -134,8 +138,16 @@ describe('undo race for the old address', () => {
   });
 });
 
+/** The outbox record of one email, queued or skipped as the email settings decided. */
+function emailRecord(templateKey: EmailTemplateKey, recipientEmail: string, about: EmailSubject, status: EmailMessageStatus): EmailMessageRecord {
+  const base = { templateKey, recipientEmail, about, fromName: 'PoolMaster', fromAddress: 'noreply@example.test' };
+  return status === EmailMessageStatus.SKIPPED
+    ? { ...base, status, skipReason: EmailSkipReason.EMAIL_DISABLED }
+    : { ...base, status: EmailMessageStatus.QUEUED, subject: 'Your email address changed', textBody: '', htmlBody: '', dueAt: new Date('2026-10-22T14:05:00.000Z') };
+}
+
 describe('changing an account\'s email address', () => {
-  const user = { id: 'user-1', email: 'riley@example.test', firstName: 'Riley', lastName: 'Q', username: 'riley' } as User;
+  const user = buildUser({ id: 'user-1', email: 'riley@example.test', firstName: 'Riley', lastName: 'Q', username: 'riley' });
   const change = {
     user,
     updates: { email: 'riley.new@example.test', firstName: 'Riley', lastName: 'Q' },
@@ -146,27 +158,39 @@ describe('changing an account\'s email address', () => {
   /** The real email service's batch path, recording into a transaction whose steps are spies. */
   function changingService(status: EmailMessageStatus = EmailMessageStatus.QUEUED, options: { writeFails?: boolean; recordsNothing?: boolean } = {}) {
     const repos = {
-      users: { update: jest.fn(async (_id: string, updates: { email?: string }) => ({ ...user, ...updates })) },
-      undoTokens: { issue: jest.fn(async (_token: EmailChangeUndoTokenIssue) => { if (options.writeFails) throw new Error('database unavailable'); }) },
-      emails: { recordMany: jest.fn(async (records: readonly { status: EmailMessageStatus }[]) => records.map((record) => ({ id: 'email-1', status, skipReason: record.status === EmailMessageStatus.SKIPPED ? 'DISABLED' : null, created: true }))) },
-    };
-    const sendMany = jest.fn(async (_key: string, inputs: readonly EmailSendInput<typeof EmailTemplateKey.EMAIL_CHANGED>[], record: (records: readonly { status: EmailMessageStatus }[]) => Promise<unknown[]>) => (
-      options.recordsNothing ? [] : record(inputs.map(() => ({ status })))
-    ));
+      users: { update: mockFn<UserRepository['update']>(async (_id, updates) => buildUser({ ...user, email: updates.email ?? user.email })) },
+      undoTokens: { issue: mockFn<EmailChangeRepositories['undoTokens']['issue']>(async () => { if (options.writeFails) throw new Error('database unavailable'); }) },
+      emails: {
+        recordMany: mockFn<EmailMessageRepository['recordMany']>(async (records) => records.map((record): EmailMessageRecordState => ({
+          id: 'email-1', status: record.status, skipReason: record.status === EmailMessageStatus.SKIPPED ? record.skipReason : undefined, created: true,
+        }))),
+      },
+    } satisfies EmailChangeRepositories;
+    // The batch records each email in `status`, through the write the caller hands it.
+    const sent: { templateKey: EmailTemplateKey; inputs: { to: { email: string }; data: unknown; about: EmailSubject }[] }[] = [];
+    async function sendMany<Key extends EmailTemplateKey>(
+      templateKey: Key,
+      inputs: readonly EmailSendInput<Key>[],
+      record?: (records: readonly EmailMessageRecord[]) => Promise<EmailMessageRecordState[]>,
+    ): Promise<EmailMessageRecordState[]> {
+      sent.push({ templateKey, inputs: inputs.map((input) => ({ to: input.to, data: input.data, about: input.about })) });
+      if (options.recordsNothing || record === undefined) return [];
+      return record(inputs.map((input) => emailRecord(templateKey, input.to.email, input.about, status)));
+    }
     const logger = fakeLogger();
     const service = new EmailChangeUndoService({
       users: fakeUserRepo(),
       prisma: asPrismaClient({}),
-      emailChanges: { run: (work) => work(repos as never) },
-      email: { sendMany: sendMany as never },
+      emailChanges: { run: (work) => work(repos) },
+      email: { sendMany },
       appBaseUrl: 'https://app.example.test',
       logger,
     });
-    return { service, repos, sendMany, logger };
+    return { service, repos, sent, logger };
   }
 
   it('writes the new address and a hashed undo link and queues the email to the old address about that link, in one transaction, logging it queued', async () => {
-    const { service, repos, sendMany, logger } = changingService();
+    const { service, repos, sent, logger } = changingService();
 
     await expect(service.changeEmail(change)).resolves.toMatchObject({ id: 'user-1', email: 'riley.new@example.test' });
 
@@ -174,11 +198,13 @@ describe('changing an account\'s email address', () => {
     const [[issued]] = repos.undoTokens.issue.mock.calls;
     expect(issued).toMatchObject({ userId: 'user-1', oldEmail: 'riley@example.test' });
     expect(issued.tokenHash).toMatch(/^[0-9a-f]{64}$/);
-    const [[key, [mail]]] = sendMany.mock.calls;
-    expect(key).toBe('EMAIL_CHANGED');
-    expect(mail.to.email).toBe('riley@example.test');
-    expect(mail.data.newEmail).toBe('riley.new@example.test');
-    expect(mail.about).toEqual({ kind: EmailSubjectKind.EMAIL_CHANGE_UNDO_TOKEN, emailChangeUndoTokenId: issued.id });
+    expect(sent.map((batch) => batch.templateKey)).toEqual(['EMAIL_CHANGED']);
+    const { inputs } = expectDefined(sent[0]);
+    expect(inputs).toHaveLength(1);
+    const [input] = inputs;
+    expect(input.to.email).toBe('riley@example.test');
+    expect(input.data).toMatchObject({ newEmail: 'riley.new@example.test' });
+    expect(input.about).toEqual({ kind: EmailSubjectKind.EMAIL_CHANGE_UNDO_TOKEN, emailChangeUndoTokenId: expectDefined(issued).id });
     expect(repos.emails.recordMany).toHaveBeenCalledTimes(1);
     expect(logger.info).toHaveBeenCalledWith(expect.objectContaining({ action: 'userService.emailChanged.emailQueued' }), expect.any(String));
   });
@@ -219,7 +245,7 @@ describe('using an undo link', () => {
     };
     const logger = fakeLogger();
     const service = new EmailChangeUndoService({
-      users: fakeUserRepo({ findHolderOtherThan: jest.fn(async () => (options.holder ? ({ id: 'someone-else' } as User) : null)) }),
+      users: fakeUserRepo({ findHolderOtherThan: jest.fn(async () => (options.holder ? buildUser({ id: 'someone-else' }) : null)) }),
       prisma: asPrismaClient({
         emailChangeUndoToken: { findFirst: jest.fn(async () => (options.found === undefined ? link : options.found)) },
         $transaction: jest.fn((run: (client: typeof tx) => Promise<unknown>) => run(tx)),

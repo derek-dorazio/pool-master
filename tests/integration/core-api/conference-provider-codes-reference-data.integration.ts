@@ -9,12 +9,12 @@
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { ProviderCode, type Sport } from '@poolmaster/shared/domain';
+import { ProviderCode } from '@poolmaster/shared/domain';
 import { BALLDONTLIE_RECORDINGS } from '../../../packages/core-api/scripts/balldontlie-recordings';
-import { BalldontlieAdapter } from '../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
 import { BALLDONTLIE_PATHS, isBalldontlieLeagueCode } from '../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-endpoints';
 import type { ProviderParticipant } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { BALLDONTLIE_FIXTURE_DIR } from '../../support/balldontlie-vendor-spec';
+import { participantsOfRecording } from '../../support/recorded-league-participants';
 import { getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 
 /** A recorded response (#2797): the endpoint that answered it and what the feed sent. */
@@ -38,26 +38,6 @@ function recordedTeamsByLeague(): Map<string, Recording[]> {
     if (recordings.length > 0) byLeague.set(code, recordings);
   }
   return byLeague;
-}
-
-/** The league's teams as its participants sync reads them: the real adapter, answered by the recorded response. */
-async function participantsOf(league: { code: string; sport: Sport; name: string }, recording: Recording): Promise<ProviderParticipant[]> {
-  const originalFetch = global.fetch;
-  global.fetch = (input) => {
-    const url = new URL(String(input instanceof Request ? input.url : input));
-    if (url.pathname !== recording.endpoint) return Promise.resolve(new Response('not recorded', { status: 404 }));
-    return Promise.resolve(new Response(JSON.stringify(recording.response), { status: 200, headers: { 'content-type': 'application/json' } }));
-  };
-  try {
-    const adapter = new BalldontlieAdapter({
-      connection: () => ({ baseUrl: 'https://api.balldontlie.io', requestsPerMinute: 600 }),
-      apiKey: 'test-api-key',
-      leagues: [league],
-    });
-    return await adapter.getLeagueParticipants(league.sport, { providerLeagueCode: league.code });
-  } finally {
-    global.fetch = originalFetch;
-  }
 }
 
 /** One league's seeded codes at the provider, and the codes its recorded teams carry. */
@@ -92,7 +72,7 @@ async function codesOfRecordedLeagues(): Promise<LeagueCodes[]> {
     if (recordings === undefined || !isBalldontlieLeagueCode(code) || mapping.sportLeague._count.conferences === 0) continue;
     const conferenceCodeOf = new Map(mapping.conferenceCodes.map((row) => [row.conferenceId, row.providerCode]));
     const participants: ProviderParticipant[] = [];
-    for (const recording of recordings) participants.push(...await participantsOf({ code, sport: sport.sport, name }, recording));
+    for (const recording of recordings) participants.push(...await participantsOfRecording({ code, sport: sport.sport, name }, recording.endpoint, recording.response));
     codes.push({
       league: mapping.sportLeague.name,
       seededConferences: new Set(mapping.conferenceCodes.map((row) => row.providerCode)),

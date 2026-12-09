@@ -3,6 +3,7 @@
  * Seasons the events sync reads, the Seasons' one order with their phases and slots, the daily
  * recompute that writes the current Season, and the DTO the API sends.
  */
+import { fakeLogger } from '../../support/fake-logger';
 import { expect, jest } from '@jest/globals';
 import {
   currentSeasonOf,
@@ -184,8 +185,8 @@ describe('CurrentSeasonRecompute', () => {
       findCurrentSeasonFacts: jest.fn(async () => facts),
       setCurrentSeasons: jest.fn(async (_changes: ReadonlyArray<{ sportLeagueId: string; currentSeasonId: string | null }>) => undefined),
     };
-    const logger = { info: jest.fn() };
-    return { step: new CurrentSeasonRecompute(seasons, logger as never), seasons, logger };
+    const logger = fakeLogger();
+    return { step: new CurrentSeasonRecompute(seasons, logger), seasons, logger };
   }
 
   it('writes only the leagues whose current Season moved by the one rule, logging each move, and reports how many moved', async () => {
