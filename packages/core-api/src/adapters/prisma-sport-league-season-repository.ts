@@ -29,7 +29,7 @@ import type {
   SeasonProviderIdFacts,
   SeasonProviderIdLookup,
 } from '@poolmaster/shared/db';
-import { gameKickoffOf, ratingWindowSeasonIds, SportEventStatus, type BackgroundJobRequest, type CompetitionFormat, type SlotNamePattern, type SlotWindow, type SportLeagueSeason, type SyncSeasonSlot } from '@poolmaster/shared/domain';
+import { gameKickoffOf, ratingWindowSeasonIds, SportEventStatus, type BackgroundJobRequest, type CompetitionFormat, type SlotNamePattern, type SlotWindow, type SyncSeasonSlot } from '@poolmaster/shared/domain';
 import { SEASON_SLOT_SELECT, toSeasonSlot, type SeasonSlotRow } from './season-slot-select';
 import { calendarWeekOf, PLACE_MATCH_TYPES, placeOfMappingRow, SLOT_PROVIDER_PLACE_SELECT } from './prisma-slot-provider-place';
 import { backgroundJobsInsert } from './prisma-background-job-repository';
@@ -66,10 +66,6 @@ const DATED_GAME_WHERE = {
 
 export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepository {
   constructor(private readonly prisma: PrismaClient) {}
-
-  async findById(id: string): Promise<SportLeagueSeason | null> {
-    return this.prisma.sportLeagueSeason.findUnique({ where: { id }, select: SEASON_SELECT });
-  }
 
   async findForSync(sportLeagueId: string, sportLeagueProviderMappingId: string): Promise<SyncableSportLeagueSeason[]> {
     const rows = await this.prisma.sportLeagueSeason.findMany({

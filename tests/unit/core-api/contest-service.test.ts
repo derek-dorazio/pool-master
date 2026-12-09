@@ -75,10 +75,6 @@ import { z } from 'zod';
 
 function createMockContestRepo(overrides: Partial<ContestRepository> = {}): ContestRepository {
   return fakeContestRepo({
-    update: mockFn<ContestRepository['update']>(async (id, updates) => ({
-      ...buildContest({ id }),
-      ...updates,
-    })),
     ...overrides,
   });
 }

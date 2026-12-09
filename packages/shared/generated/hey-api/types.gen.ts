@@ -12611,10 +12611,6 @@ export type SportEventListQuery = {
      * Only events of this Season (SportLeagueSeasonDto).
      */
     sportLeagueSeasonId?: string;
-    /**
-     * Case-insensitive substring of the event name.
-     */
-    q?: string;
 };
 
 /**
@@ -46367,10 +46363,6 @@ export type ListEventsData = {
          * Only events of this Season (SportLeagueSeasonDto).
          */
         sportLeagueSeasonId?: string;
-        /**
-         * Case-insensitive substring of the event name.
-         */
-        q?: string;
     };
     url: '/api/v1/events/';
 };

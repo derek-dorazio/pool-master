@@ -28348,10 +28348,6 @@
             "description": "Only events of this Season (SportLeagueSeasonDto).",
             "type": "string",
             "format": "uuid"
-          },
-          "q": {
-            "description": "Case-insensitive substring of the event name.",
-            "type": "string"
           }
         },
         "additionalProperties": false,
@@ -105569,15 +105565,6 @@
             "name": "sportLeagueSeasonId",
             "required": false,
             "description": "Only events of this Season (SportLeagueSeasonDto)."
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "query",
-            "name": "q",
-            "required": false,
-            "description": "Case-insensitive substring of the event name."
           }
         ],
         "responses": {

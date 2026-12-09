@@ -14177,8 +14177,6 @@ export interface components {
              * @description Only events of this Season (SportLeagueSeasonDto).
              */
             sportLeagueSeasonId?: string;
-            /** @description Case-insensitive substring of the event name. */
-            q?: string;
         };
         /** @description Sport events matching the filters. */
         SportEventListResponse: {
@@ -41365,8 +41363,6 @@ export interface operations {
                 sportLeagueId?: string;
                 /** @description Only events of this Season (SportLeagueSeasonDto). */
                 sportLeagueSeasonId?: string;
-                /** @description Case-insensitive substring of the event name. */
-                q?: string;
             };
             header?: never;
             path?: never;

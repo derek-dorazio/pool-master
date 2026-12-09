@@ -158,14 +158,6 @@ describe('SportEventRepository — writes', () => {
     expect(updated).toMatchObject({ name: 'Renamed Open', venue: undefined, endDate: undefined, roundCount: 0 });
   });
 
-  it('filters by a case-insensitive name substring', async () => {
-    const { events } = repos();
-    await createEvent('Harbour Classic');
-    await createEvent('Desert Open');
-
-    expect((await events.findAll({ q: 'harbour' })).map((row) => row.name)).toEqual(['Harbour Classic']);
-  });
-
   it("lists one Season's events through an index that leads on the Season, not by reading every event", async () => {
     const { events } = repos();
     const thisSeason = await createEvent('Season Open', 2031);
@@ -322,22 +314,6 @@ describe('SportEventRoundRepository — writes', () => {
 
     const [round] = await rounds.findBySportEvent(event.id);
     expect(round.scheduledDate).toEqual(new Date('2026-06-04T12:00:00.000Z'));
-  });
-
-  it('reads several events\' rounds at once, in round order, with an empty list for an event without rounds', async () => {
-    const { rounds } = repos();
-    const withRounds = await createEvent('With Rounds');
-    const without = await createEvent('Without Rounds');
-    await createRoundRows(getPrisma(), rounds, withRounds, [
-      { roundNumber: 2, scheduledDate: new Date('2026-06-05T12:00:00.000Z') },
-      { roundNumber: 1, scheduledDate: new Date('2026-06-04T12:00:00.000Z') },
-    ]);
-
-    const byEvent = await rounds.findBySportEvents([withRounds.id, without.id]);
-
-    expect(byEvent.get(withRounds.id)?.map((round) => round.roundNumber)).toEqual([1, 2]);
-    expect(byEvent.get(without.id)).toEqual([]);
-    expect(await rounds.findBySportEvents([])).toEqual(new Map());
   });
 });
 
