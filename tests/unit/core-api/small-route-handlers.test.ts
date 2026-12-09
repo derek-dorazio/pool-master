@@ -5,45 +5,46 @@
  */
 import { legacyMatch } from '../../support/match-sides';
 import { expect } from '@jest/globals';
-import { ContestStatus, PeriodUnit, Sport } from '@poolmaster/shared/domain';
-import type { ContestConfigTemplateDto } from '@poolmaster/shared/dto';
+import { ContestEntryStatus, ContestStatus, ContestType, PeriodUnit, SelectionStatus, Sport } from '@poolmaster/shared/domain';
 import { ReadCache } from '../../../packages/core-api/src/core/read-cache';
 import { ChampionshipCalendarService } from '../../../packages/core-api/src/modules/championship/calendar-service';
 import { createChampionshipHandlers } from '../../../packages/core-api/src/modules/championship/handler';
-import { ChampionshipLeagueNotFoundError, type ChampionshipService } from '../../../packages/core-api/src/modules/championship/service';
+import { ChampionshipLeagueNotFoundError, ChampionshipService } from '../../../packages/core-api/src/modules/championship/service';
 import { createContestConfigTemplateHandlers } from '../../../packages/core-api/src/modules/contest-config-templates/handler';
 import {
   ContestConfigTemplateNotFoundError,
   ContestConfigTemplateRulesMismatchError,
   ContestConfigTemplateRankedTopNError,
   ContestConfigTemplateScoringMismatchError,
-  type ContestConfigTemplateService,
+  ContestConfigTemplateService,
 } from '../../../packages/core-api/src/modules/contest-config-templates/service';
 import { createEventPageHandlers } from '../../../packages/core-api/src/modules/event-pages/handler';
-import { EventPageNotFoundError, type EventPageService, type EventPageView } from '../../../packages/core-api/src/modules/event-pages/service';
+import { EventPageNotFoundError, EventPageService, type EventPageView } from '../../../packages/core-api/src/modules/event-pages/service';
 import { createBulkHandlers } from '../../../packages/core-api/src/modules/leagues/bulk-handler';
-import { BulkOperationError, type BulkService } from '../../../packages/core-api/src/modules/leagues/bulk-service';
+import { BulkOperationError, BulkService, type CsvImportResult } from '../../../packages/core-api/src/modules/leagues/bulk-service';
 import { createLeagueEventEmailSettingsHandlers } from '../../../packages/core-api/src/modules/leagues/event-email-settings-handler';
-import type { LeagueEventEmailSettingsService } from '../../../packages/core-api/src/modules/leagues/event-email-settings-service';
+import { LeagueEventEmailSettingsService } from '../../../packages/core-api/src/modules/leagues/event-email-settings-service';
 import { LeagueNotFoundError, LeagueOperationError } from '../../../packages/core-api/src/modules/leagues/service';
 import { createSelectionHandlers } from '../../../packages/core-api/src/modules/selections/handler';
-import type { PredictionService } from '../../../packages/core-api/src/modules/selections/prediction-service';
-import type { SelectionService } from '../../../packages/core-api/src/modules/selections/service';
+import { PredictionService, type GamePicksView } from '../../../packages/core-api/src/modules/selections/prediction-service';
+import type { SelectionPickResult, SelectionView } from '../../../packages/core-api/src/modules/selections/types';
+import { SelectionService } from '../../../packages/core-api/src/modules/selections/service';
 import { createSquaresHandlers } from '../../../packages/core-api/src/modules/selections/squares-handler';
-import type { SquaresService } from '../../../packages/core-api/src/modules/selections/squares-service';
-import { buildLeague } from '../../factories';
+import { SquaresService, type SquaresBoard } from '../../../packages/core-api/src/modules/selections/squares-service';
+import { buildContest, buildContestConfigTemplateDto, buildLeague } from '../../factories';
 import { authUser, callHandler, stubRequest } from '../../support/handler-call';
 import { platinumEntitlements } from '../../support/plan-entitlements';
 import { CUP_CONTESTS_PROFILE, FIELD_BEATEN_PROFILE, TOP_TEN_PROFILE } from '../../support/points-profiles';
 import { weekRoundSlot } from '../../support/round-slots';
+import { stubInstance } from '../../support/stub-instance';
 
 const boom = new Error('database down');
 
 describe('championship handlers', () => {
-  const service = (getYear: ChampionshipService['getYear']) => ({
+  const service = (getYear: ChampionshipService['getYear']) => stubInstance(ChampionshipService, {
     listYears: jest.fn((..._args: unknown[]) => Promise.resolve([])),
     getYear,
-  }) as unknown as ChampionshipService;
+  });
   const calendar = new ChampionshipCalendarService({
     years: { readCalendarInput: () => Promise.resolve({ contestYears: [], unfinishedContests: [], closedYears: [2025], unfinishedSlots: [], currentSeasonYears: [2026] }) },
     settleSeasons: { readSettleSeasons: () => Promise.resolve(new Map()) },
@@ -82,7 +83,7 @@ describe('championship handlers', () => {
     expect(reply).toMatchObject({ statusCode: 404, body: { error: { code: 'LEAGUE_NOT_FOUND' } } });
   });
 
-  const profilesService = (listProfiles: ChampionshipService['listProfiles']) => ({ listProfiles }) as unknown as ChampionshipService;
+  const profilesService = (listProfiles: ChampionshipService['listProfiles']) => stubInstance(ChampionshipService, { listProfiles });
 
   it('answers a league\'s championship profiles with each profile, how many contests it counts, and the custom points bounds', async () => {
     const view = { pointsProfiles: [TOP_TEN_PROFILE, FIELD_BEATEN_PROFILE], championshipProfiles: [{ profile: CUP_CONTESTS_PROFILE, countedContestCount: 2 }], finalContestCount: 3 };
@@ -124,18 +125,18 @@ describe('championship handlers', () => {
 });
 
 describe('bulk member import handler', () => {
-  const handlersFailingWith = (error: Error) => createBulkHandlers({
+  const handlersFailingWith = (error: Error) => createBulkHandlers(stubInstance(BulkService, {
     importMembersFromCsv: () => Promise.reject(error),
-  } as unknown as BulkService);
+  }));
   const request = () => stubRequest({ params: { id: 'league-1' }, body: { rows: [] }, authUser: authUser('commish') });
 
   it('answers an import with 201 and what it did, as the signed-in commissioner', async () => {
-    const importMembersFromCsv = jest.fn((..._args: unknown[]) => Promise.resolve({ created: 1 }));
-    const handlers = createBulkHandlers({ importMembersFromCsv } as unknown as BulkService);
+    const importMembersFromCsv = jest.fn((..._args: unknown[]) => Promise.resolve<CsvImportResult>({ total: 1, sent: 1, failed: [], duplicates: [] }));
+    const handlers = createBulkHandlers(stubInstance(BulkService, { importMembersFromCsv }));
 
     const reply = await callHandler(handlers.importMembers, request());
 
-    expect(reply).toMatchObject({ statusCode: 201, body: { created: 1 } });
+    expect(reply).toMatchObject({ statusCode: 201, body: { total: 1, sent: 1 } });
     expect(importMembersFromCsv).toHaveBeenCalledWith('league-1', 'commish', []);
   });
 
@@ -159,7 +160,7 @@ describe('bulk member import handler', () => {
 describe('league event email settings handler', () => {
   const league = buildLeague({ id: 'league-1' });
   const handlersWith = (update: LeagueEventEmailSettingsService['update'], favoritesOf: LeagueEventEmailSettingsService['favoritesOf'] = () => Promise.resolve([])) => createLeagueEventEmailSettingsHandlers(
-    { update, favoritesOf } as unknown as LeagueEventEmailSettingsService,
+    stubInstance(LeagueEventEmailSettingsService, { update, favoritesOf }),
     platinumEntitlements(),
     { countActivityFor: () => Promise.resolve({ memberCount: 3, activeContestCount: 1 }) },
   );
@@ -197,11 +198,11 @@ describe('league event email settings handler', () => {
 });
 
 describe('contest config template handlers', () => {
-  const template = { id: 't1' } as unknown as ContestConfigTemplateDto;
+  const template = buildContestConfigTemplateDto({ id: 't1' });
 
   it('keeps the public list by its filters, an omitted filter read as blank, and reads the service once per filter set', async () => {
     const listTemplates = jest.fn((..._args: unknown[]) => Promise.resolve([template]));
-    const handlers = createContestConfigTemplateHandlers({ listTemplates } as unknown as ContestConfigTemplateService, new ReadCache(60_000));
+    const handlers = createContestConfigTemplateHandlers(stubInstance(ContestConfigTemplateService, { listTemplates }), new ReadCache(60_000));
     const query = { sport: Sport.GOLF };
 
     const first = await callHandler(handlers.listTemplates, stubRequest({ query }));
@@ -215,7 +216,7 @@ describe('contest config template handlers', () => {
   it('clears the kept lists once an update lands, so the next list reads afresh', async () => {
     const listTemplates = jest.fn((..._args: unknown[]) => Promise.resolve([template]));
     const updateTemplate = jest.fn((..._args: unknown[]) => Promise.resolve(template));
-    const handlers = createContestConfigTemplateHandlers({ listTemplates, updateTemplate } as unknown as ContestConfigTemplateService, new ReadCache(60_000));
+    const handlers = createContestConfigTemplateHandlers(stubInstance(ContestConfigTemplateService, { listTemplates, updateTemplate }), new ReadCache(60_000));
     await callHandler(handlers.listTemplates, stubRequest({ query: {} }));
 
     const reply = await callHandler(handlers.updateTemplate, stubRequest({ params: { templateId: 't1' }, body: {} }));
@@ -231,7 +232,7 @@ describe('contest config template handlers', () => {
     ['scoring settings of another definition with 422 CONTEST_CONFIG_TEMPLATE_SCORING_MISMATCH', new ContestConfigTemplateScoringMismatchError('KNOCKOUT_ROUND_POINTS', 'FINISH_POSITION_POINTS'), 422, 'CONTEST_CONFIG_TEMPLATE_SCORING_MISMATCH'],
     ['a ranked top N its league\'s poll cannot take with 422 PICK_EM_RANKED_TOP_N_UNAVAILABLE', new ContestConfigTemplateRankedTopNError(25), 422, 'PICK_EM_RANKED_TOP_N_UNAVAILABLE'],
   ])('answers an update of %s', async (_label, error, status, code) => {
-    const handlers = createContestConfigTemplateHandlers({ updateTemplate: () => Promise.reject(error) } as unknown as ContestConfigTemplateService, new ReadCache(60_000));
+    const handlers = createContestConfigTemplateHandlers(stubInstance(ContestConfigTemplateService, { updateTemplate: () => Promise.reject(error) }), new ReadCache(60_000));
 
     const reply = await callHandler(handlers.updateTemplate, stubRequest({ params: { templateId: 't1' }, body: {} }));
 
@@ -239,7 +240,7 @@ describe('contest config template handlers', () => {
   });
 
   it('passes an unexpected update failure on to the global error handler', async () => {
-    const handlers = createContestConfigTemplateHandlers({ updateTemplate: () => Promise.reject(boom) } as unknown as ContestConfigTemplateService, new ReadCache(60_000));
+    const handlers = createContestConfigTemplateHandlers(stubInstance(ContestConfigTemplateService, { updateTemplate: () => Promise.reject(boom) }), new ReadCache(60_000));
 
     await expect(callHandler(handlers.updateTemplate, stubRequest({ params: { templateId: 't1' }, body: {} }))).rejects.toBe(boom);
   });
@@ -247,7 +248,7 @@ describe('contest config template handlers', () => {
 
 describe('event page handler errors', () => {
   const handlersWith = (getPage: EventPageService['getPage']) => createEventPageHandlers(
-    { getPage } as unknown as EventPageService,
+    stubInstance(EventPageService, { getPage }),
     { lists: new ReadCache<EventPageView[]>(60_000), pages: new ReadCache<EventPageView>(60_000) },
   );
 
@@ -267,12 +268,19 @@ describe('event page handler errors', () => {
 });
 
 describe('squares handlers', () => {
-  const board = {
-    contest: { id: 'c1', status: ContestStatus.OPEN },
-    match: legacyMatch({ id: 'game-1', slot: weekRoundSlot() }),
-    game: legacyMatch({ id: 'game-1', slot: weekRoundSlot() }).games[0],
+  const match = legacyMatch({ id: 'game-1', slot: weekRoundSlot() });
+  const board: SquaresBoard = {
+    contest: buildContest({ id: 'c1', status: ContestStatus.OPEN }),
+    maxSquaresPerEntry: 10,
+    match,
+    game: match.games[0],
     scoreLines: { row: { periods: [null, null, null, null], total: null }, column: { periods: [null, null, null, null], total: null }, livePeriodNumber: null },
     liveBox: null,
+    rowTeamName: null,
+    columnTeamName: null,
+    claimsOpen: true,
+    drawOpen: false,
+    boxes: [],
     digits: null,
     periods: { unit: PeriodUnit.QUARTER, count: 4 },
     winners: [],
@@ -284,7 +292,7 @@ describe('squares handlers', () => {
     clear: jest.fn((..._args: unknown[]) => Promise.resolve(board)),
     draw: jest.fn((..._args: unknown[]) => Promise.resolve(board)),
   };
-  const handlers = createSquaresHandlers(service as unknown as SquaresService);
+  const handlers = createSquaresHandlers(stubInstance(SquaresService, service));
   const actor = { userId: 'user-1', isRootAdmin: false };
   const box = { contestId: 'c1', rowIndex: 2, columnIndex: 3 };
 
@@ -312,14 +320,57 @@ describe('squares handlers', () => {
 });
 
 describe('selection handlers', () => {
-  const view = {
-    contest: { id: 'c1', name: 'Pool', contestType: 'TIERED', drawnAt: null },
+  const view: SelectionView = {
+    contest: buildContest({ id: 'c1', name: 'Pool' }),
+    sportEventId: 'ev1',
+    acceptsPicks: true,
+    drawOpen: false,
+    rosterSize: 6,
+    isCommissioner: false,
+    status: SelectionStatus.LIVE,
     entries: [],
-    selectionGroups: [],
     picks: [],
+    selectionGroups: [],
+    availableSportEventParticipantIds: [],
+    myEntryId: null,
+    selectedEntryId: null,
+    selectedEntryName: null,
+    tiebreakerValue: null,
+    tiebreaker: null,
+    isComplete: false,
+    lineupSummary: null,
   };
-  const pickResult = { contestId: 'c1', entryId: 'e1', sportEventId: 'ev1', entryStatus: 'DRAFT', picks: [], lineupSummary: null };
-  const gamePicks = { submittedAt: null, games: [], slate: null };
+  const pickResult: SelectionPickResult = { contestId: 'c1', entryId: 'e1', sportEventId: 'ev1', entryStatus: ContestEntryStatus.DRAFT, picks: [], lineupSummary: null };
+  const gamePicks: GamePicksView = {
+    contestId: 'c1',
+    entryId: 'e1',
+    entryName: 'Mine',
+    sportEventId: 'ev1',
+    contestSeasonSlotId: 'slot-1',
+    contestType: ContestType.PICK_EM,
+    mode: null,
+    againstTheSpread: false,
+    slate: null,
+    survivor: null,
+    status: ContestEntryStatus.DRAFT,
+    submittedAt: null,
+    picksCloseAt: null,
+    ownEntry: true,
+    canSubmit: false,
+    missedWeek: false,
+    canEdit: true,
+    pickedCount: 0,
+    gameCount: 0,
+    confidenceCount: null,
+    confidenceValues: [],
+    tiebreakerMatchId: null,
+    tiebreakerValue: null,
+    tiebreaker: null,
+    points: null,
+    maxPossiblePoints: null,
+    games: [],
+    voidedPicks: [],
+  };
   const service = {
     getSelectionState: jest.fn((..._args: unknown[]) => Promise.resolve(view)),
     selectPick: jest.fn((..._args: unknown[]) => Promise.resolve(pickResult)),
@@ -332,7 +383,7 @@ describe('selection handlers', () => {
     saveGamePicks: jest.fn((..._args: unknown[]) => Promise.resolve(gamePicks)),
     submitGamePicks: jest.fn((..._args: unknown[]) => Promise.resolve(gamePicks)),
   };
-  const handlers = createSelectionHandlers(service as unknown as SelectionService, predictions as unknown as PredictionService);
+  const handlers = createSelectionHandlers(stubInstance(SelectionService, service), stubInstance(PredictionService, predictions));
   const entryEvent = { contestId: 'c1', entryId: 'e1', contestSeasonSlotId: 'slot-1' };
 
   it('reads the room for a signed-out caller with no actor, and for a root admin as one', async () => {
