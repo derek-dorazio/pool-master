@@ -140,6 +140,16 @@ describe('namesOwnMethod', () => {
     assert.equal(namesOwnMethod('PrismaContestRepository.findById > [by-id] returns the contest', method), false);
   });
 
+  it('counts a case title whose method describe is nested under a describe naming its class or port', () => {
+    assert.equal(namesOwnMethod('PrismaLeagueRepository > findById > [by-id] returns the league', method), true);
+    assert.equal(namesOwnMethod('LeagueRepository > reads > findById > [by-id] returns the league', method), true);
+  });
+
+  it('does not count a method describe nested under another repository, nor one that comes before the owner', () => {
+    assert.equal(namesOwnMethod('PrismaContestRepository > findById > [by-id] returns the contest', method), false);
+    assert.equal(namesOwnMethod('findById > PrismaLeagueRepository > [by-id] returns the league', method), false);
+  });
+
   it('does not count a bare method describe for a method of a class, since it names no repository', () => {
     assert.equal(namesOwnMethod('findById > [by-id] returns the league', method), false);
   });

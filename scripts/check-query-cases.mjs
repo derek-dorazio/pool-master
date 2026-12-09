@@ -11,7 +11,8 @@
  *     `Cases:` list in its JSDoc, one `- <name>: <what it selects>` line per case, `<name>` in
  *     kebab-case.
  *   - Some integration test's title path (its `describe` titles and its own) names the method with
- *     its class or port, `<Owner>.<method>`, and carries `[<name>]`, e.g.
+ *     its class or port, `<Owner>.<method>` or the method nested under a describe naming the owner,
+ *     and carries `[<name>]`, e.g.
  *     `describe('PrismaSportEventRepository.findLiveNotifiedEvents') > it('[due-to-start] returns a
  *     scheduled auto-lifecycle event that starts by the given time')`. A function outside a class
  *     is named by its name alone.
@@ -138,7 +139,7 @@ function portDeclarations(checker, owner) {
     if (clause.token !== ts.SyntaxKind.ImplementsKeyword) continue;
     for (const heritage of clause.types) {
       const member = checker.getTypeAtLocation(heritage).getProperty(name);
-      const port = heritage.expression.getText().split('.').pop();
+      const port = checker.getTypeAtLocation(heritage).symbol?.getName();
       for (const declaration of member?.getDeclarations() ?? []) declarations.push({ declaration, port });
     }
   }
@@ -152,7 +153,7 @@ function portDeclarations(checker, owner) {
  */
 function ownerNames(owner, ports) {
   if (!ts.isMethodDeclaration(owner) || !ts.isClassLike(owner.parent) || !owner.parent.name) return [];
-  return [owner.parent.name.getText(), ...new Set(ports.map(({ port }) => port))];
+  return [owner.parent.name.getText(), ...new Set(ports.flatMap(({ port }) => (port === undefined ? [] : [port])))];
 }
 
 function where(declaration) {
@@ -221,14 +222,20 @@ export function namesMethod(path, methodName) {
 
 /**
  * A title path names the method of its own repository: `<Class or port>.<method>` as whole words
- * (`PrismaLeagueRepository.extendPlanRenewal` or `LeagueRepository.extendPlanRenewal`), so a
- * `describe('findById')` for one repository does not prove a same-named case on another. A method
- * of no class (`owners` empty) is named by its function name alone.
+ * in one title (`PrismaLeagueRepository.extendPlanRenewal` or `LeagueRepository.extendPlanRenewal`),
+ * or a title naming the method nested under one naming its class or port
+ * (`describe('PrismaLeagueRepository') > describe('extendPlanRenewal')`), so a `describe('findById')`
+ * for one repository does not prove a same-named case on another. A method of no class (`owners`
+ * empty) is named by its function name alone.
  */
 export function namesOwnMethod(path, method) {
   const owners = method.owners ?? [];
   if (owners.length === 0) return namesMethod(path, method.name);
-  return owners.some((owner) => namesMethod(path, `${owner}.${method.name}`));
+  const titles = path.split(' > ');
+  return titles.some((title, at) => {
+    if (owners.some((owner) => namesMethod(title, `${owner}.${method.name}`))) return true;
+    return namesMethod(title, method.name) && titles.slice(0, at).some((outer) => owners.some((owner) => namesMethod(outer, owner)));
+  });
 }
 
 /** Findings: `{ undocumented, invalid, untestedCases, nowDocumented, gone }`. */
