@@ -121,7 +121,8 @@ describe('PlanPreviewNotices', () => {
       .toEqual(expect.arrayContaining(leagues.map((each) => ({ leagueId: each.id }))));
     // The sweep's one told check for every league, then each league's job checks its own again.
     expect(told).toHaveBeenCalledTimes(1 + leagues.length);
-    const readUsers = (await Promise.all(users.mock.results.map((result) => result.value as Promise<User[]>))).flat();
+    // Each job's read answers again with the same leagues, to see whom it read.
+    const readUsers = (await Promise.all(users.mock.calls.map((args) => world.users.findActiveByLeagues(...args)))).flat();
     expect(new Set(readUsers.map((user) => user.id))).toEqual(new Set(commissioners.map((user) => user.id)));
   });
 

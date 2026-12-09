@@ -789,7 +789,7 @@ describe('CommissionerNotices', () => {
       expect(sent('CONTEST_NOT_OPEN')).toHaveLength(6);
       expect(Object.fromEntries(Object.entries(reads).map(([name, read]) => [name, read.mock.calls.length])))
         .toEqual({ rules: 1, rulesOfOne: 0, leagues: 1, leagueById: 0, told: 0, toldForContest: 1, memberships: 1, users: 1 });
-      const readUsers = await expectDefined(reads.users.mock.results[0]).value as Array<{ id: string }>;
+      const readUsers = await users.findActiveByLeagues(...expectDefined(reads.users.mock.calls[0]));
       expect(new Set(readUsers.map((user) => user.id))).toEqual(new Set(commissioners.map((user) => user.id)));
     });
 

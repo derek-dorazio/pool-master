@@ -634,9 +634,7 @@ describe('Field editor header actions: refusals, singular counts and closing dia
       await userEvent.click(screen.getByTestId('root-admin-event-field-add-modal-apply'));
 
       await waitFor(() => expect(addEventParticipantsMock).toHaveBeenCalledTimes(1));
-      expect(
-        (addEventParticipantsMock.mock.calls[0][0] as { body: { participantIds: string[] } }).body.participantIds,
-      ).toEqual(['p-jon', 'p-cam']);
+      expect(addEventParticipantsMock.mock.calls[0][0]).toHaveProperty('body.participantIds', ['p-jon', 'p-cam']);
       const toast = await screen.findByTestId('app-toast');
       expect(toast).toHaveTextContent('Added 2 golfers to the field');
       expect(toast).toHaveTextContent('1 were already in it.');

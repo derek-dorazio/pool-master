@@ -51,6 +51,8 @@
  * under test belongs in the test.
  */
 import type {
+  ContestCreate,
+  ContestEntryCreate,
   ContestConfigTemplateRepository,
   ContestConfigurationRepository,
   ContestEntryPickRepository,
@@ -503,14 +505,12 @@ export function fakeContestEntryRepo(
  * cannot see; a test that reads them passes its own `create`.
  */
 /** Wraps an echoed contest in the created result `create` answers with when the season has room. */
-function createdContest(create: jest.Mock): ContestRepository['create'] {
-  return jest.fn().mockImplementation(async (input: Record<string, unknown>) =>
-    ({ status: 'created', contest: (await create(input)) as Contest }));
+function createdContest(create: (input: ContestCreate) => Promise<Contest>): ContestRepository['create'] {
+  return jest.fn(async (input: ContestCreate) => ({ status: 'created' as const, contest: await create(input) }));
 }
 
-function createdEntry(create: jest.Mock): ContestEntryRepository['create'] {
-  return jest.fn().mockImplementation(async (input: Record<string, unknown>) =>
-    ({ status: 'created', entry: { events: [], ...((await create(input)) as Partial<ContestEntry>) } }));
+function createdEntry(create: (input: ContestEntryCreate) => Promise<Omit<ContestEntry, 'events'>>): ContestEntryRepository['create'] {
+  return jest.fn(async (input: ContestEntryCreate) => ({ status: 'created' as const, entry: { events: [], ...(await create(input)) } }));
 }
 
 /** Read-only, like the port: a pick is only ever inserted through ContestEntryPickService. */

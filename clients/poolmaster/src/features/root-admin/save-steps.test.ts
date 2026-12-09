@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { PartialSaveError, runSaveSteps } from './save-steps';
+import { instanceOf } from '../../test/narrow';
 
 describe('runSaveSteps', () => {
   it('runs every step in order', async () => {
@@ -24,8 +25,7 @@ describe('runSaveSteps', () => {
       { what: 'name', run: () => Promise.resolve() },
       { what: 'preview end', run: () => Promise.reject(new Error('Gone')) },
     ]).catch((caught: unknown) => caught);
-    expect(error).toBeInstanceOf(PartialSaveError);
-    expect((error as PartialSaveError).message).toBe('Saved the plan and the name, but not the preview end: Gone');
+    expect(instanceOf(error, PartialSaveError).message).toBe('Saved the plan and the name, but not the preview end: Gone');
   });
 
   it('says the step was refused when its failure is not an Error', async () => {
@@ -34,6 +34,6 @@ describe('runSaveSteps', () => {
       // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- the case under test
       { what: 'role', run: () => Promise.reject('nope') },
     ]).catch((caught: unknown) => caught);
-    expect((error as PartialSaveError).message).toBe('Saved the name, but not the role: it was refused');
+    expect(instanceOf(error, PartialSaveError).message).toBe('Saved the name, but not the role: it was refused');
   });
 });

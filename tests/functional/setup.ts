@@ -1,5 +1,6 @@
 import path from 'node:path';
 import fs from 'node:fs';
+import { z } from 'zod';
 import { PrismaClient } from '@prisma/client';
 import { separateRelationLoads } from '../../packages/core-api/src/core/relation-load-strategy';
 import { createClient, createConfig } from '@poolmaster/shared/generated/hey-api/client';
@@ -7,12 +8,13 @@ import type { Client } from '@poolmaster/shared/generated/hey-api/client';
 import { FIXTURE_EDITION_EVENTS } from '../support/event-edition';
 const FUNCTIONAL_TEST_EMAIL_DOMAIN = '@functional.test';
 
-export interface FunctionalServerState {
-  pid: number;
-  port: number;
-  baseUrl: string;
-  runId: string;
-}
+const FunctionalServerStateSchema = z.object({
+  pid: z.number(),
+  port: z.number(),
+  baseUrl: z.string(),
+  runId: z.string(),
+});
+export type FunctionalServerState = z.infer<typeof FunctionalServerStateSchema>;
 
 export interface FunctionalErrorExpectation {
   status: number;
@@ -60,7 +62,7 @@ function readStateFile(filePath: string): Partial<FunctionalServerState> | null 
   }
 
   try {
-    return JSON.parse(fs.readFileSync(filePath, 'utf8')) as Partial<FunctionalServerState>;
+    return FunctionalServerStateSchema.partial().parse(JSON.parse(fs.readFileSync(filePath, 'utf8')));
   } catch {
     return null;
   }
@@ -615,11 +617,8 @@ export function expectFunctionalError(
 
   // The standard envelope nests `{ code }` under `error`; a body that never reached the
   // error handler may carry `error` or `code` as a top-level string instead.
-  const payload = result.error as { error?: unknown; code?: unknown } | undefined;
-  const nestedError =
-    payload?.error && typeof payload.error === 'object'
-      ? payload.error as { code?: unknown }
-      : undefined;
+  const payload = z.object({ error: z.unknown(), code: z.unknown() }).partial().safeParse(result.error).data;
+  const nestedError = z.object({ code: z.unknown() }).partial().safeParse(payload?.error).data;
   const actualCode =
     typeof nestedError?.code === 'string'
       ? nestedError.code

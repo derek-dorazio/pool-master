@@ -1000,7 +1000,7 @@ export default tseslint.config(
     // No `as unknown as` and no `as never` in tests (rules/testing-rules.md §1B): typed builders
     // instead. The shared escape hatches hold the one cast each. No baseline: every cast fails.
     files: ['tests/**/*.{ts,tsx}', 'clients/poolmaster/src/**/*.test.{ts,tsx}', 'clients/poolmaster/src/test/**/*.{ts,tsx}'],
-    ignores: ['tests/support/prisma-double.ts', 'tests/support/fastify-doubles.ts'],
+    ignores: ['tests/support/prisma-double.ts', 'tests/support/fastify-doubles.ts', 'tests/support/stub-instance.ts'],
     plugins: { poolmaster },
     rules: { 'poolmaster/no-test-double-cast': 'error' },
   },

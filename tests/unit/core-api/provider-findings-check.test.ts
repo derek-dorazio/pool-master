@@ -10,7 +10,8 @@ import { MatchStatus, OVERDUE_AFTER_MS, POSTPONED_NO_DATE_AFTER_MS, ProviderCode
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
 import { ProviderFindingsCheck } from '../../../packages/core-api/src/modules/ingestion/findings/provider-findings-check';
-import type { GameFindingKind } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
+import type { GameFindingKind, ProviderSyncFindingService } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
+import { mockFn } from '../../support/mock-fn';
 import { buildProviderMapping, buildSportLeague } from '../../factories';
 import { fakeLogger } from '../../support/fake-logger';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
@@ -72,7 +73,7 @@ function checkOf(options: {
   opens?: (raises: readonly unknown[]) => number;
 }) {
   const findings = {
-    raiseOfSourceCounted: jest.fn(async (_providerSourceId: string, raises: readonly unknown[]) => (options.opens ?? ((all) => all.length))(raises)),
+    raiseOfSourceCounted: mockFn<ProviderSyncFindingService['raiseOfSourceCounted']>(async (_providerSourceId, raises) => (options.opens ?? ((all) => all.length))(raises)),
     resolveGameFindingsNoLongerHeld: jest.fn(async (_kind: GameFindingKind, _providerSourceId: string, _heldGameIds: readonly string[]) => 0),
     resolveSlotsWithoutGamesNoLongerHeld: jest.fn(async (_providerSourceId: string, _heldSeasonSlotIds: readonly string[]) => 0),
   };
@@ -110,7 +111,7 @@ function checkOf(options: {
 describe('ProviderFindingsCheck', () => {
   describe('the quiet live scores finding (#2094)', () => {
     const scoresOnly = { ...SCHEDULE, EVENTS: { ...SCHEDULE.EVENTS, enabled: false } };
-    const raisedEvents = (findings: { raiseOfSourceCounted: jest.Mock }) => findings.raiseOfSourceCounted.mock.calls.flatMap(([, raises]) => (raises as { sportEventId: string }[]).map((raise) => raise.sportEventId));
+    const raisedEvents = (findings: { raiseOfSourceCounted: { mock: { calls: Array<Parameters<ProviderSyncFindingService['raiseOfSourceCounted']>> } } }) => findings.raiseOfSourceCounted.mock.calls.flatMap(([, raises]) => raises.map((raise) => raise.sportEventId));
 
     it('raises nothing for an event in play whose scores have been quiet for less than its league\'s window, as between scoring plays', async () => {
       const nfl = league();

@@ -6,10 +6,9 @@
  * the limiter's headers and document the 429. A route nobody remembered to limit fails here.
  */
 import { randomUUID } from 'crypto';
-import { readFileSync } from 'fs';
-import { join } from 'path';
 import { ErrorEnvelopeSchema } from '@poolmaster/shared/dto';
 import { createTestUser, getApp, setupIntegrationTests, teardownIntegrationTests, withoutJsonBodyHeaders } from '../helpers';
+import { readOpenApiDocument, type OpenApiDocument } from '../../support/openapi-document';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(() => teardownIntegrationTests());
@@ -29,11 +28,7 @@ interface Operation {
   documents429: boolean;
 }
 
-interface OpenApiSpec {
-  paths: Record<string, Partial<Record<Lowercase<HttpMethod>, { responses?: Record<string, unknown> }>>>;
-}
-
-function operationsOf(spec: OpenApiSpec): Operation[] {
+function operationsOf(spec: OpenApiDocument): Operation[] {
   return Object.entries(spec.paths).flatMap(([path, item]) => METHODS.flatMap((method) => {
     const operation = item[method.toLowerCase() as Lowercase<HttpMethod>];
     return operation === undefined ? [] : [{ method, path, documents429: operation.responses?.['429'] !== undefined }];
@@ -64,7 +59,7 @@ describe('Root admin rate limit', () => {
   it('limits every operation that refuses a member as root admin only, and documents its 429', async () => {
     const member = await createTestUser();
     const rootAdmin = await createTestUser({ isRootAdmin: true });
-    const operations = operationsOf(JSON.parse(readFileSync(join(__dirname, '../../../packages/shared/generated/openapi.json'), 'utf8')) as OpenApiSpec);
+    const operations = operationsOf(readOpenApiDocument());
 
     const unlimited: string[] = [];
     let rootAdminRoutes = 0;

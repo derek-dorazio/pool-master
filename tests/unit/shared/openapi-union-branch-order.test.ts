@@ -15,6 +15,7 @@
 import { expect } from '@jest/globals';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { z } from 'zod';
 import { buildTestFastify } from '../../support/test-fastify';
 
 const ROOT = join(__dirname, '../../..');
@@ -36,9 +37,9 @@ interface StrippingPair {
   stripped: string[];
 }
 
-const openapi = JSON.parse(
+const openapi: JsonSchema = z.record(z.string(), z.unknown()).parse(JSON.parse(
   readFileSync(join(ROOT, 'packages/shared/generated/openapi.json'), 'utf8'),
-) as JsonSchema;
+));
 
 function isSchema(value: unknown): value is JsonSchema {
   return typeof value === 'object' && value !== null && !Array.isArray(value);

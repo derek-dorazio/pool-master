@@ -12,6 +12,7 @@ import {
   type ProviderCallPolicyOptions,
 } from '../../../packages/core-api/src/modules/ingestion/core/provider-call-policy';
 import { jobDeferredUntilOf, jobErrorTypeOf } from '../../../packages/core-api/src/modules/background-jobs/job-error-type';
+import { instanceOf } from '../../support/narrow';
 
 const START = new Date('2026-11-24T12:00:00.000Z').getTime();
 
@@ -207,8 +208,7 @@ describe('provider call policy (league model 1c)', () => {
 
       const { error, at } = await settle(policy().execute(attempt));
 
-      expect(error).toBeInstanceOf(ProviderRateLimitedError);
-      const refusal = error as ProviderRateLimitedError;
+      const refusal = instanceOf(error, ProviderRateLimitedError);
       expect(refusal.message).toContain('still 429 after every retry');
       expect(refusal.deferUntil.getTime()).toBe(at + 20_000);
       expect(jobErrorTypeOf(refusal)).toBe(JobErrorType.RATE_LIMITED);
@@ -220,7 +220,7 @@ describe('provider call policy (league model 1c)', () => {
 
       const { error, at } = await settle(policy().execute(attempt));
 
-      expect((error as ProviderRateLimitedError).deferUntil.getTime()).toBe(at + PROVIDER_BREAKER_OPEN_MS);
+      expect(instanceOf(error, ProviderRateLimitedError).deferUntil.getTime()).toBe(at + PROVIDER_BREAKER_OPEN_MS);
     });
 
     it('ends a 429 asking for a longer wait than one call makes at once, deferring the job until then', async () => {
@@ -230,9 +230,9 @@ describe('provider call policy (league model 1c)', () => {
       const { error } = await settle(policy().execute(attempt));
 
       expect(attempt).toHaveBeenCalledTimes(1);
-      expect(error).toBeInstanceOf(ProviderRateLimitedError);
-      expect((error as ProviderRateLimitedError).deferUntil.getTime()).toBe(START + longWait);
-      expect((error as ProviderRateLimitedError).message).toContain('a longer wait than one call makes');
+      const refusal = instanceOf(error, ProviderRateLimitedError);
+      expect(refusal.deferUntil.getTime()).toBe(START + longWait);
+      expect(refusal.message).toContain('a longer wait than one call makes');
     });
 
     it('opens the provider\'s circuit after five 429s in a row and refuses calls without reaching it until the pause ends', async () => {
@@ -249,12 +249,11 @@ describe('provider call policy (league model 1c)', () => {
       const refused = scripted(['never sent']);
       const { error } = await settle(calls.execute(refused.attempt));
 
-      expect(opening).toBeInstanceOf(ProviderRateLimitedError);
-      expect((opening as ProviderRateLimitedError).deferUntil.getTime()).toBe(openedAt + PROVIDER_BREAKER_OPEN_MS);
+      expect(instanceOf(opening, ProviderRateLimitedError).deferUntil.getTime()).toBe(openedAt + PROVIDER_BREAKER_OPEN_MS);
       expect(refused.attempt).not.toHaveBeenCalled();
-      expect(error).toBeInstanceOf(ProviderRateLimitedError);
-      expect((error as ProviderRateLimitedError).message).toContain('its circuit is open');
-      expect((error as ProviderRateLimitedError).deferUntil.getTime()).toBe(openedAt + PROVIDER_BREAKER_OPEN_MS);
+      const refusal = instanceOf(error, ProviderRateLimitedError);
+      expect(refusal.message).toContain('its circuit is open');
+      expect(refusal.deferUntil.getTime()).toBe(openedAt + PROVIDER_BREAKER_OPEN_MS);
 
       // Once the pause has passed, one call is let through to test the provider, and an answer closes the circuit.
       jest.setSystemTime(openedAt + PROVIDER_BREAKER_OPEN_MS);

@@ -22,6 +22,7 @@ import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin } 
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
 import { CLOSED_ON_DEFAULTS } from '../support/points-profiles';
+import { z } from 'zod';
 
 // Hiding features by plan end to end (#948): on Free, every championship, cup and history route
 // answers 403 PLAN_FEATURE_NOT_INCLUDED naming the feature it lacks, while contest results stay
@@ -44,7 +45,7 @@ function outcome(result: { response?: Response; error?: unknown }) {
     return { status: result.response?.status };
   }
   const envelope = ErrorEnvelopeSchema.parse(result.error);
-  return { status: 403, code: envelope.error.code, feature: (envelope.error.details as { feature?: string } | undefined)?.feature };
+  return { status: 403, code: envelope.error.code, feature: z.object({ feature: z.string() }).partial().safeParse(envelope.error.details).data?.feature };
 }
 
 function locked(feature: PlanFeature) {

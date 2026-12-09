@@ -15,6 +15,8 @@ import {
 import { FUNCTIONAL_APP_BASE_URL } from './state';
 import { startQueryBudgetRecorder, type QueryBudgetRecorder } from '../support/query-budget';
 import { QUERY_BUDGET_ALLOW_LIST } from './query-budget-allow-list';
+import { codeOf } from '../support/narrow';
+import { z } from 'zod';
 
 const stateFilePathEnv = process.env.FUNCTIONAL_SERVER_STATE_FILE;
 const runId = process.env.FUNCTIONAL_RUN_ID ?? 'functional-run';
@@ -62,7 +64,7 @@ function isPidAlive(pid: number): boolean {
     process.kill(pid, 0);
     return true;
   } catch (err) {
-    return (err as NodeJS.ErrnoException).code !== 'ESRCH';
+    return codeOf(err) !== 'ESRCH';
   }
 }
 
@@ -84,7 +86,7 @@ function activeRunsExist(): boolean {
     const sf = path.join(runsRoot, entry.name, 'server-state.json');
     if (!fsSync.existsSync(sf)) continue;
     try {
-      const state = JSON.parse(fsSync.readFileSync(sf, 'utf8')) as { runnerPid?: number };
+      const state = z.object({ runnerPid: z.number().optional() }).parse(JSON.parse(fsSync.readFileSync(sf, 'utf8')));
       if (typeof state.runnerPid === 'number' && isPidAlive(state.runnerPid)) {
         found = true;
         // Keep iterating so stale neighbours still get cleaned.
@@ -228,7 +230,7 @@ async function main(): Promise<void> {
       try {
         process.kill(parentPid, 0); // signal 0 = existence check only
       } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === 'ESRCH') {
+        if (codeOf(error) === 'ESRCH') {
           // Spawning parent gone. Are other concurrent runs still using us?
           if (activeRunsExist()) {
             // Yes — keep running. The other runs' teardowns will eventually take

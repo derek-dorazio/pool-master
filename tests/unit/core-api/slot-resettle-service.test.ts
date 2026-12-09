@@ -60,9 +60,9 @@ function setup({ status = SeasonSlotStatus.COMPLETED, candidates = [candidate('c
 }
 
 /** The jobs of the one `enqueueAll` call made. */
-function queuedJobs(enqueueAll: { mock: { calls: unknown[][] } }): BackgroundJobRequest[] {
+function queuedJobs(enqueueAll: { mock: { calls: Array<Parameters<BackgroundJobQueue['enqueueAll']>> } }): readonly BackgroundJobRequest[] {
   expect(enqueueAll.mock.calls).toHaveLength(1);
-  return expectDefined(enqueueAll.mock.calls[0])[0] as BackgroundJobRequest[];
+  return expectDefined(enqueueAll.mock.calls[0])[0];
 }
 
 const slotPayload = { seasonSlotId: SLOT, sportEventId: EVENT, requestedAt: REQUESTED.toISOString() };

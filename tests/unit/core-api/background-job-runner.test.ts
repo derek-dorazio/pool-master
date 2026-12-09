@@ -13,7 +13,7 @@ import {
   type BackgroundJobHandlers,
   type BackgroundJobPayload,
 } from '../../../packages/core-api/src/modules/background-jobs';
-import { fakeLogger } from '../../support/fake-logger';
+import { callsLogging, fakeLogger, loggedEntries } from '../../support/fake-logger';
 import { ProviderRateLimitedError } from '../../../packages/core-api/src/modules/ingestion/core/provider-call-policy';
 import { inMemoryBackgroundJobs, jobHandlers, TEST_JOB_START, type InMemoryBackgroundJobs, testCurrentJobStart } from '../../support/in-memory-background-jobs';
 
@@ -453,9 +453,7 @@ describe('background job runner (#1440)', () => {
 
   /** The data of the error the runner logged with `action`, or undefined when it logged none. */
   function loggedErrorData(context: ReturnType<typeof setup>, action: string): unknown {
-    return context.logger.error.mock.calls
-      .map(([entry]) => entry as { action?: string; data?: unknown })
-      .find((entry) => entry.action === action)?.data;
+    return loggedEntries(context.logger.error).find((entry) => entry.action === action)?.data;
   }
 
   /** Queues a job of `type` and lets its lease lapse on every try, so the next drain gives up on it. */
@@ -756,7 +754,7 @@ describe('background job runner (#1440)', () => {
     await runner.stop();
     await runner.stop();
 
-    expect(logger.info.mock.calls.filter(([entry]) => (entry as { action: string }).action === 'backgroundJobs.runner.start')).toHaveLength(1);
+    expect(callsLogging(logger.info, 'backgroundJobs.runner.start')).toHaveLength(1);
     expect(only(jobs).status).toBe(BackgroundJobStatus.SUCCEEDED);
   });
 });
