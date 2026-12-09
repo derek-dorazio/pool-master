@@ -84,9 +84,9 @@ export function isNhlFranchise(team: NhlTeam): boolean {
  * list order is not a fact (Derek, 12-09), and the roster sync leaves them off with a warning. The
  * vendor states the position code in `position_code`.
  */
-function toNhlRosterRow(player: NhlPlayer, season: number | undefined): VendorRosterRow {
+function toNhlRosterRow(player: NhlPlayer, season: number): VendorRosterRow {
   const teams = new Map((player.teams ?? [])
-    .filter((team) => team.id !== undefined && (season === undefined || team.season === season))
+    .filter((team) => team.id !== undefined && team.season === season)
     .map((team) => [team.id, team]));
   const [only] = teams.values();
   return {
@@ -111,6 +111,11 @@ export function nhlPlayoffsSource(client: BalldontlieClient, paths: SeriesLeague
       const teams = await client.getAllPages(paths.teams, {}, nhlTeamListSchema);
       return teams.filter(isNhlFranchise).map((team) => toNhlPlayoffTeam(team, paths.teams));
     },
-    roster: (season) => readRoster(client, paths.players, season === undefined ? {} : { seasons: [season] }, nhlPlayerListSchema, (player) => toNhlRosterRow(player, season)),
+    // Unfiltered, the season list names every team of a player's career, so nearly every veteran
+    // would come back with no team stated: a read with no Season is refused, never sent.
+    async roster(season) {
+      if (season === undefined) throw new BalldontlieContractError(paths.players, ['a season players list needs the Season it is read for']);
+      return readRoster(client, paths.players, { seasons: [season] }, nhlPlayerListSchema, (player) => toNhlRosterRow(player, season));
+    },
   };
 }

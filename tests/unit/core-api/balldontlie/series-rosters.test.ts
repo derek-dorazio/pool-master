@@ -89,6 +89,14 @@ describe('BalldontlieAdapter (series league rosters)', () => {
     expect(requestLine(harness.api)).toEqual(['/nhl/v1/players?seasons=2025&per_page=100']);
   });
 
+  it('refuses to read the NHL roster with no Season, since its players list unfiltered names every team of a whole career, and asks the feed nothing', async () => {
+    const harness = setup('nhl', { '/nhl/v1/players': () => ({ body: readBalldontlieFixture('nhl', 'players-2025.json') }) });
+    restore = harness.restore;
+
+    await expect(harness.adapter.getRoster(Sport.HOCKEY, { providerLeagueCode: 'nhl' })).rejects.toThrow('/nhl/v1/players');
+    expect(requestLine(harness.api)).toEqual([]);
+  });
+
   it('says the plan refuses a series league when its active players read is refused', async () => {
     const harness = setup('nba', { '/nba/v1/players/active': () => ({ status: 401, body: { error: 'Unauthorized' } }) });
     restore = harness.restore;
