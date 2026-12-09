@@ -16,6 +16,7 @@ import {
   tierFixture,
   valuationFixture,
 } from './sport-test-fixtures';
+import { z } from 'zod';
 
 // The Field section's automatic tiers and prices (#1890), which replaced the tiers page's buttons.
 
@@ -249,7 +250,7 @@ describe('the Field section\'s automatic tiers and prices', () => {
     await userEvent.click(screen.getByTestId('root-admin-tier-auto-prices'));
     expect(screen.getByTestId('root-admin-tier-auto-prices-profile')).toHaveDisplayValue('Small');
     expect(screen.getByTestId('root-admin-tier-auto-prices-salaryCap')).toHaveValue('5000');
-    const [request] = getSportLeagueMock.mock.calls[0] as [{ path: { sportLeagueId: string } }];
+    const request = z.object({ path: z.object({ sportLeagueId: z.string() }) }).parse(getSportLeagueMock.mock.calls[0]?.[0]);
     expect(request.path.sportLeagueId).toBe('league-1');
   });
 

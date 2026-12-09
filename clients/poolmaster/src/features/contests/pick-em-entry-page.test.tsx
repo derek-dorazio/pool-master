@@ -17,6 +17,7 @@ import {
   weekPick,
 } from './test/pick-em-fixtures';
 import { awayAtHomeSides } from './test/game-pick-sides';
+import { z } from 'zod';
 
 const {
   getContestMock,
@@ -103,8 +104,7 @@ function primeMocks({ week = pickEmWeekFixture() } = {}) {
 }
 
 function savedBody(call = 0) {
-  const [request] = saveGamePicksMock.mock.calls[call] as [{ body: Record<string, unknown> }];
-  return request.body;
+  return z.object({ body: z.record(z.string(), z.unknown()) }).parse(saveGamePicksMock.mock.calls[call]?.[0]).body;
 }
 
 const team = (roundNumber: number, matchNumber: number, sportEventParticipantId: string) =>

@@ -16,7 +16,8 @@
  * `unknown` or `any`: claiming a type for a value nothing has checked is the same escape hatch
  * (`JSON.parse(text) as Contest`, `mock.calls[0][0] as Request`). Parse it with its schema, read it
  * through a typed double or builder, or narrow it with a check. `as const` and a cast to `unknown`
- * or `any` claim nothing and pass.
+ * or `any` claim nothing and pass. An array or tuple with an element typed `unknown` or `any` is
+ * reported too (#2952): `JSON.parse(text).rows as Contest[]` is the same claim, element by element.
  */
 
 // TypeScript's TypeFlags.Any and TypeFlags.Unknown.
@@ -67,9 +68,21 @@ export default {
     const untypedSource = (expression) => {
       const tsNode = services.esTreeNodeToTSNodeMap.get(expression);
       if (!tsNode) return null;
-      const type = checker.getTypeAtLocation(tsNode);
+      return untypedName(checker.getTypeAtLocation(tsNode));
+    };
+    /**
+     * `any` or `unknown` for such a type, and `any[]`, `unknown[]` or `[…, any]` for an array or
+     * tuple with such an element (#2952): `rows as Contest[]` claims each unchecked element.
+     */
+    const untypedName = (type) => {
       if (type.flags & ANY_FLAG) return 'any';
       if (type.flags & UNKNOWN_FLAG) return 'unknown';
+      if (checker.isArrayType(type) || checker.isTupleType(type)) {
+        const elements = checker.getTypeArguments(type).map(untypedName);
+        const untyped = elements.find((name) => name !== null);
+        if (!untyped) return null;
+        return checker.isArrayType(type) ? `${untyped}[]` : `[${elements.map((name) => name ?? '…').join(', ')}]`;
+      }
       return null;
     };
     const visit = (node) => {

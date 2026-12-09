@@ -286,7 +286,7 @@ describe('sport data bracket', () => {
   interface BracketFile {
     testData: boolean;
     scope: { contents: string[] };
-    sportLeagues: Array<{ events: Array<{ rounds?: number; field: unknown[]; matches: BracketMatch[] }> }>;
+    sportLeagues: Array<{ events: Array<{ rounds?: number; field: Array<{ player: string; seed?: number; seedGroup?: string; playIn?: { matchNumber: number; sideNumber: number }; oddsToWin?: number; rounds?: number[] }>; matches: BracketMatch[] }> }>;
   }
 
   function bracketFile(): BracketFile {
@@ -573,7 +573,7 @@ describe('sport data bracket', () => {
 
   it('refuses a bracket test seed without odds, with golf\'s stroke rounds, or without its bracket', () => {
     const file = bracketTestSeed();
-    const field = file.sportLeagues[0].events[0].field as Array<{ oddsToWin?: number; rounds?: number[] }>;
+    const field = file.sportLeagues[0].events[0].field;
     delete field[0].oddsToWin;
     field[1].rounds = [70];
     file.scope.contents = ['SCHEDULE', 'PLAYERS', 'FIELDS', 'RESULTS'];

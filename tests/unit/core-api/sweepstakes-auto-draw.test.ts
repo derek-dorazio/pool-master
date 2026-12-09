@@ -11,6 +11,9 @@ import { drawSweepstakesJobHandler } from '../../../packages/core-api/src/module
 import type { SweepstakesAutoDrawOutcome } from '../../../packages/core-api/src/modules/selections/service';
 import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { fakeLogger } from '../../support/fake-logger';
+import { expectDefined } from '../../support/expect-defined';
+import { mockFn } from '../../support/mock-fn';
+import type { ContestRepository } from '@poolmaster/shared/db';
 
 const NOW = new Date('2027-04-08T11:00:00.000Z');
 const EVENT = { id: 'masters-2027', sportLeagueId: 'pga-tour' } as SportEvent;
@@ -74,7 +77,7 @@ describe('SweepstakesAutoDrawScheduler', () => {
   });
 
   it('reads the real clock when given none, asking five minutes ahead of now', async () => {
-    const findSweepstakesDueForDraw = jest.fn().mockResolvedValue([]);
+    const findSweepstakesDueForDraw = mockFn<ContestRepository['findSweepstakesDueForDraw']>(async () => []);
     const scheduler = new SweepstakesAutoDrawScheduler({
       contests: { findSweepstakesDueForDraw },
       jobs: new BackgroundJobQueue({ jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart }),
@@ -84,7 +87,7 @@ describe('SweepstakesAutoDrawScheduler', () => {
 
     await scheduler.runSweep();
 
-    const [[{ startsBy }]] = findSweepstakesDueForDraw.mock.calls as [[{ startsBy: Date }]];
+    const [{ startsBy }] = expectDefined(findSweepstakesDueForDraw.mock.calls[0]);
     expect(startsBy.getTime()).toBeGreaterThanOrEqual(before + 5 * 60_000);
   });
 
