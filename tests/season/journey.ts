@@ -181,12 +181,18 @@ export interface CastLeague {
   members: Member[];
   /** How each member picks in this league. */
   leans: ReadonlyArray<readonly [Member, Lean]>;
+  /**
+   * The member who guesses a contest's tiebreaker exactly where a row tests one, breaking the tie
+   * between the league's alike pickers; undefined in a league with no tie to break.
+   */
+  tieBreaker: Member | undefined;
 }
 
 /** The cast's four members, by key, and how each picks in each league. */
-const CAST: ReadonlyArray<{ league: string; commissioner: string; members: readonly string[]; leans: Readonly<Record<string, Lean>> }> = [
-  // Two members pick alike, so every contest the results decide is tied between them.
-  { league: 'North', commissioner: 'dana', members: ['eli', 'fran'], leans: { dana: 'BEST', eli: 'BEST', fran: 'WORST' } },
+const CAST: ReadonlyArray<{ league: string; commissioner: string; members: readonly string[]; leans: Readonly<Record<string, Lean>>; tieBreaker?: string }> = [
+  // Two members pick alike, so every contest the results decide is tied between them, unless the
+  // commissioner's exact tiebreaker guess breaks it.
+  { league: 'North', commissioner: 'dana', members: ['eli', 'fran'], leans: { dana: 'BEST', eli: 'BEST', fran: 'WORST' }, tieBreaker: 'dana' },
   // One member picks the better side alone, so they win outright.
   { league: 'South', commissioner: 'gus', members: ['eli', 'fran'], leans: { gus: 'WORST', eli: 'BEST', fran: 'WORST' } },
 ];
@@ -229,7 +235,7 @@ export async function seasonCast(run: SeasonRun, label: string): Promise<readonl
       await must(acceptInvitation({ client, body: { inviteCode: invitation.inviteCode } }), `${key} joins ${name}`);
       members.push({ key, email, client, squadId: await teamIn(person(key), league.id, key) });
     }
-    leagues.push({ name, leagueId: league.id, commissioner: members[0], members, leans: members.map((member) => [member, spec.leans[member.key]] as const) });
+    leagues.push({ name, leagueId: league.id, commissioner: members[0], members, leans: members.map((member) => [member, spec.leans[member.key]] as const), tieBreaker: members.find((member) => member.key === spec.tieBreaker) });
   }
   return leagues;
 }

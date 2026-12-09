@@ -58,8 +58,8 @@ test('a synced golf tournament\'s roster contests are set up in two leagues, pic
   const golfers = world.golfers;
   const out = new Map([[golfers[26], 'CUT'], [golfers[27], 'CUT'], [golfers[28], 'WD'], [golfers[29], 'DQ']] as const);
   const winningToPar = -16;
-  /** North's commissioner guesses the winner's score exactly on the tiered roster; everyone else guesses the lowest the contest takes. */
-  const guessOf = (castLeague: (typeof cast)[number], member: Member, templateKey: string) => (castLeague === cast[0] && member === castLeague.commissioner && templateKey === TIERED ? winningToPar : undefined);
+  /** A league's tie breaker guesses the winner's score exactly on the tiered roster; everyone else guesses the lowest the contest takes. */
+  const guessOf = (castLeague: (typeof cast)[number], member: Member, templateKey: string) => (member === castLeague.tieBreaker && templateKey === TIERED ? winningToPar : undefined);
   const plays = [];
   for (const castLeague of cast) {
     const { commissioner: { client: commissioner }, leagueId, leans, members } = castLeague;
@@ -98,9 +98,9 @@ test('a synced golf tournament\'s roster contests are set up in two leagues, pic
   for (const { castLeague, tiered, budget, drawn } of plays) {
     const winners = await settledWinners(castLeague, year, [tiered, budget, drawn].map((contest) => contest.id), 60_000);
     // The budget roster goes to every BEST member: in North two of them, level on score and on
-    // their guesses, share it. On the tiered roster North's commissioner's exact guess breaks the tie.
+    // their guesses, share it. On the tiered roster the league's tie breaker's exact guess breaks the tie.
     expect(winners(budget.id)).toEqual(keysLeaning(castLeague, 'BEST'));
-    expect(winners(tiered.id)).toEqual(castLeague === cast[0] ? [castLeague.commissioner.key] : keysLeaning(castLeague, 'BEST'));
+    expect(winners(tiered.id)).toEqual(castLeague.tieBreaker ? [castLeague.tieBreaker.key] : keysLeaning(castLeague, 'BEST'));
     const drawWinners = winners(drawn.id) ?? [];
     expect(drawWinners.length).toBeGreaterThan(0);
     for (const winner of drawWinners) expect(castLeague.members.map((member) => member.key)).toContain(winner);
@@ -162,6 +162,6 @@ test('a synced golf tournament\'s roster contests are set up in two leagues, pic
     }
     const winners = await settledWinners(castLeague, year, [tiered.id, budget.id], 0);
     expect(winners(budget.id)).toEqual(keysLeaning(castLeague, 'BEST'));
-    expect(winners(tiered.id)).toEqual(castLeague === cast[0] ? [castLeague.commissioner.key] : keysLeaning(castLeague, 'BEST'));
+    expect(winners(tiered.id)).toEqual(castLeague.tieBreaker ? [castLeague.tieBreaker.key] : keysLeaning(castLeague, 'BEST'));
   }
 });
