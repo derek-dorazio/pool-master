@@ -23,6 +23,7 @@ import { PrismaSlotStatusRepository } from '../../../packages/core-api/src/adapt
 import { SlotStatusService } from '../../../packages/core-api/src/modules/events/slot-status-service';
 import { createEventLifecycleService } from '../../../packages/core-api/src/modules/events/wiring';
 import { recordStatements, statementCounts } from '../statement-log';
+import { expectJobQueuedAgainWritesNothing } from '../run-twice';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { NO_SETTLE_JOBS } from '../../support/event-settlement';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -1104,5 +1105,29 @@ describe('period scores from the feed (#2476)', () => {
     const findings = await prisma.providerSyncFinding.findMany({ where: { sportEventId: event.id, kind: ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT }, select: { status: true } });
     expect(findings).toEqual([{ status: ProviderSyncFindingStatus.OPEN }]);
     expect((await periodsOfGameOne(event.id)).filter(([sideNumber]) => sideNumber === HOME_SIDE).map(([, , , points]) => points)).toEqual([7, 3, 11, 9]);
+  });
+
+  describe('SETTLE_GAME_CONTESTS job', () => {
+    it('[run-twice] queued again for a Game whose squares contest settled, it queues no second contest job and settles nothing more', async () => {
+      const { event, externalId, teamId, matches } = await quartersBracket();
+      const contestId = await drawnSquaresOnGameOne(event.id, matches);
+      await publish(externalId, [finalWith(teamId, quartersOf(QUARTERS))]);
+      await drainBackgroundJobs();
+      await expect(squaresOutcome(contestId)).resolves.toEqual({ status: ContestStatus.COMPLETED, winners: QUARTER_WINNERS });
+
+      await expectJobQueuedAgainWritesNothing(BackgroundJobType.SETTLE_GAME_CONTESTS, {});
+    });
+  });
+
+  describe('SETTLE_GAME_CONTEST job', () => {
+    it('[run-twice] queued again for a squares contest it settled, it writes no second winner and sends no second results email', async () => {
+      const { event, externalId, teamId, matches } = await quartersBracket();
+      const contestId = await drawnSquaresOnGameOne(event.id, matches);
+      await publish(externalId, [finalWith(teamId, quartersOf(QUARTERS))]);
+      await drainBackgroundJobs();
+
+      await expectJobQueuedAgainWritesNothing(BackgroundJobType.SETTLE_GAME_CONTEST, {});
+      await expect(squaresOutcome(contestId)).resolves.toEqual({ status: ContestStatus.COMPLETED, winners: QUARTER_WINNERS });
+    });
   });
 });

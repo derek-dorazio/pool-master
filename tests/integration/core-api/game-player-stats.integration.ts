@@ -26,7 +26,8 @@ import { createMatchRow } from '../../support/match-rows';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { seasonTeamIdOf } from '../../support/season-team';
 import { oneEventSlotId } from '../../support/test-slots';
-import { cleanupTestData, getPrisma, integrationSettlementWiring, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSettlementWiring, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { expectSecondRunWritesNothing } from '../run-twice';
 import { ProviderSeasonScheduleError } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
 import { createContestSettlementService } from '../../../packages/core-api/src/modules/contests/wiring';
 import { ScoreGamePlayersJobPayloadSchema } from '../../../packages/core-api/src/modules/player-scores/score-game-players-job';
@@ -556,6 +557,28 @@ describe('a Game\'s player scores', () => {
       ['Chief 1', 'HAT_TRICK', 0],
       ['Chief 1', 'REDZONE', 5],
     ]);
+  });
+
+  describe('SCORE_GAME_PLAYERS job', () => {
+    it('[run-twice] a second scoring of the same Games writes no score row, marks no Game final again and queues nothing more', async () => {
+      const { league, games } = await footballWeek(1);
+      await getPrisma().sportLeague.update({ where: { id: league.id }, data: { platformScoringProfileId: await profileId('REDZONE') } });
+      const { sync } = boxScoreSync(() => [
+        { providerGameId: '7001', playerExternalId: '100', playerName: null, teamExternalId: CHIEFS_FEED_ID, stats: [{ stat: SportStat.PASSING_YARDS, value: 290 }, { stat: SportStat.PASSING_TOUCHDOWNS, value: 2 }] },
+      ]);
+      await sync.syncGames(league.id, [games[0].id]);
+      const scoring = new GamePlayerScoreService({
+        scores: new PrismaGamePlayerScoreRepository(getAppPrisma()),
+        stats: new PrismaGamePlayerStatRepository(getAppPrisma()),
+        domainEvents: testDomainEvents({ queue: integrationBackgroundJobs().queue }),
+      });
+      const payload = { sportLeagueId: league.id, sportEventRoundMatchGameIds: [games[0].id], finalBoxScoreGameIds: [games[0].id] };
+
+      await expect(scoring.scoreGames(payload)).resolves.toEqual({ gamesScored: 1, rowsWritten: 1 });
+      expect((await getPrisma().sportEventRoundMatchGame.findUniqueOrThrow({ where: { id: games[0].id }, select: { finalBoxScoreAt: true } })).finalBoxScoreAt).toEqual(expect.any(Date));
+
+      await expect(expectSecondRunWritesNothing(() => scoring.scoreGames(payload))).resolves.toMatchObject({ rowsWritten: 0 });
+    });
   });
 
   it('rewrites only the scored Game\'s rows when its box score changes, keeping every other Game\'s', async () => {

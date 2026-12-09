@@ -37,7 +37,8 @@ import { createMatchRow } from '../../support/match-rows';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { oneEventSlotId } from '../../support/test-slots';
 import { expectSameStatementCount } from '../query-scaling';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { expectSecondRunWritesNothing } from '../run-twice';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -430,5 +431,25 @@ describe('the box score backfill of rating windows', () => {
     await run.backfill.run(payload, run.context);
     expect(run.asked).toHaveLength(1);
     expect(run.leaseRenewals).toHaveLength(1);
+  });
+});
+
+describe('RATE_LEAGUE_PLAYERS job', () => {
+  it('[run-twice] a second rating of the league from the same box scores writes no rating or rating time, and queues only the tier set build its rating time names', async () => {
+    const { league, boxScore } = await ratedLeague({ teams: 2, playersPerTeam: 2, weeks: 2 });
+    for (const week of [1, 2]) {
+      // poolmaster-allow-query-in-loop: fixture box scores
+      await boxScore(week, (player) => (player.name === 'Player 0-0' ? 4 + week : 3));
+    }
+    const rating = new PlayerRatingService({ ratings: new PrismaPlayerRatingRepository(getAppPrisma()), domainEvents: testDomainEvents({ queue: integrationBackgroundJobs().queue }), findings: integrationSyncFindings() });
+
+    await expect(rating.rateLeague(league.id)).resolves.toMatchObject({ playersRated: 4, ratingsChanged: 4 });
+
+    const jobsBefore = await getPrisma().backgroundJob.findMany({ select: { id: true } });
+    await expect(expectSecondRunWritesNothing(() => rating.rateLeague(league.id), {
+      addsOnly: { background_jobs: 'each rating queues a tier set build stamped with its rating time: a box score read since may leave every rating as it was, and the build waits for a rating made after that read (#2688)' },
+    })).resolves.toMatchObject({ playersRated: 4, ratingsChanged: 0 });
+    const added = await getPrisma().backgroundJob.findMany({ where: { id: { notIn: jobsBefore.map((job) => job.id) } }, select: { type: true } });
+    expect(added).toEqual([{ type: BackgroundJobType.BUILD_PLAYER_TIER_SETS }]);
   });
 });

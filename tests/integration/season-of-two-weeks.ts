@@ -163,17 +163,20 @@ export function homePicks(games: readonly Awaited<ReturnType<typeof createMatchR
 }
 
 /** Every game of `gameIds` played, the home team winning 20-17. */
-export async function playGames(sportEventId: string, gameIds: readonly string[]) {
+export async function playGames(sportEventId: string, gameIds: readonly string[], completedAt = new Date()) {
   const matches = new PrismaSportEventRoundMatchRepository(getAppPrisma());
   const games = (await matches.findBySportEvent(sportEventId)).filter((game) => gameIds.includes(game.id));
   for (const game of games) {
     // poolmaster-allow-query-in-loop: a test week's two games
-    await matches.applyResult({ result: singleGameResult(game, { winnerSideNumber: HOME_SIDE, scores: [17, 20] }), sideFills: [], standings: [] });
+    await matches.applyResult({ result: singleGameResult(game, { winnerSideNumber: HOME_SIDE, scores: [17, 20], completedAt }), sideFills: [], standings: [] });
   }
 }
 
-/** The season with the entry's home picks submitted for both weeks and every game played, home winning each. */
-export async function seasonPlayed() {
+/**
+ * The season with the entry's home picks submitted for both weeks and every game played, home
+ * winning each, each game final at `completedAt`.
+ */
+export async function seasonPlayed(completedAt = new Date()) {
   const season = await seedSeasonOfTwoWeeks();
   const service = predictionService();
   for (const week of [season.week1, season.week2]) {
@@ -182,7 +185,7 @@ export async function seasonPlayed() {
     // poolmaster-allow-query-in-loop: two weeks
     await service.submitGamePicks(week.input);
   }
-  await playGames(season.event.id, [...season.week1.games, ...season.week2.games].map((game) => game.id));
+  await playGames(season.event.id, [...season.week1.games, ...season.week2.games].map((game) => game.id), completedAt);
   const admin = await createTestUser({ displayName: 'Settle By Slot Admin', isRootAdmin: true });
   /** A root admin completes one week's Season slot, and its follow-up jobs run. */
   const completeWeek = async (week: typeof season.week1) => {
