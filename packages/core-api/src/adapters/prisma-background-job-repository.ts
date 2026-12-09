@@ -42,6 +42,18 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository {
     return due !== null;
   }
 
+  async hasActiveJob(input: { type: BackgroundJobType; sportEventId: string; now: Date }): Promise<boolean> {
+    const active = await this.prisma.backgroundJob.findFirst({
+      where: {
+        sportEventId: input.sportEventId,
+        type: input.type,
+        OR: [{ status: BackgroundJobStatus.RUNNING }, { status: BackgroundJobStatus.QUEUED, runAt: { lte: input.now } }],
+      },
+      select: { id: true },
+    });
+    return active !== null;
+  }
+
   async enqueueReturning(request: BackgroundJobRequest): Promise<BackgroundJob> {
     // A dedupe key a waiting job holds writes no row and answers that job. A worker may claim
     // it, which frees the key, between the insert and the read: then the key is free, and a

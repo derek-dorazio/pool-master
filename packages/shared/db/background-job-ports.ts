@@ -51,6 +51,8 @@ export interface BackgroundJobRepository {
   claimDue(claim: { now: Date; limit: number; leaseUntil: Date }): Promise<BackgroundJob[]>;
   /** Whether a queued job of one of these types, reading this Provider, is due by `now` (#2029): one read. */
   hasDueJob(input: { providerId: string; types: readonly BackgroundJobType[]; now: Date }): Promise<boolean>;
+  /** Whether a job of `type` about this event runs, or is queued due by `now` (#2927): one read. */
+  hasActiveJob(input: { type: BackgroundJobType; sportEventId: string; now: Date }): Promise<boolean>;
   /*
    * Each mark is fenced to the claim that ran the try: it writes only while the job is still
    * RUNNING on that attempt, and resolves to whether it did. A try that outran its lease was
