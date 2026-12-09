@@ -389,6 +389,8 @@ describe('the sync findings table', () => {
       { sportLeagueId: first.id, kind: ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING, status: ProviderSyncFindingStatus.OPEN },
     ]));
     expect(rows).toHaveLength(4);
+    // Given with every league but some, both narrow: a league in both lists is left open.
+    await expect(repository().resolveOpen({ kind: ProviderSyncFindingKind.CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST, sportLeagueIds: [other.id], exceptSportLeagueIds: [other.id] }, NOW)).resolves.toBe(0);
   });
 
   it('refuses, in the database, a finding naming a team or a Season slot of another league than its own', async () => {

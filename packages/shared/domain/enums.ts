@@ -1858,9 +1858,11 @@ export const ProviderSyncFindingKind = {
   /**
    * A championship year is past its settle date and a contest in this sport league that the year
    * counts is still not final (#2666): the year cannot settle, nor any league's year end run, until
-   * it goes final. WARNING, one per sport league. Raised by the daily year check, which names the
-   * contests in its log; resolved by the check once the year settles. A root admin settles or
-   * cancels the contest.
+   * it goes final. WARNING, one per sport league. Raised by the year's CHECK_CHAMPIONSHIP_YEAR job
+   * (#2922), which names the contests in its log; resolved by that job once the sport league no
+   * longer holds the year. A root admin settles or cancels the contest. Its subject names no year:
+   * two OPEN years due at once share one finding per sport league, and one year's check can resolve
+   * what the other's raised until the next hourly check raises it again.
    */
   CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST: 'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST',
   /**
