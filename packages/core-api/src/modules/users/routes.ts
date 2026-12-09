@@ -33,6 +33,7 @@ import { PasswordResetService } from '../auth/password-reset-service';
 import { readApplicationBaseUrl, type MailModuleOptions } from '../email';
 import type { EmailPreferencesService } from '../email/email-preferences-service';
 import { requireRootAdmin } from '../../core/root-admin-guard';
+import { ME_OR_USER_ID_PATTERN } from '../../plugins/id-path-parameters';
 
 export interface UsersModuleOptions extends MailModuleOptions {
   emailPreferences: EmailPreferencesService;
@@ -49,7 +50,7 @@ const USER_ID_PARAMS = {
   properties: {
     userId: {
       type: 'string',
-      pattern: '^(me|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$',
+      pattern: ME_OR_USER_ID_PATTERN,
       description: '`me` for the authenticated caller, or a user id.',
     },
   },
