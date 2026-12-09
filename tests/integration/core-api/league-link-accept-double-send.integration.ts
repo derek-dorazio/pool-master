@@ -69,8 +69,13 @@ describe('accepting a league invite link twice at once', () => {
     const answers = await Promise.all([acceptLink(), acceptOwner()]);
     await drainBackgroundJobs();
 
-    expect(answers.filter((answer) => answer.statusCode < 300)).toHaveLength(1);
-    expect(answers.map((answer) => answer.statusCode).filter((status) => status >= 500)).toEqual([]);
+    // Whichever waits on the league's lock finds the other's member: the link answers
+    // LEAGUE_ALREADY_MEMBER, the co-owner invitation SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT.
+    const [link, owner] = answers.map((answer) => (answer.statusCode < 300 ? 'joined' : answer.json<ErrorEnvelope>().error.code));
+    expect([
+      ['joined', 'SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT'],
+      ['LEAGUE_ALREADY_MEMBER', 'joined'],
+    ]).toContainEqual([link, owner]);
     await expect(getPrisma().leagueMembership.count({ where: { leagueId, userId: former.user.id, status: 'ACTIVE' } })).resolves.toBe(1);
     await expect(getPrisma().squadMembership.count({ where: { leagueId, userId: former.user.id, status: 'ACTIVE' } })).resolves.toBe(1);
     await expect(joinedNotices(leagueId)).resolves.toBe(1);
