@@ -44,7 +44,7 @@ export function ChampionshipPage() {
   }, [setSearchParams]);
 
   if (!isInPlan) {
-    return <PlanLockedNotice feature={PlanFeature.CHAMPIONSHIP} isCommissioner={viewer.isCommissioner} leagueCode={leagueCode} />;
+    return <PlanLockedNotice feature={PlanFeature.CHAMPIONSHIP} managesLeague={viewer.managesLeague} leagueCode={leagueCode} />;
   }
   if (championshipQuery.isLoading) {
     return <LoadingState body={displayString('page.championships.championshipLoadingTheChampionship')} />;

@@ -91,7 +91,7 @@ export function LegacyContestTypesRedirect() {
   if (leagueContext.state === 'blocked') {
     return leagueContext.element;
   }
-  const canManage = viewer.isCommissioner || viewer.isRootAdmin;
+  const canManage = viewer.managesLeague;
   return <Navigate replace to={canManage ? buildLeagueContestTypesPath(leagueCode) : HOW_TO_PLAY_PATH} />;
 }
 

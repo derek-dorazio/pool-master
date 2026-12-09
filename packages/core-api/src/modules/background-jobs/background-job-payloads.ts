@@ -44,6 +44,7 @@ import { SweepstakesDrawReceiptsJobPayloadSchema } from '../selections/draw-rece
 import { CheckChampionshipYearJobPayloadSchema } from '../championship/year-check-job-requests';
 import { PlanPreviewEndingJobPayloadSchema } from '../notifications/plan-preview-ending-job';
 import { MemberJoinedNextDayJobPayloadSchema } from '../notifications/member-joined-job';
+import { CommissionerNoticesJobPayloadSchema } from '../notifications/commissioner-notices-job';
 import { DrawSweepstakesJobPayloadSchema } from '../selections/sweepstakes-draw-job';
 import { CheckProviderFindingsJobPayloadSchema } from '../ingestion/findings/provider-findings-job';
 
@@ -98,6 +99,7 @@ export const BACKGROUND_JOB_PAYLOADS = {
   [BackgroundJobType.CHECK_CHAMPIONSHIP_YEAR]: CheckChampionshipYearJobPayloadSchema,
   [BackgroundJobType.LEAGUE_PLAN_PREVIEW_ENDING_EMAILS]: PlanPreviewEndingJobPayloadSchema,
   [BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAILS]: MemberJoinedNextDayJobPayloadSchema,
+  [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICES]: CommissionerNoticesJobPayloadSchema,
 } as const satisfies Record<BackgroundJobType, z.ZodType>;
 
 /** What a job of type `T` carries. */
@@ -176,4 +178,6 @@ export const BACKGROUND_JOB_SCOPES: {
   [BackgroundJobType.LEAGUE_PLAN_PREVIEW_ENDING_EMAILS]: () => ({}),
   // An office league's joins name no sport league or event.
   [BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAILS]: () => ({}),
+  // An office league's notices span every sport league it hears about, so the job names none.
+  [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICES]: () => ({}),
 };

@@ -36,8 +36,17 @@ export interface LeagueViewer {
   isRootAdmin: boolean;
   /** An ACTIVE membership in this league. */
   isMember: boolean;
-  /** An ACTIVE membership whose role is COMMISSIONER. */
-  isCommissioner: boolean;
+  /**
+   * Whether the viewer may manage this league (a root admin, or an active commissioner): the
+   * league-context read's `managesLeague`, decided by the server's rule (#2943), never by the role.
+   */
+  managesLeague: boolean;
+  /**
+   * An ACTIVE commissioner membership of the viewer's own: the setup guide's gate and nothing
+   * else (#2705). A root admin who manages the league without one never sees the guide. Every
+   * other commissioner tool reads `managesLeague`.
+   */
+  isOwnCommissioner: boolean;
   /** The viewer's own membership, or null when they hold none (a root admin looking in). */
   membership: LeagueMembershipDto | null;
   /** The viewer's own squad membership in this league, or null. */
@@ -150,18 +159,20 @@ function useLeagueContextQuery(options: {
   const membership = context?.membership ?? null;
   const squadMembership = context?.squadMembership ?? null;
   const isRootAdmin = auth.user?.isRootAdmin === true;
+  const managesLeague = context?.managesLeague === true;
 
   const viewer = useMemo<LeagueViewer>(() => {
     const isMember = membership?.status === LeagueMembershipStatus.ACTIVE;
     return {
       isRootAdmin,
       isMember,
-      isCommissioner: isMember && membership.role === LeagueRole.COMMISSIONER,
+      managesLeague,
+      isOwnCommissioner: isMember && membership.role === LeagueRole.COMMISSIONER,
       membership,
       squadMembership,
       mySquadId: squadMembership?.status === SquadMembershipStatus.ACTIVE ? squadMembership.squadId : null,
     };
-  }, [isRootAdmin, membership, squadMembership]);
+  }, [isRootAdmin, managesLeague, membership, squadMembership]);
 
   return {
     query,

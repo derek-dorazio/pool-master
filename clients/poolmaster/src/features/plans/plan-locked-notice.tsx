@@ -13,12 +13,12 @@ import { EmptyState, LinkButton } from '@/features/shared/ui';
  */
 export function PlanLockedNotice({
   feature,
-  isCommissioner,
+  managesLeague,
   leagueCode,
   title = enumLabel('PlanFeature', feature),
 }: {
   feature: PlanFeature;
-  isCommissioner: boolean;
+  managesLeague: boolean;
   leagueCode: string;
   /** The page's own name, when it stands for more than its feature. */
   title?: string;
@@ -27,12 +27,12 @@ export function PlanLockedNotice({
   if (league?.planEntitlements.switchedOff.includes(feature)) {
     return (
       <EmptyState
-        action={isCommissioner ? (
+        action={managesLeague ? (
           <LinkButton data-testid={`plan-locked-${feature}-settings`} size="sm" to={buildLeagueAdminPath(leagueCode)} variant="secondary">
             {displayString('page.plans.switchedOffNoticeSettings')}
           </LinkButton>
         ) : undefined}
-        body={isCommissioner
+        body={managesLeague
           ? displayString('page.plans.switchedOffNoticeCommissioner')
           : displayString('page.plans.switchedOffNoticeMember')}
         testId={`plan-locked-${feature}`}
@@ -42,12 +42,12 @@ export function PlanLockedNotice({
   }
   return (
     <EmptyState
-      action={isCommissioner ? (
+      action={managesLeague ? (
         <LinkButton data-testid={`plan-locked-${feature}-change`} size="sm" to={buildLeagueAdminPlanPath(leagueCode)} variant="secondary">
           {displayString('page.plans.planLockedNoticeChangePlan')}
         </LinkButton>
       ) : undefined}
-      body={isCommissioner
+      body={managesLeague
         ? displayString('page.plans.planLockedNoticeYourLeagueS')
         : displayString('page.plans.planLockedNoticeThisIsnT')}
       testId={`plan-locked-${feature}`}

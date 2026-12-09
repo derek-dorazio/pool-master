@@ -407,7 +407,7 @@ export function ContestEntryListPage() {
         <Notice data-testid="contest-board-full">
           {displayString('page.contests.listFull', { entered: countFigure })}
           {/* Members never see expansions or prices; its commissioners can expand it. */}
-          {viewer.isCommissioner ? (
+          {viewer.managesLeague ? (
             <>
               {' '}
               <LinkButton
