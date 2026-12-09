@@ -1,4 +1,5 @@
 import { SlotTiebreakerService } from '../../../packages/core-api/src/modules/events/slot-tiebreaker-service';
+import { eventContestsActivationJob } from '../../support/slot-tiebreaker-jobs';
 import { SlotStatusService } from '../../../packages/core-api/src/modules/events/slot-status-service';
 import { SlotResettleService } from '../../../packages/core-api/src/modules/events/slot-resettle-service';
 import { expect, jest } from '@jest/globals';
@@ -72,6 +73,7 @@ function setup(sportName: Sport = Sport.GOLF, sportEventChanged?: SportEventChan
       configurations: fakeContestConfigurationRepo(),
       matches: store.matchRepo(),
       findings: { raise: jest.fn(async () => undefined), resolveOfEvent: jest.fn(async () => 0) },
+      goLiveJobs: NO_SETTLE_JOBS.jobs,
     },
     sportEvents,
     // What follows a release or a moved start, collected by the app's handler map.
@@ -1612,7 +1614,7 @@ describe('SportEventService — a start the feed moves keeps the round schedule 
     await built.service.updateEvent(built.eventId, { name: 'Renamed Open' });
     await feedMovesStart(built, 1);
 
-    expect(built.store.backgroundJobs).toEqual([eventRebuildJob(built.eventId), eventChangedJob(built.eventId, 'RESCHEDULED'), eventRebuildJob(built.eventId)]);
+    expect(built.store.backgroundJobs).toEqual([eventRebuildJob(built.eventId), eventChangedJob(built.eventId, 'RESCHEDULED'), eventContestsActivationJob(built.eventId), eventRebuildJob(built.eventId)]);
     expect(domainEvents.changedSportEventIds).toEqual([built.eventId, built.eventId]);
   });
 });

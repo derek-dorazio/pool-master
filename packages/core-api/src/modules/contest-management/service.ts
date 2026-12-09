@@ -777,6 +777,9 @@ export class ContestManagementService {
       openedAt,
       // The entry reminder sweep works out the first reminder on its next pass (#1170).
       nextReminderAt: openedAt,
+      // The event its first covered slot is on: it goes live at that cutoff, and the go-live job
+      // queues itself for it (#2927). Covered slots are in play order (#2287).
+      ...(typeof contest.coveredSlots[0]?.sportEventId === 'string' && { sportEventId: contest.coveredSlots[0].sportEventId }),
     });
     if (!opened) {
       this.logger.warn({ contestId }, 'contest management open contest lost the race to another transition');
