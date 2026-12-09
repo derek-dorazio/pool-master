@@ -145,6 +145,24 @@ What a plan does **not** contain:
 - Durable patterns and decisions the plan established are codified **before the epic closes**, in whichever layer fits per `§0` governing rule 7: the schema's `///` comments for a fact about one table or column, `rules/domain-model-concepts.md` for a concept that spans tables or a product choice for now, `rules/` for conventions that constrain code not yet written, `docs/adr/` for an architecture choice with rejected alternatives, or a **code comment at the canonical implementation site** for a mechanism that is fully encapsulated and test-guarded. An epic whose plan introduced a convention without codifying it somewhere is not ready to close.
 - A well-placed code comment satisfies this requirement. It is often the *better* choice for a self-contained mechanism: `rules/` prose describing one implementation in one place is read by nobody doing feature work and drifts silently, while a comment is read by whoever opens the file and moves with the code. See `packages/shared/openapi/nullable-to-3-1.ts` for the reference example.
 - Its working folder is then deleted (*Working files*, below).
+- **The close checklist.** The thread that closes an epic ticks these on the epic, in a closing
+  comment, before closing it:
+  1. The epic's full-season suite row passes, where it has one.
+  2. Every lasting fact the epic settled is in its home: the schema's `///` comments or
+     `rules/domain-model-concepts.md` (or one of the other layers in the first bullet).
+  3. Its retired names and its "used to mean" lines are removed. `node
+     scripts/check-retired-names.mjs --close-epic <n>` removes the epic's entries from
+     `scripts/retired-names.json` and refuses while any of them still has a use, so a name must
+     have no use left in production source before the epic can close. The "used to mean …; now
+     …" lines that name the epic (`(#<n>)`) are deleted from the `///` comments and the concepts
+     doc in the same PR.
+  4. The plan comment on the epic is final: it says what was built, not what was planned.
+  5. The working folder is deleted through the close card (*Working files*, below).
+- **Retired names and changed meanings last as long as their epic.** Each entry in
+  `scripts/retired-names.json` names its epic first (`"epic #1917: #2006 (9): …"`; a ticket with
+  no epic is its own epic), and each "used to mean …; now …" line names the epic that changed
+  the meaning. While the epic runs they stop old names and old meanings coming back; once it
+  closes, the code and the docs say only what is true now, and git keeps the history.
 
 ### Working files
 
@@ -196,11 +214,11 @@ retires or moves a fact:
 - **This comes before the plan reviews.** Reviewers get the plan, the tickets and the reader
   lists, and check each list against the code, not the plan against itself. A plan review
   that cites no code has not done this.
-- **Register each retired name in `scripts/retired-names.json`** with its owner ticket under
-  `$owners` and today's count, and declare the new entry in `scripts/baseline-raises.json`
+- **Register each retired name in `scripts/retired-names.json`** with its epic and owner ticket
+  under `$owners` (`"epic #E: #T: <its model home>"`) and today's count, and declare the new entry in `scripts/baseline-raises.json`
   (reason "retired by #N"), which is the only way `rules:check:baseline-ratchet` lets a new
   baseline key through. From then on `rules:check:retired-names` stops new readers appearing
-  while the slices are built.
+  while the slices are built, and the entry goes when the epic closes (*When an epic closes*).
 - **Re-map owners after every split.** When a ticket is split or merged, one pass checks that
   each plan line and each reader hit has exactly one owning ticket. A line that was carried
   "by slices 7 and 8" is carried by neither.
