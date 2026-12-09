@@ -3,7 +3,7 @@
   "error:ACCOUNT_PASSWORD_UNAVAILABLE": "unreachable through the API (#2738)",
   "error:CONTEST_DRAW_ENTRIES_CHANGED": "unreachable through the API (#2738)",
   "error:CONTEST_ENTRY_FIELD_NOT_LOADED": "unreachable through the API (#2738)",
-  "error:CONTEST_ENTRY_NAME_REQUIRED": "no API test asserted it when the check began",
+  "error:CONTEST_ENTRY_NAME_REQUIRED": "#2820",
   "error:CONTEST_ENTRY_OPERATION_INVALID": "unreachable through the API (#2738)",
   "error:CONTEST_ID_REQUIRED": "unreachable through the API (#2738)",
   "error:CONTEST_LEADERBOARD_COUNTING_RULE_MISSING": "unreachable through the API (#2738)",
@@ -23,7 +23,7 @@
   "error:SPORT_EVENT_RELEASE_REQUIRED": "unreachable through the API (#2738)",
   "error:SPORT_NOT_FOUND": "unreachable through the API (#2738)",
   "error:SPORT_PROVIDER_NOT_FOUND": "unreachable through the API (#2738)",
-  "error:SQUAD_MANAGER_REQUIRED": "no API test asserted it when the check began",
+  "error:SQUAD_MANAGER_REQUIRED": "#2820",
   "error:SQUAD_MEMBERSHIP_ORPHANED": "unreachable through the API (#2738)",
   "error:SQUAD_OPERATION_INVALID": "unreachable through the API (#2738)",
   "error:SQUAD_OWNER_INVITATION_INVALID": "unreachable through the API (#2738)",
@@ -33,6 +33,6 @@
   "error:SQUAD_OWNER_REPLACE_REQUIRES_MULTIPLE_OWNERS": "unreachable through the API (#2738)",
   "error:SQUAD_PROVISIONING_FAILED": "unreachable through the API (#2738)",
   "error:SQUAD_RELOAD_FAILED": "unreachable through the API (#2738)",
-  "error:SYNC_REQUEST_INVALID": "no API test asserted it when the check began",
+  "error:SYNC_REQUEST_INVALID": "#2820",
   "error:TIER_NOT_FOUND": "unreachable through the API (#2738)"
 }
