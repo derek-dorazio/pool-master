@@ -26,7 +26,7 @@ import {
   setupIntegrationTests,
   teardownIntegrationTests,
 } from '../helpers';
-import { holdContestLocks, waitUntilBlockedBy } from '../contest-lock';
+import { holdTransaction, waitUntilBlockedBy } from '../contest-lock';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -183,7 +183,7 @@ describe('League plans', () => {
     const { commissioner, league } = await createLeague();
     const prisma = getPrisma();
     // Another commissioner's change has moved the league to Free and not yet committed: it holds the league row.
-    const other = holdContestLocks(prisma, [], async (tx) => {
+    const other = holdTransaction(prisma, async (tx) => {
       await tx.league.update({ where: { id: league.id }, data: { plan: LeaguePlan.FREE } });
       await tx.leaguePlanChange.create({ data: { leagueId: league.id, fromPlan: LeaguePlan.PREMIUM, toPlan: LeaguePlan.FREE, changeReason: LeaguePlanChangeReason.CHOSEN, changedById: commissioner.user.id } });
     });
