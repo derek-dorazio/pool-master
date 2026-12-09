@@ -157,6 +157,8 @@ export interface SelectionView {
   sportEventId: string;
   /** Whether the event's picks can still change. */
   acceptsPicks: boolean;
+  /** Whether a random draw can run now, by the rule the draw route enforces (#2854); false for other contest types. */
+  drawOpen: boolean;
   rosterSize: number;
   isCommissioner: boolean;
   status: SelectionStatus;

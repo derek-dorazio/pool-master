@@ -159,6 +159,20 @@ describe('SDK Functional: Sweepstakes', () => {
     expectFunctionalError(memberUnpick, { status: 409, code: 'SELECTION_DEALT_BY_DRAW' });
   });
 
+  it('answers drawOpen true in the room before the draw, and false in the draw\'s answer and the room once drawn', async () => {
+    const fixture = await seedRandomDrawFixture();
+    const { contestId } = fixture;
+
+    const before = await getSelectionState({ client: fixture.commissioner.client, path: { contestId } });
+    expect(before.data?.drawOpen).toBe(true);
+
+    const drawn = await runContestDraw({ client: fixture.commissioner.client, path: { contestId } });
+    expect(drawn.data?.drawOpen).toBe(false);
+
+    const after = await getSelectionState({ client: fixture.commissioner.client, path: { contestId } });
+    expect(after.data?.drawOpen).toBe(false);
+  });
+
   it('refuses a second draw, and closes entries once drawn', async () => {
     const fixture = await seedRandomDrawFixture();
     const { contestId } = fixture;

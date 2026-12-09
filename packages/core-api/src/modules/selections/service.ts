@@ -653,15 +653,9 @@ export class SelectionService {
   async runDraw(input: RunDrawInput): Promise<SelectionView> {
     const { contestId, actorUserId } = input;
     const context = await this.loadContext(contestId);
-    const { contest } = context;
 
-    if (contest.contestType !== ContestType.RANDOM_DRAW) {
-      throw selectionErrors.notRandomDraw(contestId, contest.contestType);
-    }
-    if (contest.drawnAt) throw selectionErrors.drawAlreadyRun(contestId);
-    if (contest.status !== ContestStatus.OPEN) throw selectionErrors.drawNotOpen(contestId, contest.status);
-    if (!context.acceptsPicks) throw selectionErrors.drawEventStarted(contestId);
-    if (context.entries.length === 0) throw selectionErrors.drawNoEntries(contestId);
+    const refusal = randomDrawRefusal(context);
+    if (refusal) throw refusal;
 
     const engine = getSelectionEngine(context.contestType);
     const dealt = await this.recordDraw(context, actorUserId ?? null);
@@ -691,15 +685,15 @@ export class SelectionService {
    */
   async drawWhenDue(contestId: string): Promise<SweepstakesAutoDrawOutcome> {
     const context = await this.loadContext(contestId);
-    const { contest } = context;
-    if (contest.drawnAt) return { outcome: 'alreadyDrawn' };
-    if (contest.contestType !== ContestType.RANDOM_DRAW || contest.status !== ContestStatus.OPEN || !context.acceptsPicks) {
-      return { outcome: 'closed' };
-    }
+    // The draw route's own rule (`randomDrawRefusal`): one drawn already, or no longer an open
+    // Sweepstakes taking picks, draws nothing; one with no entry is reported once it is due.
+    const refusal = randomDrawRefusal(context);
+    if (refusal?.code === 'CONTEST_DRAW_ALREADY_RUN') return { outcome: 'alreadyDrawn' };
+    if (refusal && refusal.code !== 'CONTEST_DRAW_NO_ENTRIES') return { outcome: 'closed' };
     const now = this.now();
     // The contest's window on its event (`contestEventWindow`): its covered slot's start, never the event's (#2694).
     if (!hasSportEventStarted(context.pickWindow, new Date(now.getTime() + AUTO_DRAW_LEAD_MS))) return { outcome: 'notDue' };
-    if (context.entries.length === 0) return { outcome: 'noEntries' };
+    if (refusal) return { outcome: 'noEntries' };
     const dealt = await this.recordDraw(context, null);
     if (dealt.outcome === 'fieldTooSmall') {
       return { outcome: 'fieldTooSmall', sportEvent: context.sportEvent, fieldSize: dealt.fieldSize, entryCount: context.entries.length, picksPerEntry: dealt.picksPerEntry };
@@ -1012,6 +1006,7 @@ export class SelectionService {
       contest,
       sportEventId: context.sportEvent.id,
       acceptsPicks: context.acceptsPicks,
+      drawOpen: randomDrawRefusal(context) === null,
       rosterSize,
       isCommissioner: actorMembership ? isCommissionerRole(actorMembership.role) : false,
       status,
@@ -1280,4 +1275,21 @@ function withEntry(context: SelectionContext, updated: SelectionContext['entries
     ...context,
     entries: context.entries.map((entry) => (entry.id === updated.id ? updated : entry)),
   };
+}
+
+/**
+ * Why a random draw cannot run now, or null when it can (#601): the one rule the draw route
+ * enforces and the room's `drawOpen` reports (#2854), so a client offers Run draw from the API's
+ * answer and works out none of its own. The contest must be a random draw, not yet drawn, OPEN,
+ * before its event's start, and have at least one entry. Whether the field can deal every entry
+ * is the deal's own refusal, found only when the draw runs.
+ */
+function randomDrawRefusal(context: SelectionContext): SelectionError | null {
+  const { contest } = context;
+  if (contest.contestType !== ContestType.RANDOM_DRAW) return selectionErrors.notRandomDraw(contest.id, contest.contestType);
+  if (contest.drawnAt) return selectionErrors.drawAlreadyRun(contest.id);
+  if (contest.status !== ContestStatus.OPEN) return selectionErrors.drawNotOpen(contest.id, contest.status);
+  if (!context.acceptsPicks) return selectionErrors.drawEventStarted(contest.id);
+  if (context.entries.length === 0) return selectionErrors.drawNoEntries(contest.id);
+  return null;
 }

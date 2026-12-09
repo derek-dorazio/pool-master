@@ -1,6 +1,7 @@
 import type { LeagueRepository } from '@poolmaster/shared/db';
 import type { PlanConfig } from '@poolmaster/shared/dto';
-import { PlanEntitlementsService } from '../../packages/core-api/src/modules/plans/plan-entitlements-service';
+import { LeaguePlan, type PlanFeature } from '@poolmaster/shared/domain';
+import { PlanEntitlementsService, resolvePlanEntitlements, type PlanEntitlements } from '../../packages/core-api/src/modules/plans/plan-entitlements-service';
 import { PLAN_SETTINGS } from '../../packages/core-api/src/modules/plans/plan-settings';
 import { buildLeague } from '../factories';
 
@@ -16,4 +17,12 @@ export function planEntitlementsOver(leagues: Pick<LeagueRepository, 'findById'>
 /** For a test whose leagues exist only by id: every league is on Platinum, the test factories' plan. */
 export function platinumEntitlements(): PlanEntitlementsService {
   return planEntitlementsOver({ findById: async (id) => buildLeague({ id }) });
+}
+
+/**
+ * A league's entitlements that hold exactly `features`: the shipped defaults' Platinum plan, its
+ * caps and selectability, with the feature set the test is about and nothing switched off.
+ */
+export function entitlementsWith(features: readonly PlanFeature[]): PlanEntitlements {
+  return { ...resolvePlanEntitlements(LeaguePlan.PLATINUM, PLAN_SETTINGS.defaults({})), features: new Set(features), switchedOff: new Set() };
 }

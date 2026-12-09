@@ -1,8 +1,69 @@
 # BALLDONTLIE fixtures
 
 What the BALLDONTLIE adapter's tests read, and the vendor document they are held to. The
-adapter was built before any account existed, so everything here comes from the vendor's
-published OpenAPI document, not from recorded traffic.
+adapter was built before any account existed, so most files here are hand-written to the
+vendor's published OpenAPI document. The `recorded-*.json` files are what the live feed really
+sent, and the document is not always right about it.
+
+## Recorded responses
+
+Each `<league>/recorded-*.json` is one live response, kept verbatim as `response` under the
+request that fetched it (`recording`: endpoint, query, the day it was recorded, what its rows
+cover). `npm run balldontlie:record` fetches them all with `BALLDONTLIE_API_KEY`, paced to the
+free plan's 5 a minute; the list, with the schema a sync parses each one with, is
+`packages/core-api/scripts/balldontlie-recordings.ts`. Each asks for a finished past season, so a
+re-recording changes nothing but a few timestamps. Each league's mapping tests read its recorded
+files beside the hand-written ones, and `feed-drift.test.ts` checks every one still parses.
+
+Recorded on 2026-12-09 with the free key:
+
+| File | Endpoint | Rows |
+|---|---|---|
+| `nfl/recorded-games-2025-postseason.json` | `/nfl/v1/games?seasons[]=2025&season_types[]=3` | the 13 playoff games, two in overtime, scoreless quarters as null |
+| `nfl/recorded-teams.json` | `/nfl/v1/teams` | 32 teams |
+| `nba/recorded-games-2024-playoffs.json` | `/nba/v1/games?seasons[]=2024&season_type=playoffs` | 84 games, 15 series |
+| `nba/recorded-games-2024-play-in.json` | `/nba/v1/games?seasons[]=2024&season_type=playin` | 6 play-in games |
+| `nba/recorded-teams.json` | `/nba/v1/teams` | 30 franchises and 59 defunct teams |
+| `mlb/recorded-games-2025-postseason.json` | `/mlb/v1/games?seasons[]=2025&postseason=true` | 47 games, 11 series, an 18-inning World Series game |
+| `mlb/recorded-teams.json` | `/mlb/v1/teams` | 30 clubs |
+| `wnba/recorded-games-2025-playoffs.json` | `/wnba/v1/games?seasons[]=2025&start_date=2025-09-14&end_date=2025-10-11` | 24 games, 7 series |
+| `wnba/recorded-teams.json` | `/wnba/v1/teams` | 13 teams, two folded franchises, all-star, national and placeholder sides |
+| `pga/recorded-tournaments-2025.json` | `/pga/v2/tournaments?season=2025&include_format=true` | 50 tournaments, all completed |
+| `pga/recorded-players.json` | `/pga/v1/players?active=true&per_page=25` | the first 25 active players |
+| `ncaaf/recorded-teams.json` | `/ncaaf/v1/teams` | 537 teams |
+| `epl/recorded-teams-2025.json` | `/epl/v2/teams?season=2025` | 20 teams |
+
+What the recordings showed that the document does not say:
+
+- NFL: a side's scoreless quarter or overtime is null, not 0 (as `nfl/games-2025-recorded-null-periods.json` first showed, #2612).
+- NBA: play-in games come with `postseason: false`, as the reader already assumes.
+- WNBA: the games endpoint takes no playoffs filter (`postseason=true` and `season_type=playoffs`
+  are ignored or return nothing), so the playoffs are read by `postseason` on every game.
+  `/wnba/v1/teams` sends a side in no conference (all-star teams, national teams, `TBD`) with a
+  null `conference`, where the document says a string; the adapter reads null as no franchise.
+  A conference is named `Eastern Conference` and `Western Conference`.
+- NCAAF: `/ncaaf/v1/teams` sends a team's `conference` as the conference's numeric id (`1`),
+  or null for a team in none, where the document says a string. The adapter reads both and
+  keeps the id as the conference's provider code, as sent.
+- EPL: `/epl/v2/matches` answers 401 on the free plan (`/epl/v1/games` answers, but the adapter
+  reads v2); `/epl/v2/teams` answers.
+
+Waiting on a paid key (401 on the free plan): NFL standings and players, NBA players, NHL games
+and teams, NCAAF games, NCAAB and NCAAW games and bracket, EPL matches, PGA results and field,
+World Cup matches, and Formula 1 (path to confirm). Add each to the recordings list once a paid
+key reads it.
+
+**Drift.** The weekly `BALLDONTLIE feed drift` workflow (`.github/workflows/balldontlie-feed-drift.yml`)
+runs `npm run balldontlie:contract-check` for the documents and `npm run balldontlie:drift-check`
+for the responses: it fetches every recording again and compares its shape (field names, JSON
+types, nullability, the codes seen in the fields the list names; never values) with the committed
+file's, parses it with the sync's schema, and flags a path the adapter calls that a document lists
+a newer version of. Any difference opens, or comments on, one issue labelled `feed-drift`. It
+never edits a fixture: once the change is understood, re-record by hand and let the mapping tests
+say what moved. A defect a feed response causes saves that response here first
+(`rules/testing-rules.md` §1B).
+
+## Hand-written fixtures and the vendor documents
 
 - `openapi/pga.yml`, `openapi/nfl.yml`, `openapi/ncaaf.yml`, `openapi/ncaab.yml`, `openapi/ncaaw.yml`,
   `openapi/nba.yml`, `openapi/nhl.yml`, `openapi/mlb.yml`, `openapi/wnba.yml`, `openapi/epl.yml`, `openapi/fifa.yml` and `openapi/f1.yml` are the vendor's PGA TOUR, NFL, college football,
@@ -239,8 +300,8 @@ The first things to check once a key exists, each read by `npm run balldontlie:c
   the document does not list; the adapter reads `league` and `division` as any string and keeps
   only the American and National League clubs. Count the teams the contract check prints: 30.
 
-When an account exists, replace or add fixtures with recorded responses and keep the
-doc-example files: the pair shows where the vendor's document and its API disagree.
+Keep the doc-example files beside the recorded ones: the pair shows where the vendor's
+document and its API disagree.
 - `f1/*.json` are written to the Formula 1 document's schemas, which give no response examples
   (#2045): the 2025 season as a final Monaco weekend, a scheduled Abu Dhabi weekend, one whose
   state the vendor calls `unknown` and one with no start; their sessions (practice, qualifying,
