@@ -208,17 +208,13 @@ export class SyncTick {
   }
 
   /**
-   * One findings check per provider with a synced league (#2921), naming its leagues: every such
-   * provider, even with nothing to raise, so its findings no subject holds any more resolve.
+   * One findings check per provider with a synced league (#2921): every such provider, even with
+   * nothing to raise, so its findings no subject holds any more resolve. The job reads the
+   * provider's leagues itself when it runs.
    */
   private findingsJobs(leagues: readonly TickLeague[]): BackgroundJobRequest[] {
-    const byProvider = new Map<ProviderCode, string[]>();
-    for (const league of leagues) byProvider.set(league.providerCode, [...(byProvider.get(league.providerCode) ?? []), league.sportLeagueId]);
-    return [...byProvider].map(([providerCode, sportLeagueIds]) => checkProviderFindingsJob(
-      this.options.jobs,
-      { providerCode, sportLeagueIds },
-      { start: SCHEDULE_START, providerCode },
-    ));
+    const providerCodes = new Set(leagues.map((league) => league.providerCode));
+    return [...providerCodes].map((providerCode) => checkProviderFindingsJob(this.options.jobs, { providerCode }, { start: SCHEDULE_START, providerCode }));
   }
 
   private async eventsJobs(leagues: readonly TickLeague[], intervalMs: LeagueInterval, now: Date): Promise<BackgroundJobRequest[]> {

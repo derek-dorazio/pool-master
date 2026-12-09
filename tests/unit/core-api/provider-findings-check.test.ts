@@ -55,7 +55,7 @@ function liveEvent(sportLeagueId: string, overrides: Partial<LiveEventView> = {}
   };
 }
 
-/** The check over fake reads, and its job's run for BALLDONTLIE, naming every league given. */
+/** The check over fake reads (the leagues given are those its run reads as synced), and its job's run for BALLDONTLIE. */
 function checkOf(options: {
   leagues: SportLeague[];
   live?: LiveEventView[];
@@ -99,7 +99,7 @@ function checkOf(options: {
   });
   return {
     check,
-    run: () => check.run({ providerCode: ProviderCode.BALLDONTLIE, sportLeagueIds: options.leagues.map((named) => named.id) }),
+    run: () => check.run({ providerCode: ProviderCode.BALLDONTLIE }),
     findings,
     dueWork,
     logger,
@@ -417,7 +417,7 @@ describe('ProviderFindingsCheck', () => {
   });
 
   describe('the job', () => {
-    it('reads only the leagues it names that are still synced, and raises and resolves each feed\'s findings under that feed\'s own id', async () => {
+    it('reads every league synced from its provider when it runs, leaving out one since deactivated, and raises and resolves each feed\'s findings under that feed\'s own id', async () => {
       const nfl = league();
       const deactivated = league({ isActive: false });
       const otherFeed = league({ selectedProviderMapping: buildProviderMapping({ id: randomUUID(), providerCode: ProviderCode.BALLDONTLIE, providerId: 'other-feed' }) });
@@ -432,7 +432,23 @@ describe('ProviderFindingsCheck', () => {
       expect(findings.resolveSlotsWithoutGamesNoLongerHeld).toHaveBeenCalledTimes(2);
     });
 
-    it('leaves no row and reads nothing when none of its leagues is synced any more', async () => {
+    it('holds the Game of a league that started syncing after the tick queued the job, so the provider-wide resolve keeps its finding open', async () => {
+      const nfl = league();
+      const newcomer = league();
+      const overdue: OverdueGameView = {
+        sportEventId: randomUUID(), sportLeagueId: newcomer.id, status: MatchStatus.SCHEDULED,
+        scheduledDate: at(-OVERDUE_AFTER_MS - minutes(5) - minutes(TYPICAL_GAME_MINUTES)), providerGameIds: [{ providerCode: ProviderCode.BALLDONTLIE, externalId: 'newcomer-late' }],
+      };
+      // The run reads both leagues as synced: the newcomer's sync began after the tick that queued it.
+      const { run, findings, dueWork } = checkOf({ leagues: [nfl, newcomer], overdue: [overdue] });
+
+      await run();
+
+      expect(dueWork.findOverdueGames).toHaveBeenCalledWith({ leagues: [expect.objectContaining({ sportLeagueId: nfl.id }), expect.objectContaining({ sportLeagueId: newcomer.id })], now: NOW });
+      expect(findings.resolveGameFindingsNoLongerHeld).toHaveBeenCalledWith('GAME_OVERDUE', newcomer.selectedProviderMapping?.providerId, ['newcomer-late']);
+    });
+
+    it('leaves no row and reads nothing when none of its provider\'s leagues is synced any more', async () => {
       const gone = league({ isActive: false });
       const { run, dueWork } = checkOf({ leagues: [gone] });
 

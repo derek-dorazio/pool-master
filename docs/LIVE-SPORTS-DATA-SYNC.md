@@ -727,13 +727,14 @@ carries only our own ids; the event's id at its provider is read when the job ru
 runs only while live scores are on; a field job always runs (#2086).
 
 **The provider findings check (#2921).** The tick writes no finding itself. Each tick it queues one
-`CHECK_PROVIDER_FINDINGS` job per provider with a synced league (payload: the provider's code and
-its leagues' ids; dedupe key `CHECK_PROVIDER_FINDINGS:<providerCode>`, so a tick before the job runs
-queues nothing). The job (`ProviderFindingsCheck` in `ingestion/findings/provider-findings-check.ts`)
-reads the leagues still synced among those it names, and raises and resolves the clock-driven
+`CHECK_PROVIDER_FINDINGS` job per provider with a synced league (payload: the provider's code;
+dedupe key `CHECK_PROVIDER_FINDINGS:<providerCode>`, so a tick before the job runs queues nothing).
+The job (`ProviderFindingsCheck` in `ingestion/findings/provider-findings-check.ts`) reads every
+league synced from the provider when it runs, the same set its resolves cover, and raises and resolves the clock-driven
 findings below (overdue, postponed with no date, covered slot with no Games, quiet live scores, plan
 with no player stats) under each league's feed. A slow findings write never delays the syncs the
-tick queues, and one that fails shows as a FAILED job on Activity; the next tick queues a fresh one.
+tick queues, and one that fails shows as a FAILED job on Activity; the next tick queues a fresh one,
+so a check that keeps failing leaves one FAILED row per provider each minute: one problem.
 A run that opens and resolves nothing leaves no row.
 
 **Overdue (#2013).** A Game is overdue when it is still scheduled or in progress more than 4 hours

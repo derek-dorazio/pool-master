@@ -11,8 +11,6 @@ import type { BackgroundJobOptions, BackgroundJobQueue } from '../../background-
 export const CheckProviderFindingsJobPayloadSchema = z.object({
   /** The provider, by its code: a job holds only our own ids, never a feed's. */
   providerCode: z.enum(ProviderCode),
-  /** The provider's synced leagues at the tick that queued the job. */
-  sportLeagueIds: z.array(z.uuid()).min(1),
 });
 export type CheckProviderFindingsJobPayload = z.infer<typeof CheckProviderFindingsJobPayloadSchema>;
 

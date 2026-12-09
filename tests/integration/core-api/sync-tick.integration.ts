@@ -498,9 +498,8 @@ describe('the Games that may be overdue (#2013)', () => {
       findings,
       now: () => now,
     });
-    /** One tick, then each findings check it queued, run and taken off the table; answers what each run answered. */
-    const tickAndCheck = async () => {
-      await syncTick.tick();
+    /** Each findings check queued, run and taken off the table; answers what each run answered. */
+    const runChecks = async () => {
       const queued = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.CHECK_PROVIDER_FINDINGS, status: 'QUEUED' } });
       expect(queued).toHaveLength(1);
       const answers: BackgroundJobAnswer[] = [];
@@ -508,7 +507,12 @@ describe('the Games that may be overdue (#2013)', () => {
       await getPrisma().backgroundJob.deleteMany({ where: { id: { in: queued.map((job) => job.id) } } });
       return answers;
     };
-    return { provider, syncTick: { tick: tickAndCheck }, advance: (ms: number) => { now = new Date(now.getTime() + ms); } };
+    /** One tick, then each findings check it queued. */
+    const tickAndCheck = async () => {
+      await syncTick.tick();
+      return runChecks();
+    };
+    return { provider, syncTick: { tick: tickAndCheck, tickOnly: () => syncTick.tick() }, runChecks, advance: (ms: number) => { now = new Date(now.getTime() + ms); } };
   }
 
   const findingsOf = (kind: ProviderSyncFindingKind, sportLeagueId: string) => getPrisma().providerSyncFinding.findMany({
@@ -566,6 +570,26 @@ describe('the Games that may be overdue (#2013)', () => {
     await syncTick.tick();
     expect(await findingsOf(ProviderSyncFindingKind.GAME_POSTPONED_NO_DATE, league.sportLeagueId)).toEqual([expect.objectContaining({ status: ProviderSyncFindingStatus.RESOLVED, providerValue: 'bdl-postponed' })]);
   });
+  it('keeps open the overdue finding of a league that starts syncing after the tick queued the findings check, since the check reads the provider\'s leagues when it runs', async () => {
+    const steady = await syncedLeague();
+    const newcomer = await syncedLeague();
+    const event = await linkedEventStarting(newcomer, at(-30 * HOUR));
+    const game = await gameOf(event, { status: MatchStatus.IN_PROGRESS, scheduledDate: startEnding(OVERDUE_AFTER_MS + 30_000) });
+    await mapGame(game.id, 'bdl-newcomer');
+    await linkedEventStarting(steady, at(24 * HOUR));
+    const { syncTick, runChecks } = await realTick();
+    await syncTick.tick();
+    expect(await findingsOf(ProviderSyncFindingKind.GAME_OVERDUE, newcomer.sportLeagueId)).toEqual([expect.objectContaining({ status: ProviderSyncFindingStatus.OPEN })]);
+
+    // The newcomer is off when the tick queues the check, and syncing again before it runs.
+    await getPrisma().sportLeague.update({ where: { id: newcomer.sportLeagueId }, data: { isActive: false } });
+    await syncTick.tickOnly();
+    await getPrisma().sportLeague.update({ where: { id: newcomer.sportLeagueId }, data: { isActive: true } });
+    await runChecks();
+
+    expect(await findingsOf(ProviderSyncFindingKind.GAME_OVERDUE, newcomer.sportLeagueId)).toEqual([expect.objectContaining({ status: ProviderSyncFindingStatus.OPEN, providerValue: 'bdl-newcomer' })]);
+  });
+
   it('CHECK_PROVIDER_FINDINGS [run-twice]: a second run over the same overdue Game and empty covered slot opens and resolves nothing, leaves no row, and keeps both findings open as they were', async () => {
     const league = await syncedLeague();
     const event = await linkedEventStarting(league, at(-30 * HOUR));

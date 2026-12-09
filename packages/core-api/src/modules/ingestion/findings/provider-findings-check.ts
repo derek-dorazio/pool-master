@@ -26,9 +26,10 @@
  *
  * Each is raised on every run once its wait has passed (deduplicated per subject, so a late or
  * skipped run only delays it, #2621). The Game and slot findings of the provider that no subject
- * holds any more resolve on each run. They resolve per provider, over the provider's leagues still
- * synced among those the job names, so a league that stops syncing keeps its open ones until it
- * syncs again; that is by design, not a leak.
+ * holds any more resolve on each run. What holds one is read over every league synced from the
+ * provider when the job runs, the same set the resolve covers, so a league that starts syncing
+ * after the tick queued the job is judged like the rest. A league that stops syncing is read no
+ * more, so its open Game and slot findings resolve on the next run.
  */
 
 import type { FastifyBaseLogger } from 'fastify';
@@ -152,14 +153,12 @@ export class ProviderFindingsCheck {
     return raises.length === 0 ? 0 : this.options.findings.raiseOfSourceCounted(providerId, raises);
   }
 
-  /** The job's leagues still synced here from its provider, each with its provider league's settings. */
+  /** Every league synced here from the job's provider when it runs, each with its provider league's settings. */
   private async leaguesOf(payload: CheckProviderFindingsJobPayload): Promise<CheckedLeague[]> {
     const running = new Set(this.options.registry.all().map((provider) => provider.providerCode));
     if (!running.has(payload.providerCode)) return [];
-    const named = new Set(payload.sportLeagueIds);
     // Synced from the job's provider alone: a league another provider syncs is not this job's.
     return syncedLeagueMappings(await this.options.sportLeagues.findEventSynced(), new Set([payload.providerCode]))
-      .filter((league) => named.has(league.sportLeagueId))
       .map((league) => ({
         ...league,
         quietAfterMs: this.options.quietAfterMs(league.providerLeagueId),

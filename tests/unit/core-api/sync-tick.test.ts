@@ -509,7 +509,7 @@ describe('SyncTick', () => {
     });
   });
   describe("each provider's findings (#2921)", () => {
-    it('queues one CHECK_PROVIDER_FINDINGS job per provider with a synced league, naming its leagues by our ids, and reads or writes no finding itself', async () => {
+    it('queues one CHECK_PROVIDER_FINDINGS job per provider with a synced league, naming the provider by its code, and reads or writes no finding itself', async () => {
       const nfl = league();
       const nba = league();
       const otherFeed = league({ selectedProviderMapping: buildProviderMapping({ id: randomUUID(), providerCode: ProviderCode.BALLDONTLIE, providerId: 'other-feed' }) });
@@ -518,7 +518,7 @@ describe('SyncTick', () => {
       await tick.tick();
 
       expect(jobs.rows.filter((row) => row.type === BackgroundJobType.CHECK_PROVIDER_FINDINGS).map((row) => ({ payload: row.payload, dedupeKey: row.dedupeKey }))).toEqual([
-        { payload: { providerCode: ProviderCode.BALLDONTLIE, sportLeagueIds: [nfl.id, nba.id, otherFeed.id] }, dedupeKey: 'CHECK_PROVIDER_FINDINGS:BALLDONTLIE' },
+        { payload: { providerCode: ProviderCode.BALLDONTLIE }, dedupeKey: 'CHECK_PROVIDER_FINDINGS:BALLDONTLIE' },
       ]);
       expect(dueWork.findOverdueGames).not.toHaveBeenCalled();
       expect(dueWork.findCoveredSlotsWithoutGames).not.toHaveBeenCalled();
