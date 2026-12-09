@@ -511,8 +511,10 @@ export class SquadOwnerInvitationService {
         }),
       };
     }).catch((error: unknown) => {
-      // An accept sent at the same moment passed the checks above too and seated them first
-      // (#2869): answer as the league member check does.
+      // A second accept of this invitation waits on the lock and is refused by the re-read, so it
+      // never gets here. A league invite link accepted at the same moment can: that join takes
+      // no league lock and may insert this user's membership or team row first (#2869, #2948).
+      // Answer as the league member check does.
       const taken = takenKeyOf(error);
       if (taken === UniqueKey.LEAGUE_MEMBERSHIP || taken === UniqueKey.SQUAD_MEMBERSHIP) throw leagueMemberConflictError();
       throw error;
