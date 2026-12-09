@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 
-import { checkQueryCallSites, classifyUnmatched, groupByFolder, matchRecords, missingShards } from './check-query-call-sites.mjs';
+import { classifyUnmatched, groupByFolder, matchRecords, missingShards, untestedQueryCalls } from './check-query-call-sites.mjs';
 
 const site = (file, enclosing, call, line, column = 10) => ({
   key: `packages/core-api/src/${file}#${enclosing}#${call}`,
@@ -56,28 +56,15 @@ describe('matchRecords', () => {
   });
 });
 
-describe('checkQueryCallSites', () => {
+describe('untestedQueryCalls', () => {
   const tested = new Map([[findOpen.key, new Set(['t.integration.ts'])]]);
 
-  it('fails a new untested query call that the baseline does not list', () => {
-    const result = checkQueryCallSites({ sites: [findOpen, countOpen], tested, baseline: {} });
-    assert.deepEqual(result.untestedNew, [countOpen.key]);
+  it('fails every query call no repository test ran, with no baseline to excuse one', () => {
+    assert.deepEqual(untestedQueryCalls({ sites: [findOpen, countOpen], tested }), [countOpen.key]);
   });
 
-  it('lets a baselined untested call pass until its ticket tests it', () => {
-    const result = checkQueryCallSites({ sites: [findOpen, countOpen], tested, baseline: { [countOpen.key]: '#1' } });
-    assert.deepEqual(result.untestedNew, []);
-    assert.deepEqual(result.nowTested, []);
-  });
-
-  it('fails a baseline entry that is now tested, so the baseline only shrinks', () => {
-    const result = checkQueryCallSites({ sites: [findOpen], tested, baseline: { [findOpen.key]: '#1' } });
-    assert.deepEqual(result.nowTested, [findOpen.key]);
-  });
-
-  it('fails a baseline entry whose query call no longer exists', () => {
-    const result = checkQueryCallSites({ sites: [findOpen], tested, baseline: { 'gone#x#y.findMany': '#1' } });
-    assert.deepEqual(result.gone, ['gone#x#y.findMany']);
+  it('passes when every query call ran in a repository test', () => {
+    assert.deepEqual(untestedQueryCalls({ sites: [findOpen], tested }), []);
   });
 });
 
