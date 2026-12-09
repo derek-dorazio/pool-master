@@ -836,8 +836,9 @@ the deployed stack so we can catch integration breakage that lower layers miss.
 
 That means:
 
-- each browser journey must prove a real user can complete the intended flow,
-  not just load the first page
+- each browser test must prove something a user depends on: a journey a real
+  user completes, or a screen that agrees with what the API allows (*Browser E2E
+  Tests* below), never just that a page loads
 - browser E2E should flush out connection defects between frontend, API,
   persistence, auth, background work, and environment data/setup
 - if a browser E2E workflow cannot run because required environment data does
@@ -1006,13 +1007,23 @@ Redundancy between suites is acceptable when each suite is true to its purpose. 
 - The deploy-gate lane runs only specs tagged `@smoke`, which create no domain data: today the boot ping and a root-admin sign-in that reaches `/manage` and logs out. Specs that write data run pre-merge, against the production build on a local stack with a throwaway database (`poolmaster-browser-e2e-local`). One spec set selected by tag, never two copies.
 - Do not expand this deploy-gate lane into deeper product coverage until those product surfaces are intentionally designed and stabilized.
 
-**Use-case-driven E2E:**
+**Every browser test asserts something a user would notice if it broke.** A test that only
+opens a page and checks its title or heading proves nothing: the first browser suite did only
+that, and it caught nothing. Two kinds of browser test earn their place:
 
-E2E tests must prove complete user journeys, not page loads. Each test walks the UI flow that a real user would follow for a documented use case.
-
-- **Do not** write tests that only navigate to a page and assert a heading is visible.
-- **Do** write tests that perform the full action: fill forms, click buttons, verify state changes, navigate to result pages.
-- **Do** assert observable outcomes: "entry appears in list," "standings show updated score," "invite link is copyable."
+- **Journeys.** Walk the flow a real user follows for a use case: fill forms, click buttons, and
+  assert the outcome ("the entry appears in the list", "standings show the new score", "the
+  invite link copies").
+- **Screen-matches-API checks.** For each contest type in each state it can reach (Set up,
+  Open, Live, Final), open the pages a member and a commissioner use (League Home, the contest
+  page) and assert two things: no error card, raw display key or failed request shows, and the
+  actions the page offers (Enter, Make picks, Add entry, Open, Draw) are exactly the ones the
+  API answers allow for that viewer, no more and none missing. Lower layers test the API's
+  answer and each component on its own; only a browser sees a screen call the wrong route or
+  offer an action the API refuses. One data-driven spec covers every type and state; a new
+  contest type or state is a new row, not a new test. Defects this catches: League Home's live
+  tile calling the wrong standings route for pick'em, survivor and squares; "Add entry" offered
+  at the entry limit; a Sweepstakes saying "Make your picks" with nothing to pick.
 
 **Data strategy:**
 - E2E tests must create their own data through real UI flows whenever possible (register → create league → invite → etc.).
