@@ -24,9 +24,12 @@
  *   4xx, never a 500 (`route-table-creates.ts` builds a fresh request for each send).
  *
  * A route added to the API is in the table automatically; `route-table-exceptions.ts` is the only
- * way out, each entry with its reason. Background: scan findings C4, J1, C7, C8 and F1 (a route
- * that served another league's row, or wrote to an inactive league).
+ * way out, each entry with its reason. An entry naming an open defect keeps the route in its check,
+ * which must still fail, so the day the fix lands the suite says to delete the entry (#2903).
+ * Background: scan findings C4, J1, C7, C8 and F1 (a route that served another league's row, or
+ * wrote to an inactive league).
  */
+import { isDeepStrictEqual } from 'node:util';
 import type { Response } from 'light-my-request';
 import { cleanupTestData, deliverQueuedIntegrationEmail, drainBackgroundJobs, getApp, getPrisma, setupIntegrationTests, teardownIntegrationTests, withoutJsonBodyHeaders, type TestUserResult } from '../helpers';
 import { idsForPath, seedRouteTableWorld, type RouteTableLeague, type RouteTableWorld, type LeagueScopedId } from '../route-table-fixture';
@@ -115,6 +118,21 @@ function exceptionFor(route: Route, check: RouteTableCheck, swapped?: readonly L
     && (entry.swapped === undefined || (swapped?.length === 1 && swapped[0] === entry.swapped)));
 }
 
+/**
+ * Asserts a check's outcome for a route. With no known defect, the route answers what the check
+ * expects. With one, the check still runs and must still fail: once it passes, the fix has landed and
+ * the exception naming the defect must go, so a fixed route can't stay out of the table (#2903).
+ */
+function expectOutcome(exception: RouteTableException | undefined, outcome: unknown, expected: unknown): void {
+  if (exception?.defect === undefined) {
+    expect(outcome).toEqual(expected);
+    return;
+  }
+  const fixed = isDeepStrictEqual(outcome, expected);
+  expect({ defect: exception.defect, ...(fixed ? { fixed: `defect #${String(exception.defect)} is fixed: delete ${exception.operationId}'s ${exception.check} exception` } : {}) })
+    .toEqual({ defect: exception.defect });
+}
+
 /** The answer a refused call gives: its status, its typed code, and nothing else in the body. */
 function refusalOf(response: Response): { status: number; code: unknown; bodyKeys: string[] } {
   const body = response.json<{ error?: { code?: unknown } }>();
@@ -140,7 +158,7 @@ function mixedIds(path: string, swapped: readonly LeagueScopedId[]): IdValues {
 }
 
 const crossLeagueCases = LEAGUE_ROUTES.flatMap((route) => crossLeagueVariants(route)
-  .filter((variant) => { const entry = exceptionFor(route, 'crossLeague', variant.swapped); return entry === undefined || entry.expect !== undefined; })
+  .filter((variant) => { const entry = exceptionFor(route, 'crossLeague', variant.swapped); return entry === undefined || entry.expect !== undefined || entry.defect !== undefined; })
   .map((variant) => ({ name: `${route.method} ${route.path} (${route.operationId}) with ${variant.label}`, route, variant })));
 
 describe('route table: another league\'s id is refused', () => {
@@ -149,23 +167,21 @@ describe('route table: another league\'s id is refused', () => {
     const response = await call(route, world.a.commissioner, requestFor(route, mixedIds(route.path, variant.swapped), valuesOf(world.a)));
     const after = await writeSnapshot();
 
-    const expected = exceptionFor(route, 'crossLeague', variant.swapped)?.expect;
+    const exception = exceptionFor(route, 'crossLeague', variant.swapped);
+    const expected = exception?.expect;
     const refusal = refusalOf(response);
+    const wrote = !isDeepStrictEqual(after, before);
     if (expected === undefined) {
-      expect({ ...refusal, refused: [403, 404].includes(refusal.status), documented: route.documented.includes(refusal.status) }).toMatchObject({
-        refused: true,
-        documented: true,
-        code: expect.any(String) as string,
-        bodyKeys: ['error'],
-      });
+      expectOutcome(exception,
+        { refused: [403, 404].includes(refusal.status), documented: route.documented.includes(refusal.status), typed: typeof refusal.code === 'string', bodyKeys: refusal.bodyKeys, wrote },
+        { refused: true, documented: true, typed: true, bodyKeys: ['error'], wrote: false });
     } else if (expected.code === undefined) {
       // A read the route answers for the caller's own league: none of league B's rows in it.
       const theirs = Object.values(idsForPath(world.b, route.path)).filter((id) => response.body.includes(id));
-      expect({ status: response.statusCode, theirs }).toEqual({ status: expected.status, theirs: [] });
+      expect({ status: response.statusCode, theirs, wrote }).toEqual({ status: expected.status, theirs: [], wrote: false });
     } else {
-      expect(refusal).toEqual({ status: expected.status, code: expected.code, bodyKeys: ['error'] });
+      expect({ ...refusal, wrote }).toEqual({ status: expected.status, code: expected.code, bodyKeys: ['error'], wrote: false });
     }
-    expect(after).toEqual(before);
   });
 });
 
@@ -177,7 +193,7 @@ const INACTIVE_CALLERS: readonly { check: InactiveCheck; label: string; caller: 
 type InactiveCheck = Extract<RouteTableCheck, 'inactiveWrite' | 'inactiveWriteAsRootAdmin'>;
 
 const inactiveWriteCases = INACTIVE_CALLERS.flatMap(({ check, label, caller }) => WRITE_ROUTES
-  .filter((route) => exceptionFor(route, check)?.expect !== undefined || exceptionFor(route, check) === undefined)
+  .filter((route) => { const entry = exceptionFor(route, check); return entry === undefined || entry.expect !== undefined || entry.defect !== undefined; })
   .map((route) => ({ name: `${route.method} ${route.path} (${route.operationId}) by ${label}`, route, check, caller })));
 
 describe('route table: writes to an inactive league are refused', () => {
@@ -186,9 +202,9 @@ describe('route table: writes to an inactive league are refused', () => {
     const response = await call(route, caller(), requestFor(route, idsForPath(world.b, route.path), valuesOf(world.b)));
     const after = await writeSnapshot();
 
-    const expected = exceptionFor(route, check)?.expect ?? { status: LEAGUE_READ_ONLY.statusCode, code: LEAGUE_READ_ONLY.code };
-    expect(refusalOf(response)).toEqual({ status: expected.status, code: expected.code, bodyKeys: ['error'] });
-    expect(after).toEqual(before);
+    const exception = exceptionFor(route, check);
+    const expected = exception?.expect ?? { status: LEAGUE_READ_ONLY.statusCode, code: LEAGUE_READ_ONLY.code };
+    expectOutcome(exception, { ...refusalOf(response), wrote: !isDeepStrictEqual(after, before) }, { status: expected.status, code: expected.code, bodyKeys: ['error'], wrote: false });
   });
 });
 
@@ -249,7 +265,7 @@ async function rowsWrittenBy(send: () => Promise<Response[]>): Promise<{ respons
 }
 
 const doubleSubmitCases = CREATE_ROUTES
-  .filter((route) => exceptionFor(route, 'doubleSubmit') === undefined)
+  .filter((route) => { const entry = exceptionFor(route, 'doubleSubmit'); return entry === undefined || entry.defect !== undefined; })
   .map((route) => ({ name: `${route.method} ${route.path} (${route.operationId})`, route }));
 
 describe('route table: a create sent twice at once writes what one send writes', () => {
@@ -260,15 +276,13 @@ describe('route table: a create sent twice at once writes what one send writes',
     const twice = await createCallFor(context);
     const double = await rowsWrittenBy(() => Promise.all([sendCreate(route, twice), sendCreate(route, twice)]));
 
-    const answers = double.responses.map((response) => (response.statusCode < 300
-      ? { status: response.statusCode }
-      : { ...refusalOf(response), typed: response.statusCode < 500 && route.documented.includes(response.statusCode) }));
     expect(single.responses.map((response) => response.statusCode)).toEqual([201]);
-    expect({ succeeded: answers.some((answer) => answer.status === 201), answers }).toMatchObject({
-      succeeded: true,
-      answers: answers.map((answer) => (answer.status < 300 ? { status: 201 } : { typed: true, code: expect.any(String) as string, bodyKeys: ['error'] })),
-    });
-    expect(double.written).toEqual(single.written);
+    // Every answer of the two is a 201 or a typed, documented 4xx with only its error in the body.
+    const untyped = double.responses.filter((response) => response.statusCode !== 201).map(refusalOf).filter((refusal) => !(refusal.status < 500
+      && route.documented.includes(refusal.status) && typeof refusal.code === 'string' && isDeepStrictEqual(refusal.bodyKeys, ['error'])));
+    expectOutcome(exceptionFor(route, 'doubleSubmit'),
+      { succeeded: double.responses.some((response) => response.statusCode === 201), untyped, written: double.written },
+      { succeeded: true, untyped: [], written: single.written });
   });
 });
 
@@ -281,8 +295,13 @@ describe('route table: the exceptions list', () => {
       return !checked.includes(route);
     });
     const keys = ROUTE_TABLE_EXCEPTIONS.map((entry) => `${entry.operationId} ${entry.check}`);
-    expect({ stale, duplicates: keys.filter((key, index) => keys.indexOf(key) !== index), unexplained: ROUTE_TABLE_EXCEPTIONS.filter((entry) => entry.reason.trim() === '') })
-      .toEqual({ stale: [], duplicates: [], unexplained: [] });
+    expect({
+      stale,
+      duplicates: keys.filter((key, index) => keys.indexOf(key) !== index),
+      unexplained: ROUTE_TABLE_EXCEPTIONS.filter((entry) => entry.reason.trim() === ''),
+      // A known defect is still checked and must still fail; an expected answer would be asserted instead.
+      defectWithAnswer: ROUTE_TABLE_EXCEPTIONS.filter((entry) => entry.defect !== undefined && entry.expect !== undefined),
+    }).toEqual({ stale: [], duplicates: [], unexplained: [], defectWithAnswer: [] });
   });
 
   test('names a request builder only for a create route in the API', () => {

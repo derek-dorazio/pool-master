@@ -134,7 +134,7 @@ describe('TeamOwnerActionMenu', () => {
 
     expect(await screen.findByText('Make someone else a commissioner first: a league always needs at least one.')).toBeInTheDocument();
     expect(changeMemberRoleMock).toHaveBeenCalledWith({
-      path: { id: 'league-1', uid: 'user-2' },
+      path: { id: 'league-1', userId: 'user-2' },
       body: { role: 'MEMBER' },
     });
     expect(screen.getByTestId('team-home-owner-actions-dialog-team-1-user-2')).toBeInTheDocument();
