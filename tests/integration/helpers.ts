@@ -138,6 +138,7 @@ import { PrismaGamePlayerStatRepository } from '../../packages/core-api/src/adap
 import { GamePlayerScoreService } from '../../packages/core-api/src/modules/player-scores/game-player-score-service';
 import { PlayerRatingService } from '../../packages/core-api/src/modules/player-ratings/player-rating-service';
 import { ChampionshipYearCloseService } from '../../packages/core-api/src/modules/championship/year-close-service';
+import { ChampionshipYearCheck } from '../../packages/core-api/src/modules/championship/year-check-service';
 import { createChampionshipService } from '../../packages/core-api/src/modules/championship/wiring';
 import { SeasonFirstGameRead } from '../../packages/core-api/src/modules/events/season-first-game-read';
 import { LeagueEventsSync } from '../../packages/core-api/src/modules/events/league-events-sync';
@@ -540,6 +541,13 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   });
   // The year-end job (#2021, #2666), as index.ts wires it.
   const championshipYears = new ChampionshipYearCloseService({ years: new PrismaLeagueChampionshipYearRepository(prisma), standings: createChampionshipService(prisma, testApp.log), domainEvents, logger: testApp.log });
+  // The check of one due championship year (#2922), as index.ts wires it.
+  const championshipYearCheck = new ChampionshipYearCheck({
+    years: new PrismaChampionshipYearRepository(prisma),
+    jobs: backgroundJobs.queue,
+    findings: integrationSyncFindings(prisma, providerSettings),
+    logger: testApp.log,
+  });
   // The closed year's review (#2666), as index.ts wires it.
   const yearReviews = createYearReviewService(prisma, { email, planEntitlements, logger: testApp.log });
   // Cups crowning on their own (#2036), and a correction to a crowned cup's contest raising a finding, as index.ts wires them.
@@ -577,6 +585,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
     REBUILD_LEADERBOARDS: rebuildLeaderboardsJobHandler({ snapshots: new PrismaContestLeaderboardSnapshotRepository(prisma), jobs: backgroundJobs.queue, rebuilder: leaderboardRebuilder }),
     RESOLVE_MAPPED_PARTICIPANT_FINDINGS: resolveMappedParticipantFindingsJobHandler(integrationSyncFindings(prisma)),
     CLOSE_LEAGUE_CHAMPIONSHIP_YEAR: (payload) => championshipYears.closeJobYear(payload),
+    CHECK_CHAMPIONSHIP_YEAR: (payload) => championshipYearCheck.checkJobYear(payload),
     YEAR_IN_REVIEW_EMAILS: (payload) => yearReviews.sendJobYear(payload),
     CROWN_DUE_CUPS: (payload) => cupCrowning.crownDueCups(payload),
     FLAG_CROWNED_CUP_CORRECTION: (payload) => cupCrowning.flagCrownedCupCorrection(payload),

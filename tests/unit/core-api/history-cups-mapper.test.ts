@@ -413,7 +413,7 @@ describe('history mappers', () => {
       best: {
         value: 3,
         holders: [
-          { squad: eagles, year: 2025, contest: { id: 'masters', name: 'Masters Pool' } as never },
+          { squad: eagles, year: 2025, contest: { id: 'masters', name: 'Masters Pool', contestType: ContestType.TIERED, sportLeagueName: 'PGA Tour', completedAt: new Date('2025-04-13T23:00:00.000Z'), championshipYear: 2025 } },
           { squad: birdies, year: null, contest: null },
         ],
       },

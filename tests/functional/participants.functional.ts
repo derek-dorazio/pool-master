@@ -1,6 +1,7 @@
 import { deleteTestSportLeagues, testSlotId } from '../support/test-slots';
 import { randomUUID } from 'node:crypto';
 import { createParticipant, deleteTestSlot, updateParticipant } from '@poolmaster/shared/generated/hey-api';
+import type { UpdateParticipantResponses } from '@poolmaster/shared/generated/hey-api';
 import { syncLeagueTo } from '../support/league-sync';
 import { insertTestSportLeague } from '../support/test-sport-league';
 import { Sport } from '@poolmaster/shared/domain';
@@ -134,11 +135,14 @@ describe('SDK Functional: Participants', () => {
     const participantId = created.data?.participant.id as string;
     createdParticipantIds.push(participantId);
 
-    const updated = await updateParticipant({
-      client: admin.client,
+    // A client built before #2121 still sends the retired field, which the SDK's types no longer have,
+    // so the request goes through the client the SDK wraps.
+    const updated = await admin.client.patch<UpdateParticipantResponses>({
+      security: [{ scheme: 'bearer', type: 'http' }],
+      url: '/api/v1/participants/{id}',
       path: { id: participantId },
-      // A client built before #2121 still sends the retired field.
-      body: { shortName: 'F. Injury', injuryStatus: { status: 'OUT' } } as never,
+      headers: { 'Content-Type': 'application/json' },
+      body: { shortName: 'F. Injury', injuryStatus: { status: 'OUT' } },
     });
 
     expect(updated.response?.status).toBe(200);

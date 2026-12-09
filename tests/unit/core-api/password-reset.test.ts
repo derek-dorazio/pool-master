@@ -19,7 +19,7 @@ import {
   EmailService,
   renderSystemEmailTemplate,
 } from '../../../packages/core-api/src/modules/email';
-import { PASSWORD_RESET_LINK_MINUTES, type EmailConfig } from '../../../packages/shared/dto';
+import { PASSWORD_RESET_LINK_MINUTES, type EmailConfig, type PasswordResetRequest } from '../../../packages/shared/dto';
 import { PasswordChangedNotifier } from '../../../packages/core-api/src/modules/auth/password-changed-notifier';
 import { inMemoryEmailMessages, inMemoryEmailOptOuts, inMemoryEmailSuppressions } from '../../support/in-memory-email-messages';
 import { TEST_UNSUBSCRIBE, TEST_PLAN_ENTITLEMENTS } from '../../support/email-service';
@@ -302,9 +302,9 @@ describe('password reset request handler', () => {
     return asFastifyReply(reply);
   }
 
-  function createRequest(): FastifyRequest {
+  function createRequest(): FastifyRequest<{ Body: PasswordResetRequest }> {
     const logger = fakeLogger();
-    return asFastifyRequest({
+    return asFastifyRequest<FastifyRequest<{ Body: PasswordResetRequest }>>({
       body: { identifier: 'riley@example.com' },
       ip: '203.0.113.7',
       headers: {},
@@ -325,7 +325,7 @@ describe('password reset request handler', () => {
     const handlers = createAuthHandlers(stubInstance(AuthService, {}), passwordResets, stubInstance(EmailChangeUndoService, {}), new SignInRateLimit());
     const reply = createReply(order);
 
-    await handlers.requestPasswordReset(createRequest() as never, reply);
+    await handlers.requestPasswordReset(createRequest(), reply);
 
     expect(reply.status).toHaveBeenCalledWith(202);
     expect(reply.send).toHaveBeenCalledWith({ success: true, linkValidMinutes: PASSWORD_RESET_LINK_MINUTES });

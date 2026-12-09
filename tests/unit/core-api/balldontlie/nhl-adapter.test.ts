@@ -132,14 +132,14 @@ describe('BalldontlieAdapter (NHL)', () => {
     });
   });
 
-  it('lists every current NHL franchise as a hockey participant, reading every page, and leaves out a team in no conference', async () => {
+  it('lists every team the feed lists as a hockey participant, reading every page, a team in no conference included, since a Season row is decided by its games', async () => {
     const harness = setup();
     restore = harness.restore;
 
     const teams = await harness.adapter.getParticipants(Sport.HOCKEY);
 
-    expect(teams).toHaveLength(16);
-    expect(teams.map((team) => team.externalId)).not.toContain('45');
+    expect(teams).toHaveLength(17);
+    expect(teams.map((team) => team.externalId)).toContain('45');
     expect(teams[0]).toMatchObject({ externalId: '1', name: 'Washington Capitals', sport: Sport.HOCKEY, metadata: {} });
     expect(requestLine(harness.api)).toEqual(['/nhl/v1/teams?per_page=100']);
   });
