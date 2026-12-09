@@ -9,11 +9,24 @@ import { INGESTION_SCHEDULE_SETTINGS } from '../../../packages/core-api/src/modu
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
 import type { GameScoreUpdate, LiveScoreResult } from '@poolmaster/shared/dto';
 import {
+  PrismaContestConfigurationRepository,
+  PrismaContestEntryRepository,
+  PrismaContestEntryStandingRepository,
+  PrismaContestRepository,
+  PrismaLeagueMembershipRepository,
+  PrismaParticipantRepository,
   PrismaSportEventRoundMatchRepository,
   PrismaSportEventParticipantRepository,
   PrismaSportEventRepository,
   PrismaSportEventRoundRepository,
+  PrismaSquadMembershipRepository,
+  PrismaSquaresRepository,
 } from '../../../packages/core-api/src/adapters';
+import { SquaresService } from '../../../packages/core-api/src/modules/selections/squares-service';
+import { drawSquaresBoardJobHandler } from '../../../packages/core-api/src/modules/selections/squares-draw-job-handler';
+import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
+import { fakeLogger } from '../../support/fake-logger';
+import { expectSecondRunWritesNothing } from '../run-twice';
 import { publishLiveScoreUpdate } from '../../../packages/core-api/src/modules/ingestion/core/score-publisher';
 import { headToHeadScoringFamily } from '../../../packages/core-api/src/modules/scoring-families/head-to-head';
 import { expectDefined } from '../../support/expect-defined';
@@ -856,6 +869,38 @@ describe('period scores from the feed (#2476)', () => {
       select: { providerValue: true, status: true },
     });
   }
+
+  describe('DRAW_SQUARES_BOARD job', () => {
+    /** The app's squares service with its clock at `now`, as index.ts wires it for the job. */
+    const squaresAt = (now: Date) => {
+      const prisma = getAppPrisma();
+      return new SquaresService({
+        contests: new PrismaContestRepository(prisma),
+        configurations: new PrismaContestConfigurationRepository(prisma),
+        entries: new PrismaContestEntryRepository(prisma),
+        memberships: new PrismaLeagueMembershipRepository(prisma),
+        squadMemberships: new PrismaSquadMembershipRepository(prisma),
+        sportEvents: new PrismaSportEventRepository(prisma),
+        matches: new PrismaSportEventRoundMatchRepository(prisma),
+        field: new PrismaSportEventParticipantRepository(prisma),
+        participants: new PrismaParticipantRepository(prisma),
+        squares: new PrismaSquaresRepository(prisma),
+        standings: new PrismaContestEntryStandingRepository(prisma),
+        logger: fakeLogger(),
+        now: () => now,
+      });
+    };
+
+    it('[run-twice] a second run after it drew an open board at its kickoff draws nothing again, submits nothing again and queues nothing', async () => {
+      const { event, matches } = await quartersBracket(true);
+      const [game] = await viewsOf(matches, event.id);
+      const contestId = await squaresContestOn(event.id, expectDefined(game, 'g1').id);
+      const handler = drawSquaresBoardJobHandler(squaresAt(new Date('2100-01-01T00:00:00.000Z')));
+      await expect(handler({ contestId })).resolves.toEqual({ changedCount: 1, result: { outcome: 'drawn' } });
+
+      await expect(expectSecondRunWritesNothing(() => handler({ contestId }))).resolves.toBe(DISCARD_BACKGROUND_JOB);
+    });
+  });
 
   /** An OPEN squares contest on g1's match with its digits drawn, 0 to 9 down and across. */
   async function drawnSquaresOnGameOne(sportEventId: string, matches: PrismaSportEventRoundMatchRepository): Promise<string> {
