@@ -25,7 +25,7 @@ import {
 import { getAppPrisma } from '../../core/prisma-context';
 import { requireRootAdmin } from '../../core/root-admin-guard';
 import { requireAuthUser } from '../../plugins/auth-guard';
-import { leagueFromPath, requireCommissioner, requireWritableLeague } from '../leagues/permissions';
+import { requireCommissioner } from '../leagues/permissions';
 import { createContestService } from '../contests/wiring';
 import type { PlanModuleOptions } from '../plans/routes';
 import { toLeaguePaymentListResponse } from '../../mappers/billing.mapper';
@@ -129,7 +129,7 @@ export function billingModule(fastify: FastifyInstance, opts: BillingModuleOptio
       tags: ['Billing'],
       summary: 'Give a contest an expansion free',
       description:
-        'A root admin raises the contest\'s entry cap to any number above it, free, with a reason, at any time the league is active (#987; 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league). The league\'s payment history records a $0 line with the reason. Root admin only. 409 CONTEST_EXPANSION_NOT_ABOVE_CAP when the number is not above the contest\'s cap, or the contest has no limit.',
+        'A root admin raises the contest\'s entry cap to any number above it, free, with a reason, at any time (#987). The league\'s payment history records a $0 line with the reason. Root admin only. 409 CONTEST_EXPANSION_NOT_ABOVE_CAP when the number is not above the contest\'s cap, or the contest has no limit.',
       operationId: 'grantContestExpansion',
       body: schemaRef('GrantContestExpansionRequest'),
       response: {
@@ -142,8 +142,6 @@ export function billingModule(fastify: FastifyInstance, opts: BillingModuleOptio
       },
     },
     onRequest: requireRootAdmin,
-    // Refused in an inactive league (#2692), as a commissioner's paid expansion is.
-    preHandler: requireWritableLeague(new PrismaLeagueRepository(prisma), leagueFromPath),
     handler: async (request: FastifyRequest<ContestParams & { Body: GrantContestExpansionRequest }>, _reply: FastifyReply): Promise<ContestExpansionResponse> =>
       expansions.grant(
         request.params.id,

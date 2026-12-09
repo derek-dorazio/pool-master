@@ -476,7 +476,7 @@ export const extendRunningPlanRenewals = <ThrowOnError extends boolean = false>(
 /**
  * Extend the league's gifted plan
  *
- * Root admin only (#986). Moves the league's renewal date out to `months` from now, logged with who made it, from which date and to which; a date already later is kept and nothing is logged. A league below the gifted plan (`previewPlan` on listLeaguePlans) moves up to it, logged as a GIFT_RESTORED plan change (#2417); one at or above it keeps its plan. Returns the league with its new `planRenewsAt` and `giftEndsAt`. 404 LEAGUE_NOT_FOUND for a missing league; 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
+ * Root admin only (#986). Moves the league's renewal date out to `months` from now, logged with who made it, from which date and to which; a date already later is kept and nothing is logged. A league below the gifted plan (`previewPlan` on listLeaguePlans) moves up to it, logged as a GIFT_RESTORED plan change (#2417); one at or above it keeps its plan. Returns the league with its new `planRenewsAt` and `giftEndsAt`. 404 LEAGUE_NOT_FOUND for a missing league. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
  */
 export const extendLeaguePlanRenewal = <ThrowOnError extends boolean = false>(options: Options<ExtendLeaguePlanRenewalData, ThrowOnError>): RequestResult<ExtendLeaguePlanRenewalResponses, ExtendLeaguePlanRenewalErrors, ThrowOnError> => (options.client ?? client).post<ExtendLeaguePlanRenewalResponses, ExtendLeaguePlanRenewalErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -752,7 +752,7 @@ export const expandContest = <ThrowOnError extends boolean = false>(options: Opt
 /**
  * Give a contest an expansion free
  *
- * A root admin raises the contest's entry cap to any number above it, free, with a reason, at any time the league is active (#987; 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league). The league's payment history records a $0 line with the reason. Root admin only. 409 CONTEST_EXPANSION_NOT_ABOVE_CAP when the number is not above the contest's cap, or the contest has no limit. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
+ * A root admin raises the contest's entry cap to any number above it, free, with a reason, at any time (#987). The league's payment history records a $0 line with the reason. Root admin only. 409 CONTEST_EXPANSION_NOT_ABOVE_CAP when the number is not above the contest's cap, or the contest has no limit. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
  */
 export const grantContestExpansion = <ThrowOnError extends boolean = false>(options: Options<GrantContestExpansionData, ThrowOnError>): RequestResult<GrantContestExpansionResponses, GrantContestExpansionErrors, ThrowOnError> => (options.client ?? client).post<GrantContestExpansionResponses, GrantContestExpansionErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
