@@ -95413,7 +95413,8 @@
               "CONTEST_ENTRY_REMINDERS",
               "CHECK_CHAMPIONSHIP_YEAR",
               "DRAW_SWEEPSTAKES",
-              "CHECK_PROVIDER_FINDINGS"
+              "CHECK_PROVIDER_FINDINGS",
+              "REOPEN_VOIDED_ENTRY_WEEKS"
             ],
             "description": "The job's handler. Its kind follows from it."
           },
@@ -95786,7 +95787,8 @@
                     "CONTEST_ENTRY_REMINDERS",
                     "CHECK_CHAMPIONSHIP_YEAR",
                     "DRAW_SWEEPSTAKES",
-                    "CHECK_PROVIDER_FINDINGS"
+                    "CHECK_PROVIDER_FINDINGS",
+                    "REOPEN_VOIDED_ENTRY_WEEKS"
                   ],
                   "description": "The job's handler. Its kind follows from it."
                 },
@@ -96118,7 +96120,8 @@
                   "CONTEST_ENTRY_REMINDERS",
                   "CHECK_CHAMPIONSHIP_YEAR",
                   "DRAW_SWEEPSTAKES",
-                  "CHECK_PROVIDER_FINDINGS"
+                  "CHECK_PROVIDER_FINDINGS",
+                  "REOPEN_VOIDED_ENTRY_WEEKS"
                 ],
                 "description": "The job's handler. Its kind follows from it."
               },

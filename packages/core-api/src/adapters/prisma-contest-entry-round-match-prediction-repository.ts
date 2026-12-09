@@ -104,11 +104,24 @@ export class PrismaContestEntryRoundMatchPredictionRepository implements Contest
     return row !== null;
   }
 
+  async findContestsToVoid(sportEventRoundMatchIds: readonly string[], contestTypes: readonly ContestType[]): Promise<string[]> {
+    if (sportEventRoundMatchIds.length === 0) return [];
+    const contests = await this.prisma.contest.findMany({
+      where: {
+        contestType: { in: [...contestTypes] },
+        entries: { some: { predictions: { some: { sportEventRoundMatchId: { in: [...sportEventRoundMatchIds] }, voidedAt: null } } } },
+      },
+      select: { id: true },
+      orderBy: { id: 'asc' },
+    });
+    return contests.map((contest) => contest.id);
+  }
+
   async voidOnMatches(
     voids: readonly GamePickVoid[],
-    contestTypes: readonly ContestType[],
+    contestIds: readonly string[],
     at: Date,
-    jobs: readonly BackgroundJobRequest[],
+    jobsFor: (voidedContestIds: readonly string[]) => readonly BackgroundJobRequest[],
   ): Promise<VoidedGamePick[]> {
     return this.prisma.$transaction(async (tx) => {
       const voided: VoidedGamePick[] = [];
@@ -119,29 +132,30 @@ export class PrismaContestEntryRoundMatchPredictionRepository implements Contest
           where: {
             sportEventRoundMatchId: { in: voids.filter((each) => each.reason === reason).map((each) => each.sportEventRoundMatchId) },
             voidedAt: null,
-            contestEntry: { contest: { contestType: { in: [...contestTypes] } } },
+            contestEntry: { contestId: { in: [...contestIds] } },
           },
           data: { voidedAt: at, voidReason: reason },
-          select: { contestEntryId: true, sportEventRoundMatchId: true },
+          select: { contestEntryId: true, sportEventRoundMatchId: true, contestEntry: { select: { contestId: true } } },
         });
-        voided.push(...rows);
+        voided.push(...rows.map((row) => ({ contestId: row.contestEntry.contestId, contestEntryId: row.contestEntryId, sportEventRoundMatchId: row.sportEventRoundMatchId })));
       }
-      if (voided.length > 0) await insertBackgroundJobs(tx, jobs);
+      if (voided.length > 0) await insertBackgroundJobs(tx, jobsFor([...new Set(voided.map((pick) => pick.contestId))]));
       return voided;
     });
   }
 
-  async findVoidedOnMatches(sportEventRoundMatchIds: readonly string[], contestTypes: readonly ContestType[]): Promise<VoidedGamePick[]> {
+  async findVoidedOnMatches(sportEventRoundMatchIds: readonly string[], contestId: string): Promise<VoidedGamePick[]> {
     if (sportEventRoundMatchIds.length === 0) return [];
-    return this.prisma.contestEntryRoundMatchPrediction.findMany({
+    const rows = await this.prisma.contestEntryRoundMatchPrediction.findMany({
       where: {
         sportEventRoundMatchId: { in: [...sportEventRoundMatchIds] },
         voidedAt: { not: null },
-        contestEntry: { contest: { contestType: { in: [...contestTypes] } } },
+        contestEntry: { contestId },
       },
       select: { contestEntryId: true, sportEventRoundMatchId: true },
       orderBy: [{ contestEntryId: 'asc' }, { sportEventRoundMatchId: 'asc' }],
     });
+    return rows.map((row) => ({ contestId, ...row }));
   }
 
   async save({ contestEntryId, sportEventId, contestSeasonSlotId, seasonSportEventIds, at, decide }: ContestEntryRoundMatchPredictionSave): Promise<ContestEntryRoundMatchPredictionSaveResult> {

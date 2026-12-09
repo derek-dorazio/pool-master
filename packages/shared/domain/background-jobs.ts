@@ -152,6 +152,7 @@ export const BACKGROUND_JOB_KINDS = {
   [BackgroundJobType.DRAW_SWEEPSTAKES]: BackgroundJobKind.OTHER,
   [BackgroundJobType.CONTEST_ENTRY_REMINDERS]: BackgroundJobKind.EMAIL,
   [BackgroundJobType.CHECK_PROVIDER_FINDINGS]: BackgroundJobKind.SYNC,
+  [BackgroundJobType.REOPEN_VOIDED_ENTRY_WEEKS]: BackgroundJobKind.OTHER,
   [BackgroundJobType.CHECK_CHAMPIONSHIP_YEAR]: BackgroundJobKind.OTHER,
 } as const satisfies Record<BackgroundJobType, BackgroundJobKind>;
 
@@ -207,6 +208,7 @@ export const BACKGROUND_JOB_RECORDS_SYNC_RUNS = {
   [BackgroundJobType.DRAW_SWEEPSTAKES]: false,
   [BackgroundJobType.CONTEST_ENTRY_REMINDERS]: false,
   [BackgroundJobType.CHECK_PROVIDER_FINDINGS]: false,
+  [BackgroundJobType.REOPEN_VOIDED_ENTRY_WEEKS]: false,
   [BackgroundJobType.CHECK_CHAMPIONSHIP_YEAR]: false,
 } as const satisfies Record<BackgroundJobType, boolean>;
 

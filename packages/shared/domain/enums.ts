@@ -3083,6 +3083,8 @@ export const BackgroundJobType = {
   DRAW_SWEEPSTAKES: 'DRAW_SWEEPSTAKES',
   /** Raises and resolves one provider's clock-driven sync findings (#2921): queued by the sync tick, one job per provider with a synced league. */
   CHECK_PROVIDER_FINDINGS: 'CHECK_PROVIDER_FINDINGS',
+  /** Sends back to draft one contest's weeks a void of its picks on an event's games left short (#2916): queued by the void, one job per contest it voided in. */
+  REOPEN_VOIDED_ENTRY_WEEKS: 'REOPEN_VOIDED_ENTRY_WEEKS',
 } as const;
 export type BackgroundJobType = (typeof BackgroundJobType)[keyof typeof BackgroundJobType];
 /** No natural order: A to Z by its display strings. */

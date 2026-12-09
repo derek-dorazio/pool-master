@@ -25,7 +25,7 @@ import { ResolveMappedParticipantFindingsJobPayloadSchema } from '../ingestion/f
 import { RefreshSeasonSlotDatesJobPayloadSchema } from '../events/season-slot-dates-job';
 import { RefreshSlotTiebreakersJobPayloadSchema } from '../events/slot-tiebreaker-job';
 import { RecheckAllRemindersJobPayloadSchema, RecheckEventRemindersJobPayloadSchema } from '../notifications/recheck-reminders-job';
-import { VoidUnplayedGamePicksJobPayloadSchema } from '../selections/void-game-picks-job';
+import { ReopenVoidedEntryWeeksJobPayloadSchema, VoidUnplayedGamePicksJobPayloadSchema } from '../selections/void-game-picks-job';
 import { SyncLeagueRosterJobPayloadSchema } from '../ingestion/roster/league-roster-sync-job';
 import { RefreshStatusJobPayloadSchema } from '../events/status-refresh-job-requests';
 import { RefreshSeasonCompetitionStatusJobPayloadSchema, RefreshSeasonPhaseStatusJobPayloadSchema, SeasonCompetitionRefreshOf } from '../events/season-competition-status-job-requests';
@@ -90,6 +90,7 @@ export const BACKGROUND_JOB_PAYLOADS = {
   [BackgroundJobType.DRAW_SWEEPSTAKES]: DrawSweepstakesJobPayloadSchema,
   [BackgroundJobType.CONTEST_ENTRY_REMINDERS]: ContestEntryRemindersJobPayloadSchema,
   [BackgroundJobType.CHECK_PROVIDER_FINDINGS]: CheckProviderFindingsJobPayloadSchema,
+  [BackgroundJobType.REOPEN_VOIDED_ENTRY_WEEKS]: ReopenVoidedEntryWeeksJobPayloadSchema,
   [BackgroundJobType.CHECK_CHAMPIONSHIP_YEAR]: CheckChampionshipYearJobPayloadSchema,
 } as const satisfies Record<BackgroundJobType, z.ZodType>;
 
@@ -160,6 +161,7 @@ export const BACKGROUND_JOB_SCOPES: {
   [BackgroundJobType.CONTEST_ENTRY_REMINDERS]: () => ({}),
   // One provider's leagues, so the job names no one league; it is keyed to its Provider row.
   [BackgroundJobType.CHECK_PROVIDER_FINDINGS]: () => ({}),
+  [BackgroundJobType.REOPEN_VOIDED_ENTRY_WEEKS]: ({ sportEventId }) => ({ sportEventId }),
   // A championship year spans every sport league, so the job names none.
   [BackgroundJobType.CHECK_CHAMPIONSHIP_YEAR]: () => ({}),
 };

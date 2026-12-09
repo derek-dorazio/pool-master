@@ -942,6 +942,7 @@ export const enUS = {
       DRAW_SWEEPSTAKES: 'Sweepstakes draw',
       CONTEST_ENTRY_REMINDERS: 'Entry reminders',
       CHECK_PROVIDER_FINDINGS: 'Provider findings check',
+      REOPEN_VOIDED_ENTRY_WEEKS: 'Weeks reopened after voided picks',
       CHECK_CHAMPIONSHIP_YEAR: 'Championship year check',
     },
     BackgroundJobKind: {
