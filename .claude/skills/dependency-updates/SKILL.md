@@ -185,6 +185,14 @@ are in none of them. Check each weekly, and report only when we are affected:
 
 These go in the same note as Step 6, after the majors.
 
+## Step 7a — sweep the working files
+
+Once the dependency work is done, run the working-files sweep (`rules/workflow-rules.md` §1
+*Working files*): list the folders under `designs/` in project files, read each one's issue from
+GitHub, and put every folder whose issue closed at least 14 days ago on one decision card for the
+owner. Never offer a folder whose issue is open, reopened or cannot be read; list loose files with
+no issue number separately. Delete only on the owner's tap.
+
 ## Step 8 — next week
 
 Schedule the next run for Monday morning, after Dependabot's 04:00 Eastern, and stop. Reply

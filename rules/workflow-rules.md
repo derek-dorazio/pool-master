@@ -16,7 +16,7 @@ The repository uses layered artifacts. Each artifact has a clear lifetime and a 
 | Permanent | Top-level `requirements/product-requirements/*.md` — `domain-concepts.md`, `roles-and-actors.md`, `navigation-and-entry-points.md`, `glossary.md` | Months–years | What is *true* about the product: domain invariants, actors, information architecture. Durable despite the directory name — a relocation to a home named for what they are is tracked, not yet done |
 | Feature-life | `requirements/product-requirements/features/<feature>/` | Weeks–months (during active feature development) | Product intent for a *major* feature; retire/delete when the feature stabilizes |
 | Slice-life | The epic issue's plan (its body, or a comment the body links) | Days–weeks (a single feature reorg or major effort) | Narrative execution context; closes with the epic. Not a file in this repo — see `§1` *Plans live on the epic issue* |
-| Drafting | Project files `designs/` (outside the repo) | Until the plan is approved, or the scan or mockup is acted on | Plan drafts and their review notes, HTML mockups, screenshots, scan reports. Never cited as the record: an approved plan is posted on its epic |
+| Drafting | Project files `designs/<issue#>-<short-name>/` (outside the repo) | Until its issue closes | Working files for one issue: plan drafts and reviews, HTML mockups, screenshots, scan reports, spikes. Never cited as the record. See §1 *Working files* |
 | Pre-implementation | `tech-specs/features/<feature>/` | Up to ship | Technical framing before implementation; **deleted** when the implementation lands |
 | Live | GitHub Issues | Hours–days | Current task state, slice list, status. Not a file in this repo — see `§1` |
 
@@ -133,7 +133,27 @@ What a plan does **not** contain:
 
 - Durable patterns and decisions the plan established are codified **before the epic closes**, in whichever layer fits per `§0` governing rule 7: the schema's `///` comments for a model fact, `rules/` for conventions that constrain code not yet written, `docs/adr/` for decisions with rejected alternatives, or a **code comment at the canonical implementation site** for a mechanism that is fully encapsulated and test-guarded. An epic whose plan introduced a convention without codifying it somewhere is not ready to close.
 - A well-placed code comment satisfies this requirement. It is often the *better* choice for a self-contained mechanism: `rules/` prose describing one implementation in one place is read by nobody doing feature work and drifts silently, while a comment is read by whoever opens the file and moves with the code. See `packages/shared/openapi/nullable-to-3-1.ts` for the reference example.
-- The epic's drafts in `designs/` are then listed for the owner to keep or delete (a project-file delete cannot be undone).
+- Its working folder is then deleted (*Working files*, below).
+
+### Working files
+
+Drafts, reviews, mockups, screenshots, scan reports and spikes are working files. They live in
+project files, never in the repo, and each belongs to one issue:
+
+- **One folder per issue:** `designs/<issue#>-<short-name>/` (`designs/2749-bye-seats/`). No
+  loose files at the top of `designs/`; work with no ticket yet (a new scan) gets a tracking issue
+  first. The issue names its folder ("Working files: `designs/2749-bye-seats/`").
+- **Nothing in the folder is the record.** Before the issue closes, what must outlast it moves to
+  its permanent home: the plan onto the epic, a decision into the schema's `///` comments, a rule
+  or an ADR, and a mockup a rule relies on into the repo as an image.
+- **At close, the folder goes.** A project-file delete cannot be undone, and a thread's safety
+  mode refuses it without the owner, so the thread that closes the issue posts a one-tap decision
+  card ("Delete `designs/2749-bye-seats/`? Issue closed") and deletes on the owner's tap.
+- **Weekly sweep, the backstop.** The weekly dependency run lists every folder whose issue is
+  closed and was closed at least 14 days ago (read from GitHub, never assumed), and puts them on
+  one card. A folder whose issue is open, reopened or unreadable is never offered; a loose file
+  with no issue number is listed for the owner to place or delete. The sweep normally finds
+  nothing: a hit is a close-out that was missed.
 
 ### Tracker conventions: epics, slices, sizing, naming
 
