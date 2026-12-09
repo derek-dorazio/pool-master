@@ -1,5 +1,5 @@
 /**
- * When a stroke-play round is finished (#877, `plans/email-notifications.md` Q3.11): there is no
+ * When a stroke-play round is finished (#877): there is no
  * round-level record, so it is read off each golfer's own round. A round is finished once every
  * golfer still in the event (cut, withdrawn and removed golfers left out) has played it to the
  * end, and it finished when the last of them did. A weather delay that carries a round into the

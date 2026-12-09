@@ -987,7 +987,7 @@ model RefreshToken {
   @@map("refresh_tokens")
 }
 
-/// A "Forgot password?" link (#847, plans/password-recovery.md). Only the SHA-256 of the
+/// A "Forgot password?" link (#847). Only the SHA-256 of the
 /// token is stored, so a database read cannot reset anybody. A link is live while it is
 /// unused, not cancelled and not expired; a newer request or a password change cancels it.
 /// Definitive for: a password reset link.
@@ -1076,7 +1076,7 @@ model League {
   /// Whether the record book shows its Hall of Lame rows (#873): most 2nds, 4ths and last places, the longest drought.
   /// Source: MEMBER (commissioner, championship settings). Write: UPDATED.
   hallOfLameVisible               Boolean                   @default(true) @map("hall_of_lame_visible")
-  /// What the league may do (#943): its caps and features come from PLAN_CONFIG. Premium at signup, a gift until `planRenewsAt` (plans/payments.md §3).
+  /// What the league may do (#943): its caps and features come from PLAN_CONFIG. Premium at signup, a gift until `planRenewsAt` (the #931 plan §3).
   /// Source: MEMBER (commissioner picks a plan) | ADMIN (any plan, or restoring an ended gift) | SYSTEM (`LeaguePlanService.moveEndedToFree` when `planRenewsAt` passes). Write: UPDATED.
   plan                            PrismaLeaguePlan          @default(PREMIUM)
   /// When the league's gifted plan ends (#986): six months after signup. Extending the gift moves it out.
@@ -3658,7 +3658,7 @@ model ContestConfigTemplateSlot {
   @@map("contest_config_template_slots")
 }
 
-/// A public event page (#1007, `plans/event-landing-pages.md`): one event a fan would name,
+/// A public event page (#1007, the #998 plan): one event a fan would name,
 /// "Championship Weekend", at /play/<sport>/<slug>. A curated grouping, not a series: its offers
 /// name the contest setups it starts, each on its own sport league's series. Reference data,
 /// seeded by migrations like contest templates, so every environment has the same pages.

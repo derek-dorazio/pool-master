@@ -20,7 +20,7 @@ const SPORTS: SportAddress[] = [
   { sport: Sport.RUNNING, urlSegment: 'running' },
 ];
 
-describe('Manage sport paths (plans/racing-sports.md Q9.6)', () => {
+describe('Manage sport paths (the #599 racing plan Q9.6)', () => {
   it('names a sport\'s pages by the URL segment the API gives it, never by the enum spelling', () => {
     expect(buildSportEventPath('horse-racing', 'evt-1')).toBe('/manage/sports/horse-racing/events/evt-1');
   });

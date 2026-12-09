@@ -1,5 +1,5 @@
 /**
- * Head to head (#698, #699, plans/knockout-and-pickem-design.md §3.4): results are matches, who beat
+ * Head to head (#698, #699, the #599 knockout plan §3.4): results are matches, who beat
  * whom, stored in the event's bracket rather than in a per-participant extension row; the field
  * read attaches each row's matches. A team's contest score is its knockout round points
  * (`KNOCKOUT_ROUND_POINTS`; score-team.ts holds every rule). Results are the admin's (the match

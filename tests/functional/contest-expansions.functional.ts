@@ -226,7 +226,7 @@ describe('SDK Functional: contest expansions (#987)', () => {
     ]);
     expect(byAdmin.data?.payments).toHaveLength(2);
     expect(byOutsider.response?.status).toBe(403);
-    // Members never see money (plans/payments.md §7).
+    // Members never see money (the #931 plan §7).
     expect(byMember.response?.status).toBe(403);
   });
 

@@ -35,7 +35,7 @@ authoring workflow — how to actually produce a bundle — is the `define-a-fea
 - The generated SDK types and existing tests already describe the behavior a spec would
   redocument.
 
-**For every skip case, capture the narrative directly in the plan file (`plans/NN-*.md`).**
+**For every skip case, capture the narrative directly in the epic's plan (on the epic issue).**
 Do not create a parallel artifact that says the same thing in a different directory.
 
 ### These artifacts have lifetimes

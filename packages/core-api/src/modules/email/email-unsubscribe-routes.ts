@@ -1,5 +1,5 @@
 /**
- * One-click unsubscribe (#844 slice 5, plans/email-delivery-ses.md §7):
+ * One-click unsubscribe (#844 slice 5):
  *   POST /unsubscribe?token= — public; the token is its whole authority
  *
  * Mail apps post here from an email's List-Unsubscribe header (RFC 8058, body

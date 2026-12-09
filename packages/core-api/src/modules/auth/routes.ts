@@ -113,7 +113,7 @@ export function authModule(fastify: FastifyInstance, opts: MailModuleOptions & S
     handler: handlers.logout,
   });
 
-  // --- Password recovery (#847, plans/password-recovery.md) ---
+  // --- Password recovery (#847) ---
   fastify.post('/password-reset/request', {
     schema: {
       tags: ['Auth'],

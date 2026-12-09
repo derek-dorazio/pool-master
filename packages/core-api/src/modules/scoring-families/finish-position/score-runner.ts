@@ -8,7 +8,7 @@
  *   `didNotFinishPoints`.
  * - A runner withdrawn from the field (a scratched horse) with no result scores
  *   `didNotFinishPoints` once the race's result is official: a pick of it that was not swapped
- *   before the start is a non-starter (plans/racing-sports.md Q1.5, Q9.5).
+ *   before the start is a non-starter (the #599 racing plan Q1.5, Q9.5).
  * - Anything else is unscored: no result yet, or a result not yet official. The family never
  *   invents a place for a runner the admin did not enter.
  */

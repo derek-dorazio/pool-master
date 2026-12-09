@@ -1,5 +1,5 @@
 /**
- * Pick'em scoring (#717, plans/knockout-and-pickem-design.md §5.5): a week's game picks scored
+ * Pick'em scoring (#717, the #599 knockout plan §5.5): a week's game picks scored
  * against the games' results. The pure rules, all here:
  *
  * - **A correct pick** names the game's winner. It earns 1 point in a straight-up pool, and its

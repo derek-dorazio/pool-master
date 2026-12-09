@@ -94,7 +94,7 @@ export interface League extends DomainEntity {
   hallOfLameVisible: boolean;
   /** What the league may do (#943): ask the plan entitlements service, never compare plans. PREMIUM at creation. */
   plan: LeaguePlan;
-  /** When the league's gifted plan ends (#986, plans/payments.md §3): six months after signup at creation. */
+  /** When the league's gifted plan ends (#986, the #931 plan §3): six months after signup at creation. */
   planRenewsAt: Date;
   /** How the commissioners hear about upcoming events (#851): one email per event, or a weekly digest. PER_EVENT at creation. */
   eventEmailDelivery: EventEmailDelivery;

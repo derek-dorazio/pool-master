@@ -1,5 +1,5 @@
 /**
- * Knockout round points (#699, plans/knockout-and-pickem-design.md §3.2): a team's contest score is
+ * Knockout round points (#699, the #599 knockout plan §3.2): a team's contest score is
  * the sum, over the matches it won, of that round's points plus the upset bonus. The family's rules,
  * all here:
  *

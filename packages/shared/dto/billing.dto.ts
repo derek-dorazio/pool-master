@@ -1,6 +1,6 @@
 /**
  * Billing DTOs (#987): a contest's entry cap and the expansions its commissioners can choose,
- * and the requests that expand it (plans/payments.md §4, §5). Commissioners and root admins
+ * and the requests that expand it (the #931 plan §4, §5). Commissioners and root admins
  * only: members never see prices.
  */
 import { z } from 'zod';

@@ -5,7 +5,7 @@
  * folder).
  *
  * Caps are checked live against the plan the league is on now, and a lower plan only stops new
- * things: what a league already has is never taken away (plans/monetization-strategy.md,
+ * things: what a league already has is never taken away (the #581 plan,
  * *Moving to a lower plan*).
  */
 
@@ -39,7 +39,7 @@ export interface PlanEntitlements {
   commissionerSelectable: boolean;
 }
 
-/** Plans commissioners can't pick yet (Derek 2026-10-24, plans/payments.md §3): shown as coming soon. */
+/** Plans commissioners can't pick yet (Derek 2026-10-24, the #931 plan §3): shown as coming soon. */
 const COMING_SOON_PLANS: ReadonlySet<LeaguePlan> = new Set([LeaguePlan.PLATINUM]);
 
 export interface PlanEntitlementsServiceDeps {
@@ -111,7 +111,7 @@ function applyLeagueSwitches(entitlements: PlanEntitlements, league: Pick<League
 /**
  * The most entries a contest may hold (#980): the higher of its league plan's entries per contest
  * and the expansion the contest bought or was given, or null for no limit. An expansion only ever
- * raises the cap, and a plan with a higher cap always wins (plans/payments.md §4).
+ * raises the cap, and a plan with a higher cap always wins (the #931 plan §4).
  */
 export function contestEntriesCap(entitlements: PlanEntitlements, expandedTo: number | null): number | null {
   const planCap = entitlements.caps[PlanCap.ENTRIES_PER_CONTEST];

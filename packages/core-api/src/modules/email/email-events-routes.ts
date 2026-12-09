@@ -1,5 +1,5 @@
 /**
- * The SNS endpoint for SES delivery events (#844 slice 4, plans/email-delivery-ses.md §8):
+ * The SNS endpoint for SES delivery events (#844 slice 4):
  *   POST /ses-events — public; the SNS signature and the topic are its whole authority
  */
 
