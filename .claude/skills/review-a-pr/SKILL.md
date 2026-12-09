@@ -114,7 +114,7 @@ against the ticket: omissions and leftovers*. Work from the checklist you copied
    a "the web reads X from the DTO" line is done only when the web code that worked X out is
    gone, and that file may not be in the diff at all.
 2. **Tick each Tests line** by opening the test file at the layer it names
-   (`rules/testing-rules.md` §2 *Each slice names its layers*). Confirm the pinned
+   (`rules/testing-rules.md` §2 *Which tests a change needs*: every row the change matches is present). Confirm the pinned
    query-count case for each list GET the slice adds or changes, and that a defect fix's
    failing test came first. Coverage floors are CI's; do not re-measure them.
 3. **Search the PR's head for every retired name**, not the diff:
