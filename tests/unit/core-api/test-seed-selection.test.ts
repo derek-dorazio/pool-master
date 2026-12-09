@@ -1,4 +1,4 @@
-import { SportEventStatus } from '@poolmaster/shared/domain';
+import { ParticipantType, ScoringFamily, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import { LoadAction, LoadSubject, withoutRepeatedRows, type LoadRow } from '../../../packages/core-api/scripts/seed-golf/load-report';
 import { rollingOffsetDays, selectTestSeedEvents, shiftedEventDates, testSlotWindow, type StoredTestEvent } from '../../../packages/core-api/scripts/seed-golf/seed-golf-data';
 import { SportDataContent, type SportDataEvent, type SportDataFile } from '../../../packages/core-api/scripts/seed-golf/sport-data-file';
@@ -13,11 +13,12 @@ function event(name: string, startDate: string, endDate = startDate): SportDataE
 
 function seed(leagues: Record<string, SportDataEvent[]>): SportDataFile {
   return {
-    scope: { sport: 'FOOTBALL', season: 2026, sportLeagues: Object.keys(leagues), participantType: 'TEAM', scoringFamily: 'HEAD_TO_HEAD', contents: [SportDataContent.SCHEDULE] },
+    schemaVersion: 1,
+    scope: { sport: Sport.FOOTBALL, season: 2026, sportLeagues: Object.keys(leagues), participantType: ParticipantType.TEAM, scoringFamily: ScoringFamily.HEAD_TO_HEAD, contents: [SportDataContent.SCHEDULE] },
     testData: true,
     provenance: { gatheredAt: '2026-11-10', gatheredBy: 'unit test', sources: [] },
     sportLeagues: Object.entries(leagues).map(([name, events]) => ({ name, players: [], events })),
-  } as unknown as SportDataFile;
+  };
 }
 
 function stored(league: string, ...events: StoredTestEvent[]): Map<string, StoredTestEvent[]> {
@@ -238,11 +239,14 @@ describe('the window of a test event\'s slots', () => {
     ...event('NFL Playoffs', '2026-01-10', '2026-02-08'),
     roundSlotKeys: ['WILD_CARD', 'DIVISIONAL'],
     matches: [
-      { roundNumber: 1, matchNumber: 1, sides: [], scheduledAt: '2026-01-10T21:30:00Z' },
-      { roundNumber: 1, matchNumber: 2, sides: [], scheduledAt: '2026-01-12T01:15:00Z' },
-      { roundNumber: 2, matchNumber: 1, sides: [], scheduledAt: '2026-01-17T21:30:00Z', games: [{ gameNumber: 1, scheduledAt: '2026-01-17T21:30:00Z' }, { gameNumber: 2, scheduledAt: '2026-01-19T00:00:00Z' }] },
+      { roundNumber: 1, matchNumber: 1, sides: [], isNeutralSite: false, advancesTo: null, scheduledAt: '2026-01-10T21:30:00Z' },
+      { roundNumber: 1, matchNumber: 2, sides: [], isNeutralSite: false, advancesTo: null, scheduledAt: '2026-01-12T01:15:00Z' },
+      {
+        roundNumber: 2, matchNumber: 1, sides: [], isNeutralSite: false, advancesTo: null, scheduledAt: '2026-01-17T21:30:00Z',
+        games: [{ gameNumber: 1, scheduledAt: '2026-01-17T21:30:00Z', sides: [] }, { gameNumber: 2, scheduledAt: '2026-01-19T00:00:00Z', sides: [] }],
+      },
     ],
-  } as unknown as SportDataEvent;
+  };
 
   it('gives each round\'s slot its own window, from its first game to a day after its last, moved with the event', () => {
     expect(testSlotWindow(playoffs, 1, 7)).toEqual({ startDate: '2026-01-17T21:30:00.000Z', endDate: '2026-01-20T01:15:00.000Z' });

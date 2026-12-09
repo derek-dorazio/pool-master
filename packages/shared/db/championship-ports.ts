@@ -68,7 +68,12 @@ export interface ChampionshipRepository {
   replaceContestFinishes(contestId: string, finishes: readonly ContestSquadFinish[]): Promise<number>;
   /** Every finish of the league, of every year, in the order their contests settled. */
   findByLeague(leagueId: string): Promise<SettledContestSquadFinish[]>;
-  /** The league's finishes of one championship year; with `settledSince`, only those whose contest settled at or after it (#1782). */
+  /**
+   * The league's finishes of one championship year; with `settledSince`, only those whose contest settled at or after it (#1782).
+   * Cases:
+   * - whole-year: every finish of the year
+   * - settled-since: only those whose contest settled at or after the moment
+   */
   findByLeagueYear(leagueId: string, championshipYear: number, settledSince?: Date): Promise<SettledContestSquadFinish[]>;
   /** The places of every finish the squad has in the league, counted or not (#2022: its all-time medals). */
   findSquadPlaces(leagueId: string, squadId: string): Promise<number[]>;
@@ -78,11 +83,20 @@ export interface ChampionshipRepository {
    * The league's contests that count in a sports league cup (#2035: a championship on Cup contests
    * counts only these), of one championship year or, with null, every year. The one answer to
    * "Cup contests": a contest one of the league's cups on its Season counts (`contestCountsInCup`, #2036).
+   * Cases:
+   * - one-year: the cup contests of the named championship year
+   * - every-year: with null, the cup contests of every year
    */
   findCupContestIds(leagueId: string, championshipYear: number | null): Promise<Set<string>>;
   /** The league's open and live contests, which count once final, by their championship year (#2021). */
   countUnfinishedContestsByYear(leagueId: string): Promise<ReadonlyMap<number, number>>;
-  /** The league's completed contests of one championship year, or those named (#837, #2021). */
+  /**
+   * The league's completed contests of one championship year, or those named (#837, #2021).
+   * Cases:
+   * - one-year: the year's completed contests however late they went final
+   * - finished-since: the year's contests that went final at or after the moment
+   * - named-contests: the named contests that are completed
+   */
   findFinalContests(leagueId: string, filter: FinalContestFilter): Promise<FinalContest[]>;
   /** How many entries each contest named has (#2022), keyed by contest id; a contest with none is left out. */
   countContestEntries(contestIds: readonly string[]): Promise<ReadonlyMap<string, number>>;

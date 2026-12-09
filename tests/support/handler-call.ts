@@ -70,7 +70,7 @@ export interface StubRequest {
 export function stubRequest(fields: StubRequest = {}): FastifyRequest {
   const { contextLogger, ...rest } = fields;
   const log = fakeLogger();
-  return asFastifyRequest({ id: 'req-1', method: 'POST', url: '/api/v1/test', routeOptions: { url: '/api/v1/test' }, ip: '127.0.0.1', headers: {}, ...rest, log, contextLogger: contextLogger === false ? undefined : log } as unknown as Partial<FastifyRequest>);
+  return asFastifyRequest({ id: 'req-1', method: 'POST', url: '/api/v1/test', routeOptions: { url: '/api/v1/test' }, ip: '127.0.0.1', headers: {}, ...rest, log, contextLogger: contextLogger === false ? undefined : log });
 }
 
 type AnyHandler = (request: never, reply: FastifyReply) => unknown;

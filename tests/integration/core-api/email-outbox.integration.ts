@@ -6,7 +6,7 @@
  * The emails here are due in 2000, and each claim asks for what was due by then, so a claim
  * only ever sees this file's rows.
  */
-import { EmailSubjectKind, NO_EMAIL_SUBJECT } from '@poolmaster/shared/domain';
+import { EmailSubjectKind, NO_EMAIL_SUBJECT, OptionalEmailCategory } from '@poolmaster/shared/domain';
 import { randomUUID } from 'node:crypto';
 import type { EmailMessageRecord } from '@poolmaster/shared/db';
 import type { LeagueResponse } from '@poolmaster/shared/dto';
@@ -436,5 +436,56 @@ describe('email outbox: an invitation\'s email', () => {
       [resent.id]: { status: 'QUEUED', skipReason: undefined },
       [sentOnce.id]: { status: 'SKIPPED', skipReason: 'EMAIL_DISABLED' },
     });
+  });
+});
+
+describe('email outbox: what was sent, for the root admin\'s email list', () => {
+  /** A recorded email marked sent at a time past every other file's, with its content purged when asked. */
+  async function sentAt(at: string, options: { purged?: boolean; templateKey?: QueuedRecord['templateKey'] } = {}) {
+    const { message } = await repository().record(queued(options.templateKey === undefined ? {} : { templateKey: options.templateKey }));
+    await getPrisma().emailMessage.update({
+      where: { id: message.id },
+      data: { status: 'SENT', sentAt: new Date(at), nextAttemptAt: null, ...(options.purged && { subject: null, textBody: null, htmlBody: null }) },
+    });
+    return message.id;
+  }
+  const SINCE = new Date('2099-01-01T00:00:00.000Z');
+
+  it('counts each template\'s sent emails since a time with its last send and its last send still holding content, leaving out an unsent one and an earlier one', async () => {
+    await sentAt('2099-01-02T00:00:00.000Z');
+    await sentAt('2099-01-03T00:00:00.000Z', { purged: true });
+    await sentAt('2098-12-31T00:00:00.000Z');
+    await repository().record(queued());
+
+    const summary = await repository().summarizeSentSince(SINCE);
+
+    expect(summary.filter((row) => row.templateKey === 'YEAR_IN_REVIEW')).toEqual([{
+      templateKey: 'YEAR_IN_REVIEW',
+      sentCount: 2,
+      lastSentAt: new Date('2099-01-03T00:00:00.000Z'),
+      previewSentAt: new Date('2099-01-02T00:00:00.000Z'),
+    }]);
+  });
+
+  it('reads the latest sent email of a template whose content is still kept, passing a newer one already purged and leaving out an earlier one', async () => {
+    const kept = await sentAt('2099-01-02T00:00:00.000Z');
+    await sentAt('2099-01-03T00:00:00.000Z', { purged: true });
+    await sentAt('2098-12-31T00:00:00.000Z');
+
+    await expect(repository().findLatestSentWithContent('YEAR_IN_REVIEW', SINCE)).resolves.toMatchObject({ id: kept, subject: 'You are invited', sentAt: new Date('2099-01-02T00:00:00.000Z') });
+    await expect(repository().findLatestSentWithContent('YEAR_IN_REVIEW', new Date('2099-02-01T00:00:00.000Z'))).resolves.toBeUndefined();
+  });
+});
+
+describe('email opt-outs', () => {
+  it('turns one category back on by deleting its opt-out, leaving the user\'s other opt-out in place', async () => {
+    const { user } = await createTestUser();
+    const optOuts = new PrismaEmailOptOutRepository(getAppPrisma());
+    await optOuts.setOptedOut(user.id, OptionalEmailCategory.CONTEST_UPDATES, true);
+    await optOuts.setOptedOut(user.id, OptionalEmailCategory.RESULTS, true);
+
+    await optOuts.setOptedOut(user.id, OptionalEmailCategory.CONTEST_UPDATES, false);
+
+    await expect(getPrisma().emailOptOut.findMany({ where: { userId: user.id }, select: { category: true } })).resolves.toEqual([{ category: OptionalEmailCategory.RESULTS }]);
   });
 });

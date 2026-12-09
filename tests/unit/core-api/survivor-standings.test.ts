@@ -101,13 +101,18 @@ describe('loadSurvivorWeeks', () => {
   });
 });
 
+/** A survivor entry's team pick of a week's game, standing unless voided, picked at NOW. */
+function seasonPick(pick: Pick<ContestEntrySeasonPrediction, 'id' | 'contestEntryId' | 'sportEventRoundMatchId' | 'sportEventId' | 'sportEventParticipantId' | 'participantId'> & Partial<ContestEntrySeasonPrediction>): ContestEntrySeasonPrediction {
+  return { fedSeasonSeatId: null, confidence: null, pickedAt: NOW, void: null, createdAt: NOW, updatedAt: NOW, ...pick };
+}
+
 describe('loadSurvivorSeason', () => {
   it('runs an entry with no picks through the season, and leaves out a pick on a game no week has', async () => {
     const started = week('week-1', new Date('2026-09-13T17:00:00.000Z'), { status: SportEventStatus.IN_PROGRESS });
-    const stray = {
+    const stray = seasonPick({
       id: 'stray', contestEntryId: 'picker', sportEventRoundMatchId: 'not-a-week-game', sportEventId: 'week-1',
-      sportEventParticipantId: 'g1-home', participantId: 'p1', confidence: null,
-    } as unknown as ContestEntrySeasonPrediction;
+      sportEventParticipantId: 'g1-home', participantId: 'p1',
+    });
 
     const season = await loadSurvivorSeason(
       deps([started], [game('g1', 'week-1')], [entry('idle', 1, ['week-1']), entry('picker', 2, ['week-1'])], [stray]),
@@ -127,17 +132,17 @@ describe('loadSurvivorSeason', () => {
     ['after', ['standing', 'voided']],
   ] as const)('keeps an entry\'s standing pick of a week, not its voided one, whether the voided pick is read %s it', async (_label, order) => {
     const started = week('week-1', new Date('2026-09-13T17:00:00.000Z'), { status: SportEventStatus.IN_PROGRESS });
-    const picks = {
-      voided: {
+    const picks: Record<'voided' | 'standing', ContestEntrySeasonPrediction> = {
+      voided: seasonPick({
         id: 'voided', contestEntryId: 'picker', sportEventRoundMatchId: 'g1', sportEventId: 'week-1',
-        sportEventParticipantId: 'g1-home', participantId: 'postponed-team', confidence: null,
+        sportEventParticipantId: 'g1-home', participantId: 'postponed-team',
         void: { at: NOW, reason: PredictionVoidReason.GAME_POSTPONED },
-      },
-      standing: {
+      }),
+      standing: seasonPick({
         id: 'standing', contestEntryId: 'picker', sportEventRoundMatchId: 'g2', sportEventId: 'week-1',
-        sportEventParticipantId: 'g2-home', participantId: 'played-team', confidence: null, void: null,
-      },
-    } as unknown as Record<'voided' | 'standing', ContestEntrySeasonPrediction>;
+        sportEventParticipantId: 'g2-home', participantId: 'played-team',
+      }),
+    };
 
     const season = await loadSurvivorSeason(
       deps([started], [game('g1', 'week-1'), game('g2', 'week-1')], [entry('picker', 1, ['week-1'])], order.map((key) => picks[key])),

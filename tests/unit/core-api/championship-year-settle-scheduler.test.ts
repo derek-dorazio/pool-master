@@ -4,7 +4,7 @@
  * stand-in for its port; its reads are tested against Postgres.
  */
 import type { ChampionshipYearRepository, ChampionshipYearUnfinishedContest } from '@poolmaster/shared/db';
-import { BackgroundJobType, ContestStatus, ProviderSyncFindingKind, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestStatus, JobTrigger, ProviderSyncFindingKind, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import { ChampionshipYearSettleScheduler } from '../../../packages/core-api/src/modules/championship/year-settle-service';
 
 const NOW = new Date('2027-02-20T12:00:00.000Z');
@@ -35,7 +35,7 @@ function build(years: Partial<ChampionshipYearRepository>) {
   const scheduler = new ChampionshipYearSettleScheduler({
     years: repo,
     jobs: {
-      request: (type, payload, options) => ({ type, payload, dedupeKey: options?.dedupeKey }) as unknown as BackgroundJobRequest,
+      request: (type, payload, options) => ({ type, payload, dedupeKey: options?.dedupeKey, start: options?.start ?? { trigger: JobTrigger.SCHEDULE } }),
       enqueueAll: async (requests) => { queued.push(...requests); return requests.length; },
     },
     findings: {

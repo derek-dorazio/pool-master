@@ -19,12 +19,14 @@ import {
   createContestEmailJobs,
   createContestNotices,
   createDueNotifications,
+  createEntryReminders,
   createMemberJoinedNotices,
   DueNotificationKind,
   DueNotificationsScheduler,
 } from '../../../packages/core-api/src/modules/notifications';
 import { createDrawReceipts } from '../../../packages/core-api/src/modules/selections/wiring';
 import { fakeLogger } from '../../support/fake-logger';
+import { contestEntryRemindersJobHandler } from '../../../packages/core-api/src/modules/notifications/entry-reminders-job-handler';
 import { integrationSettlementWiring, cleanupTestData, createTestUser, getAppPrisma, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationEmailConfig, integrationSyncFindings } from '../helpers';
 import { DAY, HOUR, seedEventWithField, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { integrationPlanEntitlements } from '../plan-entitlements';
@@ -104,7 +106,10 @@ function lifecycleSweep(now: Date) {
   const jobs = integrationBackgroundJobs(prisma);
   const contestNotices = createContestNotices(prisma, { email, jobs: jobs.queue, appBaseUrl, logger });
   const contestEmailJobs = createContestEmailJobs(prisma, { notices: contestNotices, logger });
-  jobs.runWith({
+  // Each contest's entry reminder check is a job the reminder sweep queues (#2848).
+  const entryReminders = createEntryReminders(prisma, { email, jobs: jobs.queue, readConfig, appBaseUrl, logger });
+  const runner = jobs.runWith({
+    CONTEST_ENTRY_REMINDERS: contestEntryRemindersJobHandler(entryReminders, () => now),
     CONTEST_STARTED_EMAILS: (payload) => contestEmailJobs.contestStarted(payload),
     CONTEST_SETTLED_EMAILS: (payload) => contestEmailJobs.contestSettled(payload),
     CONTEST_EVENT_CHANGED_EMAILS: (payload) => contestEmailJobs.contestEventChanged(payload),
@@ -138,6 +143,7 @@ function lifecycleSweep(now: Date) {
       logger,
       planEntitlements,
       memberJoined: createMemberJoinedNotices(prisma, { email, readConfig, appBaseUrl, logger }),
+      entryReminders,
       releaseReadiness: createSportEventServices(prisma, logger, eventLifecycleService, domainEvents, integrationSyncFindings(prisma), integrationEmailConfig).sportEvents,
     }),
     { kind: DueNotificationKind.DRAW_RECEIPTS, notifications: createDrawReceipts(prisma, logger, { email, appBaseUrl, planEntitlements, domainEvents }) },
@@ -146,6 +152,7 @@ function lifecycleSweep(now: Date) {
   const sweep = async (): Promise<void> => {
     await scheduler.runSweep();
     await Promise.all(dueSchedulers.map((due) => due.runSweep()));
+    await runner.drain();
   };
   return { sweep, logger };
 }

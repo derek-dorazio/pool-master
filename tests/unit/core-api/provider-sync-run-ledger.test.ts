@@ -1,4 +1,3 @@
-import type { FastifyBaseLogger } from 'fastify';
 import { expect } from '@jest/globals';
 import { SCHEDULED_SCORES_RUN } from '../../support/sync-run-fixtures';
 import { BackgroundJobType, JobTrigger, ProviderCode, Sport, type ProviderSyncRun } from '@poolmaster/shared/domain';
@@ -10,6 +9,7 @@ import { mockFn } from '../../support/mock-fn';
 import { ProviderRateLimitedError } from '../../../packages/core-api/src/modules/ingestion/core/provider-call-policy';
 import { inMemorySyncRuns } from '../../support/in-memory-sync-runs';
 import { TEST_JOB_START } from '../../support/in-memory-background-jobs';
+import { fakeLogger } from '../../support/fake-logger';
 
 function createSyncRun(overrides: Partial<ProviderSyncRun> = {}): ProviderSyncRun {
   return {
@@ -442,8 +442,8 @@ describe('ProviderSyncRunLedger checks each completed run\'s event for its sync\
 
   it('returns the completed job and logs the failure when the findings check throws after the run is recorded', async () => {
     const findings = { checkEvent: jest.fn(async (_check: unknown) => { throw new Error('connection reset'); }), checkRunOutcome: jest.fn(async (_run: unknown, _outcome: unknown) => undefined) };
-    const logger = { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() };
-    const ledger = new ProviderSyncRunLedger(syncRunsIgnoringWrites(), logger as unknown as FastifyBaseLogger, findings);
+    const logger = fakeLogger();
+    const ledger = new ProviderSyncRunLedger(syncRunsIgnoringWrites(), logger, findings);
     const job = createJob();
 
     await expect(ledger.executeFeedRun(createSyncRun(linked), async () => job)).resolves.toBe(job);

@@ -27,8 +27,8 @@ import type {
 } from '../../../packages/core-api/src/modules/selections/types';
 import type {
   ParticipantValuationView,
-  SportEventTierGroup,
 } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
+import { buildSportEventTierGroup } from '../../factories';
 
 // #324 — the selection room's rules as functions, called directly.
 //
@@ -168,19 +168,14 @@ describe('#324 draft rules — buildEntryUserIdMap', () => {
 describe('#324 draft rules — buildSelectionTiers and buildValuationLookup', () => {
   it('turns resolved event tier groups into the room\'s tier shape, each tier taking the contest\'s picksPerTier', () => {
     const groups = [
-      {
-        id: 'tier-row-1',
-        sportEventId: 'event-1',
-        tierKey: 'tier-1',
+      buildSportEventTierGroup({
         tierNumber: 1,
-        createdAt: new Date(),
-        updatedAt: new Date(),
         participants: [
           { sportEventParticipantId: 'sep-1', participantId: 'participant-1', tierOrderIndex: 1, price: 10 },
           { sportEventParticipantId: 'sep-2', participantId: 'participant-2', tierOrderIndex: 2, price: null },
         ],
-      },
-    ] as unknown as SportEventTierGroup[];
+      }),
+    ];
 
     expect(buildSelectionTiers(groups, 2)).toEqual([
       {
@@ -197,15 +192,7 @@ describe('#324 draft rules — buildSelectionTiers and buildValuationLookup', ()
   });
 
   it('gives every tier the contest\'s picksPerTier, so a 3-tier event at 2 picks per tier has a roster of 6', () => {
-    const groups = [1, 2, 3].map((tierNumber) => ({
-      id: `tier-row-${tierNumber}`,
-      sportEventId: 'event-1',
-      tierKey: `tier-${tierNumber}`,
-      tierNumber,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      participants: [],
-    })) as unknown as SportEventTierGroup[];
+    const groups = [1, 2, 3].map((tierNumber) => buildSportEventTierGroup({ tierNumber }));
 
     const tiers = buildSelectionTiers(groups, 2);
 
@@ -214,7 +201,7 @@ describe('#324 draft rules — buildSelectionTiers and buildValuationLookup', ()
   });
 
   it('offers every tier of the event in tier order, so one pick per tier on six tiers makes a roster of six', () => {
-    const groups = [6, 5, 4, 3, 2, 1].map((tierNumber) => ({ tierKey: `tier-${tierNumber}`, tierNumber, participants: [] })) as unknown as SportEventTierGroup[];
+    const groups = [6, 5, 4, 3, 2, 1].map((tierNumber) => buildSportEventTierGroup({ tierNumber }));
 
     const tiers = buildSelectionTiers(groups, 1);
 
@@ -223,9 +210,7 @@ describe('#324 draft rules — buildSelectionTiers and buildValuationLookup', ()
   });
 
   it('gives every tier no picks when the contest supplies 0 picks per tier, so the tiered roster is 0', () => {
-    const groups = [
-      { tierKey: 'tier-1', tierNumber: 1, participants: [] },
-    ] as unknown as SportEventTierGroup[];
+    const groups = [buildSportEventTierGroup({ tierNumber: 1 })];
 
     const tiers = buildSelectionTiers(groups, 0);
 

@@ -2,6 +2,7 @@ import type { LeaguePaymentRecord, LeaguePaymentRepository } from '@poolmaster/s
 import { LeaguePaymentKind } from '@poolmaster/shared/domain';
 import { PaymentHistoryService } from '../../../packages/core-api/src/modules/billing/payment-history-service';
 import { fakeLogger } from '../../support/fake-logger';
+import { mockFn } from '../../support/mock-fn';
 
 // Payment history (#987): a league's payments for its commissioners, with a root admin's grant
 // shown without the staff member who gave it, and a user's own payments, which leave grants out.
@@ -11,8 +12,8 @@ const payment = (id: string, kind: LeaguePaymentKind): LeaguePaymentRecord =>
   ({ id, kind, contest: null, payer, amountCents: 0, description: id, grantReason: kind === LeaguePaymentKind.CONTEST_EXPANSION_GRANT ? 'Charity' : null, paidAt: new Date('2026-11-01') });
 
 function service(rows: LeaguePaymentRecord[]) {
-  const listForPayer = jest.fn().mockResolvedValue([]);
-  const payments = { listForLeague: async () => rows, listForPayer } as unknown as LeaguePaymentRepository;
+  const listForPayer = mockFn<LeaguePaymentRepository['listForPayer']>(async () => []);
+  const payments: LeaguePaymentRepository = { listForLeague: async () => rows, listForPayer };
   return { history: new PaymentHistoryService({ payments, logger: fakeLogger() }), listForPayer };
 }
 

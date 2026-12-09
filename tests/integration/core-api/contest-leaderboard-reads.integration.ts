@@ -608,6 +608,29 @@ describe('Contest leaderboard snapshots (#1435)', () => {
     expect(board.entries.map((entry) => entry.totalScore)).toEqual([-11]);
   });
 
+  it('reads asked contests\' default boards and the snapshot keys of asked contests and of every contest on asked events, leaving out a contest asked about neither way', async () => {
+    const [first, second, third] = [
+      await createEvent('Keys One', 3, SportEventStatus.IN_PROGRESS),
+      await createEvent('Keys Two', 3, SportEventStatus.IN_PROGRESS),
+      await createEvent('Keys Three', 3, SportEventStatus.IN_PROGRESS),
+    ];
+    const [named, onEvent, elsewhere] = [(await golfContest([first])).contest, (await golfContest([second])).contest, (await golfContest([third])).contest];
+    const snapshots = new PrismaContestLeaderboardSnapshotRepository<{ label: string }>(getAppPrisma());
+    for (const contest of [named, onEvent, elsewhere]) {
+      await snapshots.save({
+        contestId: contest.id, contestSeasonSlotId: null, boardFormat: LEADERBOARD_BOARD_FORMAT, computedFrom: new Date(), contestUpdatedAt: contest.updatedAt, validUntil: null, board: { label: contest.id },
+      });
+    }
+
+    const defaults = await snapshots.findDefaultsByContests([named.id, onEvent.id]);
+    const keys = await snapshots.findKeysByContestsOrEvents([named.id], [second.event.id]);
+
+    expect(defaults.map((snapshot) => snapshot.board.label).sort()).toEqual([named.id, onEvent.id].sort());
+    expect(keys).toEqual([named.id, onEvent.id].sort().map((contestId) => ({ contestId, contestSeasonSlotId: null })));
+    await expect(snapshots.findKeysByContestsOrEvents([], [])).resolves.toEqual([]);
+    await expect(snapshots.findDefaultsByContests([])).resolves.toEqual([]);
+  });
+
   it('never lets a rebuild that began earlier overwrite a board computed from newer reads', async () => {
     const { contest } = await liveContest();
     const snapshots = new PrismaContestLeaderboardSnapshotRepository<{ label: string }>(getAppPrisma());
