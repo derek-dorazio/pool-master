@@ -21,7 +21,7 @@ import { bothTeamsStated, CompetitionStatusState, GAME_STATE_BY_STATUS, hasStart
 import type { NcaafGame, NcaafTeam } from './ncaaf-contract';
 import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
 import { teamConference } from './team-conference';
-import { participantFeedId } from './participant-feed-id';
+import { participantFeedId, teamsNamedBy } from './participant-feed-id';
 import { feedPeriodScores } from './period-scores';
 
 /** A field the document leaves optional but without which a row cannot be used. */
@@ -56,6 +56,7 @@ export function toNcaafSeasonEvent(sport: Sport, season: number, games: readonly
       teams: teamFeedIdsOf(game, path),
       gameIds: [providerGameIdOf(game, path)],
     })),
+    teams: teamsNamedBy(games.flatMap((game) => [game.home_team?.id, game.visitor_team?.id])),
   };
 }
 
