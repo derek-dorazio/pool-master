@@ -26,6 +26,7 @@ import {
 } from '../../../packages/core-api/src/modules/notifications';
 import { createDrawReceipts } from '../../../packages/core-api/src/modules/selections/wiring';
 import { fakeLogger } from '../../support/fake-logger';
+import { contestEntryRemindersJobHandler } from '../../../packages/core-api/src/modules/notifications/entry-reminders-job-handler';
 import { integrationSettlementWiring, cleanupTestData, createTestUser, getAppPrisma, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationEmailConfig, integrationSyncFindings } from '../helpers';
 import { DAY, HOUR, seedEventWithField, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { integrationPlanEntitlements } from '../plan-entitlements';
@@ -108,7 +109,7 @@ function lifecycleSweep(now: Date) {
   // Each contest's entry reminder check is a job the reminder sweep queues (#2848).
   const entryReminders = createEntryReminders(prisma, { email, jobs: jobs.queue, readConfig, appBaseUrl, logger });
   const runner = jobs.runWith({
-    CONTEST_ENTRY_REMINDERS: (payload) => entryReminders.remindContest(payload.contestId, now),
+    CONTEST_ENTRY_REMINDERS: contestEntryRemindersJobHandler(entryReminders, () => now),
     CONTEST_STARTED_EMAILS: (payload) => contestEmailJobs.contestStarted(payload),
     CONTEST_SETTLED_EMAILS: (payload) => contestEmailJobs.contestSettled(payload),
     CONTEST_EVENT_CHANGED_EMAILS: (payload) => contestEmailJobs.contestEventChanged(payload),

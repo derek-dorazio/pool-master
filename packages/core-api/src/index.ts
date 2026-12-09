@@ -184,6 +184,7 @@ import { rebuildLeaderboardsJobHandler } from './modules/contests/leaderboard-re
 import { settleContestJobHandler } from './modules/contests/settle-slot-job-requests';
 import { buildPlayerTierSetsJobHandler } from './modules/events/player-tier-sets-job';
 import { recheckAllRemindersJobHandler, recheckEventRemindersJobHandler } from './modules/notifications/recheck-reminders-job';
+import { contestEntryRemindersJobHandler } from './modules/notifications/entry-reminders-job-handler';
 import { scoringFamilyForEvent } from './modules/scoring-families';
 import {
   EMAIL_SETTINGS,
@@ -678,7 +679,7 @@ export function buildApp(options: BuildAppOptions = {}) {
       FLAG_CROWNED_CUP_CORRECTION: (payload) => cupCrowning.flagCrownedCupCorrection(payload),
       REMAP_PROVIDER: (payload) => providerRemap.run(payload),
       DRAW_SQUARES_BOARD: drawSquaresBoardJobHandler(squaresAutoDraws, app.log.child({ module: 'squares.autoDraw' })),
-      CONTEST_ENTRY_REMINDERS: (payload) => entryReminders.remindContest(payload.contestId, new Date()),
+      CONTEST_ENTRY_REMINDERS: contestEntryRemindersJobHandler(entryReminders, () => new Date()),
       DRAW_SWEEPSTAKES: drawSweepstakesJobHandler(sweepstakesAutoDraws, syncFindings, app.log.child({ module: 'sweepstakes.autoDraw' })),
       REOPEN_EVENT_CONTESTS: (payload) => eventLifecycleService.reopenEventContests(payload),
       SCORE_GAME_PLAYERS: async (payload) => {

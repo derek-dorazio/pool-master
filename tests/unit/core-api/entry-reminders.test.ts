@@ -7,6 +7,7 @@ import { legacyMatch, squaresGameOf } from '../../support/match-sides';
 import type { ContestEntrySeasonPrediction } from '@poolmaster/shared/db';
 import {
   BackgroundJobType,
+  BackgroundJobStatus,
   ContestEntryStatus,
   ContestStatus,
   LeagueMembershipStatus,
@@ -23,6 +24,7 @@ import {
 } from '@poolmaster/shared/domain';
 import { EMAIL_SETTINGS, EmailService } from '../../../packages/core-api/src/modules/email';
 import { EntryReminders, dueReminderHours } from '../../../packages/core-api/src/modules/notifications';
+import { contestEntryRemindersJobHandler } from '../../../packages/core-api/src/modules/notifications/entry-reminders-job-handler';
 import { fakeLogger } from '../../support/fake-logger';
 import { BackgroundJobQueue, BackgroundJobRunner } from '../../../packages/core-api/src/modules/background-jobs';
 import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart, type InMemoryBackgroundJobs } from '../../support/in-memory-background-jobs';
@@ -166,7 +168,7 @@ describe('EntryReminders.queueDue', () => {
     await service.queueDue(now);
     await new BackgroundJobRunner({
       jobs: jobRows,
-      handlers: jobHandlers({ CONTEST_ENTRY_REMINDERS: (payload) => service.remindContest(payload.contestId, now) }),
+      handlers: jobHandlers({ CONTEST_ENTRY_REMINDERS: contestEntryRemindersJobHandler(service, () => now) }),
       logger: fakeLogger(),
     }).drain();
   }
@@ -674,7 +676,7 @@ describe('EntryReminders.queueDue', () => {
     expect(world.reminderChecks.get(contest.id)).toBeNull();
   });
 
-  it('keeps the check of a contest whose reminders fail to queue, so the next sweep tries it again, while the others move on (#1170)', async () => {
+  it('keeps the check of a contest whose reminders fail to queue, so the next sweep tries it again, and fails its job for good with no runner retry, while the others move on (#1170, #2848)', async () => {
     const failing = world.addLeague();
     const fine = world.addLeague();
     const event = world.addSportEvent({ startDate: CLOSES_AT });
@@ -695,6 +697,9 @@ describe('EntryReminders.queueDue', () => {
 
     expect(world.reminderChecks.get(stuck.id)).toEqual(new Date(0));
     expect(world.reminderChecks.get(sent.id)).toEqual(before(CLOSES_AT, 24));
+    // The sweep is the retry: the failed job is not queued again by the runner.
+    const stuckJobs = jobRows.rows.filter((row) => row.type === BackgroundJobType.CONTEST_ENTRY_REMINDERS && (row.payload as { contestId: string }).contestId === stuck.id);
+    expect(stuckJobs.map(({ status, attempts }) => ({ status, attempts }))).toEqual([{ status: BackgroundJobStatus.FAILED, attempts: 1 }]);
   });
 
   it('keeps a recheck made while the contest\'s job ran, instead of the time it worked out from the times it read (#1170)', async () => {

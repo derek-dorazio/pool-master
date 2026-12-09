@@ -38,6 +38,7 @@ import { EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
 import { contestStartedEmailsJob, createContestEmailJobs, createContestNotices, createEntryReminders } from '../../../packages/core-api/src/modules/notifications';
 import { recheckAllRemindersJobHandler } from '../../../packages/core-api/src/modules/notifications/recheck-reminders-job';
 import { fakeLogger } from '../../support/fake-logger';
+import { contestEntryRemindersJobHandler } from '../../../packages/core-api/src/modules/notifications/entry-reminders-job-handler';
 import { contestTemplateId, coverageOfEvents, createContestRow, fixtureTemplateId, writeFixtureConfiguration, standingSlotOfEventRow, entrySlotOfEventInFixture } from '../../support/contest-rows';
 import { TEST_SCORING } from '../../support/scoring-fixtures';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
@@ -214,7 +215,7 @@ function entryReminderSweeps(options: Pick<Parameters<typeof createEntryReminder
   const reminders = createEntryReminders(getAppPrisma(), { ...options, jobs: jobs.queue, appBaseUrl: 'https://app.example.test' });
   // One runner for every sweep, each job run at the time of the sweep that queued it.
   let sweptAt = new Date(0);
-  const runner = jobs.runWith({ CONTEST_ENTRY_REMINDERS: (payload) => reminders.remindContest(payload.contestId, sweptAt) });
+  const runner = jobs.runWith({ CONTEST_ENTRY_REMINDERS: contestEntryRemindersJobHandler(reminders, () => sweptAt) });
   return {
     async sweep(now: Date): Promise<void> {
       sweptAt = now;

@@ -223,7 +223,8 @@ export class EntryReminders implements DueNotifications {
    * One contest's check, the CONTEST_ENTRY_REMINDERS job (#2848): queues the contest's reminders
    * due now and sets when it is next checked. A contest whose check is not due (another try
    * checked it, or a recheck moved it later) leaves no row. A check that throws keeps the
-   * contest's check time, so the next sweep queues it again.
+   * contest's check time, so the next sweep queues it again; its job handler
+   * (`contestEntryRemindersJobHandler`) fails the job with no runner retry.
    */
   async remindContest(contestId: string, now: Date): Promise<BackgroundJobAnswer> {
     const reminderHours = this.deps.readConfig().entryReminderHours;
