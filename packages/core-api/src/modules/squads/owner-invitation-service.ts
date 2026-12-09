@@ -132,18 +132,20 @@ export class SquadOwnerInvitationService {
       );
     }
 
+    // An account that is already a member is refused inside the transaction, under the league's
+    // row lock (`provisionOwnerOnSquad`), not read here first as well: that one read is the
+    // check, and it sees a member the same invitation sent at the same moment just seated (#2896).
     const existingUser = await this.findUserByEmail(normalizedEmail);
-    await this.rejectIfCurrentLeagueMember(input.leagueId, existingUser?.id);
 
     // One transaction, so a failure part way never leaves an existing account back in the league
     // with no team, or seated on the team while the invitation is still pending. An existing
     // account is seated first and its invitation written already accepted, in one write (#2685:
     // writing it pending and then accepting it put the route over the per-request query budget).
     const { invitation, joined } = await this.membershipTransaction.run(async (repos) => {
-      // An existing account is seated now, so the league's row lock comes first: the same
-      // invitation sent twice at once both passed the member check above, and the second waits
-      // here, then finds the account a member in `provisionOwnerOnSquad` and is refused as a
-      // repeat is (#2896). An address with no account writes a pending invitation instead.
+      // An existing account is seated now, so the league's row lock comes first: of the same
+      // invitation sent twice at once, the second waits here, then finds the account a member in
+      // `provisionOwnerOnSquad` and is refused as a repeat is (#2896). An address with no account
+      // writes a pending invitation instead.
       if (existingUser) await repos.leagueMemberships.lockLeague(input.leagueId);
       const joined = existingUser ? await this.provisionOwnerOnSquad(repos, input.leagueId, input.squadId, existingUser.id) : null;
       const invitation = await repos.squadOwnerInvitations.create({
