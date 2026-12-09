@@ -72,7 +72,7 @@ export function RunDrawAction({
 
   return (
     <>
-      <Button data-testid="contest-run-draw" onClick={() => setIsConfirmOpen(true)}>
+      <Button data-action="run-draw" data-testid="contest-run-draw" onClick={() => setIsConfirmOpen(true)}>
         {displayString('page.contests.drawRun')}
       </Button>
       <ConfirmDialog

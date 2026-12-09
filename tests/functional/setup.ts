@@ -118,6 +118,7 @@ export function getFunctionalBaseUrl(): string {
  * result, late quarter score or cancellation (its squares contests settle in a job, #1460).
  */
 const EVENT_WRITE_PATH = /\/api\/v1\/events\/([^/]+)\//;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const JOB_WAIT_MS = 30_000;
 const JOB_POLL_MS = 50;
 
@@ -126,7 +127,8 @@ type JobWhere = NonNullable<Parameters<ReturnType<typeof getFunctionalPrisma>['b
 /**
  * Waits until the jobs `where` names have run. A job that fails, or is still waiting after
  * JOB_WAIT_MS, fails the test with its last error. Callers name only the jobs queued since their
- * write was sent, so an earlier test's failed job never fails a later one.
+ * write was sent, or jobs scoped to the contests the write's event covers, so an earlier test's
+ * failed job never fails a later one.
  */
 /** How many times a scenario's year end is queued before the year counts as stuck open. */
 const YEAR_END_ATTEMPTS = 5;
@@ -191,7 +193,26 @@ async function awaitEventContestJobs(sportEventId: string, since: Date): Promise
     createdAt: { gte: since },
   });
   // A finished slot's job queues one settle job per contest covering it (18.A), which names no event.
-  await awaitJobs(`Event ${sportEventId}'s contest settle jobs`, { type: 'SETTLE_CONTEST', createdAt: { gte: since } });
+  // A contest's settle job is deduplicated while it waits, so a write that finds one an earlier write
+  // queued joins it, and that job is older than this write (#2874): the jobs of the contests the
+  // event covers are waited for whenever they were created.
+  // A path under /events/ that names no event (a Season's, say) covers no contest.
+  const covering = UUID.test(sportEventId)
+    ? await getFunctionalPrisma().contestSeasonSlot.findMany({
+      where: { seasonSlot: { eventSlot: { sportEventId } } },
+      select: { contestId: true },
+      distinct: ['contestId'],
+    })
+    : [];
+  await awaitJobs(`Event ${sportEventId}'s contest settle jobs`, {
+    type: 'SETTLE_CONTEST',
+    AND: [{
+      OR: [
+        { createdAt: { gte: since } },
+        ...covering.map(({ contestId }) => ({ payload: { path: ['contestId'], equals: contestId } })),
+      ],
+    }],
+  });
   // A contest gone final or a slot finished can crown its cups (#2036). No event closes a championship year (#2666).
   await awaitJobs(`Event ${sportEventId}'s cup crowning jobs`, { type: 'CROWN_DUE_CUPS', createdAt: { gte: since } });
 }

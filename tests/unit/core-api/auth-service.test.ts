@@ -12,12 +12,14 @@
  */
 import { expect } from '@jest/globals';
 import bcrypt from 'bcryptjs';
-import type { FastifyBaseLogger } from 'fastify';
 import { type AuthError, AuthService } from '../../../packages/core-api/src/modules/auth/auth-service';
 import { hashRefreshToken } from '../../../packages/core-api/src/modules/auth/refresh-token-hash';
 import { fakeUserRepo } from '../../support/repo-fakes';
 import { asPrismaClient } from '../../support/prisma-double';
 import { AuthProvider, type User } from '../../../packages/shared/domain';
+import { UniqueKey } from '../../../packages/core-api/src/core/unique-key-taken';
+import { takenKeyError } from '../../support/unique-key-taken';
+import { fakeLogger } from '../../support/fake-logger';
 
 function buildUser(overrides: Partial<User> = {}): User {
   return {
@@ -168,6 +170,25 @@ describe('AuthService', () => {
       } satisfies Partial<AuthError>);
       expect(users.create).not.toHaveBeenCalled();
     });
+
+    it.each([
+      [UniqueKey.USER_EMAIL, 'ACCOUNT_EMAIL_TAKEN'],
+      [UniqueKey.USER_USERNAME, 'ACCOUNT_USERNAME_TAKEN'],
+    ] as const)('answers a sign-up sent at the same moment as another that lost %s with 409 %s, as the check does', async (key, code) => {
+      const users = fakeUserRepo({ create: jest.fn().mockRejectedValue(await takenKeyError(key)) });
+      const service = new AuthService(users, asPrismaClient(createPrismaMock()));
+
+      await expect(service.register('newuser', 'new@example.com', 'Password123!', 'New', 'User'))
+        .rejects.toMatchObject({ code, statusCode: 409 } satisfies Partial<AuthError>);
+    });
+
+    it('lets any other failure of the account write go on as it was', async () => {
+      const down = new Error('database down');
+      const users = fakeUserRepo({ create: jest.fn().mockRejectedValue(down) });
+      const service = new AuthService(users, asPrismaClient(createPrismaMock()));
+
+      await expect(service.register('newuser', 'new@example.com', 'Password123!', 'New', 'User')).rejects.toBe(down);
+    });
   });
 
   describe('login', () => {
@@ -306,8 +327,8 @@ describe('AuthService', () => {
         findByIdentifier: jest.fn().mockResolvedValue(buildUser()),
         recordSignIn: jest.fn().mockRejectedValue(new Error('connection reset')),
       });
-      const warn = jest.fn();
-      const logger = { warn, info: jest.fn(), debug: jest.fn(), error: jest.fn() } as unknown as FastifyBaseLogger;
+      const logger = fakeLogger();
+      const { warn } = logger;
 
       const result = await new AuthService(users, asPrismaClient(createPrismaMock(passwordHash)), logger).login('userone', 'Password123!');
 

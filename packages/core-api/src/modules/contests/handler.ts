@@ -150,15 +150,16 @@ export function createContestHandlers(contestService: ContestService) {
     }, 'contest get route completed');
     const currentSlotId = contestService.findCurrentSlotIds([contest], eventsById).get(contest.id) ?? null;
     // The start is derived from the cutoff, never stored (#2015): get, update and create each compute it.
-    const [starts, picking, { canEnter, canWithdraw }] = await Promise.all([
+    const [starts, picking, { canEnter, canWithdraw, canEditPicks }, canManage] = await Promise.all([
       contestService.findContestStarts([contest], eventsById),
       contestService.findSlotPickWindows(contest, eventsById),
       contestService.findEntryChoices(contest, request.authUser?.userId, { allEntryCounts: new Map([[contest.id, entrySummary.totals.allEntryCount]]), entryCaps }, entrySummary.myEntryIds),
+      contestService.canManageContests(contest.leagueId, readContestViewer(request)),
     ]);
     const startsAt = starts.get(contest.id) ?? null;
     // The slot taking picks now (#2641), by the same windows the covered slots carry.
     const openPickSlotId = contestService.openPickSlotOf(contest, picking.pickWindows);
-    return reply.send(toContestResponse(contest, eventsById, { entriesPerContest: entryCaps.get(contest.id) ?? null, currentSlotId, openPickSlotId, startsAt, canEnter, canWithdraw }, { ...entrySummary, tierSetSeasonSlots, ...picking }));
+    return reply.send(toContestResponse(contest, eventsById, { entriesPerContest: entryCaps.get(contest.id) ?? null, currentSlotId, openPickSlotId, startsAt, canEnter, canWithdraw, canEditPicks, canManage }, { ...entrySummary, tierSetSeasonSlots, ...picking }));
   }
 
   async function listEntries(
@@ -426,8 +427,15 @@ export function createContestHandlers(contestService: ContestService) {
     const logger = createRequestContextLogger(request);
     const userId = request.authUser?.userId as string;
     logger.debug({ contestId: request.params.contestId, entryId: request.params.entryId, userId }, 'contest update entry route start');
+    // Fastify has validated the fields against the published schema; the one failure left for zod
+    // is the refine, an update naming no field: an invalid request, never a 500.
+    const parsed = UpdateContestEntryRequestSchema.safeParse(request.body);
+    if (!parsed.success) {
+      logger.warn({ contestId: request.params.contestId, entryId: request.params.entryId, userId }, 'contest update entry route names no field');
+      return sendError(reply, 400, 'FST_ERR_VALIDATION', parsed.error.issues.at(0)?.message ?? 'Invalid contest entry update.');
+    }
+    const body = parsed.data;
     try {
-      const body = UpdateContestEntryRequestSchema.parse(request.body);
       const entry = await contestService.updateEntry(
         request.params.contestId,
         request.params.entryId,

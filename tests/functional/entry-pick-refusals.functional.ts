@@ -15,6 +15,7 @@ import {
   listEventParticipants,
   listSportLeagues,
   openContest,
+  removeEventParticipant,
   runContestDraw,
   saveGamePicks,
   selectContestPick,
@@ -143,7 +144,7 @@ describe('SDK Functional: a team\'s entries and the roster rooms\' refusals', ()
   let alice: RegisteredUserContext;
   let bob: RegisteredUserContext;
   let carol: RegisteredUserContext;
-  let races: { first: string; second: string; unpriced: string };
+  let races: { first: string; second: string; unpriced: string; emptied: string };
   let templates: { tiered: string; budget: string; draw: string };
   let driverRowsOf: (eventId: string) => Promise<string[]>;
   let lateEntrantId: string;
@@ -167,6 +168,7 @@ describe('SDK Functional: a team\'s entries and the roster rooms\' refusals', ()
       first: await race('Harbour 400', '2099-05-03T19:30:00.000Z'),
       second: await race('Valley 500', '2099-05-10T19:30:00.000Z'),
       unpriced: await race('Ridge 300', '2099-05-17T19:30:00.000Z'),
+      emptied: await race('Canyon 200', '2099-05-24T19:30:00.000Z'),
     };
     // A late entrant added to a released race's field: its prices were set and locked at release,
     // so nobody can buy him.
@@ -195,7 +197,7 @@ describe('SDK Functional: a team\'s entries and the roster rooms\' refusals', ()
 
   const tieredOn = (sportEventId: string, name: string): CreateBody => ({ name: `${name} ${RUN}`, sportEventIds: [sportEventId], contestType: ContestType.TIERED, templateId: templates.tiered });
 
-  it('lets a co-owner pick, submit and rename the entry the team\'s first owner made, and refuses a blank name', async () => {
+  it('lets a co-owner pick, submit and rename the entry the team\'s first owner made, and refuses a blank name and an update naming no field', async () => {
     const contestId = await openedContest(commissioner, leagueId, tieredOn(races.first, 'Co-owners'));
     const entry = expectDefined((await enterContest({ client: alice.client, path: { contestId } })).data, 'Alice\'s entry').entry;
     const rows = await driverRowsOf(races.first);
@@ -217,8 +219,21 @@ describe('SDK Functional: a team\'s entries and the roster rooms\' refusals', ()
     // A blank name is refused by the request's own shape, and the entry keeps its name.
     expectFunctionalError(await updateContestEntry({ client: bob.client, path: { contestId, entryId: entry.id }, body: { name: '   ' } }), { status: 400, code: 'FST_ERR_VALIDATION' });
     expect(expectDefined((await getContestEntry({ client: alice.client, path: { contestId, entryId: entry.id } })).data).entry.name).toBe(`Bob's lineup ${RUN}`);
+    // An update naming no field is refused as an invalid request, never answered with a 500.
+    expectFunctionalError(await updateContestEntry({ client: bob.client, path: { contestId, entryId: entry.id }, body: {} }), { status: 400, code: 'FST_ERR_VALIDATION' });
     // Carol, of another team, cannot pick for it.
     expectFunctionalError(await selectContestPick({ client: carol.client, path: { contestId, entryId: entry.id, sportEventParticipantId: expectDefined(rows[0]) } }), { status: 403, code: 'ENTRY_ACCESS_DENIED' });
+  });
+
+  it('refuses a new entry with 400 CONTEST_ENTRY_FIELD_NOT_LOADED once a root admin has taken every driver off the open contest\'s race, and writes no entry', async () => {
+    const contestId = await openedContest(commissioner, leagueId, tieredOn(races.emptied, 'Emptied field'));
+    for (const sportEventParticipantId of await driverRowsOf(races.emptied)) {
+      const removed = await removeEventParticipant({ client: a, path: { eventId: races.emptied, sportEventParticipantId } });
+      expect([removed.error, removed.response?.status]).toEqual([undefined, 204]);
+    }
+
+    expectFunctionalError(await enterContest({ client: carol.client, path: { contestId } }), { status: 400, code: 'CONTEST_ENTRY_FIELD_NOT_LOADED' });
+    expect(await getFunctionalPrisma().contestEntry.count({ where: { contestId } })).toBe(0);
   });
 
   it('refuses a driver withdrawn from the field after the contest opened, and keeps him off the entry', async () => {

@@ -1,8 +1,8 @@
 /**
  * One PENDING invitation per address in a league (#2870). Postgres holds the rule with a partial
  * unique index on each invitation table (`league_invitations_one_pending_per_email`,
- * `squad_owner_invitations_one_pending_per_email`); a write the index refuses throws
- * `PendingInvitationTakenError` from its repository.
+ * `squad_owner_invitations_one_pending_per_email`); a write the index refuses throws the
+ * `UniqueKey.PENDING_INVITATION` refusal from its repository (`refusingTakenKeys`).
  *
  * The same request sent twice at once reads "no pending invitation" in both, and both write. The
  * second write waits on the first and is refused once it commits, which rolls back everything the
@@ -10,14 +10,7 @@
  * more: it now reads the winner's invitation and answers exactly what the request answers when
  * sent again afterwards (a skipped duplicate, a duplicate refusal, an owner already replaced).
  */
-
-/** A write refused because another request's PENDING invitation to the same address in the league committed first. */
-export class PendingInvitationTakenError extends Error {
-  constructor() {
-    super('Another pending invitation to this address in the league was written first');
-    this.name = 'PendingInvitationTakenError';
-  }
-}
+import { takenKeyOf, UniqueKey } from './unique-key-taken';
 
 /**
  * Each run that loses follows another request's committed invitation, so a third run could lose
@@ -31,7 +24,7 @@ export async function answeringAsRepeat<T>(request: () => Promise<T>): Promise<T
     try {
       return await request();
     } catch (error) {
-      if (!(error instanceof PendingInvitationTakenError) || run >= MOST_RUNS) throw error;
+      if (takenKeyOf(error) !== UniqueKey.PENDING_INVITATION || run >= MOST_RUNS) throw error;
     }
   }
 }

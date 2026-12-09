@@ -9,13 +9,38 @@
 import type {
   Contest,
   ContestCoveredSlot,
+  Cup,
+  CupDefinition,
+  EmailMessage,
+  Participant,
+  ProviderSyncRun,
+  Squad,
+  SquadOwnerInvitation,
   League,
   LeagueInvitation,
   LeagueMembership,
   PayoutConfig,
   User,
 } from '@poolmaster/shared/domain/types';
+import type { CupContest, SportEventParticipantView } from '@poolmaster/shared/db';
+import type { ContestOffering } from '../../packages/core-api/src/modules/contest-management/offerings';
+import type { SportEventTierGroup } from '../../packages/core-api/src/modules/events/sport-event-tier-service';
+import type {
+  BracketLeaderboardResponse,
+  ContestEntryDto,
+  ContestConfigTemplateDto,
+  ContestLeaderboardResponse,
+  ContestManagementDetailDto,
+  SquadDto,
+  SquadMembershipDto,
+  TeamOwnerInvitationDto,
+  PickEmLeaderboardResponse,
+  SurvivorLeaderboardResponse,
+} from '@poolmaster/shared/dto';
+import { contestRulesLimits, contestScoringBounds } from '@poolmaster/shared/domain';
 import { ALL_CONTESTS_PROFILE, STANDARD_PROFILE } from '../support/points-profiles';
+import { sportPlay, sportEventSlots } from '../support/sport-play';
+import { sportRowKeys } from '../support/sport-rows';
 import {
   ParticipantType,
   ScoringFamily,
@@ -29,9 +54,32 @@ import {
   LeagueMembershipStatus,
   LeagueRole,
   ContestType,
+  ContestFormat,
+  TemplateCoverageMode,
   SeasonSlotStatus,
   SlotKind,
   ProviderCode,
+  BoardLayout,
+  ContestEntryStatus,
+  PickEmMode,
+  ContestOpening,
+  CupCoverage,
+  CupName,
+  CupStatus,
+  ParticipantStatus,
+  SportEventParticipantStatus,
+  EmailMessageStatus,
+  EmailSubjectKind,
+  EmailTemplateKey,
+  InvitationState,
+  SquadMembershipStatus,
+  SquadOwnerInvitationStatus,
+  TeamIconKey,
+  Sport,
+  SportEventStatus,
+  type ContestConfiguration,
+  type SportEvent,
+  type SportEventParticipant,
   type SportLeague,
   type SportLeagueProviderMapping,
 } from '@poolmaster/shared/domain';
@@ -211,6 +259,441 @@ export function buildPayoutConfig(overrides: Partial<PayoutConfig> = {}): Payout
       { rank: 3, percentage: 15 },
     ],
     intermediatePrizes: [],
+    ...overrides,
+  };
+}
+
+/**
+ * A sport event as the event reads return it: a scheduled golf event on its Season, with the
+ * sport's play and one slot unless the test gives its own. Derived fields (`roundCount`,
+ * `slotDefinitions`) take what a fresh synced event reads with.
+ */
+export function buildSportEvent(overrides: Partial<SportEvent> = {}): SportEvent {
+  const sport = overrides.sport ?? Sport.GOLF;
+  return {
+    id: nextId(),
+    providerMappings: [],
+    sport,
+    sportUrlSegment: sportRowKeys(sport).urlSegment,
+    name: 'The Masters',
+    weekName: null,
+    status: SportEventStatus.SCHEDULED,
+    startDate: new Date('2026-04-09T12:00:00.000Z'),
+    slotDefinitions: sportEventSlots(sport),
+    roundCount: 0,
+    sportLeagueSeasonId: 'season-2026',
+    championshipYear: 2026,
+    sportLeagueId: 'sport-league-1',
+    autoLifecycleEnabled: true,
+    createdAt: new Date('2026-01-01'),
+    updatedAt: new Date('2026-01-01'),
+    ...sportPlay(sport),
+    ...overrides,
+  };
+}
+
+/** A contest entry as every entry read and write returns it: a draft with no picks, on no slots. */
+export function buildContestEntryDto(overrides: Partial<ContestEntryDto> = {}): ContestEntryDto {
+  return {
+    id: nextId(),
+    contestId: 'contest-1',
+    squadId: 'squad-1',
+    squadName: 'The Squad',
+    entryNumber: 1,
+    name: 'Entry 1',
+    slots: [],
+    picksCount: 0,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    ...overrides,
+  };
+}
+
+/** An entry's DRAFT status on one covered slot. */
+export function buildContestEntrySlotDto(contestSeasonSlotId: string): ContestEntryDto['slots'][number] {
+  return { contestSeasonSlotId, status: ContestEntryStatus.DRAFT, submittedAt: null };
+}
+
+/** A golf contest's leaderboard with no field and no entries yet. */
+export function buildContestLeaderboard(overrides: Partial<ContestLeaderboardResponse> = {}): ContestLeaderboardResponse {
+  return {
+    contestId: 'contest-1',
+    sportEventId: 'event-1',
+    sport: Sport.GOLF,
+    ...sportPlay(Sport.GOLF),
+    boardLayout: BoardLayout.FIELD,
+    scoringDefinitionId: 'STROKES_TO_PAR_TOTAL',
+    levelScoreText: 'E',
+    standsLevel: false,
+    countingRule: { type: 'BEST_N', count: 4, pickCount: 6 },
+    upsetBonus: false,
+    unplayedRoundToPar: null,
+    unplayedRoundToParText: null,
+    currentRound: null,
+    participants: [],
+    entries: [],
+    asOf: null,
+    ...overrides,
+  };
+}
+
+/** A bracket contest's leaderboard before any entry submits. */
+export function buildBracketLeaderboard(overrides: Partial<BracketLeaderboardResponse> = {}): BracketLeaderboardResponse {
+  return { contestId: 'contest-1', sportEventId: 'event-1', eventCancelled: false, gameCount: 0, finalTotalPoints: null, entries: [], ...overrides };
+}
+
+/** A straight-up pick'em contest's leaderboard with no weeks and no entries. */
+export function buildPickEmLeaderboard(overrides: Partial<PickEmLeaderboardResponse> = {}): PickEmLeaderboardResponse {
+  return { contestId: 'contest-1', currentWeekId: null, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false, rankedTopN: null, weeks: [], entries: [], ...overrides };
+}
+
+/** A survivor contest's leaderboard with no weeks and no entries. */
+export function buildSurvivorLeaderboard(overrides: Partial<SurvivorLeaderboardResponse> = {}): SurvivorLeaderboardResponse {
+  return { contestId: 'contest-1', currentWeekId: null, currentWeekLive: false, weeks: [], entries: [], ...overrides };
+}
+
+/** A league's squad (shown as a team): active, with the first team icon. */
+export function buildSquad(overrides: Partial<Squad> = {}): Squad {
+  return {
+    id: nextId(),
+    leagueId: 'league-1',
+    createdBy: 'user-1',
+    name: 'The Squad',
+    iconKey: TeamIconKey.CAPTAIN_SMILE_SUNSET,
+    isActive: true,
+    createdAt: new Date('2026-01-01'),
+    updatedAt: new Date('2026-01-01'),
+    ...overrides,
+  };
+}
+
+/** An active, unranked individual participant of a sport league, not test data. */
+export function buildParticipant(overrides: Partial<Participant> = {}): Participant {
+  return {
+    id: nextId(),
+    sportLeagueId: 'sport-league-1',
+    ranking: null,
+    name: 'Participant',
+    participantType: ParticipantType.INDIVIDUAL,
+    status: ParticipantStatus.ACTIVE,
+    isTestData: false,
+    createdAt: new Date('2026-01-01'),
+    updatedAt: new Date('2026-01-01'),
+    ...overrides,
+  };
+}
+
+/** A sport league's Season Cup definition: every slot, tiered contests. */
+export function buildCupDefinition(overrides: Partial<CupDefinition> = {}): CupDefinition {
+  return {
+    id: nextId(),
+    sportLeagueId: 'sport-league-1',
+    key: 'SEASON',
+    coverage: CupCoverage.ALL_SLOTS,
+    nameKind: CupName.SEASON,
+    properName: null,
+    slotDefinitionIds: [],
+    contestTypes: [ContestType.TIERED],
+    ...overrides,
+  };
+}
+
+/** A league's OPEN cup for one Season. */
+export function buildCup(overrides: Partial<Cup> = {}): Cup {
+  return {
+    id: nextId(),
+    leagueId: 'league-1',
+    championshipYear: 2026,
+    sportLeagueId: 'sport-league-1',
+    cupDefinitionId: 'cup-definition-1',
+    status: CupStatus.OPEN,
+    crownedAt: null,
+    crownedPointsProfileId: null,
+    createdAt: new Date('2026-01-01'),
+    ...overrides,
+  };
+}
+
+/** A league's tiered contest as a cup reads it: completed, counting in cups, covering no slots. */
+export function buildCupContest(overrides: Partial<CupContest> = {}): CupContest {
+  return {
+    id: nextId(),
+    name: 'Masters Pool',
+    status: ContestStatus.COMPLETED,
+    contestType: ContestType.TIERED,
+    countsInCups: true,
+    slotDefinitionIds: [],
+    firstEventStartsAt: new Date('2026-04-09T12:00:00.000Z'),
+    completedAt: new Date('2026-04-12T23:00:00.000Z'),
+    ...overrides,
+  };
+}
+
+/** A provider's scheduled scores sync run, submitted and not yet started, naming no event. */
+export function buildProviderSyncRun(overrides: Partial<ProviderSyncRun> = {}): ProviderSyncRun {
+  return {
+    id: nextId(),
+    providerId: 'balldontlie',
+    providerName: 'BALLDONTLIE',
+    sport: null,
+    eventId: null,
+    kind: 'SCORES',
+    trigger: 'SCHEDULE',
+    sportLeagueId: null,
+    sportEventId: null,
+    backgroundJobId: null,
+    status: 'SUBMITTED',
+    startedAt: null,
+    completedAt: null,
+    createdAt: new Date('2026-01-01'),
+    outcomeCode: null,
+    errorMessage: null,
+    stats: {},
+    changedCount: null,
+    errorCount: 0,
+    ...overrides,
+  };
+}
+
+/**
+ * A tiered golf contest in Set up as the commissioner's contest read answers it: one event with no
+ * tiers yet, the rules limits and scoring bounds the API sends for any contest.
+ */
+export function buildContestManagementDetailDto(overrides: Partial<ContestManagementDetailDto> = {}): ContestManagementDetailDto {
+  const id = overrides.id ?? 'contest-1';
+  return {
+    id,
+    leagueId: 'league-1',
+    sportEvents: [{ sportEventId: 'event-1', effectiveTiers: [], tieredRosterChoices: [] }],
+    picksByTier: true,
+    name: 'Masters Pool 2026',
+    status: ContestStatus.DRAFT,
+    configuration: { id: `config-${id}`, contestId: id, maxEntriesPerSquad: 1, contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 },
+    rulesLimits: contestRulesLimits(null),
+    fixedEntryLimit: null,
+    scoring: { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } },
+    scoringBounds: contestScoringBounds(),
+    salaryCap: null,
+    openBlockedBy: null,
+    canEditRules: true,
+    canChangeCoverage: true,
+    canChangeBoxLimit: false,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    templateId: null,
+    tiebreaker: null,
+    ...overrides,
+  };
+}
+
+/**
+ * An active tiered golf template covering no listed slots yet, as the template reads answer it: its
+ * rules limits and scoring bounds as the API sends them, no fixed entry limit and no tiebreaker.
+ */
+export function buildContestConfigTemplateDto(overrides: Partial<ContestConfigTemplateDto> = {}): ContestConfigTemplateDto {
+  return {
+    id: 'template-1',
+    sportLeagueId: 'sport-league-1',
+    coverageMode: TemplateCoverageMode.ONE_SLOT,
+    slots: [],
+    contestFormat: ContestFormat.ROSTER,
+    contestType: ContestType.TIERED,
+    templateKey: 'golf-tiered',
+    name: 'Tiered',
+    description: 'Pick one golfer from each tier.',
+    sortOrder: 1,
+    isDefault: true,
+    active: true,
+    configuration: { maxEntriesPerSquad: 1, contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 },
+    rulesLimits: contestRulesLimits(null),
+    fixedEntryLimit: null,
+    scoring: { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } },
+    scoringBounds: contestScoringBounds(),
+    tiebreaker: null,
+    ...overrides,
+  };
+}
+
+/**
+ * A field row as the field read answers it: an active entrant (`buildSportEventParticipant`) and
+ * its participant, with no valuation, standing, results or matches, affiliated with the league.
+ * The participant's id is always the entry's `participantId`: set it on `entry`.
+ */
+export function buildSportEventParticipantView(
+  view: { entry?: Partial<SportEventParticipant>; participant?: Partial<Omit<Participant, 'id'>> } & Partial<Omit<SportEventParticipantView, 'entry' | 'participant'>> = {},
+): SportEventParticipantView {
+  const { entry, participant, ...rest } = view;
+  const row = buildSportEventParticipant(entry);
+  return {
+    entry: row,
+    participant: buildParticipant({ ...participant, id: row.participantId }),
+    valuation: null,
+    standing: null,
+    fieldResults: [],
+    matches: [],
+    affiliatedWithSportLeague: true,
+    ...rest,
+  };
+}
+
+/** A tiered golf contest's configuration as the configuration read answers it: one entry per team, no tiebreaker. */
+export function buildContestConfiguration(overrides: Partial<ContestConfiguration> = {}): ContestConfiguration {
+  const contestId = overrides.contestId ?? 'contest-1';
+  return {
+    id: `config-${contestId}`,
+    contestId,
+    templateId: 'template-1',
+    rules: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 },
+    maxEntriesPerSquad: 1,
+    scoring: { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } },
+    tiebreaker: null,
+    createdAt: new Date('2026-01-01T00:00:00.000Z'),
+    updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+    ...overrides,
+  };
+}
+
+/** A field row of the golf event as the field read answers it: an active entrant with no rank, odds or seed. */
+export function buildSportEventParticipant(overrides: Partial<SportEventParticipant> = {}): SportEventParticipant {
+  const id = overrides.id ?? 'sep-1';
+  return {
+    id,
+    sportEventId: 'event-1',
+    participantId: `participant-${id}`,
+    status: SportEventParticipantStatus.ACTIVE,
+    createdAt: new Date('2026-01-01T00:00:00.000Z'),
+    updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+    ...overrides,
+  };
+}
+
+/**
+ * A tier of an event slot's set as the tier service answers it: tier 1 of the golf event's one
+ * slot, with no field rows placed in it. The tier key follows its number unless given.
+ */
+export function buildSportEventTierGroup(overrides: Partial<SportEventTierGroup> = {}): SportEventTierGroup {
+  const tierNumber = overrides.tierNumber ?? 1;
+  return {
+    id: `tier-row-${String(tierNumber)}`,
+    sportEventSlotId: 'event-slot-1',
+    tierKey: `tier-${String(tierNumber)}`,
+    tierNumber,
+    sportEventId: 'event-1',
+    seasonSlotId: 'season-slot-1',
+    participants: [],
+    createdAt: new Date('2026-01-01T00:00:00.000Z'),
+    updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+    ...overrides,
+  };
+}
+
+/**
+ * A tiered template's offering on one golf slot as the contest pickers list it: open, no teams,
+ * scored by its template's default.
+ */
+export function buildContestOffering(overrides: Partial<ContestOffering> = {}): ContestOffering {
+  return {
+    templateId: 'template-1',
+    contestType: ContestType.TIERED,
+    sportLeagueId: 'sport-league-1',
+    sportLeagueSeasonId: 'season-2026',
+    sportEventId: 'event-1',
+    startingSlotId: 'season-slot-1',
+    seasonSlotIds: ['season-slot-1'],
+    label: 'The Masters',
+    suggestedName: 'The Masters Tiered',
+    startsAt: null,
+    endsAt: null,
+    opening: ContestOpening.OPEN,
+    openingReason: null,
+    defaultScoring: { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } },
+    teams: [],
+    ...overrides,
+  };
+}
+
+/** A league's active squad (shown as a team) as every squad read answers it, with no owners listed. */
+export function buildSquadDto(overrides: Partial<SquadDto> = {}): SquadDto {
+  return {
+    id: nextId(),
+    leagueId: 'league-1',
+    createdBy: 'user-1',
+    name: 'The Squad',
+    iconKey: TeamIconKey.CAPTAIN_SMILE_SUNSET,
+    isActive: true,
+    memberCount: 0,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    members: [],
+    ...overrides,
+  };
+}
+
+/** An active owner of a squad, as a squad owner write answers it. */
+export function buildSquadMembershipDto(overrides: Partial<SquadMembershipDto> = {}): SquadMembershipDto {
+  const userId = overrides.userId ?? 'user-1';
+  return {
+    id: nextId(),
+    squadId: 'squad-1',
+    leagueId: 'league-1',
+    userId,
+    user: { id: userId, name: 'Ada Lovelace' },
+    status: SquadMembershipStatus.ACTIVE,
+    joinedAt: '2026-01-01T00:00:00.000Z',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    ...overrides,
+  };
+}
+
+/** A pending team-owner invitation as the invitation routes answer it. */
+export function buildTeamOwnerInvitationDto(overrides: Partial<TeamOwnerInvitationDto> = {}): TeamOwnerInvitationDto {
+  const squadId = overrides.squadId ?? 'squad-1';
+  return {
+    id: nextId(),
+    leagueId: 'league-1',
+    squadId,
+    email: 'invited@example.com',
+    inviteCode: 'OWNER123',
+    status: InvitationState.PENDING,
+    invitedBy: 'user-1',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    team: { id: squadId, name: 'The Squad', iconKey: TeamIconKey.CAPTAIN_SMILE_SUNSET },
+    ...overrides,
+  };
+}
+
+/** A pending team-owner invitation row. */
+export function buildSquadOwnerInvitation(overrides: Partial<SquadOwnerInvitation> = {}): SquadOwnerInvitation {
+  return {
+    id: nextId(),
+    leagueId: 'league-1',
+    squadId: 'squad-1',
+    email: 'invited@example.com',
+    inviteCode: 'OWNER123',
+    status: SquadOwnerInvitationStatus.PENDING,
+    invitedBy: 'user-1',
+    createdAt: new Date('2026-01-01'),
+    updatedAt: new Date('2026-01-01'),
+    ...overrides,
+  };
+}
+
+/** A queued league invite email to one address, not yet tried. */
+export function buildEmailMessage(overrides: Partial<EmailMessage> = {}): EmailMessage {
+  return {
+    id: nextId(),
+    templateKey: EmailTemplateKey.LEAGUE_MEMBER_INVITE,
+    recipientEmail: 'member@example.test',
+    subjectKind: EmailSubjectKind.NONE,
+    recipientKey: 'member@example.test',
+    fromName: 'PoolMaster',
+    fromAddress: 'noreply@example.test',
+    status: EmailMessageStatus.QUEUED,
+    attempts: 0,
+    createdAt: new Date('2026-01-01'),
+    updatedAt: new Date('2026-01-01'),
     ...overrides,
   };
 }

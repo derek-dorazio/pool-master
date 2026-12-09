@@ -6,7 +6,10 @@ import { Prisma, type LeagueInvitation as PrismaLeagueInvitation, type PrismaCli
 import type { LeagueInvitationRepository } from '@poolmaster/shared/db';
 import type { LeagueInvitation } from '@poolmaster/shared/domain';
 import { InvitationStatus as SharedInvitationStatus } from '@poolmaster/shared/domain';
-import { refusingSecondPendingInvitation } from './prisma-pending-invitation';
+import { refusingTakenKeys, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
+
+/** One PENDING invitation per address in a league: the migration's partial unique index (#2870). */
+const PENDING_INVITATION_KEYS: readonly UniqueIndexKey[] = [{ columns: ['league_id', 'email'], key: UniqueKey.PENDING_INVITATION }];
 
 export class PrismaLeagueInvitationRepository implements LeagueInvitationRepository {
   constructor(private readonly prisma: PrismaClient | Prisma.TransactionClient) {}
@@ -45,7 +48,7 @@ export class PrismaLeagueInvitationRepository implements LeagueInvitationReposit
   async create(
     invitation: Omit<LeagueInvitation, 'id' | 'createdAt' | 'updatedAt'>,
   ): Promise<LeagueInvitation> {
-    const row = await refusingSecondPendingInvitation(() => this.prisma.leagueInvitation.create({ data: toCreateData(invitation) }));
+    const row = await refusingTakenKeys(PENDING_INVITATION_KEYS, () => this.prisma.leagueInvitation.create({ data: toCreateData(invitation) }));
     return mapToInvitation(row);
   }
 
@@ -53,7 +56,7 @@ export class PrismaLeagueInvitationRepository implements LeagueInvitationReposit
     invitations: readonly Omit<LeagueInvitation, 'createdAt' | 'updatedAt'>[],
   ): Promise<LeagueInvitation[]> {
     if (invitations.length === 0) return [];
-    const rows = await refusingSecondPendingInvitation(() => this.prisma.leagueInvitation.createManyAndReturn({
+    const rows = await refusingTakenKeys(PENDING_INVITATION_KEYS, () => this.prisma.leagueInvitation.createManyAndReturn({
       data: invitations.map((invitation) => ({ id: invitation.id, ...toCreateData(invitation) })),
     }));
     // Each invite code is unique, so it names the row written for each invitation given.

@@ -204,6 +204,10 @@ function primeMocks(opts?: {
   canEnter?: boolean;
   /** Whether the API says the viewer can withdraw their entry; no unless given. */
   canWithdraw?: boolean;
+  /** Whether the API says the viewer can change their entries' picks; while the contest is open and the team holds one unless given. */
+  canEditPicks?: boolean;
+  /** Whether the API says the viewer manages the contest; as their league role says unless given. */
+  canManage?: boolean;
   /** The event's field rows' tier ids and prices, by field row id; none unless given. */
   field?: Record<string, { tierId?: string; price?: number }>;
   /** The event's tiers, by id; none unless given. */
@@ -235,6 +239,8 @@ function primeMocks(opts?: {
         entriesPerContest: opts?.entriesPerContest ?? null,
         canEnter: opts?.canEnter ?? (contestStatus === 'OPEN' && (opts?.entriesPerContest === undefined || (opts.allEntryCount ?? entries.length) < opts.entriesPerContest)),
         canWithdraw: opts?.canWithdraw ?? false,
+        canEditPicks: opts?.canEditPicks ?? (contestStatus === 'OPEN' && myEntries.length > 0),
+        canManage: opts?.canManage ?? opts?.role === 'COMMISSIONER',
         sportEvents: [{
           sportEventId: 'event-1',
           // The slot whose tier set the contest picks from on the event (#2044).
@@ -824,6 +830,31 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
     expect(screen.queryByTestId('contest-board-total-count')).not.toBeInTheDocument();
   });
 
+  it('offers no ✎ on the viewer\'s own entry of an open contest when the API says its picks can no longer change', async () => {
+    // The contest still reads Open and its start is ahead, but the API has closed its entries.
+    primeMocks({ entries: [MINE, THEIRS], canEditPicks: false });
+
+    renderContestBoard();
+
+    const mine = await screen.findByTestId('contest-board-entry-entry-1');
+    // Which entries are the viewer's comes from their team, which the league context names.
+    await waitFor(() => expect(mine).toHaveAttribute('data-mine', 'true'));
+    expect(screen.queryByTestId('contest-board-edit-entry-entry-1')).not.toBeInTheDocument();
+  });
+
+  it('offers Manage contest on a contest being set up only when the API says the viewer manages it, whatever their league role reads', async () => {
+    primeMocks({ contestStatus: 'DRAFT', role: 'COMMISSIONER', canManage: false });
+    const { unmount } = renderContestBoard();
+    expect(await screen.findByTestId('contest-draft-note')).toBeInTheDocument();
+    expect(screen.queryByTestId('contest-board-manage')).not.toBeInTheDocument();
+    unmount();
+
+    // A root admin manages every league's contests without a commissioner's membership.
+    primeMocks({ contestStatus: 'DRAFT', role: 'MEMBER', canManage: true });
+    renderContestBoard();
+    expect(await screen.findByTestId('contest-board-manage')).toHaveAttribute('href', '/league/BIGDAWGS/admin/contests/contest-1');
+  });
+
   it('tells a commissioner a squares board appears once the contest opens', async () => {
     primeMocks({ contestStatus: 'DRAFT', role: 'COMMISSIONER', contestType: 'SQUARES' });
 
@@ -860,6 +891,31 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
 
       await waitFor(() => expect(withdrawContestEntryMock).toHaveBeenCalledWith(expect.objectContaining({ path: { contestId: 'contest-1', entryId: 'entry-2' } })));
       expect(withdrawContestEntryMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('offers Withdraw on the viewer\'s own squares entry beside the board when the API says they can withdraw, and on no other team\'s', async () => {
+      primeMocks({ contestType: 'SQUARES', entries: [MINE, THEIRS], canWithdraw: true });
+      getSquaresBoardMock.mockResolvedValue({ data: squaresBoardFixture() });
+      withdrawContestEntryMock.mockResolvedValue({ data: { contestId: 'contest-1', deleted: true } });
+
+      renderContestBoard();
+
+      expect(await screen.findByTestId('squares-grid')).toBeInTheDocument();
+      fireEvent.click(await screen.findByTestId('contest-board-withdraw-entry-entry-1'));
+      expect(screen.queryByTestId('contest-board-withdraw-entry-entry-3')).not.toBeInTheDocument();
+      fireEvent.click(await screen.findByTestId('contest-board-withdraw-entry-entry-1-confirm'));
+
+      await waitFor(() => expect(withdrawContestEntryMock).toHaveBeenCalledWith(expect.objectContaining({ path: { contestId: 'contest-1', entryId: 'entry-1' } })));
+    });
+
+    it('offers no Withdraw on a squares entry once the API says the team can no longer withdraw', async () => {
+      primeMocks({ contestType: 'SQUARES', entries: [MINE], canWithdraw: false });
+      getSquaresBoardMock.mockResolvedValue({ data: squaresBoardFixture() });
+
+      renderContestBoard();
+
+      expect(await screen.findByTestId('squares-grid')).toBeInTheDocument();
+      expect(screen.queryByTestId('contest-board-withdraw-entry-entry-1')).not.toBeInTheDocument();
     });
 
     it('shows the refusal for the server\'s code inside the confirm dialog and keeps it open when the withdrawal is refused', async () => {

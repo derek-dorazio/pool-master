@@ -11,7 +11,7 @@ import type { ErrorEnvelope, LeagueBulkOperationResponse, LeagueContextResponse,
 import type { Response } from 'light-my-request';
 import { InvitationStatus, InviteType, SquadOwnerInvitationStatus } from '@poolmaster/shared/domain';
 import { PrismaLeagueInvitationRepository, PrismaSquadOwnerInvitationRepository } from '../../../packages/core-api/src/adapters';
-import { PendingInvitationTakenError } from '../../../packages/core-api/src/core/pending-invitation-race';
+import { takenKeyOf, UniqueKey } from '../../../packages/core-api/src/core/unique-key-taken';
 import {
   buildCreateLeaguePayload,
   cleanupTestData,
@@ -164,14 +164,14 @@ describe('the pending invitation index', () => {
     invitedBy,
   });
 
-  it('refuses a second pending league invitation to the same address with PendingInvitationTakenError, from create and createMany alike', async () => {
+  it('refuses a second pending league invitation to the same address as the pending invitation key, from create and createMany alike', async () => {
     const { commissioner, leagueId } = await leagueWithCommissioner('Index Refuses');
     const email = 'index.refuses@integration.test';
     await repository().create(emailed(leagueId, commissioner.user.id, email));
 
-    await expect(repository().create(emailed(leagueId, commissioner.user.id, email))).rejects.toBeInstanceOf(PendingInvitationTakenError);
-    await expect(repository().createMany([{ id: randomUUID(), ...emailed(leagueId, commissioner.user.id, email) }]))
-      .rejects.toBeInstanceOf(PendingInvitationTakenError);
+    const fromCreate = await repository().create(emailed(leagueId, commissioner.user.id, email)).catch((error: unknown) => error);
+    const fromCreateMany = await repository().createMany([{ id: randomUUID(), ...emailed(leagueId, commissioner.user.id, email) }]).catch((error: unknown) => error);
+    expect([takenKeyOf(fromCreate), takenKeyOf(fromCreateMany)]).toEqual([UniqueKey.PENDING_INVITATION, UniqueKey.PENDING_INVITATION]);
   });
 
   it('passes any other refusal through as it is: a taken invite code, or a league that does not exist', async () => {
@@ -180,10 +180,10 @@ describe('the pending invitation index', () => {
     const sameCode = { ...emailed(leagueId, commissioner.user.id, 'code.taker@integration.test'), inviteCode: first.inviteCode };
 
     const codeTaken = await repository().create(sameCode).catch((error: unknown) => error);
-    expect(codeTaken).not.toBeInstanceOf(PendingInvitationTakenError);
+    expect(takenKeyOf(codeTaken)).toBeNull();
     expect(codeTaken).toMatchObject({ code: 'P2002' });
     const noLeague = await repository().create(emailed(randomUUID(), commissioner.user.id, 'no.league@integration.test')).catch((error: unknown) => error);
-    expect(noLeague).not.toBeInstanceOf(PendingInvitationTakenError);
+    expect(takenKeyOf(noLeague)).toBeNull();
     expect(noLeague).toMatchObject({ code: 'P2003' });
   });
 
@@ -201,7 +201,7 @@ describe('the pending invitation index', () => {
     await expect(getPrisma().leagueInvitation.count({ where: { leagueId, inviteType: InviteType.LINK, status: 'PENDING' } })).resolves.toBe(2);
   });
 
-  it('refuses a second pending co-owner invitation to the same address in the league with PendingInvitationTakenError, on another team too', async () => {
+  it('refuses a second pending co-owner invitation to the same address in the league as the pending invitation key, on another team too', async () => {
     const { commissioner, leagueId, squadId } = await leagueWithCommissioner('Owner Index');
     const other = await getPrisma().squad.create({ data: { leagueId, name: 'Other Team', createdBy: commissioner.user.id } });
     const owners = new PrismaSquadOwnerInvitationRepository(getAppPrisma());
@@ -215,6 +215,7 @@ describe('the pending invitation index', () => {
     });
     await owners.create(invitation(squadId));
 
-    await expect(owners.create(invitation(other.id))).rejects.toBeInstanceOf(PendingInvitationTakenError);
+    const refused = await owners.create(invitation(other.id)).catch((error: unknown) => error);
+    expect(takenKeyOf(refused)).toBe(UniqueKey.PENDING_INVITATION);
   });
 });

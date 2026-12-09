@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
+import { firstEntryAction } from './start-entry-action';
 import { StartEntryButton } from './start-entry-button';
 
 const { enterContestMock } = vi.hoisted(() => ({ enterContestMock: vi.fn() }));
@@ -16,7 +17,7 @@ function renderButton() {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter>
-        <StartEntryButton contestId="contest-1" label="Make your picks" leagueCode="BIGDAWGS" testId="start" />
+        <StartEntryButton action="make-picks" contestId="contest-1" label="Make your picks" leagueCode="BIGDAWGS" testId="start" />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -34,5 +35,23 @@ describe('StartEntryButton — a refused new entry', () => {
     const refusal = await screen.findByTestId('start-error');
     expect(refusal).toHaveTextContent(REFUSAL);
     expect(refusal).toHaveClass('rounded-lg');
+  });
+});
+
+describe('StartEntryButton — the action it names', () => {
+  it('names a first entry the member picks make-picks and one a draw deals join-draw, from the API\'s membersPick', () => {
+    expect(firstEntryAction(true)).toBe('make-picks');
+    expect(firstEntryAction(false)).toBe('join-draw');
+  });
+
+  it('carries its action as data-action, which the screen-matches-API browser spec compares with the API', () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <StartEntryButton action="join-draw" contestId="contest-1" label="Join the draw" leagueCode="BIGDAWGS" testId="start" />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(screen.getByTestId('start')).toHaveAttribute('data-action', 'join-draw');
   });
 });

@@ -38,6 +38,7 @@ import { templateScoringConfigurationId } from '../../support/scoring-configurat
 import { contestRebuildJob } from '../../support/recording-leaderboard-rebuilds';
 import { testDomainEvents } from '../../support/domain-events';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
+import { expectSecondRunWritesNothing } from '../run-twice';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -388,6 +389,26 @@ describe('sweepstakes receipts, queued by the draw for the lifecycle sweep (#117
     expect((await getPrisma().contestDraw.findUniqueOrThrow({ where: { contestId: fixture.contestId } })).receiptsFailedAttempts).toBe(2);
   });
 
+  it('refuses the commissioner\'s draw with 409 CONTEST_DRAW_ENTRIES_CHANGED when an entry joins while it is dealing, dealing nothing and leaving the contest to draw again', async () => {
+    const prisma = getPrisma();
+    const fixture = await seedOwnedDraw();
+    const { selections } = wiring();
+    const [first] = fixture.entryIds;
+    const firstEntry = await prisma.contestEntry.findUniqueOrThrow({ where: { id: first } });
+    // A team entering holds the contest row while its entry is written.
+    const entering = holdContestLocks(prisma, [fixture.contestId], (tx) => tx.contestEntry.create({
+      data: { contestId: fixture.contestId, squadId: firstEntry.squadId, entryNumber: 2, name: 'Joined Mid-Draw', slots: { create: { contestSeasonSlotId: fixture.contestSeasonSlotId } } },
+    }));
+    const enteringPid = await entering.ready;
+
+    const draw = selections.runDraw({ contestId: fixture.contestId, actorUserId: fixture.userId }).then(() => 'drawn', (error: unknown) => error);
+    await waitUntilBlockedBy(prisma, enteringPid).finally(() => entering.release());
+
+    expect(await draw).toMatchObject({ code: 'CONTEST_DRAW_ENTRIES_CHANGED', statusCode: 409 });
+    expect(await prisma.contestDraw.count({ where: { contestId: fixture.contestId } })).toBe(0);
+    expect(await prisma.contestEntryPick.count({ where: { entry: { contestId: fixture.contestId } } })).toBe(0);
+  });
+
   it('writes one leaderboard rebuild for the contest when a draw submits every entry, not one per entry (#1969)', async () => {
     const fixture = await seedOwnedDraw();
     const { selections } = wiring();
@@ -530,6 +551,15 @@ describe('the automatic Sweepstakes draw at cutoff (#2700)', () => {
     expect(picks.map((row) => row._count._all)).toEqual([2, 2]);
     const slots = await prisma.contestEntrySlot.findMany({ where: { contestId: fixture.contestId } });
     expect(slots.map((slot) => slot.status)).toEqual(['SUBMITTED', 'SUBMITTED']);
+  });
+
+  describe('DRAW_SWEEPSTAKES job', () => {
+    it('[run-twice] a second run after it dealt the Sweepstakes deals nothing, submits nothing again and queues nothing', async () => {
+      const fixture = await seedDueDraw(3);
+      await expect(handler()({ contestId: fixture.contestId })).resolves.toMatchObject({ changedCount: 1 });
+
+      await expect(expectSecondRunWritesNothing(() => handler()({ contestId: fixture.contestId }))).resolves.toBe(DISCARD_BACKGROUND_JOB);
+    });
   });
 
   it('leaves a Sweepstakes its commissioner already drew as drawn, queueing and dealing nothing more', async () => {

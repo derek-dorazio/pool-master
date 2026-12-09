@@ -6,7 +6,7 @@
 import { syncRunOutcome } from '../../support/sync-run-payload';
 import { SCHEDULED_SCORES_RUN } from '../../support/sync-run-fixtures';
 import { randomUUID } from 'node:crypto';
-import type { PrismaClient } from '@prisma/client';
+import { asPrismaClient } from '../../support/prisma-double';
 import { BackgroundJobStatus, BackgroundJobType, JobErrorType, JobTrigger, ProviderCode, ReleaseAttemptOutcome, ReleaseCheckHold, ReleaseCheckKey, Sport, type ReleaseAttemptResult, type ReleaseCheck } from '@poolmaster/shared/domain';
 import { releaseSportEventJob, releaseSportEventJobHandler } from '../../../packages/core-api/src/modules/events/release-sport-event-job';
 import {
@@ -406,7 +406,7 @@ describe('Activity reads and job results (#1819)', () => {
       },
     });
 
-    const job = await new PrismaBackgroundJobRepository(racing as unknown as PrismaClient).enqueueReturning(request);
+    const job = await new PrismaBackgroundJobRepository(asPrismaClient(racing)).enqueueReturning(request);
 
     expect(claimedBetween).toBe(true);
     expect(job.id).not.toBe(waiting.id);
@@ -437,7 +437,7 @@ describe('Activity reads and job results (#1819)', () => {
       },
     });
 
-    await expect(new PrismaBackgroundJobRepository(racing as unknown as PrismaClient).enqueueReturning(request))
+    await expect(new PrismaBackgroundJobRepository(asPrismaClient(racing)).enqueueReturning(request))
       .rejects.toThrow('A SYNC_EVENT_FIELD job was neither written nor found waiting');
   });
 

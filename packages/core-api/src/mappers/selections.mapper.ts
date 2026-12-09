@@ -100,6 +100,7 @@ export function toSelectionStateResponse(view: SelectionView): SelectionStateRes
     acceptsPicks: view.acceptsPicks,
     contestType: view.contest.contestType,
     drawnAt: view.contest.drawnAt?.toISOString() ?? null,
+    drawOpen: view.drawOpen,
     isCommissioner: view.isCommissioner,
     rosterSize: view.rosterSize,
     status: view.status,

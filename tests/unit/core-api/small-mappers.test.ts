@@ -19,7 +19,6 @@ import {
   Sport,
   SurvivorWeekOutcome,
   getSportDefinition,
-  type EmailMessage,
   type SportConfig,
   type SportEventRoundMatch,
   HomeAway,
@@ -29,9 +28,12 @@ import {
   PeriodKind,
   PeriodUnit,
   ContestType,
+  EmailSkipReason,
+  GameSideStatus,
+  RaceResultRowError,
 } from '@poolmaster/shared/domain';
 import { SportLeaguePositionDtoSchema } from '@poolmaster/shared/dto';
-import { buildLeague, buildProviderMapping, buildUser } from '../../factories';
+import { buildContest, buildEmailMessage, buildLeague, buildProviderMapping, buildSportLeague, buildUser } from '../../factories';
 import { ALL_CONTESTS_PROFILE, STANDARD_PROFILE } from '../../support/points-profiles';
 import { toAuthResponse, toTokenRefreshResponse } from '../../../packages/core-api/src/mappers/auth.mapper';
 import { toLeaguePaymentListResponse, toUserPaymentListResponse } from '../../../packages/core-api/src/mappers/billing.mapper';
@@ -56,6 +58,7 @@ import { toSquaresBoardResponse } from '../../../packages/core-api/src/mappers/s
 import { toSurvivorLeaderboardResponse, toSurvivorLeaderboardSnapshotResponse } from '../../../packages/core-api/src/mappers/survivor-leaderboard.mapper';
 import type { GolfScorePreviewRow } from '../../../packages/core-api/src/modules/scoring-families/stroke-play/stroke-play-result-service';
 import type { PlanEntitlements } from '../../../packages/core-api/src/modules/plans/plan-entitlements-service';
+import type { ParticipantRowResolution } from '../../../packages/core-api/src/modules/sport-catalog/participant-row-resolver';
 import type { RaceResultPreviewRow } from '../../../packages/core-api/src/modules/scoring-families/finish-position/race-result-service';
 import type { GamePickGame, GamePicksView, GamesPreview } from '../../../packages/core-api/src/modules/selections/prediction-service';
 import { expectDefined } from '../../support/expect-defined';
@@ -189,7 +192,7 @@ describe('toPickEmLeaderboardResponse', () => {
 
 describe('toSquaresBoardResponse', () => {
   const board = (digits: SquaresBoard['digits']): SquaresBoard => ({
-    contest: { id: 'c1', status: ContestStatus.OPEN },
+    contest: buildContest({ id: 'c1', status: ContestStatus.OPEN }),
     maxSquaresPerEntry: 10,
     periods: { unit: PeriodUnit.QUARTER, count: 4 },
     match: match(),
@@ -204,7 +207,7 @@ describe('toSquaresBoardResponse', () => {
     digits,
     winners: [],
     entries: [],
-  } as unknown as SquaresBoard);
+  });
 
   it('sends an undrawn board\'s digits as null', () => {
     const dto = toSquaresBoardResponse(board(null));
@@ -215,7 +218,7 @@ describe('toSquaresBoardResponse', () => {
 
   it('sends a drawn board\'s digits as copies with the draw time as ISO', () => {
     const rowDigits = [1, 2, 3];
-    const dto = toSquaresBoardResponse(board({ rowDigits, columnDigits: [4, 5], drawnAt: AT } as unknown as SquaresBoard['digits']));
+    const dto = toSquaresBoardResponse(board({ contestId: 'c1', seed: 'seed-1', rowDigits, columnDigits: [4, 5], drawnByUserId: null, drawnAt: AT }));
 
     expect(dto.digits).toEqual({ rowDigits: [1, 2, 3], columnDigits: [4, 5], drawnAt: ISO });
     expect(dto.digits?.rowDigits).not.toBe(rowDigits);
@@ -232,36 +235,36 @@ describe('toSquaresBoardResponse', () => {
 
 describe('the upload previews count each resolution in their rollup', () => {
   it('counts a race result preview\'s matched, unresolved, ambiguous and invalid rows', () => {
-    const row = (resolution: string, rowError: string | null): RaceResultPreviewRow => ({
-      row: { position: 1, name: 'x' },
+    const row = (resolution: ParticipantRowResolution, rowError: RaceResultRowError | null): RaceResultPreviewRow => ({
+      row: { participantId: 'x', resultStatus: GameSideStatus.FINISHED, finishPosition: 1, startPosition: null },
       resolution,
       sportEventParticipantId: null,
       participantName: null,
       rowError,
       change: null,
       before: null,
-      after: {},
-    } as unknown as RaceResultPreviewRow);
+      after: { resultStatus: GameSideStatus.FINISHED, finishPosition: 1, startPosition: null, isOfficial: false },
+    });
 
     const dto = mapRaceResultPreviewToDto({
-      rows: [row('MATCHED', null), row('MATCHED', null), row('UNRESOLVED', 'NOT_FOUND'), row('AMBIGUOUS', null)],
+      rows: [row('MATCHED', null), row('MATCHED', null), row('UNRESOLVED', RaceResultRowError.DUPLICATE_PARTICIPANT), row('AMBIGUOUS', null)],
       orderErrors: [],
     });
 
     expect(dto.rollup).toEqual({ total: 4, matched: 2, unresolved: 1, ambiguous: 1, invalid: 1 });
-    expect(dto.rows[2]).toEqual(expect.objectContaining({ resolution: 'UNRESOLVED', rowError: 'NOT_FOUND' }));
+    expect(dto.rows[2]).toEqual(expect.objectContaining({ resolution: 'UNRESOLVED', rowError: RaceResultRowError.DUPLICATE_PARTICIPANT }));
   });
 
   it('counts a golf score preview\'s matched, unresolved and ambiguous rows', () => {
-    const row = (resolution: string): GolfScorePreviewRow => ({
-      row: { name: 'x' },
+    const row = (resolution: ParticipantRowResolution): GolfScorePreviewRow => ({
+      row: { participantId: 'x', strokes: 70, scoreToPar: -2, status: GameSideStatus.FINISHED },
       resolution,
       sportEventParticipantId: null,
       participantName: null,
       change: 'UNCHANGED',
       before: null,
-      after: {},
-    } as unknown as GolfScorePreviewRow);
+      after: { strokes: 70, scoreToPar: -2, thru: null, status: GameSideStatus.FINISHED },
+    });
 
     const dto = mapGolfRoundScorePreviewToDto([row('MATCHED'), row('UNRESOLVED'), row('AMBIGUOUS'), row('AMBIGUOUS')]);
 
@@ -306,13 +309,13 @@ describe('billing mappers', () => {
 
 describe('toEmailTestResponseDto', () => {
   it('sends a sent message\'s missing skip reason and error as null', () => {
-    expect(toEmailTestResponseDto({ status: 'SENT' } as unknown as EmailMessage))
+    expect(toEmailTestResponseDto(buildEmailMessage({ status: 'SENT' })))
       .toEqual({ status: 'SENT', skipReason: null, error: null });
   });
 
   it('sends a skipped or failed message\'s reason and last error', () => {
-    expect(toEmailTestResponseDto({ status: 'FAILED', skipReason: 'DISABLED', lastError: 'boom' } as unknown as EmailMessage))
-      .toEqual({ status: 'FAILED', skipReason: 'DISABLED', error: 'boom' });
+    expect(toEmailTestResponseDto(buildEmailMessage({ status: 'FAILED', skipReason: EmailSkipReason.EMAIL_DISABLED, lastError: 'boom' })))
+      .toEqual({ status: 'FAILED', skipReason: EmailSkipReason.EMAIL_DISABLED, error: 'boom' });
   });
 });
 
@@ -422,16 +425,17 @@ describe('toSelectionGroupDto', () => {
 
 describe('sport catalog mappers', () => {
   it('sends a sport with its dates as ISO', () => {
-    const sport = { id: 's1', sport: 'GOLF', createdAt: AT, updatedAt: AT } as unknown as SportConfig;
+    const sport: SportConfig = { id: 's1', sport: 'GOLF', urlSegment: 'golf', displayOrder: 1, createdAt: AT, updatedAt: AT };
 
-    expect(mapSportToDto(sport)).toEqual({ id: 's1', sport: 'GOLF', createdAt: ISO, updatedAt: ISO });
+    expect(mapSportToDto(sport)).toEqual({ id: 's1', sport: 'GOLF', urlSegment: 'golf', displayOrder: 1, createdAt: ISO, updatedAt: ISO });
   });
 
   it('sends a sport league with its counts, its sport\'s name, and the ways of picking its own templates offer', () => {
     const offered = [ContestType.PICK_EM, ContestType.SURVIVOR];
-    const summary = {
-      id: 'sl1', sportId: 's1', sport: 'FOOTBALL', name: 'NFL', participantCount: 32, sportEventCount: 18, contestTypes: offered, createdAt: AT, updatedAt: AT,
-    } as unknown as SportLeagueSummary;
+    const summary: SportLeagueSummary = {
+      ...buildSportLeague({ id: 'sl1', sportId: 's1', name: 'NFL', createdAt: AT, updatedAt: AT }),
+      sport: Sport.FOOTBALL, sportUrlSegment: 'football', sportDisplayOrder: 1, participantCount: 32, sportEventCount: 18, contestTypes: offered,
+    };
 
     const dto = mapSportLeagueToDto(summary);
 
@@ -442,15 +446,18 @@ describe('sport catalog mappers', () => {
   });
 
   it('sends a sport league\'s selected provider mapping as a copy with the provider\'s name, and null for a league not synced', () => {
-    const base = { id: 'sl1', sportId: 's1', sport: 'FOOTBALL', name: 'NFL', participantCount: 0, sportEventCount: 0, contestTypes: [], createdAt: AT, updatedAt: AT };
+    const base: SportLeagueSummary = {
+      ...buildSportLeague({ id: 'sl1', sportId: 's1', name: 'NFL', createdAt: AT, updatedAt: AT }),
+      sport: Sport.FOOTBALL, sportUrlSegment: 'football', sportDisplayOrder: 1, participantCount: 0, sportEventCount: 0, contestTypes: [],
+    };
     const mapping = buildProviderMapping({ providerLeagueCode: 'nfl', providerLeagueName: 'NFL' });
 
-    const synced = mapSportLeagueToDto({ ...base, selectedProviderMapping: mapping } as unknown as SportLeagueSummary);
+    const synced = mapSportLeagueToDto({ ...base, selectedProviderMapping: mapping });
 
     expect(synced.selectedProviderMapping).toEqual(mapping);
     expect(synced.selectedProviderMapping).not.toBe(mapping);
     expect(synced.selectedProviderMapping?.providerName).toBe('BALLDONTLIE');
-    expect(mapSportLeagueToDto({ ...base, selectedProviderMapping: null } as unknown as SportLeagueSummary).selectedProviderMapping).toBeNull();
+    expect(mapSportLeagueToDto({ ...base, selectedProviderMapping: null }).selectedProviderMapping).toBeNull();
   });
 });
 
@@ -532,8 +539,14 @@ describe('toGamePicksResponse', () => {
     maxPossiblePoints: null,
     games,
     slate,
-  } as unknown as GamePicksView);
-  const pick = { sportEventParticipantId: 'h', fedSeasonSeatId: null, confidence: 2, pickedAt: AT } as unknown as GamePickGame['pick'];
+    contestSeasonSlotId: 'week-1',
+    missedWeek: false,
+    canEdit: true,
+    confidenceCount: null,
+    confidenceValues: [],
+    voidedPicks: [],
+  });
+  const pick: GamePickGame['pick'] = { id: 'pick-h', contestEntryId: 'en1', sportEventRoundMatchId: 'm1', sportEventParticipantId: 'h', fedSeasonSeatId: null, confidence: 2, pickedAt: AT, void: null, createdAt: AT, updatedAt: AT };
 
   it('sends a ranked pick\'em\'s slate with its top N and the time its poll set it, and no slate for an unranked contest', () => {
     expect(toGamePicksResponse(view([], null, { rankedTopN: 25, setAt: AT })).slate).toEqual({ rankedTopN: 25, setAt: ISO });
@@ -559,7 +572,7 @@ describe('toGamePicksResponse', () => {
   });
 
   it('sends each side with where it plays, and a pick\'s side as the side its team is predicted on, none for a team on no side', () => {
-    const elsewhere = { sportEventParticipantId: 'x', fedSeasonSeatId: null, confidence: null, pickedAt: AT } as unknown as GamePickGame['pick'];
+    const elsewhere: GamePickGame['pick'] = { id: 'pick-x', contestEntryId: 'en1', sportEventRoundMatchId: 'm2', sportEventParticipantId: 'x', fedSeasonSeatId: null, confidence: null, pickedAt: AT, void: null, createdAt: AT, updatedAt: AT };
 
     const dto = toGamePicksResponse(view([game({ pick }), game({ pick: elsewhere })], AT));
 
@@ -574,7 +587,7 @@ describe('toGamePicksResponse', () => {
   });
 
   it('sends a scored pick\'s outcome and points', () => {
-    const pickScore = { outcome: 'CORRECT', points: 2 } as unknown as GamePickGame['pickScore'];
+    const pickScore: GamePickGame['pickScore'] = { outcome: 'CORRECT', points: 2 };
 
     const dto = toGamePicksResponse(view([game({ pick, pickScore })], AT));
 
@@ -584,7 +597,7 @@ describe('toGamePicksResponse', () => {
 
 describe('toGamePickPreviewResponse', () => {
   it('sends a setup\'s pick preview with its games and counts', () => {
-    const preview = {
+    const preview: GamesPreview = {
       sportEventId: 'e1',
       contestType: 'PICK_EM',
       mode: null,
@@ -594,7 +607,9 @@ describe('toGamePickPreviewResponse', () => {
       tiebreakerMatchId: null,
       games: [],
       slate: null,
-    } as unknown as GamesPreview;
+      confidenceCount: null,
+      confidenceValues: [],
+    };
 
     const dto = toGamePickPreviewResponse(preview);
 

@@ -274,6 +274,7 @@ enum PrismaBackgroundJobType {
   REFRESH_SEASON_SLOT_DATES
   SETTLE_GAME_CONTEST
   DRAW_SWEEPSTAKES
+  CONTEST_ENTRY_REMINDERS
 }
 
 enum PrismaBackgroundJobStatus {

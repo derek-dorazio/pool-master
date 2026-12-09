@@ -24,6 +24,8 @@ import { publishLiveScoreUpdate } from '../../../packages/core-api/src/modules/i
 import { headToHeadScoringFamily } from '../../../packages/core-api/src/modules/scoring-families/head-to-head';
 import { createEventLifecycleService } from '../../../packages/core-api/src/modules/events/wiring';
 import { createPredictionService } from '../../../packages/core-api/src/modules/selections/wiring';
+import { voidUnplayedGamePicksJobHandler } from '../../../packages/core-api/src/modules/selections/void-game-picks-job';
+import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { contestOnEvents, contestTemplateId, entrySlotOfEventInFixture } from '../../support/contest-rows';
 import { testDomainEvents } from '../../support/domain-events';
@@ -43,6 +45,7 @@ import {
 } from '../helpers';
 import { seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { expectSameStatementCount } from '../query-scaling';
+import { expectSecondRunWritesNothing } from '../run-twice';
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 
@@ -237,5 +240,27 @@ describe('the slot a moved game went to, read for voided picks (#2016)', () => {
       call: (matchIds) => matches.findMovedToSlots(matchIds),
       rowsShown: (slots) => slots.size,
     });
+  });
+});
+
+describe('VOID_UNPLAYED_GAME_PICKS job', () => {
+  it('[run-twice] a second run after the picks are voided voids nothing more, reopens no week and queues no second rebuild', async () => {
+    const week = await providerWeek(WEEK_1);
+    const postponed = expectDefined(week.games[0]);
+    const { picksOf } = await enteredContest(ContestType.PICK_EM, [week]);
+    await publish(week.event.id, [{
+      providerGameId: await week.providerGameId(postponed), homeTeamExternalId: week.teamId(postponed, HOME_SIDE), awayTeamExternalId: week.teamId(postponed, AWAY_SIDE),
+      state: ProviderGameState.POSTPONED, homeScore: null, awayScore: null,
+    }]);
+    const predictions = createPredictionService(getAppPrisma(), fakeLogger(), { domainEvents: testDomainEvents({ queue: integrationBackgroundJobs().queue }) });
+    const handler = voidUnplayedGamePicksJobHandler(predictions);
+    const lease = { renewLease: async () => true };
+
+    await expect(handler({ sportEventId: week.event.id }, lease)).resolves.toMatchObject({ changedCount: 1 });
+    expect(await picksOf(postponed)).toEqual([{ voidedAt: expect.any(Date), voidReason: PredictionVoidReason.GAME_POSTPONED }]);
+
+    await expect(expectSecondRunWritesNothing(() => handler({ sportEventId: week.event.id }, lease), {
+      ignoreColumns: { contest_entries: { columns: ['updated_at'], reason: 'the week is read under the entry\'s row lock, which a stamp of updated_at takes' } },
+    })).resolves.toBe(DISCARD_BACKGROUND_JOB);
   });
 });

@@ -8,7 +8,12 @@ export interface EventPageRepository {
    * when there is none.
    */
   findByUrlSegments(lookup: EventPageLookup): Promise<EventPage | null>;
-  /** The active pages, of one sport or every sport, by sport then display order. */
+  /**
+   * The active pages, of one sport or every sport, by sport then display order.
+   * Cases:
+   * - every-sport: every sport's active pages, a retired page left out
+   * - one-sport: only the named sport's active pages
+   */
   findActive(sport?: Sport): Promise<EventPage[]>;
   /** The pages' offers whose setup is active, each page's in sort order. */
   findOffers(eventPageIds: readonly string[]): Promise<EventPageOffer[]>;

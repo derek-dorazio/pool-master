@@ -73,21 +73,6 @@ afterAll(async () => {
 
 type Client = Awaited<ReturnType<typeof buildRegisteredUser>>['client'];
 
-/**
- * The contest's status once its settlement has finished. The last slot's settle jobs complete the
- * contest after the slot write answers, and under a full functional run's load they can still be
- * running when the event reads COMPLETED, so this reads again, as a member's next poll would, until
- * the contest is COMPLETED or five seconds pass.
- */
-async function contestStatusOnceSettled(client: Client, contestId: string): Promise<string> {
-  const deadline = Date.now() + 5_000;
-  for (;;) {
-    const { status } = expectDefined((await getContest({ client, path: { contestId } })).data).contest;
-    if (status === ContestStatus.COMPLETED || Date.now() > deadline) return status;
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  }
-}
-
 describe('SDK Functional: a playoff survivor pool on the NFL playoffs (#785)', () => {
   it('takes one pick per round, never the same team twice, puts an entry out after a loss, an empty round or a round with no unused team, and completes on rounds survived', async () => {
     const admin = await buildRegisteredUser({ displayName: 'Playoff Survivor Director' });
@@ -214,8 +199,16 @@ describe('SDK Functional: a playoff survivor pool on the NFL playoffs (#785)', (
     expectFunctionalError(await save('dan', 4, 'nfl-seattle-seahawks'), { status: 409, code: 'PREDICTION_TEAM_ALREADY_USED' });
     expectFunctionalError(await save('dan', 4, 'nfl-new-england-patriots'), { status: 409, code: 'PREDICTION_TEAM_ALREADY_USED' });
     await playRound(4);
+    // A settle job of the contest already waiting when the last write lands, as a retry leaves one,
+    // is joined by that write rather than queued again: the write still answers only once it has run.
+    await getFunctionalPrisma().backgroundJob.create({
+      data: {
+        type: 'SETTLE_CONTEST', payload: { contestId, settleAt: new Date().toISOString() },
+        dedupeKey: `SETTLE_CONTEST:${contestId}`, runAt: new Date(Date.now() + 3_000), trigger: 'SCHEDULE',
+      },
+    });
     expect((await setEventSlotsStatus(a, eventId, 'COMPLETED')).data?.event.status).toBe('COMPLETED');
-    expect(await contestStatusOnceSettled(players.bob.client, contestId)).toBe(ContestStatus.COMPLETED);
+    expect(expectDefined((await getContest({ client: players.bob.client, path: { contestId } })).data).contest.status).toBe(ContestStatus.COMPLETED);
 
     const { SURVIVED: S, ELIMINATED: E } = SurvivorWeekOutcome;
     expect((await board()).entries).toEqual({
