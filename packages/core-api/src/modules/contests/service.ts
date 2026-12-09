@@ -409,7 +409,6 @@ export class ContestService {
     return open.map((contest) => ({ contestId: contest.id, name: contest.name, entryCount: counts.get(contest.id) ?? 0 }));
   }
 
-  /** A draft contest is its commissioners' alone until they open it (#117); root admins see all. */
   /**
    * Whether the viewer manages the league's contests (#2873): a root admin, or an active
    * commissioner of the league, the access the contest-management routes' `requireCommissioner`
