@@ -32,6 +32,7 @@ export interface RouteTableException {
   /**
    * The open ticket for a defect the check exposes on this route. The check runs and must fail; once
    * it passes, the fix has landed and the suite fails until this entry is deleted. Not with `expect`.
+   * The check must show the defect on every run (a race included), or a run that misses it reads as fixed.
    */
   defect?: number;
 }

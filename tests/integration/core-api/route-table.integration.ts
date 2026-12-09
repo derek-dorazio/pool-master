@@ -25,8 +25,9 @@
  *
  * A route added to the API is in the table automatically; `route-table-exceptions.ts` is the only
  * way out, each entry with its reason. An entry naming an open defect keeps the route in its check,
- * which must still fail, so the day the fix lands the suite says to delete the entry (#2903). Background: scan findings C4, J1, C7, C8 and F1 (a route
- * that served another league's row, or wrote to an inactive league).
+ * which must still fail, so the day the fix lands the suite says to delete the entry (#2903).
+ * Background: scan findings C4, J1, C7, C8 and F1 (a route that served another league's row, or
+ * wrote to an inactive league).
  */
 import { isDeepStrictEqual } from 'node:util';
 import type { Response } from 'light-my-request';
@@ -264,7 +265,7 @@ async function rowsWrittenBy(send: () => Promise<Response[]>): Promise<{ respons
 }
 
 const doubleSubmitCases = CREATE_ROUTES
-  .filter((route) => exceptionFor(route, 'doubleSubmit')?.defect !== undefined || exceptionFor(route, 'doubleSubmit') === undefined)
+  .filter((route) => { const entry = exceptionFor(route, 'doubleSubmit'); return entry === undefined || entry.defect !== undefined; })
   .map((route) => ({ name: `${route.method} ${route.path} (${route.operationId})`, route }));
 
 describe('route table: a create sent twice at once writes what one send writes', () => {
