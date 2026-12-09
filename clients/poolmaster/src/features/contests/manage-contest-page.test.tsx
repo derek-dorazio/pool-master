@@ -171,6 +171,15 @@ describe('Commissioner tools › Contests › one contest', () => {
     expect(screen.getByTestId('contest-delete')).toHaveTextContent('Delete contest');
   });
 
+  it('offers Edit on a contest\'s rules only when the API says they can still change, showing them as Locked otherwise', async () => {
+    primeMocks({ managedContest: buildManagedContest({ canEditRules: false }) });
+
+    renderAt('/league/BIGDAWGS/admin/contests/contest-1');
+
+    expect(await screen.findByTestId('manage-contest-locked')).toHaveTextContent('Locked');
+    expect(screen.queryByTestId('manage-contest-edit')).not.toBeInTheDocument();
+  });
+
   it('previews a contest not yet open as an entry in a dialog from its saved rules, staying on the page, and Close returns to it', async () => {
     primeMocks();
     previewRosterPicksMock.mockResolvedValue(apiSuccess({
