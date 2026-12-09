@@ -42,7 +42,10 @@ export interface SeriesPlayer {
  */
 export interface SeriesRosterDialect {
   path: string;
-  vendorPlayer(player: SeriesPlayer): { id: number };
+  /** The query filters its players list takes: a season list (the NHL's) is asked for its seasons. */
+  filters: readonly string[];
+  /** A player as the list states them, asked for `seasons` (none for an active players list). */
+  vendorPlayer(player: SeriesPlayer, seasons: readonly number[]): { id: number };
   boxScore?: {
     lines: Readonly<Record<string, Readonly<Record<string, number>>>>;
     statRow(player: SeriesPlayer, game: SeriesGameRow, stats: Readonly<Record<string, number>>): { id: number };
@@ -131,6 +134,7 @@ export const WNBA_DIALECT: SeriesDialect = {
   // Its active players, the code in `position_abbreviation`; no row picks WNBA players yet.
   roster: {
     path: '/wnba/v1/players/active',
+    filters: ['per_page', 'cursor'],
     vendorPlayer: (player) => ({ id: player.id, first_name: player.first_name, last_name: player.last_name, position_abbreviation: player.code, team: WNBA_DIALECT.vendorTeam(player.team) }),
   },
   sendsSeeds: true,
@@ -169,6 +173,7 @@ export const NBA_DIALECT: SeriesDialect = {
   // A starting five, each by the code the vendor states in `position`: G-F and F-C map to G and F.
   roster: {
     path: '/nba/v1/players/active',
+    filters: ['per_page', 'cursor'],
     vendorPlayer: (player) => ({ id: player.id, first_name: player.first_name, last_name: player.last_name, position: player.code, team: player.team }),
     boxScore: {
       lines: {
@@ -183,7 +188,7 @@ export const NBA_DIALECT: SeriesDialect = {
         id: game.id * 10_000 + (player.id - ROSTER_FIRST_ID),
         min: '36',
         ...stats,
-        player: NBA_DIALECT.roster?.vendorPlayer(player),
+        player: NBA_DIALECT.roster?.vendorPlayer(player, []),
         team: player.team,
         game: NBA_DIALECT.vendorGame(game),
       }),
@@ -213,6 +218,19 @@ export const NHL_DIALECT: SeriesDialect = {
     ...(game.state === 'final' && { home_score: game.homeScore, away_score: game.visitorScore, period: 3 }),
   }),
   stats: { path: '/nhl/v1/box_scores', gameIdsFilter: 'game_ids', filters: ['game_ids', 'per_page', 'cursor'] },
+  // Its season players list: each player with the team they played for in each season asked, the
+  // code in `position_code`; no row picks NHL players yet.
+  roster: {
+    path: '/nhl/v1/players',
+    filters: ['seasons', 'per_page', 'cursor'],
+    vendorPlayer: (player, seasons) => ({
+      id: player.id,
+      first_name: player.first_name,
+      last_name: player.last_name,
+      position_code: player.code,
+      teams: seasons.map((season) => ({ ...NHL_DIALECT.vendorTeam(player.team), season })),
+    }),
+  },
   sendsSeeds: false,
 };
 
@@ -240,6 +258,7 @@ export const MLB_DIALECT: SeriesDialect = {
   // Its active players, the code in `position`; no row picks MLB players yet.
   roster: {
     path: '/mlb/v1/players/active',
+    filters: ['per_page', 'cursor'],
     vendorPlayer: (player) => ({ id: player.id, first_name: player.first_name, last_name: player.last_name, position: player.code, team: MLB_DIALECT.vendorTeam(player.team) }),
   },
   sendsSeeds: false,
@@ -353,8 +372,9 @@ export class SeriesWorld {
       const roster = dialect.roster;
       // The league's active players: nobody, until a row that picks players adds them.
       routes[roster.path] = (request) => {
-        onlyFilters(request, ['per_page', 'cursor']);
-        return pagedRoute(this.players.map((player) => roster.vendorPlayer(player)))(request);
+        onlyFilters(request, roster.filters);
+        const seasons = request.query.getAll('seasons').map(Number);
+        return pagedRoute(this.players.map((player) => roster.vendorPlayer(player, seasons)))(request);
       };
     }
     if (dialect.sendsSeeds) {

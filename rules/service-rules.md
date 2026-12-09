@@ -543,6 +543,14 @@ Rules:
   class/value and cover it in the appropriate test layer.
 - Unexpected programming failures can remain untyped and should flow to the
   global error handler.
+- A create that checks a unique key is free before it writes answers a create of the same row
+  sent at the same moment with the same typed refusal its check gives, never a 500: both
+  requests pass the check, and the second write loses at the unique index. The repository runs
+  its create through `refusingTakenKeys` (`packages/core-api/src/core/unique-key-taken.ts`),
+  listing each unique index it can lose with its `UniqueKey`, and the service maps
+  `takenKeyOf(error)` to its own error beside the check. The error handler never maps a Prisma
+  `P2002` itself. A create that only adds a row the caller already has (adding an owner who is
+  now seated) answers as a repeat does instead.
 
 ---
 

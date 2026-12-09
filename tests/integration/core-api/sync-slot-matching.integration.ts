@@ -200,7 +200,7 @@ describe('The events sync matches games to Season slots by provider code (#2005)
     expect(await reopens()).toEqual([{ payload: { sportEventId: eventIds[0] } }]);
   });
 
-  describe('a slot whose event placed a Game is dated from its Games alone (#2689)', () => {
+  describe('REFRESH_SEASON_SLOT_DATES job: a slot whose event placed a Game is dated from its Games alone (#2689)', () => {
     /** The week's event, with one placed match whose Game 1 kicks off at `kickoff`. */
     async function weekWithGame(kickoff: string) {
       const { league, seasonId, slotIdOf } = await footballLeague([{ place: reg(5) }]);
@@ -225,22 +225,23 @@ describe('The events sync matches games to Season slots by provider code (#2005)
       return new SeasonSlotDatesService({ seasons: new PrismaSportLeagueSeasonRepository(prisma), domainEvents: testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue }) });
     };
 
-    it('moves the slot to its Games\' kickoff when a Game\'s kickoff moves later, with a reopen, a reminder recheck and a tiebreaker refresh, and moves nothing run again', async () => {
+    it('[late-data] moves the dated slot, and so its cutoff, to its Games\' kickoff when a game sync moves a kickoff later, with a reopen, a reminder recheck and a tiebreaker refresh, and moves nothing run again', async () => {
       const { slotId, sportEventId, match } = await weekWithGame('2027-10-07T00:15:00Z');
       await getPrisma().sportEventRoundMatch.update({ where: { id: match.id }, data: { scheduledDate: new Date('2027-10-07T03:30:00Z') } });
 
       await expect(slotDates().refreshFromGames(sportEventId)).resolves.toEqual({ changedCount: 1 });
-      await expect(slotDates().refreshFromGames(sportEventId)).resolves.toEqual({ changedCount: 0 });
+      await expect(expectSecondRunWritesNothing(() => slotDates().refreshFromGames(sportEventId))).resolves.toEqual({ changedCount: 0 });
 
       expect(await datesOf(slotId)).toEqual([new Date('2027-10-07T03:30:00Z'), new Date('2027-10-07T03:30:00Z')]);
       expect(await jobsOf(sportEventId)).toEqual(['RECHECK_EVENT_REMINDERS', 'REFRESH_SLOT_TIEBREAKERS', 'REOPEN_EVENT_CONTESTS']);
     });
 
-    it('rechecks reminders but reopens nothing when a Game\'s kickoff moves earlier', async () => {
+    it('[run-twice] rechecks reminders but reopens nothing when a Game\'s kickoff moves earlier, and a second run moves nothing and queues nothing', async () => {
       const { sportEventId, match } = await weekWithGame('2027-10-07T00:15:00Z');
       await getPrisma().sportEventRoundMatch.update({ where: { id: match.id }, data: { scheduledDate: new Date('2027-10-06T20:00:00Z') } });
 
-      await slotDates().refreshFromGames(sportEventId);
+      await expect(slotDates().refreshFromGames(sportEventId)).resolves.toEqual({ changedCount: 1 });
+      await expect(expectSecondRunWritesNothing(() => slotDates().refreshFromGames(sportEventId))).resolves.toEqual({ changedCount: 0 });
 
       expect(await jobsOf(sportEventId)).toEqual(['RECHECK_EVENT_REMINDERS', 'REFRESH_SLOT_TIEBREAKERS']);
     });

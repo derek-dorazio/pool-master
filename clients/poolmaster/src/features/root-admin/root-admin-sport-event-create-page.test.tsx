@@ -80,8 +80,12 @@ const SEASONS = [
 
 const STRUCTURE: SportLeaguePhaseDefinitionDto[] = [{
   id: 'phase-def', phase: 'REGULAR', isSynced: true,
-  competitions: [{ id: 'competition-def', code: 'REGULAR', orderIndex: 1, slots: [{ id: 'def-masters', key: 'MASTERS', slotKind: 'TOURNAMENT', weekNumber: null, name: 'The Masters' }] }],
-} as unknown as SportLeaguePhaseDefinitionDto];
+  competitions: [{ id: 'competition-def', code: 'REGULAR', orderIndex: 1, conferenceId: null, slots: [{
+    id: 'def-masters', key: 'MASTERS', slotKind: 'TOURNAMENT', weekNumber: null, name: 'The Masters', awardsTrophy: true, squaresEligible: false,
+    isNeutralSite: true, seriesFormat: 'SINGLE_GAME', seriesGames: 1, pairing: 'FIXED', matchFormat: 'FIELD', canEndTied: false, periodUnit: 'HOLE',
+    periodCount: 72, providerMappings: [],
+  }] }],
+}];
 
 function renderPage(
   entry = '/manage/sports/golf/events/new?sportLeagueId=league-1',

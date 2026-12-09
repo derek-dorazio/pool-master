@@ -13,7 +13,7 @@
  *   - Some integration test's title path (its `describe` titles and its own) names the method with
  *     its class or port, `<Owner>.<method>` or the method nested under a describe naming the owner,
  *     and carries `[<name>]`, e.g.
- *     `describe('PrismaSportEventRepository.findLiveNotifiedEvents') > it('[due-to-start] returns a
+ *     `describe('PrismaSportEventRepository.findNotifiedEventsOfGames') > it('[due-to-start] returns a
  *     scheduled auto-lifecycle event that starts by the given time')`. A function outside a class
  *     is named by its name alone.
  *

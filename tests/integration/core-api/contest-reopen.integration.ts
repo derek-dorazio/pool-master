@@ -16,6 +16,7 @@ import { DAY, HOUR, seedFootballWeek, seedLeagueWithTeams } from '../list-route-
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import { contestOnEvents } from '../../support/contest-rows';
 import { expectSameStatementCount } from '../query-scaling';
+import { expectSecondRunWritesNothing } from '../run-twice';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -63,6 +64,15 @@ describe('REOPEN_EVENT_CONTESTS against Postgres (#2015)', () => {
     await expect(getPrisma().contest.findUniqueOrThrow({ where: { id: contest.id } })).resolves.toMatchObject({ status: ContestStatus.OPEN });
     const emails = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.CONTEST_REOPENED_EMAILS, sportEventId: week.event.id }, select: { payload: true } });
     expect(emails).toEqual([{ payload: { contestId: contest.id, sportEventId: week.event.id, startsAt: newStart.toISOString() } }]);
+  });
+
+  it('[run-twice] a second run after the contest reopened reopens nothing and queues no second "Picks are open again" email', async () => {
+    const { league } = await seedLeagueWithTeams(1);
+    const week = await seedFootballWeek({ games: 2, startDate: new Date(Date.now() + 3 * DAY), status: SportEventStatus.SCHEDULED });
+    await liveContestOn(league.id, week.event.id);
+    expect(await lifecycle().reopenEventContests({ sportEventId: week.event.id })).toEqual({ changedCount: 1 });
+
+    await expect(expectSecondRunWritesNothing(() => lifecycle().reopenEventContests({ sportEventId: week.event.id }))).resolves.toEqual({ changedCount: 0 });
   });
 
   it('keeps a live contest live when its week\'s start has passed', async () => {

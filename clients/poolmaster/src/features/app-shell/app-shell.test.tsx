@@ -22,15 +22,23 @@ const {
   mockLogger,
 } = vi.hoisted(() => {
   const clearSessionMock = vi.fn();
-  const authState = {
+  const signedIn = {
+    id: 'user-1',
+    firstName: 'Derek',
+    lastName: 'Dorazio',
+  };
+  // The session's user is null when no one is on record, as the auth context gives it.
+  const authState: {
+    isAuthenticated: boolean;
+    isLoading: boolean;
+    isRootAdmin: boolean;
+    user: typeof signedIn | null;
+    clearSession: typeof clearSessionMock;
+  } = {
     isAuthenticated: true,
     isLoading: false,
     isRootAdmin: false,
-    user: {
-      id: 'user-1',
-      firstName: 'Derek',
-      lastName: 'Dorazio',
-    },
+    user: signedIn,
     clearSession: clearSessionMock,
   };
   const mockLogger = {
@@ -483,7 +491,7 @@ describe('AppShell', () => {
   });
 
   it('labels the account menu "Account" when the signed-in user has no name on record', async () => {
-    authState.user = undefined as unknown as typeof authState.user;
+    authState.user = null;
     listLeaguesMock.mockResolvedValue({ data: { leagues: [], memberships: [] } });
 
     renderAppShell(['/plans']);
