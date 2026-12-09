@@ -12,19 +12,21 @@ import { PrismaEmailMessageRepository } from '../../../packages/core-api/src/ada
 import { EMAIL_SETTINGS, EmailSender } from '../../../packages/core-api/src/modules/email';
 import { queryBudgetViolation } from '../../support/query-budget';
 import { buildTestFastify } from '../../support/test-fastify';
+import { z } from 'zod';
 
 // The per-request query budget against Postgres (#1244): each request counts the Prisma queries
 // it makes, its log line carries the count and the database time, and a request over the budget
 // is logged as a warning and fails the functional suite's check.
 
-interface LogLine {
-  level: string;
-  msg: string;
-  route?: string;
-  action?: string;
-  data?: { queryCount: number; dbMs: number; budget: number };
-  res?: { statusCode: number; queryCount?: number; dbMs?: number };
-}
+const LogLineSchema = z.object({
+  level: z.string(),
+  msg: z.string(),
+  route: z.string().optional(),
+  action: z.string().optional(),
+  data: z.object({ queryCount: z.number(), dbMs: z.number(), budget: z.number() }).optional(),
+  res: z.object({ statusCode: z.number(), queryCount: z.number().optional(), dbMs: z.number().optional() }).optional(),
+});
+type LogLine = z.infer<typeof LogLineSchema>;
 
 const prisma = countingQueries(separateRelationLoads(new PrismaClient()));
 let app: FastifyInstance;
@@ -45,7 +47,7 @@ beforeAll(async () => {
   lines = [];
   const stream = new Writable({
     write(chunk: Buffer, _encoding, done) {
-      lines.push(JSON.parse(chunk.toString()) as LogLine);
+      lines.push(LogLineSchema.parse(JSON.parse(chunk.toString())));
       done();
     },
   });

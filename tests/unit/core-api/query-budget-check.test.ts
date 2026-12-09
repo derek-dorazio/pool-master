@@ -1,11 +1,6 @@
 import { REQUEST_QUERY_BUDGET } from '../../../packages/core-api/src/core/request-query-usage';
-import {
-  staleAllowListEntries,
-  startQueryBudgetRecorder,
-  type QueryBudgetRecorder,
-  type QueryBudgetViolation,
-  type StaleAllowListEntry,
-} from '../../support/query-budget';
+import { QueryBudgetViolationSchema, StaleAllowListEntrySchema, staleAllowListEntries, startQueryBudgetRecorder, type QueryBudgetRecorder, type QueryBudgetViolation, type StaleAllowListEntry } from '../../support/query-budget';
+import { z } from 'zod';
 
 // The functional suite's query budget check (#1244): which requests it fails on, and which
 // allow-list entries it reports as stale once a full run never saw their route over budget.
@@ -26,12 +21,12 @@ describe('functional query budget check (#1244)', () => {
 
   async function take(): Promise<QueryBudgetViolation[]> {
     const response = await fetch(`${recorder.url}/take`, { method: 'POST' });
-    return (await response.json()) as QueryBudgetViolation[];
+    return z.array(QueryBudgetViolationSchema).parse(await response.json());
   }
 
   async function stale(): Promise<StaleAllowListEntry[]> {
     const response = await fetch(`${recorder.url}/stale`);
-    return ((await response.json()) as { stale: StaleAllowListEntry[] }).stale;
+    return z.object({ stale: z.array(StaleAllowListEntrySchema) }).parse(await response.json()).stale;
   }
 
   it('hands over each request over budget once, and nothing for one at the budget or an allowed route', async () => {

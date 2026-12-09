@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 import { bindApiMocks } from '@/test/msw-api';
 import { Toaster } from '@/features/shared/ui';
 import { AuthProvider } from '@/features/auth/auth-provider';
@@ -229,7 +230,7 @@ describe('ManageContestsPage', () => {
     expect(await screen.findByTestId('manage-contests-row-contest-open')).toBeInTheDocument();
     expect(screen.queryByTestId('manage-contests-row-contest-final')).not.toBeInTheDocument();
     expect(screen.getByTestId('manage-contests-filter-active')).toHaveTextContent('Active 1');
-    expect(listContestsMock.mock.calls.map((call: unknown[]) => (call[0] as { query?: unknown }).query)).toEqual([undefined]);
+    expect(listContestsMock.mock.calls.map(([options]) => z.object({ query: z.unknown().optional() }).parse(options).query)).toEqual([undefined]);
 
     await userEvent.click(screen.getByTestId('manage-contests-filter-history'));
 

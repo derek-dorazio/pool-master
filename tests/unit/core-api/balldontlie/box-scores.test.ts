@@ -104,8 +104,9 @@ function boxScoreRoute(league: LeagueCase): FakeRoute {
   return ({ query }) => {
     const ids = new Set(query.getAll(param).map(Number));
     const rows = fixtureRows(league).filter((row) => {
-      const game = row['game'] as { id?: number } | undefined;
-      return ids.has(Number(game?.id ?? row['game_id'] ?? row['match_id']));
+      const game = row['game'];
+      const gameId = typeof game === 'object' && game !== null && 'id' in game ? game.id : undefined;
+      return ids.has(Number(gameId ?? row['game_id'] ?? row['match_id']));
     });
     return { body: { data: rows, meta: { per_page: 100 } } };
   };

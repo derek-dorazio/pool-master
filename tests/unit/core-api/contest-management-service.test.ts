@@ -98,6 +98,7 @@ import { buildCoveredSlot, buildLeague, buildSportEventTierGroup, buildSportEven
 import { PLAN_SETTINGS } from '../../../packages/core-api/src/modules/plans/plan-settings';
 import { testDomainEvents } from '../../support/domain-events';
 import { stubInstance } from '../../support/stub-instance';
+import { instanceOf, codeOf } from '../../support/narrow';
 
 /** An event with no bracket seats, read either way the contest reader reads them. */
 const NO_EVENT_SEATS = { ...NO_BRACKET_SEATS.seats, findForEvent: async () => null };
@@ -1598,7 +1599,7 @@ describe('ContestManagementService', () => {
     }
 
     expect(thrown).toMatchObject({ statusCode: expect.any(Number) as unknown, code: expect.any(String) as unknown });
-    expect((thrown as Error).message).toBe('Contest configuration template not found');
+    expect(instanceOf(thrown, Error).message).toBe('Contest configuration template not found');
   });
 
   it('answers an internal error, not a 404, for a contest with no configuration, a state its one-transaction create rules out (#2626)', async () => {
@@ -1629,7 +1630,7 @@ describe('ContestManagementService', () => {
 
     // An invariant break, not a refusal: it states no status for a caller.
     expect(thrown).not.toHaveProperty('statusCode');
-    expect((thrown as Error).message).toBe('Contest contest-1 has no configuration: a contest is created with its configuration');
+    expect(instanceOf(thrown, Error).message).toBe('Contest contest-1 has no configuration: a contest is created with its configuration');
   });
 
   it('rejects contest creation when the sporting event field has not loaded yet', async () => {
@@ -1776,7 +1777,7 @@ describe('ContestManagementService', () => {
         sportEventIds: ['11111111-1111-1111-1111-111111111111'],
         contestType: 'TIERED',
         configuration: { maxEntriesPerSquad: 3, contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 },
-      }).then(() => null, (error: unknown) => (error as { code?: string }).code ?? 'no code');
+      }).then(() => null, (error: unknown) => codeOf(error) ?? 'no code');
 
       expect(refusal).toBe(window.opening === ContestOpening.OPEN ? null : CODE_FOR_REASON[window.reason ?? 'none']);
     });
@@ -1819,7 +1820,7 @@ describe('ContestManagementService', () => {
         sportEventIds: [EVENT_ID],
         contestType: 'TIERED',
         configuration: { maxEntriesPerSquad: 3, contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 },
-      }).then(() => null, (error: unknown) => (error as { code?: string }).code ?? 'no code');
+      }).then(() => null, (error: unknown) => codeOf(error) ?? 'no code');
 
       expect([refusal, window.opening]).toEqual([expected, expected === null ? ContestOpening.OPEN : ContestOpening.CLOSED]);
     });

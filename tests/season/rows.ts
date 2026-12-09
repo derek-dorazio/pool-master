@@ -49,4 +49,10 @@ export const COVERED: readonly CoveredSetup[] = [
   { league: 'nba', contestType: 'TIERED', row: 'nba-playoffs.season.ts' },
   { league: 'nba', contestType: 'BUDGET_PICK', row: 'nba-playoffs.season.ts' },
   { league: 'nba', contestType: 'CLUTCH_CARD', row: 'nba-playoffs.season.ts' },
+  { league: 'ncaamb', contestType: 'BRACKET', row: 'ncaa-tournament.season.ts' },
+  { league: 'ncaamb', contestType: 'SURVIVOR', row: 'ncaa-tournament.season.ts' },
+  { league: 'ncaamb', contestType: 'RANDOM_DRAW', row: 'ncaa-tournament.season.ts' },
+  { league: 'ncaamb', contestType: 'TIERED', row: 'ncaa-tournament.season.ts' },
+  { league: 'ncaamb', contestType: 'BUDGET_PICK', row: 'ncaa-tournament.season.ts' },
+  { league: 'ncaamb', contestType: 'SQUARES', row: 'ncaa-tournament.season.ts' },
 ];

@@ -25,6 +25,7 @@ import {
   type TestUserResult,
   withoutJsonBodyHeaders,
 } from '../helpers';
+import { ErrorEnvelopeSchema } from '@poolmaster/shared/dto';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -33,7 +34,7 @@ afterAll(async () => {
 });
 beforeEach(() => cleanupTestData());
 
-const errorOf = (response: { statusCode: number; json: () => unknown }) => [response.statusCode, (response.json() as { error: { code: string } }).error.code];
+const errorOf = (response: { statusCode: number; json: () => unknown }) => [response.statusCode, ErrorEnvelopeSchema.parse(response.json()).error.code];
 
 /** A golf sport league of its own, synced from BALLDONTLIE's PGA TOUR, as a migration's league is. */
 async function syncedGolfLeague(): Promise<string> {

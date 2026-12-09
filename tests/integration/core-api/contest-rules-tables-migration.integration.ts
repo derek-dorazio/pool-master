@@ -15,6 +15,7 @@ import { PrismaClient } from '@prisma/client';
 import { ContestType, PickEmMode, type ContestRules } from '@poolmaster/shared/domain';
 import { RULES_CONFIGURATION_INCLUDE, toContestRules } from '../../../packages/core-api/src/adapters/contest-rules-rows';
 import { getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { instanceOf } from '../../support/narrow';
 
 const PRISMA_DIR = join(__dirname, '../../../packages/core-api/prisma');
 const CORE_API_DIR = join(__dirname, '../../../packages/core-api');
@@ -152,8 +153,7 @@ describe('the contest rules tables migration\'s guards (#2120)', () => {
   ])('stops the migration with nothing changed on %s', async (_name, statements, message) => {
     const result = await guardsWith(statements);
 
-    expect(result).toBeInstanceOf(Error);
-    expect((result as Error).message).toMatch(message);
+    expect(instanceOf(result, Error).message).toMatch(message);
   });
 });
 

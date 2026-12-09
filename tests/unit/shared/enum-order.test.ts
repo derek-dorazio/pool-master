@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { z } from 'zod';
 import { join } from 'node:path';
 import * as enums from '@poolmaster/shared/domain/enums';
 import {
@@ -6,7 +7,6 @@ import {
   compareByEnumOrder,
   explicitOrder,
   explicitOrderValues,
-  type EnumOrder,
 } from '@poolmaster/shared/domain/enum-order';
 import { enumLabel } from '@poolmaster/shared/display-strings';
 import {
@@ -98,7 +98,7 @@ describe('every shared enum declares its order', () => {
   const declared: Record<string, unknown> = { ...enums };
 
   it.each(sharedEnums().filter(([name]) => !(name in ORDERED_BY_ROW)))('%s has an order beside it: a place for every value, or the alphabetical marker', (name, values) => {
-    const order = declared[`${name}Order`] as EnumOrder<string> | undefined;
+    const order = orderBeside(declared, name);
 
     expect(order).toBeDefined();
     if (order?.kind === 'explicit') {
@@ -140,9 +140,23 @@ describe('the orders Derek settled (#1841)', () => {
  * The list lives in scripts/enums-sorted-in-code.json, which `rules:check:enum-sorted-in-code`
  * reads to refuse an orderBy on those columns.
  */
-const SORTED_IN_CODE = JSON.parse(
-  readFileSync(join(__dirname, '../../../scripts/enums-sorted-in-code.json'), 'utf8'),
-) as Readonly<Partial<Record<string, { prismaEnum: string; reason: string }>>>;
+const SORTED_IN_CODE: ReadonlyMap<string, { prismaEnum: string; reason: string }> = new Map(
+  Object.entries(z.record(z.string(), z.unknown()).parse(JSON.parse(readFileSync(join(__dirname, '../../../scripts/enums-sorted-in-code.json'), 'utf8'))))
+    // `$comment` says what the list is; every other key is an enum.
+    .filter(([name]) => !name.startsWith('$'))
+    .map(([name, entry]) => [name, z.object({ prismaEnum: z.string(), reason: z.string() }).parse(entry)]),
+);
+
+/** An `XOrder` export as the module namespace hands it (`unknown`), parsed. */
+const EnumOrderSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('explicit'), orderIndex: z.record(z.string(), z.number()) }),
+  z.object({ kind: z.literal('alphabetical'), enumName: z.string() }),
+]);
+
+/** The order declared beside the shared enum `name`, or undefined when there is none. */
+function orderBeside(declared: Record<string, unknown>, name: string) {
+  return EnumOrderSchema.optional().parse(declared[`${name}Order`]);
+}
 
 /** A shared enum's name in schema.prisma, where it differs from both `X` and `PrismaX`. */
 const PRISMA_NAME: Readonly<Record<string, string>> = {
@@ -172,7 +186,7 @@ describe('database enums declare their values in the shared order', () => {
   const declared: Record<string, unknown> = { ...enums };
   const database = prismaEnums();
   const pairs = sharedEnums().flatMap(([name]) => {
-    const order = declared[`${name}Order`] as EnumOrder<string> | undefined;
+    const order = orderBeside(declared, name);
     const prismaName = [PRISMA_NAME[name], `Prisma${name}`, name].find((candidate) => candidate && database.has(candidate));
     return order?.kind === 'explicit' && prismaName ? [{ name, prismaName, order }] : [];
   });
@@ -182,7 +196,7 @@ describe('database enums declare their values in the shared order', () => {
     const inDatabase = database.get(prismaName) ?? [];
 
     expect([...inDatabase].sort()).toEqual([...inShared].sort());
-    const sortedInCode = SORTED_IN_CODE[name];
+    const sortedInCode = SORTED_IN_CODE.get(name);
     if (sortedInCode === undefined) {
       expect(inDatabase).toEqual(inShared);
     } else {
@@ -193,7 +207,7 @@ describe('database enums declare their values in the shared order', () => {
 
   it('lists as sorted in code only enums it pairs, so the scanner reads no stale entry', () => {
     const paired = new Set(pairs.map(({ name }) => name));
-    expect(Object.keys(SORTED_IN_CODE).filter((name) => !name.startsWith('$') && !paired.has(name))).toEqual([]);
+    expect([...SORTED_IN_CODE.keys()].filter((name) => !paired.has(name))).toEqual([]);
   });
 
   it('pairs most explicit enums with their database enum', () => {

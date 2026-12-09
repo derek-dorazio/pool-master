@@ -1,20 +1,22 @@
 import { createServer, type Server, type Socket } from 'net';
 import { createServer as createHttpServer, type Server as HttpServer } from 'http';
+import { z } from 'zod';
 
 /**
  * One message the sink accepted: the SMTP envelope plus the parts of the DATA a test asserts on.
  * `to` is the envelope recipients (RCPT TO), which is who the mail actually goes to.
  */
-export interface CapturedMail {
-  from: string;
-  to: string[];
-  subject: string;
-  text: string;
+export const CapturedMailSchema = z.object({
+  from: z.string(),
+  to: z.array(z.string()),
+  subject: z.string(),
+  text: z.string(),
   /** The List-Unsubscribe and List-Unsubscribe-Post headers, on an email a member can turn off. */
-  listUnsubscribe?: string;
-  listUnsubscribePost?: string;
-  receivedAt: string;
-}
+  listUnsubscribe: z.string().optional(),
+  listUnsubscribePost: z.string().optional(),
+  receivedAt: z.string(),
+});
+export type CapturedMail = z.infer<typeof CapturedMailSchema>;
 
 export interface SmtpSinkServer {
   server: Server;

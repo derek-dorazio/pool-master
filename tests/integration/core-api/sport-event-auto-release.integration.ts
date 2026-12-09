@@ -34,9 +34,10 @@ import {
   teardownIntegrationTests,
 } from '../helpers';
 import { expectJobQueuedAgainWritesNothing } from '../run-twice';
+import { ErrorEnvelopeSchema } from '@poolmaster/shared/dto';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const errorCode = (response: { json: () => unknown }) => (response.json() as { error: { code: string } }).error.code;
+const errorCode = (response: { json: () => unknown }) => ErrorEnvelopeSchema.parse(response.json()).error.code;
 const LEAGUE_PREFIX = 'Auto Release Journey';
 
 beforeAll(() => setupIntegrationTests());

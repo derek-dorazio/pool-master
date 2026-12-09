@@ -6,7 +6,11 @@
 import { LeaguePhase, SlotKind } from '@poolmaster/shared/domain';
 import { toChampionshipCalendarResponse } from '../../../packages/core-api/src/mappers/championship.mapper';
 import { ChampionshipCalendarService } from '../../../packages/core-api/src/modules/championship/calendar-service';
+import type { LeagueChampionshipYearRepository } from '@poolmaster/shared/db';
+import { expectDefined } from '../../support/expect-defined';
 
+
+type ReadCalendarInput = LeagueChampionshipYearRepository['readCalendarInput'];
 describe('championship calendar service', () => {
   it('reads the league\'s calendar input at its now and answers the earliest open contest year as the current one', async () => {
     const now = new Date('2027-01-01T05:00:00.000Z');
@@ -77,11 +81,11 @@ describe('championship calendar response', () => {
 describe('championship calendar service defaults', () => {
   it('reads at the current instant and logs the calendar it answers when given no clock', async () => {
     const before = Date.now();
-    const readCalendarInput = jest.fn().mockResolvedValue({ contestYears: [], unfinishedContests: [], closedYears: [], unfinishedSlots: [], currentSeasonYears: [] });
+    const readCalendarInput = jest.fn<ReturnType<ReadCalendarInput>, Parameters<ReadCalendarInput>>().mockResolvedValue({ contestYears: [], unfinishedContests: [], closedYears: [], unfinishedSlots: [], currentSeasonYears: [] });
     const debug = jest.fn();
 
     await expect(new ChampionshipCalendarService({ years: { readCalendarInput }, settleSeasons: { readSettleSeasons: jest.fn().mockResolvedValue(new Map()) }, logger: { debug } }).getCalendar('league-1')).resolves.toEqual({ currentYear: null, years: [] });
-    const [, at] = readCalendarInput.mock.calls[0] as [string, Date];
+    const [, at] = expectDefined(readCalendarInput.mock.calls[0]);
     expect(at.getTime()).toBeGreaterThanOrEqual(before);
     expect(debug).toHaveBeenCalledWith(expect.objectContaining({ action: 'championship.calendar', data: { leagueId: 'league-1', currentYear: null, yearCount: 0 } }), expect.any(String));
   });

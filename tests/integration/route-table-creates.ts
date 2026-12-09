@@ -43,8 +43,8 @@ function fresh(): string {
   return randomUUID().replace(/-/g, '').slice(0, 10);
 }
 
-async function post(caller: TestUserResult, url: string, payload: unknown = {}): Promise<void> {
-  const response = await getApp().inject({ method: 'POST', url, headers: caller.headers, payload: payload as object });
+async function post(caller: TestUserResult, url: string, payload: object = {}): Promise<void> {
+  const response = await getApp().inject({ method: 'POST', url, headers: caller.headers, payload });
   if (response.statusCode >= 300) throw new Error(`route table creates: POST ${url} answered ${String(response.statusCode)} ${response.body}`);
 }
 
@@ -176,7 +176,7 @@ const BUILDERS: Readonly<Partial<Record<string, (context: CreateContext) => Prom
 
 /** A new request for a create route that succeeds when sent once. */
 export async function createCallFor(context: CreateContext): Promise<CreateCall> {
-  const builder = BUILDERS[context.route.operationId];
+  const builder = context.route.operationId === undefined ? undefined : BUILDERS[context.route.operationId];
   if (builder !== undefined) return builder(context);
   return { caller: context.defaultCaller, ...requestFor(context.route, idsForPath(context.world.a, context.route.path), context.values) };
 }

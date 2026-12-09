@@ -12,7 +12,7 @@ import { SyncTick, type NotifiedProviderCadence } from '../../../packages/core-a
 import { eventSyncJob, EventSyncWait } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 import { SCHEDULE_START } from '../../../packages/core-api/src/core/job-start';
 import { buildProviderMapping, buildSportLeague } from '../../factories';
-import { fakeLogger } from '../../support/fake-logger';
+import { callsLogging, fakeLogger } from '../../support/fake-logger';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
 import { inMemoryBackgroundJobs, testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { heldElsewhere, heldHere } from '../../support/job-locks';
@@ -479,14 +479,14 @@ describe('SyncTick', () => {
       await tick.tick();
 
       expect(queued()).toHaveLength(2);
-      expect(logger.warn.mock.calls.filter(([fields]) => (fields as { action?: string }).action === 'ingestion.providerNotifications.quiet')).toHaveLength(0);
+      expect(callsLogging(logger.warn, 'ingestion.providerNotifications.quiet')).toHaveLength(0);
     });
 
     it('warns once per quiet window about a notified event in play with no notification for its league\'s window', async () => {
       const nfl = league();
       const quiet = liveEvent(nfl.id, { games: [{ status: MatchStatus.IN_PROGRESS, scheduledDate: at(-minutes(20)), playedAsField: false }] });
       const { tick, logger, advance } = tickOf({ leagues: [nfl], live: [quiet], schedule: scoresOnly, cadence: cadence() });
-      const warnings = (): unknown[][] => logger.warn.mock.calls.filter(([fields]) => (fields as { action?: string }).action === 'ingestion.providerNotifications.quiet');
+      const warnings = (): unknown[][] => callsLogging(logger.warn, 'ingestion.providerNotifications.quiet');
 
       await tick.tick();
       advance(minutes(1));

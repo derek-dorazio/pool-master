@@ -4,9 +4,10 @@ import { BalldontlieAdapter } from '../../../../packages/core-api/src/modules/in
 import { dateSpanQuery, START_END_DATE_REQUEST } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/provider-slot-places';
 import { createFakeBalldontlie, pagedRoute, type FakeBalldontlie, type FakeRoute } from '../../../support/balldontlie-fake-api';
 import { nbaGames } from '../../../support/balldontlie-nba-routes';
-import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
+import { readBalldontliePage } from '../../../support/balldontlie-vendor-spec';
 import { BALLDONTLIE_TEST_LEAGUES } from '../../../support/balldontlie-provider-rows';
 import { feedScope } from '../../../support/balldontlie-feed-scope';
+import { z } from 'zod';
 
 // The adapter's read of a week's regular-season games (#2142, slice 26.4), for the first-game
 // read: against a fake BALLDONTLIE that checks every request and reply against the vendor's
@@ -40,7 +41,7 @@ function setup(league: string, routes: Record<string, FakeRoute>): { adapter: Ba
 }
 
 /** A fixture row's team id under `key`, as its feed id. */
-const teamIdOf = (row: Record<string, unknown>, key: string) => (row[key] as { id: number }).id;
+const teamIdOf = (row: Record<string, unknown>, key: string) => z.object({ id: z.number() }).parse(row[key]).id;
 
 const requestLines = (api: FakeBalldontlie) => api.requests.map((request) => `${request.path}?${decodeURIComponent(request.query.toString())}`);
 
@@ -87,7 +88,7 @@ describe('BalldontlieAdapter.getRegularSeasonGames', () => {
   });
 
   it('reads an MLB week day by day with the postseason flag off', async () => {
-    const [template] = (readBalldontlieFixture('mlb', 'games-2025-postseason.json') as { data: Array<Record<string, unknown>> }).data;
+    const [template] = readBalldontliePage('mlb', 'games-2025-postseason.json').data;
     const harness = setup('mlb', {
       '/mlb/v1/games': pagedRoute([{ ...template, id: 1, season: 2025, postseason: false, season_type: 'regular', date: '2025-10-21T23:05:00.000Z', status_state: 'final' } as { id: number }]),
     });
@@ -101,7 +102,7 @@ describe('BalldontlieAdapter.getRegularSeasonGames', () => {
   });
 
   it('reads an NCAA basketball week from its games list by start and end dates, keeping the season\'s games that start in the week', async () => {
-    const [template] = (readBalldontlieFixture('ncaab', 'games-conference-tournament-2026.json') as { data: Array<Record<string, unknown>> }).data;
+    const [template] = readBalldontliePage('ncaab', 'games-conference-tournament-2026.json').data;
     const row = (id: number, date: string, season = 2025) => ({ ...template, id, season, date, status_state: 'scheduled' });
     const harness = setup('ncaab', { '/ncaab/v1/games': pagedRoute([row(1, '2025-10-24T00:00:00.000Z'), row(2, '2025-10-24T01:00:00.000Z', 2024)]) });
     restore = harness.restore;
@@ -136,7 +137,7 @@ describe('BalldontlieAdapter: a rating window\'s week event (26.4d)', () => {
   });
 
   it('reads an NCAA basketball week event from its games list, and reads nothing into a week with no game', async () => {
-    const [template] = (readBalldontlieFixture('ncaab', 'games-conference-tournament-2026.json') as { data: Array<Record<string, unknown>> }).data;
+    const [template] = readBalldontliePage('ncaab', 'games-conference-tournament-2026.json').data;
     const harness = setup('ncaab', { '/ncaab/v1/games': pagedRoute([{ ...template, id: 7, season: 2025, date: '2025-10-24T00:00:00.000Z', status_state: 'final' }]) });
     restore = harness.restore;
 

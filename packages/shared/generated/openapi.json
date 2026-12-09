@@ -95415,6 +95415,7 @@
               "CONTEST_ENTRY_REMINDERS",
               "SWEEPSTAKES_DRAW_RECEIPTS",
               "CHECK_CHAMPIONSHIP_YEAR",
+              "LEAGUE_PLAN_PREVIEW_ENDING_EMAILS",
               "DRAW_SWEEPSTAKES",
               "CHECK_PROVIDER_FINDINGS",
               "REOPEN_VOIDED_ENTRY_WEEKS"
@@ -95790,6 +95791,7 @@
                     "CONTEST_ENTRY_REMINDERS",
                     "SWEEPSTAKES_DRAW_RECEIPTS",
                     "CHECK_CHAMPIONSHIP_YEAR",
+                    "LEAGUE_PLAN_PREVIEW_ENDING_EMAILS",
                     "DRAW_SWEEPSTAKES",
                     "CHECK_PROVIDER_FINDINGS",
                     "REOPEN_VOIDED_ENTRY_WEEKS"
@@ -96124,6 +96126,7 @@
                   "CONTEST_ENTRY_REMINDERS",
                   "SWEEPSTAKES_DRAW_RECEIPTS",
                   "CHECK_CHAMPIONSHIP_YEAR",
+                  "LEAGUE_PLAN_PREVIEW_ENDING_EMAILS",
                   "DRAW_SWEEPSTAKES",
                   "CHECK_PROVIDER_FINDINGS",
                   "REOPEN_VOIDED_ENTRY_WEEKS"

@@ -1,5 +1,6 @@
 import { readFunctionalServerState } from './state';
-import { describeQueryBudgetViolations, type QueryBudgetViolation } from '../support/query-budget';
+import { QueryBudgetViolationSchema, describeQueryBudgetViolations, type QueryBudgetViolation } from '../support/query-budget';
+import { z } from 'zod';
 
 // #1244 — fails the test whose requests went over the per-request query budget, naming each
 // route and its count. The server records them on send (tests/functional/server.ts); this takes
@@ -17,7 +18,7 @@ async function takeViolations(): Promise<QueryBudgetViolation[]> {
   if (!response.ok) {
     throw new Error(`Query budget recorder returned ${response.status}`);
   }
-  return (await response.json()) as QueryBudgetViolation[];
+  return z.array(QueryBudgetViolationSchema).parse(await response.json());
 }
 
 async function failOnViolations(): Promise<void> {

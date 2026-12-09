@@ -81,7 +81,7 @@ describe('league list handler', () => {
       leagues: [{ id: 'league-1', memberCount: 4, activeContestCount: 2 }, { id: 'league-2' }],
       memberships: [{ leagueId: 'league-1', user: { id: 'user-1' } }],
     });
-    expect((reply.body as { memberships: unknown[] }).memberships).toHaveLength(1);
+    expect(reply.body).toHaveProperty('memberships.length', 1);
   });
 
   it('passes no filters on for a list of the caller\'s leagues that names none', async () => {

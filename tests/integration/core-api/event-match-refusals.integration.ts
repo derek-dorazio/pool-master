@@ -20,6 +20,7 @@ import {
   teardownIntegrationTests,
   withoutJsonBodyHeaders,
 } from '../helpers';
+import { ErrorEnvelopeSchema } from '@poolmaster/shared/dto';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -28,7 +29,7 @@ afterAll(async () => {
 });
 beforeEach(() => cleanupTestData());
 
-const errorOf = (response: { statusCode: number; json: () => unknown }) => [response.statusCode, (response.json() as { error?: { code: string } }).error?.code ?? response.statusCode];
+const errorOf = (response: { statusCode: number; json: () => unknown }) => [response.statusCode, ErrorEnvelopeSchema.safeParse(response.json()).data?.error.code ?? response.statusCode];
 const KICKOFF = new Date('2099-09-12T17:00:00.000Z');
 
 /**

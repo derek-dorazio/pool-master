@@ -4,9 +4,12 @@
  * league world is in memory; the email service is the real one over an in-memory outbox, so the
  * tests assert on the emails recorded.
  */
-import { LeaguePlan, LeaguePlanChangeReason, LeagueRole, type League, type User } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, LeaguePlan, LeaguePlanChangeReason, LeagueRole, type League, type User } from '@poolmaster/shared/domain';
+import { BackgroundJobQueue, BackgroundJobRunner, DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs';
+import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
 import { PlanPreviewNotices } from '../../../packages/core-api/src/modules/notifications';
+import { planPreviewEndingJobHandler } from '../../../packages/core-api/src/modules/notifications/plan-preview-ending-job-handler';
 import { LeaguePlanService } from '../../../packages/core-api/src/modules/plans/league-plan-service';
 import { PlanEntitlementsService } from '../../../packages/core-api/src/modules/plans/plan-entitlements-service';
 import { PLAN_SETTINGS } from '../../../packages/core-api/src/modules/plans/plan-settings';
@@ -36,29 +39,43 @@ describe('PlanPreviewNotices', () => {
     world.addMember({ league, user: commissioner, role: LeagueRole.COMMISSIONER });
   });
 
-  function notices(overrides: { findPlansEndingFails?: boolean } = {}) {
+  function notices(overrides: { findPlansEndingFails?: boolean; commissionerReadFails?: boolean } = {}) {
     const logger = fakeLogger();
     const planEntitlements = new PlanEntitlementsService({ leagues: world.leagues, readConfig: () => PLAN_SETTINGS.defaults({}) });
+    const jobRows = inMemoryBackgroundJobs();
     const service = new PlanPreviewNotices({
       leagues: overrides.findPlansEndingFails
         ? { findPlansEndingBetween: async () => { throw new Error('connection reset'); } }
         : world.leagues,
+      jobs: new BackgroundJobQueue({ jobs: jobRows, currentStart: testCurrentJobStart }),
       plans: new LeaguePlanService({ leagues: world.leagues, planEntitlements }),
       planEntitlements,
       memberships: world.memberships,
-      users: world.users,
+      users: overrides.commissionerReadFails ? { ...world.users, findActiveByLeagues: async () => { throw new Error('connection reset'); } } : world.users,
       email: emailServiceInto(outbox),
       readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),
       appBaseUrl: 'https://app.example.test',
       logger,
     });
-    return { service, logger };
+    /**
+     * One sweep at `now` as the app runs it (#2852): the sweep queues each due league's reminder
+     * as a LEAGUE_PLAN_PREVIEW_ENDING_EMAILS job, and the runner then runs every job queued.
+     */
+    const sweep = async (now: Date): Promise<void> => {
+      await service.queueDue(now);
+      await new BackgroundJobRunner({
+        jobs: jobRows,
+        handlers: jobHandlers({ LEAGUE_PLAN_PREVIEW_ENDING_EMAILS: planPreviewEndingJobHandler(service, () => now) }),
+        logger: fakeLogger(),
+      }).drain();
+    };
+    return { service, logger, sweep, jobRows };
   }
 
   const reminders = () => outbox.rows.filter((row) => row.templateKey === 'LEAGUE_PLAN_PREVIEW_ENDING');
 
   it('reminds the commissioners 30 days before the preview period ends, saying what Free allows and linking to the Plan page', async () => {
-    await notices().service.queueDue(overnight('03-25'));
+    await notices().sweep(overnight('03-25'));
 
     expect(reminders()).toHaveLength(1);
     const email = expectDefined(reminders()[0]);
@@ -69,10 +86,10 @@ describe('PlanPreviewNotices', () => {
   });
 
   it('reminds them again 7 days and 1 day before, the last saying it ends tomorrow', async () => {
-    const { service } = notices();
+    const { sweep } = notices();
 
     for (const date of ['03-25', '03-26', '04-17', '04-18', '04-23']) {
-      await service.queueDue(overnight(date));
+      await sweep(overnight(date));
     }
 
     expect(reminders().map((row) => row.subject)).toEqual([
@@ -82,72 +99,76 @@ describe('PlanPreviewNotices', () => {
     ]);
   });
 
-  it('reads every ending league\'s told check and commissioners in one read each, reading no member who is not a commissioner, however many leagues and renewal dates (#1336)', async () => {
+  it('reads every ending league\'s told check once for the sweep, then reminds each league in a job of its own that reads only its own commissioners, none of its other members (#1336, #2852)', async () => {
+    const leagues = [league];
     const commissioners = [commissioner];
     for (const [index, renewsAt] of [ENDS_AT, ENDS_AT, new Date(ENDS_AT.getTime() + 24 * HOUR)].entries()) {
       const other = world.addLeague({ name: `Pool ${String(index)}`, leagueCode: `POOL${String(index)}`, plan: LeaguePlan.PREMIUM, planRenewsAt: renewsAt });
       const owner = world.addUser({ firstName: `Owner${String(index)}`, lastName: 'Commish' });
       world.addMember({ league: other, user: owner, role: LeagueRole.COMMISSIONER });
       world.addMember({ league: other, user: world.addUser({ firstName: `Member${String(index)}`, lastName: 'Player' }) });
+      leagues.push(other);
       commissioners.push(owner);
     }
-    const reads = [
-      jest.spyOn(outbox, 'findLeaguesTold'),
-      jest.spyOn(world.memberships, 'findByLeagues'),
-      jest.spyOn(world.users, 'findActiveByLeagues'),
-    ];
+    const told = jest.spyOn(outbox, 'findLeaguesTold');
+    const users = jest.spyOn(world.users, 'findActiveByLeagues');
+    const { sweep, jobRows } = notices();
 
-    await notices().service.queueDue(overnight('04-17'));
+    await sweep(overnight('04-17'));
 
     expect(reminders()).toHaveLength(4);
-    expect(reads.map((read) => read.mock.calls.length)).toEqual([1, 1, 1]);
-    const readUsers = await expectDefined(reads[2]?.mock.results[0]).value as User[];
+    expect(jobRows.rows.filter((row) => row.type === BackgroundJobType.LEAGUE_PLAN_PREVIEW_ENDING_EMAILS).map((row) => row.payload))
+      .toEqual(expect.arrayContaining(leagues.map((each) => ({ leagueId: each.id }))));
+    // The sweep's one told check for every league, then each league's job checks its own again.
+    expect(told).toHaveBeenCalledTimes(1 + leagues.length);
+    // Each job's read answers again with the same leagues, to see whom it read.
+    const readUsers = (await Promise.all(users.mock.calls.map((args) => world.users.findActiveByLeagues(...args)))).flat();
     expect(new Set(readUsers.map((user) => user.id))).toEqual(new Set(commissioners.map((user) => user.id)));
   });
 
   it('reads no commissioners on a sweep where every ending league has already been reminded (#1336)', async () => {
-    await notices().service.queueDue(overnight('04-17'));
+    await notices().sweep(overnight('04-17'));
     const memberReads = jest.spyOn(world.memberships, 'findByLeagues');
 
-    await notices().service.queueDue(new Date(overnight('04-17').getTime() + HOUR));
+    await notices().sweep(new Date(overnight('04-17').getTime() + HOUR));
 
     expect(reminders()).toHaveLength(1);
     expect(memberReads).not.toHaveBeenCalled();
   });
 
   it('sends each reminder once, however many sweeps run that day', async () => {
-    const { service } = notices();
+    const { sweep } = notices();
 
-    await service.queueDue(overnight('04-17'));
-    await service.queueDue(new Date(overnight('04-17').getTime() + 5 * HOUR));
+    await sweep(overnight('04-17'));
+    await sweep(new Date(overnight('04-17').getTime() + 5 * HOUR));
 
     expect(reminders()).toHaveLength(1);
   });
 
   it('waits for the overnight hour in US Eastern time before sending a reminder', async () => {
     // 2am Eastern on the day the 30-day reminder is due.
-    await notices().service.queueDue(new Date(overnight('03-25').getTime() - HOUR));
+    await notices().sweep(new Date(overnight('03-25').getTime() - HOUR));
 
     expect(reminders()).toHaveLength(0);
   });
 
   it('sends only the most urgent reminder due when earlier ones were missed, saying the days really left', async () => {
-    const { service } = notices();
+    const { sweep } = notices();
 
-    await service.queueDue(overnight('04-20'));
-    await service.queueDue(overnight('04-21'));
+    await sweep(overnight('04-20'));
+    await sweep(overnight('04-21'));
 
     expect(reminders().map((row) => row.subject)).toEqual(['Office Pool\'s Premium preview period ends in 4 days']);
     expect(expectDefined(reminders()[0]).textBody).toContain('The preview period ends in 4 days');
   });
 
   it('starts the reminders over for the new date when the preview period is extended', async () => {
-    const { service } = notices();
-    await service.queueDue(overnight('04-17'));
+    const { sweep } = notices();
+    await sweep(overnight('04-17'));
     await world.leagues.extendPlanRenewal(league.id, { renewsAt: new Date('2027-10-24T18:30:00.000Z'), changedById: commissioner.id, giftPlan: LeaguePlan.PREMIUM });
 
-    await service.queueDue(overnight('04-23'));
-    await service.queueDue(new Date('2027-09-24T07:00:00.000Z'));
+    await sweep(overnight('04-23'));
+    await sweep(new Date('2027-09-24T07:00:00.000Z'));
 
     expect(reminders().map((row) => row.subject)).toEqual([
       'Office Pool\'s Premium preview period ends in 7 days',
@@ -158,7 +179,7 @@ describe('PlanPreviewNotices', () => {
   it('tells only the commissioners, not the members', async () => {
     world.addMember({ league, user: world.addUser({ email: 'morgan@example.com' }) });
 
-    await notices().service.queueDue(overnight('03-25'));
+    await notices().sweep(overnight('03-25'));
 
     expect(reminders().map((row) => row.recipientEmail)).toEqual(['casey@example.com']);
   });
@@ -167,7 +188,7 @@ describe('PlanPreviewNotices', () => {
     const other = world.addLeague({ name: 'Golf Pool', plan: LeaguePlan.PRO, planRenewsAt: ENDS_AT });
     world.addMember({ league: other, user: commissioner, role: LeagueRole.COMMISSIONER });
 
-    await notices().service.queueDue(overnight('03-25'));
+    await notices().sweep(overnight('03-25'));
 
     expect(reminders().map((row) => row.subject ?? '').sort((left, right) => left.localeCompare(right))).toEqual([
       'Golf Pool\'s Premium preview period ends in 30 days',
@@ -180,18 +201,42 @@ describe('PlanPreviewNotices', () => {
     const inactive = world.addLeague({ plan: LeaguePlan.PREMIUM, planRenewsAt: ENDS_AT, isActive: false });
     world.addMember({ league: inactive, user: commissioner, role: LeagueRole.COMMISSIONER });
 
-    await notices().service.queueDue(overnight('03-25'));
+    await notices().sweep(overnight('03-25'));
 
     expect(reminders()).toHaveLength(0);
   });
 
-  it('moves the league to Free once its preview period has ended, with no grace period', async () => {
+  it('sends nothing from a league\'s reminder job run before the overnight hour, the day before the first reminder is due, after the league was told, or after it moved to Free', async () => {
     const { service } = notices();
 
-    await service.queueDue(new Date(ENDS_AT.getTime() - 60_000));
+    await expect(service.remindLeague(league.id, new Date(overnight('03-25').getTime() - HOUR))).resolves.toBe(DISCARD_BACKGROUND_JOB);
+    await expect(service.remindLeague(league.id, new Date('2027-03-24T19:00:00.000Z'))).resolves.toBe(DISCARD_BACKGROUND_JOB);
+    await expect(service.remindLeague(league.id, overnight('03-25'))).resolves.toMatchObject({ changedCount: 1 });
+    await expect(service.remindLeague(league.id, overnight('03-25'))).resolves.toBe(DISCARD_BACKGROUND_JOB);
+    await world.leagues.update(league.id, { plan: LeaguePlan.FREE });
+    await expect(service.remindLeague(league.id, overnight('04-17'))).resolves.toBe(DISCARD_BACKGROUND_JOB);
+
+    expect(reminders()).toHaveLength(1);
+  });
+
+  it('fails a league\'s reminder job for good when its reminder cannot be sent, logging it, with no runner retry: the next sweep is the retry', async () => {
+    const { sweep, jobRows, logger } = notices({ commissionerReadFails: true });
+
+    await sweep(overnight('03-25'));
+
+    expect(reminders()).toHaveLength(0);
+    expect(jobRows.rows.filter((row) => row.type === BackgroundJobType.LEAGUE_PLAN_PREVIEW_ENDING_EMAILS).map(({ status, attempts }) => ({ status, attempts })))
+      .toEqual([{ status: BackgroundJobStatus.FAILED, attempts: 1 }]);
+    expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ action: 'email.planPreviewEnding.failed' }), expect.any(String));
+  });
+
+  it('moves the league to Free once its preview period has ended, with no grace period', async () => {
+    const { sweep } = notices();
+
+    await sweep(new Date(ENDS_AT.getTime() - 60_000));
     expect((await world.leagues.findById(league.id))?.plan).toBe(LeaguePlan.PREMIUM);
 
-    await service.queueDue(ENDS_AT);
+    await sweep(ENDS_AT);
     expect((await world.leagues.findById(league.id))?.plan).toBe(LeaguePlan.FREE);
     expect(world.planChanges).toEqual([{
       leagueId: league.id, fromPlan: LeaguePlan.PREMIUM, toPlan: LeaguePlan.FREE, changeReason: LeaguePlanChangeReason.PREVIEW_ENDED, changedById: null,

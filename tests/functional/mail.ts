@@ -1,4 +1,5 @@
-import type { CapturedMail } from '../support/smtp-sink';
+import { z } from 'zod';
+import { CapturedMailSchema, type CapturedMail } from '../support/smtp-sink';
 import { readFunctionalServerState } from './state';
 
 /**
@@ -18,7 +19,7 @@ export async function readSentMail(): Promise<CapturedMail[]> {
   if (!response.ok) {
     throw new Error(`Mail inbox returned ${response.status}`);
   }
-  return (await response.json()) as CapturedMail[];
+  return z.array(CapturedMailSchema).parse(await response.json());
 }
 
 /** Every captured email addressed to `address`, oldest first. */
