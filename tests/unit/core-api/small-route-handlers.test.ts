@@ -324,6 +324,7 @@ describe('selection handlers', () => {
     contest: buildContest({ id: 'c1', name: 'Pool' }),
     sportEventId: 'ev1',
     acceptsPicks: true,
+    drawOpen: false,
     rosterSize: 6,
     isCommissioner: false,
     status: SelectionStatus.LIVE,
@@ -338,7 +339,6 @@ describe('selection handlers', () => {
     tiebreaker: null,
     isComplete: false,
     lineupSummary: null,
-    drawOpen: false,
   };
   const pickResult: SelectionPickResult = { contestId: 'c1', entryId: 'e1', sportEventId: 'ev1', entryStatus: ContestEntryStatus.DRAFT, picks: [], lineupSummary: null };
   const gamePicks: GamePicksView = {
