@@ -1,5 +1,5 @@
 import { expect, type Page, type Request, type Response } from '@playwright/test';
-import type { ContestDto, ContestManagementResponse, SquaresBoardResponse } from '@poolmaster/shared/generated/hey-api';
+import type { ContestDto, ContestManagementResponse, SelectionStateResponse, SquaresBoardResponse } from '@poolmaster/shared/generated/hey-api';
 
 /**
  * #2819 — the actions a contest's screens offer, and the API answer that allows each. Every
@@ -32,6 +32,8 @@ export type ViewerReads = {
   managed: ContestManagementResponse['contest'] | null;
   /** A squares contest's board as the viewer reads it; null for any other contest type. */
   squares: SquaresBoardResponse | null;
+  /** A random draw's room (the selection state) as the viewer reads it; null for any other contest type, and before Open. */
+  room: SelectionStateResponse | null;
 };
 
 const mine = (reads: ViewerReads) => reads.contest?.myEntryIds?.length ?? 0;
@@ -52,9 +54,8 @@ const ALLOWED_WHEN: Record<ContestAction, (reads: ViewerReads) => boolean> = {
   'edit-rules': ({ managed }) => managed?.canEditRules === true,
   'change-event': ({ managed }) => managed?.canChangeCoverage === true,
   'change-box-limit': ({ managed }) => managed?.canChangeBoxLimit === true,
-  // A draw the commissioner runs deals every entry its picks (`membersPick` false) while the
-  // contest is open and undrawn.
-  'run-draw': ({ contest, managed }) => managed !== null && contest?.status === 'OPEN' && !contest.membersPick && (contest.drawnAt ?? null) === null,
+  // Whether the draw can run now is the room's `drawOpen`, the rule the draw route enforces (#2854).
+  'run-draw': ({ managed, room }) => managed !== null && room?.drawOpen === true,
   'draw-numbers': ({ isCommissioner, squares }) => isCommissioner && squares?.drawOpen === true,
 };
 

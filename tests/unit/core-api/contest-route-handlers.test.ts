@@ -7,7 +7,7 @@
 import { expect } from '@jest/globals';
 import { ContestType, SportEventStatus } from '@poolmaster/shared/domain';
 import { ZodError } from 'zod';
-import { type ContestManagementService } from '../../../packages/core-api/src/modules/contest-management/service';
+import { ContestManagementService } from '../../../packages/core-api/src/modules/contest-management/service';
 import {
   createContestHandlers,
   createCreateContestHandler,
@@ -20,18 +20,19 @@ import {
   ContestEntryOperationError,
   ContestNotFoundError,
   ContestOperationError,
-  type ContestService,
+  ContestService,
 } from '../../../packages/core-api/src/modules/contests/service';
-import { buildContest, buildCoveredSlot } from '../../factories';
+import { buildBracketLeaderboard, buildContest, buildContestEntryDto, buildContestLeaderboard, buildCoveredSlot, buildPickEmLeaderboard, buildSportEvent, buildSurvivorLeaderboard } from '../../factories';
 import { expectDefined } from '../../support/expect-defined';
 import { authUser, callHandler, stubRequest } from '../../support/handler-call';
 import { refusal } from '../../support/refusal';
+import { stubInstance } from '../../support/stub-instance';
 
 const AT = new Date('2026-04-10T12:00:00.000Z');
 const boom = new Error('database down');
 const contest = buildContest({ id: 'contest-1', leagueId: 'league-1', sportEventIds: ['event-1'], coveredSlots: [buildCoveredSlot({ seasonSlotId: 'season-slot-1', sportEventId: 'event-1' })] });
-const masters = { id: 'event-1', name: 'The Masters', startDate: AT, status: SportEventStatus.SCHEDULED };
-const entry = { id: 'entry-1', contestId: 'contest-1', name: 'Mine' };
+const masters = buildSportEvent({ id: 'event-1', name: 'The Masters', startDate: AT, status: SportEventStatus.SCHEDULED });
+const entry = buildContestEntryDto({ id: 'entry-1', contestId: 'contest-1', name: 'Mine' });
 const totals = { submittedEntryCount: 2, enteredSquadCount: 2, allEntryCount: 3 };
 const me = authUser('user-1');
 const read = <Board>(board: Board) => ({ version: 4, computedFrom: AT, board });
@@ -40,8 +41,8 @@ const etag = `"lb-4-${AT.getTime()}"`;
 /** The start the service computes for contest-1, its cutoff (#2015). */
 const CONTEST_START = new Date('2026-04-09T11:40:00.000Z');
 
-function contestService(overrides: Record<string, unknown> = {}) {
-  return {
+function contestService(overrides: Partial<ContestService> = {}) {
+  const defaults = {
     listByLeague: jest.fn((..._args: unknown[]) => Promise.resolve([contest])),
     countEntriesByContest: jest.fn((..._args: unknown[]) => Promise.resolve(new Map([['contest-1', 3]]))),
     findEventsForContests: jest.fn((..._args: unknown[]) => Promise.resolve(new Map([['event-1', masters]]))),
@@ -60,25 +61,25 @@ function contestService(overrides: Record<string, unknown> = {}) {
       isPickingOver: false,
     })),
     listFinishedYears: jest.fn((..._args: unknown[]) => Promise.resolve([2026, 2025])),
-    listMyLeagueEntries: jest.fn((..._args: unknown[]) => Promise.resolve({ entries: [entry], places: [{ entryId: entry.id, position: 3, displayPosition: 'T3' }] })),
+    listMyLeagueEntries: jest.fn((..._args: unknown[]) => Promise.resolve({ entries: [entry], places: [{ entryId: entry.id, position: 3, tied: true, displayPosition: 'T3', isOut: false }] })),
     getContest: jest.fn((..._args: unknown[]) => Promise.resolve(contest)),
     getContestEntrySummary: jest.fn((..._args: unknown[]) => Promise.resolve({ totals, myEntryIds: ['entry-1'] })),
     findTierSetSeasonSlots: jest.fn((..._args: unknown[]) => Promise.resolve(new Map([['event-1', 'season-slot-1']]))),
     listEntries: jest.fn((..._args: unknown[]) => Promise.resolve({ entries: [entry], picksRevealed: false })),
     getEntryDetail: jest.fn((..._args: unknown[]) => Promise.resolve({ entry, picksRevealed: true })),
-    getLeaderboard: jest.fn((..._args: unknown[]) => Promise.resolve(read({ entries: [], participants: [] }))),
-    getBracketLeaderboard: jest.fn((..._args: unknown[]) => Promise.resolve(read({ entries: [] }))),
-    getPickEmLeaderboard: jest.fn((..._args: unknown[]) => Promise.resolve(read({ entries: [], weeks: [] }))),
-    getSurvivorLeaderboard: jest.fn((..._args: unknown[]) => Promise.resolve(read({ entries: [], weeks: [] }))),
+    getLeaderboard: jest.fn((..._args: unknown[]) => Promise.resolve(read(buildContestLeaderboard()))),
+    getBracketLeaderboard: jest.fn((..._args: unknown[]) => Promise.resolve(read(buildBracketLeaderboard()))),
+    getPickEmLeaderboard: jest.fn((..._args: unknown[]) => Promise.resolve(read(buildPickEmLeaderboard()))),
+    getSurvivorLeaderboard: jest.fn((..._args: unknown[]) => Promise.resolve(read(buildSurvivorLeaderboard()))),
     createEntry: jest.fn((..._args: unknown[]) => Promise.resolve(entry)),
     withdrawEntry: jest.fn((..._args: unknown[]) => Promise.resolve()),
     updateEntry: jest.fn((..._args: unknown[]) => Promise.resolve(entry)),
     deleteContest: jest.fn((..._args: unknown[]) => Promise.resolve()),
-    listOpenContestUsage: jest.fn((..._args: unknown[]) => Promise.resolve([{ contestId: 'contest-1', entryCount: 3 }])),
-    ...overrides,
-  };
+    listOpenContestUsage: jest.fn((..._args: unknown[]) => Promise.resolve([{ contestId: 'contest-1', name: 'Masters Pool', entryCount: 3 }])),
+  } satisfies Partial<ContestService>;
+  return Object.assign(defaults, overrides);
 }
-function managementService(overrides: Record<string, unknown> = {}) {
+function managementService(overrides: Partial<ContestManagementService> = {}) {
   return {
     createContest: jest.fn((..._args: unknown[]) => Promise.resolve('contest-1')),
     listSportLeaguesUsed: jest.fn((..._args: unknown[]) => Promise.resolve({ sportLeagueIds: ['sl-1'], overCapSportLeagueIds: ['sl-2'] })),
@@ -86,9 +87,9 @@ function managementService(overrides: Record<string, unknown> = {}) {
     ...overrides,
   };
 }
-const handlersOver = (fake = contestService()) => createContestHandlers(fake as unknown as ContestService);
-const asContests = (fake: ReturnType<typeof contestService>) => fake as unknown as ContestService;
-const asManagement = (fake: ReturnType<typeof managementService>) => fake as unknown as ContestManagementService;
+const handlersOver = (fake = contestService()) => createContestHandlers(asContests(fake));
+const asContests = (fake: ReturnType<typeof contestService>) => stubInstance(ContestService, fake);
+const asManagement = (fake: ReturnType<typeof managementService>) => stubInstance(ContestManagementService, fake);
 
 const contestParams = { contestId: 'contest-1' };
 const entryParams = { contestId: 'contest-1', entryId: 'entry-1' };
@@ -119,7 +120,7 @@ describe('contest read handlers', () => {
 
     expect(years.body).toEqual({ years: [2026, 2025] });
     expect(fake.listMyLeagueEntries).toHaveBeenCalledWith('league-1', 'user-1');
-    expect(mine.body).toEqual({ entries: [entry], places: [{ entryId: entry.id, position: 3, displayPosition: 'T3' }] });
+    expect(mine.body).toEqual({ entries: [entry], places: [{ entryId: entry.id, position: 3, tied: true, displayPosition: 'T3', isOut: false }] });
   });
 
   it('answers a contest with its events, each with the slot whose set it picks from, its entry cap, the reader\'s entry summary, and each covered slot\'s pick window with whether picking is over', async () => {
@@ -369,6 +370,6 @@ describe('league plan usage handlers', () => {
     const reply = await callHandler(createGetLeaguePlanUsageHandler(asContests(contestService()), asManagement(management)), stubRequest({ params: { id: 'league-1' } }));
 
     expect(management.listOpenYearSportLeagues).toHaveBeenCalledWith('league-1');
-    expect(reply.body).toEqual({ years: [{ championshipYear: 2025, sportLeagueIds: ['sl-1'] }], openContests: [{ contestId: 'contest-1', entryCount: 3 }] });
+    expect(reply.body).toEqual({ years: [{ championshipYear: 2025, sportLeagueIds: ['sl-1'] }], openContests: [{ contestId: 'contest-1', name: 'Masters Pool', entryCount: 3 }] });
   });
 });

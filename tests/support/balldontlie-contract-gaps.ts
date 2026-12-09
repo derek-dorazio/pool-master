@@ -46,14 +46,17 @@ export function contractGapsAgainst(spec: VendorSpec, presentByRequest: Readonly
     return { schema: node, types: typesOf(node) };
   }
 
-  /** Our node, likewise: zod writes `.nullable()` as `anyOf [X, { type: 'null' }]`. */
+  /**
+   * Our node, likewise: zod writes `.nullable()` as `anyOf [X, { type: 'null' }]`, and a nullable
+   * union as `anyOf [anyOf [X, Y], { type: 'null' }]`, so a nested `anyOf` is folded into the
+   * union of its branches' types.
+   */
   function resolveOurs(node: JsonSchema): VendorNode {
     if (Array.isArray(node['anyOf'])) {
-      const branches = node['anyOf'] as JsonSchema[];
-      const nonNull = branches.filter((branch) => branch['type'] !== 'null');
-      const types = new Set(typesOf(nonNull[0]));
-      if (nonNull.length !== branches.length) types.add('null');
-      return { schema: nonNull[0], types };
+      const branches = (node['anyOf'] as JsonSchema[]).map(resolveOurs);
+      const types = new Set(branches.flatMap((branch) => [...branch.types]));
+      const nonNull = branches.filter((branch) => !(branch.types.size === 1 && branch.types.has('null')));
+      return { schema: nonNull[0]?.schema ?? node, types };
     }
     return { schema: node, types: typesOf(node) };
   }
