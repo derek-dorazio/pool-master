@@ -442,6 +442,7 @@ export const enUS = {
       EVENT_NAME_MISSING: 'Event has no name to take',
       ROSTER_TEAM_NOT_IN_SEASON: 'Roster team not in Season',
       ROSTER_PLAYER_TEAMS_UNSTATED: 'Roster player\'s team not stated',
+      SEASON_TEAMS_UNSOURCED: 'Season teams not in any game read',
       PERIOD_SCORES_DISAGREE: 'Period scores do not fit the game',
       CUP_CHANGED_AFTER_CROWNING: 'Crowned cup\'s contest corrected',
       CUP_WAITING_ON_CONTEST: 'Cup waiting on a contest',
@@ -941,6 +942,7 @@ export const enUS = {
       DRAW_SWEEPSTAKES: 'Sweepstakes draw',
       CONTEST_ENTRY_REMINDERS: 'Entry reminders',
       REOPEN_VOIDED_ENTRY_WEEKS: 'Weeks reopened after voided picks',
+      CHECK_CHAMPIONSHIP_YEAR: 'Championship year check',
     },
     BackgroundJobKind: {
       SYNC: 'Sync',

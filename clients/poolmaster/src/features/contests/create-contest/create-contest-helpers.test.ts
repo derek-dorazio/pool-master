@@ -76,7 +76,7 @@ describe('the Clutch Card on create', () => {
 describe('isCreatableContestType', () => {
   it('accepts exactly the formats the page has a card for', () => {
     for (const contestType of Object.values(ContestType)) {
-      expect(isCreatableContestType(contestType)).toBe(creatableContestTypes.includes(contestType as never));
+      expect(isCreatableContestType(contestType)).toBe(creatableContestTypes.some((creatable) => creatable === contestType));
     }
     expect(isCreatableContestType(ContestType.TIERED)).toBe(true);
   });

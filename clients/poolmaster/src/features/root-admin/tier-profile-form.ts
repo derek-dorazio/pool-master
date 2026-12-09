@@ -1,5 +1,5 @@
-import { zodResolver } from '@hookform/resolvers/zod';
-import type { Resolver } from 'react-hook-form';
+import { toNestErrors } from '@hookform/resolvers';
+import type { FieldError, Resolver } from 'react-hook-form';
 import {
   EqualGroupsLayoutSchema,
   explicitOrderValues,
@@ -74,15 +74,20 @@ export function requestOf(values: TierProfileFormValues): PlatformTierProfileWri
   };
 }
 
-const requestResolver = zodResolver(PlatformTierProfileWriteRequestSchema, { error: tierErrors });
-
 /**
  * The request's own shape, checked on the request the save would send: the paths are the form's
- * (`tierCount`, `ranges.1.toValue`), since the two share field names. Whether the layout can be
- * used (a capped last tier with its most, ranges with no gap) is the server's call.
+ * (`tierCount`, `ranges.1.toValue`), since the two share field names, so each issue is set once on
+ * the form's error tree at its own path. Whether the layout can be used (a capped last tier with
+ * its most, ranges with no gap) is the server's call.
  */
-export const tierProfileResolver: Resolver<TierProfileFormValues> = async (values, context, options) => {
-  const result = await requestResolver(requestOf(values), context, options as never);
-  return Object.keys(result.errors).length === 0 ? { values, errors: {} } : { values: {}, errors: result.errors as never };
+export const tierProfileResolver: Resolver<TierProfileFormValues> = async (values, _context, options) => {
+  const parsed = await PlatformTierProfileWriteRequestSchema.safeParseAsync(requestOf(values), { error: tierErrors });
+  if (parsed.success) return { values, errors: {} };
+  const flat: Record<string, FieldError> = {};
+  for (const issue of parsed.error.issues) {
+    const path = issue.path.join('.');
+    flat[path] ??= { type: issue.code, message: issue.message };
+  }
+  return { values: {}, errors: toNestErrors(flat, options) };
 };
 

@@ -276,6 +276,7 @@ enum PrismaBackgroundJobType {
   DRAW_SWEEPSTAKES
   CONTEST_ENTRY_REMINDERS
   REOPEN_VOIDED_ENTRY_WEEKS
+  CHECK_CHAMPIONSHIP_YEAR
 }
 
 enum PrismaBackgroundJobStatus {
@@ -796,6 +797,7 @@ enum PrismaProviderSyncFindingKind {
   CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST
   SWEEPSTAKES_CANNOT_DRAW
   ROSTER_PLAYER_TEAMS_UNSTATED
+  SEASON_TEAMS_UNSOURCED
 }
 
 /// A player's stat in a Game's box score (#2026): SportStat.
@@ -1460,6 +1462,10 @@ model LeagueInvitation {
   emailSubjectCodes EmailSubjectLeagueInvitationCode[]
   emailSubjects     EmailSubjectLeagueInvitation[]
 
+  /// One PENDING invitation per address in a league: the partial unique index
+  /// `league_invitations_one_pending_per_email` on (league_id, email) WHERE status = 'PENDING',
+  /// which the migration adds and Prisma cannot declare (#2870). A join link has no email, so links
+  /// are not limited.
   @@index([leagueId, status])
   @@index([invitedBy])
   @@index([acceptedBy])
@@ -2387,6 +2393,9 @@ model SquadOwnerInvitation {
   emailSubjectCodes EmailSubjectOwnerInvitationCode[]
   emailSubjects     EmailSubjectOwnerInvitation[]
 
+  /// One PENDING co-owner invitation per address in a league, whichever team it is for: the partial
+  /// unique index `squad_owner_invitations_one_pending_per_email` on (league_id, email) WHERE
+  /// status = 'PENDING', which the migration adds and Prisma cannot declare (#2870).
   @@index([leagueId, status])
   @@index([squadId, status])
   @@index([invitedBy])
@@ -3033,7 +3042,9 @@ model SportLeagueSeasonParticipantTeam {
 /// One of a Season's teams (#2052, #2053, #2336): the league's definitive list of the teams playing
 /// that Season, in every league of teams, each with its conference where the league has
 /// conferences, and division where its conference has them. Written by the league's team sync for
-/// its current Season and by the events sync from each event's field. The first write stands: a
+/// its current Season and by the events sync from each event's field, and only for a team a game of
+/// that Season names (#2907): the feed's teams list also holds folded franchises and all-star
+/// sides, so the list alone never makes a row. The first write stands: a
 /// later sync never changes a row, because the feed's team is today's team, not that Season's; a
 /// root admin corrects one through the Season team PUT. Nothing is deleted. A playoff seat holds
 /// one of these rows. Every key runs through the sport league, and the division's runs through the

@@ -20,6 +20,11 @@ export const UniqueKey = {
   SQUAD_NAME: 'SQUAD_NAME',
   /** One team per person per league. */
   SQUAD_MEMBERSHIP: 'SQUAD_MEMBERSHIP',
+  /**
+   * One PENDING invitation per address in a league, league and co-owner invitations alike (#2870):
+   * a partial unique index the migration adds, so a repeat of the same request answers as a repeat.
+   */
+  PENDING_INVITATION: 'PENDING_INVITATION',
 } as const;
 export type UniqueKey = (typeof UniqueKey)[keyof typeof UniqueKey];
 
