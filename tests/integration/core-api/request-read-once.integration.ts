@@ -270,8 +270,10 @@ describe('Adding a co-owner to a team (#1355)', () => {
       ['INSERT league_memberships', 1],
       ['INSERT squad_memberships', 1],
       ['INSERT squad_owner_invitations', 1],
-      ['SELECT league_memberships', 4], // the commissioner's own membership is kept from setting up the team (#1438)
-      ['SELECT leagues', 1],
+      // The commissioner's own membership is kept from setting up the team (#1438), and the
+      // invitee's is read once, under the league's row lock (#2896).
+      ['SELECT league_memberships', 3],
+      ['SELECT leagues', 2], // one of them the league's row lock, taken before the account is seated (#2896)
       ['SELECT squad_memberships', 3],
       ['SELECT squad_owner_invitations', 1],
       ['SELECT squads', 2],

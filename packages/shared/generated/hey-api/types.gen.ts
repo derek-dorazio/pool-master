@@ -21616,6 +21616,10 @@ export type ContestDto = {
      */
     membersPick: boolean;
     /**
+     * Whether the contest takes entries and entry changes now (#2881), by the one rule the entry create, update and withdraw apply: it is Open, undrawn, its league is active, and none of its events has started. A client says entries are open, shows when they close, and offers changes on this answer alone; it does not judge it from the status or the clock. Present on the list and single-contest reads; omitted on the contest writes.
+     */
+    entriesOpen?: boolean;
+    /**
      * Whether the viewer can start an entry in the contest now (#2633), by the rule the entry create applies: its entries are open, the viewer has an active team in the league, the team holds fewer entries than the contest's most entries per team, and the contest holds fewer than `entriesPerContest`. A client offers to start or add an entry only when this is true. Present on the list and single-contest reads; omitted on the contest writes.
      */
     canEnter?: boolean;
@@ -22790,6 +22794,10 @@ export type ContestResponse = {
          */
         membersPick: boolean;
         /**
+         * Whether the contest takes entries and entry changes now (#2881), by the one rule the entry create, update and withdraw apply: it is Open, undrawn, its league is active, and none of its events has started. A client says entries are open, shows when they close, and offers changes on this answer alone; it does not judge it from the status or the clock. Present on the list and single-contest reads; omitted on the contest writes.
+         */
+        entriesOpen?: boolean;
+        /**
          * Whether the viewer can start an entry in the contest now (#2633), by the rule the entry create applies: its entries are open, the viewer has an active team in the league, the team holds fewer entries than the contest's most entries per team, and the contest holds fewer than `entriesPerContest`. A client offers to start or add an entry only when this is true. Present on the list and single-contest reads; omitted on the contest writes.
          */
         canEnter?: boolean;
@@ -23018,6 +23026,10 @@ export type ContestListResponse = {
          * Whether the contest's members choose their own picks (#2698): false for a random draw, whose draw deals each entry its picks, so a member only enters. A client words its way in from this ("Make your picks" or "Join the draw"), never from the contest type.
          */
         membersPick: boolean;
+        /**
+         * Whether the contest takes entries and entry changes now (#2881), by the one rule the entry create, update and withdraw apply: it is Open, undrawn, its league is active, and none of its events has started. A client says entries are open, shows when they close, and offers changes on this answer alone; it does not judge it from the status or the clock. Present on the list and single-contest reads; omitted on the contest writes.
+         */
+        entriesOpen?: boolean;
         /**
          * Whether the viewer can start an entry in the contest now (#2633), by the rule the entry create applies: its entries are open, the viewer has an active team in the league, the team holds fewer entries than the contest's most entries per team, and the contest holds fewer than `entriesPerContest`. A client offers to start or add an entry only when this is true. Present on the list and single-contest reads; omitted on the contest writes.
          */
@@ -43818,10 +43830,10 @@ export type ChangeMemberRoleData = {
     body: ChangeLeagueMemberRoleRequest;
     path: {
         id: string;
-        uid: string;
+        userId: string;
     };
     query?: never;
-    url: '/api/v1/leagues/{id}/members/{uid}/role';
+    url: '/api/v1/leagues/{id}/members/{userId}/role';
 };
 
 export type ChangeMemberRoleErrors = {

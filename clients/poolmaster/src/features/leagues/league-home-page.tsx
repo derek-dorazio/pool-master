@@ -82,7 +82,7 @@ export function LeagueHomePage() {
   }
 
   const showDrafts = viewer.isCommissioner || viewer.isRootAdmin;
-  const { heroes, more } = splitHomeContests(contestsQuery.data ?? [], { now, showDrafts });
+  const { heroes, more } = splitHomeContests(contestsQuery.data ?? [], { showDrafts });
   const focusContestId = searchParams.get('focus');
   const hasTeam = viewer.mySquadId !== null;
 
@@ -147,7 +147,6 @@ export function LeagueHomePage() {
                 hasTeam={hasTeam}
                 leagueCode={leagueCode}
                 myEntries={myEntries}
-                now={now}
               />
             ) : null}
             {hasPlanFeature(league, PlanFeature.CUP_STANDINGS) && currentYear !== null ? (

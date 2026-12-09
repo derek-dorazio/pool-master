@@ -39,7 +39,7 @@ export function idsForPath(league: RouteTableLeague, path: string): Record<Route
  * The ids a route names that belong to one league: swapping one for league B's must be refused.
  * The keys are the path parameter names; body and query names map onto them in `ID_ALIASES`.
  */
-export const LEAGUE_SCOPED_IDS = ['id', 'contestId', 'entryId', 'squadId', 'cupId', 'uid', 'userId', 'invitationId', 'ownerInvitationId', 'code'] as const;
+export const LEAGUE_SCOPED_IDS = ['id', 'contestId', 'entryId', 'squadId', 'cupId', 'userId', 'invitationId', 'ownerInvitationId', 'code'] as const;
 export type LeagueScopedId = typeof LEAGUE_SCOPED_IDS[number];
 
 /**
@@ -217,7 +217,6 @@ async function seedLeague(label: string): Promise<RouteTableLeague> {
       entryId: entry.id,
       squadId: squad.id,
       cupId: cup.id,
-      uid: member.user.id,
       userId: member.user.id,
       invitationId: invitation.id,
       ownerInvitationId: invitationField(ownerInvitation, 'id'),

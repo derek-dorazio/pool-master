@@ -608,6 +608,9 @@ describe('SDK Functional: Contests and Entries', () => {
     // A team with no entry yet can enter, on the single read and the league's list alike (#2633).
     expect((await getContest({ client: commissioner.client, path: { contestId } })).data?.contest.canEnter).toBe(true);
     expect((await listContests({ client: commissioner.client, path: { id: league.id } })).data?.contests.find((contest) => contest.id === contestId)?.canEnter).toBe(true);
+    // And it takes entries, on both reads (#2881).
+    expect((await getContest({ client: commissioner.client, path: { contestId } })).data?.contest.entriesOpen).toBe(true);
+    expect((await listContests({ client: commissioner.client, path: { id: league.id } })).data?.contests.find((contest) => contest.id === contestId)?.entriesOpen).toBe(true);
 
     const enterResponse = await enterContest({
       client: commissioner.client,

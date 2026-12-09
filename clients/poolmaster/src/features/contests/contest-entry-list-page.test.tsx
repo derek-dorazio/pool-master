@@ -239,6 +239,8 @@ function primeMocks(opts?: {
         entriesPerContest: opts?.entriesPerContest ?? null,
         canEnter: opts?.canEnter ?? (contestStatus === 'OPEN' && (opts?.entriesPerContest === undefined || (opts.allEntryCount ?? entries.length) < opts.entriesPerContest)),
         canWithdraw: opts?.canWithdraw ?? false,
+        // The API's answer (#2881): an Open contest whose start is still ahead takes entries.
+        entriesOpen: contestStatus === 'OPEN' && Date.now() < new Date(opts?.eventStartDate ?? '2099-04-09T12:40:00.000Z').getTime(),
         canEditPicks: opts?.canEditPicks ?? (contestStatus === 'OPEN' && myEntries.length > 0),
         canManage: opts?.canManage ?? opts?.role === 'COMMISSIONER',
         sportEvents: [{
