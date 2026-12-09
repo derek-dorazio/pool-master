@@ -5,6 +5,7 @@
  * scoring rules, payout structure, and scheduling.
  */
 
+import { managesLeague } from '../leagues/league-manager';
 import { tierLabel } from '@poolmaster/shared/display-strings';
 import type { FastifyBaseLogger } from 'fastify';
 import { describeContestProgress, slotCountedByGames, type ContestProgress } from './contest-progress';
@@ -74,7 +75,6 @@ import {
   picksSlotBySlot,
   hasSubmittedAnySlot,
   LeagueMembershipStatus,
-  LeagueRole,
   SeasonSlotStatus,
   SportEventStatus,
   SquadMembershipStatus,
@@ -410,18 +410,14 @@ export class ContestService {
   }
 
   /**
-   * Whether the viewer manages the league's contests (#2873): a root admin, or an active
-   * commissioner of the league, the access the contest-management routes' `requireCommissioner`
-   * gate grants. Only they see a contest in Set up (#117), and the single-contest read answers
-   * `canManage` from it, so a client offers its manage page on this answer alone.
+   * Whether the viewer manages the league's contests (#2873): `managesLeague` (#2894), the rule
+   * the contest-management routes' `requireCommissioner` gate applies. Only they see a contest
+   * in Set up (#117), and the single-contest read answers `canManage` from it, so a client
+   * offers its manage page on this answer alone.
    */
   async canManageContests(leagueId: string, viewer: ContestViewer): Promise<boolean> {
-    if (viewer.isRootAdmin) {
-      return true;
-    }
-    const membership = await this.deps.memberships.findByLeagueAndUser(leagueId, viewer.userId);
-    return membership?.status === LeagueMembershipStatus.ACTIVE
-      && membership.role === LeagueRole.COMMISSIONER;
+    const membership = viewer.isRootAdmin ? null : await this.deps.memberships.findByLeagueAndUser(leagueId, viewer.userId);
+    return managesLeague(viewer, membership);
   }
 
   /** The contests' sport events, by id, read once each (#577); every event of each contest (#713). */
