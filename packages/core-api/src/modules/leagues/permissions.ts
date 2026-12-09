@@ -60,7 +60,7 @@ declare module 'fastify' {
  */
 export function requireSquadActor(request: FastifyRequest): SquadActor {
   if (!request.squadActor) {
-    throw new Error(`No team gate resolved an actor for ${request.method} ${request.url}`);
+    throw new Error(`No team gate resolved an actor for ${request.method} ${request.routeOptions.url ?? request.url}`);
   }
   return request.squadActor;
 }
@@ -148,7 +148,7 @@ export function leagueOfCallerMembership(membershipRepo: Pick<LeagueMembershipRe
 export const leagueFromPath: LeagueResolver = (request) => {
   const leagueId = paramOf(request, 'id');
   if (!leagueId) {
-    return Promise.reject(new Error(`League gate mounted on ${request.method} ${request.url}, which has no :id`));
+    return Promise.reject(new Error(`League gate mounted on ${request.method} ${request.routeOptions.url ?? request.url}, which has no :id`));
   }
   return Promise.resolve(leagueId);
 };
@@ -197,7 +197,7 @@ function leagueOfContestRead(read: (contestId: string) => Promise<{ leagueId: st
     const contestId = paramOf(request, 'contestId');
     // As `leagueFromPath`: the route's schema requires the param.
     if (!contestId) {
-      throw new Error(`Contest gate mounted on ${request.method} ${request.url}, which has no :contestId`);
+      throw new Error(`Contest gate mounted on ${request.method} ${request.routeOptions.url ?? request.url}, which has no :contestId`);
     }
     const contest = await read(contestId);
     if (!contest) {

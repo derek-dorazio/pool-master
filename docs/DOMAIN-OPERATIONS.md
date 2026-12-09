@@ -408,8 +408,10 @@ the pre-check that gates the route. They are never carried on the access token a
 
 The pre-checks are `requireMemberOfLeague` for read-only access within a league's scope
 (browsing contests, the leaderboard, other squads and members), the commissioner gates for
-league administration, and squad affiliation (`requireMemberOfSquad`, #292, or `requireOwnSquad`
-for the caller's own squad, #458) for anything done on a squad's behalf, entries included. Each one resolves the resource's league from the database and reads the caller's
+league administration, and squad affiliation (`requireMemberOfSquad`, #292) for anything done on
+a named squad's behalf. Entries act for the caller's own squad (#458): `requireMemberOfLeague` on
+the contest's league gates them, and the service reads the caller's one active squad membership,
+which every active league member holds (`domain-model-conventions-rules.md` §12). Each one resolves the resource's league from the database and reads the caller's
 membership there.
 
 ### Why A10 does not transfer

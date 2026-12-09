@@ -2103,10 +2103,17 @@ export class ContestService {
       this.logger.warn({ contestId, userId }, 'contest entry context missing contest');
       throw new ContestNotFoundError(contestId);
     }
-    const leagueRow = await this.deps.memberships.findByLeagueAndUser(contest.leagueId, userId);
-    const squadRow = leagueRow
+    const firstLeagueRow = await this.deps.memberships.findByLeagueAndUser(contest.leagueId, userId);
+    const squadRow = firstLeagueRow
       ? await this.deps.squadMemberships.findByLeagueAndUser(contest.leagueId, userId)
       : null;
+    // A leave ends both rows in one transaction (#2901). One that commits between the two reads
+    // shows an ACTIVE league row and an ended team row: read the league row again, and the caller
+    // is the former member they now are. A rejoin restores both rows together, so the other order
+    // only ever shows an ended league row first, which is refused as ended.
+    const leagueRow = firstLeagueRow?.status === LeagueMembershipStatus.ACTIVE && squadRow?.status !== SquadMembershipStatus.ACTIVE
+      ? await this.deps.memberships.findByLeagueAndUser(contest.leagueId, userId)
+      : firstLeagueRow;
     const membership = leagueRow?.status === LeagueMembershipStatus.ACTIVE ? leagueRow : null;
     const squadMembership = membership && squadRow?.status === SquadMembershipStatus.ACTIVE
       ? squadRow

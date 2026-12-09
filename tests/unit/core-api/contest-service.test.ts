@@ -2160,6 +2160,27 @@ describe('ContestService', () => {
     const inactiveLeague = buildMembership({ status: LeagueMembershipStatus.INACTIVE });
     const inactiveSquad = { ...ACTIVE_SQUAD_MEMBERSHIP, status: SquadMembershipStatus.INACTIVE as SquadMembershipStatus };
 
+    it('refuses with 403 LEAGUE_MEMBERSHIP_INACTIVE, writing nothing, a member whose leave commits between the league and team membership reads', async () => {
+      // The leave ends both rows in one transaction: the league row was read before it committed,
+      // the team row after.
+      const findLeagueMembership = jest.fn()
+        .mockResolvedValueOnce(buildMembership())
+        .mockResolvedValue(inactiveLeague);
+      const entries = createMockEntryRepo({ findByContestAndSquad: jest.fn().mockResolvedValue([UNSUBMITTED_ENTRY]) });
+      const service = buildService({
+        contests: createMockContestRepo({ findById: jest.fn().mockResolvedValue(openContest) }),
+        memberships: createMockMembershipRepo({ findByLeagueAndUser: findLeagueMembership }),
+        squadMemberships: createMockSquadMembershipRepo({ findByLeagueAndUser: jest.fn().mockResolvedValue(inactiveSquad) }),
+        entries,
+      });
+
+      await expect(service.createEntry('contest-1', 'user-1')).rejects.toMatchObject({
+        name: 'ContestEntryAccessError',
+        code: 'LEAGUE_MEMBERSHIP_INACTIVE',
+      });
+      expect(entries.create).not.toHaveBeenCalled();
+    });
+
     it.each([
       ['updateEntry', (service: ContestService) => service.updateEntry('contest-1', 'entry-1', 'user-1', { name: 'Renamed' })],
       ['withdrawEntry', (service: ContestService) => service.withdrawEntry('contest-1', 'entry-1', 'user-1')],

@@ -42,6 +42,9 @@ async function run(hook: ReturnType<typeof requirePlanFeatures>, request: { para
       authUser: { userId: 'user-1', email: 'user-1@unit.test', isRootAdmin: request.isRootAdmin ?? false, sessionId: null },
       params: request.params,
       query: request.query ?? {},
+      method: 'GET',
+      url: '/plan-route',
+      routeOptions: { url: '/plan-route' },
       log: logger,
     } as never,
     reply as never,
@@ -161,7 +164,7 @@ describe('requirePlanFeatures', () => {
   it('fails as a fault (a 500) without reading a plan when mounted on a route that names no league', async () => {
     const forLeague = jest.fn();
 
-    await expect(run(requirePlanFeatures({ forLeague }, [PlanFeature.CHAMPIONSHIP]), { params: {} })).rejects.toThrow(/has no :id/);
+    await expect(run(requirePlanFeatures({ forLeague }, [PlanFeature.CHAMPIONSHIP]), { params: {} })).rejects.toThrow('League gate mounted on GET /plan-route, which has no :id');
 
     expect(forLeague).not.toHaveBeenCalled();
   });

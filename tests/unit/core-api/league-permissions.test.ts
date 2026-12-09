@@ -240,6 +240,9 @@ describe('contest-scoped league permissions (#193)', () => {
           ? { ...authUser, email: `${authUser.userId}@integration.test`, sessionId: null }
           : undefined,
         params: options.contestId === null ? {} : { contestId: options.contestId ?? 'contest-1' },
+        method: 'GET',
+        url: '/no-contest',
+        routeOptions: { url: '/no-contest' },
         log: fakeLogger(),
       } as never,
       reply as never,
@@ -305,7 +308,7 @@ describe('contest-scoped league permissions (#193)', () => {
     });
 
     it('fails as a fault (a 500), reading no contest, when mounted on a route with no contest id', async () => {
-      await expect(runContestGate(memberOfContestLeague, { contestId: null })).rejects.toThrow(/has no :contestId/);
+      await expect(runContestGate(memberOfContestLeague, { contestId: null })).rejects.toThrow('Contest gate mounted on GET /no-contest, which has no :contestId');
     });
 
     it('lets a root admin through without a membership (access rule A10)', async () => {
