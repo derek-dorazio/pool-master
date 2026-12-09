@@ -275,6 +275,7 @@ enum PrismaBackgroundJobType {
   SETTLE_GAME_CONTEST
   DRAW_SWEEPSTAKES
   CONTEST_ENTRY_REMINDERS
+  CHECK_PROVIDER_FINDINGS
 }
 
 enum PrismaBackgroundJobStatus {

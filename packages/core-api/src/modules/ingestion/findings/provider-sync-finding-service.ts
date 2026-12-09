@@ -95,7 +95,12 @@ export class ProviderSyncFindingService {
    * raising code, and none of the batch is written.
    */
   async raise(raises: readonly ProviderSyncFindingRaise[]): Promise<void> {
-    if (raises.length === 0) return;
+    await this.raiseCounted(raises);
+  }
+
+  /** `raise`, answering how many findings opened: a raise whose finding is open already opens none. */
+  async raiseCounted(raises: readonly ProviderSyncFindingRaise[]): Promise<number> {
+    if (raises.length === 0) return 0;
     for (const raise of raises) {
       const mismatch = providerSyncFindingSubjectMismatch(raise);
       if (mismatch !== null) throw new ProviderSyncFindingSubjectError(mismatch);
@@ -113,6 +118,7 @@ export class ProviderSyncFindingService {
       { action: 'ingestion.syncFinding.raised', raised: raises.length, opened: opened.length },
       'Raised sync findings',
     );
+    return opened.length;
   }
 
   /**
@@ -121,16 +127,21 @@ export class ProviderSyncFindingService {
    * feed with no Provider row (the QA mock feed, until #2039) raises none, and says so.
    */
   async raiseOfSource(providerSourceId: string, raises: ReadonlyArray<Omit<ProviderSyncFindingRaise, 'providerId'>>): Promise<void> {
-    if (raises.length === 0) return;
+    await this.raiseOfSourceCounted(providerSourceId, raises);
+  }
+
+  /** `raiseOfSource`, answering how many findings opened (#2921). */
+  async raiseOfSourceCounted(providerSourceId: string, raises: ReadonlyArray<Omit<ProviderSyncFindingRaise, 'providerId'>>): Promise<number> {
+    if (raises.length === 0) return 0;
     const provider = this.providerOfSourceId(providerSourceId);
     if (provider === undefined) {
       this.deps.logger?.warn(
         { action: 'ingestion.syncFinding.withoutProvider', providerId: providerSourceId, kinds: [...new Set(raises.map((raise) => raise.kind))], count: raises.length },
         'A sync found something to raise, but its feed has no Provider row to raise it for',
       );
-      return;
+      return 0;
     }
-    await this.raise(raises.map((raise) => ({ ...raise, providerId: provider.id })));
+    return this.raiseCounted(raises.map((raise) => ({ ...raise, providerId: provider.id })));
   }
 
   /**

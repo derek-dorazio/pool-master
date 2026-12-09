@@ -41,6 +41,7 @@ import { RemapProviderJobPayloadSchema } from '../ingestion/remap/provider-remap
 import { DrawSquaresBoardJobPayloadSchema } from '../selections/squares-draw-job';
 import { ContestEntryRemindersJobPayloadSchema } from '../notifications/entry-reminder-job';
 import { DrawSweepstakesJobPayloadSchema } from '../selections/sweepstakes-draw-job';
+import { CheckProviderFindingsJobPayloadSchema } from '../ingestion/findings/provider-findings-job';
 
 export const BACKGROUND_JOB_PAYLOADS = {
   [BackgroundJobType.SYNC_EVENT_FIELD]: EventSyncJobPayloadSchema,
@@ -87,6 +88,7 @@ export const BACKGROUND_JOB_PAYLOADS = {
   [BackgroundJobType.DRAW_SQUARES_BOARD]: DrawSquaresBoardJobPayloadSchema,
   [BackgroundJobType.DRAW_SWEEPSTAKES]: DrawSweepstakesJobPayloadSchema,
   [BackgroundJobType.CONTEST_ENTRY_REMINDERS]: ContestEntryRemindersJobPayloadSchema,
+  [BackgroundJobType.CHECK_PROVIDER_FINDINGS]: CheckProviderFindingsJobPayloadSchema,
 } as const satisfies Record<BackgroundJobType, z.ZodType>;
 
 /** What a job of type `T` carries. */
@@ -154,4 +156,6 @@ export const BACKGROUND_JOB_SCOPES: {
   [BackgroundJobType.DRAW_SWEEPSTAKES]: () => ({}),
   // The sweep reads only the contest, so the job names no event.
   [BackgroundJobType.CONTEST_ENTRY_REMINDERS]: () => ({}),
+  // One provider's leagues, so the job names no one league; it is keyed to its Provider row.
+  [BackgroundJobType.CHECK_PROVIDER_FINDINGS]: () => ({}),
 };

@@ -17,6 +17,8 @@ import { ParticipantService } from '../../../packages/core-api/src/modules/parti
 import { testDomainEvents, testJobQueue } from '../../support/domain-events';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import { SyncTick } from '../../../packages/core-api/src/modules/ingestion/sync-tick';
+import { ProviderFindingsCheck } from '../../../packages/core-api/src/modules/ingestion/findings/provider-findings-check';
+import { CheckProviderFindingsJobPayloadSchema } from '../../../packages/core-api/src/modules/ingestion/findings/provider-findings-job';
 import { INGESTION_SCHEDULE_SETTINGS } from '../../../packages/core-api/src/modules/platform/ingestion-config-service';
 import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { findUnindexedScans } from '../index-check';
@@ -320,31 +322,30 @@ describe('one sync tick', () => {
       // No provider league is quiet-checked here: the quiet live scores finding has its own tests.
       quietAfterMs: () => 0,
       leagueSendsNotifications: () => true,
-      typicalGameMinutes: () => TYPICAL_GAME_MINUTES,
       statCorrectionHours: () => undefined,
       providerHasPlayerStats: () => true,
-      findings: { raiseOfSource: () => Promise.resolve(), resolveGameFindingsNoLongerHeld: () => Promise.resolve(0), resolveSlotsWithoutGamesNoLongerHeld: () => Promise.resolve(0) },
       jobLock: heldHere(),
       now: () => NOW,
     });
   }
 
-  it("queues each synced league's events sync, its next slot's field and its live event's scores, and nothing again a tick later", async () => {
+  it("queues each synced league's events sync, its next slot's field and its live event's scores, and its provider's findings check, and nothing again a tick later", async () => {
     const league = await syncedLeague();
     const next = await linkedEventStarting(league, at(24 * HOUR));
     const live = await linkedEventStarting(league, at(-HOUR));
     await gameOf(live, { status: MatchStatus.IN_PROGRESS, scheduledDate: at(-HOUR) });
 
-    await expect(tick().tick()).resolves.toBe(3);
+    await expect(tick().tick()).resolves.toBe(4);
 
     const queued = await getPrisma().backgroundJob.findMany({ select: { type: true, sportLeagueId: true, sportEventId: true, trigger: true } });
     expect(queued).toEqual(expect.arrayContaining([
       { type: BackgroundJobType.SYNC_LEAGUE_EVENTS, sportLeagueId: league.sportLeagueId, sportEventId: null, trigger: JobTrigger.SCHEDULE },
       { type: BackgroundJobType.SYNC_EVENT_FIELD, sportLeagueId: null, sportEventId: next.id, trigger: JobTrigger.SCHEDULE },
       { type: BackgroundJobType.SYNC_EVENT_SCORES, sportLeagueId: null, sportEventId: live.id, trigger: JobTrigger.SCHEDULE },
+      { type: BackgroundJobType.CHECK_PROVIDER_FINDINGS, sportLeagueId: null, sportEventId: null, trigger: JobTrigger.SCHEDULE },
     ]));
-    expect(queued).toHaveLength(3);
-    // The jobs just queued pace the next tick: none is due again yet.
+    expect(queued).toHaveLength(4);
+    // The jobs just queued pace the next tick: none is due again yet, and the findings check still waiting holds its provider's.
     await expect(tick().tick()).resolves.toBe(0);
   });
 
@@ -454,7 +455,10 @@ describe('the Games that may be overdue (#2013)', () => {
     expect(statements).toHaveLength(0);
   });
 
-  /** A sync tick over the real reader and findings, its clock moved by `advance`. */
+  /**
+   * A sync tick over the real reader and findings, its clock moved by `advance`: each tick runs the
+   * findings checks it queued (#2921), as the job runner would, through the app's check.
+   */
   async function realTick({ quietAfterMs = 0 }: { quietAfterMs?: number } = {}) {
     const provider = await getPrisma().provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE } });
     let now = NOW;
@@ -477,14 +481,31 @@ describe('the Games that may be overdue (#2013)', () => {
       notifiedProviderCadence: () => undefined,
       quietAfterMs: () => quietAfterMs,
       leagueSendsNotifications: () => true,
-      typicalGameMinutes: () => TYPICAL_GAME_MINUTES,
       statCorrectionHours: () => undefined,
       providerHasPlayerStats: () => true,
-      findings,
       jobLock: heldHere(),
       now: () => now,
     });
-    return { provider, syncTick, advance: (ms: number) => { now = new Date(now.getTime() + ms); } };
+    const check = new ProviderFindingsCheck({
+      sportLeagues: new PrismaSportLeagueRepository(getAppPrisma()),
+      dueWork: new PrismaSyncDueWorkReader(getAppPrisma()),
+      registry: registryWith(fakeSportDataProvider()),
+      schedule: { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults({})) },
+      quietAfterMs: () => quietAfterMs,
+      typicalGameMinutes: () => TYPICAL_GAME_MINUTES,
+      providerHasPlayerStats: () => true,
+      findings,
+      now: () => now,
+    });
+    /** One tick, then each findings check it queued, run and taken off the table. */
+    const tickAndCheck = async () => {
+      await syncTick.tick();
+      const queued = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.CHECK_PROVIDER_FINDINGS, status: 'QUEUED' } });
+      expect(queued).toHaveLength(1);
+      for (const job of queued) await check.run(CheckProviderFindingsJobPayloadSchema.parse(job.payload));
+      await getPrisma().backgroundJob.deleteMany({ where: { id: { in: queued.map((job) => job.id) } } });
+    };
+    return { provider, syncTick: { tick: tickAndCheck }, advance: (ms: number) => { now = new Date(now.getTime() + ms); } };
   }
 
   const findingsOf = (kind: ProviderSyncFindingKind, sportLeagueId: string) => getPrisma().providerSyncFinding.findMany({

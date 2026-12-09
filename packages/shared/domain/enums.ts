@@ -3067,6 +3067,8 @@ export const BackgroundJobType = {
   CONTEST_ENTRY_REMINDERS: 'CONTEST_ENTRY_REMINDERS',
   /** Draws one Sweepstakes still undrawn as its cutoff comes, unless it is drawn already (#2700): queued by the Sweepstakes automatic draw sweep. */
   DRAW_SWEEPSTAKES: 'DRAW_SWEEPSTAKES',
+  /** Raises and resolves one provider's clock-driven sync findings (#2921): queued by the sync tick, one job per provider with a synced league. */
+  CHECK_PROVIDER_FINDINGS: 'CHECK_PROVIDER_FINDINGS',
 } as const;
 export type BackgroundJobType = (typeof BackgroundJobType)[keyof typeof BackgroundJobType];
 /** No natural order: A to Z by its display strings. */
