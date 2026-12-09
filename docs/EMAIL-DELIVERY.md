@@ -785,7 +785,9 @@ zone), what Free allows (`PLAN_CONFIG`'s Free caps), that nothing is deleted, an
 league's Plan page; the last one says it ends tomorrow. Only active leagues not on Free get it. A
 league that missed one gets only the most urgent one due, with the days really left. Its subject (league, renewal date and
 reminder; per person) sends each once, and a root admin extending the gift starts them over
-for the new date. The same sweep then moves every league whose date has passed to Free
+for the new date. The sweep sends none itself: it queues one `LEAGUE_PLAN_PREVIEW_ENDING_EMAILS`
+job per league due a reminder (#2852), which reads that league again and sends it. The same sweep
+then moves every league whose date has passed to Free
 (`docs/DOMAIN-OPERATIONS.md`). No email follows the move itself (the #931 plan Q9).
 
 The year in review (`YEAR_IN_REVIEW`, #872, #2666, category Results) goes out by itself when a

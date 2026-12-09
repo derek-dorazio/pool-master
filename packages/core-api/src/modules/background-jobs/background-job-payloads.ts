@@ -42,6 +42,7 @@ import { DrawSquaresBoardJobPayloadSchema } from '../selections/squares-draw-job
 import { ContestEntryRemindersJobPayloadSchema } from '../notifications/entry-reminder-job';
 import { SweepstakesDrawReceiptsJobPayloadSchema } from '../selections/draw-receipts-job';
 import { CheckChampionshipYearJobPayloadSchema } from '../championship/year-check-job-requests';
+import { PlanPreviewEndingJobPayloadSchema } from '../notifications/plan-preview-ending-job';
 import { DrawSweepstakesJobPayloadSchema } from '../selections/sweepstakes-draw-job';
 
 export const BACKGROUND_JOB_PAYLOADS = {
@@ -92,6 +93,7 @@ export const BACKGROUND_JOB_PAYLOADS = {
   [BackgroundJobType.SWEEPSTAKES_DRAW_RECEIPTS]: SweepstakesDrawReceiptsJobPayloadSchema,
   [BackgroundJobType.REOPEN_VOIDED_ENTRY_WEEKS]: ReopenVoidedEntryWeeksJobPayloadSchema,
   [BackgroundJobType.CHECK_CHAMPIONSHIP_YEAR]: CheckChampionshipYearJobPayloadSchema,
+  [BackgroundJobType.LEAGUE_PLAN_PREVIEW_ENDING_EMAILS]: PlanPreviewEndingJobPayloadSchema,
 } as const satisfies Record<BackgroundJobType, z.ZodType>;
 
 /** What a job of type `T` carries. */
@@ -164,4 +166,6 @@ export const BACKGROUND_JOB_SCOPES: {
   [BackgroundJobType.REOPEN_VOIDED_ENTRY_WEEKS]: ({ sportEventId }) => ({ sportEventId }),
   // A championship year spans every sport league, so the job names none.
   [BackgroundJobType.CHECK_CHAMPIONSHIP_YEAR]: () => ({}),
+  // An office league's plan names no sport league or event.
+  [BackgroundJobType.LEAGUE_PLAN_PREVIEW_ENDING_EMAILS]: () => ({}),
 };

@@ -166,6 +166,7 @@ import {
   createDueNotifications,
   createEntryReminders,
   createMemberJoinedNotices,
+  createPlanPreviewNotices,
   DueNotificationKind,
   staggeredDueNotificationsSchedulers,
 } from './modules/notifications';
@@ -395,6 +396,8 @@ export function buildApp(options: BuildAppOptions = {}) {
   const entryReminders = createEntryReminders(prisma, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log });
   // Each draw's receipts are a job the receipts sweep queues (#2853).
   const drawReceipts = createDrawReceipts(prisma, app.log, { email, appBaseUrl, planEntitlements, domainEvents, jobs: backgroundJobs });
+  // Each league's Premium preview ending reminder is a job the preview notices sweep queues (#2852).
+  const planPreviewNotices = createPlanPreviewNotices(prisma, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, planEntitlements });
   const dueNotificationsSchedulers = staggeredDueNotificationsSchedulers([
     ...createDueNotifications(prisma, {
       email,
@@ -404,6 +407,7 @@ export function buildApp(options: BuildAppOptions = {}) {
       planEntitlements,
       memberJoined,
       entryReminders,
+      planPreviewNotices,
       releaseReadiness: sportEventServices.sportEvents,
     }),
     // A sweepstakes draw's receipts, queued by the draw for the sweep (#1171).
@@ -698,6 +702,7 @@ export function buildApp(options: BuildAppOptions = {}) {
       DRAW_SQUARES_BOARD: drawSquaresBoardJobHandler(squaresAutoDraws, app.log.child({ module: 'squares.autoDraw' })),
       CONTEST_ENTRY_REMINDERS: contestEntryRemindersJobHandler(entryReminders, () => new Date()),
       SWEEPSTAKES_DRAW_RECEIPTS: sweepstakesDrawReceiptsJobHandler(drawReceipts),
+      LEAGUE_PLAN_PREVIEW_ENDING_EMAILS: (payload) => planPreviewNotices.remindLeague(payload.leagueId, new Date()),
       DRAW_SWEEPSTAKES: drawSweepstakesJobHandler(sweepstakesAutoDraws, syncFindings, app.log.child({ module: 'sweepstakes.autoDraw' })),
       REOPEN_EVENT_CONTESTS: (payload) => eventLifecycleService.reopenEventContests(payload),
       SCORE_GAME_PLAYERS: async (payload) => {

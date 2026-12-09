@@ -3,7 +3,8 @@
  * gifted Premium until its renewal date; its commissioners are reminded 30, 7 and 1 days before,
  * and once the date has passed the league moves to Free, with no grace period.
  *
- * Its sweep (`DueNotificationsScheduler`) calls `queueDue` every five minutes. Reminders go
+ * Its sweep (`DueNotificationsScheduler`) calls `queueDue` every five minutes, and queues one
+ * LEAGUE_PLAN_PREVIEW_ENDING_EMAILS job per league due a reminder (#2852), which sends it. Reminders go
  * once the overnight hour (EMAIL_CONFIG.weeklyDigestHour, 3am Eastern by default) has come, on the
  * day that is 30, 7 or 1 days, counted in US Eastern dates, before the renewal date. A league that
  * missed one (its sweep was down, or a root admin set the date sooner) gets only the most urgent
@@ -30,6 +31,9 @@ import type { PlanEntitlementsService } from '../plans/plan-entitlements-service
 import { activeCommissionersByLeague, type LeagueMemberDeps } from './league-members';
 import { easternDateOf, easternDayOf } from './overnight-day';
 import { errorMessage } from '../../core/error-message';
+import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
+import { planPreviewEndingJob } from './plan-preview-ending-job';
 
 const DAY_MS = 24 * 60 * 60_000;
 /** Far enough ahead to cover every renewal date the first reminder is due for, in US Eastern dates. */
@@ -37,6 +41,8 @@ const LOOKAHEAD_MS = (Math.max(...PLAN_PREVIEW_REMINDER_DAYS) + 1) * DAY_MS;
 
 export interface PlanPreviewNoticeDeps extends LeagueMemberDeps {
   leagues: Pick<LeagueRepository, 'findPlansEndingBetween'>;
+  /** Where the sweep queues each league's reminder (#2852). */
+  jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
   plans: Pick<LeaguePlanService, 'moveEndedToFree'>;
   /** The reminder says what Free allows. */
   planEntitlements: Pick<PlanEntitlementsService, 'forPlan'>;
@@ -50,6 +56,13 @@ export interface PlanPreviewNoticeDeps extends LeagueMemberDeps {
 /** Whole days from one YYYY-MM-DD date to another. */
 function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T00:00:00.000Z`) - Date.parse(`${from}T00:00:00.000Z`)) / DAY_MS);
+}
+
+/** The league's reminder due on `today` (a US Eastern date), with the days really left, or null for none. */
+function reminderOf(league: Pick<League, 'planRenewsAt'>, today: string): { days: PlanPreviewReminderDays; daysLeft: number } | null {
+  const daysLeft = daysBetween(today, easternDateOf(league.planRenewsAt));
+  const days = reminderFor(daysLeft);
+  return days === null ? null : { days, daysLeft };
 }
 
 /** The most urgent reminder due `daysLeft` days before the end, or null for none. */
@@ -71,32 +84,53 @@ export class PlanPreviewNotices implements DueNotifications {
     }
   }
 
+  /**
+   * Queues one LEAGUE_PLAN_PREVIEW_ENDING_EMAILS job per league due a reminder and not yet told
+   * (#2852), in one insert, and sends none itself. Every due league's told check is read once for
+   * the sweep (#1336).
+   */
   private async remind(now: Date): Promise<void> {
     const today = easternDayOf(now, this.deps.readConfig().weeklyDigestHour);
     if (today === null) return;
     const due = (await this.deps.leagues.findPlansEndingBetween(now, new Date(now.getTime() + LOOKAHEAD_MS)))
       .flatMap((league) => {
-        const daysLeft = daysBetween(today, easternDateOf(league.planRenewsAt));
-        const days = reminderFor(daysLeft);
-        return days === null ? [] : [{ league, days, daysLeft }];
+        const reminder = reminderOf(league, today);
+        return reminder === null ? [] : [{ league, ...reminder }];
       });
     if (due.length === 0) return;
-    // Every reminder's told check, and the commissioners of every league still to be told, are
-    // read once for the sweep, not once per league (#1336).
     const told = await this.deps.email.leaguesToldAbout('LEAGUE_PLAN_PREVIEW_ENDING', due.map(({ league, days }) => ({ kind: EmailSubjectKind.LEAGUE_PLAN_RENEWAL, renewsAt: league.planRenewsAt, reminderDays: days })));
     const untold = due.filter(({ league }, index) => !told[index].has(league.id));
     if (untold.length === 0) return;
-    const commissioners = await activeCommissionersByLeague(this.deps, untold.map(({ league }) => league.id));
-    for (const { league, days, daysLeft } of untold) {
-      try {
-        await this.send(league, daysLeft, days, commissioners.get(league.id) ?? []);
-      } catch (error) {
-        this.deps.logger?.error({
-          action: 'email.planPreviewEnding.failed',
-          data: { leagueId: league.id, days, error: errorMessage(error) },
-        }, 'Failed to queue the Premium preview period ending email');
-      }
+    // poolmaster-allow-direct-job: the preview notices sweep's timer starts each league's reminder
+    await this.deps.jobs.enqueueAll(untold.map(({ league }) => planPreviewEndingJob(this.deps.jobs, league.id)));
+  }
+
+  /**
+   * One league's reminder, the LEAGUE_PLAN_PREVIEW_ENDING_EMAILS job (#2852): the most urgent one
+   * due today, to its commissioners, unless it has gone already. A league no longer due one (its
+   * date moved, it is on Free or no longer active, or it was told) leaves no row.
+   */
+  async remindLeague(leagueId: string, now: Date): Promise<BackgroundJobAnswer> {
+    const today = easternDayOf(now, this.deps.readConfig().weeklyDigestHour);
+    if (today === null) return DISCARD_BACKGROUND_JOB;
+    // Still active, not on Free and ending within the window, as the sweep found it.
+    const league = (await this.deps.leagues.findPlansEndingBetween(now, new Date(now.getTime() + LOOKAHEAD_MS), [leagueId])).at(0);
+    if (league === undefined) return DISCARD_BACKGROUND_JOB;
+    const reminder = reminderOf(league, today);
+    if (reminder === null) return DISCARD_BACKGROUND_JOB;
+    const [told] = await this.deps.email.leaguesToldAbout('LEAGUE_PLAN_PREVIEW_ENDING', [{ kind: EmailSubjectKind.LEAGUE_PLAN_RENEWAL, renewsAt: league.planRenewsAt, reminderDays: reminder.days }]);
+    if (told.has(league.id)) return DISCARD_BACKGROUND_JOB;
+    const commissioners = (await activeCommissionersByLeague(this.deps, [league.id])).get(league.id) ?? [];
+    try {
+      await this.send(league, reminder.daysLeft, reminder.days, commissioners);
+    } catch (error) {
+      this.deps.logger?.error({
+        action: 'email.planPreviewEnding.failed',
+        data: { leagueId: league.id, days: reminder.days, error: errorMessage(error) },
+      }, 'Failed to queue the Premium preview period ending email');
+      throw error;
     }
+    return { changedCount: commissioners.length, result: { reminderDays: reminder.days, daysLeft: reminder.daysLeft } };
   }
 
   private async send(league: League, daysLeft: number, days: PlanPreviewReminderDays, commissioners: readonly User[]): Promise<void> {
