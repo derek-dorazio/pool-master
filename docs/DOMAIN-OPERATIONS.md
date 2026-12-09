@@ -1366,14 +1366,17 @@ written before `crownedAt`; any other is `AFTER_CROWNING` and changes nothing.
 Nobody crowns a cup (#2036): it crowns on its own once it is due (`CupService.crowningOf`): every
 real slot it covers has finished (completed or cancelled) and every contest it counts is final. A
 contest going `COMPLETED` and a real slot reaching a settled status each queue `CROWN_DUE_CUPS`
-(`CupCrowningService.crownDueCups`), which crowns each due open cup the contest counts or the slot
-covers, of every league, guarded on `OPEN` so it lands once. A cup with nobody placed still crowns,
+(`CupCrowningService.crownDueCups`). A contest's run crowns each due open cup the contest counts,
+guarded on `OPEN` so it lands once. A slot's run reaches every office league's open cups covering
+the slot, so it crowns none itself: it queues one `CROWN_DUE_CUPS` run per cup (dedupe key
+`CROWN_DUE_CUPS:CUP:<cupId>`) in one insert, and each crowns its own cup, so one league's cup
+waiting or failing never holds another's (#2915). A cup with nobody placed still crowns,
 with zero standings. The crowning write carries `CUP_CROWNED`'s follow-up, `CLOSE_LEAGUE_CHAMPIONSHIP_YEAR`:
 a championship year closes only once every cup of the year has crowned. A root admin's Re-settle of a
 contest a crowned cup counts (`CONTEST_RESULTS_CORRECTED`) queues `FLAG_CROWNED_CUP_CORRECTION`, which
 raises a `CUP_CHANGED_AFTER_CROWNING` finding naming the re-settled slot and the cup; the crowned
 standings stay. A cup whose covered slots have all finished but whose counted contest never goes
-final would hold its year open unseen: the slot's crowning job waits until two days after the last
+final would hold its year open unseen: the cup's own crowning job waits until two days after the last
 covered slot ends (`CUP_CROWNING_GRACE_MS`) and then raises `CUP_WAITING_ON_CONTEST` naming the cup,
 which resolves when the cup crowns. A finding about a cup names it by `cupId`, a typed subject column.
 

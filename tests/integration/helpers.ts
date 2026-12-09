@@ -544,6 +544,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
     cups: new PrismaCupRepository(prisma),
     standings: createCupService(prisma, testApp.log, planEntitlements),
     findings: integrationSyncFindings(prisma, providerSettings),
+    jobs: backgroundJobs.queue,
     logger: testApp.log,
   });
   // A root admin's slot action (#2013) over the app's own lifecycle and follow-ups, as index.ts wires it.

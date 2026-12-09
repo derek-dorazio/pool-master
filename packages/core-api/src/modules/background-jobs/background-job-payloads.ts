@@ -145,7 +145,7 @@ export const BACKGROUND_JOB_SCOPES: {
   [BackgroundJobType.BACKFILL_RATING_BOX_SCORES]: ({ sportLeagueId }) => ({ sportLeagueId }),
   [BackgroundJobType.BUILD_PLAYER_TIER_SETS]: ({ sportLeagueId }) => ({ sportLeagueId }),
   // A contest's cups are one league's; a slot's reach every league with a cup on its Season.
-  [BackgroundJobType.CROWN_DUE_CUPS]: (payload) => (payload.of === CrownDueCupsOf.SEASON_SLOT ? { sportLeagueId: payload.sportLeagueId } : {}),
+  [BackgroundJobType.CROWN_DUE_CUPS]: (payload) => (payload.of === CrownDueCupsOf.CONTEST ? {} : { sportLeagueId: payload.sportLeagueId }),
   [BackgroundJobType.FLAG_CROWNED_CUP_CORRECTION]: () => ({}),
   [BackgroundJobType.REMAP_PROVIDER]: ({ sportLeagueId }) => ({ sportLeagueId }),
   // The sweep reads only the board's contest, so the job names no event.

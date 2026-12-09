@@ -354,6 +354,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     cups: new PrismaCupRepository(prisma),
     standings: createCupService(prisma, app.log, planEntitlements),
     findings: syncFindings,
+    jobs: backgroundJobs,
     logger: app.log,
   });
   // One set of event services for the admin routes, the synced event creation sweep and the draft event notices.
