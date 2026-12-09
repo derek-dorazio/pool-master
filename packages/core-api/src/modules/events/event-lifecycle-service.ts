@@ -7,10 +7,11 @@
  * path for "what happens when a sport event's status changes."
  *
  * Every transition is driven by an admin or the lifecycle scheduler; a provider moves a
- * synced event's dates, never its status (ADR 0011). An undeclared jump in
- * SPORT_EVENT_STATUS_TRANSITIONS is a fault in its caller (a 500), as every caller checks the
- * table first. DRAFT → SCHEDULED is the release (#431): only `SportEventService.releaseEvent`,
- * after its readiness checks, may take it, and any other caller doing so is a fault too.
+ * synced event's dates, never its status (domain-model-concepts §1 *The sync owns events*). An
+ * undeclared jump in SPORT_EVENT_STATUS_TRANSITIONS is a fault in its caller (a 500), as every
+ * caller checks the table first. DRAFT → SCHEDULED is the release (#431): only
+ * `SportEventService.releaseEvent`, after its readiness checks, may take it, and any other caller
+ * doing so is a fault too.
  */
 
 import type { FastifyBaseLogger } from 'fastify';

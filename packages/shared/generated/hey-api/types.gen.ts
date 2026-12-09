@@ -7585,7 +7585,7 @@ export type SportLeagueDto = {
      */
     isActive: boolean;
     /**
-     * The provider league whose sync creates and keeps the sport league's events (ADR 0011): a scheduled pass imports that provider league's events for its current Season and every later one, each born DRAFT and linked for scores, skipping events already linked and series that already have that Season's edition. null when the league is not synced.
+     * The provider league whose sync creates and keeps the sport league's events: a scheduled pass imports that provider league's events for its current Season and every later one, each born DRAFT and linked for scores, skipping events already linked and series that already have that Season's edition. null when the league is not synced.
      */
     selectedProviderMapping: {
         /**
@@ -7769,7 +7769,7 @@ export type SportLeagueListResponse = {
          */
         isActive: boolean;
         /**
-         * The provider league whose sync creates and keeps the sport league's events (ADR 0011): a scheduled pass imports that provider league's events for its current Season and every later one, each born DRAFT and linked for scores, skipping events already linked and series that already have that Season's edition. null when the league is not synced.
+         * The provider league whose sync creates and keeps the sport league's events: a scheduled pass imports that provider league's events for its current Season and every later one, each born DRAFT and linked for scores, skipping events already linked and series that already have that Season's edition. null when the league is not synced.
          */
         selectedProviderMapping: {
             /**
@@ -7947,7 +7947,7 @@ export type SportLeagueResponse = {
          */
         isActive: boolean;
         /**
-         * The provider league whose sync creates and keeps the sport league's events (ADR 0011): a scheduled pass imports that provider league's events for its current Season and every later one, each born DRAFT and linked for scores, skipping events already linked and series that already have that Season's edition. null when the league is not synced.
+         * The provider league whose sync creates and keeps the sport league's events: a scheduled pass imports that provider league's events for its current Season and every later one, each born DRAFT and linked for scores, skipping events already linked and series that already have that Season's edition. null when the league is not synced.
          */
         selectedProviderMapping: {
             /**

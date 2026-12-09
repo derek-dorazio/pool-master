@@ -1,5 +1,5 @@
 /**
- * What follows a provider's field sync of an event (#1952): its games from the provider (ADR 0011,
+ * What follows a provider's field sync of an event (#1952): its games from the provider (domain-model-concepts §1 *The sync owns events*,
  * #1728), then its tiers and prices from the field just written (#1822), in that order, as one
  * background job. The field sync writes the job with the field, so a task that stops between the
  * field and its follow-ups loses neither; until #1952 both ran inline after the write.

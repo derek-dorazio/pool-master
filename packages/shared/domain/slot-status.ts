@@ -15,7 +15,7 @@ export interface SlotStatusFacts {
   feedFinal: boolean;
 }
 
-/** Statuses a slot never leaves on its own: COMPLETED is final (corrections go through Re-settle, ADR 0013), and so is CANCELLED, set by a root admin or by the feed cancelling every Match. */
+/** Statuses a slot never leaves on its own: COMPLETED is final (corrections go through Re-settle, domain-model-concepts §4 *Not in the model*), and so is CANCELLED, set by a root admin or by the feed cancelling every Match. */
 const SETTLED_SLOT_STATUSES: readonly SeasonSlotStatus[] = [SeasonSlotStatus.COMPLETED, SeasonSlotStatus.CANCELLED];
 
 /** The feed cancelled every Match of the slot: its play was called off, in every scoring family (18.A). */
@@ -74,7 +74,7 @@ export function seasonSlotStatusOf(scoringFamily: ScoringFamily, facts: SlotStat
  * Whether a COMPLETED slot's Matches changed after it completed (#2013): its family's completion
  * rule no longer holds, as when a Match moved back from final or the feed took back a
  * tournament's final. The slot stays COMPLETED, since COMPLETED is final; the change is a finding
- * for a root admin, who corrects it through Re-settle (ADR 0013). A slot with no Matches, which a
+ * for a root admin, who corrects it through Re-settle (domain-model-concepts §4 *Not in the model*). A slot with no Matches, which a
  * root admin completes by hand, has nothing that could change.
  */
 export function isSlotChangedAfterCompleted(scoringFamily: ScoringFamily, facts: SlotStatusFacts): boolean {

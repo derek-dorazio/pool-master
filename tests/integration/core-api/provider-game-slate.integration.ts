@@ -21,7 +21,7 @@ import { describeScalingDifference, expectConstantQueries, expectSameStatementCo
 import { post, reg } from '../../support/provider-places';
 import { expectDefined } from '../../support/expect-defined';
 
-// A synced league's game week takes its games from its provider (ADR 0011, #1728), and a playoff
+// A synced league's game week takes its games from its provider (domain-model-concepts §1 *The sync owns events*, #1728), and a playoff
 // its bracket from its Season seats (#2182), against real Postgres: the draft's matches written
 // through the bracket's own load, each side the field row of the team the provider names, a
 // released week's moved kickoff written to its match, and a released playoff's reseeded round

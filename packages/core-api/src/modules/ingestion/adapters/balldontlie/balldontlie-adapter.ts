@@ -26,7 +26,7 @@
  * for, from its per-game player stats endpoint (`box-score-contract.ts`), every one on a paid plan.
  *
  * This adapter only reads. A synced sport league's events are created from its event list by the
- * daily synced event creation sweep (ADR 0011); every other league's, by an admin.
+ * daily synced event creation sweep (domain-model-concepts §1 *The sync owns events*); every other league's, by an admin.
  */
 
 import type { FastifyBaseLogger } from 'fastify';

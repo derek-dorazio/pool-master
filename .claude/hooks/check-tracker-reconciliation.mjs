@@ -5,7 +5,7 @@
  * One drift check the workflow previously asked an agent to remember at
  * closeout (rules/workflow-rules.md §1): an issue referenced by this branch's
  * commits is still open. (Plans live on their epic issue, so there are no plan
- * files to reconcile; ADR-0015.)
+ * files to reconcile; rules/workflow-rules.md §1 *Plans live on the epic issue*.)
  *
  * This is a REMINDER, NOT A GATE. It always exits 0. It cannot tell a
  * genuinely-unfinished issue from one a `Closes #NN` in an unmerged PR body

@@ -121,7 +121,7 @@ export interface SportLeagueServiceDeps {
   templates: Pick<ContestConfigTemplateRepository, 'findOfferedContestTypes'>;
   /** Where a labelled test slot is added (#2004) and removed (#2075). */
   seasons: Pick<SportLeagueSeasonRepository, 'createTestSlot' | 'findSlot'>;
-  /** Which providers can sync a sport league's events (ADR 0011). */
+  /** Which providers can sync a sport league's events (domain-model-concepts §1 *The sync owns events*). */
   providers: SportDataProviderLookup;
   /** The profiles a sport league names one of each (#1844). */
   platformTierProfiles: Pick<PlatformTierProfileRepository, 'findById' | 'findBySportLeague'>;
@@ -223,7 +223,7 @@ export class SportLeagueService {
    * the daily recompute sets it (#2003).
    *
    * `syncProviderLeagueId` turns the league's event sync on with a provider league, mapping the
-   * league to it when it is not yet, or off with null (ADR 0011, #1997): 404
+   * league to it when it is not yet, or off with null (domain-model-concepts §1 *The sync owns events*, #1997): 404
    * PROVIDER_LEAGUE_NOT_FOUND for one that does not exist, 422 PROVIDER_SPORT_MISMATCH for one of
    * another sport, and 422 PROVIDER_NOT_FOUND while it or its provider is switched off or not
    * running here.

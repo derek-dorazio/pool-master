@@ -445,7 +445,7 @@ export class SportEventService {
    * provider names their place by, through the league's slot provider mappings
    * (`matchProviderSlots`): an event is created only for the slots it matches that are free, and
    * only when one of them is listed by one of the league's active contest templates, so no event
-   * nobody can play is made (ADR 0011). Its dates are those slots'. A code no mapping includes is
+   * nobody can play is made (domain-model-concepts §1 *The sync owns events*). Its dates are those slots'. A code no mapping includes is
    * synced nowhere and comes back in `unmatched`, for the sync's finding.
    *
    * Events PoolMaster already has are skipped rather than refused, so the import can be run again:
@@ -792,7 +792,7 @@ export class SportEventService {
   }
 
   /**
-   * #1727 (ADR 0011) — a synced sport league's events keep their provider's name, venue and dates.
+   * #1727 (domain-model-concepts §1 *The sync owns events*) — a synced sport league's events keep their provider's name, venue and dates.
    * For each provider event already linked to one of the league's events, the details its status
    * still lets change (`PROVIDER_DETAILS_BY_STATUS`) are written where they differ, through
    * `updateEvent`: the admin's own path, so a moved start shifts the rounds and tells the
@@ -1179,7 +1179,7 @@ export class SportEventService {
   }
 
   /**
-   * The event, when it is a test event (#2074, ADR 0013): one that covers a test slot. Results,
+   * The event, when it is a test event (#2074, domain-model-concepts §4 *Not in the model*): one that covers a test slot. Results,
    * pairings and scores come only from the feed, so the admin result routes write them only on a
    * test event, which the test-data loader and the journeys score through them. One read: 404
    * EVENT_NOT_FOUND for no event, 409 SPORT_EVENT_NOT_TEST_DATA on any other event.

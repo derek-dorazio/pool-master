@@ -268,7 +268,7 @@ describe('SportLeagueService — the scoring profile a league scores its players
   });
 });
 
-describe('SportLeagueService — event sync (ADR 0011)', () => {
+describe('SportLeagueService — event sync', () => {
   const leagues: TestProviderLeague[] = [
     { id: 'pl-pga', code: 'pga', sport: Sport.GOLF },
     { id: 'pl-epl', code: 'epl', sport: Sport.SOCCER },
