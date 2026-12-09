@@ -4,6 +4,7 @@ import { BackgroundJobType, HomeAway, JobTrigger, MatchEnding, MatchSideOutcome,
 import type { SportEventRoundMatch } from '@poolmaster/shared/domain';
 import type { MatchResultWrite, MatchSideWrite, SportEventRoundMatchWrite } from '@poolmaster/shared/db';
 import { expectDefined } from '../../support/expect-defined';
+import { recordStatements, StatementVerb, statementsOn } from '../statement-log';
 import {
   PrismaSportEventRoundMatchGameRepository,
   PrismaSportEventRoundMatchRepository,
@@ -659,6 +660,30 @@ describe('PrismaSportEventRoundMatchRepository.applyResult', () => {
     expect(live.sides.map((side) => side.outcome)).toEqual([MatchSideOutcome.PENDING, MatchSideOutcome.PENDING]);
     expect(decided.status).toBe(MatchStatus.COMPLETED);
     expect([gameScoreOf(gameOneOf(decided), 1), gameScoreOf(gameOneOf(decided), 2)]).toEqual([70, 75]);
+  });
+
+  it('writes the live statuses of every match in one statement per status, however many matches a sync found live', async () => {
+    const { event, entryOf } = await createBracketEvent();
+    await repos().matches.replaceBracket(event.id, fourTeamBracket(entryOf));
+    const [first, second, final] = await repos().matches.findBySportEvent(event.id);
+
+    const { statements: oneMatch } = await recordStatements(() => repos().matches.applyStatuses([{ id: first.id, status: MatchStatus.IN_PROGRESS }]));
+    const { statements: threeMatches } = await recordStatements(() => repos().matches.applyStatuses([
+      { id: first.id, status: MatchStatus.SCHEDULED },
+      { id: second.id, status: MatchStatus.SCHEDULED },
+      { id: final.id, status: MatchStatus.SCHEDULED },
+    ]));
+    const { statements: twoStatuses } = await recordStatements(() => repos().matches.applyStatuses([
+      { id: first.id, status: MatchStatus.IN_PROGRESS },
+      { id: second.id, status: MatchStatus.POSTPONED },
+      { id: final.id, status: MatchStatus.IN_PROGRESS },
+    ]));
+
+    expect(statementsOn(oneMatch, StatementVerb.UPDATE, 'sport_event_round_matches')).toHaveLength(1);
+    expect(statementsOn(threeMatches, StatementVerb.UPDATE, 'sport_event_round_matches')).toHaveLength(1);
+    expect(statementsOn(twoStatuses, StatementVerb.UPDATE, 'sport_event_round_matches')).toHaveLength(2);
+    expect((await repos().matches.findBySportEvent(event.id)).map((match) => match.status))
+      .toEqual([MatchStatus.IN_PROGRESS, MatchStatus.POSTPONED, MatchStatus.IN_PROGRESS]);
   });
 
   it('writes nothing when one part of the result is refused by the database', async () => {

@@ -3191,7 +3191,6 @@ model Contest {
   payments               LeaguePayment[]
   leaderboardSnapshots   ContestLeaderboardSnapshot[]
 
-  /// The target of a covered slot's composite key, which keeps the slot in the contest's Season.
   emailSubjects             EmailSubjectContest[]
   emailSubjectEvents        EmailSubjectContestEvent[]
   emailSubjectEntriesLimits EmailSubjectContestEntriesLimit[]
@@ -3205,6 +3204,7 @@ model Contest {
   emailSubjectEventCountdowns  EmailSubjectContestEventCountdown[]
   emailSubjectContestSlots     EmailSubjectContestSlot[]
 
+  /// The target of a covered slot's composite key, which keeps the slot in the contest's Season.
   @@unique([id, sportLeagueSeasonId])
   /// The scoped target of a squad finish's key (#2022, #2335).
   @@unique([id, leagueId, championshipYear])

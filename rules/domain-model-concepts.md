@@ -17,6 +17,11 @@ several tables** (§1 *Seasons, phases and slots*, §1 *The sync owns events*,
 the model*, §5 *Deferred Concepts*). Those are edited here when they change; there is no
 separate decision log, and ADRs (`docs/adr/`) are for architecture only.
 
+When an epic changes what a word or a table means, the old meaning gets one line where the new
+one lives: "Used to mean …; now … (#<epic>)". The line warns readers of older code, tickets and
+drafts while the epic runs, and is deleted when the epic closes (`workflow-rules.md` §1 *When
+an epic closes*).
+
 ---
 
 ## 1. The Entity Chain
