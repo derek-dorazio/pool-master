@@ -154,6 +154,27 @@ const POINTS_BY_SERIES: Record<string, number[]> = {
 };
 
 describe('Seeded contest templates and their sport leagues', () => {
+  it('gives every sport league offering an active player-pick template a scoring, rating and player tier profile, and rates no players in a league offering none', async () => {
+    // A league's later rounds' player tier sets are built only after its players are rated, so a
+    // league without a rating profile could never open a Clutch Card past its first round.
+    const leagues = await getPrisma().sportLeague.findMany({
+      where: { contestConfigTemplates: { some: {} } },
+      select: {
+        name: true,
+        platformScoringProfileId: true,
+        platformRatingProfileId: true,
+        playerPlatformTierProfileId: true,
+        contestConfigTemplates: { where: { active: true, contestType: { in: [...PLAYER_PICK_CONTEST_TYPES] } }, select: { id: true } },
+      },
+      orderBy: { name: 'asc' },
+    });
+    const offering = leagues.filter((league) => league.contestConfigTemplates.length > 0);
+
+    expect(offering.length).toBeGreaterThan(1);
+    expect(offering.filter((league) => league.platformScoringProfileId === null || league.platformRatingProfileId === null || league.playerPlatformTierProfileId === null).map((league) => league.name)).toEqual([]);
+    expect(leagues.filter((league) => league.contestConfigTemplates.length === 0 && league.platformRatingProfileId !== null).map((league) => league.name)).toEqual([]);
+  });
+
   it('seeds auto racing\'s three series, each with a budget, a tiered and a random-draw template of its own, every one the default of its format', async () => {
     const templates = await getPrisma().contestConfigTemplate.findMany({
       where: { sportLeague: { sport: { sport: Sport.AUTO_RACING } } },
