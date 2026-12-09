@@ -43615,6 +43615,10 @@ export type ListLeagueInvitationsErrors = {
     /**
      * Standard API error envelope.
      */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
     403: ErrorEnvelope;
 };
 
@@ -43646,6 +43650,10 @@ export type SendLeagueInvitationsErrors = {
     /**
      * Standard API error envelope.
      */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
     403: ErrorEnvelope;
 };
 
@@ -43671,6 +43679,10 @@ export type ResendLeagueInvitationData = {
 };
 
 export type ResendLeagueInvitationErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
     /**
      * Standard API error envelope.
      */
@@ -43713,6 +43725,10 @@ export type GenerateInviteLinkErrors = {
     /**
      * Standard API error envelope.
      */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
     403: ErrorEnvelope;
 };
 
@@ -43738,6 +43754,10 @@ export type RevokeInviteLinkData = {
 };
 
 export type RevokeInviteLinkErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
     /**
      * Standard API error envelope.
      */
@@ -43812,6 +43832,10 @@ export type ChangeMemberRoleErrors = {
     /**
      * Standard API error envelope.
      */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
     403: ErrorEnvelope;
     /**
      * Standard API error envelope.
@@ -43879,6 +43903,10 @@ export type ImportMembersErrors = {
      * Standard API error envelope.
      */
     400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
     /**
      * Standard API error envelope.
      */
@@ -48788,6 +48816,15 @@ export type ListSportsData = {
     url: '/api/v1/sports/';
 };
 
+export type ListSportsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+};
+
+export type ListSportsError = ListSportsErrors[keyof ListSportsErrors];
+
 export type ListSportsResponses = {
     /**
      * The sports.
@@ -48877,6 +48914,10 @@ export type DeleteSportLeagueErrors = {
     /**
      * Standard API error envelope.
      */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
     403: ErrorEnvelope;
     /**
      * Standard API error envelope.
@@ -48916,6 +48957,10 @@ export type GetSportLeagueErrors = {
     /**
      * Standard API error envelope.
      */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
     404: ErrorEnvelope;
 };
 
@@ -48940,6 +48985,10 @@ export type UpdateSportLeagueData = {
 };
 
 export type UpdateSportLeagueErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
     /**
      * Standard API error envelope.
      */
@@ -49532,6 +49581,10 @@ export type ListSportLeagueParticipantsErrors = {
     /**
      * Standard API error envelope.
      */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
     404: ErrorEnvelope;
 };
 
@@ -49556,6 +49609,10 @@ export type UpdateSportLeagueParticipantRankingsData = {
 };
 
 export type UpdateSportLeagueParticipantRankingsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
     /**
      * Standard API error envelope.
      */
@@ -50195,6 +50252,10 @@ export type ListParticipantsErrors = {
     /**
      * Standard API error envelope.
      */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
     403: ErrorEnvelope;
     /**
      * Standard API error envelope.
@@ -50221,6 +50282,10 @@ export type CreateParticipantData = {
 };
 
 export type CreateParticipantErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
     /**
      * Standard API error envelope.
      */
@@ -50274,6 +50339,10 @@ export type ListSportLeagueProviderMappingsErrors = {
     /**
      * Standard API error envelope.
      */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
     403: ErrorEnvelope;
     /**
      * Standard API error envelope.
@@ -50302,6 +50371,10 @@ export type DeleteParticipantData = {
 };
 
 export type DeleteParticipantErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
     /**
      * Standard API error envelope.
      */
@@ -50344,6 +50417,10 @@ export type GetParticipantErrors = {
     /**
      * Standard API error envelope.
      */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
     404: ErrorEnvelope;
 };
 
@@ -50368,6 +50445,10 @@ export type UpdateParticipantData = {
 };
 
 export type UpdateParticipantErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
     /**
      * Standard API error envelope.
      */
@@ -50403,6 +50484,10 @@ export type ListParticipantProviderMappingsData = {
 };
 
 export type ListParticipantProviderMappingsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
     /**
      * Standard API error envelope.
      */
