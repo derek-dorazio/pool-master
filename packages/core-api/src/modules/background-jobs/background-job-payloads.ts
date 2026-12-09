@@ -41,6 +41,7 @@ import { RemapProviderJobPayloadSchema } from '../ingestion/remap/provider-remap
 import { DrawSquaresBoardJobPayloadSchema } from '../selections/squares-draw-job';
 import { ContestEntryRemindersJobPayloadSchema } from '../notifications/entry-reminder-job';
 import { SweepstakesDrawReceiptsJobPayloadSchema } from '../selections/draw-receipts-job';
+import { CheckChampionshipYearJobPayloadSchema } from '../championship/year-check-job-requests';
 import { DrawSweepstakesJobPayloadSchema } from '../selections/sweepstakes-draw-job';
 
 export const BACKGROUND_JOB_PAYLOADS = {
@@ -89,6 +90,7 @@ export const BACKGROUND_JOB_PAYLOADS = {
   [BackgroundJobType.DRAW_SWEEPSTAKES]: DrawSweepstakesJobPayloadSchema,
   [BackgroundJobType.CONTEST_ENTRY_REMINDERS]: ContestEntryRemindersJobPayloadSchema,
   [BackgroundJobType.SWEEPSTAKES_DRAW_RECEIPTS]: SweepstakesDrawReceiptsJobPayloadSchema,
+  [BackgroundJobType.CHECK_CHAMPIONSHIP_YEAR]: CheckChampionshipYearJobPayloadSchema,
 } as const satisfies Record<BackgroundJobType, z.ZodType>;
 
 /** What a job of type `T` carries. */
@@ -158,4 +160,6 @@ export const BACKGROUND_JOB_SCOPES: {
   [BackgroundJobType.CONTEST_ENTRY_REMINDERS]: () => ({}),
   // The sweep reads only the contest's draw, so the job names no event.
   [BackgroundJobType.SWEEPSTAKES_DRAW_RECEIPTS]: () => ({}),
+  // A championship year spans every sport league, so the job names none.
+  [BackgroundJobType.CHECK_CHAMPIONSHIP_YEAR]: () => ({}),
 };

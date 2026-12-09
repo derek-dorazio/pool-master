@@ -19,6 +19,8 @@ export interface ProviderSyncFindingResolveFilter {
   syncKind?: ProviderSyncKind;
   /** Any of these provider values (#2069): the feed ids one mapping write named. */
   providerValues?: readonly string[];
+  /** Any of these leagues (#2922): the sport leagues a championship year check no longer finds holding it. */
+  sportLeagueIds?: readonly string[];
   /** Every league but these (#2070): the leagues a Provider no longer syncs. */
   exceptSportLeagueIds?: readonly string[];
   /** Every value but these (#2223): the feed ids a check still finds. */

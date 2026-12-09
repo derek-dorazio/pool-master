@@ -63,18 +63,10 @@ export function toNhlPlayoffGame(game: NhlGame, path: string): PlayoffGame {
   };
 }
 
-/**
- * Whether a team is a current franchise. The document leaves a team's conference nullable, as
- * it is for a franchise that has folded or moved (the vendor keeps such teams in its list), and
- * a team in no conference plays in no playoffs.
- */
-export function isNhlFranchise(team: NhlTeam): boolean {
-  return Boolean(team.conference_name);
-}
 
 /**
  * The NHL's reads: a season's games of the season types its slot mappings name, asked for by the
- * `postseason` flag (#2442), and every current franchise. Its feed sends no seed: a root admin sets
+ * `postseason` flag (#2442), and every team its list holds (a Season row comes only from its games, #2907). Its feed sends no seed: a root admin sets
  * them (#2182).
  */
 /**
@@ -109,7 +101,7 @@ export function nhlPlayoffsSource(client: BalldontlieClient, paths: SeriesLeague
     },
     async teams() {
       const teams = await client.getAllPages(paths.teams, {}, nhlTeamListSchema);
-      return teams.filter(isNhlFranchise).map((team) => toNhlPlayoffTeam(team, paths.teams));
+      return teams.map((team) => toNhlPlayoffTeam(team, paths.teams));
     },
     // Unfiltered, the season list names every team of a player's career, so nearly every veteran
     // would come back with no team stated: a read with no Season is refused, never sent.
