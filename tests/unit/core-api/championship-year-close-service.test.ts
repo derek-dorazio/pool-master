@@ -4,11 +4,12 @@
  * the year state counts is tested against Postgres.
  */
 import type { ChampionshipYearState, ClosedChampionshipYear, LeagueChampionshipYearKey, LeagueChampionshipYearRepository, LeagueChampionshipYearStandingRow } from '@poolmaster/shared/db';
-import type { ChampionshipService } from '../../../packages/core-api/src/modules/championship/service';
+import type { ChampionshipService, ChampionshipStandingView } from '../../../packages/core-api/src/modules/championship/service';
 import { ChampionshipYearCloseService } from '../../../packages/core-api/src/modules/championship/year-close-service';
 import { BackgroundJobType, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import { testDomainEvents } from '../../support/domain-events';
 import { ALL_CONTESTS_PROFILE, STANDARD_PROFILE } from '../../support/points-profiles';
+import { buildSquad } from '../../factories';
 
 const NOW = new Date('2026-02-10T12:00:00.000Z');
 const LATER = new Date('2026-03-01T12:00:00.000Z');
@@ -67,15 +68,16 @@ class InMemoryChampionshipYears implements Omit<LeagueChampionshipYearRepository
 }
 
 /** The year's standings as the championship works them out: Ann's team 1st, two teams sharing 2nd. */
-const STANDINGS = {
-  getYear: async () => ({
-    standings: [
-      { squad: { id: 'ann' }, position: 1, displayPosition: '1', points: 250 },
-      { squad: { id: 'bo' }, position: 2, displayPosition: 'T2', points: 180 },
-      { squad: { id: 'cy' }, position: 2, displayPosition: 'T2', points: 180 },
-    ],
+const standing = (squadId: string, position: number, displayPosition: string, points: number): ChampionshipStandingView => ({
+  squad: buildSquad({ id: squadId }), position, tied: displayPosition.startsWith('T'), displayPosition, points,
+  finishes: [], podiums: 0, medals: { firsts: 0, seconds: 0, thirds: 0, topTens: 0 }, played: 1, movement: null,
+});
+const STANDINGS: Pick<ChampionshipService, 'getYear'> = {
+  getYear: async (leagueId, year) => ({
+    leagueId, year, cupName: 'League Championship', isOver: true, contestsCounted: 1, contestsToGo: 0, tiles: [],
+    standings: [standing('ann', 1, '1', 250), standing('bo', 2, 'T2', 180), standing('cy', 2, 'T2', 180)],
   }),
-} as unknown as Pick<ChampionshipService, 'getYear'>;
+};
 
 function build(now = NOW) {
   const years = new InMemoryChampionshipYears();

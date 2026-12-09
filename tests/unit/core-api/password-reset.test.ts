@@ -28,6 +28,7 @@ import { fakeUserRepo } from '../../support/repo-fakes';
 import { asPrismaClient } from '../../support/prisma-double';
 import { fakeLogger } from '../../support/fake-logger';
 import { stubInstance } from '../../support/stub-instance';
+import { asFastifyReply, asFastifyRequest } from '../../support/fastify-doubles';
 
 const USER: User = {
   id: 'user-1',
@@ -140,7 +141,7 @@ describe('SlidingWindowRateLimiter defaults and idle keys', () => {
 
     limiter.hit('fresh');
 
-    const held = (limiter as unknown as { windows: Map<string, number[]> }).windows;
+    const held = limiter['windows'];
     expect([...held.keys()].sort()).toEqual(['fresh', 'recent']);
   });
 });
@@ -298,18 +299,18 @@ describe('password reset request handler', () => {
         return reply;
       }),
     };
-    return reply as unknown as FastifyReply;
+    return asFastifyReply(reply);
   }
 
   function createRequest(): FastifyRequest {
     const logger = fakeLogger();
-    return {
+    return asFastifyRequest({
       body: { identifier: 'riley@example.com' },
       ip: '203.0.113.7',
       headers: {},
       contextLogger: logger,
       log: logger,
-    } as unknown as FastifyRequest;
+    });
   }
 
   it('answers 202 before it looks the account up, so a match is not slower than no match', async () => {
