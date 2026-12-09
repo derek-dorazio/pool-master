@@ -8,6 +8,7 @@ import {
   getSettingsGroup,
   updateLeagueCupSettings,
   updateProviderSettings,
+  updateSettingsGroup,
   updateSportLeague,
   updateUserPreferences,
 } from '@poolmaster/shared/generated/hey-api';

@@ -318,11 +318,19 @@ type-aware rules hold `tests/**` to this.
   test is about. A type with no builder yet gets one in the PR that first needs it. The lint
   rule `poolmaster/no-test-double-cast` refuses `as unknown as` and `as never` in tests; the
   shared escape hatches above (`asPrismaClient`, `asFastifyRequest`, `asFastifyReply`,
-  `asRouteRequest`) hold the one cast each and are exempt. `as never` has no baseline: a new one
+  `asRouteRequest`) hold the one cast each and are exempt. There is no baseline: a new cast
   fails lint. A request the generated SDK refuses goes through its raw client
-  (`client.put({ url, path, body, security, headers })`); a value outside its type is set on a
-  valid object with `Reflect.set`. Files that still had casts when the rule came in are counted in
-  `eslint-rules/test-double-cast-baseline.json`, which only goes down.
+  (`client.put({ url, path, body, security, headers })`).
+- **`Reflect.set`, `Reflect.get` and `Reflect.deleteProperty` are not a way round the type
+  check.** Writing or removing a member with them, or reading one the type does not declare, is
+  allowed in a test only for a value deliberately outside its type or a member deliberately
+  absent: a stored status the enum no longer has, a navigator with no `sendBeacon`, a server
+  answer missing a field, a retired export that must stay gone. Start from a complete, valid
+  object (a builder's), change only that one member, and say in a comment on the line what is
+  out of type and why the test needs it. A fixture that merely lacks fields gets them from its
+  builder instead. Their ordinary uses need no comment: forwarding in a `Proxy` trap, restoring a
+  global the test replaced, and a fake copying a typed patch onto its row. Review refuses any
+  other use.
 
 ---
 

@@ -96,7 +96,6 @@ export const BASELINES = [
   { file: 'eslint-rules/local-enum-baseline.json', read: countsPerFile },
   { file: 'eslint-rules/positional-pick-baseline.json', read: countsPerFile },
   { file: 'eslint-rules/raw-sql-baseline.json', read: countsPerFile },
-  { file: 'eslint-rules/test-double-cast-baseline.json', read: countsPerFile },
   { file: 'eslint-rules/name-match-baseline.json', read: countsPerFile },
   { file: 'scripts/page-sections-baseline.json', read: countsPerFile },
   { file: 'scripts/retired-names.json', read: countsPerFile },
