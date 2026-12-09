@@ -1191,6 +1191,27 @@ describe('Contract verification (root admin)', () => {
     }
   });
 
+  it('refuses a manual sync of an event whose provider is not running here with 404 SPORT_PROVIDER_NOT_FOUND, queuing no job', async () => {
+    const rootAdmin = await createTestUser({ displayName: 'Root Admin Missing Provider Sync User', isRootAdmin: true });
+    // An environment with no BALLDONTLIE adapter (no key set) still holds events BALLDONTLIE syncs.
+    const app = await buildIngestionApp(null);
+    try {
+      const event = await syncedEvent('contract-provider-not-running');
+
+      const res = await app.inject({
+        method: 'POST',
+        url: `/api/v1/ingestion/events/${event.id}/sync`,
+        headers: withoutJsonBodyHeaders(rootAdmin.headers),
+        payload: { kinds: ['SCORES'] },
+      });
+
+      expect([res.statusCode, ErrorEnvelopeSchema.parse(res.json()).error.code]).toEqual([404, 'SPORT_PROVIDER_NOT_FOUND']);
+      await expect(getPrisma().backgroundJob.count({ where: { sportEventId: event.id } })).resolves.toBe(0);
+    } finally {
+      await app.close();
+    }
+  });
+
   it('binding a participant to a provider competitor answers the mapping, and an unknown provider is PROVIDER_NOT_FOUND', async () => {
     const rootAdmin = await createTestUser({
       displayName: 'Root Admin Competitor Binding User',
