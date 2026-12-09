@@ -92,6 +92,7 @@ export const SelectionStateResponseSchema = z.object({
   acceptsPicks: z.boolean().describe('Whether this event\'s picks can still change: the contest is open or live, it has not been drawn, and the event has not started.'),
   contestType: z.enum(ContestType),
   drawnAt: z.iso.datetime().nullable().describe('When a random-draw contest\'s draw dealt its picks, closing its entries and revealing every entry\'s picks. Null until then, and always for other contest types.'),
+  drawOpen: z.boolean().describe('Whether a random-draw contest\'s draw can run now, the rule runContestDraw enforces: not drawn yet, the contest OPEN, its event not started, and at least one entry. False for other contest types. A client offers Run draw from this and works out no rule of its own; a field too small to deal every entry is refused only when the draw runs.'),
   isCommissioner: z.boolean().optional(),
   rosterSize: z.number(),
   status: z.enum([

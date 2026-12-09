@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { ProviderGameState, Sport } from '../../../../packages/shared/domain';
 import { CompetitionStatusState } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/competition-status';
-import { NFL_GAMES_ENDPOINT, nflStandingListSchema, type NflGame, type NflStanding } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/nfl-contract';
+import { NFL_GAMES_ENDPOINT, nflStandingListSchema, nflTeamListSchema, type NflGame, type NflStanding } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/nfl-contract';
 import {
   toGameScoreUpdates,
   toNflFieldParticipants,
@@ -11,7 +11,7 @@ import {
   toNflSportEvents,
   toNflTeamParticipant,
 } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/nfl-mapping';
-import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
+import { readBalldontlieFixture, readRecordedResponse } from '../../../support/balldontlie-vendor-spec';
 import { post, reg } from '../../../support/provider-places';
 import { BALLDONTLIE_PATHS } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-endpoints';
 
@@ -203,5 +203,29 @@ describe('NFL game periods (#2476)', () => {
       expect(periods.reduce((sum, period) => sum + period.home, 0)).toBe(update.homeScore);
       expect(periods.reduce((sum, period) => sum + period.away, 0)).toBe(update.awayScore);
     });
+  });
+});
+
+describe('NFL games and teams as the live feed sends them (recorded, #2797)', () => {
+  const recorded = NFL_GAMES_ENDPOINT.schema.parse(readRecordedResponse('nfl', 'recorded-games-2025-postseason.json')).data;
+
+  it('places the recorded 2025 postseason\'s 13 games in its four rounds, the Super Bowl at the vendor\'s week 5', () => {
+    expect(recorded).toHaveLength(13);
+    expect(postseasonEvent(recorded).providerSlots.map((play) => play.place)).toEqual([post(1), post(2), post(3), post(5)]);
+  });
+
+  it('gives every recorded final periods that add up to its final score, null quarters read as 0, and its two overtime games an overtime period', () => {
+    const updates = toGameScoreUpdates(recorded);
+    for (const update of updates) {
+      const periods = update.periodScores ?? [];
+      expect(periods.reduce((sum, period) => sum + period.home, 0)).toBe(update.homeScore);
+      expect(periods.reduce((sum, period) => sum + period.away, 0)).toBe(update.awayScore);
+    }
+    expect(updates.filter((update) => update.periodScores?.some((period) => period.kind === 'OVERTIME'))).toHaveLength(2);
+  });
+
+  it('reads all 32 recorded teams as participants, each under its feed id', () => {
+    const teams = nflTeamListSchema.parse(readRecordedResponse('nfl', 'recorded-teams.json')).data;
+    expect(teams.map((team) => toNflTeamParticipant(Sport.FOOTBALL, team, BALLDONTLIE_PATHS.nfl.teams).externalId)).toHaveLength(32);
   });
 });

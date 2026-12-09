@@ -5,24 +5,27 @@
  * error handler unchanged.
  */
 import { expect } from '@jest/globals';
+import { TeamIconKey } from '@poolmaster/shared/domain';
+import { buildSquadDto, buildSquadMembershipDto } from '../../factories';
 import { SquadNotFoundError, SquadOperationError } from '../../../packages/core-api/src/modules/squads/errors';
 import { createSquadHandlers } from '../../../packages/core-api/src/modules/squads/handler';
-import type { SquadService } from '../../../packages/core-api/src/modules/squads/service';
+import { SquadService } from '../../../packages/core-api/src/modules/squads/service';
 import type { AuthUser } from '../../../packages/core-api/src/plugins/auth-guard';
 import { authUser, callHandler, stubRequest } from '../../support/handler-call';
 import { ownerActor, rootAdminActor } from '../../support/squad-actors';
+import { stubInstance } from '../../support/stub-instance';
 
 const boom = new Error('database down');
-const squad = { id: 'squad-1', leagueId: 'league-1', name: 'The Squad' };
-const membership = { id: 'sm-1', squadId: 'squad-1', userId: 'user-2' };
+const squad = buildSquadDto({ id: 'squad-1', leagueId: 'league-1', name: 'The Squad' });
+const membership = buildSquadMembershipDto({ id: 'sm-1', squadId: 'squad-1', userId: 'user-2' });
 const me = authUser('user-1');
 const admin = authUser('admin', { isRootAdmin: true });
 // What the team gate hands the handler (#2410) on the routes it guards.
 const myActor = ownerActor('user-1', 'squad-1');
 const adminActor = rootAdminActor('admin');
 
-function squadService(overrides: Record<string, unknown> = {}) {
-  return {
+function squadService(overrides: Partial<SquadService> = {}) {
+  const defaults = {
     listSquads: jest.fn((..._args: unknown[]) => Promise.resolve([squad])),
     getSquad: jest.fn((..._args: unknown[]) => Promise.resolve(squad)),
     createSquad: jest.fn((..._args: unknown[]) => Promise.resolve(squad)),
@@ -31,16 +34,16 @@ function squadService(overrides: Record<string, unknown> = {}) {
     deleteInactiveSquad: jest.fn((..._args: unknown[]) => Promise.resolve()),
     addOwner: jest.fn((..._args: unknown[]) => Promise.resolve(membership)),
     removeOwner: jest.fn((..._args: unknown[]) => Promise.resolve(membership)),
-    ...overrides,
-  };
+  } satisfies Partial<SquadService>;
+  return Object.assign(defaults, overrides);
 }
-const handlersOver = (fake = squadService()) => createSquadHandlers(fake as unknown as SquadService);
+const handlersOver = (fake = squadService()) => createSquadHandlers(stubInstance(SquadService, fake));
 
 const params = { id: 'league-1', squadId: 'squad-1' };
 const operations = {
   listSquads: { method: 'listSquads', request: (user: AuthUser | null = me) => stubRequest({ params: { id: 'league-1' }, authUser: user ?? undefined }) },
   getSquad: { method: 'getSquad', request: (user: AuthUser | null = me) => stubRequest({ params, authUser: user ?? undefined }) },
-  createSquad: { method: 'createSquad', request: (user: AuthUser | null = me) => stubRequest({ params: { id: 'league-1' }, body: { name: ' Mine ', iconKey: 'EAGLE' }, authUser: user ?? undefined }) },
+  createSquad: { method: 'createSquad', request: (user: AuthUser | null = me) => stubRequest({ params: { id: 'league-1' }, body: { name: ' Mine ', iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD }, authUser: user ?? undefined }) },
   updateSquad: { method: 'updateSquad', request: (user: AuthUser | null = me) => stubRequest({ params, body: { name: 'Renamed' }, authUser: user ?? undefined, squadActor: user ? myActor : undefined }) },
   inactivateSquad: { method: 'inactivateSquad', request: (user: AuthUser | null = me) => stubRequest({ params, authUser: user ?? undefined }) },
   deleteSquad: { method: 'deleteInactiveSquad', request: (user: AuthUser | null = admin) => stubRequest({ params, authUser: user ?? undefined }) },
@@ -73,7 +76,7 @@ describe('team route handlers: success', () => {
 
     expect(created).toMatchObject({ statusCode: 201, body: { squad } });
     expect(fake.createSquad.mock.calls).toEqual([
-      ['league-1', 'user-1', { name: ' Mine ', iconKey: 'EAGLE' }],
+      ['league-1', 'user-1', { name: ' Mine ', iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD }],
       ['league-1', 'user-1', { name: undefined, iconKey: undefined }],
     ]);
   });
@@ -82,11 +85,11 @@ describe('team route handlers: success', () => {
     const fake = squadService();
     const handlers = handlersOver(fake);
 
-    const updated = await callHandler(handlers.updateSquad, stubRequest({ params, body: { iconKey: 'EAGLE' }, authUser: admin, squadActor: adminActor, contextLogger: false }));
+    const updated = await callHandler(handlers.updateSquad, stubRequest({ params, body: { iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD }, authUser: admin, squadActor: adminActor, contextLogger: false }));
     const inactivated = await callHandler(handlers.inactivateSquad, stubRequest({ params, authUser: me, contextLogger: false }));
     const deleted = await callHandler(handlers.deleteSquad, stubRequest({ params, authUser: admin, contextLogger: false }));
 
-    expect(fake.updateSquad).toHaveBeenCalledWith('league-1', 'squad-1', adminActor, { name: undefined, iconKey: 'EAGLE' });
+    expect(fake.updateSquad).toHaveBeenCalledWith('league-1', 'squad-1', adminActor, { name: undefined, iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD });
     expect(fake.inactivateSquad).toHaveBeenCalledWith('league-1', 'squad-1', 'user-1');
     expect(fake.deleteInactiveSquad).toHaveBeenCalledWith('league-1', 'squad-1', 'admin');
     expect(updated.body).toEqual({ squad });

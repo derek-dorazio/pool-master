@@ -702,6 +702,23 @@ test or delete it.
 Migration cost was zero: the repo had no skipped tests when this landed, so the
 ban locked in the existing state rather than demanding a cleanup.
 
+### Known flaky tests (#2798)
+
+A test that fails now and then is not skipped either: it keeps running, and its entry in
+[`tests/flaky-tests.json`](../tests/flaky-tests.json) makes it a tracked defect, with the open
+ticket that fixes it, the day it was first seen, the day it is to be fixed by and what is known of
+its cause (`rules/testing-rules.md` §1C *Known flaky tests are tracked, never skipped*). Nothing in
+the test runners reads the list.
+
+- **On PRs:** `npm run rules:check:flaky-tests` (in `rules:check`) checks the list's shape with no
+  network: each entry's test file exists and its title is written there, its dates and ticket are
+  well formed, and no test is listed twice. A PR that renames or deletes a listed test updates its
+  entry.
+- **Daily:** the **Known flaky tests** workflow (`.github/workflows/flaky-tests.yml`) runs at
+  07:37 UTC and by hand. It also fails on a ticket that is closed or not an issue, and on an entry
+  past its fix-by date, naming it OVERDUE. It is not a PR gate, so a date passing never blocks an
+  unrelated PR; the daily CI check reads its result.
+
 ## Detail: the review triggers check (advisory)
 
 This check runs only on `pull_request` events. It calls
@@ -1058,6 +1075,7 @@ release, the mock contest feed provider has its own suite, and the full-season s
   - `knockout-journey.e2e.ts` (untagged, pre-merge only) — a knockout contest end to end on the 2025 WNBA playoffs as they were played (#749), in the same serial shape. Act 1: the root admin creates the eight teams in the seeded NCAA Men's Basketball league and a tournament on a quarterfinal test slot a week out, set to three rounds in its settings, sets each team's seed and odds in the field grid, tiers the field from its odds (two a tier), prices it, loads the bracket through the API (Manage has no bracket upload; a bracket arrives from a sport data file) with the 2 seed's opponent left open, completes that pairing on the bracket tab and releases the tournament. Act 2: a fresh commissioner creates a basketball contest on it, one team a tier with all four counting, scored 1, 2, 4 a round with the seed-difference upset bonus. Act 3: a fresh member joins by link and picks the 2, 4, 6 and 7 seeds, each offered with its seed, with no tiebreaker. Act 4: the root admin starts the tournament and names each series' winner on the bracket tab; after the first round the leaderboard shows 6 (the Fever's upset bonus of 3, the Storm eliminated), and after the final and completion the settled entry scores 17 with the Aces as champions (11 without the bonus). The bracket's games carry no times, so nothing depends on the date.
   - `squares-journey.e2e.ts` (untagged, pre-merge only) — a Super Bowl squares contest end to end (#774), in the same serial shape. Act 1: the root admin builds and releases an American football event of one game between two teams on a test slot of the seeded NFL, through the API. Act 2: a fresh commissioner creates a Squares contest on that game from the create screen (the game picker offers it as away vs home), opens it and makes a join link. Act 3: a fresh member joins by link, enters, lands back on the contest page (a squares entry has no page of its own, #1766), and claims a box on its board, which the grid shows under their entry with their claimed count. Act 4: the commissioner signs back in, draws the numbers from the leaderboard, and both digit edges fill in with the box still the member's. Nothing depends on today's date: the game kicks off in 2099.
   - `bowl-games-journey.e2e.ts` (untagged, pre-merge only) — NCAA men's football's bowl games (#2154), in the same serial shape. Act 1: through the API, the root admin builds an event of two bowl games on a test slot of the seeded league's BOWLS definition and releases it with no seeds, tiers or prices, because no tiered or budget setup covers the bowls. Act 2: a fresh commissioner creates a Pick'em contest on the bowls, which starts on straight up, then a Squares contest on the first bowl game, which the game picker offers as away @ home. Nothing depends on today's date: the bowls are in 2099.
+  - `screen-matches-api.e2e.ts` (untagged, pre-merge only) — the screens show what the API decides (#2819, `rules/testing-rules.md` §6 *Browser E2E Tests*). One test: through the API it builds, on the sport league offering the most contest types, one released event of one game between two test teams for each slot the rows' templates play, and for every contest type `ContestDto` declares that the API serves a template for, a league with one contest, its commissioner and one member. It then walks the statuses `ContestDto` declares (Set up, Open, Live, Final), one step each, moving every contest on together through the real endpoints (open; the game's slot started and its first period scored; its winner named and its slot completed). In each, the commissioner and the member open League Home, the contest page and (the commissioner) the manage page, and each screen must show no `role="alert"`, no raw display key or enum code and no API answer of 4xx or 5xx, and offer exactly the `data-action` names the API's answers allow that viewer (`e2e/helpers/screen-actions.ts`). Open is checked twice, before and after the member enters, for the entry limit. Checks are soft, so one status's failure still lets the later ones run. A contest type with no served template (the Clutch Card on a fresh stack) is annotated as skipped. About two and a half minutes.
   - `phone-layout.e2e.ts` (untagged, pre-merge only) — the app at iPhone width (#929): Chromium with a 390px viewport, touch and an iPhone user agent, which stands in for both phone browsers because page width is decided by the CSS. A fresh commissioner registers, creates a run-named league and opens Create contest through the Commissioner tools gear. Each page along the way must be no wider than the screen, and the league home and Create contest are also checked at 320px (a wider page makes the phone zoom out or scroll sideways), and every visible form field must be at least 16px (smaller, and iOS Safari zooms in on tap). `afterAll` removes the league and the user through the API.
 - **Credentials:** `POOLMASTER_E2E_ADMIN_PASSWORD` (required, no default — a missing value fails the spec immediately) and `POOLMASTER_E2E_ADMIN_IDENTIFIER` (defaults to the admin username). Users the suite registers get `@e2e.invalid` addresses.
 - **Test-name marker (#1401):** every spec names what it creates through `e2e/helpers/test-marker.ts`: a run id (the start time in base 36, then four hex characters), names `E2E <label> <runId>`, users `e2e-<role>-<runId>` at `@e2e.invalid`, league codes `E2E<letter><RUNID>`. The residue sweep finds leftovers by the same module, so a spec that names something any other way is never swept. `e2e/helpers/test-marker.test.ts` (run by the web app's Vitest) pins every shape the specs use and rejects names with no run id.
@@ -1194,6 +1212,8 @@ eslint-rules/no-bare-ui-controls.mjs — gate 4 (migrated from scripts/)
 scripts/check-form-query-mirror.mjs  — gate 5
 scripts/check-openapi-fresh.mjs      — gate 6
 scripts/check-plan-references.mjs    — plan references (warn-only, #147)
+scripts/check-flaky-tests.mjs        — known flaky tests list (shape on PRs; tickets and
+                                        fix-by dates daily, .github/workflows/flaky-tests.yml)
 scripts/check-pr-review-triggers.mjs    — review triggers gate (PRs only)
 scripts/check-schema-migration-drift.mjs — schema/migration drift gate (#340),
                                           run by the schema-migration-drift job

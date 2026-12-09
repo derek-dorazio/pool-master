@@ -270,7 +270,15 @@ type-aware rules hold `tests/**` to this.
   `tests/fixtures/balldontlie/`, each of which must fit that document; a fixture the vendor
   could never send proves nothing about the contract. Each league's contract test compares the
   adapter's schemas with the document's components through `contractGapsAgainst`
-  (`tests/support/balldontlie-contract-gaps.ts`).
+  (`tests/support/balldontlie-contract-gaps.ts`). The exception is a **recorded** fixture
+  (`<league>/recorded-*.json`): a response the live feed really sent, saved verbatim under the
+  request that fetched it by `npm run balldontlie:record`. The vendor's document is not reliable
+  (scores and quarters it calls integers come as null), so each league's mapping tests also read
+  its recorded files, and where a recorded response departs from the document the adapter is held
+  to the feed; the schema's comment and the fixtures README record that departure and why. **A defect
+  caused by a feed response the adapter did not expect saves that response as a recorded fixture,
+  and its failing-first test (§3) reads it.** The weekly `BALLDONTLIE feed drift` workflow
+  re-records every recorded response and raises a change in its shape.
 - **A collaborator typed as a class** (private fields, so no literal can be one) is
   `stubInstance(Class, { method: jest.fn() })` from `tests/support/stub-instance.ts`.
 - **A Fastify request or reply** stays an uncast literal and crosses over once at the call
@@ -371,6 +379,30 @@ from ordinary control flow — so it stays a review item:
   blocks merge.
 - Re-disabling a test that was re-enabled in a prior slice is a regression: surface it to
   the user rather than handling it in the diff.
+
+### Known flaky tests are tracked, never skipped
+
+A test that fails and then passes on a re-run of the same commit is a defect, in the test or
+in the code, that has not been found yet. "Flake" is never where it ends.
+
+- **Listed in the same turn.** Whoever sees such a failure adds the test to
+  `tests/flaky-tests.json`, with a ticket opened for it, in the same turn: `file` and `test`
+  (its title as written in the file), `ticket` (an open issue whose only scope is that
+  test's fix), `firstSeen`, `fixBy` (a date, normally two weeks out) and `cause` (what is
+  known, with the run that showed it). A test already listed gets the new run added to its
+  ticket. "Flake", "flaky" or "passed on re-run" is never a PR's or a ticket's closing note.
+- **Tracked, not quarantined.** The list changes nothing about how a test runs: no runner
+  reads it, and no listed test is skipped, retried or moved out of the gate. It still fails
+  its PR when it fails, and being listed earns it no extra re-run.
+- **Removed with the fix.** The PR that fixes the test removes its entry, and its ticket
+  closes with that PR. The fix follows §3 *Defect Verification Protocol*, which for a flaky
+  test means showing the cause (a race, a leftover, an ordering) and a test that pins it.
+- **Enforcement.** `scripts/check-flaky-tests.mjs`: on PRs (`rules:check`) it checks each
+  entry's test still exists and its fields are well formed; daily
+  (`.github/workflows/flaky-tests.yml`) it also fails on a ticket that is not open and on an
+  entry past its `fixBy` date, which the daily CI check reports. A date passing never blocks
+  an unrelated PR. An overdue entry is fixed or its date moved, on its ticket, with the
+  reason.
 
 ---
 
@@ -518,7 +550,7 @@ each test type says how to write it.
 | Web unit | Component, hook or utility test (§5) | Local UI logic and component behaviour | What the API answers | adds or changes UI logic | every push |
 | Web integration | Page test with MSW (§5) | A page's loading, empty and error states, forms and mutations against the generated client's real shapes | Whether the API really answers that | adds or changes a page or a flow on it | every push |
 | Browser | Journey (§6 *Browser E2E Tests*) | A real user completes a use case through the built app and the real API | Every branch or state of a screen | adds or changes a user journey | pre-merge, local stack with a throwaway DB |
-| Browser | Screen-matches-API row (§6 *Browser E2E Tests*) | For each contest type and state, a member's and a commissioner's pages show no error card, raw key or failed request, and offer exactly the actions the API allows | The rules behind those actions (unit, route) | adds a contest type or state, or changes which actions a page offers | pre-merge, local stack with a throwaway DB |
+| Browser | Screen-matches-API row (`clients/poolmaster/e2e/screen-matches-api.e2e.ts`; §6 *Browser E2E Tests*) | For each contest type and state, a member's and a commissioner's pages show no error card, raw key or failed request, and offer exactly the actions the API allows | The rules behind those actions (unit, route) | adds a contest type or state, adds an action control (it carries `data-action` and its rule in `e2e/helpers/screen-actions.ts`), or changes which actions a page offers | pre-merge, local stack with a throwaway DB |
 | Browser | `@smoke` deploy gate (§6 *Browser E2E Tests*) | The deployed stack boots and a root admin can sign in | Any product behaviour; it writes no data | changes deployment, boot or sign-in | after a QA deploy |
 | Any | Failing-first defect test (§3 *Defect Verification Protocol*) | The defect fails on the old code and passes on the fix, in the row where the defect lived | Anything beyond the defect | fixes a defect | with that row |
 
@@ -650,6 +682,7 @@ The failing test goes in the layer that most naturally proves the defect:
 - API-visible bug → functional API test
 - Persistence/query bug → repository integration test
 - Pure logic bug → unit test
+- A feed response the adapter did not expect → a unit test reading that response, recorded (§1B *Test doubles are typed by the contract they stand in for*)
 - UI bug → frontend integration / Playwright test
 
 Adding the test only at a layer where it cannot actually catch the defect (e.g., a unit test for a bug that only reproduces with a real DB) does not satisfy this rule.
@@ -1053,7 +1086,13 @@ that, and it caught nothing. Two kinds of browser test earn their place:
   offer an action the API refuses. One data-driven spec covers every type and state; a new
   contest type or state is a new row, not a new test. Defects this catches: League Home's live
   tile calling the wrong standings route for pick'em, survivor and squares; "Add entry" offered
-  at the entry limit; a Sweepstakes saying "Make your picks" with nothing to pick.
+  at the entry limit; a Sweepstakes saying "Make your picks" with nothing to pick. The spec is
+  `clients/poolmaster/e2e/screen-matches-api.e2e.ts`. Its rows come from the contract
+  (`ContestDto`'s contest types and statuses), and every control that acts on a contest carries
+  `data-action` naming the action, so the spec compares the set a screen offers with the set the
+  API allows. A new action control gets a `data-action` and its rule in
+  `e2e/helpers/screen-actions.ts`, read only from API answers; a screen showing a `data-action`
+  the spec has no rule for fails, never passes.
 
 **Data strategy:**
 - E2E tests must create their own data through real UI flows whenever possible (register → create league → invite → etc.).

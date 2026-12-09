@@ -1,6 +1,5 @@
 import { type FastifyInstance } from 'fastify';
 import jwt from 'jsonwebtoken';
-import type { PrismaClient } from '@prisma/client';
 import {
   ProviderSyncFindingKind,
   ProviderSyncFindingSeverity,
@@ -11,7 +10,9 @@ import {
 import { globalErrorHandler } from '../../../packages/core-api/src/core/error-handler';
 import { authGuard } from '../../../packages/core-api/src/plugins/auth-guard';
 import { syncFindingsModule } from '../../../packages/core-api/src/modules/ingestion/findings/routes';
-import type { ProviderSyncFindingService } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
+import { ProviderSyncFindingService } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
+import { asPrismaClient } from '../../support/prisma-double';
+import { stubInstance } from '../../support/stub-instance';
 import { buildTestFastify } from '../../support/test-fastify';
 
 // The sync findings routes (#1999) over a scripted finding service: what reaches the service,
@@ -59,10 +60,10 @@ beforeEach(async () => {
   get.mockReset();
   changeStatus.mockReset();
   app = buildTestFastify();
-  app.decorate('prisma', {} as unknown as PrismaClient);
+  app.decorate('prisma', asPrismaClient({}));
   app.setErrorHandler(globalErrorHandler);
   await app.register(authGuard);
-  await app.register(syncFindingsModule, { syncFindings: { get, changeStatus } as unknown as ProviderSyncFindingService });
+  await app.register(syncFindingsModule, { syncFindings: stubInstance(ProviderSyncFindingService, { get, changeStatus }) });
   await app.ready();
 });
 
