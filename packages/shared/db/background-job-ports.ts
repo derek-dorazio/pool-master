@@ -106,7 +106,14 @@ export interface BackgroundJobRepository {
   /**
    * Activity (#1819): the jobs created inside the filter's window that match it, newest first,
    * in a fixed number of reads however many there are, each with the person who started it
-   * (#1861). Nothing pages it.
+   * (#1861). Nothing pages it. Each filter narrows the same question:
+   * Cases:
+   * - window-only: every job created inside the window, whatever its scope, and none outside it
+   * - by-type: only jobs of the given types
+   * - by-status: only jobs in the given status
+   * - by-event: only the event's own jobs
+   * - by-league: the league's own jobs and its events' jobs, not another league's
+   * - league-without-events: a league with no events, by its own jobs alone
    */
   findActivity(filter: BackgroundJobActivityFilter): Promise<BackgroundJob[]>;
   /**
