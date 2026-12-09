@@ -17933,6 +17933,8 @@ export interface components {
              * @enum {string|null}
              */
             openBlockedBy: "EVENT_STARTED" | "EVENT_NOT_RELEASED" | "FIELD_NOT_LOADED" | "FIELD_NOT_DECIDED" | "PICKS_NOT_TIERED" | null;
+            /** @description Whether the contest's rules and name may change now (#2873): true in Set up only, by the rule updateContestConfiguration applies; once the contest is open to the league its rules are locked for good. A client offers "Edit" on the rules only when this is true. An Open squares contest's box limit alone is `canChangeBoxLimit`. */
+            canEditRules: boolean;
             /** @description Whether "Change event" would be accepted now (#2634): true for a contest in Set up that is not a squares contest, whose game fixes its event. The rule setContestCoverage applies. */
             canChangeCoverage: boolean;
             /** @description Whether the box limit alone may change now (#711, #2695): true for an Open squares contest whose digits are not drawn. updateContestConfiguration then takes the rules with a new maxSquaresPerEntry and refuses any other change. False in Set up, where every setting changes, and once drawn. */
@@ -18574,6 +18576,8 @@ export interface components {
                  * @enum {string|null}
                  */
                 openBlockedBy: "EVENT_STARTED" | "EVENT_NOT_RELEASED" | "FIELD_NOT_LOADED" | "FIELD_NOT_DECIDED" | "PICKS_NOT_TIERED" | null;
+                /** @description Whether the contest's rules and name may change now (#2873): true in Set up only, by the rule updateContestConfiguration applies; once the contest is open to the league its rules are locked for good. A client offers "Edit" on the rules only when this is true. An Open squares contest's box limit alone is `canChangeBoxLimit`. */
+                canEditRules: boolean;
                 /** @description Whether "Change event" would be accepted now (#2634): true for a contest in Set up that is not a squares contest, whose game fixes its event. The rule setContestCoverage applies. */
                 canChangeCoverage: boolean;
                 /** @description Whether the box limit alone may change now (#711, #2695): true for an Open squares contest whose digits are not drawn. updateContestConfiguration then takes the rules with a new maxSquaresPerEntry and refuses any other change. False in Set up, where every setting changes, and once drawn. */
@@ -20589,6 +20593,10 @@ export interface components {
             canEnter?: boolean;
             /** @description Whether the viewer can withdraw their team's entries now (#2673), by the rule `DELETE .../entries/:entryId` applies: the team holds an entry and the contest's entries are open, which is until its entry cutoff, for every contest type (picks, boxes and predictions go with the entry). A client offers "Withdraw" on each of the team's own entries only when this is true. Single-contest read only. */
             canWithdraw?: boolean;
+            /** @description Whether the viewer can change their team's entries now, their picks and names on the entry's pick screen (#2873), by the rule the entry update applies: the team holds an entry and the contest's entries are open, which is until its entry cutoff (the contest is Open, undrawn, its league active, and none of its events has started). A client offers ✎ (edit picks) on the team's own entries only when this is true. A live contest picked slot by slot takes the next slot's picks through `openPickSlotId` instead. Single-contest read only. */
+            canEditPicks?: boolean;
+            /** @description Whether the viewer manages this contest (#2873): a root admin, or an active commissioner of its league, the access every contest-management route requires. A client links to the contest's manage page only when this is true. Single-contest read only. */
+            canManage?: boolean;
             /** @description Whether the contest takes no more picks on any covered slot (#2016): it is final, its draw has dealt them, or every slot's picks have closed. False in Set up. Single-contest read only. */
             isPickingOver?: boolean;
             /** @description The requester's own squad's entries in the contest, drafts included, in entry-number order (#1197). Empty without an active squad in the league. Single-contest read only. */
@@ -21403,6 +21411,10 @@ export interface components {
                 canEnter?: boolean;
                 /** @description Whether the viewer can withdraw their team's entries now (#2673), by the rule `DELETE .../entries/:entryId` applies: the team holds an entry and the contest's entries are open, which is until its entry cutoff, for every contest type (picks, boxes and predictions go with the entry). A client offers "Withdraw" on each of the team's own entries only when this is true. Single-contest read only. */
                 canWithdraw?: boolean;
+                /** @description Whether the viewer can change their team's entries now, their picks and names on the entry's pick screen (#2873), by the rule the entry update applies: the team holds an entry and the contest's entries are open, which is until its entry cutoff (the contest is Open, undrawn, its league active, and none of its events has started). A client offers ✎ (edit picks) on the team's own entries only when this is true. A live contest picked slot by slot takes the next slot's picks through `openPickSlotId` instead. Single-contest read only. */
+                canEditPicks?: boolean;
+                /** @description Whether the viewer manages this contest (#2873): a root admin, or an active commissioner of its league, the access every contest-management route requires. A client links to the contest's manage page only when this is true. Single-contest read only. */
+                canManage?: boolean;
                 /** @description Whether the contest takes no more picks on any covered slot (#2016): it is final, its draw has dealt them, or every slot's picks have closed. False in Set up. Single-contest read only. */
                 isPickingOver?: boolean;
                 /** @description The requester's own squad's entries in the contest, drafts included, in entry-number order (#1197). Empty without an active squad in the league. Single-contest read only. */
@@ -21593,6 +21605,10 @@ export interface components {
                 canEnter?: boolean;
                 /** @description Whether the viewer can withdraw their team's entries now (#2673), by the rule `DELETE .../entries/:entryId` applies: the team holds an entry and the contest's entries are open, which is until its entry cutoff, for every contest type (picks, boxes and predictions go with the entry). A client offers "Withdraw" on each of the team's own entries only when this is true. Single-contest read only. */
                 canWithdraw?: boolean;
+                /** @description Whether the viewer can change their team's entries now, their picks and names on the entry's pick screen (#2873), by the rule the entry update applies: the team holds an entry and the contest's entries are open, which is until its entry cutoff (the contest is Open, undrawn, its league active, and none of its events has started). A client offers ✎ (edit picks) on the team's own entries only when this is true. A live contest picked slot by slot takes the next slot's picks through `openPickSlotId` instead. Single-contest read only. */
+                canEditPicks?: boolean;
+                /** @description Whether the viewer manages this contest (#2873): a root admin, or an active commissioner of its league, the access every contest-management route requires. A client links to the contest's manage page only when this is true. Single-contest read only. */
+                canManage?: boolean;
                 /** @description Whether the contest takes no more picks on any covered slot (#2016): it is final, its draw has dealt them, or every slot's picks have closed. False in Set up. Single-contest read only. */
                 isPickingOver?: boolean;
                 /** @description The requester's own squad's entries in the contest, drafts included, in entry-number order (#1197). Empty without an active squad in the league. Single-contest read only. */

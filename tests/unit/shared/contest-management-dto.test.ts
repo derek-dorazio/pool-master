@@ -204,6 +204,7 @@ describe('contest-management dto schemas', () => {
         status: 'OPEN',
         salaryCap: null,
         openBlockedBy: null,
+        canEditRules: false,
         canChangeCoverage: false,
         canChangeBoxLimit: false,
         picksByTier: true,
