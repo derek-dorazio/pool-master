@@ -492,19 +492,33 @@ Do not set a count as a goal in either direction. Let it fall out, then explain 
 
 ## 2. Test Layers
 
-### Backend
+### Which tests a change needs
 
-Each layer owns one job. A behaviour is proven in the layer that owns it, and no other layer's
-test stands in for it.
+Read this table when planning, building or reviewing a ticket. Each row is one type of test: the
+layer it lives in, the job it owns, what it must not be relied on for, the change that requires
+it, and where it runs. A ticket's *Tests* section names a row for every scope line that matches
+(*Each slice names its layers* below), and a review checks each one is present. A behaviour is
+proven in the row that owns it; no other row's test stands in for it. The section named beside
+each test type says how to write it.
 
-| Suite | Owns | Does not own | Real DB |
-|---|---|---|---|
-| Unit (`tests/unit`) | How a service, calculator, mapper or job handler reacts to every case of data its dependencies can return: every branch of business logic | Queries, ORM mapping, or what a repository returns for given rows | no |
-| Repository integration (`tests/integration/core-api`: a test that calls a repository method against Postgres with rows it seeded, whatever the file is named) | Every repository method against Postgres: each filter, join, order, aggregate and write it performs, and the mapping between Prisma rows and domain types | Business decisions made on the results | yes |
-| Route integration (`app.inject` against Postgres) | A route's auth, validation and typed refusals, and a job or sync run for real against stored rows | Every branch of the logic behind it (unit) | yes |
-| Contract verification | Live request and response shapes against the shared DTO schemas, on representative endpoints | Behaviour | yes |
-| Functional API (FAPI) | A user flow through the generated SDK over real HTTP | Exhaustive branches or query cases | yes |
-| Full season (`tests/season`) | A whole season's journey from a fresh database: league, email invites, contests from setups, picks, results through the sync from a fake provider vendor, settlement, re-settle, the championship year's close. Proves the wiring across modules, jobs and sweeps, one row per contest type. Not a PR gate: nightly and on demand (`.github/workflows/season.yml`, `npm run test:season`), because kickoffs and pick locks run on real time. See `tests/season/README.md` | A branch's cases, which stay in unit suites | yes (its own) |
+| Layer | Test type | Owns | Does not own | Required when the change… | Runs |
+|---|---|---|---|---|---|
+| Unit | Logic test (`tests/unit`; §1B, §7) | How a service, calculator, mapper or job handler reacts to every case of data its dependencies can return: every branch of business logic, against port doubles | Queries, ORM mapping, or what a repository returns for given rows | adds or changes any logic | every push, no DB |
+| Unit | Domain event handler test and the pinned handler map (§8) | This event in, these job requests out; the map changes only on purpose | The work the jobs do | adds or changes a follow-up | every push, no DB |
+| Repository integration | Postgres test per case (`tests/integration/core-api`; *The unit/repository boundary* below, §6) | Each case a repository method serves (its port doc's `Cases:` list) against Postgres: each filter, join, order, aggregate and write, and the mapping between Prisma rows and domain types | Business decisions made on the results | adds or changes a repository method or its query | CI shards, real DB |
+| Repository integration | Migration test (`model-change-rules.md` *Migration Rules For Backend Model Cleanup*) | The migration applies to a database holding the rows the old model allowed, and leaves them right | Code that reads the new shape | adds a migration that moves rows from one shape to another | CI shards, real DB |
+| Route integration | Route test (`app.inject`; §6) | A route's auth, validation, typed refusals and league scoping, against stored rows | Every branch of the logic behind it (unit) | adds or changes a route | CI shards, real DB |
+| Route integration | Query scaling test (§9B) | A read holding an array costs the same statements at 2 rows and 20 | What the rows say | adds or changes a GET whose response holds an array | CI shards, real DB |
+| Route integration | Job test (§6) | A job does its work against stored rows, is harmless run twice, and handles data that arrives late | Every branch of the handler's logic (unit) | adds or changes a job type | CI shards, real DB |
+| Contract | Contract verification (§4) | Live request and response shapes against the shared DTO schemas, on representative endpoints | Behaviour | adds or changes a DTO or a route's shape | CI, real DB |
+| FAPI | Functional API flow (`tests/functional`; §6 *Backend Functional API Tests*) | A user flow through the generated SDK over real HTTP | Exhaustive branches or query cases | adds or changes a user flow, or a step of one | CI shards, real DB |
+| Full season | Season row (`tests/season`; its README) | A whole season for one league shape from a fresh database: league, email invites, contests from setups, picks, results through the sync from a fake provider vendor, settlement, re-settle, the year's close; the wiring across modules, jobs and sweeps | A branch's cases (unit) | adds a contest type, a league shape or a settle path | nightly and on demand (`season.yml`), not a PR gate: kickoffs and locks run on real time |
+| Web unit | Component, hook or utility test (§5) | Local UI logic and component behaviour | What the API answers | adds or changes UI logic | every push |
+| Web integration | Page test with MSW (§5) | A page's loading, empty and error states, forms and mutations against the generated client's real shapes | Whether the API really answers that | adds or changes a page or a flow on it | every push |
+| Browser | Journey (§6 *Browser E2E Tests*) | A real user completes a use case through the built app and the real API | Every branch or state of a screen | adds or changes a user journey | pre-merge, local stack with a throwaway DB |
+| Browser | Screen-matches-API row (§6 *Browser E2E Tests*) | For each contest type and state, a member's and a commissioner's pages show no error card, raw key or failed request, and offer exactly the actions the API allows | The rules behind those actions (unit, route) | adds a contest type or state, or changes which actions a page offers | pre-merge, local stack with a throwaway DB |
+| Browser | `@smoke` deploy gate (§6 *Browser E2E Tests*) | The deployed stack boots and a root admin can sign in | Any product behaviour; it writes no data | changes deployment, boot or sign-in | after a QA deploy |
+| Any | Failing-first defect test (§3 *Defect Verification Protocol*) | The defect fails on the old code and passes on the fix, in the row where the defect lived | Anything beyond the defect | fixes a defect | with that row |
 
 **The unit/repository boundary.** A unit test replaces a repository with a double typed by its
 port (§1B *Test doubles are typed by the contract they stand in for*), so the domain types are
@@ -529,20 +543,12 @@ service test can read back what it wrote. They are unit-layer doubles like any o
 nothing about a query. Keep a fake's own filtering to what its port's contract documents, and
 when a repository method's query changes, its repository integration test changes with it.
 
-### Frontend
-
-| Layer | Scope | API |
-|---|---|---|
-| Unit | presentational components, utilities | mocked only if network irrelevant |
-| Integration | hooks/pages/user flows | MSW |
-| Browser E2E | deployed browser flows | real deployed API |
-
 ### Each slice names its layers
 
 Coverage floors (§1 *Coverage Floors*) say how much of a file runs; they do not say a behaviour
 is proven at the layer that can see it. A route's query count, a migration applying to real
 rows, or a journey reaching settlement only shows up in its own suite. So each slice ticket's
-*Tests* section names, for every scope line, the layers from the tables above that prove it
+*Tests* section names, for every scope line, the rows of *Which tests a change needs* above that prove it
 (`workflow-rules.md` §1 *A slice ticket is a checklist*), and the PR ticks each with the test
 file. A layer the ticket names and the PR lacks is a blocking review finding; a layer the
 slice skips is stated with its reason. The floors stay as CI gates beside this.
@@ -784,6 +790,9 @@ Before deleting an existing test suite for architecture/strategy reasons, confir
 
 ## 6. Functional and Browser E2E Rules
 
+Which of these tests a change needs is §2 *Which tests a change needs*; this section says how
+to write the FAPI, route, repository, job and browser rows there.
+
 Backend functional tests and any future browser E2E tests must be **use-case driven**. Each test file must walk a documented user journey from the plan use-case companions rather than poking endpoints or asserting page loads.
 
 ### Required Use-Case Coverage Mapping
@@ -855,8 +864,9 @@ the deployed stack so we can catch integration breakage that lower layers miss.
 
 That means:
 
-- each browser journey must prove a real user can complete the intended flow,
-  not just load the first page
+- each browser test must prove something a user depends on: a journey a real
+  user completes, or a screen that agrees with what the API allows (*Browser E2E
+  Tests* below), never just that a page loads
 - browser E2E should flush out connection defects between frontend, API,
   persistence, auth, background work, and environment data/setup
 - if a browser E2E workflow cannot run because required environment data does
@@ -1025,16 +1035,27 @@ Redundancy between suites is acceptable when each suite is true to its purpose. 
 - The deploy-gate lane runs only specs tagged `@smoke`, which create no domain data: today the boot ping and a root-admin sign-in that reaches `/manage` and logs out. Specs that write data run pre-merge, against the production build on a local stack with a throwaway database (`poolmaster-browser-e2e-local`). One spec set selected by tag, never two copies.
 - Do not expand this deploy-gate lane into deeper product coverage until those product surfaces are intentionally designed and stabilized.
 
-**Use-case-driven E2E:**
+**Every browser test asserts something a user would notice if it broke.** A test that only
+opens a page and checks its title or heading proves nothing: the first browser suite did only
+that, and it caught nothing. Two kinds of browser test earn their place:
 
-E2E tests must prove complete user journeys, not page loads. Each test walks the UI flow that a real user would follow for a documented use case.
-
-- **Do not** write tests that only navigate to a page and assert a heading is visible.
-- **Do** write tests that perform the full action: fill forms, click buttons, verify state changes, navigate to result pages.
-- **Do** assert observable outcomes: "entry appears in list," "standings show updated score," "invite link is copyable."
+- **Journeys.** Walk the flow a real user follows for a use case: fill forms, click buttons, and
+  assert the outcome ("the entry appears in the list", "standings show the new score", "the
+  invite link copies").
+- **Screen-matches-API checks.** For each contest type in each state it can reach (Set up,
+  Open, Live, Final), open the pages a member and a commissioner use (League Home, the contest
+  page) and assert two things: no error card, raw display key or failed request shows, and the
+  actions the page offers (Enter, Make picks, Add entry, Open, Draw) are exactly the ones the
+  API answers allow for that viewer, no more and none missing. Lower layers test the API's
+  answer and each component on its own; only a browser sees a screen call the wrong route or
+  offer an action the API refuses. One data-driven spec covers every type and state; a new
+  contest type or state is a new row, not a new test. Defects this catches: League Home's live
+  tile calling the wrong standings route for pick'em, survivor and squares; "Add entry" offered
+  at the entry limit; a Sweepstakes saying "Make your picks" with nothing to pick.
 
 **Data strategy:**
 - E2E tests must create their own data through real UI flows whenever possible (register → create league → invite → etc.).
+- A screen-matches-API spec is not testing the setup flow, so it seeds its rows (a contest of each type in each state) through the API or the test-data loader in `beforeAll`, never the UI.
 - Do not hardcode seed data IDs (e.g., `00000000-0000-0000-0000-000000000001`). If a test needs pre-existing data, create it through the UI or API in a `beforeAll` hook.
 **Selector rules:**
 - Prefer stable machine selectors (`data-testid`, stable `id`) over human-readable copy.
