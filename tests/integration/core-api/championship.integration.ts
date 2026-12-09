@@ -69,7 +69,7 @@ async function seedLeague() {
 }
 
 describe('PrismaChampionshipRepository (#863)', () => {
-  it('writes a contest\'s squad finishes and reads them back by league and year with the contest\'s settled time, or only those whose contest settled since a moment', async () => {
+  it('[whole-year] [settled-since] writes a contest\'s squad finishes and findByLeagueYear reads them back with the contest\'s settled time, or only those whose contest settled since a moment', async () => {
     const repo = new PrismaChampionshipRepository(getAppPrisma());
     const { league, squads, contest } = await seedLeague();
     const settledAt = new Date('2026-04-12T23:00:00.000Z');
@@ -200,7 +200,7 @@ describe('PrismaChampionshipRepository (#863)', () => {
     await expect(repo.countUnfinishedContestsByYear(league.id)).resolves.toEqual(new Map([[2026, 3]]));
   });
 
-  it('reads the completed contests of a championship year however late they went final, or those named, each with its sports league and year (#837, #2021)', async () => {
+  it('[one-year] [named-contests] findFinalContests reads the completed contests of a championship year however late they went final, or those named, each with its sports league and year (#837, #2021)', async () => {
     const repo = new PrismaChampionshipRepository(getAppPrisma());
     const { league, contest } = await seedLeague();
     // Settled with its Season's last event in February, so still the 2025 year's.
@@ -221,7 +221,7 @@ describe('PrismaChampionshipRepository (#863)', () => {
     await expect(repo.findFinalContests(randomUUID(), { championshipYear: 2025 })).resolves.toEqual([]);
   });
 
-  it('reads only the year\'s contests that went final at or after a moment when asked, so League Home\'s recent finals never read the whole year (#2021)', async () => {
+  it('[finished-since] findFinalContests reads only the year\'s contests that went final at or after a moment when asked, so League Home\'s recent finals never read the whole year (#2021)', async () => {
     const repo = new PrismaChampionshipRepository(getAppPrisma());
     const { league, contest } = await seedLeague();
     await contest('Masters', { endsAt: new Date('2026-04-13T22:00:00.000Z') });

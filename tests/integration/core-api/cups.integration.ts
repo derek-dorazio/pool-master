@@ -3,7 +3,7 @@
  * league's cup definitions, the real Season slots crowning waits on, and the crowning write.
  */
 import { randomUUID } from 'node:crypto';
-import { CupCoverage, CupName, CupStatus, CupTrophy, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SeasonSlotStatus, type ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
+import { ContestType, CupCoverage, CupName, ScoringDefinition, CupStatus, CupTrophy, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SeasonSlotStatus, type ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
 import { PrismaCupRepository, PrismaPointsProfileRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaProviderSyncFindingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
 import { STANDARD_PROFILE, placesOf } from '../../support/points-profiles';
@@ -19,7 +19,8 @@ import {
 import { fixtureSeasonId, freshEventEdition } from '../../support/event-edition';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportPlay } from '../../support/sport-play';
-import { contestOnEvents } from '../../support/contest-rows';
+import { contestOnEvents, writeFixtureConfiguration } from '../../support/contest-rows';
+import { PrismaChampionshipRepository } from '../../../packages/core-api/src/adapters/prisma-championship-repository';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -172,7 +173,7 @@ describe('PrismaCupRepository (#841)', () => {
     ]);
   });
 
-  it('reads every contest of the league\'s cups with its season and sports league by first event start, leaving out drafts, or one season\'s alone (#1166)', async () => {
+  it('[every-year] [one-year] findLeagueContests reads every contest of the league\'s cups with its season and sports league by first event start, leaving out drafts, or one season\'s alone (#1166)', async () => {
     const prisma = getPrisma();
     const repo = new PrismaCupRepository(getAppPrisma());
     const { league, contest } = await seedLeague();
@@ -400,5 +401,49 @@ describe('PrismaCupRepository (#841)', () => {
     expect(ours(coveringMasters)).toEqual([seasonCup.id, otherLeagueCup.id, listedCup.id].sort());
     expect(ours(coveringOpen)).toEqual([seasonCup.id, otherLeagueCup.id].sort());
     await expect(repo.findOpenCupsCoveringSlot(randomUUID())).resolves.toEqual([]);
+  });
+});
+
+describe('PrismaChampionshipRepository.findCupContestIds', () => {
+  /** A league's contests on the fixture tour, which has Season cups for 2025 and 2026, and one on a tour with no cup. */
+  async function cupContests() {
+    const prisma = getPrisma();
+    const { league, contest, cupKey } = await seedLeague();
+    const counting = await prisma.contestConfigTemplate.findFirstOrThrow({ where: { contestType: ContestType.TIERED, countsInCups: true }, orderBy: { id: 'asc' }, select: { id: true } });
+    const counted = async (name: string, options: Parameters<typeof contest>[1] = {}) => {
+      const made = await contest(name, options);
+      await writeFixtureConfiguration(prisma, {
+        contestId: made.contest.id,
+        templateId: counting.id,
+        rules: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 1 },
+        maxEntriesPerSquad: null,
+        scoring: { scoringDefinition: ScoringDefinition.FINISH_POSITION_POINTS, settings: { places: [{ place: 1, points: 1 }], didNotFinishPoints: 0 } },
+      });
+      return made;
+    };
+    const masters = await counted('Masters');
+    const lastSeason = await counted('Last season', { championshipYear: 2025 });
+    const uncounted = await contest('Uncounted');
+    const sport = await prisma.sport.findUniqueOrThrow({ where: { sport: 'GOLF' } });
+    const cuplessTour = await prisma.sportLeague.create({
+      data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: `Cupless tour ${randomUUID().slice(0, 8)}` },
+    });
+    const noCup = await counted('No cup', { sportLeagueId: cuplessTour.id });
+    const cups = new PrismaCupRepository(getAppPrisma());
+    await cups.ensure(await cupKey(masters.sportLeagueId, 2026));
+    await cups.ensure(await cupKey(masters.sportLeagueId, 2025));
+    return { league, masters: masters.contest.id, lastSeason: lastSeason.contest.id, uncounted: uncounted.contest.id, noCup: noCup.contest.id };
+  }
+
+  it('[one-year] reads the year\'s contests a cup on their Season counts, leaving out another year\'s, a contest its setup keeps out and one on a Season with no cup', async () => {
+    const { league, masters } = await cupContests();
+
+    await expect(new PrismaChampionshipRepository(getAppPrisma()).findCupContestIds(league.id, 2026)).resolves.toEqual(new Set([masters]));
+  });
+
+  it('[every-year] reads the cup contests of every year when no year is named', async () => {
+    const { league, masters, lastSeason } = await cupContests();
+
+    await expect(new PrismaChampionshipRepository(getAppPrisma()).findCupContestIds(league.id, null)).resolves.toEqual(new Set([masters, lastSeason]));
   });
 });
