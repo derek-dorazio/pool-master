@@ -44,8 +44,8 @@ import { settleGameContestJob, type SettleGameContestJobPayload, type SettleGame
 import type { JobsForWrite } from '../background-jobs';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
 import { DomainEventType, type DomainEvents } from '../domain-events';
-import { CONTEST_STATUSES_AT_CUTOFF, CONTEST_STATUSES_STARTABLE, type EventContestsJobPayload } from './event-contests-job-requests';
-import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
+import { activateEventContestsJob, CONTEST_STATUSES_AT_CUTOFF, CONTEST_STATUSES_STARTABLE, type EventContestsJobPayload } from './event-contests-job-requests';
+import { DISCARD_BACKGROUND_JOB, RunAgainLater, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 
 export interface FinishedSportEventSettlement {
   /** The contests a finished slot settles (18.A): every one covering it still to complete, squares aside. */
@@ -130,6 +130,17 @@ const REOPENABLE: readonly ContestStatus[] = [ContestStatus.ACTIVE];
 
 /** The live contests a later cutoff takes back to OPEN, by the start (epoch ms) each reopens to. */
 type ReopenPlan = ReadonlyMap<number, readonly string[]>;
+
+/**
+ * For how long after its slot or Game finished a settle job that found a contest not live yet
+ * looks again at once (#2927): queued again now, it runs after the go-live job, which waits from
+ * earlier, and a job runner's drain runs both.
+ */
+const GO_LIVE_PROMPT_MS = 5 * 60 * 1000;
+/** How soon it looks again after that: the go-live job was lost or cannot take the contest live. */
+const GO_LIVE_RECHECK_MS = 60 * 1000;
+/** How long after its slot or Game finished a settle job waits for its contests to go live before it gives up (#2927). */
+const GO_LIVE_WAIT_MS = 24 * 60 * 60 * 1000;
 
 /** The statuses an event's contests may go live in: under way, done, or scheduled with a slot under way (#2013). */
 const ACTIVATABLE_EVENT_STATUSES: readonly SportEventStatus[] = [SportEventStatus.SCHEDULED, SportEventStatus.IN_PROGRESS, SportEventStatus.COMPLETED];
@@ -260,13 +271,14 @@ export class EventLifecycleService {
   /**
    * The SETTLE_GAME_CONTESTS job: settles the squares contests on one Game as the Game stands
    * when the job runs. A contest already COMPLETED is not settled again, so a retry after a
-   * failure part way settles only the rest. The event's contests still open past their cutoff at
-   * the Game's decision go live first, as a completed slot's do, so a squares contest whose game
-   * ends before any go-live job runs is told it went live (E1) before it is told it finished.
+   * failure part way settles only the rest. Settling never takes a contest live (#2927): a squares
+   * contest on the Game still OPEN waits for the go-live job (`waitForGoLive`), so it is told it
+   * went live (E1) before it is told it finished.
    */
-  async settleFinishedGameContests(payload: SettleGameContestsJobPayload): Promise<BackgroundJobOutcome> {
-    const sportEvent = await this.sportEvents.findById(payload.sportEventId);
-    if (sportEvent) await this.activateContestsPastCutoff(sportEvent, new Date(payload.completedAt));
+  async settleFinishedGameContests(payload: SettleGameContestsJobPayload, now: Date = new Date()): Promise<BackgroundJobAnswer> {
+    const notLive = await this.contestDeps.contests.findSquaresOnGames([payload.sportEventRoundMatchGameId], { statuses: [ContestStatus.OPEN] });
+    const waiting = await this.waitForGoLive(payload.sportEventId, notLive.map((contest) => contest.id), new Date(payload.completedAt), now);
+    if (waiting !== undefined) return waiting;
     const contestIds = await this.settlement.contestSettlement.squaresContestIdsToSettleOnGame(payload.sportEventRoundMatchGameId);
     // poolmaster-allow-direct-job: a decided Game's job fans out one settle job per squares contest on it (#2691)
     const queued = await this.settlement.jobs.enqueueAll(contestIds.map((contestId) => settleGameContestJob(this.settlement.jobs, { ...payload, contestId })));
@@ -286,16 +298,18 @@ export class EventLifecycleService {
   /**
    * The SETTLE_SLOT_CONTESTS job (18.A): a Season slot completed or was cancelled, so each contest
    * covering it settles, in a SETTLE_CONTEST job of its own (one read here, however many contests).
-   * A completed slot's event's contests still open past their cutoff go live first, as the sweep
-   * takes them, so each is told it went live (E1) before it is told it finished; a cancelled slot
-   * starts nothing. Settlement is idempotent, so a retry queues nothing new: each contest's job is
-   * deduplicated while it waits, and a contest settled since settles nothing more.
+   * Settling never takes a contest live (#2927): a completed slot's covering contest still OPEN
+   * waits for the go-live job (`waitForGoLive`), so it is told it went live (E1) before it is told
+   * it finished. A cancelled slot waits for nothing. Settlement is idempotent, so a retry queues
+   * nothing new: each contest's job is deduplicated while it waits, and a contest settled since
+   * settles nothing more.
    */
-  async settleSlotContests(payload: SettleSlotContestsJobPayload): Promise<BackgroundJobOutcome> {
+  async settleSlotContests(payload: SettleSlotContestsJobPayload, now: Date = new Date()): Promise<BackgroundJobAnswer> {
     const settleAt = new Date(payload.settleAt);
     if (payload.completed) {
-      const sportEvent = await this.sportEvents.findById(payload.sportEventId);
-      if (sportEvent) await this.activateContestsPastCutoff(sportEvent, settleAt);
+      const notLive = await this.contestDeps.contests.findIdsCoveringSeasonSlot(payload.seasonSlotId, { statuses: [ContestStatus.OPEN] });
+      const waiting = await this.waitForGoLive(payload.sportEventId, notLive, settleAt, now);
+      if (waiting !== undefined) return waiting;
     }
     const contestIds = await this.settlement.contestSettlement.contestIdsToSettleOnSlot(payload.seasonSlotId);
     // poolmaster-allow-direct-job: a finished slot's job fans out one settle job per contest covering it (18.A)
@@ -305,6 +319,30 @@ export class EventLifecycleService {
       'Queued a settle job for each contest covering a finished slot',
     );
     return { changedCount: queued };
+  }
+
+  /**
+   * A settle job that finds a contest it settles still OPEN (#2927): the contest's go-live job has
+   * not run yet (a slot that went from scheduled to completed in one write queues both at once) or
+   * was lost. Settling never takes it live: the go-live job is queued (a waiting one is kept, by its
+   * key) and the settle job runs again after it: at once for `GO_LIVE_PROMPT_MS` from the finish
+   * (jobs run in order of their run time), then every `GO_LIVE_RECHECK_MS`. Past `GO_LIVE_WAIT_MS` from the finish
+   * the settle job gives up, logs an error and settles nothing, since the contest cannot go live.
+   * Answers undefined when no contest waits.
+   */
+  private async waitForGoLive(sportEventId: string, notLiveContestIds: readonly string[], finishedAt: Date, now: Date): Promise<BackgroundJobAnswer | undefined> {
+    if (notLiveContestIds.length === 0) return undefined;
+    if (now.getTime() - finishedAt.getTime() >= GO_LIVE_WAIT_MS) {
+      this.logger?.error(
+        { action: 'events.settle.contestNotLive', data: { sportEventId, contestIds: notLiveContestIds } },
+        'Gave up settling: contests are still OPEN long after their slot or Game finished, so they never went live',
+      );
+      return { changedCount: 0, result: { contestsNotLive: notLiveContestIds.length } };
+    }
+    // poolmaster-allow-direct-job: a settle job that finds its contests not live yet queues their go-live job and waits for it (#2927)
+    await this.settlement.jobs.enqueueAll([activateEventContestsJob(this.settlement.jobs, sportEventId)]);
+    const waited = now.getTime() - finishedAt.getTime();
+    return new RunAgainLater(new Date(now.getTime() + (waited < GO_LIVE_PROMPT_MS ? 0 : GO_LIVE_RECHECK_MS)), `${notLiveContestIds.length} contest(s) not live yet`);
   }
 
   /**
