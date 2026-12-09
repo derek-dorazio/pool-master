@@ -74,7 +74,7 @@ const PINNED_GAME_RESULT_COUNTS: Array<[string, number]> = [
   ['DELETE sport_event_round_match_game_side_result_period_scores', 1],
   ['INSERT background_jobs', 1],
   ['INSERT sport_event_participant_standings', 1],
-  ['SELECT contests', 1],
+  // No contest is read: the contests past cutoff go live in the job the result queues (#2914).
   ['SELECT sport_event_participant_standings', 1],
   ['SELECT sport_event_provider_mappings', 1],
   // The match is read with its sides, Games, side results and their periods (#2046); the writer
@@ -578,6 +578,8 @@ describe('Settling a squares contest with its game (#1355, #1460)', () => {
       // Ordered as the job types are declared.
       { type: 'SETTLE_GAME_CONTESTS', payload: { sportEventId: eventId, sportEventRoundMatchGameId: gameOneId, completedAt: expect.any(String) } },
       { type: 'REBUILD_LEADERBOARDS', payload: { subject: 'EVENT', id: eventId } },
+      // A decided game takes its event's contests past cutoff live in a job, not in the request (#2914).
+      { type: 'ACTIVATE_EVENT_CONTESTS', payload: { sportEventId: eventId } },
       // A decided game runs its event's slots' tiebreaker rule again (#2048).
       { type: 'REFRESH_SLOT_TIEBREAKERS', payload: { sportEventId: eventId } },
       // A decided game moves its Match, and its slot's status is refreshed (#2013).
@@ -712,8 +714,8 @@ describe('Finishing an event (#1355, #1448, 18.A)', () => {
       // The slot completes its Season competition, which completes its phase (#2158).
       { type: 'REFRESH_SEASON_COMPETITION_STATUS', status: 'SUCCEEDED' },
       { type: 'REFRESH_SEASON_PHASE_STATUS', status: 'SUCCEEDED' },
-      // The completed slot and the contest gone final each look for a cup due to crown (#2036).
-      { type: 'CROWN_DUE_CUPS', status: 'SUCCEEDED' },
+      // The completed slot and the contest gone final each look for a cup due to crown (#2036). No
+      // open cup covers the slot, so its run queues no cup's run and leaves no row (#2915).
       { type: 'CROWN_DUE_CUPS', status: 'SUCCEEDED' },
     ]);
     await expect(contestEmails(contestId)).resolves.toEqual([{ templateKey: 'CONTEST_RESULTS', recipientUserId: commissionerId }]);

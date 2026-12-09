@@ -746,6 +746,30 @@ describe('EventLifecycleService settling a decided Game\'s squares contests in a
     expect(outcome).toEqual({ changedCount: 2 });
   });
 
+  it('takes the event\'s still-open contests past cutoff live, with each one\'s contest-started email job, before queuing the Game\'s settlement, when the Game was decided before any go-live job ran', async () => {
+    const settlement = fakeSettlement();
+    const { sportEvents } = seededEvents({ status: SportEventStatus.IN_PROGRESS, startDate: STARTED_EVENT_START });
+    const written: unknown[] = [];
+    const contests = contestDeps({ startedContest: true, written });
+
+    await lifecycleService(contests, sportEvents, fakeLogger(), startedJobs(), settlement).settleFinishedGameContests(payload);
+
+    expect(written).toEqual([startedEmailsJob('contest-1'), contestRebuildJob('contest-1')]);
+    expect(expectDefined(jest.mocked(contests.contests.transitionStatuses).mock.invocationCallOrder[0]))
+      .toBeLessThan(expectDefined(settlement.squaresContestIdsToSettleOnGame.mock.invocationCallOrder[0]));
+  });
+
+  it('takes no contest live before settling a Game whose event is gone, and still queues its settlement', async () => {
+    const settlement = fakeSettlement();
+    const { sportEvents } = seededEvents({ status: SportEventStatus.IN_PROGRESS, startDate: STARTED_EVENT_START });
+    const contests = contestDeps({ startedContest: true });
+
+    await lifecycleService(contests, sportEvents, fakeLogger(), startedJobs(), settlement).settleFinishedGameContests({ ...payload, sportEventId: 'sport-event-gone' });
+
+    expect(contests.contests.transitionStatuses).not.toHaveBeenCalled();
+    expect(settlement.squaresContestIdsToSettleOnGame).toHaveBeenCalledWith('game-1');
+  });
+
   it('settles one squares contest when its own job runs, at the moment its job carries, and lets a failure throw so the runner retries it (#2691)', async () => {
     const settlement = fakeSettlement();
     const { sportEvents } = seededEvents({ status: SportEventStatus.IN_PROGRESS });

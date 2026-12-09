@@ -283,22 +283,33 @@ describe('game scores from a provider', () => {
     expect(final.homeSportEventParticipantId).toBe(entryOf('Duke').id);
   });
 
-  it('puts a squares contest on a game the provider calls final live with its "Contest is live" job, and writes the job that settles it, as an admin\'s result does', async () => {
+  it('takes a squares contest on a game the provider calls final live through the go-live job the result queues, with its "Contest is live" job, and writes the job that settles it, as an admin\'s result does', async () => {
     const { event, externalId, teamId, matches } = await linkedBracket();
     const [game] = await viewsOf(matches, event.id);
     const contestId = await squaresContestOn(event.id, expectDefined(game, 'g1').id);
+    const statusOf = async () => (await getPrisma().contest.findUniqueOrThrow({ where: { id: contestId }, select: { status: true } })).status;
 
     await publish(externalId, [
       { providerGameId: 'g1', homeTeamExternalId: teamId('Duke'), awayTeamExternalId: teamId('Houston'), state: ProviderGameState.FINAL, homeScore: 70, awayScore: 67 },
     ]);
 
-    expect(await getPrisma().contest.findUniqueOrThrow({ where: { id: contestId }, select: { status: true } })).toEqual({ status: ContestStatus.ACTIVE });
-    const jobs = await getPrisma().backgroundJob.findMany({ where: { type: { in: [BackgroundJobType.CONTEST_STARTED_EMAILS, BackgroundJobType.SETTLE_GAME_CONTESTS] } }, select: { type: true, payload: true } });
-    expect(jobs).toEqual(expect.arrayContaining([
-      { type: BackgroundJobType.CONTEST_STARTED_EMAILS, payload: expect.objectContaining({ contestId, sportEventId: event.id }) },
+    // The result commits with the go-live job, and moves no contest itself.
+    expect(await statusOf()).toBe(ContestStatus.OPEN);
+    const followUps = () => getPrisma().backgroundJob.findMany({ where: { type: { in: [BackgroundJobType.ACTIVATE_EVENT_CONTESTS, BackgroundJobType.CONTEST_STARTED_EMAILS, BackgroundJobType.SETTLE_GAME_CONTESTS] } }, select: { type: true, payload: true } });
+    expect(await followUps()).toEqual(expect.arrayContaining([
+      { type: BackgroundJobType.ACTIVATE_EVENT_CONTESTS, payload: { sportEventId: event.id } },
       { type: BackgroundJobType.SETTLE_GAME_CONTESTS, payload: expect.objectContaining({ sportEventId: event.id, sportEventRoundMatchGameId: await gameOneId(expectDefined(game, 'g1').id) }) },
     ]));
-    expect(jobs).toHaveLength(2);
+
+    // The go-live job, run as the runner runs it.
+    await integrationEventLifecycle().activateEventContests({ sportEventId: event.id });
+
+    expect(await statusOf()).toBe(ContestStatus.ACTIVE);
+    const jobs = await followUps();
+    expect(jobs).toEqual(expect.arrayContaining([
+      { type: BackgroundJobType.CONTEST_STARTED_EMAILS, payload: expect.objectContaining({ contestId, sportEventId: event.id }) },
+    ]));
+    expect(jobs).toHaveLength(3);
   });
 
   it('completes a match that was showing a live score once a later sync calls its game final, and sends the winner on as the provider\'s result', async () => {
@@ -781,7 +792,7 @@ describe('game scores from a provider', () => {
       ['DELETE sport_event_round_match_game_side_result_period_scores', 2],
       ['INSERT background_jobs', 2],
       ['INSERT sport_event_participant_standings', 2],
-      ['SELECT contests', 2],
+      // No contest is read: contests past cutoff go live in the job each result queues (#2914).
       ['SELECT participant_provider_mappings', 1],
       // The mappings' Provider rows, for their names (#2040), in one read for the batch; and each
       // read of the event names its provider ids' providers (#2004), one more each.

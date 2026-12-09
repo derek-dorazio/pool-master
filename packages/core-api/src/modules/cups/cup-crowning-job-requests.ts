@@ -3,12 +3,15 @@
  * the requests, and the handlers that collect them. A cup crowns once every slot it covers has
  * finished (a cancelled slot counts as finished) and every contest it counts is final, so a slot
  * finishing and a contest going final are the two writes that can crown one. Each job reads the
- * cups as they stand when it runs and crowns each at most once (`CupCrowningService.crownDueCups`). A
- * root admin's Re-settle of a contest a crowned cup counts raises a finding; the cup stays as crowned.
+ * cups as they stand when it runs and crowns each at most once (`CupCrowningService.crownDueCups`).
+ * Cups are office leagues', so a slot's run crowns none itself: it queues one run per cup it covers
+ * (#2915), and one league's cup waiting or failing never holds another's. A root admin's Re-settle
+ * of a contest a crowned cup counts raises a finding; the cup stays as crowned.
  */
 
 import { z } from 'zod';
-import { BackgroundJobType, ContestStatus, isSlotStatusSettled } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestStatus, isSlotStatusSettled, type BackgroundJobRequest, type Cup } from '@poolmaster/shared/domain';
+import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
 import type { DomainEventType } from '../domain-events/domain-event';
 import type { DomainEventHandler } from '../domain-events/domain-event-handler';
 
@@ -16,14 +19,17 @@ import type { DomainEventHandler } from '../domain-events/domain-event-handler';
 export const CrownDueCupsOf = {
   /** The open cups that count a contest, after it went final. */
   CONTEST: 'CONTEST',
-  /** The open cups that cover a Season slot, of every league, after it finished. */
+  /** The open cups that cover a Season slot, of every league, after it finished: one CUP run is queued for each. */
   SEASON_SLOT: 'SEASON_SLOT',
+  /** One cup, queued by its slot's run: crowned when due, else looked at again when its hold ends. */
+  CUP: 'CUP',
 } as const;
 export type CrownDueCupsOf = (typeof CrownDueCupsOf)[keyof typeof CrownDueCupsOf];
 
 export const CrownDueCupsJobPayloadSchema = z.discriminatedUnion('of', [
   z.object({ of: z.literal(CrownDueCupsOf.CONTEST), contestId: z.string().min(1) }),
   z.object({ of: z.literal(CrownDueCupsOf.SEASON_SLOT), sportLeagueId: z.string().min(1), seasonSlotId: z.string().min(1) }),
+  z.object({ of: z.literal(CrownDueCupsOf.CUP), sportLeagueId: z.string().min(1), cupId: z.string().min(1) }),
 ]);
 export type CrownDueCupsJobPayload = z.infer<typeof CrownDueCupsJobPayloadSchema>;
 
@@ -75,3 +81,10 @@ export const flagCrownedCupCorrectionHandler: DomainEventHandler<typeof DomainEv
     { dedupeKey: `${BackgroundJobType.FLAG_CROWNED_CUP_CORRECTION}:${event.resettleJobId}:${event.contestId}` },
   )],
 };
+
+/** One cup's crowning run, queued by its slot's run (#2915): waiting only while that cup's run waits. */
+export function crownCupJob(jobs: Pick<BackgroundJobQueue, 'request'>, cup: Pick<Cup, 'id' | 'sportLeagueId'>): BackgroundJobRequest {
+  return jobs.request(BackgroundJobType.CROWN_DUE_CUPS, { of: CrownDueCupsOf.CUP, sportLeagueId: cup.sportLeagueId, cupId: cup.id }, {
+    dedupeKey: `${BackgroundJobType.CROWN_DUE_CUPS}:${CrownDueCupsOf.CUP}:${cup.id}`,
+  });
+}
