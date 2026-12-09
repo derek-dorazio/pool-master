@@ -26,6 +26,7 @@ export function OpenContestAction({
   return (
     <>
       <Button
+        data-action="open"
         data-testid="contest-open-to-league"
         onClick={() => setIsConfirmOpen(true)}
       >
