@@ -16,34 +16,6 @@
  * Keys are `METHOD /full/path`, exactly as the scanner prints them.
  */
 export const ROUTE_AUTHORIZATION_OPT_OUTS = [
-  // --- Contests: the entry id is the sub-resource, resolved in ContestService.getEntryContext ---
-  {
-    route: 'PATCH /api/v1/contests/:contestId/entries/:entryId',
-    reason: 'Needs the entry id: ContestService.getEntryContext(\'act\') requires ACTIVE league and squad memberships, then updateEntry scopes the lookup to that squad (findEntriesBySquad) before matching entryId.',
-  },
-
-  // --- Selections ---
-  {
-    route: 'PUT /api/v1/selections/:contestId/entries/:entryId/picks/:sportEventParticipantId',
-    reason: 'Authorizes on the entry: SelectionService.selectPick requires an ACTIVE squad membership on the squad that owns that entry of this contest (ENTRY_ACCESS_DENIED).',
-  },
-  {
-    route: 'DELETE /api/v1/selections/:contestId/entries/:entryId/picks/:sportEventParticipantId',
-    reason: 'Authorizes on the entry: SelectionService.unselectPick requires an ACTIVE squad membership on the squad that owns that entry of this contest (ENTRY_ACCESS_DENIED).',
-  },
-  {
-    route: 'POST /api/v1/selections/:contestId/entries/:entryId/slots/:contestSeasonSlotId/submit',
-    reason: 'Authorizes on the entry, as the pick routes do: SelectionService.submitEntry requires an ACTIVE squad membership on the squad that owns that entry of this contest (ENTRY_ACCESS_DENIED).',
-  },
-  {
-    route: 'PUT /api/v1/selections/:contestId/entries/:entryId/slots/:contestSeasonSlotId/game-picks',
-    reason: 'Authorizes on the entry: PredictionService.saveGamePicks requires an ACTIVE squad membership on the squad that owns that entry of this contest (ENTRY_ACCESS_DENIED).',
-  },
-  {
-    route: 'POST /api/v1/selections/:contestId/entries/:entryId/slots/:contestSeasonSlotId/game-picks/submit',
-    reason: 'Authorizes on the entry: PredictionService.submitGamePicks requires an ACTIVE squad membership on the squad that owns that entry of this contest (ENTRY_ACCESS_DENIED).',
-  },
-
   // --- Leagues ---
   {
     route: 'GET /api/v1/leagues/code/:leagueCode',
