@@ -199,7 +199,7 @@ describe('providerSyncFindingActions for missing rating history', () => {
 });
 
 describe('a finding kind\'s own-row subject columns', () => {
-  it('declares for every kind which of our own rows it names: the rating and roster-team findings their team, the slot findings (the three a Re-settle corrects, the two a FINAL\'s champion raises, the unnamed-event finding, the missing first game and the missing final box score among them) their slot, and the cup findings their cup', () => {
+  it('declares for every kind which of our own rows it names: the rating and roster-team findings their team, the slot findings (the three a Re-settle corrects, the two a FINAL\'s champion raises, the unnamed-event finding, the missing first game, the missing final box score, and the undated and conference-less slots among them) their slot, and the cup findings their cup', () => {
     // A raise naming none of our rows fits every kind but those that declare one; each of those
     // fits once it names exactly its own columns.
     const columns = ['participantId', 'seasonSlotId', 'cupId'] as const;
@@ -225,6 +225,8 @@ describe('a finding kind\'s own-row subject columns', () => {
       ProviderSyncFindingKind.CUP_WAITING_ON_CONTEST,
       ProviderSyncFindingKind.FIRST_GAME_NOT_FOUND,
       ProviderSyncFindingKind.FINAL_BOX_SCORE_MISSING,
+      ProviderSyncFindingKind.SLOT_DATES_NEEDED,
+      ProviderSyncFindingKind.CONFERENCE_TEAMS_MISSING,
     ].sort());
     expect(Object.fromEntries(fitting)).toEqual({
       [ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING]: 'participantId',
@@ -241,6 +243,8 @@ describe('a finding kind\'s own-row subject columns', () => {
       [ProviderSyncFindingKind.CHAMPION_CHANGED]: 'seasonSlotId',
       [ProviderSyncFindingKind.FIRST_GAME_NOT_FOUND]: 'seasonSlotId',
       [ProviderSyncFindingKind.FINAL_BOX_SCORE_MISSING]: 'seasonSlotId',
+      [ProviderSyncFindingKind.SLOT_DATES_NEEDED]: 'seasonSlotId',
+      [ProviderSyncFindingKind.CONFERENCE_TEAMS_MISSING]: 'seasonSlotId',
     });
   });
 

@@ -87,7 +87,7 @@ describe('TeamOwnerActionMenu by viewer role', () => {
     fireEvent.click(dialog.getByRole('button', { name: 'Make commissioner' }));
 
     await waitFor(() => expect(mockApi.changeMemberRole).toHaveBeenCalledWith({
-      path: { id: 'league-1', uid: 'user-2' },
+      path: { id: 'league-1', userId: 'user-2' },
       body: { role: 'COMMISSIONER' },
     }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());

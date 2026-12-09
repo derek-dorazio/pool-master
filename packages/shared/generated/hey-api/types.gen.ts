@@ -43830,10 +43830,10 @@ export type ChangeMemberRoleData = {
     body: ChangeLeagueMemberRoleRequest;
     path: {
         id: string;
-        uid: string;
+        userId: string;
     };
     query?: never;
-    url: '/api/v1/leagues/{id}/members/{uid}/role';
+    url: '/api/v1/leagues/{id}/members/{userId}/role';
 };
 
 export type ChangeMemberRoleErrors = {
