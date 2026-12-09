@@ -4,11 +4,12 @@
  * league world is in memory; the email service is the real one over an in-memory outbox, so the
  * tests assert on the emails recorded.
  */
-import { BackgroundJobType, LeaguePlan, LeaguePlanChangeReason, LeagueRole, type League, type User } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, LeaguePlan, LeaguePlanChangeReason, LeagueRole, type League, type User } from '@poolmaster/shared/domain';
 import { BackgroundJobQueue, BackgroundJobRunner, DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs';
 import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
 import { PlanPreviewNotices } from '../../../packages/core-api/src/modules/notifications';
+import { planPreviewEndingJobHandler } from '../../../packages/core-api/src/modules/notifications/plan-preview-ending-job-handler';
 import { LeaguePlanService } from '../../../packages/core-api/src/modules/plans/league-plan-service';
 import { PlanEntitlementsService } from '../../../packages/core-api/src/modules/plans/plan-entitlements-service';
 import { PLAN_SETTINGS } from '../../../packages/core-api/src/modules/plans/plan-settings';
@@ -38,7 +39,7 @@ describe('PlanPreviewNotices', () => {
     world.addMember({ league, user: commissioner, role: LeagueRole.COMMISSIONER });
   });
 
-  function notices(overrides: { findPlansEndingFails?: boolean } = {}) {
+  function notices(overrides: { findPlansEndingFails?: boolean; commissionerReadFails?: boolean } = {}) {
     const logger = fakeLogger();
     const planEntitlements = new PlanEntitlementsService({ leagues: world.leagues, readConfig: () => PLAN_SETTINGS.defaults({}) });
     const jobRows = inMemoryBackgroundJobs();
@@ -50,7 +51,7 @@ describe('PlanPreviewNotices', () => {
       plans: new LeaguePlanService({ leagues: world.leagues, planEntitlements }),
       planEntitlements,
       memberships: world.memberships,
-      users: world.users,
+      users: overrides.commissionerReadFails ? { ...world.users, findActiveByLeagues: async () => { throw new Error('connection reset'); } } : world.users,
       email: emailServiceInto(outbox),
       readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),
       appBaseUrl: 'https://app.example.test',
@@ -64,7 +65,7 @@ describe('PlanPreviewNotices', () => {
       await service.queueDue(now);
       await new BackgroundJobRunner({
         jobs: jobRows,
-        handlers: jobHandlers({ LEAGUE_PLAN_PREVIEW_ENDING_EMAILS: (payload) => service.remindLeague(payload.leagueId, now) }),
+        handlers: jobHandlers({ LEAGUE_PLAN_PREVIEW_ENDING_EMAILS: planPreviewEndingJobHandler(service, () => now) }),
         logger: fakeLogger(),
       }).drain();
     };
@@ -215,6 +216,17 @@ describe('PlanPreviewNotices', () => {
     await expect(service.remindLeague(league.id, overnight('04-17'))).resolves.toBe(DISCARD_BACKGROUND_JOB);
 
     expect(reminders()).toHaveLength(1);
+  });
+
+  it('fails a league\'s reminder job for good when its reminder cannot be sent, logging it, with no runner retry: the next sweep is the retry', async () => {
+    const { sweep, jobRows, logger } = notices({ commissionerReadFails: true });
+
+    await sweep(overnight('03-25'));
+
+    expect(reminders()).toHaveLength(0);
+    expect(jobRows.rows.filter((row) => row.type === BackgroundJobType.LEAGUE_PLAN_PREVIEW_ENDING_EMAILS).map(({ status, attempts }) => ({ status, attempts })))
+      .toEqual([{ status: BackgroundJobStatus.FAILED, attempts: 1 }]);
+    expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ action: 'email.planPreviewEnding.failed' }), expect.any(String));
   });
 
   it('moves the league to Free once its preview period has ended, with no grace period', async () => {

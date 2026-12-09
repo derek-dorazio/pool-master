@@ -120,8 +120,9 @@ export class PlanPreviewNotices implements DueNotifications {
     if (reminder === null) return DISCARD_BACKGROUND_JOB;
     const [told] = await this.deps.email.leaguesToldAbout('LEAGUE_PLAN_PREVIEW_ENDING', [{ kind: EmailSubjectKind.LEAGUE_PLAN_RENEWAL, renewsAt: league.planRenewsAt, reminderDays: reminder.days }]);
     if (told.has(league.id)) return DISCARD_BACKGROUND_JOB;
-    const commissioners = (await activeCommissionersByLeague(this.deps, [league.id])).get(league.id) ?? [];
+    let commissioners: User[];
     try {
+      commissioners = (await activeCommissionersByLeague(this.deps, [league.id])).get(league.id) ?? [];
       await this.send(league, reminder.daysLeft, reminder.days, commissioners);
     } catch (error) {
       this.deps.logger?.error({
