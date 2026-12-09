@@ -42,13 +42,25 @@ describe('BALLDONTLIE college football contract', () => {
     expect(parsed.error?.issues ?? []).toEqual([]);
   });
 
+  /**
+   * Where the adapter accepts more than the document says, because the live feed sends it: the
+   * teams list sends a team in no conference with a null conference (recorded-teams.json, #2797).
+   */
+  const feedDepartures: Readonly<Record<string, readonly string[]>> = {
+    NCAAFGame: [
+      'NCAAFGame.home_team.conference: the vendor documents type string; the adapter accepts null',
+      'NCAAFGame.visitor_team.conference: the vendor documents type string; the adapter accepts null',
+    ],
+    NCAAFTeam: ['NCAAFTeam.conference: the vendor documents type string; the adapter accepts null'],
+  };
+
   it.each([
     ['NCAAFGame', ncaafGameSchema],
     ['NCAAFTeam', ncaafTeamSchema],
     ['Pagination', balldontliePaginationSchema],
-  ])('documents every field read from %s with a type, nullability and value set the adapter accepts', (component, adapterSchema) => {
+  ])('documents every field read from %s with a type, nullability and value set the adapter accepts, but for what the recorded feed sends beyond it', (component, adapterSchema) => {
     const ours = z.toJSONSchema(adapterSchema, { io: 'input' }) as Record<string, unknown>;
-    expect(contractGaps(ours, spec.component(component), component)).toEqual([]);
+    expect(contractGaps(ours, spec.component(component), component)).toEqual(feedDepartures[component] ?? []);
   });
 
   it('flags a game field read as always present, since the vendor requires only the state', () => {

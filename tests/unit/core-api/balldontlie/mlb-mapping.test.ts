@@ -1,10 +1,11 @@
+import { expectDefined } from '../../../support/expect-defined';
 import { Sport } from '../../../../packages/shared/domain';
 import { BalldontlieContractError } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
 import { mlbGameListSchema, mlbTeamListSchema, type MlbGame } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/mlb-contract';
 import { isMlbClub, toMlbPlayoffGame, toMlbPlayoffTeam } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/mlb-mapping';
 import { toPlayoffSeriesGames } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/series-playoffs';
 import { toPlayoffsEvent } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/series-playoffs';
-import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
+import { readBalldontlieFixture, readRecordedResponse } from '../../../support/balldontlie-vendor-spec';
 import { BALLDONTLIE_PATHS } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-endpoints';
 
 /** The row at `index`; a fixture without one is a broken fixture. */
@@ -110,4 +111,21 @@ describe('toMlbPlayoffGame', () => {
     expect(event.providerSlots.at(-1)?.endsAt).toEqual(new Date('2025-10-30T23:08:00.000Z'));
   });
 
+});
+
+describe('MLB games and teams as the live feed sends them (recorded, #2797)', () => {
+  const games = mlbGameListSchema.parse(readRecordedResponse('mlb', 'recorded-games-2025-postseason.json')).data.map((game) => toMlbPlayoffGame(game, BALLDONTLIE_PATHS.mlb.games));
+
+  it('groups the recorded 2025 postseason\'s games into its 11 series, the Wild Card Series to the World Series', () => {
+    expect(toPlayoffSeriesGames(games)).toHaveLength(11);
+  });
+
+  it('reads an 18-inning World Series game\'s final score from its runs', () => {
+    const longest = expectDefined(games.find((game) => game.id === 4854115));
+    expect([longest.homeScore, longest.awayScore]).toEqual([6, 5]);
+  });
+
+  it('keeps all 30 clubs of the recorded teams list', () => {
+    expect(mlbTeamListSchema.parse(readRecordedResponse('mlb', 'recorded-teams.json')).data.filter(isMlbClub)).toHaveLength(30);
+  });
 });
