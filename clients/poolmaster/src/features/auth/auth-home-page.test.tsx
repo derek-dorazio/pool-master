@@ -540,9 +540,10 @@ describe('AuthHomePage', () => {
     await screen.findByTestId('welcome-destination');
 
     expect(registerUserMock).toHaveBeenCalledTimes(2);
-    const retryBody = (registerUserMock.mock.calls[1]?.[0] as { body: Record<string, unknown> }).body;
-    expect(retryBody).not.toHaveProperty('timezone');
-    expect(retryBody).not.toHaveProperty('locale');
+    const retry: unknown = registerUserMock.mock.calls[1]?.[0];
+    expect(retry).toHaveProperty('body');
+    expect(retry).not.toHaveProperty('body.timezone');
+    expect(retry).not.toHaveProperty('body.locale');
     expect(mockLogger.warn).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'auth.register.displayPreferencesRefused' }),
       expect.any(String),

@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { QueryKeys } from '../../../clients/poolmaster/src/lib/query-keys';
+import { z } from 'zod';
 
 describe('pool-master-rop.78.9: PoolMaster query key factory', () => {
   it('pool-master-rop.78.9: preserves representative TanStack Query key shapes', () => {
@@ -93,7 +94,7 @@ describe('pool-master-rop.78.9: PoolMaster query key factory', () => {
         { cwd: repoRoot, encoding: 'utf8' },
       );
       expect(result.status).toBe(0);
-      const config = JSON.parse(result.stdout) as { rules: Record<string, unknown> };
+      const config = z.object({ rules: z.record(z.string(), z.unknown()) }).parse(JSON.parse(result.stdout));
       return config.rules['poolmaster/no-inline-query-keys'];
     }
 

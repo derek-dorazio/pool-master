@@ -284,7 +284,6 @@ export function buildSelectionState(overrides: Partial<SelectionStateResponse> =
     contestType: ContestType.RANDOM_DRAW,
     drawnAt: null,
     drawOpen: true,
-    isCommissioner: true,
     rosterSize: 3,
     status: 'LIVE',
     myEntryId: null,

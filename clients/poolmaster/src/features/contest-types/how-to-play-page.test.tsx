@@ -3,6 +3,7 @@ import { everySportContestTypes } from '@/test/sport-play';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { instanceOf } from '@/test/narrow';
 import { LeagueRole } from '@poolmaster/shared/domain';
 import { buildLeague, buildLeagueMembership, listLeaguesData } from '@/features/leagues/test/fixtures';
 import { sportLeagueFixture } from '@/features/root-admin/sport-test-fixtures';
@@ -336,7 +337,7 @@ describe('How to Play', () => {
 
     fireEvent.click(lpga);
     expect(screen.getByTestId('location')).toHaveTextContent('/how-to-play?sport=golf&league=lpga-tour');
-    expect(scrollIntoView.mock.contexts.map((element) => (element as HTMLElement).id)).toContain('ways-to-play');
+    expect(scrollIntoView.mock.contexts.map((element) => instanceOf(element, HTMLElement).id)).toContain('ways-to-play');
     expect(within(screen.getByTestId('how-to-play-sport-chips')).getByRole('link', { name: 'Clear LPGA Tour' })).toBeInTheDocument();
     scrollIntoView.mockRestore();
   });

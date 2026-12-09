@@ -1,5 +1,6 @@
 import { expect } from '@jest/globals';
 import type { User } from '@poolmaster/shared/domain';
+import { EmailConfigSchema } from '@poolmaster/shared/dto/config.dto';
 import { SettingsGroupKeySchema } from '@poolmaster/shared/dto/settings.dto';
 import { AppSettingsService } from '../../../packages/core-api/src/modules/platform/app-settings-service';
 import { PlatformSettingsService } from '../../../packages/core-api/src/modules/platform/platform-settings-service';
@@ -61,7 +62,7 @@ describe('PlatformSettingsService', () => {
 
     const saved = await service.save('EMAIL_CONFIG', {
       key: 'EMAIL_CONFIG',
-      value: { ...(current.state.value as object), allowedRecipients: ['help@example.test'] },
+      value: { ...EmailConfigSchema.parse(current.state.value), allowedRecipients: ['help@example.test'] },
       expectedUpdatedAt: null,
     }, ADMIN.id);
 
@@ -101,7 +102,7 @@ describe('PlatformSettingsService', () => {
 
   it('returns a group\'s changes newest first, each with its author, and an unknown author as null', async () => {
     const { service } = await buildService();
-    const defaults = (await service.get('EMAIL_CONFIG')).state.defaults as object;
+    const defaults = EmailConfigSchema.parse((await service.get('EMAIL_CONFIG')).state.defaults);
     await service.save('EMAIL_CONFIG', {
       key: 'EMAIL_CONFIG', value: { ...defaults, allowedRecipients: ['help@example.test'] }, expectedUpdatedAt: null,
     }, ADMIN.id);
@@ -109,13 +110,13 @@ describe('PlatformSettingsService', () => {
 
     const history = await service.history('EMAIL_CONFIG');
 
-    expect(history.map((view) => [(view.change.newJson as { allowedRecipients: string[] }).allowedRecipients, view.changedBy?.name ?? null]))
+    expect(history.map((view) => [EmailConfigSchema.parse(view.change.newJson).allowedRecipients, view.changedBy?.name ?? null]))
       .toEqual([[[], null], [['help@example.test'], 'Ada Admin']]);
   });
 
   it('names every author of a group\'s history from one user read, asking for each author once', async () => {
     const { service, findByIds } = await buildService();
-    const defaults = (await service.get('EMAIL_CONFIG')).state.defaults as object;
+    const defaults = EmailConfigSchema.parse((await service.get('EMAIL_CONFIG')).state.defaults);
     await service.save('EMAIL_CONFIG', {
       key: 'EMAIL_CONFIG', value: { ...defaults, allowedRecipients: ['a@example.test'] }, expectedUpdatedAt: null,
     }, ADMIN.id);
@@ -135,7 +136,7 @@ describe('PlatformSettingsService', () => {
 
   it('publishes each change with its values typed by the group\'s schema, the first save\'s previous value as null', async () => {
     const { service } = await buildService();
-    const defaults = (await service.get('EMAIL_CONFIG')).state.defaults as object;
+    const defaults = EmailConfigSchema.parse((await service.get('EMAIL_CONFIG')).state.defaults);
     await service.save('EMAIL_CONFIG', {
       key: 'EMAIL_CONFIG', value: { ...defaults, allowedRecipients: ['help@example.test'] }, expectedUpdatedAt: null,
     }, ADMIN.id);
@@ -149,7 +150,7 @@ describe('PlatformSettingsService', () => {
 
   it('leaves a change whose stored value does not validate even over the group\'s defaults out of the history and logs it, keeping the valid ones', async () => {
     const { logger, runtimeConfigs, service } = await buildService();
-    const defaults = (await service.get('EMAIL_CONFIG')).state.defaults as object;
+    const defaults = EmailConfigSchema.parse((await service.get('EMAIL_CONFIG')).state.defaults);
     await service.save('EMAIL_CONFIG', {
       key: 'EMAIL_CONFIG', value: { ...defaults, allowedRecipients: ['help@example.test'] }, expectedUpdatedAt: null,
     }, ADMIN.id);
@@ -220,7 +221,7 @@ describe('the settings contract and the registry agree', () => {
 
   it('publishes the list of groups and the list of changes in the order the service gives them', async () => {
     const { service } = await buildService();
-    const defaults = (await service.get('EMAIL_CONFIG')).state.defaults as object;
+    const defaults = EmailConfigSchema.parse((await service.get('EMAIL_CONFIG')).state.defaults);
     await service.save('EMAIL_CONFIG', {
       key: 'EMAIL_CONFIG', value: { ...defaults, allowedRecipients: ['help@example.test'] }, expectedUpdatedAt: null,
     }, ADMIN.id);

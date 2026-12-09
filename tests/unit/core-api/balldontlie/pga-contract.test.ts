@@ -64,10 +64,10 @@ describe('BALLDONTLIE PGA fixtures', () => {
 
   it('the vendor\'s documented examples are served verbatim, so a changed example shows up as a changed fixture', () => {
     const exampleFor = (path: string) => {
-      const operation = spec.resolveRef(`#/paths/${path.replace(/\//g, '~1')}`)['get'] as JsonSchema;
-      const responses = operation['responses'] as Record<string, JsonSchema>;
-      const content = responses['200']['content'] as Record<string, JsonSchema>;
-      return content['application/json']['example'];
+      const pathItem = z.object({
+        get: z.object({ responses: z.object({ '200': z.object({ content: z.object({ 'application/json': z.object({ example: z.unknown() }) }) }) }) }),
+      }).parse(spec.resolveRef(`#/paths/${path.replace(/\//g, '~1')}`));
+      return pathItem.get.responses['200'].content['application/json'].example;
     };
     expect(readBalldontlieFixture('pga', 'doc-example-tournaments.json')).toEqual(exampleFor('/pga/v2/tournaments'));
     expect(readBalldontlieFixture('pga', 'doc-example-tournament-competitors.json')).toEqual(exampleFor('/pga/v2/tournament_competitors'));
@@ -161,10 +161,11 @@ describe('BALLDONTLIE PGA places', () => {
   const vendored = ([[41, 'tournament-results-41-live.json'], [40, 'tournament-results-40-final.json']] as const).flatMap(([tournamentId, file]) => {
     const tournament = tournaments.find((entry) => entry.id === tournamentId);
     if (!tournament) throw new Error(`no tournament ${String(tournamentId)} in the vendored list`);
-    const raw = readBalldontlieFixture('pga', file) as { data: Array<{ position: string | null; position_numeric: number | null }> };
+    const raw = readBalldontlieFixture('pga', file);
+    const numeric = z.object({ data: z.array(z.object({ position_numeric: z.number().nullable() })) }).parse(raw);
     return pgaTournamentResultListSchema.parse(raw).data.map((result, index) => ({
       position: result.position,
-      positionNumeric: raw.data[index].position_numeric,
+      positionNumeric: numeric.data[index].position_numeric,
       places: toGolfRoundUpdates(tournament, [result], BALLDONTLIE_PATHS.pga.results).map((update) => update.place ?? null),
     }));
   });

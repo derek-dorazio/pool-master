@@ -86,7 +86,6 @@ import {
   buildSelectionParticipants,
   buildTierByParticipantId,
   buildValuationLookup,
-  isCommissionerRole,
   mapContestStatusToSelectionStatus,
 } from './selection-rules';
 import { getSelectionEngine } from './selection-engines/registry';
@@ -120,7 +119,7 @@ export interface SelectionServiceDeps {
   contests: ContestRepository;
   configurations: ContestConfigurationRepository;
   entries: ContestEntryRepository;
-  /** Only ever read for the actor's own row — the room needs it to answer `isCommissioner`. */
+  /** Only ever read for the actor's own row, to answer whether they manage the league (#2894). */
   memberships: LeagueMembershipRepository;
   squadMemberships: SquadMembershipRepository;
   field: SportEventParticipantRepository;
@@ -932,12 +931,7 @@ export class SelectionService {
     const { contest, configuration, tiers, entries: contestEntries } = context;
     const entryIds = contestEntries.map((entry) => entry.id);
 
-    const [picks, actorMembership] = await Promise.all([
-      input.picks ?? this.findEventPicks(context, entryIds),
-      actorUserId
-        ? this.deps.memberships.findByLeagueAndUser(contest.leagueId, actorUserId)
-        : Promise.resolve(null),
-    ]);
+    const picks = await (input.picks ?? this.findEventPicks(context, entryIds));
 
     const rosterSize = engine.rosterSize({ configuration, tiers });
     const entryUserIdMap = buildEntryUserIdMap(contestEntries, context.squadMemberships);
@@ -1007,7 +1001,6 @@ export class SelectionService {
       acceptsPicks: context.acceptsPicks,
       drawOpen: randomDrawRefusal(context) === null,
       rosterSize,
-      isCommissioner: actorMembership ? isCommissionerRole(actorMembership.role) : false,
       status,
       entries,
       picks: this.buildPickHistory({

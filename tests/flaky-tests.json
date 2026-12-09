@@ -64,6 +64,14 @@
       "firstSeen": "2026-12-09",
       "fixBy": "2026-12-23",
       "cause": "Read the contest OPEN right after its event went IN_PROGRESS (PR 2941, job 148364391098); passes locally. Likely the go-live timing defect #2927: the harness does not wait on a go-live job the write joined."
+    },
+    {
+      "file": "tests/integration/core-api/jobs-contest-status.integration.ts",
+      "test": "[run-twice] queued again after it took the season's contest live, it moves no contest and queues no second \"contest started\" email",
+      "ticket": 2956,
+      "firstSeen": "2026-12-09",
+      "fixBy": "2026-12-23",
+      "cause": "No SUCCEEDED ACTIVATE_EVENT_CONTESTS job to copy (expect(done.length) > 0). The slot's one-write SCHEDULED->COMPLETED queues go-live and settle together in no order; when settle runs first it takes the contest live inline, and the go-live run moves nothing and is discarded (#2913). #2927 removes the race. Seen on PR 2950 run 48364583048 (job 148521571205); passed locally and on the next head."
     }
   ]
 }

@@ -16,7 +16,6 @@ import {
   buildTierByParticipantId,
   buildValuationLookup,
   findTierByNumber,
-  isCommissionerRole,
   mapContestStatusToSelectionStatus,
 } from '../../../packages/core-api/src/modules/selections/selection-rules';
 import { getSelectionEngine } from '../../../packages/core-api/src/modules/selections/selection-engines/registry';
@@ -113,14 +112,6 @@ function participant(id: string, overrides: Partial<Participant> = {}): Particip
     ...overrides,
   };
 }
-
-describe('#324 draft rules — role predicate', () => {
-  it('treats only the COMMISSIONER role as commissioner, including for an absent role', () => {
-    expect(isCommissionerRole('COMMISSIONER')).toBe(true);
-    expect(isCommissionerRole('MEMBER')).toBe(false);
-    expect(isCommissionerRole(undefined)).toBe(false);
-  });
-});
 
 describe('#324 draft rules — mapContestStatusToSelectionStatus', () => {
   it('is COMPLETE when every roster is full, whatever the contest status says', () => {

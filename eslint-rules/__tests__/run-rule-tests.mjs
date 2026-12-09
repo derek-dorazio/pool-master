@@ -1653,21 +1653,47 @@ ruleTester.run('no-positional-pick', noPositionalPick, {
   ],
 });
 
-// No `as unknown as` and no `as never` in tests: a typed builder instead. No baseline.
-ruleTester.run('no-test-double-cast', noTestDoubleCast, {
+// #2935: with type information, a single `as T` on a value typed unknown or any is refused too.
+const castDeclarations = `
+  interface Contest { id: string }
+  declare const caught: unknown;
+  declare const parsed: any;
+  declare const contest: { id: string; name: string };
+`;
+// No `as unknown as` and no `as never` in tests: a typed builder instead. No baseline. The rule
+// needs type information, so every case runs typed (#2935 review: without it the rule throws).
+typedRuleTester.run('no-test-double-cast', noTestDoubleCast, {
   valid: [
-    'const league = aSportLeague({ id: "l1" });',
-    'const value = input as SportLeague;',
-    'const value = input as unknown;',
+    { code: 'const league = aSportLeague({ id: "l1" });', filename: typedFixture },
+    { code: 'declare const input: { id: string }; const value = input as SportLeague;', filename: typedFixture },
+    { code: 'declare const input: { id: string }; const value = input as unknown;', filename: typedFixture },
+    // A value whose type is known: TypeScript checks the claim against it.
+    { code: `${castDeclarations} const c = contest as Contest;`, filename: typedFixture },
+    // `as const`, `as unknown` and `as any` claim nothing.
+    { code: `${castDeclarations} const ids = ['a'] as const; const u = parsed as unknown;`, filename: typedFixture },
   ],
   invalid: [
-    { code: 'const repo = {} as unknown as LeagueRepository;', errors: [{ messageId: 'doubleCast' }] },
-    { code: 'const a = {} as unknown as A;\nconst b = {} as unknown as B;', errors: [{ messageId: 'doubleCast' }, { messageId: 'doubleCast' }] },
+    { code: 'const repo = {} as unknown as LeagueRepository;', filename: typedFixture, errors: [{ messageId: 'doubleCast' }] },
+    { code: 'const a = {} as unknown as A;\nconst b = {} as unknown as B;', filename: typedFixture, errors: [{ messageId: 'doubleCast' }, { messageId: 'doubleCast' }] },
     // `as never` fits any parameter, so it is the same escape hatch in one step.
-    { code: 'service.handle({ id: "l1" } as never);', errors: [{ messageId: 'neverCast' }] },
+    { code: 'service.handle({ id: "l1" } as never);', filename: typedFixture, errors: [{ messageId: 'neverCast' }] },
     // The angle-bracket form, which only a .ts file (not .tsx) can hold.
-    { code: 'service.handle(<never>{ id: "l1" });', filename: 'case.ts', errors: [{ messageId: 'neverCast' }] },
-    { code: 'const repo = <LeagueRepository><unknown>{};', filename: 'case.ts', errors: [{ messageId: 'doubleCast' }] },
+    { code: 'service.handle(<never>{ id: "l1" });', filename: typedFixture, errors: [{ messageId: 'neverCast' }] },
+    { code: 'const repo = <LeagueRepository><unknown>{};', filename: typedFixture, errors: [{ messageId: 'doubleCast' }] },
+    {
+      code: `${castDeclarations} const c = caught as Contest;`,
+      filename: typedFixture,
+      errors: [{ messageId: 'narrowCast', data: { source: 'unknown', target: 'Contest' } }],
+    },
+    {
+      // JSON.parse and an untyped mock's calls are `any`.
+      code: `${castDeclarations} const c = parsed as Contest; const d = <Contest>JSON.parse('{}');`,
+      filename: typedFixture,
+      errors: [
+        { messageId: 'narrowCast', data: { source: 'any', target: 'Contest' } },
+        { messageId: 'narrowCast', data: { source: 'any', target: 'Contest' } },
+      ],
+    },
   ],
 });
 

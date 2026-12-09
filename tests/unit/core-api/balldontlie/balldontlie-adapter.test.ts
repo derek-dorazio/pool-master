@@ -12,7 +12,7 @@ import {
   type FakeBalldontlie,
   type FakeRoute,
 } from '../../../support/balldontlie-fake-api';
-import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
+import { BalldontliePageSchema, readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
 import { golfRoundsOf } from '../../../support/live-score-rounds';
 import { BALLDONTLIE_TEST_LEAGUES } from '../../../support/balldontlie-provider-rows';
 import { mappedSeasonTypes } from '../../../support/provider-places';
@@ -313,7 +313,7 @@ describe('the spec-checking fake BALLDONTLIE', () => {
 
   it('drops format_type from tournaments unless include_format=true is sent, as the vendor documents', async () => {
     const formatTypes = async (url: string) => {
-      const page = await (await call(url)).json() as { data: Array<Record<string, unknown>> };
+      const page = BalldontliePageSchema.parse(await (await call(url)).json());
       return page.data.map((row) => row['format_type']);
     };
 

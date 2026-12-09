@@ -1,16 +1,16 @@
 import type { FastifyInstance } from 'fastify';
 import { resolve } from 'node:path';
 import {
+  eventListResponseSchema,
   eventResponseSchema,
-  eventSummarySchema,
   feedKinds,
   liveReplayRequestSchema,
   liveReplayResponseSchema,
   liveScoresSnapshotResponseSchema,
   mockEventStateKinds,
   mockFeedProviderId,
+  scenarioListResponseSchema,
   scenarioRecordSchema,
-  scenarioSummarySchema,
   snapshotResponseSchema,
   type LiveReplayRequest,
   type MockEventStateKind,
@@ -165,14 +165,7 @@ export async function mockContestFeedRoutes(
         summary: 'List contest feed scenarios',
         operationId: 'listMockContestFeedScenarios',
         response: {
-          200: {
-            type: 'object',
-            additionalProperties: false,
-            required: ['scenarios'],
-            properties: {
-              scenarios: { type: 'array', items: scenarioSummarySchema },
-            },
-          },
+          200: scenarioListResponseSchema,
         },
       },
     },
@@ -253,15 +246,7 @@ export async function mockContestFeedRoutes(
           },
         },
         response: {
-          200: {
-            type: 'object',
-            additionalProperties: false,
-            required: ['scenarioId', 'events'],
-            properties: {
-              scenarioId: { type: 'string' },
-              events: { type: 'array', items: eventSummarySchema },
-            },
-          },
+          200: eventListResponseSchema,
         },
       },
     },

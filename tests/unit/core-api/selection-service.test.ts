@@ -404,19 +404,6 @@ describe('#324 SelectionService.getSelectionState', () => {
     expect(view.availableSportEventParticipantIds).toEqual(['sep-a', 'sep-d', 'sep-b', 'sep-c']);
   });
 
-  it('reports the actor as commissioner only when their league membership says so', async () => {
-    const asMember = await setup().service.getSelectionState({
-      contestId: CONTEST_ID,
-      actorUserId: OWNER_USER_ID,
-    });
-    expect(asMember.isCommissioner).toBe(false);
-
-    const asCommissioner = await setup({
-      actorMembership: { role: 'COMMISSIONER' } as LeagueMembership,
-    }).service.getSelectionState({ contestId: CONTEST_ID, actorUserId: OWNER_USER_ID });
-    expect(asCommissioner.isCommissioner).toBe(true);
-  });
-
   it('shows an anonymous reader the room with no entry of their own', async () => {
     const { service } = setup();
 
@@ -424,7 +411,6 @@ describe('#324 SelectionService.getSelectionState', () => {
 
     expect(view.myEntryId).toBeNull();
     expect(view.selectedEntryId).toBeNull();
-    expect(view.isCommissioner).toBe(false);
   });
 
   // Once picks are revealed (ACTIVE onwards). While the contest is OPEN another team's entry

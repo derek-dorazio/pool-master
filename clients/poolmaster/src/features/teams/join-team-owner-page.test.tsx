@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 import { bindApiMocks } from '@/test/msw-api';
 import { AuthProvider } from '@/features/auth/auth-provider';
 import { JoinTeamOwnerPage } from './join-team-owner-page';
@@ -410,7 +411,7 @@ describe('JoinTeamOwnerPage', () => {
       fillRegistration();
 
       const loadedLogs = mockLogger.info.mock.calls.filter(
-        ([payload]) => (payload as { action?: string }).action === 'teamInvite.preview.loaded',
+        ([payload]) => z.object({ action: z.string() }).safeParse(payload).data?.action === 'teamInvite.preview.loaded',
       );
       expect(loadedLogs).toHaveLength(1);
     });

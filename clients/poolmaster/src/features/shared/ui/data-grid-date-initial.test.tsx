@@ -2,6 +2,7 @@ import { createColumnHelper, type ColumnFiltersState } from "@tanstack/react-tab
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 import { DataGrid } from "./data-grid";
 import { filtersResolvedAt, hasClockSpan, type DateFilter } from "./data-grid-filters";
 
@@ -61,7 +62,7 @@ describe("DataGrid date column that opens on a span", () => {
     const [[first]] = onFiltersChange.mock.calls as [[ColumnFiltersState]];
     expect(first).toHaveLength(1);
     expect(first[0]).toMatchObject({ id: "started", value: { kind: "date", span: { kind: "relative", toward: "past", amount: 1, unit: "d" } } });
-    const { from } = first[0].value as { from: number };
+    const { from } = z.object({ from: z.number() }).parse(first[0].value);
     expect(from).toBeGreaterThanOrEqual(before - 24 * HOUR_MS - 1000);
     expect(from).toBeLessThanOrEqual(Date.now() - 24 * HOUR_MS);
 

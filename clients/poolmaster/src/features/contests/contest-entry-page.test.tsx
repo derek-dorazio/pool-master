@@ -255,7 +255,6 @@ function buildSelectionState(selectionGroups: SelectionGroup[]) {
     sportEventId: 'event-1',
     acceptsPicks: true,
     contestType: 'TIERED',
-    isCommissioner: false,
     rosterSize: totalPicks,
     status: 'LIVE',
     myEntryId: 'entry-1',
@@ -371,7 +370,6 @@ describe('ContestEntryPage', () => {
         sportEventId: 'event-1',
         acceptsPicks: true,
         contestType: 'TIERED',
-        isCommissioner: false,
         rosterSize: 2,
         status: 'LIVE',
         myEntryId: 'entry-1',
@@ -674,7 +672,6 @@ describe('ContestEntryPage', () => {
         // The event is under way, so the server takes no more pick changes.
         acceptsPicks: false,
         contestType: 'TIERED',
-        isCommissioner: false,
         rosterSize: 1,
         status: 'COMPLETE',
         myEntryId: 'entry-1',

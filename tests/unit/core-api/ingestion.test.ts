@@ -13,6 +13,7 @@ import type {
 } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { ProviderCode } from '@poolmaster/shared/domain';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
+import { thrownBy } from '../../support/narrow';
 
 // ---------------------------------------------------------------------------
 // Helpers — mock provider
@@ -136,9 +137,7 @@ describe('ProviderRegistry', () => {
   it('refuses a league whose selected provider is not running here (404 PROVIDER_NOT_FOUND)', () => {
     registry.register(createMockProvider());
 
-    expect(() => registry.forLeague(leagueSyncedFrom('EPL', OTHER_PROVIDER))).toThrow(
-      expect.objectContaining({ code: 'PROVIDER_NOT_FOUND', statusCode: 404 }) as Error,
-    );
+    expect(thrownBy(() => registry.forLeague(leagueSyncedFrom('EPL', OTHER_PROVIDER)))).toMatchObject({ code: 'PROVIDER_NOT_FOUND', statusCode: 404 });
   });
 });
 

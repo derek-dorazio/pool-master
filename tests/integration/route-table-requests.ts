@@ -6,40 +6,8 @@
  *
  * Scaffolding only: no assertions here.
  */
-import { readFileSync } from 'fs';
-import { join } from 'path';
+import { HTTP_METHODS, readOpenApiDocument, type HttpMethod, type JsonSchema, type OpenApiOperation as Operation, type OpenApiParameter as Parameter } from '../support/openapi-document';
 import { ID_ALIASES, idNameOf, LEAGUE_SCOPED_IDS, NEUTRAL_IDS, type LeagueScopedId, type RouteTableId } from './route-table-fixture';
-
-type JsonSchema = {
-  $ref?: string;
-  type?: string | string[];
-  enum?: readonly unknown[];
-  const?: unknown;
-  format?: string;
-  pattern?: string;
-  minLength?: number;
-  minimum?: number;
-  minItems?: number;
-  items?: JsonSchema;
-  properties?: Record<string, JsonSchema>;
-  required?: readonly string[];
-  anyOf?: readonly JsonSchema[];
-  oneOf?: readonly JsonSchema[];
-  allOf?: readonly JsonSchema[];
-};
-
-interface Parameter { in: string; name: string; required?: boolean; schema?: JsonSchema }
-
-interface Operation {
-  operationId: string;
-  parameters?: readonly Parameter[];
-  requestBody?: { content?: Record<string, { schema?: JsonSchema }> };
-  responses?: Record<string, unknown>;
-  security?: readonly unknown[];
-}
-
-const HTTP_METHODS = ['get', 'post', 'put', 'patch', 'delete'] as const;
-type HttpMethod = typeof HTTP_METHODS[number];
 
 /** The routes that live in one league: everything under them is the league's. */
 const LEAGUE_ROUTE_PREFIXES = ['/api/v1/leagues/{id}', '/api/v1/contests/{contestId}', '/api/v1/selections/{contestId}'];
@@ -49,7 +17,8 @@ const ROW_IDS: readonly LeagueScopedId[] = ['contestId', 'entryId', 'squadId', '
 
 /** One operation of the spec. */
 export interface Route {
-  operationId: string;
+  /** The operation's id; undefined for `/health`, which names none. */
+  operationId: string | undefined;
   method: Uppercase<HttpMethod>;
   path: string;
   /** The HTTP statuses the operation documents. */
@@ -59,13 +28,9 @@ export interface Route {
   operation: Operation;
 }
 
-interface OpenApiSpec {
-  components: { schemas: Partial<Record<string, JsonSchema>> };
-  paths: Record<string, Partial<Record<HttpMethod, Operation>>>;
-}
-
-const spec = JSON.parse(readFileSync(join(__dirname, '../../packages/shared/generated/openapi.json'), 'utf8')) as OpenApiSpec;
-const { schemas } = spec.components;
+const spec = readOpenApiDocument();
+// A `$ref` may name a schema the document lacks.
+const schemas: Partial<Record<string, JsonSchema>> = spec.components.schemas;
 const { paths } = spec;
 
 function resolve(schema: JsonSchema): JsonSchema {
@@ -107,6 +72,11 @@ function isLeagueScoped(key: RouteTableId): key is LeagueScopedId {
 }
 
 /** Every operation in the generated spec, in spec order. */
+/** A route as a test names it: method, path and operation id (`/health` has none). */
+export function routeLabel(route: Route): string {
+  return `${route.method} ${route.path} (${route.operationId ?? 'no operation id'})`;
+}
+
 export function routeTable(): Route[] {
   return Object.entries(paths).flatMap(([path, operations]) => HTTP_METHODS.flatMap((method) => {
     const operation = operations[method];

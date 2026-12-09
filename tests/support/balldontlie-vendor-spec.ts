@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import Ajv2020, { type ValidateFunction } from 'ajv/dist/2020';
 import addFormats from 'ajv-formats';
 import { parse } from 'yaml';
+import { z } from 'zod';
 
 /**
  * The vendored copy of BALLDONTLIE's published OpenAPI document for one league, readable as
@@ -17,6 +18,12 @@ export const BALLDONTLIE_FIXTURE_DIR = resolve(__dirname, '../fixtures/balldontl
 
 type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
 type JsonObject = { [key: string]: JsonValue };
+const JsonValueSchema: z.ZodType<JsonValue> = z.lazy(() => z.union([
+  z.string(), z.number(), z.boolean(), z.null(), z.array(JsonValueSchema), z.record(z.string(), JsonValueSchema),
+]));
+
+/** A BALLDONTLIE list page as the tests read one: its rows, each an untyped record. */
+export const BalldontliePageSchema = z.looseObject({ data: z.array(z.record(z.string(), z.unknown())) });
 
 /** One query parameter as the document declares it, with its `$ref` resolved. */
 export interface VendorQueryParameter {
@@ -82,7 +89,7 @@ export function loadVendorSpec(league: string): VendorSpec {
   const cached = specCache.get(league);
   if (cached) return cached;
 
-  const raw = parse(readFileSync(resolve(BALLDONTLIE_FIXTURE_DIR, `openapi/${league}.yml`), 'utf8')) as JsonValue;
+  const raw = JsonValueSchema.parse(parse(readFileSync(resolve(BALLDONTLIE_FIXTURE_DIR, `openapi/${league}.yml`), 'utf8')));
   const document = rewriteNullable(raw) as JsonObject;
   const documentId = `https://balldontlie.vendored/${league}.yml`;
   const ajv = new Ajv2020({ strict: false, allErrors: true });
@@ -153,6 +160,11 @@ export function loadVendorSpec(league: string): VendorSpec {
 /** A fixture file under `tests/fixtures/balldontlie/<league>/`, parsed. */
 export function readBalldontlieFixture(league: string, file: string): unknown {
   return JSON.parse(readFileSync(resolve(BALLDONTLIE_FIXTURE_DIR, league, file), 'utf8'));
+}
+
+/** A recorded list page, parsed as one. */
+export function readBalldontliePage(league: string, file: string): z.infer<typeof BalldontliePageSchema> {
+  return BalldontliePageSchema.parse(readBalldontlieFixture(league, file));
 }
 
 /** Ajv's errors as one readable line each, for a failure message. */
