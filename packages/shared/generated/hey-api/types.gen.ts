@@ -42965,6 +42965,14 @@ export type DeleteLeagueErrors = {
     /**
      * Standard API error envelope.
      */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
     404: ErrorEnvelope;
 };
 
@@ -43063,6 +43071,14 @@ export type UpdateLeagueDetailsErrors = {
      * Standard API error envelope.
      */
     400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
     /**
      * Standard API error envelope.
      */
@@ -43489,6 +43505,14 @@ export type InactivateLeagueErrors = {
     /**
      * Standard API error envelope.
      */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
     404: ErrorEnvelope;
 };
 
@@ -43517,6 +43541,14 @@ export type ActivateLeagueErrors = {
      * Standard API error envelope.
      */
     400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
     /**
      * Standard API error envelope.
      */

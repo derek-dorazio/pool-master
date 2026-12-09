@@ -422,8 +422,9 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: MailModuleOpt
         422: schemaRef('ErrorEnvelope'),
       },
     },
-    // The read-only gate only (#2692); who may act is decided in the service (route-authorization-opt-outs.mjs).
-    preHandler: writableContestLeague,
+    // League members only, then the read-only gate (#2692), so a caller from another league is told
+    // they are not a member before anything about this one; the service then authorizes on the entry's team.
+    preHandler: [requireContestLeagueMember, writableContestLeague],
     handler: handlers.updateEntry,
   });
 

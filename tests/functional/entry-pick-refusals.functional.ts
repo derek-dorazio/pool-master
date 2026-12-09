@@ -195,7 +195,7 @@ describe('SDK Functional: a team\'s entries and the roster rooms\' refusals', ()
 
   const tieredOn = (sportEventId: string, name: string): CreateBody => ({ name: `${name} ${RUN}`, sportEventIds: [sportEventId], contestType: ContestType.TIERED, templateId: templates.tiered });
 
-  it('lets a co-owner pick, submit and rename the entry the team\'s first owner made, and refuses a blank name', async () => {
+  it('lets a co-owner pick, submit and rename the entry the team\'s first owner made, and refuses a blank name and an update naming no field', async () => {
     const contestId = await openedContest(commissioner, leagueId, tieredOn(races.first, 'Co-owners'));
     const entry = expectDefined((await enterContest({ client: alice.client, path: { contestId } })).data, 'Alice\'s entry').entry;
     const rows = await driverRowsOf(races.first);
@@ -217,6 +217,8 @@ describe('SDK Functional: a team\'s entries and the roster rooms\' refusals', ()
     // A blank name is refused by the request's own shape, and the entry keeps its name.
     expectFunctionalError(await updateContestEntry({ client: bob.client, path: { contestId, entryId: entry.id }, body: { name: '   ' } }), { status: 400, code: 'FST_ERR_VALIDATION' });
     expect(expectDefined((await getContestEntry({ client: alice.client, path: { contestId, entryId: entry.id } })).data).entry.name).toBe(`Bob's lineup ${RUN}`);
+    // An update naming no field is refused as an invalid request, never answered with a 500.
+    expectFunctionalError(await updateContestEntry({ client: bob.client, path: { contestId, entryId: entry.id }, body: {} }), { status: 400, code: 'FST_ERR_VALIDATION' });
     // Carol, of another team, cannot pick for it.
     expectFunctionalError(await selectContestPick({ client: carol.client, path: { contestId, entryId: entry.id, sportEventParticipantId: expectDefined(rows[0]) } }), { status: 403, code: 'ENTRY_ACCESS_DENIED' });
   });

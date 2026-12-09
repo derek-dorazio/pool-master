@@ -6,7 +6,6 @@
  */
 import { expect } from '@jest/globals';
 import { ContestType, SportEventStatus } from '@poolmaster/shared/domain';
-import { ZodError } from 'zod';
 import { type ContestManagementService } from '../../../packages/core-api/src/modules/contest-management/service';
 import {
   createContestHandlers,
@@ -270,10 +269,11 @@ describe('contest entry handlers', () => {
     await expect(callHandler(handlers[handler], request())).rejects.toBe(boom);
   });
 
-  it('passes an entry change that names no field on as a validation error, changing nothing', async () => {
+  it('answers an entry change that names no field with 400 FST_ERR_VALIDATION, changing nothing', async () => {
     const fake = contestService();
 
-    await expect(callHandler(handlersOver(fake).updateEntry, stubRequest({ params: entryParams, body: {}, authUser: me }))).rejects.toBeInstanceOf(ZodError);
+    expect(await callHandler(handlersOver(fake).updateEntry, stubRequest({ params: entryParams, body: {}, authUser: me })))
+      .toMatchObject({ statusCode: 400, body: { error: { code: 'FST_ERR_VALIDATION' } } });
     expect(fake.updateEntry).not.toHaveBeenCalled();
   });
 });
