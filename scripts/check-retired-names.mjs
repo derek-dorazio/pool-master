@@ -82,7 +82,8 @@ export function closeEpic(epic, counts, baseline, owners) {
 /** Where a changed meaning keeps its "Used to mean …; now … (#E)" line. */
 export const MEANING_FILES = ['packages/core-api/prisma/schema.prisma', 'rules/domain-model-concepts.md'];
 
-const MEANING_LINE = /Used to mean\b[\s\S]{0,800}?\(#(\d+)\)/g;
+/** "Used to mean", even wrapped across lines or `///` comment lines. */
+const MEANING_LINE = /Used\s+(?:\/\/\/\s*)?to\s+(?:\/\/\/\s*)?mean\b[\s\S]{0,800}?\(#(\d+)\)/g;
 
 /** The line numbers of each "Used to mean …; now … (#E)" line in a text that names the epic. */
 export function meaningLinesOf(text, epic) {

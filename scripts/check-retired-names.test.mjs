@@ -73,11 +73,13 @@ describe('check-retired-names', () => {
       '/// Used to mean one edition of a series; now an event in one Season',
       '/// covering its slots (#1917).',
       '/// Used to mean a bare number; now a row (#2000).',
+      '/// The old card. Used to',
+      '/// mean a league per round; now none (#2000).',
       '/// Cites #1917 without an old meaning.',
       '}',
     ].join('\n');
     assert.deepEqual(meaningLinesOf(text, '1917'), [2]);
-    assert.deepEqual(meaningLinesOf(text, '2000'), [4]);
+    assert.deepEqual(meaningLinesOf(text, '2000'), [4, 5]);
     assert.deepEqual(meaningLinesOf(text, '42'), []);
   });
 });
