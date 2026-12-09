@@ -451,6 +451,15 @@ export class LeagueEventsSync {
       await this.options.findings.resolveOfSource(providerId, unresolved);
       return playing;
     }
+    // Before the Season starts its schedule may not be posted yet: that is expected, so it is
+    // logged, and only a started Season with no source is raised (#2907 review).
+    if (this.now() < season.startsAt) {
+      this.options.logger?.info({
+        action: 'events.leagueSync.seasonTeamsNotYetSourced',
+        data: { sportLeagueId, providerId, sportLeagueSeasonId: season.id },
+      }, 'No game names a team of a Season that has not started yet');
+      return playing;
+    }
     await this.options.findings.raiseOfSource(providerId, [{
       kind: ProviderSyncFindingKind.SEASON_TEAMS_UNSOURCED,
       severity: ProviderSyncFindingSeverity.WARNING,

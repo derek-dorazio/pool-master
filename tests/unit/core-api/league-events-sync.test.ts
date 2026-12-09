@@ -502,6 +502,18 @@ describe('LeagueEventsSync', () => {
         expect(unsourced(findings)).toEqual([expect.objectContaining({ providerValue: '2026', sportLeagueId: nba.id, severity: ProviderSyncFindingSeverity.WARNING })]);
         expect([...seasonTeams.persistSeasonTeams.mock.calls[0][1].playing]).toEqual([]);
       });
+
+      it('raises no SEASON_TEAMS_UNSOURCED, only logs, for a Season that has not started, whose schedule may not be posted yet', async () => {
+        const seasons = new Map<string, SyncableSportLeagueSeason[]>();
+        const own = seasonsOf({ current: { startsAt: new Date('2026-12-01T00:00:00Z') } });
+        const nba = syncedLeague(seasons, { name: 'NBA' }, own);
+        const { sync, findings, logger } = build({ leagues: [nba], seasons, teams: [lakers, sonics], regularSeasonGames: [] });
+
+        await sync.run({ sportLeagueId: nba.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
+
+        expect(unsourced(findings)).toEqual([]);
+        expect(logger.info).toHaveBeenCalledWith(expect.objectContaining({ action: 'events.leagueSync.seasonTeamsNotYetSourced' }), expect.any(String));
+      });
     });
 
     it('reads and writes no teams when an admin syncs a past Season by its id, so the provider\'s teams of today never land in it', async () => {

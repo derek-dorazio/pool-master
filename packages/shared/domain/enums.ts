@@ -1785,8 +1785,9 @@ export const ProviderSyncFindingKind = {
    * its Season row only from a game of the Season, so the Season has no teams for its seats and
    * conference slots. Its slate names none yet (a series league before its playoffs) and the
    * league's provider reads no regular-season games, or read none over the Season's dates. WARNING,
-   * one per league, Provider and the provider's id for the Season; it resolves once the Season has
-   * team rows. Nothing is guessed from the teams list.
+   * one per league, Provider and the provider's id for the Season, raised only once the Season has
+   * started (before then a schedule not yet posted is expected, and only logged); it resolves once
+   * the Season has team rows. Nothing is guessed from the teams list.
    */
   SEASON_TEAMS_UNSOURCED: 'SEASON_TEAMS_UNSOURCED',
   /**
