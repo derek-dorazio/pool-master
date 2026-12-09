@@ -153,6 +153,8 @@ export function pickEmContestFixture(overrides: Partial<ContestDto> = {}): Conte
     contestFormat: 'PREDICTION',
     contestType: 'PICK_EM',
     myEntryIds: ['entry-1'],
+    // The API's answer (#2881) for an Open contest still to start: it takes entries.
+    entriesOpen: (overrides.status ?? 'OPEN') === 'OPEN' && !overrides.drawnAt,
     sportEvents: [
       { sportEventId: 'week-1', name: 'Week 1', weekName: null, startDate: WEEK_1_START, endDate: null, status: 'SCHEDULED', participantType: 'TEAM', scoringFamily: 'HEAD_TO_HEAD' },
       { sportEventId: 'week-2', name: 'Week 2', weekName: null, startDate: WEEK_2_START, endDate: null, status: 'SCHEDULED', participantType: 'TEAM', scoringFamily: 'HEAD_TO_HEAD' },

@@ -1789,11 +1789,12 @@ export class ContestService {
     userId: string | undefined,
     counts: { allEntryCounts: ReadonlyMap<string, number>; entryCaps: ReadonlyMap<string, number | null> },
     myEntryIds: readonly string[],
-  ): Promise<{ canEnter: boolean; canWithdraw: boolean; canEditPicks: boolean }> {
+  ): Promise<{ entriesOpen: boolean; canEnter: boolean; canWithdraw: boolean; canEditPicks: boolean }> {
     const open = await this.filterEntriesOpen([contest]);
     const canEnter = await this.findCanEnter([contest], userId, counts, open);
-    const ownEntriesOpen = myEntryIds.length > 0 && open.length > 0;
-    return { canEnter: canEnter.get(contest.id) ?? false, canWithdraw: ownEntriesOpen, canEditPicks: ownEntriesOpen };
+    const entriesOpen = open.length > 0;
+    const ownEntriesOpen = myEntryIds.length > 0 && entriesOpen;
+    return { entriesOpen, canEnter: canEnter.get(contest.id) ?? false, canWithdraw: ownEntriesOpen, canEditPicks: ownEntriesOpen };
   }
 
   /**
@@ -2159,7 +2160,7 @@ export class ContestService {
    * reads however many there are (#1248). Only an OPEN contest's events and rules are read: no
    * other takes entries.
    */
-  private async filterEntriesOpen(contests: readonly Contest[]): Promise<Contest[]> {
+  async filterEntriesOpen(contests: readonly Contest[]): Promise<Contest[]> {
     const open = contests.filter((contest) => contest.status === ContestStatus.OPEN);
     const eventsById = open.length === 0 ? new Map<string, SportEvent>() : await this.findEventsForContests(open);
     const now = this.now();

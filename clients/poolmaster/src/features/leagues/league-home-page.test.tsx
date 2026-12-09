@@ -115,6 +115,7 @@ function contest(id: string, name: string, status: ContestStatus, sportEventId =
     entryCount,
     entriesPerContest: null as number | null,
     canEnter: status === 'OPEN',
+    entriesOpen: status === 'OPEN',
   };
 }
 
@@ -401,7 +402,8 @@ describe('League Home', () => {
 
   it('makes no hero of a contest whose cutoff has passed, even while it still reads open, listing it under Contests', async () => {
     primeMocks({
-      contests: [contest('open-1', 'RBC Heritage Tiers', 'OPEN')],
+      // The API says entries are closed once the cutoff has passed (#2881).
+      contests: [{ ...contest('open-1', 'RBC Heritage Tiers', 'OPEN'), entriesOpen: false }],
       eventStarts: { 'event-open-1': '2026-04-10T11:00:00.000Z' },
     });
 

@@ -1493,9 +1493,9 @@ export const ProviderSyncFindingKind = {
   GAMES_UNPLACED: 'GAMES_UNPLACED',
   /**
    * A Season still open or to come has slots its provider places by date window whose window is
-   * missing or still tentative (#2012, #1924): games in them may not be placed. WARNING; it
-   * resolves once every such slot of the Season has a confirmed window. Subject: league, Provider
-   * and the provider's id for the Season.
+   * missing or still tentative (#2012, #1924): games in them may not be placed. WARNING, one per
+   * such slot (#2909); a slot's resolves once its window is confirmed. Subject: league, Provider and
+   * the Season slot.
    */
   SLOT_DATES_NEEDED: 'SLOT_DATES_NEEDED',
   /**
@@ -1570,8 +1570,8 @@ export const ProviderSyncFindingKind = {
    * A Season still open or to come has slots whose competition names a conference that no team
    * holds in the Season yet (#2052): the slots place no game, since a conference's slot takes only
    * its teams' games and the field sync writes a team's Season conference. WARNING; it resolves once
-   * every such slot's conference has teams. Subject: league, Provider and the provider's id for the
-   * Season, naming the slots.
+   * the slot's conference has teams. One per such slot (#2909). Subject: league, Provider and the
+   * Season slot.
    */
   CONFERENCE_TEAMS_MISSING: 'CONFERENCE_TEAMS_MISSING',
   /**

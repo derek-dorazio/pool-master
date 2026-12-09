@@ -257,7 +257,6 @@ function OpenHero({
     hasTeam,
     leagueCode,
     myEntries: entries,
-    now,
     placeByEntryId: myEntries.placeByEntryId,
   });
   const closesAt = listedContestStartsAt(contest);

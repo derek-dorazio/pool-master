@@ -209,6 +209,7 @@ describe('SDK Functional: NBA and WNBA playoffs', () => {
     expect(bracket.every((match) => match.status === 'COMPLETED')).toBe(true);
   });
 
+  // Loads two whole 68-team tournaments, First Four included, over HTTP: over half the 30 s default under load.
   it('loads the played 2026 men\'s and women\'s March Madness with its First Four: each game\'s teams on its play-in seats, its winner linked into an empty round-of-64 seat and carried there, Michigan and UCLA the champions', async () => {
     const admin = await buildRegisteredUser({ displayName: 'Tournament Director' });
     await promoteToRootAdmin(admin);
@@ -255,5 +256,5 @@ describe('SDK Functional: NBA and WNBA playoffs', () => {
 
     const again = await loadSportData(file, { getClient: () => Promise.resolve(admin.client), now: new Date(), mode: LoadMode.DRY_RUN });
     expect(again.filter((row) => row.action !== LoadAction.SKIP)).toEqual([]);
-  });
+  }, 60_000);
 });

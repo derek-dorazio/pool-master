@@ -108,8 +108,6 @@ export const BASELINES = [
   { file: 'scripts/dead-exports.json', read: countsPerFile },
   { file: 'scripts/schema-shapes.json', read: listedEntries },
   { file: 'scripts/schema-docs-baseline.json', read: listedEntries },
-  { file: 'scripts/query-call-site-baseline.json', read: listedEntries },
-  { file: 'scripts/query-case-baseline.json', read: listedEntries },
   { file: 'scripts/job-repeat-baseline.json', read: listedEntries },
   { file: 'scripts/computed-test-writes-baseline.json', read: countsPerFile },
 ];

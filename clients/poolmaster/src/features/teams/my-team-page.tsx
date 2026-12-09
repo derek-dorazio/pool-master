@@ -127,7 +127,7 @@ export function MyTeamPage() {
         </Notice>
       ) : null}
 
-      <YourEntriesSection leagueCode={leagueCode} leagueId={leagueId} now={new Date()} />
+      <YourEntriesSection leagueCode={leagueCode} leagueId={leagueId} />
 
       <PastContestsSection leagueCode={leagueCode} leagueId={leagueId} squadId={myTeam.id} />
 
