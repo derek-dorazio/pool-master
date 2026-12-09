@@ -54,6 +54,7 @@ import { isContestFull } from './my-contest-entry';
 import { areContestEntriesOpen } from './contest-status';
 import { CONTEST_TYPE_ICONS } from './contest-type-icons';
 import { SquaresBoardView } from './squares-board-view';
+import { firstEntryAction } from './start-entry-action';
 import { StartEntryButton } from './start-entry-button';
 import { WithdrawEntryButton } from './withdraw-entry-button';
 import { contestSchedule } from './use-contest-schedule';
@@ -150,6 +151,7 @@ function EntryRow({
                 aria-label={displayString('page.contests.listEditBracketOf', { name: entry.name })}
                 asChild
                 className="-my-2 mr-1"
+                data-action="edit-picks"
                 data-testid={`contest-board-edit-entry-${entry.id}`}
                 size="xs"
                 variant="icon"
@@ -184,6 +186,7 @@ function EntryRow({
           <Button
             aria-label={displayString('page.contests.listEditEntryOf', { name: entry.name })}
             asChild
+            data-action="edit-picks"
             data-testid={`contest-board-edit-entry-${entry.id}`}
             size="icon"
             variant="icon"
@@ -259,7 +262,7 @@ function NoEntriesYet({
             <Text tone="muted" variant="caption">{displayString('page.contests.listUntilEntriesClose')}</Text>
           </div>
           {canCreateEntry ? (
-            <StartEntryButton contestId={contestId} label={membersPick ? displayString('page.contests.listMakeYourPicks') : displayString('page.contests.listJoinTheDraw')} leagueCode={leagueCode} testId="contest-board-empty-make-picks" />
+            <StartEntryButton action={firstEntryAction(membersPick)} contestId={contestId} label={membersPick ? displayString('page.contests.listMakeYourPicks') : displayString('page.contests.listJoinTheDraw')} leagueCode={leagueCode} testId="contest-board-empty-make-picks" />
           ) : null}
         </div>
       ) : undefined}
@@ -350,11 +353,12 @@ export function ContestEntryListPage() {
   return (
     <ContestPageFrame
       actions={isSetUp && canManage ? (
-        <LinkButton data-testid="contest-board-manage" size="sm" to={buildLeagueAdminContestPath(leagueCode, contest.id)}>
+        <LinkButton data-action="manage" data-testid="contest-board-manage" size="sm" to={buildLeagueAdminContestPath(leagueCode, contest.id)}>
           {displayString('page.contests.listManageContest')}
         </LinkButton>
       ) : canCreateEntry ? (
         <StartEntryButton
+          action={hasMine ? 'add-entry' : firstEntryAction(contest.membersPick)}
           contestId={contest.id}
           label={hasMine ? displayString('page.contests.listCreateAnotherEntry') : contest.membersPick ? displayString('page.contests.listMakeYourPicks') : displayString('page.contests.listJoinTheDraw')}
           leagueCode={leagueCode}
@@ -424,14 +428,24 @@ export function ContestEntryListPage() {
           <ContestEntryListSquaresPendingSection />
         ) : null
       ) : contest.contestType === ContestType.SQUARES ? (
-        <SquaresBoardView
-          canManage={canManage}
-          contest={contest}
-          // Before lock a member's link opens only their own entry; a commissioner's opens any
-          // entry, which they then claim boxes for.
-          linkedEntryId={canManage ? linkedEntry.entryId : linkedMineId}
-          myEntryIds={contest.myEntryIds ?? []}
-        />
+        <>
+          {/* A squares entry has no row of its own, so its Withdraw sits above the board (#2673, #2819). */}
+          {canWithdraw && hasMine ? (
+            <div className="flex flex-wrap justify-end gap-2" data-testid="squares-own-entries">
+              {entries.filter((entry) => myEntryIds.includes(entry.id)).map((entry) => (
+                <WithdrawEntryButton contestId={contest.id} entryId={entry.id} entryName={entry.name} key={entry.id} />
+              ))}
+            </div>
+          ) : null}
+          <SquaresBoardView
+            canManage={canManage}
+            contest={contest}
+            // Before lock a member's link opens only their own entry; a commissioner's opens any
+            // entry, which they then claim boxes for.
+            linkedEntryId={canManage ? linkedEntry.entryId : linkedMineId}
+            myEntryIds={contest.myEntryIds ?? []}
+          />
+        </>
       ) : (
       <SectionCard bare testId="contest-board-entries-section" title={displayString('page.contests.listEntries')}>
         {expandableIds.length > 0 ? (

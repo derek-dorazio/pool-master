@@ -3,6 +3,7 @@ import { contestBoardOf } from '@/features/contests/contest-board';
 import { ContestStatus, formatContestTypeName } from '@poolmaster/shared/domain';
 import type { ContestDto } from '@/lib/api';
 import { describeContestNextStep, describeOpenSlotPicks } from '@/features/contests/my-contest-entry';
+import { firstEntryAction } from '@/features/contests/start-entry-action';
 import { StartEntryButton } from '@/features/contests/start-entry-button';
 import type { MyContestEntries } from '@/features/contests/use-contest-entries';
 import {
@@ -162,7 +163,7 @@ function LiveHero({
     <HeroTile
       actions={(
         <>
-          {weekPicks ? <LinkButton data-testid={`${testId}-week-picks`} size="sm" to={weekPicks.to}>{weekPicks.label}</LinkButton> : null}
+          {weekPicks ? <LinkButton data-action="week-picks" data-testid={`${testId}-week-picks`} size="sm" to={weekPicks.to}>{weekPicks.label}</LinkButton> : null}
           <LinkButton data-testid={`${testId}-leaderboard`} size="sm" to={buildLeagueContestPath(leagueCode, contest.id)} variant={weekPicks ? 'inverse' : undefined}>
             {isIn ? displayString('page.leagues.homeHeroesLeaderboard') : displayString('page.leagues.homeHeroesWatch')}
           </LinkButton>
@@ -271,12 +272,12 @@ function OpenHero({
       actions={(
         <>
           {step.kind === 'start' ? (
-            <StartEntryButton contestId={contest.id} label={contest.membersPick ? displayString('page.leagues.homeHeroesMakeYourPicks') : displayString('page.leagues.homeHeroesJoinTheDraw')} leagueCode={leagueCode} size="sm" testId={`${testId}-make-picks`} />
+            <StartEntryButton action={firstEntryAction(contest.membersPick)} contestId={contest.id} label={contest.membersPick ? displayString('page.leagues.homeHeroesMakeYourPicks') : displayString('page.leagues.homeHeroesJoinTheDraw')} leagueCode={leagueCode} size="sm" testId={`${testId}-make-picks`} />
           ) : step.kind === 'entered' ? (
             <>
-              <LinkButton data-testid={`${testId}-edit-picks`} size="sm" to={step.edit.to}>{step.edit.label}</LinkButton>
+              <LinkButton data-action="edit-picks" data-testid={`${testId}-edit-picks`} size="sm" to={step.edit.to}>{step.edit.label}</LinkButton>
               {step.canAddEntry ? (
-                <StartEntryButton contestId={contest.id} label={displayString('page.leagues.homeHeroesAddEntry')} leagueCode={leagueCode} size="sm" testId={`${testId}-add-entry`} variant="inverse" />
+                <StartEntryButton action="add-entry" contestId={contest.id} label={displayString('page.leagues.homeHeroesAddEntry')} leagueCode={leagueCode} size="sm" testId={`${testId}-add-entry`} variant="inverse" />
               ) : null}
             </>
           ) : null}
