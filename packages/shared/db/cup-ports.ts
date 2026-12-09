@@ -94,6 +94,9 @@ export interface CupRepository {
   /**
    * The league's contests of every cup, or of one season's, drafts left out, by first event
    * start: what `findContests` reads for each cup, in one read.
+   * Cases:
+   * - every-year: the contests of every season's cups
+   * - one-year: one championship year's alone
    */
   findLeagueContests(leagueId: string, championshipYear?: number): Promise<LeagueCupContest[]>;
   /** Each squad's settled finish in the contests, from its best entry. */

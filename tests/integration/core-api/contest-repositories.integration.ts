@@ -313,7 +313,7 @@ describe('ContestRepository', () => {
       await expect(nextReminderAtOf(contest.id)).resolves.toEqual(rechecked);
     });
 
-    it('rechecks only the open and live contests named or on the event, leaving drafts, finished contests and other events alone', async () => {
+    it('[on-event] recheckReminders rechecks only the open and live contests on the event, leaving drafts, finished contests and other events alone', async () => {
       const { league, event, suffix } = await createLeagueAndEvent();
       const other = await createLaterEvent(suffix);
       const open = await createContest(league.id, event.id, 'Open', ContestStatus.OPEN);
@@ -324,15 +324,24 @@ describe('ContestRepository', () => {
       const at = new Date('2026-06-01T12:00:00.000Z');
 
       await repos().contests.recheckReminders({ sportEventId: event.id }, at);
-      const byEvent = await Promise.all([open, live, draft, done, elsewhere].map((contest) => nextReminderAtOf(contest.id)));
-      await repos().contests.recheckReminders({ contestIds: [elsewhere.id, draft.id] }, at);
 
-      expect(byEvent).toEqual([at, at, null, null, null]);
-      await expect(nextReminderAtOf(elsewhere.id)).resolves.toEqual(at);
-      await expect(nextReminderAtOf(draft.id)).resolves.toBeNull();
+      await expect(Promise.all([open, live, draft, done, elsewhere].map((contest) => nextReminderAtOf(contest.id)))).resolves.toEqual([at, at, null, null, null]);
     });
 
-    it('rechecks every open and live contest on any event when asked for all of them, leaving drafts and finished contests alone', async () => {
+    it('[named-contests] recheckReminders rechecks only the named open and live contests, leaving a named draft and a contest not named alone', async () => {
+      const { league, event, suffix } = await createLeagueAndEvent();
+      const other = await createLaterEvent(suffix);
+      const draft = await createContest(league.id, event.id, 'Draft', ContestStatus.DRAFT);
+      const elsewhere = await createContest(league.id, other.event.id, 'Elsewhere', ContestStatus.OPEN);
+      const notNamed = await createContest(league.id, other.event.id, 'Not Named', ContestStatus.OPEN);
+      const at = new Date('2026-06-01T12:00:00.000Z');
+
+      await repos().contests.recheckReminders({ contestIds: [elsewhere.id, draft.id] }, at);
+
+      await expect(Promise.all([elsewhere, draft, notNamed].map((contest) => nextReminderAtOf(contest.id)))).resolves.toEqual([at, null, null]);
+    });
+
+    it('[every-open-contest] recheckReminders rechecks every open and live contest on any event when asked for all of them, leaving drafts and finished contests alone', async () => {
       const { league, event, suffix } = await createLeagueAndEvent();
       const other = await createLaterEvent(suffix);
       const open = await createContest(league.id, event.id, 'Open', ContestStatus.OPEN);
@@ -1011,6 +1020,23 @@ describe('ContestConfigurationRepository scoring (#2018)', () => {
     ])).resolves.toEqual([0, 0, 1]);
   });
 
+  it('replaces a configuration\'s rules when they change, keeping its scoring', async () => {
+    const { contest, templateId } = await draftContest('Replaced rules');
+    const repository = new PrismaContestConfigurationRepository(getAppPrisma());
+    const created = await writeFixtureConfiguration(getAppPrisma(), {
+      contestId: contest.id,
+      templateId,
+      rules: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 3 },
+      maxEntriesPerSquad: null,
+      scoring: FINISH,
+    }, null);
+
+    const updated = await repository.update(created.id, { rules: { contestType: ContestType.TIERED, picksPerTier: 2, countedScores: 4 } });
+
+    expect(updated).toMatchObject({ rules: { contestType: ContestType.TIERED, picksPerTier: 2, countedScores: 4 }, scoring: FINISH });
+    await expect(repository.findByContest(contest.id)).resolves.toMatchObject({ rules: { picksPerTier: 2, countedScores: 4 } });
+  });
+
   it('refuses a settings row of another definition than its configuration\'s, so a row cannot score a configuration it does not describe', async () => {
     const { contest, templateId } = await draftContest('Mismatched settings');
     const created = await writeFixtureConfiguration(getAppPrisma(), {
@@ -1078,7 +1104,7 @@ describe('ContestConfigTemplateRepository', () => {
     return template;
   }
 
-  it('lists the templates covering any slot definition asked for, in sort order, leaving out one covering only others and one covering none', async () => {
+  it('[by-slot-definition] list returns the templates covering any slot definition asked for, in sort order, leaving out one covering only others and one covering none', async () => {
     const { pga } = await createGolfLeagues();
     const masters = await keyedSlotDefinitionId(getPrisma(), pga.id, 'MASTERS');
     const open = await keyedSlotDefinitionId(getPrisma(), pga.id, 'OPEN');
@@ -1095,18 +1121,25 @@ describe('ContestConfigTemplateRepository', () => {
     ]);
   });
 
-  it("lists only a sport league's own templates, never another league's copy of the same setup", async () => {
+  it("[one-league] list returns only a sport league's own templates, never another league's copy of the same setup", async () => {
     const { pga, lpga } = await createGolfLeagues();
     await createTemplate('lpga', [], 1, lpga.id);
     await createTemplate('pga', [], 2, pga.id);
-    const repo = new PrismaContestConfigTemplateRepository(getAppPrisma());
 
-    const forLpga = await repo.list({ sportLeagueId: lpga.id });
-    const unfiltered = await repo.list({ });
+    const forLpga = await new PrismaContestConfigTemplateRepository(getAppPrisma()).list({ sportLeagueId: lpga.id });
 
     expect(ours(forLpga).map((template) => [template.templateKey, template.sportLeagueId])).toEqual([
       [`${prefix}lpga`, lpga.id],
     ]);
+  });
+
+  it('[every-template] list returns every sport league\'s templates when given no filter', async () => {
+    const { pga, lpga } = await createGolfLeagues();
+    await createTemplate('lpga', [], 1, lpga.id);
+    await createTemplate('pga', [], 2, pga.id);
+
+    const unfiltered = await new PrismaContestConfigTemplateRepository(getAppPrisma()).list({ });
+
     expect(ours(unfiltered).map((template) => template.templateKey)).toEqual([`${prefix}lpga`, `${prefix}pga`]);
   });
 
@@ -1146,7 +1179,7 @@ describe('ContestConfigTemplateRepository', () => {
     await expect(getPrisma().sportLeague.delete({ where: { id: lpga.id } })).rejects.toThrow();
   });
 
-  it('updates only the fields given, and a retired template leaves the active list', async () => {
+  it('[by-activity] updates only the fields given, and list returns the active templates or the switched-off ones as asked, a retired template only in the latter', async () => {
     const kept = await createTemplate('kept', [], 0);
     const retired = await createTemplate('retired', [], 1);
     const repo = new PrismaContestConfigTemplateRepository(getAppPrisma());
@@ -1162,6 +1195,31 @@ describe('ContestConfigTemplateRepository', () => {
     }));
     const active = await repo.list({ active: true });
     expect(ours(active).map((template) => template.id)).toEqual([kept.id]);
+    const switchedOff = await repo.list({ active: false });
+    expect(ours(switchedOff).map((template) => template.id)).toEqual([retired.id]);
+  });
+
+  it('reads a template by id with its rules and slots, and null for no template', async () => {
+    const template = await createTemplate('by-id', [], 4);
+    const repo = new PrismaContestConfigTemplateRepository(getAppPrisma());
+
+    await expect(repo.findById(template.id)).resolves.toMatchObject({ id: template.id, templateKey: `${prefix}by-id`, sortOrder: 4, rules: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 1 } });
+    await expect(repo.findById(randomUUID())).resolves.toBeNull();
+  });
+
+  it('replaces a template\'s scoring settings, leaving another template\'s as they were', async () => {
+    const [changed, other] = [await createTemplate('rescored', [], 0), await createTemplate('unchanged', [], 1)];
+    const repo = new PrismaContestConfigTemplateRepository(getAppPrisma());
+    const before = await repo.findById(other.id);
+    const finish: ContestScoring = {
+      scoringDefinition: ScoringDefinition.FINISH_POSITION_POINTS,
+      settings: { places: [{ place: 1, points: 7 }, { place: 2, points: 2 }], didNotFinishPoints: 0 },
+    };
+
+    const updated = await repo.update(changed.id, { scoring: finish });
+
+    expect(updated.scoring).toEqual(finish);
+    await expect(repo.findById(other.id)).resolves.toMatchObject({ scoring: expectDefined(before).scoring });
   });
 
   it('makes a template its league\'s default for its contest type, taking the default from the one that had it, and replaces the slot definitions it covers', async () => {
@@ -1313,32 +1371,67 @@ describe('ContestEntryRepository', () => {
     expect(entry.slots.every((row) => row.submittedAt === undefined)).toBe(true);
   });
 
-  it('lists a contest\'s entries by entry number with squad names, optionally only the ones that submitted one event', async () => {
-    const { league, squads, event, suffix } = await createLeagueAndEvent();
-    const later = await createLaterEvent(suffix);
-    const contest = await createContest(league.id, [event.id, later.event.id], 'Entries', ContestStatus.ACTIVE, ContestType.PICK_EM);
-    // Created out of order, so the order below is the adapter's, not insertion order.
-    const second = await createEntry(contest.id, squads[1].id, 2, 'Second');
-    const first = await createEntry(contest.id, squads[0].id, 1, 'First');
-    const draft = await createEntry(contest.id, squads[1].id, 3, 'Draft');
-    await submitEntryEvent(second.id, event.id, new Date());
-    await submitEntryEvent(first.id, event.id, new Date());
-    await submitEntryEvent(draft.id, later.event.id, new Date());
+  describe('PrismaContestEntryRepository.findByContestWithSquad', () => {
+    /** A pick'em on two events with three entries made out of number order, two submitted on the first event and one on the later one. */
+    async function entriesOnTwoEvents() {
+      const { league, squads, event, suffix } = await createLeagueAndEvent();
+      const later = await createLaterEvent(suffix);
+      const contest = await createContest(league.id, [event.id, later.event.id], 'Entries', ContestStatus.ACTIVE, ContestType.PICK_EM);
+      // Created out of order, so the order below is the adapter's, not insertion order.
+      const second = await createEntry(contest.id, squads[1].id, 2, 'Second');
+      const first = await createEntry(contest.id, squads[0].id, 1, 'First');
+      const draft = await createEntry(contest.id, squads[1].id, 3, 'Draft');
+      await submitEntryEvent(second.id, event.id, new Date());
+      await submitEntryEvent(first.id, event.id, new Date());
+      await submitEntryEvent(draft.id, later.event.id, new Date());
+      return { contest, event, later, suffix, first, second, draft };
+    }
 
-    const all = await repos().entries.findByContestWithSquad(contest.id);
-    const submittedFirstEvent = await repos().entries.findByContestWithSquad(contest.id, { submittedFor: await entrySlotOf(contest.id, event.id) });
-    const submittedLaterEvent = await repos().entries.findByContestWithSquad(contest.id, { submittedFor: await entrySlotOf(contest.id, later.event.id) });
-    const one = await repos().entries.findByIdWithSquad(second.id);
+    it('[every-entry] lists a contest\'s entries by entry number with squad names, and reads one entry with its squad name', async () => {
+      const { contest, suffix, first, second, draft } = await entriesOnTwoEvents();
 
-    expect(all.map((entry) => [entry.id, entry.squadName])).toEqual([
-      [first.id, `Alpha ${suffix}`],
-      [second.id, `Bravo ${suffix}`],
-      [draft.id, `Bravo ${suffix}`],
-    ]);
-    expect(submittedFirstEvent.map((entry) => entry.id)).toEqual([first.id, second.id]);
-    expect(submittedLaterEvent.map((entry) => entry.id)).toEqual([draft.id]);
-    expect(one).toEqual(expect.objectContaining({ id: second.id, entryNumber: 2, squadName: `Bravo ${suffix}` }));
-    await expect(repos().entries.findByIdWithSquad(randomUUID())).resolves.toBeNull();
+      const all = await repos().entries.findByContestWithSquad(contest.id);
+      const one = await repos().entries.findByIdWithSquad(second.id);
+
+      expect(all.map((entry) => [entry.id, entry.squadName])).toEqual([
+        [first.id, `Alpha ${suffix}`],
+        [second.id, `Bravo ${suffix}`],
+        [draft.id, `Bravo ${suffix}`],
+      ]);
+      expect(one).toEqual(expect.objectContaining({ id: second.id, entryNumber: 2, squadName: `Bravo ${suffix}` }));
+      await expect(repos().entries.findByIdWithSquad(randomUUID())).resolves.toBeNull();
+    });
+
+    it('[submitted-for] lists only the entries that submitted the named covered slot, leaving out one that submitted another', async () => {
+      const { contest, event, later, first, second, draft } = await entriesOnTwoEvents();
+
+      const submittedFirstEvent = await repos().entries.findByContestWithSquad(contest.id, { submittedFor: await entrySlotOf(contest.id, event.id) });
+      const submittedLaterEvent = await repos().entries.findByContestWithSquad(contest.id, { submittedFor: await entrySlotOf(contest.id, later.event.id) });
+
+      expect(submittedFirstEvent.map((entry) => entry.id)).toEqual([first.id, second.id]);
+      expect(submittedLaterEvent.map((entry) => entry.id)).toEqual([draft.id]);
+    });
+  });
+
+  it('lists several contests\' entries in one read, by contest then entry number, counts each contest\'s entries with zero for one with none, and leaves out a contest not asked about', async () => {
+    const { league, squads, event } = await createLeagueAndEvent();
+    const [one, two, empty, notAsked] = [
+      await createContest(league.id, event.id, 'One'), await createContest(league.id, event.id, 'Two'),
+      await createContest(league.id, event.id, 'Empty'), await createContest(league.id, event.id, 'Not asked'),
+    ];
+    const oneSecond = await createEntry(one.id, squads[1].id, 2, 'One second');
+    const oneFirst = await createEntry(one.id, squads[0].id, 1, 'One first');
+    const twoFirst = await createEntry(two.id, squads[0].id, 1, 'Two first');
+    await createEntry(notAsked.id, squads[0].id, 1, 'Elsewhere');
+    const asked = [one.id, two.id, empty.id];
+
+    const entries = await repos().entries.findByContestsWithSquad(asked);
+    const counts = await repos().entries.countByContests(asked);
+
+    const byContest = [...asked].sort();
+    expect(entries.map((entry) => entry.id)).toEqual(byContest.flatMap((contestId) => (contestId === one.id ? [oneFirst.id, oneSecond.id] : contestId === two.id ? [twoFirst.id] : [])));
+    expect(counts).toEqual(new Map([[one.id, 2], [two.id, 1], [empty.id, 0]]));
+    await expect(repos().entries.findByContestsWithSquad([])).resolves.toEqual([]);
   });
 
   it('counts each contest\'s entries that submitted at least one event in one read, with zero for a contest with none (#1161)', async () => {
@@ -1708,7 +1801,8 @@ describe('ContestEntryPickRepository — read-only', () => {
     await expect(repos().picks.countByEntries([])).resolves.toEqual(new Map());
   });
 
-  it('reads only the named event\'s picks when given one, and every event\'s without (#1196)', async () => {
+  /** One entry of a two-event contest, with a pick in each event. */
+  async function seasonPicks() {
     const prisma = getPrisma();
     const { league, squads, event, field, suffix } = await createLeagueAndEvent();
     const later = await createLaterEvent(suffix);
@@ -1720,13 +1814,24 @@ describe('ContestEntryPickRepository — read-only', () => {
     const second = await prisma.contestEntryPick.create({
       data: { entryId: entry.id, sportEventParticipantId: later.field[0].id, pickedAt: new Date('2026-07-01T12:00:00.000Z') },
     });
+    return { event, later, entry, first, second };
+  }
+
+  it('[one-event] findByEntriesWithParticipant reads only the named event\'s picks, leaving out the other event\'s (#1196)', async () => {
+    const { event, later, entry, first, second } = await seasonPicks();
 
     const inFirst = await repos().picks.findByEntriesWithParticipant([entry.id], { sportEventId: event.id });
     const inLater = await repos().picks.findByEntriesWithParticipant([entry.id], { sportEventId: later.event.id });
-    const all = await repos().picks.findByEntriesWithParticipant([entry.id]);
 
     expect(inFirst.map((pick) => [pick.id, pick.sportEventId])).toEqual([[first.id, event.id]]);
     expect(inLater.map((pick) => [pick.id, pick.sportEventId])).toEqual([[second.id, later.event.id]]);
+  });
+
+  it('[every-event] findByEntriesWithParticipant reads every event\'s picks when no event is named (#1196)', async () => {
+    const { entry, first, second } = await seasonPicks();
+
+    const all = await repos().picks.findByEntriesWithParticipant([entry.id]);
+
     expect(all.map((pick) => pick.id)).toEqual([first.id, second.id]);
   });
 
@@ -1930,6 +2035,31 @@ describe('ContestEntrySlotStandingRepository', () => {
     expect(rows.map((row) => [row.contestSeasonSlotId, row.position, row.totalScore]).sort((left, right) => String(left[0]).localeCompare(String(right[0]))))
       .toEqual([[firstSlot, 1, 12], [secondSlot, 2, 11]].sort((left, right) => String(left[0]).localeCompare(String(right[0]))));
     expect(rows.find((row) => row.contestSeasonSlotId === firstSlot)?.id).toBe(expectDefined(first).id);
+  });
+
+  it('drops an entry\'s standing in a slot when a re-settle of that slot leaves the entry out, keeping its standing in another slot', async () => {
+    const prisma = getPrisma();
+    const { league, squads, event, suffix } = await createLeagueAndEvent();
+    const { event: second } = await createLaterEvent(suffix);
+    const contest = await createContest(league.id, [event.id, second.id], 'Corrected week');
+    const [kept, dropped] = await Promise.all(squads.map((squad, index) => prisma.contestEntry.create({ data: { contestId: contest.id, squadId: squad.id, entryNumber: index + 1, name: `Weekly ${String(index + 1)}` } })));
+    const firstSlot = await standingSlotOfEventRow(prisma, contest.id, event.id);
+    const secondSlot = await standingSlotOfEventRow(prisma, contest.id, second.id);
+    const write = (contestEntryId: string, contestSeasonSlotId: string, position: number) => ({
+      contestId: contest.id, contestEntryId, contestSeasonSlotId, position, displayPosition: String(position), scoredPickCount: 4,
+      asOf: new Date('2026-06-07T21:00:00.000Z'), settledAt: new Date('2026-06-07T22:00:00.000Z'), totalScore: 10 - position,
+    });
+    await repos().slotStandings.upsertMany(contest.id, [write(kept.id, firstSlot, 1), write(dropped.id, firstSlot, 2), write(dropped.id, secondSlot, 1)], []);
+
+    // A corrected result puts the second entry out before the first week.
+    await repos().slotStandings.upsertMany(contest.id, [write(kept.id, firstSlot, 1)], []);
+
+    const rows = await prisma.contestEntrySlotStanding.findMany({ where: { contestId: contest.id }, select: { contestEntryId: true, contestSeasonSlotId: true } });
+    expect(rows).toEqual(expect.arrayContaining([
+      { contestEntryId: kept.id, contestSeasonSlotId: firstSlot },
+      { contestEntryId: dropped.id, contestSeasonSlotId: secondSlot },
+    ]));
+    expect(rows).toHaveLength(2);
   });
 
   it('writes the jobs passed with the standings, also when no row changed or none is written, so a settled event\'s board rebuild is never lost (#1973)', async () => {
