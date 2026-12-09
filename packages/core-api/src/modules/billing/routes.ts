@@ -1,6 +1,6 @@
 /**
  * Billing module (#987), under /api/v1/leagues/:id/billing: a contest's entry cap and its
- * expansions (plans/payments.md §4, §5). Commissioners read and expand; a root admin gives an
+ * expansions (the #931 plan §4, §5). Commissioners read and expand; a root admin gives an
  * expansion free. Members never see prices, so nothing here is for them.
  */
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';

@@ -230,7 +230,7 @@ const featureStartsAt = z.enum(LeaguePlan).describe('The first plan that has the
 
 /**
  * PLAN_CONFIG (#944): what each league plan allows. Two caps per plan, Platinum's included
- * (plans/payments.md §3), and the first plan each feature starts at; Platinum has every feature
+ * (the #931 plan §3), and the first plan each feature starts at; Platinum has every feature
  * because every feature starts at Platinum or below. Root admins edit it on the Plans page. A row
  * saved before Platinum had caps loads with Platinum's defaults filled in.
  */
@@ -291,7 +291,7 @@ export type PlanPrice = z.infer<typeof PlanPriceSchema>;
 
 /**
  * BILLING_CONFIG (#980): whether payments are on, each plan's subscription price (#1885) and each
- * plan's expansion price list (plans/payments.md §3, §9). While payments are off, expanding a
+ * plan's expansion price list (the #931 plan §3, §9). While payments are off, expanding a
  * contest is free and recorded as a $0 line in the league's payment history. A row saved before
  * plan prices existed loads with every plan's price at its default.
  */

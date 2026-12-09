@@ -2,7 +2,7 @@ import { Sport } from '../enums';
 import type { SportDefinition } from './sport-definition';
 
 /**
- * Running (#627, plans/racing-sports.md §5): road racing on foot, the World Marathon Majors first,
+ * Running (#627, the #599 racing plan §5): road racing on foot, the World Marathon Majors first,
  * scored by finishing place from the contest's points table. A marathon is one race with one
  * result, the official finishing order of its elite field. Each series (World Marathon Majors
  * (men), World Marathon Majors (women)) is a sport league with its own Top 10 presets as contest

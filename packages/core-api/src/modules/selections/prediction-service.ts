@@ -2,7 +2,7 @@
  * PredictionService — a prediction contest entry's picks on one event's games (#716): reading
  * the week, saving picks, clearing one, and submitting the week.
  *
- * How one week runs (`plans/knockout-and-pickem-design.md` §5.2, Q5.4):
+ * How one week runs (the #599 knockout plan §5.2, Q5.4):
  * - The entry's week is a DRAFT while it picks, and every pick saves. It is SUBMITTED once every
  *   game is picked (with confidence values 1 to the game count, each once, in a confidence pool).
  *   Picks stay changeable after submitting.

@@ -1,5 +1,5 @@
 /**
- * Live standings emails (#877, `plans/email-notifications.md` §3 E): while a roster, pick'em or
+ * Live standings emails (#877): while a roster, pick'em or
  * survivor contest is live, where it stands after each round, event and week.
  *
  * - **Round standings (E2):** a stroke-play round is finished (see `lastFinishedRound`). Not

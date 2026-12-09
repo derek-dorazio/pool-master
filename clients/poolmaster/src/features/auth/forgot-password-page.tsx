@@ -16,7 +16,7 @@ const forgotPasswordFormSchema = PasswordResetRequestSchema.extend({
 type ForgotPasswordFormValues = z.infer<typeof forgotPasswordFormSchema>;
 
 /**
- * "Forgot password?" (#848, plans/password-recovery.md). Asks for an email or username and
+ * "Forgot password?" (#848). Asks for an email or username and
  * always shows the same confirmation, because the API answers the same whether or not an
  * account matches.
  */

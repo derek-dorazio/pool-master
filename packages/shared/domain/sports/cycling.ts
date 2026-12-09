@@ -2,7 +2,7 @@ import { Sport } from '../enums';
 import type { SportDefinition } from './sport-definition';
 
 /**
- * Cycling (#626, plans/racing-sports.md §4): road racing, scored by the final overall
+ * Cycling (#626, the #599 racing plan §4): road racing, scored by the final overall
  * classification from the contest's points table. A Grand Tour is one event with one result, the
  * final overall order entered after the last stage, so its stages are not rounds; a one-day race
  * has the same shape. Each tour (UCI WorldTour, UCI Women's WorldTour) is a sport league with its

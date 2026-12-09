@@ -5,7 +5,7 @@
  * core-api's plan entitlements service (`packages/core-api/src/modules/plans/`). A comparison
  * like `league.plan === LeaguePlan.FREE` anywhere else is a rule a root admin cannot change on
  * the Plans page, and one the next plan has to find by hand. Callers ask the service about a
- * cap or a feature instead (plans/monetization-strategy.md, *One entitlements function*).
+ * cap or a feature instead (the #581 plan, *One entitlements function*).
  *
  * Reported:
  *   - any comparison (equality or order) with a `LeaguePlan.X` member on either side;

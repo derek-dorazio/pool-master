@@ -4,7 +4,7 @@
  * It asks the plan entitlements service about features, never about a plan.
  *
  * A lower plan hides a view; it never deletes what is behind it, so moving back up shows it again
- * (plans/monetization-strategy.md, *Moving to a lower plan*). Root admins do not bypass it: the
+ * (the #581 plan, *Moving to a lower plan*). Root admins do not bypass it: the
  * plan belongs to the league, not to who is looking, so a root admin testing a lower plan sees
  * what its members see. It runs after the route's membership gate, which settles who may ask.
  */

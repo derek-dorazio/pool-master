@@ -1,5 +1,5 @@
 /**
- * "Contest expanded" (#987, plans/payments.md §8): when a contest's entry cap is raised, the
+ * "Contest expanded" (#987, the #931 plan §8): when a contest's entry cap is raised, the
  * league's commissioners hear who did it and the new cap, except whoever expanded it. A root
  * admin's free grant names the product (`PRODUCT_NAME`) rather than the admin, and every commissioner hears of it.
  *

@@ -1,5 +1,5 @@
 /**
- * Event pages (#1007, `plans/event-landing-pages.md`): public pages for one event a fan would
+ * Event pages (#1007, the #998 plan): public pages for one event a fan would
  * name, each a curated list of offers. An offer is shown with its slot definition's next Season
  * slot that can still take the contest (#2010), and whether it takes it now; an offer with no such
  * slot is left out.

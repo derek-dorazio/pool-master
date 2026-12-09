@@ -1,5 +1,5 @@
 /**
- * What SES reports after it accepts an email (#844 slice 4, plans/email-delivery-ses.md §8): it
+ * What SES reports after it accepts an email (#844 slice 4): it
  * reached the mail server, bounced, was marked as spam, or was rejected. SES publishes each report
  * from the configuration set to an SNS topic, and SNS posts it to core-api. Each report updates
  * the email's row in the outbox; a permanent bounce or a complaint also puts the address on the

@@ -1,5 +1,5 @@
 /**
- * The end of a league's Premium preview period (#986, plans/payments.md §3). Every league is
+ * The end of a league's Premium preview period (#986, the #931 plan §3). Every league is
  * gifted Premium until its renewal date; its commissioners are reminded 30, 7 and 1 days before,
  * and once the date has passed the league moves to Free, with no grace period.
  *

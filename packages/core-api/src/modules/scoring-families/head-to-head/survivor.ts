@@ -1,5 +1,5 @@
 /**
- * Survivor (#719, plans/knockout-and-pickem-design.md §5.5): one entry's season of weekly picks,
+ * Survivor (#719, the #599 knockout plan §5.5): one entry's season of weekly picks,
  * read in week order. A "week" is one round of one of the contest's events: a regular-season week
  * is an event of one round, and a playoff bracket's rounds are each a week of their own (#785), so
  * a playoff survivor pool picks one team per round. The pure rules, all here:

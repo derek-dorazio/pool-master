@@ -2676,7 +2676,7 @@ export const SeverityOrder = explicitOrder<Severity>({
 /**
  * The email categories (#844, #845). Each system email sits in one; the category decides whether
  * a member can turn the email off and which unsubscribe link it carries. The list is the
- * notification catalog's (`plans/email-notifications.md` §2).
+ * notification catalog's.
  */
 export const EmailCategory = {
   /** Account and security. Can't be turned off. */
@@ -2715,7 +2715,7 @@ export function isOptionalEmailCategory(category: EmailCategory): category is Op
 /**
  * A league's plan (#943), in order: a feature that starts at Pro is in Pro, Premium and
  * Platinum, and a cap never falls as the plan rises. Every league starts on Premium, a gift until
- * its renewal date (plans/payments.md §3). "Plan" on screen, never "tier": tiers are
+ * its renewal date (the #931 plan §3). "Plan" on screen, never "tier": tiers are
  * player tiers in tiered selection. Only the plan entitlements service compares plans
  * (`poolmaster/no-plan-branching`); everything else asks it about a cap or a feature.
  */
@@ -2739,8 +2739,8 @@ export const LEAGUE_PLANS: readonly LeaguePlan[] = explicitOrderValues(LeaguePla
 
 /**
  * What a plan can switch on or off (#944), each with the first plan that gets it in
- * PLAN_CONFIG. One per optional email and one per championship or history view
- * (plans/season-cups.md §7). What every league always has (account, security and membership
+ * PLAN_CONFIG. One per optional email and one per championship or history view.
+ * What every league always has (account, security and membership
  * emails, contest results and places) is not here, because no plan can take it away.
  */
 export const PlanFeature = {

@@ -75,7 +75,7 @@ This line governs every permission decision here:
 ## 3. Source Of Functional Truth
 
 Behavior is defined by the backend contract exported through the generated SDK and types,
-plus active use-case narrative in `plans/` and the rules in `rules/`.
+plus the use-case narrative in open epics' plans and the rules in `rules/`.
 
 Where a contract and an older document disagree, the contract wins for *shape* and the
 product documents win for *intent* — and a disagreement between them is a finding to raise,

@@ -162,7 +162,7 @@ jobs:
 
   # Service-tier static checks. Separate from the web equivalents so a client-side type
   # error cannot prevent the backend integration and functional suites from reporting —
-  # see plans/145, phase 1, where the client is deliberately red while the service tier
+  # see the deleted plan 145 (`git log --all -- 'plans/145-*'`), phase 1, where the client is deliberately red while the service tier
   # is brought into line.
   service-lint-typecheck:
     name: service-lint-typecheck
@@ -1811,7 +1811,7 @@ jobs:
   # The comment carries each failed job's log tail, so "why" is answerable from the issue
   # alone. That matters most for deploy-migrate-qa, whose real error lives in the migrate
   # container's CloudWatch log: before this, reading it needed AWS credentials and a machine,
-  # and plans/147's collapse migration refused on QA with nobody able to see which check
+  # and the deleted plan 147's (`git log --all -- 'plans/147-*'`) collapse migration refused on QA with nobody able to see which check
   # tripped. scripts/ci-failure-report.mjs redacts every excerpt first — this repository is
   # public, and the migrate task's DATABASE_URL is assembled at runtime, so the runner never
   # masked it — and takes no deploy-specific knowledge, so another tracking issue is served

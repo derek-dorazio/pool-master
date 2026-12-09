@@ -1,5 +1,5 @@
 /**
- * The "your password was changed" email (#848, plans/password-recovery.md Q5.1). It tells a
+ * The "your password was changed" email (#848). It tells a
  * person whose account was taken over that something happened, so it goes after a reset by link
  * and after an own password change, but not after a root admin's reset, which already involves
  * a person.
