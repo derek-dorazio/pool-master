@@ -1023,6 +1023,26 @@ describe('The events sync places only a conference\'s teams in its conference\'s
     expect(unplaced).toHaveLength(1);
   });
 
+  it('raises one SEASON_TEAMS_UNSOURCED warning for a Season whose slate and regular season name none of the listed teams, writing them no row, and resolves it on the sync whose regular-season read names one (#2907)', async () => {
+    const prisma = getPrisma();
+    const { league, seasonId } = await weekLeague();
+    const team = (externalId: string): ProviderParticipant => ({ externalId, providerId: SYNCED_PROVIDER_ID, sport: Sport.FOOTBALL, name: `Team ${externalId}`, status: SportEventParticipantStatus.ACTIVE, metadata: {} });
+    const regularSeason: Array<{ providerGameId: string; startsAt: Date; completed: boolean; teams: readonly [string, string] }> = [];
+    const sync = buildSync({ listSeasonEvents: async () => [], listLeagueTeams: async () => [team('folded-1'), team('folded-2')], listRegularSeasonGames: async () => regularSeason });
+    const unsourced = () => prisma.providerSyncFinding.findMany({ where: { sportLeagueId: league.id, kind: ProviderSyncFindingKind.SEASON_TEAMS_UNSOURCED }, select: { severity: true, providerValue: true, status: true } });
+
+    await runSync(sync, league.id);
+
+    expect(await unsourced()).toEqual([{ severity: ProviderSyncFindingSeverity.WARNING, providerValue: '2027', status: ProviderSyncFindingStatus.OPEN }]);
+    expect(await prisma.sportLeagueSeasonTeam.count({ where: { sportLeagueSeasonId: seasonId } })).toBe(0);
+
+    regularSeason.push({ providerGameId: 'g1', startsAt: new Date('2027-01-10T18:00:00Z'), completed: true, teams: ['folded-1', 'other'] });
+    await runSync(sync, league.id);
+
+    expect((await unsourced()).map((row) => row.status)).toEqual([ProviderSyncFindingStatus.RESOLVED]);
+    expect(await prisma.sportLeagueSeasonTeam.findMany({ where: { sportLeagueSeasonId: seasonId }, select: { team: { select: { name: true } } } })).toEqual([{ team: { name: 'Team folded-1' } }]);
+  });
+
   it('raises one CONFERENCE_TEAMS_MISSING warning naming the tournament whose conference has no team this Season, and resolves it on the sync after a team holds that conference (#2686)', async () => {
     const prisma = getPrisma();
     const { league, seasonId, slotIds } = await conferenceTournaments({ ACC: ['duke', 'unc'], SEC: [] });

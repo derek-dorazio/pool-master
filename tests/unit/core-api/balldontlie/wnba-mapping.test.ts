@@ -2,7 +2,7 @@ import { expectDefined } from '../../../support/expect-defined';
 import { Sport } from '../../../../packages/shared/domain';
 import { BalldontlieContractError } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
 import { wnbaGameListSchema, wnbaTeamListSchema, type WnbaGame } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/wnba-contract';
-import { isWnbaFranchise, toWnbaPlayoffGame, toWnbaPlayoffTeam } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/wnba-mapping';
+import { toWnbaPlayoffGame, toWnbaPlayoffTeam } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/wnba-mapping';
 import { toPlayoffSeriesGames } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/series-playoffs';
 import { toPlayoffsEvent } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/series-playoffs';
 import { readBalldontlieFixture, readRecordedResponse } from '../../../support/balldontlie-vendor-spec';
@@ -65,14 +65,6 @@ describe('toWnbaPlayoffTeam', () => {
   });
 });
 
-describe('isWnbaFranchise', () => {
-  it('keeps a team in a conference and leaves out one in none, as a folded franchise may be', () => {
-    expect(isWnbaFranchise(aces)).toBe(true);
-    expect(isWnbaFranchise({ ...aces, conference: '' })).toBe(false);
-    expect(isWnbaFranchise({ id: 20, full_name: 'Houston Comets' })).toBe(false);
-  });
-});
-
 describe('toWnbaPlayoffGame', () => {
   it('reads whether a game is a playoff game from its postseason flag', () => {
     expect(toWnbaPlayoffGame(playoffFinal, BALLDONTLIE_PATHS.wnba.games).postseason).toBe(true);
@@ -120,11 +112,10 @@ describe('the WNBA as the live feed sends it (recorded, #2797)', () => {
     expect(toPlayoffSeriesGames(games)).toHaveLength(7);
   });
 
-  it('parses the recorded teams list, whose all-star, national and placeholder sides the feed sends with a null conference, and keeps only the conference teams as franchises', () => {
+  it('parses the recorded teams list, whose all-star, national and placeholder sides the feed sends with a null conference, and reads every row as a team, since a Season row is decided by its games, not by the list', () => {
     const teams = wnbaTeamListSchema.parse(readRecordedResponse('wnba', 'recorded-teams.json')).data;
-    const franchises = teams.filter(isWnbaFranchise).map((team) => team.full_name);
-    expect(franchises).toContain('Las Vegas Aces');
-    expect(franchises).not.toContain('TEAM CLARK');
-    expect(franchises).not.toContain('TBD');
+    const names = teams.map((team) => toWnbaPlayoffTeam(team, BALLDONTLIE_PATHS.wnba.teams).name);
+    expect(names).toHaveLength(teams.length);
+    expect(names).toEqual(expect.arrayContaining(['Las Vegas Aces', 'TEAM CLARK', 'Houston Comets']));
   });
 });

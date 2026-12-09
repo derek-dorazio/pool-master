@@ -6,3 +6,12 @@
 export function participantFeedId(providerId: number): string {
   return String(providerId);
 }
+
+/**
+ * The feed ids of the teams some games name, each once in the order first named (#2907): a game's
+ * side the feed has not decided yet (a knockout tie still to be played) names no team. What an
+ * event's read games show of who plays its Season; the events sync decides from them.
+ */
+export function teamsNamedBy(teamIds: ReadonlyArray<number | null | undefined>): string[] {
+  return [...new Set(teamIds.flatMap((id) => (id === null || id === undefined ? [] : [participantFeedId(id)])))];
+}

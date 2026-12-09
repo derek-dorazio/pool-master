@@ -35,6 +35,8 @@ export interface ProviderEventDetailSummary {
   startDate: Date;
   endDate: Date | null;
   providerSlots: ProviderSlotPlay[];
+  /** The feed ids of the teams its games name, where the provider read games with teams (#2907). */
+  teams?: readonly string[];
   /** Its sessions, where the provider lists them (#2045). */
   sessions?: ProviderSession[];
   /** How many rounds the provider lists for it (a golf tournament's), where it lists them (#2355). */
@@ -90,6 +92,7 @@ export class ProviderSeasonScheduleReader {
         startDate: event.startDate,
         endDate: event.endDate ?? null,
         providerSlots: event.providerSlots,
+        ...(event.teams !== undefined && { teams: event.teams }),
         ...(event.sessions !== undefined && { sessions: event.sessions }),
         ...(event.rounds !== undefined && { rounds: event.rounds }),
         ...(event.format !== undefined && { format: event.format }),

@@ -55,6 +55,7 @@ import type { IngestionPersistence } from '../ingestion/persistence/ingestion-pe
 import type { ProviderSyncRunLedger } from '../ingestion/persistence/provider-sync-run-ledger';
 import type { ProviderParticipant } from '../ingestion/core/provider-interface';
 import type { PlayerRatingService } from '../player-ratings/player-rating-service';
+import { seasonTeamIdsOfGames } from '../ingestion/persistence/season-teams';
 import { regularSeasonPlays, withRegularSeasonPlays } from './rating-window-weeks';
 import type { SeasonFirstGameRead } from './season-first-game-read';
 import type { SlotStatusService } from './slot-status-service';
@@ -84,8 +85,8 @@ export interface LeagueEventsSyncOptions {
   ratingWindow: Pick<PlayerRatingService, 'windowSlotsNeeded'>;
   /** A rating window's week the feed lists no game in is cancelled as unplayed (26.4c). */
   slotStatuses: Pick<SlotStatusService, 'cancelUnplayedWeek'>;
-  /** Each read Season's team list, from the league's teams (#2182, 10h.2c.3). */
-  seasonTeams: Pick<IngestionPersistence, 'persistSeasonTeams'>;
+  /** Each read Season's team list, from the league's teams that its games name (#2182, 10h.2c.3, #2907). */
+  seasonTeams: Pick<IngestionPersistence, 'persistSeasonTeams' | 'hasSeasonTeams'>;
   sportEvents: Pick<SportEventService, 'importProviderSeason' | 'keepProviderEventsCurrent' | 'findCoveredEventsUnlisted'>;
   findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseOfSource' | 'resolveOfSource' | 'escalateOfSource'>;
   /** Writes the job's run (#2617), and fails the runs an earlier try of the job left IN_PROGRESS (#1828) before a retry runs again. */
@@ -332,13 +333,18 @@ export class LeagueEventsSync {
     ratingWeek: RatingWeekSlot | undefined,
   ): Promise<SeasonSync> {
     const { providerId, sportLeagueProviderMappingId } = provider;
-    // The Season's teams first: its seats are set from them and its conference slots place by them.
-    await this.options.seasonTeams.persistSeasonTeams(teams, { sportLeagueSeasonId: season.id, providerId });
     const [slate, weekPlays] = await Promise.all([
       this.options.seasonSchedule.listSeasonEvents(sportLeagueId, season.providerSeasonId),
       this.ratingWeekPlays(sportLeagueId, season.providerSeasonId, ratingWeek),
     ]);
     const providerEvents = withRegularSeasonPlays(slate, season.providerSeasonId, weekPlays);
+    // The Season's teams before its events: its seats are set from them and its conference slots
+    // place by them. Only the listed teams its games name get a row (#2907).
+    const playing = await this.seasonTeamsPlaying(sportLeagueId, providerId, season, teams, [
+      ...slate.map((event) => ({ teams: event.teams ?? [] })),
+      ...weekPlays.map((play) => ({ teams: play.teams ?? [] })),
+    ]);
+    await this.options.seasonTeams.persistSeasonTeams(teams, { sportLeagueSeasonId: season.id, providerId, playing });
     const imported = await this.options.sportEvents.importProviderSeason({
       sportLeagueId, sportLeagueSeasonId: season.id, providerId, sportLeagueProviderMappingId, providerEvents,
       ...(ratingWeek !== undefined && { ratingSlotIds: new Set([ratingWeek.seasonSlotId]) }),
@@ -407,6 +413,53 @@ export class LeagueEventsSync {
     })));
     await this.checkCoveredEventsListed(sportLeagueId, providerId, season, providerEvents.length === 0, await this.options.sportEvents.findCoveredEventsUnlisted({ sportLeagueSeasonId: season.id, sportLeagueProviderMappingId, providerEvents }));
     return { sportLeagueSeasonId: season.id, seasonName: season.name, created: imported.created, skipped: imported.skipped, updated };
+  }
+
+  /**
+   * Who plays the Season (#2907): the teams the games this sync read name (`seasonTeamIdsOfGames`).
+   * Where those name none of the league's listed teams while the Season has no team rows yet, or
+   * before the Season starts (an early, partial schedule must not settle it), the Season's
+   * regular-season games over its own dates are read once more: a series league's slate is its
+   * postseason, which has no game before its playoffs, while its seats need the Season's teams.
+   * Nothing to read, or nothing read, leaves the Season with no rows and raises one
+   * SEASON_TEAMS_UNSOURCED warning per league, Provider and Season, never a guess from the teams
+   * list; it resolves once the Season has rows. A Season the run lists no teams for writes no rows.
+   */
+  private async seasonTeamsPlaying(
+    sportLeagueId: string,
+    providerId: string,
+    season: SyncableSportLeagueSeason & { providerSeasonId: string },
+    teams: readonly ProviderParticipant[],
+    games: ReadonlyArray<{ teams: readonly string[] }>,
+  ): Promise<Set<string>> {
+    const playing = seasonTeamIdsOfGames(games);
+    if (teams.length === 0) return playing;
+    const namesListed = () => teams.some((team) => playing.has(team.externalId));
+    const hasRows = await this.options.seasonTeams.hasSeasonTeams(season.id);
+    const unresolved = { kind: ProviderSyncFindingKind.SEASON_TEAMS_UNSOURCED, sportLeagueId, providerValues: [season.providerSeasonId] };
+    if (namesListed() || (hasRows && this.now() >= season.startsAt)) {
+      await this.options.findings.resolveOfSource(providerId, unresolved);
+      return playing;
+    }
+    const regularSeason = await this.options.seasonSchedule.listRegularSeasonGames(sportLeagueId, season.providerSeasonId, { startsAt: season.startsAt, endsAt: season.endsAt });
+    this.options.logger?.info({
+      action: 'events.leagueSync.seasonTeamsRead',
+      data: { sportLeagueId, providerId, sportLeagueSeasonId: season.id, games: regularSeason.length },
+    }, 'Read a Season\'s regular-season games for its teams');
+    for (const team of seasonTeamIdsOfGames(regularSeason)) playing.add(team);
+    if (hasRows || namesListed()) {
+      await this.options.findings.resolveOfSource(providerId, unresolved);
+      return playing;
+    }
+    await this.options.findings.raiseOfSource(providerId, [{
+      kind: ProviderSyncFindingKind.SEASON_TEAMS_UNSOURCED,
+      severity: ProviderSyncFindingSeverity.WARNING,
+      sportLeagueId,
+      sportEventId: null,
+      providerValue: season.providerSeasonId,
+      providerValueName: season.name,
+    }]);
+    return playing;
   }
 
   /**
