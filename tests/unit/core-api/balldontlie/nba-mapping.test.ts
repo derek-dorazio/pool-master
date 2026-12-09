@@ -48,7 +48,7 @@ describe('NBA playoffs normalizers', () => {
     expect(toNbaPlayoffGame({ ...GAME, home_team_score: undefined, visitor_team_score: undefined }, BALLDONTLIE_PATHS.nba.games)).toMatchObject({ homeScore: null, awayScore: null });
   });
 
-  it('reads a teams list holding a defunct franchise with a blank conference and division, keeping only the teams in the East or West', () => {
+  it('reads a teams list holding a defunct franchise with a blank conference and division without failing, every row a team, since a Season row is decided by its games, not by the list', () => {
     // The vendor's document gives both as enums, so this row breaks it and cannot be served by the
     // fake API; the live list is thought to hold such rows (ids above 30) and must not fail on them.
     const page = nbaTeamListSchema.parse({
@@ -60,7 +60,7 @@ describe('NBA playoffs normalizers', () => {
       ],
     });
 
-    expect(toNbaPlayoffTeams(page.data, BALLDONTLIE_PATHS.nba.teams).map((team) => team.name)).toEqual(['Oklahoma City Thunder', 'Indiana Pacers']);
+    expect(toNbaPlayoffTeams(page.data, BALLDONTLIE_PATHS.nba.teams).map((team) => team.name)).toEqual(['Oklahoma City Thunder', 'Chicago Stags', 'Baltimore Bullets', 'Indiana Pacers']);
   });
 });
 
@@ -77,9 +77,9 @@ describe('NBA games and teams as the live feed sends them (recorded, #2797)', ()
     expect(toPlayInGames(playIn)).toHaveLength(6);
   });
 
-  it('keeps the 30 current franchises of the recorded teams list, which also lists defunct ones', () => {
+  it('reads every row of the recorded teams list, defunct franchises included, which hold no game of a current Season and so get no Season row', () => {
     const teams = nbaTeamListSchema.parse(readRecordedResponse('nba', 'recorded-teams.json')).data;
     expect(teams.length).toBeGreaterThan(30);
-    expect(toNbaPlayoffTeams(teams, BALLDONTLIE_PATHS.nba.teams)).toHaveLength(30);
+    expect(toNbaPlayoffTeams(teams, BALLDONTLIE_PATHS.nba.teams)).toHaveLength(teams.length);
   });
 });

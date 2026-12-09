@@ -1653,32 +1653,21 @@ ruleTester.run('no-positional-pick', noPositionalPick, {
   ],
 });
 
-// No `as unknown as` in tests: a typed builder instead, with a shrink-only per-file baseline.
+// No `as unknown as` and no `as never` in tests: a typed builder instead. No baseline.
 ruleTester.run('no-test-double-cast', noTestDoubleCast, {
   valid: [
     'const league = aSportLeague({ id: "l1" });',
     'const value = input as SportLeague;',
-    {
-      code: 'const repo = {} as unknown as LeagueRepository;',
-      filename: 'old.test.ts',
-      options: [{ baseline: { 'old.test.ts': 1 } }],
-    },
+    'const value = input as unknown;',
   ],
   invalid: [
     { code: 'const repo = {} as unknown as LeagueRepository;', errors: [{ messageId: 'doubleCast' }] },
-    {
-      // A file that dropped a cast must lower its entry, so the cast cannot come back unnoticed.
-      code: 'const repo = {} as unknown as LeagueRepository;',
-      filename: 'old.test.ts',
-      options: [{ baseline: { 'old.test.ts': 2 } }],
-      errors: [{ messageId: 'underBaseline' }],
-    },
-    {
-      code: 'const a = {} as unknown as A;\nconst b = {} as unknown as B;',
-      filename: 'old.test.ts',
-      options: [{ baseline: { 'old.test.ts': 1 } }],
-      errors: [{ messageId: 'overBaseline' }, { messageId: 'overBaseline' }],
-    },
+    { code: 'const a = {} as unknown as A;\nconst b = {} as unknown as B;', errors: [{ messageId: 'doubleCast' }, { messageId: 'doubleCast' }] },
+    // `as never` fits any parameter, so it is the same escape hatch in one step.
+    { code: 'service.handle({ id: "l1" } as never);', errors: [{ messageId: 'neverCast' }] },
+    // The angle-bracket form, which only a .ts file (not .tsx) can hold.
+    { code: 'service.handle(<never>{ id: "l1" });', filename: 'case.ts', errors: [{ messageId: 'neverCast' }] },
+    { code: 'const repo = <LeagueRepository><unknown>{};', filename: 'case.ts', errors: [{ messageId: 'doubleCast' }] },
   ],
 });
 

@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigationType } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
-import { bindApiMocks } from '@/test/msw-api';
+import { apiMockResult, bindApiMocks, type ApiMockResult } from '@/test/msw-api';
 import { eventRoundsResponse, TOURNAMENT_ROUND_SLOTS } from './test/round-slots';
 import { coverageOfEvents } from './test/covered-slots';
 import { homeAwayMatchFixture, type HomeAwayMatchFixture } from './test/match-fixtures';
@@ -79,8 +79,8 @@ const toParText = (score: number): string => (score === 0 ? 'E' : score > 0 ? `+
  * A leaderboard read as the API serves it (#2122): every score with its text, so the fixtures here
  * name the numbers and the texts follow. A text a test sets itself is kept.
  */
-function withScoreTexts(read: unknown): unknown {
-  const data = (read as { data?: Board } | undefined)?.data;
+function withScoreTexts(read: ApiMockResult | undefined): ApiMockResult | undefined {
+  const data = read?.data as Board | undefined;
   if (!data || typeof data.scoringDefinitionId !== 'string') return read;
   const format = data.scoringDefinitionId === 'STROKES_TO_PAR_TOTAL' ? toParText : String;
   const text = (score: number | null | undefined) => (typeof score === 'number' ? format(score) : null);
@@ -88,7 +88,7 @@ function withScoreTexts(read: unknown): unknown {
   const withPoints = (detail: Points): Points => ({ ...detail, pointsText: detail.pointsText === undefined ? text(detail.points) : detail.pointsText });
   const withGolf = (golf: Golf): Golf => ({ ...golf, scoreToParText: golf.scoreToParText === undefined ? toPar(golf.scoreToPar) : golf.scoreToParText });
   return {
-    ...(read as object),
+    ...read,
     data: {
       ...data,
       levelScoreText: data.levelScoreText ?? format(0),
@@ -119,7 +119,7 @@ function withScoreTexts(read: unknown): unknown {
 bindApiMocks({
   getContest: getContestMock,
   getUser: getCurrentUserMock,
-  getContestLeaderboard: vi.fn(async (options: Record<string, unknown>) => withScoreTexts(await getContestLeaderboardMock(options)) as never),
+  getContestLeaderboard: vi.fn(async (options: Record<string, unknown>) => withScoreTexts(apiMockResult(await getContestLeaderboardMock(options)))),
   getEvent: getEventMock,
   getEventBracket: getEventBracketMock,
   getLeague: getLeagueMock,

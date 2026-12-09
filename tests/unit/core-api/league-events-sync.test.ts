@@ -23,7 +23,7 @@ import {
 import { BackgroundJobQueue, BackgroundJobRunner } from '../../../packages/core-api/src/modules/background-jobs';
 import { ProviderSeasonScheduleError } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
 import { LeagueEventsSync } from '../../../packages/core-api/src/modules/events/league-events-sync';
-import type { CoveredEventUnlisted, ProviderEventDetailsChange, ProviderSeasonImport } from '../../../packages/core-api/src/modules/events/service';
+import type { CoveredEventUnlisted, ProviderEventDetailsChange, ProviderSeasonImport, SlotCheck } from '../../../packages/core-api/src/modules/events/service';
 import type { ProviderParticipant, ProviderRegularSeasonGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { buildProviderMapping, buildSportLeague } from '../../factories';
 import { fakeLogger } from '../../support/fake-logger';
@@ -57,7 +57,7 @@ function seasonsOf(overrides: Partial<Record<'last' | 'current' | 'next', Partia
   return { last: season(2025, overrides.last), current: season(2026, overrides.current), next: season(2027, overrides.next) };
 }
 
-function providerEvent(externalId: string, format?: CompetitionFormat): { externalId: string; idKind: ProviderEventIdKind; name: string; venue: null; startDate: Date; endDate: null; providerSlots: never[]; format?: CompetitionFormat } {
+function providerEvent(externalId: string, format?: CompetitionFormat): { externalId: string; idKind: ProviderEventIdKind; name: string; venue: null; startDate: Date; endDate: null; providerSlots: never[]; format?: CompetitionFormat; teams?: readonly string[] } {
   return { externalId, idKind: ProviderEventIdKind.EVENT, name: `Event ${externalId}`, venue: null, startDate: new Date('2026-12-01T00:00:00Z'), endDate: null, providerSlots: [], ...(format !== undefined && { format }) };
 }
 
@@ -78,6 +78,8 @@ function build(options: {
   ratingWeeks?: RatingWeekSlot[];
   /** The regular-season games the provider lists in any week asked for; none when omitted. */
   regularSeasonGames?: ProviderRegularSeasonGame[];
+  /** Whether the Season already has team rows; none when omitted. */
+  hasSeasonTeams?: boolean;
   importProviderSeason?: jest.Mock;
   keepProviderEventsCurrent?: jest.Mock;
   /** The covered events the feed no longer lists; none when omitted. */
@@ -99,7 +101,8 @@ function build(options: {
     listRegularSeasonGames: jest.fn(async (_sportLeagueId: string, _providerSeasonId: string, _span: ProviderDateSpan): Promise<ProviderRegularSeasonGame[]> => options.regularSeasonGames ?? []),
   };
   const seasonTeams = {
-    persistSeasonTeams: jest.fn(async (_teams: readonly ProviderParticipant[], _scope: { sportLeagueSeasonId: string; providerId: string }) => ({ created: 0, moved: 0 })),
+    persistSeasonTeams: jest.fn(async (_teams: readonly ProviderParticipant[], _scope: { sportLeagueSeasonId: string; providerId: string; playing: ReadonlySet<string> }) => ({ created: 0, moved: 0 })),
+    hasSeasonTeams: jest.fn(async (_sportLeagueSeasonId: string) => options.hasSeasonTeams ?? false),
   };
   const sportEvents = {
     importProviderSeason: options.importProviderSeason
@@ -415,7 +418,7 @@ describe('LeagueEventsSync', () => {
   });
 
   describe('the job', () => {
-    it('reads the league\'s teams once and writes them as the current Season\'s team list before its slate, so seats can be set with no event yet, and writes none into the next Season', async () => {
+    it('reads the league\'s teams once and writes the current Season\'s team list after its slate, from the teams its games name, before the import, and writes none into the next Season', async () => {
       const seasons = new Map<string, SyncableSportLeagueSeason[]>();
       const own = seasonsOf();
       const nba = syncedLeague(seasons, { name: 'NBA' }, own);
@@ -425,7 +428,7 @@ describe('LeagueEventsSync', () => {
         leagues: [nba],
         seasons,
         teams,
-        listSeasonEvents: jest.fn(async (_sportLeagueId: string, providerSeasonId: string) => { order.push(`slate ${providerSeasonId}`); return []; }),
+        listSeasonEvents: jest.fn(async (_sportLeagueId: string, providerSeasonId: string) => { order.push(`slate ${providerSeasonId}`); return [{ ...providerEvent(`game-${providerSeasonId}`), teams: ['14'] }]; }),
       });
       seasonTeams.persistSeasonTeams.mockImplementation(async (_teams, scope) => { order.push(`teams ${scope.sportLeagueSeasonId}`); return { created: 0, moved: 0 }; });
 
@@ -433,10 +436,84 @@ describe('LeagueEventsSync', () => {
 
       expect(seasonSchedule.listLeagueTeams.mock.calls).toEqual([[nba.id]]);
       expect(seasonTeams.persistSeasonTeams.mock.calls.map(([written, scope]) => [written, scope])).toEqual([
-        [teams, { sportLeagueSeasonId: own.current.id, providerId: nba.selectedProviderMapping?.providerId }],
-        [[], { sportLeagueSeasonId: own.next.id, providerId: nba.selectedProviderMapping?.providerId }],
+        [teams, { sportLeagueSeasonId: own.current.id, providerId: nba.selectedProviderMapping?.providerId, playing: new Set(['14']) }],
+        [[], { sportLeagueSeasonId: own.next.id, providerId: nba.selectedProviderMapping?.providerId, playing: new Set(['14']) }],
       ]);
-      expect(order).toEqual([`teams ${own.current.id}`, 'slate 2026', `teams ${own.next.id}`, 'slate 2027']);
+      expect(order).toEqual(['slate 2026', `teams ${own.current.id}`, 'slate 2027', `teams ${own.next.id}`]);
+    });
+
+    describe('a Season\'s teams read from its regular season when its slate names none of them', () => {
+      const lakers: ProviderParticipant = { providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId: '14', sport: Sport.BASKETBALL, name: 'Lakers', status: SportEventParticipantStatus.ACTIVE, metadata: {} };
+      const sonics: ProviderParticipant = { providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId: '41', sport: Sport.BASKETBALL, name: 'SuperSonics', status: SportEventParticipantStatus.ACTIVE, metadata: {} };
+      const lakersGame: ProviderRegularSeasonGame = { providerGameId: 'g1', startsAt: new Date('2026-03-01T00:00:00Z'), completed: true, teams: ['14', '2'] };
+      const unsourced = (findings: ReturnType<typeof build>['findings']) => findings.raiseOfSource.mock.calls
+        .flatMap(([, found]) => found as Array<{ kind: string; providerValue: string | null }>)
+        .filter((found) => found.kind === ProviderSyncFindingKind.SEASON_TEAMS_UNSOURCED);
+
+      it('reads the current Season\'s regular-season games once over its whole span when it has no team rows, and writes only the teams those games name, so a folded franchise the team list still holds gets no row', async () => {
+        const seasons = new Map<string, SyncableSportLeagueSeason[]>();
+        const own = seasonsOf();
+        const nba = syncedLeague(seasons, { name: 'NBA' }, own);
+        const { sync, seasonSchedule, seasonTeams, findings } = build({ leagues: [nba], seasons, teams: [lakers, sonics], regularSeasonGames: [lakersGame] });
+
+        await sync.run({ sportLeagueId: nba.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
+
+        expect(seasonSchedule.listRegularSeasonGames.mock.calls).toEqual([[nba.id, '2026', { startsAt: own.current.startsAt, endsAt: own.current.endsAt }]]);
+        const [[, currentScope]] = seasonTeams.persistSeasonTeams.mock.calls;
+        expect([...currentScope.playing].sort()).toEqual(['14', '2']);
+        expect(unsourced(findings)).toEqual([]);
+        expect(findings.resolveOfSource).toHaveBeenCalledWith(nba.selectedProviderMapping?.providerId ?? '', { kind: ProviderSyncFindingKind.SEASON_TEAMS_UNSOURCED, sportLeagueId: nba.id, providerValues: ['2026'] });
+      });
+
+      it('reads no regular season again once the started Season has team rows, so the slow whole-season read runs once per Season', async () => {
+        const seasons = new Map<string, SyncableSportLeagueSeason[]>();
+        const own = seasonsOf();
+        const nba = syncedLeague(seasons, { name: 'NBA' }, own);
+        const { sync, seasonSchedule } = build({ leagues: [nba], seasons, teams: [lakers, sonics], regularSeasonGames: [lakersGame], hasSeasonTeams: true });
+
+        await sync.run({ sportLeagueId: nba.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
+
+        expect(seasonSchedule.listRegularSeasonGames).not.toHaveBeenCalled();
+      });
+
+      it('reads no regular season when the slate\'s games already name a listed team', async () => {
+        const seasons = new Map<string, SyncableSportLeagueSeason[]>();
+        const own = seasonsOf();
+        const nba = syncedLeague(seasons, { name: 'NBA' }, own);
+        const { sync, seasonSchedule, seasonTeams } = build({
+          leagues: [nba], seasons, teams: [lakers, sonics], regularSeasonGames: [lakersGame],
+          listSeasonEvents: jest.fn(async (_sportLeagueId: string, providerSeasonId: string) => [{ ...providerEvent(`slate-${providerSeasonId}`), teams: ['14'] }]),
+        });
+
+        await sync.run({ sportLeagueId: nba.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
+
+        expect(seasonSchedule.listRegularSeasonGames).not.toHaveBeenCalled();
+        expect([...seasonTeams.persistSeasonTeams.mock.calls[0][1].playing]).toEqual(['14']);
+      });
+
+      it('raises SEASON_TEAMS_UNSOURCED for the Season when neither its slate nor its regular season names any listed team, so the root admin sees a Season with no teams rather than an empty list', async () => {
+        const seasons = new Map<string, SyncableSportLeagueSeason[]>();
+        const own = seasonsOf();
+        const nba = syncedLeague(seasons, { name: 'NBA' }, own);
+        const { sync, seasonTeams, findings } = build({ leagues: [nba], seasons, teams: [lakers, sonics], regularSeasonGames: [] });
+
+        await sync.run({ sportLeagueId: nba.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
+
+        expect(unsourced(findings)).toEqual([expect.objectContaining({ providerValue: '2026', sportLeagueId: nba.id, severity: ProviderSyncFindingSeverity.WARNING })]);
+        expect([...seasonTeams.persistSeasonTeams.mock.calls[0][1].playing]).toEqual([]);
+      });
+
+      it('raises no SEASON_TEAMS_UNSOURCED, only logs, for a Season that has not started, whose schedule may not be posted yet', async () => {
+        const seasons = new Map<string, SyncableSportLeagueSeason[]>();
+        const own = seasonsOf({ current: { startsAt: new Date('2026-12-01T00:00:00Z') } });
+        const nba = syncedLeague(seasons, { name: 'NBA' }, own);
+        const { sync, findings, logger } = build({ leagues: [nba], seasons, teams: [lakers, sonics], regularSeasonGames: [] });
+
+        await sync.run({ sportLeagueId: nba.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
+
+        expect(unsourced(findings)).toEqual([]);
+        expect(logger.info).toHaveBeenCalledWith(expect.objectContaining({ action: 'events.leagueSync.seasonTeamsNotYetSourced' }), expect.any(String));
+      });
     });
 
     it('reads and writes no teams when an admin syncs a past Season by its id, so the provider\'s teams of today never land in it', async () => {
@@ -924,74 +1001,37 @@ describe('LeagueEventsSync', () => {
       }]]]);
     });
 
-    it('raises one WARNING SLOT_DATES_NEEDED for a Season whose date-window slots still need dates, naming them, resolves it once none do, and checks nothing for a Season with no such slot', async () => {
+    it.each([
+      { kind: ProviderSyncFindingKind.SLOT_DATES_NEEDED, field: 'slotsNeedingDates' as const },
+      { kind: ProviderSyncFindingKind.CONFERENCE_TEAMS_MISSING, field: 'slotsWithoutConferenceTeams' as const },
+    ])('raises one WARNING $kind about each slot the check finds wanting, resolves those it finds fine and the Season\'s finding of the earlier shape, and checks nothing for a Season with no such slot', async ({ kind, field }) => {
       const seasons = new Map<string, SyncableSportLeagueSeason[]>();
       const own = seasonsOf();
       const pga = syncedLeague(seasons, {}, own);
-      const needing = jest.fn<Promise<string[] | null>, []>();
+      const checked = jest.fn<Promise<SlotCheck[] | null>, []>();
       const importProviderSeason = jest.fn(async (): Promise<ProviderSeasonImport> => ({
-        created: [], skipped: [], unmatched: [], placed: [], unplaced: [], conflicted: [], slotsNeedingDates: await needing(), slotsWithoutConferenceTeams: null, unplacedNames: [], eventNames: new Map(), slateEvents: new Map(), changedAfterCompleted: [], unscoredFormats: [], unnamedSlots: [],
+        created: [], skipped: [], unmatched: [], placed: [], unplaced: [], conflicted: [], slotsNeedingDates: null, slotsWithoutConferenceTeams: null, [field]: await checked(), unplacedNames: [], eventNames: new Map(), slateEvents: new Map(), changedAfterCompleted: [], unscoredFormats: [], unnamedSlots: [],
       }));
       const { sync, findings } = build({ leagues: [pga], seasons, importProviderSeason });
       const runOnce = () => sync.run({ sportLeagueId: pga.id, sportLeagueSeasonId: own.current.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
-      const providerSeasonId = '2026';
+      const ofKind = (calls: ReadonlyArray<readonly unknown[]>) => calls.filter(([, input]) => (Array.isArray(input) ? input.some((raise: { kind: string }) => raise.kind === kind) : (input as { kind: string }).kind === kind));
 
-      needing.mockResolvedValueOnce(['ROUND_OF_16', 'FINAL']);
+      checked.mockResolvedValueOnce([{ seasonSlotId: 'round-of-16', failing: true }, { seasonSlotId: 'final', failing: true }, { seasonSlotId: 'semifinal', failing: false }]);
       await runOnce();
-      expect(findings.raiseOfSource).toHaveBeenCalledWith('balldontlie', [{
-        kind: ProviderSyncFindingKind.SLOT_DATES_NEEDED,
-        severity: ProviderSyncFindingSeverity.WARNING,
-        sportLeagueId: pga.id,
-        sportEventId: null,
-        providerValue: providerSeasonId,
-        providerValueName: 'ROUND_OF_16, FINAL',
-      }]);
-
-      needing.mockResolvedValueOnce([]);
-      await runOnce();
-      expect(findings.resolveOfSource).toHaveBeenCalledWith('balldontlie', { kind: ProviderSyncFindingKind.SLOT_DATES_NEEDED, sportLeagueId: pga.id, providerValues: [providerSeasonId] });
+      expect(ofKind(findings.raiseOfSource.mock.calls)).toEqual([['balldontlie', ['round-of-16', 'final'].map((seasonSlotId) => ({
+        kind, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: pga.id, sportEventId: null, seasonSlotId, providerValue: null, providerValueName: null,
+      }))]]);
+      expect(ofKind(findings.resolveOfSource.mock.calls)).toEqual([
+        ['balldontlie', { kind, sportLeagueId: pga.id, seasonSlotIds: ['semifinal'] }],
+        ['balldontlie', { kind, sportLeagueId: pga.id, providerValues: ['2026'] }],
+      ]);
 
       findings.raiseOfSource.mockClear();
       findings.resolveOfSource.mockClear();
-      needing.mockResolvedValueOnce(null);
+      checked.mockResolvedValueOnce(null);
       await runOnce();
-      expect(findings.raiseOfSource).not.toHaveBeenCalled();
-      expect(findings.resolveOfSource).not.toHaveBeenCalledWith('balldontlie', expect.objectContaining({ kind: ProviderSyncFindingKind.SLOT_DATES_NEEDED }));
-    });
-
-    it('raises one WARNING CONFERENCE_TEAMS_MISSING for a Season whose conference slots have no team in their conference, naming them, resolves it once all have teams, and checks nothing for a Season with no conference slot', async () => {
-      const seasons = new Map<string, SyncableSportLeagueSeason[]>();
-      const own = seasonsOf();
-      const pga = syncedLeague(seasons, {}, own);
-      const empty = jest.fn<Promise<string[] | null>, []>();
-      const importProviderSeason = jest.fn(async (): Promise<ProviderSeasonImport> => ({
-        created: [], skipped: [], unmatched: [], placed: [], unplaced: [], conflicted: [], slotsNeedingDates: null, slotsWithoutConferenceTeams: await empty(), unplacedNames: [], eventNames: new Map(), slateEvents: new Map(), changedAfterCompleted: [], unscoredFormats: [], unnamedSlots: [],
-      }));
-      const { sync, findings } = build({ leagues: [pga], seasons, importProviderSeason });
-      const runOnce = () => sync.run({ sportLeagueId: pga.id, sportLeagueSeasonId: own.current.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
-      const providerSeasonId = '2026';
-
-      empty.mockResolvedValueOnce(['EAST_FIRST_ROUND', 'EAST_FINAL']);
-      await runOnce();
-      expect(findings.raiseOfSource).toHaveBeenCalledWith('balldontlie', [{
-        kind: ProviderSyncFindingKind.CONFERENCE_TEAMS_MISSING,
-        severity: ProviderSyncFindingSeverity.WARNING,
-        sportLeagueId: pga.id,
-        sportEventId: null,
-        providerValue: providerSeasonId,
-        providerValueName: 'EAST_FIRST_ROUND, EAST_FINAL',
-      }]);
-
-      empty.mockResolvedValueOnce([]);
-      await runOnce();
-      expect(findings.resolveOfSource).toHaveBeenCalledWith('balldontlie', { kind: ProviderSyncFindingKind.CONFERENCE_TEAMS_MISSING, sportLeagueId: pga.id, providerValues: [providerSeasonId] });
-
-      findings.raiseOfSource.mockClear();
-      findings.resolveOfSource.mockClear();
-      empty.mockResolvedValueOnce(null);
-      await runOnce();
-      expect(findings.raiseOfSource).not.toHaveBeenCalled();
-      expect(findings.resolveOfSource).not.toHaveBeenCalledWith('balldontlie', expect.objectContaining({ kind: ProviderSyncFindingKind.CONFERENCE_TEAMS_MISSING }));
+      expect(ofKind(findings.raiseOfSource.mock.calls)).toEqual([]);
+      expect(ofKind(findings.resolveOfSource.mock.calls)).toEqual([]);
     });
 
     it('raises no SEASON_MISSING finding while a Season the provider has an id for has not ended, and resolves the one a root admin\'s new Season answered', async () => {

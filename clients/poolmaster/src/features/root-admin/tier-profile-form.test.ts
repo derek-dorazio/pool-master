@@ -34,4 +34,12 @@ describe('the tier profile form check', () => {
     expect(result.values).toEqual({});
     expect(result.errors).toHaveProperty('code');
   });
+
+  it('keeps a range row\'s error on that row\'s field when the form names its mounted fields', async () => {
+    const ranges: TierProfileFormValues = { ...named, type: TierProfileType.RANGES, ranges: [{ fromValue: 1, toValue: 0 }] };
+
+    const result = await tierProfileResolver(ranges, undefined, { fields: {}, names: ['ranges.0.fromValue', 'ranges.0.toValue'], shouldUseNativeValidation: false });
+
+    expect(result.errors.ranges?.[0]?.toValue?.message).toEqual(expect.any(String));
+  });
 });

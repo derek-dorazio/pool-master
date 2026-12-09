@@ -4,7 +4,7 @@
  * schema makes it optional), and nested extensions appear only when the row has them.
  */
 import type { LeagueInvitation, SportEventParticipant } from '@poolmaster/shared/domain';
-import { InvitationStatus, InviteType } from '@poolmaster/shared/domain';
+import { EmailMessageStatus, EmailSkipReason, InvitationStatus, InviteType } from '@poolmaster/shared/domain';
 import { buildInvitation, buildMembership, buildParticipant, buildUser } from '../../factories';
 import { mapContestEntryPickRowToDomain, type ContestEntryPickRow } from '../../../packages/core-api/src/mappers/contest-entry-picks.mapper';
 import { mapLeagueInvitationToDto, mapLeagueMembershipToDto } from '../../../packages/core-api/src/mappers/leagues-extra.mapper';
@@ -201,13 +201,13 @@ describe('league membership and invitation mappers', () => {
       acceptedBy: 'user-2',
     };
 
-    expect(mapLeagueInvitationToDto(accepted, { status: 'SKIPPED', skipReason: 'UNSUBSCRIBED' } as never)).toMatchObject({
+    expect(mapLeagueInvitationToDto(accepted, { status: EmailMessageStatus.SKIPPED, skipReason: EmailSkipReason.OPTED_OUT })).toMatchObject({
       email: 'sam@example.test',
       expiresAt: '2026-03-01T00:00:00.000Z',
       acceptedAt: '2026-02-15T00:00:00.000Z',
       acceptedBy: 'user-2',
       emailStatus: 'SKIPPED',
-      emailSkipReason: 'UNSUBSCRIBED',
+      emailSkipReason: 'OPTED_OUT',
     });
   });
 });

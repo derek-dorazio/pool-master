@@ -19,6 +19,7 @@ import { InMemoryChampionship } from '../../support/in-memory-championship';
 import { InMemoryChampionshipProfiles } from '../../support/points-profiles';
 import { InMemoryCups, seasonCupDefinition } from '../../support/in-memory-cups';
 import { fakeLeagueRepo, fakeSportLeagueRepo, fakeSquadRepo } from '../../support/repo-fakes';
+import { buildSportLeague } from '../../factories';
 
 const LEAGUE = 'league-1';
 const NOW = new Date('2026-08-01T12:00:00.000Z');
@@ -70,8 +71,8 @@ async function leagueWithSeasons(seasonCount: number) {
     findById: jest.fn((id: string) => Promise.resolve(SQUADS.find((row) => row.id === id) ?? null)),
   });
   const sportLeagues = fakeSportLeagueRepo({
-    findById: jest.fn((id: string) => Promise.resolve({ id, name: SPORT_LEAGUES.get(id) ?? id } as never)),
-    findByIds: jest.fn((ids: readonly string[]) => Promise.resolve(ids.map((id) => ({ id, name: SPORT_LEAGUES.get(id) ?? id })) as never)),
+    findById: jest.fn((id: string) => Promise.resolve(buildSportLeague({ id, name: SPORT_LEAGUES.get(id) ?? id }))),
+    findByIds: jest.fn((ids: readonly string[]) => Promise.resolve(ids.map((id) => buildSportLeague({ id, name: SPORT_LEAGUES.get(id) ?? id })))),
   });
   const reads = { count: 0 };
   const cupService = new CupService({

@@ -1,3 +1,0 @@
-{
-  "$comment": "The `as unknown as` casts each test file still has, by repo path. Read by poolmaster/no-test-double-cast (eslint.config.js). Only goes down: replace a cast with a typed builder from tests/factories and lower the count; rules:check:baseline-ratchet refuses a raise unless scripts/baseline-raises.json declares it (rules/testing-rules.md \u00a71B)."
-}

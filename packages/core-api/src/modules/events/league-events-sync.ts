@@ -55,10 +55,11 @@ import type { IngestionPersistence } from '../ingestion/persistence/ingestion-pe
 import type { ProviderSyncRunLedger } from '../ingestion/persistence/provider-sync-run-ledger';
 import type { ProviderParticipant } from '../ingestion/core/provider-interface';
 import type { PlayerRatingService } from '../player-ratings/player-rating-service';
+import { seasonTeamIdsOfGames } from '../ingestion/persistence/season-teams';
 import { regularSeasonPlays, withRegularSeasonPlays } from './rating-window-weeks';
 import type { SeasonFirstGameRead } from './season-first-game-read';
 import type { SlotStatusService } from './slot-status-service';
-import type { CoveredEventUnlisted, ProviderSeasonImport, SportEventService } from './service';
+import type { CoveredEventUnlisted, ProviderSeasonImport, SlotCheck, SportEventService } from './service';
 
 /**
  * The provider's refusals a retry cannot fix: the league is unknown, is not synced from the provider, or is
@@ -84,8 +85,8 @@ export interface LeagueEventsSyncOptions {
   ratingWindow: Pick<PlayerRatingService, 'windowSlotsNeeded'>;
   /** A rating window's week the feed lists no game in is cancelled as unplayed (26.4c). */
   slotStatuses: Pick<SlotStatusService, 'cancelUnplayedWeek'>;
-  /** Each read Season's team list, from the league's teams (#2182, 10h.2c.3). */
-  seasonTeams: Pick<IngestionPersistence, 'persistSeasonTeams'>;
+  /** Each read Season's team list, from the league's teams that its games name (#2182, 10h.2c.3, #2907). */
+  seasonTeams: Pick<IngestionPersistence, 'persistSeasonTeams' | 'hasSeasonTeams'>;
   sportEvents: Pick<SportEventService, 'importProviderSeason' | 'keepProviderEventsCurrent' | 'findCoveredEventsUnlisted'>;
   findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseOfSource' | 'resolveOfSource' | 'escalateOfSource'>;
   /** Writes the job's run (#2617), and fails the runs an earlier try of the job left IN_PROGRESS (#1828) before a retry runs again. */
@@ -332,13 +333,18 @@ export class LeagueEventsSync {
     ratingWeek: RatingWeekSlot | undefined,
   ): Promise<SeasonSync> {
     const { providerId, sportLeagueProviderMappingId } = provider;
-    // The Season's teams first: its seats are set from them and its conference slots place by them.
-    await this.options.seasonTeams.persistSeasonTeams(teams, { sportLeagueSeasonId: season.id, providerId });
     const [slate, weekPlays] = await Promise.all([
       this.options.seasonSchedule.listSeasonEvents(sportLeagueId, season.providerSeasonId),
       this.ratingWeekPlays(sportLeagueId, season.providerSeasonId, ratingWeek),
     ]);
     const providerEvents = withRegularSeasonPlays(slate, season.providerSeasonId, weekPlays);
+    // The Season's teams before its events: its seats are set from them and its conference slots
+    // place by them. Only the listed teams its games name get a row (#2907).
+    const playing = await this.seasonTeamsPlaying(sportLeagueId, providerId, season, teams, [
+      ...slate.map((event) => ({ teams: event.teams ?? [] })),
+      ...weekPlays.map((play) => ({ teams: play.teams ?? [] })),
+    ]);
+    await this.options.seasonTeams.persistSeasonTeams(teams, { sportLeagueSeasonId: season.id, providerId, playing });
     const imported = await this.options.sportEvents.importProviderSeason({
       sportLeagueId, sportLeagueSeasonId: season.id, providerId, sportLeagueProviderMappingId, providerEvents,
       ...(ratingWeek !== undefined && { ratingSlotIds: new Set([ratingWeek.seasonSlotId]) }),
@@ -407,6 +413,62 @@ export class LeagueEventsSync {
     })));
     await this.checkCoveredEventsListed(sportLeagueId, providerId, season, providerEvents.length === 0, await this.options.sportEvents.findCoveredEventsUnlisted({ sportLeagueSeasonId: season.id, sportLeagueProviderMappingId, providerEvents }));
     return { sportLeagueSeasonId: season.id, seasonName: season.name, created: imported.created, skipped: imported.skipped, updated };
+  }
+
+  /**
+   * Who plays the Season (#2907): the teams the games this sync read name (`seasonTeamIdsOfGames`).
+   * Where those name none of the league's listed teams while the Season has no team rows yet, or
+   * before the Season starts (an early, partial schedule must not settle it), the Season's
+   * regular-season games over its own dates are read once more: a series league's slate is its
+   * postseason, which has no game before its playoffs, while its seats need the Season's teams.
+   * Nothing to read, or nothing read, leaves the Season with no rows and raises one
+   * SEASON_TEAMS_UNSOURCED warning per league, Provider and Season, never a guess from the teams
+   * list; it resolves once the Season has rows. A Season the run lists no teams for writes no rows.
+   */
+  private async seasonTeamsPlaying(
+    sportLeagueId: string,
+    providerId: string,
+    season: SyncableSportLeagueSeason & { providerSeasonId: string },
+    teams: readonly ProviderParticipant[],
+    games: ReadonlyArray<{ teams: readonly string[] }>,
+  ): Promise<Set<string>> {
+    const playing = seasonTeamIdsOfGames(games);
+    if (teams.length === 0) return playing;
+    const namesListed = () => teams.some((team) => playing.has(team.externalId));
+    const hasRows = await this.options.seasonTeams.hasSeasonTeams(season.id);
+    const unresolved = { kind: ProviderSyncFindingKind.SEASON_TEAMS_UNSOURCED, sportLeagueId, providerValues: [season.providerSeasonId] };
+    if (namesListed() || (hasRows && this.now() >= season.startsAt)) {
+      await this.options.findings.resolveOfSource(providerId, unresolved);
+      return playing;
+    }
+    const regularSeason = await this.options.seasonSchedule.listRegularSeasonGames(sportLeagueId, season.providerSeasonId, { startsAt: season.startsAt, endsAt: season.endsAt });
+    this.options.logger?.info({
+      action: 'events.leagueSync.seasonTeamsRead',
+      data: { sportLeagueId, providerId, sportLeagueSeasonId: season.id, games: regularSeason.length },
+    }, 'Read a Season\'s regular-season games for its teams');
+    for (const team of seasonTeamIdsOfGames(regularSeason)) playing.add(team);
+    if (hasRows || namesListed()) {
+      await this.options.findings.resolveOfSource(providerId, unresolved);
+      return playing;
+    }
+    // Before the Season starts its schedule may not be posted yet: that is expected, so it is
+    // logged, and only a started Season with no source is raised (#2907 review).
+    if (this.now() < season.startsAt) {
+      this.options.logger?.info({
+        action: 'events.leagueSync.seasonTeamsNotYetSourced',
+        data: { sportLeagueId, providerId, sportLeagueSeasonId: season.id },
+      }, 'No game names a team of a Season that has not started yet');
+      return playing;
+    }
+    await this.options.findings.raiseOfSource(providerId, [{
+      kind: ProviderSyncFindingKind.SEASON_TEAMS_UNSOURCED,
+      severity: ProviderSyncFindingSeverity.WARNING,
+      sportLeagueId,
+      sportEventId: null,
+      providerValue: season.providerSeasonId,
+      providerValueName: season.name,
+    }]);
+    return playing;
   }
 
   /**
@@ -667,60 +729,52 @@ export class LeagueEventsSync {
   }
 
   /**
-   * One WARNING SLOT_DATES_NEEDED per league, Provider and Season while slots its provider places
-   * by date window have no window or only a tentative one (#2012, #1924), naming their keys; the
-   * Season's finding resolves once none does. A Season with no slot placed by date window has
-   * nothing to check. The Seasons the sync reads are the open and upcoming ones, so an ended Season
-   * raises none.
+   * One WARNING SLOT_DATES_NEEDED per Season slot its provider places by date window while it has
+   * no window or only a tentative one (#2012, #1924), about that slot (#2909); a slot's finding
+   * resolves once its window is confirmed. A Season with no slot placed by date window has nothing
+   * to check. The Seasons the sync reads are the open and upcoming ones, so an ended Season raises none.
    */
-  private async checkSlotDates(
-    sportLeagueId: string,
-    providerId: string,
-    season: { providerSeasonId: string },
-    slotKeys: readonly string[] | null,
-  ): Promise<void> {
-    if (slotKeys === null) return;
-    if (slotKeys.length === 0) {
-      await this.options.findings.resolveOfSource(providerId, { kind: ProviderSyncFindingKind.SLOT_DATES_NEEDED, sportLeagueId, providerValues: [season.providerSeasonId] });
-      return;
-    }
-    await this.options.findings.raiseOfSource(providerId, [{
-      kind: ProviderSyncFindingKind.SLOT_DATES_NEEDED,
-      severity: ProviderSyncFindingSeverity.WARNING,
-      sportLeagueId,
-      sportEventId: null,
-      providerValue: season.providerSeasonId,
-      providerValueName: slotKeys.join(', '),
-    }]);
+  private async checkSlotDates(sportLeagueId: string, providerId: string, season: { providerSeasonId: string }, slots: readonly SlotCheck[] | null): Promise<void> {
+    await this.checkSlots(ProviderSyncFindingKind.SLOT_DATES_NEEDED, sportLeagueId, providerId, season, slots);
   }
 
   /**
-   * One WARNING CONFERENCE_TEAMS_MISSING per league, Provider and Season while slots whose
-   * competition names a conference have no team in it for the Season (#2052), naming their keys:
-   * such a slot places no game. The Season's finding resolves once every one has teams. A Season
-   * with no conference slot has nothing to check.
+   * One WARNING CONFERENCE_TEAMS_MISSING per Season slot whose competition names a conference with
+   * no team in it for the Season (#2052), about that slot (#2909): such a slot places no game. A
+   * slot's finding resolves once its conference has teams. A Season with no conference slot has
+   * nothing to check.
    */
-  private async checkConferenceTeams(
+  private async checkConferenceTeams(sportLeagueId: string, providerId: string, season: { providerSeasonId: string }, slots: readonly SlotCheck[] | null): Promise<void> {
+    await this.checkSlots(ProviderSyncFindingKind.CONFERENCE_TEAMS_MISSING, sportLeagueId, providerId, season, slots);
+  }
+
+  /** A per-slot check's findings: each failing slot's raised, each passing slot's resolved. */
+  private async checkSlots(
+    kind: typeof ProviderSyncFindingKind.SLOT_DATES_NEEDED | typeof ProviderSyncFindingKind.CONFERENCE_TEAMS_MISSING,
     sportLeagueId: string,
     providerId: string,
     season: { providerSeasonId: string },
-    slotKeys: readonly string[] | null,
+    slots: readonly SlotCheck[] | null,
   ): Promise<void> {
-    if (slotKeys === null) return;
-    if (slotKeys.length === 0) {
-      await this.options.findings.resolveOfSource(providerId, { kind: ProviderSyncFindingKind.CONFERENCE_TEAMS_MISSING, sportLeagueId, providerValues: [season.providerSeasonId] });
-      return;
+    if (slots === null) return;
+    const failing = slots.filter((slot) => slot.failing);
+    if (failing.length > 0) {
+      await this.options.findings.raiseOfSource(providerId, failing.map((slot) => ({
+        kind,
+        severity: ProviderSyncFindingSeverity.WARNING,
+        sportLeagueId,
+        sportEventId: null,
+        seasonSlotId: slot.seasonSlotId,
+        providerValue: null,
+        providerValueName: null,
+      })));
     }
-    await this.options.findings.raiseOfSource(providerId, [{
-      kind: ProviderSyncFindingKind.CONFERENCE_TEAMS_MISSING,
-      severity: ProviderSyncFindingSeverity.WARNING,
-      sportLeagueId,
-      sportEventId: null,
-      providerValue: season.providerSeasonId,
-      providerValueName: slotKeys.join(', '),
-    }]);
+    const passing = slots.filter((slot) => !slot.failing).map((slot) => slot.seasonSlotId);
+    if (passing.length > 0) await this.options.findings.resolveOfSource(providerId, { kind, sportLeagueId, seasonSlotIds: passing });
+    // A finding of the kind's earlier shape, one per Season naming no slot, resolves on the Season's first sync since (#2909).
+    // It matches nothing once every synced Season has synced since #2909 landed, or after the next QA rebuild's history squash: remove it then.
+    await this.options.findings.resolveOfSource(providerId, { kind, sportLeagueId, providerValues: [season.providerSeasonId] });
   }
-
 }
 
 /** What a sync changed; `alreadyStarted` counts the skipped provider events whose start had passed (#1821). */
