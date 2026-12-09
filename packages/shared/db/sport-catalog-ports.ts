@@ -195,17 +195,21 @@ export interface SportEventProviderSummary {
 }
 
 /**
- * Which of a provider's events a notification from it is about (#1498): the one it knows by
- * `externalId` (an event's own notification), or the events holding the Games a game's provider
- * id is mapped to (#2007), by PoolMaster's ids for them. `startedBy` is set for a notification that
- * play has started (#1499): it also finds the events still `SCHEDULED` that started by then, which
- * the lifecycle sweep has yet to move.
+ * The events a notification from a provider is about (#1498). `startedBy` is set for a notification
+ * that play has started (#1499): it also finds the events still `SCHEDULED` that started by then,
+ * which the lifecycle sweep has yet to move.
  */
-export type ProviderNotifiedEventQuery = {
+interface ProviderNotifiedEventScope {
   providerId: string;
   sport: Sport;
   startedBy?: Date;
-} & ({ externalId: string } | { sportEventIds: readonly string[] });
+}
+
+/** An event's own notification: the event the provider knows by `externalId`. */
+export type ProviderIdNotifiedEventQuery = ProviderNotifiedEventScope & { externalId: string };
+
+/** A game's notification: the events holding the Games its provider id is mapped to (#2007), by PoolMaster's ids. */
+export type GameNotifiedEventQuery = ProviderNotifiedEventScope & { sportEventIds: readonly string[] };
 
 /** A provider-linked event a notification may sync. */
 export interface ProviderNotifiedEvent {
@@ -396,11 +400,22 @@ export interface SportEventRepository {
    */
   summarizeByProviders(providerIds: readonly string[]): Promise<Map<string, SportEventProviderSummary>>;
   /**
-   * The provider's events a notification from it may sync (#1498): ones it has an id for (#2004)
-   * and `IN_PROGRESS`, as the scheduled live-score sweep reads them, and with
-   * `startedBy`, also `SCHEDULED` with auto lifecycle on and a start by then. Unordered.
+   * The event an event's own notification is about (#1498): the one the provider knows by
+   * `externalId` (#2004), when it is in play. Unordered.
+   * Cases:
+   * - live-only: an `IN_PROGRESS` event only, as the scheduled live-score sweep reads them
+   * - due-to-start: with `startedBy`, also a `SCHEDULED` auto-lifecycle event that starts by then
    */
-  findLiveNotifiedEvents(query: ProviderNotifiedEventQuery): Promise<ProviderNotifiedEvent[]>;
+  findNotifiedEventsByProviderId(query: ProviderIdNotifiedEventQuery): Promise<ProviderNotifiedEvent[]>;
+  /**
+   * The events a game's notification is about (#2007): those of the asked ids the provider syncs,
+   * whether or not it has an id of its own for them (a game league's slate events have none,
+   * #2338), when they are in play. Unordered; none for no ids.
+   * Cases:
+   * - live-only: `IN_PROGRESS` events only
+   * - due-to-start: with `startedBy`, also `SCHEDULED` auto-lifecycle events that start by then
+   */
+  findNotifiedEventsOfGames(query: GameNotifiedEventQuery): Promise<ProviderNotifiedEvent[]>;
   /**
    * The events whose contests the lifecycle scheduler takes live at their cutoffs: `SCHEDULED` or
    * `IN_PROGRESS`, held ones included, since a hold stops only the event's status (#2642). Unordered.

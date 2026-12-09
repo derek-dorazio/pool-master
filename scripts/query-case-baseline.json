@@ -19,7 +19,6 @@
   "packages/core-api/src/adapters/prisma-player-rating-repository.ts#PrismaPlayerRatingRepository.findUnfilledWeekSlots": "#2814",
   "packages/core-api/src/adapters/prisma-provider-sync-run-repository.ts#PrismaProviderSyncRunRepository.findAll": "#2814",
   "packages/core-api/src/adapters/prisma-sport-catalog-repositories.ts#PrismaSportEventRepository.findAll": "#2814",
-  "packages/core-api/src/adapters/prisma-sport-catalog-repositories.ts#PrismaSportEventRepository.findLiveNotifiedEvents": "#2814",
   "packages/core-api/src/adapters/prisma-sport-catalog-repositories.ts#PrismaSportLeagueRepository.findAll": "#2814",
   "packages/core-api/src/adapters/prisma-sport-league-season-repository.ts#PrismaSportLeagueSeasonRepository.findCompetitionsAwaitingFirstGame": "#2813",
   "packages/core-api/src/adapters/prisma-squad-membership-repository.ts#PrismaSquadMembershipRepository.findBySquad": "#2816",
