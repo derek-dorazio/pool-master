@@ -119,7 +119,7 @@ export class PrismaContestEntryRoundMatchPredictionRepository implements Contest
 
   async voidOnMatches(
     voids: readonly GamePickVoid[],
-    contestTypes: readonly ContestType[],
+    contestIds: readonly string[],
     at: Date,
     jobsFor: (voidedContestIds: readonly string[]) => readonly BackgroundJobRequest[],
   ): Promise<VoidedGamePick[]> {
@@ -132,7 +132,7 @@ export class PrismaContestEntryRoundMatchPredictionRepository implements Contest
           where: {
             sportEventRoundMatchId: { in: voids.filter((each) => each.reason === reason).map((each) => each.sportEventRoundMatchId) },
             voidedAt: null,
-            contestEntry: { contest: { contestType: { in: [...contestTypes] } } },
+            contestEntry: { contestId: { in: [...contestIds] } },
           },
           data: { voidedAt: at, voidReason: reason },
           select: { contestEntryId: true, sportEventRoundMatchId: true, contestEntry: { select: { contestId: true } } },

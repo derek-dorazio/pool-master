@@ -603,7 +603,7 @@ describe('PredictionService — a survivor week', () => {
     await context.predictions.submitGamePicks(context.input('Alice'));
     // An earlier void run voided the pick; the pool's reopen job has not run.
     context.games.putMatches([{ ...expectDefined(context.games.matches.get(g5.id)), status: MatchStatus.POSTPONED }]);
-    await context.games.predictionRepo().voidOnMatches([{ sportEventRoundMatchId: g5.id, reason: PredictionVoidReason.GAME_POSTPONED }], [ContestType.SURVIVOR], WEEK_3, () => []);
+    await context.games.predictionRepo().voidOnMatches([{ sportEventRoundMatchId: g5.id, reason: PredictionVoidReason.GAME_POSTPONED }], [context.contest.id], WEEK_3, () => []);
     expect((await context.predictions.getGamePicks(context.input('Alice'))).status).toBe(ContestEntryStatus.SUBMITTED);
     expect(await context.predictions.voidUnplayedGamePicks(context.week3.id)).toEqual({ voidedCount: 0, contestCount: 0 });
 

@@ -1136,15 +1136,17 @@ export interface ContestEntryRoundMatchPredictionRepository {
    */
   findContestsToVoid(sportEventRoundMatchIds: readonly string[], contestTypes: readonly ContestType[]): Promise<string[]>;
   /**
-   * Voids the standing picks on the games, each with its reason, of entries in contests of the
-   * given types (#2016), all stamped `at`. A pick already voided keeps its first void. Answers
-   * each pick voided now. `jobsFor` is given the contests a pick was voided in, and the jobs it
-   * answers (the boards to rebuild, each contest's reopen, #2916) are written in the same
+   * Voids the standing picks on the games, each with its reason, of entries in the given contests
+   * (#2016, #2916), all stamped `at`. A pick already voided keeps its first void, and a pick of a
+   * contest not given is left standing, so every contest voided in is one the caller queued a
+   * reopen for (a pick saved after `findContestsToVoid` read the contests waits for the next void
+   * run). Answers each pick voided now. `jobsFor` is given the contests a pick was voided in, and
+   * the jobs it answers (the boards to rebuild, each contest's reopen) are written in the same
    * transaction, only when a pick was voided.
    */
   voidOnMatches(
     voids: readonly GamePickVoid[],
-    contestTypes: readonly ContestType[],
+    contestIds: readonly string[],
     at: Date,
     jobsFor: (voidedContestIds: readonly string[]) => readonly BackgroundJobRequest[],
   ): Promise<VoidedGamePick[]>;

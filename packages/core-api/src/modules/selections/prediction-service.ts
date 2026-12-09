@@ -729,7 +729,7 @@ export class PredictionService {
       contestIds.map((contestId) => ({ type: DomainEventType.GAME_PICKS_VOIDED, sportEventId, contestId })),
       (event) => event.contestId,
     );
-    const voided = await this.deps.predictions.voidOnMatches(voids, VOIDING_CONTEST_TYPES, this.now(), (voidedContestIds) => [...rebuild.jobs, ...reopens.jobsFor(voidedContestIds)]);
+    const voided = await this.deps.predictions.voidOnMatches(voids, contestIds, this.now(), (voidedContestIds) => [...rebuild.jobs, ...reopens.jobsFor(voidedContestIds)]);
     if (voided.length === 0) return { voidedCount: 0, contestCount: 0 };
     // One write, one wake: the runner claims every job the write queued.
     if (rebuild.jobs.length > 0) rebuild.queued();

@@ -221,7 +221,6 @@ export class InMemoryGamePicks {
           || left.contestEntryId.localeCompare(right.contestEntryId)),
       findByEntriesAndEvents: async (contestEntryIds, sportEventIds) => seasonPredictions(contestEntryIds, sportEventIds),
       hasAnyOnMatch: async (sportEventRoundMatchId) => [...this.predictions.values()].some((row) => row.sportEventRoundMatchId === sportEventRoundMatchId),
-      // Mirrors the adapter: standing picks only, of entries in contests of the given types.
       // Mirrors the adapter: the contests of the given types with a standing pick on the games.
       findContestsToVoid: async (sportEventRoundMatchIds, contestTypes) => [...new Set([...this.predictions.values()].flatMap((row) => {
         const contestId = this.world.entries.get(row.contestEntryId)?.contestId;
@@ -229,12 +228,12 @@ export class InMemoryGamePicks {
         if (row.void !== null || !sportEventRoundMatchIds.includes(row.sportEventRoundMatchId) || contestId === undefined || contestType === undefined || !contestTypes.some((type) => type === contestType)) return [];
         return [contestId];
       }))].sort(),
-      voidOnMatches: async (voids, contestTypes, at, jobsFor) => {
+      // Mirrors the adapter: standing picks only, of entries in the given contests.
+      voidOnMatches: async (voids, contestIds, at, jobsFor) => {
         const voided = [...this.predictions.entries()].flatMap(([rowKey, row]) => {
           const reason = voids.find((each) => each.sportEventRoundMatchId === row.sportEventRoundMatchId)?.reason;
           const contestId = this.world.entries.get(row.contestEntryId)?.contestId;
-          const contestType = contestId === undefined ? undefined : this.world.contests.get(contestId)?.contestType;
-          if (reason === undefined || row.void !== null || contestId === undefined || contestType === undefined || !contestTypes.some((type) => type === contestType)) return [];
+          if (reason === undefined || row.void !== null || contestId === undefined || !contestIds.includes(contestId)) return [];
           this.predictions.set(rowKey, { ...row, void: { at, reason } });
           return [{ contestId, contestEntryId: row.contestEntryId, sportEventRoundMatchId: row.sportEventRoundMatchId }];
         });
