@@ -4,22 +4,24 @@
  * account sets or clears.
  */
 import { expect } from '@jest/globals';
-import { AuthError, type AuthService } from '../../../packages/core-api/src/modules/auth/auth-service';
-import type { EmailPreferencesService } from '../../../packages/core-api/src/modules/email/email-preferences-service';
+import { OptionalEmailCategory } from '@poolmaster/shared/domain';
+import { AuthError, AuthService } from '../../../packages/core-api/src/modules/auth/auth-service';
+import { EmailPreferencesService } from '../../../packages/core-api/src/modules/email/email-preferences-service';
 import { createUserHandlers } from '../../../packages/core-api/src/modules/users/handler';
 import { UserOperationError } from '../../../packages/core-api/src/modules/users/user-errors';
-import type { UserService } from '../../../packages/core-api/src/modules/users/user-service';
+import { UserService } from '../../../packages/core-api/src/modules/users/user-service';
 import { buildUser } from '../../factories';
 import { authUser, callHandler, stubRequest } from '../../support/handler-call';
+import { stubInstance } from '../../support/stub-instance';
 
 const boom = new Error('database down');
 const me = authUser('user-1');
 const admin = authUser('admin', { isRootAdmin: true });
 const cookie = 'poolmaster_refresh=refresh-1';
 
-function userService(overrides: Record<string, unknown> = {}) {
+function userService(overrides: Partial<UserService> = {}) {
   const answer = (userId: string) => Promise.resolve(buildUser({ id: userId }));
-  return {
+  const defaults = {
     readUser: jest.fn((_actor: unknown, userId: string) => answer(userId)),
     writableUser: jest.fn((_actor: unknown, userId: string) => answer(userId)),
     updateProfile: jest.fn((_actor: unknown, userId: string, ..._rest: unknown[]) => answer(userId)),
@@ -33,19 +35,19 @@ function userService(overrides: Record<string, unknown> = {}) {
     revokeSessions: jest.fn((..._args: unknown[]) => Promise.resolve(3)),
     deleteUser: jest.fn((..._args: unknown[]) => Promise.resolve()),
     setRootAdmin: jest.fn((..._args: unknown[]) => Promise.resolve()),
-    ...overrides,
-  };
+  } satisfies Partial<UserService>;
+  return Object.assign(defaults, overrides);
 }
-const authService = { issueSessionForUser: jest.fn(() => Promise.resolve({ accessToken: 'a', refreshToken: 'r', csrfToken: 'c' })) };
+const authService = { issueSessionForUser: jest.fn(() => Promise.resolve({ accessToken: 'a', refreshToken: 'r', csrfToken: 'c', expiresIn: 900, sessionId: 's' })) };
 const emailPreferences = {
-  read: jest.fn((..._args: unknown[]) => Promise.resolve({ categories: [] })),
-  set: jest.fn((..._args: unknown[]) => Promise.resolve({ categories: [{ category: 'DIGEST', enabled: false }] })),
-};
+  read: jest.fn((..._args: unknown[]) => Promise.resolve({ preferences: [], emailSuppression: null })),
+  set: jest.fn((..._args: unknown[]) => Promise.resolve({ preferences: [{ category: OptionalEmailCategory.RESULTS, enabled: false }], emailSuppression: null })),
+} satisfies Partial<EmailPreferencesService>;
 const payments = { listForPayer: jest.fn((..._args: unknown[]) => Promise.resolve([])) };
 const handlersOver = (fake: ReturnType<typeof userService>) => createUserHandlers(
-  fake as unknown as UserService,
-  authService as unknown as AuthService,
-  emailPreferences as unknown as EmailPreferencesService,
+  stubInstance(UserService, fake),
+  stubInstance(AuthService, authService),
+  stubInstance(EmailPreferencesService, emailPreferences),
   payments,
 );
 const actorOf = (user: ReturnType<typeof authUser>) => ({ userId: user.userId, isRootAdmin: user.isRootAdmin });
@@ -109,12 +111,12 @@ describe('user handlers: reads and profile writes', () => {
 
     const read = await callHandler(handlers.readEmailPreferences, stubRequest({ params: { userId: 'me' }, authUser: me }));
     const set = await callHandler(handlers.updateEmailPreference, stubRequest({
-      params: { userId: 'me' }, body: { category: 'DIGEST', enabled: false }, authUser: me, contextLogger: false,
+      params: { userId: 'me' }, body: { category: OptionalEmailCategory.RESULTS, enabled: false }, authUser: me, contextLogger: false,
     }));
 
-    expect(read.body).toEqual({ categories: [] });
-    expect(set.body).toEqual({ categories: [{ category: 'DIGEST', enabled: false }] });
-    expect(emailPreferences.set).toHaveBeenCalledWith(expect.objectContaining({ id: 'user-1' }), 'DIGEST', false, expect.anything());
+    expect(read.body).toEqual({ preferences: [], emailSuppression: null });
+    expect(set.body).toEqual({ preferences: [{ category: OptionalEmailCategory.RESULTS, enabled: false }], emailSuppression: null });
+    expect(emailPreferences.set).toHaveBeenCalledWith(expect.objectContaining({ id: 'user-1' }), OptionalEmailCategory.RESULTS, false, expect.anything());
   });
 
   it('lists the payments the caller made', async () => {
@@ -130,10 +132,10 @@ describe('user handlers: credentials and lifecycle', () => {
     const fake = userService();
 
     const reply = await callHandler(handlersOver(fake).changePassword, stubRequest({
-      params: { userId: 'me' }, body: { currentPassword: 'a', newPassword: 'b' }, headers: { cookie }, authUser: me,
+      params: { userId: 'me' }, body: { currentPassword: 'a', newPassword: 'b', confirmNewPassword: 'b' }, headers: { cookie }, authUser: me,
     }));
 
-    expect(fake.changeOwnPassword).toHaveBeenCalledWith(actorOf(me), 'user-1', { currentPassword: 'a', newPassword: 'b', currentRefreshToken: 'refresh-1' });
+    expect(fake.changeOwnPassword).toHaveBeenCalledWith(actorOf(me), 'user-1', { currentPassword: 'a', newPassword: 'b', confirmNewPassword: 'b', currentRefreshToken: 'refresh-1' });
     expect(reply.body).toEqual({ success: true });
   });
 

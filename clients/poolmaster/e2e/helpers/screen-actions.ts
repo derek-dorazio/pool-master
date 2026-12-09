@@ -1,0 +1,152 @@
+import { expect, type Page, type Request, type Response } from '@playwright/test';
+import type { ContestDto, ContestManagementResponse, SquaresBoardResponse } from '@poolmaster/shared/generated/hey-api';
+
+/**
+ * #2819 — the actions a contest's screens offer, and the API answer that allows each. Every
+ * control that acts on a contest carries `data-action` with its name; a screen offers exactly the
+ * names its surface can show that the API allows the viewer now (`rules/testing-rules.md` §6
+ * *Browser E2E Tests*, screen-matches-API checks). Each rule reads only what the API answered.
+ */
+
+export type ContestAction =
+  | 'make-picks'
+  | 'join-draw'
+  | 'add-entry'
+  | 'edit-picks'
+  | 'week-picks'
+  | 'withdraw'
+  | 'manage'
+  | 'open'
+  | 'edit-rules'
+  | 'change-event'
+  | 'change-box-limit'
+  | 'run-draw'
+  | 'draw-numbers';
+
+/** What the API answered the viewer about one contest. */
+export type ViewerReads = {
+  isCommissioner: boolean;
+  /** The single-contest read as the viewer; null when the API refuses it (a member, before Open). */
+  contest: ContestDto | null;
+  /** The managed-contest read; null for a member. */
+  managed: ContestManagementResponse['contest'] | null;
+  /** A squares contest's board as the viewer reads it; null for any other contest type. */
+  squares: SquaresBoardResponse | null;
+};
+
+const mine = (reads: ViewerReads) => reads.contest?.myEntryIds?.length ?? 0;
+
+/** Each action's rule: when the API's answers allow it for this viewer now. */
+const ALLOWED_WHEN: Record<ContestAction, (reads: ViewerReads) => boolean> = {
+  'make-picks': (reads) => reads.contest?.canEnter === true && reads.contest.membersPick && mine(reads) === 0,
+  'join-draw': (reads) => reads.contest?.canEnter === true && !reads.contest.membersPick && mine(reads) === 0,
+  'add-entry': (reads) => reads.contest?.canEnter === true && mine(reads) > 0,
+  // A team's own entry takes changes while the contest takes picks: open, and picking not over.
+  'edit-picks': (reads) => mine(reads) > 0 && reads.contest?.status === 'OPEN' && reads.contest.isPickingOver === false,
+  // A live contest picked slot by slot asks for the slot taking picks now (#2641).
+  'week-picks': (reads) => mine(reads) > 0 && reads.contest?.status === 'ACTIVE' && (reads.contest.openPickSlotId ?? null) !== null,
+  'withdraw': (reads) => mine(reads) > 0 && reads.contest?.canWithdraw === true,
+  'manage': ({ contest, isCommissioner }) => isCommissioner && contest?.status === 'DRAFT',
+  'open': ({ managed }) => managed?.status === 'DRAFT' && managed.openBlockedBy === null,
+  'edit-rules': ({ managed }) => managed?.status === 'DRAFT',
+  'change-event': ({ managed }) => managed?.canChangeCoverage === true,
+  'change-box-limit': ({ managed }) => managed?.canChangeBoxLimit === true,
+  // A draw the commissioner runs deals every entry its picks (`membersPick` false) while the
+  // contest is open and undrawn.
+  'run-draw': ({ contest, managed }) => managed !== null && contest?.status === 'OPEN' && !contest.membersPick && (contest.drawnAt ?? null) === null,
+  'draw-numbers': ({ isCommissioner, squares }) => isCommissioner && squares?.drawOpen === true,
+};
+
+/** The screens the spec opens, and the actions each one can show. */
+export const SURFACES = {
+  leagueHome: ['make-picks', 'join-draw', 'add-entry', 'edit-picks', 'week-picks'],
+  contestPage: ['make-picks', 'join-draw', 'add-entry', 'edit-picks', 'withdraw', 'manage', 'draw-numbers'],
+  manageContest: ['open', 'edit-rules', 'change-event', 'change-box-limit', 'run-draw'],
+} as const satisfies Record<string, readonly ContestAction[]>;
+
+export type Surface = keyof typeof SURFACES;
+
+/**
+ * Actions a surface shows in another form: a squares contest's page is its board, where an entry's
+ * picks are its boxes, claimed on the board itself, so it has no separate way to edit them.
+ */
+function shownInAnotherForm(surface: Surface, action: ContestAction, reads: ViewerReads): boolean {
+  return surface === 'contestPage' && action === 'edit-picks' && reads.contest?.contestFormat === 'SQUARES';
+}
+
+/** The actions the API allows the viewer on a surface, sorted. */
+export function allowedActions(surface: Surface, reads: ViewerReads): string[] {
+  return SURFACES[surface].filter((action) => ALLOWED_WHEN[action](reads) && !shownInAnotherForm(surface, action, reads)).sort();
+}
+
+/** The actions a screen offers: every `data-action` on it, each once, sorted. */
+export async function offeredActions(page: Page): Promise<string[]> {
+  const names = await page.locator('[data-action]').evaluateAll((elements) => elements.map((element) => element.getAttribute('data-action') ?? ''));
+  return [...new Set(names)].sort();
+}
+
+/** A display-strings key (`page.contests.listFull`) or an enum code (`RANDOM_DRAW`) shown as text. */
+const RAW_KEY = /\b(?:page|word|enum|error|email)\.[a-z][A-Za-z]*\.[A-Za-z]|\b[A-Z][A-Z0-9]+_[A-Z0-9_]+\b/;
+
+/** How long a screen makes no API call before its reads count as settled. */
+const QUIET_MS = 300;
+
+/**
+ * Watches every API call a page makes while it is open: a 4xx or 5xx is a screen calling a route
+ * that refuses it, or one that fails. `quietFor` is how long no API call has been waiting for an
+ * answer (0 while one is).
+ */
+export function watchFailedRequests(page: Page): { failures: string[]; quietFor: () => number; stop: () => void } {
+  const failures: string[] = [];
+  const pending = new Set<Request>();
+  let lastSettled = Date.now();
+  const isApi = (request: Request) => new URL(request.url()).pathname.startsWith('/api/');
+  const onRequest = (request: Request) => {
+    if (isApi(request)) pending.add(request);
+  };
+  const onSettled = (request: Request) => {
+    if (pending.delete(request)) lastSettled = Date.now();
+  };
+  const onResponse = (response: Response) => {
+    if (response.status() >= 400 && isApi(response.request())) {
+      failures.push(`${response.request().method()} ${new URL(response.url()).pathname} answered ${response.status()}`);
+    }
+  };
+  page.on('request', onRequest);
+  page.on('requestfinished', onSettled);
+  page.on('requestfailed', onSettled);
+  page.on('response', onResponse);
+  return {
+    failures,
+    quietFor: () => (pending.size > 0 ? 0 : Date.now() - lastSettled),
+    stop: () => {
+      page.off('request', onRequest);
+      page.off('requestfinished', onSettled);
+      page.off('requestfailed', onSettled);
+      page.off('response', onResponse);
+    },
+  };
+}
+
+/**
+ * Opens `path`, waits for one of its `landmarks` and for its reads to settle, and checks the screen is
+ * healthy: no error card, no raw display key or enum code, and no API answer of 4xx or 5xx.
+ */
+export async function openHealthyScreen(page: Page, path: string, landmarks: readonly [string, ...string[]]): Promise<void> {
+  const watch = watchFailedRequests(page);
+  try {
+    await page.goto(path);
+    const [first, ...rest] = landmarks;
+    await expect(rest.reduce((either, testId) => either.or(page.getByTestId(testId)), page.getByTestId(first)).first()).toBeVisible();
+    // The screen's own API reads have all answered and none has followed for a moment, rather than
+    // `networkidle`, which Playwright discourages and which also waits on assets and other hosts.
+    await expect.poll(() => watch.quietFor(), { message: `${path} finishes its API reads` }).toBeGreaterThanOrEqual(QUIET_MS);
+    expect.soft(await page.locator('[role="alert"]').count(), `${path} shows an error card`).toBe(0);
+    const text = await page.locator('body').innerText();
+    const raw = RAW_KEY.exec(text);
+    expect.soft(raw ? text.slice(Math.max(0, raw.index - 60), raw.index + raw[0].length + 20) : null, `${path} shows a raw display key or enum code`).toBeNull();
+    expect.soft(watch.failures, `${path} made API calls that failed`).toEqual([]);
+  } finally {
+    watch.stop();
+  }
+}
