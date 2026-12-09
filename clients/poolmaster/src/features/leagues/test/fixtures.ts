@@ -296,11 +296,11 @@ export function listLeaguesData(
   leagues: LeagueDto[],
   memberships: LeagueMembershipDto[] = [],
 ): LeagueListResponse {
-  return { leagues, memberships, commissionerLeagueIds: memberships.filter(isOwnCommissioner).map((membership) => membership.leagueId) };
+  return { leagues, memberships, commissionerLeagueIds: memberships.filter(isActiveCommissionerMembership).map((membership) => membership.leagueId) };
 }
 
 /** The server's answer for an active commissioner membership, as a fixture default. */
-function isOwnCommissioner(membership: LeagueMembershipDto | null): boolean {
+function isActiveCommissionerMembership(membership: LeagueMembershipDto | null): boolean {
   return membership?.status === LeagueMembershipStatus.ACTIVE && membership.role === LeagueRole.COMMISSIONER;
 }
 
@@ -327,8 +327,8 @@ export function getLeagueByCodeData(
     league,
     membership,
     squadMembership,
-    managesLeague: context.managesLeague ?? isOwnCommissioner(membership),
-    seesSetupGuide: context.seesSetupGuide ?? isOwnCommissioner(membership),
+    managesLeague: context.managesLeague ?? isActiveCommissionerMembership(membership),
+    seesSetupGuide: context.seesSetupGuide ?? isActiveCommissionerMembership(membership),
     squadName: squadMembership ? context.squadName ?? 'My Team' : null,
     activeTeamCount: context.activeTeamCount ?? 0,
   };
@@ -348,8 +348,8 @@ export function createLeagueData(
     league,
     membership,
     squadMembership: null,
-    managesLeague: isOwnCommissioner(membership),
-    seesSetupGuide: isOwnCommissioner(membership),
+    managesLeague: isActiveCommissionerMembership(membership),
+    seesSetupGuide: isActiveCommissionerMembership(membership),
     squadName: null,
     activeTeamCount: 0,
   };
