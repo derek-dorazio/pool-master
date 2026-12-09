@@ -136,6 +136,7 @@ import { SquaresAutoDrawScheduler } from './modules/selections/squares-auto-draw
 import { drawSquaresBoardJobHandler } from './modules/selections/squares-draw-job-handler';
 import { SweepstakesAutoDrawScheduler } from './modules/selections/sweepstakes-auto-draw-scheduler';
 import { drawSweepstakesJobHandler } from './modules/selections/sweepstakes-draw-job-handler';
+import { sweepstakesDrawReceiptsJobHandler } from './modules/selections/draw-receipts-job-handler';
 import { SportEventAutoReleaseScheduler } from './modules/events/sport-event-auto-release-scheduler';
 import { releaseSportEventJobHandler } from './modules/events/release-sport-event-job';
 import { reopenVoidedEntryWeeksJobHandler, voidUnplayedGamePicksJobHandler } from './modules/selections/void-game-picks-job';
@@ -392,6 +393,8 @@ export function buildApp(options: BuildAppOptions = {}) {
   // slow one never holds up another or the lifecycle sweep, their ticks spread over the interval.
   // Each contest's entry reminder check runs as its own job, which the sweep queues (#2848).
   const entryReminders = createEntryReminders(prisma, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log });
+  // Each draw's receipts are a job the receipts sweep queues (#2853).
+  const drawReceipts = createDrawReceipts(prisma, app.log, { email, appBaseUrl, planEntitlements, domainEvents, jobs: backgroundJobs });
   const dueNotificationsSchedulers = staggeredDueNotificationsSchedulers([
     ...createDueNotifications(prisma, {
       email,
@@ -404,7 +407,7 @@ export function buildApp(options: BuildAppOptions = {}) {
       releaseReadiness: sportEventServices.sportEvents,
     }),
     // A sweepstakes draw's receipts, queued by the draw for the sweep (#1171).
-    { kind: DueNotificationKind.DRAW_RECEIPTS, notifications: createDrawReceipts(prisma, app.log, { email, appBaseUrl, planEntitlements, domainEvents }) },
+    { kind: DueNotificationKind.DRAW_RECEIPTS, notifications: drawReceipts },
   ], { jobLock, logger: app.log });
   const providerSyncRuns = new PrismaProviderSyncRunRepository(prisma);
   // #1175: tables that grow without end are trimmed to their retention periods once a night.
@@ -694,6 +697,7 @@ export function buildApp(options: BuildAppOptions = {}) {
       REMAP_PROVIDER: (payload) => providerRemap.run(payload),
       DRAW_SQUARES_BOARD: drawSquaresBoardJobHandler(squaresAutoDraws, app.log.child({ module: 'squares.autoDraw' })),
       CONTEST_ENTRY_REMINDERS: contestEntryRemindersJobHandler(entryReminders, () => new Date()),
+      SWEEPSTAKES_DRAW_RECEIPTS: sweepstakesDrawReceiptsJobHandler(drawReceipts),
       DRAW_SWEEPSTAKES: drawSweepstakesJobHandler(sweepstakesAutoDraws, syncFindings, app.log.child({ module: 'sweepstakes.autoDraw' })),
       REOPEN_EVENT_CONTESTS: (payload) => eventLifecycleService.reopenEventContests(payload),
       SCORE_GAME_PLAYERS: async (payload) => {
