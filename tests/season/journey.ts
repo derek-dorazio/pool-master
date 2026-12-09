@@ -31,6 +31,7 @@ import {
   submitContestEntry,
   submitGamePicks,
   syncLeagueEvents,
+  updateContestEntry,
   updateSportLeague,
 } from '@poolmaster/shared/generated/hey-api';
 import type { GamePicksResponse, SelectionStateResponse, ListSportLeagueSeasonsResponse, SportLeagueStructureResponse } from '@poolmaster/shared/generated/hey-api';
@@ -180,12 +181,18 @@ export interface CastLeague {
   members: Member[];
   /** How each member picks in this league. */
   leans: ReadonlyArray<readonly [Member, Lean]>;
+  /**
+   * The member who guesses a contest's tiebreaker exactly where a row tests one, breaking the tie
+   * between the league's alike pickers; undefined in a league with no tie to break.
+   */
+  tieBreaker: Member | undefined;
 }
 
 /** The cast's four members, by key, and how each picks in each league. */
-const CAST: ReadonlyArray<{ league: string; commissioner: string; members: readonly string[]; leans: Readonly<Record<string, Lean>> }> = [
-  // Two members pick alike, so every contest the results decide is tied between them.
-  { league: 'North', commissioner: 'dana', members: ['eli', 'fran'], leans: { dana: 'BEST', eli: 'BEST', fran: 'WORST' } },
+const CAST: ReadonlyArray<{ league: string; commissioner: string; members: readonly string[]; leans: Readonly<Record<string, Lean>>; tieBreaker?: string }> = [
+  // Two members pick alike, so every contest the results decide is tied between them, unless the
+  // commissioner's exact tiebreaker guess breaks it.
+  { league: 'North', commissioner: 'dana', members: ['eli', 'fran'], leans: { dana: 'BEST', eli: 'BEST', fran: 'WORST' }, tieBreaker: 'dana' },
   // One member picks the better side alone, so they win outright.
   { league: 'South', commissioner: 'gus', members: ['eli', 'fran'], leans: { gus: 'WORST', eli: 'BEST', fran: 'WORST' } },
 ];
@@ -228,7 +235,7 @@ export async function seasonCast(run: SeasonRun, label: string): Promise<readonl
       await must(acceptInvitation({ client, body: { inviteCode: invitation.inviteCode } }), `${key} joins ${name}`);
       members.push({ key, email, client, squadId: await teamIn(person(key), league.id, key) });
     }
-    leagues.push({ name, leagueId: league.id, commissioner: members[0], members, leans: members.map((member) => [member, spec.leans[member.key]] as const) });
+    leagues.push({ name, leagueId: league.id, commissioner: members[0], members, leans: members.map((member) => [member, spec.leans[member.key]] as const), tieBreaker: members.find((member) => member.key === spec.tieBreaker) });
   }
   return leagues;
 }
@@ -381,9 +388,11 @@ export async function enter(member: Member, contestId: string): Promise<string> 
 /**
  * A member's roster for a contest picked as a roster (tiers, a budget): in each group, the missing
  * picks from the end of the field's order the member leans to; on a budget, the same, keeping room
- * under the cap for the cheapest rest. Then the entry is submitted on its entry slot.
+ * under the cap for the cheapest rest. Where the contest has a tiebreaker, the entry guesses
+ * `tiebreakerGuess`, else the lowest guess it takes. Then the entry is submitted on its entry slot.
+ * Answers the contest's tiebreaker, null when it has none.
  */
-export async function pickRoster(member: Member, contestId: string, entryId: string, entrySlotId: string, lean: Lean): Promise<void> {
+export async function pickRoster(member: Member, contestId: string, entryId: string, entrySlotId: string, lean: Lean, tiebreakerGuess?: number): Promise<SelectionStateResponse['tiebreaker']> {
   const state = await must(getSelectionState({ client: member.client, path: { contestId }, query: { entryId } }), `${member.key} reads the pick room`);
   type Row = SelectionGroup['participants'][number];
   const orderOf = (row: Row): number => {
@@ -415,5 +424,7 @@ export async function pickRoster(member: Member, contestId: string, entryId: str
   for (const row of chosen) {
     await must(selectContestPick({ client: member.client, path: { contestId, entryId, sportEventParticipantId: row.sportEventParticipantId } }), `${member.key} picks`);
   }
+  if (state.tiebreaker) await must(updateContestEntry({ client: member.client, path: { contestId, entryId }, body: { tiebreakerValue: tiebreakerGuess ?? state.tiebreaker.min } }), `${member.key} guesses the tiebreaker`);
   await must(submitContestEntry({ client: member.client, path: { contestId, entryId, contestSeasonSlotId: entrySlotId } }), `${member.key} submits`);
+  return state.tiebreaker;
 }

@@ -403,7 +403,9 @@ enum ValuationSource {
 }
 
 /// A participant's live state within one event. Cross-sport: ELIMINATED covers
-/// a golfer who missed the cut as well as a knocked-out team.
+/// a golfer who missed the cut as well as a knocked-out team. WITHDRAWN covers every other way out
+/// of a field event before its end (a withdrawal, a disqualification, a no-show); how the golfer
+/// went out is their last round's side status (DID_NOT_FINISH, DISQUALIFIED, DID_NOT_START).
 enum ParticipantStandingStatus {
   ACTIVE
   IN_PROGRESS
