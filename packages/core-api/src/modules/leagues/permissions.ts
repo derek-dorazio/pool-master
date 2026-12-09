@@ -127,6 +127,21 @@ export function requireWritableLeague(leagues: Pick<LeagueRepository, 'findById'
 }
 
 /**
+ * The path's league, for a self-service route with no access gate (leaving a league): resolved only
+ * when the caller is one of its active members, so `requireWritableLeague` tells a member the league
+ * is read-only and leaves anyone else to the handler's own refusal (#2817).
+ */
+export function leagueOfCallerMembership(membershipRepo: Pick<LeagueMembershipRepository, 'findByLeagueAndUser'>): LeagueResolver {
+  return async (request, reply) => {
+    const leagueId = await leagueFromPath(request, reply);
+    const userId = request.authUser?.userId;
+    if (leagueId === null || userId === undefined) return null;
+    const membership = await membershipRepo.findByLeagueAndUser(leagueId, userId);
+    return membership?.status === LeagueMembershipStatus.ACTIVE ? leagueId : null;
+  };
+}
+
+/**
  * The league named by the route's `:id`, for routes nested under `/leagues/:id`. Each such route's
  * schema requires the param, so its absence means the gate is mounted on the wrong route: a 500.
  */

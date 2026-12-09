@@ -402,19 +402,21 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: MailModuleOpt
       tags: ['Contests'],
       summary: 'Update a contest entry',
       description:
-        'Updates mutable contest-entry fields such as name and tiebreaker prediction while the contest is OPEN and its event has not reached its scheduled start (400 CONTEST_ENTRY_LOCKED otherwise). Acting for the caller\'s squad needs an ACTIVE league membership, which always comes with an ACTIVE squad membership: 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. A tiebreaker guess is refused with 400 CONTEST_TIEBREAKER_NOT_TAKEN on a contest with no tiebreaker, and 422 CONTEST_TIEBREAKER_OUT_OF_RANGE outside the contest\'s tiebreaker range (`tiebreaker` on the contest read).',
+        'Updates mutable contest-entry fields such as name and tiebreaker prediction while the contest is OPEN and its event has not reached its scheduled start (400 CONTEST_ENTRY_LOCKED otherwise). Acting for the caller\'s squad needs an ACTIVE league membership, which always comes with an ACTIVE squad membership: 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. A tiebreaker guess is refused with 400 CONTEST_TIEBREAKER_NOT_TAKEN on a contest with no tiebreaker, and 422 CONTEST_TIEBREAKER_OUT_OF_RANGE outside the contest\'s tiebreaker range (`tiebreaker` on the contest read). Active members of the contest\'s league only (root admins bypass): 401 AUTH_SESSION_REQUIRED with no session, 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise, before an inactive league\'s 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE.',
       operationId: 'updateContestEntry',
       body: schemaRef('UpdateContestEntryRequest'),
       response: {
         200: schemaRef('ContestEntryResponse'),
         400: schemaRef('ErrorEnvelope'),
+        401: schemaRef('ErrorEnvelope'),
         403: schemaRef('ErrorEnvelope'),
         404: schemaRef('ErrorEnvelope'),
         422: schemaRef('ErrorEnvelope'),
       },
     },
-    // The read-only gate only (#2692); who may act is decided in the service (route-authorization-opt-outs.mjs).
-    preHandler: writableContestLeague,
+    // League members only, then the read-only gate (#2692), so a caller from another league is told
+    // they are not a member before anything about this one; the service then authorizes on the entry's team.
+    preHandler: [requireContestLeagueMember, writableContestLeague],
     handler: handlers.updateEntry,
   });
 

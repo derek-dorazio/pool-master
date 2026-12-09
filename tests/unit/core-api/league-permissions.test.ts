@@ -8,11 +8,13 @@ import {
   requireCommissioner,
   requireCommissionerForContest,
   leagueFromPath,
+  leagueOfCallerMembership,
   leagueOfContest,
   requireMemberOfLeague,
   requireManagerOfInvitationSquad,
   requireMemberOfSquad,
   requireSquadActorInLeague,
+  requireWritableLeague,
 } from '../../../packages/core-api/src/modules/leagues/permissions';
 import { commissionerActor, ownerActor, rootAdminActor } from '../../support/squad-actors';
 import { buildContest, buildLeague, buildMembership } from '../../factories';
@@ -610,3 +612,46 @@ describe('existingLeagueFromPath', () => {
   });
 });
 
+describe('requireWritableLeague with the league of the caller\'s own membership', () => {
+  async function runLeaveGate(options: { membership: 'active' | 'inactive' | 'none'; leagueActive: boolean; signedIn?: boolean }) {
+    const findById = jest.fn().mockResolvedValue(buildLeague({ id: 'league-1', isActive: options.leagueActive }));
+    const membership = options.membership === 'none'
+      ? null
+      : buildMembership({ role: LeagueRole.MEMBER, status: options.membership === 'active' ? LeagueMembershipStatus.ACTIVE : LeagueMembershipStatus.INACTIVE });
+    const findByLeagueAndUser = jest.fn().mockResolvedValue(membership);
+    const hook = requireWritableLeague(fakeLeagueRepo({ findById }), leagueOfCallerMembership(fakeLeagueMembershipRepo({ findByLeagueAndUser })));
+    const reply = createReply();
+    await hook.call(
+      {} as never,
+      {
+        authUser: options.signedIn === false ? undefined : { userId: 'user-1', email: 'user-1@integration.test', isRootAdmin: false, sessionId: null },
+        params: { id: 'league-1' },
+        routeOptions: { url: '/api/v1/leagues/:id/members/me' },
+        log: fakeLogger(),
+      } as never,
+      reply as never,
+    );
+    return { reply, findById, findByLeagueAndUser };
+  }
+
+  it('refuses an active member of an inactive league with 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE', async () => {
+    const { reply } = await runLeaveGate({ membership: 'active', leagueActive: false });
+    expect(reply.statusCode).toBe(400);
+    expectReplyError(reply, 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE', 'Inactive leagues are read-only outside lifecycle actions');
+  });
+
+  it('lets an active member of an active league through', async () => {
+    const { reply } = await runLeaveGate({ membership: 'active', leagueActive: true });
+    expect([reply.statusCode, reply.payload]).toEqual([200, undefined]);
+  });
+
+  it.each(['none', 'inactive'] as const)('leaves a caller with membership %s to the handler\'s own refusal, without reading the league', async (membership) => {
+    const { reply, findById } = await runLeaveGate({ membership, leagueActive: false });
+    expect([reply.statusCode, reply.payload, findById.mock.calls.length]).toEqual([200, undefined, 0]);
+  });
+
+  it('leaves a caller with no session to the handler, reading nothing', async () => {
+    const { reply, findByLeagueAndUser } = await runLeaveGate({ membership: 'active', leagueActive: false, signedIn: false });
+    expect([reply.statusCode, reply.payload, findByLeagueAndUser.mock.calls.length]).toEqual([200, undefined, 0]);
+  });
+});
