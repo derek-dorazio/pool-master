@@ -275,7 +275,7 @@ type-aware rules hold `tests/**` to this.
   request that fetched it by `npm run balldontlie:record`. The vendor's document is not reliable
   (scores and quarters it calls integers come as null), so each league's mapping tests also read
   its recorded files, and where a recorded response departs from the document the adapter is held
-  to the feed; the contract test lists that departure and the fixtures README says why. **A defect
+  to the feed; the schema's comment and the fixtures README record that departure and why. **A defect
   caused by a feed response the adapter did not expect saves that response as a recorded fixture,
   and its failing-first test (§3) reads it.** The weekly `BALLDONTLIE feed drift` workflow
   re-records every recorded response and raises a change in its shape.

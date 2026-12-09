@@ -28,7 +28,10 @@ export interface BalldontlieRecording {
   query: BalldontlieQuery;
   /** The schema a sync parses this response with. */
   schema: z.ZodType;
-  /** The fields, by name, whose values are vendor codes: a new value is drift, as a new field is. */
+  /**
+   * The fields, by name, whose values are vendor codes: a new value is drift, as a new field is.
+   * A code field a mapping starts to read is added here, or the drift check cannot see it change.
+   */
   codes: readonly string[];
   /** What the rows cover, for the reader of the file. */
   covers: string;
