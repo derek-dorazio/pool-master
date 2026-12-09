@@ -750,6 +750,10 @@ export interface ContestRepository {
    * Has the entry reminder sweep look again at `at` at the OPEN and ACTIVE contests named, or on
    * the event, because their events or their times changed (#1170), or at every one of them,
    * because the reminder hours changed (#1366). One write.
+   * Cases:
+   * - named-contests: the named contests
+   * - on-event: the contests on the event
+   * - every-open-contest: every open and live contest
    */
   recheckReminders(scope: { contestIds: readonly string[] } | { sportEventId: string } | { everyOpenContest: true }, at: Date): Promise<void>;
   /**
@@ -957,6 +961,9 @@ export interface ContestEntryRepository {
   /**
    * In entry-number order, then creation order. `submittedFor` keeps the entries that submitted
    * that covered slot (`contestSeasonSlotId`) alone (#481, per event since #713, per slot since #2016).
+   * Cases:
+   * - every-entry: every entry of the contest
+   * - submitted-for: the entries that submitted the named covered slot
    */
   findByContestWithSquad(contestId: string, options?: { submittedFor?: string }): Promise<ContestEntryWithSquad[]>;
   /** Every entry of each contest, in one read (#1315): by contest, then in `findByContestWithSquad`'s order. */

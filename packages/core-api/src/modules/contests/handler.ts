@@ -426,8 +426,15 @@ export function createContestHandlers(contestService: ContestService) {
     const logger = createRequestContextLogger(request);
     const userId = request.authUser?.userId as string;
     logger.debug({ contestId: request.params.contestId, entryId: request.params.entryId, userId }, 'contest update entry route start');
+    // Fastify has validated the fields against the published schema; the one failure left for zod
+    // is the refine, an update naming no field: an invalid request, never a 500.
+    const parsed = UpdateContestEntryRequestSchema.safeParse(request.body);
+    if (!parsed.success) {
+      logger.warn({ contestId: request.params.contestId, entryId: request.params.entryId, userId }, 'contest update entry route names no field');
+      return sendError(reply, 400, 'FST_ERR_VALIDATION', parsed.error.issues.at(0)?.message ?? 'Invalid contest entry update.');
+    }
+    const body = parsed.data;
     try {
-      const body = UpdateContestEntryRequestSchema.parse(request.body);
       const entry = await contestService.updateEntry(
         request.params.contestId,
         request.params.entryId,
