@@ -88,7 +88,9 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
       where: { id: sportLeagueId },
       select: { currentSeasonId: true, seasons: { select: { id: true }, orderBy: { championshipYear: 'desc' } } },
     });
-    const seasonIds = league?.currentSeasonId == null ? [] : ratingWindowSeasonIds(league.seasons, league.currentSeasonId);
+    // A league with no current Season has no rating window, so nothing is read.
+    if (league?.currentSeasonId == null) return [];
+    const seasonIds = ratingWindowSeasonIds(league.seasons, league.currentSeasonId);
     if (seasonIds.length === 0) return [];
     const byWeek = { sportLeagueProviderMappingId, matchType: PrismaSlotProviderMatchType.CALENDAR_WEEK };
     const competitions = await this.prisma.sportLeagueSeasonCompetition.findMany({

@@ -21,6 +21,7 @@ import {
   PickWindowScope,
   slotPickWindow,
 } from '../../../packages/core-api/src/modules/contests/entry-window';
+import { weekRoundSlot } from '../../support/round-slots';
 
 const NOW = new Date('2026-05-10T12:00:00.000Z');
 const HOUR = 60 * 60 * 1000;
@@ -446,9 +447,10 @@ describe('slotPickWindow — one covered slot\'s picks open, close and are revea
   const eventOf = (slot: ReturnType<typeof week>, matchFormat: MatchFormat = MatchFormat.HEAD_TO_HEAD) => ({
     id: slot.sportEventId, status: SportEventStatus.SCHEDULED, startDate: slot.startsAt, slotDefinitions: [{ id: slot.slotDefinitionId, matchFormat }],
   });
-  const game = (slot: ReturnType<typeof week>, sides: Array<string | null>, status: MatchStatus = MatchStatus.SCHEDULED) => ({
-    status, games: [], slot: { seasonSlotId: slot.seasonSlotId }, sides: sides.map((sportEventParticipantId, index) => ({ sideNumber: index + 1, sportEventParticipantId })),
-  }) as unknown as Parameters<typeof slotPickWindow>[4][number];
+  const game = (slot: ReturnType<typeof week>, [home, away]: Array<string | null>, status: MatchStatus = MatchStatus.SCHEDULED) => legacyMatch({
+    id: `game-${slot.seasonSlotId}-${home ?? 'tbd'}`, status, games: [], slot: { ...weekRoundSlot(), seasonSlotId: slot.seasonSlotId },
+    homeSportEventParticipantId: home, awaySportEventParticipantId: away,
+  });
   const week6 = week('6', -2);
   const week7 = week('7', 5 * 24);
   const cutoff = { kind: ContestCutoffKind.FIRST_COVERED_GAME, coveredSlots: [week6, week7] } as const;

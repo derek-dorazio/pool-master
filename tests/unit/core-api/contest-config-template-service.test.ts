@@ -257,7 +257,7 @@ describe('ContestConfigTemplateService.updateTemplate', () => {
 
   it('refuses rules of another contest type with ContestConfigTemplateRulesMismatchError, naming both, and stores nothing', async () => {
     const { store, service } = templateStore([template({ id: 't1' })]);
-    const budgetRules = { contestType: ContestType.BUDGET_PICK, rosterSize: 6, countedScores: 4 } as unknown as ContestConfigTemplate['rules'];
+    const budgetRules: ContestConfigTemplate['rules'] = { contestType: ContestType.BUDGET_PICK, rosterSize: 6, countedScores: 4 };
 
     const failure = service.updateTemplate('t1', { configuration: { ...budgetRules, maxEntriesPerSquad: null } });
 

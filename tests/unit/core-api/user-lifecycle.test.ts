@@ -6,13 +6,13 @@
  * `tests/integration/core-api/last-root-admin-race.integration.ts`.
  */
 import { expect } from '@jest/globals';
-import type { Prisma } from '@prisma/client';
 import { requireRootAdminLeft } from '../../../packages/core-api/src/modules/users/user-lifecycle';
+import { asPrismaClient } from '../../support/prisma-double';
 
 /** A transaction whose root-admin lock answers these ids, as the Prisma lock query does. */
 function txLocking(activeRootAdminIds: string[]) {
   const queryRaw = jest.fn(() => Promise.resolve(activeRootAdminIds.map((id) => ({ id }))));
-  return { tx: { $queryRaw: queryRaw } as unknown as Prisma.TransactionClient, queryRaw };
+  return { tx: asPrismaClient({ $queryRaw: queryRaw }), queryRaw };
 }
 
 const REFUSAL = 'Promote another root admin first.';
