@@ -1,6 +1,6 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { EventGrouping, ProviderCode, ProviderEventIdKind, providerSourceIdOf, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SeasonSlotStatus, Sport, SportEventStatus, ProviderSeasonType, samePlace, seasonPlace, SlotProviderMatchType, type ProviderPlace } from '@poolmaster/shared/domain';
+import { BackgroundJobType, EventGrouping, ProviderCode, ProviderEventIdKind, providerSourceIdOf, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SeasonSlotStatus, Sport, SportEventStatus, ProviderSeasonType, samePlace, seasonPlace, SlotProviderMatchType, type ProviderPlace } from '@poolmaster/shared/domain';
 import { PrismaProviderSyncRunRepository, PrismaSportEventRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { readMappedSeasonTypes, readSeasonDateWindow } from '../../../packages/core-api/src/adapters/prisma-slot-provider-place';
@@ -1736,7 +1736,7 @@ describe('the sync jobs run twice over the same feed', () => {
 
       await run(1);
       await expect(getPrisma().sportEventParticipant.count({ where: { sportEventId } })).resolves.toBe(4);
-      await expect(getPrisma().backgroundJob.count({ where: { type: 'SYNC_EVENT_GAMES_AND_TIERS', sportEventId } })).resolves.toBe(1);
+      await expect(getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.SYNC_EVENT_GAMES_AND_TIERS, sportEventId } })).resolves.toBe(1);
 
       await expectSecondRunWritesNothing(() => run(2), { addsOnly: SYNC_RUN_PER_TRY, ignoreColumns: { participant_provider_mappings: LAST_LISTED } });
     });
@@ -1747,7 +1747,7 @@ describe('the sync jobs run twice over the same feed', () => {
       const { sportEventId, externalId } = await syncedWeek();
       await new IngestionPersistence(getAppPrisma(), testDomainEvents({ queue: integrationBackgroundJobs(getAppPrisma()).queue }))
         .persistEventDetailWithDiagnostics(weekFiveDetail(externalId), { sportEventId });
-      const [job] = await getPrisma().backgroundJob.findMany({ where: { type: 'SYNC_EVENT_GAMES_AND_TIERS', sportEventId }, select: { payload: true } });
+      const [job] = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.SYNC_EVENT_GAMES_AND_TIERS, sportEventId }, select: { payload: true } });
       const services = integrationSportEventServices(getAppPrisma());
       const followUps = new SyncedFieldFollowUps({
         providerGames: services.providerGames,

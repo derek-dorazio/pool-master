@@ -6,7 +6,7 @@
  * two writers can each queue one. A `[run-twice]` test runs the job, then runs it again and asserts
  * the database is as the first run left it: every row of every table, the email outbox and the job
  * table included. A row the second run may rightly write (the sync run each try records, a
- * last-seen time a re-read refreshes) is named with the reason in `except` or `ignoreColumns`, so the
+ * last-seen time a re-read refreshes) is named with the reason in `addsOnly` or `ignoreColumns`, so the
  * test says what a retry does write rather than skipping a table quietly.
  */
 import { expect } from '@jest/globals';
@@ -16,8 +16,6 @@ import { getPrisma } from './helpers';
 const NEVER_COMPARED = new Set(['_prisma_migrations']);
 
 export interface RowsLeftOut {
-  /** Tables whose rows a second run rightly adds or changes, each with the reason. */
-  except?: Readonly<Record<string, string>>;
   /**
    * Tables a second run rightly adds rows to, each with the reason, such as the sync run each try
    * records: every row there before is still there unchanged, and only new rows may appear.
@@ -35,7 +33,7 @@ export async function tableFingerprints(leftOut: RowsLeftOut = {}): Promise<Reco
     WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
     ORDER BY table_name`;
   const compared = tables.map((row) => row.table_name)
-    .filter((name) => !NEVER_COMPARED.has(name) && !(name in (leftOut.except ?? {})) && !(name in (leftOut.addsOnly ?? {})));
+    .filter((name) => !NEVER_COMPARED.has(name) && !(name in (leftOut.addsOnly ?? {})));
   const parts = compared.map((name) => {
     if (!/^[a-z_][a-z0-9_]*$/.test(name)) throw new Error(`Unexpected table name ${name}`);
     const dropped = leftOut.ignoreColumns?.[name]?.columns ?? [];

@@ -764,9 +764,9 @@ describe('SYNC_EVENT_BOX_SCORES job', () => {
   const statCount = (sportLeagueId: string) => getPrisma().sportEventRoundMatchGamePlayerStat.count({ where: { sportLeagueId } });
   /** The scoring jobs queued for the league's Games, each with the Games it scores and the Games it marks read since their final. */
   const scoringJobs = async (sportLeagueId: string) => (await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.SCORE_GAME_PLAYERS }, select: { payload: true } }))
-    .map((job) => job.payload as { sportLeagueId?: string; sportEventRoundMatchGameIds?: string[]; finalBoxScoreGameIds?: string[] })
+    .map((job) => ScoreGamePlayersJobPayloadSchema.parse(job.payload))
     .filter((payload) => payload.sportLeagueId === sportLeagueId)
-    .map((payload) => ({ scores: [...(payload.sportEventRoundMatchGameIds ?? [])].sort(), marksFinal: [...(payload.finalBoxScoreGameIds ?? [])].sort() }));
+    .map((payload) => ({ scores: [...payload.sportEventRoundMatchGameIds].sort(), marksFinal: [...payload.finalBoxScoreGameIds].sort() }));
 
   it('[run-twice] a second read of the same box scores, before the first read\'s scoring job has run, rewrites no stat row and queues no second scoring job', async () => {
     const { league, gameIds, run } = await finalWeek(() => [passing(291), receiving]);
