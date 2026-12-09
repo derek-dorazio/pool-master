@@ -25,7 +25,7 @@ import { ResolveMappedParticipantFindingsJobPayloadSchema } from '../ingestion/f
 import { RefreshSeasonSlotDatesJobPayloadSchema } from '../events/season-slot-dates-job';
 import { RefreshSlotTiebreakersJobPayloadSchema } from '../events/slot-tiebreaker-job';
 import { RecheckAllRemindersJobPayloadSchema, RecheckEventRemindersJobPayloadSchema } from '../notifications/recheck-reminders-job';
-import { VoidUnplayedGamePicksJobPayloadSchema } from '../selections/void-game-picks-job';
+import { ReopenVoidedEntryWeeksJobPayloadSchema, VoidUnplayedGamePicksJobPayloadSchema } from '../selections/void-game-picks-job';
 import { SyncLeagueRosterJobPayloadSchema } from '../ingestion/roster/league-roster-sync-job';
 import { RefreshStatusJobPayloadSchema } from '../events/status-refresh-job-requests';
 import { RefreshSeasonCompetitionStatusJobPayloadSchema, RefreshSeasonPhaseStatusJobPayloadSchema, SeasonCompetitionRefreshOf } from '../events/season-competition-status-job-requests';
@@ -88,6 +88,7 @@ export const BACKGROUND_JOB_PAYLOADS = {
   [BackgroundJobType.DRAW_SQUARES_BOARD]: DrawSquaresBoardJobPayloadSchema,
   [BackgroundJobType.DRAW_SWEEPSTAKES]: DrawSweepstakesJobPayloadSchema,
   [BackgroundJobType.CONTEST_ENTRY_REMINDERS]: ContestEntryRemindersJobPayloadSchema,
+  [BackgroundJobType.REOPEN_VOIDED_ENTRY_WEEKS]: ReopenVoidedEntryWeeksJobPayloadSchema,
   [BackgroundJobType.CHECK_CHAMPIONSHIP_YEAR]: CheckChampionshipYearJobPayloadSchema,
 } as const satisfies Record<BackgroundJobType, z.ZodType>;
 
@@ -156,6 +157,7 @@ export const BACKGROUND_JOB_SCOPES: {
   [BackgroundJobType.DRAW_SWEEPSTAKES]: () => ({}),
   // The sweep reads only the contest, so the job names no event.
   [BackgroundJobType.CONTEST_ENTRY_REMINDERS]: () => ({}),
+  [BackgroundJobType.REOPEN_VOIDED_ENTRY_WEEKS]: ({ sportEventId }) => ({ sportEventId }),
   // A championship year spans every sport league, so the job names none.
   [BackgroundJobType.CHECK_CHAMPIONSHIP_YEAR]: () => ({}),
 };

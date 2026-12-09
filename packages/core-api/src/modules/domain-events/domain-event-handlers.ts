@@ -47,7 +47,7 @@ import { resolveMappedParticipantFindingsHandler } from '../ingestion/findings/m
 import { refreshDecidedGameSlotTiebreakersHandler, refreshRescheduledSlotTiebreakersHandler, refreshSlotTiebreakersHandler } from '../events/slot-tiebreaker-job';
 import { refreshSeasonSlotDatesHandler } from '../events/season-slot-dates-job';
 import { recheckAllRemindersHandler, recheckRemindersOnGameDecidedHandler, recheckRemindersOnGamesChangedHandler, recheckRemindersOnSlotsRescheduledHandler } from '../notifications/recheck-reminders-job';
-import { voidUnplayedGamePicksHandler } from '../selections/void-game-picks-job';
+import { reopenVoidedEntryWeeksHandler, voidUnplayedGamePicksHandler } from '../selections/void-game-picks-job';
 import { refreshFinalChampionHandler, refreshSeasonCompetitionStatusHandler, refreshSeasonPhaseStatusHandler, refreshUnplayedSlotCompetitionHandler } from '../events/season-competition-status-job-requests';
 import { catchUpEventStatusHandler, refreshEventStatusHandler, refreshSlotStatusHandler, releasedEventStatusHandler } from '../events/status-refresh-job-requests';
 import { crownContestCupsHandler, crownSlotCupsHandler, flagCrownedCupCorrectionHandler } from '../cups/cup-crowning-job-requests';
@@ -94,6 +94,8 @@ export const DOMAIN_EVENT_HANDLERS = {
   // its event; a result written in a FINAL slot moves its competition's champion (#2158).
   [DomainEventType.MATCH_STATUS_CHANGED]: [refreshSlotStatusHandler, refreshFinalChampionHandler],
   [DomainEventType.GAMES_POSTPONED_OR_MOVED]: [voidUnplayedGamePicksHandler],
+  // Each contest the void reached reopens its own weeks in a job of its own (#2916).
+  [DomainEventType.GAME_PICKS_VOIDED]: [reopenVoidedEntryWeeksHandler],
   // The entries that guessed a replaced tiebreaker game are told; their guess stays (#2016).
   [DomainEventType.SLOT_TIEBREAKER_GAMES_CHANGED]: [tellTiebreakerGameChangedHandler],
   // A completed slot's Games join the rating windows (#2028). A finished slot settles the contests
