@@ -308,7 +308,7 @@ describe('Adding a co-owner to a team (#1355)', () => {
 
     expect(response.statusCode).toBe(201);
     const { id: userId } = await getPrisma().user.findUniqueOrThrow({ where: { email } });
-    expect([pointReads(statements, 'users', userId), pointReads(statements, 'squads', squadId)]).toEqual([1, 1]);
+    expect([pointReads(statements, 'users', userId), pointReads(statements, 'squads', squadId)]).toEqual([0, 1]);
     expect(requestCounts(statements)).toEqual([
       ['INSERT league_memberships', 1],
       ['INSERT refresh_tokens', 1],
@@ -317,9 +317,9 @@ describe('Adding a co-owner to a team (#1355)', () => {
       ['SELECT league_memberships', 3],
       ['SELECT leagues', 2],
       ['SELECT squad_memberships', 2],
-      ['SELECT squad_owner_invitations', 3],
+      ['SELECT squad_owner_invitations', 2],
       ['SELECT squads', 2],
-      ['SELECT users', 5],
+      ['SELECT users', 4],
       ['UPDATE squad_owner_invitations', 1],
       // The new account's first sign-in (#1882).
       ['UPDATE users', 1],

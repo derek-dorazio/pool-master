@@ -753,6 +753,19 @@ describe('SquadOwnerInvitationService — preview, registration and acceptance',
     expect(setup.world.tables.ownerInvitations.get(invitation.id)?.status).toBe(SquadOwnerInvitationStatus.PENDING);
   });
 
+  it('seats a just-registered invitee from the invitation registration checked, without looking its code up again', async () => {
+    const setup = leagueWithTwoTeams();
+    const invitation = seedOwnerInvitation(setup);
+    const pending = await setup.service.requireInvitationForRegistration(invitation.inviteCode);
+    const registered = setup.world.addUser({ email: 'newcomer@example.com' });
+    const lookups = jest.spyOn(setup.world.ownerInvitations, 'findByCode');
+
+    await expect(setup.service.acceptForRegisteredInvitee(pending, registered.id))
+      .resolves.toMatchObject({ status: SquadOwnerInvitationStatus.ACCEPTED, acceptedBy: registered.id });
+    expect(lookups).not.toHaveBeenCalled();
+    expect(ownersOf(setup.world, setup.ownerSquad.id)).toEqual([setup.owner.id, registered.id].sort());
+  });
+
   it('refuses acceptance by someone already in the league, leaving the invitation pending', async () => {
     const setup = leagueWithTwoTeams();
     const invitation = seedOwnerInvitation(setup, { email: setup.commissioner.email });
