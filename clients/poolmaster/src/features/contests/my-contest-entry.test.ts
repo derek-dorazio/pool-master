@@ -5,7 +5,6 @@ import { buildContest, buildContestEntry, buildContestSportEvent } from './test/
 import { entrySlotIdOf } from './test/covered-slots';
 import { contestCapacityCount, describeContestNextStep, isContestFull } from './my-contest-entry';
 
-const NOW = new Date('2026-04-01T12:00:00.000Z');
 const open = buildContest({
   id: 'contest-1',
   status: ContestStatus.OPEN,
@@ -32,7 +31,6 @@ function nextStep(overrides: Partial<Parameters<typeof describeContestNextStep>[
     hasTeam: true,
     leagueCode: 'BIGDAWGS',
     myEntries: [],
-    now: NOW,
     placeByEntryId: new Map(),
     ...overrides,
   });
@@ -122,9 +120,9 @@ describe('describeContestNextStep', () => {
     });
   });
 
-  it('offers nothing on a set-up contest, or an open one whose entries have closed', () => {
-    expect(nextStep({ contest: { ...open, status: ContestStatus.DRAFT } })).toEqual({ kind: 'none' });
-    expect(nextStep({ now: new Date('2026-04-11T12:00:00.000Z') })).toEqual({ kind: 'none' });
+  it('offers nothing on a set-up contest, or an open one the API says takes no more entries', () => {
+    expect(nextStep({ contest: { ...open, status: ContestStatus.DRAFT, entriesOpen: false } })).toEqual({ kind: 'none' });
+    expect(nextStep({ contest: { ...open, entriesOpen: false } })).toEqual({ kind: 'none' });
   });
 
   it('only notes why while the entries are unknown or the viewer has no team, so it never starts a second entry', () => {

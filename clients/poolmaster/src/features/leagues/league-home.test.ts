@@ -16,6 +16,8 @@ function contestFixture(overrides: Partial<ContestDto> & { id: string }): Contes
     leagueId: 'league-1',
     entriesPerContest: null,
     sportEvents: [],
+    // The API's answer for an Open contest still to start: it takes entries.
+    entriesOpen: (overrides.status ?? 'OPEN') === 'OPEN',
     ...overrides,
   });
 }
@@ -76,8 +78,6 @@ function entries(count: number): LeaderboardEntry[] {
   return Array.from({ length: count }, (_, offset) => entryFixture(offset + 1));
 }
 
-const NOW = new Date('2026-04-15T12:00:00.000Z');
-
 describe('splitHomeContests', () => {
   const live = onEvent('live', '2026-04-10T12:00:00.000Z', { status: 'ACTIVE' });
   const openLater = onEvent('open-later', '2026-05-20T12:00:00.000Z');
@@ -87,14 +87,14 @@ describe('splitHomeContests', () => {
   const draft = onEvent('draft', '2026-06-01T12:00:00.000Z', { status: 'DRAFT' });
 
   it('draws live contests first, then open ones soonest closing, at most three, and lists the rest under More contests', () => {
-    const { heroes, more } = splitHomeContests([openLater, draft, openSoon, live, openThird], { now: NOW, showDrafts: true });
+    const { heroes, more } = splitHomeContests([openLater, draft, openSoon, live, openThird], { showDrafts: true });
 
     expect(heroes.map((contest) => contest.id)).toEqual(['live', 'open-soon', 'open-third']);
     expect(more.map((contest) => contest.id)).toEqual(['open-later', 'draft']);
   });
 
   it('leaves a full contest out of the heroes, so it shows as Full in More contests', () => {
-    const { heroes, more } = splitHomeContests([full, openSoon], { now: NOW, showDrafts: false });
+    const { heroes, more } = splitHomeContests([full, openSoon], { showDrafts: false });
 
     expect(heroes.map((contest) => contest.id)).toEqual(['open-soon']);
     expect(more.map((contest) => contest.id)).toEqual(['full']);
@@ -102,20 +102,20 @@ describe('splitHomeContests', () => {
 
   it('treats a contest full only of drafts as full, from the list\'s count of every entry', () => {
     const fullOfDrafts = onEvent('drafts', '2026-04-18T12:00:00.000Z', { entriesPerContest: 4, entryCount: 1, allEntryCount: 4 });
-    const { heroes, more } = splitHomeContests([fullOfDrafts, openSoon], { now: NOW, showDrafts: false });
+    const { heroes, more } = splitHomeContests([fullOfDrafts, openSoon], { showDrafts: false });
 
     expect(heroes.map((contest) => contest.id)).toEqual(['open-soon']);
     expect(more.map((contest) => contest.id)).toEqual(['drafts']);
   });
 
-  it('makes no hero of an open contest whose entries have closed before it went live', () => {
-    const closed = onEvent('closed', '2026-04-14T12:00:00.000Z');
+  it('makes no hero of an open contest still to start when the API says it takes no entries, as in a league no longer active', () => {
+    const closed = onEvent('closed', '2099-04-14T12:00:00.000Z', { entriesOpen: false });
 
-    expect(splitHomeContests([closed], { now: NOW, showDrafts: false }).heroes).toEqual([]);
+    expect(splitHomeContests([closed], { showDrafts: false }).heroes).toEqual([]);
   });
 
   it('keeps set-up contests out of More contests for a member', () => {
-    expect(splitHomeContests([draft], { now: NOW, showDrafts: false }).more).toEqual([]);
+    expect(splitHomeContests([draft], { showDrafts: false }).more).toEqual([]);
   });
 });
 

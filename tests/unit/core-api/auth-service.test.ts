@@ -501,7 +501,7 @@ describe('AuthService', () => {
   });
 
   describe('sessions and profile', () => {
-    it('issues a session for an active user and refuses an inactive one', async () => {
+    it('issues a session for an active user, and for an inactive one, which may still sign in (A9)', async () => {
       const users = fakeUserRepo({
         findById: jest.fn()
           .mockResolvedValueOnce(buildUser())
@@ -515,10 +515,9 @@ describe('AuthService', () => {
           refreshToken: expect.any(String),
         }),
       );
-      await expect(service.issueSessionForUser('user-1')).rejects.toMatchObject({
-        code: 'ACCOUNT_INACTIVE',
-        statusCode: 403,
-      } satisfies Partial<AuthError>);
+      await expect(service.issueSessionForUser('user-1')).resolves.toEqual(
+        expect.objectContaining({ accessToken: expect.any(String), refreshToken: expect.any(String) }),
+      );
     });
 
     it('refuses to issue a session for a suspended user with 403 ACCOUNT_SUSPENDED', async () => {

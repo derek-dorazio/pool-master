@@ -597,7 +597,7 @@ describe('SDK Functional: Leagues', () => {
       client: commissioner.client,
       path: {
         id: leagueId as string,
-        uid: member.userId,
+        userId: member.userId,
       },
       body: {
         role: 'COMMISSIONER',
@@ -706,7 +706,7 @@ describe('SDK Functional: Leagues', () => {
       client: commissioner.client,
       path: {
         id: leagueId as string,
-        uid: commissioner.userId,
+        userId: commissioner.userId,
       },
       body: {
         role: 'MEMBER',
@@ -734,7 +734,7 @@ describe('SDK Functional: Leagues', () => {
       client: commissioner.client,
       path: {
         id: leagueId as string,
-        uid: member.userId,
+        userId: member.userId,
       },
       body: {
         role: 'COMMISSIONER',
@@ -782,7 +782,7 @@ describe('SDK Functional: Leagues', () => {
 
     const promoted = await changeMemberRole({
       client: commissioner.client,
-      path: { id: leagueId, uid: joiner.userId },
+      path: { id: leagueId, userId: joiner.userId },
       body: { role: 'COMMISSIONER' },
     });
     expect(promoted.data?.membership.role).toBe('COMMISSIONER');
@@ -791,7 +791,7 @@ describe('SDK Functional: Leagues', () => {
 
     const demoted = await changeMemberRole({
       client: commissioner.client,
-      path: { id: leagueId, uid: joiner.userId },
+      path: { id: leagueId, userId: joiner.userId },
       body: { role: 'MEMBER' },
     });
     expect(demoted.data?.membership.role).toBe('MEMBER');
@@ -860,7 +860,7 @@ describe('SDK Functional: Leagues', () => {
       client: member.client,
       path: {
         id: leagueId as string,
-        uid: member.userId,
+        userId: member.userId,
       },
       body: {
         role: 'COMMISSIONER',

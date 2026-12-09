@@ -11,9 +11,18 @@ import { randomUUID } from 'node:crypto';
 import { API_ROUTES } from '@poolmaster/shared/api-routes';
 import { ParticipantType } from '@poolmaster/shared/domain';
 import {
+  PrismaLeagueMembershipRepository,
+  PrismaMembershipTransaction,
+  PrismaSquadMembershipRepository,
+  PrismaSquadRepository,
+  PrismaUserRepository,
+} from '../../../packages/core-api/src/adapters';
+import { SquadService } from '../../../packages/core-api/src/modules/squads/service';
+import {
   cleanupTestData,
   createTestUser,
   getApp,
+  getAppPrisma,
   getPrisma,
   setupIntegrationTests,
   teardownIntegrationTests,
@@ -219,5 +228,35 @@ describe('Permanently deleting an inactive team', () => {
     expect(response.json()).toMatchObject({ error: { code: 'SQUAD_DELETE_HAS_RESULTS' } });
     await expect(prisma.squad.findUnique({ where: { id: seeded.ownerSquad.id } })).resolves.not.toBeNull();
     await expect(prisma.contestEntryStanding.count({ where: { contestEntryId: seeded.ownerEntry.id } })).resolves.toBe(1);
+  });
+});
+
+describe('SquadService.deleteInactiveSquad', () => {
+  function squadService() {
+    const prisma = getAppPrisma();
+    return new SquadService({
+      squads: new PrismaSquadRepository(prisma),
+      squadMemberships: new PrismaSquadMembershipRepository(prisma),
+      leagueMemberships: new PrismaLeagueMembershipRepository(prisma),
+      users: new PrismaUserRepository(prisma),
+      prisma,
+      membershipTransaction: new PrismaMembershipTransaction(prisma),
+    });
+  }
+
+  it('deletes the inactive team\'s picks, entries, owner invitations, ownership rows and the team itself, leaving another team\'s entry and pick', async () => {
+    const prisma = getPrisma();
+    const seeded = await seedLeagueWithContestHistory();
+    await prisma.squad.update({ where: { id: seeded.ownerSquad.id }, data: { isActive: false } });
+
+    await squadService().deleteInactiveSquad(seeded.league.id, seeded.ownerSquad.id, seeded.commissioner.user.id);
+
+    await expect(prisma.squad.findUnique({ where: { id: seeded.ownerSquad.id } })).resolves.toBeNull();
+    await expect(prisma.contestEntry.count({ where: { squadId: seeded.ownerSquad.id } })).resolves.toBe(0);
+    await expect(prisma.contestEntryPick.count({ where: { entryId: seeded.ownerEntry.id } })).resolves.toBe(0);
+    await expect(prisma.squadOwnerInvitation.count({ where: { squadId: seeded.ownerSquad.id } })).resolves.toBe(0);
+    await expect(prisma.squadMembership.count({ where: { squadId: seeded.ownerSquad.id } })).resolves.toBe(0);
+    await expect(prisma.contestEntry.count({ where: { squadId: seeded.commissionerSquad.id } })).resolves.toBe(1);
+    await expect(prisma.contestEntryPick.count({ where: { entryId: seeded.commissionerEntry.id } })).resolves.toBe(1);
   });
 });

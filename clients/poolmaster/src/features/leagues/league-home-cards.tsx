@@ -24,7 +24,6 @@ export function MoreContestsCard({
   hasTeam,
   leagueCode,
   myEntries,
-  now,
 }: {
   canExpand: boolean;
   contests: readonly ContestDto[];
@@ -35,7 +34,6 @@ export function MoreContestsCard({
   hasTeam: boolean;
   leagueCode: string;
   myEntries: MyContestEntries;
-  now: Date;
 }) {
   const { locale } = useDisplayPreferences();
   return (
@@ -49,7 +47,6 @@ export function MoreContestsCard({
         hasTeam={hasTeam}
         leagueCode={leagueCode}
         myEntries={myEntries}
-        now={now}
         testIdPrefix="league-home-contest"
         />
       ) : null}

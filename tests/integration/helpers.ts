@@ -28,6 +28,7 @@ import { describeUnindexedScans, indexCheck } from './index-check';
 import { healthPlugin } from '../../packages/core-api/src/plugins/health';
 import { authGuard } from '../../packages/core-api/src/plugins/auth-guard';
 import { rootAdminRateLimitPlugin } from '../../packages/core-api/src/plugins/root-admin-rate-limit';
+import { idPathParametersPlugin } from '../../packages/core-api/src/plugins/id-path-parameters';
 import { etagPlugin } from '../../packages/core-api/src/plugins/etag-support';
 import { requestReadMemo } from '../../packages/core-api/src/plugins/request-read-memo';
 import { requestJobStart } from '../../packages/core-api/src/plugins/request-job-start';
@@ -435,9 +436,11 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   // Core plugins. Each request shares its point reads, as the API's do (#1355).
   testApp.register(requestReadMemo);
   testApp.register(requestJobStart);
+  // Before every route, as in index.ts: each id in a route path is a UUID (#2863).
+  testApp.register(idPathParametersPlugin);
+  testApp.register(authGuard);
   testApp.register(healthPlugin);
   testApp.register(etagPlugin);
-  testApp.register(authGuard);
   testApp.register(rootAdminRateLimitPlugin);
   testApp.setErrorHandler(globalErrorHandler);
 
