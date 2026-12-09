@@ -39,6 +39,7 @@ import type {
 import { contestRulesLimits, contestScoringBounds } from '@poolmaster/shared/domain';
 import { ALL_CONTESTS_PROFILE, STANDARD_PROFILE } from '../support/points-profiles';
 import { sportPlay, sportEventSlots } from '../support/sport-play';
+import { sportRowKeys } from '../support/sport-rows';
 import {
   ParticipantType,
   ScoringFamily,
@@ -269,7 +270,7 @@ export function buildSportEvent(overrides: Partial<SportEvent> = {}): SportEvent
     id: nextId(),
     providerMappings: [],
     sport,
-    sportUrlSegment: 'golf',
+    sportUrlSegment: sportRowKeys(sport).urlSegment,
     name: 'The Masters',
     weekName: null,
     status: SportEventStatus.SCHEDULED,
