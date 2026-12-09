@@ -44,18 +44,27 @@ export type LogEntry = z.infer<typeof LogEntrySchema>;
 type LogMethodDouble = { mock: { calls: ReadonlyArray<readonly unknown[]> } };
 
 /**
+ * The fields of a log line, or undefined for a line written as a bare message. A fields object
+ * that does not parse throws, so an "is not logged" assertion cannot pass by skipping it.
+ */
+function fieldsOf(first: unknown): LogEntry | undefined {
+  if (typeof first !== 'object' || first === null) return undefined;
+  return LogEntrySchema.parse(first);
+}
+
+/**
  * The fields of each line a logger method wrote with a fields object (#2935), parsed rather than
  * cast: `FastifyBaseLogger`'s overloads type a call's first argument `unknown`. A line written as
  * a bare message has no fields and is left out.
  */
 export function loggedEntries(method: LogMethodDouble): LogEntry[] {
-  return method.mock.calls.flatMap(([fields]) => {
-    const parsed = LogEntrySchema.safeParse(fields);
-    return parsed.success ? [parsed.data] : [];
+  return method.mock.calls.flatMap(([first]) => {
+    const fields = fieldsOf(first);
+    return fields ? [fields] : [];
   });
 }
 
 /** The calls of a logger method whose fields name `action`, each with its message. */
 export function callsLogging<C extends readonly unknown[]>(method: { mock: { calls: readonly C[] } }, action: string): C[] {
-  return method.mock.calls.filter(([fields]) => LogEntrySchema.safeParse(fields).data?.action === action);
+  return method.mock.calls.filter(([first]) => fieldsOf(first)?.action === action);
 }

@@ -57,10 +57,14 @@ export default {
   },
   create(context) {
     const services = context.sourceCode.parserServices;
-    const checker = services?.program && services.esTreeNodeToTSNodeMap ? services.program.getTypeChecker() : null;
+    // Without type information the unknown/any check would switch itself off and pass every file,
+    // so a lint config that loses its typed parser fails loudly instead (#2935 review).
+    if (!services?.program || !services.esTreeNodeToTSNodeMap) {
+      throw new Error(`poolmaster/no-test-double-cast needs type information (parserOptions.project) to check ${context.filename}.`);
+    }
+    const checker = services.program.getTypeChecker();
     /** `unknown` or `any` when the cast value has that type, else null. */
     const untypedSource = (expression) => {
-      if (!checker) return null;
       const tsNode = services.esTreeNodeToTSNodeMap.get(expression);
       if (!tsNode) return null;
       const type = checker.getTypeAtLocation(tsNode);

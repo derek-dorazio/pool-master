@@ -72,6 +72,11 @@ function isLeagueScoped(key: RouteTableId): key is LeagueScopedId {
 }
 
 /** Every operation in the generated spec, in spec order. */
+/** A route as a test names it: method, path and operation id (`/health` has none). */
+export function routeLabel(route: Route): string {
+  return `${route.method} ${route.path} (${route.operationId ?? 'no operation id'})`;
+}
+
 export function routeTable(): Route[] {
   return Object.entries(paths).flatMap(([path, operations]) => HTTP_METHODS.flatMap((method) => {
     const operation = operations[method];
