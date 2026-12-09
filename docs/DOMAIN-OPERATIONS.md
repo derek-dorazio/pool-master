@@ -1148,12 +1148,14 @@ replace-on-full rule, is a `SelectionEngine` looked up by `ContestType`
 (`selections/selection-engines/`, #198). The registry is exhaustive: every contest type has an engine (#605).
 
 **Entries and picks change in one window**, `areContestEntriesOpen` (contests/entry-window): the
-contest is `OPEN`, not yet drawn (a random draw closes entries, #601), and its event has not reached its scheduled start time, the cutoff opening a
+contest is `OPEN`, not yet drawn (a random draw closes entries, #601), its league is active
+(#2692), and its event has not reached its scheduled start time, the cutoff opening a
 contest also uses. The scheduled start closes the window even when the event's status update to
 `IN_PROGRESS` is late. Entering, renaming, setting a tiebreaker and withdrawing answer 400
 `CONTEST_ENTRY_LOCKED` outside it; the selection room's picks answer 409 (below). A re-entry is
 numbered past the highest entry number the team holds in the contest, because a withdrawal
-deletes only the entry it names and keeps the others.
+deletes only the entry it names and keeps the others. The list and single-contest reads answer
+`entriesOpen` from this rule (#2881), and the web reads it rather than judging the window itself.
 
 **A league's plan caps a contest's entries** (#947): `ENTRIES_PER_CONTEST` (Free 20, Pro 50,
 Premium 100, Platinum 500) counts every entry in the contest, every team's and drafts
