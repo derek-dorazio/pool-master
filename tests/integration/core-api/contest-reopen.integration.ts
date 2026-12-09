@@ -11,11 +11,12 @@ import { DomainEvents } from '../../../packages/core-api/src/modules/domain-even
 import { createContestNotices } from '../../../packages/core-api/src/modules/notifications/wiring';
 import { createEmailOutbox, EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
 import { fakeLogger } from '../../support/fake-logger';
-import { integrationSettlementWiring, cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { integrationSettlementWiring, cleanupTestData, deliverQueuedIntegrationEmail, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { DAY, HOUR, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import { contestOnEvents } from '../../support/contest-rows';
 import { expectSameStatementCount } from '../query-scaling';
+import { expectJobQueuedAgainWritesNothing } from '../run-twice';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -86,5 +87,17 @@ describe('REOPEN_EVENT_CONTESTS against Postgres (#2015)', () => {
       call: ({ sportEventId, service }) => service.reopenEventContests({ sportEventId }),
       rowsShown: ({ changedCount }) => changedCount,
     });
+  });
+});
+
+describe('CONTEST_REOPENED_EMAILS job', () => {
+  it('[run-twice] queued again after it sent "Picks are open again", it sends no second email', async () => {
+    const { league } = await seedLeagueWithTeams(1);
+    const week = await seedFootballWeek({ games: 2, startDate: new Date(Date.now() + 3 * DAY), status: SportEventStatus.SCHEDULED });
+    await liveContestOn(league.id, week.event.id);
+    expect(await lifecycle().reopenEventContests({ sportEventId: week.event.id })).toEqual({ changedCount: 1 });
+    await deliverQueuedIntegrationEmail();
+
+    await expectJobQueuedAgainWritesNothing(BackgroundJobType.CONTEST_REOPENED_EMAILS, { sportEventId: week.event.id });
   });
 });

@@ -728,7 +728,8 @@ export interface ContestRepository {
   /**
    * Has the entry reminder sweep look again at `at` at the OPEN and ACTIVE contests named, or on
    * the event, because their events or their times changed (#1170), or at every one of them,
-   * because the reminder hours changed (#1366). One write.
+   * because the reminder hours changed (#1366). A contest already set to look at `at` is left as
+   * it is, so a retry writes nothing. One write.
    */
   recheckReminders(scope: { contestIds: readonly string[] } | { sportEventId: string } | { everyOpenContest: true }, at: Date): Promise<void>;
   /**

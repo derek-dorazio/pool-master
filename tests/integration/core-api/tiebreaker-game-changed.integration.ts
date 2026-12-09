@@ -21,6 +21,7 @@ import { seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
+import { expectSecondRunWritesNothing } from '../run-twice';
 
 /** A week far ahead, so no game has started. */
 const WEEK = new Date('2099-10-04T17:00:00.000Z');
@@ -36,7 +37,7 @@ beforeEach(() => cleanupTestData());
 function app() {
   const prisma = getAppPrisma();
   const logger = fakeLogger();
-  const { email } = createEmailOutbox({ prisma, readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }), planEntitlements: integrationPlanEntitlements(prisma), env: process.env, logger });
+  const { email, sender } = createEmailOutbox({ prisma, readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }), planEntitlements: integrationPlanEntitlements(prisma), env: process.env, logger });
   const jobs = integrationBackgroundJobs(prisma);
   const notices = createContestNotices(prisma, { email, jobs: jobs.queue, appBaseUrl: 'https://app.example.test', logger });
   const domainEvents = new DomainEvents({ queue: jobs.queue, sportEventChanged: notices });
@@ -44,11 +45,13 @@ function app() {
     tiebreakers: new SlotTiebreakerService({ slots: new PrismaSlotTiebreakerRepository(prisma), findings: integrationSyncFindings(prisma), domainEvents, logger }),
     emailJobs: createContestEmailJobs(prisma, { notices, logger }),
     predictions: createPredictionService(prisma, logger, { domainEvents }),
+    /** Resolves once every email queued has reached the transport. */
+    delivered: () => sender.drain(),
   };
 }
 
-describe('a slot\'s tiebreaker game replaced by another (#2016)', () => {
-  it('writes the change email\'s job with the replacement, tells only the owner of the entry that guessed, and keeps the guess on the new game', async () => {
+describe('CONTEST_EVENT_CHANGED_EMAILS job: a slot\'s tiebreaker game replaced by another (#2016)', () => {
+  it('[run-twice] writes the change email\'s job with the replacement, tells only the owner of the entry that guessed, sends nothing more run again, and keeps the guess on the new game', async () => {
     const prisma = getPrisma();
     const week = await seedFootballWeek({ games: 2, startDate: WEEK, status: SportEventStatus.SCHEDULED });
     const seeded = await seedLeagueWithTeams(2);
@@ -68,7 +71,7 @@ describe('a slot\'s tiebreaker game replaced by another (#2016)', () => {
     });
     const guesser = await prisma.squadMembership.findFirstOrThrow({ where: { squadId: expectDefined(guessing).id } });
     const seasonSlotId = (await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: week.event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } })).sportLeagueSeasonCompetitionSlotId;
-    const { tiebreakers, emailJobs, predictions } = app();
+    const { tiebreakers, emailJobs, predictions, delivered } = app();
 
     // The rule's first choice was no guess's game: nobody is told.
     await tiebreakers.refresh(week.event.id);
@@ -89,6 +92,12 @@ describe('a slot\'s tiebreaker game replaced by another (#2016)', () => {
     expect(await emailJobs.contestEventChanged(ContestEventChangedEmailsJobPayloadSchema.parse(expectDefined(queued[0]).payload))).toEqual({ changedCount: 1 });
     const sent = await prisma.emailMessage.findMany({ where: { templateKey: 'CONTEST_EVENT_CHANGED' }, select: { recipientUserId: true, subject: true } });
     expect(sent).toEqual([{ recipientUserId: guesser.userId, subject: expect.stringMatching(/^New tiebreaker game: /) }]);
+    await delivered();
+    await expect(expectSecondRunWritesNothing(async () => {
+      const second = await emailJobs.contestEventChanged(ContestEventChangedEmailsJobPayloadSchema.parse(expectDefined(queued[0]).payload));
+      await delivered();
+      return second;
+    })).resolves.toEqual({ changedCount: 0 });
 
     const view = await predictions.getGamePicks({ contestId: contest.id, entryId: guesserEntry.id, contestSeasonSlotId, actorUserId: guesser.userId });
     expect(view).toMatchObject({ tiebreakerMatchId: other.sportEventRoundMatchId, tiebreakerValue: 41 });

@@ -424,6 +424,8 @@ export class PrismaContestRepository implements ContestRepository {
         status: { in: [...ACTIVE_LEAGUE_CONTEST_STATUSES] },
         ...('contestIds' in scope && { id: { in: [...scope.contestIds] } }),
         ...('sportEventId' in scope && coversEventWhere(scope.sportEventId)),
+        // A contest already set to look at `at` is left as it is, so a retry writes nothing (#2811).
+        OR: [{ nextReminderAt: null }, { nextReminderAt: { not: at } }],
       },
       data: { nextReminderAt: at },
     });

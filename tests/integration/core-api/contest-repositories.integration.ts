@@ -35,7 +35,8 @@ import type { MailDeliveryProvider } from '../../../packages/core-api/src/module
 import { deliverQueuedEmail, emailServiceOver } from '../../support/email-service';
 import { EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
 import { contestStartedEmailsJob, createContestEmailJobs, createContestNotices, createEntryReminders } from '../../../packages/core-api/src/modules/notifications';
-import { recheckAllRemindersJobHandler } from '../../../packages/core-api/src/modules/notifications/recheck-reminders-job';
+import { recheckAllRemindersJobHandler, recheckEventRemindersJobHandler } from '../../../packages/core-api/src/modules/notifications/recheck-reminders-job';
+import { expectSecondRunWritesNothing } from '../run-twice';
 import { fakeLogger } from '../../support/fake-logger';
 import { contestTemplateId, coverageOfEvents, createContestRow, fixtureTemplateId, writeFixtureConfiguration, standingSlotOfEventRow, entrySlotOfEventInFixture } from '../../support/contest-rows';
 import { TEST_SCORING } from '../../support/scoring-fixtures';
@@ -2196,6 +2197,27 @@ describe('Entry reminders on the Prisma adapters (#845)', () => {
     const sentHere = () => send.mock.calls.map(([message]) => message).filter((message) => message.from.name === league.name);
     return { open, settings, reminders, before, sentHere };
   }
+
+  describe('RECHECK_ALL_REMINDERS job', () => {
+    it('[run-twice] a second recheck at the same moment marks no contest due again and writes nothing', async () => {
+      const { before } = await remindedContest('Recheck All Twice Pool');
+      const recheck = recheckAllRemindersJobHandler(repos().contests, () => before(72, 2));
+      await recheck();
+
+      await expect(expectSecondRunWritesNothing(() => recheck())).resolves.toEqual({ changedCount: 0 });
+    });
+  });
+
+  describe('RECHECK_EVENT_REMINDERS job', () => {
+    it('[run-twice] a second recheck of the event at the same moment marks no contest due again and writes nothing', async () => {
+      const { open, before } = await remindedContest('Recheck Event Twice Pool');
+      const [sportEventId] = (await repos().contests.findById(open.id))?.sportEventIds ?? [];
+      const recheck = recheckEventRemindersJobHandler(repos().contests, () => before(72, 2));
+      await recheck({ sportEventId: expectDefined(sportEventId, 'event') });
+
+      await expect(expectSecondRunWritesNothing(() => recheck({ sportEventId: expectDefined(sportEventId, 'event') }))).resolves.toEqual({ changedCount: 0 });
+    });
+  });
 
   it('sends a reminder at an hour the root admin added ahead of every contest\'s next one, once the recheck job has run, and not without it', async () => {
     const { open, settings, reminders, before, sentHere } = await remindedContest('Added Hours Pool');
