@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { CreateSportLeagueSeasonRequest, NextSportLeagueSeasonProposalResponse } from '@/lib/api';
+import type { NextSportLeagueSeasonProposalResponse } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
 import { NextSeasonCreateForm } from './next-season-create-form';
 
@@ -71,7 +71,7 @@ describe('NextSeasonCreateForm', () => {
     fireEvent.click(screen.getByTestId('root-admin-next-season-create-submit'));
 
     await waitFor(() => expect(createSportLeagueSeasonMock).toHaveBeenCalledTimes(1));
-    const call = createSportLeagueSeasonMock.mock.calls[0][0] as { path: { sportLeagueId: string }; body: CreateSportLeagueSeasonRequest };
+    const call: unknown = createSportLeagueSeasonMock.mock.calls[0][0];
     expect(call).toMatchObject({
       path: { sportLeagueId: 'league-1' },
       body: { name: '2028-29', championshipYear: 2029, startsAt: '2028-11-01T04:00:00.000Z', endsAt: '2029-05-01T03:59:00.000Z', providerSeasonId: '2028' },

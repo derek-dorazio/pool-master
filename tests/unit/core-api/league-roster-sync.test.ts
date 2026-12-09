@@ -9,6 +9,8 @@ import { LeagueRosterSync } from '../../../packages/core-api/src/modules/ingesti
 import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { buildProviderMapping, buildSportLeague } from '../../factories';
 import { inMemorySyncRuns } from '../../support/in-memory-sync-runs';
+import { mockFn } from '../../support/mock-fn';
+import { type ProviderSyncFindingService } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
 
 // A sport league's roster sync (#2025): which players its current Season's roster rows name, with
 // their team and position, read by the Season's provider id. That the rows land, one per Season and
@@ -76,7 +78,7 @@ function build(options: {
     raise: jest.fn(async (..._input: unknown[]) => undefined),
     resolveOfLeague: jest.fn(async (..._input: unknown[]) => 0),
     resolveOfSource: jest.fn(async (..._input: unknown[]) => 0),
-    checkRunOutcome: jest.fn(async (_run: unknown, _outcome: unknown) => undefined),
+    checkRunOutcome: mockFn<ProviderSyncFindingService['checkRunOutcome']>(async () => undefined),
     playersHeldForMapping: jest.fn(async ({ providerValues }: { sportLeagueId: string; providerId: string; providerValues: readonly string[] }) => new Set(providerValues.filter((value) => (options.heldForMapping ?? []).includes(value)))),
   };
   const syncRuns = inMemorySyncRuns();
@@ -111,7 +113,7 @@ describe('LeagueRosterSync', () => {
       [true, ProviderSyncRunStatus.FAILED, ProviderSyncRunOutcomeCode.INTERRUPTED],
       [false, ProviderSyncRunStatus.COMPLETED, null],
     ]);
-    expect(findings.checkRunOutcome.mock.calls.map(([checked, outcome]) => [(checked as { id: string }).id === stale.id, outcome])).toEqual([
+    expect(findings.checkRunOutcome.mock.calls.map(([checked, outcome]) => [checked.id === stale.id, outcome])).toEqual([
       [true, ProviderSyncRunStatus.FAILED],
       [false, ProviderSyncRunStatus.COMPLETED],
     ]);

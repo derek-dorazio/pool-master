@@ -12,6 +12,7 @@ import { ProviderPayloadRecorder } from '../../../../packages/core-api/src/modul
 import { pgaTournamentListSchema } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/pga-contract';
 import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
 import { BALLDONTLIE_PROVIDER_ID } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/pga-mapping';
+import { instanceOf } from '../../../support/narrow';
 
 const BASE_URL = 'https://api.balldontlie.example';
 const rowsSchema = z.object({
@@ -261,7 +262,7 @@ describe('BalldontlieClient', () => {
       const { error } = await settle(harness.client.get('/a', {}, rowsSchema));
 
       expect(error).toMatchObject({ status: null, cause: timeout, jobErrorType: JobErrorType.TIMEOUT });
-      expect((error as Error).message).toBe('BALLDONTLIE request /a failed: no response: The operation was aborted due to timeout');
+      expect(instanceOf(error, Error).message).toBe('BALLDONTLIE request /a failed: no response: The operation was aborted due to timeout');
       expect(harness.sent).toHaveLength(4);
     });
   });

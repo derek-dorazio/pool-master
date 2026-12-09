@@ -3,15 +3,17 @@ import { type FastifyInstance } from 'fastify';
 import { REQUEST_QUERY_BUDGET } from '../../../packages/core-api/src/core/request-query-usage';
 import { requestQueryUsage } from '../../../packages/core-api/src/plugins/request-query-usage';
 import { buildTestFastify } from '../../support/test-fastify';
+import { z } from 'zod';
 
 // The per-request query budget plugin (#1244) on its own, without the request logging context
 // the app registers before it: an over-budget request still warns, on the request's own logger.
 
-interface LogLine {
-  level: number;
-  action?: string;
-  data?: { queryCount: number; budget: number };
-}
+const LogLineSchema = z.object({
+  level: z.number(),
+  action: z.string().optional(),
+  data: z.object({ queryCount: z.number(), budget: z.number() }).optional(),
+});
+type LogLine = z.infer<typeof LogLineSchema>;
 
 let app: FastifyInstance;
 let lines: LogLine[];
@@ -20,14 +22,14 @@ beforeEach(async () => {
   lines = [];
   const stream = new Writable({
     write(chunk: Buffer, _encoding, callback) {
-      lines.push(JSON.parse(chunk.toString()) as LogLine);
+      lines.push(LogLineSchema.parse(JSON.parse(chunk.toString())));
       callback();
     },
   });
   app = buildTestFastify({ logger: { level: 'warn', stream } });
   await app.register(requestQueryUsage);
-  app.get('/queries/:count', (request) => {
-    const { count } = request.params as { count: string };
+  app.get<{ Params: { count: string } }>('/queries/:count', (request) => {
+    const { count } = request.params;
     for (let i = 0; i < Number(count); i += 1) {
       request.queryUsage?.record(1);
     }

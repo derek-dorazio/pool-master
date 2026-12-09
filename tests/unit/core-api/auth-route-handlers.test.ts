@@ -60,7 +60,7 @@ describe('register and login handlers', () => {
 
     expect(fake.register).toHaveBeenCalledWith('ada', 'Ada@Example.test', 'pw', 'Ada', 'L', { timezone: 'UTC', locale: undefined });
     expect(reply).toMatchObject({ statusCode: 201, headers: { 'set-cookie': sessionCookies }, body: { user: { id: 'user-1' }, tokens: { refreshToken: 'r' } } });
-    expect((reply.body as { tokens: object }).tokens).not.toHaveProperty('sessionId');
+    expect(reply.body).not.toHaveProperty('tokens.sessionId');
   });
 
   it('signs in with an email or a username, answering with the session cookies', async () => {

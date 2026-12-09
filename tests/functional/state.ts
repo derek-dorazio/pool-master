@@ -1,18 +1,20 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { z } from 'zod';
 
-export interface FunctionalServerState {
-  pid: number;
-  port: number;
-  baseUrl: string;
-  runId: string;
+const FunctionalServerStateSchema = z.object({
+  pid: z.number(),
+  port: z.number(),
+  baseUrl: z.string(),
+  runId: z.string(),
   /** The server's captured-mail endpoint (#442); absent on a daemon started by older code. */
-  mailInboxUrl?: string;
+  mailInboxUrl: z.string().optional(),
   /** Where the suite takes the requests over the query budget (#1244); absent on an older daemon. */
-  queryBudgetUrl?: string;
+  queryBudgetUrl: z.string().optional(),
   /** The mock contest feed the fake provider reads, with its pin route (#2039); absent on an older daemon. */
-  mockFeedUrl?: string;
-}
+  mockFeedUrl: z.string().optional(),
+});
+export type FunctionalServerState = z.infer<typeof FunctionalServerStateSchema>;
 
 /** The `APP_BASE_URL` the functional server runs with, so tests can assert exact email links. */
 export const FUNCTIONAL_APP_BASE_URL = 'http://app.functional.test';
@@ -91,7 +93,7 @@ function readStateFile(filePath: string): Partial<FunctionalServerState> | null 
   }
 
   try {
-    return JSON.parse(fs.readFileSync(filePath, 'utf8')) as Partial<FunctionalServerState>;
+    return FunctionalServerStateSchema.partial().parse(JSON.parse(fs.readFileSync(filePath, 'utf8')));
   } catch {
     return null;
   }

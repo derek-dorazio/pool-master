@@ -3,6 +3,7 @@ import { documentedPathsOf, feedShapeDifferences, feedShapeOf, newerVersionsOf }
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { BALLDONTLIE_FIXTURE_DIR, readBalldontlieFixture, readRecordedResponse } from '../../../support/balldontlie-vendor-spec';
+import { z } from 'zod';
 
 // The weekly BALLDONTLIE drift check (#2797) compares a fresh recording's shape with the committed
 // one's: a change of field, type, nullability or code is raised, a change of value is not.
@@ -84,7 +85,7 @@ describe('documentedPathsOf', () => {
 describe('the recorded BALLDONTLIE responses', () => {
   it.each(BALLDONTLIE_RECORDINGS.map((recording) => [recording.file, recording] as const))('%s is committed under the request that fetched it and parses with the schema its sync reads it with', (file, recording) => {
     const [league, name] = file.split('/');
-    const recorded = readBalldontlieFixture(league, name) as { recording: { endpoint: string; query: string } };
+    const recorded = z.object({ recording: z.object({ endpoint: z.string(), query: z.string() }) }).parse(readBalldontlieFixture(league, name));
     expect(recorded.recording).toMatchObject({ endpoint: recording.path, query: decodeURIComponent(recordingQueryString(recording.query)) });
     expect(recording.schema.safeParse(readRecordedResponse(league, name)).error?.issues ?? []).toEqual([]);
   });

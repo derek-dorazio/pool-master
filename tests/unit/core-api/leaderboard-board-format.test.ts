@@ -11,8 +11,8 @@
  * with the hash it prints. Never edit an existing row: each row is the shape that format stored.
  */
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { z } from 'zod';
+import { readOpenApiText } from '../../support/openapi-document';
 import { describe, expect, it } from '@jest/globals';
 import { LEADERBOARD_BOARD_FORMAT } from '../../../packages/core-api/src/modules/contests/leaderboard-snapshots';
 
@@ -102,9 +102,8 @@ function shapeOf(schema: unknown, isPropertyMap = false): unknown {
 
 describe('LEADERBOARD_BOARD_FORMAT', () => {
   it('names the shape of the four leaderboard responses in the contract, so changing one without bumping the format fails here', () => {
-    const openapi = JSON.parse(readFileSync(join(__dirname, '../../../packages/shared/generated/openapi.json'), 'utf8')) as {
-      components: { schemas: Record<string, unknown> };
-    };
+    // Parsed as raw JSON: the hash covers every key a schema has, so none may be dropped.
+    const openapi = z.object({ components: z.object({ schemas: z.record(z.string(), z.unknown()) }) }).parse(JSON.parse(readOpenApiText()));
     const shapes = LEADERBOARD_RESPONSES.map((name) => {
       const schema = openapi.components.schemas[name];
       if (schema === undefined) throw new Error(`The contract has no ${name}`);

@@ -39,7 +39,7 @@ import type { SportEventParticipantView } from '../../../packages/core-api/src/m
 import { LiveStandings } from '../../../packages/core-api/src/modules/notifications/live-standings';
 import { lastFinishedMatchRound } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/finished-rounds';
 import { lastFinishedRound } from '../../../packages/core-api/src/modules/scoring-families/stroke-play/finished-rounds';
-import { fakeLogger } from '../../support/fake-logger';
+import { fakeLogger, loggedEntries } from '../../support/fake-logger';
 import { inMemoryEmailMessages, inMemoryEmailOptOuts, inMemoryEmailSuppressions, type InMemoryEmailMessages } from '../../support/in-memory-email-messages';
 import { TEST_UNSUBSCRIBE, TEST_PLAN_ENTITLEMENTS } from '../../support/email-service';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
@@ -1176,9 +1176,9 @@ describe('LiveStandings.queueDue', () => {
     await standings().queueDue(after(ROUND_1_DONE, 31));
 
     expect(outbox.rows).toHaveLength(1);
-    const [failure] = logger.error.mock.calls.map(([entry]) => entry as { action?: string; data?: { contestId?: string } });
+    const [failure] = loggedEntries(logger.error);
     expect(failure.action).toBe('email.liveStandings.failed');
-    expect(failure.data?.contestId).toBe(broken.id);
+    expect(failure.data?.['contestId']).toBe(broken.id);
   });
   it('logs a contest whose event has no Round row for the round that finished, and sends it no round email', async () => {
     const { league, masters, contest } = liveMasters();
@@ -1189,7 +1189,7 @@ describe('LiveStandings.queueDue', () => {
     await standings().queueDue(after(ROUND_1_DONE, 31));
 
     expect(outbox.rows).toHaveLength(0);
-    const [failure] = logger.error.mock.calls.map(([entry]) => entry as { action?: string; data?: { contestId?: string; error?: string } });
+    const [failure] = loggedEntries(logger.error);
     expect(failure).toMatchObject({ action: 'email.liveStandings.failed', data: { contestId: contest.id, error: `Event ${masters.id} has no round 1 to report standings after` } });
   });
 
@@ -1210,7 +1210,7 @@ describe('LiveStandings.queueDue', () => {
 
     await standings().queueDue(after(ROUND_1_DONE, 31));
 
-    const [failed] = logger.error.mock.calls.map(([entry]) => entry as { action?: string; data?: { error?: string } });
+    const [failed] = loggedEntries(logger.error);
     expect(failed).toMatchObject({ action: 'email.liveStandings.failed', data: { error: 'leaderboard timed out' } });
   });
 
@@ -1356,7 +1356,7 @@ describe('LiveStandings.queueDue', () => {
 
     await standings().queueDue(after(ROUND_1_DONE, 31));
 
-    const [failed] = logger.error.mock.calls.map(([entry]) => entry as { action?: string; data?: { error?: string } });
+    const [failed] = loggedEntries(logger.error);
     expect(failed).toMatchObject({ action: 'email.liveStandings.sendFailed', data: { error: 'outbox locked' } });
   });
 });
