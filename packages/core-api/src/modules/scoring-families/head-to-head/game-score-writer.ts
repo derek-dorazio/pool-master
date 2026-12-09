@@ -340,7 +340,7 @@ interface GamePeriodsPlan {
  * and every one once it is final where they fit the Game, the feed being the source; none for a
  * final whose periods do not fit, so a squares contest waits rather than settling on a wrong box.
  * A Game whose PERIOD_SCORES_DISAGREE finding a root admin waived keeps its periods as the admin
- * entered them, live or final (the one-off remediation ADR 0013 allows), until the finding is
+ * entered them, live or final (the one-off remediation domain-model-concepts §4 *Not in the model* allows), until the finding is
  * reopened or resolved. Each is on the match's sides through the same team mapping as its score.
  * A final the feed sends no periods for, on a slot that takes squares, counts as having none, so it
  * does not fit and is raised. A Game whose periods are unchanged is not written; neither is any

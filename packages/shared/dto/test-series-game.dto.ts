@@ -2,7 +2,7 @@
  * One Game of a test event's series (#2031, slice 27.2b): a root admin's write of a best-of
  * series' or a two-legged tie's Game, the way test data gives a series its Games. The Game is
  * created or scored through the sync's own Game write; the series' result stays the match result
- * route's. A real event's Games come from its feed alone (ADR 0013).
+ * route's. A real event's Games come from its feed alone (domain-model-concepts §4 *Not in the model*).
  */
 import { z } from 'zod';
 import { HomeAway, MatchStatus } from '@poolmaster/shared/domain';

@@ -21,7 +21,7 @@ export function valuesOf(event: SportEventDto): SettingsValues {
 
 /**
  * The details as an update, changed values only. An event's dates are its slots' (#2004), so the
- * form has none; a synced event's name and venue are its provider's (ADR 0011), so only a test
+ * form has none; a synced event's name and venue are its provider's (domain-model-concepts §1 *The sync owns events*), so only a test
  * event's are sent.
  */
 export function settingsRequestBody(

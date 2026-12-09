@@ -391,6 +391,34 @@ describe('League plans', () => {
     expect(await getPrisma().leaguePlanRenewalChange.count({ where: { leagueId: leftGift.id } })).toBe(0);
   });
 
+  describe('PrismaLeagueRepository.extendPlanRenewal', () => {
+    it('moves a league to a later renewal date and logs the move from its stored date, the plan unchanged', async () => {
+      const { league } = await createLeague();
+      const rootAdmin = await createTestUser({ displayName: 'Gift Root Admin', isRootAdmin: true });
+      const before = await getPrisma().league.findUniqueOrThrow({ where: { id: league.id } });
+      const later = new Date(before.planRenewsAt.getTime() + 90 * 24 * 60 * 60_000);
+
+      const extended = await new PrismaLeagueRepository(getAppPrisma())
+        .extendPlanRenewal(league.id, { renewsAt: later, changedById: rootAdmin.user.id, giftPlan: LeaguePlan.PREMIUM });
+
+      expect(extended).toMatchObject({ id: league.id, plan: LeaguePlan.PREMIUM, planRenewsAt: later });
+      expect(await getPrisma().leaguePlanRenewalChange.findMany({ where: { leagueId: league.id } }))
+        .toEqual([expect.objectContaining({ fromRenewsAt: before.planRenewsAt, toRenewsAt: later, changedById: rootAdmin.user.id })]);
+      expect(await getPrisma().leaguePlanChange.count({ where: { leagueId: league.id, changeReason: LeaguePlanChangeReason.GIFT_RESTORED } })).toBe(0);
+    });
+
+    it('answers null for a league that does not exist, writing nothing', async () => {
+      const rootAdmin = await createTestUser({ displayName: 'Gift Root Admin', isRootAdmin: true });
+      const missing = randomUUID();
+
+      const extended = await new PrismaLeagueRepository(getAppPrisma())
+        .extendPlanRenewal(missing, { renewsAt: new Date(), changedById: rootAdmin.user.id, giftPlan: LeaguePlan.PREMIUM });
+
+      expect(extended).toBeNull();
+      expect(await getPrisma().leaguePlanRenewalChange.count({ where: { leagueId: missing } })).toBe(0);
+    });
+  });
+
   it('lets an extension that starts while another write holds the league wait for it, then log the move from the date that write left', async () => {
     const { league } = await createLeague();
     const rootAdmin = await createTestUser({ displayName: 'Gift Root Admin', isRootAdmin: true });

@@ -1041,7 +1041,7 @@ never works one out from other data, however reliable the inference looks.
   send, filled in by our code because it is usually right. "It is on the slot" covers only
   what the slot actually records.
 - **Results and box scores are fed; facts the feed does not state are entered.** A Game's
-  status, scores, period scores, positions and player stats come from the feed (ADR 0013). A
+  status, scores, period scores, positions and player stats come from the feed (`domain-model-concepts.md` §4 *Not in the model*). A
   root admin writes them only on a test event: the admin result routes refuse a real event
   (409 `SPORT_EVENT_NOT_TEST_DATA`, #2074), and the test data loader writes them for test
   events only. The two exceptions on a real event are a one-off remediation of a feed failure
@@ -1144,7 +1144,7 @@ ids; the mapping points at it.
   for one the sync records as it reads (an event's id, a Game's, a player's), `ADMIN` for one a
   root admin confirms (a slot's game the feed names no place for). A mapping table's model is
   `Definitive for: none, a provider mapping of <Model>`.
-- *Status:* every provider key lives in a mapping table (the league model redesign, ADR 0012,
+- *Status:* every provider key lives in a mapping table (the league model redesign, #1917,
   moved the last ones: `SportEvent`'s in #2004, a Game's into
   `SportEventRoundMatchGameProviderMapping`). The stated exceptions are `Provider` and
   `ProviderLeague`, which are the provider's own lists, and `ProviderSyncFinding.providerValue`,

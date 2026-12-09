@@ -2,7 +2,7 @@
  * A test event's box score (#2031, slice 27.1): a root admin's per-player stat lines for one Game
  * of a test event, written through the one box score writer the feed's lines go through, so the
  * Game's players are scored and a settled card's finding follows unchanged. A real event's box
- * scores come from its feed alone (ADR 0013).
+ * scores come from its feed alone (domain-model-concepts §4 *Not in the model*).
  */
 import { z } from 'zod';
 import { SportStat } from '@poolmaster/shared/domain';

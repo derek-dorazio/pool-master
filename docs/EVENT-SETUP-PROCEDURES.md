@@ -217,7 +217,7 @@ Final standings are built from the scores PoolMaster has already received.
 ## Knockout brackets
 
 A basketball tournament or a playoff is a knockout bracket. Its field, games and results come
-from the provider's feed, and nothing on the Event page enters or corrects them (ADR 0013,
+from the provider's feed, and nothing on the Event page enters or corrects them (domain-model-concepts §4 *Not in the model*,
 #2074): the Bracket tab, its pairing editor, *Withdrawals*, the quarter-score rows
 and the Tools tabs are gone. The Rounds and matches tab shows each game's score, winner and where
 the result came from. A wrong result is fixed by the feed: a correction after its slot completed

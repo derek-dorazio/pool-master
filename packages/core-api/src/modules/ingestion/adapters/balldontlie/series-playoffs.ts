@@ -98,7 +98,7 @@ function seriesOf(games: readonly PlayoffGame[]): PlayoffSeries[] {
 }
 
 /**
- * Each series as one game of the slate (ADR 0011, #1728), at its Game 1 start, with each of its
+ * Each series as one game of the slate (domain-model-concepts §1 *The sync owns events*, #1728), at its Game 1 start, with each of its
  * games by number, Game 1's home team at home. The bracket it lands in is the Season's seats
  * (#2182): the slate finds a series' match by its two teams, never by the feed.
  */
