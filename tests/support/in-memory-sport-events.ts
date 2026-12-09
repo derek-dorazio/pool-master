@@ -787,7 +787,7 @@ export class InMemorySportEvents {
       update: async (id, updates: SportEventUpdate, options) => {
         const row = this.events.find((candidate) => candidate.id === id) as SportEvent;
         for (const [key, value] of Object.entries(updates)) {
-          if (value !== undefined) (row as unknown as Record<string, unknown>)[key] = nullable(value);
+          if (value !== undefined) Reflect.set(row, key, nullable(value));
         }
         this.backgroundJobs.push(...(options?.jobs ?? []));
         return row;
@@ -941,7 +941,7 @@ export class InMemorySportEvents {
   fieldRepo(): SportEventParticipantRepository {
     const apply = (row: SportEventParticipant, patch: SportEventParticipantPatch) => {
       for (const [key, value] of Object.entries(patch)) {
-        if (value !== undefined) (row as unknown as Record<string, unknown>)[key] = nullable(value);
+        if (value !== undefined) Reflect.set(row, key, nullable(value));
       }
     };
     const setPrice = (slot: ValuedSlot, id: string, price: number | null) => {
