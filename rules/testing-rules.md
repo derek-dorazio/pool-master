@@ -323,8 +323,9 @@ type-aware rules hold `tests/**` to this.
   SDK refuses goes through its raw client (`client.put({ url, path, body, security, headers })`).
 - **A value typed `unknown` or `any` is checked, never cast.** With type information the same
   rule refuses `x as T` when `x` is `unknown` or `any` (a caught error, `JSON.parse`, a
-  `response.json()`, an untyped mock's `mock.calls`, a job row's `payload`): the cast claims a
-  shape nothing checked. Parse it with its zod schema (the DTO's, the job type's payload schema,
+  `response.json()`, an untyped mock's `mock.calls`, a job row's `payload`), or an array or
+  tuple with such an element (`rows as Contest[]` on an `any[]`): the cast claims a shape
+  nothing checked. Parse it with its zod schema (the DTO's, the job type's payload schema,
   or a small one beside the test for a shape that has none), type the double by the contract so
   its calls are typed (`mockFn<Port['method']>`), assert on it with a matcher
   (`toHaveProperty('body', …)`), or narrow it: `instanceOf(error, Class)` and `codeOf(error)` in

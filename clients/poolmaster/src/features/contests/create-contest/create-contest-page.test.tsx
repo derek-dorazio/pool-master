@@ -448,8 +448,7 @@ function primeBasketballMocks(
 }
 
 function submittedBody() {
-  const [request] = createContestMock.mock.calls[0] as [{ body: Record<string, unknown> }];
-  return request.body;
+  return z.object({ body: z.record(z.string(), z.unknown()) }).parse(createContestMock.mock.calls[0]?.[0]).body;
 }
 
 /** Create contest stays disabled while the chosen event's presets load, so a click waits for them. */
@@ -765,7 +764,7 @@ describe('Commissioner tools › Contests › Create contest', () => {
     }));
     renderCreateContestPage();
 
-    const sportsAsked = () => (listEventsMock.mock.calls as Array<[{ query: { sport: string } }]>).map(([options]) => options.query.sport);
+    const sportsAsked = () => listEventsMock.mock.calls.map(([options]) => z.object({ query: z.object({ sport: z.string() }) }).parse(options).query.sport);
     await waitFor(() => expect(sportsAsked()).toContain('FOOTBALL'));
     expect(sportsAsked()).not.toContain('GOLF');
   });

@@ -945,6 +945,8 @@ export const enUS = {
       SWEEPSTAKES_DRAW_RECEIPTS: 'Sweepstakes draw receipts',
       REOPEN_VOIDED_ENTRY_WEEKS: 'Weeks reopened after voided picks',
       CHECK_CHAMPIONSHIP_YEAR: 'Championship year check',
+      LEAGUE_PLAN_PREVIEW_ENDING_EMAILS: 'Premium preview ending emails',
+      LEAGUE_MEMBER_JOINED_EMAILS: 'New member emails',
     },
     BackgroundJobKind: {
       SYNC: 'Sync',

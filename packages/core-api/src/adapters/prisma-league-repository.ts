@@ -155,9 +155,9 @@ export class PrismaLeagueRepository implements LeagueRepository {
     }));
   }
 
-  async findPlansEndingBetween(after: Date, through: Date): Promise<League[]> {
+  async findPlansEndingBetween(after: Date, through: Date, leagueIds?: readonly string[]): Promise<League[]> {
     const rows = await this.prisma.league.findMany({
-      where: { isActive: true, plan: { not: 'FREE' }, planRenewsAt: { gt: after, lte: through } },
+      where: { isActive: true, plan: { not: 'FREE' }, planRenewsAt: { gt: after, lte: through }, ...(leagueIds === undefined ? {} : { id: { in: [...leagueIds] } }) },
       orderBy: [{ planRenewsAt: 'asc' }, { id: 'asc' }],
     });
     return rows.map(mapToLeague);

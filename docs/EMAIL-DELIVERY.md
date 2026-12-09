@@ -759,7 +759,8 @@ repeats anyone. A join is an active MEMBER membership by its `joinedAt`, so the 
 never counts. Its subject is the membership and its join time at once, and the league and the day
 the next day, each per person. A sweep reads whether the day and every busy day's joins
 were told in one read, and a league whose joins were all told at once is due nothing and read
-no further (#1169).
+no further (#1169). The sweep sends none itself: it queues one `LEAGUE_MEMBER_JOINED_EMAILS` job
+per league due one (#2851), which reads that league's joins again and sends it.
 
 **Contest expanded** (`CONTEST_EXPANDED`, #987, category Account, so always sent, on every plan)
 tells a league's commissioners when one of its contests is expanded (the #931 plan §8): the
@@ -785,7 +786,9 @@ zone), what Free allows (`PLAN_CONFIG`'s Free caps), that nothing is deleted, an
 league's Plan page; the last one says it ends tomorrow. Only active leagues not on Free get it. A
 league that missed one gets only the most urgent one due, with the days really left. Its subject (league, renewal date and
 reminder; per person) sends each once, and a root admin extending the gift starts them over
-for the new date. The same sweep then moves every league whose date has passed to Free
+for the new date. The sweep sends none itself: it queues one `LEAGUE_PLAN_PREVIEW_ENDING_EMAILS`
+job per league due a reminder (#2852), which reads that league again and sends it. The same sweep
+then moves every league whose date has passed to Free
 (`docs/DOMAIN-OPERATIONS.md`). No email follows the move itself (the #931 plan Q9).
 
 The year in review (`YEAR_IN_REVIEW`, #872, #2666, category Results) goes out by itself when a

@@ -477,15 +477,16 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
     env: process.env,
   });
   const { email } = outbox;
+  emailSender = outbox.sender;
+  // The job runner has no timer here: a queued job wakes it, as in the app, unless a test holds it.
+  const backgroundJobs = integrationBackgroundJobs(prisma);
   const memberJoined = createMemberJoinedNotices(prisma, {
     email,
+    jobs: backgroundJobs.queue,
     readConfig: () => settings.get(EMAIL_SETTINGS),
     appBaseUrl: readApplicationBaseUrl(process.env),
     logger: testApp.log,
   });
-  emailSender = outbox.sender;
-  // The job runner has no timer here: a queued job wakes it, as in the app, unless a test holds it.
-  const backgroundJobs = integrationBackgroundJobs(prisma);
   // An event's status change and a game's result start and settle its contests, and queue their
   // emails as jobs, as in index.ts.
   const contestNotices = createContestNotices(prisma, { email, jobs: backgroundJobs.queue, appBaseUrl: readApplicationBaseUrl(process.env), logger: testApp.log });

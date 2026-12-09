@@ -71,6 +71,7 @@ import { golfRound, golfStanding } from '../../support/golf-rounds';
 import { GameSideStatus, type ParticipantStandingStatus } from '../../../packages/shared/domain';
 import { stubInstance } from '../../support/stub-instance';
 import { EmailService } from '../../../packages/core-api/src/modules/email';
+import { z } from 'zod';
 
 function createMockContestRepo(overrides: Partial<ContestRepository> = {}): ContestRepository {
   return fakeContestRepo({
@@ -2993,7 +2994,7 @@ describe('ContestService.sendEntrySubmittedEmails — when picks can change unti
 
     await service.sendEntrySubmittedEmails(receiptInput(contest, { configuration: GOLF_TIEBREAKER_CONFIGURATION }));
 
-    const [, sends] = sendMany.mock.calls[0] as [string, Array<{ data: { receipt: { changeUntil: Date | null } } }>];
+    const sends = z.array(z.object({ data: z.object({ receipt: z.object({ changeUntil: z.date().nullable() }) }) })).parse(sendMany.mock.calls[0]?.[1]);
     expect(expectDefined(sends[0]).data.receipt.changeUntil).toEqual(championshipStart);
   });
 
@@ -3026,7 +3027,7 @@ describe('ContestService.sendEntrySubmittedEmails — when picks can change unti
 
     await service.sendEntrySubmittedEmails(receiptInput(contest, { configuration: GOLF_TIEBREAKER_CONFIGURATION }));
 
-    const [, sends] = sendMany.mock.calls[0] as [string, Array<{ data: { receipt: { changeUntil: Date | null } } }>];
+    const sends = z.array(z.object({ data: z.object({ receipt: z.object({ changeUntil: z.date().nullable() }) }) })).parse(sendMany.mock.calls[0]?.[1]);
     expect(expectDefined(sends[0]).data.receipt.changeUntil).toEqual(round2Kickoff);
   });
 });

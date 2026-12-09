@@ -1,0 +1,375 @@
+/**
+ * A synced single-game tournament with play-ins and regions (test code): the men's NCAA basketball
+ * tournament from the fake vendor, its regions named and its field seated by the root admin from
+ * the committee's bracket (the vendor's bracket order is never read), the First Four's winners
+ * linked into their round-of-64 seats, and every contest the tournament offers set up in both of the
+ * cast's leagues: a bracket with its tiebreaker (picked before the First Four, a play-in-fed spot
+ * included), a tournament survivor, team rosters, a random draw, a second survivor started at the
+ * round of 32 once the round of 64 has begun, and squares on the championship game. The better seed
+ * wins every game (the bracket's first team of a First Four game, whose seeds are level). The
+ * vendor then corrects the championship's score, and the root admin re-settles it. See
+ * `season.season.ts` for what the suite proves and `README.md` for how a run is built.
+ */
+import {
+  claimSquaresBox,
+  drawSquaresNumbers,
+  getEventBracket,
+  getSeasonSlotBracketSeats,
+  getSquaresBoard,
+  listEventParticipants,
+  listEventSquaresGames,
+  resettleEventSlot,
+  runContestDraw,
+  setSeasonSeedGroupNames,
+  setSeasonSlotBracketSeats,
+  setSeasonSlotPlayInLinks,
+  type SeasonSlotBracketSeatsResponse,
+} from '@poolmaster/shared/generated/hey-api';
+import { awaitJobsIdle, must, sleep } from './harness';
+import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, entrySlotOf, keysLeaning, openFindings, pickBySeed, pickRoster, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncEvents, syncField, syncScores, type CastLeague, type Member, type SeasonSlot } from './journey';
+import { SeasonRun } from './run';
+import { runAutoReleaseSweep } from './sweeps';
+import { NcaaTournamentWorld, type NcaaGameRow, type NcaaRegion, type NcaaTeam } from './world/ncaa-tournament-world';
+
+/**
+ * Time from scheduling a wave that sets contests up to its tip-off: enough to release and fill both
+ * leagues' brackets before the First Four, set up the round of 64's contests, and set up the round
+ * of 32's survivor or the final's squares.
+ */
+const SETUP_LEAD_MS: Partial<Record<string, number>> = { PLAY_IN: 4 * 60 * 1000, ROUND_OF_64: 3 * 60 * 1000, ROUND_OF_32: 2 * 60 * 1000, FINAL: 2 * 60 * 1000 };
+/** Time from scheduling a later wave to its tip-off: enough to sync and pick. */
+const NEXT_WAVE_LEAD_MS = 75 * 1000;
+/** The regions as the committee names them this Season, in the bracket's order of its seed groups. */
+const REGIONS: readonly NcaaRegion[] = [{ id: 1, label: 'East' }, { id: 2, label: 'West' }, { id: 3, label: 'South' }, { id: 4, label: 'Midwest' }];
+/** The First Four: the region (by its place in `REGIONS`) and seed of each round-of-64 seat a play-in fills. */
+const PLAY_IN_SEATS: ReadonlyArray<readonly [region: number, seed: number]> = [[0, 16], [1, 16], [2, 11], [3, 11]];
+/** Every game's score: the better seed's, then the other's. */
+const WIN = [75, 60] as const;
+/** The championship's score, which the commissioner of North guesses the total of exactly. */
+const CHAMPIONSHIP = [72, 61] as const;
+/** The championship's corrected score after it is final: the winner stands, the total moves by one. */
+const CORRECTED_CHAMPIONSHIP = [73, 61] as const;
+/** The setups every league plays, by key. */
+const BRACKET = 'ncaa-men-bracket-straight-up';
+const SURVIVOR = 'ncaa-men-playoff-survivor';
+const ROSTERS = ['ncaa-men-tiered-pick-4', 'ncaa-men-budget-pick-4'] as const;
+const DRAW = 'ncaa-men-random-draw-straight-up';
+const SQUARES = 'ncaa-men-squares';
+/** The slot kinds the tournament plays, in its order: a wave is one kind's games. */
+const ROUND_ORDER: readonly SeasonSlot['slotKind'][] = ['PLAY_IN', 'ROUND_OF_64', 'ROUND_OF_32', 'ROUND_OF_16', 'QUARTERFINAL', 'SEMIFINAL', 'FINAL'];
+/** The reference Seasons' opening nights: the first-game read dates their calendar weeks from them. */
+const REFERENCE_OPENERS: ReadonlyArray<readonly [number, string]> = [[2025, '2025-11-03T23:00:00Z'], [2026, '2026-11-02T23:00:00Z']];
+
+type Seats = SeasonSlotBracketSeatsResponse['slot'];
+
+/** One game to play: its slot, its winner and loser with their seeds, and the region it is played in. */
+interface WaveMatch {
+  slotKind: SeasonSlot['slotKind'];
+  seasonSlotId: string;
+  winner: { team: NcaaTeam; seed: number };
+  loser: { team: NcaaTeam; seed: number };
+}
+
+/** One league's contests on the tournament. */
+interface LeaguePlay {
+  castLeague: CastLeague;
+  bracket?: { id: string; name: string };
+  decided: Array<{ id: string; name: string }>;
+  drawn?: { id: string; name: string };
+  squares?: { id: string; name: string };
+  /** Each survivor, with its entries and the slots picked so far. */
+  survivors: Array<{ id: string; entries: Map<Member, string>; picked: Set<string> }>;
+}
+
+let run: SeasonRun | undefined;
+
+afterAll(async () => {
+  await run?.stop();
+});
+
+test('a synced single-game tournament with play-ins and named regions is seated, set up in two leagues with every contest it offers, picked round by round, played, settled, corrected and re-settled through the API', async () => {
+  const world = new NcaaTournamentWorld(72);
+  for (const [season, opener] of REFERENCE_OPENERS) world.regularSeason(season, world.teams[70], world.teams[71], new Date(opener), 70, 60);
+  const active = await SeasonRun.start(['ncaab'], () => world.routes());
+  run = active;
+  const year = await championshipYearOfItsOwn(active.admin);
+  // A Season's teams are those its games name (#2907): every team plays a regular-season game
+  // the day before, each against the next, the last against the first.
+  const regularSeasonDay = new Date(Date.now() - 12 * 60 * 60 * 1000);
+  for (const [index, team] of world.teams.entries()) {
+    if (index % 2 === 0 || index === world.teams.length - 1) world.regularSeason(year, team, world.teams[(index + 1) % world.teams.length], regularSeasonDay, 70, 60);
+  }
+  const league = await addSyncedSeason(active, 'ncaamb', 'ncaab', year);
+  const roundOf = (slot: SeasonSlot) => league.slots.find((each) => each.key === slot.key)?.place?.place ?? Number.NaN;
+  // The first sync maps the league's teams, so the root admin can seat them.
+  await syncAndRelease(active, league, async () => undefined);
+  const slots = await seasonSlots(active.admin, league);
+  // The tournament's slots are those its vendor places by postseason round; the conference
+  // tournaments' are placed by date window.
+  const tournament = slots.filter((slot) => league.slots.find((each) => each.key === slot.key)?.place?.seasonType === 'POSTSEASON');
+  const slotOfKind = (kind: SeasonSlot['slotKind']) => {
+    const slot = tournament.find((each) => each.slotKind === kind);
+    if (!slot) throw new Error(`The tournament has no ${kind} slot`);
+    return slot;
+  };
+  const regionOf = new Map<number, NcaaRegion>();
+  const seedOf = new Map<number, number>();
+  const firstWave = await seatTheField(active, world, slotOfKind('ROUND_OF_64'), slotOfKind('PLAY_IN'), regionOf, seedOf);
+
+  const cast = await seasonCast(active, 'Season Suite Tournament');
+  const plays: LeaguePlay[] = cast.map((castLeague) => ({ castLeague, decided: [], survivors: [] }));
+  let eventId: string | undefined;
+  let wave: WaveMatch[] = firstWave;
+  let championship: NcaaGameRow | undefined;
+  while (wave.length > 0) {
+    const kind = wave[0].slotKind;
+    const tipOff = new Date(Date.now() + (SETUP_LEAD_MS[eventId === undefined ? 'PLAY_IN' : kind] ?? NEXT_WAVE_LEAD_MS));
+    const round = roundOf(slotOfKind(kind));
+    const games = wave.map((match) => world.schedule(year, round, round >= 6 ? null : (regionOf.get(match.winner.team.id) ?? null), { team: match.winner.team, seed: match.winner.seed }, { team: match.loser.team, seed: match.loser.seed }, tipOff));
+    await syncEvents(active, league);
+
+    if (eventId === undefined) {
+      eventId = (await seasonSlots(active.admin, league)).find((slot) => slot.id === wave[0].seasonSlotId)?.sportEventId ?? undefined;
+      if (eventId === undefined) throw new Error(`The tournament has no event; open findings: ${JSON.stringify(await openFindings(active.admin))}`);
+      await syncField(active, eventId);
+      const since = new Date();
+      await active.whileStopped(runAutoReleaseSweep);
+      await awaitJobsIdle(active.admin, since);
+      expect(unexpected(await openFindings(active.admin), tournament)).toEqual([]);
+      // In each league, a bracket filled before the First Four: the better or the worse seed of
+      // every game, a play-in-fed spot picked as its seat; North's commissioner guesses the
+      // championship's total exactly, which breaks their tie with the member who picked alike.
+      for (const own of plays) {
+        const { castLeague } = own;
+        const bracket = await contestFromSetup(castLeague.commissioner.client, castLeague.leagueId, league.id, BRACKET, [eventId], `${castLeague.name} Bracket`);
+        const [bracketSlot] = await coveredSlots(castLeague.commissioner.client, bracket.id);
+        for (const [member, lean] of castLeague.leans) {
+          const guess = member === castLeague.tieBreaker ? CHAMPIONSHIP[0] + CHAMPIONSHIP[1] : undefined;
+          expect((await pickBySeed(member, bracket.id, await enter(member, bracket.id), bracketSlot.contestSeasonSlotId, lean, guess)).status).toBe('SUBMITTED');
+        }
+        own.bracket = bracket;
+      }
+    } else {
+      // The field sync places each new game by the match its two teams hold.
+      await syncField(active, eventId);
+    }
+
+    for (const own of plays) {
+      const { castLeague } = own;
+      const commissioner = castLeague.commissioner.client;
+      if (kind === 'ROUND_OF_64') {
+        // The First Four decided the field: a survivor, the team rosters and a random draw, each
+        // set up once the round of 64's teams are all known.
+        own.survivors.push(await survivorOf(castLeague, league.id, eventId, `${castLeague.name} Survivor`));
+        for (const templateKey of ROSTERS) {
+          const roster = await contestFromSetup(commissioner, castLeague.leagueId, league.id, templateKey, [eventId], `${castLeague.name} ${templateKey}`);
+          const entrySlotId = await entrySlotOf(commissioner, roster.id);
+          for (const [member, lean] of castLeague.leans) await pickRoster(member, roster.id, await enter(member, roster.id), entrySlotId, lean);
+          own.decided.push(roster);
+        }
+        const drawn = await contestFromSetup(commissioner, castLeague.leagueId, league.id, DRAW, [eventId], `${castLeague.name} random draw`);
+        for (const member of castLeague.members) await enter(member, drawn.id);
+        await must(runContestDraw({ client: commissioner, path: { contestId: drawn.id } }), 'Run the draw');
+        own.drawn = drawn;
+      }
+      if (kind === 'ROUND_OF_32') {
+        // A survivor set up after the round of 64 has begun, starting at the round of 32: a
+        // contest goes by its own first slot, never the event's start.
+        own.survivors.push(await survivorOf(castLeague, league.id, eventId, `${castLeague.name} Survivor from the round of 32`, wave[0].seasonSlotId));
+      }
+      if (kind === 'FINAL') {
+        // Squares on the championship game, once it is scheduled: each member claims a row of ten
+        // boxes, then the commissioner draws the digits, which closes claiming.
+        const { defaultSportEventRoundMatchGameId: gameId } = await must(listEventSquaresGames({ client: commissioner, path: { eventId } }), 'List the squares games');
+        if (gameId === null) throw new Error('The championship offers no squares game');
+        const squares = await contestFromSetup(commissioner, castLeague.leagueId, league.id, SQUARES, [eventId], `${castLeague.name} Squares`, { squaresGameId: gameId });
+        for (const [row, member] of castLeague.members.entries()) {
+          const contestEntryId = await enter(member, squares.id);
+          for (let column = 0; column < 10; column += 1) {
+            await must(claimSquaresBox({ client: member.client, path: { contestId: squares.id, rowIndex: row, columnIndex: column }, body: { contestEntryId } }), `${member.key} claims a box`);
+          }
+        }
+        expect((await must(drawSquaresNumbers({ client: commissioner, path: { contestId: squares.id } }), 'Draw the squares digits')).digits).not.toBeNull();
+        own.squares = squares;
+      }
+      for (const survivor of own.survivors) await pickSurvivor(castLeague, survivor, wave[0].seasonSlotId);
+    }
+
+    // A lead too short shows here rather than as a pick refused past its lock.
+    if (Date.now() >= tipOff.getTime()) throw new Error(`The ${kind} wave's setup and picks ran ${String(Date.now() - tipOff.getTime())} ms past its tip-off`);
+    await sleep(tipOff.getTime() + 5_000 - Date.now());
+    for (const game of games) {
+      if (kind === 'FINAL') {
+        world.finish(game, ...CHAMPIONSHIP);
+        championship = game;
+      } else {
+        world.finish(game, ...WIN);
+      }
+    }
+    await syncScores(active, [eventId]);
+    wave = earliest(await bracketMatches(active, world, eventId, tournament, seedOf));
+  }
+  if (eventId === undefined || championship === undefined) throw new Error('The tournament was never played');
+
+  expect(active.vendor.unscripted).toEqual([]);
+  expect(active.vendor.violations).toEqual([]);
+  expect(active.vendor.failures).toEqual([]);
+  expect(unexpected(await openFindings(active.admin), tournament)).toEqual([]);
+
+  const check = async () => {
+    for (const { castLeague, bracket, decided, drawn, squares, survivors } of plays) {
+      if (!bracket || !drawn || !squares) throw new Error(`${castLeague.name} never set every contest up`);
+      const survivorIds = survivors.map((survivor) => survivor.id);
+      const winners = await settledWinners(castLeague, year, [bracket.id, ...survivorIds, ...decided.map((contest) => contest.id), drawn.id, squares.id], 120_000);
+      // The bracket goes to the BEST member alone: North's two BEST members tie on points, and the
+      // commissioner's exact guess of the championship's total breaks it.
+      expect(winners(bracket.id)).toEqual(castLeague.tieBreaker ? [castLeague.tieBreaker.key] : keysLeaning(castLeague, 'BEST'));
+      // Every other contest the results decide goes to every member who picked the better seeds: shared where two did.
+      expect([...survivorIds, ...decided.map((contest) => contest.id)].map(winners)).toEqual([...survivorIds, ...decided].map(() => keysLeaning(castLeague, 'BEST')));
+      // The random draw deals every team to some entry, so a member holds the champion.
+      const dealt = winners(drawn.id) ?? [];
+      expect(dealt.length).toBeGreaterThan(0);
+      for (const winner of dealt) expect(castLeague.members.map((member) => member.key)).toContain(winner);
+      // Squares: the members hold three rows of the grid, so each half and the final are won by the
+      // box at their last digits, the member holding it, or nobody when it is unclaimed.
+      const board = await must(getSquaresBoard({ client: castLeague.commissioner.client, path: { contestId: squares.id } }), 'Read the squares grid');
+      expect(board.contestStatus).toBe('COMPLETED');
+      const digits = board.digits;
+      if (digits === null) throw new Error('The squares digits were never drawn');
+      expect(board.winners.length).toBeGreaterThan(0);
+      for (const moment of board.winners) {
+        const row = digits.rowDigits.indexOf((moment.rowScore ?? Number.NaN) % 10);
+        const column = digits.columnDigits.indexOf((moment.columnScore ?? Number.NaN) % 10);
+        expect([row, column].every((index) => index >= 0)).toBe(true);
+        expect(moment.contestEntryId).toBe(board.boxes.find((box) => box.rowIndex === row && box.columnIndex === column)?.contestEntryId ?? null);
+      }
+      for (const winner of winners(squares.id) ?? []) expect(castLeague.members.map((member) => member.key)).toContain(winner);
+    }
+  };
+  await check();
+
+  // The vendor corrects the championship's score after it is final: the winner stands and the
+  // total moves by one. The root admin re-settles its slot; the commissioner's guess is still the
+  // nearest, so every result stands.
+  world.finish(championship, ...CORRECTED_CHAMPIONSHIP);
+  await syncScores(active, [eventId]);
+  const finalSlot = slotOfKind('FINAL');
+  // Read before the request, so the per-contest jobs its job queues are all waited for.
+  const since = new Date();
+  await must(resettleEventSlot({ client: active.admin, path: { eventId, seasonSlotId: finalSlot.id } }), 'Re-settle the corrected championship');
+  await awaitJobsIdle(active.admin, since);
+  // The correction of a settled final is raised for the root admin, about the final's slot.
+  expect(unexpected(await openFindings(active.admin), tournament).map((finding) => [finding.kind, finding.slot])).toEqual([['RESULT_CHANGED_AFTER_SETTLEMENT', finalSlot.name]]);
+  await check();
+
+});
+
+/** A survivor set up from the event's first covered slot, or from `startingSlotId`, every member entered. */
+async function survivorOf(castLeague: CastLeague, sportLeagueId: string, eventId: string, name: string, startingSlotId?: string): Promise<LeaguePlay['survivors'][number]> {
+  const survivor = await contestFromSetup(castLeague.commissioner.client, castLeague.leagueId, sportLeagueId, SURVIVOR, [eventId], name, { startingSlotId });
+  const entries = new Map<Member, string>();
+  for (const [member] of castLeague.leans) entries.set(member, await enter(member, survivor.id));
+  return { id: survivor.id, entries, picked: new Set() };
+}
+
+/** A survivor's picks for a slot it covers, the first time a wave plays it: a member out after the first is refused. */
+async function pickSurvivor(castLeague: CastLeague, survivor: LeaguePlay['survivors'][number], seasonSlotId: string): Promise<void> {
+  if (survivor.picked.has(seasonSlotId)) return;
+  const covered = (await coveredSlots(castLeague.commissioner.client, survivor.id)).find((slot) => slot.seasonSlotId === seasonSlotId);
+  if (!covered) return;
+  const first = survivor.picked.size === 0;
+  survivor.picked.add(seasonSlotId);
+  for (const [member, lean] of castLeague.leans) {
+    const picking = pickBySeed(member, survivor.id, survivor.entries.get(member) ?? '', covered.contestSeasonSlotId, lean);
+    // The worse seed loses, so a member picking it goes out in the first slot and picks no later one.
+    if (!first && lean === 'WORST') await expect(picking).rejects.toThrow('PREDICTION_ENTRY_ELIMINATED');
+    else await picking;
+  }
+}
+
+/**
+ * Seats the field from the committee's bracket: each region named, the round of 64's seats given
+ * their teams (seed by seed in each region, but the four seats a First Four game fills), the First
+ * Four's two teams of each game seated, and each game's winner linked to its round-of-64 seat.
+ * Answers the First Four as the first wave.
+ */
+async function seatTheField(active: SeasonRun, world: NcaaTournamentWorld, roundOf64: SeasonSlot, playIn: SeasonSlot, regionOf: Map<number, NcaaRegion>, seedOf: Map<number, number>): Promise<WaveMatch[]> {
+  const read = async (slot: SeasonSlot): Promise<Seats> => (await must(getSeasonSlotBracketSeats({ client: active.admin, path: { seasonSlotId: slot.id } }), `Read ${slot.key}'s seats`)).slot;
+  const main = await read(roundOf64);
+  await must(setSeasonSeedGroupNames({ client: active.admin, path: { seasonSlotId: roundOf64.id }, body: { names: main.groups.map((group, index) => ({ seedGroupId: group.id, name: REGIONS[index].label })) } }), 'Name the regions');
+  const participantOf = (seats: Seats, team: NcaaTeam) => {
+    const listed = seats.teams.find((each) => each.name === team.full_name);
+    if (!listed) throw new Error(`${team.full_name} is not one of the Season's teams`);
+    return listed.participantId;
+  };
+  const regionIndex = (seat: Seats['seats'][number]) => main.groups.findIndex((group) => group.id === seat.seedGroupId);
+  const fedSeats = PLAY_IN_SEATS.map(([region, seed]) => {
+    const seat = main.seats.find((each) => regionIndex(each) === region && each.seed === seed);
+    if (!seat) throw new Error(`No round-of-64 seat for seed ${String(seed)} in ${REGIONS[region].label}`);
+    return seat;
+  });
+  const teamOf = (region: number, seed: number) => world.teams[region * 16 + seed - 1];
+  const seated = main.seats.filter((seat) => !fedSeats.includes(seat));
+  for (const seat of main.seats) {
+    const team = teamOf(regionIndex(seat), seat.seed ?? 0);
+    regionOf.set(team.id, REGIONS[regionIndex(seat)]);
+    seedOf.set(team.id, seat.seed ?? 0);
+  }
+  await must(setSeasonSlotBracketSeats({ client: active.admin, path: { seasonSlotId: roundOf64.id }, body: { seats: seated.map((seat) => ({ seatId: seat.id, participantId: participantOf(main, teamOf(regionIndex(seat), seat.seed ?? 0)) })) } }), 'Seat the round of 64');
+
+  // Each First Four game: the team the seat's seed and region name, against one more team of that seed.
+  const firstFour = await read(playIn);
+  const games = PLAY_IN_SEATS.map(([region, seed], index) => {
+    const extra = world.teams[64 + index];
+    regionOf.set(extra.id, REGIONS[region]);
+    seedOf.set(extra.id, seed);
+    return { matchNumber: index + 1, first: teamOf(region, seed), second: extra, seed, toSeatId: fedSeats[index].id };
+  });
+  const seatOf = (matchNumber: number, side: number) => firstFour.seats.find((seat) => seat.matchNumber === matchNumber && seat.startingSideNumber === side)?.id ?? '';
+  await must(setSeasonSlotBracketSeats({ client: active.admin, path: { seasonSlotId: playIn.id }, body: { seats: games.flatMap((game) => [
+    { seatId: seatOf(game.matchNumber, 1), participantId: participantOf(firstFour, game.first) },
+    { seatId: seatOf(game.matchNumber, 2), participantId: participantOf(firstFour, game.second) },
+  ]) } }), 'Seat the First Four');
+  await must(setSeasonSlotPlayInLinks({ client: active.admin, path: { seasonSlotId: playIn.id }, body: { links: games.map((game) => ({ matchNumber: game.matchNumber, outcome: 'WINNER' as const, toSeatId: game.toSeatId, toMatchNumber: null, toSideNumber: null })) } }), 'Link the First Four to its seats');
+  return games.map((game) => ({ slotKind: playIn.slotKind, seasonSlotId: playIn.id, winner: { team: game.first, seed: game.seed }, loser: { team: game.second, seed: game.seed } }));
+}
+
+/** A later wave: each match of the event's bracket still to play whose two sides are known and which has no game yet. */
+async function bracketMatches(active: SeasonRun, world: NcaaTournamentWorld, eventId: string, tournament: readonly SeasonSlot[], seedOf: ReadonlyMap<number, number>): Promise<WaveMatch[]> {
+  const { matches } = await must(getEventBracket({ client: active.admin, path: { eventId } }), 'Read the bracket');
+  const { participants } = await must(listEventParticipants({ client: active.admin, path: { eventId } }), 'List the field');
+  const entrant = (fieldRowId: string | null) => {
+    const row = participants.find((each) => each.id === fieldRowId);
+    if (!row) return null;
+    const team = world.teamNamed(row.participant.name);
+    return { team, seed: seedOf.get(team.id) ?? Number.MAX_SAFE_INTEGER };
+  };
+  const scheduled = (a: NcaaTeam, b: NcaaTeam) => world.games.some((game) => game.round > 0 && ((game.home.team === a && game.away.team === b) || (game.home.team === b && game.away.team === a)));
+  return matches.flatMap((match) => {
+    const slot = tournament.find((each) => each.id === match.slot.seasonSlotId);
+    const [side1, side2] = [1, 2].map((side) => entrant(match.sides.find((each) => each.sideNumber === side)?.sportEventParticipantId ?? null));
+    if (!slot || match.isFinal || !side1 || !side2 || scheduled(side1.team, side2.team)) return [];
+    const [winner, loser] = side2.seed < side1.seed ? [side2, side1] : [side1, side2];
+    return [{ slotKind: slot.slotKind, seasonSlotId: slot.id, winner, loser }];
+  });
+}
+
+/** The matches of the earliest round among them: one wave. */
+function earliest(matches: readonly WaveMatch[]): WaveMatch[] {
+  const rank = (match: WaveMatch) => ROUND_ORDER.indexOf(match.slotKind);
+  const first = Math.min(...matches.map(rank));
+  return matches.filter((match) => rank(match) === first);
+}
+
+/**
+ * The open findings the row does not expect: the conference tournaments, which this row does not
+ * play, wait for their dates and their conferences' teams (a warning about each of their slots);
+ * anything else is unexpected.
+ */
+function unexpected(findings: Awaited<ReturnType<typeof openFindings>>, tournament: readonly SeasonSlot[]) {
+  const tournamentSlotIds = new Set(tournament.map((slot) => slot.id));
+  return findings.flatMap((finding) => {
+    const waiting = (finding.kind === 'SLOT_DATES_NEEDED' || finding.kind === 'CONFERENCE_TEAMS_MISSING') && finding.seasonSlot !== null && !tournamentSlotIds.has(finding.seasonSlot.id);
+    return waiting ? [] : [{ kind: finding.kind, severity: finding.severity, value: finding.providerValue, names: finding.providerValueName, slot: finding.seasonSlot?.name ?? finding.seasonSlot?.id, event: finding.sportEvent?.id }];
+  });
+}

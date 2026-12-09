@@ -9,6 +9,8 @@ import { bindApiMocks } from '@/test/msw-api';
 import { buildPlanEntitlements, buildPlanListResponse } from '@/features/plans/test/fixtures';
 import { planGroupFixture } from './sport-test-fixtures';
 import { RootAdminPlansPage } from './root-admin-plans-page';
+import { z } from 'zod';
+import { PlanConfigSchema } from '@poolmaster/shared/dto';
 
 const { getSettingsGroupMock, listLeaguePlansMock, listSettingsGroupsMock, updateSettingsGroupMock } = vi.hoisted(() => ({
   getSettingsGroupMock: vi.fn(),
@@ -46,8 +48,7 @@ function savedGroup(value: PlanConfig): SettingsGroup {
 }
 
 function savedRequest(call = 0) {
-  const [request] = updateSettingsGroupMock.mock.calls[call] as [{ path: { key: string }; body: { value: PlanConfig; expectedUpdatedAt: string | null } }];
-  return request;
+  return z.object({ path: z.object({ key: z.string() }), body: z.object({ value: PlanConfigSchema, expectedUpdatedAt: z.string().nullable() }) }).parse(updateSettingsGroupMock.mock.calls[call]?.[0]);
 }
 
 /** The server's 400 for a cap that falls as the plan rises: a Zod issue on that cell. */
@@ -84,7 +85,7 @@ describe('RootAdminPlansPage', () => {
 
     await screen.findByTestId('root-admin-plans-caps-table');
     expect(getSettingsGroupMock).toHaveBeenCalledTimes(1);
-    const [request] = getSettingsGroupMock.mock.calls[0] as [{ path: { key: string } }];
+    const request = z.object({ path: z.object({ key: z.string() }) }).parse(getSettingsGroupMock.mock.calls[0]?.[0]);
     expect(request.path.key).toBe('PLAN_CONFIG');
     expect(listSettingsGroupsMock).not.toHaveBeenCalled();
   });

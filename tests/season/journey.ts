@@ -287,12 +287,16 @@ export async function entrySlotOf(client: Client, contestId: string): Promise<st
   return slot.entrySlotId;
 }
 
-/** The commissioner makes a contest from the league's setup `templateKey` on the events, and opens it. */
-export async function contestFromSetup(commissioner: Client, leagueId: string, sportLeagueId: string, templateKey: string, sportEventIds: string[], name: string, squaresGameId?: string) {
+/**
+ * The commissioner makes a contest from the league's setup `templateKey` on the events, and opens
+ * it: a squares contest on `squaresGameId`, and one starting at a later Season slot than the
+ * events' first at `startingSlotId`.
+ */
+export async function contestFromSetup(commissioner: Client, leagueId: string, sportLeagueId: string, templateKey: string, sportEventIds: string[], name: string, { squaresGameId, startingSlotId }: { squaresGameId?: string; startingSlotId?: string } = {}) {
   const { templates } = await must(listContestConfigTemplates({ client: commissioner, query: { sportLeagueId, active: true } }), 'List the contest setups');
   const template = templates.find((each) => each.templateKey === templateKey);
   if (!template) throw new Error(`The league offers no setup ${templateKey}`);
-  const { contest } = await must(createContest({ client: commissioner, path: { id: leagueId }, body: { name, sportEventIds, contestType: template.contestType, templateId: template.id, ...(squaresGameId === undefined ? {} : { sportEventRoundMatchGameId: squaresGameId }) } }), `Create ${name}`);
+  const { contest } = await must(createContest({ client: commissioner, path: { id: leagueId }, body: { name, sportEventIds, contestType: template.contestType, templateId: template.id, ...(squaresGameId === undefined ? {} : { sportEventRoundMatchGameId: squaresGameId }), ...(startingSlotId === undefined ? {} : { startingSlotId }) } }), `Create ${name}`);
   const opened = await must(openContest({ client: commissioner, path: { id: leagueId, contestId: contest.id } }), `Open ${name}`);
   return opened.contest;
 }
@@ -345,9 +349,10 @@ const PICK_REFUSALS_TO_SKIP: ReadonlySet<string> = new Set(['PREDICTION_ONE_PICK
  * whose two sides are known (or predicted by the member's earlier picks, as a bracket's later rounds
  * are) is picked for the leaned-to seed, then the next, until no game is left; a pick the screen
  * refuses (a survivor's second pick in a slot, or a team already used) moves on to the next game.
- * Then the entry is submitted where the screen lets it.
+ * Then the entry is submitted where the screen lets it. A tiebreaker the screen asks for is answered
+ * with `tiebreakerGuess` when given, else with the lowest guess the contest takes.
  */
-export async function pickBySeed(member: Member, contestId: string, entryId: string, contestSeasonSlotId: string, lean: Lean): Promise<GamePicksResponse> {
+export async function pickBySeed(member: Member, contestId: string, entryId: string, contestSeasonSlotId: string, lean: Lean, tiebreakerGuess?: number): Promise<GamePicksResponse> {
   const path = { contestId, entryId, contestSeasonSlotId };
   let state = await must(getGamePicks({ client: member.client, path }), `${member.key} reads their picks`);
   const picks: Array<{ sportEventRoundMatchId: string; sportEventParticipantId: string | null; fedSeasonSeatId: string | null }> = [];
@@ -367,7 +372,7 @@ export async function pickBySeed(member: Member, contestId: string, entryId: str
     tried.add(game.sportEventRoundMatchId);
     const [choice] = game.sides.flatMap((side) => { const offered = choiceOf(side); return offered === null ? [] : [offered]; }).sort((left, right) => rank(left.seedNumber) - rank(right.seedNumber));
     const next = [...picks, { sportEventRoundMatchId: game.sportEventRoundMatchId, sportEventParticipantId: choice.sportEventParticipantId, fedSeasonSeatId: choice.fedSeasonSeatId }];
-    const saved = await saveGamePicks({ client: member.client, path, body: { picks: next, ...(state.tiebreaker ? { tiebreakerValue: state.tiebreaker.min } : {}) } });
+    const saved = await saveGamePicks({ client: member.client, path, body: { picks: next, ...(state.tiebreaker ? { tiebreakerValue: tiebreakerGuess ?? state.tiebreaker.min } : {}) } });
     if (saved.data === undefined) {
       if (PICK_REFUSALS_TO_SKIP.has((saved.error as { error?: { code?: string } } | undefined)?.error?.code ?? '')) continue;
       throw new Error(`${member.key}'s pick was refused (${String(saved.response?.status)}): ${JSON.stringify(saved.error)}`);
