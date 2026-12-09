@@ -279,7 +279,10 @@ async function playOn(active: SeasonRun, world: SeriesWorld, { dialect, rosterSe
     const clutchCup = cups.find((cup) => cup.nameKind === 'CLUTCH');
     expect(clutchCup?.status).toBe('OPEN');
     expect(clutchCup?.contests.map((contest) => contest.contestId).sort()).toEqual(cards.map((card) => card.id).sort());
-    expect(keysLeaning(castLeague, 'BEST')).toContain(castLeague.members.find((member) => member.squadId === clutchCup?.standings[0]?.squadId)?.key);
+    // Every squad in first place (a shared lead included) leans BEST.
+    const leaders = (clutchCup?.standings ?? []).filter((row) => row.position === 1).map((row) => castLeague.members.find((member) => member.squadId === row.squadId)?.key);
+    expect(leaders.length).toBeGreaterThan(0);
+    for (const leader of leaders) expect(keysLeaning(castLeague, 'BEST')).toContain(leader);
   }
 }
 

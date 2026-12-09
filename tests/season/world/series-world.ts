@@ -82,7 +82,7 @@ export interface SeriesDialect {
   vendorTeam(team: SeriesTeam): object;
   vendorGame(game: SeriesGameRow): object;
   /** The box score endpoint (empty while this world rosters no player) and its filters. */
-  stats: { path: string; filters: readonly string[] };
+  stats: { path: string; gameIdsFilter: string; filters: readonly string[] };
   /** Its active players and box score lines, where a row picks players. */
   roster?: SeriesRosterDialect;
   /** True where the vendor sends each team's playoff seed in its standings (`playoff_seed`). */
@@ -127,7 +127,7 @@ export const WNBA_DIALECT: SeriesDialect = {
     visitor_team: game.visitor,
     ...(game.state === 'final' && { home_score: game.homeScore, away_score: game.visitorScore }),
   }),
-  stats: { path: '/wnba/v1/player_stats', filters: ['game_ids[]', 'per_page', 'cursor'] },
+  stats: { path: '/wnba/v1/player_stats', gameIdsFilter: 'game_ids[]', filters: ['game_ids[]', 'per_page', 'cursor'] },
   // Its active players, the code in `position_abbreviation`; no row picks WNBA players yet.
   roster: {
     path: '/wnba/v1/players/active',
@@ -165,7 +165,7 @@ export const NBA_DIALECT: SeriesDialect = {
     home_team_score: game.homeScore,
     visitor_team_score: game.visitorScore,
   }),
-  stats: { path: '/nba/v1/stats', filters: ['game_ids[]', 'per_page', 'cursor'] },
+  stats: { path: '/nba/v1/stats', gameIdsFilter: 'game_ids[]', filters: ['game_ids[]', 'per_page', 'cursor'] },
   // A starting five, each by the code the vendor states in `position`: G-F and F-C map to G and F.
   roster: {
     path: '/nba/v1/players/active',
@@ -212,7 +212,7 @@ export const NHL_DIALECT: SeriesDialect = {
     postseason: game.kind === 'postseason',
     ...(game.state === 'final' && { home_score: game.homeScore, away_score: game.visitorScore, period: 3 }),
   }),
-  stats: { path: '/nhl/v1/box_scores', filters: ['game_ids', 'per_page', 'cursor'] },
+  stats: { path: '/nhl/v1/box_scores', gameIdsFilter: 'game_ids', filters: ['game_ids', 'per_page', 'cursor'] },
   sendsSeeds: false,
 };
 
@@ -236,7 +236,7 @@ export const MLB_DIALECT: SeriesDialect = {
     status_state: game.state,
     ...(game.state === 'final' && { home_team_data: { runs: game.homeScore }, away_team_data: { runs: game.visitorScore } }),
   }),
-  stats: { path: '/mlb/v1/stats', filters: ['game_ids[]', 'per_page', 'cursor'] },
+  stats: { path: '/mlb/v1/stats', gameIdsFilter: 'game_ids[]', filters: ['game_ids[]', 'per_page', 'cursor'] },
   // Its active players, the code in `position`; no row picks MLB players yet.
   roster: {
     path: '/mlb/v1/players/active',
@@ -337,7 +337,7 @@ export class SeriesWorld {
       // that is over, scaled by their team's strength (none while the world rosters nobody).
       [dialect.stats.path]: (request) => {
         onlyFilters(request, dialect.stats.filters);
-        const ids = request.query.getAll(dialect.stats.filters[0]).map(Number);
+        const ids = request.query.getAll(dialect.stats.gameIdsFilter).map(Number);
         const rows = this.games
           .filter((game) => ids.includes(game.id) && game.state === 'final')
           .flatMap((game) => this.players.filter((player) => player.team === game.home || player.team === game.visitor).map((player) => this.statRow(player, game)));
