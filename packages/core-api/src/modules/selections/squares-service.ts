@@ -16,6 +16,7 @@
  * recorded once, under the contest lock, and its receipts go out once.
  */
 
+import { managesLeague } from '../leagues/league-manager';
 import { randomBytes } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
@@ -34,7 +35,6 @@ import type {
 } from '@poolmaster/shared/db';
 import {
   ContestStatus,
-  LeagueMembershipStatus,
   MatchStatus,
   ContestType,
   SQUARES_GRID_SIZE,
@@ -61,7 +61,6 @@ import { gameWindow } from '../contests/entry-window';
 import { AUTO_DRAW_LEAD_MS } from './auto-draw';
 import { seededShuffle } from './selection-engines/random-draw';
 import { SelectionError, selectionErrors } from './selection-errors';
-import { isCommissionerRole } from './selection-rules';
 import type { SquaresDrawnNotice } from '../notifications/entry-receipts';
 import { isLeagueReadOnly } from '../leagues/league-read-only';
 
@@ -482,8 +481,7 @@ export class SquaresService {
   /** An active commissioner of the contest's league, or a root admin, who may act for anyone. */
   private async isCommissioner(contest: Contest, actor: SquaresReader): Promise<boolean> {
     if (actor === AUTOMATIC_DRAW || actor.isRootAdmin) return true;
-    const membership = await this.deps.memberships.findByLeagueAndUser(contest.leagueId, actor.userId);
-    return membership?.status === LeagueMembershipStatus.ACTIVE && isCommissionerRole(membership.role);
+    return managesLeague(actor, await this.deps.memberships.findByLeagueAndUser(contest.leagueId, actor.userId));
   }
 
   private now(): Date {

@@ -1,0 +1,17 @@
+/**
+ * Who manages a league and its contests (#2894): a root admin, or an active commissioner of the
+ * league. The one rule behind the commissioner-only route gates (`requireCommissioner`,
+ * `requireCommissionerForContest`), seeing a contest in Set up (#117), the contest read's
+ * `canManage` (#2873), and acting for any team on a squares board. Every caller asks this
+ * function rather than comparing the role itself.
+ */
+import { LeagueMembershipStatus, LeagueRole, type LeagueMembership } from '@poolmaster/shared/domain';
+
+/** Whether the viewer manages the league: a root admin, or holds an active commissioner membership in it. */
+export function managesLeague(
+  viewer: { isRootAdmin: boolean },
+  membership: Pick<LeagueMembership, 'status' | 'role'> | null | undefined,
+): boolean {
+  if (viewer.isRootAdmin) return true;
+  return membership?.status === LeagueMembershipStatus.ACTIVE && membership.role === LeagueRole.COMMISSIONER;
+}
