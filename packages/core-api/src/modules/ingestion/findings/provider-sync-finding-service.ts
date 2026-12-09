@@ -95,7 +95,12 @@ export class ProviderSyncFindingService {
    * raising code, and none of the batch is written.
    */
   async raise(raises: readonly ProviderSyncFindingRaise[]): Promise<void> {
-    if (raises.length === 0) return;
+    await this.raiseCounted(raises);
+  }
+
+  /** `raise`, answering how many findings opened: a raise whose finding is open already opens none. */
+  async raiseCounted(raises: readonly ProviderSyncFindingRaise[]): Promise<number> {
+    if (raises.length === 0) return 0;
     for (const raise of raises) {
       const mismatch = providerSyncFindingSubjectMismatch(raise);
       if (mismatch !== null) throw new ProviderSyncFindingSubjectError(mismatch);
@@ -113,6 +118,7 @@ export class ProviderSyncFindingService {
       { action: 'ingestion.syncFinding.raised', raised: raises.length, opened: opened.length },
       'Raised sync findings',
     );
+    return opened.length;
   }
 
   /**
@@ -121,16 +127,21 @@ export class ProviderSyncFindingService {
    * feed with no Provider row (the QA mock feed, until #2039) raises none, and says so.
    */
   async raiseOfSource(providerSourceId: string, raises: ReadonlyArray<Omit<ProviderSyncFindingRaise, 'providerId'>>): Promise<void> {
-    if (raises.length === 0) return;
+    await this.raiseOfSourceCounted(providerSourceId, raises);
+  }
+
+  /** `raiseOfSource`, answering how many findings opened (#2921). */
+  async raiseOfSourceCounted(providerSourceId: string, raises: ReadonlyArray<Omit<ProviderSyncFindingRaise, 'providerId'>>): Promise<number> {
+    if (raises.length === 0) return 0;
     const provider = this.providerOfSourceId(providerSourceId);
     if (provider === undefined) {
       this.deps.logger?.warn(
         { action: 'ingestion.syncFinding.withoutProvider', providerId: providerSourceId, kinds: [...new Set(raises.map((raise) => raise.kind))], count: raises.length },
         'A sync found something to raise, but its feed has no Provider row to raise it for',
       );
-      return;
+      return 0;
     }
-    await this.raise(raises.map((raise) => ({ ...raise, providerId: provider.id })));
+    return this.raiseCounted(raises.map((raise) => ({ ...raise, providerId: provider.id })));
   }
 
   /**
@@ -417,6 +428,15 @@ export class ProviderSyncFindingService {
   }
 
   /**
+   * Checks on several sport leagues no longer find what they raised (#2922): those leagues' OPEN
+   * findings of the kind resolve, in one statement. Returns how many did.
+   */
+  async resolveOfLeagues(input: { kind: ProviderSyncFindingKind; sportLeagueIds: readonly string[] }): Promise<number> {
+    if (input.sportLeagueIds.length === 0) return 0;
+    return this.deps.repository.resolveOpen({ kind: input.kind, sportLeagueIds: input.sportLeagueIds }, this.now());
+  }
+
+  /**
    * An app check on a league no longer finds what it raised (#2028): the league's OPEN findings of
    * the kind resolve, but those about one of `exceptParticipantIds` (#2347), in one statement.
    * Returns how many did.
@@ -429,10 +449,11 @@ export class ProviderSyncFindingService {
    * A league's sync against a Provider (named by its source id) succeeded: that league's OPEN
    * findings of the kind resolve, only those with one of `providerValues` when given, those about
    * no event when `sportEventId` is null, or about an event of `sportLeagueSeasonId` when given
-   * (#2431), or last raised before `lastSeenBefore` when given (a whole-league check that raised
-   * again everything it still found, #2537), in one statement. Returns how many did.
+   * (#2431), about one of `seasonSlotIds` when given (#2909), or last raised before `lastSeenBefore`
+   * when given (a whole-league check that raised again everything it still found, #2537), in one
+   * statement. Returns how many did.
    */
-  async resolveOfSource(providerSourceId: string, input: { kind: ProviderSyncFindingKind; sportLeagueId: string; sportEventId?: null; sportLeagueSeasonId?: string; providerValues?: readonly string[]; exceptProviderValues?: readonly string[]; exceptSeasonSlotIds?: readonly string[]; lastSeenBefore?: Date }): Promise<number> {
+  async resolveOfSource(providerSourceId: string, input: { kind: ProviderSyncFindingKind; sportLeagueId: string; sportEventId?: null; sportLeagueSeasonId?: string; providerValues?: readonly string[]; exceptProviderValues?: readonly string[]; seasonSlotIds?: readonly string[]; exceptSeasonSlotIds?: readonly string[]; lastSeenBefore?: Date }): Promise<number> {
     const provider = this.providerOfSourceId(providerSourceId);
     if (provider === undefined) return 0;
     return this.deps.repository.resolveOpen({
@@ -443,6 +464,7 @@ export class ProviderSyncFindingService {
       providerId: provider.id,
       ...(input.providerValues !== undefined && { providerValues: input.providerValues }),
       ...(input.exceptProviderValues !== undefined && { exceptProviderValues: input.exceptProviderValues }),
+      ...(input.seasonSlotIds !== undefined && { seasonSlotIds: input.seasonSlotIds }),
       ...(input.exceptSeasonSlotIds !== undefined && { exceptSeasonSlotIds: input.exceptSeasonSlotIds }),
       ...(input.lastSeenBefore !== undefined && { lastSeenBefore: input.lastSeenBefore }),
     }, this.now());

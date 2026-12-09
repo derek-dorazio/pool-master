@@ -28,6 +28,14 @@ export function holdContestLocks<T = unknown>(
   }, work);
 }
 
+/**
+ * Holds a transaction open after `work`, as another writer that has written and not yet committed:
+ * the rows `work` writes stay locked until `release`. For races on a row no contest lock guards.
+ */
+export function holdTransaction<T = unknown>(prisma: PrismaClient, work: Work): ContestLockHolder<T> {
+  return holdRowLocks<T>(prisma, async () => undefined, work);
+}
+
 /** Holds one contest entry's row lock, as a pick change takes it (#1259), then runs `work`. */
 export function holdEntryLock<T = unknown>(
   prisma: PrismaClient,

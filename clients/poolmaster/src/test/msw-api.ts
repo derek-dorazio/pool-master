@@ -1,6 +1,7 @@
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import { setupServer } from 'msw/node';
 import { beforeEach, vi, type Mock } from 'vitest';
+import { z } from 'zod';
 import type { ErrorEnvelope } from '@poolmaster/shared/dto';
 import type { operations } from '@poolmaster/shared/generated';
 // A relative path, not the `@poolmaster/shared/generated` alias: that alias resolves to
@@ -14,7 +15,8 @@ interface OperationDefinition {
   path: string;
 }
 
-interface ApiMockResult {
+/** What a bound API mock answers: the generated SDK's result shape. */
+export interface ApiMockResult {
   data?: unknown;
   /** The response body of a failed call: the backend's error envelope. */
   error?: ErrorEnvelope;
@@ -24,7 +26,18 @@ interface ApiMockResult {
   status?: number;
 }
 
-type ApiMock = Mock<(options: Record<string, unknown>) => Promise<ApiMockResult> | ApiMockResult>;
+/** A bound mock answers an SDK result, or nothing: the server then answers with a network error. */
+type ApiMock = Mock<(options: Record<string, unknown>) => Promise<ApiMockResult | undefined> | ApiMockResult | undefined>;
+
+/**
+ * What a hand-rolled `vi.fn()` answered, read as a bound mock's answer, for a test that wraps one
+ * (adds the fields the API states to its fixtures) before binding it.
+ */
+export function apiMockResult(read: unknown): ApiMockResult | undefined {
+  if (read === undefined) return undefined;
+  if (typeof read !== 'object' || read === null) throw new TypeError('An API mock answers an SDK result object or nothing.');
+  return read;
+}
 
 /**
  * The operation map, derived from the committed OpenAPI spec (#212).
@@ -44,20 +57,17 @@ type ApiOperationName = keyof operations;
 
 const HTTP_METHODS = new Set<string>(['delete', 'get', 'patch', 'post', 'put']);
 
-interface SpecOperation {
-  operationId?: string;
-}
-
-interface OpenApiSpec {
-  // A path item also carries non-operation keys such as `parameters`, so the values are
-  // `unknown` and the HTTP-method filter below is what narrows them to operations.
-  paths?: Record<string, Record<string, unknown>>;
-}
+// A path item also carries non-operation keys such as `parameters`, so its values are parsed
+// loosely and the HTTP-method filter below picks out the operations.
+const OpenApiSpecSchema = z.object({
+  paths: z.record(z.string(), z.record(z.string(), z.unknown())).optional(),
+});
+const SpecOperationSchema = z.object({ operationId: z.string().optional() });
 
 function buildOperationDefinitions(): Record<ApiOperationName, OperationDefinition> {
   // `?raw` keeps this a string: importing the 1.8 MB JSON as a module would have TypeScript infer
   // a literal type for the whole spec on every typecheck.
-  const spec = JSON.parse(openapiSpecJson) as OpenApiSpec;
+  const spec = OpenApiSpecSchema.parse(JSON.parse(openapiSpecJson));
   const definitions: Partial<Record<ApiOperationName, OperationDefinition>> = {};
 
   for (const [path, pathItem] of Object.entries(spec.paths ?? {})) {
@@ -65,7 +75,7 @@ function buildOperationDefinitions(): Record<ApiOperationName, OperationDefiniti
       if (!HTTP_METHODS.has(method)) {
         continue;
       }
-      const operationId = (operation as SpecOperation | null)?.operationId;
+      const operationId = SpecOperationSchema.safeParse(operation).data?.operationId;
       if (!operationId) {
         continue;
       }

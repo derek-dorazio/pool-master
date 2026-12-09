@@ -1,9 +1,10 @@
 /**
  * A Season's teams (#2052, #2336), written from a team payload:
  * the league's own team list, read by each events sync (#2182, 10h.2c.3), and the teams an event's
- * field sync reads. Every listed team of every league gets its Season row; where the league has
- * conferences, the feed's conference and division codes place the team through the league's
- * conference provider mappings.
+ * field sync reads. A listed team gets its Season row only when a game of that Season names it
+ * (#2907): the feed's games are who plays a Season, never the teams list, which also holds folded
+ * franchises and all-star sides. Where the league has conferences, the feed's conference and
+ * division codes place the team through the league's conference provider mappings.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -38,6 +39,17 @@ type Placement = { conferenceId: string | null; divisionId: string | null };
 const NOTHING: SeasonTeamWrite = { created: 0, findings: [], placedCodes: { conference: [], division: [] } };
 
 /**
+ * Who plays a Season, as far as some of its games show (#2907): the feed ids of the teams the
+ * games name, each once. The one test of a team's place in a Season; every Season team writer
+ * passes its games through it, whatever the league.
+ */
+export function seasonTeamIdsOfGames(games: Iterable<{ readonly teams: readonly string[] }>): Set<string> {
+  const playing = new Set<string>();
+  for (const game of games) for (const team of game.teams) playing.add(team);
+  return playing;
+}
+
+/**
  * Writes the Season rows of the teams that have none, in a fixed number of statements whatever the
  * number of teams: the league's conferences with their codes at this provider in one read, the
  * teams' rows in the Season in one, and the new rows in one `createMany`.
@@ -54,12 +66,16 @@ const NOTHING: SeasonTeamWrite = { created: 0, findings: [], placedCodes: { conf
  * its conference alone and raises DIVISION_UNMAPPED, and a team the feed names no conference for,
  * or every team when the league's mappings at this provider code no conference yet, is left for a
  * later sync that does or for the root admin's Season team PUT. Nothing is deleted.
+ *
+ * Only the listed teams in `playing` (`seasonTeamIdsOfGames`, #2907) are written or judged: a team
+ * no game of the Season names (a folded franchise, an all-star side) gets no row and raises nothing.
  */
 export async function writeSeasonTeams(
   prisma: PrismaClient,
-  input: { sportLeagueId: string; sportLeagueSeasonId: string; providerSourceId: string; teams: readonly SeasonTeamOfFeed[] },
+  input: { sportLeagueId: string; sportLeagueSeasonId: string; providerSourceId: string; teams: readonly SeasonTeamOfFeed[]; playing: ReadonlySet<string> },
 ): Promise<SeasonTeamWrite> {
-  const { sportLeagueId, sportLeagueSeasonId, providerSourceId, teams } = input;
+  const { sportLeagueId, sportLeagueSeasonId, providerSourceId, playing } = input;
+  const teams = input.teams.filter(({ participant }) => playing.has(participant.externalId));
   if (teams.length === 0) return NOTHING;
 
   const providerCode = requireProviderCodeOfSourceId(providerSourceId);

@@ -5,6 +5,7 @@
  * scoring rules, payout structure, and scheduling.
  */
 
+import { managesLeague } from '../leagues/league-manager';
 import { tierLabel } from '@poolmaster/shared/display-strings';
 import type { FastifyBaseLogger } from 'fastify';
 import { describeContestProgress, slotCountedByGames, type ContestProgress } from './contest-progress';
@@ -74,7 +75,6 @@ import {
   picksSlotBySlot,
   hasSubmittedAnySlot,
   LeagueMembershipStatus,
-  LeagueRole,
   SeasonSlotStatus,
   SportEventStatus,
   SquadMembershipStatus,
@@ -367,7 +367,7 @@ export class ContestService {
     if (
       viewer
       && contest.status === ContestStatus.DRAFT
-      && !(await this.canSeeDraftContests(contest.leagueId, viewer))
+      && !(await this.canManageContests(contest.leagueId, viewer))
     ) {
       this.logger.warn({ contestId, userId: viewer.userId }, 'contest get hid a draft contest from a member');
       return null;
@@ -385,7 +385,7 @@ export class ContestService {
     const contests = finishedYear === undefined
       ? await this.deps.contests.findCurrentByLeague(leagueId, this.now())
       : await this.deps.contests.findFinishedByLeague(leagueId, finishedYear);
-    if (await this.canSeeDraftContests(leagueId, viewer)) {
+    if (await this.canManageContests(leagueId, viewer)) {
       return contests;
     }
     return contests.filter((contest) => contest.status !== ContestStatus.DRAFT);
@@ -409,14 +409,15 @@ export class ContestService {
     return open.map((contest) => ({ contestId: contest.id, name: contest.name, entryCount: counts.get(contest.id) ?? 0 }));
   }
 
-  /** A draft contest is its commissioners' alone until they open it (#117); root admins see all. */
-  private async canSeeDraftContests(leagueId: string, viewer: ContestViewer): Promise<boolean> {
-    if (viewer.isRootAdmin) {
-      return true;
-    }
-    const membership = await this.deps.memberships.findByLeagueAndUser(leagueId, viewer.userId);
-    return membership?.status === LeagueMembershipStatus.ACTIVE
-      && membership.role === LeagueRole.COMMISSIONER;
+  /**
+   * Whether the viewer manages the league's contests (#2873): `managesLeague` (#2894), the rule
+   * the contest-management routes' `requireCommissioner` gate applies. Only they see a contest
+   * in Set up (#117), and the single-contest read answers `canManage` from it, so a client
+   * offers its manage page on this answer alone.
+   */
+  async canManageContests(leagueId: string, viewer: ContestViewer): Promise<boolean> {
+    const membership = viewer.isRootAdmin ? null : await this.deps.memberships.findByLeagueAndUser(leagueId, viewer.userId);
+    return managesLeague(viewer, membership);
   }
 
   /** The contests' sport events, by id, read once each (#577); every event of each contest (#713). */
@@ -1048,11 +1049,10 @@ export class ContestService {
       );
     }
     const events = await this.findContestEvents(contest);
+    // A contest is created on its events (#2014), and an event with contests cannot be deleted
+    // (EVENT_HAS_CONTESTS), so a contest past its picks being hidden always covers one.
     if (events.length === 0) {
-      throw new ContestOperationError(
-        'The leaderboard requires a contest sport event.',
-        'CONTEST_LEADERBOARD_EVENT_REQUIRED',
-      );
+      throw new Error(`Contest ${contestId} covers no event.`);
     }
     if (requestedSportEventId !== undefined && !events.some((event) => event.id === requestedSportEventId)) {
       throw eventNotInContest();
@@ -1079,17 +1079,12 @@ export class ContestService {
     }
     const configuration = await loadContestScoringConfiguration(this.deps, contest);
     const countingRule = resolveContestCountingRule(configuration);
+    // Every roster contest's rules carry countedScores (`contest-rules.ts`), so none is a broken row.
     if (!countingRule) {
-      throw new ContestOperationError(
-        'The leaderboard requires a contest configuration with countedScores.',
-        'CONTEST_LEADERBOARD_COUNTING_RULE_MISSING',
-      );
+      throw new Error(`Roster contest ${contestId} has no counting rule.`);
     }
     const scoring = resolveContestScoringDefinition(configuration);
-    if (!scoring.ok) {
-      const refusal = LEADERBOARD_SCORING_REFUSALS[scoring.reason];
-      throw new ContestOperationError(refusal.message, refusal.code);
-    }
+    if (!scoring.ok) throw leaderboardScoringRefusal(contestId, scoring.reason);
     const { id: scoringDefinitionId, definition: scoringDefinition } = scoring;
     const { direction } = scoringDefinition;
     // Each event's standings are kept on its first covered slot (#2016) until slice 18.
@@ -1270,8 +1265,7 @@ export class ContestService {
       if (!(error instanceof BracketScoringUnavailableError)) throw error;
       this.logger.error({ contestId, reason: error.reason }, 'bracket leaderboard refused: the contest cannot be scored');
       // A contest scored by another definition than knockout round points is one a bracket does not rank.
-      const refusal = LEADERBOARD_SCORING_REFUSALS[error.reason === 'NOT_KNOCKOUT_ROUND_POINTS' ? 'NOT_PARTICIPANT_SCORED' : error.reason];
-      throw new ContestOperationError(refusal.message, refusal.code);
+      throw leaderboardScoringRefusal(contestId, error.reason === 'NOT_KNOCKOUT_ROUND_POINTS' ? 'NOT_PARTICIPANT_SCORED' : error.reason);
     }
     const frozen = contest.status === ContestStatus.COMPLETED
       ? new Map((await this.deps.standings.findByContest(contestId)).map((standing) => [standing.contestEntryId, standing]))
@@ -1731,10 +1725,7 @@ export class ContestService {
     }
     await this.assertEntryFieldReady(context.contest, userId);
 
-    const squad = await this.requireSquadForEntry(
-      context.contest.leagueId,
-      context.squadMembership,
-    );
+    const squad = await this.requireSquadForEntry(activeSquadMembershipOf(context, userId));
     const maxEntriesPerSquad = await this.getMaxEntriesPerSquad(contestId);
     // Checked live against the plan the league is on now (#947): a contest keeps no plan of its
     // own, only its expansion (#980), which the repository reads under the contest's lock.
@@ -1785,17 +1776,21 @@ export class ContestService {
    * are open: start one (`findCanEnter`), and withdraw one of their team's entries (#2673), by the
    * rule `withdrawEntry` applies: the team holds an entry (`myEntryIds`, as the contest read gives
    * them) and the contest's entries are open, which is until its entry cutoff, for every contest
-   * type. The web offers "Withdraw" on each of the viewer's entries only on this answer.
+   * type. The web offers "Withdraw" on each of the viewer's entries only on this answer. Their
+   * entries' picks and names change by the same rule (`updateEntry`, #2873), so `canEditPicks`
+   * is that answer too: the web offers ✎ on the viewer's own entries only on it.
    */
   async findEntryChoices(
     contest: Contest,
     userId: string | undefined,
     counts: { allEntryCounts: ReadonlyMap<string, number>; entryCaps: ReadonlyMap<string, number | null> },
     myEntryIds: readonly string[],
-  ): Promise<{ canEnter: boolean; canWithdraw: boolean }> {
+  ): Promise<{ entriesOpen: boolean; canEnter: boolean; canWithdraw: boolean; canEditPicks: boolean }> {
     const open = await this.filterEntriesOpen([contest]);
     const canEnter = await this.findCanEnter([contest], userId, counts, open);
-    return { canEnter: canEnter.get(contest.id) ?? false, canWithdraw: myEntryIds.length > 0 && open.length > 0 };
+    const entriesOpen = open.length > 0;
+    const ownEntriesOpen = myEntryIds.length > 0 && entriesOpen;
+    return { entriesOpen, canEnter: canEnter.get(contest.id) ?? false, canWithdraw: ownEntriesOpen, canEditPicks: ownEntriesOpen };
   }
 
   /**
@@ -1815,20 +1810,12 @@ export class ContestService {
       this.logger.warn({ contestId, entryId, userId, status: context.contest.status }, 'contest entry withdraw locked contest');
       throw entriesLockedError();
     }
-    if (!context.squadMembership) {
-      // The same code the route's requireOwnSquad gate answers, so the state reads one way
-      // whoever reaches it (a root admin passes the gate and lands here).
-      this.logger.warn({ contestId, entryId, userId }, 'contest entry withdraw missing squad');
-      throw new ContestEntryAccessError(
-        'You must be an active member of this league to do this',
-        'SQUAD_MEMBERSHIP_REQUIRED',
-      );
-    }
+    const squadMembership = activeSquadMembershipOf(context, userId);
 
-    const entries = await this.findEntriesBySquad(contestId, context.squadMembership.squadId);
+    const entries = await this.findEntriesBySquad(contestId, squadMembership.squadId);
     if (!entries.some((entry) => entry.id === entryId)) {
-      this.logger.warn({ contestId, entryId, userId, squadId: context.squadMembership.squadId }, 'contest entry withdraw missing owned entry');
-      throw new ContestEntryNotFoundError(contestId, context.squadMembership.squadId);
+      this.logger.warn({ contestId, entryId, userId, squadId: squadMembership.squadId }, 'contest entry withdraw missing owned entry');
+      throw new ContestEntryNotFoundError(contestId, squadMembership.squadId);
     }
 
     const deleted = await this.deps.entries.delete(entryId);
@@ -1856,32 +1843,20 @@ export class ContestService {
       this.logger.warn({ contestId, entryId, userId, status: context.contest.status }, 'contest entry update locked contest');
       throw entriesLockedError();
     }
-    if (!context.squadMembership) {
-      this.logger.warn({ contestId, entryId, userId }, 'contest entry update missing squad manager');
-      throw new ContestEntryAccessError(
-        'You do not manage a squad in this league',
-        'SQUAD_MANAGER_REQUIRED',
-      );
-    }
+    const squadMembership = activeSquadMembershipOf(context, userId);
 
-    const entries = await this.findEntriesBySquad(contestId, context.squadMembership.squadId);
+    const entries = await this.findEntriesBySquad(contestId, squadMembership.squadId);
     const existing = entries.find((entry) => entry.id === entryId);
     if (!existing) {
       this.logger.warn({ contestId, entryId, userId }, 'contest entry update missing owned entry');
-      throw new ContestEntryNotFoundError(contestId, context.squadMembership.squadId);
+      throw new ContestEntryNotFoundError(contestId, squadMembership.squadId);
     }
 
     const pendingUpdates: ContestEntryUpdate = {};
 
     if (updates.name !== undefined) {
+      // The request's shape refuses a blank name (`UpdateContestEntryRequestSchema`: trimmed, at least one character).
       const sanitizedName = updates.name.trim();
-      if (!sanitizedName) {
-        this.logger.warn({ contestId, entryId, userId }, 'contest entry update missing name');
-        throw new ContestEntryOperationError(
-          'Contest entry name is required',
-          'CONTEST_ENTRY_NAME_REQUIRED',
-        );
-      }
 
       const normalizedName = sanitizedName.toLocaleLowerCase();
       // poolmaster-allow-name-match: entry names must be unique in a contest: a duplicate check on the new name, not a lookup
@@ -2114,11 +2089,10 @@ export class ContestService {
    *   reads is the route's `requireMemberOfLeague` pre-check, which also carries the root-admin
    *   bypass; a caller with no active squad simply owns nothing.
    * - `'act'` — the operation acts for the caller's squad, so the caller must be an ACTIVE league
-   *   member (403 `LEAGUE_MEMBERSHIP_REQUIRED` absent, `LEAGUE_MEMBERSHIP_INACTIVE` ended), and a
-   *   squad membership that has ended is refused (`SQUAD_MEMBERSHIP_INACTIVE`). Having *no* squad
-   *   membership is left to the caller: creating an entry and changing one name it differently.
-   *   Entering and leaving are also gated at the route by `requireOwnSquad` (#458); changing an
-   *   entry by id is not, so these checks are its only ones.
+   *   member (403 `LEAGUE_MEMBERSHIP_REQUIRED` absent, `LEAGUE_MEMBERSHIP_INACTIVE` ended). An
+   *   ACTIVE league member always holds an ACTIVE squad membership
+   *   (`domain-model-conventions-rules.md` §12), which the caller reads with
+   *   `activeSquadMembershipOf`.
    */
   private async getEntryContext(
     contestId: string,
@@ -2134,10 +2108,17 @@ export class ContestService {
       this.logger.warn({ contestId, userId }, 'contest entry context missing contest');
       throw new ContestNotFoundError(contestId);
     }
-    const leagueRow = await this.deps.memberships.findByLeagueAndUser(contest.leagueId, userId);
-    const squadRow = leagueRow
+    const firstLeagueRow = await this.deps.memberships.findByLeagueAndUser(contest.leagueId, userId);
+    const squadRow = firstLeagueRow
       ? await this.deps.squadMemberships.findByLeagueAndUser(contest.leagueId, userId)
       : null;
+    // A leave ends both rows in one transaction (#2901). One that commits between the two reads
+    // shows an ACTIVE league row and an ended team row: read the league row again, and the caller
+    // is the former member they now are. A rejoin restores both rows together, so the other order
+    // only ever shows an ended league row first, which is refused as ended.
+    const leagueRow = firstLeagueRow?.status === LeagueMembershipStatus.ACTIVE && squadRow?.status !== SquadMembershipStatus.ACTIVE
+      ? await this.deps.memberships.findByLeagueAndUser(contest.leagueId, userId)
+      : firstLeagueRow;
     const membership = leagueRow?.status === LeagueMembershipStatus.ACTIVE ? leagueRow : null;
     const squadMembership = membership && squadRow?.status === SquadMembershipStatus.ACTIVE
       ? squadRow
@@ -2158,13 +2139,6 @@ export class ContestService {
           'LEAGUE_MEMBERSHIP_INACTIVE',
         );
       }
-      if (squadRow && !squadMembership) {
-        this.logger.warn({ contestId, userId, squadId: squadRow.squadId, status: squadRow.status }, 'contest entry access inactive squad membership');
-        throw new ContestEntryAccessError(
-          'Your membership in this league has ended',
-          'SQUAD_MEMBERSHIP_INACTIVE',
-        );
-      }
     }
     return { contest, membership, squadMembership };
   }
@@ -2182,7 +2156,7 @@ export class ContestService {
    * reads however many there are (#1248). Only an OPEN contest's events and rules are read: no
    * other takes entries.
    */
-  private async filterEntriesOpen(contests: readonly Contest[]): Promise<Contest[]> {
+  async filterEntriesOpen(contests: readonly Contest[]): Promise<Contest[]> {
     const open = contests.filter((contest) => contest.status === ContestStatus.OPEN);
     const eventsById = open.length === 0 ? new Map<string, SportEvent>() : await this.findEventsForContests(open);
     const now = this.now();
@@ -2278,23 +2252,13 @@ export class ContestService {
     );
   }
 
-  private async requireSquadForEntry(
-    // Retained for the call-site's readability at service.ts:464, where the id is
-    // the obvious thing to pass; the body narrowed to needing only the membership.
-    _leagueId: string,
-    existingSquadMembership: Awaited<ReturnType<SquadMembershipRepository['findByLeagueAndUser']>>,
-  ) {
-    if (existingSquadMembership?.status === SquadMembershipStatus.ACTIVE) {
-      const squad = await this.deps.squads.findById(existingSquadMembership.squadId);
-      if (squad) {
-        return squad;
-      }
+  /** The team an active squad membership holds; its squad id is a foreign key, so a missing team is a broken row. */
+  private async requireSquadForEntry(squadMembership: SquadMembership) {
+    const squad = await this.deps.squads.findById(squadMembership.squadId);
+    if (!squad) {
+      throw new Error(`Squad membership ${squadMembership.id} names team ${squadMembership.squadId}, which does not exist.`);
     }
-
-    throw new ContestEntryAccessError(
-      'You must be an active member of this league to enter a contest',
-      'SQUAD_MEMBERSHIP_REQUIRED',
-    );
+    return squad;
   }
 
   private async getMaxEntriesPerSquad(contestId: string): Promise<number | null> {
@@ -2308,6 +2272,21 @@ export class ContestService {
 
 }
 
+/**
+ * The caller's squad membership, for an operation acting for their team. Every ACTIVE league member
+ * holds an ACTIVE squad membership (`domain-model-conventions-rules.md` §12 *Membership and squad
+ * membership are one unit*), so an absent one is a broken invariant (a 500), not a refusal.
+ */
+function activeSquadMembershipOf(
+  context: { contest: Pick<Contest, 'leagueId'>; squadMembership: SquadMembership | null },
+  userId: string,
+): SquadMembership {
+  if (!context.squadMembership) {
+    throw new Error(`User ${userId} is an active member of league ${context.contest.leagueId} with no active team.`);
+  }
+  return context.squadMembership;
+}
+
 export class ContestNotFoundError extends Error {
   readonly code: ApiErrorCode = 'CONTEST_NOT_FOUND';
   readonly statusCode = 404;
@@ -2318,17 +2297,18 @@ export class ContestNotFoundError extends Error {
   }
 }
 
-/** Why a leaderboard cannot be ranked under the contest's scoring, as the 400 it answers. */
-const LEADERBOARD_SCORING_REFUSALS: Readonly<Record<ContestScoringResolutionFailure, { message: string; code: ApiErrorCode }>> = {
-  CONFIGURATION_MISSING: {
-    message: 'The leaderboard requires the contest to have a configuration and its scoring.',
-    code: 'CONTEST_LEADERBOARD_SCORING_MISSING',
-  },
-  NOT_PARTICIPANT_SCORED: {
-    message: 'The leaderboard requires the contest to be scored by a scoring definition this leaderboard ranks.',
-    code: 'CONTEST_LEADERBOARD_SCORING_MISMATCH',
-  },
-};
+/**
+ * Why a leaderboard cannot be ranked under the contest's scoring: a 400 for a contest scored by a
+ * definition this board does not rank. Every contest is written with its configuration (#2014),
+ * so one with none is a broken row (a 500), not a refusal.
+ */
+function leaderboardScoringRefusal(contestId: string, reason: ContestScoringResolutionFailure): Error {
+  if (reason === 'CONFIGURATION_MISSING') return new Error(`Contest ${contestId} has no configuration.`);
+  return new ContestOperationError(
+    'The leaderboard requires the contest to be scored by a scoring definition this leaderboard ranks.',
+    'CONTEST_LEADERBOARD_SCORING_MISMATCH',
+  );
+}
 
 /** Each event's timing as a contest's window runs on it: its cutoff's over the event's covered slots or Games. */
 function eventWindows<Event extends SportEvent>(
@@ -2346,7 +2326,7 @@ function eventWindows<Event extends SportEvent>(
 export class ContestOperationError extends Error {
   code: ApiErrorCode;
 
-  constructor(reason: string, code: ApiErrorCode = 'CONTEST_OPERATION_INVALID') {
+  constructor(reason: string, code: ApiErrorCode) {
     super(reason);
     this.name = 'ContestOperationError';
     this.code = code;
@@ -2356,7 +2336,7 @@ export class ContestOperationError extends Error {
 export class ContestEntryOperationError extends Error {
   code: ApiErrorCode;
 
-  constructor(reason: string, code: ApiErrorCode = 'CONTEST_ENTRY_OPERATION_INVALID') {
+  constructor(reason: string, code: ApiErrorCode) {
     super(reason);
     this.name = 'ContestEntryOperationError';
     this.code = code;

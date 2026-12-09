@@ -96,7 +96,6 @@ export const BASELINES = [
   { file: 'eslint-rules/local-enum-baseline.json', read: countsPerFile },
   { file: 'eslint-rules/positional-pick-baseline.json', read: countsPerFile },
   { file: 'eslint-rules/raw-sql-baseline.json', read: countsPerFile },
-  { file: 'eslint-rules/test-double-cast-baseline.json', read: countsPerFile },
   { file: 'eslint-rules/name-match-baseline.json', read: countsPerFile },
   { file: 'scripts/page-sections-baseline.json', read: countsPerFile },
   { file: 'scripts/retired-names.json', read: countsPerFile },
@@ -108,11 +107,8 @@ export const BASELINES = [
   { file: 'scripts/dead-exports.json', read: countsPerFile },
   { file: 'scripts/schema-shapes.json', read: listedEntries },
   { file: 'scripts/schema-docs-baseline.json', read: listedEntries },
-  { file: 'scripts/query-call-site-baseline.json', read: listedEntries },
-  { file: 'scripts/query-case-baseline.json', read: listedEntries },
   { file: 'scripts/job-repeat-baseline.json', read: listedEntries },
   { file: 'scripts/computed-test-writes-baseline.json', read: countsPerFile },
-  { file: 'scripts/untested-rules-baseline.json', read: listedEntries },
 ];
 
 /**

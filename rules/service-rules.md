@@ -156,10 +156,12 @@ someone else owns decides who may reach it, and says so where a reader will look
     resolved actor (root admin, commissioner, or owner of which squad) through
     `requireSquadActor(request)`, and the squad services take that actor and keep only business
     rules, never re-checking roles.
-  - `requireOwnSquad(membershipRepo, squadMembershipRepo, leagueOf)` — acting for the caller's
-    own squad where the path names none (`/contests/:contestId/entries/me`, and withdrawing one of
-    its entries, `DELETE /contests/:contestId/entries/:entryId`): an ACTIVE league
-    membership and an ACTIVE squad membership in the resolved league. No commissioner bypass.
+  - Acting for the caller's own squad where the path names none (`/contests/:contestId/entries/me`,
+    and changing or withdrawing one of its entries) is gated by `requireMemberOfLeague` on the
+    contest's league (`requireContestLeagueMember`). An ACTIVE league membership always comes with
+    exactly one ACTIVE squad membership (`domain-model-conventions-rules.md` §12), so the service
+    reads the caller's squad from it; no squad there is a broken row (a 500), not a refusal. No
+    commissioner bypass: the service acts only for the caller's own squad.
 
   Root admins bypass all of them. Every rejection in a gate awaits `sendError`; a hook that sends
   without awaiting lets Fastify run the handler behind the refusal. `poolmaster/no-unawaited-send-error`
@@ -211,6 +213,25 @@ before the rest of the schema checks the value. Without that, `" derek@x.com "` 
 - Every `Fastify()` that registers routes, in the app or in a test, passes
   `ajv: FASTIFY_AJV_OPTIONS`. Ajv refuses a schema whose keyword it does not know, and an
   app built without the option would also skip the normalisation.
+
+### Ids in a Route Path Are UUIDs
+
+A path parameter named `id` or `…Id` names a row by its key, and every key is a UUID. Each one is
+`format: uuid` in the published API, so a malformed id answers 400 `FST_ERR_VALIDATION` before
+any hook or query runs, never a Prisma 500. A route need not declare it: the `id-path-parameters`
+plugin's route hook (`packages/core-api/src/plugins/id-path-parameters.ts`) types every such
+parameter the route leaves bare. It is registered at the root before every route, in the app
+and in the integration test app.
+
+- A parameter that takes something besides a UUID keeps a shape of its own (`userId`'s pattern
+  also admits `me`) and is listed, with that pattern and its reason, in
+  `scripts/check-openapi-id-path-parameters.mjs`. A value that is not a row's key (a code, a URL
+  segment, an invite code) is not named `…Id`; a bare string path parameter of that kind is
+  listed in the same script's `NON_ID_PATH_PARAMETERS`, so a row key under another name (`uid`
+  once was) fails the check instead of reaching Prisma.
+- `rules:check:id-path-parameters` holds the generated API to this, and
+  the route table test (`tests/integration/core-api/route-table.integration.ts`) calls every such
+  route with a malformed id.
 
 ### Mapper File Requirement
 
@@ -524,6 +545,14 @@ Rules:
   class/value and cover it in the appropriate test layer.
 - Unexpected programming failures can remain untyped and should flow to the
   global error handler.
+- A create that checks a unique key is free before it writes answers a create of the same row
+  sent at the same moment with the same typed refusal its check gives, never a 500: both
+  requests pass the check, and the second write loses at the unique index. The repository runs
+  its create through `refusingTakenKeys` (`packages/core-api/src/core/unique-key-taken.ts`),
+  listing each unique index it can lose with its `UniqueKey`, and the service maps
+  `takenKeyOf(error)` to its own error beside the check. The error handler never maps a Prisma
+  `P2002` itself. A create that only adds a row the caller already has (adding an owner who is
+  now seated) answers as a repeat does instead.
 
 ---
 

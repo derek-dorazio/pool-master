@@ -4,8 +4,9 @@ import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
 import { RootAdminRunEventSyncPage } from './root-admin-run-event-sync-page';
-import type { SportLeagueOverviewDto } from '@/lib/api';
+import type { SportLeagueDto, SportLeagueOverviewDto } from '@/lib/api';
 import { sportLeagueFixture } from './sport-test-fixtures';
+import { z } from 'zod';
 
 const {
   listSportLeagueOverviewsMock,
@@ -98,8 +99,8 @@ describe('RootAdminRunEventSyncPage', () => {
     listSportLeagueOverviewsMock.mockReset();
     submitEventSyncMock.mockReset();
     listEventsMock.mockReset();
-    listSportLeaguesMock.mockImplementation(({ query }: { query: { sport: string } }) => Promise.resolve({
-      data: { sportLeagues: [sportLeagueFixture({ id: `league-${query.sport}`, sport: query.sport as never, currentSeasonId: 'season-2026' })] },
+    listSportLeaguesMock.mockImplementation(({ query }: { query: { sport: SportLeagueDto['sport'] } }) => Promise.resolve({
+      data: { sportLeagues: [sportLeagueFixture({ id: `league-${query.sport}`, sport: query.sport, currentSeasonId: 'season-2026' })] },
     }));
     listSportLeagueSeasonsMock.mockResolvedValue({ data: { seasons: SEASONS } });
 
@@ -195,8 +196,8 @@ describe('RootAdminRunEventSyncPage', () => {
     await waitFor(() => {
       expect(listEventsMock).toHaveBeenCalledWith({ query: { sportLeagueSeasonId: 'season-2025' } });
     });
-    const calls = listEventsMock.mock.calls as [{ query: { sportLeagueSeasonId?: string } }][];
-    expect(calls.every(([options]) => typeof options.query.sportLeagueSeasonId === 'string')).toBe(true);
+    const seasonsAsked = listEventsMock.mock.calls.map(([options]) => z.object({ query: z.object({ sportLeagueSeasonId: z.string().optional() }) }).parse(options).query.sportLeagueSeasonId);
+    expect(seasonsAsked.every((seasonId) => typeof seasonId === 'string')).toBe(true);
   });
 
   it('offers only provider-synced events, names the sport by its display name, and explains the empty list when none is synced', async () => {

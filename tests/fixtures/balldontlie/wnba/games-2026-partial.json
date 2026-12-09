@@ -11,7 +11,7 @@
       "time": "",
       "home_team": {
         "id": 8,
-        "conference": "Western",
+        "conference": "Western Conference",
         "city": "Minnesota",
         "name": "Lynx",
         "full_name": "Minnesota Lynx",
@@ -19,7 +19,7 @@
       },
       "visitor_team": {
         "id": 3,
-        "conference": "Western",
+        "conference": "Western Conference",
         "city": "Dallas",
         "name": "Wings",
         "full_name": "Dallas Wings",
@@ -39,7 +39,7 @@
       "time": "",
       "home_team": {
         "id": 8,
-        "conference": "Western",
+        "conference": "Western Conference",
         "city": "Minnesota",
         "name": "Lynx",
         "full_name": "Minnesota Lynx",
@@ -47,7 +47,7 @@
       },
       "visitor_team": {
         "id": 10,
-        "conference": "Western",
+        "conference": "Western Conference",
         "city": "Phoenix",
         "name": "Mercury",
         "full_name": "Phoenix Mercury",
@@ -67,7 +67,7 @@
       "time": "",
       "home_team": {
         "id": 7,
-        "conference": "Western",
+        "conference": "Western Conference",
         "city": "Las Vegas",
         "name": "Aces",
         "full_name": "Las Vegas Aces",
@@ -75,7 +75,7 @@
       },
       "visitor_team": {
         "id": 9,
-        "conference": "Eastern",
+        "conference": "Eastern Conference",
         "city": "New York",
         "name": "Liberty",
         "full_name": "New York Liberty",
@@ -95,7 +95,7 @@
       "time": "",
       "home_team": {
         "id": 1,
-        "conference": "Eastern",
+        "conference": "Eastern Conference",
         "city": "Atlanta",
         "name": "Dream",
         "full_name": "Atlanta Dream",
@@ -103,7 +103,7 @@
       },
       "visitor_team": {
         "id": 11,
-        "conference": "Western",
+        "conference": "Western Conference",
         "city": "Seattle",
         "name": "Storm",
         "full_name": "Seattle Storm",
@@ -123,7 +123,7 @@
       "time": "",
       "home_team": {
         "id": 5,
-        "conference": "Eastern",
+        "conference": "Eastern Conference",
         "city": "Indiana",
         "name": "Fever",
         "full_name": "Indiana Fever",
@@ -131,7 +131,7 @@
       },
       "visitor_team": {
         "id": 18,
-        "conference": "Western",
+        "conference": "Western Conference",
         "city": "Golden State",
         "name": "Valkyries",
         "full_name": "Golden State Valkyries",

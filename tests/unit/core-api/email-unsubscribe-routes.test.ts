@@ -3,8 +3,9 @@ import { globalErrorHandler } from '../../../packages/core-api/src/core/error-ha
 import { emailUnsubscribeModule } from '../../../packages/core-api/src/modules/email/email-unsubscribe-routes';
 import {
   EmailUnsubscribeLinkInvalidError,
-  type EmailPreferencesService,
+  EmailPreferencesService,
 } from '../../../packages/core-api/src/modules/email/email-preferences-service';
+import { stubInstance } from '../../support/stub-instance';
 import { buildTestFastify } from '../../support/test-fastify';
 
 // One-click unsubscribe (#844) on its own, without the request logging context the app adds:
@@ -18,7 +19,7 @@ beforeEach(async () => {
   unsubscribe.mockReset();
   app = buildTestFastify();
   app.setErrorHandler(globalErrorHandler);
-  await app.register(emailUnsubscribeModule, { preferences: { unsubscribe } as unknown as EmailPreferencesService });
+  await app.register(emailUnsubscribeModule, { preferences: stubInstance(EmailPreferencesService, { unsubscribe }) });
   await app.ready();
 });
 

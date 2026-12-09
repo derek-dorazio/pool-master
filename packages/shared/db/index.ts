@@ -156,7 +156,8 @@ export type {
   SportEventAutoReleaseCandidate,
   SportEventReleaseFacts,
   ProviderNotifiedEvent,
-  ProviderNotifiedEventQuery,
+  ProviderIdNotifiedEventQuery,
+  GameNotifiedEventQuery,
   SportEventRepository,
   SportEventRoundRepository,
   SportEventRoundCreate,
@@ -221,8 +222,6 @@ export type {
   TierAssignment,
   PlatformTierProfileRepository,
   PlatformTierProfileWrite,
-  AutoLifecycleCandidate,
-  AutoLifecycleStatus,
 } from './sport-catalog-ports';
 export type {
   CustomerLeagueCommissioner,

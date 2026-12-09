@@ -1,3 +1,7 @@
+import { type LiveScoreWriter } from '../../../packages/core-api/src/modules/scoring-families/scoring-family-module';
+
+/** The writer a game family hands live scores to. */
+type GamePersist = Extract<LiveScoreWriter, { category: 'GAME' }>['persist'];
 /**
  * Unit tests for the typed live-score entry point
  * (`publishLiveScoreUpdate`) per pool-master-rop.78.3 / plans/117 §10.3.
@@ -325,7 +329,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
     });
 
     it('tells the writer the event\'s competition takes its field from its seats when a slot\'s does, so its games link by kickoff, and from the feed otherwise (10h.2d)', async () => {
-      const persist = jest.fn().mockResolvedValue(persisted);
+      const persist = jest.fn<ReturnType<GamePersist>, Parameters<GamePersist>>().mockResolvedValue(persisted);
       const competitionOf = (fieldSource: string) => ({ seasonSlot: { definition: { competition: { fieldSource } } } });
       const eventWith = (slots: unknown[]) => ({ findUnique: jest.fn().mockResolvedValue(storedEvent({ id: 'evt-1', status: 'IN_PROGRESS', slots, sportLeagueSeason: { sportLeague: { id: 'league-1', scoringFamily: 'HEAD_TO_HEAD', sport: { sport: 'NFL' } } } })) });
       const publishFor = (slots: unknown[]) => publishLiveScoreUpdate(games, SCOPE, { contestActivation: NO_CONTEST_ACTIVATION, findings: NO_FINDINGS,
@@ -337,7 +341,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
       await publishFor([competitionOf('SEATS')]);
       await publishFor([competitionOf('FEED')]);
 
-      expect(persist.mock.calls.map(([, event]) => (event as { fieldSource: string }).fieldSource)).toEqual([CompetitionFieldSource.SEATS, CompetitionFieldSource.FEED]);
+      expect(persist.mock.calls.map(([, event]) => event.fieldSource)).toEqual([CompetitionFieldSource.SEATS, CompetitionFieldSource.FEED]);
     });
 
     it('hands a GAME batch from the feed to a scheduled event\'s writer too, since the feed\'s first score is what starts its Match, slot and event (#2013)', async () => {

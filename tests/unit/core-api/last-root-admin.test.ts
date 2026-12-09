@@ -18,6 +18,7 @@ import { fakeUserRepo } from '../../support/repo-fakes';
 import { expectDefined } from '../../support/expect-defined';
 import { stubInstance } from '../../support/stub-instance';
 import { PasswordChangedNotifier } from '../../../packages/core-api/src/modules/auth/password-changed-notifier';
+import { instanceOf } from '../../support/narrow';
 
 /** A notifier that sends nothing: these tests are about the password write, not its email. */
 function quietNotifier(): PasswordChangedNotifier {
@@ -99,8 +100,7 @@ const actorFor = (id: string) => ({ userId: id, isRootAdmin: true });
 
 async function rejection(work: Promise<unknown>): Promise<UserOperationError> {
   const error = await work.then(() => null, (caught: unknown) => caught);
-  expect(error).toBeInstanceOf(UserOperationError);
-  return error as UserOperationError;
+  return instanceOf(error, UserOperationError);
 }
 
 describe('last-root-admin guard counts only active root admins', () => {

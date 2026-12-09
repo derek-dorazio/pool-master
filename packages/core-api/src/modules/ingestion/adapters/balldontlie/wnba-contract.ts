@@ -21,7 +21,9 @@ export const wnbaTeamSchema = z.object({
   id: z.number().int().optional(),
   full_name: z.string().optional(),
   abbreviation: z.string().optional(),
-  conference: z.string().optional(),
+  // The document says a string; the live teams list sends null for a side in no conference (an
+  // all-star, national or placeholder side, recorded 2026-12-09, #2797), which is no franchise.
+  conference: z.string().nullable().optional(),
 });
 export type WnbaTeam = z.infer<typeof wnbaTeamSchema>;
 

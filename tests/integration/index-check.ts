@@ -19,6 +19,7 @@
  */
 import { randomUUID } from 'crypto';
 import type { Prisma, PrismaClient } from '@prisma/client';
+import { z } from 'zod';
 import { statementShape } from './statement-log';
 import { TABLE_SCAN_ALLOWANCES, type TableScanAllowance } from './table-scan-allowances';
 
@@ -78,6 +79,21 @@ export interface PlanNode {
   'Merge Cond'?: string;
   Plans?: PlanNode[];
 }
+
+/** Postgres's EXPLAIN (FORMAT JSON) node, parsed for the fields the check reads. */
+const PlanNodeSchema: z.ZodType<PlanNode> = z.lazy(() => z.object({
+  'Node Type': z.string(),
+  'Relation Name': z.string().optional(),
+  Alias: z.string().optional(),
+  'Index Name': z.string().optional(),
+  'Index Cond': z.string().optional(),
+  'Recheck Cond': z.string().optional(),
+  Filter: z.string().optional(),
+  'Join Filter': z.string().optional(),
+  'Hash Cond': z.string().optional(),
+  'Merge Cond': z.string().optional(),
+  Plans: z.array(PlanNodeSchema).optional(),
+}));
 
 /**
  * An index's table, the column it leads on (null when it leads on an expression) and that
@@ -367,7 +383,7 @@ export async function planWholeScans(prisma: PrismaClient, sql: string, indexes:
     );
     const [row] = await tx.$queryRawUnsafe<Array<{ plan: string }>>('SELECT pg_temp.index_check_plan($1) AS plan', `EXECUTE ${name}${values}`);
     await tx.$executeRawUnsafe(`DEALLOCATE ${name}`);
-    const [explained] = JSON.parse(row.plan) as Array<{ Plan: PlanNode }>;
+    const [explained] = z.array(z.object({ Plan: PlanNodeSchema })).parse(JSON.parse(row.plan));
     return findWholeScans(explained.Plan, indexes, { sql });
   });
 }

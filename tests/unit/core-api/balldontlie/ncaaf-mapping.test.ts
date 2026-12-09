@@ -1,7 +1,8 @@
+import { expectDefined } from '../../../support/expect-defined';
 import { ProviderEventIdKind, ProviderSeasonType, seasonPlace } from '@poolmaster/shared/domain';
 import { ProviderGameState, Sport } from '../../../../packages/shared/domain';
 import { BalldontlieContractError } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
-import { ncaafGameListSchema, type NcaafGame } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaaf-contract';
+import { ncaafGameListSchema, ncaafTeamListSchema, type NcaafGame } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaaf-contract';
 import {
   teamsOfGames,
   toNcaafScheduledGames,
@@ -9,7 +10,7 @@ import {
   toNcaafSeasonEvent,
   toNcaafTeamParticipant,
 } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaaf-mapping';
-import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
+import { readBalldontlieFixture, readRecordedResponse } from '../../../support/balldontlie-vendor-spec';
 import { BALLDONTLIE_PATHS } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-endpoints';
 
 const gamesIn = (file: string): NcaafGame[] => ncaafGameListSchema.parse(readBalldontlieFixture('ncaaf', file)).data;
@@ -25,6 +26,7 @@ describe('a college football season as one provider event', () => {
       sport: Sport.FOOTBALL,
       startDate: new Date('2025-11-29T17:00:00.000Z'),
       endDate: new Date('2026-01-20T00:30:00.000Z'),
+      teams: [...new Set(season2025.flatMap((game) => [String(game.home_team?.id), String(game.visitor_team?.id)]))],
       providerSlots: season2025.map((game) => ({
         place: seasonPlace(ProviderSeasonType.WHOLE_SEASON, game.week as number), startsAt: new Date(game.date as string), endsAt: new Date(game.date as string), teams: [String(game.home_team?.id), String(game.visitor_team?.id)], gameIds: [String(game.id)],
       })),
@@ -139,5 +141,22 @@ describe('College football game periods (#2476)', () => {
       { kind: 'REGULAR', periodNumber: 1, home: 7, away: 3 },
       { kind: 'REGULAR', periodNumber: 2, home: 3, away: 7 },
     ]);
+  });
+});
+
+describe('college football teams as the live feed sends them (recorded, #2797)', () => {
+  it('parses every team of the recorded teams list, whose conference the feed sends as the conference\'s numeric id, or null for a team in none, where the document says a string', () => {
+    const teams = ncaafTeamListSchema.parse(readRecordedResponse('ncaaf', 'recorded-teams.json')).data;
+    expect(teams.length).toBeGreaterThan(130);
+    expect(teams.some((team) => team.conference === null)).toBe(true);
+    expect(toNcaafTeamParticipant(Sport.FOOTBALL, expectDefined(teams.find((team) => team.conference === null)), BALLDONTLIE_PATHS.ncaaf.teams)).not.toHaveProperty('conference');
+  });
+
+  it('keeps a team\'s numeric conference id as its conference provider code, exactly as the feed sends it', () => {
+    const teams = ncaafTeamListSchema.parse(readRecordedResponse('ncaaf', 'recorded-teams.json')).data;
+    const bostonCollege = expectDefined(teams.find((team) => team.id === 1));
+    expect(toNcaafTeamParticipant(Sport.FOOTBALL, bostonCollege, BALLDONTLIE_PATHS.ncaaf.teams)).toMatchObject({
+      externalId: '1', name: 'Boston College Eagles', abbreviation: 'BC', conference: { providerCode: '1' },
+    });
   });
 });

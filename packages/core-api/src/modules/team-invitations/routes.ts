@@ -19,7 +19,7 @@ import {
 import { getAppPrisma } from '../../core/prisma-context';
 import type { MemberJoinedModuleOptions } from '../notifications/member-joined-notices';
 import { readApplicationBaseUrl, type MailModuleOptions } from '../email';
-import { createSquadOwnerInvitationHandlers } from '../squads/owner-invitation-handler';
+import { createRegisterAndAcceptOwnerInvitationHandler, createSquadOwnerInvitationHandlers } from '../squads/owner-invitation-handler';
 import { SquadOwnerInvitationService } from '../squads/owner-invitation-service';
 import { AuthService } from '../auth/auth-service';
 import type { SignInRateLimitModuleOptions } from '../auth/sign-in-rate-limit';
@@ -46,9 +46,10 @@ export function teamInvitationsModule(fastify: FastifyInstance, opts: MailModule
     appBaseUrl: readApplicationBaseUrl(process.env),
     logger: fastify.log,
   });
+  const handlers = createSquadOwnerInvitationHandlers(service);
   // #217 — this module is the only one that exposes register-and-accept, so it is the only one
-  // that hands the handlers an AuthService, with the process's one sign-up limit.
-  const handlers = createSquadOwnerInvitationHandlers(
+  // that builds its handler, with an AuthService and the process's one sign-up limit.
+  const registerAndAcceptInvitation = createRegisterAndAcceptOwnerInvitationHandler(
     service,
     { authService: new AuthService(userRepo, prisma, fastify.log), signInRateLimit: opts.signInRateLimit },
   );
@@ -103,6 +104,6 @@ export function teamInvitationsModule(fastify: FastifyInstance, opts: MailModule
         429: schemaRef('ErrorEnvelope'),
       },
     },
-    handler: handlers.registerAndAcceptInvitation,
+    handler: registerAndAcceptInvitation,
   });
 }

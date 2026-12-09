@@ -95,12 +95,15 @@ export function createContestHandlers(contestService: ContestService) {
       entryCount: Array.from(entryCounts.values()).reduce((sum, count) => sum + count, 0),
     }, 'contest list route completed');
     const currentSlotIds = contestService.findCurrentSlotIds(contests, eventsById);
+    // Which contests take entries now (#2881), read once: each contest says so, and canEnter starts from it.
+    const open = await contestService.filterEntriesOpen(contests);
     const [starts, openPickSlotIds, canEnter] = await Promise.all([
       contestService.findContestStarts(contests, eventsById),
       contestService.findOpenPickSlots(contests, eventsById),
-      contestService.findCanEnter(contests, request.authUser?.userId, { allEntryCounts, entryCaps }),
+      contestService.findCanEnter(contests, request.authUser?.userId, { allEntryCounts, entryCaps }, open),
     ]);
-    return toContestListResponse(contests, { allEntryCounts, entryCaps, entryCounts, progress, currentSlotIds, openPickSlotIds, starts, canEnter }, eventsById);
+    const entriesOpen = new Set(open.map((contest) => contest.id));
+    return toContestListResponse(contests, { allEntryCounts, entryCaps, entryCounts, progress, currentSlotIds, openPickSlotIds, starts, canEnter, entriesOpen }, eventsById);
   }
 
   async function listFinishedYears(
@@ -150,15 +153,16 @@ export function createContestHandlers(contestService: ContestService) {
     }, 'contest get route completed');
     const currentSlotId = contestService.findCurrentSlotIds([contest], eventsById).get(contest.id) ?? null;
     // The start is derived from the cutoff, never stored (#2015): get, update and create each compute it.
-    const [starts, picking, { canEnter, canWithdraw }] = await Promise.all([
+    const [starts, picking, { entriesOpen, canEnter, canWithdraw, canEditPicks }, canManage] = await Promise.all([
       contestService.findContestStarts([contest], eventsById),
       contestService.findSlotPickWindows(contest, eventsById),
       contestService.findEntryChoices(contest, request.authUser?.userId, { allEntryCounts: new Map([[contest.id, entrySummary.totals.allEntryCount]]), entryCaps }, entrySummary.myEntryIds),
+      contestService.canManageContests(contest.leagueId, readContestViewer(request)),
     ]);
     const startsAt = starts.get(contest.id) ?? null;
     // The slot taking picks now (#2641), by the same windows the covered slots carry.
     const openPickSlotId = contestService.openPickSlotOf(contest, picking.pickWindows);
-    return reply.send(toContestResponse(contest, eventsById, { entriesPerContest: entryCaps.get(contest.id) ?? null, currentSlotId, openPickSlotId, startsAt, canEnter, canWithdraw }, { ...entrySummary, tierSetSeasonSlots, ...picking }));
+    return reply.send(toContestResponse(contest, eventsById, { entriesPerContest: entryCaps.get(contest.id) ?? null, currentSlotId, openPickSlotId, startsAt, entriesOpen, canEnter, canWithdraw, canEditPicks, canManage }, { ...entrySummary, tierSetSeasonSlots, ...picking }));
   }
 
   async function listEntries(
@@ -426,8 +430,15 @@ export function createContestHandlers(contestService: ContestService) {
     const logger = createRequestContextLogger(request);
     const userId = request.authUser?.userId as string;
     logger.debug({ contestId: request.params.contestId, entryId: request.params.entryId, userId }, 'contest update entry route start');
+    // Fastify has validated the fields against the published schema; the one failure left for zod
+    // is the refine, an update naming no field: an invalid request, never a 500.
+    const parsed = UpdateContestEntryRequestSchema.safeParse(request.body);
+    if (!parsed.success) {
+      logger.warn({ contestId: request.params.contestId, entryId: request.params.entryId, userId }, 'contest update entry route names no field');
+      return sendError(reply, 400, 'FST_ERR_VALIDATION', parsed.error.issues.at(0)?.message ?? 'Invalid contest entry update.');
+    }
+    const body = parsed.data;
     try {
-      const body = UpdateContestEntryRequestSchema.parse(request.body);
       const entry = await contestService.updateEntry(
         request.params.contestId,
         request.params.entryId,

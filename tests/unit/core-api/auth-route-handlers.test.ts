@@ -5,15 +5,16 @@
  * the global error handler unchanged.
  */
 import { expect } from '@jest/globals';
-import { AuthError, type AuthService } from '../../../packages/core-api/src/modules/auth/auth-service';
+import { AuthError, AuthService } from '../../../packages/core-api/src/modules/auth/auth-service';
 import { SignInRateLimit } from '../../../packages/core-api/src/modules/auth/sign-in-rate-limit';
-import type { EmailChangeUndoService } from '../../../packages/core-api/src/modules/auth/email-change-undo-service';
+import { EmailChangeUndoService } from '../../../packages/core-api/src/modules/auth/email-change-undo-service';
 import { createAuthHandlers } from '../../../packages/core-api/src/modules/auth/handler';
-import { type PasswordResetService } from '../../../packages/core-api/src/modules/auth/password-reset-service';
+import { PasswordResetService } from '../../../packages/core-api/src/modules/auth/password-reset-service';
 import { buildUser } from '../../factories';
 import { callHandler, stubRequest } from '../../support/handler-call';
 import { PASSWORD_RESET_LINK_MINUTES } from '@poolmaster/shared/dto';
 import { refusal } from '../../support/refusal';
+import { stubInstance } from '../../support/stub-instance';
 
 const boom = new Error('database down');
 const tokens = { accessToken: 'a', refreshToken: 'r', csrfToken: 'c', expiresIn: 900, sessionId: 's' };
@@ -21,7 +22,7 @@ const session = { user: buildUser({ id: 'user-1' }), tokens };
 const cookie = 'poolmaster_refresh=cookie-token';
 const rejected = new AuthError('Wrong password', 'INVALID_CREDENTIALS');
 
-function auth(overrides: Record<string, unknown> = {}) {
+function auth(overrides: Partial<AuthService> = {}) {
   return {
     register: jest.fn((..._args: unknown[]) => Promise.resolve(session)),
     login: jest.fn((..._args: unknown[]) => Promise.resolve(session)),
@@ -30,7 +31,7 @@ function auth(overrides: Record<string, unknown> = {}) {
     ...overrides,
   };
 }
-function resets(overrides: Record<string, unknown> = {}) {
+function resets(overrides: Partial<PasswordResetService> = {}) {
   return {
     assertRequestAllowed: jest.fn(),
     requestReset: jest.fn((..._args: unknown[]) => Promise.resolve()),
@@ -39,13 +40,13 @@ function resets(overrides: Record<string, unknown> = {}) {
     ...overrides,
   };
 }
-function undos(overrides: Record<string, unknown> = {}) {
+function undos(overrides: Partial<EmailChangeUndoService> = {}) {
   return { assertUndoAllowed: jest.fn(), undo: jest.fn((..._args: unknown[]) => Promise.resolve()), ...overrides };
 }
 const handlersOver = (a = auth(), r = resets(), u = undos()) => createAuthHandlers(
-  a as unknown as AuthService,
-  r as unknown as PasswordResetService,
-  u as unknown as EmailChangeUndoService,
+  stubInstance(AuthService, a),
+  stubInstance(PasswordResetService, r),
+  stubInstance(EmailChangeUndoService, u),
   new SignInRateLimit(),
 );
 const registration = { username: 'ada', email: 'Ada@Example.test', password: 'pw', firstName: 'Ada', lastName: 'L', timezone: 'UTC' };
@@ -59,7 +60,7 @@ describe('register and login handlers', () => {
 
     expect(fake.register).toHaveBeenCalledWith('ada', 'Ada@Example.test', 'pw', 'Ada', 'L', { timezone: 'UTC', locale: undefined });
     expect(reply).toMatchObject({ statusCode: 201, headers: { 'set-cookie': sessionCookies }, body: { user: { id: 'user-1' }, tokens: { refreshToken: 'r' } } });
-    expect((reply.body as { tokens: object }).tokens).not.toHaveProperty('sessionId');
+    expect(reply.body).not.toHaveProperty('tokens.sessionId');
   });
 
   it('signs in with an email or a username, answering with the session cookies', async () => {
@@ -70,7 +71,9 @@ describe('register and login handlers', () => {
     await callHandler(handlers.login, stubRequest({ body: { identifier: 'ada', password: '' } }));
 
     expect(byEmail).toMatchObject({ statusCode: 200, headers: { 'set-cookie': sessionCookies }, body: { user: { id: 'user-1' } } });
-    expect(fake.login.mock.calls).toEqual([['ada@example.test', 'pw'], ['ada', '']]);
+    expect(fake.login).toHaveBeenCalledTimes(2);
+    expect(fake.login).toHaveBeenNthCalledWith(1, 'ada@example.test', 'pw');
+    expect(fake.login).toHaveBeenNthCalledWith(2, 'ada', '');
   });
 
   it.each([
@@ -93,7 +96,9 @@ describe('refresh and logout handlers', () => {
     const fromBody = await callHandler(handlers.refresh, stubRequest({ body: { refreshToken: 'body-token' }, headers: { cookie }, contextLogger: false }));
     await callHandler(handlers.refresh, stubRequest({ headers: { cookie } }));
 
-    expect(fake.refresh.mock.calls).toEqual([['body-token'], ['cookie-token']]);
+    expect(fake.refresh).toHaveBeenCalledTimes(2);
+    expect(fake.refresh).toHaveBeenNthCalledWith(1, 'body-token');
+    expect(fake.refresh).toHaveBeenNthCalledWith(2, 'cookie-token');
     expect(fromBody).toMatchObject({ headers: { 'set-cookie': sessionCookies }, body: { accessToken: 'a', refreshToken: 'r' } });
   });
 

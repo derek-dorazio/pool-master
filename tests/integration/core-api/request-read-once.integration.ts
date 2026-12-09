@@ -74,7 +74,7 @@ const PINNED_GAME_RESULT_COUNTS: Array<[string, number]> = [
   ['DELETE sport_event_round_match_game_side_result_period_scores', 1],
   ['INSERT background_jobs', 1],
   ['INSERT sport_event_participant_standings', 1],
-  ['SELECT contests', 1],
+  // No contest is read: the contests past cutoff go live in the job the result queues (#2914).
   ['SELECT sport_event_participant_standings', 1],
   ['SELECT sport_event_provider_mappings', 1],
   // The match is read with its sides, Games, side results and their periods (#2046); the writer
@@ -242,7 +242,7 @@ describe('Joining a league by invitation (#1355)', () => {
       ['SELECT contests', 1],
       ['SELECT league_invitations', 1],
       ['SELECT league_memberships', 3],
-      ['SELECT leagues', 1],
+      ['SELECT leagues', 2], // one of them the league's row lock, taken before the joiner is seated (#2948)
       ['SELECT squad_memberships', 3],
       ['SELECT squads', 3],
       ['SELECT users', 2],
@@ -270,8 +270,10 @@ describe('Adding a co-owner to a team (#1355)', () => {
       ['INSERT league_memberships', 1],
       ['INSERT squad_memberships', 1],
       ['INSERT squad_owner_invitations', 1],
-      ['SELECT league_memberships', 4], // the commissioner's own membership is kept from setting up the team (#1438)
-      ['SELECT leagues', 1],
+      // The commissioner's own membership is kept from setting up the team (#1438), and the
+      // invitee's is read once, under the league's row lock (#2896).
+      ['SELECT league_memberships', 3],
+      ['SELECT leagues', 2], // one of them the league's row lock, taken before the account is seated (#2896)
       ['SELECT squad_memberships', 3],
       ['SELECT squad_owner_invitations', 1],
       ['SELECT squads', 2],
@@ -306,18 +308,18 @@ describe('Adding a co-owner to a team (#1355)', () => {
 
     expect(response.statusCode).toBe(201);
     const { id: userId } = await getPrisma().user.findUniqueOrThrow({ where: { email } });
-    expect([pointReads(statements, 'users', userId), pointReads(statements, 'squads', squadId)]).toEqual([1, 1]);
+    expect([pointReads(statements, 'users', userId), pointReads(statements, 'squads', squadId)]).toEqual([0, 1]);
     expect(requestCounts(statements)).toEqual([
       ['INSERT league_memberships', 1],
       ['INSERT refresh_tokens', 1],
       ['INSERT squad_memberships', 1],
       ['INSERT users', 1],
-      ['SELECT league_memberships', 4],
-      ['SELECT leagues', 1],
+      ['SELECT league_memberships', 3],
+      ['SELECT leagues', 2],
       ['SELECT squad_memberships', 2],
       ['SELECT squad_owner_invitations', 2],
       ['SELECT squads', 2],
-      ['SELECT users', 5],
+      ['SELECT users', 4],
       ['UPDATE squad_owner_invitations', 1],
       // The new account's first sign-in (#1882).
       ['UPDATE users', 1],
@@ -576,6 +578,8 @@ describe('Settling a squares contest with its game (#1355, #1460)', () => {
       // Ordered as the job types are declared.
       { type: 'SETTLE_GAME_CONTESTS', payload: { sportEventId: eventId, sportEventRoundMatchGameId: gameOneId, completedAt: expect.any(String) } },
       { type: 'REBUILD_LEADERBOARDS', payload: { subject: 'EVENT', id: eventId } },
+      // A decided game takes its event's contests past cutoff live in a job, not in the request (#2914).
+      { type: 'ACTIVATE_EVENT_CONTESTS', payload: { sportEventId: eventId } },
       // A decided game runs its event's slots' tiebreaker rule again (#2048).
       { type: 'REFRESH_SLOT_TIEBREAKERS', payload: { sportEventId: eventId } },
       // A decided game moves its Match, and its slot's status is refreshed (#2013).
@@ -698,9 +702,8 @@ describe('Finishing an event (#1355, #1448, 18.A)', () => {
       { type: 'REBUILD_LEADERBOARDS', status: 'SUCCEEDED' },
       { type: 'REBUILD_LEADERBOARDS', status: 'SUCCEEDED' },
       { type: 'REBUILD_LEADERBOARDS', status: 'SUCCEEDED' },
-      // The slot's activation finds its contests live. Its event already stands where its slots put
-      // it, and this app runs no status refresh, so that job waits.
-      { type: 'ACTIVATE_EVENT_CONTESTS', status: 'SUCCEEDED' },
+      // The slot's activation finds its contests live, moves none and leaves no row (#1865). Its
+      // event already stands where its slots put it, and this app runs no status refresh, so that job waits.
       { type: 'REFRESH_EVENT_STATUS', status: 'QUEUED' },
       // This app runs no rating either, so the completed slot's rating of its league waits.
       { type: 'RATE_LEAGUE_PLAYERS', status: 'QUEUED' },
@@ -710,8 +713,8 @@ describe('Finishing an event (#1355, #1448, 18.A)', () => {
       // The slot completes its Season competition, which completes its phase (#2158).
       { type: 'REFRESH_SEASON_COMPETITION_STATUS', status: 'SUCCEEDED' },
       { type: 'REFRESH_SEASON_PHASE_STATUS', status: 'SUCCEEDED' },
-      // The completed slot and the contest gone final each look for a cup due to crown (#2036).
-      { type: 'CROWN_DUE_CUPS', status: 'SUCCEEDED' },
+      // The completed slot and the contest gone final each look for a cup due to crown (#2036). No
+      // open cup covers the slot, so its run queues no cup's run and leaves no row (#2915).
       { type: 'CROWN_DUE_CUPS', status: 'SUCCEEDED' },
     ]);
     await expect(contestEmails(contestId)).resolves.toEqual([{ templateKey: 'CONTEST_RESULTS', recipientUserId: commissionerId }]);

@@ -929,7 +929,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/leagues/{id}/members/{uid}/role": {
+    "/api/v1/leagues/{id}/members/{userId}/role": {
         parameters: {
             query?: never;
             header?: never;
@@ -939,7 +939,7 @@ export interface paths {
         get?: never;
         /**
          * Change a member role and permissions
-         * @description Allows a commissioner to promote or demote a member within the league.
+         * @description Allows a commissioner to promote or demote a member within the league. 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.
          */
         put: operations["changeMemberRole"];
         post?: never;
@@ -961,7 +961,7 @@ export interface paths {
         post?: never;
         /**
          * Leave a league as the current member
-         * @description Allows the authenticated user to leave a league through their own membership rather than through a commissioner-managed removal flow.
+         * @description Allows the authenticated user to leave a league through their own membership rather than through a commissioner-managed removal flow. 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league: leaving ends the member's team there, which an inactive league keeps as it is.
          */
         delete: operations["leaveLeague"];
         options?: never;
@@ -980,7 +980,7 @@ export interface paths {
         put?: never;
         /**
          * Bulk-import members via CSV rows
-         * @description Imports member rows for the league and creates invitations or memberships according to the validated bulk payload.
+         * @description Imports member rows for the league and creates invitations or memberships according to the validated bulk payload. 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.
          */
         post: operations["importMembers"];
         delete?: never;
@@ -1120,7 +1120,7 @@ export interface paths {
         head?: never;
         /**
          * Update squad details
-         * @description Updates mutable squad fields such as naming and presentation detail for an active squad owner, league commissioner, or root admin.
+         * @description Updates mutable squad fields such as naming and presentation detail for an active squad owner, league commissioner, or root admin. 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.
          */
         patch: operations["updateLeagueSquad"];
         trace?: never;
@@ -1136,7 +1136,7 @@ export interface paths {
         put?: never;
         /**
          * Inactivate a squad
-         * @description Inactivates the target squad, preserves its history, removes its active owners from the league, and revokes its pending co-owner invitations so an old invite cannot revive it. Refused with LEAGUE_LAST_COMMISSIONER_REQUIRED when the squad's owners are every active commissioner the league has. It does NOT touch their user accounts — they can still sign in, and a commissioner can invite them back, which restores their original squad (#218).
+         * @description Inactivates the target squad, preserves its history, removes its active owners from the league, and revokes its pending co-owner invitations so an old invite cannot revive it. Refused with LEAGUE_LAST_COMMISSIONER_REQUIRED when the squad's owners are every active commissioner the league has. It does NOT touch their user accounts — they can still sign in, and a commissioner can invite them back, which restores their original squad (#218). 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.
          *
          *     **League commissioners and root admins only (#219).** Squad owners may invite and remove co-owners on their own squad, but ending a squad also ends its owners' league memberships, so it is league administration rather than squad management.
          */
@@ -1158,7 +1158,7 @@ export interface paths {
         put?: never;
         /**
          * Add or reactivate a squad owner
-         * @description Adds an owner to the squad or reactivates an existing inactive owner membership for an active squad owner, league commissioner, or root admin.
+         * @description Adds an owner to the squad or reactivates an existing inactive owner membership for an active squad owner, league commissioner, or root admin. 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.
          */
         post: operations["addSquadOwner"];
         delete?: never;
@@ -1179,7 +1179,7 @@ export interface paths {
         post?: never;
         /**
          * Remove a squad owner
-         * @description Removes the owner relationship between the target user and squad. The backend blocks removal of the final active owner and requires squad inactivation instead.
+         * @description Removes the owner relationship between the target user and squad. The backend blocks removal of the final active owner and requires squad inactivation instead. 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.
          */
         delete: operations["removeSquadOwner"];
         options?: never;
@@ -1655,14 +1655,14 @@ export interface paths {
         post?: never;
         /**
          * Withdraw one of the current user's team's contest entries
-         * @description Withdraws the named entry of the authenticated user's team, with its picks, boxes and predictions, until the contest's entry cutoff, for every contest type (#2673): the contest is OPEN, undrawn, and its first covered game has not started; 400 CONTEST_ENTRY_LOCKED after that. A team holding several entries withdraws only the one named. 404 CONTEST_ENTRY_NOT_FOUND for an entry that is not one of the team's. `canWithdraw` on the contest read gives the same answer. Acting for a squad needs an ACTIVE league membership and an ACTIVE squad membership: 403 LEAGUE_MEMBERSHIP_REQUIRED, LEAGUE_MEMBERSHIP_INACTIVE, SQUAD_MEMBERSHIP_INACTIVE, or SQUAD_MEMBERSHIP_REQUIRED when the caller has no squad.
+         * @description Withdraws the named entry of the authenticated user's team, with its picks, boxes and predictions, until the contest's entry cutoff, for every contest type (#2673): the contest is OPEN, undrawn, and its first covered game has not started; 400 CONTEST_ENTRY_LOCKED after that. A team holding several entries withdraws only the one named. 404 CONTEST_ENTRY_NOT_FOUND for an entry that is not one of the team's. `canWithdraw` on the contest read gives the same answer. Acting for the caller's squad needs an ACTIVE league membership, which always comes with an ACTIVE squad membership: 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise.
          */
         delete: operations["withdrawContestEntry"];
         options?: never;
         head?: never;
         /**
          * Update a contest entry
-         * @description Updates mutable contest-entry fields such as name and tiebreaker prediction while the contest is OPEN and its event has not reached its scheduled start (400 CONTEST_ENTRY_LOCKED otherwise). Acting for a squad needs an ACTIVE league membership and an ACTIVE squad membership: 403 LEAGUE_MEMBERSHIP_REQUIRED, LEAGUE_MEMBERSHIP_INACTIVE, SQUAD_MEMBERSHIP_INACTIVE, or SQUAD_MANAGER_REQUIRED when the caller has no squad. A tiebreaker guess is refused with 400 CONTEST_TIEBREAKER_NOT_TAKEN on a contest with no tiebreaker, and 422 CONTEST_TIEBREAKER_OUT_OF_RANGE outside the contest's tiebreaker range (`tiebreaker` on the contest read).
+         * @description Updates mutable contest-entry fields such as name and tiebreaker prediction while the contest is OPEN and its event has not reached its scheduled start (400 CONTEST_ENTRY_LOCKED otherwise). Acting for the caller's squad needs an ACTIVE league membership, which always comes with an ACTIVE squad membership: 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. A tiebreaker guess is refused with 400 CONTEST_TIEBREAKER_NOT_TAKEN on a contest with no tiebreaker, and 422 CONTEST_TIEBREAKER_OUT_OF_RANGE outside the contest's tiebreaker range (`tiebreaker` on the contest read). Active members of the contest's league only (root admins bypass): 401 AUTH_SESSION_REQUIRED with no session, 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise, before an inactive league's 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE.
          */
         patch: operations["updateContestEntry"];
         trace?: never;
@@ -1758,7 +1758,7 @@ export interface paths {
         put?: never;
         /**
          * Create the current user contest entry
-         * @description Creates a new contest entry for the authenticated user. This route never returns an existing entry; clients should use the GET entry endpoints to inspect current entry state before or after creation. Entries change only while the contest is OPEN and before its event's scheduled start: 400 CONTEST_ENTRY_LOCKED otherwise. Acting for a squad needs an ACTIVE league membership and an ACTIVE squad membership: 403 LEAGUE_MEMBERSHIP_REQUIRED, LEAGUE_MEMBERSHIP_INACTIVE, SQUAD_MEMBERSHIP_INACTIVE, or SQUAD_MEMBERSHIP_REQUIRED when the caller has no squad. 409 CONTEST_ENTRY_LIMIT_REACHED when the squad holds the contest's most entries per squad, and 409 CONTEST_FULL when the contest holds its league plan's entries per contest (#947), drafts included; entries already in stay and stay editable.
+         * @description Creates a new contest entry for the authenticated user. This route never returns an existing entry; clients should use the GET entry endpoints to inspect current entry state before or after creation. Entries change only while the contest is OPEN and before its event's scheduled start: 400 CONTEST_ENTRY_LOCKED otherwise. Acting for the caller's squad needs an ACTIVE league membership, which always comes with an ACTIVE squad membership: 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 409 CONTEST_ENTRY_LIMIT_REACHED when the squad holds the contest's most entries per squad, and 409 CONTEST_FULL when the contest holds its league plan's entries per contest (#947), drafts included; entries already in stay and stay editable.
          */
         post: operations["enterContest"];
         delete?: never;
@@ -2822,7 +2822,7 @@ export interface paths {
         head?: never;
         /**
          * Set a Season slot's date window
-         * @description A root admin sets the date window of one Season slot its league's selected provider places by date window (#2149, the Season read's `placedByWindow`), from the league's published schedule: from (inclusive), to (exclusive), and whether it is the published dates (CONFIRMED) or a best guess (TENTATIVE). The three parts are written together. The next events sync places the slot's games by it, and resolves the Season's SLOT_DATES_NEEDED finding once every such slot is confirmed; the write runs no sync. The change and who made it are logged. 404 SEASON_SLOT_NOT_FOUND; 409 SEASON_SLOT_TAKES_NO_WINDOW for a slot not placed by date window, and SEASON_SLOT_WINDOW_LOCKED once the slot has completed; 422 SEASON_SLOT_WINDOW_INVALID when it does not end after it starts, and SEASON_SLOT_WINDOW_OVERLAPS when it overlaps the window of another date-window slot of the same Season competition (the sync places a game in the first window holding it). Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
+         * @description A root admin sets the date window of one Season slot its league's selected provider places by date window (#2149, the Season read's `placedByWindow`), from the league's published schedule: from (inclusive), to (exclusive), and whether it is the published dates (CONFIRMED) or a best guess (TENTATIVE). The three parts are written together. The next events sync places the slot's games by it, and once it is CONFIRMED resolves the slot's SLOT_DATES_NEEDED finding; the write runs no sync. The change and who made it are logged. 404 SEASON_SLOT_NOT_FOUND; 409 SEASON_SLOT_TAKES_NO_WINDOW for a slot not placed by date window, and SEASON_SLOT_WINDOW_LOCKED once the slot has completed; 422 SEASON_SLOT_WINDOW_INVALID when it does not end after it starts, and SEASON_SLOT_WINDOW_OVERLAPS when it overlaps the window of another date-window slot of the same Season competition (the sync places a game in the first window holding it). Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         patch: operations["setSeasonSlotWindow"];
         trace?: never;
@@ -4431,13 +4431,13 @@ export interface paths {
         get?: never;
         /**
          * Select a pick
-         * @description Selects one field row for the entry, in the event the row belongs to (#713, #1259). Selecting a row the entry already holds changes nothing. In a tiered contest a pick in a full tier replaces the tier's newest pick. In a budget contest a golfer with no price is refused with 400 PRICE_MISSING, a full roster with 400 ENTRY_COMPLETE, and the salary cap never refuses a pick: an entry may go over it while it rearranges. A withdrawn or otherwise unavailable row is refused with 400 PARTICIPANT_UNAVAILABLE. Picks are placed, swapped and unselected only while the contest is OPEN or ACTIVE and the pick's event has not started: 409 CONTEST_ENTRY_LOCKED otherwise, and 409 SELECTION_DEALT_BY_DRAW in a random-draw contest, whose picks the draw deals. Only a member of the entry's squad may change its picks: 403 ENTRY_ACCESS_DENIED otherwise. 404 CONTEST_ENTRY_NOT_FOUND for an entry not in the contest; 400 PARTICIPANT_NOT_IN_EVENT or PARTICIPANT_NOT_SELECTABLE for a field row outside the contest's events. A change that leaves a SUBMITTED entry's lineup short, or over a budget contest's cap, sends the entry back to DRAFT for that event; it must be submitted again to count. The answer carries only what changed on the entry (#1259): its picks in the event, its status there and, in a budget contest, its lineup summary.
+         * @description Selects one field row for the entry, in the event the row belongs to (#713, #1259). Selecting a row the entry already holds changes nothing. In a tiered contest a pick in a full tier replaces the tier's newest pick. In a budget contest a golfer with no price is refused with 400 PRICE_MISSING, a full roster with 400 ENTRY_COMPLETE, and the salary cap never refuses a pick: an entry may go over it while it rearranges. A withdrawn or otherwise unavailable row is refused with 400 PARTICIPANT_UNAVAILABLE. Active members of the contest's league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise, before an inactive league's 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE. Picks are placed, swapped and unselected only while the contest is OPEN or ACTIVE and the pick's event has not started: 409 CONTEST_ENTRY_LOCKED otherwise, and 409 SELECTION_DEALT_BY_DRAW in a random-draw contest, whose picks the draw deals. Only a member of the entry's squad may change its picks: 403 ENTRY_ACCESS_DENIED otherwise. 404 CONTEST_ENTRY_NOT_FOUND for an entry not in the contest; 400 PARTICIPANT_NOT_IN_EVENT or PARTICIPANT_NOT_SELECTABLE for a field row outside the contest's events. A change that leaves a SUBMITTED entry's lineup short, or over a budget contest's cap, sends the entry back to DRAFT for that event; it must be submitted again to count. The answer carries only what changed on the entry (#1259): its picks in the event, its status there and, in a budget contest, its lineup summary.
          */
         put: operations["selectContestPick"];
         post?: never;
         /**
          * Unselect a pick
-         * @description Removes one field row from the entry's picks (#1259). Unselecting a row the entry does not hold changes nothing. A golfer who withdrew after being picked can still be removed. Picks are placed, swapped and unselected only while the contest is OPEN or ACTIVE and the pick's event has not started: 409 CONTEST_ENTRY_LOCKED otherwise, and 409 SELECTION_DEALT_BY_DRAW in a random-draw contest, whose picks the draw deals. Only a member of the entry's squad may change its picks: 403 ENTRY_ACCESS_DENIED otherwise. 404 CONTEST_ENTRY_NOT_FOUND for an entry not in the contest; 400 PARTICIPANT_NOT_IN_EVENT or PARTICIPANT_NOT_SELECTABLE for a field row outside the contest's events. A change that leaves a SUBMITTED entry's lineup short, or over a budget contest's cap, sends the entry back to DRAFT for that event; it must be submitted again to count. The answer carries only what changed on the entry (#1259): its picks in the event, its status there and, in a budget contest, its lineup summary.
+         * @description Removes one field row from the entry's picks (#1259). Unselecting a row the entry does not hold changes nothing. A golfer who withdrew after being picked can still be removed. Active members of the contest's league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise, before an inactive league's 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE. Picks are placed, swapped and unselected only while the contest is OPEN or ACTIVE and the pick's event has not started: 409 CONTEST_ENTRY_LOCKED otherwise, and 409 SELECTION_DEALT_BY_DRAW in a random-draw contest, whose picks the draw deals. Only a member of the entry's squad may change its picks: 403 ENTRY_ACCESS_DENIED otherwise. 404 CONTEST_ENTRY_NOT_FOUND for an entry not in the contest; 400 PARTICIPANT_NOT_IN_EVENT or PARTICIPANT_NOT_SELECTABLE for a field row outside the contest's events. A change that leaves a SUBMITTED entry's lineup short, or over a budget contest's cap, sends the entry back to DRAFT for that event; it must be submitted again to count. The answer carries only what changed on the entry (#1259): its picks in the event, its status there and, in a budget contest, its lineup summary.
          */
         delete: operations["unselectContestPick"];
         options?: never;
@@ -4456,7 +4456,7 @@ export interface paths {
         put?: never;
         /**
          * Submit a contest entry's picks for one event
-         * @description Submits the caller's entry on one entry slot of its contest, its event's lineup (#713, by slot since #2016: "submit week 6", "submit your Masters picks") once that event's lineup is complete, and returns the refreshed selection state for that event. Each event of an entry starts as DRAFT and counts nowhere (leaderboard, standings, settlement, entry counts) until it is SUBMITTED. The lineup must hold the full roster with exactly each tier's picks: 409 ENTRY_LINEUP_INCOMPLETE otherwise. In a budget contest its picks must also cost no more than the salary cap: 409 ENTRY_OVER_BUDGET otherwise, reported only once the lineup is complete. Submitting an already submitted event changes nothing. A later pick change that leaves the lineup short or over the cap sends that event back to DRAFT. An event is submitted only while the contest is OPEN or ACTIVE and that event's start time has not passed: 409 CONTEST_ENTRY_LOCKED otherwise. 404 CONTEST_SLOT_NOT_IN_CONTEST for a slot that is not one of the contest's events' `entrySlotId` (#2016). Only a member of the entry's squad may submit it: 403 ENTRY_ACCESS_DENIED otherwise.
+         * @description Submits the caller's entry on one entry slot of its contest, its event's lineup (#713, by slot since #2016: "submit week 6", "submit your Masters picks") once that event's lineup is complete, and returns the refreshed selection state for that event. Each event of an entry starts as DRAFT and counts nowhere (leaderboard, standings, settlement, entry counts) until it is SUBMITTED. The lineup must hold the full roster with exactly each tier's picks: 409 ENTRY_LINEUP_INCOMPLETE otherwise. In a budget contest its picks must also cost no more than the salary cap: 409 ENTRY_OVER_BUDGET otherwise, reported only once the lineup is complete. Submitting an already submitted event changes nothing. A later pick change that leaves the lineup short or over the cap sends that event back to DRAFT. An event is submitted only while the contest is OPEN or ACTIVE and that event's start time has not passed: 409 CONTEST_ENTRY_LOCKED otherwise. 404 CONTEST_SLOT_NOT_IN_CONTEST for a slot that is not one of the contest's events' `entrySlotId` (#2016). Only a member of the entry's squad may submit it: 403 ENTRY_ACCESS_DENIED otherwise. Active members of the contest's league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise, before an inactive league's 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE.
          */
         post: operations["submitContestEntry"];
         delete?: never;
@@ -4479,7 +4479,7 @@ export interface paths {
         get: operations["getGamePicks"];
         /**
          * Save game picks
-         * @description Saves the caller's picks on one event's games, all or none, and returns the event's games with the entry's picks (#716). Each pick names a game and the team picked to win (there are no tie picks, #2016), and replaces the entry's pick on that game. In a bracket (#721) a pick must name a team the entry's picks put in the game (picks earlier in the same request count), and a later pick that no longer follows from them is cleared; the request may also set the event's `tiebreakerValue`, the total points of its tiebreaker game, a bracket's final or a week's last game (#717; 409 CONTEST_ENTRY_LOCKED once that game's pick has locked; 409 CONTEST_TIEBREAKER_NOT_TAKEN on a contest with no tiebreaker; 422 CONTEST_TIEBREAKER_OUT_OF_RANGE outside the contest's `tiebreaker` range). A bracket's every pick locks at the event's start. Only a member of the entry's squad may save: 403 ENTRY_ACCESS_DENIED otherwise. Refused with 409 CONTEST_ENTRY_LOCKED unless the contest is OPEN or ACTIVE, and once the event's first game has started for a week still in draft (it doesn't count); 404 PREDICTION_GAME_NOT_FOUND for a game not in the event; 409 PREDICTION_GAME_STARTED once a game has kicked off; 400 PREDICTION_TEAM_NOT_IN_GAME for a team the game does not offer the entry; in a bracket a side a play-in feeds is picked as its seat, `fedSeasonSeatId` (10h.2f.2): 422 PICK_FED_SIDE_BY_SEAT for the team that came through it, 422 PICK_SEAT_NOT_FED for a seat no play-in of the bracket feeds (and for any seat outside a bracket); 409 PREDICTION_CONFIDENCE_INVALID for a confidence value in a straight-up pool, outside 1 to the week's game count, or, after the first kickoff, leaving a submitted week's values repeated. A value may repeat until the week is submitted. Before the first kickoff, a change that leaves a submitted week's confidence values invalid sends it back to DRAFT. In a survivor contest (#719): 409 PREDICTION_ONE_PICK_REQUIRED unless the week holds exactly one pick; 409 PREDICTION_TEAM_ALREADY_USED for a team the entry picked in another submitted week; 409 PREDICTION_ENTRY_ELIMINATED once the entry is out. On a playoff bracket (#785) each round is a week: the event is submitted once with its first round's one pick, each later round holds at most one pick (a new one replaces the entry's pick in that round), no team is picked in two rounds, and an entry out in one round picks no later round. 404 CONTEST_NOT_FOUND, CONTEST_SLOT_NOT_IN_CONTEST (a slot that is not one of the contest's events' `entrySlotId`, #2016) or CONTEST_ENTRY_NOT_FOUND; 409 CONTEST_FORMAT_MISMATCH for a roster contest, whose entries pick a lineup through the selection room.
+         * @description Saves the caller's picks on one event's games, all or none, and returns the event's games with the entry's picks (#716). Each pick names a game and the team picked to win (there are no tie picks, #2016), and replaces the entry's pick on that game. In a bracket (#721) a pick must name a team the entry's picks put in the game (picks earlier in the same request count), and a later pick that no longer follows from them is cleared; the request may also set the event's `tiebreakerValue`, the total points of its tiebreaker game, a bracket's final or a week's last game (#717; 409 CONTEST_ENTRY_LOCKED once that game's pick has locked; 409 CONTEST_TIEBREAKER_NOT_TAKEN on a contest with no tiebreaker; 422 CONTEST_TIEBREAKER_OUT_OF_RANGE outside the contest's `tiebreaker` range). A bracket's every pick locks at the event's start. Only a member of the entry's squad may save: 403 ENTRY_ACCESS_DENIED otherwise. Active members of the contest's league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise, before an inactive league's 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE. Refused with 409 CONTEST_ENTRY_LOCKED unless the contest is OPEN or ACTIVE, and once the event's first game has started for a week still in draft (it doesn't count); 404 PREDICTION_GAME_NOT_FOUND for a game not in the event; 409 PREDICTION_GAME_STARTED once a game has kicked off; 400 PREDICTION_TEAM_NOT_IN_GAME for a team the game does not offer the entry; in a bracket a side a play-in feeds is picked as its seat, `fedSeasonSeatId` (10h.2f.2): 422 PICK_FED_SIDE_BY_SEAT for the team that came through it, 422 PICK_SEAT_NOT_FED for a seat no play-in of the bracket feeds (and for any seat outside a bracket); 409 PREDICTION_CONFIDENCE_INVALID for a confidence value in a straight-up pool, outside 1 to the week's game count, or, after the first kickoff, leaving a submitted week's values repeated. A value may repeat until the week is submitted. Before the first kickoff, a change that leaves a submitted week's confidence values invalid sends it back to DRAFT. In a survivor contest (#719): 409 PREDICTION_ONE_PICK_REQUIRED unless the week holds exactly one pick; 409 PREDICTION_TEAM_ALREADY_USED for a team the entry picked in another submitted week; 409 PREDICTION_ENTRY_ELIMINATED once the entry is out. On a playoff bracket (#785) each round is a week: the event is submitted once with its first round's one pick, each later round holds at most one pick (a new one replaces the entry's pick in that round), no team is picked in two rounds, and an entry out in one round picks no later round. 404 CONTEST_NOT_FOUND, CONTEST_SLOT_NOT_IN_CONTEST (a slot that is not one of the contest's events' `entrySlotId`, #2016) or CONTEST_ENTRY_NOT_FOUND; 409 CONTEST_FORMAT_MISMATCH for a roster contest, whose entries pick a lineup through the selection room.
          */
         put: operations["saveGamePicks"];
         post?: never;
@@ -4500,7 +4500,7 @@ export interface paths {
         put?: never;
         /**
          * Submit an entry's game picks for one event
-         * @description Submits the caller's entry for one event ("submit week 6") and returns the event's games with the entry's picks (#716). Only a submitted event counts. Every game must be picked: 409 PREDICTION_WEEK_INCOMPLETE otherwise. In a confidence pool the values must be 1 to the game count, each used once: 409 PREDICTION_CONFIDENCE_INVALID otherwise. Every event needs its tiebreaker, a bracket's (#721) and a pick'em week's (#717): 409 PREDICTION_TIEBREAKER_MISSING otherwise. Submitting a submitted event changes nothing. Refused with 409 CONTEST_ENTRY_LOCKED unless the contest is OPEN or ACTIVE and the event's first game has not started. Only a member of the entry's team may submit: 403 ENTRY_ACCESS_DENIED otherwise. In a survivor contest (#719): 409 PREDICTION_ONE_PICK_REQUIRED unless the week holds exactly one pick; 409 PREDICTION_TEAM_ALREADY_USED for a team the entry picked in another submitted week; 409 PREDICTION_ENTRY_ELIMINATED once the entry is out. On a playoff bracket (#785) each round is a week: the event is submitted once with its first round's one pick, each later round holds at most one pick (a new one replaces the entry's pick in that round), no team is picked in two rounds, and an entry out in one round picks no later round. 404 CONTEST_NOT_FOUND, CONTEST_SLOT_NOT_IN_CONTEST (a slot that is not one of the contest's events' `entrySlotId`, #2016) or CONTEST_ENTRY_NOT_FOUND; 409 CONTEST_FORMAT_MISMATCH for a roster contest, whose entries pick a lineup through the selection room.
+         * @description Submits the caller's entry for one event ("submit week 6") and returns the event's games with the entry's picks (#716). Only a submitted event counts. Every game must be picked: 409 PREDICTION_WEEK_INCOMPLETE otherwise. In a confidence pool the values must be 1 to the game count, each used once: 409 PREDICTION_CONFIDENCE_INVALID otherwise. Every event needs its tiebreaker, a bracket's (#721) and a pick'em week's (#717): 409 PREDICTION_TIEBREAKER_MISSING otherwise. Submitting a submitted event changes nothing. Refused with 409 CONTEST_ENTRY_LOCKED unless the contest is OPEN or ACTIVE and the event's first game has not started. Only a member of the entry's team may submit: 403 ENTRY_ACCESS_DENIED otherwise. Active members of the contest's league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise, before an inactive league's 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE. In a survivor contest (#719): 409 PREDICTION_ONE_PICK_REQUIRED unless the week holds exactly one pick; 409 PREDICTION_TEAM_ALREADY_USED for a team the entry picked in another submitted week; 409 PREDICTION_ENTRY_ELIMINATED once the entry is out. On a playoff bracket (#785) each round is a week: the event is submitted once with its first round's one pick, each later round holds at most one pick (a new one replaces the entry's pick in that round), no team is picked in two rounds, and an entry out in one round picks no later round. 404 CONTEST_NOT_FOUND, CONTEST_SLOT_NOT_IN_CONTEST (a slot that is not one of the contest's events' `entrySlotId`, #2016) or CONTEST_ENTRY_NOT_FOUND; 409 CONTEST_FORMAT_MISMATCH for a roster contest, whose entries pick a lineup through the selection room.
          */
         post: operations["submitGamePicks"];
         delete?: never;
@@ -7603,6 +7603,8 @@ export interface components {
                  */
                 updatedAt: string;
             } | null;
+            /** @description Whether the viewer may manage this league, by the rule the commissioner routes enforce: a root admin, or an active member whose role is COMMISSIONER. A client offers commissioner tools from this and works out no rule of its own. */
+            managesLeague: boolean;
             /** @description The name of the squad in squadMembership, or null when squadMembership is null. The league menu names the viewer's team from it. */
             squadName: string | null;
             /** @description How many of the league's teams are active: the most entries an open contest can expect, one per team. */
@@ -17933,6 +17935,8 @@ export interface components {
              * @enum {string|null}
              */
             openBlockedBy: "EVENT_STARTED" | "EVENT_NOT_RELEASED" | "FIELD_NOT_LOADED" | "FIELD_NOT_DECIDED" | "PICKS_NOT_TIERED" | null;
+            /** @description Whether the contest's rules and name may change now (#2873): true in Set up only, by the rule updateContestConfiguration applies; once the contest is open to the league its rules are locked for good. A client offers "Edit" on the rules only when this is true. An Open squares contest's box limit alone is `canChangeBoxLimit`. */
+            canEditRules: boolean;
             /** @description Whether "Change event" would be accepted now (#2634): true for a contest in Set up that is not a squares contest, whose game fixes its event. The rule setContestCoverage applies. */
             canChangeCoverage: boolean;
             /** @description Whether the box limit alone may change now (#711, #2695): true for an Open squares contest whose digits are not drawn. updateContestConfiguration then takes the rules with a new maxSquaresPerEntry and refuses any other change. False in Set up, where every setting changes, and once drawn. */
@@ -18574,6 +18578,8 @@ export interface components {
                  * @enum {string|null}
                  */
                 openBlockedBy: "EVENT_STARTED" | "EVENT_NOT_RELEASED" | "FIELD_NOT_LOADED" | "FIELD_NOT_DECIDED" | "PICKS_NOT_TIERED" | null;
+                /** @description Whether the contest's rules and name may change now (#2873): true in Set up only, by the rule updateContestConfiguration applies; once the contest is open to the league its rules are locked for good. A client offers "Edit" on the rules only when this is true. An Open squares contest's box limit alone is `canChangeBoxLimit`. */
+                canEditRules: boolean;
                 /** @description Whether "Change event" would be accepted now (#2634): true for a contest in Set up that is not a squares contest, whose game fixes its event. The rule setContestCoverage applies. */
                 canChangeCoverage: boolean;
                 /** @description Whether the box limit alone may change now (#711, #2695): true for an Open squares contest whose digits are not drawn. updateContestConfiguration then takes the rules with a new maxSquaresPerEntry and refuses any other change. False in Set up, where every setting changes, and once drawn. */
@@ -20585,10 +20591,16 @@ export interface components {
             allEntryCount?: number;
             /** @description Whether the contest's members choose their own picks (#2698): false for a random draw, whose draw deals each entry its picks, so a member only enters. A client words its way in from this ("Make your picks" or "Join the draw"), never from the contest type. */
             membersPick: boolean;
+            /** @description Whether the contest takes entries and entry changes now (#2881), by the one rule the entry create, update and withdraw apply: it is Open, undrawn, its league is active, and none of its events has started. A client says entries are open, shows when they close, and offers changes on this answer alone; it does not judge it from the status or the clock. Present on the list and single-contest reads; omitted on the contest writes. */
+            entriesOpen?: boolean;
             /** @description Whether the viewer can start an entry in the contest now (#2633), by the rule the entry create applies: its entries are open, the viewer has an active team in the league, the team holds fewer entries than the contest's most entries per team, and the contest holds fewer than `entriesPerContest`. A client offers to start or add an entry only when this is true. Present on the list and single-contest reads; omitted on the contest writes. */
             canEnter?: boolean;
             /** @description Whether the viewer can withdraw their team's entries now (#2673), by the rule `DELETE .../entries/:entryId` applies: the team holds an entry and the contest's entries are open, which is until its entry cutoff, for every contest type (picks, boxes and predictions go with the entry). A client offers "Withdraw" on each of the team's own entries only when this is true. Single-contest read only. */
             canWithdraw?: boolean;
+            /** @description Whether the viewer can change their team's entries now, their picks and names on the entry's pick screen (#2873), by the rule the entry update applies: the team holds an entry and the contest's entries are open, which is until its entry cutoff (the contest is Open, undrawn, its league active, and none of its events has started). A client offers ✎ (edit picks) on the team's own entries only when this is true. A live contest picked slot by slot takes the next slot's picks through `openPickSlotId` instead. Single-contest read only. */
+            canEditPicks?: boolean;
+            /** @description Whether the viewer manages this contest (#2873): a root admin, or an active commissioner of its league, the access every contest-management route requires. A client links to the contest's manage page only when this is true. Single-contest read only. */
+            canManage?: boolean;
             /** @description Whether the contest takes no more picks on any covered slot (#2016): it is final, its draw has dealt them, or every slot's picks have closed. False in Set up. Single-contest read only. */
             isPickingOver?: boolean;
             /** @description The requester's own squad's entries in the contest, drafts included, in entry-number order (#1197). Empty without an active squad in the league. Single-contest read only. */
@@ -21399,10 +21411,16 @@ export interface components {
                 allEntryCount?: number;
                 /** @description Whether the contest's members choose their own picks (#2698): false for a random draw, whose draw deals each entry its picks, so a member only enters. A client words its way in from this ("Make your picks" or "Join the draw"), never from the contest type. */
                 membersPick: boolean;
+                /** @description Whether the contest takes entries and entry changes now (#2881), by the one rule the entry create, update and withdraw apply: it is Open, undrawn, its league is active, and none of its events has started. A client says entries are open, shows when they close, and offers changes on this answer alone; it does not judge it from the status or the clock. Present on the list and single-contest reads; omitted on the contest writes. */
+                entriesOpen?: boolean;
                 /** @description Whether the viewer can start an entry in the contest now (#2633), by the rule the entry create applies: its entries are open, the viewer has an active team in the league, the team holds fewer entries than the contest's most entries per team, and the contest holds fewer than `entriesPerContest`. A client offers to start or add an entry only when this is true. Present on the list and single-contest reads; omitted on the contest writes. */
                 canEnter?: boolean;
                 /** @description Whether the viewer can withdraw their team's entries now (#2673), by the rule `DELETE .../entries/:entryId` applies: the team holds an entry and the contest's entries are open, which is until its entry cutoff, for every contest type (picks, boxes and predictions go with the entry). A client offers "Withdraw" on each of the team's own entries only when this is true. Single-contest read only. */
                 canWithdraw?: boolean;
+                /** @description Whether the viewer can change their team's entries now, their picks and names on the entry's pick screen (#2873), by the rule the entry update applies: the team holds an entry and the contest's entries are open, which is until its entry cutoff (the contest is Open, undrawn, its league active, and none of its events has started). A client offers ✎ (edit picks) on the team's own entries only when this is true. A live contest picked slot by slot takes the next slot's picks through `openPickSlotId` instead. Single-contest read only. */
+                canEditPicks?: boolean;
+                /** @description Whether the viewer manages this contest (#2873): a root admin, or an active commissioner of its league, the access every contest-management route requires. A client links to the contest's manage page only when this is true. Single-contest read only. */
+                canManage?: boolean;
                 /** @description Whether the contest takes no more picks on any covered slot (#2016): it is final, its draw has dealt them, or every slot's picks have closed. False in Set up. Single-contest read only. */
                 isPickingOver?: boolean;
                 /** @description The requester's own squad's entries in the contest, drafts included, in entry-number order (#1197). Empty without an active squad in the league. Single-contest read only. */
@@ -21589,10 +21607,16 @@ export interface components {
                 allEntryCount?: number;
                 /** @description Whether the contest's members choose their own picks (#2698): false for a random draw, whose draw deals each entry its picks, so a member only enters. A client words its way in from this ("Make your picks" or "Join the draw"), never from the contest type. */
                 membersPick: boolean;
+                /** @description Whether the contest takes entries and entry changes now (#2881), by the one rule the entry create, update and withdraw apply: it is Open, undrawn, its league is active, and none of its events has started. A client says entries are open, shows when they close, and offers changes on this answer alone; it does not judge it from the status or the clock. Present on the list and single-contest reads; omitted on the contest writes. */
+                entriesOpen?: boolean;
                 /** @description Whether the viewer can start an entry in the contest now (#2633), by the rule the entry create applies: its entries are open, the viewer has an active team in the league, the team holds fewer entries than the contest's most entries per team, and the contest holds fewer than `entriesPerContest`. A client offers to start or add an entry only when this is true. Present on the list and single-contest reads; omitted on the contest writes. */
                 canEnter?: boolean;
                 /** @description Whether the viewer can withdraw their team's entries now (#2673), by the rule `DELETE .../entries/:entryId` applies: the team holds an entry and the contest's entries are open, which is until its entry cutoff, for every contest type (picks, boxes and predictions go with the entry). A client offers "Withdraw" on each of the team's own entries only when this is true. Single-contest read only. */
                 canWithdraw?: boolean;
+                /** @description Whether the viewer can change their team's entries now, their picks and names on the entry's pick screen (#2873), by the rule the entry update applies: the team holds an entry and the contest's entries are open, which is until its entry cutoff (the contest is Open, undrawn, its league active, and none of its events has started). A client offers ✎ (edit picks) on the team's own entries only when this is true. A live contest picked slot by slot takes the next slot's picks through `openPickSlotId` instead. Single-contest read only. */
+                canEditPicks?: boolean;
+                /** @description Whether the viewer manages this contest (#2873): a root admin, or an active commissioner of its league, the access every contest-management route requires. A client links to the contest's manage page only when this is true. Single-contest read only. */
+                canManage?: boolean;
                 /** @description Whether the contest takes no more picks on any covered slot (#2016): it is final, its draw has dealt them, or every slot's picks have closed. False in Set up. Single-contest read only. */
                 isPickingOver?: boolean;
                 /** @description The requester's own squad's entries in the contest, drafts included, in entry-number order (#1197). Empty without an active squad in the league. Single-contest read only. */
@@ -21965,7 +21989,8 @@ export interface components {
              * @description When a random-draw contest's draw dealt its picks, closing its entries and revealing every entry's picks. Null until then, and always for other contest types.
              */
             drawnAt: string | null;
-            isCommissioner?: boolean;
+            /** @description Whether a random-draw contest's draw can run now, the rule runContestDraw enforces: not drawn yet, the contest OPEN, its event not started, and at least one entry. False for other contest types. A client offers Run draw from this and works out no rule of its own; a field too small to deal every entry is refused only when the draw runs. */
+            drawOpen: boolean;
             rosterSize: number;
             /** @enum {string} */
             status: "PENDING" | "LIVE" | "PAUSED" | "COMPLETE";
@@ -27942,7 +27967,7 @@ export interface components {
              * @description What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
              * @enum {string}
              */
-            kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "FINAL_BOX_SCORE_MISSING" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED" | "COVERED_EVENT_UNLISTED" | "EVENT_NAME_MISSING" | "ROSTER_TEAM_NOT_IN_SEASON" | "PERIOD_SCORES_DISAGREE" | "CUP_CHANGED_AFTER_CROWNING" | "CUP_WAITING_ON_CONTEST" | "FIRST_GAME_NOT_FOUND" | "REMAP_MAPPING_MISSING" | "REMAP_GAME_UNMATCHED" | "REMAP_PLAYER_UNMATCHED" | "EVENT_START_FLAPPING" | "CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST" | "SWEEPSTAKES_CANNOT_DRAW";
+            kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "FINAL_BOX_SCORE_MISSING" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED" | "COVERED_EVENT_UNLISTED" | "EVENT_NAME_MISSING" | "ROSTER_TEAM_NOT_IN_SEASON" | "ROSTER_PLAYER_TEAMS_UNSTATED" | "SEASON_TEAMS_UNSOURCED" | "PERIOD_SCORES_DISAGREE" | "CUP_CHANGED_AFTER_CROWNING" | "CUP_WAITING_ON_CONTEST" | "FIRST_GAME_NOT_FOUND" | "REMAP_MAPPING_MISSING" | "REMAP_GAME_UNMATCHED" | "REMAP_PLAYER_UNMATCHED" | "EVENT_START_FLAPPING" | "CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST" | "SWEEPSTAKES_CANNOT_DRAW";
             /**
              * @description ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
              * @enum {string}
@@ -28130,7 +28155,7 @@ export interface components {
                  * @description What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
                  * @enum {string}
                  */
-                kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "FINAL_BOX_SCORE_MISSING" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED" | "COVERED_EVENT_UNLISTED" | "EVENT_NAME_MISSING" | "ROSTER_TEAM_NOT_IN_SEASON" | "PERIOD_SCORES_DISAGREE" | "CUP_CHANGED_AFTER_CROWNING" | "CUP_WAITING_ON_CONTEST" | "FIRST_GAME_NOT_FOUND" | "REMAP_MAPPING_MISSING" | "REMAP_GAME_UNMATCHED" | "REMAP_PLAYER_UNMATCHED" | "EVENT_START_FLAPPING" | "CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST" | "SWEEPSTAKES_CANNOT_DRAW";
+                kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "FINAL_BOX_SCORE_MISSING" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED" | "COVERED_EVENT_UNLISTED" | "EVENT_NAME_MISSING" | "ROSTER_TEAM_NOT_IN_SEASON" | "ROSTER_PLAYER_TEAMS_UNSTATED" | "SEASON_TEAMS_UNSOURCED" | "PERIOD_SCORES_DISAGREE" | "CUP_CHANGED_AFTER_CROWNING" | "CUP_WAITING_ON_CONTEST" | "FIRST_GAME_NOT_FOUND" | "REMAP_MAPPING_MISSING" | "REMAP_GAME_UNMATCHED" | "REMAP_PLAYER_UNMATCHED" | "EVENT_START_FLAPPING" | "CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST" | "SWEEPSTAKES_CANNOT_DRAW";
                 /**
                  * @description ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
                  * @enum {string}
@@ -28273,7 +28298,7 @@ export interface components {
                  * @description What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
                  * @enum {string}
                  */
-                kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "FINAL_BOX_SCORE_MISSING" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED" | "COVERED_EVENT_UNLISTED" | "EVENT_NAME_MISSING" | "ROSTER_TEAM_NOT_IN_SEASON" | "PERIOD_SCORES_DISAGREE" | "CUP_CHANGED_AFTER_CROWNING" | "CUP_WAITING_ON_CONTEST" | "FIRST_GAME_NOT_FOUND" | "REMAP_MAPPING_MISSING" | "REMAP_GAME_UNMATCHED" | "REMAP_PLAYER_UNMATCHED" | "EVENT_START_FLAPPING" | "CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST" | "SWEEPSTAKES_CANNOT_DRAW";
+                kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "FINAL_BOX_SCORE_MISSING" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED" | "COVERED_EVENT_UNLISTED" | "EVENT_NAME_MISSING" | "ROSTER_TEAM_NOT_IN_SEASON" | "ROSTER_PLAYER_TEAMS_UNSTATED" | "SEASON_TEAMS_UNSOURCED" | "PERIOD_SCORES_DISAGREE" | "CUP_CHANGED_AFTER_CROWNING" | "CUP_WAITING_ON_CONTEST" | "FIRST_GAME_NOT_FOUND" | "REMAP_MAPPING_MISSING" | "REMAP_GAME_UNMATCHED" | "REMAP_PLAYER_UNMATCHED" | "EVENT_START_FLAPPING" | "CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST" | "SWEEPSTAKES_CANNOT_DRAW";
                 /**
                  * @description ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
                  * @enum {string}
@@ -28508,7 +28533,7 @@ export interface components {
                  * @description What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
                  * @enum {string}
                  */
-                kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "FINAL_BOX_SCORE_MISSING" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED" | "COVERED_EVENT_UNLISTED" | "EVENT_NAME_MISSING" | "ROSTER_TEAM_NOT_IN_SEASON" | "PERIOD_SCORES_DISAGREE" | "CUP_CHANGED_AFTER_CROWNING" | "CUP_WAITING_ON_CONTEST" | "FIRST_GAME_NOT_FOUND" | "REMAP_MAPPING_MISSING" | "REMAP_GAME_UNMATCHED" | "REMAP_PLAYER_UNMATCHED" | "EVENT_START_FLAPPING" | "CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST" | "SWEEPSTAKES_CANNOT_DRAW";
+                kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "FINAL_BOX_SCORE_MISSING" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED" | "COVERED_EVENT_UNLISTED" | "EVENT_NAME_MISSING" | "ROSTER_TEAM_NOT_IN_SEASON" | "ROSTER_PLAYER_TEAMS_UNSTATED" | "SEASON_TEAMS_UNSOURCED" | "PERIOD_SCORES_DISAGREE" | "CUP_CHANGED_AFTER_CROWNING" | "CUP_WAITING_ON_CONTEST" | "FIRST_GAME_NOT_FOUND" | "REMAP_MAPPING_MISSING" | "REMAP_GAME_UNMATCHED" | "REMAP_PLAYER_UNMATCHED" | "EVENT_START_FLAPPING" | "CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST" | "SWEEPSTAKES_CANNOT_DRAW";
                 /**
                  * @description ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
                  * @enum {string}
@@ -28695,7 +28720,7 @@ export interface components {
                      * @description What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
                      * @enum {string}
                      */
-                    kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "FINAL_BOX_SCORE_MISSING" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED" | "COVERED_EVENT_UNLISTED" | "EVENT_NAME_MISSING" | "ROSTER_TEAM_NOT_IN_SEASON" | "PERIOD_SCORES_DISAGREE" | "CUP_CHANGED_AFTER_CROWNING" | "CUP_WAITING_ON_CONTEST" | "FIRST_GAME_NOT_FOUND" | "REMAP_MAPPING_MISSING" | "REMAP_GAME_UNMATCHED" | "REMAP_PLAYER_UNMATCHED" | "EVENT_START_FLAPPING" | "CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST" | "SWEEPSTAKES_CANNOT_DRAW";
+                    kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "FINAL_BOX_SCORE_MISSING" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED" | "COVERED_EVENT_UNLISTED" | "EVENT_NAME_MISSING" | "ROSTER_TEAM_NOT_IN_SEASON" | "ROSTER_PLAYER_TEAMS_UNSTATED" | "SEASON_TEAMS_UNSOURCED" | "PERIOD_SCORES_DISAGREE" | "CUP_CHANGED_AFTER_CROWNING" | "CUP_WAITING_ON_CONTEST" | "FIRST_GAME_NOT_FOUND" | "REMAP_MAPPING_MISSING" | "REMAP_GAME_UNMATCHED" | "REMAP_PLAYER_UNMATCHED" | "EVENT_START_FLAPPING" | "CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST" | "SWEEPSTAKES_CANNOT_DRAW";
                     /**
                      * @description ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
                      * @enum {string}
@@ -34441,7 +34466,7 @@ export interface components {
              * @description The job's handler. Its kind follows from it.
              * @enum {string}
              */
-            type: "SYNC_EVENT_FIELD" | "SYNC_EVENT_SCORES" | "CONTEST_STARTED_EMAILS" | "CONTEST_SETTLED_EMAILS" | "CONTEST_EVENT_CHANGED_EMAILS" | "CONTEST_REOPENED_EMAILS" | "SETTLE_SLOT_CONTESTS" | "SETTLE_CONTEST" | "RESETTLE_SLOT_CONTESTS" | "RESETTLE_CONTEST" | "CLOSE_RESETTLED_SLOT_FINDINGS" | "CONTEST_RESULTS_CORRECTED_EMAILS" | "SETTLE_GAME_CONTESTS" | "SETTLE_GAME_CONTEST" | "REBUILD_LEADERBOARDS" | "SYNC_LEAGUE_EVENTS" | "RELEASE_SPORT_EVENT" | "SYNC_EVENT_GAMES_AND_TIERS" | "ACTIVATE_EVENT_CONTESTS" | "RESOLVE_MAPPED_PARTICIPANT_FINDINGS" | "REFRESH_SLOT_TIEBREAKERS" | "RECHECK_EVENT_REMINDERS" | "REFRESH_SEASON_SLOT_DATES" | "SYNC_LEAGUE_ROSTER" | "REFRESH_SLOT_STATUS" | "REFRESH_EVENT_STATUS" | "REFRESH_SEASON_COMPETITION_STATUS" | "REFRESH_SEASON_PHASE_STATUS" | "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR" | "YEAR_IN_REVIEW_EMAILS" | "REOPEN_EVENT_CONTESTS" | "SCORE_GAME_PLAYERS" | "SYNC_EVENT_BOX_SCORES" | "RATE_LEAGUE_PLAYERS" | "VOID_UNPLAYED_GAME_PICKS" | "BACKFILL_RATING_BOX_SCORES" | "BUILD_PLAYER_TIER_SETS" | "CROWN_DUE_CUPS" | "FLAG_CROWNED_CUP_CORRECTION" | "REMAP_PROVIDER" | "DRAW_SQUARES_BOARD" | "RECHECK_ALL_REMINDERS" | "DRAW_SWEEPSTAKES";
+            type: "SYNC_EVENT_FIELD" | "SYNC_EVENT_SCORES" | "CONTEST_STARTED_EMAILS" | "CONTEST_SETTLED_EMAILS" | "CONTEST_EVENT_CHANGED_EMAILS" | "CONTEST_REOPENED_EMAILS" | "SETTLE_SLOT_CONTESTS" | "SETTLE_CONTEST" | "RESETTLE_SLOT_CONTESTS" | "RESETTLE_CONTEST" | "CLOSE_RESETTLED_SLOT_FINDINGS" | "CONTEST_RESULTS_CORRECTED_EMAILS" | "SETTLE_GAME_CONTESTS" | "SETTLE_GAME_CONTEST" | "REBUILD_LEADERBOARDS" | "SYNC_LEAGUE_EVENTS" | "RELEASE_SPORT_EVENT" | "SYNC_EVENT_GAMES_AND_TIERS" | "ACTIVATE_EVENT_CONTESTS" | "RESOLVE_MAPPED_PARTICIPANT_FINDINGS" | "REFRESH_SLOT_TIEBREAKERS" | "RECHECK_EVENT_REMINDERS" | "REFRESH_SEASON_SLOT_DATES" | "SYNC_LEAGUE_ROSTER" | "REFRESH_SLOT_STATUS" | "REFRESH_EVENT_STATUS" | "REFRESH_SEASON_COMPETITION_STATUS" | "REFRESH_SEASON_PHASE_STATUS" | "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR" | "YEAR_IN_REVIEW_EMAILS" | "REOPEN_EVENT_CONTESTS" | "SCORE_GAME_PLAYERS" | "SYNC_EVENT_BOX_SCORES" | "RATE_LEAGUE_PLAYERS" | "VOID_UNPLAYED_GAME_PICKS" | "BACKFILL_RATING_BOX_SCORES" | "BUILD_PLAYER_TIER_SETS" | "CROWN_DUE_CUPS" | "FLAG_CROWNED_CUP_CORRECTION" | "REMAP_PROVIDER" | "DRAW_SQUARES_BOARD" | "RECHECK_ALL_REMINDERS" | "CONTEST_ENTRY_REMINDERS" | "SWEEPSTAKES_DRAW_RECEIPTS" | "CHECK_CHAMPIONSHIP_YEAR" | "LEAGUE_PLAN_PREVIEW_ENDING_EMAILS" | "LEAGUE_MEMBER_JOINED_EMAILS" | "DRAW_SWEEPSTAKES" | "CHECK_PROVIDER_FINDINGS" | "REOPEN_VOIDED_ENTRY_WEEKS";
             /**
              * @description What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
              * @enum {string}
@@ -34575,7 +34600,7 @@ export interface components {
                  * @description The job's handler. Its kind follows from it.
                  * @enum {string}
                  */
-                type: "SYNC_EVENT_FIELD" | "SYNC_EVENT_SCORES" | "CONTEST_STARTED_EMAILS" | "CONTEST_SETTLED_EMAILS" | "CONTEST_EVENT_CHANGED_EMAILS" | "CONTEST_REOPENED_EMAILS" | "SETTLE_SLOT_CONTESTS" | "SETTLE_CONTEST" | "RESETTLE_SLOT_CONTESTS" | "RESETTLE_CONTEST" | "CLOSE_RESETTLED_SLOT_FINDINGS" | "CONTEST_RESULTS_CORRECTED_EMAILS" | "SETTLE_GAME_CONTESTS" | "SETTLE_GAME_CONTEST" | "REBUILD_LEADERBOARDS" | "SYNC_LEAGUE_EVENTS" | "RELEASE_SPORT_EVENT" | "SYNC_EVENT_GAMES_AND_TIERS" | "ACTIVATE_EVENT_CONTESTS" | "RESOLVE_MAPPED_PARTICIPANT_FINDINGS" | "REFRESH_SLOT_TIEBREAKERS" | "RECHECK_EVENT_REMINDERS" | "REFRESH_SEASON_SLOT_DATES" | "SYNC_LEAGUE_ROSTER" | "REFRESH_SLOT_STATUS" | "REFRESH_EVENT_STATUS" | "REFRESH_SEASON_COMPETITION_STATUS" | "REFRESH_SEASON_PHASE_STATUS" | "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR" | "YEAR_IN_REVIEW_EMAILS" | "REOPEN_EVENT_CONTESTS" | "SCORE_GAME_PLAYERS" | "SYNC_EVENT_BOX_SCORES" | "RATE_LEAGUE_PLAYERS" | "VOID_UNPLAYED_GAME_PICKS" | "BACKFILL_RATING_BOX_SCORES" | "BUILD_PLAYER_TIER_SETS" | "CROWN_DUE_CUPS" | "FLAG_CROWNED_CUP_CORRECTION" | "REMAP_PROVIDER" | "DRAW_SQUARES_BOARD" | "RECHECK_ALL_REMINDERS" | "DRAW_SWEEPSTAKES";
+                type: "SYNC_EVENT_FIELD" | "SYNC_EVENT_SCORES" | "CONTEST_STARTED_EMAILS" | "CONTEST_SETTLED_EMAILS" | "CONTEST_EVENT_CHANGED_EMAILS" | "CONTEST_REOPENED_EMAILS" | "SETTLE_SLOT_CONTESTS" | "SETTLE_CONTEST" | "RESETTLE_SLOT_CONTESTS" | "RESETTLE_CONTEST" | "CLOSE_RESETTLED_SLOT_FINDINGS" | "CONTEST_RESULTS_CORRECTED_EMAILS" | "SETTLE_GAME_CONTESTS" | "SETTLE_GAME_CONTEST" | "REBUILD_LEADERBOARDS" | "SYNC_LEAGUE_EVENTS" | "RELEASE_SPORT_EVENT" | "SYNC_EVENT_GAMES_AND_TIERS" | "ACTIVATE_EVENT_CONTESTS" | "RESOLVE_MAPPED_PARTICIPANT_FINDINGS" | "REFRESH_SLOT_TIEBREAKERS" | "RECHECK_EVENT_REMINDERS" | "REFRESH_SEASON_SLOT_DATES" | "SYNC_LEAGUE_ROSTER" | "REFRESH_SLOT_STATUS" | "REFRESH_EVENT_STATUS" | "REFRESH_SEASON_COMPETITION_STATUS" | "REFRESH_SEASON_PHASE_STATUS" | "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR" | "YEAR_IN_REVIEW_EMAILS" | "REOPEN_EVENT_CONTESTS" | "SCORE_GAME_PLAYERS" | "SYNC_EVENT_BOX_SCORES" | "RATE_LEAGUE_PLAYERS" | "VOID_UNPLAYED_GAME_PICKS" | "BACKFILL_RATING_BOX_SCORES" | "BUILD_PLAYER_TIER_SETS" | "CROWN_DUE_CUPS" | "FLAG_CROWNED_CUP_CORRECTION" | "REMAP_PROVIDER" | "DRAW_SQUARES_BOARD" | "RECHECK_ALL_REMINDERS" | "CONTEST_ENTRY_REMINDERS" | "SWEEPSTAKES_DRAW_RECEIPTS" | "CHECK_CHAMPIONSHIP_YEAR" | "LEAGUE_PLAN_PREVIEW_ENDING_EMAILS" | "LEAGUE_MEMBER_JOINED_EMAILS" | "DRAW_SWEEPSTAKES" | "CHECK_PROVIDER_FINDINGS" | "REOPEN_VOIDED_ENTRY_WEEKS";
                 /**
                  * @description What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
                  * @enum {string}
@@ -34681,7 +34706,7 @@ export interface components {
                  * @description The job's handler. Its kind follows from it.
                  * @enum {string}
                  */
-                type: "SYNC_EVENT_FIELD" | "SYNC_EVENT_SCORES" | "CONTEST_STARTED_EMAILS" | "CONTEST_SETTLED_EMAILS" | "CONTEST_EVENT_CHANGED_EMAILS" | "CONTEST_REOPENED_EMAILS" | "SETTLE_SLOT_CONTESTS" | "SETTLE_CONTEST" | "RESETTLE_SLOT_CONTESTS" | "RESETTLE_CONTEST" | "CLOSE_RESETTLED_SLOT_FINDINGS" | "CONTEST_RESULTS_CORRECTED_EMAILS" | "SETTLE_GAME_CONTESTS" | "SETTLE_GAME_CONTEST" | "REBUILD_LEADERBOARDS" | "SYNC_LEAGUE_EVENTS" | "RELEASE_SPORT_EVENT" | "SYNC_EVENT_GAMES_AND_TIERS" | "ACTIVATE_EVENT_CONTESTS" | "RESOLVE_MAPPED_PARTICIPANT_FINDINGS" | "REFRESH_SLOT_TIEBREAKERS" | "RECHECK_EVENT_REMINDERS" | "REFRESH_SEASON_SLOT_DATES" | "SYNC_LEAGUE_ROSTER" | "REFRESH_SLOT_STATUS" | "REFRESH_EVENT_STATUS" | "REFRESH_SEASON_COMPETITION_STATUS" | "REFRESH_SEASON_PHASE_STATUS" | "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR" | "YEAR_IN_REVIEW_EMAILS" | "REOPEN_EVENT_CONTESTS" | "SCORE_GAME_PLAYERS" | "SYNC_EVENT_BOX_SCORES" | "RATE_LEAGUE_PLAYERS" | "VOID_UNPLAYED_GAME_PICKS" | "BACKFILL_RATING_BOX_SCORES" | "BUILD_PLAYER_TIER_SETS" | "CROWN_DUE_CUPS" | "FLAG_CROWNED_CUP_CORRECTION" | "REMAP_PROVIDER" | "DRAW_SQUARES_BOARD" | "RECHECK_ALL_REMINDERS" | "DRAW_SWEEPSTAKES";
+                type: "SYNC_EVENT_FIELD" | "SYNC_EVENT_SCORES" | "CONTEST_STARTED_EMAILS" | "CONTEST_SETTLED_EMAILS" | "CONTEST_EVENT_CHANGED_EMAILS" | "CONTEST_REOPENED_EMAILS" | "SETTLE_SLOT_CONTESTS" | "SETTLE_CONTEST" | "RESETTLE_SLOT_CONTESTS" | "RESETTLE_CONTEST" | "CLOSE_RESETTLED_SLOT_FINDINGS" | "CONTEST_RESULTS_CORRECTED_EMAILS" | "SETTLE_GAME_CONTESTS" | "SETTLE_GAME_CONTEST" | "REBUILD_LEADERBOARDS" | "SYNC_LEAGUE_EVENTS" | "RELEASE_SPORT_EVENT" | "SYNC_EVENT_GAMES_AND_TIERS" | "ACTIVATE_EVENT_CONTESTS" | "RESOLVE_MAPPED_PARTICIPANT_FINDINGS" | "REFRESH_SLOT_TIEBREAKERS" | "RECHECK_EVENT_REMINDERS" | "REFRESH_SEASON_SLOT_DATES" | "SYNC_LEAGUE_ROSTER" | "REFRESH_SLOT_STATUS" | "REFRESH_EVENT_STATUS" | "REFRESH_SEASON_COMPETITION_STATUS" | "REFRESH_SEASON_PHASE_STATUS" | "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR" | "YEAR_IN_REVIEW_EMAILS" | "REOPEN_EVENT_CONTESTS" | "SCORE_GAME_PLAYERS" | "SYNC_EVENT_BOX_SCORES" | "RATE_LEAGUE_PLAYERS" | "VOID_UNPLAYED_GAME_PICKS" | "BACKFILL_RATING_BOX_SCORES" | "BUILD_PLAYER_TIER_SETS" | "CROWN_DUE_CUPS" | "FLAG_CROWNED_CUP_CORRECTION" | "REMAP_PROVIDER" | "DRAW_SQUARES_BOARD" | "RECHECK_ALL_REMINDERS" | "CONTEST_ENTRY_REMINDERS" | "SWEEPSTAKES_DRAW_RECEIPTS" | "CHECK_CHAMPIONSHIP_YEAR" | "LEAGUE_PLAN_PREVIEW_ENDING_EMAILS" | "LEAGUE_MEMBER_JOINED_EMAILS" | "DRAW_SWEEPSTAKES" | "CHECK_PROVIDER_FINDINGS" | "REOPEN_VOIDED_ENTRY_WEEKS";
                 /**
                  * @description What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
                  * @enum {string}
@@ -36516,6 +36541,24 @@ export interface operations {
                 };
             };
             /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -36601,6 +36644,24 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -37260,6 +37321,24 @@ export interface operations {
                 };
             };
             /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -37300,6 +37379,24 @@ export interface operations {
                 };
             };
             /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -37328,6 +37425,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ListLeagueInvitationsResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
             /** @description Standard API error envelope. */
@@ -37375,6 +37481,15 @@ export interface operations {
                 };
             };
             /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -37404,6 +37519,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ResendLeagueInvitationResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
             /** @description Standard API error envelope. */
@@ -37469,6 +37593,15 @@ export interface operations {
                 };
             };
             /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -37498,6 +37631,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SuccessResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
             /** @description Standard API error envelope. */
@@ -37575,7 +37717,7 @@ export interface operations {
             header?: never;
             path: {
                 id: string;
-                uid: string;
+                userId: string;
             };
             cookie?: never;
         };
@@ -37596,6 +37738,15 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -37698,6 +37849,15 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -39985,6 +40145,15 @@ export interface operations {
                 };
             };
             /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -40036,7 +40205,7 @@ export interface operations {
                     "application/json": components["schemas"]["ContestLeaderboardResponse"];
                 };
             };
-            /** @description CONTEST_FORMAT_MISMATCH (a prediction contest: a bracket, a pick'em pool and a survivor pool have their own leaderboards, getBracketLeaderboard, getPickEmLeaderboard and getSurvivorLeaderboard), CONTEST_EVENT_NOT_IN_CONTEST (the asked-for event is not one the contest covers), CONTEST_LEADERBOARD_PICKS_HIDDEN (no event's picks are revealed yet, or not the asked-for one's), _EVENT_REQUIRED, _COUNTING_RULE_MISSING, _SCORING_MISSING (the contest has no configuration to score by) or _SCORING_MISMATCH (its scoring definition scores no participant). */
+            /** @description CONTEST_FORMAT_MISMATCH (a prediction contest: a bracket, a pick'em pool and a survivor pool have their own leaderboards, getBracketLeaderboard, getPickEmLeaderboard and getSurvivorLeaderboard), CONTEST_EVENT_NOT_IN_CONTEST (the asked-for event is not one the contest covers), CONTEST_LEADERBOARD_PICKS_HIDDEN (no event's picks are revealed yet, or not the asked-for one's) or CONTEST_LEADERBOARD_SCORING_MISMATCH (its scoring definition scores no participant). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -40094,7 +40263,7 @@ export interface operations {
                     "application/json": components["schemas"]["BracketLeaderboardResponse"];
                 };
             };
-            /** @description CONTEST_FORMAT_MISMATCH (not a bracket contest), CONTEST_LEADERBOARD_PICKS_HIDDEN (the event has not started), CONTEST_LEADERBOARD_SCORING_MISSING (no configuration to score by) or _SCORING_MISMATCH (its scoring is not knockout round points). */
+            /** @description CONTEST_FORMAT_MISMATCH (not a bracket contest), CONTEST_LEADERBOARD_PICKS_HIDDEN (the event has not started) or CONTEST_LEADERBOARD_SCORING_MISMATCH (its scoring is not knockout round points). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -45159,6 +45328,15 @@ export interface operations {
                     "application/json": components["schemas"]["SportListResponse"];
                 };
             };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     listSportLeagues: {
@@ -45263,6 +45441,15 @@ export interface operations {
                 };
             };
             /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -45290,6 +45477,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Standard API error envelope. */
             403: {
@@ -45351,6 +45547,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SportLeagueResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
             /** @description Standard API error envelope. */
@@ -46262,6 +46467,15 @@ export interface operations {
                 };
             };
             /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -46294,6 +46508,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ParticipantListResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
             /** @description Standard API error envelope. */
@@ -47188,6 +47411,15 @@ export interface operations {
                 };
             };
             /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -47227,6 +47459,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ParticipantResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
             /** @description Standard API error envelope. */
@@ -47300,6 +47541,15 @@ export interface operations {
                 };
             };
             /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -47340,6 +47590,15 @@ export interface operations {
                 };
             };
             /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -47367,6 +47626,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description Standard API error envelope. */
             403: {
@@ -47431,6 +47699,15 @@ export interface operations {
                 };
             };
             /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -47477,6 +47754,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ParticipantProviderMappingListResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
             /** @description Standard API error envelope. */

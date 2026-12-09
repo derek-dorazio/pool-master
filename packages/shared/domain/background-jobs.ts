@@ -150,6 +150,13 @@ export const BACKGROUND_JOB_KINDS = {
   [BackgroundJobType.REMAP_PROVIDER]: BackgroundJobKind.SYNC,
   [BackgroundJobType.DRAW_SQUARES_BOARD]: BackgroundJobKind.OTHER,
   [BackgroundJobType.DRAW_SWEEPSTAKES]: BackgroundJobKind.OTHER,
+  [BackgroundJobType.CONTEST_ENTRY_REMINDERS]: BackgroundJobKind.EMAIL,
+  [BackgroundJobType.CHECK_PROVIDER_FINDINGS]: BackgroundJobKind.SYNC,
+  [BackgroundJobType.SWEEPSTAKES_DRAW_RECEIPTS]: BackgroundJobKind.EMAIL,
+  [BackgroundJobType.REOPEN_VOIDED_ENTRY_WEEKS]: BackgroundJobKind.OTHER,
+  [BackgroundJobType.CHECK_CHAMPIONSHIP_YEAR]: BackgroundJobKind.OTHER,
+  [BackgroundJobType.LEAGUE_PLAN_PREVIEW_ENDING_EMAILS]: BackgroundJobKind.EMAIL,
+  [BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAILS]: BackgroundJobKind.EMAIL,
 } as const satisfies Record<BackgroundJobType, BackgroundJobKind>;
 
 /**
@@ -202,6 +209,13 @@ export const BACKGROUND_JOB_RECORDS_SYNC_RUNS = {
   [BackgroundJobType.REMAP_PROVIDER]: false,
   [BackgroundJobType.DRAW_SQUARES_BOARD]: false,
   [BackgroundJobType.DRAW_SWEEPSTAKES]: false,
+  [BackgroundJobType.CONTEST_ENTRY_REMINDERS]: false,
+  [BackgroundJobType.CHECK_PROVIDER_FINDINGS]: false,
+  [BackgroundJobType.SWEEPSTAKES_DRAW_RECEIPTS]: false,
+  [BackgroundJobType.REOPEN_VOIDED_ENTRY_WEEKS]: false,
+  [BackgroundJobType.CHECK_CHAMPIONSHIP_YEAR]: false,
+  [BackgroundJobType.LEAGUE_PLAN_PREVIEW_ENDING_EMAILS]: false,
+  [BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAILS]: false,
 } as const satisfies Record<BackgroundJobType, boolean>;
 
 /**

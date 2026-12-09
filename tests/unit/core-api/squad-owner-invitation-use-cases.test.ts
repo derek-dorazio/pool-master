@@ -19,6 +19,8 @@ import { fakeLogger } from '../../support/fake-logger';
 import type { EmailService } from '../../../packages/core-api/src/modules/email';
 import type { FastifyBaseLogger } from 'fastify';
 import { expectDefined } from '../../support/expect-defined';
+import { UniqueKey } from '../../../packages/core-api/src/core/unique-key-taken';
+import { takenKeyError } from '../../support/unique-key-taken';
 import { commissionerActor, ownerActor, rootAdminActor } from '../../support/squad-actors';
 
 /**
@@ -627,14 +629,14 @@ describe('SquadOwnerInvitationService — listing and revoking', () => {
     await expect(setup.service.listInvitationsForViewer(setup.league.id, rootAdminActor(rootAdmin.id))).resolves.toHaveLength(1);
   });
 
-  it('reports SQUAD_OWNER_INVITATION_TARGET_MISSING when an invitation\'s team has been deleted', async () => {
+  it('fails as a fault (a 500) when an invitation names a team that no longer exists', async () => {
     const setup = leagueWithTwoTeams();
     const doomed = setup.world.tables.squads.insert({ ...setup.ownerSquad, name: 'Doomed' });
     seedOwnerInvitation(setup, { squadId: doomed.id });
     setup.world.tables.squads.remove(doomed.id);
 
     await expect(setup.service.listInvitationsForViewer(setup.league.id, commissionerActor(setup.commissioner.id)))
-      .rejects.toMatchObject({ code: 'SQUAD_OWNER_INVITATION_TARGET_MISSING' });
+      .rejects.toThrow(/names a team that does not exist/);
   });
 
   it('revokes a pending invitation and refuses to revoke it again with SQUAD_OWNER_INVITATION_NOT_PENDING', async () => {
@@ -672,13 +674,13 @@ describe('SquadOwnerInvitationService — preview, registration and acceptance',
     });
   });
 
-  it('refuses to preview an unknown code, or an invitation whose team is gone', async () => {
+  it('refuses to preview an unknown code with 404, and fails as a fault (a 500) on an invitation whose team is gone', async () => {
     const setup = leagueWithTwoTeams();
     const invitation = seedOwnerInvitation(setup, { squadId: 'deleted-squad' });
 
     await expect(setup.service.getInvitationPreview('nope')).rejects.toMatchObject({ code: 'SQUAD_OWNER_INVITATION_NOT_FOUND', statusCode: 404 });
     await expect(setup.service.getInvitationPreview(invitation.inviteCode))
-      .rejects.toMatchObject({ code: 'SQUAD_OWNER_INVITATION_TARGET_MISSING' });
+      .rejects.toThrow(/names a team or league that does not exist/);
   });
 
   it('gives registration the invited address, never one the caller chose', async () => {
@@ -751,13 +753,58 @@ describe('SquadOwnerInvitationService — preview, registration and acceptance',
     expect(setup.world.tables.ownerInvitations.get(invitation.id)?.status).toBe(SquadOwnerInvitationStatus.PENDING);
   });
 
-  it('refuses acceptance by someone already in the league, leaving the invitation pending', async () => {
+  it('seats a just-registered invitee from the invitation registration checked, without looking its code up again', async () => {
     const setup = leagueWithTwoTeams();
     const invitation = seedOwnerInvitation(setup);
+    const pending = await setup.service.requireInvitationForRegistration(invitation.inviteCode);
+    const registered = setup.world.addUser({ email: 'newcomer@example.com' });
+    const lookups = jest.spyOn(setup.world.ownerInvitations, 'findByCode');
+
+    await expect(setup.service.acceptForRegisteredInvitee(pending, registered.id))
+      .resolves.toMatchObject({ status: SquadOwnerInvitationStatus.ACCEPTED, acceptedBy: registered.id });
+    expect(lookups).not.toHaveBeenCalled();
+    expect(ownersOf(setup.world, setup.ownerSquad.id)).toEqual([setup.owner.id, registered.id].sort());
+  });
+
+  it('refuses acceptance by someone already in the league, leaving the invitation pending', async () => {
+    const setup = leagueWithTwoTeams();
+    const invitation = seedOwnerInvitation(setup, { email: setup.commissioner.email });
 
     await expect(setup.service.acceptInvitation(invitation.inviteCode, setup.commissioner.id))
       .rejects.toMatchObject({ code: 'SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT' });
     expect(setup.world.tables.ownerInvitations.get(invitation.id)?.status).toBe(SquadOwnerInvitationStatus.PENDING);
+  });
+
+  it.each([
+    ['accepted', { status: SquadOwnerInvitationStatus.ACCEPTED }, 'SQUAD_OWNER_INVITATION_ALREADY_ACCEPTED'],
+    ['revoked', { status: SquadOwnerInvitationStatus.REVOKED }, 'SQUAD_OWNER_INVITATION_REVOKED'],
+    ['deleted', null, 'SQUAD_OWNER_INVITATION_REVOKED'],
+  ] as const)('refuses an accept whose invitation was %s while it waited for the league lock, seating no one', async (_, change, code) => {
+    const setup = leagueWithTwoTeams();
+    const invitation = seedOwnerInvitation(setup);
+    const newcomer = setup.world.addUser({ email: 'newcomer@example.com' });
+    const pending = setup.world.tables.ownerInvitations.get(invitation.id);
+    jest.spyOn(setup.world.ownerInvitations, 'findById')
+      .mockResolvedValueOnce(change && pending ? { ...pending, ...change } : null);
+
+    await expect(setup.service.acceptInvitation(invitation.inviteCode, newcomer.id))
+      .rejects.toMatchObject({ code, statusCode: 400 });
+    expect(setup.world.membershipOf(setup.league.id, newcomer.id)).toBeNull();
+    expect(ownersOf(setup.world, setup.ownerSquad.id)).toEqual([setup.owner.id]);
+  });
+
+  it.each([
+    ['leagueMembership', UniqueKey.LEAGUE_MEMBERSHIP],
+    ['squadMembership', UniqueKey.SQUAD_MEMBERSHIP],
+  ] as const)('answers an accept sent at the same moment as another whose %s write lost %s with SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT, as the check does', async (table, key) => {
+    const setup = leagueWithTwoTeams();
+    const invitation = seedOwnerInvitation(setup);
+    const newcomer = setup.world.addUser({ email: 'newcomer@example.com' });
+    const repository = table === 'leagueMembership' ? setup.world.memberships : setup.world.squadMemberships;
+    jest.spyOn(repository, 'create').mockRejectedValueOnce(await takenKeyError(key));
+
+    await expect(setup.service.acceptInvitation(invitation.inviteCode, newcomer.id))
+      .rejects.toMatchObject({ code: 'SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT', statusCode: 400 });
   });
 });
 

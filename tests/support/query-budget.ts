@@ -1,12 +1,14 @@
 import { createServer } from 'node:http';
+import { z } from 'zod';
 import { REQUEST_QUERY_BUDGET } from '../../packages/core-api/src/core/request-query-usage';
 
 /** A request the functional suite fails on (#1244): its route ran more queries than the budget. */
-export interface QueryBudgetViolation {
+export const QueryBudgetViolationSchema = z.object({
   /** Method and route pattern, such as `GET /api/v1/leagues/:id`. */
-  route: string;
-  queryCount: number;
-}
+  route: z.string(),
+  queryCount: z.number(),
+});
+export type QueryBudgetViolation = z.infer<typeof QueryBudgetViolationSchema>;
 
 /** Routes known to be over budget, each naming the open ticket whose fix removes it. */
 export type QueryBudgetAllowList = Readonly<Record<string, { ticket: number }>>;
@@ -34,12 +36,13 @@ export function describeQueryBudgetViolations(violations: readonly QueryBudgetVi
 }
 
 /** An allow-list entry the run never saw over budget: its fix has landed, or its route is gone. */
-export interface StaleAllowListEntry {
-  route: string;
-  ticket: number;
+export const StaleAllowListEntrySchema = z.object({
+  route: z.string(),
+  ticket: z.number(),
   /** The most queries the route ran in the run, or null when no test called it. */
-  mostQueries: number | null;
-}
+  mostQueries: z.number().nullable(),
+});
+export type StaleAllowListEntry = z.infer<typeof StaleAllowListEntrySchema>;
 
 /** The allow-list entries whose route never went over budget in a run, given the most each ran. */
 export function staleAllowListEntries(

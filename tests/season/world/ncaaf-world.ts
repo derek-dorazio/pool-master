@@ -31,8 +31,11 @@ export interface NcaafGameRow {
   awayScore: number;
 }
 
-/** The conferences the world's teams play in, by the vendor's names for them. */
-const CONFERENCES = ['SEC', 'Big Ten', 'ACC', 'Big 12'] as const;
+/**
+ * The conferences the world's teams play in, as the vendor's teams list sends them: each
+ * conference's id from /ncaaf/v1/conferences (SEC, Big Ten, ACC, Big 12), never its name.
+ */
+const CONFERENCES = ['10', '4', '1', '3'] as const;
 
 /** A final score sent by the quarter: even quarters, the rest in the fourth. */
 function quartersOf(total: number): [number, number, number, number] {
@@ -97,6 +100,12 @@ export class NcaafWorld {
           const dates = query.getAll('dates[]');
           return (seasons.length === 0 || seasons.includes(row.season)) && (dates.length === 0 || dates.includes(calendarDate(row.date)));
         })(request);
+      },
+      // The box score read: no player is rostered here, so every final game's box score is empty.
+      // A league whose players are rated reads them once its games are final.
+      '/ncaaf/v1/player_stats': (request) => {
+        onlyFilters(request, ['game_ids[]', 'per_page', 'cursor']);
+        return pagedRoute([])(request);
       },
     };
   }

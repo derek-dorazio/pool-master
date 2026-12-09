@@ -8,6 +8,7 @@ import { bindApiMocks } from '@/test/msw-api';
 import { ActivityGrid } from './activity-grid';
 import { RootAdminActivityPage } from './root-admin-activity-page';
 import { activityCountLine, activityWindow, useActivity, type ActivityScope } from './use-activity';
+import { z } from 'zod';
 
 // The one Activity grid (#1879, #1887): the root admin Activity page shows it unscoped, a sport
 // league's and an event's tabs scoped. Its codes read as words mapped here, never enum names.
@@ -114,8 +115,7 @@ function headers() {
 
 /** The query the grid's first read asked for. */
 function firstQuery() {
-  const [options] = mocks.listActivity.mock.calls[0] as [{ query: Record<string, string> }];
-  return options.query;
+  return z.object({ query: z.record(z.string(), z.string()) }).parse(mocks.listActivity.mock.calls[0]?.[0]).query;
 }
 
 describe('Activity grid', () => {

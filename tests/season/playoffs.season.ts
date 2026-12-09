@@ -5,10 +5,9 @@
  * each round's games from the last round's winners. The better seed hosts and wins every game. See
  * `season.season.ts` for what the suite proves and `README.md` for how a run is built.
  */
-import { claimSquaresBox, drawSquaresNumbers, getSeasonSlotBracketSeats, getSelectionState, getSquaresBoard, listActivity, listCups, listEventSquaresGames, loadSeasonSlotProviderSeeds, runContestDraw, updateIngestionSchedule } from '@poolmaster/shared/generated/hey-api';
-import type { Client } from '@poolmaster/shared/generated/hey-api/client';
+import { claimSquaresBox, drawSquaresNumbers, getSeasonSlotBracketSeats, getSquaresBoard, listCups, listEventSquaresGames, loadSeasonSlotProviderSeeds, runContestDraw, updateIngestionSchedule } from '@poolmaster/shared/generated/hey-api';
 import { awaitJobsIdle, must, sleep } from './harness';
-import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, entrySlotOf, keysLeaning, openFindings, pickBySeed, pickRoster, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncEvents, syncField, syncScores, type CastLeague, type Member } from './journey';
+import { addSyncedSeason, awaitJob, awaitPickRoom, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, entrySlotOf, keysLeaning, openFindings, pickBySeed, pickRoster, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncEvents, syncField, syncScores, type CastLeague, type Member } from './journey';
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep } from './sweeps';
 import { NflWorld, type NflGameRow, type NflTeam } from './world/nfl-world';
@@ -22,28 +21,6 @@ let run: SeasonRun | undefined;
 afterAll(async () => {
   await run?.stop();
 });
-
-/** Waits for a job of the type to finish after `since`, as the sync tick queues it on its own. */
-async function awaitJob(admin: Client, type: string, since: Date, timeoutMs = 240_000): Promise<void> {
-  const started = Date.now();
-  for (;;) {
-    const { jobs } = await must(listActivity({ client: admin, query: { from: since.toISOString() } }), 'Read Activity');
-    if (jobs.some((job) => job.type === type && job.status === 'SUCCEEDED')) return;
-    if (Date.now() - started > timeoutMs) throw new Error(`No ${type} job finished since ${since.toISOString()}`);
-    await sleep(1_000);
-  }
-}
-
-/** Waits until a contest's pick room offers players to pick: its tier set is built once its slot is due and the box scores before it are in. */
-async function awaitPickRoom(member: Member, contestId: string, entryId: string, timeoutMs = 240_000): Promise<void> {
-  const started = Date.now();
-  for (;;) {
-    const state = await must(getSelectionState({ client: member.client, path: { contestId }, query: { entryId } }), `${member.key} reads the pick room`);
-    if ((state.selectionGroups ?? []).some((group) => group.participants.length > 0)) return;
-    if (Date.now() - started > timeoutMs) throw new Error(`Contest ${contestId} offers no players to pick`);
-    await sleep(2_000);
-  }
-}
 
 /** Each seat-holding slot's seeds loaded from the feed's standings, then the event's field synced so its bracket is built from them. */
 async function loadSeeds(active: SeasonRun, slotIds: readonly string[], eventId: string): Promise<void> {
@@ -74,6 +51,17 @@ test('a synced postseason\'s bracket, playoff survivor, rosters, squares and Clu
   // AFC team's a little bigger than the NFC's of its seed, so the Super Bowl's two 1 seeds differ.
   for (const team of world.teams) world.strength(team, 2 * (8 - (seedOf.get(team.id) ?? 7)) + (team.conference === 'AFC' ? 1 : 0));
   const playRound = (games: readonly NflGameRow[]) => { for (const game of games) world.play(game, 'final', 27, 13); };
+  // The Season's teams are the teams its games name (#2907): every team played its first
+  // regular-season week, on the Season's first day (the run's Season was moved to start yesterday).
+  const firstWeek = league.slots.find((slot) => slot.place?.seasonType === 'REGULAR_SEASON')?.place?.place;
+  if (firstWeek == null) throw new Error('The NFL Season has no regular-season week');
+  const regularSeasonDay = new Date(Date.now() - 12 * 60 * 60 * 1000);
+  // Each team against the next, the last against the first, so an odd count leaves no team out.
+  for (const [index, team] of world.teams.entries()) {
+    if (index % 2 === 0 || index === world.teams.length - 1) {
+      world.play(world.schedule(year, { postseason: false, week: firstWeek }, team, world.teams[(index + 1) % world.teams.length], regularSeasonDay), 'final', 20, 17);
+    }
+  }
   const scheduleRound = (round: number, pairs: ReadonlyArray<readonly [NflTeam, NflTeam]>, at: Date) => pairs.map(([home, visitor]) => world.schedule(year, { postseason: true, week: weekOf(round) }, home, visitor, at));
   let kickoff = new Date(Date.now() + FIRST_ROUND_LEAD_MS);
   let round = scheduleRound(0, conferences.flatMap((conference) => [[conference[1], conference[6]], [conference[2], conference[5]], [conference[3], conference[4]]] as const), kickoff);
@@ -146,7 +134,7 @@ test('a synced postseason\'s bracket, playoff survivor, rosters, squares and Clu
 
     // Squares on the first Wild Card game, in both leagues: each member claims a row of ten
     // boxes, then the commissioner draws the digits, which closes claiming.
-    const squares = await contestFromSetup(commissioner, leagueId, league.id, 'nfl-squares', [playoffEventId], `${castLeague.name} Squares`, squaresGameId);
+    const squares = await contestFromSetup(commissioner, leagueId, league.id, 'nfl-squares', [playoffEventId], `${castLeague.name} Squares`, { squaresGameId });
     for (const [row, member] of members.entries()) {
       const contestEntryId = await enter(member, squares.id);
       for (let column = 0; column < 10; column += 1) {

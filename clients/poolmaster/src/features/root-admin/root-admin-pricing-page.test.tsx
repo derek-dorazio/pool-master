@@ -3,6 +3,8 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { BillingConfigSchema } from '@poolmaster/shared/dto';
+import { z } from 'zod';
 import type { BillingConfig, PlanConfig, SettingsGroup } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
 import { RootAdminPricingPage } from './root-admin-pricing-page';
@@ -109,8 +111,7 @@ function renderPage() {
 
 /** The value the one save sent. */
 function savedValue(): BillingConfig {
-  const call = mocks.updateSettingsGroup.mock.calls[0]?.[0] as { body: { value: BillingConfig; expectedUpdatedAt: string | null } };
-  return call.body.value;
+  return z.object({ body: z.object({ value: BillingConfigSchema }) }).parse(mocks.updateSettingsGroup.mock.calls[0]?.[0]).body.value;
 }
 
 async function openPlanEdit(plan: string) {

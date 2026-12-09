@@ -18,12 +18,32 @@ import type {
 } from '@poolmaster/mock-contest-feed-provider/generated/hey-api/types';
 import { ProviderPayloadRecorder } from '../../packages/core-api/src/modules/ingestion/adapters/provider-payload-recorder';
 import type { FastifyInstance } from 'fastify';
-import { mockEventStateKinds, type MockEventStateKind } from '../../packages/mock-contest-feed-provider/src/contracts';
+import Ajv, { type ValidateFunction } from 'ajv';
+import {
+  eventListResponseSchema,
+  eventResponseSchema,
+  liveScoresSnapshotResponseSchema,
+  mockEventStateKinds,
+  scenarioListResponseSchema,
+  type MockEventStateKind,
+} from '../../packages/mock-contest-feed-provider/src/contracts';
 
 type ScenarioSummaryResponse = ListMockContestFeedScenariosResponse;
 type EventListResponse = ListMockContestFeedScenarioEventsResponse;
 type EventDetailResponse = GetMockContestFeedScenarioEventDetailResponse;
 type ScoresSnapshotResponse = GetMockContestFeedScoresSnapshotResponse;
+
+/**
+ * Each mock feed response read through the route's own response schema (#2935), so a body the
+ * feed did not send in its documented shape fails here rather than being taken as one.
+ */
+const ajv = new Ajv({ strict: false });
+const RESPONSES = {
+  scenarios: ajv.compile<ScenarioSummaryResponse>(scenarioListResponseSchema),
+  events: ajv.compile<EventListResponse>(eventListResponseSchema),
+  eventDetail: ajv.compile<EventDetailResponse>(eventResponseSchema),
+  scores: ajv.compile<ScoresSnapshotResponse>(liveScoresSnapshotResponseSchema),
+};
 
 type SupportedMockSport = ScenarioSummaryResponse['scenarios'][number]['sport'];
 type ContestantRecord = NonNullable<
@@ -118,8 +138,7 @@ export class MockContestFeedAdapter implements SportDataProvider, ProviderPayloa
       return null;
     }
 
-    const detail = await this.fetchJson<EventDetailResponse>(
-      withMockEventState(
+    const detail = await this.fetchJson(RESPONSES.eventDetail, withMockEventState(
         `/v1/scenarios/${match.scenarioId}/events/${eventId}/detail`,
         this.pinnedStates.get(eventId),
       ),
@@ -167,8 +186,7 @@ export class MockContestFeedAdapter implements SportDataProvider, ProviderPayloa
       return empty;
     }
 
-    const liveScores = await this.fetchJson<ScoresSnapshotResponse>(
-      withMockEventState(
+    const liveScores = await this.fetchJson(RESPONSES.scores, withMockEventState(
         `/v1/scenarios/${match.scenarioId}/events/${eventId}/scores`,
         this.pinnedStates.get(eventId),
       ),
@@ -205,14 +223,14 @@ export class MockContestFeedAdapter implements SportDataProvider, ProviderPayloa
     dateRange: DateRange | undefined,
     project: (scenarioId: string, detail: EventDetailResponse) => R,
   ): Promise<R[]> {
-    const scenarios = await this.fetchJson<ScenarioSummaryResponse>('/v1/scenarios');
+    const scenarios = await this.fetchJson(RESPONSES.scenarios, '/v1/scenarios');
     const matchingScenarioIds = scenarios.scenarios
       .filter((scenario) => toDomainSport(scenario.sport) === sport)
       .map((scenario) => scenario.scenarioId);
 
     const eventLists = await Promise.all(
       matchingScenarioIds.map(async (scenarioId) => {
-        const list = await this.fetchJson<EventListResponse>(`/v1/scenarios/${scenarioId}/events`);
+        const list = await this.fetchJson(RESPONSES.events, `/v1/scenarios/${scenarioId}/events`);
         for (const event of list.events) {
           this.scenarioIdByEventId.set(event.eventId, scenarioId);
         }
@@ -232,8 +250,7 @@ export class MockContestFeedAdapter implements SportDataProvider, ProviderPayloa
         const index = nextTarget;
         nextTarget += 1;
         const { scenarioId, eventId } = targets[index];
-        const detail = await this.fetchJson<EventDetailResponse>(
-          `/v1/scenarios/${scenarioId}/events/${eventId}/detail`,
+        const detail = await this.fetchJson(RESPONSES.eventDetail, `/v1/scenarios/${scenarioId}/events/${eventId}/detail`,
         );
         results[index] = project(scenarioId, detail);
       }
@@ -253,11 +270,10 @@ export class MockContestFeedAdapter implements SportDataProvider, ProviderPayloa
       return { scenarioId: cachedScenarioId };
     }
 
-    const scenarios = await this.fetchJson<ScenarioSummaryResponse>('/v1/scenarios');
+    const scenarios = await this.fetchJson(RESPONSES.scenarios, '/v1/scenarios');
 
     for (const scenario of scenarios.scenarios) {
-      const events = await this.fetchJson<EventListResponse>(
-        `/v1/scenarios/${scenario.scenarioId}/events`,
+      const events = await this.fetchJson(RESPONSES.events, `/v1/scenarios/${scenario.scenarioId}/events`,
       );
 
       if (events.events.some((event) => event.eventId === eventId)) {
@@ -268,18 +284,19 @@ export class MockContestFeedAdapter implements SportDataProvider, ProviderPayloa
     return null;
   }
 
-  private async fetchJson<T>(path: string): Promise<T> {
+  private async fetchJson<T>(validate: ValidateFunction<T>, path: string): Promise<T> {
     const response = await fetch(`${this.baseUrl.replace(/\/$/, '')}${path}`);
     if (!response.ok) {
       throw new Error(`Mock contest feed request failed: ${response.status} ${response.statusText}`);
     }
 
-    return this.readJson<T>(path, response);
+    return this.readJson(validate, path, response);
   }
 
-  private async readJson<T>(path: string, response: Response): Promise<T> {
+  private async readJson<T>(validate: ValidateFunction<T>, path: string, response: Response): Promise<T> {
     const body = await response.text();
-    const raw = JSON.parse(body) as T;
+    const raw: unknown = JSON.parse(body);
+    if (!validate(raw)) throw new Error(`Mock contest feed ${path} answered outside its schema: ${ajv.errorsText(validate.errors)}`);
     this.payloads.record(path, body.length, raw);
     return raw;
   }

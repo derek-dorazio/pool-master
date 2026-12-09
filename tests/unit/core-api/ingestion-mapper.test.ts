@@ -11,7 +11,7 @@ import {
   toProviderSyncRunDto,
 } from '../../../packages/core-api/src/mappers/ingestion.mapper';
 import type { ProviderManualSyncSubmissionResult } from '../../../packages/core-api/src/modules/ingestion/ingestion-service';
-import { ProviderSyncRunStatus, Sport, type ProviderSyncRun } from '@poolmaster/shared/domain';
+import { ProviderCode, ProviderSyncRunStatus, ProviderWebhookEventSet, Sport, type ProviderLeagueSettings, type ProviderSettings, type ProviderSyncRun } from '@poolmaster/shared/domain';
 
 function buildRun(overrides: Partial<ProviderSyncRun> = {}): ProviderSyncRun {
   return {
@@ -91,7 +91,7 @@ describe('toProviderManualSyncSubmissionResponse', () => {
 
 describe('the provider, unmapped participant and provider event mappers', () => {
   const AT = new Date('2026-04-09T12:00:00.000Z');
-  const provider = {
+  const provider: Parameters<typeof toProviderSummaryDto>[0] = {
     providerId: 'p1',
     providerName: 'Feed',
     status: 'HEALTHY',
@@ -103,20 +103,20 @@ describe('the provider, unmapped participant and provider event mappers', () => 
     syncedSportLeagueCount: 16,
     rateLimitedJobsLast24h: 3,
     settings: null,
-  } as unknown as Parameters<typeof toProviderSummaryDto>[0];
+  };
 
   it('sends a provider\'s request rate, webhook switch, synced sport league count and rate-limited job count as they are', () => {
     expect(toProviderSummaryDto(provider)).toMatchObject({ requestsPerMinute: 600, webhooksEnabled: true, syncedSportLeagueCount: 16, rateLimitedJobsLast24h: 3 });
   });
 
   it('sends a provider\'s stored settings and leagues with whether its webhook secret is set, and none for a provider with no row', () => {
-    const league = { id: 'pl-1', providerId: 'prov-1', code: 'nfl', name: 'NFL', sport: Sport.FOOTBALL, webhookEventSet: 'GAME_PERIODS', quietAfterMinutes: 30, typicalGameMinutes: 200, isEnabled: true };
-    const settings = {
-      id: 'prov-1', code: 'BALLDONTLIE', name: 'BALLDONTLIE', baseUrl: 'https://api.example.test', requestsPerMinute: 5, webhooksEnabled: true,
+    const league: ProviderLeagueSettings = { id: 'pl-1', providerId: 'prov-1', code: 'nfl', name: 'NFL', sport: Sport.FOOTBALL, webhookEventSet: ProviderWebhookEventSet.GAME_PERIODS, quietAfterMinutes: 30, typicalGameMinutes: 200, statCorrectionHours: 72, isEnabled: true };
+    const settings: ProviderSettings & { webhookSecretSet: boolean } = {
+      id: 'prov-1', code: ProviderCode.BALLDONTLIE, name: 'BALLDONTLIE', baseUrl: 'https://api.example.test', requestsPerMinute: 5, webhooksEnabled: true,
       webhookPollMinutes: 10, webhookRoundPollMinutes: 5, hasPlayerStats: true, isEnabled: true, leagues: [league], webhookSecretSet: false,
     };
-    const dto = toProviderSummaryDto({ ...provider, settings } as unknown as Parameters<typeof toProviderSummaryDto>[0]);
-    expect(dto.settings).toEqual({ ...settings, leagues: [{ id: 'pl-1', code: 'nfl', name: 'NFL', sport: Sport.FOOTBALL, webhookEventSet: 'GAME_PERIODS', quietAfterMinutes: 30, typicalGameMinutes: 200, isEnabled: true }] });
+    const dto = toProviderSummaryDto({ ...provider, settings });
+    expect(dto.settings).toEqual({ ...settings, leagues: [{ id: 'pl-1', code: 'nfl', name: 'NFL', sport: Sport.FOOTBALL, webhookEventSet: 'GAME_PERIODS', quietAfterMinutes: 30, typicalGameMinutes: 200, statCorrectionHours: 72, isEnabled: true }] });
     expect(toProviderSummaryDto(provider).settings).toBeNull();
   });
 
@@ -126,7 +126,7 @@ describe('the provider, unmapped participant and provider event mappers', () => 
   });
 
   it('sends a run\'s stored details alongside the run', () => {
-    const details = { warnings: ['late'] } as never;
+    const details: Record<string, unknown> = { warnings: ['late'] };
 
     expect(toProviderSyncRunDetailDto({ ...buildRun(), details })).toEqual(expect.objectContaining({ id: 'run-1', details }));
   });

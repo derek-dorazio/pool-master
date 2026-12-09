@@ -14,7 +14,9 @@ afterAll(async () => {
   await run?.stop();
 });
 
-test('the NBA\'s synced best-of-series postseason: its bracket, playoff survivor, random draw and team rosters are set up in two leagues, picked round by round, played and settled through the API', async () => {
+test('the NBA\'s synced best-of-series postseason: its bracket, playoff survivor, random draw, team rosters, Clutch Cards and Clutch Cup are set up in two leagues, picked round by round, played and settled through the API', async () => {
   // Enough teams for every seat, and the opening night of each reference Season it has begun, as the vendor lists it.
-  run = await playSeriesPostseason({ dialect: NBA_DIALECT, teamCount: 24, referenceOpeners: [[2025, '2025-10-21T23:30:00Z'], [2026, '2026-10-20T23:30:00Z']], rosterSetups: ['nba-tiered-pick-3', 'nba-budget-pick-3'] });
+  run = await playSeriesPostseason({ dialect: NBA_DIALECT, teamCount: 24, referenceOpeners: [[2025, '2025-10-21T23:30:00Z'], [2026, '2026-10-20T23:30:00Z']], rosterSetups: ['nba-tiered-pick-3', 'nba-budget-pick-3'],
+    clutchCards: { SEMIFINAL: 'nba-clutch-card-conference-finals', FINAL: 'nba-clutch-card-finals' },
+  });
 });

@@ -15,6 +15,8 @@ import { inMemoryLeagueWorld, type InMemoryLeagueWorld } from '../../support/in-
 import { asPrismaClient } from '../../support/prisma-double';
 import { commissionerActor, ownerActor, rootAdminActor } from '../../support/squad-actors';
 import { expectDefined } from '../../support/expect-defined';
+import { UniqueKey } from '../../../packages/core-api/src/core/unique-key-taken';
+import { takenKeyError } from '../../support/unique-key-taken';
 
 /**
  * Team use cases — list, read, create, rename and re-icon, inactivate, add and remove owners —
@@ -166,12 +168,12 @@ describe('Team use cases', () => {
       await expect(rejectionCode(service.createSquad(league.id, owner.id, { name: 'Second Team' }))).resolves.toBe('SQUAD_MEMBERSHIP_CONFLICT');
     });
 
-    it('refuses a new team for a member who already has a past team in the league, so their history is not split', async () => {
+    it('fails as a fault (a 500), creating no team, for an active league member whose team membership has ended', async () => {
       const { world, league, owner, service } = leagueWithTwoTeams();
       const ownership = expectDefined(world.squadMembershipOf(league.id, owner.id));
       world.tables.squadMemberships.patch(ownership.id, { status: SquadMembershipStatus.INACTIVE });
 
-      await expect(rejectionCode(service.createSquad(league.id, owner.id, { name: 'Fresh Start' }))).resolves.toBe('SQUAD_HISTORY_EXISTS');
+      await expect(service.createSquad(league.id, owner.id, { name: 'Fresh Start' })).rejects.toThrow(/holds an ended squad membership/);
       expect(world.tables.squads.where((squad) => squad.name === 'Fresh Start')).toEqual([]);
     });
 
@@ -189,6 +191,28 @@ describe('Team use cases', () => {
       addMemberWithoutTeam(world, league, newcomer);
 
       await expect(rejectionCode(service.createSquad(league.id, newcomer.id, { name: ownerSquad.name }))).resolves.toBe('SQUAD_NAME_TAKEN');
+    });
+
+    it.each([
+      ['squad', UniqueKey.SQUAD_NAME, 'SQUAD_NAME_TAKEN'],
+      ['squadMembership', UniqueKey.SQUAD_MEMBERSHIP, 'SQUAD_MEMBERSHIP_CONFLICT'],
+    ] as const)('answers a create sent at the same moment as another whose %s write lost %s with %s, as the check does', async (table, key, code) => {
+      const { world, league, service } = leagueWithTwoTeams();
+      const newcomer = world.addUser();
+      addMemberWithoutTeam(world, league, newcomer);
+      const repository = table === 'squad' ? world.squads : world.squadMemberships;
+      jest.spyOn(repository, 'create').mockRejectedValueOnce(await takenKeyError(key));
+
+      await expect(rejectionCode(service.createSquad(league.id, newcomer.id, { name: 'Racing Team' }))).resolves.toBe(code);
+    });
+
+    it('lets any other failure of the team write go on as it was', async () => {
+      const { world, league, service } = leagueWithTwoTeams();
+      const newcomer = world.addUser();
+      addMemberWithoutTeam(world, league, newcomer);
+      jest.spyOn(world.squads, 'create').mockRejectedValueOnce(new Error('database unavailable'));
+
+      await expect(service.createSquad(league.id, newcomer.id, { name: 'Racing Team' })).rejects.toThrow('database unavailable');
     });
   });
 
@@ -398,6 +422,57 @@ describe('Team use cases', () => {
       const outsider = world.addUser();
 
       await expect(rejectionCode(service.addOwner(league.id, ownerSquad.id, commissionerActor(commissioner.id), outsider.id))).resolves.toBe('LEAGUE_MEMBERSHIP_REQUIRED');
+    });
+
+    it('answers an add sent at the same moment as another that seated the owner first with that ownership, as a repeat does', async () => {
+      const { world, league, owner, ownerSquad, service } = leagueWithTwoTeams();
+      const newcomer = world.addUser();
+      addMemberWithoutTeam(world, league, newcomer);
+      const create = world.squadMemberships.create.bind(world.squadMemberships);
+      // The other request's seat lands between this one's check and its write.
+      jest.spyOn(world.squadMemberships, 'create').mockImplementationOnce(async (seat) => {
+        await create(seat);
+        throw await takenKeyError(UniqueKey.SQUAD_MEMBERSHIP);
+      });
+
+      const membership = await service.addOwner(league.id, ownerSquad.id, ownerActor(owner.id, ownerSquad.id), newcomer.id);
+
+      expect(membership.user.id).toBe(newcomer.id);
+      expect(ownersOf(world, ownerSquad.id)).toEqual([owner.id, newcomer.id].sort());
+    });
+
+    it('refuses an add that lost the seat to the same owner seated on another team at the same moment with SQUAD_MEMBERSHIP_CONFLICT', async () => {
+      const { world, league, owner, ownerSquad, commissioner, commissionerSquad, service } = leagueWithTwoTeams();
+      const newcomer = world.addUser();
+      addMemberWithoutTeam(world, league, newcomer);
+      const create = world.squadMemberships.create.bind(world.squadMemberships);
+      jest.spyOn(world.squadMemberships, 'create').mockImplementationOnce(async (seat) => {
+        await create({ ...seat, squadId: commissionerSquad.id });
+        throw await takenKeyError(UniqueKey.SQUAD_MEMBERSHIP);
+      });
+
+      await expect(rejectionCode(service.addOwner(league.id, ownerSquad.id, ownerActor(owner.id, ownerSquad.id), newcomer.id))).resolves.toBe('SQUAD_MEMBERSHIP_CONFLICT');
+      expect(ownersOf(world, commissionerSquad.id)).toEqual([commissioner.id, newcomer.id].sort());
+    });
+
+    it('lets a lost seat go on as it was when no seat can be read afterwards, rather than trying again', async () => {
+      const { world, league, owner, ownerSquad, service } = leagueWithTwoTeams();
+      const newcomer = world.addUser();
+      addMemberWithoutTeam(world, league, newcomer);
+      const lost = await takenKeyError(UniqueKey.SQUAD_MEMBERSHIP);
+      const create = jest.spyOn(world.squadMemberships, 'create').mockRejectedValue(lost);
+
+      await expect(service.addOwner(league.id, ownerSquad.id, ownerActor(owner.id, ownerSquad.id), newcomer.id)).rejects.toBe(lost);
+      expect(create).toHaveBeenCalledTimes(1);
+    });
+
+    it('lets any other failure of the owner write go on as it was', async () => {
+      const { world, league, owner, ownerSquad, service } = leagueWithTwoTeams();
+      const newcomer = world.addUser();
+      addMemberWithoutTeam(world, league, newcomer);
+      jest.spyOn(world.squadMemberships, 'create').mockRejectedValueOnce(new Error('database unavailable'));
+
+      await expect(service.addOwner(league.id, ownerSquad.id, ownerActor(owner.id, ownerSquad.id), newcomer.id)).rejects.toThrow('database unavailable');
     });
   });
 

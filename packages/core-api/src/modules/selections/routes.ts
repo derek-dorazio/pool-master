@@ -57,7 +57,10 @@ const selectionPickParams = {
 } as const;
 
 /** What both pick changes refuse, and how. */
-const PICK_CHANGE_REFUSALS = 'Picks are placed, swapped and unselected only while the contest is OPEN or ACTIVE and the pick\'s event has not started: 409 CONTEST_ENTRY_LOCKED otherwise, and 409 SELECTION_DEALT_BY_DRAW in a random-draw contest, whose picks the draw deals. Only a member of the entry\'s squad may change its picks: 403 ENTRY_ACCESS_DENIED otherwise. 404 CONTEST_ENTRY_NOT_FOUND for an entry not in the contest; 400 PARTICIPANT_NOT_IN_EVENT or PARTICIPANT_NOT_SELECTABLE for a field row outside the contest\'s events. A change that leaves a SUBMITTED entry\'s lineup short, or over a budget contest\'s cap, sends the entry back to DRAFT for that event; it must be submitted again to count. The answer carries only what changed on the entry (#1259): its picks in the event, its status there and, in a budget contest, its lineup summary.';
+/** Who reaches a pick write at all: the gate before the read-only gate and the service's entry check. */
+const LEAGUE_MEMBERS_FIRST = 'Active members of the contest\'s league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise, before an inactive league\'s 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE.';
+
+const PICK_CHANGE_REFUSALS = `${LEAGUE_MEMBERS_FIRST} Picks are placed, swapped and unselected only while the contest is OPEN or ACTIVE and the pick's event has not started: 409 CONTEST_ENTRY_LOCKED otherwise, and 409 SELECTION_DEALT_BY_DRAW in a random-draw contest, whose picks the draw deals. Only a member of the entry's squad may change its picks: 403 ENTRY_ACCESS_DENIED otherwise. 404 CONTEST_ENTRY_NOT_FOUND for an entry not in the contest; 400 PARTICIPANT_NOT_IN_EVENT or PARTICIPANT_NOT_SELECTABLE for a field row outside the contest's events. A change that leaves a SUBMITTED entry's lineup short, or over a budget contest's cap, sends the entry back to DRAFT for that event; it must be submitted again to count. The answer carries only what changed on the entry (#1259): its picks in the event, its status there and, in a budget contest, its lineup summary.`;
 
 /** An entry slot (#2016): one of the contest's events' `entrySlotId`, the slot its entries pick and submit that event on. */
 const contestEntrySlotParams = {
@@ -85,7 +88,7 @@ const SQUARES_REFUSALS = '404 CONTEST_NOT_FOUND (a draft is shown only to its co
 
 /** What follows an entry's lineup or prediction week submitted or sent back to draft (#1946, #1969), its board's rebuild among them (#1466). */
 export interface SelectionsModuleOptions {
-  domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>;
+  domainEvents: Pick<DomainEvents, 'collect' | 'collectAll' | 'collectEach'>;
 }
 
 export function selectionsModule(fastify: FastifyInstance, opts: MailModuleOptions & PlanModuleOptions & SelectionsModuleOptions): void {
@@ -136,8 +139,9 @@ export function selectionsModule(fastify: FastifyInstance, opts: MailModuleOptio
         ...selectionErrorResponses(400, 401, 403, 404, 409),
       },
     },
-    // The read-only gate only (#2692); who may act is decided in the service (route-authorization-opt-outs.mjs).
-    preHandler: writableLeague,
+    // League members only, then the read-only gate (#2692), so a caller from another league is told
+    // they are not a member before anything about this one; the service then authorizes on the entry's team.
+    preHandler: [requireContestLeagueMember, writableLeague],
     handler: handlers.selectContestPick,
   });
 
@@ -154,8 +158,9 @@ export function selectionsModule(fastify: FastifyInstance, opts: MailModuleOptio
         ...selectionErrorResponses(400, 401, 403, 404, 409),
       },
     },
-    // The read-only gate only (#2692); who may act is decided in the service (route-authorization-opt-outs.mjs).
-    preHandler: writableLeague,
+    // League members only, then the read-only gate (#2692), so a caller from another league is told
+    // they are not a member before anything about this one; the service then authorizes on the entry's team.
+    preHandler: [requireContestLeagueMember, writableLeague],
     handler: handlers.unselectContestPick,
   });
 
@@ -164,7 +169,7 @@ export function selectionsModule(fastify: FastifyInstance, opts: MailModuleOptio
       tags: ['Selections'],
       summary: 'Submit a contest entry\'s picks for one event',
       description:
-        'Submits the caller\'s entry on one entry slot of its contest, its event\'s lineup (#713, by slot since #2016: "submit week 6", "submit your Masters picks") once that event\'s lineup is complete, and returns the refreshed selection state for that event. Each event of an entry starts as DRAFT and counts nowhere (leaderboard, standings, settlement, entry counts) until it is SUBMITTED. The lineup must hold the full roster with exactly each tier\'s picks: 409 ENTRY_LINEUP_INCOMPLETE otherwise. In a budget contest its picks must also cost no more than the salary cap: 409 ENTRY_OVER_BUDGET otherwise, reported only once the lineup is complete. Submitting an already submitted event changes nothing. A later pick change that leaves the lineup short or over the cap sends that event back to DRAFT. An event is submitted only while the contest is OPEN or ACTIVE and that event\'s start time has not passed: 409 CONTEST_ENTRY_LOCKED otherwise. 404 CONTEST_SLOT_NOT_IN_CONTEST for a slot that is not one of the contest\'s events\' `entrySlotId` (#2016). Only a member of the entry\'s squad may submit it: 403 ENTRY_ACCESS_DENIED otherwise.',
+        'Submits the caller\'s entry on one entry slot of its contest, its event\'s lineup (#713, by slot since #2016: "submit week 6", "submit your Masters picks") once that event\'s lineup is complete, and returns the refreshed selection state for that event. Each event of an entry starts as DRAFT and counts nowhere (leaderboard, standings, settlement, entry counts) until it is SUBMITTED. The lineup must hold the full roster with exactly each tier\'s picks: 409 ENTRY_LINEUP_INCOMPLETE otherwise. In a budget contest its picks must also cost no more than the salary cap: 409 ENTRY_OVER_BUDGET otherwise, reported only once the lineup is complete. Submitting an already submitted event changes nothing. A later pick change that leaves the lineup short or over the cap sends that event back to DRAFT. An event is submitted only while the contest is OPEN or ACTIVE and that event\'s start time has not passed: 409 CONTEST_ENTRY_LOCKED otherwise. 404 CONTEST_SLOT_NOT_IN_CONTEST for a slot that is not one of the contest\'s events\' `entrySlotId` (#2016). Only a member of the entry\'s squad may submit it: 403 ENTRY_ACCESS_DENIED otherwise. ' + LEAGUE_MEMBERS_FIRST,
       operationId: 'submitContestEntry',
       params: contestEntrySlotParams,
       response: {
@@ -172,8 +177,9 @@ export function selectionsModule(fastify: FastifyInstance, opts: MailModuleOptio
         ...selectionErrorResponses(400, 401, 403, 404, 409),
       },
     },
-    // The read-only gate only (#2692); who may act is decided in the service (route-authorization-opt-outs.mjs).
-    preHandler: writableLeague,
+    // League members only, then the read-only gate (#2692), so a caller from another league is told
+    // they are not a member before anything about this one; the service then authorizes on the entry's team.
+    preHandler: [requireContestLeagueMember, writableLeague],
     handler: handlers.submitContestEntry,
   });
 
@@ -199,7 +205,7 @@ export function selectionsModule(fastify: FastifyInstance, opts: MailModuleOptio
       tags: ['Selections'],
       summary: 'Save game picks',
       description:
-        `Saves the caller's picks on one event's games, all or none, and returns the event's games with the entry's picks (#716). Each pick names a game and the team picked to win (there are no tie picks, #2016), and replaces the entry's pick on that game. In a bracket (#721) a pick must name a team the entry's picks put in the game (picks earlier in the same request count), and a later pick that no longer follows from them is cleared; the request may also set the event's \`tiebreakerValue\`, the total points of its tiebreaker game, a bracket's final or a week's last game (#717; 409 CONTEST_ENTRY_LOCKED once that game's pick has locked; 409 CONTEST_TIEBREAKER_NOT_TAKEN on a contest with no tiebreaker; 422 CONTEST_TIEBREAKER_OUT_OF_RANGE outside the contest's \`tiebreaker\` range). A bracket's every pick locks at the event's start. Only a member of the entry's squad may save: 403 ENTRY_ACCESS_DENIED otherwise. Refused with 409 CONTEST_ENTRY_LOCKED unless the contest is OPEN or ACTIVE, and once the event's first game has started for a week still in draft (it doesn't count); 404 PREDICTION_GAME_NOT_FOUND for a game not in the event; 409 PREDICTION_GAME_STARTED once a game has kicked off; 400 PREDICTION_TEAM_NOT_IN_GAME for a team the game does not offer the entry; in a bracket a side a play-in feeds is picked as its seat, \`fedSeasonSeatId\` (10h.2f.2): 422 PICK_FED_SIDE_BY_SEAT for the team that came through it, 422 PICK_SEAT_NOT_FED for a seat no play-in of the bracket feeds (and for any seat outside a bracket); 409 PREDICTION_CONFIDENCE_INVALID for a confidence value in a straight-up pool, outside 1 to the week's game count, or, after the first kickoff, leaving a submitted week's values repeated. A value may repeat until the week is submitted. Before the first kickoff, a change that leaves a submitted week's confidence values invalid sends it back to DRAFT. ${SURVIVOR_PICK_REFUSALS} ${GAME_PICK_REFUSALS}`,
+        `Saves the caller's picks on one event's games, all or none, and returns the event's games with the entry's picks (#716). Each pick names a game and the team picked to win (there are no tie picks, #2016), and replaces the entry's pick on that game. In a bracket (#721) a pick must name a team the entry's picks put in the game (picks earlier in the same request count), and a later pick that no longer follows from them is cleared; the request may also set the event's \`tiebreakerValue\`, the total points of its tiebreaker game, a bracket's final or a week's last game (#717; 409 CONTEST_ENTRY_LOCKED once that game's pick has locked; 409 CONTEST_TIEBREAKER_NOT_TAKEN on a contest with no tiebreaker; 422 CONTEST_TIEBREAKER_OUT_OF_RANGE outside the contest's \`tiebreaker\` range). A bracket's every pick locks at the event's start. Only a member of the entry's squad may save: 403 ENTRY_ACCESS_DENIED otherwise. ${LEAGUE_MEMBERS_FIRST} Refused with 409 CONTEST_ENTRY_LOCKED unless the contest is OPEN or ACTIVE, and once the event's first game has started for a week still in draft (it doesn't count); 404 PREDICTION_GAME_NOT_FOUND for a game not in the event; 409 PREDICTION_GAME_STARTED once a game has kicked off; 400 PREDICTION_TEAM_NOT_IN_GAME for a team the game does not offer the entry; in a bracket a side a play-in feeds is picked as its seat, \`fedSeasonSeatId\` (10h.2f.2): 422 PICK_FED_SIDE_BY_SEAT for the team that came through it, 422 PICK_SEAT_NOT_FED for a seat no play-in of the bracket feeds (and for any seat outside a bracket); 409 PREDICTION_CONFIDENCE_INVALID for a confidence value in a straight-up pool, outside 1 to the week's game count, or, after the first kickoff, leaving a submitted week's values repeated. A value may repeat until the week is submitted. Before the first kickoff, a change that leaves a submitted week's confidence values invalid sends it back to DRAFT. ${SURVIVOR_PICK_REFUSALS} ${GAME_PICK_REFUSALS}`,
       operationId: 'saveGamePicks',
       params: contestEntrySlotParams,
       body: schemaRef('SaveGamePicksRequest'),
@@ -208,8 +214,9 @@ export function selectionsModule(fastify: FastifyInstance, opts: MailModuleOptio
         ...selectionErrorResponses(400, 401, 403, 404, 409, 422),
       },
     },
-    // The read-only gate only (#2692); who may act is decided in the service (route-authorization-opt-outs.mjs).
-    preHandler: writableLeague,
+    // League members only, then the read-only gate (#2692), so a caller from another league is told
+    // they are not a member before anything about this one; the service then authorizes on the entry's team.
+    preHandler: [requireContestLeagueMember, writableLeague],
     handler: handlers.saveGamePicks,
   });
 
@@ -218,7 +225,7 @@ export function selectionsModule(fastify: FastifyInstance, opts: MailModuleOptio
       tags: ['Selections'],
       summary: 'Submit an entry\'s game picks for one event',
       description:
-        `Submits the caller's entry for one event ("submit week 6") and returns the event's games with the entry's picks (#716). Only a submitted event counts. Every game must be picked: 409 PREDICTION_WEEK_INCOMPLETE otherwise. In a confidence pool the values must be 1 to the game count, each used once: 409 PREDICTION_CONFIDENCE_INVALID otherwise. Every event needs its tiebreaker, a bracket's (#721) and a pick'em week's (#717): 409 PREDICTION_TIEBREAKER_MISSING otherwise. Submitting a submitted event changes nothing. Refused with 409 CONTEST_ENTRY_LOCKED unless the contest is OPEN or ACTIVE and the event's first game has not started. Only a member of the entry's team may submit: 403 ENTRY_ACCESS_DENIED otherwise. ${SURVIVOR_PICK_REFUSALS} ${GAME_PICK_REFUSALS}`,
+        `Submits the caller's entry for one event ("submit week 6") and returns the event's games with the entry's picks (#716). Only a submitted event counts. Every game must be picked: 409 PREDICTION_WEEK_INCOMPLETE otherwise. In a confidence pool the values must be 1 to the game count, each used once: 409 PREDICTION_CONFIDENCE_INVALID otherwise. Every event needs its tiebreaker, a bracket's (#721) and a pick'em week's (#717): 409 PREDICTION_TIEBREAKER_MISSING otherwise. Submitting a submitted event changes nothing. Refused with 409 CONTEST_ENTRY_LOCKED unless the contest is OPEN or ACTIVE and the event's first game has not started. Only a member of the entry's team may submit: 403 ENTRY_ACCESS_DENIED otherwise. ${LEAGUE_MEMBERS_FIRST} ${SURVIVOR_PICK_REFUSALS} ${GAME_PICK_REFUSALS}`,
       operationId: 'submitGamePicks',
       params: contestEntrySlotParams,
       response: {
@@ -226,8 +233,9 @@ export function selectionsModule(fastify: FastifyInstance, opts: MailModuleOptio
         ...selectionErrorResponses(400, 401, 403, 404, 409),
       },
     },
-    // The read-only gate only (#2692); who may act is decided in the service (route-authorization-opt-outs.mjs).
-    preHandler: writableLeague,
+    // League members only, then the read-only gate (#2692), so a caller from another league is told
+    // they are not a member before anything about this one; the service then authorizes on the entry's team.
+    preHandler: [requireContestLeagueMember, writableLeague],
     handler: handlers.submitGamePicks,
   });
 

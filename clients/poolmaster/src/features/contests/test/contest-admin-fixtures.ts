@@ -195,6 +195,9 @@ export function buildContest(overrides: Partial<ContestDto> = {}): ContestDto {
     allEntryCount: 0,
     myEntryIds: [],
     ...overrides,
+    // The API's answer (#2881) for the contest as built, unless given: Open and undrawn. A test of
+    // a contest whose start has passed says so with `entriesOpen: false`, as the API would.
+    entriesOpen: overrides.entriesOpen ?? ((overrides.status ?? 'DRAFT') === 'OPEN' && !overrides.drawnAt),
   });
 }
 
@@ -244,6 +247,8 @@ export function buildManagedContest(
     scoringBounds: SCORING_BOUNDS,
     salaryCap: null,
     openBlockedBy: null,
+    // The API's answer for the fixture's status: a contest's rules change only in Set up.
+    canEditRules: (overrides.status ?? 'DRAFT') === 'DRAFT',
     canChangeCoverage: true,
     canChangeBoxLimit: false,
     templateId: 'template-1',
@@ -278,7 +283,7 @@ export function buildSelectionState(overrides: Partial<SelectionStateResponse> =
     acceptsPicks: true,
     contestType: ContestType.RANDOM_DRAW,
     drawnAt: null,
-    isCommissioner: true,
+    drawOpen: true,
     rosterSize: 3,
     status: 'LIVE',
     myEntryId: null,

@@ -1,8 +1,14 @@
 import type { NextSeasonCreate, NextSeasonFacts, NextSeasonFactsSeason, SeasonProviderIdAdd, SeasonProviderIdAddOutcome, SeasonProviderIdFacts, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
-import type { FastifyBaseLogger } from 'fastify';
 import { SeasonAdminService, type NextSeasonInput } from '../../../packages/core-api/src/modules/sport-catalog/season-admin-service';
 import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events/domain-event';
 import { SportCatalogError } from '../../../packages/core-api/src/modules/sport-catalog/errors';
+import { fakeLogger } from '../../support/fake-logger';
+import { mockFn } from '../../support/mock-fn';
+import { inMemoryBackgroundJobs, testCurrentJobStart } from '../../support/in-memory-background-jobs';
+import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
+import type { DomainEvents } from '../../../packages/core-api/src/modules/domain-events';
+import { BackgroundJobType } from '@poolmaster/shared/domain';
+import { instanceOf } from '../../support/narrow';
 
 // The next Season a root admin adds (#1995): what the form is prefilled with, which entries are
 // refused before anything is written, and that the write carries the follow-up sync, the current
@@ -51,12 +57,12 @@ function build(options: { seasons?: NextSeasonFactsSeason[]; selectedProviderMap
     }),
   } satisfies Pick<SportLeagueSeasonRepository, 'findNextSeasonFacts' | 'findCurrentSeasonFacts' | 'createNextSeason' | 'findSeasonProviderIdFacts' | 'addSeasonProviderId'>;
   const queued = jest.fn();
-  const job = { type: 'SYNC_LEAGUE_EVENTS' };
-  const domainEvents = { collect: jest.fn(async () => ({ jobs: [job], queued })) };
-  const logger = { info: jest.fn() } as unknown as FastifyBaseLogger;
+  const job = new BackgroundJobQueue({ jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart }).request(BackgroundJobType.SYNC_LEAGUE_EVENTS, { sportLeagueId: '00000000-0000-4000-8000-000000000001' });
+  const domainEvents = { collect: mockFn<DomainEvents['collect']>(async () => ({ jobs: [job], queued })) };
+  const logger = fakeLogger();
   const service = new SeasonAdminService({
     seasons: repo,
-    domainEvents: domainEvents as never,
+    domainEvents,
     logger,
     now: () => options.now ?? new Date('2026-12-05T12:00:00Z'),
   });
@@ -83,8 +89,7 @@ const NEXT: NextSeasonInput = {
 
 async function refusal(promise: Promise<unknown>): Promise<{ code: string; statusCode: number }> {
   const error = await promise.then(() => null, (thrown: unknown) => thrown);
-  expect(error).toBeInstanceOf(SportCatalogError);
-  const { code, statusCode } = error as SportCatalogError;
+  const { code, statusCode } = instanceOf(error, SportCatalogError);
   return { code, statusCode };
 }
 

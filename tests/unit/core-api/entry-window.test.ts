@@ -16,11 +16,13 @@ import {
   contestCutoff,
   contestWindowReadsGames,
   cutoffTiming,
+  gameWindow,
   hasRoundMatchStarted,
   isContestPickingOver,
   PickWindowScope,
   slotPickWindow,
 } from '../../../packages/core-api/src/modules/contests/entry-window';
+import { weekRoundSlot } from '../../support/round-slots';
 
 const NOW = new Date('2026-05-10T12:00:00.000Z');
 const HOUR = 60 * 60 * 1000;
@@ -324,9 +326,11 @@ describe('cutoffTiming — a contest\'s window opens and closes at its first cov
   });
 
   it('keeps a later test round of an event under way open until its own first kickoff, and starts it with its slot, as each round is a week of its own (18.A0, 18.A)', () => {
+    // A round's one game: Game 1, whose kickoff is its match's (`gameKickoffOf`).
     const roundGame = (seasonSlotId: string, startOffsetHours: number, status: MatchStatus = MatchStatus.SCHEDULED) => ({
       slot: { seasonSlotId },
-      games: [{ id: `${seasonSlotId}-game`, status, scheduledDate: new Date(NOW.getTime() + startOffsetHours * HOUR), sideResults: [] }],
+      scheduledDate: new Date(NOW.getTime() + startOffsetHours * HOUR),
+      games: [{ id: `${seasonSlotId}-game`, gameNumber: 1, status, scheduledDate: null, sideResults: [] }],
     });
     const round2Slot = slot('playoffs', SeasonSlotStatus.SCHEDULED, null, true, 'round-2');
     const matches = [roundGame('round-1', -24, MatchStatus.COMPLETED), roundGame('round-2', 30)];
@@ -419,6 +423,28 @@ describe('cutoffTiming — a squares contest closes at its one game\'s kickoff (
     expect(hasMatchStarted(scored, playoffs, NOW)).toBe(true);
   });
 
+  it('closes a squares contest on a later round\'s Game 1 at its match\'s kickoff, though the Game holds no time of its own and the event began days before (#2923)', () => {
+    const final = game('super-bowl', 6);
+    const [gameOne] = final.games;
+    const undatedGameOne = { ...final, games: [{ ...gameOne, scheduledDate: null }] };
+
+    const timing = cutoffTiming(SUPER_BOWL, playoffs, [undatedGameOne], NOW);
+
+    expect(timing).toEqual({ status: SportEventStatus.SCHEDULED, startDate: new Date(NOW.getTime() + 6 * HOUR) });
+    expect(areContestEntriesOpen({ leagueIsActive: true, status: ContestStatus.OPEN }, [timing], NOW)).toBe(true);
+    expect(areContestEntriesOpen({ leagueIsActive: true, status: ContestStatus.OPEN }, [timing], new Date(NOW.getTime() + 6 * HOUR))).toBe(false);
+  });
+
+  it('times a squares game by gameWindow: Game 1 at its match\'s kickoff over its own column, a later series game at its own (#2923)', () => {
+    const match = { scheduledDate: new Date(NOW.getTime() + 6 * HOUR) };
+    const own = new Date(NOW.getTime() + 30 * HOUR);
+    const gameOf = (gameNumber: number) => ({ id: `g${String(gameNumber)}`, gameNumber, status: MatchStatus.SCHEDULED, scheduledDate: own, sideResults: [] });
+
+    expect(gameWindow(gameOf(1), match, playoffs, NOW)).toEqual({ status: SportEventStatus.SCHEDULED, startDate: match.scheduledDate });
+    expect(gameWindow(gameOf(2), match, playoffs, NOW)).toEqual({ status: SportEventStatus.SCHEDULED, startDate: own });
+    expect(gameWindow(gameOf(1), { scheduledDate: null }, playoffs, NOW)).toEqual({ status: SportEventStatus.SCHEDULED, startDate: playoffs.startDate });
+  });
+
   it('times a game with no time of its own at the event\'s start', () => {
     expect(cutoffTiming(SUPER_BOWL, playoffs, [game('super-bowl', null)], NOW).startDate).toEqual(playoffs.startDate);
   });
@@ -446,9 +472,10 @@ describe('slotPickWindow — one covered slot\'s picks open, close and are revea
   const eventOf = (slot: ReturnType<typeof week>, matchFormat: MatchFormat = MatchFormat.HEAD_TO_HEAD) => ({
     id: slot.sportEventId, status: SportEventStatus.SCHEDULED, startDate: slot.startsAt, slotDefinitions: [{ id: slot.slotDefinitionId, matchFormat }],
   });
-  const game = (slot: ReturnType<typeof week>, sides: Array<string | null>, status: MatchStatus = MatchStatus.SCHEDULED) => ({
-    status, games: [], slot: { seasonSlotId: slot.seasonSlotId }, sides: sides.map((sportEventParticipantId, index) => ({ sideNumber: index + 1, sportEventParticipantId })),
-  }) as unknown as Parameters<typeof slotPickWindow>[4][number];
+  const game = (slot: ReturnType<typeof week>, [home, away]: Array<string | null>, status: MatchStatus = MatchStatus.SCHEDULED) => legacyMatch({
+    id: `game-${slot.seasonSlotId}-${home ?? 'tbd'}`, status, games: [], slot: { ...weekRoundSlot(), seasonSlotId: slot.seasonSlotId },
+    homeSportEventParticipantId: home, awaySportEventParticipantId: away,
+  });
   const week6 = week('6', -2);
   const week7 = week('7', 5 * 24);
   const cutoff = { kind: ContestCutoffKind.FIRST_COVERED_GAME, coveredSlots: [week6, week7] } as const;

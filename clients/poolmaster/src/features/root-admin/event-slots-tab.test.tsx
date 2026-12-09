@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { SportEventDto } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
 import type { EventPageContext } from './event-page-context';
+import { useActivity } from './use-activity';
 import { EventSlotsTab } from './event-slots-tab';
 import { seasonSlotFixture, sportEventFixture } from './sport-test-fixtures';
 
@@ -16,14 +17,20 @@ bindApiMocks({
   listEventParticipants: vi.fn(() => ({ data: { participants: [] } })),
 });
 
+/** The Event page's outlet context, its jobs read as the page reads them (the read waits for a grid's filters, so none runs). */
+function EventPageOutlet({ event }: { event: SportEventDto }) {
+  const activity = useActivity({ sportEventId: event.id }, { poll: false });
+  const context: EventPageContext = { event, overview: undefined, sportLeague: undefined, isSynced: false, activity };
+  return <Outlet context={context} />;
+}
+
 function renderTab(event: SportEventDto) {
-  const context = { event, overview: undefined, sportLeague: undefined, isSynced: false, activity: {} } as unknown as EventPageContext;
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
     <MemoryRouter initialEntries={['/slots']}>
       <Routes>
-        <Route element={<Outlet context={context} />}>
+        <Route element={<EventPageOutlet event={event} />}>
           <Route element={<EventSlotsTab />} path="/slots" />
         </Route>
       </Routes>

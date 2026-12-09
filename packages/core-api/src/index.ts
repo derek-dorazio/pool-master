@@ -6,6 +6,7 @@ import { PrismaClient } from '@prisma/client';
 // Core plugins
 import { healthPlugin } from './plugins/health';
 import { swaggerPlugin } from './plugins/swagger';
+import { idPathParametersPlugin } from './plugins/id-path-parameters';
 import { schemaComponentsPlugin } from './plugins/schema-components';
 import { authGuard } from './plugins/auth-guard';
 import { etagPlugin } from './plugins/etag-support';
@@ -56,6 +57,7 @@ import { PrismaContestResettleRepository } from './adapters/prisma-contest-reset
 import { SlotResettleService } from './modules/events/slot-resettle-service';
 import { ChampionshipYearCloseService } from './modules/championship/year-close-service';
 import { ChampionshipYearSettleScheduler } from './modules/championship/year-settle-service';
+import { ChampionshipYearCheck } from './modules/championship/year-check-service';
 import { CupCrowningService } from './modules/cups/cup-crowning-service';
 import { ProviderRemapService } from './modules/ingestion/remap/provider-remap-service';
 import { PrismaProviderRemapRepository } from './adapters/prisma-provider-remap-repository';
@@ -134,11 +136,13 @@ import { SquaresAutoDrawScheduler } from './modules/selections/squares-auto-draw
 import { drawSquaresBoardJobHandler } from './modules/selections/squares-draw-job-handler';
 import { SweepstakesAutoDrawScheduler } from './modules/selections/sweepstakes-auto-draw-scheduler';
 import { drawSweepstakesJobHandler } from './modules/selections/sweepstakes-draw-job-handler';
+import { sweepstakesDrawReceiptsJobHandler } from './modules/selections/draw-receipts-job-handler';
 import { SportEventAutoReleaseScheduler } from './modules/events/sport-event-auto-release-scheduler';
 import { releaseSportEventJobHandler } from './modules/events/release-sport-event-job';
-import { voidUnplayedGamePicksJobHandler } from './modules/selections/void-game-picks-job';
+import { reopenVoidedEntryWeeksJobHandler, voidUnplayedGamePicksJobHandler } from './modules/selections/void-game-picks-job';
 import { ProviderSeasonScheduleReader } from './modules/events/provider-season-schedule-reader';
 import { SyncTick } from './modules/ingestion/sync-tick';
+import { ProviderFindingsCheck } from './modules/ingestion/findings/provider-findings-check';
 import { EventSyncJobs } from './modules/ingestion/event-sync-jobs';
 import { submittedSyncRunIdsOf } from './modules/ingestion/event-sync-job-requests';
 import { PrismaSyncDueWorkReader } from './adapters/prisma-sync-due-work-reader';
@@ -161,7 +165,9 @@ import {
   createContestExpandedNotices,
   createContestNotices,
   createDueNotifications,
+  createEntryReminders,
   createMemberJoinedNotices,
+  createPlanPreviewNotices,
   DueNotificationKind,
   staggeredDueNotificationsSchedulers,
 } from './modules/notifications';
@@ -182,7 +188,10 @@ import { createContestService, createContestSettlementService } from './modules/
 import { rebuildLeaderboardsJobHandler } from './modules/contests/leaderboard-rebuild-job-requests';
 import { settleContestJobHandler } from './modules/contests/settle-slot-job-requests';
 import { buildPlayerTierSetsJobHandler } from './modules/events/player-tier-sets-job';
+import { planPreviewEndingJobHandler } from './modules/notifications/plan-preview-ending-job-handler';
+import { memberJoinedNextDayJobHandler } from './modules/notifications/member-joined-job-handler';
 import { recheckAllRemindersJobHandler, recheckEventRemindersJobHandler } from './modules/notifications/recheck-reminders-job';
+import { contestEntryRemindersJobHandler } from './modules/notifications/entry-reminders-job-handler';
 import { scoringFamilyForEvent } from './modules/scoring-families';
 import {
   EMAIL_SETTINGS,
@@ -352,18 +361,19 @@ export function buildApp(options: BuildAppOptions = {}) {
     cups: new PrismaCupRepository(prisma),
     standings: createCupService(prisma, app.log, planEntitlements),
     findings: syncFindings,
+    jobs: backgroundJobs,
     logger: app.log,
   });
   // One set of event services for the admin routes, the synced event creation sweep and the draft event notices.
   const sportEventServices = createSportEventServices(prisma, app.log.child({ module: 'events.service' }), eventLifecycleService, domainEvents, syncFindings, () => appSettings.get(EMAIL_SETTINGS), providers, new ProviderSeasonScheduleReader(prisma, registry));
-  const memberJoined = createMemberJoinedNotices(prisma, { email, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log });
+  const memberJoined = createMemberJoinedNotices(prisma, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log });
   // Admin saves, and provider syncs that load an event's field, clear the public reads CloudFront keeps (#1181).
   const cdn = createCdnInvalidator(process.env, app.log);
   const ingestionPersistence = new IngestionPersistence(prisma, domainEvents, app.log, eventFieldCache, cdn, syncFindings);
   const jobLock = new PostgresJobLock(process.env.DATABASE_URL, app.log);
   const eventLifecycleScheduler = new EventLifecycleScheduler({
     sportEvents: new PrismaSportEventRepository(prisma),
-    eventLifecycleService,
+    jobs: backgroundJobs,
     jobLock,
     logger: app.log,
   });
@@ -385,6 +395,12 @@ export function buildApp(options: BuildAppOptions = {}) {
   });
   // The emails that come due on the clock (#845), each kind on a timer and lock of its own so a
   // slow one never holds up another or the lifecycle sweep, their ticks spread over the interval.
+  // Each contest's entry reminder check runs as its own job, which the sweep queues (#2848).
+  const entryReminders = createEntryReminders(prisma, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log });
+  // Each draw's receipts are a job the receipts sweep queues (#2853).
+  const drawReceipts = createDrawReceipts(prisma, app.log, { email, appBaseUrl, planEntitlements, domainEvents, jobs: backgroundJobs });
+  // Each league's Premium preview ending reminder is a job the preview notices sweep queues (#2852).
+  const planPreviewNotices = createPlanPreviewNotices(prisma, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, planEntitlements });
   const dueNotificationsSchedulers = staggeredDueNotificationsSchedulers([
     ...createDueNotifications(prisma, {
       email,
@@ -393,10 +409,12 @@ export function buildApp(options: BuildAppOptions = {}) {
       logger: app.log,
       planEntitlements,
       memberJoined,
+      entryReminders,
+      planPreviewNotices,
       releaseReadiness: sportEventServices.sportEvents,
     }),
     // A sweepstakes draw's receipts, queued by the draw for the sweep (#1171).
-    { kind: DueNotificationKind.DRAW_RECEIPTS, notifications: createDrawReceipts(prisma, app.log, { email, appBaseUrl, planEntitlements, domainEvents }) },
+    { kind: DueNotificationKind.DRAW_RECEIPTS, notifications: drawReceipts },
   ], { jobLock, logger: app.log });
   const providerSyncRuns = new PrismaProviderSyncRunRepository(prisma);
   // #1175: tables that grow without end are trimmed to their retention periods once a night.
@@ -430,13 +448,16 @@ export function buildApp(options: BuildAppOptions = {}) {
   app.register(requestJobStart);
   app.register(requestQueryUsage);
   app.register(swaggerPlugin);
+  // Before every route, so each id in a route path is a UUID checked before the route runs (#2863).
+  app.register(idPathParametersPlugin);
   // The shared DTO components, once on the root: each route module's own registration then adds
   // nothing, so modules share one copy and one set of schema compilers (#2555).
   app.register(schemaComponentsPlugin);
+  // Before every route, so it documents each one's session as it is declared (#2818).
+  app.register(authGuard);
   app.register(healthPlugin);
   app.register(versionModule, { prefix: '/version', operationId: 'getRootVersion' });
   app.register(etagPlugin);
-  app.register(authGuard);
   // Before every module, so it sees every root admin route (#1834).
   app.register(rootAdminRateLimitPlugin);
   app.register(requestLoggingContext);
@@ -493,13 +514,19 @@ export function buildApp(options: BuildAppOptions = {}) {
     jobLock,
     logger: app.log,
   });
-  // Each championship year settles once past its settle date (#2666): the check queues each league's year end.
+  // Each championship year settles once past its settle date (#2666): the hourly check queues one
+  // check job per due year (#2922), which queues each league's year end and then settles the year.
   const championshipYearSettleScheduler = new ChampionshipYearSettleScheduler({
     years: new PrismaChampionshipYearRepository(prisma),
     jobs: backgroundJobs,
-    findings: syncFindings,
     jobLock,
     logger: app.log,
+  });
+  const championshipYearCheck = new ChampionshipYearCheck({
+    years: new PrismaChampionshipYearRepository(prisma),
+    jobs: backgroundJobs,
+    findings: syncFindings,
+    logger: app.log.child({ module: 'championship.yearCheck' }),
   });
   const syncedFieldValuation = new SyncedFieldValuationService({
     sportEvents: new PrismaSportEventRepository(prisma),
@@ -563,6 +590,8 @@ export function buildApp(options: BuildAppOptions = {}) {
     boxScores: gameBoxScoreSync,
     runLedger: providerSyncRunLedger,
   });
+  /** Whether a provider's plan includes player stats: its Provider row's `hasPlayerStats` (#2026). */
+  const providerHasPlayerStats = (providerCode: ProviderCode) => providerSettings.byCode(providerCode)?.hasPlayerStats === true;
   // The one scheduler of provider syncs (#2009): each minute it queues the due syncs as jobs.
   const syncTick = new SyncTick({
     sportLeagues: new PrismaSportLeagueRepository(prisma),
@@ -574,12 +603,22 @@ export function buildApp(options: BuildAppOptions = {}) {
     notifiedProviderCadence: () => notifiedProviderCadenceOf(providerSettings, providerWebhooks),
     quietAfterMs: providerLeagueQuietAfterMs(providerSettings),
     leagueSendsNotifications: providerLeagueSendsNotifications(providerSettings),
-    typicalGameMinutes: providerLeagueTypicalGameMinutes(providerSettings),
     statCorrectionHours: providerLeagueStatCorrectionHours(providerSettings),
-    providerHasPlayerStats: (providerCode) => providerSettings.byCode(providerCode)?.hasPlayerStats === true,
-    findings: syncFindings,
+    providerHasPlayerStats,
     jobLock,
     logger: app.log,
+  });
+  // Each provider's clock-driven sync findings, one job per provider the tick queues (#2921).
+  const providerFindingsCheck = new ProviderFindingsCheck({
+    sportLeagues: new PrismaSportLeagueRepository(prisma),
+    dueWork: new PrismaSyncDueWorkReader(prisma),
+    registry,
+    schedule: ingestionConfigService,
+    quietAfterMs: providerLeagueQuietAfterMs(providerSettings),
+    typicalGameMinutes: providerLeagueTypicalGameMinutes(providerSettings),
+    providerHasPlayerStats,
+    findings: syncFindings,
+    logger: app.log.child({ module: 'ingestion.providerFindings' }),
   });
   // An event's field and scores syncs, whoever queued them: the tick, a webhook or Sync now.
   const eventSyncJobs = new EventSyncJobs({
@@ -662,18 +701,25 @@ export function buildApp(options: BuildAppOptions = {}) {
       RECHECK_EVENT_REMINDERS: recheckEventRemindersJobHandler(new PrismaContestRepository(prisma)),
       RECHECK_ALL_REMINDERS: recheckAllRemindersJobHandler(new PrismaContestRepository(prisma)),
       VOID_UNPLAYED_GAME_PICKS: voidUnplayedGamePicksJobHandler(gamePickVoids),
+      REOPEN_VOIDED_ENTRY_WEEKS: reopenVoidedEntryWeeksJobHandler(gamePickVoids),
       SYNC_LEAGUE_ROSTER: (payload, context) => leagueRosterSync.run(payload, context),
       SYNC_EVENT_BOX_SCORES: (payload, context) => eventBoxScoreSync.run(payload, context),
+      CHECK_PROVIDER_FINDINGS: (payload) => providerFindingsCheck.run(payload),
       REFRESH_SLOT_STATUS: (payload) => slotStatuses.refreshSlots(payload.sportEventId),
       REFRESH_EVENT_STATUS: (payload) => slotStatuses.refreshEvent(payload.sportEventId),
       REFRESH_SEASON_COMPETITION_STATUS: (payload) => seasonCompetitionStatuses.refreshCompetitions(payload),
       REFRESH_SEASON_PHASE_STATUS: (payload) => seasonCompetitionStatuses.refreshPhase(payload.seasonPhaseId),
       CLOSE_LEAGUE_CHAMPIONSHIP_YEAR: (payload) => championshipYears.closeJobYear(payload),
+      CHECK_CHAMPIONSHIP_YEAR: (payload) => championshipYearCheck.checkJobYear(payload),
       YEAR_IN_REVIEW_EMAILS: (payload) => yearReviews.sendJobYear(payload),
       CROWN_DUE_CUPS: (payload) => cupCrowning.crownDueCups(payload),
       FLAG_CROWNED_CUP_CORRECTION: (payload) => cupCrowning.flagCrownedCupCorrection(payload),
       REMAP_PROVIDER: (payload) => providerRemap.run(payload),
       DRAW_SQUARES_BOARD: drawSquaresBoardJobHandler(squaresAutoDraws, app.log.child({ module: 'squares.autoDraw' })),
+      CONTEST_ENTRY_REMINDERS: contestEntryRemindersJobHandler(entryReminders, () => new Date()),
+      SWEEPSTAKES_DRAW_RECEIPTS: sweepstakesDrawReceiptsJobHandler(drawReceipts),
+      LEAGUE_PLAN_PREVIEW_ENDING_EMAILS: planPreviewEndingJobHandler(planPreviewNotices, () => new Date()),
+      LEAGUE_MEMBER_JOINED_EMAILS: memberJoinedNextDayJobHandler(memberJoined),
       DRAW_SWEEPSTAKES: drawSweepstakesJobHandler(sweepstakesAutoDraws, syncFindings, app.log.child({ module: 'sweepstakes.autoDraw' })),
       REOPEN_EVENT_CONTESTS: (payload) => eventLifecycleService.reopenEventContests(payload),
       SCORE_GAME_PLAYERS: async (payload) => {

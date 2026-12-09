@@ -3,7 +3,7 @@ import { PeriodUnit, Sport } from '@poolmaster/shared/domain';
 import { StrokePlayResultService } from '../../../packages/core-api/src/modules/scoring-families/stroke-play/stroke-play-result-service';
 import { eventStoresGolfRoundScores } from '../../../packages/core-api/src/modules/scoring-families/golf-round-scores';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';
-import { fakeLogger } from '../../support/fake-logger';
+import { callsLogging, fakeLogger } from '../../support/fake-logger';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { NO_SETTLED_SLOTS } from '../../support/no-settled-slots';
 
@@ -100,7 +100,7 @@ describe('golf provider sync — what is skipped', () => {
       update('ext-stranger', 1, -5), update('ext-stranger', 2, -1), update('ext-nobody', 1, 0), update('ext-ana', 1, -1),
     ], 'balldontlie');
 
-    const unmappedLines = logger.warn.mock.calls.filter(([fields]) => (fields as { action?: string }).action === 'liveScore.golf.unmappedExternalId');
+    const unmappedLines = callsLogging(logger.warn, 'liveScore.golf.unmappedExternalId');
     expect(unmappedLines).toEqual([[
       { action: 'liveScore.golf.unmappedExternalId', data: { providerId: 'balldontlie', sportEventId: event.id, externalIds: ['ext-stranger', 'ext-nobody'] } },
       expect.any(String),

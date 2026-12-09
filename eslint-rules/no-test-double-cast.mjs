@@ -1,66 +1,98 @@
 /**
- * No `as unknown as` in tests (rules/testing-rules.md §1B *Test doubles are typed by the contract
+ * No `as unknown as` and no `as never` in tests (rules/testing-rules.md §1B *Test doubles are typed by the contract
  * they stand in for*).
  *
- * A double cast tells the compiler to stop checking: a fixture missing fields, or carrying a shape
- * the real code never returns, compiles anyway, and a test passes against data production cannot
- * produce (the retro's "fakes restating the defect" class). A test builds a complete object with a
- * typed builder (`tests/factories`), overriding only the fields it is about, or types a partial
- * double through one of the shared escape hatches, which hold the one cast each:
- * `asPrismaClient` (`tests/support/prisma-double.ts`), `asFastifyRequest` and `asFastifyReply`
- * (`tests/support/fastify-doubles.ts`). Those files are not linted by this rule.
+ * Both tell the compiler to stop checking: a fixture missing fields, or carrying a shape the real
+ * code never returns, compiles anyway, and a test passes against data production cannot produce
+ * (the retro's "fakes restating the defect" class). `as never` does it in one step, since `never`
+ * fits any parameter. A test builds a complete object with a typed builder (`tests/factories`),
+ * overriding only the fields it is about, or types a partial double through one of the shared
+ * escape hatches, which hold the one cast each: `asPrismaClient` (`tests/support/prisma-double.ts`),
+ * `asFastifyRequest` and `asFastifyReply` (`tests/support/fastify-doubles.ts`), and `stubInstance`
+ * (`tests/support/stub-instance.ts`), whose instance comes from `Object.create`. Those files are
+ * not linted by this rule. There is no baseline: every cast is reported.
  *
- * The casts each test file still has are counted per file (`eslint-rules/test-double-cast-baseline.json`).
- * The count only goes down: the baseline ratchet refuses a raise unless `scripts/baseline-raises.json`
- * declares it with its reason.
+ * With type information (#2935), a single `x as T` (or `<T>x`) is reported too when `x` is typed
+ * `unknown` or `any`: claiming a type for a value nothing has checked is the same escape hatch
+ * (`JSON.parse(text) as Contest`, `mock.calls[0][0] as Request`). Parse it with its schema, read it
+ * through a typed double or builder, or narrow it with a check. `as const` and a cast to `unknown`
+ * or `any` claim nothing and pass. An array or tuple with an element typed `unknown` or `any` is
+ * reported too (#2952): `JSON.parse(text).rows as Contest[]` is the same claim, element by element.
  */
-import { relative, sep } from 'node:path';
 
-function isUnknownCast(node) {
-  return (node.type === 'TSAsExpression' || node.type === 'TSTypeAssertion')
-    && node.typeAnnotation.type === 'TSUnknownKeyword';
+// TypeScript's TypeFlags.Any and TypeFlags.Unknown.
+const ANY_FLAG = 1;
+const UNKNOWN_FLAG = 2;
+
+/** `x as never` or `<never>x`: a value made to fit any type at all, so nothing is checked. */
+function isNeverCast(node) {
+  return node.typeAnnotation.type === 'TSNeverKeyword';
+}
+
+/** A cast to `unknown`, `any` or `const`, which claims no type for the value. */
+function claimsNothing(node) {
+  const target = node.typeAnnotation;
+  if (target.type === 'TSUnknownKeyword' || target.type === 'TSAnyKeyword') return true;
+  return target.type === 'TSTypeReference' && target.typeName.type === 'Identifier' && target.typeName.name === 'const';
+}
+
+/** `x as unknown as T`: the inner `as unknown` drops the value's type so the outer cast can claim any. */
+function isDoubleCast(node) {
+  const inner = node.expression;
+  return (inner.type === 'TSAsExpression' || inner.type === 'TSTypeAssertion') && inner.typeAnnotation.type === 'TSUnknownKeyword';
 }
 
 export default {
   meta: {
     type: 'problem',
-    docs: { description: 'No `as unknown as` in tests: build a complete object with a typed builder, or use a shared escape hatch.' },
-    schema: [{
-      type: 'object',
-      properties: { baseline: { type: 'object', additionalProperties: { type: 'integer', minimum: 0 } } },
-      additionalProperties: false,
-    }],
+    docs: { description: 'No `as unknown as` and no `as never` in tests: build a complete object with a typed builder, or use a shared escape hatch.' },
+    schema: [],
     messages: {
+      neverCast:
+        '`as never` turns off the type check as `as unknown as` does: the value fits any parameter, so a fixture can lack fields or carry a shape production never returns. Build the object with a typed builder from tests/factories, or use a typed double (rules/testing-rules.md §1B).',
+      narrowCast:
+        '`as {{target}}` claims a type for a value typed `{{source}}`, which nothing has checked, so a fixture can carry a shape production never returns. Parse it with its schema, read it through a typed double or builder, or narrow it with a check (rules/testing-rules.md §1B).',
       doubleCast:
         '`as unknown as` turns off the type check, so a fixture can lack fields or carry a shape production never returns. Build the object with a typed builder from tests/factories, overriding the fields the test is about, or use asPrismaClient / asFastifyRequest (rules/testing-rules.md §1B).',
-      overBaseline:
-        'This file has {{found}} `as unknown as` casts and eslint-rules/test-double-cast-baseline.json allows {{allowed}}. Replace the new one with a typed builder (rules/testing-rules.md §1B).',
-      underBaseline:
-        'This file has {{found}} `as unknown as` casts and eslint-rules/test-double-cast-baseline.json allows {{allowed}}. Lower its entry to {{found}} (delete it at 0), so the casts removed cannot come back.',
     },
   },
   create(context) {
-    const baseline = context.options[0]?.baseline ?? {};
-    const file = relative(context.cwd, context.filename).split(sep).join('/');
-    const allowed = baseline[file] ?? 0;
-    const casts = [];
+    const services = context.sourceCode.parserServices;
+    // Without type information the unknown/any check would switch itself off and pass every file,
+    // so a lint config that loses its typed parser fails loudly instead (#2935 review).
+    if (!services?.program || !services.esTreeNodeToTSNodeMap) {
+      throw new Error(`poolmaster/no-test-double-cast needs type information (parserOptions.project) to check ${context.filename}.`);
+    }
+    const checker = services.program.getTypeChecker();
+    /** `unknown` or `any` when the cast value has that type, else null. */
+    const untypedSource = (expression) => {
+      const tsNode = services.esTreeNodeToTSNodeMap.get(expression);
+      if (!tsNode) return null;
+      return untypedName(checker.getTypeAtLocation(tsNode));
+    };
+    /**
+     * `any` or `unknown` for such a type, and `any[]`, `unknown[]` or `[…, any]` for an array or
+     * tuple with such an element (#2952): `rows as Contest[]` claims each unchecked element.
+     */
+    const untypedName = (type) => {
+      if (type.flags & ANY_FLAG) return 'any';
+      if (type.flags & UNKNOWN_FLAG) return 'unknown';
+      if (checker.isArrayType(type) || checker.isTupleType(type)) {
+        const elements = checker.getTypeArguments(type).map(untypedName);
+        const untyped = elements.find((name) => name !== null);
+        if (!untyped) return null;
+        return checker.isArrayType(type) ? `${untyped}[]` : `[${elements.map((name) => name ?? '…').join(', ')}]`;
+      }
+      return null;
+    };
     const visit = (node) => {
-      if (isUnknownCast(node.expression)) casts.push(node);
+      if (isNeverCast(node)) context.report({ node, messageId: 'neverCast' });
+      else if (isDoubleCast(node)) context.report({ node, messageId: 'doubleCast' });
+      else if (!claimsNothing(node)) {
+        const source = untypedSource(node.expression);
+        if (source) context.report({ node, messageId: 'narrowCast', data: { source, target: context.sourceCode.getText(node.typeAnnotation) } });
+      }
     };
-    return {
-      TSAsExpression: visit,
-      TSTypeAssertion: visit,
-      'Program:exit'() {
-        if (allowed === 0) {
-          for (const node of casts) context.report({ node, messageId: 'doubleCast' });
-          return;
-        }
-        if (casts.length > allowed) {
-          for (const node of casts) context.report({ node, messageId: 'overBaseline', data: { found: casts.length, allowed } });
-        } else if (casts.length < allowed) {
-          context.report({ loc: { line: 1, column: 0 }, messageId: 'underBaseline', data: { found: casts.length, allowed } });
-        }
-      },
-    };
+    return { TSAsExpression: visit, TSTypeAssertion: visit };
   },
 };

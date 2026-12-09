@@ -279,6 +279,8 @@ describe('SDK Functional: Contests and Entries', () => {
     expect(configurationResponse.data?.contest.openBlockedBy).toBeNull();
     // A draft that is not squares can still move to another start (#2634).
     expect(configurationResponse.data?.contest.canChangeCoverage).toBe(true);
+    // A draft's rules can still be edited (#2873).
+    expect(configurationResponse.data?.contest.canEditRules).toBe(true);
     const templateRules = expectDefined(defaultTemplate).configuration;
     if (templateRules.contestType === ContestType.PICK_EM || templateRules.contestType === ContestType.BRACKET || templateRules.contestType === ContestType.SURVIVOR
       || templateRules.contestType === ContestType.SQUARES) {
@@ -606,6 +608,9 @@ describe('SDK Functional: Contests and Entries', () => {
     // A team with no entry yet can enter, on the single read and the league's list alike (#2633).
     expect((await getContest({ client: commissioner.client, path: { contestId } })).data?.contest.canEnter).toBe(true);
     expect((await listContests({ client: commissioner.client, path: { id: league.id } })).data?.contests.find((contest) => contest.id === contestId)?.canEnter).toBe(true);
+    // And it takes entries, on both reads (#2881).
+    expect((await getContest({ client: commissioner.client, path: { contestId } })).data?.contest.entriesOpen).toBe(true);
+    expect((await listContests({ client: commissioner.client, path: { id: league.id } })).data?.contests.find((contest) => contest.id === contestId)?.entriesOpen).toBe(true);
 
     const enterResponse = await enterContest({
       client: commissioner.client,
@@ -1166,6 +1171,9 @@ describe('SDK Functional: Contests and Entries', () => {
     });
 
     expect(selectionResponse.data).toBeDefined();
+    // The team's entry takes changes until the entry cutoff, and its commissioner manages the contest (#2873).
+    const contestWithEntry = await getContest({ client: commissioner.client, path: { contestId: selectableContestId } });
+    expect(contestWithEntry.data?.contest).toMatchObject({ canEditPicks: true, canManage: true });
 
     const leaveAfterSelectionResponse = await withdrawContestEntry({
       client: commissioner.client,
@@ -1178,7 +1186,7 @@ describe('SDK Functional: Contests and Entries', () => {
     // Withdrawing goes until the entry cutoff, picks made or not (#2673): the entry goes with its pick.
     expect(leaveAfterSelectionResponse.response?.status).toBe(200);
     const contestAfterLeave = await getContest({ client: commissioner.client, path: { contestId: selectableContestId } });
-    expect(contestAfterLeave.data?.contest).toMatchObject({ myEntryIds: [], canWithdraw: false, canEnter: true });
+    expect(contestAfterLeave.data?.contest).toMatchObject({ myEntryIds: [], canWithdraw: false, canEditPicks: false, canEnter: true });
   });
 
   // pool-master-dxd.13 — pre-event-start, non-owning squad members must not

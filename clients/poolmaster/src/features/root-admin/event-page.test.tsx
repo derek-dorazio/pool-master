@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Navigate, Route, Routes, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 import type {
   ActivityJobDto,
   SportEventContestDto,
@@ -339,7 +340,7 @@ describe('Event page header and tabs', () => {
     });
 
     expect(await screen.findByTestId('activity-job-00000000-0000-4000-8000-00000000a001', {}, { timeout: 5_000 })).toBeInTheDocument();
-    const [options] = listActivityMock.mock.calls[0] as [{ query: Record<string, string> }];
+    const options = z.object({ query: z.record(z.string(), z.string()) }).parse(listActivityMock.mock.calls[0]?.[0]);
     expect(options.query['sportEventId']).toBe('tour-1');
     await waitFor(() => expect(screen.getByTestId('root-admin-event-tab-activity')).toHaveTextContent('Activity 1'));
   });
@@ -474,10 +475,13 @@ describe('Event page Rounds and matches tab', () => {
     fireEvent.change(screen.getByTestId('root-admin-event-round-dialog-edit-starts'), { target: { value: '2026-05-09T12:00' } });
     await userEvent.click(screen.getByTestId('root-admin-event-round-dialog-save'));
 
-    await waitFor(() => expect(updateEventRoundsMock).toHaveBeenCalledWith(expect.objectContaining({
-      path: { eventId: 'tour-1' },
-      body: { rounds: [{ roundNumber: 1, scheduledDate: expect.stringMatching(/^2026-05-09T/) as string, scheduledEndAt: null }] },
-    })));
+    await waitFor(() => expect(updateEventRoundsMock).toHaveBeenCalled());
+    const sent = z.object({ path: z.unknown(), body: z.object({ rounds: z.array(z.looseObject({ scheduledDate: z.string() })) }) })
+      .parse(updateEventRoundsMock.mock.calls.at(-1)?.[0]);
+    expect(sent.path).toEqual({ eventId: 'tour-1' });
+    expect(sent.body.rounds).toHaveLength(1);
+    expect(sent.body.rounds[0]).toMatchObject({ roundNumber: 1, scheduledEndAt: null });
+    expect(sent.body.rounds[0]?.scheduledDate).toMatch(/^2026-05-09T/);
     expect(await screen.findByTestId('root-admin-event-round-dialog-edit')).toBeInTheDocument();
   });
 
@@ -807,7 +811,7 @@ describe('Event page ⚙ dialog Edit', () => {
     await userEvent.click(within(dialog).getByTestId('root-admin-event-settings-dialog-save'));
 
     await waitFor(() => expect(updateEventMock).toHaveBeenCalledTimes(1));
-    expect((updateEventMock.mock.calls[0][0] as { body: Record<string, unknown> }).body).toEqual({ location: 'Hoylake' });
+    expect(updateEventMock.mock.calls[0][0]).toHaveProperty('body', { location: 'Hoylake' });
   });
 
   it('refuses a blank name before saving, and offers no rounds or par: they are the event\'s slots\' and its scores\'', async () => {
@@ -835,7 +839,7 @@ describe('Event page ⚙ dialog Edit', () => {
     await userEvent.click(within(dialog).getByTestId('root-admin-event-settings-dialog-save'));
 
     await waitFor(() => expect(updateEventMock).toHaveBeenCalledTimes(1));
-    expect((updateEventMock.mock.calls[0][0] as { body: Record<string, unknown> }).body).toEqual({ venue: null });
+    expect(updateEventMock.mock.calls[0][0]).toHaveProperty('body', { venue: null });
   });
 
   it('shows the server\'s reason when saving is refused, and stays on the form', async () => {

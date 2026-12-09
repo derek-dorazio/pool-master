@@ -118,7 +118,7 @@ export function ChampionshipsLayout() {
         year={year}
       />
       {isPastYearLocked
-        ? <PlanLockedNotice feature={PlanFeature.PAST_YEARS} isCommissioner={viewer.isCommissioner} leagueCode={leagueCode} />
+        ? <PlanLockedNotice feature={PlanFeature.PAST_YEARS} managesLeague={viewer.managesLeague} leagueCode={leagueCode} />
         : <Outlet />}
     </section>
   );

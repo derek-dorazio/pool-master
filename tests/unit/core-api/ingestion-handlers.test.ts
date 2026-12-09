@@ -11,32 +11,37 @@ import {
   PROVIDER_REQUESTS_PER_MINUTE_RANGE,
 } from '../../../packages/shared/domain';
 import { ProviderSyncRunStatus, Sport } from '@poolmaster/shared/domain';
-import { SyncRequestValidationError } from '../../../packages/core-api/src/modules/ingestion/core/sync-orchestrator';
 import { createIngestionHandlers } from '../../../packages/core-api/src/modules/ingestion/handler';
 import {
   ProviderSyncRunNotFoundError,
-  type IngestionService,
+  IngestionService,
+  type ProviderSummary,
 } from '../../../packages/core-api/src/modules/ingestion/ingestion-service';
-import { type ProviderSettingsService } from '../../../packages/core-api/src/modules/ingestion/provider-settings-service';
+import { ProviderSettingsService } from '../../../packages/core-api/src/modules/ingestion/provider-settings-service';
 import { authUser, callHandler, stubRequest } from '../../support/handler-call';
 import { BALLDONTLIE_TEST_LEAGUES, balldontlieTestProvider } from '../../support/balldontlie-provider-rows';
 import { refusal } from '../../support/refusal';
+import { buildProviderSyncRun } from '../../factories';
+import { stubInstance } from '../../support/stub-instance';
 
 const AT = new Date('2026-04-10T12:00:00.000Z');
 const boom = new Error('feed down');
-const run = {
+const run = buildProviderSyncRun({
   id: 'run-1', providerId: 'feed', sport: Sport.GOLF, eventId: 'e1', status: ProviderSyncRunStatus.SUBMITTED,
-  startedAt: null, completedAt: null, createdAt: AT, payload: {},
-};
+  startedAt: null, completedAt: null, createdAt: AT,
+});
 
-function service(overrides: Record<string, unknown> = {}) {
-  return {
-    listProviders: jest.fn((..._args: unknown[]) => Promise.resolve([{ providerId: 'feed', lastEventAt: null, settings: null }])),
+function service(overrides: Partial<IngestionService> = {}) {
+  const defaults = {
+    listProviders: jest.fn((..._args: unknown[]) => Promise.resolve<ProviderSummary[]>([{
+      providerId: 'feed', providerName: 'Feed', status: null, errorRate: null, lastEventAt: null, activeEventCount: 0, requestsPerMinute: null,
+      webhooksEnabled: false, syncedSportLeagueCount: 0, rateLimitedJobsLast24h: 0, settings: null,
+    }])),
     listSyncRuns: jest.fn((..._args: unknown[]) => Promise.resolve([run])),
     getSyncRun: jest.fn((..._args: unknown[]) => Promise.resolve({ ...run, details: null })),
     syncSportEvent: jest.fn((..._args: unknown[]) => Promise.resolve({ sport: Sport.GOLF, eventId: 'e1', requestedKinds: ['SCORES'], submittedAt: AT, syncRuns: [run] })),
-    ...overrides,
-  };
+  } satisfies Partial<IngestionService>;
+  return Object.assign(defaults, overrides);
 }
 /** The Providers page's saves, answering with BALLDONTLIE's row unless told otherwise. */
 function providerSettings(overrides: Partial<Record<'updateProvider' | 'updateLeague', jest.Mock>> = {}) {
@@ -47,7 +52,7 @@ function providerSettings(overrides: Partial<Record<'updateProvider' | 'updateLe
   };
 }
 const handlersOver = (fake: ReturnType<typeof service>, settings = providerSettings()) =>
-  createIngestionHandlers(fake as unknown as IngestionService, settings as unknown as ProviderSettingsService);
+  createIngestionHandlers(stubInstance(IngestionService, fake), stubInstance(ProviderSettingsService, settings));
 
 describe('ingestion provider and run handlers', () => {
   it('lists the registered providers with the range the API holds each setting to', async () => {
@@ -164,14 +169,6 @@ describe('manual event sync handler', () => {
 
     await expect(callHandler(handlers.submitEventSync, stubRequest({ params, body: { kinds: ['SCORES'] }, authUser: admin })))
       .rejects.toMatchObject({ statusCode: status, code });
-  });
-
-  it('refuses a sync that fails validation with 422 SYNC_REQUEST_INVALID and the validation code', async () => {
-    const handlers = handlersOver(service({ syncSportEvent: () => Promise.reject(new SyncRequestValidationError('EMPTY_KIND_LIST', 'No feeds')) }));
-
-    const reply = await callHandler(handlers.submitEventSync, stubRequest({ params, body: { kinds: [] }, authUser: admin }));
-
-    expect(reply).toMatchObject({ statusCode: 422, body: { error: { code: 'SYNC_REQUEST_INVALID', details: { validationCode: 'EMPTY_KIND_LIST' } } } });
   });
 
   it('passes an unexpected sync failure on to the global error handler', async () => {

@@ -3,6 +3,16 @@ import type { LeagueUser, SquadMembershipRepository, SquadMembershipWithSquadNam
 import type { SquadMembership } from '@poolmaster/shared/domain';
 import { SquadMembershipStatus as SharedSquadMembershipStatus } from '@poolmaster/shared/domain';
 import { forgettingReads, memoizedRead, ReadMemoKey } from '../core/request-read-memo';
+import { refusingTakenKeys, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
+
+/**
+ * A seat that lost to the same person's seat made at the same moment names their one team per
+ * league (#2869); one team per person per team implies it, so either index stands for it.
+ */
+const SQUAD_MEMBERSHIP_UNIQUE_KEYS: readonly UniqueIndexKey[] = [
+  { columns: ['league_id', 'user_id'], key: UniqueKey.SQUAD_MEMBERSHIP },
+  { columns: ['squad_id', 'user_id'], key: UniqueKey.SQUAD_MEMBERSHIP },
+];
 
 export class PrismaSquadMembershipRepository implements SquadMembershipRepository {
   constructor(private readonly prisma: PrismaClient | Prisma.TransactionClient) {}
@@ -70,7 +80,7 @@ export class PrismaSquadMembershipRepository implements SquadMembershipRepositor
   async create(
     membership: Omit<SquadMembership, 'id' | 'createdAt' | 'updatedAt'>,
   ): Promise<SquadMembership> {
-    const row = await forgettingReads(ReadMemoKey.squadMembership, () => this.prisma.squadMembership.create({
+    const row = await forgettingReads(ReadMemoKey.squadMembership, () => refusingTakenKeys(SQUAD_MEMBERSHIP_UNIQUE_KEYS, () => this.prisma.squadMembership.create({
       data: {
         squadId: membership.squadId,
         leagueId: membership.leagueId,
@@ -78,7 +88,7 @@ export class PrismaSquadMembershipRepository implements SquadMembershipRepositor
         status: membership.status,
         joinedAt: membership.joinedAt,
       },
-    }));
+    })));
     return mapToSquadMembership(row);
   }
 

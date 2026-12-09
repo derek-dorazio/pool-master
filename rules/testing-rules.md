@@ -270,7 +270,15 @@ type-aware rules hold `tests/**` to this.
   `tests/fixtures/balldontlie/`, each of which must fit that document; a fixture the vendor
   could never send proves nothing about the contract. Each league's contract test compares the
   adapter's schemas with the document's components through `contractGapsAgainst`
-  (`tests/support/balldontlie-contract-gaps.ts`).
+  (`tests/support/balldontlie-contract-gaps.ts`). The exception is a **recorded** fixture
+  (`<league>/recorded-*.json`): a response the live feed really sent, saved verbatim under the
+  request that fetched it by `npm run balldontlie:record`. The vendor's document is not reliable
+  (scores and quarters it calls integers come as null), so each league's mapping tests also read
+  its recorded files, and where a recorded response departs from the document the adapter is held
+  to the feed; the schema's comment and the fixtures README record that departure and why. **A defect
+  caused by a feed response the adapter did not expect saves that response as a recorded fixture,
+  and its failing-first test (§3) reads it.** The weekly `BALLDONTLIE feed drift` workflow
+  re-records every recorded response and raises a change in its shape.
 - **A collaborator typed as a class** (private fields, so no literal can be one) is
   `stubInstance(Class, { method: jest.fn() })` from `tests/support/stub-instance.ts`.
 - **A Fastify request or reply** stays an uncast literal and crosses over once at the call
@@ -302,15 +310,38 @@ type-aware rules hold `tests/**` to this.
   in `scripts/computed-test-writes-baseline.json`, which only goes down. The check reads the
   object literal written as `data` (or `create`/`update`), so `const data = { seedGroupId };
   create({ data })` gets past it; review holds that.
-- Never clear a type error or lint finding with `as X` or `as unknown as T` on a double. That
-  makes the double lie about the contract, which is worse than `any` because it is invisible.
+- Never clear a type error or lint finding with `as X`, `as unknown as T` or `as never` on a
+  double. That makes the double lie about the contract, which is worse than `any` because it is
+  invisible. (`as never` fits any parameter, so it is the same escape hatch in one step.)
 - **A domain object** comes from its typed builder in `tests/factories` (`buildLeague({ id })`):
   one per domain type, returning a complete, valid object, with overrides for the fields the
   test is about. A type with no builder yet gets one in the PR that first needs it. The lint
-  rule `poolmaster/no-test-double-cast` refuses `as unknown as` in tests; the shared escape
-  hatches above (`asPrismaClient`, `asFastifyRequest`, `asFastifyReply`) hold the one cast each
-  and are exempt. Files that still had casts when the rule came in are counted in
-  `eslint-rules/test-double-cast-baseline.json`, which only goes down.
+  rule `poolmaster/no-test-double-cast` refuses `as unknown as` and `as never` in tests; the
+  shared escape hatches above (`asPrismaClient`, `asFastifyRequest`, `asFastifyReply`,
+  `asRouteRequest`, and `stubInstance`, whose instance comes from `Object.create`) hold the one
+  cast each and are exempt. There is no baseline: a new cast fails lint. A request the generated
+  SDK refuses goes through its raw client (`client.put({ url, path, body, security, headers })`).
+- **A value typed `unknown` or `any` is checked, never cast.** With type information the same
+  rule refuses `x as T` when `x` is `unknown` or `any` (a caught error, `JSON.parse`, a
+  `response.json()`, an untyped mock's `mock.calls`, a job row's `payload`), or an array or
+  tuple with such an element (`rows as Contest[]` on an `any[]`): the cast claims a shape
+  nothing checked. Parse it with its zod schema (the DTO's, the job type's payload schema,
+  or a small one beside the test for a shape that has none), type the double by the contract so
+  its calls are typed (`mockFn<Port['method']>`), assert on it with a matcher
+  (`toHaveProperty('body', …)`), or narrow it: `instanceOf(error, Class)` and `codeOf(error)` in
+  `tests/support/narrow.ts` (`instanceOf` in the web app's `src/test/narrow.ts`),
+  `loggedEntries` and `callsLogging` for a logger double's lines, `readOpenApiDocument()` for the
+  generated spec. `as const`, `as unknown` and `as any` claim nothing and pass.
+- **`Reflect.set`, `Reflect.get` and `Reflect.deleteProperty` are not a way round the type
+  check.** Writing or removing a member with them, or reading one the type does not declare, is
+  allowed in a test only for a value deliberately outside its type or a member deliberately
+  absent: a stored status the enum no longer has, a navigator with no `sendBeacon`, a server
+  answer missing a field, a retired export that must stay gone. Start from a complete, valid
+  object (a builder's), change only that one member, and say in a comment on the line what is
+  out of type and why the test needs it. A fixture that merely lacks fields gets them from its
+  builder instead. Their ordinary uses need no comment: forwarding in a `Proxy` trap, restoring a
+  global the test replaced, and a fake copying a typed patch onto its row. Review refuses any
+  other use.
 
 ---
 
@@ -371,6 +402,30 @@ from ordinary control flow — so it stays a review item:
   blocks merge.
 - Re-disabling a test that was re-enabled in a prior slice is a regression: surface it to
   the user rather than handling it in the diff.
+
+### Known flaky tests are tracked, never skipped
+
+A test that fails and then passes on a re-run of the same commit is a defect, in the test or
+in the code, that has not been found yet. "Flake" is never where it ends.
+
+- **Listed in the same turn.** Whoever sees such a failure adds the test to
+  `tests/flaky-tests.json`, with a ticket opened for it, in the same turn: `file` and `test`
+  (its title as written in the file), `ticket` (an open issue whose only scope is that
+  test's fix), `firstSeen`, `fixBy` (a date, normally two weeks out) and `cause` (what is
+  known, with the run that showed it). A test already listed gets the new run added to its
+  ticket. "Flake", "flaky" or "passed on re-run" is never a PR's or a ticket's closing note.
+- **Tracked, not quarantined.** The list changes nothing about how a test runs: no runner
+  reads it, and no listed test is skipped, retried or moved out of the gate. It still fails
+  its PR when it fails, and being listed earns it no extra re-run.
+- **Removed with the fix.** The PR that fixes the test removes its entry, and its ticket
+  closes with that PR. The fix follows §3 *Defect Verification Protocol*, which for a flaky
+  test means showing the cause (a race, a leftover, an ordering) and a test that pins it.
+- **Enforcement.** `scripts/check-flaky-tests.mjs`: on PRs (`rules:check`) it checks each
+  entry's test still exists and its fields are well formed; daily
+  (`.github/workflows/flaky-tests.yml`) it also fails on a ticket that is not open and on an
+  entry past its `fixBy` date, which the daily CI check reports. A date passing never blocks
+  an unrelated PR. An overdue entry is fixed or its date moved, on its ticket, with the
+  reason.
 
 ---
 
@@ -505,11 +560,11 @@ each test type says how to write it.
 
 | Layer | Test type | Owns | Does not own | Required when the change… | Runs |
 |---|---|---|---|---|---|
-| Unit | Logic test (`tests/unit`; §1B, §7) | How a service, calculator, mapper or job handler reacts to every case of data its dependencies can return: every branch of business logic, against port doubles and typed builders. Gates, for all test code: no `as unknown as` (`poolmaster/no-test-double-cast`), no hand-set computed column (`rules:check:computed-test-writes`) | Queries, ORM mapping, or what a repository returns for given rows | adds or changes any logic | every push, no DB |
+| Unit | Logic test (`tests/unit`; §1B, §7) | How a service, calculator, mapper or job handler reacts to every case of data its dependencies can return: every branch of business logic, against port doubles and typed builders. Gates, for all test code: no `as unknown as`, `as never`, or `as T` on an `unknown` or `any` value (`poolmaster/no-test-double-cast`), no hand-set computed column (`rules:check:computed-test-writes`) | Queries, ORM mapping, or what a repository returns for given rows | adds or changes any logic | every push, no DB |
 | Unit | Domain event handler test and the pinned handler map (§8) | This event in, these job requests out; the map changes only on purpose | The work the jobs do | adds or changes a follow-up | every push, no DB |
 | Repository integration | Postgres test per case (`tests/integration/core-api`; *The unit/repository boundary* below, §6, §9C) | Each case a repository method serves (its port doc's `Cases:` list) against Postgres: each filter, join, order, aggregate and write, and the mapping between Prisma rows and domain types. Gates: every query call runs in one (`check-query-call-sites`), every listed case is named by one (`rules:check:query-cases`) | Business decisions made on the results | adds or changes a repository method or its query | CI shards, real DB |
 | Repository integration | Migration test (`model-change-rules.md` *Migration Rules For Backend Model Cleanup*) | The migration applies to a database holding the rows the old model allowed, and leaves them right | Code that reads the new shape | adds a migration that moves rows from one shape to another | CI shards, real DB |
-| Route integration | Route test (`app.inject`; §6, §10) | A route's auth, validation, typed refusals and league scoping, against stored rows. Gate: every refusal code and finding kind is asserted by a route or FAPI test (`rules:check:untested-rules`) | Every branch of the logic behind it (unit) | adds or changes a route | CI shards, real DB |
+| Route integration | Route test (`app.inject`; §6, §10) | A route's auth, validation, typed refusals and league scoping, against stored rows. Gate: every refusal code and finding kind is asserted by a route or FAPI test (`rules:check:untested-rules`). The route table test (`tests/integration/core-api/route-table.integration.ts`) runs every route in the generated API: another league's id is refused with a typed 403 or 404, every write to an inactive league is refused, a caller with no session gets 401 and one without the role a route's gate asks for gets 403, each writing nothing, a malformed id in a route path answers 400 before the route runs, and every create sent twice at once writes what one send writes, never answering 500; a new route is in it automatically, and only an entry with its reason in `tests/integration/route-table-exceptions.ts` leaves it out. An entry for an open defect names its ticket and keeps the route in the check, which must still fail, so the fix fails the suite until the entry is deleted | Every branch of the logic behind it (unit) | adds or changes a route | CI shards, real DB |
 | Route integration | Query scaling test (§9B) | A read holding an array costs the same statements at 2 rows and 20 | What the rows say | adds or changes a GET whose response holds an array | CI shards, real DB |
 | Route integration | Job test (§6, §8A) | A job does its work against stored rows, is harmless run twice, and handles data that arrives late. Gate: every job type has a `[run-twice]` test (`rules:check:job-repeat-tests`) | Every branch of the handler's logic (unit) | adds or changes a job type | CI shards, real DB |
 | Contract | Contract verification (§4) | Live request and response shapes against the shared DTO schemas, on representative endpoints | Behaviour | adds or changes a DTO or a route's shape | CI, real DB |
@@ -518,7 +573,7 @@ each test type says how to write it.
 | Web unit | Component, hook or utility test (§5) | Local UI logic and component behaviour | What the API answers | adds or changes UI logic | every push |
 | Web integration | Page test with MSW (§5) | A page's loading, empty and error states, forms and mutations against the generated client's real shapes | Whether the API really answers that | adds or changes a page or a flow on it | every push |
 | Browser | Journey (§6 *Browser E2E Tests*) | A real user completes a use case through the built app and the real API | Every branch or state of a screen | adds or changes a user journey | pre-merge, local stack with a throwaway DB |
-| Browser | Screen-matches-API row (§6 *Browser E2E Tests*) | For each contest type and state, a member's and a commissioner's pages show no error card, raw key or failed request, and offer exactly the actions the API allows | The rules behind those actions (unit, route) | adds a contest type or state, or changes which actions a page offers | pre-merge, local stack with a throwaway DB |
+| Browser | Screen-matches-API row (`clients/poolmaster/e2e/screen-matches-api.e2e.ts`; §6 *Browser E2E Tests*) | For each contest type and state, a member's and a commissioner's pages show no error card, raw key or failed request, and offer exactly the actions the API allows | The rules behind those actions (unit, route) | adds a contest type or state, adds an action control (it carries `data-action` and its rule in `e2e/helpers/screen-actions.ts`), or changes which actions a page offers | pre-merge, local stack with a throwaway DB |
 | Browser | `@smoke` deploy gate (§6 *Browser E2E Tests*) | The deployed stack boots and a root admin can sign in | Any product behaviour; it writes no data | changes deployment, boot or sign-in | after a QA deploy |
 | Any | Failing-first defect test (§3 *Defect Verification Protocol*) | The defect fails on the old code and passes on the fix, in the row where the defect lived | Anything beyond the defect | fixes a defect | with that row |
 
@@ -650,6 +705,7 @@ The failing test goes in the layer that most naturally proves the defect:
 - API-visible bug → functional API test
 - Persistence/query bug → repository integration test
 - Pure logic bug → unit test
+- A feed response the adapter did not expect → a unit test reading that response, recorded (§1B *Test doubles are typed by the contract they stand in for*)
 - UI bug → frontend integration / Playwright test
 
 Adding the test only at a layer where it cannot actually catch the defect (e.g., a unit test for a bug that only reproduces with a real DB) does not satisfy this rule.
@@ -1053,7 +1109,13 @@ that, and it caught nothing. Two kinds of browser test earn their place:
   offer an action the API refuses. One data-driven spec covers every type and state; a new
   contest type or state is a new row, not a new test. Defects this catches: League Home's live
   tile calling the wrong standings route for pick'em, survivor and squares; "Add entry" offered
-  at the entry limit; a Sweepstakes saying "Make your picks" with nothing to pick.
+  at the entry limit; a Sweepstakes saying "Make your picks" with nothing to pick. The spec is
+  `clients/poolmaster/e2e/screen-matches-api.e2e.ts`. Its rows come from the contract
+  (`ContestDto`'s contest types and statuses), and every control that acts on a contest carries
+  `data-action` naming the action, so the spec compares the set a screen offers with the set the
+  API allows. A new action control gets a `data-action` and its rule in
+  `e2e/helpers/screen-actions.ts`, read only from API answers; a screen showing a `data-action`
+  the spec has no rule for fails, never passes.
 
 **Data strategy:**
 - E2E tests must create their own data through real UI flows whenever possible (register → create league → invite → etc.).
@@ -1310,11 +1372,9 @@ directly. It counts as tested when a test's own code called it against Postgres,
 through a service the test called. A query a route ran for an `app.inject` call does not count (it
 is the route's test, §2), nor does anything a contract-verification file runs. The integration
 run records each file's calls (`tests/integration/query-call-site-recorder.ts`) and
-`scripts/check-query-call-sites.mjs` checks them in the `service-integration-tests` job. The calls
-untested when the gate began are listed in `scripts/query-call-site-baseline.json` with their
-ticket; the list only shrinks, so a new or changed query (its key is
-`<file>#<method>#<model>.<operation>`) needs its test in the same PR, and a test that lands for a
-listed call takes its line out. Locally, after one full unsharded integration run:
+`scripts/check-query-call-sites.mjs` checks them in the `service-integration-tests` job. It has no
+baseline: every query call is tested, so a new or changed query (its key is
+`<file>#<method>#<model>.<operation>`) needs its test in the same PR. Locally, after one full unsharded integration run:
 `npm run queries:check` (or `node scripts/check-query-call-sites.mjs --untested` for the list).
 What the gate cannot see, review holds: a query a `tests/support` helper runs while seeding (for
 example through a core-api service) counts as tested though nothing asserts on it, and a query
@@ -1330,14 +1390,14 @@ has too many (*Forks that ask different questions* below):
 
 ```ts
 /**
- * The provider's events a notification from it may sync.
+ * The events a game's notification is about: those of the asked ids the provider syncs.
  * Cases:
  * - live-only: `IN_PROGRESS` events only, as the scheduled live-score sweep reads them
  * - due-to-start: also `SCHEDULED` auto-lifecycle events that start by `startedBy`
  */
-findLiveNotifiedEvents(query: ProviderNotifiedEventQuery): Promise<ProviderNotifiedEvent[]>;
+findNotifiedEventsOfGames(query: GameNotifiedEventQuery): Promise<ProviderNotifiedEvent[]>;
 
-describe('PrismaSportEventRepository.findLiveNotifiedEvents', () => {
+describe('PrismaSportEventRepository.findNotifiedEventsOfGames', () => {
   it('[live-only] returns an in-progress event and leaves a scheduled one out', ...);
   it('[due-to-start] returns a scheduled auto-lifecycle event that starts by the given time', ...);
 });
@@ -1349,8 +1409,7 @@ the method with its repository, `<Class or port>.<method>` (`PrismaLeagueReposit
 or `LeagueRepository.extendPlanRenewal`) or the method nested under a describe naming its class or
 port (`describe('PrismaLeagueRepository') > describe('extendPlanRenewal')`), so a test of one repository's `findById` never proves a
 same-named case on another's. A function outside any class is named by its name alone. `npm run rules:check:query-cases` (`scripts/check-query-cases.mjs`) fails a forked query
-method whose `Cases:` list has fewer than two cases, and a case no test names. The forked methods without
-cases when the check began are in `scripts/query-case-baseline.json`, which only shrinks. The
+method whose `Cases:` list has fewer than two cases, and a case no test names. It has no baseline. The
 check reads forks syntactically, so a where built by a helper function or passed in hides its
 forks from it; name those cases anyway, and a review holds that.
 
@@ -1375,9 +1434,9 @@ into named methods, each with fewer cases: `architecture-rules.md` §5 *One func
   and each `ProviderSyncFindingKind` is a business rule with a name, and an integration test
   (`app.inject`, or the real job or sync) or a functional test makes the API refuse with it, or
   raise it, and asserts it. A new code lands with that test. `npm run rules:check:untested-rules`
-  (`scripts/check-untested-rules.mjs`, in `rules:check`) fails a code no such test names;
-  `scripts/untested-rules-baseline.json` lists those untested when the check came in, the
-  unreachable ones with #2738, and only shrinks.
+  (`scripts/check-untested-rules.mjs`, in `rules:check`) fails a code no such test names. It has
+  no baseline or allow list: a code no request can reach is dead code, so it is deleted and the
+  guard that threw it throws a plain `Error` (a 500, the broken row or caller it is).
 
 ### Frontend
 

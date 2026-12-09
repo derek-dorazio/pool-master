@@ -26,6 +26,7 @@
  * converted, and the attempt landed "a Prisma mock in a logger slot".
  */
 
+import { managesLeague } from '../leagues/league-manager';
 import { tierLabel } from '@poolmaster/shared/display-strings';
 import { randomBytes } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
@@ -33,7 +34,6 @@ import {
   ContestEntryStatus,
   ContestStatus,
   ContestType,
-  LeagueMembershipStatus,
   contestEntrySlotStatus,
   contestEntrySlotTiebreaker,
   entryOnlySlotOf,
@@ -86,7 +86,6 @@ import {
   buildSelectionParticipants,
   buildTierByParticipantId,
   buildValuationLookup,
-  isCommissionerRole,
   mapContestStatusToSelectionStatus,
 } from './selection-rules';
 import { getSelectionEngine } from './selection-engines/registry';
@@ -120,7 +119,7 @@ export interface SelectionServiceDeps {
   contests: ContestRepository;
   configurations: ContestConfigurationRepository;
   entries: ContestEntryRepository;
-  /** Only ever read for the actor's own row — the room needs it to answer `isCommissioner`. */
+  /** Only ever read for the actor's own row, to answer whether they manage the league (#2894). */
   memberships: LeagueMembershipRepository;
   squadMemberships: SquadMembershipRepository;
   field: SportEventParticipantRepository;
@@ -430,7 +429,7 @@ export class SelectionService {
     }
 
     const rosterSize = engine.rosterSize({ configuration: context.configuration, tiers: context.tiers });
-    if (rosterSize <= 0) throw selectionErrors.selectionConfigInvalid(contestId);
+    if (rosterSize <= 0) throw selectionErrors.selectionConfigBroken(contestId);
 
     if (!fieldRow || fieldRow.sportEventId !== context.sportEvent.id) {
       throw selectionErrors.participantNotInEvent(sportEventParticipantId, contestId);
@@ -579,7 +578,7 @@ export class SelectionService {
     }
 
     const rosterSize = engine.rosterSize({ configuration: context.configuration, tiers: context.tiers });
-    if (rosterSize <= 0) throw selectionErrors.selectionConfigInvalid(contestId);
+    if (rosterSize <= 0) throw selectionErrors.selectionConfigBroken(contestId);
 
     // A submit moves the entry from DRAFT to SUBMITTED, so its follow-ups are collected before the
     // write and written with it only if the entry moves (#1969).
@@ -653,15 +652,9 @@ export class SelectionService {
   async runDraw(input: RunDrawInput): Promise<SelectionView> {
     const { contestId, actorUserId } = input;
     const context = await this.loadContext(contestId);
-    const { contest } = context;
 
-    if (contest.contestType !== ContestType.RANDOM_DRAW) {
-      throw selectionErrors.notRandomDraw(contestId, contest.contestType);
-    }
-    if (contest.drawnAt) throw selectionErrors.drawAlreadyRun(contestId);
-    if (contest.status !== ContestStatus.OPEN) throw selectionErrors.drawNotOpen(contestId, contest.status);
-    if (!context.acceptsPicks) throw selectionErrors.drawEventStarted(contestId);
-    if (context.entries.length === 0) throw selectionErrors.drawNoEntries(contestId);
+    const refusal = randomDrawRefusal(context);
+    if (refusal) throw refusal;
 
     const engine = getSelectionEngine(context.contestType);
     const dealt = await this.recordDraw(context, actorUserId ?? null);
@@ -691,15 +684,15 @@ export class SelectionService {
    */
   async drawWhenDue(contestId: string): Promise<SweepstakesAutoDrawOutcome> {
     const context = await this.loadContext(contestId);
-    const { contest } = context;
-    if (contest.drawnAt) return { outcome: 'alreadyDrawn' };
-    if (contest.contestType !== ContestType.RANDOM_DRAW || contest.status !== ContestStatus.OPEN || !context.acceptsPicks) {
-      return { outcome: 'closed' };
-    }
+    // The draw route's own rule (`randomDrawRefusal`): one drawn already, or no longer an open
+    // Sweepstakes taking picks, draws nothing; one with no entry is reported once it is due.
+    const refusal = randomDrawRefusal(context);
+    if (refusal?.code === 'CONTEST_DRAW_ALREADY_RUN') return { outcome: 'alreadyDrawn' };
+    if (refusal && refusal.code !== 'CONTEST_DRAW_NO_ENTRIES') return { outcome: 'closed' };
     const now = this.now();
     // The contest's window on its event (`contestEventWindow`): its covered slot's start, never the event's (#2694).
     if (!hasSportEventStarted(context.pickWindow, new Date(now.getTime() + AUTO_DRAW_LEAD_MS))) return { outcome: 'notDue' };
-    if (context.entries.length === 0) return { outcome: 'noEntries' };
+    if (refusal) return { outcome: 'noEntries' };
     const dealt = await this.recordDraw(context, null);
     if (dealt.outcome === 'fieldTooSmall') {
       return { outcome: 'fieldTooSmall', sportEvent: context.sportEvent, fieldSize: dealt.fieldSize, entryCount: context.entries.length, picksPerEntry: dealt.picksPerEntry };
@@ -719,7 +712,7 @@ export class SelectionService {
     const contestId = context.contest.id;
     const engine = getSelectionEngine(context.contestType);
     const picksPerEntry = engine.rosterSize({ configuration: context.configuration, tiers: context.tiers });
-    if (picksPerEntry <= 0) throw selectionErrors.selectionConfigInvalid(contestId);
+    if (picksPerEntry <= 0) throw selectionErrors.selectionConfigBroken(contestId);
 
     const fieldIds = [...buildAvailableParticipantIds(context)];
     if (fieldIds.length < context.entries.length * picksPerEntry) {
@@ -799,10 +792,9 @@ export class SelectionService {
 
   /** A DRAFT contest is its league's active commissioners' alone, and root admins' (#117). */
   private async canSeeDraftContest(leagueId: string, input: GetSelectionStateInput): Promise<boolean> {
-    if (input.actorIsRootAdmin) return true;
-    if (!input.actorUserId) return false;
-    const membership = await this.deps.memberships.findByLeagueAndUser(leagueId, input.actorUserId);
-    return membership?.status === LeagueMembershipStatus.ACTIVE && isCommissionerRole(membership.role);
+    const viewer = { isRootAdmin: input.actorIsRootAdmin === true };
+    if (viewer.isRootAdmin || !input.actorUserId) return managesLeague(viewer, null);
+    return managesLeague(viewer, await this.deps.memberships.findByLeagueAndUser(leagueId, input.actorUserId));
   }
 
   private now(): Date {
@@ -939,12 +931,7 @@ export class SelectionService {
     const { contest, configuration, tiers, entries: contestEntries } = context;
     const entryIds = contestEntries.map((entry) => entry.id);
 
-    const [picks, actorMembership] = await Promise.all([
-      input.picks ?? this.findEventPicks(context, entryIds),
-      actorUserId
-        ? this.deps.memberships.findByLeagueAndUser(contest.leagueId, actorUserId)
-        : Promise.resolve(null),
-    ]);
+    const picks = await (input.picks ?? this.findEventPicks(context, entryIds));
 
     const rosterSize = engine.rosterSize({ configuration, tiers });
     const entryUserIdMap = buildEntryUserIdMap(contestEntries, context.squadMemberships);
@@ -1012,8 +999,8 @@ export class SelectionService {
       contest,
       sportEventId: context.sportEvent.id,
       acceptsPicks: context.acceptsPicks,
+      drawOpen: randomDrawRefusal(context) === null,
       rosterSize,
-      isCommissioner: actorMembership ? isCommissionerRole(actorMembership.role) : false,
       status,
       entries,
       picks: this.buildPickHistory({
@@ -1126,7 +1113,7 @@ function buildSelectionGroups(
  * The set's tiers as a contest picking by tier takes them (a tiered contest from its field set, a
  * Clutch Card from its player set, #2030): each tier in play with its picks. Any other rules, and
  * a configuration without typed settings, take no picks per tier: the roster is 0, and the room
- * refuses picks with SELECTION_CONFIG_INVALID rather than guessing a number.
+ * fails (a 500) rather than guessing a number.
  */
 function selectionTiersOf(configuration: EngineRules, tierGroups: readonly SportEventTierGroup[]): SelectionTierConfig[] {
   const rules = configuration?.rules;
@@ -1164,11 +1151,14 @@ function buildPriceLookup(context: SelectionContext): ReadonlyMap<string, number
   );
 }
 
-/** The contract error an engine's rejection answers with; one case per reject code. */
+/**
+ * The contract error an engine's rejection answers with, one case per reject code; a tier the
+ * set does not have is a fault (a 500).
+ */
 function rejectionError(
   rejection: SelectionRejection,
   request: { contestId: string; entryId: string; participantId: string; rosterSize: number },
-): SelectionError {
+): Error {
   switch (rejection.code) {
     case SelectionRejectCode.DEALT_BY_DRAW:
       return selectionErrors.dealtByDraw(request.contestId);
@@ -1179,7 +1169,7 @@ function rejectionError(
     case SelectionRejectCode.TIER_MISSING:
       return selectionErrors.tierMissing(request.participantId);
     case SelectionRejectCode.TIER_NOT_FOUND:
-      return selectionErrors.tierNotFound(rejection.tierNumber, request.contestId);
+      return selectionErrors.tierNotInSet(rejection.tierNumber, request.contestId);
   }
 }
 
@@ -1280,4 +1270,21 @@ function withEntry(context: SelectionContext, updated: SelectionContext['entries
     ...context,
     entries: context.entries.map((entry) => (entry.id === updated.id ? updated : entry)),
   };
+}
+
+/**
+ * Why a random draw cannot run now, or null when it can (#601): the one rule the draw route
+ * enforces and the room's `drawOpen` reports (#2854), so a client offers Run draw from the API's
+ * answer and works out none of its own. The contest must be a random draw, not yet drawn, OPEN,
+ * before its event's start, and have at least one entry. Whether the field can deal every entry
+ * is the deal's own refusal, found only when the draw runs.
+ */
+function randomDrawRefusal(context: SelectionContext): SelectionError | null {
+  const { contest } = context;
+  if (contest.contestType !== ContestType.RANDOM_DRAW) return selectionErrors.notRandomDraw(contest.id, contest.contestType);
+  if (contest.drawnAt) return selectionErrors.drawAlreadyRun(contest.id);
+  if (contest.status !== ContestStatus.OPEN) return selectionErrors.drawNotOpen(contest.id, contest.status);
+  if (!context.acceptsPicks) return selectionErrors.drawEventStarted(contest.id);
+  if (context.entries.length === 0) return selectionErrors.drawNoEntries(contest.id);
+  return null;
 }

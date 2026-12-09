@@ -1,5 +1,5 @@
 import { LeagueRole } from '@poolmaster/shared/domain';
-import { activeLeagueMembersByLeague, leagueMembersOf } from '../../../packages/core-api/src/modules/notifications/league-members';
+import { activeCommissionersByLeague, leagueMembersOf } from '../../../packages/core-api/src/modules/notifications/league-members';
 import { buildMembership, buildUser } from '../../factories';
 
 // Who a league email goes to (#1255), from rows already read: each active account once per league
@@ -24,11 +24,11 @@ describe('leagueMembersOf', () => {
   });
 });
 
-describe('activeLeagueMembersByLeague', () => {
+describe('activeCommissionersByLeague', () => {
   it('reads nothing for no leagues', async () => {
     const deps = { memberships: { findByLeagues: jest.fn() }, users: { findActiveByLeagues: jest.fn() } };
 
-    await expect(activeLeagueMembersByLeague(deps, [])).resolves.toEqual(new Map());
+    await expect(activeCommissionersByLeague(deps, [])).resolves.toEqual(new Map());
     expect(deps.memberships.findByLeagues).not.toHaveBeenCalled();
     expect(deps.users.findActiveByLeagues).not.toHaveBeenCalled();
   });

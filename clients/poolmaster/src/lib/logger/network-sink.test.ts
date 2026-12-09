@@ -1,9 +1,11 @@
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ClientLogBatch } from '@poolmaster/shared/dto';
+import { ClientLogBatchSchema } from '@poolmaster/shared/dto';
 import { server } from '@/test/msw-api';
 import { createNetworkSink } from './network-sink';
 import type { LogMeta, LogPayload } from './types';
+import { z } from 'zod';
+import { instanceOf } from '@/test/narrow';
 
 function buildMeta(overrides: Partial<LogMeta> = {}): LogMeta {
   return {
@@ -21,6 +23,11 @@ function buildPayload(overrides: Partial<LogPayload> = {}): LogPayload {
     action: 'league.view.loaded',
     ...overrides,
   };
+}
+
+/** The log batch the transport sent on its `call`-th send, parsed rather than cast. */
+function sentBatch(transport: { mock: { calls: unknown[][] } }, call: number) {
+  return z.object({ body: ClientLogBatchSchema }).parse(transport.mock.calls[call]?.[0]);
 }
 
 describe('network sink', () => {
@@ -143,7 +150,7 @@ describe('network sink', () => {
     await vi.advanceTimersByTimeAsync(10_000);
 
     expect(transport).toHaveBeenCalledTimes(1);
-    const [{ body }] = transport.mock.calls[0] as [{ body: ClientLogBatch }];
+    const { body } = sentBatch(transport, 0);
     expect(body.entries.map((entry) => entry.action)).toEqual(['second', 'third']);
   });
 
@@ -162,7 +169,7 @@ describe('network sink', () => {
     releaseFirst({ ok: true, retryable: false });
 
     await vi.waitFor(() => expect(transport).toHaveBeenCalledTimes(2));
-    const [{ body }] = transport.mock.calls[1] as [{ body: ClientLogBatch }];
+    const { body } = sentBatch(transport, 1);
     expect(body.entries.map((entry) => entry.action)).toEqual(['c', 'd']);
   });
 
@@ -182,7 +189,7 @@ describe('network sink', () => {
     await vi.advanceTimersByTimeAsync(10_000);
 
     expect(transport).toHaveBeenCalledTimes(2);
-    const [{ body }] = transport.mock.calls[1] as [{ body: ClientLogBatch }];
+    const { body } = sentBatch(transport, 1);
     expect(body.entries.map((entry) => entry.action)).toEqual(['later']);
   });
 
@@ -244,7 +251,7 @@ describe('network sink', () => {
     sink.write('info', buildPayload({ action: 'bare' }), undefined, buildMeta({ route: undefined }));
 
     await vi.waitFor(() => expect(transport).toHaveBeenCalledTimes(1));
-    const [{ body }] = transport.mock.calls[0] as [{ body: ClientLogBatch }];
+    const { body } = sentBatch(transport, 0);
     expect(body.entries[0]).toEqual({
       level: 'warn',
       action: 'with.fields',
@@ -266,10 +273,11 @@ describe('network sink', () => {
 
 describe('network sink default transport', () => {
   const endpoint = 'http://localhost/api/v1/client-logs/';
-  const immediately = ((callback: () => void) => {
+  // A timer that runs its callback at once, carrying setTimeout's own properties so it is one.
+  const immediately: typeof setTimeout = Object.assign((callback: () => void) => {
     callback();
     return 0;
-  }) as unknown as typeof setTimeout;
+  }, setTimeout);
 
   afterEach(() => {
     vi.restoreAllMocks();
@@ -281,7 +289,10 @@ describe('network sink default transport', () => {
       requests.push(request.clone());
       return new HttpResponse(null, { status: 204 });
     }));
-    const sink = createNetworkSink({ endpoint, batchSize: 1, navigatorLike: { userAgent: 'vitest', sendBeacon: undefined as unknown as Navigator['sendBeacon'] } });
+    // A browser with no sendBeacon: the property is taken off, as an older browser lacks it.
+    const navigatorLike: Pick<Navigator, 'sendBeacon' | 'userAgent'> = { userAgent: 'vitest', sendBeacon: () => true };
+    Reflect.deleteProperty(navigatorLike, 'sendBeacon');
+    const sink = createNetworkSink({ endpoint, batchSize: 1, navigatorLike });
 
     sink.write('info', buildPayload(), 'sent', buildMeta());
 
@@ -290,7 +301,7 @@ describe('network sink default transport', () => {
     expect(request.headers.get('content-type')).toBe('application/json');
     expect(request.headers.get('x-client-trace-id')).toBe('11111111-1111-4111-8111-111111111111');
     expect(request.headers.get('x-client-request-id')).toMatch(/^[0-9a-f-]{36}$/);
-    const body = await request.json() as ClientLogBatch;
+    const body = ClientLogBatchSchema.parse(await request.json());
     expect(body).toMatchObject({ schemaVersion: 1, webappVersion: '1.2.3', userAgent: 'vitest' });
     expect(body.entries).toHaveLength(1);
   });
@@ -331,7 +342,7 @@ describe('network sink default transport', () => {
       fetched = true;
       return new HttpResponse(null, { status: 204 });
     }));
-    const sendBeacon = vi.fn().mockReturnValue(true);
+    const sendBeacon = vi.fn<Navigator['sendBeacon']>().mockReturnValue(true);
     const visibilityHandlers: Array<(event: Event) => void> = [];
     const documentLike = {
       visibilityState: 'hidden' as Document['visibilityState'],
@@ -351,8 +362,9 @@ describe('network sink default transport', () => {
     visibilityHandlers[0]?.(new Event('visibilitychange'));
 
     await vi.waitFor(() => expect(sendBeacon).toHaveBeenCalledTimes(1));
-    const [url, blob] = sendBeacon.mock.calls[0] as [string, Blob];
+    const [url, data] = sendBeacon.mock.calls[0] ?? [];
     expect(url).toBe(endpoint);
+    const blob = instanceOf(data, Blob);
     expect(blob.type).toBe('application/json');
     expect(JSON.parse(await blob.text())).toMatchObject({ schemaVersion: 1 });
     expect(fetched).toBe(false);

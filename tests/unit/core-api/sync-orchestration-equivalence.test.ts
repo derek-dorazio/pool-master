@@ -12,11 +12,7 @@ import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/in
 import { SyncOrchestrator } from '../../../packages/core-api/src/modules/ingestion/core/sync-orchestrator';
 import type { IngestionJobRecord } from '../../../packages/core-api/src/modules/ingestion/core/event-feed-sync';
 import type { EventSyncKind, NormalizedSyncRequest } from '../../../packages/core-api/src/modules/ingestion/core/sync-orchestrator';
-import type { StoredSyncRunDetails } from '../../support/sync-run-payload';
 import { TEST_PROVIDER_ROWS } from '../../support/balldontlie-provider-rows';
-
-/** A run's outcome and its detailed diagnostics, read together. */
-type StoredSyncRun = Pick<ProviderSyncRun, 'outcomeCode' | 'errorMessage' | 'stats' | 'changedCount' | 'errorCount'> & StoredSyncRunDetails;
 
 function createLedgerStore() {
   const rows = new Map<string, ProviderSyncRun>();
@@ -139,8 +135,9 @@ function createJob(input: {
   };
 }
 
-function clonePayload(payload: unknown): StoredSyncRun {
-  return JSON.parse(JSON.stringify(payload)) as StoredSyncRun;
+/** The payload as it reads back once stored as JSON (dates become strings). */
+function clonePayload(payload: unknown): unknown {
+  return JSON.parse(JSON.stringify(payload));
 }
 
 async function runAndReadPayload(input: {

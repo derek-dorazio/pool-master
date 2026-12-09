@@ -3,9 +3,9 @@
  * picks: dates become ISO strings, a value not there becomes null (or is left out where the
  * schema makes it optional), and nested extensions appear only when the row has them.
  */
-import type { LeagueInvitation, Participant } from '@poolmaster/shared/domain';
-import { InvitationStatus, InviteType } from '@poolmaster/shared/domain';
-import { buildInvitation, buildMembership, buildUser } from '../../factories';
+import type { LeagueInvitation, SportEventParticipant } from '@poolmaster/shared/domain';
+import { EmailMessageStatus, EmailSkipReason, InvitationStatus, InviteType } from '@poolmaster/shared/domain';
+import { buildInvitation, buildMembership, buildParticipant, buildUser } from '../../factories';
 import { mapContestEntryPickRowToDomain, type ContestEntryPickRow } from '../../../packages/core-api/src/mappers/contest-entry-picks.mapper';
 import { mapLeagueInvitationToDto, mapLeagueMembershipToDto } from '../../../packages/core-api/src/mappers/leagues-extra.mapper';
 import {
@@ -19,16 +19,7 @@ import { golfRound } from '../../support/golf-rounds';
 const created = new Date('2026-01-01T00:00:00.000Z');
 const updated = new Date('2026-02-01T00:00:00.000Z');
 
-const scottie = {
-  id: 'p-scheffler',
-  sportId: 'golf',
-  name: 'Scottie Scheffler',
-  participantType: 'INDIVIDUAL',
-  status: 'ACTIVE',
-  externalIds: { pga: '46046' },
-  createdAt: created,
-  updatedAt: updated,
-} as unknown as Participant;
+const scottie = buildParticipant({ id: 'p-scheffler', name: 'Scottie Scheffler', createdAt: created, updatedAt: updated });
 
 describe('participant mappers', () => {
   it('maps a participant with its dates as ISO strings and no injury status, which is retired', () => {
@@ -56,7 +47,7 @@ describe('participant mappers', () => {
 });
 
 describe('field row mappers', () => {
-  const entry = {
+  const entry: SportEventParticipant = {
     id: 'sep-1',
     sportEventId: 'event-1',
     participantId: 'p-scheffler',
@@ -66,7 +57,7 @@ describe('field row mappers', () => {
   };
 
   it('gives a bare field row null ranking, odds, seed, valuation, standing and race, and no rounds', () => {
-    const dto = mapSportEventParticipantToDto({ entry, participant: scottie, valuation: null, standing: null, rounds: [], fieldResults: [], affiliatedWithSportLeague: true } as unknown as SportEventParticipantView);
+    const dto = mapSportEventParticipantToDto({ entry, participant: scottie, valuation: null, standing: null, fieldResults: [], matches: [], affiliatedWithSportLeague: true });
 
     expect(dto).toMatchObject({
       id: 'sep-1',
@@ -84,11 +75,11 @@ describe('field row mappers', () => {
   });
 
   it('nests a scored row\'s valuation, its standing with golf detail and its current round read off its rounds, each round from its FIELD Game side', () => {
-    const view = {
+    const view: SportEventParticipantView = {
       entry: { ...entry, status: 'WITHDRAWN', ranking: 1, oddsToWin: 450, seedNumber: 3 },
       participant: scottie,
-      valuation: { id: 'v-1', sportEventSlotId: 'slot-1', sportEventSlotTierId: 'tier-a', tierOrderIndex: 0, tierAssignedSource: 'MANUAL', price: 12000, priceAssignedSource: 'UPLOAD' },
-      standing: { id: 's-1', position: 1, displayPosition: 'T1', status: 'ACTIVE', asOf: new Date('2026-04-12T20:00:00.000Z'), total: 276, scoreToPar: -12 },
+      valuation: { id: 'v-1', sportEventSlotId: 'slot-1', sportEventParticipantId: 'sep-1', sportEventSlotTierId: 'tier-a', tierOrderIndex: 0, tierAssignedSource: 'MANUAL', price: 12000, priceAssignedSource: 'AUTO_ODDS', createdAt: created, updatedAt: updated },
+      standing: { id: 's-1', sportEventParticipantId: 'sep-1', position: 1, displayPosition: 'T1', status: 'ACTIVE', asOf: new Date('2026-04-12T20:00:00.000Z'), total: 276, scoreToPar: -12, createdAt: created, updatedAt: updated },
       // Each golf round is the row's side result in that round's FIELD Game (#2008).
       fieldResults: [
         {
@@ -98,13 +89,14 @@ describe('field row mappers', () => {
         },
         { ...golfRound({ roundNumber: 2, strokes: 33, scoreToPar: -1, thru: 9, status: null }), sportEventRoundId: 'er-2' },
       ],
+      matches: [],
       affiliatedWithSportLeague: false,
-    } as unknown as SportEventParticipantView;
+    };
 
     const dto = mapSportEventParticipantToDto(view);
 
     expect(dto).toMatchObject({ status: 'WITHDRAWN', ranking: 1, oddsToWin: 450, seedNumber: 3 });
-    expect(dto.valuation).toEqual({ id: 'v-1', sportEventTierId: 'tier-a', tierOrderIndex: 0, tierAssignedSource: 'MANUAL', price: 12000, priceAssignedSource: 'UPLOAD' });
+    expect(dto.valuation).toEqual({ id: 'v-1', sportEventTierId: 'tier-a', tierOrderIndex: 0, tierAssignedSource: 'MANUAL', price: 12000, priceAssignedSource: 'AUTO_ODDS' });
     expect(dto.standing).toEqual({
       id: 's-1',
       position: 1,
@@ -139,8 +131,9 @@ describe('field row mappers', () => {
         result: { sportEventRoundMatchSideId: 'side-1', sideNumber: 1, score: null, homeAway: 'NONE', position: 2, startPosition: 5, scoreToPar: null, periodsCompleted: null, status: 'FINISHED', periodScores: [] },
         updatedAt: new Date('2026-04-12T20:00:00.000Z'),
       }],
+      matches: [],
       affiliatedWithSportLeague: true,
-    } as unknown as SportEventParticipantView);
+    });
 
     expect(dto.rounds).toEqual([]);
     expect(dto.race).toEqual({ finishPosition: 2, startPosition: 5, resultStatus: 'FINISHED', isOfficial: true });
@@ -151,10 +144,11 @@ describe('field row mappers', () => {
       entry,
       participant: scottie,
       valuation: null,
-      standing: { id: 's-1', position: null, displayPosition: null, status: 'ACTIVE', asOf: null, total: null, scoreToPar: null },
+      standing: { id: 's-1', sportEventParticipantId: 'sep-1', position: null, displayPosition: null, status: 'ACTIVE', asOf: null, total: null, scoreToPar: null, createdAt: created, updatedAt: updated },
       fieldResults: [],
+      matches: [],
       affiliatedWithSportLeague: true,
-    } as unknown as SportEventParticipantView);
+    });
 
     expect(dto.standing).toMatchObject({ asOf: null, golf: null });
   });
@@ -207,13 +201,13 @@ describe('league membership and invitation mappers', () => {
       acceptedBy: 'user-2',
     };
 
-    expect(mapLeagueInvitationToDto(accepted, { status: 'SKIPPED', skipReason: 'UNSUBSCRIBED' } as never)).toMatchObject({
+    expect(mapLeagueInvitationToDto(accepted, { status: EmailMessageStatus.SKIPPED, skipReason: EmailSkipReason.OPTED_OUT })).toMatchObject({
       email: 'sam@example.test',
       expiresAt: '2026-03-01T00:00:00.000Z',
       acceptedAt: '2026-02-15T00:00:00.000Z',
       acceptedBy: 'user-2',
       emailStatus: 'SKIPPED',
-      emailSkipReason: 'UNSUBSCRIBED',
+      emailSkipReason: 'OPTED_OUT',
     });
   });
 });

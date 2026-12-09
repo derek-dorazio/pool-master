@@ -33,9 +33,11 @@ import {
   setupIntegrationTests,
   teardownIntegrationTests,
 } from '../helpers';
+import { expectJobQueuedAgainWritesNothing } from '../run-twice';
+import { ErrorEnvelopeSchema } from '@poolmaster/shared/dto';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const errorCode = (response: { json: () => unknown }) => (response.json() as { error: { code: string } }).error.code;
+const errorCode = (response: { json: () => unknown }) => ErrorEnvelopeSchema.parse(response.json()).error.code;
 const LEAGUE_PREFIX = 'Auto Release Journey';
 
 beforeAll(() => setupIntegrationTests());
@@ -166,6 +168,16 @@ describe('the automatic release of a synced draft (#1823)', () => {
     expect([lockedPrices.statusCode, errorCode(lockedPrices)]).toEqual([409, 'SPORT_EVENT_TIERS_LOCKED']);
     const held = await getApp().inject({ method: 'PUT', url: slotRoute(emptyTier, 'tiers'), headers: admin.headers, payload: { tiers: [{ tierKey: 'T1', tierNumber: 1 }] } });
     expect(held.statusCode).toBe(200);
+  });
+
+  it('[run-twice] queued again for a draft it released, the RELEASE_SPORT_EVENT job releases nothing again, moves no check time and leaves no row', async () => {
+    const league = await syncedLeague();
+    const ready = await draftIn(league, 3, { ready: true });
+    await sweep();
+    await drainBackgroundJobs();
+    await expect(stored(ready.id)).resolves.toMatchObject({ status: SportEventStatus.SCHEDULED, autoReleaseOutcome: AutoReleaseCheckOutcome.RELEASED });
+
+    await expectJobQueuedAgainWritesNothing(BackgroundJobType.RELEASE_SPORT_EVENT, { sportEventId: ready.id });
   });
 
   it('never queues a test event, even a draft in its window whose every check passes', async () => {

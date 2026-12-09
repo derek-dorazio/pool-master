@@ -315,6 +315,13 @@ interface SportEventCommon {
    */
   providerSlots: ProviderSlotPlay[];
   /**
+   * The provider's feed ids of the teams the games it read for the event name, each once (#2907):
+   * who plays the Season, as far as these games show. Left out where the read had no games with
+   * teams (a golf tournament, a race). The events sync gives a Season team row only to a team a
+   * game names (`seasonTeamIdsOfGames`), never to every team the league's list holds.
+   */
+  teams?: readonly string[];
+  /**
    * The event's sessions, where the provider lists them (a Formula 1 weekend's practice,
    * qualifying, sprint and race, #2045). The event plays those of its league's session types as
    * Rounds; the provider lists all it has, and never chooses. Left out where it lists none.
@@ -417,8 +424,14 @@ export interface ProviderRosterPlayer {
   /** The provider's own id for the player. */
   externalId: string;
   name: string;
-  /** The provider's id for the player's team; null when the feed lists them on no team. */
+  /** The provider's id for the player's team; null when the feed lists them on no team, or on several with none stated (`teamsUnstated`). */
   teamExternalId: string | null;
+  /**
+   * True when the feed lists the player on several teams in the Season and does not say which is
+   * theirs now (#2777): `teamExternalId` is then null, and the roster sync leaves the player off
+   * with a warning naming them. Absent when the feed states the team, or lists none.
+   */
+  teamsUnstated?: true;
   /** The team's name as the feed sends it with the player, so a finding about an unmapped team names it; null when it sends none. */
   teamName: string | null;
   /** The provider's code for the player's position, mapped to a league position by its provider code rows; null when the feed sends none. */

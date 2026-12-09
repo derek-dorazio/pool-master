@@ -4,17 +4,20 @@
  * own reaches the global error handler unchanged.
  */
 import { expect } from '@jest/globals';
-import type { UserRepository } from '@poolmaster/shared/db';
-import { type ContestManagementService } from '../../../packages/core-api/src/modules/contest-management/service';
+import { ContestManagementService } from '../../../packages/core-api/src/modules/contest-management/service';
 import { createContestManagementHandlers } from '../../../packages/core-api/src/modules/contest-management/handler';
 import { LeaguePickerOrderReader, type LeaguePickerOrder } from '../../../packages/core-api/src/modules/contest-management/picker-order';
 import { Sport } from '@poolmaster/shared/domain';
-import type { MemberDirectoryService } from '../../../packages/core-api/src/modules/leagues/member-directory-service';
+import { MemberDirectoryService } from '../../../packages/core-api/src/modules/leagues/member-directory-service';
 import { createMemberHandlers } from '../../../packages/core-api/src/modules/leagues/member-handler';
-import { type MemberService } from '../../../packages/core-api/src/modules/leagues/member-service';
-import { buildMembership, buildUser } from '../../factories';
+import { MemberService } from '../../../packages/core-api/src/modules/leagues/member-service';
+import { mapLeagueMembershipToDto } from '../../../packages/core-api/src/mappers/leagues-extra.mapper';
+import { buildContestManagementDetailDto, buildContestOffering, buildMembership, buildUser } from '../../factories';
+import { mockFn } from '../../support/mock-fn';
 import { authUser, callHandler, stubRequest } from '../../support/handler-call';
 import { refusal } from '../../support/refusal';
+import { fakeUserRepo } from '../../support/repo-fakes';
+import { stubInstance } from '../../support/stub-instance';
 
 const boom = new Error('database down');
 /** The picker order a reader answers for a league with these favorites, sports in this display order. */
@@ -32,21 +35,24 @@ const noFavorites = { read: (_leagueId: string): Promise<LeaguePickerOrder> => p
 describe('league member handlers', () => {
   const member = buildUser({ id: 'user-2' });
   const membership = buildMembership({ userId: 'user-2' });
-  const memberService = (overrides: Partial<Record<keyof MemberService, unknown>> = {}) => ({
-    changeRole: jest.fn((..._args: unknown[]) => Promise.resolve(membership)),
-    removeMember: jest.fn((..._args: unknown[]) => Promise.resolve()),
-    ...overrides,
-  }) as unknown as MemberService;
-  const directory = { listMembers: jest.fn((..._args: unknown[]) => Promise.resolve([{ userId: 'user-2' }])) } as unknown as MemberDirectoryService;
-  const users = (found: boolean) => ({ findById: () => Promise.resolve(found ? member : null) }) as unknown as UserRepository;
-  const roleRequest = (contextLogger?: false) => stubRequest({ params: { id: 'league-1', uid: 'user-2' }, body: { role: 'COMMISSIONER' }, contextLogger });
+  const memberDto = mapLeagueMembershipToDto(membership, member);
+  const memberService = (overrides: Partial<MemberService> = {}) => {
+    const defaults = {
+      changeRole: jest.fn((..._args: unknown[]) => Promise.resolve(membership)),
+      removeMember: jest.fn((..._args: unknown[]) => Promise.resolve()),
+    } satisfies Partial<MemberService>;
+    return stubInstance(MemberService, { ...defaults, ...overrides });
+  };
+  const directory = stubInstance(MemberDirectoryService, { listMembers: jest.fn((..._args: unknown[]) => Promise.resolve([memberDto])) });
+  const users = (found: boolean) => fakeUserRepo({ findById: () => Promise.resolve(found ? member : null) });
+  const roleRequest = (contextLogger?: false) => stubRequest({ params: { id: 'league-1', userId: 'user-2' }, body: { role: 'COMMISSIONER' }, contextLogger });
 
   it('lists a league\'s members', async () => {
     const handlers = createMemberHandlers(memberService(), directory, users(true));
 
     const reply = await callHandler(handlers.listMembers, stubRequest({ params: { id: 'league-1' }, contextLogger: false }));
 
-    expect(reply.body).toEqual({ members: [{ userId: 'user-2' }] });
+    expect(reply.body).toEqual({ members: [memberDto] });
   });
 
   it('answers a role change with the membership and the member it belongs to', async () => {
@@ -68,7 +74,7 @@ describe('league member handlers', () => {
   });
 
   describe.each([
-    ['changeRole', 'changeRole', () => stubRequest({ params: { id: 'league-1', uid: 'user-2' }, body: { role: 'MEMBER' } })],
+    ['changeRole', 'changeRole', () => stubRequest({ params: { id: 'league-1', userId: 'user-2' }, body: { role: 'MEMBER' } })],
     ['leaveLeague', 'removeMember', () => stubRequest({ params: { id: 'league-1' }, authUser: authUser('user-2') })],
   ] as const)('%s', (handler, method, request) => {
     it('answers a member who is not in the league with 404 LEAGUE_MEMBER_NOT_FOUND', async () => {
@@ -112,7 +118,7 @@ describe('league member handlers', () => {
 });
 
 describe('contest management handlers', () => {
-  const contest = { id: 'c1', sportEvents: [{ id: 'e1' }] };
+  const contest = buildContestManagementDetailDto({ id: 'c1' });
   const service = (fail?: Error) => {
     const answer = (..._args: unknown[]) => (fail === undefined ? Promise.resolve(contest) : Promise.reject(fail));
     return {
@@ -120,7 +126,7 @@ describe('contest management handlers', () => {
       updateContestConfiguration: jest.fn(answer),
       openContest: jest.fn(answer),
       setContestCoverage: jest.fn(answer),
-    };
+    } satisfies Partial<ContestManagementService>;
   };
   const requests = {
     getContest: () => stubRequest({ params: { id: 'league-1', contestId: 'c1' } }),
@@ -132,7 +138,7 @@ describe('contest management handlers', () => {
 
   it('answers each read and change with the contest, passing the path and body through', async () => {
     const fake = service();
-    const handlers = createContestManagementHandlers(fake as unknown as ContestManagementService, noFavorites);
+    const handlers = createContestManagementHandlers(stubInstance(ContestManagementService, fake), noFavorites);
 
     for (const name of names) {
       expect((await callHandler(handlers[name], requests[name]())).body).toEqual({ contest });
@@ -144,41 +150,39 @@ describe('contest management handlers', () => {
   });
 
   it.each(names)('%s answers a refused change with the error\'s own status and code', async (name) => {
-    const handlers = createContestManagementHandlers(service(refusal('CONTEST_CONFIGURATION_LOCKED', 409, 'Picks are open')) as unknown as ContestManagementService, noFavorites);
+    const handlers = createContestManagementHandlers(stubInstance(ContestManagementService, service(refusal('CONTEST_CONFIGURATION_LOCKED', 409, 'Picks are open'))), noFavorites);
 
     await expect(callHandler(handlers[name], requests[name]())).rejects.toMatchObject({ statusCode: 409, code: 'CONTEST_CONFIGURATION_LOCKED' });
   });
 
   it.each(names)('%s passes an unexpected failure on to the global error handler', async (name) => {
-    const handlers = createContestManagementHandlers(service(boom) as unknown as ContestManagementService, noFavorites);
+    const handlers = createContestManagementHandlers(stubInstance(ContestManagementService, service(boom)), noFavorites);
 
     await expect(callHandler(handlers[name], requests[name]())).rejects.toBe(boom);
   });
 
   it('lists the offerings for the sport league asked for, with their dates as ISO strings, and the events they draw on', async () => {
-    const events = [{ id: 'e1' }];
-    const listOfferings = jest.fn((..._args: unknown[]) => Promise.resolve({
-      offerings: [{ templateId: 't1', seasonSlotIds: ['slot-1'], teams: [], startsAt: new Date('2027-04-08T12:00:00.000Z'), endsAt: null }],
-      events,
-    }));
-    const handlers = createContestManagementHandlers({ listOfferings } as unknown as ContestManagementService, noFavorites);
+    const events = [{ sportEventId: 'event-1', nextSlotName: null }];
+    const offering = buildContestOffering({ templateId: 't1', seasonSlotIds: ['slot-1'], teams: [], startsAt: new Date('2027-04-08T12:00:00.000Z'), endsAt: null });
+    const listOfferings = jest.fn((..._args: unknown[]) => Promise.resolve({ offerings: [offering], events }));
+    const handlers = createContestManagementHandlers(stubInstance(ContestManagementService, { listOfferings }), noFavorites);
 
     const reply = await callHandler(handlers.listOfferings, stubRequest({ params: { id: 'league-1' }, query: { sportLeagueId: 'golf' } }));
 
     expect(listOfferings).toHaveBeenCalledWith({ sportLeagueId: 'golf' });
-    expect(reply.body).toEqual({ offerings: [{ templateId: 't1', seasonSlotIds: ['slot-1'], teams: [], startsAt: '2027-04-08T12:00:00.000Z', endsAt: null }], events, sports: [Sport.FOOTBALL, Sport.GOLF] });
+    expect(reply.body).toEqual({ offerings: [{ ...offering, startsAt: '2027-04-08T12:00:00.000Z', endsAt: null }], events, sports: [Sport.FOOTBALL, Sport.GOLF] });
   });
 
   it('lists the league\'s favorite sport leagues\' events first and its sports in picker order, reading the order for the league asked about (#2722)', async () => {
     const listOfferings = jest.fn((..._args: unknown[]) => Promise.resolve({
       offerings: [
-        { templateId: 'nfl-t', sportLeagueId: 'nfl', sportEventId: 'nfl-e', seasonSlotIds: ['s1'], teams: [], startsAt: null, endsAt: null },
-        { templateId: 'pga-t', sportLeagueId: 'pga', sportEventId: 'pga-e', seasonSlotIds: ['s2'], teams: [], startsAt: null, endsAt: null },
+        buildContestOffering({ templateId: 'nfl-t', sportLeagueId: 'nfl', sportEventId: 'nfl-e', seasonSlotIds: ['s1'], teams: [], startsAt: null, endsAt: null }),
+        buildContestOffering({ templateId: 'pga-t', sportLeagueId: 'pga', sportEventId: 'pga-e', seasonSlotIds: ['s2'], teams: [], startsAt: null, endsAt: null }),
       ],
       events: [{ sportEventId: 'nfl-e', nextSlotName: null }, { sportEventId: 'pga-e', nextSlotName: null }],
     }));
     const read = jest.fn((_leagueId: string): Promise<LeaguePickerOrder> => pickerOrderFor([{ sportLeagueId: 'pga', sport: Sport.GOLF }], [Sport.FOOTBALL, Sport.GOLF]));
-    const handlers = createContestManagementHandlers({ listOfferings } as unknown as ContestManagementService, { read });
+    const handlers = createContestManagementHandlers(stubInstance(ContestManagementService, { listOfferings }), { read });
 
     const reply = await callHandler(handlers.listOfferings, stubRequest({ params: { id: 'league-1' }, query: {} }));
 
@@ -187,18 +191,18 @@ describe('contest management handlers', () => {
   });
 
   it('answers with only the league\'s contest already on a template\'s offering on a slot, and null when there is none', async () => {
-    const offeringAtSlot = jest.fn((..._args: unknown[]) => Promise.resolve({
-      offering: { templateId: 't1', seasonSlotIds: ['slot-1'], teams: [], startsAt: new Date('2027-02-07T23:30:00.000Z'), endsAt: null },
+    const offeringAtSlot = mockFn<ContestManagementService['offeringAtSlot']>(() => Promise.resolve({
+      offering: buildContestOffering({ templateId: 't1', seasonSlotIds: ['slot-1'], teams: [], startsAt: new Date('2027-02-07T23:30:00.000Z'), endsAt: null }),
       existingContestId: 'c1',
     }));
-    const handlers = createContestManagementHandlers({ offeringAtSlot } as unknown as ContestManagementService, noFavorites);
+    const handlers = createContestManagementHandlers(stubInstance(ContestManagementService, { offeringAtSlot }), noFavorites);
 
     const reply = await callHandler(handlers.getOfferingAtSlot, stubRequest({ params: { id: 'league-1' }, query: { templateId: 't1', seasonSlotId: 'slot-1' } }));
 
     expect(offeringAtSlot).toHaveBeenCalledWith({ leagueId: 'league-1', templateId: 't1', seasonSlotId: 'slot-1' });
     expect(reply.body).toEqual({ existingContestId: 'c1' });
 
-    offeringAtSlot.mockResolvedValueOnce({ offering: null, existingContestId: null } as never);
+    offeringAtSlot.mockResolvedValueOnce({ offering: null, existingContestId: null });
     const none = await callHandler(handlers.getOfferingAtSlot, stubRequest({ params: { id: 'league-1' }, query: { templateId: 't1', seasonSlotId: 'slot-9' } }));
     expect(none.body).toEqual({ existingContestId: null });
   });

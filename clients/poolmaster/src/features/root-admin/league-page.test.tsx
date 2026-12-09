@@ -24,6 +24,7 @@ import { LeaguePageLayout } from './league-page-layout';
 import { LeagueParticipantsTab } from './league-participants-tab';
 import { LeagueStructureTab } from './league-structure-tab';
 import { providerMappingFixture, sportLeagueFixture, sportsQueryClient } from './sport-test-fixtures';
+import { z } from 'zod';
 
 // The root admin's League page (#1866): the header, the tab set, and each tab's grid and dialog.
 
@@ -828,7 +829,7 @@ describe('League page', () => {
     renderLeaguePage('/manage/sports/basketball/leagues/nba/activity');
 
     expect(await screen.findByTestId('activity-job-00000000-0000-4000-8000-00000000a001', {}, { timeout: 5_000 })).toBeInTheDocument();
-    const [options] = listActivityMock.mock.calls[0] as [{ query: Record<string, string> }];
+    const options = z.object({ query: z.record(z.string(), z.string()) }).parse(listActivityMock.mock.calls[0]?.[0]);
     expect(options.query['sportLeagueId']).toBe('nba');
     expect(columnHeaders('activity-grid-table')).not.toContain('Sport league');
     await waitFor(() => expect(screen.getByTestId('root-admin-league-tab-activity')).toHaveTextContent('Activity 2'));

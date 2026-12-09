@@ -184,6 +184,7 @@ describe('resolveCoveredSeasonSlots: the Season slots a new contest covers (#201
       seasonCompetitionId: 'season-postseason',
       sportEventId: 'playoffs',
       isTestData: false,
+      startsAt: null,
       phase: LeaguePhase.POSTSEASON,
       competitionOrderIndex: 1,
       slotKind: SlotKind.QUARTERFINAL,
@@ -275,5 +276,37 @@ describe('resolveCoveredSeasonSlots: the Season slots a new contest covers (#201
       { coverageMode: TemplateCoverageMode.FROM_SLOT, slotDefinitionIds: listing(week(1), week(2)) },
       { sportEventIds: ['week-event-1'], seasonSlots: [week(1), week(2), testWeek] },
     )).toEqual({ seasonSlotIds: ['week-1', 'week-2'] });
+  });
+
+  /** A test slot of the week-2 definition, on a test event of its own, starting `day` days into January. */
+  const testWeekTwo = (id: string, day: number) => week(2, { id, sportEventId: `${id}-event`, isTestData: true, startsAt: new Date(Date.UTC(2026, 0, day)) });
+
+  it('runs FROM_SLOT from a test slot only through test slots its chosen events hold: a contest never covers another test load\'s slot of the same definition', () => {
+    const mine = testWeekTwo('mine', 10);
+    const strangersLater = testWeekTwo('stranger-later', 20);
+    const strangersNextWeek = week(3, { id: 'stranger-week-3', sportEventId: 'stranger-week-3-event', isTestData: true, startsAt: new Date(Date.UTC(2026, 0, 25)) });
+    expect(resolveCoveredSeasonSlots(
+      { coverageMode: TemplateCoverageMode.FROM_SLOT, slotDefinitionIds: listing(week(2), week(3)) },
+      { sportEventIds: ['mine-event'], seasonSlots: [strangersLater, strangersNextWeek, mine] },
+    )).toEqual({ seasonSlotIds: ['mine'] });
+  });
+
+  it('orders test slots of one definition by start under FROM_SLOT, so a contest on two test weeks started at the earlier covers both, whatever order they are read in', () => {
+    const earlier = testWeekTwo('b-earlier', 10);
+    const later = testWeekTwo('a-later', 20);
+    const twoWeeks = { coverageMode: TemplateCoverageMode.FROM_SLOT, slotDefinitionIds: listing(week(2)) };
+    const events = [later.sportEventId, earlier.sportEventId].filter((id): id is string => id !== null);
+    expect(resolveCoveredSeasonSlots(twoWeeks, { sportEventIds: events, seasonSlots: [later, earlier], startingSlotId: earlier.id })).toEqual({ seasonSlotIds: ['b-earlier', 'a-later'] });
+    expect(resolveCoveredSeasonSlots(twoWeeks, { sportEventIds: events, seasonSlots: [later, earlier] })).toEqual({ seasonSlotIds: ['b-earlier', 'a-later'] });
+  });
+
+  it('covers slots of one definition in start order, an unscheduled one last and a tie by id, so the covered order never rests on the read order', () => {
+    const unscheduled = { ...testWeekTwo('a-unscheduled', 1), sportEventId: 'test-event' };
+    const z = { ...testWeekTwo('z-scheduled', 15), sportEventId: 'test-event' };
+    const y = { ...testWeekTwo('y-scheduled', 15), sportEventId: 'test-event' };
+    expect(resolveCoveredSeasonSlots(
+      { coverageMode: TemplateCoverageMode.ALL_LISTED, slotDefinitionIds: listing(week(2)) },
+      { sportEventIds: ['test-event'], seasonSlots: [{ ...unscheduled, startsAt: null }, z, y] },
+    )).toEqual({ seasonSlotIds: ['y-scheduled', 'z-scheduled', 'a-unscheduled'] });
   });
 });

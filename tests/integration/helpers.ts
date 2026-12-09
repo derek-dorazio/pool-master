@@ -28,6 +28,7 @@ import { describeUnindexedScans, indexCheck } from './index-check';
 import { healthPlugin } from '../../packages/core-api/src/plugins/health';
 import { authGuard } from '../../packages/core-api/src/plugins/auth-guard';
 import { rootAdminRateLimitPlugin } from '../../packages/core-api/src/plugins/root-admin-rate-limit';
+import { idPathParametersPlugin } from '../../packages/core-api/src/plugins/id-path-parameters';
 import { etagPlugin } from '../../packages/core-api/src/plugins/etag-support';
 import { requestReadMemo } from '../../packages/core-api/src/plugins/request-read-memo';
 import { requestJobStart } from '../../packages/core-api/src/plugins/request-job-start';
@@ -137,6 +138,7 @@ import { PrismaGamePlayerStatRepository } from '../../packages/core-api/src/adap
 import { GamePlayerScoreService } from '../../packages/core-api/src/modules/player-scores/game-player-score-service';
 import { PlayerRatingService } from '../../packages/core-api/src/modules/player-ratings/player-rating-service';
 import { ChampionshipYearCloseService } from '../../packages/core-api/src/modules/championship/year-close-service';
+import { ChampionshipYearCheck } from '../../packages/core-api/src/modules/championship/year-check-service';
 import { createChampionshipService } from '../../packages/core-api/src/modules/championship/wiring';
 import { SeasonFirstGameRead } from '../../packages/core-api/src/modules/events/season-first-game-read';
 import { LeagueEventsSync } from '../../packages/core-api/src/modules/events/league-events-sync';
@@ -435,9 +437,11 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   // Core plugins. Each request shares its point reads, as the API's do (#1355).
   testApp.register(requestReadMemo);
   testApp.register(requestJobStart);
+  // Before every route, as in index.ts: each id in a route path is a UUID (#2863).
+  testApp.register(idPathParametersPlugin);
+  testApp.register(authGuard);
   testApp.register(healthPlugin);
   testApp.register(etagPlugin);
-  testApp.register(authGuard);
   testApp.register(rootAdminRateLimitPlugin);
   testApp.setErrorHandler(globalErrorHandler);
 
@@ -472,15 +476,16 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
     env: process.env,
   });
   const { email } = outbox;
+  emailSender = outbox.sender;
+  // The job runner has no timer here: a queued job wakes it, as in the app, unless a test holds it.
+  const backgroundJobs = integrationBackgroundJobs(prisma);
   const memberJoined = createMemberJoinedNotices(prisma, {
     email,
+    jobs: backgroundJobs.queue,
     readConfig: () => settings.get(EMAIL_SETTINGS),
     appBaseUrl: readApplicationBaseUrl(process.env),
     logger: testApp.log,
   });
-  emailSender = outbox.sender;
-  // The job runner has no timer here: a queued job wakes it, as in the app, unless a test holds it.
-  const backgroundJobs = integrationBackgroundJobs(prisma);
   // An event's status change and a game's result start and settle its contests, and queue their
   // emails as jobs, as in index.ts.
   const contestNotices = createContestNotices(prisma, { email, jobs: backgroundJobs.queue, appBaseUrl: readApplicationBaseUrl(process.env), logger: testApp.log });
@@ -537,6 +542,13 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   });
   // The year-end job (#2021, #2666), as index.ts wires it.
   const championshipYears = new ChampionshipYearCloseService({ years: new PrismaLeagueChampionshipYearRepository(prisma), standings: createChampionshipService(prisma, testApp.log), domainEvents, logger: testApp.log });
+  // The check of one due championship year (#2922), as index.ts wires it.
+  const championshipYearCheck = new ChampionshipYearCheck({
+    years: new PrismaChampionshipYearRepository(prisma),
+    jobs: backgroundJobs.queue,
+    findings: integrationSyncFindings(prisma, providerSettings),
+    logger: testApp.log,
+  });
   // The closed year's review (#2666), as index.ts wires it.
   const yearReviews = createYearReviewService(prisma, { email, planEntitlements, logger: testApp.log });
   // Cups crowning on their own (#2036), and a correction to a crowned cup's contest raising a finding, as index.ts wires them.
@@ -544,6 +556,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
     cups: new PrismaCupRepository(prisma),
     standings: createCupService(prisma, testApp.log, planEntitlements),
     findings: integrationSyncFindings(prisma, providerSettings),
+    jobs: backgroundJobs.queue,
     logger: testApp.log,
   });
   // A root admin's slot action (#2013) over the app's own lifecycle and follow-ups, as index.ts wires it.
@@ -573,6 +586,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
     REBUILD_LEADERBOARDS: rebuildLeaderboardsJobHandler({ snapshots: new PrismaContestLeaderboardSnapshotRepository(prisma), jobs: backgroundJobs.queue, rebuilder: leaderboardRebuilder }),
     RESOLVE_MAPPED_PARTICIPANT_FINDINGS: resolveMappedParticipantFindingsJobHandler(integrationSyncFindings(prisma)),
     CLOSE_LEAGUE_CHAMPIONSHIP_YEAR: (payload) => championshipYears.closeJobYear(payload),
+    CHECK_CHAMPIONSHIP_YEAR: (payload) => championshipYearCheck.checkJobYear(payload),
     YEAR_IN_REVIEW_EMAILS: (payload) => yearReviews.sendJobYear(payload),
     CROWN_DUE_CUPS: (payload) => cupCrowning.crownDueCups(payload),
     FLAG_CROWNED_CUP_CORRECTION: (payload) => cupCrowning.flagCrownedCupCorrection(payload),

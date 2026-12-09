@@ -19,19 +19,20 @@ import {
   SportEventStatus,
   type SportEvent,
   type SportEventRoundMatch,
-  type SportLeague,
   UserStatus,
   ContestEventChangeKind,
 } from '@poolmaster/shared/domain';
 import type { ContestFinalStandings } from '../../../packages/core-api/src/modules/contests/final-standings';
 import { EMAIL_SETTINGS, EmailService } from '../../../packages/core-api/src/modules/email';
-import { ContestEmailJobs, ContestNotices, type ContestEventChangedEmailsJobPayload, type ContestNoticeDeps, type SportEventChange } from '../../../packages/core-api/src/modules/notifications';
+import { ContestEmailJobs, ContestNotices, type ContestNoticeDeps, type SportEventChange } from '../../../packages/core-api/src/modules/notifications';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import { inMemoryBackgroundJobs, type InMemoryBackgroundJobs, testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { fakeLogger } from '../../support/fake-logger';
 import { inMemoryEmailMessages, inMemoryEmailOptOuts, inMemoryEmailSuppressions, type InMemoryEmailMessages } from '../../support/in-memory-email-messages';
 import { TEST_UNSUBSCRIBE, TEST_PLAN_ENTITLEMENTS } from '../../support/email-service';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
+import { buildSportLeague } from '../../factories';
+import { ContestEventChangedEmailsJobPayloadSchema } from '../../../packages/core-api/src/modules/notifications/contest-email-job-requests';
 
 const STARTS_AT = new Date('2026-04-09T11:40:00.000Z');
 /** A start an event moved from, before `STARTS_AT`. */
@@ -92,7 +93,7 @@ describe('ContestNotices', () => {
       sportLeagues: {
         findById: async (id) => {
           eventReads.push(`sportLeague:${id}`);
-          return { name: 'PGA Tour' } as unknown as SportLeague;
+          return buildSportLeague({ name: 'PGA Tour' });
         },
       },
       matches: {
@@ -135,14 +136,14 @@ describe('ContestNotices', () => {
     const jobs = new ContestEmailJobs({
       contests: world.contestRepo(),
       sportEvents: world.sportEventRepo(),
-      finalStandings: {} as never,
+      finalStandings: { configurations: world.configurationRepo(), standings: world.standingRepo(), entries: world.entryRepo() },
       matches: { findBySportEvent: async () => [] },
       notices: notices(),
       logger,
     });
     for (const row of jobRows.rows.filter((candidate) => candidate.status === 'QUEUED')) {
       Object.assign(row, { status: 'SUCCEEDED', dedupeKey: undefined });
-      await jobs.contestEventChanged(row.payload as ContestEventChangedEmailsJobPayload);
+      await jobs.contestEventChanged(ContestEventChangedEmailsJobPayloadSchema.parse(row.payload));
     }
   }
 
@@ -727,7 +728,7 @@ describe('ContestNotices', () => {
 
       await writeChangedJobs(masters, { kind: ContestEventChangeKind.CANCELLED });
 
-      expect(jobRows.rows.map((row) => (row.payload as ContestEventChangedEmailsJobPayload).contestId)).toEqual([season.id]);
+      expect(jobRows.rows.map((row) => ContestEventChangedEmailsJobPayloadSchema.parse(row.payload).contestId)).toEqual([season.id]);
     });
 
     it('queues one job for the same change told twice before it runs, and another for a later move', async () => {
@@ -740,7 +741,7 @@ describe('ContestNotices', () => {
       await writeChangedJobs(masters, { kind: ContestEventChangeKind.RESCHEDULED, previousStart: STARTS_AT });
       await writeChangedJobs({ ...masters, startDate: new Date('2026-04-23T11:40:00.000Z') }, { kind: ContestEventChangeKind.RESCHEDULED, previousStart: newStart });
 
-      expect(jobRows.rows.map((row) => (row.payload as ContestEventChangedEmailsJobPayload).change)).toEqual([
+      expect(jobRows.rows.map((row) => ContestEventChangedEmailsJobPayloadSchema.parse(row.payload).change)).toEqual([
         { kind: 'RESCHEDULED', startsAt: newStart.toISOString(), previousStart: STARTS_AT.toISOString() },
         { kind: 'RESCHEDULED', startsAt: '2026-04-23T11:40:00.000Z', previousStart: newStart.toISOString() },
       ]);
@@ -754,7 +755,7 @@ describe('ContestNotices', () => {
 
       const jobs = await notices().sportEventChangedJobs({ id: masters.id, startDate: STARTS_AT }, { kind: ContestEventChangeKind.RESCHEDULED, previousStart: EARLIER });
 
-      expect(jobs.map((job) => (job.payload as ContestEventChangedEmailsJobPayload).contestId)).toEqual([open.id]);
+      expect(jobs.map((job) => ContestEventChangedEmailsJobPayloadSchema.parse(job.payload).contestId)).toEqual([open.id]);
       expect(jobRows.rows).toEqual([]);
     });
 
@@ -770,7 +771,7 @@ describe('ContestNotices', () => {
         { reopening: new Set([reopening.id]) },
       );
 
-      expect(jobs.map((job) => (job.payload as ContestEventChangedEmailsJobPayload).contestId)).toEqual([open.id]);
+      expect(jobs.map((job) => ContestEventChangedEmailsJobPayloadSchema.parse(job.payload).contestId)).toEqual([open.id]);
     });
 
     it('tells, from each contest\'s job, its commissioners and its members with a submitted entry, and only them, league by league', async () => {
@@ -822,8 +823,8 @@ describe('ContestNotices', () => {
       const commissioner = member(league.id, 'Casey', { role: LeagueRole.COMMISSIONER });
       await writeChangedJobs(masters, { kind: ContestEventChangeKind.RESCHEDULED, previousStart: EARLIER });
       const [job] = jobRows.rows;
-      const payload = job.payload as ContestEventChangedEmailsJobPayload;
-      const jobs = new ContestEmailJobs({ contests: world.contestRepo(), sportEvents: world.sportEventRepo(), finalStandings: {} as never, matches: { findBySportEvent: async () => [] }, notices: notices(), logger });
+      const payload = ContestEventChangedEmailsJobPayloadSchema.parse(job.payload);
+      const jobs = new ContestEmailJobs({ contests: world.contestRepo(), sportEvents: world.sportEventRepo(), finalStandings: { configurations: world.configurationRepo(), standings: world.standingRepo(), entries: world.entryRepo() }, matches: { findBySportEvent: async () => [] }, notices: notices(), logger });
       jest.spyOn(outbox, 'recordMany').mockRejectedValueOnce(new Error('outbox unavailable'));
 
       await expect(jobs.contestEventChanged(payload)).rejects.toThrow('outbox unavailable');

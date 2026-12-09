@@ -44,7 +44,7 @@ import type {
   SquaresGameChoicesResponse,
   UpdateSportEventRoundMatchRequest,
 } from '@poolmaster/shared/dto/bracket.dto';
-import { ProviderSyncKind, matchPlaceOf, OFFERABLE_SPORT_EVENT_STATUSES, type MatchPlace } from '@poolmaster/shared/domain';
+import { ProviderSyncKind, gameKickoffOf, matchPlaceOf, OFFERABLE_SPORT_EVENT_STATUSES, type MatchPlace } from '@poolmaster/shared/domain';
 import {
   mapGolfRoundScorePreviewToDto,
   mapRaceResultPreviewToDto,
@@ -408,7 +408,7 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
         games: choices.map(({ game, match }) => ({
           sportEventRoundMatchGameId: game.id,
           gameNumber: game.gameNumber,
-          scheduledDate: game.scheduledDate?.toISOString() ?? null,
+          scheduledDate: gameKickoffOf(game, match)?.toISOString() ?? null,
           match: mapSportEventRoundMatchToDto(match),
         })),
         defaultSportEventRoundMatchGameId: choices.at(0)?.game.id ?? null,

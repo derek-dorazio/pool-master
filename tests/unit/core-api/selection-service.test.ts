@@ -1,6 +1,6 @@
 import { TEST_SCORING } from '../../support/scoring-fixtures';
 import { sportEventSlots } from '../../support/sport-play';
-import { BackgroundJobType, ContestEntryStatus, ContestStatus, ContestType, SeasonSlotStatus, Sport, SportEventStatus, SportEventParticipantStatus, TierSetKind } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestEntryStatus, ContestStatus, ContestType, LeagueMembershipStatus, LeagueRole, SeasonSlotStatus, Sport, SportEventStatus, SportEventParticipantStatus, TierSetKind } from '@poolmaster/shared/domain';
 import type {
   Contest,
   ContestConfiguration,
@@ -25,10 +25,11 @@ import {
   ContestDrawEntriesChangedError,
 } from '../../../packages/core-api/src/modules/contest-entry-picks';
 import type { SelectionServiceDeps } from '../../../packages/core-api/src/modules/selections/service';
-import type { EntrySubmittedReceiptInput } from '../../../packages/core-api/src/modules/contests/service';
-import type { SportEventTierService } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
-import type { ContestEntryPickService } from '../../../packages/core-api/src/modules/contest-entry-picks';
-import { buildCoveredSlot } from '../../factories';
+import type { ContestService } from '../../../packages/core-api/src/modules/contests/service';
+import { expectDefined } from '../../support/expect-defined';
+import { SportEventTierService } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
+import { ContestEntryPickService } from '../../../packages/core-api/src/modules/contest-entry-picks';
+import { buildCoveredSlot, buildMembership } from '../../factories';
 import {
   fakeContestConfigurationRepo,
   fakeContestEntryPickRepo,
@@ -39,6 +40,7 @@ import {
   fakeSportEventParticipantRepo,
   fakeSquadMembershipRepo,
 } from '../../support/repo-fakes';
+import { stubInstance } from '../../support/stub-instance';
 
 // #324 — SelectionService over port fakes.
 //
@@ -338,12 +340,12 @@ function setup(options: SetupOptions = {}) {
         held.filter((row) => entryIds.includes(row.entryId)
           && (read?.sportEventId === undefined || row.sportEventId === read.sportEventId))),
     }),
-    pickWrites: { changeEntryPick, settleEntryEvent, recordDraw } as unknown as ContestEntryPickService,
-    tiers: {
+    pickWrites: stubInstance(ContestEntryPickService, { changeEntryPick, settleEntryEvent, recordDraw }),
+    tiers: stubInstance(SportEventTierService, {
       getEffectiveTiersAndValuations: jest
         .fn()
         .mockResolvedValue({ tiers: options.tierGroups ?? TIER_GROUPS, valuations: options.valuations ?? VALUATIONS, salaryCap: options.salaryCap ?? null }),
-    } as unknown as SportEventTierService,
+    }),
     // An event that starts long after every test's clock, so only contest status gates picks.
     sportEvents: {
       findByIds: jest.fn().mockResolvedValue([options.sportEvent ?? eventStarting(new Date('2099-01-01T00:00:00.000Z'))]),
@@ -403,19 +405,6 @@ describe('#324 SelectionService.getSelectionState', () => {
     expect(view.availableSportEventParticipantIds).toEqual(['sep-a', 'sep-d', 'sep-b', 'sep-c']);
   });
 
-  it('reports the actor as commissioner only when their league membership says so', async () => {
-    const asMember = await setup().service.getSelectionState({
-      contestId: CONTEST_ID,
-      actorUserId: OWNER_USER_ID,
-    });
-    expect(asMember.isCommissioner).toBe(false);
-
-    const asCommissioner = await setup({
-      actorMembership: { role: 'COMMISSIONER' } as LeagueMembership,
-    }).service.getSelectionState({ contestId: CONTEST_ID, actorUserId: OWNER_USER_ID });
-    expect(asCommissioner.isCommissioner).toBe(true);
-  });
-
   it('shows an anonymous reader the room with no entry of their own', async () => {
     const { service } = setup();
 
@@ -423,7 +412,6 @@ describe('#324 SelectionService.getSelectionState', () => {
 
     expect(view.myEntryId).toBeNull();
     expect(view.selectedEntryId).toBeNull();
-    expect(view.isCommissioner).toBe(false);
   });
 
   // Once picks are revealed (ACTIVE onwards). While the contest is OPEN another team's entry
@@ -579,14 +567,12 @@ describe('#324 SelectionService.selectPick and unselectPick — the guards, in o
     expect(addPick).not.toHaveBeenCalled();
   });
 
-  it('answers 400 SELECTION_CONFIG_INVALID when the contest has no usable roster size', async () => {
+  it('fails as a fault (a 500), adding no pick, when the contest has no usable roster size', async () => {
     const { service, addPick } = setup({ tierGroups: [] });
 
-    await expect(service.selectPick(pickChange())).rejects.toMatchObject({
-      code: 'SELECTION_CONFIG_INVALID',
-      statusCode: 400,
-      message: `Contest ${CONTEST_ID} does not have a usable roster size or pick count`,
-    });
+    await expect(service.selectPick(pickChange())).rejects.toThrow(
+      `Contest ${CONTEST_ID} does not have a usable roster size, pick count or rules for its type`,
+    );
     expect(addPick).not.toHaveBeenCalled();
   });
 
@@ -651,15 +637,11 @@ describe('#324 SelectionService.selectPick and unselectPick — the guards, in o
     expect(addPick).not.toHaveBeenCalled();
   });
 
-  it('answers 400 TIER_NOT_FOUND when the participant\'s tier number is not a configured tier', async () => {
-    // The room is configured with Tier 2 only, while sep-a's valuation still says Tier 1.
+  it('fails as a fault (a 500), adding no pick, when the participant\'s tier number is not in the room\'s tier set', async () => {
+    // The room has Tier 2 only, while sep-a's valuation still says Tier 1.
     const { service, addPick } = setup({ tierGroups: [TIER_GROUPS[1]] });
 
-    await expect(service.selectPick(pickChange())).rejects.toMatchObject({
-      code: 'TIER_NOT_FOUND',
-      statusCode: 400,
-      message: `Tier 1 is not configured for contest ${CONTEST_ID}`,
-    });
+    await expect(service.selectPick(pickChange())).rejects.toThrow(`Tier 1 is not in contest ${CONTEST_ID}'s tier set`);
     expect(addPick).not.toHaveBeenCalled();
   });
 
@@ -831,7 +813,7 @@ describe('#324 SelectionService.selectPick — placing, replacing, and nothing t
 
     await service.selectPick(pickChange());
 
-    const reads = (deps.picks.findByEntriesWithParticipant as jest.Mock).mock.calls as Array<[string[]]>;
+    const reads = jest.mocked(deps.picks.findByEntriesWithParticipant).mock.calls;
     expect(reads.map(([entryIds]) => entryIds)).toEqual([[ENTRY_ID]]);
     expect(changeEntryPick).toHaveBeenCalledTimes(1);
     expect(changeEntryPick).toHaveBeenCalledWith(expect.objectContaining({ entryId: ENTRY_ID, sportEventId: EVENT_ID, contestSeasonSlotId: ENTRY_SLOT_ID }));
@@ -877,22 +859,22 @@ describe('SelectionService — rooms with missing or partial data', () => {
     await expect(setup({ contest: draft }).service.getSelectionState({ contestId: CONTEST_ID }))
       .rejects.toMatchObject({ code: 'CONTEST_NOT_FOUND', statusCode: 404 });
 
-    const inactiveCommissioner = {
-      id: 'lm-1', leagueId: LEAGUE_ID, userId: OWNER_USER_ID, role: 'COMMISSIONER', status: 'INACTIVE',
-    } as unknown as LeagueMembership;
+    const inactiveCommissioner = buildMembership({
+      id: 'lm-1', leagueId: LEAGUE_ID, userId: OWNER_USER_ID, role: LeagueRole.COMMISSIONER, status: LeagueMembershipStatus.INACTIVE,
+    });
     await expect(setup({ contest: draft, actorMembership: inactiveCommissioner }).service.getSelectionState({
       contestId: CONTEST_ID,
       actorUserId: OWNER_USER_ID,
     })).rejects.toMatchObject({ code: 'CONTEST_NOT_FOUND', statusCode: 404 });
   });
 
-  it('refuses every pick as unconfigured when the tiered configuration carries no picksPerTier, rather than guessing a roster', async () => {
+  it('fails every pick as a fault (a 500) when the tiered configuration carries no picksPerTier, rather than guessing a roster', async () => {
     const { service, addPick } = setup({ configuration: { rules: undefined } });
 
     const view = await service.getSelectionState({ contestId: CONTEST_ID, actorUserId: OWNER_USER_ID });
     expect(view.rosterSize).toBe(0);
 
-    await expect(service.selectPick(pickChange())).rejects.toMatchObject({ code: 'SELECTION_CONFIG_INVALID' });
+    await expect(service.selectPick(pickChange())).rejects.toThrow(/does not have a usable roster size/);
     expect(addPick).not.toHaveBeenCalled();
   });
 
@@ -933,7 +915,7 @@ describe('SelectionService — rooms with missing or partial data', () => {
     const { service } = setup({
       contest: { status: ContestStatus.ACTIVE },
       picks: [
-        pick('pick-x', 'p-untiered', 'sep-x', { lineupSlot: null as unknown as number, pickSequence: null as unknown as number }),
+        pick('pick-x', 'p-untiered', 'sep-x', { lineupSlot: undefined, pickSequence: undefined }),
         pick('pick-a', 'p-a', 'sep-a', { lineupSlot: 1 }),
       ],
     });
@@ -997,7 +979,7 @@ describe('SelectionService.submitEntry — an entry counts only once its owner s
   });
 
   it('sends the Entry submitted confirmation once, when a draft is submitted, and not on a repeat submit', async () => {
-    const sendEntrySubmittedEmails = jest.fn().mockResolvedValue(undefined);
+    const sendEntrySubmittedEmails = mockFn<ContestService['sendEntrySubmittedEmails']>(async () => undefined);
     const first = setup({ configuration: ONE_PER_TIER, picks: COMPLETE });
     first.deps.entryReceipts = { sendEntrySubmittedEmails };
 
@@ -1011,13 +993,13 @@ describe('SelectionService.submitEntry — an entry counts only once its owner s
   });
 
   it('hands the confirmation the contest, event, rules, valuations and owners the submit already read, so the email reads none of them again', async () => {
-    const sendEntrySubmittedEmails = jest.fn().mockResolvedValue(undefined);
+    const sendEntrySubmittedEmails = mockFn<ContestService['sendEntrySubmittedEmails']>(async () => undefined);
     const { service, deps } = setup({ configuration: ONE_PER_TIER, picks: COMPLETE });
     deps.entryReceipts = { sendEntrySubmittedEmails };
 
     await service.submitEntry(submitEntryInput());
 
-    const [[receipt]] = sendEntrySubmittedEmails.mock.calls as Array<[EntrySubmittedReceiptInput]>;
+    const [receipt] = expectDefined(sendEntrySubmittedEmails.mock.calls[0]);
     expect(receipt.contest.id).toBe(CONTEST_ID);
     expect(receipt.sportEvent.id).toBe(EVENT_ID);
     expect(receipt.configuration?.rules).toEqual(ONE_PER_TIER.rules);
@@ -1028,14 +1010,14 @@ describe('SelectionService.submitEntry — an entry counts only once its owner s
   });
 
   it('reads the event\'s picks once on a submit, and hands the same picks to the lineup check, the confirmation and the room (#1254)', async () => {
-    const sendEntrySubmittedEmails = jest.fn().mockResolvedValue(undefined);
+    const sendEntrySubmittedEmails = mockFn<ContestService['sendEntrySubmittedEmails']>(async () => undefined);
     const { service, deps } = setup({ configuration: ONE_PER_TIER, picks: COMPLETE });
     deps.entryReceipts = { sendEntrySubmittedEmails };
 
     const view = await service.submitEntry(submitEntryInput());
 
     expect(deps.picks.findByEntriesWithParticipant).toHaveBeenCalledTimes(1);
-    const [[receipt]] = sendEntrySubmittedEmails.mock.calls as Array<[EntrySubmittedReceiptInput]>;
+    const [receipt] = expectDefined(sendEntrySubmittedEmails.mock.calls[0]);
     expect(receipt.picks.map((row) => row.id).sort()).toEqual(COMPLETE.map((row) => row.id).sort());
     expect(view.entries.find((row) => row.id === ENTRY_ID)?.pickCount).toBe(COMPLETE.length);
   });
@@ -1365,7 +1347,7 @@ describe('SelectionService.runDraw — the random draw deals every entry its pic
       pick('pick-2', 'p-b', 'sep-b', { entryId: OTHER_ENTRY_ID, lineupSlot: 1 }),
     ];
     const context = setup({ ...DRAW, entries: [...DRAW.entries], picks: dealt });
-    const sendEntrySubmittedEmails = jest.fn().mockResolvedValue(undefined);
+    const sendEntrySubmittedEmails = mockFn<ContestService['sendEntrySubmittedEmails']>(async () => undefined);
     context.deps.entryReceipts = { sendEntrySubmittedEmails };
 
     const view = await context.service.runDraw(runDraw);
@@ -1430,6 +1412,44 @@ describe('SelectionService.runDraw — the random draw deals every entry its pic
 
     await expect(service.runDraw(runDraw)).rejects.toMatchObject({ code: 'CONTEST_EVENT_ALREADY_STARTED', statusCode: 409 });
     expect(recordDraw).not.toHaveBeenCalled();
+  });
+
+  it('reports the draw open in the room while the contest is an open random draw, not drawn, before its event, with an entry', async () => {
+    const { service } = setup({ ...DRAW, entries: [...DRAW.entries] });
+
+    const view = await service.getSelectionState({ contestId: CONTEST_ID });
+
+    expect(view.drawOpen).toBe(true);
+  });
+
+  it.each([
+    ['another contest type', { contest: { contestType: ContestType.TIERED }, configuration: {} }],
+    ['a contest already drawn', { contest: { ...DRAW.contest, drawnAt: DRAWN_AT } }],
+    ['a contest past its open window', { contest: { ...DRAW.contest, status: ContestStatus.ACTIVE } }],
+    ['a contest nobody has entered', { entries: [] }],
+  ])('reports the draw closed in the room for %s, the same rule the draw refuses by', async (_case, overrides) => {
+    const { service } = setup({ ...DRAW, entries: [...DRAW.entries], ...overrides });
+
+    const view = await service.getSelectionState({ contestId: CONTEST_ID });
+
+    expect(view.drawOpen).toBe(false);
+  });
+
+  it('reports the draw closed in the room once the event has teed off', async () => {
+    const { service, deps } = setup({ ...DRAW, entries: [...DRAW.entries] });
+    (deps.sportEvents.findByIds as jest.Mock).mockResolvedValue([eventStarting(new Date('2020-01-01T00:00:00.000Z'))]);
+
+    const view = await service.getSelectionState({ contestId: CONTEST_ID });
+
+    expect(view.drawOpen).toBe(false);
+  });
+
+  it('reports the draw closed in the room it answers with once dealt', async () => {
+    const { service } = setup({ ...DRAW, entries: [...DRAW.entries] });
+
+    const view = await service.runDraw(runDraw);
+
+    expect(view.drawOpen).toBe(false);
   });
 
   it.each<[Error, string]>([
@@ -1573,13 +1593,13 @@ describe('SelectionService.sendDrawReceipts — the lifecycle sweep sends a draw
 
   it('hands every entry of the drawn contest to one receipt batch, with the drawn contest, the rules, the owners and the dealt picks read once', async () => {
     const { service, deps } = setup(DRAWN);
-    const sendEntrySubmittedEmails = jest.fn().mockResolvedValue(undefined);
+    const sendEntrySubmittedEmails = mockFn<ContestService['sendEntrySubmittedEmails']>(async () => undefined);
     deps.entryReceipts = { sendEntrySubmittedEmails };
 
     await service.sendDrawReceipts({ contestId: CONTEST_ID, sportEventId: EVENT_ID });
 
     expect(sendEntrySubmittedEmails).toHaveBeenCalledTimes(1);
-    const [[receipt]] = sendEntrySubmittedEmails.mock.calls as Array<[EntrySubmittedReceiptInput]>;
+    const [receipt] = expectDefined(sendEntrySubmittedEmails.mock.calls[0]);
     expect(receipt.contest).toMatchObject({ id: CONTEST_ID, drawnAt: RECORDED_DRAW_AT });
     expect(receipt.sportEvent.id).toBe(EVENT_ID);
     expect(receipt.configuration?.rules).toEqual(DRAWN.configuration.rules);
@@ -1597,12 +1617,12 @@ describe('SelectionService.sendDrawReceipts — the lifecycle sweep sends a draw
       { ...eventStarting(new Date('2026-04-01T12:01:00.000Z')), status: 'IN_PROGRESS' },
       { ...eventStarting(new Date('2099-01-01T00:00:00.000Z')), id: 'event-2' },
     ]);
-    const sendEntrySubmittedEmails = jest.fn().mockResolvedValue(undefined);
+    const sendEntrySubmittedEmails = mockFn<ContestService['sendEntrySubmittedEmails']>(async () => undefined);
     deps.entryReceipts = { sendEntrySubmittedEmails };
 
     await service.sendDrawReceipts({ contestId: CONTEST_ID, sportEventId: EVENT_ID });
 
-    const [[receipt]] = sendEntrySubmittedEmails.mock.calls as Array<[EntrySubmittedReceiptInput]>;
+    const [receipt] = expectDefined(sendEntrySubmittedEmails.mock.calls[0]);
     expect(receipt.sportEvent.id).toBe(EVENT_ID);
     expect(receipt.picks.map((row) => row.id)).toEqual(['pick-1', 'pick-2']);
   });
@@ -1655,7 +1675,7 @@ describe('SelectionService — what one pick reads (#1196)', () => {
 
     await service.selectPick(pickChange({ sportEventParticipantId: 'sep-a' }));
 
-    const reads = (deps.picks.findByEntriesWithParticipant as jest.Mock).mock.calls as Array<[string[], { sportEventId?: string } | undefined]>;
+    const reads = jest.mocked(deps.picks.findByEntriesWithParticipant).mock.calls;
     expect(reads.length).toBeGreaterThan(0);
     expect(reads.every(([, read]) => read?.sportEventId === EVENT_ID)).toBe(true);
   });

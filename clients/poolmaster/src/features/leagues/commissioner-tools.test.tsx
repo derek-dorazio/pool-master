@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 import { PlanFeature } from '@poolmaster/shared/domain';
 import { bindApiMocks } from '@/test/msw-api';
 import { AuthProvider } from '@/features/auth/auth-provider';
@@ -160,7 +161,7 @@ function primeMocks({
   refreshTokenMock.mockResolvedValue({ data: null });
   getLeagueByCodeMock.mockResolvedValue(apiSuccess(getLeagueByCodeData(
     buildLeague({ isActive, ...league }),
-    { membership: buildLeagueMembership({ role: leagueRole }) },
+    { membership: buildLeagueMembership({ role: leagueRole }), managesLeague: isRootAdmin || leagueRole === 'COMMISSIONER' },
   )));
   listSportLeaguesMock.mockResolvedValue(apiSuccess({ sportLeagues: SPORT_LEAGUES }));
   getLeagueSetupGuideMock.mockResolvedValue(apiSuccess({ guide: { isShown: false, steps: [] } }));
@@ -501,6 +502,18 @@ describe('League settings in the setup guide (issue 2705)', () => {
     renderCommissionerTools();
     expect(await screen.findByTestId('league-settings-general')).toBeInTheDocument();
     expect(getLeagueSetupGuideMock).not.toHaveBeenCalled();
+  });
+
+  it('never reads or shows the guide for a root admin whose commissioner membership has ended', async () => {
+    primeMocks({ isRootAdmin: true });
+    getLeagueByCodeMock.mockResolvedValue(apiSuccess(getLeagueByCodeData(
+      buildLeague(),
+      { membership: buildLeagueMembership({ role: 'COMMISSIONER', status: 'INACTIVE' }), managesLeague: true },
+    )));
+    renderCommissionerTools();
+    expect(await screen.findByTestId('league-settings-general')).toBeInTheDocument();
+    expect(getLeagueSetupGuideMock).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('league-settings-setup-step')).not.toBeInTheDocument();
   });
 });
 
@@ -1465,9 +1478,8 @@ describe('Favorite sports and event emails', () => {
 
     expect(await screen.findByText('3 sport leagues')).toBeInTheDocument();
     expect(updateLeagueEventEmailSettingsMock).toHaveBeenCalledTimes(1);
-    const { body } = updateLeagueEventEmailSettingsMock.mock.calls[0]?.[0] as { body: { favoriteSportLeagueIds: string[] } };
-    expect(body.favoriteSportLeagueIds).toHaveLength(3);
-    expect(body.favoriteSportLeagueIds).toEqual(expect.arrayContaining([CHAMPIONS.id, PGA.id, WNBA.id]));
+    const { body } = z.object({ body: z.object({ favoriteSportLeagueIds: z.array(z.string()) }) }).parse(updateLeagueEventEmailSettingsMock.mock.calls[0]?.[0]);
+    expect([...body.favoriteSportLeagueIds].sort()).toEqual([CHAMPIONS.id, PGA.id, WNBA.id].sort());
     expect(updateLeagueEventEmailSettingsMock).toHaveBeenCalledWith(expect.objectContaining({ path: { id: 'league-1' } }));
   });
 

@@ -113,6 +113,7 @@ describe('The Contest types link from before it moved to Commissioner tools', ()
         league: { id: 'league-1', leagueCode: 'BIGDAWGS', name: 'Big Dawgs', isActive: true },
         membership: { id: 'membership-1', leagueId: 'league-1', userId: 'user-1', role, status: 'ACTIVE' },
         squadMembership: null,
+        managesLeague: role === 'COMMISSIONER',
       },
     });
     render(

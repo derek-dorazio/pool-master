@@ -33,9 +33,8 @@ import type {
   SportEventAutoReleaseCandidate,
   SportEventReleaseFacts,
   ProviderNotifiedEvent,
-  ProviderNotifiedEventQuery,
-  AutoLifecycleCandidate,
-  AutoLifecycleStatus,
+  ProviderIdNotifiedEventQuery,
+  GameNotifiedEventQuery,
   SportEventRepository,
   SportEventRoundRepository,
   SportEventRoundCreate,
@@ -74,7 +73,7 @@ import type {
   SportLeagueProviderMapping,
   SportLeagueSeasonSlot,
   SlotPricing,
-  SlotTierSettings, CompetitionFormat
+  SlotTierSettings, CompetitionFormat, ContestStatus, ProviderCode
 } from '@poolmaster/shared/domain';
 import { ACTIVE_LEAGUE_CONTEST_STATUSES, eventNameOf, chooseTierSetSlot, chooseTierSetSlots, choosePlayerSetSlots, compareCoveredSlots, tierSetContestTypes, TierSetKind, compareMatchPlaces, compareSeasonSlots, isTestEvent, nextSlotToStart, providerCodeOfSourceId, providerSourceIdOf, requireProviderCodeOfSourceId, slotPeriodsOf, SeasonSlotStatus, slotTierLayoutOf, SportEventParticipantStatus, STARTED_SEASON_SLOT_STATUSES, seatsHoldingRelease, SportEventStatus, SlotKind, ValuationSource } from '@poolmaster/shared/domain';
 import { eventSearchWords } from '@poolmaster/shared/display-strings';
@@ -92,12 +91,6 @@ import { COVERS_TEST_SLOT, ROUND_EVENT_SLOT_SELECT, SEASON_SLOT_SELECT, toRoundS
 import { SLOT_PLACE_SELECT, slotPlaceOf } from './slot-place-select';
 import { eventNameIn, eventNamesOf } from './event-names';
 
-/** The statuses the lifecycle scheduler moves an event on from. */
-const AUTO_LIFECYCLE_STATUSES: readonly AutoLifecycleStatus[] = [SportEventStatus.SCHEDULED, SportEventStatus.IN_PROGRESS];
-
-function isAutoLifecycleCandidate(event: SportEvent): event is AutoLifecycleCandidate {
-  return (AUTO_LIFECYCLE_STATUSES as readonly SportEventStatus[]).includes(event.status);
-}
 
 type Db = PrismaClient;
 
@@ -930,52 +923,50 @@ export class PrismaSportEventRepository implements SportEventRepository {
     return new Map(providerIds.map((providerId) => [providerId, summaryOf.get(providerId) ?? { activeEventCount: 0, lastChangedAt: null }]));
   }
 
-  async findLiveNotifiedEvents(query: ProviderNotifiedEventQuery): Promise<ProviderNotifiedEvent[]> {
-    const { startedBy } = query;
-    if ('sportEventIds' in query && query.sportEventIds.length === 0) return [];
+  async findNotifiedEventsByProviderId(query: ProviderIdNotifiedEventQuery): Promise<ProviderNotifiedEvent[]> {
     const providerCode = requireProviderCodeOfSourceId(query.providerId);
+    // An event's own notification names it by the provider's id for it.
     const rows = await this.prisma.sportEvent.findMany({
       where: {
         ...sportEventSportWhere(query.sport),
-        // An event's own notification names it by the provider's id for it. A game's notification
-        // names the events of its Games, which the provider syncs whether or not it has an id of
-        // its own for the event: a game league's slate events have none (#2338).
-        ...('externalId' in query
-          ? { providerMappings: { some: { provider: { code: providerCode }, externalId: query.externalId } } }
-          : { id: { in: [...query.sportEventIds] }, ...eventSyncedByProvider(providerCode) }),
-        ...(startedBy === undefined
-          ? { status: SportEventStatus.IN_PROGRESS }
-          : {
-              OR: [
-                { status: SportEventStatus.IN_PROGRESS },
-                { status: SportEventStatus.SCHEDULED, autoLifecycleEnabled: true, startDate: { lte: startedBy } },
-              ],
-            }),
+        providerMappings: { some: { provider: { code: providerCode }, externalId: query.externalId } },
+        ...notifiedStatusWhere(query.startedBy),
       },
-      select: {
-        id: true,
-        ...SPORT_EVENT_SPORT_SELECT,
-        providerMappings: { where: { provider: { code: providerCode } }, select: { externalId: true } },
-        status: true,
-      },
+      select: notifiedEventSelect(providerCode),
     });
-    return rows.map((row) => ({
-      sportEventId: row.id,
-      sport: sportOfEvent(row),
-      providerId: query.providerId,
-      // An event has at most one mapping per provider.
-      externalId: row.providerMappings.at(0)?.externalId ?? null,
-    }));
+    return rows.map((row) => toNotifiedEvent(row, query.providerId));
   }
 
-  async findAutoLifecycleCandidates(): Promise<AutoLifecycleCandidate[]> {
+  async findNotifiedEventsOfGames(query: GameNotifiedEventQuery): Promise<ProviderNotifiedEvent[]> {
+    if (query.sportEventIds.length === 0) return [];
+    const providerCode = requireProviderCodeOfSourceId(query.providerId);
+    // A game's notification names the events of its Games, which the provider syncs whether or not
+    // it has an id of its own for the event: a game league's slate events have none (#2338).
     const rows = await this.prisma.sportEvent.findMany({
-      // Held events too (#2642): a hold stops only the event's own status, never its contests going live.
-      where: { status: { in: [...AUTO_LIFECYCLE_STATUSES] } },
-      include: SPORT_EVENT_INCLUDE,
+      where: {
+        ...sportEventSportWhere(query.sport),
+        id: { in: [...query.sportEventIds] },
+        ...eventSyncedByProvider(providerCode),
+        ...notifiedStatusWhere(query.startedBy),
+      },
+      select: notifiedEventSelect(providerCode),
     });
-    // The query keeps to these statuses; the filter tells the type so.
-    return rows.map(toSportEvent).filter(isAutoLifecycleCandidate);
+    return rows.map((row) => toNotifiedEvent(row, query.providerId));
+  }
+
+  async findIdsWithContestsAtCutoff(now: Date, contestStatuses: readonly ContestStatus[]): Promise<string[]> {
+    const rows = await this.prisma.sportEvent.findMany({
+      where: {
+        // Held events too (#2642): a hold stops only the event's own status, never its contests going live.
+        OR: [
+          { status: SportEventStatus.IN_PROGRESS },
+          { status: SportEventStatus.SCHEDULED, startDate: { lte: now } },
+        ],
+        slots: { some: { seasonSlot: { contestSlots: { some: { contest: { status: { in: [...contestStatuses] } } } } } } },
+      },
+      select: { id: true },
+    });
+    return rows.map((row) => row.id);
   }
 }
 
@@ -1933,5 +1924,39 @@ function toValuation(row: Prisma.SportEventSlotParticipantValuationGetPayload<ob
     priceAssignedSource: row.priceAssignedSource,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
+  };
+}
+
+/**
+ * Which notified events are in play: `IN_PROGRESS` ones, as the scheduled live-score sweep reads
+ * them, and for a start notification also `SCHEDULED` auto-lifecycle ones that start by `startedBy`
+ * (#1499), which the lifecycle sweep has yet to move. The two notified-event reads' cases.
+ */
+function notifiedStatusWhere(startedBy: Date | undefined): Prisma.SportEventWhereInput {
+  return startedBy === undefined
+    ? { status: SportEventStatus.IN_PROGRESS }
+    : {
+        OR: [
+          { status: SportEventStatus.IN_PROGRESS },
+          { status: SportEventStatus.SCHEDULED, autoLifecycleEnabled: true, startDate: { lte: startedBy } },
+        ],
+      };
+}
+
+function notifiedEventSelect(providerCode: ProviderCode) {
+  return {
+    id: true,
+    ...SPORT_EVENT_SPORT_SELECT,
+    providerMappings: { where: { provider: { code: providerCode } }, select: { externalId: true } },
+  } as const satisfies Prisma.SportEventSelect;
+}
+
+function toNotifiedEvent(row: Prisma.SportEventGetPayload<{ select: ReturnType<typeof notifiedEventSelect> }>, providerId: string): ProviderNotifiedEvent {
+  return {
+    sportEventId: row.id,
+    sport: sportOfEvent(row),
+    providerId,
+    // An event has at most one mapping per provider.
+    externalId: row.providerMappings.at(0)?.externalId ?? null,
   };
 }

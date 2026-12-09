@@ -1,28 +1,35 @@
+import { z } from 'zod';
 import { LeagueFeatureSwitch, LeaguePlan, PlanFeature } from '@poolmaster/shared/domain';
 import { PlanEntitlementsService } from '../../../packages/core-api/src/modules/plans/plan-entitlements-service';
 import { describePlanFeatureGate, featuresNeeded, requirePlanFeatures } from '../../../packages/core-api/src/modules/plans/plan-feature-gate';
 import { PLAN_SETTINGS } from '../../../packages/core-api/src/modules/plans/plan-settings';
 import { buildLeague } from '../../factories';
 import { fakeLogger } from '../../support/fake-logger';
+import { asFastifyReply, asFastifyRequest } from '../../support/fastify-doubles';
+import { buildTestFastify } from '../../support/test-fastify';
+import { type FastifyReply } from 'fastify';
 
 // The plan feature gate (#948): a route whose features the league's plan lacks answers 403
 // PLAN_FEATURE_NOT_INCLUDED naming the missing feature, and an earlier year also needs PAST_YEARS.
 
+/** A reply that records the status and payload it was given. */
 function createReply() {
-  const reply = {
+  const recorded: { payload: unknown } = { payload: undefined };
+  const reply: FastifyReply = asFastifyReply({
     statusCode: 200,
-    payload: undefined as unknown,
     status(code: number) {
       reply.statusCode = code;
       return reply;
     },
-    send(payload: unknown) {
-      reply.payload = payload;
+    send(payload?: unknown) {
+      recorded.payload = payload;
       return reply;
     },
-  };
-  return reply;
+  });
+  return { reply, recorded };
 }
+
+const APP = buildTestFastify();
 
 function entitlementsFor(plan: LeaguePlan, switches: Partial<Pick<ReturnType<typeof buildLeague>, 'championshipSwitch' | 'cupsSwitch'>> = {}) {
   const league = buildLeague({ plan, ...switches });
@@ -34,19 +41,22 @@ function entitlementsFor(plan: LeaguePlan, switches: Partial<Pick<ReturnType<typ
 }
 
 async function run(hook: ReturnType<typeof requirePlanFeatures>, request: { params: Record<string, unknown>; query?: Record<string, unknown>; isRootAdmin?: boolean }) {
-  const reply = createReply();
+  const { reply, recorded } = createReply();
   const logger = fakeLogger();
   await hook.call(
-    {} as never,
-    {
+    APP,
+    asFastifyRequest({
       authUser: { userId: 'user-1', email: 'user-1@unit.test', isRootAdmin: request.isRootAdmin ?? false, sessionId: null },
       params: request.params,
       query: request.query ?? {},
+      method: 'GET',
+      url: '/plan-route',
+      routeOptions: { url: '/plan-route' },
       log: logger,
-    } as never,
-    reply as never,
+    }),
+    reply,
   );
-  return { reply, logger };
+  return { reply: { statusCode: reply.statusCode, payload: recorded.payload }, logger };
 }
 
 describe('featuresNeeded', () => {
@@ -114,7 +124,7 @@ describe('requirePlanFeatures', () => {
     });
     const closedYears = { isClosed: jest.fn(({ championshipYear }: { championshipYear: number }) => Promise.resolve(championshipYear === 2024)) };
     const hook = requirePlanFeatures(service, [PlanFeature.CHAMPIONSHIP], {
-      year: { yearOf: (request) => (request.query as { year: number }).year, closedYears },
+      year: { yearOf: (request) => z.object({ year: z.number() }).parse(request.query).year, closedYears },
     });
 
     const closed = await run(hook, { params: { id: league.id }, query: { year: 2024 } });
@@ -137,7 +147,7 @@ describe('requirePlanFeatures', () => {
     const closedYears = { isClosed: jest.fn(() => Promise.resolve(true)) };
     const cupYears: Partial<Record<string, number>> = { 'cup-2024': 2024 };
     const hook = requirePlanFeatures(service, [PlanFeature.CHAMPIONSHIP], {
-      year: { yearOf: (request) => Promise.resolve(cupYears[(request.params as { cupId: string }).cupId]), closedYears },
+      year: { yearOf: (request) => Promise.resolve(cupYears[z.object({ cupId: z.string() }).parse(request.params).cupId]), closedYears },
     });
 
     const closed = await run(hook, { params: { id: league.id, cupId: 'cup-2024' } });
@@ -158,13 +168,11 @@ describe('requirePlanFeatures', () => {
     expect(reply.payload).toMatchObject({ error: { code: 'LEAGUE_NOT_FOUND' } });
   });
 
-  it('answers 400 LEAGUE_ID_REQUIRED without reading a plan when the path names no league', async () => {
+  it('fails as a fault (a 500) without reading a plan when mounted on a route that names no league', async () => {
     const forLeague = jest.fn();
 
-    const { reply } = await run(requirePlanFeatures({ forLeague }, [PlanFeature.CHAMPIONSHIP]), { params: {} });
+    await expect(run(requirePlanFeatures({ forLeague }, [PlanFeature.CHAMPIONSHIP]), { params: {} })).rejects.toThrow('League gate mounted on GET /plan-route, which has no :id');
 
-    expect(reply.statusCode).toBe(400);
-    expect(reply.payload).toMatchObject({ error: { code: 'LEAGUE_ID_REQUIRED' } });
     expect(forLeague).not.toHaveBeenCalled();
   });
 

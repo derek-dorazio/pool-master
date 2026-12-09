@@ -10,7 +10,7 @@ import {
   toEplTeamParticipant,
 } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/epl-mapping';
 import { soccerMatchListSchema, soccerTeamListSchema, type SoccerMatch } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/soccer-contract';
-import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
+import { readBalldontlieFixture, readRecordedResponse } from '../../../support/balldontlie-vendor-spec';
 import { reg } from '../../../support/provider-places';
 import { BALLDONTLIE_PATHS } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-endpoints';
 
@@ -50,6 +50,7 @@ describe('a Premier League matchweek as an event', () => {
       sport: Sport.SOCCER,
       startDate: new Date('2026-11-21T12:30:00.000Z'),
       endDate: new Date('2026-11-23T20:00:00.000Z'),
+      teams: ['12', '9', '1', '6', '11', '8', '4', '10', '2', '17'],
       providerSlots: [
         { place: reg(11), startsAt: new Date('2026-11-21T12:30:00.000Z'), endsAt: new Date('2026-11-23T20:00:00.000Z') },
       ],
@@ -121,5 +122,14 @@ describe('Premier League match scores', () => {
   it('refuses a match with no id, and leaves out one whose two teams are not both stated yet (#2620)', () => {
     expect(() => toEplGameScoreUpdates([{ ...cityFulham, id: undefined }])).toThrow('a match has no id');
     expect(toEplGameScoreUpdates([{ ...cityFulham, away_team_id: null }])).toEqual([]);
+  });
+});
+
+describe('Premier League teams as the live feed sends them (recorded, #2797)', () => {
+  it('reads the recorded 2025 season\'s twenty teams as participants under their feed ids and names', () => {
+    const teams = soccerTeamListSchema.parse(readRecordedResponse('epl', 'recorded-teams-2025.json')).data;
+    const participants = teams.map((team) => toEplTeamParticipant(Sport.SOCCER, team, BALLDONTLIE_PATHS.epl.teams));
+    expect(participants).toHaveLength(20);
+    expect(participants[0]).toMatchObject({ externalId: '2', name: 'Arsenal', abbreviation: 'ARS' });
   });
 });

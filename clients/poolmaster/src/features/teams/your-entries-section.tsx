@@ -3,7 +3,6 @@ import { ContestEntryStatus, ContestStatus } from '@poolmaster/shared/domain';
 import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
 import type { ContestDto, ContestEntryDto, ContestEntryPlaceDto } from '@/lib/api';
 import { entryCurrentSlotStatus } from '@/features/contests/contest-events';
-import { areContestEntriesOpen } from '@/features/contests/contest-status';
 import { describeOpenSlotPicks } from '@/features/contests/my-contest-entry';
 import { orderCurrentContests } from '@/features/contests/current-contests';
 import { useMyContestEntries } from '@/features/contests/use-contest-entries';
@@ -31,7 +30,7 @@ import {
  * picks while entries are open. The row opens the contest page. It reads the same two queries as
  * League Home, so moving between them reads nothing again.
  */
-export function YourEntriesSection({ leagueCode, leagueId, now }: { leagueCode: string; leagueId: string; now: Date }) {
+export function YourEntriesSection({ leagueCode, leagueId }: { leagueCode: string; leagueId: string }) {
   const contestsQuery = useLeagueContestsQuery(leagueId);
   const myEntries = useMyContestEntries(leagueId, true);
   const contests = orderCurrentContests(contestsQuery.data ?? [], { showDrafts: false });
@@ -47,7 +46,6 @@ export function YourEntriesSection({ leagueCode, leagueId, now }: { leagueCode: 
           contests={contests}
           entriesByContestId={myEntries.entriesByContestId}
           leagueCode={leagueCode}
-          now={now}
           placeByEntryId={myEntries.placeByEntryId}
         />
       )}
@@ -59,13 +57,11 @@ function EntryRows({
   contests,
   entriesByContestId,
   leagueCode,
-  now,
   placeByEntryId,
 }: {
   contests: readonly ContestDto[];
   entriesByContestId: ReadonlyMap<string, readonly ContestEntryDto[]>;
   leagueCode: string;
-  now: Date;
   placeByEntryId: ReadonlyMap<string, ContestEntryPlaceDto>;
 }) {
   const { locale } = useDisplayPreferences();
@@ -79,7 +75,8 @@ function EntryRows({
       {rows.map(({ contest, entry }) => {
         const testId = `my-team-entry-${entry.id}`;
         const startsAt = listedContestStartsAt(contest);
-        const isOpen = areContestEntriesOpen(contest, startsAt, now);
+        // Whether the entry can still change is the API's answer (#2881).
+        const isOpen = contest.entriesOpen === true;
         const status = entryCurrentSlotStatus(entry, contest);
         const place = placeByEntryId.get(entry.id);
         let facts: ReactNode;

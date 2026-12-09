@@ -3,6 +3,7 @@
  * raises it, what a raise does to a resolved or waived finding, the retention cleanup, the startup
  * webhook check, and the root admin's routes over them. No mocks.
  */
+import { buildProviderMapping } from '../../factories';
 import { testDomainEvents, testJobQueue } from '../../support/domain-events';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
@@ -370,6 +371,29 @@ describe('the sync findings table', () => {
     expect(found?.participant).toEqual({ id: kept.id, name: 'Kept Team' });
   });
 
+  it('resolves the OPEN findings of the kind of any of several sport leagues in one statement, leaving another league\'s and another kind\'s open', async () => {
+    const prisma = getPrisma();
+    const [first, second, other] = [await golfLeague(), await golfLeague(), await golfLeague()];
+    const waiting = (sportLeagueId: string, kind: ProviderSyncFindingKind = ProviderSyncFindingKind.CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST): ProviderSyncFindingRaise => ({
+      kind, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId, sportEventId: null, providerId: null, providerValue: null, providerValueName: null,
+    });
+    await repository().raise([waiting(first.id), waiting(second.id), waiting(other.id), waiting(first.id, ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING)], NOW);
+
+    const resolved = await repository().resolveOpen({ kind: ProviderSyncFindingKind.CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST, sportLeagueIds: [first.id, second.id] }, NOW);
+
+    expect(resolved).toBe(2);
+    const rows = await prisma.providerSyncFinding.findMany({ where: { sportLeagueId: { in: [first.id, second.id, other.id] } }, select: { sportLeagueId: true, kind: true, status: true } });
+    expect(rows).toEqual(expect.arrayContaining([
+      { sportLeagueId: first.id, kind: ProviderSyncFindingKind.CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST, status: ProviderSyncFindingStatus.RESOLVED },
+      { sportLeagueId: second.id, kind: ProviderSyncFindingKind.CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST, status: ProviderSyncFindingStatus.RESOLVED },
+      { sportLeagueId: other.id, kind: ProviderSyncFindingKind.CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST, status: ProviderSyncFindingStatus.OPEN },
+      { sportLeagueId: first.id, kind: ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING, status: ProviderSyncFindingStatus.OPEN },
+    ]));
+    expect(rows).toHaveLength(4);
+    // Given with every league but some, both narrow: a league in both lists is left open.
+    await expect(repository().resolveOpen({ kind: ProviderSyncFindingKind.CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST, sportLeagueIds: [other.id], exceptSportLeagueIds: [other.id] }, NOW)).resolves.toBe(0);
+  });
+
   it('refuses, in the database, a finding naming a team or a Season slot of another league than its own', async () => {
     const prisma = getPrisma();
     const [own, other] = [await golfLeague(), await golfLeague()];
@@ -389,6 +413,28 @@ describe('the sync findings table', () => {
 
     await expect(getPrisma().providerSyncFinding.update({ where: { id: finding.id }, data: { status: ProviderSyncFindingStatus.WAIVED, waiveNote: '  ' } }))
       .rejects.toThrow(/provider_sync_findings_waive_note_required/);
+  });
+
+  it('waives a league\'s open findings of a kind with the admin\'s note, leaving another league\'s and a resolved one as they were', async () => {
+    const [league, other] = [await golfLeague(), await golfLeague()];
+    const provider = await balldontlie();
+    const admin = (await createTestUser({ isRootAdmin: true })).user.id;
+    await repository().raise([unmapped(league.id, provider.id, 'g-open'), unmapped(league.id, provider.id, 'g-resolved'), unmapped(other.id, provider.id, 'g-open')], NOW);
+    await repository().resolveOpen({ kind: ProviderSyncFindingKind.UNMAPPED_PARTICIPANT, sportLeagueId: league.id, providerValue: 'g-resolved' }, NOW);
+
+    const waived = await repository().waiveOpen({ kind: ProviderSyncFindingKind.UNMAPPED_PARTICIPANT, sportLeagueId: league.id }, { waiveNote: 'Not in the field', changedByUserId: admin, changedAt: NOW });
+
+    expect(waived).toBe(1);
+    const rows = await getPrisma().providerSyncFinding.findMany({
+      where: { sportLeagueId: { in: [league.id, other.id] } },
+      select: { sportLeagueId: true, providerValue: true, status: true, waiveNote: true, statusChangedByUserId: true },
+    });
+    expect(rows).toEqual(expect.arrayContaining([
+      { sportLeagueId: league.id, providerValue: 'g-open', status: ProviderSyncFindingStatus.WAIVED, waiveNote: 'Not in the field', statusChangedByUserId: admin },
+      { sportLeagueId: league.id, providerValue: 'g-resolved', status: ProviderSyncFindingStatus.RESOLVED, waiveNote: null, statusChangedByUserId: null },
+      { sportLeagueId: other.id, providerValue: 'g-open', status: ProviderSyncFindingStatus.OPEN, waiveNote: null, statusChangedByUserId: null },
+    ]));
+    expect(rows).toHaveLength(3);
   });
 
   it('the nightly cleanup deletes findings resolved over 90 days ago, and keeps newer resolved, open and waived ones however old', async () => {
@@ -495,7 +541,7 @@ describe('the startup webhook check', () => {
       slotNamePatterns: new PrismaSlotNamePatternRepository(getPrisma()),
       now: () => NOW,
     });
-    const syncedLeagues = synced.map(({ id }) => ({ id, selectedProviderMapping: { providerCode: ProviderCode.BALLDONTLIE } as never }));
+    const syncedLeagues = synced.map(({ id }) => ({ id, selectedProviderMapping: buildProviderMapping({ providerCode: ProviderCode.BALLDONTLIE }) }));
 
     await service.checkWebhookSecrets({ syncedLeagues, isMissingSecret: () => true });
     const raised = await getPrisma().providerSyncFinding.findMany({ where: { sportLeagueId: league.id } });
@@ -522,7 +568,7 @@ describe('the startup webhook check, a league dropped from the synced set', () =
       slotNamePatterns: new PrismaSlotNamePatternRepository(getPrisma()),
       now: () => NOW,
     });
-    const synced = (ids: string[]) => ids.map((id) => ({ id, selectedProviderMapping: { providerCode: ProviderCode.BALLDONTLIE } as never }));
+    const synced = (ids: string[]) => ids.map((id) => ({ id, selectedProviderMapping: buildProviderMapping({ providerCode: ProviderCode.BALLDONTLIE }) }));
 
     await service.checkWebhookSecrets({ syncedLeagues: synced([kept.id, dropped.id]), isMissingSecret: () => true });
     await service.checkWebhookSecrets({ syncedLeagues: synced([kept.id]), isMissingSecret: () => true });

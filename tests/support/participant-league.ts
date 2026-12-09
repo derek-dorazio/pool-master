@@ -2,6 +2,7 @@ import type { PrismaClient } from '@prisma/client';
 import type { Sport } from '@poolmaster/shared/domain';
 import { sportLeagueRowDefaults } from './league-profiles';
 import { sportPlay } from './sport-play';
+import { codeOf } from './narrow';
 
 /** What a participant's test sport league is named in each sport. */
 export const TEST_PARTICIPANT_LEAGUE_NAME = 'Test participants';
@@ -26,7 +27,7 @@ export async function participantLeagueId(prisma: PrismaClient, sportId: string)
     return league.id;
   } catch (error) {
     // Two of a test's reads made it at once (a Promise.all): the one that lost finds the winner's.
-    if ((error as { code?: string }).code !== 'P2002') throw error;
+    if (codeOf(error) !== 'P2002') throw error;
     return (await prisma.sportLeague.findUniqueOrThrow({ where, select: { id: true } })).id;
   }
 }

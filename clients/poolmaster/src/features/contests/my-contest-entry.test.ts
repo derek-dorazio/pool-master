@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { ContestEntryStatus, ContestStatus, ContestType } from '@poolmaster/shared/domain';
-import type { ContestDto, ContestEntryDto } from '@/lib/api';
-import { buildContest, buildContestSportEvent } from './test/contest-admin-fixtures';
+import type { ContestDto } from '@/lib/api';
+import { buildContest, buildContestEntry, buildContestSportEvent } from './test/contest-admin-fixtures';
 import { entrySlotIdOf } from './test/covered-slots';
 import { contestCapacityCount, describeContestNextStep, isContestFull } from './my-contest-entry';
 
-const NOW = new Date('2026-04-01T12:00:00.000Z');
 const open = buildContest({
   id: 'contest-1',
   status: ContestStatus.OPEN,
@@ -13,8 +12,15 @@ const open = buildContest({
   canEnter: true,
 });
 
+const SUBMITTED_AT = '2026-04-09T12:00:00.000Z';
+
+/** When a slot in `status` was submitted: a submitted slot has its time, a draft none. */
+function submittedAtFor(status: ContestEntryStatus): string | null {
+  return status === ContestEntryStatus.SUBMITTED ? SUBMITTED_AT : null;
+}
+
 function entry(id: string, status: ContestEntryStatus) {
-  return { id, name: id, slots: [{ contestSeasonSlotId: 'contest-slot-event-1', status }] } as unknown as ContestEntryDto;
+  return buildContestEntry({ id, name: id, slots: [{ contestSeasonSlotId: 'contest-slot-event-1', status, submittedAt: submittedAtFor(status) }] });
 }
 
 function nextStep(overrides: Partial<Parameters<typeof describeContestNextStep>[0]> = {}) {
@@ -25,7 +31,6 @@ function nextStep(overrides: Partial<Parameters<typeof describeContestNextStep>[
     hasTeam: true,
     leagueCode: 'BIGDAWGS',
     myEntries: [],
-    now: NOW,
     placeByEntryId: new Map(),
     ...overrides,
   });
@@ -86,10 +91,10 @@ describe('describeContestNextStep', () => {
       coveredSlots: base.coveredSlots.map((slot, index) => ({ ...slot, weekNumber: index + 1 })),
       openPickSlotId: entrySlotIdOf('week-2'),
     };
-    const onWeek2 = (id: string, status: ContestEntryStatus) => ({ id, name: id, slots: [
-      { contestSeasonSlotId: entrySlotIdOf('week-1'), status: ContestEntryStatus.SUBMITTED },
-      { contestSeasonSlotId: entrySlotIdOf('week-2'), status },
-    ] }) as unknown as ContestEntryDto;
+    const onWeek2 = (id: string, status: ContestEntryStatus) => buildContestEntry({ id, name: id, slots: [
+      { contestSeasonSlotId: entrySlotIdOf('week-1'), status: ContestEntryStatus.SUBMITTED, submittedAt: SUBMITTED_AT },
+      { contestSeasonSlotId: entrySlotIdOf('week-2'), status, submittedAt: submittedAtFor(status) },
+    ] });
 
     it('offers Make week 2 picks beside the standing once week 1 has kicked off and week 2 takes picks, for an entry with none on week 2', () => {
       expect(nextStep({ contest: survivor, myEntries: [onWeek2('entry-1', ContestEntryStatus.DRAFT)] })).toEqual({
@@ -115,9 +120,9 @@ describe('describeContestNextStep', () => {
     });
   });
 
-  it('offers nothing on a set-up contest, or an open one whose entries have closed', () => {
-    expect(nextStep({ contest: { ...open, status: ContestStatus.DRAFT } })).toEqual({ kind: 'none' });
-    expect(nextStep({ now: new Date('2026-04-11T12:00:00.000Z') })).toEqual({ kind: 'none' });
+  it('offers nothing on a set-up contest, or an open one the API says takes no more entries', () => {
+    expect(nextStep({ contest: { ...open, status: ContestStatus.DRAFT, entriesOpen: false } })).toEqual({ kind: 'none' });
+    expect(nextStep({ contest: { ...open, entriesOpen: false } })).toEqual({ kind: 'none' });
   });
 
   it('only notes why while the entries are unknown or the viewer has no team, so it never starts a second entry', () => {

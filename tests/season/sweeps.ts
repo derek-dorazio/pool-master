@@ -7,7 +7,7 @@
  * for the app's runner. Only the championship year check is given a time: the one clock it moves.
  */
 import { PrismaClient } from '@prisma/client';
-import { currentJobStart } from '../../packages/core-api/src/core/job-start';
+import { currentJobStart, runWithJobStart, SYSTEM_START } from '../../packages/core-api/src/core/job-start';
 import { PostgresJobLock } from '../../packages/core-api/src/core/job-lock';
 import { BackgroundJobQueue } from '../../packages/core-api/src/modules/background-jobs/background-job-queue';
 import { PrismaBackgroundJobRepository } from '../../packages/core-api/src/adapters/prisma-background-job-repository';
@@ -22,6 +22,8 @@ import { PrismaSportLeagueSeasonRepository } from '../../packages/core-api/src/a
 import { CurrentSeasonRecompute } from '../../packages/core-api/src/modules/sport-catalog/current-season-recompute';
 import { SportEventAutoReleaseScheduler } from '../../packages/core-api/src/modules/events/sport-event-auto-release-scheduler';
 import { ChampionshipYearSettleScheduler } from '../../packages/core-api/src/modules/championship/year-settle-service';
+import { ChampionshipYearCheck } from '../../packages/core-api/src/modules/championship/year-check-service';
+import { CheckChampionshipYearJobPayloadSchema } from '../../packages/core-api/src/modules/championship/year-check-job-requests';
 import { ProviderSyncFindingService } from '../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
 import { ParticipantService } from '../../packages/core-api/src/modules/participants/service';
 import { ProviderSettingsStore } from '../../packages/core-api/src/modules/ingestion/provider-settings-store';
@@ -64,8 +66,11 @@ export async function runAutoReleaseSweep(): Promise<void> {
 }
 
 /**
- * The championship year check, once, as if run at `at`. What it did shows through the API: the
- * years it settles, and the year-end jobs it queued for the app's runner.
+ * The championship year check, once, as if run at `at`, and the check job of each year it queued,
+ * run here at `at` too (#2922): the app's runner would check the year at the real time, before its
+ * settle date. What it did shows through the API: the year-end jobs it queued for the app's runner.
+ * The queued check jobs stay for the app's runner, which finds their years not yet due and leaves
+ * no row.
  */
 export async function runChampionshipYearCheck(at: Date): Promise<void> {
   await withSweepWiring(async ({ prisma, jobLock, jobs }) => {
@@ -79,8 +84,16 @@ export async function runChampionshipYearCheck(at: Date): Promise<void> {
       now: () => at,
     });
     const logger = fakeLogger();
-    await new ChampionshipYearSettleScheduler({ years: new PrismaChampionshipYearRepository(prisma), jobs, findings, jobLock, logger, now: () => at }).runCheck();
+    const years = new PrismaChampionshipYearRepository(prisma);
+    await new ChampionshipYearSettleScheduler({ years, jobs, jobLock, logger, now: () => at }).runCheck();
     requireRan(logger, 'championship year check');
+    const check = new ChampionshipYearCheck({ years, jobs, findings, logger, now: () => at });
+    const queued = await prisma.backgroundJob.findMany({ where: { type: 'CHECK_CHAMPIONSHIP_YEAR', status: 'QUEUED' }, select: { payload: true } });
+    for (const { payload } of queued) {
+      // poolmaster-allow-query-in-loop: the season's one or two due years, each checked as its job would at `at`
+      // As the app's runner runs every job's handler: under the system's start, so the year ends it queues are system-started.
+      await runWithJobStart(SYSTEM_START, () => check.checkJobYear(CheckChampionshipYearJobPayloadSchema.parse(payload)));
+    }
   });
 }
 

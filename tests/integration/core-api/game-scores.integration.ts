@@ -9,11 +9,23 @@ import { INGESTION_SCHEDULE_SETTINGS } from '../../../packages/core-api/src/modu
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
 import type { GameScoreUpdate, LiveScoreResult } from '@poolmaster/shared/dto';
 import {
+  PrismaContestConfigurationRepository,
+  PrismaContestEntryRepository,
+  PrismaContestEntryStandingRepository,
+  PrismaContestRepository,
+  PrismaLeagueMembershipRepository,
+  PrismaParticipantRepository,
   PrismaSportEventRoundMatchRepository,
   PrismaSportEventParticipantRepository,
   PrismaSportEventRepository,
   PrismaSportEventRoundRepository,
+  PrismaSquadMembershipRepository,
+  PrismaSquaresRepository,
 } from '../../../packages/core-api/src/adapters';
+import { SquaresService } from '../../../packages/core-api/src/modules/selections/squares-service';
+import { drawSquaresBoardJobHandler } from '../../../packages/core-api/src/modules/selections/squares-draw-job-handler';
+import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
+import { fakeLogger } from '../../support/fake-logger';
 import { publishLiveScoreUpdate } from '../../../packages/core-api/src/modules/ingestion/core/score-publisher';
 import { headToHeadScoringFamily } from '../../../packages/core-api/src/modules/scoring-families/head-to-head';
 import { expectDefined } from '../../support/expect-defined';
@@ -23,6 +35,7 @@ import { PrismaSlotStatusRepository } from '../../../packages/core-api/src/adapt
 import { SlotStatusService } from '../../../packages/core-api/src/modules/events/slot-status-service';
 import { createEventLifecycleService } from '../../../packages/core-api/src/modules/events/wiring';
 import { recordStatements, statementCounts } from '../statement-log';
+import { expectJobQueuedAgainWritesNothing, expectSecondRunWritesNothing, SYNC_RUN_PER_TRY } from '../run-twice';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { NO_SETTLE_JOBS } from '../../support/event-settlement';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -270,22 +283,33 @@ describe('game scores from a provider', () => {
     expect(final.homeSportEventParticipantId).toBe(entryOf('Duke').id);
   });
 
-  it('puts a squares contest on a game the provider calls final live with its "Contest is live" job, and writes the job that settles it, as an admin\'s result does', async () => {
+  it('takes a squares contest on a game the provider calls final live through the go-live job the result queues, with its "Contest is live" job, and writes the job that settles it, as an admin\'s result does', async () => {
     const { event, externalId, teamId, matches } = await linkedBracket();
     const [game] = await viewsOf(matches, event.id);
     const contestId = await squaresContestOn(event.id, expectDefined(game, 'g1').id);
+    const statusOf = async () => (await getPrisma().contest.findUniqueOrThrow({ where: { id: contestId }, select: { status: true } })).status;
 
     await publish(externalId, [
       { providerGameId: 'g1', homeTeamExternalId: teamId('Duke'), awayTeamExternalId: teamId('Houston'), state: ProviderGameState.FINAL, homeScore: 70, awayScore: 67 },
     ]);
 
-    expect(await getPrisma().contest.findUniqueOrThrow({ where: { id: contestId }, select: { status: true } })).toEqual({ status: ContestStatus.ACTIVE });
-    const jobs = await getPrisma().backgroundJob.findMany({ where: { type: { in: [BackgroundJobType.CONTEST_STARTED_EMAILS, BackgroundJobType.SETTLE_GAME_CONTESTS] } }, select: { type: true, payload: true } });
-    expect(jobs).toEqual(expect.arrayContaining([
-      { type: BackgroundJobType.CONTEST_STARTED_EMAILS, payload: expect.objectContaining({ contestId, sportEventId: event.id }) },
+    // The result commits with the go-live job, and moves no contest itself.
+    expect(await statusOf()).toBe(ContestStatus.OPEN);
+    const followUps = () => getPrisma().backgroundJob.findMany({ where: { type: { in: [BackgroundJobType.ACTIVATE_EVENT_CONTESTS, BackgroundJobType.CONTEST_STARTED_EMAILS, BackgroundJobType.SETTLE_GAME_CONTESTS] } }, select: { type: true, payload: true } });
+    expect(await followUps()).toEqual(expect.arrayContaining([
+      { type: BackgroundJobType.ACTIVATE_EVENT_CONTESTS, payload: { sportEventId: event.id } },
       { type: BackgroundJobType.SETTLE_GAME_CONTESTS, payload: expect.objectContaining({ sportEventId: event.id, sportEventRoundMatchGameId: await gameOneId(expectDefined(game, 'g1').id) }) },
     ]));
-    expect(jobs).toHaveLength(2);
+
+    // The go-live job, run as the runner runs it.
+    await integrationEventLifecycle().activateEventContests({ sportEventId: event.id });
+
+    expect(await statusOf()).toBe(ContestStatus.ACTIVE);
+    const jobs = await followUps();
+    expect(jobs).toEqual(expect.arrayContaining([
+      { type: BackgroundJobType.CONTEST_STARTED_EMAILS, payload: expect.objectContaining({ contestId, sportEventId: event.id }) },
+    ]));
+    expect(jobs).toHaveLength(3);
   });
 
   it('completes a match that was showing a live score once a later sync calls its game final, and sends the winner on as the provider\'s result', async () => {
@@ -768,7 +792,7 @@ describe('game scores from a provider', () => {
       ['DELETE sport_event_round_match_game_side_result_period_scores', 2],
       ['INSERT background_jobs', 2],
       ['INSERT sport_event_participant_standings', 2],
-      ['SELECT contests', 2],
+      // No contest is read: contests past cutoff go live in the job each result queues (#2914).
       ['SELECT participant_provider_mappings', 1],
       // The mappings' Provider rows, for their names (#2040), in one read for the batch; and each
       // read of the event names its provider ids' providers (#2004), one more each.
@@ -856,6 +880,38 @@ describe('period scores from the feed (#2476)', () => {
       select: { providerValue: true, status: true },
     });
   }
+
+  describe('DRAW_SQUARES_BOARD job', () => {
+    /** The app's squares service with its clock at `now`, as index.ts wires it for the job. */
+    const squaresAt = (now: Date) => {
+      const prisma = getAppPrisma();
+      return new SquaresService({
+        contests: new PrismaContestRepository(prisma),
+        configurations: new PrismaContestConfigurationRepository(prisma),
+        entries: new PrismaContestEntryRepository(prisma),
+        memberships: new PrismaLeagueMembershipRepository(prisma),
+        squadMemberships: new PrismaSquadMembershipRepository(prisma),
+        sportEvents: new PrismaSportEventRepository(prisma),
+        matches: new PrismaSportEventRoundMatchRepository(prisma),
+        field: new PrismaSportEventParticipantRepository(prisma),
+        participants: new PrismaParticipantRepository(prisma),
+        squares: new PrismaSquaresRepository(prisma),
+        standings: new PrismaContestEntryStandingRepository(prisma),
+        logger: fakeLogger(),
+        now: () => now,
+      });
+    };
+
+    it('[run-twice] a second run after it drew an open board at its kickoff draws nothing again, submits nothing again and queues nothing', async () => {
+      const { event, matches } = await quartersBracket(true);
+      const [game] = await viewsOf(matches, event.id);
+      const contestId = await squaresContestOn(event.id, expectDefined(game, 'g1').id);
+      const handler = drawSquaresBoardJobHandler(squaresAt(new Date('2100-01-01T00:00:00.000Z')));
+      await expect(handler({ contestId })).resolves.toEqual({ changedCount: 1, result: { outcome: 'drawn' } });
+
+      await expect(expectSecondRunWritesNothing(() => handler({ contestId }))).resolves.toBe(DISCARD_BACKGROUND_JOB);
+    });
+  });
 
   /** An OPEN squares contest on g1's match with its digits drawn, 0 to 9 down and across. */
   async function drawnSquaresOnGameOne(sportEventId: string, matches: PrismaSportEventRoundMatchRepository): Promise<string> {
@@ -1104,5 +1160,95 @@ describe('period scores from the feed (#2476)', () => {
     const findings = await prisma.providerSyncFinding.findMany({ where: { sportEventId: event.id, kind: ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT }, select: { status: true } });
     expect(findings).toEqual([{ status: ProviderSyncFindingStatus.OPEN }]);
     expect((await periodsOfGameOne(event.id)).filter(([sideNumber]) => sideNumber === HOME_SIDE).map(([, , , points]) => points)).toEqual([7, 3, 11, 9]);
+  });
+
+  describe('SETTLE_GAME_CONTESTS job', () => {
+    it('[run-twice] queued again for a Game whose squares contest settled, it queues no second contest job and settles nothing more', async () => {
+      const { event, externalId, teamId, matches } = await quartersBracket();
+      const contestId = await drawnSquaresOnGameOne(event.id, matches);
+      await publish(externalId, [finalWith(teamId, quartersOf(QUARTERS))]);
+      await drainBackgroundJobs();
+      await expect(squaresOutcome(contestId)).resolves.toEqual({ status: ContestStatus.COMPLETED, winners: QUARTER_WINNERS });
+
+      await expectJobQueuedAgainWritesNothing(BackgroundJobType.SETTLE_GAME_CONTESTS, {});
+    });
+  });
+
+  describe('SETTLE_GAME_CONTEST job', () => {
+    it('[run-twice] queued again for a squares contest it settled, it writes no second winner and sends no second results email', async () => {
+      const { event, externalId, teamId, matches } = await quartersBracket();
+      const contestId = await drawnSquaresOnGameOne(event.id, matches);
+      await publish(externalId, [finalWith(teamId, quartersOf(QUARTERS))]);
+      await drainBackgroundJobs();
+
+      await expectJobQueuedAgainWritesNothing(BackgroundJobType.SETTLE_GAME_CONTEST, {});
+      await expect(squaresOutcome(contestId)).resolves.toEqual({ status: ContestStatus.COMPLETED, winners: QUARTER_WINNERS });
+    });
+  });
+});
+
+describe('PrismaSportEventRoundMatchGameRepository notifications and provider ids', () => {
+  /** The bracket's two semifinal Games, g1's and g2's. */
+  async function semifinalGames() {
+    const { event } = await linkedBracket();
+    const games = await gamesOf(event.id);
+    const gameOf = (providerGameId: string) => expectDefined(games.find((game) => game.providerGameId === providerGameId), providerGameId).id;
+    return { event, g1: gameOf('g1'), g2: gameOf('g2') };
+  }
+
+  it('reads the provider ids a Game is mapped to, and not another Game\'s', async () => {
+    const { g1 } = await semifinalGames();
+
+    await expect(new PrismaSportEventRoundMatchGameRepository(getAppPrisma()).findProviderIdsOfGame(g1))
+      .resolves.toEqual([{ providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId: 'g1' }]);
+  });
+
+  it('records a game\'s notification on the Games it names and leaves the event\'s other Games unmarked', async () => {
+    const { event, g1, g2 } = await semifinalGames();
+    const receivedAt = new Date('2027-04-03T23:00:00.000Z');
+
+    await new PrismaSportEventRoundMatchGameRepository(getAppPrisma()).recordProviderNotification([g1], receivedAt);
+
+    const marked = await getPrisma().sportEventRoundMatchGame.findMany({ where: { sportEventId: event.id, id: { in: [g1, g2] } }, select: { id: true, lastProviderNotificationAt: true } });
+    expect(new Map(marked.map((game) => [game.id, game.lastProviderNotificationAt]))).toEqual(new Map([[g1, receivedAt], [g2, null]]));
+  });
+
+  it('records an event\'s own notification on its Games in play and leaves a Game not yet due unmarked', async () => {
+    const { event, g1, g2 } = await semifinalGames();
+    const receivedAt = new Date('2027-04-03T23:00:00.000Z');
+    await getPrisma().sportEventRoundMatchGame.update({ where: { id: g1 }, data: { status: MatchStatus.IN_PROGRESS } });
+    await getPrisma().sportEventRoundMatchGame.update({ where: { id: g2 }, data: { status: MatchStatus.SCHEDULED, scheduledDate: new Date('2027-04-10T00:00:00.000Z') } });
+
+    await new PrismaSportEventRoundMatchGameRepository(getAppPrisma()).recordEventNotification([event.id], receivedAt);
+
+    const marked = await getPrisma().sportEventRoundMatchGame.findMany({ where: { id: { in: [g1, g2] } }, select: { id: true, lastProviderNotificationAt: true } });
+    expect(new Map(marked.map((game) => [game.id, game.lastProviderNotificationAt]))).toEqual(new Map([[g1, receivedAt], [g2, null]]));
+  });
+});
+
+describe('SYNC_EVENT_SCORES job', () => {
+  it('[run-twice] a retry that reads the same scores writes no score, status, result or job again, only its own sync run', async () => {
+    const { event, externalId, teamId, matches } = await linkedBracket(Sport.BASKETBALL, `Scores Twice League ${randomUUID().slice(0, 8)}`);
+    const prisma = getPrisma();
+    const mapping = await prisma.sportLeagueProviderMapping.findFirstOrThrow({ where: { sportLeagueId: event.sportLeagueId }, select: { id: true } });
+    await prisma.sportLeague.update({ where: { id: event.sportLeagueId }, data: { selectedProviderMappingId: mapping.id } });
+    const games: GameScoreUpdate[] = [
+      { providerGameId: 'g1', homeTeamExternalId: teamId('Houston'), awayTeamExternalId: teamId('Duke'), state: ProviderGameState.FINAL, homeScore: 67, awayScore: 70 },
+      { providerGameId: 'g2', homeTeamExternalId: teamId('Auburn'), awayTeamExternalId: teamId('Florida'), state: ProviderGameState.IN_PROGRESS, homeScore: 40, awayScore: 38 },
+    ];
+    const provider = fakeSportDataProvider({ providerId: PROVIDER, getLiveScores: jest.fn(async () => ({ category: 'GAME' as const, externalEventId: externalId, games })) });
+    const eventSyncJobs = integrationEventSyncJobs(registryWith(provider), {
+      onEventDetail: () => Promise.reject(new Error('a scores job loads no event detail')),
+      onLiveScores: (result, scope) => publishResult(result, scope),
+    }, { schedule: { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults({})) }, findings: integrationSyncFindings() });
+    const jobId = randomUUID();
+    const run = (attempt: number) => eventSyncJobs.run(ProviderSyncKind.SCORES, { sportEventId: event.id }, { jobId, attempt, trigger: JobTrigger.SYSTEM });
+
+    await run(1);
+    const [first, second] = await viewsOf(matches, event.id);
+    expect(first).toMatchObject({ status: MatchStatus.COMPLETED, homeScore: 70, awayScore: 67 });
+    expect(second).toMatchObject({ status: MatchStatus.IN_PROGRESS, homeScore: 40, awayScore: 38 });
+
+    await expectSecondRunWritesNothing(() => run(2), { addsOnly: SYNC_RUN_PER_TRY });
   });
 });

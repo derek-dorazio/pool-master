@@ -421,6 +421,16 @@ describe('Squares contest leaderboard', () => {
     scroll.mockRestore();
   });
 
+  it('marks no box as the viewer\'s own when the contest names no entries of theirs', async () => {
+    primeMocks({ contest: squaresContestFixture({ status: 'ACTIVE', myEntryIds: undefined }), board: squaresBoardFixture({ contestStatus: 'ACTIVE', claimsOpen: false, drawOpen: false }) });
+    renderPage('/league/BIGDAWGS/contests/contest-1/leaderboard');
+
+    await screen.findByTestId('squares-grid');
+    // entry-1 claimed this box; with myEntryIds naming it the box is marked as the viewer's.
+    expect(box(0, 0)).not.toHaveAttribute('data-mine');
+    expect(screen.queryAllByTestId(/^squares-box-/).some((each) => each.hasAttribute('data-mine'))).toBe(false);
+  });
+
   it('shows a box\'s full entry name and its numbers on a tap once the numbers are drawn', async () => {
     primeMocks({
       board: squaresBoardFixture({ claimsOpen: false, drawOpen: false, digits: DRAWN_DIGITS }),

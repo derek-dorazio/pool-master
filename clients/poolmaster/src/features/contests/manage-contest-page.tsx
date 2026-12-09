@@ -202,8 +202,10 @@ export function ManageContestPage() {
       />
 
       <SectionCard
-        trailing={isNotOpen ? (
+        // Whether the rules can still be edited is the API's rule (#2873): in Set up only.
+        trailing={managedContest.canEditRules ? (
           <LinkButton
+            data-action="edit-rules"
             data-testid="manage-contest-edit"
             isDisabled={!league.isActive}
             size="sm"
@@ -232,6 +234,7 @@ export function ManageContestPage() {
             // (#2014, #2634), as the API says; a squares contest's event came with its game, so it stays.
             aside={isNotOpen ? (!canChangeEvent ? <FixedNote /> : (
               <Button
+                data-action="change-event"
                 data-testid="manage-contest-change-event"
                 disabled={!league.isActive}
                 onClick={() => setIsChangeEventOpen(true)}
@@ -270,6 +273,7 @@ export function ManageContestPage() {
               // An open squares contest's box limit changes until the draw (#711), as the API says.
               aside={managedContest.canChangeBoxLimit ? (
                 <Button
+                  data-action="change-box-limit"
                   data-testid="manage-contest-change-box-limit"
                   disabled={!league.isActive}
                   onClick={() => setIsBoxLimitOpen(true)}

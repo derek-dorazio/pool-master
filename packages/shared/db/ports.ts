@@ -85,6 +85,9 @@ export interface UserRepository {
   /**
    * `findActiveByLeague` for several leagues in one read (#1255): each user once, in the same
    * order. Given `roles`, only the members holding one of them in one of the leagues (#1336).
+   * Cases:
+   * - every-role: the leagues' active members, whatever their role
+   * - named-roles: only the active members holding one of the named roles
    */
   findActiveByLeagues(leagueIds: readonly string[], roles?: readonly LeagueRole[]): Promise<User[]>;
 
@@ -271,8 +274,13 @@ export interface LeagueRepository {
   /**
    * Every active league not on Free whose renewal date is after `after` and at or before
    * `through`, soonest first: the leagues whose commissioners hear their preview period is ending (#986).
+   * Given `leagueIds`, only those leagues: one league's reminder job reads its own (#2852).
+   *
+   * Cases:
+   * - every-league: every league ending in the window, for the sweep
+   * - given-leagues: only the given leagues ending in the window, for one league's job
    */
-  findPlansEndingBetween(after: Date, through: Date): Promise<League[]>;
+  findPlansEndingBetween(after: Date, through: Date, leagueIds?: readonly string[]): Promise<League[]>;
 
   /**
    * Moves every league not on Free whose renewal date is at or before `now` to Free (#986), each
@@ -304,6 +312,9 @@ export interface LeagueMembershipRepository {
   /**
    * Several leagues' ACTIVE memberships in one read, earliest joiner first (#1255). Given
    * `roles`, only the memberships with one of them (#1336).
+   * Cases:
+   * - every-role: the leagues' active memberships, whatever their role
+   * - named-roles: only the active memberships with one of the named roles
    */
   findByLeagues(leagueIds: readonly string[], roles?: readonly LeagueRole[]): Promise<LeagueMembership[]>;
   findByUser(userId: string): Promise<LeagueMembership[]>;
@@ -366,6 +377,12 @@ export interface SquadMembershipWithSquadName extends SquadMembership {
 
 export interface SquadRepository {
   findById(id: string): Promise<Squad | null>;
+  /**
+   * The league's squads, oldest first.
+   * Cases:
+   * - active-only: the league's active squads (the default)
+   * - with-inactive: every squad of the league, inactive ones too
+   */
   findByLeague(leagueId: string, includeInactive?: boolean): Promise<Squad[]>;
   findDetailsById(id: string): Promise<SquadDetails | null>;
   /** Every squad in the league, active and inactive, oldest first, with its owners. */
@@ -385,11 +402,20 @@ export interface SquadRepository {
 }
 
 export interface SquadMembershipRepository {
+  /**
+   * The squad's memberships, in join order.
+   * Cases:
+   * - active-only: the squad's active memberships (the default)
+   * - with-inactive: every membership of the squad, inactive ones too
+   */
   findBySquad(squadId: string, includeInactive?: boolean): Promise<SquadMembership[]>;
   /**
    * The memberships of several squads at once, join order then id. One grouped query instead of
    * one per squad — added in #324 so a selection room can resolve every entry's owner without a
    * query per entry, the same reason `countActiveByLeagues` exists above.
+   * Cases:
+   * - active-only: the squads' active memberships (the default)
+   * - with-inactive: every membership of the squads, inactive ones too
    */
   findBySquads(squadIds: readonly string[], includeInactive?: boolean): Promise<SquadMembership[]>;
   findBySquadAndUser(squadId: string, userId: string): Promise<SquadMembership | null>;
@@ -480,7 +506,8 @@ export interface LeagueInvitationRepository {
  */
 export interface LeagueJoinRepositories {
   leagues: Pick<LeagueRepository, 'create'>;
-  leagueMemberships: Pick<LeagueMembershipRepository, 'create' | 'update'>;
+  /** `lockLeague` and the membership read behind it serialize joins to one league (#2948). */
+  leagueMemberships: Pick<LeagueMembershipRepository, 'create' | 'update' | 'lockLeague' | 'findByLeagueAndUser'>;
   squads: SquadRepository;
   squadMemberships: SquadMembershipRepository;
   leagueInvitations: Pick<LeagueInvitationRepository, 'recordUse'>;
@@ -554,7 +581,13 @@ export interface ParticipantFeedId {
 export interface ParticipantRepository {
   findById(id: string): Promise<Participant | null>;
   findByIds(ids: readonly string[]): Promise<Participant[]>;
-  /** Whole result, narrowed by the query and filters — never paged (§16). Ordered by name. */
+  /**
+   * Whole result, narrowed by the query and filters — never paged (§16). Ordered by name.
+   * Cases:
+   * - every-league: no league named, matches from every sport league
+   * - one-league: the matches of the named sport league only
+   * - one-status: also only the participants of the named status
+   */
   search(query: string, filters: ParticipantSearchFilters): Promise<Participant[]>;
   /**
    * A sport league's roster (#1853), test participants left out (#2096), or with `testData` only
@@ -714,31 +747,48 @@ export interface ContestRepository {
    */
   findSweepstakesDueForDraw(query: { startsBy: Date; slotStatuses: readonly SeasonSlotStatus[]; eventStatuses: readonly SportEventStatus[] }): Promise<string[]>;
   /**
-   * The contests whose next reminder check has come (#1170), any status, oldest check first: the
-   * entry reminder sweep reads only these. A contest no longer OPEN or ACTIVE is answered once, so
-   * the sweep clears its check.
+   * The ids of the contests whose next reminder check has come (#1170), any status, oldest check
+   * first: the entry reminder sweep reads only these, and queues one job per contest (#2848).
    */
-  findReminderChecksDue(now: Date): Promise<Contest[]>;
+  findReminderCheckIdsDue(now: Date): Promise<string[]>;
   /**
-   * Sets when each contest's reminders are next checked, or clears it with null (#1170), for the
-   * contests whose check is still at or before `sweptAt`, the sweep's time: a recheck made while
-   * the sweep ran is kept, so the next sweep looks with the new times.
+   * The contest, when its next reminder check has come by `now` (#2848): what one contest's
+   * reminder job reads. Null when the contest is gone, or its check is cleared or still ahead, as
+   * when another try has already checked it. A contest no longer OPEN or ACTIVE is answered once,
+   * so the job clears its check.
    */
-  scheduleReminderChecks(schedule: readonly ReminderCheck[], sweptAt: Date): Promise<void>;
+  findReminderCheckDue(contestId: string, now: Date): Promise<Contest | null>;
+  /**
+   * Sets when one contest's reminders are next checked, or clears it with null (#1170), when its
+   * check is still at or before `sweptAt`, the time its job read it: a recheck made while the job
+   * ran is kept, so the next sweep looks with the new time.
+   */
+  scheduleReminderCheck(check: ReminderCheck, sweptAt: Date): Promise<void>;
   /**
    * Has the entry reminder sweep look again at `at` at the OPEN and ACTIVE contests named, or on
    * the event, because their events or their times changed (#1170), or at every one of them,
-   * because the reminder hours changed (#1366). One write.
+   * because the reminder hours changed (#1366). A contest already set to look at `at` is left as
+   * it is, so a retry writes nothing. One write.
+   * Cases:
+   * - named-contests: the named contests
+   * - on-event: the contests on the event
+   * - every-open-contest: every open and live contest
    */
   recheckReminders(scope: { contestIds: readonly string[] } | { sportEventId: string } | { everyOpenContest: true }, at: Date): Promise<void>;
   /**
-   * The drawn sweepstakes contests whose entries' receipts are still to send (#1171), with the
-   * event dealt and the sweeps failed so far (#1361), oldest draw first.
+   * The ids of the drawn sweepstakes contests whose entries' receipts are still to send (#1171),
+   * oldest draw first: the receipts sweep queues one job per contest (#2853).
    */
-  findDrawReceiptsPending(): Promise<DrawOwingReceipts[]>;
+  findDrawReceiptsPendingIds(): Promise<string[]>;
+  /**
+   * The contest's draw, when its entries' receipts are still to send (#1171), with the event dealt
+   * and the tries failed so far (#1361): what one draw's receipts job reads (#2853). Null when the
+   * contest has no draw or its receipts are sent or given up on.
+   */
+  findDrawReceiptsPendingOf(contestId: string): Promise<DrawOwingReceipts | null>;
   /** Marks the contests' draws as owing no receipts (#1171), sent or given up on, in one write. */
   clearDrawReceiptsPending(contestIds: readonly string[]): Promise<void>;
-  /** Counts one more failed sweep on each of the contests' draws still owing receipts (#1361), in one write. */
+  /** Counts one more failed try on each of the contests' draws still owing receipts (#1361), in one write. */
   recordDrawReceiptsFailed(contestIds: readonly string[]): Promise<void>;
   /**
    * Creates the contest unless the league's plan has no room for its sports league in its season
@@ -936,6 +986,9 @@ export interface ContestEntryRepository {
   /**
    * In entry-number order, then creation order. `submittedFor` keeps the entries that submitted
    * that covered slot (`contestSeasonSlotId`) alone (#481, per event since #713, per slot since #2016).
+   * Cases:
+   * - every-entry: every entry of the contest
+   * - submitted-for: the entries that submitted the named covered slot
    */
   findByContestWithSquad(contestId: string, options?: { submittedFor?: string }): Promise<ContestEntryWithSquad[]>;
   /** Every entry of each contest, in one read (#1315): by contest, then in `findByContestWithSquad`'s order. */
@@ -1075,8 +1128,9 @@ export interface GamePickVoid {
   reason: PredictionVoidReason;
 }
 
-/** A pick a void reached: its entry and its game. */
+/** A pick a void reached: its contest, its entry and its game. */
 export interface VoidedGamePick {
+  contestId: string;
   contestEntryId: string;
   sportEventRoundMatchId: string;
 }
@@ -1089,17 +1143,30 @@ export interface ContestEntryRoundMatchPredictionRepository {
   /** Several entries' picks on several events' games, each with its event and team: a survivor season's read (#719). */
   findByEntriesAndEvents(contestEntryIds: readonly string[], sportEventIds: readonly string[]): Promise<ContestEntrySeasonPrediction[]>;
   /**
-   * Voids the standing picks on the games, each with its reason, of entries in contests of the
-   * given types (#2016), all stamped `at`. A pick already voided keeps its first void. Answers
-   * each pick voided now. `jobs` (the boards to rebuild) are written in the same transaction,
-   * and only when a pick was voided.
+   * The contests of the given types with a standing (not voided) pick on the games (#2916): the
+   * contests a void of them would reach. One read.
    */
-  voidOnMatches(voids: readonly GamePickVoid[], contestTypes: readonly ContestType[], at: Date, jobs: readonly BackgroundJobRequest[]): Promise<VoidedGamePick[]>;
+  findContestsToVoid(sportEventRoundMatchIds: readonly string[], contestTypes: readonly ContestType[]): Promise<string[]>;
   /**
-   * Every voided pick on the games, of entries in contests of the given types, whenever it was
-   * voided (#2691): the weeks a void reached, for a void run that finishes an earlier try's reopens.
+   * Voids the standing picks on the games, each with its reason, of entries in the given contests
+   * (#2016, #2916), all stamped `at`. A pick already voided keeps its first void, and a pick of a
+   * contest not given is left standing, so every contest voided in is one the caller queued a
+   * reopen for (a pick saved after `findContestsToVoid` read the contests waits for the next void
+   * run). Answers each pick voided now. `jobsFor` is given the contests a pick was voided in, and
+   * the jobs it answers (the boards to rebuild, each contest's reopen) are written in the same
+   * transaction, only when a pick was voided.
    */
-  findVoidedOnMatches(sportEventRoundMatchIds: readonly string[], contestTypes: readonly ContestType[]): Promise<VoidedGamePick[]>;
+  voidOnMatches(
+    voids: readonly GamePickVoid[],
+    contestIds: readonly string[],
+    at: Date,
+    jobsFor: (voidedContestIds: readonly string[]) => readonly BackgroundJobRequest[],
+  ): Promise<VoidedGamePick[]>;
+  /**
+   * Every voided pick of the contest on the games, whenever it was voided (#2691, #2916): the
+   * weeks a void reached, for a reopen run that finishes an earlier try's reopens.
+   */
+  findVoidedOnMatches(sportEventRoundMatchIds: readonly string[], contestId: string): Promise<VoidedGamePick[]>;
   /** Whether any entry, in any contest, has a pick on the game: its spread is then fixed (#720). */
   hasAnyOnMatch(sportEventRoundMatchId: string): Promise<boolean>;
   save(change: ContestEntryRoundMatchPredictionSave): Promise<ContestEntryRoundMatchPredictionSaveResult>;

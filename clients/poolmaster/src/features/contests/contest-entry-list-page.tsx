@@ -51,9 +51,9 @@ import { useOpenEntryRows } from './use-open-entry-rows';
 import { useLandOnEntry, useLinkedEntry } from './use-linked-entry';
 import { MineMarker } from './mine-marker';
 import { isContestFull } from './my-contest-entry';
-import { areContestEntriesOpen } from './contest-status';
 import { CONTEST_TYPE_ICONS } from './contest-type-icons';
 import { SquaresBoardView } from './squares-board-view';
+import { firstEntryAction } from './start-entry-action';
 import { StartEntryButton } from './start-entry-button';
 import { WithdrawEntryButton } from './withdraw-entry-button';
 import { contestSchedule } from './use-contest-schedule';
@@ -117,6 +117,7 @@ function EntryRow({
   lineupValues,
   onToggle,
 }: {
+  /** Whether the API says the viewer can change their entries' picks now (`canEditPicks`, #2873); ✎ on their own rows. */
   canEdit: boolean;
   /** Whether the API says the viewer can withdraw their entries now (#2673); shown on their own rows. */
   canWithdraw: boolean;
@@ -149,6 +150,7 @@ function EntryRow({
                 aria-label={displayString('page.contests.listEditBracketOf', { name: entry.name })}
                 asChild
                 className="-my-2 mr-1"
+                data-action="edit-picks"
                 data-testid={`contest-board-edit-entry-${entry.id}`}
                 size="xs"
                 variant="icon"
@@ -183,6 +185,7 @@ function EntryRow({
           <Button
             aria-label={displayString('page.contests.listEditEntryOf', { name: entry.name })}
             asChild
+            data-action="edit-picks"
             data-testid={`contest-board-edit-entry-${entry.id}`}
             size="icon"
             variant="icon"
@@ -258,7 +261,7 @@ function NoEntriesYet({
             <Text tone="muted" variant="caption">{displayString('page.contests.listUntilEntriesClose')}</Text>
           </div>
           {canCreateEntry ? (
-            <StartEntryButton contestId={contestId} label={membersPick ? displayString('page.contests.listMakeYourPicks') : displayString('page.contests.listJoinTheDraw')} leagueCode={leagueCode} testId="contest-board-empty-make-picks" />
+            <StartEntryButton action={firstEntryAction(membersPick)} contestId={contestId} label={membersPick ? displayString('page.contests.listMakeYourPicks') : displayString('page.contests.listJoinTheDraw')} leagueCode={leagueCode} testId="contest-board-empty-make-picks" />
           ) : null}
         </div>
       ) : undefined}
@@ -319,7 +322,8 @@ export function ContestEntryListPage() {
   const contest = contestQuery.data;
   const schedule = contestSchedule(contest);
   const entries = contestEntriesQuery.data?.entries ?? [];
-  const entriesOpen = areContestEntriesOpen(contest, schedule?.startsAt);
+  // Whether the contest takes entries now is the API's answer (#2881).
+  const entriesOpen = contest.entriesOpen === true;
   // The cap counts every team's drafts too: its plan's (#947), or its expansion (#987).
   const entryCount = contest.allEntryCount ?? entries.length;
   const entryCap = contest.entriesPerContest;
@@ -328,6 +332,8 @@ export function ContestEntryListPage() {
   const canCreateEntry = contest.canEnter === true;
   // And who can withdraw one (#2673): until the entry cutoff, for every contest type.
   const canWithdraw = contest.canWithdraw === true;
+  // And who can change their entries' picks (#2873): the same cutoff, as the entry update applies it.
+  const canEditPicks = contest.canEditPicks === true;
   const hasMine = myEntryIds.length > 0;
   const expandableIds = opensToPicks(contest) ? myEntryIds : [];
   const linkedMineId = myEntryIds.find((entryId) => entryId === linkedEntry.entryId) ?? null;
@@ -338,7 +344,8 @@ export function ContestEntryListPage() {
     }
   });
   const isSetUp = contest.status === ContestStatus.DRAFT;
-  const canManage = viewer.isCommissioner || viewer.isRootAdmin;
+  // Whether the viewer manages the contest is the API's answer (#2873): its commissioners and root admins.
+  const canManage = contest.canManage === true;
   const countFigure = entryCap === null
     ? formatNumber(entryCount, locale)
     : displayString('page.contests.listCountOfCap', { entered: formatNumber(entryCount, locale), cap: formatPlanLimit(entryCap, locale) });
@@ -346,11 +353,12 @@ export function ContestEntryListPage() {
   return (
     <ContestPageFrame
       actions={isSetUp && canManage ? (
-        <LinkButton data-testid="contest-board-manage" size="sm" to={buildLeagueAdminContestPath(leagueCode, contest.id)}>
+        <LinkButton data-action="manage" data-testid="contest-board-manage" size="sm" to={buildLeagueAdminContestPath(leagueCode, contest.id)}>
           {displayString('page.contests.listManageContest')}
         </LinkButton>
       ) : canCreateEntry ? (
         <StartEntryButton
+          action={hasMine ? 'add-entry' : firstEntryAction(contest.membersPick)}
           contestId={contest.id}
           label={hasMine ? displayString('page.contests.listCreateAnotherEntry') : contest.membersPick ? displayString('page.contests.listMakeYourPicks') : displayString('page.contests.listJoinTheDraw')}
           leagueCode={leagueCode}
@@ -399,7 +407,7 @@ export function ContestEntryListPage() {
         <Notice data-testid="contest-board-full">
           {displayString('page.contests.listFull', { entered: countFigure })}
           {/* Members never see expansions or prices; its commissioners can expand it. */}
-          {viewer.isCommissioner ? (
+          {viewer.managesLeague ? (
             <>
               {' '}
               <LinkButton
@@ -420,14 +428,24 @@ export function ContestEntryListPage() {
           <ContestEntryListSquaresPendingSection />
         ) : null
       ) : contest.contestType === ContestType.SQUARES ? (
-        <SquaresBoardView
-          canManage={viewer.isCommissioner || viewer.isRootAdmin}
-          contest={contest}
-          // Before lock a member's link opens only their own entry; a commissioner's opens any
-          // entry, which they then claim boxes for.
-          linkedEntryId={viewer.isCommissioner || viewer.isRootAdmin ? linkedEntry.entryId : linkedMineId}
-          myEntryIds={contest.myEntryIds ?? []}
-        />
+        <>
+          {/* A squares entry has no row of its own, so its Withdraw sits above the board (#2673, #2819). */}
+          {canWithdraw && hasMine ? (
+            <div className="flex flex-wrap justify-end gap-2" data-testid="squares-own-entries">
+              {entries.filter((entry) => myEntryIds.includes(entry.id)).map((entry) => (
+                <WithdrawEntryButton contestId={contest.id} entryId={entry.id} entryName={entry.name} key={entry.id} />
+              ))}
+            </div>
+          ) : null}
+          <SquaresBoardView
+            canManage={canManage}
+            contest={contest}
+            // Before lock a member's link opens only their own entry; a commissioner's opens any
+            // entry, which they then claim boxes for.
+            linkedEntryId={canManage ? linkedEntry.entryId : linkedMineId}
+            myEntryIds={contest.myEntryIds ?? []}
+          />
+        </>
       ) : (
       <SectionCard bare testId="contest-board-entries-section" title={displayString('page.contests.listEntries')}>
         {expandableIds.length > 0 ? (
@@ -455,7 +473,7 @@ export function ContestEntryListPage() {
           ) : (
             entries.map((entry) => (
               <EntryRow
-                canEdit={entriesOpen}
+                canEdit={canEditPicks}
                 canWithdraw={canWithdraw}
                 contest={contest}
                 currentEventId={currentEventId}

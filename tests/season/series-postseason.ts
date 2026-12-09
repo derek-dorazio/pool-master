@@ -11,15 +11,17 @@
 import {
   getEventBracket,
   getSeasonSlotBracketSeats,
+  listCups,
   listEventParticipants,
   listSportLeagueConferences,
   loadSeasonSlotProviderSeeds,
   runContestDraw,
+  updateIngestionSchedule,
   setSeasonSlotBracketSeats,
   type SeasonSlotBracketSeatsResponse,
 } from '@poolmaster/shared/generated/hey-api';
 import { awaitJobsIdle, must, sleep } from './harness';
-import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, entrySlotOf, pickRoster, seasonCast, settledWinners, keysLeaning, type CastLeague, openFindings, pickBySeed, seasonSlots, syncAndRelease, syncEvents, syncField, syncScores, type Member, type SeasonSlot, type SyncedLeague } from './journey';
+import { addSyncedSeason, awaitJob, awaitPickRoom, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, entrySlotOf, pickRoster, seasonCast, settledWinners, keysLeaning, type CastLeague, openFindings, pickBySeed, seasonSlots, syncAndRelease, syncEvents, syncField, syncScores, type Member, type SeasonSlot, type SyncedLeague } from './journey';
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep } from './sweeps';
 import { SeriesWorld, type SeriesDialect, type SeriesGameRow, type SeriesTeam } from './world/series-world';
@@ -43,6 +45,12 @@ export interface SeriesPostseason {
   referenceOpeners: ReadonlyArray<readonly [number, string]>;
   /** The league's team roster setups (tiered, budget), each set up in both leagues once the first round's teams are decided; none where the league offers none. */
   rosterSetups: readonly string[];
+  /**
+   * The league's Clutch Cards by the round each covers (`nba-clutch-card-finals` on the FINAL), each
+   * set up in both leagues once its round's teams are decided; none where the league has none. A
+   * league with any rosters players (its dialect lists them) and reads their box scores.
+   */
+  clutchCards?: Partial<Record<SeasonSlot['slotKind'], string>>;
 }
 
 /** One match to play: its two teams, the better seed first, and the games a sweep of it takes. */
@@ -71,6 +79,7 @@ const bySeed = (side1: Entrant, side2: Entrant) =>
 export async function playSeriesPostseason(spec: SeriesPostseason): Promise<SeasonRun> {
   const { dialect } = spec;
   const world = new SeriesWorld(dialect, spec.teamCount);
+  if (spec.clutchCards) world.rosterPlayers();
   for (const [season, opener] of spec.referenceOpeners) world.finish(world.schedule(season, 'regular', world.teams[0], world.teams[1], new Date(opener)), 80, 70);
   const active = await SeasonRun.start([dialect.code], () => world.routes());
   try {
@@ -86,28 +95,59 @@ export async function playSeriesPostseason(spec: SeriesPostseason): Promise<Seas
 interface LeaguePlay {
   castLeague: CastLeague;
   contests: Array<{ id: string; name: string }>;
+  cards: Array<{ id: string; name: string }>;
   survivor?: string;
   drawn?: string;
   entries: Map<Member, string>;
   picked: Set<string>;
 }
 
-async function playOn(active: SeasonRun, world: SeriesWorld, { dialect, rosterSetups }: SeriesPostseason): Promise<void> {
+async function playOn(active: SeasonRun, world: SeriesWorld, { dialect, rosterSetups, clutchCards = {} }: SeriesPostseason): Promise<void> {
   const year = await championshipYearOfItsOwn(active.admin);
+  // The Season's teams are the teams its games name (#2907), and a series league's slate is its
+  // postseason: the vendor lists a regular-season game for every team on the Season's first day,
+  // which the run's Season (moved to start yesterday) holds.
+  const regularSeasonDay = new Date(Date.now() - 12 * 60 * 60 * 1000);
+  // Each team against the next, the last against the first, so an odd count leaves no team out.
+  for (const [index, team] of world.teams.entries()) {
+    if (index % 2 === 0 || index === world.teams.length - 1) {
+      world.finish(world.schedule(year, 'regular', team, world.teams[(index + 1) % world.teams.length], regularSeasonDay), 80, 70);
+    }
+  }
+  const picksPlayers = Object.keys(clutchCards).length > 0;
+  // The roster and box score syncs every minute, so a Clutch Card's players and stats are read in time.
+  if (picksPlayers) await must(updateIngestionSchedule({ client: active.admin, body: { ROSTER: { intervals: { IN_SEASON: { intervalMinutes: 1 } } }, BOX_SCORES: { enabled: true, intervals: { IN_SEASON: { intervalMinutes: 1 } } } } }), 'Sync rosters and box scores every minute');
   const league = await addSyncedSeason(active, dialect.code, dialect.code, year);
   const seriesGamesOf = (slot: SeasonSlot) => league.slots.find((each) => each.key === slot.key)?.seriesGames ?? 1;
 
   // The vendor names no round, so a series is placed by the bracket match its two teams hold: the
   // first sync maps the teams, the root admin seats the playoff field (or loads the vendor's seeds),
   // and the next sync places the first wave's games, which makes the playoffs' event.
+  const rosterSince = new Date();
   await syncAndRelease(active, league, async () => undefined);
+  if (picksPlayers) {
+    // The roster sync reads the players once the events sync has mapped their teams.
+    await awaitJob(active.admin, 'SYNC_LEAGUE_ROSTER', rosterSince);
+    await awaitJobsIdle(active.admin, rosterSince);
+  }
   const seats = await seatTheField(active, world, league, year);
   const slots = await seasonSlots(active.admin, league);
+  // The better a team's seed, the bigger its players' stat lines, and a first conference team's a
+  // little bigger than the second's of its seed, so the two 1 seeds in the final differ. A team a
+  // play-in seats plays at the least strength.
+  for (const { seats: seated, teams } of seats.values()) {
+    for (const seat of seated) {
+      const name = teams.find((team) => team.participantId === seat.participantId)?.name;
+      if (name === undefined || seat.seed === null) continue;
+      const team = world.teamNamed(name);
+      world.strength(team, 2 * (world.teams.length - seat.seed) + (team.conference === dialect.conferences[0] ? 1 : 0));
+    }
+  }
 
   const cast = await seasonCast(active, 'Season Suite Series');
   let playoffEventId: string | undefined;
-  /** Each league's contests: its bracket at release; its survivor and random draw past any play-in. */
-  const plays: LeaguePlay[] = cast.map((castLeague) => ({ castLeague, contests: [], entries: new Map(), picked: new Set() }));
+  /** Each league's contests: its bracket at release; its survivor and random draw past any play-in; each Clutch Card at its round. */
+  const plays: LeaguePlay[] = cast.map((castLeague) => ({ castLeague, contests: [], cards: [], entries: new Map(), picked: new Set() }));
 
   /** Each league's survivor picks for a slot the first time a wave plays it; a member out after the first is refused. */
   const pickSurvivor = async (own: LeaguePlay, seasonSlotId: string) => {
@@ -127,10 +167,17 @@ async function playOn(active: SeasonRun, world: SeriesWorld, { dialect, rosterSe
 
   let released = false;
   let corrected = false;
+  /** When the last wave's scores were read: a Clutch Card's tier set is built after it. */
+  let scoredAt = new Date();
   let wave = earliest(seatedMatches(world, slots, seats, seriesGamesOf));
   while (wave.length > 0) {
     // A wave that sets contests up (the release's, and the first past any play-in) needs the longer lead.
-    const lead = playoffEventId === undefined || plays.some((own) => own.drawn === undefined) ? FIRST_WAVE_LEAD_MS : NEXT_WAVE_LEAD_MS;
+    const clutchCard = clutchCards[wave[0].slotKind];
+    // A Clutch Card on a later round picks from a tier set built once the round before has completed,
+    // its Games' final box scores are read and its players rated again: until then a card on it
+    // cannot open (CONTEST_PICKS_NOT_TIERED). The wave is scheduled once the set is built.
+    if (clutchCard !== undefined && released) await awaitJob(active.admin, 'BUILD_PLAYER_TIER_SETS', scoredAt);
+    const lead = playoffEventId === undefined || plays.some((own) => own.drawn === undefined) || clutchCard !== undefined ? FIRST_WAVE_LEAD_MS : NEXT_WAVE_LEAD_MS;
     const startsAt = new Date(Date.now() + lead);
     const games = wave.flatMap((match) => Array.from({ length: match.games }, (_, game) => world.schedule(year, match.slotKind === 'PLAY_IN' ? 'playIn' : 'postseason', match.winner.team, match.loser.team, new Date(startsAt.getTime() + game * 1000))));
     await syncEvents(active, league);
@@ -181,10 +228,22 @@ async function playOn(active: SeasonRun, world: SeriesWorld, { dialect, rosterSe
         }
       }
       await pickSurvivor(own, wave[0].seasonSlotId);
+      if (clutchCard !== undefined) {
+        // A Clutch Card on the round: once its tier set is built, a BEST member picks the best-rated players, a WORST member the worst.
+        const card = await contestFromSetup(castLeague.commissioner.client, castLeague.leagueId, league.id, clutchCard, [playoffEventId], `${castLeague.name} ${clutchCard}`);
+        const entrySlotId = await entrySlotOf(castLeague.commissioner.client, card.id);
+        for (const [member, lean] of castLeague.leans) {
+          const entryId = await enter(member, card.id);
+          await awaitPickRoom(member, card.id, entryId);
+          await pickRoster(member, card.id, entryId, entrySlotId, lean);
+        }
+        own.cards.push(card);
+      }
     }
 
     await sleep(Math.max(0, startsAt.getTime() + 5_000 - Date.now()));
     for (const game of games) world.finish(game, 5, 2);
+    scoredAt = new Date();
     await syncScores(active, [playoffEventId]);
     if (!corrected && wave[0].slotKind !== 'PLAY_IN') {
       // A correction mid-postseason: once the first round past any play-in is final (its slot
@@ -209,15 +268,31 @@ async function playOn(active: SeasonRun, world: SeriesWorld, { dialect, rosterSe
   expect(active.vendor.violations).toEqual([]);
   expect(active.vendor.failures).toEqual([]);
   expect(await openFindings(active.admin)).toEqual([]);
-  for (const { castLeague, contests, drawn } of plays) {
+  for (const { castLeague, contests, cards, drawn } of plays) {
     if (drawn === undefined) throw new Error('No wave played a round the random draw covers');
-    const winners = await settledWinners(castLeague, year, contests.map((contest) => contest.id), 120_000);
-    // The bracket, survivor and team rosters go to every member who picked the better seeds: shared where two did.
-    const decided = contests.filter((contest) => contest.id !== drawn);
+    expect(cards.length).toBe(Object.keys(clutchCards).length);
+    // A Clutch Card settles only once its Games' final box scores are read, a minute or two after the last game.
+    const winners = await settledWinners(castLeague, year, [...contests, ...cards].map((contest) => contest.id), cards.length > 0 ? 300_000 : 120_000);
+    // The bracket, survivor and team rosters go to every member who picked the better seeds, and
+    // each Clutch Card to every member who picked the best-rated players: shared where two did.
+    const decided = [...contests.filter((contest) => contest.id !== drawn), ...cards];
     expect(decided.map((contest) => [contest.name, winners(contest.id)])).toEqual(decided.map((contest) => [contest.name, keysLeaning(castLeague, 'BEST')]));
     const drawWinners = winners(drawn) ?? [];
     expect(drawWinners.length).toBeGreaterThan(0);
     for (const winner of drawWinners) expect(castLeague.members.map((member) => member.key)).toContain(winner);
+    if (cards.length === 0) continue;
+
+    // The league's Clutch Cards make its Clutch Cup. The cup covers every slot of the Season, so it
+    // crowns only once the regular season, which this row does not play, is over too: here it
+    // stands open, a BEST member leading.
+    const { cups } = await must(listCups({ client: castLeague.commissioner.client, path: { id: castLeague.leagueId }, query: { championshipYear: year } }), `List ${castLeague.name}'s cups`);
+    const clutchCup = cups.find((cup) => cup.nameKind === 'CLUTCH');
+    expect(clutchCup?.status).toBe('OPEN');
+    expect(clutchCup?.contests.map((contest) => contest.contestId).sort()).toEqual(cards.map((card) => card.id).sort());
+    // Every squad in first place (a shared lead included) leans BEST.
+    const leaders = (clutchCup?.standings ?? []).filter((row) => row.position === 1).map((row) => castLeague.members.find((member) => member.squadId === row.squadId)?.key);
+    expect(leaders.length).toBeGreaterThan(0);
+    for (const leader of leaders) expect(keysLeaning(castLeague, 'BEST')).toContain(leader);
   }
 }
 

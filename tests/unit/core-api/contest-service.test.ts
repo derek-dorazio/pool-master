@@ -8,8 +8,6 @@ import * as SharedDomainEnums from '@poolmaster/shared/domain/enums';
 import {
   ContestService,
   ContestNotFoundError,
-  ContestOperationError,
-  ContestEntryOperationError,
 
   type ContestServiceDeps,
   type StoredLeaderboard,
@@ -44,7 +42,7 @@ import {
   TierSetKind,
   EmailSubjectKind,
 } from '@poolmaster/shared/domain';
-import { buildContest, buildCoveredSlot, buildMembership, buildUser } from '../../factories';
+import { buildContest, buildCoveredSlot, buildMembership, buildUser, buildSportEvent } from '../../factories';
 import {
   fakeContestConfigurationRepo,
   fakeContestEntryPickRepo,
@@ -71,6 +69,9 @@ import { contestEntriesCap } from '../../../packages/core-api/src/modules/plans/
 import { fieldReads } from '../../support/field-reads';
 import { golfRound, golfStanding } from '../../support/golf-rounds';
 import { GameSideStatus, type ParticipantStandingStatus } from '../../../packages/shared/domain';
+import { stubInstance } from '../../support/stub-instance';
+import { EmailService } from '../../../packages/core-api/src/modules/email';
+import { z } from 'zod';
 
 function createMockContestRepo(overrides: Partial<ContestRepository> = {}): ContestRepository {
   return fakeContestRepo({
@@ -663,15 +664,15 @@ describe('ContestService', () => {
         sides: [{ sideNumber: 1, sportEventParticipantId: 'bills' }, { sideNumber: 2, sportEventParticipantId: 'chiefs' }],
       };
       const divisional = { ...wildCard, slot: { seasonSlotId: 'round-2' }, sides: [{ sideNumber: 1, sportEventParticipantId: 'ravens' }, { sideNumber: 2, sportEventParticipantId: null }] };
-      const playoffs = {
-        id: 'playoffs', status: SharedDomainEnums.SportEventStatus.SCHEDULED, startDate: firstKickoff,
-        slotDefinitions: definitions.map((id) => ({ id, matchFormat: SharedDomainEnums.MatchFormat.HEAD_TO_HEAD })),
-      };
+      const playoffs = buildSportEvent({
+        id: 'playoffs', sport: Sport.FOOTBALL, status: SharedDomainEnums.SportEventStatus.SCHEDULED, startDate: firstKickoff,
+        slotDefinitions: definitions.map((id) => ({ id, slotKind: SlotKind.FINAL, canEndTied: false, periods: null, matchFormat: SharedDomainEnums.MatchFormat.HEAD_TO_HEAD })),
+      });
       const bracket = buildContest({ id: 'bracket', contestType: ContestType.BRACKET, status: ContestStatus.OPEN, sportEventIds: ['playoffs'], coveredSlots: rounds });
       const windowsAt = async (now: Date) => buildService({
         matches: { findBySportEvent: jest.fn(), findBySportEvents: jest.fn().mockResolvedValue([wildCard, divisional]) },
         now: () => now,
-      }).findSlotPickWindows(bracket, new Map([['playoffs', playoffs]]) as unknown as Parameters<ContestService['findSlotPickWindows']>[1]);
+      }).findSlotPickWindows(bracket, new Map([['playoffs', playoffs]]));
 
       const atOpen = await windowsAt(new Date(firstKickoff.getTime() - 60 * 60_000));
       expect([...atOpen.pickWindows.values()]).toEqual(rounds.map(() => ({ closesAt: firstKickoff, isOpen: true, isRevealed: false, hasClosed: false })));
@@ -688,15 +689,15 @@ describe('ContestService', () => {
         buildCoveredSlot({ seasonSlotId: 'round-1', slotDefinitionId: 'def-r1', sportEventId: 'masters', startsAt: firstStart }),
         buildCoveredSlot({ seasonSlotId: 'round-2', slotDefinitionId: 'def-r2', sportEventId: 'masters', startsAt: new Date(firstStart.getTime() + 24 * 60 * 60_000) }),
       ];
-      const masters = {
+      const masters = buildSportEvent({
         id: 'masters', status: SharedDomainEnums.SportEventStatus.SCHEDULED, startDate: firstStart,
-        slotDefinitions: ['def-r1', 'def-r2'].map((id) => ({ id, matchFormat: SharedDomainEnums.MatchFormat.FIELD })),
-      };
+        slotDefinitions: ['def-r1', 'def-r2'].map((id) => ({ id, slotKind: SlotKind.TOURNAMENT, canEndTied: true, periods: null, matchFormat: SharedDomainEnums.MatchFormat.FIELD })),
+      });
       const service = buildService({ matches: { findBySportEvent: jest.fn(), findBySportEvents: jest.fn().mockResolvedValue([]) }, now: () => new Date(firstStart.getTime() - 60_000) });
 
       const { pickWindows } = await service.findSlotPickWindows(
         buildContest({ id: 'tiered', contestType: ContestType.TIERED, status: ContestStatus.OPEN, sportEventIds: ['masters'], coveredSlots: slots }),
-        new Map([['masters', masters]]) as unknown as Parameters<ContestService['findSlotPickWindows']>[1],
+        new Map([['masters', masters]]),
       );
 
       expect([...pickWindows.values()]).toEqual([
@@ -1018,7 +1019,7 @@ describe('ContestService', () => {
       });
     });
 
-    it('rejects contest entry creation when the league member has no active squad', async () => {
+    it('fails as a fault (a 500), writing no entry, when an active league member has no active team', async () => {
       const contest = buildContest({ id: 'contest-1', leagueId: 'league-1', status: ContestStatus.OPEN });
       const membership = buildMembership({ id: 'membership-1', leagueId: 'league-1', userId: 'user-1' });
       const contestRepo = createMockContestRepo({
@@ -1038,9 +1039,7 @@ describe('ContestService', () => {
         entries: createMockEntryRepo(),
       });
 
-      await expect(service.createEntry('contest-1', 'user-1')).rejects.toMatchObject({
-        code: 'SQUAD_MEMBERSHIP_REQUIRED',
-      });
+      await expect(service.createEntry('contest-1', 'user-1')).rejects.toThrow(/with no active team/);
     });
 
     it('refuses with CONTEST_ENTRY_LIMIT_REACHED an entry the repository finds past the team\'s configured entry cap, handing it that cap', async () => {
@@ -2162,6 +2161,27 @@ describe('ContestService', () => {
     const inactiveLeague = buildMembership({ status: LeagueMembershipStatus.INACTIVE });
     const inactiveSquad = { ...ACTIVE_SQUAD_MEMBERSHIP, status: SquadMembershipStatus.INACTIVE as SquadMembershipStatus };
 
+    it('refuses with 403 LEAGUE_MEMBERSHIP_INACTIVE, writing nothing, a member whose leave commits between the league and team membership reads', async () => {
+      // The leave ends both rows in one transaction: the league row was read before it committed,
+      // the team row after.
+      const findLeagueMembership = jest.fn()
+        .mockResolvedValueOnce(buildMembership())
+        .mockResolvedValue(inactiveLeague);
+      const entries = createMockEntryRepo({ findByContestAndSquad: jest.fn().mockResolvedValue([UNSUBMITTED_ENTRY]) });
+      const service = buildService({
+        contests: createMockContestRepo({ findById: jest.fn().mockResolvedValue(openContest) }),
+        memberships: createMockMembershipRepo({ findByLeagueAndUser: findLeagueMembership }),
+        squadMemberships: createMockSquadMembershipRepo({ findByLeagueAndUser: jest.fn().mockResolvedValue(inactiveSquad) }),
+        entries,
+      });
+
+      await expect(service.createEntry('contest-1', 'user-1')).rejects.toMatchObject({
+        name: 'ContestEntryAccessError',
+        code: 'LEAGUE_MEMBERSHIP_INACTIVE',
+      });
+      expect(entries.create).not.toHaveBeenCalled();
+    });
+
     it.each([
       ['updateEntry', (service: ContestService) => service.updateEntry('contest-1', 'entry-1', 'user-1', { name: 'Renamed' })],
       ['withdrawEntry', (service: ContestService) => service.withdrawEntry('contest-1', 'entry-1', 'user-1')],
@@ -2186,22 +2206,22 @@ describe('ContestService', () => {
         .rejects.toMatchObject({ name: 'ContestEntryAccessError', code: 'LEAGUE_MEMBERSHIP_REQUIRED' });
     });
 
-    it('refuses an active league member whose squad membership has ended with SQUAD_MEMBERSHIP_INACTIVE', async () => {
+    it('fails as a fault (a 500), changing no entry, for an active league member whose team membership has ended', async () => {
       const entries = createMockEntryRepo({ findByContestAndSquad: jest.fn().mockResolvedValue([UNSUBMITTED_ENTRY]) });
       const service = serviceFor({ league: buildMembership(), squad: inactiveSquad, entries });
 
       await expect(service.updateEntry('contest-1', 'entry-1', 'user-1', { name: 'Renamed' }))
-        .rejects.toMatchObject({ name: 'ContestEntryAccessError', code: 'SQUAD_MEMBERSHIP_INACTIVE' });
+        .rejects.toThrow(/with no active team/);
       expect(entries.update).not.toHaveBeenCalled();
     });
 
-    it('keeps "no squad at all" distinct: SQUAD_MANAGER_REQUIRED for a change, SQUAD_MEMBERSHIP_REQUIRED for a create', async () => {
+    it('fails as a fault (a 500) for an active league member with no team at all, on a change and on a create alike', async () => {
       await expect(serviceFor({ league: buildMembership(), squad: null })
         .updateEntry('contest-1', 'entry-1', 'user-1', { name: 'Renamed' }))
-        .rejects.toMatchObject({ code: 'SQUAD_MANAGER_REQUIRED' });
+        .rejects.toThrow(/with no active team/);
       await expect(serviceFor({ league: buildMembership(), squad: null })
         .createEntry('contest-1', 'user-1'))
-        .rejects.toMatchObject({ code: 'SQUAD_MEMBERSHIP_REQUIRED' });
+        .rejects.toThrow(/with no active team/);
     });
   });
 });
@@ -2255,14 +2275,14 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
     await expect(service.getLeaderboard('contest-1', 'user-1')).rejects.toThrow(ContestNotFoundError);
   });
 
-  it('refuses a contest with no sport event', async () => {
+  it('fails as a fault (a 500) for a contest that covers no sport event', async () => {
     const service = buildService({ contests: contestRepoFor({ sportEventIds: [] }), memberships: member() });
 
     await expect(service.getLeaderboard('contest-1', 'user-1'))
-      .rejects.toMatchObject({ code: 'CONTEST_LEADERBOARD_EVENT_REQUIRED' });
+      .rejects.toThrow(/covers no event/);
   });
 
-  it('refuses a contest whose sport event no longer exists', async () => {
+  it('fails as a fault (a 500) for a contest whose sport event no longer exists', async () => {
     const service = buildService({
       contests: contestRepoFor(),
       memberships: member(),
@@ -2270,10 +2290,10 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
     });
 
     await expect(service.getLeaderboard('contest-1', 'user-1'))
-      .rejects.toMatchObject({ code: 'CONTEST_LEADERBOARD_EVENT_REQUIRED' });
+      .rejects.toThrow(/covers no event/);
   });
 
-  it('refuses a contest whose configuration sets no count of golfers to score', async () => {
+  it('fails as a fault (a 500) for a roster contest whose configuration sets no count of golfers to score', async () => {
     const service = buildService({
       contests: contestRepoFor(),
       memberships: member(),
@@ -2281,7 +2301,7 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
     });
 
     await expect(service.getLeaderboard('contest-1', 'user-1'))
-      .rejects.toMatchObject({ code: 'CONTEST_LEADERBOARD_COUNTING_RULE_MISSING' });
+      .rejects.toThrow(/has no counting rule/);
   });
 
   it('refuses a contest whose scoring scores no participant with CONTEST_LEADERBOARD_SCORING_MISMATCH, rather than guessing a direction', async () => {
@@ -2741,12 +2761,6 @@ describe('ContestService boards read for emails and my entries', () => {
   });
 });
 
-describe('Contest operation errors', () => {
-  it('read as the general invalid-operation codes when no code is named', () => {
-    expect(new ContestOperationError('Not now').code).toBe('CONTEST_OPERATION_INVALID');
-    expect(new ContestEntryOperationError('Not now').code).toBe('CONTEST_ENTRY_OPERATION_INVALID');
-  });
-});
 
 describe('ContestService list reads', () => {
   const FUTURE_EVENT = { ...STARTED_EVENT, id: 'event-later', status: SportEventStatus.SCHEDULED, startDate: new Date('2099-06-01T12:00:00.000Z') } as SportEvent;
@@ -2968,19 +2982,19 @@ describe('ContestService.sendEntrySubmittedEmails — when picks can change unti
       status: ContestStatus.OPEN,
       coveredSlots: [buildCoveredSlot({ seasonSlotId: 'championship', sportEventId: 'event-1', startsAt: championshipStart })],
     });
-    const sendMany = jest.fn(async (..._args: unknown[]) => undefined);
+    const sendMany = jest.fn(async (_key: string, _inputs: readonly unknown[]) => []);
     const service = buildService({
       leagues: fakeLeagueRepo({
         findById: jest.fn().mockResolvedValue({ id: 'league-1', name: 'Mathworks', leagueCode: 'MATHWORKS', plan: LeaguePlan.PLATINUM }),
       }),
       users: fakeUserRepo({ findByIds: jest.fn().mockResolvedValue([RECEIPT_USER]) }),
-      email: { sendMany } as unknown as ContestServiceDeps['email'],
+      email: stubInstance(EmailService, { sendMany }),
       appBaseUrl: 'https://app.primetimecommissioner.com',
     });
 
     await service.sendEntrySubmittedEmails(receiptInput(contest, { configuration: GOLF_TIEBREAKER_CONFIGURATION }));
 
-    const [, sends] = sendMany.mock.calls[0] as [string, Array<{ data: { receipt: { changeUntil: Date | null } } }>];
+    const sends = z.array(z.object({ data: z.object({ receipt: z.object({ changeUntil: z.date().nullable() }) }) })).parse(sendMany.mock.calls[0]?.[1]);
     expect(expectDefined(sends[0]).data.receipt.changeUntil).toEqual(championshipStart);
   });
 
@@ -2994,7 +3008,7 @@ describe('ContestService.sendEntrySubmittedEmails — when picks can change unti
       status: ContestStatus.OPEN,
       coveredSlots: [buildCoveredSlot({ seasonSlotId: slotOfRound(2).seasonSlotId, sportEventId: STARTED_EVENT.id, startsAt: null, isTestData: true })],
     });
-    const sendMany = jest.fn(async (..._args: unknown[]) => undefined);
+    const sendMany = jest.fn(async (_key: string, _inputs: readonly unknown[]) => []);
     const service = buildService({
       leagues: fakeLeagueRepo({
         findById: jest.fn().mockResolvedValue({ id: 'league-1', name: 'Mathworks', leagueCode: 'MATHWORKS', plan: LeaguePlan.PLATINUM }),
@@ -3007,13 +3021,13 @@ describe('ContestService.sendEntrySubmittedEmails — when picks can change unti
         ]),
         findBySportEvents: jest.fn().mockResolvedValue([]),
       },
-      email: { sendMany } as unknown as ContestServiceDeps['email'],
+      email: stubInstance(EmailService, { sendMany }),
       appBaseUrl: 'https://app.primetimecommissioner.com',
     });
 
     await service.sendEntrySubmittedEmails(receiptInput(contest, { configuration: GOLF_TIEBREAKER_CONFIGURATION }));
 
-    const [, sends] = sendMany.mock.calls[0] as [string, Array<{ data: { receipt: { changeUntil: Date | null } } }>];
+    const sends = z.array(z.object({ data: z.object({ receipt: z.object({ changeUntil: z.date().nullable() }) }) })).parse(sendMany.mock.calls[0]?.[1]);
     expect(expectDefined(sends[0]).data.receipt.changeUntil).toEqual(round2Kickoff);
   });
 });

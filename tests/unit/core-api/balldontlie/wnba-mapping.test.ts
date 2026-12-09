@@ -2,10 +2,10 @@ import { expectDefined } from '../../../support/expect-defined';
 import { Sport } from '../../../../packages/shared/domain';
 import { BalldontlieContractError } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
 import { wnbaGameListSchema, wnbaTeamListSchema, type WnbaGame } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/wnba-contract';
-import { isWnbaFranchise, toWnbaPlayoffGame, toWnbaPlayoffTeam } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/wnba-mapping';
+import { toWnbaPlayoffGame, toWnbaPlayoffTeam } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/wnba-mapping';
 import { toPlayoffSeriesGames } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/series-playoffs';
 import { toPlayoffsEvent } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/series-playoffs';
-import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
+import { readBalldontlieFixture, readRecordedResponse } from '../../../support/balldontlie-vendor-spec';
 import { BALLDONTLIE_PATHS } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-endpoints';
 
 /** The row at `index`; a fixture without one is a broken fixture. */
@@ -55,21 +55,13 @@ describe('toWnbaPlayoffTeam', () => {
       id: 7,
       name: 'Las Vegas Aces',
       abbreviation: 'LVA',
-      conference: { providerCode: 'Western' },
+      conference: { providerCode: 'Western Conference' },
     });
   });
 
   it('refuses a team with no id or no full name, naming the field and the path', () => {
     expect(() => toWnbaPlayoffTeam({ full_name: 'Las Vegas Aces' }, '/wnba/v1/teams')).toThrow(new BalldontlieContractError('/wnba/v1/teams', ['a team has no id']));
     expect(() => toWnbaPlayoffTeam({ id: 7 }, '/wnba/v1/teams')).toThrow(new BalldontlieContractError('/wnba/v1/teams', ['team 7 has no full_name']));
-  });
-});
-
-describe('isWnbaFranchise', () => {
-  it('keeps a team in a conference and leaves out one in none, as a folded franchise may be', () => {
-    expect(isWnbaFranchise(aces)).toBe(true);
-    expect(isWnbaFranchise({ ...aces, conference: '' })).toBe(false);
-    expect(isWnbaFranchise({ id: 20, full_name: 'Houston Comets' })).toBe(false);
   });
 });
 
@@ -109,5 +101,21 @@ describe('toWnbaPlayoffGame', () => {
       startDate: new Date('2025-09-14T23:30:00.000Z'),
       endDate: new Date('2025-10-09T23:30:00.000Z'),
     });
+  });
+});
+
+describe('the WNBA as the live feed sends it (recorded, #2797)', () => {
+  const games = wnbaGameListSchema.parse(readRecordedResponse('wnba', 'recorded-games-2025-playoffs.json')).data.map((game) => toWnbaPlayoffGame(game, BALLDONTLIE_PATHS.wnba.games));
+
+  it('groups the recorded 2025 playoffs\' games into the 7 series of that year\'s bracket, every game marked a playoff game', () => {
+    expect(games.every((game) => game.postseason)).toBe(true);
+    expect(toPlayoffSeriesGames(games)).toHaveLength(7);
+  });
+
+  it('parses the recorded teams list, whose all-star, national and placeholder sides the feed sends with a null conference, and reads every row as a team, since a Season row is decided by its games, not by the list', () => {
+    const teams = wnbaTeamListSchema.parse(readRecordedResponse('wnba', 'recorded-teams.json')).data;
+    const names = teams.map((team) => toWnbaPlayoffTeam(team, BALLDONTLIE_PATHS.wnba.teams).name);
+    expect(names).toHaveLength(teams.length);
+    expect(names).toEqual(expect.arrayContaining(['Las Vegas Aces', 'TEAM CLARK', 'Houston Comets']));
   });
 });

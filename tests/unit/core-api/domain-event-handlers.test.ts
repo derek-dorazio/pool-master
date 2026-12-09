@@ -23,7 +23,7 @@ import {
   withDomainEventTable,
 } from '../../../packages/core-api/src/modules/domain-events/domain-event-table';
 import { inMemoryBackgroundJobs, TEST_JOB_START, testCurrentJobStart } from '../../support/in-memory-background-jobs';
-import { slotTiebreakersRefreshJob } from '../../support/slot-tiebreaker-jobs';
+import { eventContestsActivationJob, slotTiebreakersRefreshJob } from '../../support/slot-tiebreaker-jobs';
 import { NOBODY_TOLD } from '../../support/domain-events';
 import { eventChangedJob, recordingSportEventChangedNotice } from '../../support/sport-event-changed-notice';
 import { expectDefined } from '../../support/expect-defined';
@@ -32,6 +32,9 @@ import { buildPlayerTierSetsJobHandler } from '../../../packages/core-api/src/mo
 import { settleContestJobHandler } from '../../../packages/core-api/src/modules/contests/settle-slot-job-requests';
 import { recheckAllRemindersJobHandler, recheckEventRemindersJobHandler } from '../../../packages/core-api/src/modules/notifications/recheck-reminders-job';
 import { reg } from '../../support/provider-places';
+import { instanceOf } from '../../support/narrow';
+import { mockFn } from '../../support/mock-fn';
+import type { ContestRepository } from '@poolmaster/shared/db';
 
 const START = new Date('2026-05-02T20:00:00.000Z');
 const SETTLE_AT = new Date('2026-05-04T23:00:00.000Z');
@@ -138,8 +141,9 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
       SPORT_EVENT_RESCHEDULED: ['tell-leagues-event-rescheduled', 'reopen-rescheduled-event-contests'],
       SPORT_EVENT_RESULTS_CHANGED: ['rebuild-leaderboards-for-changed-results'],
       SPORT_EVENT_GAMES_CHANGED: ['refresh-slot-tiebreakers', 'recheck-event-reminders', 'refresh-season-slot-dates'],
-      GAME_DECIDED: ['rebuild-leaderboards-for-decided-game', 'refresh-slot-tiebreakers-for-decided-game', 'recheck-event-reminders-for-decided-game'],
+      GAME_DECIDED: ['rebuild-leaderboards-for-decided-game', 'refresh-slot-tiebreakers-for-decided-game', 'recheck-event-reminders-for-decided-game', 'activate-decided-game-contests'],
       MATCH_GAME_DECIDED: ['settle-decided-game-contests'],
+      GAME_PERIOD_SCORED: ['activate-period-scored-contests'],
       CONTEST_ENTRY_SLOT_STATUS_CHANGED: ['rebuild-contest-leaderboards'],
       CONTEST_STATUS_CHANGED: [
         'tell-league-contest-started',
@@ -152,6 +156,7 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
       PARTICIPANT_PROVIDER_MAPPED: ['resolve-mapped-participant-findings'],
       MATCH_STATUS_CHANGED: ['refresh-slot-status', 'refresh-final-champion'],
       GAMES_POSTPONED_OR_MOVED: ['void-unplayed-game-picks'],
+      GAME_PICKS_VOIDED: ['reopen-voided-entry-weeks'],
       SLOT_TIEBREAKER_GAMES_CHANGED: ['tell-tiebreaker-game-changed'],
       SEASON_SLOT_STATUS_CHANGED: ['refresh-event-status', 'activate-slot-contests', 'settle-finished-slot-contests', 'refresh-season-competition-status', 'rate-league-on-slot-completed', 'crown-slot-cups'],
       SEASON_SLOTS_RESCHEDULED: ['reopen-rescheduled-slot-contests', 'recheck-event-reminders-for-rescheduled-slots', 'refresh-slot-tiebreakers-for-rescheduled-slots'],
@@ -421,6 +426,20 @@ describe('Status bubbling handlers (#2013)', () => {
     ]);
   });
 
+  it('the same Games of an event asked to be scored twice share one dedupe key, so a box score read again before its scoring job runs queues none, while other Games or another final read get a key of their own', async () => {
+    const [score] = DOMAIN_EVENT_HANDLERS.GAME_PLAYER_STATS_CHANGED;
+    const keyOf = async (sportEventRoundMatchGameIds: readonly string[], finalBoxScoreGameIds: readonly string[]) => {
+      const [job] = await score.jobs({ type: DomainEventType.GAME_PLAYER_STATS_CHANGED, sportLeagueId: 'league-nfl', events: [{ sportEventId: 'event-1', sportEventRoundMatchGameIds, finalBoxScoreGameIds }] }, { queue: watchedQueue(), sportEventChanged: NOBODY_TOLD });
+      return job.dedupeKey;
+    };
+
+    const first = await keyOf(['game-a', 'game-b'], ['game-a']);
+    expect(first).toMatch(/^SCORE_GAME_PLAYERS:event-1:[0-9a-f]{64}$/);
+    expect(await keyOf(['game-b', 'game-a'], ['game-a'])).toBe(first);
+    expect(await keyOf(['game-a'], ['game-a'])).not.toBe(first);
+    expect(await keyOf(['game-a', 'game-b'], [])).not.toBe(first);
+  });
+
   it('an event switched back to its automatic lifecycle queues one refresh of its slots and one of its status, so both catch up with its Matches', async () => {
     const [catchUp] = DOMAIN_EVENT_HANDLERS.SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON;
     const switchedOn = { type: DomainEventType.SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON, sportEventId: 'event-1' } as const;
@@ -526,7 +545,7 @@ describe('The rating box score backfill handler (#2029)', () => {
     expect(backfillMissing.when?.(written(ProviderCode.BALLDONTLIE))).toBe(true);
     expect(await backfillMissing.jobs(written(ProviderCode.BALLDONTLIE), { queue, sportEventChanged: NOBODY_TOLD })).toEqual([expect.objectContaining({
       type: BackgroundJobType.BACKFILL_RATING_BOX_SCORES,
-      payload: { sportLeagueId: 'league-1', askedGameIds: [], rowsWritten: 0 },
+      payload: { sportLeagueId: 'league-1', askedGameIds: [] },
       providerId: 'provider-row-1',
       dedupeKey: 'BACKFILL_RATING_BOX_SCORES:league-1',
     })]);
@@ -735,10 +754,19 @@ describe('SPORT_EVENT_RESULTS_CHANGED handlers', () => {
 });
 
 describe('GAME_DECIDED handlers', () => {
-  it('rebuilds its event\'s boards, runs its slots\' tiebreaker rule and looks again at its contests\' reminders, and settles no squares contest, whoever decided the match', async () => {
+  it('rebuilds its event\'s boards, runs its slots\' tiebreaker rule, looks again at its contests\' reminders and asks for its contests past cutoff to go live, and settles no squares contest, whoever decided the match', async () => {
     const { events } = domainEvents();
 
-    expect((await events.collect(gameDecided)).jobs).toEqual([EVENT_REBUILD, SLOT_TIEBREAKERS_REFRESH, REMINDERS_RECHECK]);
+    expect((await events.collect(gameDecided)).jobs).toEqual([EVENT_REBUILD, SLOT_TIEBREAKERS_REFRESH, REMINDERS_RECHECK, eventContestsActivationJob('sport-event-1')]);
+  });
+});
+
+describe('GAME_PERIOD_SCORED handlers', () => {
+  it('asks for its event\'s contests past cutoff to go live, one job waiting per event however many period scores are saved', async () => {
+    const { events } = domainEvents();
+    const periodScored = { type: DomainEventType.GAME_PERIOD_SCORED, sportEventId: 'sport-event-1' } as const;
+
+    expect((await events.collectAll([periodScored, periodScored])).jobs).toEqual([eventContestsActivationJob('sport-event-1')]);
   });
 });
 
@@ -764,7 +792,7 @@ describe('MATCH_GAME_DECIDED handlers', () => {
     const written = await events.collectAll([gameDecided, decidedGame('game-1-g1'), decidedGame('game-1-g2')]);
 
     expect(typesOf(written.jobs)).toEqual([
-      BackgroundJobType.REBUILD_LEADERBOARDS, BackgroundJobType.REFRESH_SLOT_TIEBREAKERS, BackgroundJobType.RECHECK_EVENT_REMINDERS,
+      BackgroundJobType.REBUILD_LEADERBOARDS, BackgroundJobType.REFRESH_SLOT_TIEBREAKERS, BackgroundJobType.RECHECK_EVENT_REMINDERS, BackgroundJobType.ACTIVATE_EVENT_CONTESTS,
       BackgroundJobType.SETTLE_GAME_CONTESTS, BackgroundJobType.SETTLE_GAME_CONTESTS,
     ]);
     written.queued();
@@ -1023,7 +1051,9 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
       '| `GAME_DECIDED` | `rebuild-leaderboards-for-decided-game` | `REBUILD_LEADERBOARDS` |',
       '| `GAME_DECIDED` | `refresh-slot-tiebreakers-for-decided-game` | `REFRESH_SLOT_TIEBREAKERS` |',
       '| `GAME_DECIDED` | `recheck-event-reminders-for-decided-game` | `RECHECK_EVENT_REMINDERS` |',
+      '| `GAME_DECIDED` | `activate-decided-game-contests` | `ACTIVATE_EVENT_CONTESTS` |',
       '| `MATCH_GAME_DECIDED` | `settle-decided-game-contests` | `SETTLE_GAME_CONTESTS` |',
+      '| `GAME_PERIOD_SCORED` | `activate-period-scored-contests` | `ACTIVATE_EVENT_CONTESTS` |',
       '| `CONTEST_ENTRY_SLOT_STATUS_CHANGED` | `rebuild-contest-leaderboards` | `REBUILD_LEADERBOARDS` |',
       '| `CONTEST_STATUS_CHANGED` | `tell-league-contest-started` | `CONTEST_STARTED_EMAILS` |',
       '| `CONTEST_STATUS_CHANGED` | `tell-league-contest-reopened` | `CONTEST_REOPENED_EMAILS` |',
@@ -1035,6 +1065,7 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
       '| `MATCH_STATUS_CHANGED` | `refresh-slot-status` | `REFRESH_SLOT_STATUS` |',
       '| `MATCH_STATUS_CHANGED` | `refresh-final-champion` | `REFRESH_SEASON_COMPETITION_STATUS` |',
       '| `GAMES_POSTPONED_OR_MOVED` | `void-unplayed-game-picks` | `VOID_UNPLAYED_GAME_PICKS` |',
+      '| `GAME_PICKS_VOIDED` | `reopen-voided-entry-weeks` | `REOPEN_VOIDED_ENTRY_WEEKS` |',
       '| `SLOT_TIEBREAKER_GAMES_CHANGED` | `tell-tiebreaker-game-changed` | `CONTEST_EVENT_CHANGED_EMAILS` |',
       '| `SEASON_SLOT_STATUS_CHANGED` | `refresh-event-status` | `REFRESH_EVENT_STATUS` |',
       '| `SEASON_SLOT_STATUS_CHANGED` | `activate-slot-contests` | `ACTIVATE_EVENT_CONTESTS` |',
@@ -1066,7 +1097,7 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
   });
 
   it('says so on purpose for an event type nothing follows', () => {
-    const nothingFollows: DomainEventHandlerMap = { SPORT_EVENT_STATUS_CHANGED: [], SPORT_EVENT_RESCHEDULED: [], SPORT_EVENT_RESULTS_CHANGED: [], SPORT_EVENT_GAMES_CHANGED: [], GAME_DECIDED: [], MATCH_GAME_DECIDED: [], CONTEST_ENTRY_SLOT_STATUS_CHANGED: [], CONTEST_STATUS_CHANGED: [], SPORT_EVENT_FIELD_SYNCED: [], PARTICIPANT_PROVIDER_MAPPED: [], MATCH_STATUS_CHANGED: [], GAMES_POSTPONED_OR_MOVED: [], SLOT_TIEBREAKER_GAMES_CHANGED: [], SEASON_SLOT_STATUS_CHANGED: [], SEASON_SLOTS_RESCHEDULED: [], SEASON_SLOT_FOUND_UNPLAYED: [], SEASON_COMPETITION_STATUS_CHANGED: [], SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON: [], GAME_PLAYER_STATS_CHANGED: [], GAME_PLAYER_SCORES_WRITTEN: [], PLAYER_FIELD_ROWS_WRITTEN: [], PLAYER_RATINGS_WRITTEN: [], CONTEST_RESULTS_CORRECTED: [], SPORT_LEAGUE_SEASON_CREATED: [], ENTRY_REMINDER_HOURS_CHANGED: [], LEAGUE_CHAMPIONSHIP_YEAR_CLOSED: [] };
+    const nothingFollows: DomainEventHandlerMap = { SPORT_EVENT_STATUS_CHANGED: [], SPORT_EVENT_RESCHEDULED: [], SPORT_EVENT_RESULTS_CHANGED: [], SPORT_EVENT_GAMES_CHANGED: [], GAME_DECIDED: [], MATCH_GAME_DECIDED: [], GAME_PERIOD_SCORED: [], CONTEST_ENTRY_SLOT_STATUS_CHANGED: [], CONTEST_STATUS_CHANGED: [], SPORT_EVENT_FIELD_SYNCED: [], PARTICIPANT_PROVIDER_MAPPED: [], MATCH_STATUS_CHANGED: [], GAMES_POSTPONED_OR_MOVED: [], GAME_PICKS_VOIDED: [], SLOT_TIEBREAKER_GAMES_CHANGED: [], SEASON_SLOT_STATUS_CHANGED: [], SEASON_SLOTS_RESCHEDULED: [], SEASON_SLOT_FOUND_UNPLAYED: [], SEASON_COMPETITION_STATUS_CHANGED: [], SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON: [], GAME_PLAYER_STATS_CHANGED: [], GAME_PLAYER_SCORES_WRITTEN: [], PLAYER_FIELD_ROWS_WRITTEN: [], PLAYER_RATINGS_WRITTEN: [], CONTEST_RESULTS_CORRECTED: [], SPORT_LEAGUE_SEASON_CREATED: [], ENTRY_REMINDER_HOURS_CHANGED: [], LEAGUE_CHAMPIONSHIP_YEAR_CLOSED: [] };
 
     expect(renderDomainEventTable(nothingFollows)).toContain('| `SPORT_EVENT_RESCHEDULED` | none | none |');
   });
@@ -1135,7 +1166,7 @@ describe('buildPlayerTierSetsJobHandler', () => {
 
 describe('recheckEventRemindersJobHandler', () => {
   it('marks the event\'s open and live contests due for the reminder sweep at the job\'s run time and reports no count of its own', async () => {
-    const recheckReminders = jest.fn().mockResolvedValue(undefined);
+    const recheckReminders = mockFn<ContestRepository['recheckReminders']>(async () => undefined);
     const now = new Date('2026-12-02T10:00:00.000Z');
 
     await expect(recheckEventRemindersJobHandler({ recheckReminders }, () => now)({ sportEventId: 'sport-event-1' })).resolves.toEqual({ changedCount: 0 });
@@ -1143,12 +1174,12 @@ describe('recheckEventRemindersJobHandler', () => {
   });
 
   it('marks them due at the clock\'s time when given no clock of its own', async () => {
-    const recheckReminders = jest.fn().mockResolvedValue(undefined);
+    const recheckReminders = mockFn<ContestRepository['recheckReminders']>(async () => undefined);
     const before = Date.now();
 
     await recheckEventRemindersJobHandler({ recheckReminders })({ sportEventId: 'sport-event-1' });
 
-    const [[, at]] = recheckReminders.mock.calls as [[unknown, Date]];
+    const at = instanceOf(recheckReminders.mock.calls[0]?.[1], Date);
     expect(at.getTime()).toBeGreaterThanOrEqual(before);
   });
 });
@@ -1181,7 +1212,7 @@ describe('recheck-all-reminders', () => {
   });
 
   it('marks every open and live contest due for the reminder sweep at the job\'s run time and reports no count of its own', async () => {
-    const recheckReminders = jest.fn().mockResolvedValue(undefined);
+    const recheckReminders = mockFn<ContestRepository['recheckReminders']>(async () => undefined);
     const now = new Date('2026-12-05T10:00:00.000Z');
 
     await expect(recheckAllRemindersJobHandler({ recheckReminders }, () => now)()).resolves.toEqual({ changedCount: 0 });
@@ -1189,12 +1220,12 @@ describe('recheck-all-reminders', () => {
   });
 
   it('marks them due at the clock\'s time when given no clock of its own', async () => {
-    const recheckReminders = jest.fn().mockResolvedValue(undefined);
+    const recheckReminders = mockFn<ContestRepository['recheckReminders']>(async () => undefined);
     const before = Date.now();
 
     await recheckAllRemindersJobHandler({ recheckReminders })();
 
-    const [[, at]] = recheckReminders.mock.calls as [[unknown, Date]];
+    const at = instanceOf(recheckReminders.mock.calls[0]?.[1], Date);
     expect(at.getTime()).toBeGreaterThanOrEqual(before);
   });
 });

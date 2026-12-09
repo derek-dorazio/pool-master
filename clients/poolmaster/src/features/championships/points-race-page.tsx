@@ -132,7 +132,7 @@ export function PointsRacePage() {
   );
 
   if (!isInPlan) {
-    return <PlanLockedNotice feature={PlanFeature.CUP_STANDINGS} isCommissioner={viewer.isCommissioner} leagueCode={leagueCode} />;
+    return <PlanLockedNotice feature={PlanFeature.CUP_STANDINGS} managesLeague={viewer.managesLeague} leagueCode={leagueCode} />;
   }
   if (cupsQuery.isLoading) {
     return <LoadingState body={displayString('page.championships.pointsRaceLoadingThePoints')} />;

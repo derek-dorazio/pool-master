@@ -364,7 +364,7 @@ describe('Loading the NFL playoffs test seed through the admin API', () => {
   const now = new Date();
   const tagged = (key: string | null) => (key === null ? null : `${prefix}-${key}`);
   function nflSeed(): SportDataFile {
-    const file = parsed(JSON.parse(readFileSync(join(__dirname, '../../packages/core-api/scripts/seed-golf/american-football-2026-nfl-playoffs-test.json'), 'utf8')) as SportDataFile);
+    const file = parseSportDataFile(JSON.parse(readFileSync(join(__dirname, '../../packages/core-api/scripts/seed-golf/american-football-2026-nfl-playoffs-test.json'), 'utf8')));
     file.scope.sportLeagues = [league];
     const [nfl] = file.sportLeagues;
     nfl.name = league;

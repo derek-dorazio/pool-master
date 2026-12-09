@@ -23,10 +23,10 @@ export function TrophyCasePage() {
     <div className="space-y-6">
       {hasPlanFeature(league, PlanFeature.CUP_STANDINGS)
         ? <SeasonCups />
-        : <PlanLockedNotice feature={PlanFeature.CUP_STANDINGS} isCommissioner={viewer.isCommissioner} leagueCode={leagueCode} />}
+        : <PlanLockedNotice feature={PlanFeature.CUP_STANDINGS} managesLeague={viewer.managesLeague} leagueCode={leagueCode} />}
       {hasPlanFeature(league, PlanFeature.TROPHY_SHELF)
         ? <PerpetualTrophies leagueId={leagueId} />
-        : <PlanLockedNotice feature={PlanFeature.TROPHY_SHELF} isCommissioner={viewer.isCommissioner} leagueCode={leagueCode} />}
+        : <PlanLockedNotice feature={PlanFeature.TROPHY_SHELF} managesLeague={viewer.managesLeague} leagueCode={leagueCode} />}
     </div>
   );
 }

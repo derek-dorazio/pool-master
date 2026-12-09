@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events';
 import { testDomainEvents } from '../../support/domain-events';
 import { eventRebuildJob } from '../../support/recording-leaderboard-rebuilds';
@@ -17,6 +18,8 @@ import type { SportEventParticipantView } from '@poolmaster/shared/db';
 import { PublicReadPath } from '../../../packages/core-api/src/core/public-cache';
 import { RecordingCdnInvalidator } from '../../support/recording-cdn-invalidator';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
+import { z } from 'zod';
+import { expectDefined } from '../../support/expect-defined';
 
 function buildInProgressEvent(): SportEvent {
   return {
@@ -120,7 +123,7 @@ function fieldSyncPrisma(options: {
     },
     // The league offers no Clutch Card, so a draft event's field gets no player rows (#2025).
     contestConfigTemplate: { findFirst: jest.fn().mockResolvedValue(null) },
-    backgroundJob: { createMany: jest.fn().mockResolvedValue({ count: 1 }) },
+    backgroundJob: { createMany: jest.fn((_args: { data: Array<{ type: string; payload: unknown }> }) => Promise.resolve({ count: 1 })) },
     $transaction: jest.fn(async (operations: Array<Promise<unknown>>) => Promise.all(operations)),
   };
 }
@@ -545,29 +548,29 @@ describe('IngestionPersistence: provider participants with no mapping yet', () =
         // What the site holds; a sync that matched by name would read it.
         findMany: jest.fn().mockResolvedValue(siteParticipants),
         // The sync chooses each new participant's id itself (#2040), so nothing is read back.
-        createMany: jest.fn(({ data }: { data: unknown[] }) => Promise.resolve({ count: data.length })),
+        createMany: jest.fn(({ data }: { data: Prisma.ParticipantCreateManyInput[] }) => Promise.resolve({ count: data.length })),
       },
       provider: { findMany: jest.fn().mockResolvedValue([{ id: BALLDONTLIE_TEST_PROVIDER_ID, code: ProviderCode.BALLDONTLIE }]) },
-      participantProviderMapping: { findMany: jest.fn().mockResolvedValue([]), createMany: jest.fn().mockResolvedValue({ count: 0 }), updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
+      participantProviderMapping: { findMany: jest.fn().mockResolvedValue([]), createMany: jest.fn((_args: { data: Prisma.ParticipantProviderMappingCreateManyInput[] }) => Promise.resolve({ count: 0 })), updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
       // The field write carries the event's leaderboard rebuild (#1466).
-      backgroundJob: { createMany: jest.fn().mockResolvedValue({ count: 1 }) },
+      backgroundJob: { createMany: jest.fn((_args: { data: Array<{ type: string; payload: unknown }> }) => Promise.resolve({ count: 1 })) },
     };
     // A callback transaction runs on the double itself; a batch runs all, in order.
-    const $transaction = jest.fn((work: unknown): Promise<unknown> => (typeof work === 'function'
-      ? (work as (tx: typeof double) => Promise<unknown>)(double)
-      : Promise.all(work as Array<Promise<unknown>>)));
+    const $transaction = jest.fn((work: ((tx: typeof double) => Promise<unknown>) | ReadonlyArray<Promise<unknown>>): Promise<unknown> => (typeof work === 'function'
+      ? work(double)
+      : Promise.all(work)));
     return { ...double, $transaction };
   }
 
   async function sync(prisma: ReturnType<typeof unmappedPrisma>, participants: ProviderParticipant[]) {
     const logger = fakeLogger();
     await new IngestionPersistence(asPrismaClient(prisma), testDomainEvents(), logger).persistEventDetailWithDiagnostics({ ...buildInProgressEvent(), participants }, JOB_SCOPE);
-    const [[{ data: mappings }]] = prisma.participantProviderMapping.createMany.mock.calls as Array<[{ data: Array<{ participantId: string; externalId: string }> }]>;
+    const [{ data: mappings }] = expectDefined(prisma.participantProviderMapping.createMany.mock.calls[0]);
     return { mappings, logger };
   }
 
   const createdRows = (prisma: ReturnType<typeof unmappedPrisma>) =>
-    prisma.participant.createMany.mock.calls.flatMap(([{ data }]) => data as unknown as Array<{ id: string; name: string; sportLeagueId: string; participantType: string }>);
+    prisma.participant.createMany.mock.calls.flatMap(([{ data }]) => data);
   const createdIds = (prisma: ReturnType<typeof unmappedPrisma>) => createdRows(prisma).map((row) => row.id);
   const createdNames = (prisma: ReturnType<typeof unmappedPrisma>) => createdRows(prisma).map((row) => row.name);
 
@@ -587,7 +590,7 @@ describe('IngestionPersistence: provider participants with no mapping yet', () =
 
     await sync(prisma, [golfer('bdl-1', 'Scottie Scheffler'), golfer('bdl-2', 'Rory McIlroy')]);
 
-    const jobs = prisma.backgroundJob.createMany.mock.calls.flatMap(([{ data }]) => data as Array<{ type: string; payload: unknown }>);
+    const jobs = prisma.backgroundJob.createMany.mock.calls.flatMap(([{ data }]) => data);
     expect(jobs.filter((job) => job.type === 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS')).toEqual([expect.objectContaining({
       payload: { sportLeagueId: EVENT_LEAGUE.id, providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalIds: ['bdl-1', 'bdl-2'] },
     })]);
@@ -692,15 +695,15 @@ describe('IngestionPersistence: a Season\'s team list from the league\'s teams',
       participant: { findMany: jest.fn().mockResolvedValue([]), createMany: jest.fn(({ data }: { data: unknown[] }) => Promise.resolve({ count: data.length })) },
       provider: { findMany: jest.fn().mockResolvedValue([{ id: BALLDONTLIE_TEST_PROVIDER_ID, code: ProviderCode.BALLDONTLIE }]) },
       participantProviderMapping: { findMany: jest.fn().mockResolvedValue([]), createMany: jest.fn().mockResolvedValue({ count: 0 }), updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
-      backgroundJob: { createMany: jest.fn().mockResolvedValue({ count: 1 }) },
+      backgroundJob: { createMany: jest.fn((_args: { data: Array<{ type: string; payload: unknown }> }) => Promise.resolve({ count: 1 })) },
       sportLeagueConference: { findMany: jest.fn().mockResolvedValue([
         { id: 'conf-afc', name: 'AFC', providerCodes: [{ providerCode: 'AFC', sportLeagueProviderMappingId: 'mapping-1' }], divisions: [] },
       ]) },
       sportLeagueSeasonTeam: { findMany: jest.fn().mockResolvedValue([]), createMany: jest.fn(({ data }: { data: unknown[] }) => Promise.resolve({ count: data.length })) },
     };
-    const $transaction = jest.fn((work: unknown): Promise<unknown> => (typeof work === 'function'
-      ? (work as (tx: typeof double) => Promise<unknown>)(double)
-      : Promise.all(work as Array<Promise<unknown>>)));
+    const $transaction = jest.fn((work: ((tx: typeof double) => Promise<unknown>) | ReadonlyArray<Promise<unknown>>): Promise<unknown> => (typeof work === 'function'
+      ? work(double)
+      : Promise.all(work)));
     return { ...double, $transaction };
   }
 
@@ -711,12 +714,12 @@ describe('IngestionPersistence: a Season\'s team list from the league\'s teams',
     const prisma = seasonPrisma('TEAM');
     const findings = { checkEventParticipantsOfSource: jest.fn(), raiseOfSource: jest.fn(async (_source: string, _rows: readonly unknown[]) => undefined), resolveOfSource: jest.fn(async (_source: string, _input: unknown) => 0) };
 
-    await expect(persistence(prisma, findings).persistSeasonTeams([team('1', 'AFC'), team('2', 'UFL')], { sportLeagueSeasonId: 'season-1', providerId: 'balldontlie' }))
+    await expect(persistence(prisma, findings).persistSeasonTeams([team('1', 'AFC'), team('2', 'UFL')], { sportLeagueSeasonId: 'season-1', providerId: 'balldontlie', playing: new Set(['1', '2']) }))
       .resolves.toEqual({ created: 1 });
 
-    const created = prisma.participant.createMany.mock.calls.flatMap(([{ data }]) => data as Array<{ name: string; sportLeagueId: string; participantType: string }>);
+    const created = prisma.participant.createMany.mock.calls.flatMap(([{ data }]) => z.array(z.object({ name: z.string(), sportLeagueId: z.string(), participantType: z.string() })).parse(data));
     expect(created.map((row) => [row.name, row.sportLeagueId, row.participantType])).toEqual([['Team 1', 'league-1', 'TEAM'], ['Team 2', 'league-1', 'TEAM']]);
-    const rows = prisma.sportLeagueSeasonTeam.createMany.mock.calls.flatMap(([{ data }]) => data as Array<{ sportLeagueSeasonId: string; conferenceId: string }>);
+    const rows = prisma.sportLeagueSeasonTeam.createMany.mock.calls.flatMap(([{ data }]) => z.array(z.object({ sportLeagueSeasonId: z.string(), conferenceId: z.string() })).parse(data));
     expect(rows.map((row) => [row.sportLeagueSeasonId, row.conferenceId])).toEqual([['season-1', 'conf-afc']]);
     expect(findings.raiseOfSource).toHaveBeenCalledWith('balldontlie', [expect.objectContaining({ providerValue: 'UFL' })]);
     expect(findings.resolveOfSource).toHaveBeenCalledWith('balldontlie', { kind: 'CONFERENCE_UNMAPPED', sportLeagueId: 'league-1', sportEventId: null, providerValues: ['AFC'] });
@@ -725,11 +728,11 @@ describe('IngestionPersistence: a Season\'s team list from the league\'s teams',
 
   it('reads and writes nothing for no teams, and writes nothing for a league whose participants are not teams or a Season that is gone', async () => {
     const none = seasonPrisma('TEAM');
-    await expect(persistence(none).persistSeasonTeams([], { sportLeagueSeasonId: 'season-1', providerId: 'balldontlie' })).resolves.toEqual({ created: 0 });
+    await expect(persistence(none).persistSeasonTeams([], { sportLeagueSeasonId: 'season-1', providerId: 'balldontlie', playing: new Set(['1', '2']) })).resolves.toEqual({ created: 0 });
     expect(none.sportLeagueSeason.findUnique).not.toHaveBeenCalled();
 
     for (const prisma of [seasonPrisma('INDIVIDUAL'), seasonPrisma(null)]) {
-      await expect(persistence(prisma).persistSeasonTeams([team('1', 'AFC')], { sportLeagueSeasonId: 'season-1', providerId: 'balldontlie' })).resolves.toEqual({ created: 0 });
+      await expect(persistence(prisma).persistSeasonTeams([team('1', 'AFC')], { sportLeagueSeasonId: 'season-1', providerId: 'balldontlie', playing: new Set(['1', '2']) })).resolves.toEqual({ created: 0 });
       expect(prisma.participant.createMany).not.toHaveBeenCalled();
       expect(prisma.sportLeagueSeasonTeam.createMany).not.toHaveBeenCalled();
     }

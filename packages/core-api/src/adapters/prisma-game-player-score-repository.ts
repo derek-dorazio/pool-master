@@ -25,9 +25,10 @@ export class PrismaGamePlayerScoreRepository implements GamePlayerScoreRepositor
         platformScoringProfile: { select: { weights: { select: { stat: true, points: true, perUnits: true }, orderBy: { orderIndex: 'asc' } } } },
       },
     });
-    if (contest?.platformScoringProfileId == null || contest.seasonSlots.length === 0) return [];
+    // A contest scored by a profile reads that profile's weights; one with no profile has no totals.
+    if (contest?.platformScoringProfileId == null || contest.platformScoringProfile === null || contest.seasonSlots.length === 0) return [];
     const participantId = { in: [...new Set(input.participantIds)] };
-    const weights = contest.platformScoringProfile?.weights ?? [];
+    const weights = contest.platformScoringProfile.weights;
     const game = {
       sportEventId: input.sportEventId,
       eventSlot: { sportLeagueSeasonCompetitionSlotId: { in: contest.seasonSlots.map((slot) => slot.sportLeagueSeasonCompetitionSlotId) } },
@@ -75,6 +76,7 @@ export class PrismaGamePlayerScoreRepository implements GamePlayerScoreRepositor
         id: true,
         sportEventId: true,
         sportEventRoundMatchId: true,
+        finalBoxScoreAt: true,
         eventSlot: { select: { sportLeagueSeasonCompetitionSlotId: true, seasonSlot: { select: { status: true, isTestData: true } } } },
         match: { select: { sportEvent: { select: { sportLeague: { select: { id: true, platformScoringProfileId: true } } } } } },
       },
@@ -107,7 +109,17 @@ export class PrismaGamePlayerScoreRepository implements GamePlayerScoreRepositor
         inRatingWindow: game.eventSlot.seasonSlot.status === SeasonSlotStatus.COMPLETED && !game.eventSlot.seasonSlot.isTestData,
         sportEventId: game.sportEventId,
         contestScored: profilesBySlot.has(game.eventSlot.sportLeagueSeasonCompetitionSlotId),
+        finalBoxScoreRead: game.finalBoxScoreAt !== null,
       };
+    });
+  }
+
+  async findGameScores(games: readonly { sportEventRoundMatchGameId: string; platformScoringProfileIds: readonly string[] }[]): Promise<GamePlayerScoreRow[]> {
+    const scored = games.filter((game) => game.platformScoringProfileIds.length > 0);
+    if (scored.length === 0) return [];
+    return this.prisma.sportEventRoundMatchGamePlayerScore.findMany({
+      where: { OR: scored.map((game) => ({ sportEventRoundMatchGameId: game.sportEventRoundMatchGameId, platformScoringProfileId: { in: [...game.platformScoringProfileIds] } })) },
+      select: { sportEventRoundMatchId: true, sportEventRoundMatchGameId: true, participantId: true, platformScoringProfileId: true, value: true },
     });
   }
 
@@ -144,11 +156,7 @@ export class PrismaGamePlayerScoreRepository implements GamePlayerScoreRepositor
           }),
           this.prisma.sportEventRoundMatchGamePlayerScore.createMany({ data: input.rows.map((row) => ({ sportLeagueId: input.sportLeagueId, ...row })) }),
         ]),
-        // Written once (#2670): a Game already marked keeps its first final read's time.
-        ...(finalGameIds.length === 0 ? [] : [this.prisma.sportEventRoundMatchGame.updateMany({
-          where: { id: { in: [...finalGameIds] }, finalBoxScoreAt: null },
-          data: { finalBoxScoreAt: input.scoredAt ?? new Date() },
-        })]),
+        ...(finalGameIds.length === 0 ? [] : [this.markFinalBoxScores(finalGameIds, input.scoredAt ?? new Date())]),
         ...(input.jobs === undefined || input.jobs.length === 0 ? [] : [backgroundJobsInsert(this.prisma, input.jobs)]),
       ]);
       return true;
@@ -157,5 +165,13 @@ export class PrismaGamePlayerScoreRepository implements GamePlayerScoreRepositor
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') return false;
       throw error;
     }
+  }
+
+  /** Marks the Games' final box score read, once (#2670): a Game already marked keeps its first final read's time. */
+  private markFinalBoxScores(sportEventRoundMatchGameIds: readonly string[], at: Date) {
+    return this.prisma.sportEventRoundMatchGame.updateMany({
+      where: { id: { in: [...sportEventRoundMatchGameIds] }, finalBoxScoreAt: null },
+      data: { finalBoxScoreAt: at },
+    });
   }
 }

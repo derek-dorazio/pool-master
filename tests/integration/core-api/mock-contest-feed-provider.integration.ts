@@ -1,3 +1,4 @@
+import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { ownEventName } from '../../support/provider-own-event';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { expect } from '@jest/globals';
@@ -733,7 +734,11 @@ describe('mock contest feed provider event-first verification', () => {
       syncRunLedger,
       jobs: backgroundJobs.queue,
     });
-    const runner = backgroundJobs.runWith({ SYNC_EVENT_FIELD: (payload, context) => eventSyncJobs.run(ProviderSyncKind.FIELD, payload, context) });
+    const runner = backgroundJobs.runWith({
+      SYNC_EVENT_FIELD: (payload, context) => eventSyncJobs.run(ProviderSyncKind.FIELD, payload, context),
+      // The tick also checks the provider's findings, which are not this test's (#2921).
+      CHECK_PROVIDER_FINDINGS: () => Promise.resolve(DISCARD_BACKGROUND_JOB),
+    });
     const syncTick = new SyncTick({
       sportLeagues: new PrismaSportLeagueRepository(getAppPrisma()),
       dueWork,
@@ -746,10 +751,8 @@ describe('mock contest feed provider event-first verification', () => {
       // No provider league is quiet-checked here: the quiet live scores finding has its own tests.
       quietAfterMs: () => 0,
       leagueSendsNotifications: () => true,
-      typicalGameMinutes: () => undefined,
       statCorrectionHours: () => undefined,
       providerHasPlayerStats: () => true,
-      findings: { raiseOfSource: () => Promise.resolve(), resolveGameFindingsNoLongerHeld: () => Promise.resolve(0), resolveSlotsWithoutGamesNoLongerHeld: () => Promise.resolve(0) },
       jobLock: heldHere(),
       now: () => syncVerificationNow,
     });

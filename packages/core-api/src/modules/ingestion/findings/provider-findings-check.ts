@@ -1,0 +1,304 @@
+/**
+ * The findings the sync tick's clock raises about one provider (#2921), run as the
+ * CHECK_PROVIDER_FINDINGS job the tick queues per provider each tick, so a slow or failing findings
+ * write never delays the syncs and a failure shows on Activity. The owner of each kind is
+ * `ProviderSyncFindingService`; this check only decides which subjects hold one now.
+ *
+ * - PROVIDER_PLAN_HAS_NO_STATS (#2026): while box score syncs are on, a league offering a contest
+ *   that picks players on a provider plan with no player stats; its first box score read that
+ *   succeeds resolves it.
+ * - NO_PROVIDER_LIVE_SCORES (#2094): while live score syncs are on, an event in play whose scores
+ *   have not changed, nor its provider sent a notification, for its provider league's quiet window.
+ *   An empty poll inside the window raises nothing: a game between scoring plays is not a problem.
+ *   The next scores sync that brings updates resolves it.
+ * - GAME_OVERDUE (#2013): a linked Game still scheduled or in progress more than the overdue wait
+ *   after its start plus its provider league's typical game length (`gameOverdueExpectedEnd`).
+ * - GAME_POSTPONED_NO_DATE (#2013): a linked Game the feed postponed, still POSTPONED more than the
+ *   postponed wait after its start (`gamePostponedWaitStart`). Only the feed's POSTPONED postpones
+ *   a Game: a silent feed, an open breaker or a rate-limited scores job writes nothing, so the Game
+ *   is overdue instead.
+ * - SLOT_HAS_NO_GAMES (#2383): a Season slot a contest open or live covers, still scheduled or in
+ *   progress, with no Game in it more than the overdue wait after its end. Whether it was played is
+ *   a root admin's call.
+ *
+ * The job names the provider by its code; findings are raised under the feed's id its leagues'
+ * mappings carry.
+ *
+ * Each is raised on every run once its wait has passed (deduplicated per subject, so a late or
+ * skipped run only delays it, #2621). The Game and slot findings of the provider that no subject
+ * holds any more resolve on each run. What holds one is read over every league synced from the
+ * provider when the job runs, the same set the resolve covers, so a league that starts syncing
+ * after the tick queued the job is judged like the rest. A league that stops syncing is read no
+ * more, so its open Game and slot findings resolve on the next run.
+ */
+
+import type { FastifyBaseLogger } from 'fastify';
+import type { CoveredSlotWithoutGamesView, LiveEventView, OverdueGameView, SportLeagueRepository, SyncDueWorkReader } from '@poolmaster/shared/db';
+import {
+  gameOverdueExpectedEnd,
+  gamePostponedWaitStart,
+  isQuietFor,
+  OVERDUE_AFTER_MS,
+  playUnderwaySince,
+  POSTPONED_NO_DATE_AFTER_MS,
+  ProviderSyncFindingKind,
+  ProviderSyncFindingSeverity,
+  type ProviderCode,
+} from '@poolmaster/shared/domain';
+import type { IngestionScheduleConfig } from '@poolmaster/shared/dto/config.dto';
+import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../../background-jobs/background-job-outcome';
+import { PermanentBackgroundJobError } from '../../background-jobs/background-job-runner';
+import type { ProviderRegistry } from '../core/provider-registry';
+import { syncedLeagueMappings, type SyncedLeagueMapping } from '../synced-leagues';
+import type { CheckProviderFindingsJobPayload } from './provider-findings-job';
+import type { GameFindingKind, ProviderSyncFindingService } from './provider-sync-finding-service';
+
+export interface ProviderFindingsCheckOptions {
+  sportLeagues: Pick<SportLeagueRepository, 'findEventSynced'>;
+  dueWork: Pick<SyncDueWorkReader, 'findLiveEvents' | 'findOverdueGames' | 'findCoveredSlotsWithoutGames' | 'findPlayerPickLeagueIds'>;
+  registry: Pick<ProviderRegistry, 'all'>;
+  schedule: { getConfig(): Promise<IngestionScheduleConfig> };
+  /** A provider league's (`providerLeagues.id`) quiet window: its Provider row's `quietAfterMinutes`. Zero says never. */
+  quietAfterMs: (providerLeagueId: string) => number;
+  /** A provider league's typical game length in minutes; undefined for a league no Provider row has, whose Games are never judged overdue. */
+  typicalGameMinutes: (providerLeagueId: string) => number | undefined;
+  /** Whether a provider's plan includes player stats: its Provider row's `hasPlayerStats`. */
+  providerHasPlayerStats: (providerCode: ProviderCode) => boolean;
+  findings: Pick<ProviderSyncFindingService, 'raiseOfSourceCounted' | 'resolveGameFindingsNoLongerHeld' | 'resolveSlotsWithoutGamesNoLongerHeld'>;
+  now?: () => Date;
+  logger?: FastifyBaseLogger;
+}
+
+/** A league the check reads, with its provider league's settings read once per run. */
+interface CheckedLeague extends SyncedLeagueMapping {
+  quietAfterMs: number;
+  typicalGameMinutes: number | undefined;
+}
+
+/** The two findings raised on a Game, in the order they resolve. */
+const GAME_FINDING_KINDS: readonly GameFindingKind[] = [ProviderSyncFindingKind.GAME_OVERDUE, ProviderSyncFindingKind.GAME_POSTPONED_NO_DATE];
+
+/** What one run raised and resolved, for the job's row on Activity. */
+interface CheckCounts {
+  opened: number;
+  resolved: number;
+}
+
+/** One check of one feed's leagues, with what its failure logs. */
+interface ProviderCheck {
+  /** The feed's id for the provider, as its leagues' mappings carry it: what findings are raised under. */
+  providerId: string;
+  action: string;
+  message: string;
+  check: () => Promise<CheckCounts>;
+}
+
+export class ProviderFindingsCheck {
+  private readonly now: () => Date;
+
+  constructor(private readonly options: ProviderFindingsCheckOptions) {
+    this.now = options.now ?? (() => new Date());
+  }
+
+  /**
+   * @jobRunner CHECK_PROVIDER_FINDINGS
+   *
+   * Raises and resolves the provider's findings at the time the job runs. Each check runs though
+   * another fails; one that fails is logged, and the job then fails for good with no runner retry:
+   * the next tick, a minute later, queues a fresh one. A run that opened and resolved nothing
+   * leaves no row (#1865).
+   */
+  async run(payload: CheckProviderFindingsJobPayload): Promise<BackgroundJobAnswer> {
+    const now = this.now();
+    const [config, leagues] = await Promise.all([this.options.schedule.getConfig(), this.leaguesOf(payload)]);
+    if (leagues.length === 0) return DISCARD_BACKGROUND_JOB;
+    const checks = [...groupBy(leagues, (league) => league.providerId)].flatMap(([providerId, providerLeagues]) => this.checksOf(providerId, providerLeagues, config, now));
+    const outcomes = await Promise.allSettled(checks.map(({ check }) => check()));
+    const counts: CheckCounts = { opened: 0, resolved: 0 };
+    const failures: unknown[] = [];
+    outcomes.forEach((outcome, index) => {
+      if (outcome.status === 'fulfilled') {
+        counts.opened += outcome.value.opened;
+        counts.resolved += outcome.value.resolved;
+        return;
+      }
+      failures.push(outcome.reason);
+      this.options.logger?.error({ action: checks[index].action, data: { providerId: checks[index].providerId }, err: outcome.reason }, checks[index].message);
+    });
+    if (failures.length > 0) {
+      throw new PermanentBackgroundJobError(`${failures.length} of the provider's findings checks failed`, { cause: failures[0] });
+    }
+    const changedCount = counts.opened + counts.resolved;
+    if (changedCount === 0) return DISCARD_BACKGROUND_JOB;
+    return { changedCount, result: { providerCode: payload.providerCode, opened: counts.opened, resolved: counts.resolved } };
+  }
+
+  /** The checks of one feed's leagues: the Game and slot findings always, the others while their syncs are on. */
+  private checksOf(providerId: string, leagues: readonly CheckedLeague[], config: IngestionScheduleConfig, now: Date): ProviderCheck[] {
+    const checks: ProviderCheck[] = [
+      { providerId, action: 'ingestion.syncFinding.overdueGamesFailed', message: 'Could not raise or resolve the overdue and postponed Game findings', check: () => this.checkOverdueGames(providerId, leagues, now) },
+      { providerId, action: 'ingestion.syncFinding.slotsWithoutGamesFailed', message: 'Could not raise or resolve the covered slots with no Games', check: () => this.checkSlotsWithoutGames(providerId, leagues, now) },
+    ];
+    if (config.SCORES.enabled) {
+      checks.push({ providerId, action: 'ingestion.syncFinding.quietLiveScoresFailed', message: 'Could not raise No live scores for the quiet events in play', check: () => this.raiseQuietLiveScores(providerId, leagues, now) });
+    }
+    if (config.BOX_SCORES.enabled) {
+      checks.push({ providerId, action: 'ingestion.syncFinding.plansWithoutStatsFailed', message: 'Could not raise the plans with no player stats', check: () => this.raisePlansWithoutStats(providerId, leagues) });
+    }
+    return checks;
+  }
+
+  /** Raises the findings under the provider, answering how many opened; raises nothing when there are none. */
+  private async raise(providerId: string, raises: Parameters<ProviderFindingsCheckOptions['findings']['raiseOfSourceCounted']>[1]): Promise<number> {
+    return raises.length === 0 ? 0 : this.options.findings.raiseOfSourceCounted(providerId, raises);
+  }
+
+  /** Every league synced here from the job's provider when it runs, each with its provider league's settings. */
+  private async leaguesOf(payload: CheckProviderFindingsJobPayload): Promise<CheckedLeague[]> {
+    const running = new Set(this.options.registry.all().map((provider) => provider.providerCode));
+    if (!running.has(payload.providerCode)) return [];
+    // Synced from the job's provider alone: a league another provider syncs is not this job's.
+    return syncedLeagueMappings(await this.options.sportLeagues.findEventSynced(), new Set([payload.providerCode]))
+      .map((league) => ({
+        ...league,
+        quietAfterMs: this.options.quietAfterMs(league.providerLeagueId),
+        typicalGameMinutes: this.options.typicalGameMinutes(league.providerLeagueId),
+      }));
+  }
+
+  /** A league offering a contest that picks players must be on a plan with player stats (#2026). */
+  private async raisePlansWithoutStats(providerId: string, leagues: readonly CheckedLeague[]): Promise<CheckCounts> {
+    const withoutStats = leagues.filter((league) => !this.options.providerHasPlayerStats(league.providerCode));
+    if (withoutStats.length === 0) return { opened: 0, resolved: 0 };
+    const offering = await this.options.dueWork.findPlayerPickLeagueIds({ leagues: withoutStats });
+    const opened = await this.raise(providerId, withoutStats.filter((league) => offering.has(league.sportLeagueId)).map((league) => ({
+      kind: ProviderSyncFindingKind.PROVIDER_PLAN_HAS_NO_STATS,
+      severity: ProviderSyncFindingSeverity.ERROR,
+      sportLeagueId: league.sportLeagueId,
+      sportEventId: null,
+      providerValue: null,
+      providerValueName: null,
+    })));
+    return { opened, resolved: 0 };
+  }
+
+  /**
+   * The events in play whose live scores have been quiet for their provider league's window
+   * (#2094): nothing changed by a scores sync and no notification since play got under way, or
+   * since the last of either.
+   */
+  private async raiseQuietLiveScores(providerId: string, leagues: readonly CheckedLeague[], now: Date): Promise<CheckCounts> {
+    const live = await this.options.dueWork.findLiveEvents({ leagues, now });
+    const leaguesById = new Map(leagues.map((league) => [league.sportLeagueId, league]));
+    const quiet = live.filter((event) => isQuietEvent(event, leaguesById.get(event.sportLeagueId), now));
+    const opened = await this.raise(providerId, quiet.map((event) => ({
+      kind: ProviderSyncFindingKind.NO_PROVIDER_LIVE_SCORES,
+      severity: ProviderSyncFindingSeverity.WARNING,
+      sportLeagueId: event.sportLeagueId,
+      sportEventId: event.sportEventId,
+      providerValue: null,
+      providerValueName: null,
+    })));
+    return { opened, resolved: 0 };
+  }
+
+  /**
+   * The Games overdue, or postponed with no new date, at `now` (#2013), from one read. A Game is
+   * judged by its own league's typical length (or the postponed wait) and named by its id at the
+   * league's provider; one that provider does not map is skipped. The provider's other findings of
+   * each kind resolve, since their Games no longer hold them.
+   */
+  private async checkOverdueGames(providerId: string, leagues: readonly CheckedLeague[], now: Date): Promise<CheckCounts> {
+    const games = await this.options.dueWork.findOverdueGames({ leagues, now });
+    const { heldGameIds, raises } = gameFindingsOf(leagues, games, now);
+    const opened = await this.raise(providerId, raises.map((raise) => ({
+      kind: raise.kind,
+      severity: ProviderSyncFindingSeverity.WARNING,
+      sportLeagueId: raise.sportLeagueId,
+      sportEventId: raise.sportEventId,
+      providerValue: raise.providerValue,
+      providerValueName: null,
+    })));
+    let resolved = 0;
+    for (const kind of GAME_FINDING_KINDS) {
+      resolved += await this.options.findings.resolveGameFindingsNoLongerHeld(kind, providerId, heldGameIds[kind]);
+    }
+    return { opened, resolved };
+  }
+
+  /** The covered Season slots past their end with no Game (#2383), and the provider's others resolved. A slot is named by its own id. */
+  private async checkSlotsWithoutGames(providerId: string, leagues: readonly CheckedLeague[], now: Date): Promise<CheckCounts> {
+    const slots = await this.options.dueWork.findCoveredSlotsWithoutGames({ leagues, now });
+    const { heldSeasonSlotIds, raises } = slotsWithoutGamesOf(slots, now);
+    const opened = await this.raise(providerId, raises.map((slot) => ({
+      kind: ProviderSyncFindingKind.SLOT_HAS_NO_GAMES,
+      severity: ProviderSyncFindingSeverity.WARNING,
+      sportLeagueId: slot.sportLeagueId,
+      sportEventId: null,
+      seasonSlotId: slot.seasonSlotId,
+      providerValue: null,
+      providerValueName: null,
+    })));
+    const resolved = await this.options.findings.resolveSlotsWithoutGamesNoLongerHeld(providerId, heldSeasonSlotIds);
+    return { opened, resolved };
+  }
+}
+
+/** Whether an event in play has been quiet past its league's window: no scores change and no notification since play got under way, or the last of either. */
+function isQuietEvent(event: LiveEventView, league: CheckedLeague | undefined, now: Date): boolean {
+  const since = playUnderwaySince(event.games, now);
+  if (league === undefined || since === null) return false;
+  return isQuietFor({ playUnderwaySince: since, lastHeardAt: latestOf(event.lastHeardAt, event.lastScoresChangedAt), quietAfterMs: league.quietAfterMs, now });
+}
+
+/**
+ * Whether a Game holds a Game finding at `now`, and since when its wait runs: overdue from its
+ * expected end, judged by its league's typical length (none, never overdue); postponed with no new
+ * date from its scheduled start.
+ */
+function gameFindingOf(game: OverdueGameView, typicalGameMinutes: number | undefined, now: Date): { kind: GameFindingKind; since: Date; waitMs: number } | null {
+  const postponedSince = gamePostponedWaitStart(game, now);
+  if (postponedSince !== null) return { kind: ProviderSyncFindingKind.GAME_POSTPONED_NO_DATE, since: postponedSince, waitMs: POSTPONED_NO_DATE_AFTER_MS };
+  const expectedEnd = typicalGameMinutes === undefined ? null : gameOverdueExpectedEnd(game, typicalGameMinutes, now);
+  return expectedEnd === null ? null : { kind: ProviderSyncFindingKind.GAME_OVERDUE, since: expectedEnd, waitMs: OVERDUE_AFTER_MS };
+}
+
+/** The provider's Games holding a Game finding (each kind's findings to keep open, by the Game's id at the provider), and those to raise: a whole wait of its kind has passed. */
+function gameFindingsOf(leagues: readonly CheckedLeague[], games: readonly OverdueGameView[], now: Date) {
+  const heldGameIds: Record<GameFindingKind, string[]> = { [ProviderSyncFindingKind.GAME_OVERDUE]: [], [ProviderSyncFindingKind.GAME_POSTPONED_NO_DATE]: [] };
+  const raises: Array<{ kind: GameFindingKind; sportLeagueId: string; sportEventId: string; providerValue: string }> = [];
+  const leaguesById = new Map(leagues.map((league) => [league.sportLeagueId, league]));
+  for (const game of games) {
+    const league = leaguesById.get(game.sportLeagueId);
+    const externalId = game.providerGameIds.find((id) => id.providerCode === league?.providerCode)?.externalId;
+    if (league === undefined || externalId === undefined) continue;
+    const finding = gameFindingOf(game, league.typicalGameMinutes, now);
+    if (finding === null) continue;
+    heldGameIds[finding.kind].push(externalId);
+    if (isQuietFor({ playUnderwaySince: finding.since, lastHeardAt: null, quietAfterMs: finding.waitMs, now })) {
+      raises.push({ kind: finding.kind, sportLeagueId: game.sportLeagueId, sportEventId: game.sportEventId, providerValue: externalId });
+    }
+  }
+  return { heldGameIds, raises };
+}
+
+/** The provider's covered slots with no Games (the findings to keep open), and those to raise: a whole overdue wait has passed since the slot's end. */
+function slotsWithoutGamesOf(slots: readonly CoveredSlotWithoutGamesView[], now: Date) {
+  return {
+    heldSeasonSlotIds: slots.map((slot) => slot.seasonSlotId),
+    raises: slots.filter((slot) => isQuietFor({ playUnderwaySince: slot.endsAt, lastHeardAt: null, quietAfterMs: OVERDUE_AFTER_MS, now })),
+  };
+}
+
+/** The items by a key, each group in the items' order. */
+function groupBy<T>(items: readonly T[], keyOf: (item: T) => string): Map<string, T[]> {
+  const groups = new Map<string, T[]>();
+  for (const item of items) groups.set(keyOf(item), [...(groups.get(keyOf(item)) ?? []), item]);
+  return groups;
+}
+
+function latestOf(left: Date | null, right: Date | null): Date | null {
+  if (left === null) return right;
+  if (right === null) return left;
+  return left > right ? left : right;
+}

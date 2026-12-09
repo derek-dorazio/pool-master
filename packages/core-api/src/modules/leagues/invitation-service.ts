@@ -31,6 +31,7 @@ import {
   LeagueRole,
 } from '@poolmaster/shared/domain';
 import { randomUUID } from 'node:crypto';
+import { answeringAsRepeat } from '../../core/pending-invitation-race';
 import { ensureDefaultSquadForLeagueMember } from '../squads/default-squad';
 import { LeagueNotFoundError } from './service';
 import {
@@ -143,8 +144,15 @@ export class InvitationService {
     this.appBaseUrl = deps.appBaseUrl ?? 'http://localhost:5173';
   }
 
-  /** Creates email invitations, skipping existing members and pending duplicates. */
+  /**
+   * Creates email invitations, skipping existing members and pending duplicates. The same paste
+   * sent twice at once invites each address once: the losing request answers as a repeat (#2870).
+   */
   async sendEmailInvitations(input: SendInvitationsInput): Promise<SendInvitationsResult> {
+    return answeringAsRepeat(() => this.sendEmailInvitationsOnce(input));
+  }
+
+  private async sendEmailInvitationsOnce(input: SendInvitationsInput): Promise<SendInvitationsResult> {
     this.logger?.debug({
       action: 'leagueInvitation.sendEmail.enter',
       data: {
@@ -495,25 +503,6 @@ export class InvitationService {
       }, 'Cannot accept league invitation');
       throw refusedInvitationError(refusal);
     }
-    // Fresh, not the task's membership cache (#1438): a member who left on another task moments
-    // ago must be able to rejoin, not be told they are already a member.
-    const existingMembership = await this.deps.memberships.findByLeagueAndUser(
-      invitation.leagueId,
-      userId,
-      { fresh: true },
-    );
-    if (existingMembership) {
-      if (existingMembership.status === LeagueMembershipStatus.ACTIVE) {
-        this.logger?.warn({
-          action: 'leagueInvitation.accept.alreadyMember',
-          data: { userId, invitationId: invitation.id, leagueId: invitation.leagueId },
-        }, 'Cannot accept invitation for existing active member');
-        throw new InvitationInvalidError(
-          'You are already a member of this league',
-          'LEAGUE_ALREADY_MEMBER',
-        );
-      }
-    }
     const league = await this.deps.leagues.findById(invitation.leagueId);
     if (!league) {
       this.logger?.warn({
@@ -529,6 +518,27 @@ export class InvitationService {
     // counted by the database, so a failed team step counts nothing and a link's last use goes to
     // one taker. The emails and the joined notice follow the commit, never a join that rolled back.
     const { membership, used } = await this.deps.joins.run(async (repos) => {
+      // The league's row lock first, then the membership read behind it (#2948): of two joins of
+      // one person sent at once (a link twice, or a link and a co-owner invitation, which takes
+      // the same lock), the second waits here and finds them a member, as a join sent again
+      // afterwards does, instead of reactivating a former member twice. Fresh, not the task's
+      // membership cache (#1438): a member who left on another task moments ago may rejoin.
+      await repos.leagueMemberships.lockLeague(invitation.leagueId);
+      const existingMembership = await repos.leagueMemberships.findByLeagueAndUser(
+        invitation.leagueId,
+        userId,
+        { fresh: true },
+      );
+      if (existingMembership?.status === LeagueMembershipStatus.ACTIVE) {
+        this.logger?.warn({
+          action: 'leagueInvitation.accept.alreadyMember',
+          data: { userId, invitationId: invitation.id, leagueId: invitation.leagueId },
+        }, 'Cannot accept invitation for existing active member');
+        throw new InvitationInvalidError(
+          'You are already a member of this league',
+          'LEAGUE_ALREADY_MEMBER',
+        );
+      }
       // Only a one-person emailed invite records who accepted it; a shared link keeps no acceptor (#2411).
       const acceptance = invitation.inviteType === InviteType.EMAIL ? { acceptedBy: userId, acceptedAt: new Date() } : null;
       const used = await repos.leagueInvitations.recordUse(invitation, acceptance);
@@ -729,7 +739,7 @@ export class InvitationNotFoundError extends Error {
 export class InvitationInvalidError extends Error {
   code: ApiErrorCode;
 
-  constructor(reason: string, code: ApiErrorCode = 'LEAGUE_INVITATION_INVALID') {
+  constructor(reason: string, code: ApiErrorCode) {
     super(reason);
     this.name = 'InvitationInvalidError';
     this.code = code;

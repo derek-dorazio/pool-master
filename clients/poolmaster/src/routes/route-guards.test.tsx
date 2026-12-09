@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 import { resolvePostAuthDestination } from '@/features/auth/post-auth-destination';
 import { MemberRouteGuard, RootAdminRouteGuard } from './route-guards';
 
@@ -146,10 +147,8 @@ describe('route guards', () => {
     authState.isAuthenticated = false;
     authState.user = null;
     view.rerender(memberGuardTree(['/league/LEAGUE1']));
-    const returnState = JSON.parse((await screen.findByTestId('redirect-target')).textContent) as {
-      from: string;
-      fromUserId?: string;
-    };
+    const returnState = z.object({ from: z.string(), fromUserId: z.string().optional() })
+      .parse(JSON.parse((await screen.findByTestId('redirect-target')).textContent));
 
     expect(resolvePostAuthDestination({ id: 'member-1', isRootAdmin: false, status: 'ACTIVE' }, returnState)).toBe('/league/LEAGUE1');
     expect(resolvePostAuthDestination({ id: 'root-admin', isRootAdmin: true, status: 'ACTIVE' }, returnState)).toBe('/manage');

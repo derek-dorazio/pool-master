@@ -21,10 +21,10 @@ import {
   SeasonSlotStatus,
   SlotKind,
   Sport,
+  SportEventParticipantStatus,
   SportEventStatus,
   SurvivorWeekOutcome,
   type Contest,
-  type SportLeague,
   type SportEvent,
   type SportEventRound,
   type SportEventRoundMatch,
@@ -39,14 +39,14 @@ import type { SportEventParticipantView } from '../../../packages/core-api/src/m
 import { LiveStandings } from '../../../packages/core-api/src/modules/notifications/live-standings';
 import { lastFinishedMatchRound } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/finished-rounds';
 import { lastFinishedRound } from '../../../packages/core-api/src/modules/scoring-families/stroke-play/finished-rounds';
-import { fakeLogger } from '../../support/fake-logger';
+import { fakeLogger, loggedEntries } from '../../support/fake-logger';
 import { inMemoryEmailMessages, inMemoryEmailOptOuts, inMemoryEmailSuppressions, type InMemoryEmailMessages } from '../../support/in-memory-email-messages';
 import { TEST_UNSUBSCRIBE, TEST_PLAN_ENTITLEMENTS } from '../../support/email-service';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { roundSlot } from '../../support/round-slots';
-import { golfRound } from '../../support/golf-rounds';
+import { golfRound, golfStanding } from '../../support/golf-rounds';
 import { expectDefined } from '../../support/expect-defined';
-import { buildCoveredSlot } from '../../factories';
+import { buildCoveredSlot, buildSportLeague, buildSportEventParticipantView } from '../../factories';
 
 /** The covered slot an event's standings are kept on in the contest (#2016): the event's first. */
 function slotOf(world: InMemoryContestWorld, contestId: string, sportEventId: string): string {
@@ -72,10 +72,10 @@ interface RoundSpec {
 
 /** One field row, with only what round detection and cut news read. */
 function golfer(id: string, rounds: RoundSpec[], options: { standing?: ParticipantStandingStatus; withdrawn?: boolean } = {}): SportEventParticipantView {
-  return {
-    entry: { id, status: options.withdrawn === true ? 'WITHDRAWN' : 'ACTIVE' },
+  return buildSportEventParticipantView({
+    entry: { id, status: options.withdrawn === true ? SportEventParticipantStatus.WITHDRAWN : SportEventParticipantStatus.ACTIVE },
     participant: { name: `Golfer ${id}` },
-    standing: options.standing === undefined ? null : { status: options.standing },
+    standing: options.standing === undefined ? null : golfStanding({ sportEventParticipantId: id, scoreToPar: null, status: options.standing }),
     // Each round is the golfer's side in that round's FIELD Game (#2008), finished when its Game was.
     fieldResults: rounds.map((round) => golfRound({
       roundNumber: round.roundNumber,
@@ -87,7 +87,7 @@ function golfer(id: string, rounds: RoundSpec[], options: { standing?: Participa
       updatedAt: round.updatedAt ?? new Date(0),
     })),
     matches: [],
-  } as unknown as SportEventParticipantView;
+  });
 }
 
 function done(roundNumber: number, completedAt: Date): RoundSpec {
@@ -292,7 +292,7 @@ describe('LiveStandings.queueDue', () => {
         },
       },
       matches: { findBySportEvent: async (sportEventId) => matches.get(sportEventId) ?? [] },
-      sportLeagues: { findById: async () => (sportLeagueFound ? ({ name: 'PGA Tour' }) as unknown as SportLeague : null) },
+      sportLeagues: { findById: async () => (sportLeagueFound ? buildSportLeague({ name: 'PGA Tour' }) : null) },
       positions: {
         findByContest: async (contestId) => new Map(
           [
@@ -1176,9 +1176,9 @@ describe('LiveStandings.queueDue', () => {
     await standings().queueDue(after(ROUND_1_DONE, 31));
 
     expect(outbox.rows).toHaveLength(1);
-    const [failure] = logger.error.mock.calls.map(([entry]) => entry as { action?: string; data?: { contestId?: string } });
+    const [failure] = loggedEntries(logger.error);
     expect(failure.action).toBe('email.liveStandings.failed');
-    expect(failure.data?.contestId).toBe(broken.id);
+    expect(failure.data?.['contestId']).toBe(broken.id);
   });
   it('logs a contest whose event has no Round row for the round that finished, and sends it no round email', async () => {
     const { league, masters, contest } = liveMasters();
@@ -1189,7 +1189,7 @@ describe('LiveStandings.queueDue', () => {
     await standings().queueDue(after(ROUND_1_DONE, 31));
 
     expect(outbox.rows).toHaveLength(0);
-    const [failure] = logger.error.mock.calls.map(([entry]) => entry as { action?: string; data?: { contestId?: string; error?: string } });
+    const [failure] = loggedEntries(logger.error);
     expect(failure).toMatchObject({ action: 'email.liveStandings.failed', data: { contestId: contest.id, error: `Event ${masters.id} has no round 1 to report standings after` } });
   });
 
@@ -1210,7 +1210,7 @@ describe('LiveStandings.queueDue', () => {
 
     await standings().queueDue(after(ROUND_1_DONE, 31));
 
-    const [failed] = logger.error.mock.calls.map(([entry]) => entry as { action?: string; data?: { error?: string } });
+    const [failed] = loggedEntries(logger.error);
     expect(failed).toMatchObject({ action: 'email.liveStandings.failed', data: { error: 'leaderboard timed out' } });
   });
 
@@ -1275,7 +1275,7 @@ describe('LiveStandings.queueDue', () => {
     const settledAt = new Date('2026-04-13T00:00:00.000Z');
     await settle(contest.id, masters.id, 'e1', settledAt);
     boards.set(contest.id, [row('e1', ana.squad, null, null, {
-      events: [{ sportEventId: masters.id, position: null, displayPosition: null, score: null }] as unknown as ContestLeaderboardEntryRow['events'],
+      events: [{ sportEventId: masters.id, position: null, displayPosition: null, score: null }],
     })]);
 
     await standings().queueDue(after(settledAt, 31));
@@ -1356,7 +1356,7 @@ describe('LiveStandings.queueDue', () => {
 
     await standings().queueDue(after(ROUND_1_DONE, 31));
 
-    const [failed] = logger.error.mock.calls.map(([entry]) => entry as { action?: string; data?: { error?: string } });
+    const [failed] = loggedEntries(logger.error);
     expect(failed).toMatchObject({ action: 'email.liveStandings.sendFailed', data: { error: 'outbox locked' } });
   });
 });

@@ -1,8 +1,7 @@
 import type { GamePlayerStatRepository, GamePlayerStatRow, StatGame, StatPlayer } from '../../../packages/shared/db';
-import { ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SportStat, type ProviderSyncFindingRaise } from '../../../packages/shared/domain';
+import { BackgroundJobType, JobTrigger, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SportStat, type ProviderSyncFindingRaise } from '../../../packages/shared/domain';
 import { GamePlayerStatWriter } from '../../../packages/core-api/src/modules/ingestion/stats/game-player-stat-writer';
 import type { ProviderPlayerGameStats } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
-import type { BackgroundJobRequest } from '../../../packages/shared/domain';
 import type { DomainEvent } from '../../../packages/core-api/src/modules/domain-events/domain-event';
 import type { UnmappedFeedParticipant } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
 
@@ -126,7 +125,7 @@ function harness() {
     domainEvents: {
       collect: (event) => {
         collected.push(event);
-        return Promise.resolve({ jobs: [{ type: 'SCORE_GAME_PLAYERS', event: event.type }] as unknown as BackgroundJobRequest[], queued: () => { queued += 1; } });
+        return Promise.resolve({ jobs: [{ type: BackgroundJobType.SCORE_GAME_PLAYERS, payload: { event: event.type }, start: { trigger: JobTrigger.SCHEDULE } }], queued: () => { queued += 1; } });
       },
     },
     findings: {
@@ -171,7 +170,7 @@ describe('GamePlayerStatWriter', () => {
       sportLeagueId: 'league-nfl',
       events: [{ sportEventId: 'event-week-12', sportEventRoundMatchGameIds: ['game-1', 'game-2'], finalBoxScoreGameIds: [] }],
     }]);
-    expect(stats.jobsWritten).toEqual([{ type: 'SCORE_GAME_PLAYERS', event: 'GAME_PLAYER_STATS_CHANGED' }]);
+    expect(stats.jobsWritten).toEqual([expect.objectContaining({ type: BackgroundJobType.SCORE_GAME_PLAYERS, payload: { event: 'GAME_PLAYER_STATS_CHANGED' } })]);
     expect(queuedCount()).toBe(1);
   });
 
@@ -393,7 +392,7 @@ describe('GamePlayerStatWriter', () => {
         sportLeagueId: 'league-nfl',
         events: [{ sportEventId: 'event-week-12', sportEventRoundMatchGameIds: [], finalBoxScoreGameIds: ['game-1'] }],
       }]);
-      expect(stats.jobsWritten).toEqual([{ type: 'SCORE_GAME_PLAYERS', event: 'GAME_PLAYER_STATS_CHANGED' }]);
+      expect(stats.jobsWritten).toEqual([expect.objectContaining({ type: BackgroundJobType.SCORE_GAME_PLAYERS, payload: { event: 'GAME_PLAYER_STATS_CHANGED' } })]);
     });
 
     it('names a changed Game both to be scored and to be marked final', async () => {

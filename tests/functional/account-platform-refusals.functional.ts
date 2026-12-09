@@ -78,6 +78,40 @@ describe('Billing refusals (#2687)', () => {
   });
 });
 
+describe('Billing refusals while payments are on', () => {
+  it('refuses expanding an open contest with 409 PAYMENTS_CHECKOUT_UNAVAILABLE while a root admin has switched payments on, keeping its cap and recording no payment', async () => {
+    const admin = await rootAdmin();
+    const billing = expectDefined((await getSettingsGroup({ client: admin.client, path: { key: 'BILLING_CONFIG' } })).data);
+    if (billing.key !== 'BILLING_CONFIG') throw new Error('Expected the BILLING_CONFIG group.');
+    const { league, commissioner } = await buildLeagueWithCommissioner();
+    const { contestId } = await seedContestFixture(league.id, { name: `Paid ${RUN}`, contestType: ContestType.TIERED, status: 'OPEN' });
+    const path = { id: league.id, contestId };
+    const switchedOn = await updateSettingsGroup({
+      client: admin.client,
+      path: { key: 'BILLING_CONFIG' },
+      body: { key: 'BILLING_CONFIG', value: { ...billing.value, paymentsEnabled: true }, expectedUpdatedAt: billing.updatedAt },
+    });
+    const restore = expectDefined(switchedOn.data, `payments on: ${JSON.stringify(switchedOn.error)}`);
+    try {
+      const before = expectDefined((await getContestExpansion({ client: commissioner.client, path })).data);
+      const expanded = await expandContest({ client: commissioner.client, path, body: { entriesPerContest: 50 } });
+
+      expect(before).toMatchObject({ paymentsEnabled: true, expandable: true });
+      expectFunctionalError(expanded, { status: 409, code: 'PAYMENTS_CHECKOUT_UNAVAILABLE' });
+      expect(expectDefined((await getContestExpansion({ client: commissioner.client, path })).data)).toMatchObject({ entriesPerContest: before.entriesPerContest, expandedTo: null });
+      expect(await getFunctionalPrisma().leaguePayment.count({ where: { leagueId: league.id } })).toBe(0);
+      expect(await getFunctionalPrisma().contestExpansion.count({ where: { contestId } })).toBe(0);
+    } finally {
+      const switchedOff = await updateSettingsGroup({
+        client: admin.client,
+        path: { key: 'BILLING_CONFIG' },
+        body: { key: 'BILLING_CONFIG', value: billing.value, expectedUpdatedAt: restore.updatedAt },
+      });
+      expect(switchedOff.error).toBeUndefined();
+    }
+  });
+});
+
 describe('League settings refusals (#2687)', () => {
   it('refuses a cup on a championship profile that does not exist with 422 CHAMPIONSHIP_PROFILE_NOT_FOUND', async () => {
     const { league, commissioner } = await buildLeagueWithCommissioner();
@@ -164,7 +198,14 @@ describe('Root admin platform refusals (#2687)', () => {
     const admin = await rootAdmin();
     const plans = expectDefined((await getSettingsGroup({ client: admin.client, path: { key: 'PLAN_CONFIG' } })).data);
 
-    const saved = await updateSettingsGroup({ client: admin.client, path: { key: 'INGESTION_SCHEDULE_CONFIG' }, body: { key: 'PLAN_CONFIG', value: plans.value, expectedUpdatedAt: plans.updatedAt } as never });
+    // The SDK's types tie the body's group to the path's, so the mismatch goes through the client it wraps.
+    const saved = await admin.client.put({
+      security: [{ scheme: 'bearer', type: 'http' }],
+      url: '/api/v1/platform/settings/{key}',
+      path: { key: 'INGESTION_SCHEDULE_CONFIG' },
+      headers: { 'Content-Type': 'application/json' },
+      body: { key: 'PLAN_CONFIG', value: plans.value, expectedUpdatedAt: plans.updatedAt },
+    });
 
     expectFunctionalError(saved, { status: 400, code: 'SETTINGS_KEY_MISMATCH' });
   });

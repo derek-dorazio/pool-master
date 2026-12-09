@@ -5,7 +5,8 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter, Route, Routes, useParams } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { bindApiMocks } from '@/test/msw-api';
+import { z } from 'zod';
+import { apiMockResult, bindApiMocks } from '@/test/msw-api';
 import { RULES_LIMITS, SCORING_BOUNDS, tieredChoices } from '@/test/rules-bounds';
 import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
 import { FormatIllustration } from '@/features/contest-types/illustrations';
@@ -27,6 +28,15 @@ const SQUARES_SCORING = { scoringDefinition: 'SQUARES_PERIOD_WIN' } as const;
  * A template list read, as Create contest asks it (#2010): the event's league and slot
  * definitions, read back from the request's URL, so one slot definition comes as a string.
  */
+/** What a primed list mock answers, read back to derive a variant from it. Loose: each row keeps its other fields. */
+const PrimedEventsSchema = z.object({ data: z.object({ events: z.array(z.looseObject({ id: z.string() })) }) });
+const PrimedTemplatesSchema = z.object({ data: z.object({ templates: z.array(z.looseObject({})) }) });
+
+/** The query of each template list read, in order. */
+function templateQueries() {
+  return listContestConfigTemplatesMock.mock.calls.map(([options]) => z.object({ query: z.record(z.string(), z.unknown()).optional() }).parse(options).query);
+}
+
 type TemplateQuery = { query?: { sportLeagueId?: string; slotDefinitionIds?: string | readonly string[]; active?: string } };
 
 /** Whether a template list read asks for templates covering this slot definition. */
@@ -97,7 +107,7 @@ bindApiMocks({
   listEventParticipants: listEventParticipantsMock,
   listEventRounds: listEventRoundsMock,
   listEventSquaresGames: listEventSquaresGamesMock,
-  listEvents: vi.fn(async (options: Record<string, unknown>) => withEventOpenings<unknown>(await (listEventsMock as (options: unknown) => unknown)(options)) as never),
+  listEvents: vi.fn(async (options: Record<string, unknown>) => withEventOpenings(apiMockResult(await listEventsMock(options)))),
   listSportLeagues: listSportLeaguesMock,
   listSportLeaguesUsed: listSportLeaguesUsedMock,
 });
@@ -438,8 +448,7 @@ function primeBasketballMocks(
 }
 
 function submittedBody() {
-  const [request] = createContestMock.mock.calls[0] as [{ body: Record<string, unknown> }];
-  return request.body;
+  return z.object({ body: z.record(z.string(), z.unknown()) }).parse(createContestMock.mock.calls[0]?.[0]).body;
 }
 
 /** Create contest stays disabled while the chosen event's presets load, so a click waits for them. */
@@ -755,7 +764,7 @@ describe('Commissioner tools › Contests › Create contest', () => {
     }));
     renderCreateContestPage();
 
-    const sportsAsked = () => (listEventsMock.mock.calls as Array<[{ query: { sport: string } }]>).map(([options]) => options.query.sport);
+    const sportsAsked = () => listEventsMock.mock.calls.map(([options]) => z.object({ query: z.object({ sport: z.string() }) }).parse(options).query.sport);
     await waitFor(() => expect(sportsAsked()).toContain('FOOTBALL'));
     expect(sportsAsked()).not.toContain('GOLF');
   });
@@ -1011,7 +1020,7 @@ describe('Commissioner tools › Contests › Create contest', () => {
         fireEvent.click(screen.getByTestId('contest-event-bb-nba'));
 
         expect(screen.getByTestId('contest-event-bb-nba')).toBeChecked();
-        await waitFor(() => expect(listContestConfigTemplatesMock.mock.calls.map(([options]) => (options as { query?: Record<string, unknown> }).query))
+        await waitFor(() => expect(templateQueries())
           .toContainEqual(expect.objectContaining({ sportLeagueId: 'nba' })));
         expect(screen.getByTestId('contest-event-bb-nba')).toBeChecked();
       });
@@ -1030,12 +1039,12 @@ describe('Commissioner tools › Contests › Create contest', () => {
   it('starts on the soonest event of the sport league the contest types page asked for, not an earlier one in another league', async () => {
     primeCommonMocks();
     // The common golf events, each now in a tour: the Masters on the PGA TOUR, the rest on the LPGA Tour.
-    const { data } = await (listEventsMock() as Promise<{ data: { events: Array<{ id: string }> } }>);
+    const { data } = PrimedEventsSchema.parse(await listEventsMock());
     listEventsMock.mockClear();
     const byLeague: Record<string, string> = { 'event-1': 'pga-tour', 'event-2': 'lpga-tour', 'event-3': 'lpga-tour' };
     listEventsMock.mockResolvedValue({ data: { events: data.events.map((event) => ({ ...event, sportLeagueId: byLeague[event.id] })) } });
     // Its templates are the LPGA Tour's own copies of golf's every-tournament ones.
-    const templates = await (listContestConfigTemplatesMock() as Promise<{ data: { templates: object[] } }>);
+    const templates = PrimedTemplatesSchema.parse(await listContestConfigTemplatesMock());
     listContestConfigTemplatesMock.mockClear();
     listContestConfigTemplatesMock.mockResolvedValue({ data: { templates: templates.data.templates.map((template) => ({ ...template, sportLeagueId: 'lpga-tour' })) } });
     renderCreateContestPage('/league/BIGDAWGS/admin/contests/new?template=33333333-3333-4333-8333-333333333333&sportLeague=lpga-tour');
@@ -1177,8 +1186,7 @@ describe('Commissioner tools › Contests › Create contest › a sport league\
     renderCreateContestPage();
 
     await waitFor(() => expect(screen.getByTestId('contest-template-lpga-tiered-pick-12')).toBeChecked());
-    const queries = listContestConfigTemplatesMock.mock.calls.map(([options]) =>
-      (options as TemplateQuery).query);
+    const queries = templateQueries();
     expect(queries).toContainEqual(expect.objectContaining({ sportLeagueId: LPGA_LEAGUE_ID, slotDefinitionIds: sportSlotId('GOLF') }));
     expect(screen.getByTestId('contest-template-golf-tiered-pick-6')).not.toBeChecked();
     expect(screen.getByTestId('contest-tiered-counted-scores')).toHaveValue(8);
@@ -1222,7 +1230,7 @@ describe('Commissioner tools › Contests › Create contest › Budget format (
   async function primeBudgetMocks(pricing: typeof PRICING | null) {
     primeCommonMocks();
     listEventsMock.mockResolvedValue(singleEvent({ pricing }));
-    const { data } = await (listContestConfigTemplatesMock.getMockImplementation()?.() as Promise<{ data: { templates: unknown[] } }>);
+    const { data } = PrimedTemplatesSchema.parse(await listContestConfigTemplatesMock.getMockImplementation()?.());
     listContestConfigTemplatesMock.mockResolvedValue({ data: { templates: [...data.templates, BUDGET_TEMPLATE] } });
   }
 
@@ -1343,7 +1351,7 @@ describe('Commissioner tools › Contests › Create contest › Sweepstakes for
 
   async function primeDrawMocks() {
     primeCommonMocks();
-    const { data } = await (listContestConfigTemplatesMock.getMockImplementation()?.() as Promise<{ data: { templates: unknown[] } }>);
+    const { data } = PrimedTemplatesSchema.parse(await listContestConfigTemplatesMock.getMockImplementation()?.());
     listContestConfigTemplatesMock.mockResolvedValue({ data: { templates: [...data.templates, ...DRAW_TEMPLATES] } });
   }
 
@@ -1946,7 +1954,7 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
 
   it('says the games could not load, in red with Retry, and offers them once Retry succeeds', async () => {
     primeFootballMocks();
-    const choices = await (listEventSquaresGamesMock() as Promise<unknown>);
+    const choices: unknown = await listEventSquaresGamesMock();
     listEventSquaresGamesMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } }, status: 500 });
     renderCreateContestPage();
     await waitForStartingChoices();
@@ -2098,8 +2106,7 @@ describe('Commissioner tools › Contests › Create contest › templates by na
 
     await waitFor(() => expect(screen.getByTestId('contest-template-nfl-pick-em-straight-up')).toBeChecked());
     expect(screen.getByTestId('contest-format-PICK_EM')).toBeChecked();
-    const queries = listContestConfigTemplatesMock.mock.calls.map(([options]) =>
-      (options as { query?: Record<string, unknown> }).query);
+    const queries = templateQueries();
     expect(queries).toContainEqual(expect.objectContaining({ sportLeagueId: 'nfl', slotDefinitionIds: WEEK_SLOT_ID }));
     expect(screen.queryByTestId('contest-template-nfl-tiered-doubling')).not.toBeInTheDocument();
 

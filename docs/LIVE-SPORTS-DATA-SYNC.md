@@ -345,8 +345,8 @@ slot lets it (`canEndTied`), though the knockout forms a bracket. Games no slot 
 per league and Season, counting only games inside the Season's span, so a waiver covers one
 Season's known bowls and never a later Season's gap (inclusion only: the other bowls share the
 playoff's days). A Season the sync reads with a date-window slot that has no window, or a tentative one,
-raises one `SLOT_DATES_NEEDED` WARNING naming the slots, which resolves once every window is
-confirmed; the Structure tab flags those slots (`needsDates`). A seated event's field is the seeds
+raises a `SLOT_DATES_NEEDED` WARNING about each such slot, which resolves once that slot's window
+is confirmed (#2909: one per slot, so no list of slot keys is packed into a name); the Structure tab flags those slots (`needsDates`). A seated event's field is the seeds
 placed on it: it takes no new team from its feed, and the feed only refreshes the rows already
 there (#1715). An event with no seats and no slot placed by rest of phase takes its whole field and every
 game from its feed, date-window slots or not (#2241). Any game placed outside its Season's span raises one
@@ -363,8 +363,8 @@ passes it by for the next slot whose window holds it, or is unplaced; a coded ga
 teams and holds another conference's team is unplaced. The teams are read in the same query as the
 slots, so the filter adds no statement. A Season whose conference slots have no team in their
 conference yet (the field sync writes a team's Season conference, so a new Season starts empty)
-places nothing in them and raises one `CONFERENCE_TEAMS_MISSING` WARNING naming the slots, which
-resolves once each has teams.
+places nothing in them and raises a `CONFERENCE_TEAMS_MISSING` WARNING about each such slot, which
+resolves once its conference has teams.
 
 **The rest of a phase: confirmed games (#2154, #2349).** A slot whose mapping row is `REST_OF_PHASE`
 (a season's bowls, a weekend of conference title games in their own `POSTSEASON_CONFERENCE` phase)
@@ -506,7 +506,7 @@ leaves no row.
 | `participants` | One per feed id per sport league. A feed id no participant of the event's league is mapped to creates a new participant in that league, whatever the site already holds by that name. |
 | `participant_provider_mappings` | The only home of a participant's feed ids (#2040). `provider_id` is the `providers` row. Unique on `(provider_id, external_id, sport_league_id, participant_type)`. Written by the sync, bound by hand, or loaded with test data; no confidence. `last_seen_at` is set on every mapping a field sync matches. |
 | `sport_event_participants` | The field row: active, ranking, odds, and an unseated bracket's seed (kept once released). A seated event's rows hold no seed: they are read with their Season seats' seeds (#2182). |
-| `sport_league_season_teams` | The Season's team list (#2052, #2182): one row per Season and team, with its conference and division where its conference has them. Each events sync that reads the current Season writes that Season's list from the league's own team list (`getLeagueParticipants`), with no event needed; the provider's list has no Season, so a past or next Season is never written from it, so a bracket's seats can be set from it; a field sync writes its teams' rows too. Its conference and division come from the codes the feed sends with the team, read through the league's `sport_league_conference_provider_mappings` and `sport_league_division_provider_mappings` (a division code is read within its team's conference: the NFL's `EAST`). A moved team's row is updated; nothing is deleted. A league whose mappings name no conference codes (soccer, golf, racing) writes none. The college leagues' conferences have no divisions; basketball's feeds code a conference by its list id, which differs between the men's and women's lists, and football's by its name. NCAA basketball's field comes from the bracket, which names no conference, so its field sync writes no rows yet. |
+| `sport_league_season_teams` | The Season's team list (#2052, #2182): one row per Season and team, with its conference and division where its conference has them. Each events sync that reads the current Season writes that Season's list from the league's own team list (`getLeagueParticipants`), with no event needed; the provider's list has no Season, so a past or next Season is never written from it, so a bracket's seats can be set from it; a field sync writes its teams' rows too. Only a team a game of that Season names gets a row (#2907, `seasonTeamIdsOfGames`): the list also holds folded franchises (the WNBA's Comets, still given a conference), the NBA's defunct teams and all-star sides. The events sync reads the slate first and takes the teams its games name (each provider event carries its games' team ids, `teams`); while the Season has no rows and the slate names no listed team (a series league before its playoffs), or the Season has not started, it reads the Season's regular-season games over the Season's own dates once (`listRegularSeasonGames`, logged as `events.leagueSync.seasonTeamsRead`; slow on the free key: minutes for MLB and NCAA basketball). Until the Season starts, that regular-season read runs again on every events sync of the league (every run reads the whole schedule posted so far, so an off-season partial schedule cannot settle the list on a subset of the teams); on the free key each such run spends that read's minutes inside the events-sync job, and on the paid plan far less. A started league with neither source raises `SEASON_TEAMS_UNSOURCED` (WARNING, per league, Provider and Season; before the start it is only logged, as `events.leagueSync.seasonTeamsNotYetSourced`), resolved once a game names its teams; `season-team-source-reference-data.integration.ts` holds every seeded team league to having one. A field sync passes its detail's games' teams, never its participants. Its conference and division come from the codes the feed sends with the team, read through the league's `sport_league_conference_provider_mappings` and `sport_league_division_provider_mappings` (a division code is read within its team's conference: the NFL's `EAST`). A moved team's row is updated; nothing is deleted. A league whose mappings name no conference codes (soccer, golf, racing) writes none. The college leagues' conferences have no divisions; basketball's feeds code a conference by its list id, which differs between the men's and women's lists, and football's by its numeric conference id (#2843). NCAA basketball's field comes from the bracket, which names no conference, so its field sync writes no rows yet. |
 
 A participant the site holds by name with no mapping stays beside the new one: merge them, or
 bind the feed id on the participant page (`PUT /api/v1/participants/{id}/provider-mappings`).
@@ -594,8 +594,10 @@ for those leagues. It reads the provider's roster for the current Season's provi
 (BALLDONTLIE: the NFL's, NBA's, WNBA's and MLB's `players/active`, each taking no season and
 answering today's rosters, through the one roster read `adapters/balldontlie/roster-read.ts`, #2777;
 each league's contract names only the vendor field its position code is in. The NHL has no active
-players list and reads no roster yet. Every `players/active` needs a paid plan: the free key's 401
-is `ProviderLeagueRefusedError`), and:
+players list: its `players` endpoint is asked for the Season (`seasons`) and lists each team a player
+played for that season, each naming only its season. A player with one team that season is on it; one
+with several, whose feed says none is theirs now, has no team stated. Every `players/active` needs a
+paid plan: the free key's 401 is `ProviderLeagueRefusedError`), and:
 
 - keeps a player only when the feed sends a position code the league maps to a position that is
   eligible for a field, and a team. A code the league has no position for is not one of its
@@ -607,6 +609,11 @@ is `ProviderLeagueRefusedError`), and:
   team; the roster never makes a team or its Season row, and the next roster sync that finds the
   team in the Season (or lists no player on it) resolves it (#2422). The writer refuses a row whose
   team is not a TEAM participant of the league.
+- leaves off a player the feed lists on several teams without saying which is theirs now (the NHL's
+  season list, whose teams carry no date or current marker; list order is not a fact) and raises
+  `ROSTER_PLAYER_TEAMS_UNSTATED` (WARNING) on the league, Provider and the player's feed id, named
+  as the feed names them, one per player whose position can be picked. The next roster sync that
+  lists them on one team, or no longer lists them, resolves it (#2777).
 - creates a player named for the first time, with its provider mapping, renames one the feed names
   differently, and moves a traded one. A player the feed stops listing keeps their row, with the
   time it last listed them.
@@ -680,8 +687,8 @@ Game is read again on each interval through that window, so a late stat correcti
 one that lands after settlement raises `STATS_CHANGED_AFTER_SETTLEMENT`. It queues one `SYNC_EVENT_BOX_SCORES` job per event naming those
 Games, paced by the `BOX_SCORES` interval since the event's latest one; the job
 (`event-box-score-sync.ts`) records one `BOX_SCORES` sync run. A league whose provider's plan has
-no player stats queues nothing and raises `PROVIDER_PLAN_HAS_NO_STATS` on each tick, which its
-first read that succeeds resolves. A league offering no player-pick contest makes no stats call,
+no player stats queues nothing, and its provider's findings check raises `PROVIDER_PLAN_HAS_NO_STATS`
+each tick, which its first read that succeeds resolves. A league offering no player-pick contest makes no stats call,
 and its League page lists no Box scores sync.
 
 **Rating windows** (#2029). Box scores are also read for the Games a rating window needs: each
@@ -693,10 +700,16 @@ next run one `BOX_SCORES` interval later, carrying the Games already asked for, 
 provider never answers for is asked once per backfill. It runs only in a league offering a
 player-pick contest. It gives way to the provider's own syncs: while any sync job keyed to the
 same Provider row is queued and due, it runs again one interval later without calling the
-provider, and the try does not count. The last run rates the league again when the backfill wrote
-stat rows. A Game the provider never answers for stays missing, so each later rating run of the
-league starts a new backfill that asks for it once more. That is not a loop: the backfill is
-deduped per league, writes no rows for that Game, and so queues no rating of its own. A Game
+provider, and the try does not count. The backfill rates nothing itself (#2918): the stat rows a
+run writes go through the stat writer, whose `GAME_PLAYER_STATS_CHANGED` scores the Games, and
+that scoring rates the league through the handler map, so the league is rated after every run that
+writes rows rather than once at the end. Such a rating still finds the Games not read yet missing
+and asks for a backfill again. The next run waiting under the league's dedupe key absorbs it. Only
+a rating landing while that next run is itself running, a window of seconds against an interval of
+minutes, starts a fresh backfill, which asks only for the Games still missing. A Game the provider never answers for stays
+missing, so each later rating run of the league starts a new backfill that asks for it once more.
+That is not a loop: the backfill is deduped per league and writes no rows for that Game, so
+nothing rates the league again. A Game
 outside every window and every covered slot is never read.
 
 Every sync writes a `provider_sync_runs` row with its **kind** (`EVENTS`, `FIELD`, `SCORES`, `ROSTER`, `BOX_SCORES`),
@@ -719,13 +732,24 @@ fixed few statements however many leagues and events are due (`PrismaSyncDueWork
 carries only our own ids; the event's id at its provider is read when the job runs. A scores job
 runs only while live scores are on; a field job always runs (#2086).
 
+**The provider findings check (#2921).** The tick writes no finding itself. Each tick it queues one
+`CHECK_PROVIDER_FINDINGS` job per provider with a synced league (payload: the provider's code;
+dedupe key `CHECK_PROVIDER_FINDINGS:<providerCode>`, so a tick before the job runs queues nothing).
+The job (`ProviderFindingsCheck` in `ingestion/findings/provider-findings-check.ts`) reads every
+league synced from the provider when it runs, the same set its resolves cover, and raises and resolves the clock-driven
+findings below (overdue, postponed with no date, covered slot with no Games, quiet live scores, plan
+with no player stats) under each league's feed. A slow findings write never delays the syncs the
+tick queues, and one that fails shows as a FAILED job on Activity; the next tick queues a fresh one,
+so a check that keeps failing leaves one FAILED row per provider each minute: one problem.
+A run that opens and resolves nothing leaves no row.
+
 **Overdue (#2013).** A Game is overdue when it is still scheduled or in progress more than 4 hours
 after it should have ended: its scheduled start plus its provider league's `typicalGameMinutes`. A
 finished, cancelled or postponed Game never is, nor one with no start. One function:
-`gameOverdueExpectedEnd` in `packages/shared/domain/game-overdue.ts`. The sync tick reads the
+`gameOverdueExpectedEnd` in `packages/shared/domain/game-overdue.ts`. The provider findings check reads the
 synced leagues' unfinished linked Games that started before the wait (`findOverdueGames`), raises a
 `GAME_OVERDUE` WARNING on each overdue Game under its provider's game id, once per 4-hour wait it
-stays so, and on every tick resolves the Provider's other `GAME_OVERDUE` findings, since their Games
+stays so, and on every run resolves the Provider's other `GAME_OVERDUE` findings, since their Games
 are no longer overdue. The Sports page counts them under Findings; there is no event-level Overdue
 chip.
 
@@ -734,16 +758,16 @@ chip.
 turns away rate limited, or one refused by its open circuit, writes nothing, so the Game stays
 scheduled and becomes overdue instead. Events have no postponed status of their own. A Game still
 `POSTPONED` more than 24 hours after its scheduled start (`gamePostponedWaitStart`, same file) raises
-a `GAME_POSTPONED_NO_DATE` WARNING from the same tick read, once per 24-hour wait, and resolves once
+a `GAME_POSTPONED_NO_DATE` WARNING from the same read, once per 24-hour wait, and resolves once
 the feed moves the Game to a new date or takes it out of `POSTPONED`. Its action, Complete slot,
 opens the event's Slots tab: a root admin completes the slot whose Game will not be played (the
 event completes once its other slots have), then resolves the finding.
 
 **A covered slot with no Games (#2383).** A Season slot that an open or live contest covers, still
 scheduled or in progress more than 4 hours after its end with no Game in it, means the feed never
-filled it, so its contests cannot settle. The sync tick reads such slots (`findCoveredSlotsWithoutGames`;
+filled it, so its contests cannot settle. The provider findings check reads such slots (`findCoveredSlotsWithoutGames`;
 a test slot never counts). It raises a `SLOT_HAS_NO_GAMES` WARNING naming the Season slot, once per
-4-hour wait, and on every tick resolves the Provider's other `SLOT_HAS_NO_GAMES` findings, whose slots
+4-hour wait, and on every run resolves the Provider's other `SLOT_HAS_NO_GAMES` findings, whose slots
 now have a Game or were completed or cancelled. Nothing infers that the slot was not played: a root
 admin completes or cancels it. A slot with no dates has no end, so this check never reads it. A slot
 placed by date window is reported by `SLOT_DATES_NEEDED` until its window is confirmed. A slot placed
@@ -827,12 +851,12 @@ column. Each finding names its sport league; its event, Provider row and the fee
   pattern matches; its action is Link to existing) and `SLOT_NAME_AMBIGUOUS` (ERROR, a name that
   matches more than one slot) and `SLOT_SEASON_COMPETITION_MISSING` (ERROR, a matched slot whose competition the
   Season lacks), all three *Tournaments matched by name* above, and `SLOT_OUTSIDE_SEASON` (WARNING),
-  `GAMES_UNPLACED` (INFO) and `SLOT_DATES_NEEDED` (WARNING, resolved once the Season's windows are
+  `GAMES_UNPLACED` (INFO) and `SLOT_DATES_NEEDED` (WARNING, one per slot, resolved once its window is
   confirmed), all three *Matching by date window* above. Two are checked on an event by each sync that
   could see them, raised as a WARNING when it does and resolved when a later one does not:
   `NO_PROVIDER_PARTICIPANTS` (a completed FIELD run whose provider sent no field) and
   `GAMES_NOT_SYNCED` (the field's follow-up job could not load the games the provider listed).
-  `NO_PROVIDER_LIVE_SCORES` (#2094) is a WARNING the sync tick raises on an event in play whose
+  `NO_PROVIDER_LIVE_SCORES` (#2094) is a WARNING the provider findings check raises on an event in play whose
   scores no completed run has changed, and whose provider has sent no notification, for its
   provider league's `quietAfterMinutes` (counted from play getting under way, or the later of the
   two), once per quiet window; a poll with no updates inside the window raises nothing, since a

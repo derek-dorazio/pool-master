@@ -40,7 +40,7 @@ export function installScrollRowLayout(initial: { rowWidth: number; tabWidth: nu
   const restore = () => {
     for (const [name, original] of Object.entries(originals)) {
       if (original) Object.defineProperty(HTMLElement.prototype, name, original);
-      else delete (HTMLElement.prototype as unknown as Record<string, unknown>)[name];
+      else Reflect.deleteProperty(HTMLElement.prototype, name);
     }
   };
   const setLayout = (next: { rowWidth: number; tabWidth: number }) => {

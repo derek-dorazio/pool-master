@@ -8,18 +8,38 @@ import { periodBody, resultBody } from '../../support/match-requests';
 import { sportPlay } from '../../support/sport-play';
 import { expect } from '@jest/globals';
 import type { SportEventPlayerFieldRow } from '@poolmaster/shared/db';
-import { ContestType, PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, SlotWindowStatus, Sport, SportEventStatus, SportEventParticipantStatus, type SportEvent, type SportEventOverview, MatchSide, TierSetKind } from '@poolmaster/shared/domain';
+import { ContestStatus, RoundStatus, type SportEventContest, ContestType, PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, SlotWindowStatus, Sport, SportEventStatus, SportEventParticipantStatus, type SportEvent, type SportEventOverview, MatchSide, TierSetKind } from '@poolmaster/shared/domain';
 import { createEventHandlers } from '../../../packages/core-api/src/modules/events/handler';
 import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
 import type { SportEventServices } from '../../../packages/core-api/src/modules/events/wiring';
 import type { SeasonSlotSeats } from '../../../packages/core-api/src/modules/events/bracket-seat-service';
 import type { SlotResettlePlan } from '../../../packages/core-api/src/modules/events/slot-resettle-service';
 import {
-  type IngestionService,
+  IngestionService,
+  type ProviderManualSyncSubmissionResult,
 } from '../../../packages/core-api/src/modules/ingestion/ingestion-service';
 import { authUser, callHandler, stubRequest } from '../../support/handler-call';
 import { weekRoundSlot } from '../../support/round-slots';
 import { refusal } from '../../support/refusal';
+import { SportEventService, type SportEventAdminSummary, type SportEventSummary } from '../../../packages/core-api/src/modules/events/service';
+import type { SportEventRoundView } from '../../../packages/core-api/src/modules/events/sport-event-round-service';
+import type { SportEventParticipantView } from '@poolmaster/shared/db';
+import { buildParticipant } from '../../factories';
+import { SportEventRoundService } from '../../../packages/core-api/src/modules/events/sport-event-round-service';
+import { SportEventBracketService } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
+import { SportEventTierService } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
+import { SportEventParticipantService } from '../../../packages/core-api/src/modules/events/sport-event-participant-service';
+import { StrokePlayResultService } from '../../../packages/core-api/src/modules/scoring-families/stroke-play/stroke-play-result-service';
+import { RaceResultService } from '../../../packages/core-api/src/modules/scoring-families/finish-position/race-result-service';
+import { MatchResultService } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
+import { RootAdminPeriodEntry } from '../../../packages/core-api/src/modules/events/root-admin-period-entry';
+import { SportLeagueService } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-service';
+import { ProviderGameSlateService } from '../../../packages/core-api/src/modules/events/provider-game-slate';
+import { SportEventContestService } from '../../../packages/core-api/src/modules/events/sport-event-contest-service';
+import { BracketSeatService } from '../../../packages/core-api/src/modules/events/bracket-seat-service';
+import { TestBoxScoreService } from '../../../packages/core-api/src/modules/events/test-box-score-service';
+import { TestSeriesGameService } from '../../../packages/core-api/src/modules/events/test-series-game-service';
+import { stubInstance } from '../../support/stub-instance';
 
 const AT = new Date('2026-04-09T12:00:00.000Z');
 /** What a Re-settle of slot-1 reaches: one contest, its year open. */
@@ -58,15 +78,17 @@ function sportEvent(overrides: Partial<SportEvent> = {}): SportEvent {
     ...overrides,
   };
 }
-const summary = { event: sportEvent(), participantCount: 88, tierCount: 0, tierSizes: [], tierSetSlot: null, tierSets: [], adminCounts: null, slots: [], offeredContestTypes: [] };
-const fieldRow = {
+const summary: SportEventSummary = { event: sportEvent(), participantCount: 88, tierCount: 0, tierSizes: [], tierSetSlot: null, tierSets: [], adminCounts: null, slots: [], offeredContestTypes: [] };
+/** The summary an admin read or write answers with: the same event with the root admin's counts. */
+const adminSummary: SportEventAdminSummary = { ...summary, adminCounts: { untieredParticipantCount: 0, unpricedParticipantCount: 0, emptyTierNumbers: [], contestCount: 0 } };
+const fieldRow: SportEventParticipantView = {
   entry: { id: 'sep-1', sportEventId: EVENT_ID, participantId: 'p1', status: SportEventParticipantStatus.ACTIVE, createdAt: AT, updatedAt: AT },
-  participant: { id: 'p1', name: 'Scottie', externalIds: {}, createdAt: AT, updatedAt: AT },
-  valuation: null, standing: null, rounds: [], fieldResults: [], affiliatedWithSportLeague: true,
+  participant: buildParticipant({ id: 'p1', name: 'Scottie', createdAt: AT, updatedAt: AT }),
+  valuation: null, standing: null, fieldResults: [], matches: [], affiliatedWithSportLeague: true,
 };
-const round = {
+const round: SportEventRoundView = {
   id: 'r1', sportEventId: EVENT_ID, roundNumber: 1, scheduledDate: AT, scheduledEndAt: null, createdAt: AT, updatedAt: AT, slot: weekRoundSlot(),
-  progress: { status: 'COMPLETED', resultCount: 4, completedAt: AT },
+  progress: { status: RoundStatus.COMPLETED, resultCount: 4, completedAt: AT },
 };
 const PLAYER_ROW: SportEventPlayerFieldRow = {
   sportEventParticipantId: 'sep-player', participantId: 'p-player', name: 'Pat Passer', status: SportEventParticipantStatus.ACTIVE,
@@ -86,7 +108,7 @@ const EVENT_OVERVIEW: SportEventOverview = {
   fieldFeed: [{ sportEventParticipantId: 'sep1', feedId: 'pga-1', lastInFeedAt: AT }],
   eventPagePath: '/play/golf/the-masters',
 };
-const contest = { id: 'c1', name: 'Sentry pick 6', status: 'OPEN', league: { id: 'l1', leagueCode: 'HOOPS', name: 'Office Hoops' }, contestTemplate: null, entryCount: 2, createdAt: AT };
+const contest: SportEventContest = { id: 'c1', name: 'Sentry pick 6', status: ContestStatus.OPEN, league: { id: 'l1', leagueCode: 'HOOPS', name: 'Office Hoops' }, contestTemplate: null, entryCount: 2, createdAt: AT };
 
 const SEASON_SLOT_SEATS: SeasonSlotSeats = {
   seasonSlotId: 'slot-1',
@@ -101,17 +123,21 @@ const SEASON_SLOT_SEATS: SeasonSlotSeats = {
 
 function fakes() {
   const fn = <T>(value: T) => jest.fn((..._args: unknown[]) => Promise.resolve(value));
+  // A service these tests never reach: it fits any method that answers a promise, and fails if called.
+  const notCalledHere = async (): Promise<never> => {
+    throw new Error('These tests do not call this service.');
+  };
   const services = {
     sportEvents: {
       listEvents: fn([summary]),
       requireSummary: fn(summary),
-      requireAdminSummary: fn(summary),
+      requireAdminSummary: fn(adminSummary),
       requireEvent: fn(sportEvent()),
-      requireTestEvent: fn(sportEvent()),
-      createEvent: fn(summary),
-      updateEvent: fn(summary),
+      requireTestEvent: fn(undefined),
+      createEvent: fn(adminSummary),
+      updateEvent: fn(adminSummary),
       deleteEvent: fn(undefined),
-      releaseEvent: fn(summary),
+      releaseEvent: fn(adminSummary),
     },
     rounds: { listRoundViews: fn([round]), reschedule: fn([round]) },
     contests: { listContests: fn([contest]) },
@@ -119,16 +145,16 @@ function fakes() {
       listEventParticipants: fn([fieldRow]),
       getEventParticipant: fn(fieldRow),
       listCachedEventParticipants: fn([fieldRow]),
-      addParticipants: fn({ addedCount: 1 }),
+      addParticipants: fn({ added: 1, skipped: 0, total: 89 }),
       updateParticipants: fn([fieldRow]),
       removeParticipant: fn(undefined),
     },
     tiers: {
       listTiers: fn([]),
       replaceTiers: fn([]),
-      autoAssignTiers: fn(undefined),
-      replaceTierAssignments: fn(undefined),
-      autoAssignPrices: fn(undefined),
+      autoAssignTiers: fn([]),
+      replaceTierAssignments: fn([]),
+      autoAssignPrices: fn([]),
       previewPrices: fn({ activeParticipantCount: 3, bestPrice: 12000, worstPrice: 6000 }),
     },
     strokePlayResults: { previewRoundScores: fn([]), applyRoundScores: fn(undefined), updateRoundScore: fn(undefined) },
@@ -138,7 +164,7 @@ function fakes() {
     },
     periodEntries: { record: fn([]) },
     testBoxScores: { write: fn({ changed: true, rowsWritten: 3 }) },
-    testSeriesGames: { write: fn({ changed: true }) },
+    testSeriesGames: { write: fn({ sportEventRoundMatchGameId: 'game-3', created: true }) },
     bracket: {
       listBracket: fn([]),
       loadBracket: fn([]),
@@ -156,18 +182,35 @@ function fakes() {
     },
   };
   const eventOverviews = { getEventOverview: fn<SportEventOverview | null>(EVENT_OVERVIEW), listEventPlayerField: fn<SportEventPlayerFieldRow[] | null>([PLAYER_ROW]) };
-  const ingestion = { syncSportEvent: fn({ sport: 'GOLF', eventId: 'masters-2026', requestedKinds: ['FIELD'], submittedAt: AT, syncRuns: [] }) };
+  const ingestion = { syncSportEvent: fn<ProviderManualSyncSubmissionResult>({ sport: Sport.GOLF, eventId: 'masters-2026', requestedKinds: ['FIELD'], submittedAt: AT, syncRuns: [] }) };
   const slotStatuses = { setSlotStatus: fn({ changedCount: 1 }) };
   const slotResettles = { preview: fn(RESETTLE_PLAN), resettle: fn(RESETTLE_PLAN) };
   const slotWindows = { setWindow: fn({ startsAt: new Date('2027-12-18T10:00:00.000Z'), endsAt: new Date('2027-12-21T12:00:00.000Z'), status: SlotWindowStatus.CONFIRMED }) };
+  const typedServices: SportEventServices = {
+    sportEvents: stubInstance(SportEventService, services.sportEvents),
+    rounds: stubInstance(SportEventRoundService, services.rounds),
+    bracket: stubInstance(SportEventBracketService, services.bracket),
+    tiers: stubInstance(SportEventTierService, services.tiers),
+    field: stubInstance(SportEventParticipantService, services.field),
+    strokePlayResults: stubInstance(StrokePlayResultService, services.strokePlayResults),
+    raceResults: stubInstance(RaceResultService, services.raceResults),
+    matchResults: stubInstance(MatchResultService, services.matchResults),
+    periodEntries: stubInstance(RootAdminPeriodEntry, services.periodEntries),
+    sportLeagues: stubInstance(SportLeagueService, {}),
+    providerGames: stubInstance(ProviderGameSlateService, {}),
+    contests: stubInstance(SportEventContestService, services.contests),
+    seats: stubInstance(BracketSeatService, services.seats),
+    testBoxScores: stubInstance(TestBoxScoreService, services.testBoxScores),
+    testSeriesGames: stubInstance(TestSeriesGameService, services.testSeriesGames),
+  };
   const handlers = createEventHandlers({
-    services: services as unknown as SportEventServices,
-    ingestion: ingestion as unknown as IngestionService,
+    services: typedServices,
+    ingestion: stubInstance(IngestionService, ingestion),
     eventOverviews,
-    slotTiebreakers: { listSlotTiebreakers: fn([]), chooseTiebreakerGame: fn(undefined as never) },
+    slotTiebreakers: { listSlotTiebreakers: fn([]), chooseTiebreakerGame: notCalledHere },
     slotStatuses,
     slotResettles,
-    slotGames: { slotGames: fn(undefined as never), setSlotGames: fn(undefined as never) },
+    slotGames: { slotGames: notCalledHere, setSlotGames: notCalledHere },
     slotWindows,
   });
   return { services, ingestion, eventOverviews, slotStatuses, slotResettles, slotWindows, handlers };
@@ -395,7 +438,7 @@ describe('a test event\'s series game', () => {
 
     expect(services.sportEvents.requireTestEvent).toHaveBeenCalledWith(EVENT_ID);
     expect(services.testSeriesGames.write).toHaveBeenCalledWith({ sportEventId: EVENT_ID, roundNumber: 1, matchNumber: 2, gameNumber: 3, body });
-    expect(written.body).toEqual({ changed: true });
+    expect(written.body).toEqual({ sportEventRoundMatchGameId: 'game-3', created: true });
   });
 });
 
@@ -431,7 +474,7 @@ describe('rounds, field and tiers', () => {
 
     expect(listed.body).toMatchObject({ participants: [{ id: 'sep-1' }] });
     expect(services.field.addParticipants).toHaveBeenCalledWith(EVENT_ID, ['p1']);
-    expect(added.body).toEqual({ addedCount: 1 });
+    expect(added.body).toEqual({ added: 1, skipped: 0, total: 89 });
     expect(updated.body).toMatchObject({ participants: [{ id: 'sep-1' }] });
     expect(removed.statusCode).toBe(204);
   });
@@ -578,7 +621,7 @@ describe('admin result writes on a test event only (#2074)', () => {
       [handlers.applyRaceResults, stubRequest({ params, body: { rows: [] } })],
     ] as const;
     for (const [handler, request] of writes) {
-      await expect(callHandler(handler as never, request)).rejects.toBe(notTest);
+      await expect(callHandler(handler, request)).rejects.toBe(notTest);
     }
 
     expect(services.sportEvents.requireTestEvent).toHaveBeenCalledTimes(writes.length);

@@ -1,8 +1,6 @@
 import type { QueryClient, QueryKey } from '@tanstack/react-query';
 import { ContestStatus } from '@poolmaster/shared/domain';
-import type { ContestDto } from '@poolmaster/shared/dto';
 import type { StatusBadgeProps } from '@/features/shared/ui';
-import { contestSchedule } from './use-contest-schedule';
 
 /**
  * How often a contest page re-reads what can change under it while the contest is live or
@@ -21,29 +19,6 @@ export const CONTEST_STATUS_TONES: Record<ContestStatus, NonNullable<StatusBadge
 
 export function isHistoricalContest(status: ContestStatus) {
   return status === ContestStatus.COMPLETED;
-}
-
-/**
- * Whether a member can still enter, rename or change picks: the contest is OPEN and its
- * scheduled start (the event's start, the server's entry cutoff) has not passed. The contest can
- * still read OPEN after tee-off when the event's In Progress update is late; the server refuses
- * changes then, so the page stops offering them. Without a known start, OPEN alone decides.
- * A random draw closes entries when it deals, while the contest still reads OPEN (#601).
- */
-export function areContestEntriesOpen(
-  contest: Pick<ContestDto, 'status' | 'drawnAt'>,
-  startsAt: string | null | undefined,
-  now: Date = new Date(),
-) {
-  if (contest.status !== ContestStatus.OPEN || contest.drawnAt) {
-    return false;
-  }
-  return !startsAt || now.getTime() < new Date(startsAt).getTime();
-}
-
-/** Whether an entry's name can still change (#1739): until entries close, as the server allows. */
-export function canRenameEntries(contest: ContestDto, now: Date = new Date()) {
-  return areContestEntriesOpen(contest, contestSchedule(contest)?.startsAt, now);
 }
 
 export function shouldPollContestEntries(status: ContestStatus | null | undefined) {

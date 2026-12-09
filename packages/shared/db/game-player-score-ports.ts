@@ -28,6 +28,8 @@ export interface ScoringGame {
    * board is computed from these scores, so new ones rebuild the event's boards.
    */
   contestScored: boolean;
+  /** Whether the Game is already marked as having its final box score read (#2670). */
+  finalBoxScoreRead: boolean;
 }
 
 /** One stat a profile counts: `points` for every `perUnits` of it. */
@@ -80,6 +82,11 @@ export interface GamePlayerScoreRepository {
    * reads, however many players or Games.
    */
   findCompositeTotals(input: { contestId: string; sportEventId: string; participantIds: readonly string[] }): Promise<CompositeTotal[]>;
+  /**
+   * The score rows each Game holds under the profiles named for it, as `replaceGameScores` would
+   * replace them (#2809): a scoring that would write the same rows writes nothing. One read.
+   */
+  findGameScores(games: readonly { sportEventRoundMatchGameId: string; platformScoringProfileIds: readonly string[] }[]): Promise<GamePlayerScoreRow[]>;
   /** The profiles' weights, by profile id. One read. */
   findProfileWeights(platformScoringProfileIds: readonly string[]): Promise<Map<string, ScoringProfileWeight[]>>;
   /**

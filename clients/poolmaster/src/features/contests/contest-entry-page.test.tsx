@@ -176,6 +176,8 @@ function contestFixture(overrides: Record<string, unknown> = {}) {
     status: 'OPEN',
     contestType: 'TIERED',
     myEntryIds: ['entry-1'],
+    // The API's answer (#2881): an Open, undrawn contest whose start is still ahead takes entries.
+    entriesOpen: (overrides['status'] ?? 'OPEN') === 'OPEN' && !overrides['drawnAt'] && Date.now() < new Date(String(events.at(0)?.startDate)).getTime(),
     ...overrides,
     sportEvents: events,
   };
@@ -253,7 +255,6 @@ function buildSelectionState(selectionGroups: SelectionGroup[]) {
     sportEventId: 'event-1',
     acceptsPicks: true,
     contestType: 'TIERED',
-    isCommissioner: false,
     rosterSize: totalPicks,
     status: 'LIVE',
     myEntryId: 'entry-1',
@@ -369,7 +370,6 @@ describe('ContestEntryPage', () => {
         sportEventId: 'event-1',
         acceptsPicks: true,
         contestType: 'TIERED',
-        isCommissioner: false,
         rosterSize: 2,
         status: 'LIVE',
         myEntryId: 'entry-1',
@@ -672,7 +672,6 @@ describe('ContestEntryPage', () => {
         // The event is under way, so the server takes no more pick changes.
         acceptsPicks: false,
         contestType: 'TIERED',
-        isCommissioner: false,
         rosterSize: 1,
         status: 'COMPLETE',
         myEntryId: 'entry-1',
@@ -1671,7 +1670,8 @@ describe('ContestEntryPage — a random-draw entry', () => {
     primeCommonMocks();
     getContestMock.mockResolvedValue({
       data: {
-        contest: contestFixture({ name: 'Masters Sweepstake', contestType: 'RANDOM_DRAW' }),
+        // The API closes entries once the draw has dealt (#2881).
+        contest: contestFixture({ name: 'Masters Sweepstake', contestType: 'RANDOM_DRAW', entriesOpen: drawnAt === null }),
       },
     });
     getSelectionStateMock.mockResolvedValue({ data: drawState(dealtIds, drawnAt) });

@@ -127,14 +127,14 @@ export function MyTeamPage() {
         </Notice>
       ) : null}
 
-      <YourEntriesSection leagueCode={leagueCode} leagueId={leagueId} now={new Date()} />
+      <YourEntriesSection leagueCode={leagueCode} leagueId={leagueId} />
 
       <PastContestsSection leagueCode={leagueCode} leagueId={leagueId} squadId={myTeam.id} />
 
       <SquadHistorySection leagueCode={leagueCode} leagueId={leagueId} squad={myTeam} />
 
       <TeamOwnersSection
-        canManageAnyTeam={viewer.isCommissioner || viewer.isRootAdmin}
+        canManageAnyTeam={viewer.managesLeague}
         isBusy={owners.isPending}
         isInactiveLeague={isInactiveLeague}
         leagueCode={leagueCode}

@@ -412,8 +412,7 @@ jobs:
         run: node scripts/check-coverage-floors.mjs coverage/service-integration-merged/coverage-final.json
 
       # Every Prisma query call in core-api runs in an integration test other than contract
-      # verification; the untested ones still waiting for their ticket are listed in
-      # scripts/query-call-site-baseline.json, which only shrinks (rules/testing-rules.md §9C).
+      # verification, with no baseline: an untested call fails the job (rules/testing-rules.md §9C).
       # Runs even when the floor above fails, so one run reports both.
       - name: Download shard query call sites
         if: ${{ !cancelled() }}
@@ -982,7 +981,7 @@ jobs:
           echo "### PoolMaster Browser E2E (local stack)" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "- Target: production build via \`vite preview\`, \`/api\` proxied to core-api on a throwaway Postgres" >> $GITHUB_STEP_SUMMARY
-          echo "- Specs: all (guards, smoke, golden journey acts 1-7, squad management, racing and knockout journeys, password recovery) — #278, #84, #280, #326, #327, #363, #623, #749, #848" >> $GITHUB_STEP_SUMMARY
+          echo "- Specs: all (guards, smoke, golden journey acts 1-7, squad management, racing and knockout journeys, password recovery, screens match the API) — #278, #84, #280, #326, #327, #363, #623, #749, #848" >> $GITHUB_STEP_SUMMARY
 
   # =========================================================================
   # QA deploy: publish images -> migrate -> roll out -> browser e2e.

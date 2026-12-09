@@ -4,20 +4,11 @@ import type { AuthService } from '../auth/auth-service';
 import type { SignInRateLimit } from '../auth/sign-in-rate-limit';
 import { toAuthResponse } from '../../mappers/auth.mapper';
 import { createSessionCookieHeaders } from '../../core/session-cookies';
-import { sendError } from '../../core/error-handler';
 import { requireAuthUser } from '../../plugins/auth-guard';
 import { requireSquadActor } from '../leagues/permissions';
 
 /** The squad owner invitation route handlers; each calls `SquadOwnerInvitationService`. */
-export function createSquadOwnerInvitationHandlers(
-  service: SquadOwnerInvitationService,
-  /**
-   * #217 — only the register-and-accept route needs this, so it is optional: the squads module
-   * mounts these handlers without it and never exposes that route. It creates an account, so it
-   * counts against the same sign-up limit as the sign-up route (#2404).
-   */
-  registration?: { authService: AuthService; signInRateLimit: SignInRateLimit },
-) {
+export function createSquadOwnerInvitationHandlers(service: SquadOwnerInvitationService) {
   return {
     listOwnerInvitations,
     inviteOwner,
@@ -25,7 +16,6 @@ export function createSquadOwnerInvitationHandlers(
     revokeOwnerInvitation,
     getInvitationPreview,
     acceptInvitation,
-    registerAndAcceptInvitation,
   };
 
   async function listOwnerInvitations(
@@ -87,6 +77,27 @@ export function createSquadOwnerInvitationHandlers(
     return reply.send({ invitation });
   }
 
+  async function acceptInvitation(
+    request: FastifyRequest<{ Body: { inviteCode: string } }>,
+    reply: FastifyReply,
+  ): Promise<void> {
+    const userId = requireAuthUser(request).userId;
+    const invitation = await service.acceptInvitation(request.body.inviteCode, userId);
+    return reply.code(201).send({ invitation });
+  }
+}
+
+/**
+ * The register-and-accept handler (#217), apart from the others because only the team-invitations
+ * module mounts it, and it needs an `AuthService`. It creates an account, so it counts against the
+ * same sign-up limit as the sign-up route (#2404).
+ */
+export function createRegisterAndAcceptOwnerInvitationHandler(
+  service: SquadOwnerInvitationService,
+  registration: { authService: AuthService; signInRateLimit: SignInRateLimit },
+) {
+  return registerAndAcceptInvitation;
+
   /**
    * Register against a pending invitation and accept it, in one request (#217).
    *
@@ -120,30 +131,19 @@ export function createSquadOwnerInvitationHandlers(
     reply: FastifyReply,
   ): Promise<void> {
     const logger = request.contextLogger ?? request.log;
-    if (!registration) {
-      logger.error({
-        action: 'squadOwnerInvitationRoute.registerAndAccept.unavailable',
-      }, 'Register-and-accept route reached without an auth service');
-      return sendError(
-        reply,
-        500,
-        'SQUAD_OWNER_INVITATION_REGISTRATION_UNAVAILABLE',
-        'Registration is not configured for this route',
-      );
-    }
 
     const { inviteCode, username, password, firstName, lastName, timezone, locale } = request.body;
     registration.signInRateLimit.assertSignUpAllowed(request.ip);
-    const { email } = await service.requireInvitationForRegistration(inviteCode);
+    const { email, ...pending } = await service.requireInvitationForRegistration(inviteCode);
 
     const registered = await registration.authService.register(username, email, password, firstName, lastName, { timezone, locale });
     try {
-      await service.acceptInvitation(inviteCode, registered.user.id);
+      await service.acceptForRegisteredInvitee(pending, registered.user.id);
     } catch (error) {
       logger.error({
         action: 'squadOwnerInvitationRoute.registerAndAccept.provisioningFailed',
         data: { userId: registered.user.id, inviteCode },
-        err: error instanceof Error ? error : undefined,
+        err: error,
       }, 'Registered the invitee but could not join them to the league and squad');
       throw error;
     }
@@ -154,14 +154,5 @@ export function createSquadOwnerInvitationHandlers(
     }, 'Registered an invited co-owner and joined them to the league and squad');
     reply.header('Set-Cookie', createSessionCookieHeaders(registered.tokens));
     return reply.status(201).send(toAuthResponse(registered.user, registered.tokens));
-  }
-
-  async function acceptInvitation(
-    request: FastifyRequest<{ Body: { inviteCode: string } }>,
-    reply: FastifyReply,
-  ): Promise<void> {
-    const userId = requireAuthUser(request).userId;
-    const invitation = await service.acceptInvitation(request.body.inviteCode, userId);
-    return reply.code(201).send({ invitation });
   }
 }

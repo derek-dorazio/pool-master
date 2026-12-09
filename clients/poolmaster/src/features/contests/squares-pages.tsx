@@ -32,7 +32,7 @@ export function SquaresLeaderboard({ contest }: { contest: ContestDto }) {
       )}
     >
       <SquaresBoardView
-        canManage={viewer.isCommissioner || viewer.isRootAdmin}
+        canManage={viewer.managesLeague}
         contest={contest}
         linkedEntryId={linkedEntry.entryId}
         myEntryIds={contest.myEntryIds ?? []}

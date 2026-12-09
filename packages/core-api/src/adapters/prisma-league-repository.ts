@@ -7,6 +7,10 @@ import type { LeagueRepository, LeagueUpdates, LeagueSearchFilters } from '@pool
 import type { League, LeaguePlan } from '@poolmaster/shared/domain';
 import { LeagueMembershipStatus as MembershipStatus, LeaguePlanChangeReason, planOnGiftExtended } from '@poolmaster/shared/domain';
 import { forgettingReads, memoizedRead, ReadMemoKey } from '../core/request-read-memo';
+import { refusingTakenKeys, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
+
+/** A league created at the same moment as another with its code names the code it lost (#2869). */
+const LEAGUE_UNIQUE_KEYS: readonly UniqueIndexKey[] = [{ columns: ['league_code'], key: UniqueKey.LEAGUE_CODE }];
 
 export class PrismaLeagueRepository implements LeagueRepository {
   constructor(private readonly prisma: PrismaClient) {}
@@ -151,9 +155,9 @@ export class PrismaLeagueRepository implements LeagueRepository {
     }));
   }
 
-  async findPlansEndingBetween(after: Date, through: Date): Promise<League[]> {
+  async findPlansEndingBetween(after: Date, through: Date, leagueIds?: readonly string[]): Promise<League[]> {
     const rows = await this.prisma.league.findMany({
-      where: { isActive: true, plan: { not: 'FREE' }, planRenewsAt: { gt: after, lte: through } },
+      where: { isActive: true, plan: { not: 'FREE' }, planRenewsAt: { gt: after, lte: through }, ...(leagueIds === undefined ? {} : { id: { in: [...leagueIds] } }) },
       orderBy: [{ planRenewsAt: 'asc' }, { id: 'asc' }],
     });
     return rows.map(mapToLeague);
@@ -241,7 +245,7 @@ return mapToLeague(row);
 }
 
 export async function createLeagueRow(client: PrismaClient | Prisma.TransactionClient, league: NewLeague): Promise<League> {
-  const row = await client.league.create({
+  const row = await refusingTakenKeys(LEAGUE_UNIQUE_KEYS, () => client.league.create({
     data: {
       leagueCode: league.leagueCode,
       name: league.name,
@@ -250,6 +254,6 @@ export async function createLeagueRow(client: PrismaClient | Prisma.TransactionC
       iconKey: league.iconKey,
       cupName: league.cupName,
     },
-  });
+  }));
   return mapToLeague(row);
 }

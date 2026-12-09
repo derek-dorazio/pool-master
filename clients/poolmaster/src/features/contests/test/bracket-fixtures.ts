@@ -194,6 +194,8 @@ export function bracketContestFixture(overrides: Partial<ContestDto> = {}): Cont
     contestFormat: 'PREDICTION',
     contestType: 'BRACKET',
     myEntryIds: ['entry-1'],
+    // The API's answer (#2881) for an Open contest still to start: it takes entries.
+    entriesOpen: (overrides.status ?? 'OPEN') === 'OPEN' && !overrides.drawnAt,
     sportEvents: [{ sportEventId: 'event-1', name: 'March Madness', weekName: null, startDate: BRACKET_START, endDate: null, status: 'SCHEDULED', participantType: 'TEAM', scoringFamily: 'HEAD_TO_HEAD' }],
     ...overrides,
   });
@@ -312,6 +314,7 @@ export function bracketLeagueContextFixture(): LeagueContextResponse {
       createdAt: '2026-04-15T00:00:00.000Z',
       updatedAt: '2026-04-15T00:00:00.000Z',
     },
+    managesLeague: false,
     squadMembership: {
       id: 'squad-membership-1',
       squadId: 'squad-1',

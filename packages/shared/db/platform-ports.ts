@@ -65,7 +65,12 @@ export interface ProviderSyncRunRepository {
    * finished meanwhile is left as it ended; answers the ids it failed. Each keeps its stats.
    */
   failInterrupted(ids: readonly string[], failure: { completedAt: Date; errorMessage: string }): Promise<string[]>;
-  /** Newest submission first, without the detailed diagnostics. */
+  /**
+   * Newest submission first, without the detailed diagnostics.
+   * Cases:
+   * - every-sport: no sport named, the runs of every sport league
+   * - one-sport: the runs of the sport leagues of the named sport
+   */
   findAll(filters: ProviderSyncRunFilters): Promise<ProviderSyncRun[]>;
   /** One run with its detailed diagnostics, or null when there is no such run. */
   findById(id: string): Promise<ProviderSyncRunWithDetails | null>;

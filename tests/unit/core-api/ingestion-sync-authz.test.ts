@@ -1,5 +1,4 @@
 import jwt from 'jsonwebtoken';
-import type { PrismaClient } from '@prisma/client';
 import {
   ErrorEnvelopeSchema,
   ProviderManualSyncSubmissionResponseSchema,
@@ -8,11 +7,12 @@ import {
 import { ingestionModule } from '../../../packages/core-api/src/modules/ingestion/routes';
 import { globalErrorHandler } from '../../../packages/core-api/src/core/error-handler';
 import { authGuard } from '../../../packages/core-api/src/plugins/auth-guard';
-import type { IngestionService } from '../../../packages/core-api/src/modules/ingestion/ingestion-service';
-import type { ProviderRegistry } from '../../../packages/core-api/src/modules/ingestion/core/provider-registry';
-import type { ProviderSettingsService } from '../../../packages/core-api/src/modules/ingestion/provider-settings-service';
-import { SyncRequestValidationError } from '../../../packages/core-api/src/modules/ingestion/core/sync-orchestrator';
+import { IngestionService } from '../../../packages/core-api/src/modules/ingestion/ingestion-service';
+import { ProviderRegistry } from '../../../packages/core-api/src/modules/ingestion/core/provider-registry';
+import { ProviderSettingsService } from '../../../packages/core-api/src/modules/ingestion/provider-settings-service';
 import { buildTestFastify } from '../../support/test-fastify';
+import { asPrismaClient } from '../../support/prisma-double';
+import { stubInstance } from '../../support/stub-instance';
 
 const EVENT_ID = '00000000-0000-4000-8000-0000000000e1';
 const JWT_SECRET = 'poolmaster-dev-secret-change-in-production';
@@ -54,7 +54,7 @@ async function buildIngestionSyncApp() {
   const providerSettings = { updateProvider: jest.fn(), updateLeague: jest.fn() };
   // No `user.findUnique` stub: authorization reads the token claim and never the row (A10).
   // The decoration stays because the module expects the instance to carry a Prisma client.
-  const prisma = {} as unknown as PrismaClient;
+  const prisma = asPrismaClient({});
 
   app.decorate('prisma', prisma);
   app.setErrorHandler(globalErrorHandler);
@@ -63,12 +63,12 @@ async function buildIngestionSyncApp() {
   await app.register(authGuard);
   await app.register(ingestionModule, {
     prefix: '/api/v1/ingestion',
-    ingestionService: providerService as unknown as IngestionService,
-    providerRegistry: {} as unknown as ProviderRegistry,
+    ingestionService: stubInstance(IngestionService, providerService),
+    providerRegistry: stubInstance(ProviderRegistry, {}),
     leagueEventsSync: { syncNow: jest.fn() },
     providerRemap: { queue: jest.fn() },
     activity: { present: jest.fn() },
-    providerSettings: providerSettings as unknown as ProviderSettingsService,
+    providerSettings: stubInstance(ProviderSettingsService, providerSettings),
   });
   await app.ready();
 
@@ -140,28 +140,6 @@ describe('pool-master-rop.68.4.1 ingestion sync route authorization', () => {
 
     expect(eventRes.statusCode).toBe(400);
     expect(providerService.syncSportEvent).not.toHaveBeenCalled();
-
-    await app.close();
-  });
-
-  it('pool-master-rop.68.2.3 maps sync request validation errors to 422 responses', async () => {
-    const { app, providerService } = await buildIngestionSyncApp();
-    providerService.syncSportEvent.mockRejectedValueOnce(
-      new SyncRequestValidationError('INVALID_EVENT_ID', 'Event-scoped sync requests require a non-empty provider event ID.'),
-    );
-
-    const eventRes = await app.inject({
-      method: 'POST',
-      url: `/api/v1/ingestion/events/${EVENT_ID}/sync`,
-      headers: authHeaders('root-admin-user', true),
-      payload: { kinds: ['SCORES'] },
-    });
-    expect(eventRes.statusCode).toBe(422);
-    expect(eventRes.json<ErrorEnvelope>().error).toEqual({
-      code: 'SYNC_REQUEST_INVALID',
-      message: 'Event-scoped sync requests require a non-empty provider event ID.',
-      details: { validationCode: 'INVALID_EVENT_ID' },
-    });
 
     await app.close();
   });

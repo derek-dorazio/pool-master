@@ -7,6 +7,7 @@
 import type { EventWeekName } from '../domain/event-name';
 import type { ProviderSyncFindingOpenCount } from './provider-sync-finding-ports';
 import type {
+  ContestStatus,
   TierSetKind,
   SeasonSlotStartTiming,
   SlotWindow,
@@ -99,7 +100,13 @@ export interface SportLeagueRepository {
   findById(id: string): Promise<SportLeague | null>;
   /** The sports leagues with these ids that exist. */
   findByIds(ids: readonly string[]): Promise<SportLeague[]>;
-  /** Ordered by name. */
+  /**
+   * Ordered by name.
+   * Cases:
+   * - every-league: no filter, every sport league
+   * - one-sport: the leagues of the named sport
+   * - by-activity: the leagues switched on, or off, as asked
+   */
   findAll(filters: SportLeagueFilters): Promise<SportLeague[]>;
   /** The active sport leagues whose events a provider's sync creates (domain-model-concepts §1 *The sync owns events*, #1725), by name. */
   findEventSynced(): Promise<SportLeague[]>;
@@ -195,17 +202,21 @@ export interface SportEventProviderSummary {
 }
 
 /**
- * Which of a provider's events a notification from it is about (#1498): the one it knows by
- * `externalId` (an event's own notification), or the events holding the Games a game's provider
- * id is mapped to (#2007), by PoolMaster's ids for them. `startedBy` is set for a notification that
- * play has started (#1499): it also finds the events still `SCHEDULED` that started by then, which
- * the lifecycle sweep has yet to move.
+ * The events a notification from a provider is about (#1498). `startedBy` is set for a notification
+ * that play has started (#1499): it also finds the events still `SCHEDULED` that started by then,
+ * which the lifecycle sweep has yet to move.
  */
-export type ProviderNotifiedEventQuery = {
+interface ProviderNotifiedEventScope {
   providerId: string;
   sport: Sport;
   startedBy?: Date;
-} & ({ externalId: string } | { sportEventIds: readonly string[] });
+}
+
+/** An event's own notification: the event the provider knows by `externalId`. */
+export type ProviderIdNotifiedEventQuery = ProviderNotifiedEventScope & { externalId: string };
+
+/** A game's notification: the events holding the Games its provider id is mapped to (#2007), by PoolMaster's ids. */
+export type GameNotifiedEventQuery = ProviderNotifiedEventScope & { sportEventIds: readonly string[] };
 
 /** A provider-linked event a notification may sync. */
 export interface ProviderNotifiedEvent {
@@ -304,7 +315,21 @@ export interface SportEventRepository {
    * for an event the provider does not sync, or one with no confirmed game.
    */
   findPlacedGames(sportEventId: string, providerId: string): Promise<ReadonlyArray<{ seasonSlotId: string; providerGameId: string }>>;
-  /** Ordered by start date, then name. */
+  /**
+   * Ordered by start date, then name. Each filter narrows the one list; a caller names a sport,
+   * a sport league, a Season or statuses, so the list never reads every event (#1180).
+   * Cases:
+   * - by-sport: the events of the named sport's leagues
+   * - by-status: the events in one of the named statuses
+   * - by-league: the events of the named sport league
+   * - active-leagues-only: the events of sport leagues switched on
+   * - by-season: the events of the named Season
+   * - by-slot-definition: the events owning a Season slot of a named slot definition
+   * - search: the events whose name, league or week number the search's words match
+   * - released-only: the events past DRAFT
+   * - start-window: the events starting from and before the given times
+   * - slot-to-start: the events with a slot still to start within the given window
+   */
   findAll(filters: SportEventFilters): Promise<SportEvent[]>;
   /**
    * Creates the events in one insert, all or none, answering them in the order given (#1253).
@@ -396,23 +421,30 @@ export interface SportEventRepository {
    */
   summarizeByProviders(providerIds: readonly string[]): Promise<Map<string, SportEventProviderSummary>>;
   /**
-   * The provider's events a notification from it may sync (#1498): ones it has an id for (#2004)
-   * and `IN_PROGRESS`, as the scheduled live-score sweep reads them, and with
-   * `startedBy`, also `SCHEDULED` with auto lifecycle on and a start by then. Unordered.
+   * The event an event's own notification is about (#1498): the one the provider knows by
+   * `externalId` (#2004), when it is in play. Unordered.
+   * Cases:
+   * - live-only: an `IN_PROGRESS` event only, as the scheduled live-score sweep reads them
+   * - due-to-start: with `startedBy`, also a `SCHEDULED` auto-lifecycle event that starts by then
    */
-  findLiveNotifiedEvents(query: ProviderNotifiedEventQuery): Promise<ProviderNotifiedEvent[]>;
+  findNotifiedEventsByProviderId(query: ProviderIdNotifiedEventQuery): Promise<ProviderNotifiedEvent[]>;
   /**
-   * The events whose contests the lifecycle scheduler takes live at their cutoffs: `SCHEDULED` or
-   * `IN_PROGRESS`, held ones included, since a hold stops only the event's status (#2642). Unordered.
+   * The events a game's notification is about (#2007): those of the asked ids the provider syncs,
+   * whether or not it has an id of its own for them (a game league's slate events have none,
+   * #2338), when they are in play. Unordered; none for no ids.
+   * Cases:
+   * - live-only: `IN_PROGRESS` events only
+   * - due-to-start: with `startedBy`, also `SCHEDULED` auto-lifecycle events that start by then
    */
-  findAutoLifecycleCandidates(): Promise<AutoLifecycleCandidate[]>;
+  findNotifiedEventsOfGames(query: GameNotifiedEventQuery): Promise<ProviderNotifiedEvent[]>;
+  /**
+   * The events the lifecycle sweep queues a go-live job for (#2913): `IN_PROGRESS`, or `SCHEDULED`
+   * with a start by `now` (no contest window on an event opens before its start), that a contest
+   * in one of `contestStatuses` covers. Held events too, since a hold stops only the event's own
+   * status (#2642). Ids only, unordered: the job reads each event again.
+   */
+  findIdsWithContestsAtCutoff(now: Date, contestStatuses: readonly ContestStatus[]): Promise<string[]>;
 }
-
-/** A status in which the lifecycle scheduler takes an event's contests live. */
-export type AutoLifecycleStatus = typeof SportEventStatus.SCHEDULED | typeof SportEventStatus.IN_PROGRESS;
-
-/** An event whose contests the lifecycle scheduler may take live, its status narrowed so the scheduler's switch is checked whole. */
-export type AutoLifecycleCandidate = SportEvent & { status: AutoLifecycleStatus };
 
 export interface SportEventRoundSchedule {
   roundNumber: number;

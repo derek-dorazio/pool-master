@@ -198,6 +198,8 @@ const KIND_ACTIONS: Readonly<Record<ProviderSyncFindingKind, readonly ProviderSy
   [ProviderSyncFindingKind.EVENT_START_FLAPPING]: [],
   [ProviderSyncFindingKind.CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST]: [],
   [ProviderSyncFindingKind.SWEEPSTAKES_CANNOT_DRAW]: [],
+  [ProviderSyncFindingKind.ROSTER_PLAYER_TEAMS_UNSTATED]: [],
+  [ProviderSyncFindingKind.SEASON_TEAMS_UNSOURCED]: [],
 };
 
 /** A subject column that names one of our own rows (#2347), as opposed to what the feed sent. */
@@ -223,7 +225,7 @@ const KIND_OWN_SUBJECTS: Readonly<Record<ProviderSyncFindingKind, readonly Provi
   [ProviderSyncFindingKind.SLOT_SEASON_COMPETITION_MISSING]: [],
   [ProviderSyncFindingKind.SLOT_OUTSIDE_SEASON]: [],
   [ProviderSyncFindingKind.GAMES_UNPLACED]: [],
-  [ProviderSyncFindingKind.SLOT_DATES_NEEDED]: [],
+  [ProviderSyncFindingKind.SLOT_DATES_NEEDED]: ['seasonSlotId'],
   [ProviderSyncFindingKind.FIELD_HAS_NO_ORDER]: [],
   [ProviderSyncFindingKind.GAME_UNKNOWN]: [],
   [ProviderSyncFindingKind.GAME_ID_REISSUED]: [],
@@ -234,7 +236,7 @@ const KIND_OWN_SUBJECTS: Readonly<Record<ProviderSyncFindingKind, readonly Provi
   [ProviderSyncFindingKind.CONFERENCE_UNMAPPED]: [],
   [ProviderSyncFindingKind.DIVISION_UNMAPPED]: [],
   [ProviderSyncFindingKind.SEED_GROUP_UNMAPPED]: [],
-  [ProviderSyncFindingKind.CONFERENCE_TEAMS_MISSING]: [],
+  [ProviderSyncFindingKind.CONFERENCE_TEAMS_MISSING]: ['seasonSlotId'],
   [ProviderSyncFindingKind.PROVIDER_PLAN_HAS_NO_STATS]: [],
   [ProviderSyncFindingKind.BOX_SCORE_PLAYER_NOT_IN_GAME]: [],
   [ProviderSyncFindingKind.GAME_OVERDUE]: [],
@@ -270,6 +272,9 @@ const KIND_OWN_SUBJECTS: Readonly<Record<ProviderSyncFindingKind, readonly Provi
   [ProviderSyncFindingKind.EVENT_START_FLAPPING]: [],
   [ProviderSyncFindingKind.CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST]: [],
   [ProviderSyncFindingKind.SWEEPSTAKES_CANNOT_DRAW]: [],
+  // The player's feed id, in providerValue: a player left off the roster may have no row of ours.
+  [ProviderSyncFindingKind.ROSTER_PLAYER_TEAMS_UNSTATED]: [],
+  [ProviderSyncFindingKind.SEASON_TEAMS_UNSOURCED]: [],
 };
 
 /**

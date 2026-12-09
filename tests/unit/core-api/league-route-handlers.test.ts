@@ -5,15 +5,16 @@
  * reaches the global error handler unchanged.
  */
 import { expect } from '@jest/globals';
-import type { SquadMembershipRepository, SquadRepository, UserRepository } from '@poolmaster/shared/db';
-import { LeagueMembershipStatus, PlanFeature, SquadMembershipStatus } from '@poolmaster/shared/domain';
-import type { LeaguePlanService } from '../../../packages/core-api/src/modules/plans/league-plan-service';
+import { LeagueIconKey, LeagueMembershipStatus, LeagueRole, PlanFeature, SquadMembershipStatus } from '@poolmaster/shared/domain';
+import { LeaguePlanService } from '../../../packages/core-api/src/modules/plans/league-plan-service';
 import { PlanFeatureNotIncludedError } from '../../../packages/core-api/src/modules/plans/plan-feature-error';
 import { createLeagueHandlers } from '../../../packages/core-api/src/modules/leagues/handler';
-import { LeagueNotFoundError, LeagueOperationError, type LeagueService } from '../../../packages/core-api/src/modules/leagues/service';
+import { LeagueNotFoundError, LeagueOperationError, LeagueService } from '../../../packages/core-api/src/modules/leagues/service';
 import { buildLeague, buildMembership, buildUser } from '../../factories';
 import { authUser, callHandler, stubRequest } from '../../support/handler-call';
 import { platinumEntitlements } from '../../support/plan-entitlements';
+import { fakeSquadMembershipRepo, fakeSquadRepo, fakeUserRepo } from '../../support/repo-fakes';
+import { stubInstance } from '../../support/stub-instance';
 
 const AT = new Date('2026-04-10T12:00:00.000Z');
 const boom = new Error('database down');
@@ -27,8 +28,8 @@ const squadEdge = {
 const me = authUser('user-1');
 const admin = authUser('admin', { isRootAdmin: true });
 
-function leagueService(overrides: Record<string, unknown> = {}) {
-  return {
+function leagueService(overrides: Partial<LeagueService> = {}) {
+  const defaults = {
     listLeagues: jest.fn((..._args: unknown[]) => Promise.resolve([
       { league, membership, ...counts },
       { league: buildLeague({ id: 'league-2' }), membership: null, ...counts },
@@ -42,30 +43,30 @@ function leagueService(overrides: Record<string, unknown> = {}) {
     updateLeagueDetails: jest.fn((..._args: unknown[]) => Promise.resolve(league)),
     updateCupSettings: jest.fn((..._args: unknown[]) => Promise.resolve(league)),
     deleteInactiveLeague: jest.fn((..._args: unknown[]) => Promise.resolve()),
-    ...overrides,
-  };
+  } satisfies Partial<LeagueService>;
+  return Object.assign(defaults, overrides);
 }
-function planService(overrides: Record<string, unknown> = {}) {
-  return {
+function planService(overrides: Partial<LeaguePlanService> = {}) {
+  const defaults = {
     changePlan: jest.fn((..._args: unknown[]) => Promise.resolve(league)),
     extendRenewal: jest.fn((..._args: unknown[]) => Promise.resolve(league)),
     extendRunningRenewals: jest.fn((..._args: unknown[]) => Promise.resolve({ extendedCount: 3, renewsAt: AT })),
-    ...overrides,
-  };
+  } satisfies Partial<LeaguePlanService>;
+  return Object.assign(defaults, overrides);
 }
 interface Repos { viewer?: boolean; squadEdge?: boolean }
 function handlersOver(service = leagueService(), plans = planService(), repos: Repos = {}) {
   const { viewer = true, squadEdge: hasEdge = true } = repos;
-  const users = { findById: (id: string) => Promise.resolve(viewer ? buildUser({ id }) : null) };
-  const squads = { countActiveByLeague: () => Promise.resolve(5) };
-  const squadMemberships = { findByLeagueAndUserWithSquadName: () => Promise.resolve(hasEdge ? squadEdge : null) };
+  const users = fakeUserRepo({ findById: (id: string) => Promise.resolve(viewer ? buildUser({ id }) : null) });
+  const squads = fakeSquadRepo({ countActiveByLeague: () => Promise.resolve(5) });
+  const squadMemberships = fakeSquadMembershipRepo({ findByLeagueAndUserWithSquadName: () => Promise.resolve(hasEdge ? squadEdge : null) });
   return createLeagueHandlers(
-    service as unknown as LeagueService,
-    squads as unknown as SquadRepository,
-    squadMemberships as unknown as SquadMembershipRepository,
-    users as unknown as UserRepository,
+    stubInstance(LeagueService, service),
+    squads,
+    squadMemberships,
+    users,
     platinumEntitlements(),
-    plans as unknown as LeaguePlanService,
+    stubInstance(LeaguePlanService, plans),
   );
 }
 
@@ -80,7 +81,7 @@ describe('league list handler', () => {
       leagues: [{ id: 'league-1', memberCount: 4, activeContestCount: 2 }, { id: 'league-2' }],
       memberships: [{ leagueId: 'league-1', user: { id: 'user-1' } }],
     });
-    expect((reply.body as { memberships: unknown[] }).memberships).toHaveLength(1);
+    expect(reply.body).toHaveProperty('memberships.length', 1);
   });
 
   it('passes no filters on for a list of the caller\'s leagues that names none', async () => {
@@ -138,6 +139,17 @@ describe('league create handler', () => {
     expect(reply.body).toMatchObject({ membership: null, squadMembership: null, squadName: null });
   });
 
+  it('answers that the creator manages the league they created, as its commissioner', async () => {
+    const commissioner = buildMembership({ leagueId: 'league-1', userId: 'user-1', role: LeagueRole.COMMISSIONER, status: LeagueMembershipStatus.ACTIVE });
+    const fake = leagueService({ createLeague: () => Promise.resolve({ league, membership: commissioner }) });
+
+    const reply = await callHandler(handlersOver(fake).createLeague, stubRequest({
+      body: { name: 'Office', leagueCode: 'OFFICE' }, authUser: me,
+    }));
+
+    expect(reply.body).toMatchObject({ managesLeague: true });
+  });
+
   it('refuses a create with no session with 401 AUTH_SESSION_REQUIRED', async () => {
     const fake = leagueService();
 
@@ -184,6 +196,19 @@ describe.each([
   });
 
   it.each([
+    ['a member', me, membership, false],
+    ['an active commissioner', me, buildMembership({ leagueId: 'league-1', userId: 'user-1', role: LeagueRole.COMMISSIONER, status: LeagueMembershipStatus.ACTIVE }), true],
+    ['a root admin with no membership', admin, null, true],
+    ['a root admin whose commissioner membership ended', admin, buildMembership({ leagueId: 'league-1', userId: 'admin', role: LeagueRole.COMMISSIONER, status: LeagueMembershipStatus.INACTIVE }), true],
+  ] as const)('answers whether %s manages the league, by the rule the commissioner routes enforce', async (_label, user, found, manages) => {
+    const handlers = handlersOver(leagueService({ [method]: () => Promise.resolve({ league, membership: found }) }));
+
+    const reply = await callHandler(handlers[handler], stubRequest({ params, authUser: user }));
+
+    expect(reply).toMatchObject({ statusCode: 200, body: { managesLeague: manages } });
+  });
+
+  it.each([
     ['no session with 401 AUTH_SESSION_REQUIRED', undefined, { league, membership }, 401, 'AUTH_SESSION_REQUIRED'],
     ['a missing league with 404 LEAGUE_NOT_FOUND', me, null, 404, 'LEAGUE_NOT_FOUND'],
     ['a non-member with 403 LEAGUE_MEMBERSHIP_REQUIRED', me, { league, membership: null }, 403, 'LEAGUE_MEMBERSHIP_REQUIRED'],
@@ -219,17 +244,19 @@ describe('league write handlers', () => {
   });
 
   it('passes the league, the details and the confirming code on to the service', async () => {
+    const details = { name: 'Renamed', iconKey: LeagueIconKey.GOLF_FLAG };
+    const cupSettings = { cupName: 'Office Cup', platformPointsProfileId: 'points-standard', customPoints: null, platformChampionshipProfileId: 'champ-all', hallOfLameVisible: true };
     const fake = leagueService();
     const handlers = handlersOver(fake);
 
-    await callHandler(handlers.updateLeagueDetails, stubRequest({ params: { id: 'league-1' }, body: { name: 'Renamed' }, contextLogger: false }));
-    await callHandler(handlers.updateLeagueCupSettings, stubRequest({ params: { id: 'league-1' }, body: { cupPointsScale: 'STANDARD' }, contextLogger: false }));
+    await callHandler(handlers.updateLeagueDetails, stubRequest({ params: { id: 'league-1' }, body: details, contextLogger: false }));
+    await callHandler(handlers.updateLeagueCupSettings, stubRequest({ params: { id: 'league-1' }, body: cupSettings, contextLogger: false }));
     for (const handler of ['inactivateLeague', 'activateLeague', 'deleteLeague'] as const) {
       await callHandler(handlers[handler], stubRequest({ params: { id: 'league-1' }, body: { leagueCode: 'OFFICE' }, contextLogger: false }));
     }
 
-    expect(fake.updateLeagueDetails).toHaveBeenCalledWith('league-1', { name: 'Renamed' });
-    expect(fake.updateCupSettings).toHaveBeenCalledWith('league-1', { cupPointsScale: 'STANDARD' }, expect.any(Set));
+    expect(fake.updateLeagueDetails).toHaveBeenCalledWith('league-1', details);
+    expect(fake.updateCupSettings).toHaveBeenCalledWith('league-1', cupSettings, expect.any(Set));
     expect(fake.deleteInactiveLeague).toHaveBeenCalledWith('league-1', 'OFFICE');
   });
 
@@ -242,9 +269,9 @@ describe('league write handlers', () => {
 
   it.each(writeNames)('%s answers a refused change with the error\'s own status and code', async (handler) => {
     const { method, request } = writes[handler];
-    const handlers = handlersOver(leagueService({ [method]: () => Promise.reject(new LeagueOperationError('Still active', 'LEAGUE_OPERATION_INVALID', 409)) }));
+    const handlers = handlersOver(leagueService({ [method]: () => Promise.reject(new LeagueOperationError('Still active', 'LEAGUE_DELETE_REQUIRES_INACTIVE', 409)) }));
 
-    await expect(callHandler(handlers[handler], request())).rejects.toMatchObject({ statusCode: 409, code: 'LEAGUE_OPERATION_INVALID' });
+    await expect(callHandler(handlers[handler], request())).rejects.toMatchObject({ statusCode: 409, code: 'LEAGUE_DELETE_REQUIRES_INACTIVE' });
   });
 
   it.each(writeNames)('%s passes an unexpected failure on to the global error handler', async (handler) => {
@@ -282,7 +309,7 @@ describe('league plan handlers', () => {
 
   it.each([
     ['a missing league with 404 LEAGUE_NOT_FOUND', new LeagueNotFoundError('league-1'), 404, 'LEAGUE_NOT_FOUND'],
-    ['a refused change with its own status and code', new LeagueOperationError('Not yours', 'LEAGUE_OPERATION_INVALID', 403), 403, 'LEAGUE_OPERATION_INVALID'],
+    ['a refused change with its own status and code', new LeagueOperationError('Not yours', 'LEAGUE_PLAN_NOT_AVAILABLE', 403), 403, 'LEAGUE_PLAN_NOT_AVAILABLE'],
   ])('answers a plan change for %s', async (_label, error, status, code) => {
     const handlers = handlersOver(leagueService(), planService({ changePlan: () => Promise.reject(error) }));
 

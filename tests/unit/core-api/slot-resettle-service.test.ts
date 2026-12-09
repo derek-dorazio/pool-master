@@ -3,6 +3,7 @@
  * a contest job that skips a contest already re-settled, and the close job that waits until every
  * contest is settled again before it resolves the slot's findings.
  */
+import type { ContestSettlementService } from '../../../packages/core-api/src/modules/contests/contest-settlement-service';
 import { expect, jest } from '@jest/globals';
 import type { ContestResettleRepository, ResettleCandidate, SlotStatusState } from '@poolmaster/shared/db';
 import { BackgroundJobType, ContestStatus, ContestType, SeasonSlotStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
@@ -42,13 +43,13 @@ function setup({ status = SeasonSlotStatus.COMPLETED, candidates = [candidate('c
     findResettledAt: mockFn<ContestResettleRepository['findResettledAt']>(async () => resettledAt),
     markResettled: mockFn<ContestResettleRepository['markResettled']>(async () => undefined),
   };
-  const settlement = { resettleContest: jest.fn<(contestId: string, at: { seasonSlotId: string; settleAt: Date }) => Promise<{ slotsSettled: number; standingsUpserted: number }>>(async () => ({ slotsSettled: 1, standingsUpserted: 2 })) };
+  const settlement = { resettleContest: mockFn<ContestSettlementService['resettleContest']>(async (contestId) => ({ contestId, slotsSettled: 1, standingsUpserted: 2, completed: true, recheckAt: null })) };
   const findings = { resolveResettledSlot: jest.fn<(seasonSlotId: string, lastSeenBefore: Date) => Promise<number>>(async () => 3) };
   const logger = fakeLogger();
   const service = new SlotResettleService({
     slots: { findBySportEvent: async () => [slot] },
     resettles,
-    settlement: settlement as unknown as ConstructorParameters<typeof SlotResettleService>[0]['settlement'],
+    settlement,
     findings,
     domainEvents: testDomainEvents({ queue }),
     jobs: queue,
@@ -59,9 +60,9 @@ function setup({ status = SeasonSlotStatus.COMPLETED, candidates = [candidate('c
 }
 
 /** The jobs of the one `enqueueAll` call made. */
-function queuedJobs(enqueueAll: { mock: { calls: unknown[][] } }): BackgroundJobRequest[] {
+function queuedJobs(enqueueAll: { mock: { calls: Array<Parameters<BackgroundJobQueue['enqueueAll']>> } }): readonly BackgroundJobRequest[] {
   expect(enqueueAll.mock.calls).toHaveLength(1);
-  return expectDefined(enqueueAll.mock.calls[0])[0] as BackgroundJobRequest[];
+  return expectDefined(enqueueAll.mock.calls[0])[0];
 }
 
 const slotPayload = { seasonSlotId: SLOT, sportEventId: EVENT, requestedAt: REQUESTED.toISOString() };
@@ -185,7 +186,7 @@ describe('the Re-settle\'s contest job', () => {
 
   it('records a contest whose settlement froze and rewrote nothing for the slot re-settled with no "Results corrected" email or board rebuild, so its close job still completes', async () => {
     const { service, settlement, resettles } = setup({ now: LATER });
-    settlement.resettleContest.mockResolvedValueOnce({ slotsSettled: 0, standingsUpserted: 0 });
+    settlement.resettleContest.mockResolvedValueOnce({ contestId: 'contest-a', slotsSettled: 0, standingsUpserted: 0, completed: true, recheckAt: null });
 
     await expect(service.resettleContest({ contestId: 'contest-a', seasonSlotId: SLOT, requestedAt: slotPayload.requestedAt }, { jobId: 'job-7' })).resolves.toEqual({ changedCount: 0 });
 

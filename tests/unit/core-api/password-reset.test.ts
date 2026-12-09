@@ -19,7 +19,7 @@ import {
   EmailService,
   renderSystemEmailTemplate,
 } from '../../../packages/core-api/src/modules/email';
-import { PASSWORD_RESET_LINK_MINUTES, type EmailConfig } from '../../../packages/shared/dto';
+import { PASSWORD_RESET_LINK_MINUTES, type EmailConfig, type PasswordResetRequest } from '../../../packages/shared/dto';
 import { PasswordChangedNotifier } from '../../../packages/core-api/src/modules/auth/password-changed-notifier';
 import { inMemoryEmailMessages, inMemoryEmailOptOuts, inMemoryEmailSuppressions } from '../../support/in-memory-email-messages';
 import { TEST_UNSUBSCRIBE, TEST_PLAN_ENTITLEMENTS } from '../../support/email-service';
@@ -28,6 +28,7 @@ import { fakeUserRepo } from '../../support/repo-fakes';
 import { asPrismaClient } from '../../support/prisma-double';
 import { fakeLogger } from '../../support/fake-logger';
 import { stubInstance } from '../../support/stub-instance';
+import { asFastifyReply, asFastifyRequest } from '../../support/fastify-doubles';
 
 const USER: User = {
   id: 'user-1',
@@ -140,7 +141,7 @@ describe('SlidingWindowRateLimiter defaults and idle keys', () => {
 
     limiter.hit('fresh');
 
-    const held = (limiter as unknown as { windows: Map<string, number[]> }).windows;
+    const held = limiter['windows'];
     expect([...held.keys()].sort()).toEqual(['fresh', 'recent']);
   });
 });
@@ -298,18 +299,18 @@ describe('password reset request handler', () => {
         return reply;
       }),
     };
-    return reply as unknown as FastifyReply;
+    return asFastifyReply(reply);
   }
 
-  function createRequest(): FastifyRequest {
+  function createRequest(): FastifyRequest<{ Body: PasswordResetRequest }> {
     const logger = fakeLogger();
-    return {
+    return asFastifyRequest<FastifyRequest<{ Body: PasswordResetRequest }>>({
       body: { identifier: 'riley@example.com' },
       ip: '203.0.113.7',
       headers: {},
       contextLogger: logger,
       log: logger,
-    } as unknown as FastifyRequest;
+    });
   }
 
   it('answers 202 before it looks the account up, so a match is not slower than no match', async () => {
@@ -324,7 +325,7 @@ describe('password reset request handler', () => {
     const handlers = createAuthHandlers(stubInstance(AuthService, {}), passwordResets, stubInstance(EmailChangeUndoService, {}), new SignInRateLimit());
     const reply = createReply(order);
 
-    await handlers.requestPasswordReset(createRequest() as never, reply);
+    await handlers.requestPasswordReset(createRequest(), reply);
 
     expect(reply.status).toHaveBeenCalledWith(202);
     expect(reply.send).toHaveBeenCalledWith({ success: true, linkValidMinutes: PASSWORD_RESET_LINK_MINUTES });

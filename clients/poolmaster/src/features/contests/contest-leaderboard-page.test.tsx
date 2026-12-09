@@ -2,7 +2,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigationType } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
-import { bindApiMocks } from '@/test/msw-api';
+import { z } from 'zod';
+import { apiMockResult, bindApiMocks, type ApiMockResult } from '@/test/msw-api';
 import { eventRoundsResponse, TOURNAMENT_ROUND_SLOTS } from './test/round-slots';
 import { coverageOfEvents } from './test/covered-slots';
 import { homeAwayMatchFixture, type HomeAwayMatchFixture } from './test/match-fixtures';
@@ -55,22 +56,36 @@ const {
   };
 });
 
-type Golf = { scoreToPar?: number | null; strokes?: number; scoreToParText?: string | null; scoreText?: string };
-type Board = {
-  scoringDefinitionId?: string;
-  unplayedRoundToPar?: number | null;
-  levelScoreText?: string;
-  unplayedRoundToParText?: string | null;
-  participants?: Array<{ rounds?: Array<{ status?: string | null; golf?: Golf | null }> }>;
-  entries?: Array<{
-    totalScore?: number | null;
-    totalScoreText?: string | null;
-    events?: Array<{ totalScore?: number | null; totalScoreText?: string | null }>;
-    picks?: Array<{ golf?: Golf | null; race?: Points | null; knockout?: Points | null; composite?: Points | null }>;
-  }>;
-};
-
-type Points = { points: number | null; pointsText?: string | null };
+// Loose, so a fixture's other fields pass through untouched.
+const GolfSchema = z.looseObject({
+  scoreToPar: z.number().nullable().optional(),
+  strokes: z.number().optional(),
+  scoreToParText: z.string().nullable().optional(),
+  scoreText: z.string().optional(),
+});
+type Golf = z.infer<typeof GolfSchema>;
+const PointsSchema = z.looseObject({ points: z.number().nullable(), pointsText: z.string().nullable().optional() });
+type Points = z.infer<typeof PointsSchema>;
+const BoardSchema = z.looseObject({
+  scoringDefinitionId: z.string().optional(),
+  unplayedRoundToPar: z.number().nullable().optional(),
+  levelScoreText: z.string().optional(),
+  unplayedRoundToParText: z.string().nullable().optional(),
+  participants: z.array(z.looseObject({
+    rounds: z.array(z.looseObject({ status: z.string().nullable().optional(), golf: GolfSchema.nullable().optional() })).optional(),
+  })).optional(),
+  entries: z.array(z.looseObject({
+    totalScore: z.number().nullable().optional(),
+    totalScoreText: z.string().nullable().optional(),
+    events: z.array(z.looseObject({ totalScore: z.number().nullable().optional(), totalScoreText: z.string().nullable().optional() })).optional(),
+    picks: z.array(z.looseObject({
+      golf: GolfSchema.nullable().optional(),
+      race: PointsSchema.nullable().optional(),
+      knockout: PointsSchema.nullable().optional(),
+      composite: PointsSchema.nullable().optional(),
+    })).optional(),
+  })).optional(),
+});
 
 /** A to-par score as the API states it ("E", "+3", "-2"). */
 const toParText = (score: number): string => (score === 0 ? 'E' : score > 0 ? `+${score}` : String(score));
@@ -79,8 +94,8 @@ const toParText = (score: number): string => (score === 0 ? 'E' : score > 0 ? `+
  * A leaderboard read as the API serves it (#2122): every score with its text, so the fixtures here
  * name the numbers and the texts follow. A text a test sets itself is kept.
  */
-function withScoreTexts(read: unknown): unknown {
-  const data = (read as { data?: Board } | undefined)?.data;
+function withScoreTexts(read: ApiMockResult | undefined): ApiMockResult | undefined {
+  const data = BoardSchema.safeParse(read?.data).data;
   if (!data || typeof data.scoringDefinitionId !== 'string') return read;
   const format = data.scoringDefinitionId === 'STROKES_TO_PAR_TOTAL' ? toParText : String;
   const text = (score: number | null | undefined) => (typeof score === 'number' ? format(score) : null);
@@ -88,7 +103,7 @@ function withScoreTexts(read: unknown): unknown {
   const withPoints = (detail: Points): Points => ({ ...detail, pointsText: detail.pointsText === undefined ? text(detail.points) : detail.pointsText });
   const withGolf = (golf: Golf): Golf => ({ ...golf, scoreToParText: golf.scoreToParText === undefined ? toPar(golf.scoreToPar) : golf.scoreToParText });
   return {
-    ...(read as object),
+    ...read,
     data: {
       ...data,
       levelScoreText: data.levelScoreText ?? format(0),
@@ -119,7 +134,7 @@ function withScoreTexts(read: unknown): unknown {
 bindApiMocks({
   getContest: getContestMock,
   getUser: getCurrentUserMock,
-  getContestLeaderboard: vi.fn(async (options: Record<string, unknown>) => withScoreTexts(await getContestLeaderboardMock(options)) as never),
+  getContestLeaderboard: vi.fn(async (options: Record<string, unknown>) => withScoreTexts(apiMockResult(await getContestLeaderboardMock(options)))),
   getEvent: getEventMock,
   getEventBracket: getEventBracketMock,
   getLeague: getLeagueMock,

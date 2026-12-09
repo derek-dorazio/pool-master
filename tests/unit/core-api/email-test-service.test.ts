@@ -15,6 +15,7 @@ import {
   inMemoryEmailOptOuts,
   inMemoryEmailSuppressions,
 } from '../../support/in-memory-email-messages';
+import { buildEmailMessage } from '../../factories';
 
 const NOW = new Date('2026-10-23T16:20:00.000Z');
 const ADMIN: User = {
@@ -137,23 +138,23 @@ describe('the root admin test email', () => {
   });
 
   it('names an admin it cannot find as a root admin, and returns an email settings skipped straight away, without waiting', async () => {
-    const skipped = { id: 'email-1', status: EmailMessageStatus.SKIPPED };
-    const send = jest.fn().mockResolvedValue(skipped);
+    const skipped = buildEmailMessage({ id: 'email-1', status: EmailMessageStatus.SKIPPED });
+    const send = jest.fn(async (_templateKey: string, _input: { data?: unknown }) => skipped);
     const messages = { findById: jest.fn() };
     const service = new EmailTestService({ email: { send }, messages, users: { findById: async () => null }, environment: 'qa' });
 
     await expect(service.send('derek@gmail.com', 'gone-admin')).resolves.toBe(skipped);
 
-    expect((send.mock.calls as Array<[string, unknown]>)[0]?.[1]).toMatchObject({ data: { requestedBy: 'A root admin' } });
+    expect(send.mock.calls[0]?.[1]).toMatchObject({ data: { requestedBy: 'A root admin' } });
     expect(messages.findById).not.toHaveBeenCalled();
   });
 
   it('keeps the email as it stood when a poll cannot find it, and returns it after the last poll', async () => {
-    const queued = { id: 'email-1', status: EmailMessageStatus.QUEUED, attempts: 0 };
-    const sleep = jest.fn(async () => undefined);
+    const queued = buildEmailMessage({ id: 'email-1', status: EmailMessageStatus.QUEUED, attempts: 0 });
+    const sleep = jest.fn(async (_ms: number) => undefined);
     const service = new EmailTestService({
-      email: { send: async () => queued }, messages: { findById: async () => null }, users: { findById: async () => ADMIN }, environment: 'qa', now: () => NOW, sleep,
-    } as unknown as ConstructorParameters<typeof EmailTestService>[0]);
+      email: { send: async () => queued }, messages: { findById: async () => undefined }, users: { findById: async () => ADMIN }, environment: 'qa', now: () => NOW, sleep,
+    });
 
     await expect(service.send('derek@gmail.com', ADMIN.id)).resolves.toBe(queued);
     expect(sleep.mock.calls.length).toBeGreaterThan(1);

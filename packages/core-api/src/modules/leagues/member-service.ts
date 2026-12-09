@@ -172,7 +172,7 @@ class MemberOperationError extends Error {
   code: ApiErrorCode;
   readonly statusCode = 400;
 
-  constructor(reason: string, code: ApiErrorCode = 'LEAGUE_MEMBER_OPERATION_INVALID') {
+  constructor(reason: string, code: ApiErrorCode) {
     super(reason);
     this.name = 'MemberOperationError';
     this.code = code;

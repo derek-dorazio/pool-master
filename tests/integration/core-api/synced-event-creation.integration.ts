@@ -1,3 +1,4 @@
+import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { CompetitionFormat, ContestEventChangeKind, EmailSubjectKind, ProviderCode, ProviderSyncFindingKind, Sport, ProviderEventIdKind } from '@poolmaster/shared/domain';
@@ -111,6 +112,8 @@ function buildScheduler(feed: { shiftDays: number; name?: string; dropped?: bool
     SYNC_LEAGUE_EVENTS: (payload, context) => leagueEventsSync.run(payload, context),
     // The tick also syncs the field of the events it created; that sync is not this test's.
     SYNC_EVENT_FIELD: () => Promise.resolve({ changedCount: 0 }),
+    // And it checks the provider's findings, which are not this test's either (#2921).
+    CHECK_PROVIDER_FINDINGS: () => Promise.resolve(DISCARD_BACKGROUND_JOB),
   });
   const tick = new SyncTick({
     sportLeagues: new PrismaSportLeagueRepository(prisma),
@@ -123,10 +126,8 @@ function buildScheduler(feed: { shiftDays: number; name?: string; dropped?: bool
     // No provider league is quiet-checked here: the quiet live scores finding has its own tests.
     quietAfterMs: () => 0,
     leagueSendsNotifications: () => true,
-    typicalGameMinutes: () => undefined,
     statCorrectionHours: () => undefined,
     providerHasPlayerStats: () => true,
-    findings: { raiseOfSource: () => Promise.resolve(), resolveGameFindingsNoLongerHeld: () => Promise.resolve(0), resolveSlotsWithoutGamesNoLongerHeld: () => Promise.resolve(0) },
     jobLock: heldHere(),
     // A tick a day after the last, so each league's events sync is due again even off season,
     // whose default interval is the longest (these leagues' Seasons have not started).

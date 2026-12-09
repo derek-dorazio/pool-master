@@ -52,14 +52,6 @@ export function toWnbaPlayoffGame(game: WnbaGame, path: string): PlayoffGame {
   };
 }
 
-/**
- * Whether a team is a current franchise. The document gives a team's conference as any string
- * and lists none of its values, so a team with none, as a folded franchise the vendor keeps may
- * have, is left out: a team in no conference plays in no playoffs.
- */
-export function isWnbaFranchise(team: WnbaTeam): boolean {
-  return Boolean(team.conference);
-}
 
 /**
  * Each playoff team's seed as the feed sends it (`playoff_seed`), by the team's feed id; a team the
@@ -73,7 +65,7 @@ export function toWnbaSeeds(standings: readonly WnbaStanding[]): ReadonlyMap<str
   }));
 }
 
-/** The WNBA's reads: a season's games, of which the reader keeps the playoffs, every current franchise, the season's playoff seeds, and its active players (#2777). */
+/** The WNBA's reads: a season's games, of which the reader keeps the playoffs, every team its list holds (a Season row comes only from its games, #2907), the season's playoff seeds, and its active players (#2777). */
 export function wnbaPlayoffsSource(client: BalldontlieClient, paths: SeriesLeaguePaths & { readonly standings: string; readonly activePlayers: string }): PlayoffsSource {
   return {
     dateRequest: START_END_DATE_REQUEST,
@@ -83,7 +75,7 @@ export function wnbaPlayoffsSource(client: BalldontlieClient, paths: SeriesLeagu
     },
     async teams() {
       const page = await client.get(paths.teams, {}, wnbaTeamListSchema);
-      return page.data.filter(isWnbaFranchise).map((team) => toWnbaPlayoffTeam(team, paths.teams));
+      return page.data.map((team) => toWnbaPlayoffTeam(team, paths.teams));
     },
     async seeds(season) {
       const page = await client.get(paths.standings, { season }, wnbaStandingListSchema);

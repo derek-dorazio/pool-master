@@ -47,6 +47,7 @@ import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { InMemoryGamePicks } from '../../support/in-memory-game-picks';
 import { InMemorySquares } from '../../support/in-memory-squares';
 import { testDomainEvents } from '../../support/domain-events';
+import { DrawSquaresBoardJobPayloadSchema } from '../../../packages/core-api/src/modules/selections/squares-draw-job';
 
 const HOUR = 60 * 60 * 1000;
 const T0 = new Date('2027-01-20T00:00:00.000Z');
@@ -400,11 +401,11 @@ describe('SquaresService reading the board', () => {
     expect(fieldReads.mock.calls).toEqual([[[teams.awaySportEventParticipantId, teams.homeSportEventParticipantId]]]);
   });
 
-  it('refuses a board whose game is not one of its contest\'s event, as a broken setup', async () => {
+  it('fails as a fault (a 500) on a board whose game is not one of its contest\'s event, a broken setup', async () => {
     const context = setup();
     const otherEvent = context.world.addSportEvent({ name: 'Pro Bowl', startDate: KICKOFF, sport: Sport.FOOTBALL });
     context.updateGame({ sportEventId: otherEvent.id });
-    await expectRefused(context.service.getBoard(context.contest.id, context.actor('Alice')), 'SELECTION_CONFIG_INVALID', 400);
+    await expect(context.service.getBoard(context.contest.id, context.actor('Alice'))).rejects.toThrow(/does not have a usable roster size, pick count or rules/);
   });
 });
 
@@ -760,7 +761,7 @@ describe('SquaresAutoDrawScheduler', () => {
     const draws = autoDraws(context, () => now);
 
     await draws.scheduler.runSweep();
-    expect(new Set(draws.drawJobs().map((job) => (job.payload as { contestId: string }).contestId))).toEqual(new Set([context.contest.id, failing.id]));
+    expect(new Set(draws.drawJobs().map((job) => DrawSquaresBoardJobPayloadSchema.parse(job.payload).contestId))).toEqual(new Set([context.contest.id, failing.id]));
     expect(draws.drawJobs()).toHaveLength(2);
     expect(context.squares.draws.size).toBe(0);
     await draws.runJobs();
@@ -769,7 +770,7 @@ describe('SquaresAutoDrawScheduler', () => {
     expect(context.squares.draws.has(failing.id)).toBe(false);
     expect(context.squares.draws.has(notDue.id)).toBe(false);
     expect(context.receipts.map((drawn) => drawn.board.contest.id)).toEqual([context.contest.id]);
-    const byContest = new Map(draws.drawJobs().map((job) => [(job.payload as { contestId: string }).contestId, job]));
+    const byContest = new Map(draws.drawJobs().map((job) => [DrawSquaresBoardJobPayloadSchema.parse(job.payload).contestId, job]));
     expect(byContest.get(context.contest.id)).toMatchObject({ status: BackgroundJobStatus.SUCCEEDED, changedCount: 1 });
     // The sweep is the retry: the throwing board's job fails for good, with no runner retry.
     expect(byContest.get(failing.id)).toMatchObject({ status: BackgroundJobStatus.FAILED, attempts: 1, lastError: 'The squares draw failed: database went away' });

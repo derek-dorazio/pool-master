@@ -4,6 +4,8 @@
  * "T<n>"; a value not there yet reads null.
  */
 import {
+  ChampionshipTile,
+  ContestStatus,
   ContestResultCount,
   CupContestCount,
   CupCoverage,
@@ -38,6 +40,7 @@ import {
 } from '../../../packages/core-api/src/mappers/history.mapper';
 import type { ChampionshipStandingView, ChampionshipYearView } from '../../../packages/core-api/src/modules/championship/service';
 import type { CupProjectionView, CupSquadPointsView, CupStandingView, CupView } from '../../../packages/core-api/src/modules/cups/service';
+import { buildCupContest } from '../../factories';
 import type { ContestResultView, SquadHistoryView, SquadYearView } from '../../../packages/core-api/src/modules/history/service';
 
 function squad(id: string, name: string): Squad {
@@ -67,7 +70,7 @@ const eaglesCupRow: CupStandingView = {
   trophy: CupTrophy.CHAMPION,
 };
 
-const pgaCupView = {
+const pgaCupView: CupView = {
   cup: pgaCup,
   definition: pgaSeasonCup,
   sportLeagueName: 'PGA Tour',
@@ -78,17 +81,17 @@ const pgaCupView = {
   standings: [eaglesCupRow],
   contests: [
     {
-      contest: { id: 'masters', name: 'Masters Pool', status: 'COMPLETED', contestType: ContestType.TIERED, firstEventStartsAt: new Date('2026-04-09T12:00:00.000Z'), completedAt: new Date('2026-04-12T23:00:00.000Z') },
+      contest: buildCupContest({ id: 'masters', name: 'Masters Pool', status: ContestStatus.COMPLETED, contestType: ContestType.TIERED, firstEventStartsAt: new Date('2026-04-09T12:00:00.000Z'), completedAt: new Date('2026-04-12T23:00:00.000Z') }),
       count: CupContestCount.COUNTED,
       winners: [eagles],
     },
     {
-      contest: { id: 'open', name: 'Open Pool', status: 'OPEN', contestType: ContestType.TIERED, firstEventStartsAt: new Date('2026-07-16T06:00:00.000Z'), completedAt: null },
+      contest: buildCupContest({ id: 'open', name: 'Open Pool', status: ContestStatus.OPEN, contestType: ContestType.TIERED, firstEventStartsAt: new Date('2026-07-16T06:00:00.000Z'), completedAt: null }),
       count: CupContestCount.NOT_FINAL,
       winners: [],
     },
   ],
-} as unknown as CupView;
+};
 
 const eaglesChampionshipRow: ChampionshipStandingView = {
   squad: eagles,
@@ -105,7 +108,7 @@ const eaglesChampionshipRow: ChampionshipStandingView = {
 
 describe('championship mappers', () => {
   it('names the championship by year and cup name, sends the finish matrix\'s ten places, and lists its standings and tiles with each squad named and iconed', () => {
-    const view = {
+    const view: ChampionshipYearView = {
       leagueId: 'league-1',
       year: 2026,
       cupName: "Derek's Pool Cup",
@@ -113,8 +116,8 @@ describe('championship mappers', () => {
       contestsCounted: 6,
       contestsToGo: 2,
       standings: [eaglesChampionshipRow],
-      tiles: [{ tile: 'MOST_WINS', count: 2, squads: [eagles] }],
-    } as unknown as ChampionshipYearView;
+      tiles: [{ tile: ChampionshipTile.MOST_FIRSTS, count: 2, squads: [eagles] }],
+    };
 
     expect(toChampionshipDto(view)).toEqual({
       leagueId: 'league-1',
@@ -140,7 +143,7 @@ describe('championship mappers', () => {
         played: 6,
         movement: null,
       }],
-      tiles: [{ tile: 'MOST_WINS', count: 2, squads: [{ squadId: 'squad-eagles', squadName: 'Eagles', squadIconKey: TeamIconKey.CAPTAIN_SMILE_FIELD }] }],
+      tiles: [{ tile: ChampionshipTile.MOST_FIRSTS, count: 2, squads: [{ squadId: 'squad-eagles', squadName: 'Eagles', squadIconKey: TeamIconKey.CAPTAIN_SMILE_FIELD }] }],
     });
   });
 
@@ -236,18 +239,18 @@ describe('cup mappers', () => {
   });
 
   it('shows a squad\'s cup points per contest: its place, "T" on a tie, and null place, null completion and no ranked entries where it had no finish', () => {
-    const view = {
+    const view: CupSquadPointsView = {
       cup: pgaCup,
       definition: pgaSeasonCup,
       sportLeagueName: 'PGA Tour',
       squad: eagles,
       points: 250,
       contests: [
-        { contest: { id: 'masters', name: 'Masters Pool', completedAt: new Date('2026-04-12T23:00:00.000Z') }, finish: { place: 1, tiedCount: 1, rankedEntryCount: 12 }, points: 200 },
-        { contest: { id: 'pga', name: 'PGA Pool', completedAt: new Date('2026-05-17T23:00:00.000Z') }, finish: { place: 3, tiedCount: 2, rankedEntryCount: 10 }, points: 50 },
-        { contest: { id: 'open', name: 'Open Pool', completedAt: null }, finish: null, points: 0 },
+        { contest: buildCupContest({ id: 'masters', name: 'Masters Pool', completedAt: new Date('2026-04-12T23:00:00.000Z') }), finish: { squadId: 'squad-eagles', place: 1, tiedCount: 1, rankedEntryCount: 12 }, points: 200 },
+        { contest: buildCupContest({ id: 'pga', name: 'PGA Pool', completedAt: new Date('2026-05-17T23:00:00.000Z') }), finish: { squadId: 'squad-eagles', place: 3, tiedCount: 2, rankedEntryCount: 10 }, points: 50 },
+        { contest: buildCupContest({ id: 'open', name: 'Open Pool', status: ContestStatus.OPEN, completedAt: null }), finish: null, points: 0 },
       ],
-    } as unknown as CupSquadPointsView;
+    };
 
     expect(toCupSquadPointsDto(view)).toEqual({
       cupId: 'cup-pga',
@@ -264,16 +267,16 @@ describe('cup mappers', () => {
   });
 
   it('projects a cup with the live contests it counts and each squad\'s projected place, points gained and movement', () => {
-    const view = {
+    const view: CupProjectionView = {
       cup: pgaCup,
-      contests: [{ id: 'open', name: 'Open Pool' }],
-      standings: [{ squad: birdies, position: 1, displayPosition: '1', points: 300, gained: 120, movement: 2 }],
-    } as unknown as CupProjectionView;
+      contests: [buildCupContest({ id: 'open', name: 'Open Pool', status: ContestStatus.ACTIVE, completedAt: null })],
+      standings: [{ squad: birdies, position: 1, tied: false, displayPosition: '1', points: 300, gained: 120, movement: 2 }],
+    };
 
     expect(toCupProjectionDto(view)).toEqual({
       cupId: 'cup-pga',
       contests: [{ contestId: 'open', name: 'Open Pool' }],
-      standings: [{ squadId: 'squad-birdies', position: 1, displayPosition: '1', points: 300, gained: 120, movement: 2 }],
+      standings: [{ squadId: 'squad-birdies', position: 1, tied: false, displayPosition: '1', points: 300, gained: 120, movement: 2 }],
     });
   });
 });
@@ -410,7 +413,7 @@ describe('history mappers', () => {
       best: {
         value: 3,
         holders: [
-          { squad: eagles, year: 2025, contest: { id: 'masters', name: 'Masters Pool' } as never },
+          { squad: eagles, year: 2025, contest: { id: 'masters', name: 'Masters Pool', contestType: ContestType.TIERED, sportLeagueName: 'PGA Tour', completedAt: new Date('2025-04-13T23:00:00.000Z'), championshipYear: 2025 } },
           { squad: birdies, year: null, contest: null },
         ],
       },

@@ -5,15 +5,14 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import type { BoxScoreGameView, CoveredSlotWithoutGamesView, LiveEventView, OverdueGameView, SeasonSpanView, SyncDueWorkReader } from '@poolmaster/shared/db';
-import { BackgroundJobType, JobTrigger, MatchStatus, OVERDUE_AFTER_MS, POSTPONED_NO_DATE_AFTER_MS, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncKind, type FieldWindowSlot, type SportLeague } from '@poolmaster/shared/domain';
+import type { BoxScoreGameView, LiveEventView, SeasonSpanView, SyncDueWorkReader } from '@poolmaster/shared/db';
+import { BackgroundJobType, JobTrigger, MatchStatus, ProviderCode, ProviderSyncKind, type FieldWindowSlot, type SportLeague } from '@poolmaster/shared/domain';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs/background-job-queue';
 import { SyncTick, type NotifiedProviderCadence } from '../../../packages/core-api/src/modules/ingestion/sync-tick';
-import type { GameFindingKind } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
 import { eventSyncJob, EventSyncWait } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 import { SCHEDULE_START } from '../../../packages/core-api/src/core/job-start';
 import { buildProviderMapping, buildSportLeague } from '../../factories';
-import { fakeLogger } from '../../support/fake-logger';
+import { callsLogging, fakeLogger } from '../../support/fake-logger';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
 import { inMemoryBackgroundJobs, testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { heldElsewhere, heldHere } from '../../support/job-locks';
@@ -27,8 +26,6 @@ const PGA_PROVIDER_LEAGUE = 'pga-provider-league';
 const SCHEDULE_ONLY_PROVIDER_LEAGUE = 'f1-provider-league';
 /** A provider league no Provider row has: it has no typical game length. */
 const UNKNOWN_PROVIDER_LEAGUE = 'unknown-provider-league';
-/** Every other provider league's typical game length. */
-const TYPICAL_GAME_MINUTES = 180;
 const STAT_CORRECTION_HOURS = 120;
 const seasonal = (inSeason: Record<string, number>, offseason: Record<string, number>) => ({ IN_SEASON: inSeason, OFFSEASON: offseason });
 
@@ -73,10 +70,6 @@ function tickOf(options: {
   seasons?: SeasonSpanView[];
   /** The leagues with a roster: by default none. */
   rostered?: string[];
-  /** The Games the overdue read gives: by default none. */
-  overdue?: OverdueGameView[];
-  /** The covered slots past their end with no Game: by default none. */
-  slotsWithoutGames?: CoveredSlotWithoutGamesView[];
   /** The leagues offering a contest that picks players: by default none. */
   playerPick?: string[];
   /** The Games whose box scores are due: by default none. */
@@ -84,11 +77,6 @@ function tickOf(options: {
   /** The provider codes whose plans have no player stats: by default none. */
   noStatsProviders?: string[];
 }) {
-  const findings = {
-    raiseOfSource: jest.fn(async (_providerSourceId: string, _raises: unknown) => undefined),
-    resolveGameFindingsNoLongerHeld: jest.fn(async (_kind: GameFindingKind, _providerSourceId: string, _heldGameIds: readonly string[]) => 0),
-    resolveSlotsWithoutGamesNoLongerHeld: jest.fn(async (_providerSourceId: string, _heldSeasonSlotIds: readonly string[]) => 0),
-  };
   let now = NOW;
   const jobs = inMemoryBackgroundJobs(() => now);
   const queue = new BackgroundJobQueue({ jobs, currentStart: testCurrentJobStart });
@@ -98,8 +86,8 @@ function tickOf(options: {
     findNextSlots: jest.fn(async () => options.slots ?? []),
     findLiveEvents: jest.fn(async () => options.live ?? []),
     findRosteredLeagueIds: jest.fn(async () => new Set(options.rostered ?? [])),
-    findOverdueGames: jest.fn(async () => options.overdue ?? []),
-    findCoveredSlotsWithoutGames: jest.fn(async () => options.slotsWithoutGames ?? []),
+    findOverdueGames: jest.fn(async () => []),
+    findCoveredSlotsWithoutGames: jest.fn(async () => []),
     findPlayerPickLeagueIds: jest.fn(async () => new Set(options.playerPick ?? [])),
     findBoxScoreGames: jest.fn(async () => options.boxScoreGames ?? []),
   };
@@ -116,24 +104,23 @@ function tickOf(options: {
     // Each provider league's own quiet window: a golf round's is hours, a game's minutes.
     quietAfterMs: (providerLeagueId) => (providerLeagueId === PGA_PROVIDER_LEAGUE ? minutes(240) : minutes(20)),
     leagueSendsNotifications: (providerLeagueId) => providerLeagueId !== SCHEDULE_ONLY_PROVIDER_LEAGUE,
-    typicalGameMinutes: (providerLeagueId) => (providerLeagueId === UNKNOWN_PROVIDER_LEAGUE ? undefined : TYPICAL_GAME_MINUTES),
     statCorrectionHours: (providerLeagueId) => (providerLeagueId === UNKNOWN_PROVIDER_LEAGUE ? undefined : STAT_CORRECTION_HOURS),
     providerHasPlayerStats: (providerCode) => !(options.noStatsProviders ?? []).includes(providerCode),
-    findings,
     jobLock: options.lock === 'elsewhere' ? heldElsewhere() : heldHere(),
     now: () => now,
     logger,
   });
+  const syncRows = () => jobs.rows.filter((row) => row.type !== BackgroundJobType.CHECK_PROVIDER_FINDINGS);
   return {
     tick,
     jobs,
     queue,
     dueWork,
     logger,
-    findings,
     advance: (ms: number) => { now = new Date(now.getTime() + ms); },
-    /** Every job's type and subject, as queued. */
-    queued: () => jobs.rows.map((row) => ({ type: row.type, sportLeagueId: row.sportLeagueId, sportEventId: row.sportEventId })),
+    /** Every sync job's type and subject, as queued: the findings checks each tick queues have tests of their own. */
+    queued: () => syncRows().map((row) => ({ type: row.type, sportLeagueId: row.sportLeagueId, sportEventId: row.sportEventId })),
+    syncRows,
     /** The tick's jobs run and finish, releasing their dedupe keys, as the runner would. */
     finishAll: () => { for (const row of jobs.rows) Object.assign(row, { status: 'SUCCEEDED', dedupeKey: undefined }); },
   };
@@ -150,7 +137,8 @@ describe('SyncTick', () => {
       live: [live],
     });
 
-    expect(await tick.tick()).toBe(3);
+    // Its three syncs, and its provider's findings check.
+    expect(await tick.tick()).toBe(4);
 
     expect(queued()).toEqual(expect.arrayContaining([
       { type: BackgroundJobType.SYNC_LEAGUE_EVENTS, sportLeagueId: nfl.id, sportEventId: undefined },
@@ -215,18 +203,15 @@ describe('SyncTick', () => {
     expect(off.dueWork.findPlayerPickLeagueIds).not.toHaveBeenCalled();
   });
 
-  it('raises PROVIDER_PLAN_HAS_NO_STATS for a league offering a contest that picks players on a plan without stats, and queues it no box score job', async () => {
+  it('queues no box score job for a league offering a contest that picks players on a plan without stats, and raises nothing itself (its finding is the findings check\'s)', async () => {
     const nfl = league();
-    const { tick, jobs, findings, dueWork } = tickOf({
+    const { tick, jobs, dueWork } = tickOf({
       leagues: [nfl], playerPick: [nfl.id], noStatsProviders: [nfl.selectedProviderMapping?.providerCode ?? ''],
       boxScoreGames: [{ sportLeagueId: nfl.id, sportEventId: randomUUID(), sportEventRoundMatchGameId: randomUUID() }],
     });
 
     await tick.tick();
 
-    expect(findings.raiseOfSource).toHaveBeenCalledWith(nfl.selectedProviderMapping?.providerId, [expect.objectContaining({
-      kind: ProviderSyncFindingKind.PROVIDER_PLAN_HAS_NO_STATS, severity: ProviderSyncFindingSeverity.ERROR, sportLeagueId: nfl.id,
-    })]);
     expect(dueWork.findBoxScoreGames).not.toHaveBeenCalled();
     expect(jobs.rows.filter((row) => row.type === BackgroundJobType.SYNC_EVENT_BOX_SCORES)).toEqual([]);
   });
@@ -235,14 +220,17 @@ describe('SyncTick', () => {
     const nfl = league();
     const schedule = { ...SCHEDULE, EVENTS: { ...SCHEDULE.EVENTS, enabled: false }, SCORES: { ...SCHEDULE.SCORES, enabled: false } };
     const event = randomUUID();
-    const { tick, advance, finishAll } = tickOf({ leagues: [nfl], playerPick: [nfl.id], schedule, boxScoreGames: [{ sportLeagueId: nfl.id, sportEventId: event, sportEventRoundMatchGameId: randomUUID() }] });
-    expect(await tick.tick()).toBe(1);
+    const { tick, advance, finishAll, syncRows } = tickOf({ leagues: [nfl], playerPick: [nfl.id], schedule, boxScoreGames: [{ sportLeagueId: nfl.id, sportEventId: event, sportEventRoundMatchGameId: randomUUID() }] });
+    await tick.tick();
+    expect(syncRows()).toHaveLength(1);
     finishAll();
 
     advance(minutes(9));
-    expect(await tick.tick()).toBe(0);
+    await tick.tick();
+    expect(syncRows()).toHaveLength(1);
     advance(minutes(1));
-    expect(await tick.tick()).toBe(1);
+    await tick.tick();
+    expect(syncRows()).toHaveLength(2);
   });
 
   it('queues a league\'s roster sync again only once its roster interval has passed since the last', async () => {
@@ -253,15 +241,16 @@ describe('SyncTick', () => {
     finishAll();
 
     advance(minutes(1439));
-    expect(await tick.tick()).toBe(0);
+    await tick.tick();
+    expect(queued().filter((job) => job.type === BackgroundJobType.SYNC_LEAGUE_ROSTER)).toHaveLength(1);
     advance(minutes(1));
-    expect(await tick.tick()).toBe(1);
+    await tick.tick();
     expect(queued().filter((job) => job.type === BackgroundJobType.SYNC_LEAGUE_ROSTER)).toHaveLength(2);
   });
 
   it('queues none of them again on a second tick in the same window, even once the first ones have run', async () => {
     const nfl = league();
-    const { tick, jobs, advance, finishAll } = tickOf({
+    const { tick, syncRows, advance, finishAll } = tickOf({
       leagues: [nfl],
       slots: [{ sportLeagueId: nfl.id, startsAt: at(minutes(60)), sportEventId: randomUUID() }],
       live: [liveEvent(nfl.id)],
@@ -270,8 +259,8 @@ describe('SyncTick', () => {
     finishAll();
     advance(minutes(1));
 
-    expect(await tick.tick()).toBe(0);
-    expect(jobs.rows).toHaveLength(3);
+    await tick.tick();
+    expect(syncRows()).toHaveLength(3);
   });
 
   it("still queues an event's scores while a follow-up scores sync waits for later, so a webhook's reconcile never pauses live polling", async () => {
@@ -490,14 +479,14 @@ describe('SyncTick', () => {
       await tick.tick();
 
       expect(queued()).toHaveLength(2);
-      expect(logger.warn.mock.calls.filter(([fields]) => (fields as { action?: string }).action === 'ingestion.providerNotifications.quiet')).toHaveLength(0);
+      expect(callsLogging(logger.warn, 'ingestion.providerNotifications.quiet')).toHaveLength(0);
     });
 
     it('warns once per quiet window about a notified event in play with no notification for its league\'s window', async () => {
       const nfl = league();
       const quiet = liveEvent(nfl.id, { games: [{ status: MatchStatus.IN_PROGRESS, scheduledDate: at(-minutes(20)), playedAsField: false }] });
       const { tick, logger, advance } = tickOf({ leagues: [nfl], live: [quiet], schedule: scoresOnly, cadence: cadence() });
-      const warnings = (): unknown[][] => logger.warn.mock.calls.filter(([fields]) => (fields as { action?: string }).action === 'ingestion.providerNotifications.quiet');
+      const warnings = (): unknown[][] => callsLogging(logger.warn, 'ingestion.providerNotifications.quiet');
 
       await tick.tick();
       advance(minutes(1));
@@ -519,287 +508,44 @@ describe('SyncTick', () => {
       expect(unnotified.logger.warn).not.toHaveBeenCalled();
     });
   });
-
-  describe('the quiet live scores finding (#2094)', () => {
-    const scoresOnly = { ...SCHEDULE, EVENTS: { ...SCHEDULE.EVENTS, enabled: false } };
-    const raisedEvents = (findings: { raiseOfSource: jest.Mock }) => findings.raiseOfSource.mock.calls.flatMap(([, raises]) => (raises as { sportEventId: string }[]).map((raise) => raise.sportEventId));
-
-    it('raises nothing for an event in play whose scores have been quiet for less than its league\'s window, as between scoring plays', async () => {
-      const nfl = league();
-      const live = liveEvent(nfl.id, { games: [{ status: MatchStatus.IN_PROGRESS, scheduledDate: at(-minutes(45)), playedAsField: false }], lastScoresChangedAt: at(-minutes(10)) });
-      const { tick, findings } = tickOf({ leagues: [nfl], live: [live], schedule: scoresOnly });
-
-      await tick.tick();
-
-      expect(findings.raiseOfSource).not.toHaveBeenCalled();
-    });
-
-    it('raises a WARNING on the event under its provider once its scores have been quiet past its league\'s window, and again on each later tick while they stay quiet, so a tick that runs late still raises it', async () => {
-      const nfl = league();
-      const live = liveEvent(nfl.id, { games: [{ status: MatchStatus.IN_PROGRESS, scheduledDate: at(-minutes(45)), playedAsField: false }], lastScoresChangedAt: at(-minutes(23)) });
-      const { tick, findings, advance } = tickOf({ leagues: [nfl], live: [live], schedule: scoresOnly });
-
-      await tick.tick();
-      advance(minutes(1));
-      await tick.tick();
-
-      expect(findings.raiseOfSource).toHaveBeenCalledTimes(2);
-      expect(findings.raiseOfSource).toHaveBeenCalledWith(nfl.selectedProviderMapping?.providerId, [{
-        kind: 'NO_PROVIDER_LIVE_SCORES', severity: 'WARNING', sportLeagueId: nfl.id, sportEventId: live.sportEventId, providerValue: null, providerValueName: null,
-      }]);
-    });
-
-    it('still queues the scores sync and logs the failure when raising No live scores fails', async () => {
-      const nfl = league();
-      const live = liveEvent(nfl.id, { games: [{ status: MatchStatus.IN_PROGRESS, scheduledDate: at(-minutes(45)), playedAsField: false }], lastScoresChangedAt: at(-minutes(20)) });
-      const { tick, findings, logger, queued } = tickOf({ leagues: [nfl], live: [live], schedule: scoresOnly });
-      findings.raiseOfSource.mockRejectedValueOnce(new Error('findings write failed'));
-
-      await tick.tick();
-
-      expect(queued()).toContainEqual({ type: BackgroundJobType.SYNC_EVENT_SCORES, sportLeagueId: undefined, sportEventId: live.sportEventId });
-      expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ action: 'ingestion.syncFinding.quietLiveScoresFailed' }), expect.any(String));
-    });
-
-    it('counts quiet from when play got under way when the scores never changed, and from a later notification when there was one', async () => {
-      const nfl = league();
-      const neverChanged = liveEvent(nfl.id, { games: [{ status: MatchStatus.IN_PROGRESS, scheduledDate: at(-minutes(20)), playedAsField: false }] });
-      const heardLately = liveEvent(nfl.id, { games: [{ status: MatchStatus.IN_PROGRESS, scheduledDate: at(-minutes(60)), playedAsField: false }], lastHeardAt: at(-minutes(5)) });
-      const { tick, findings } = tickOf({ leagues: [nfl], live: [neverChanged, heardLately], schedule: scoresOnly });
-
-      await tick.tick();
-
-      expect(raisedEvents(findings)).toEqual([neverChanged.sportEventId]);
-    });
-
-    it('takes each provider league\'s own window: a golf round quiet for an hour raises nothing', async () => {
-      const pga = league({ selectedProviderMapping: buildProviderMapping({ id: randomUUID(), providerLeagueId: PGA_PROVIDER_LEAGUE, providerLeagueCode: 'pga' }) });
-      const round = liveEvent(pga.id, { games: [{ status: MatchStatus.IN_PROGRESS, scheduledDate: at(-minutes(60)), playedAsField: true }] });
-      const { tick, findings } = tickOf({ leagues: [pga], live: [round], schedule: scoresOnly });
-
-      await tick.tick();
-
-      expect(findings.raiseOfSource).not.toHaveBeenCalled();
-    });
-
-    it('raises nothing for an event with no Game under way yet, nor while live score syncs are off', async () => {
-      const nfl = league();
-      const notStarted = liveEvent(nfl.id, { games: [{ status: MatchStatus.IN_PROGRESS, scheduledDate: null, playedAsField: false }] });
-      const quiet = liveEvent(nfl.id, { games: [{ status: MatchStatus.IN_PROGRESS, scheduledDate: at(-minutes(20)), playedAsField: false }] });
-      const started = tickOf({ leagues: [nfl], live: [notStarted], schedule: scoresOnly });
-      const off = tickOf({ leagues: [nfl], live: [quiet], schedule: { ...scoresOnly, SCORES: { ...SCHEDULE.SCORES, enabled: false } } });
-
-      await started.tick.tick();
-      await off.tick.tick();
-
-      expect(started.findings.raiseOfSource).not.toHaveBeenCalled();
-      expect(off.findings.raiseOfSource).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('the Game result overdue finding (#2013)', () => {
-    const offSchedule = { ...SCHEDULE, EVENTS: { ...SCHEDULE.EVENTS, enabled: false }, SCORES: { ...SCHEDULE.SCORES, enabled: false } };
-    /** A Game of the league that should have ended `endedAgoMs` ago (its start plus the typical length), mapped at BALLDONTLIE. */
-    const overdueGame = (sportLeagueId: string, externalId: string, endedAgoMs: number, overrides: Partial<OverdueGameView> = {}): OverdueGameView => ({
-      sportEventId: randomUUID(),
-      sportLeagueId,
-      status: MatchStatus.SCHEDULED,
-      scheduledDate: at(-endedAgoMs - minutes(TYPICAL_GAME_MINUTES)),
-      providerGameIds: [{ providerCode: ProviderCode.BALLDONTLIE, externalId }],
-      ...overrides,
-    });
-
-    it('raises a WARNING under the Game\'s provider id once its wait has run out, even when the tick that crossed the wait was skipped, and again on each later tick', async () => {
-      const nfl = league();
-      const game = overdueGame(nfl.id, 'bdl-game-1', OVERDUE_AFTER_MS + minutes(5), { status: MatchStatus.IN_PROGRESS });
-      const { tick, findings, advance } = tickOf({ leagues: [nfl], overdue: [game], schedule: offSchedule });
-
-      await tick.tick();
-      advance(minutes(1));
-      await tick.tick();
-
-      expect(findings.raiseOfSource).toHaveBeenCalledTimes(2);
-      expect(findings.raiseOfSource).toHaveBeenCalledWith(nfl.selectedProviderMapping?.providerId, [{
-        kind: 'GAME_OVERDUE', severity: 'WARNING', sportLeagueId: nfl.id, sportEventId: game.sportEventId, providerValue: 'bdl-game-1', providerValueName: null,
-      }]);
-    });
-
-    it('still raises it more than a whole wait later while the Game stays unfinished', async () => {
-      const nfl = league();
-      const game = overdueGame(nfl.id, 'bdl-game-1', 2 * OVERDUE_AFTER_MS + minutes(7));
-      const { tick, findings } = tickOf({ leagues: [nfl], overdue: [game], schedule: offSchedule });
-
-      await tick.tick();
-
-      expect(findings.raiseOfSource).toHaveBeenCalledTimes(1);
-    });
-
-    it('raises nothing for a Game within its typical length plus the wait, a finished one, or one with no start', async () => {
-      const nfl = league();
-      const { tick, findings } = tickOf({
-        leagues: [nfl],
-        schedule: offSchedule,
-        overdue: [
-          overdueGame(nfl.id, 'not-yet', OVERDUE_AFTER_MS - minutes(1)),
-          overdueGame(nfl.id, 'final', OVERDUE_AFTER_MS + 30_000, { status: MatchStatus.COMPLETED }),
-          overdueGame(nfl.id, 'unscheduled', OVERDUE_AFTER_MS + 30_000, { scheduledDate: null }),
-        ],
-      });
-
-      await tick.tick();
-
-      expect(findings.raiseOfSource).not.toHaveBeenCalled();
-      expect(findings.resolveGameFindingsNoLongerHeld).toHaveBeenCalledWith('GAME_OVERDUE', nfl.selectedProviderMapping?.providerId, []);
-      expect(findings.resolveGameFindingsNoLongerHeld).toHaveBeenCalledWith('GAME_POSTPONED_NO_DATE', nfl.selectedProviderMapping?.providerId, []);
-    });
-
-    it('judges a Game by its own league\'s typical length, and skips one whose league has none or that its league\'s provider has no id for', async () => {
-      const nfl = league();
-      const unknown = league({ selectedProviderMapping: buildProviderMapping({ id: randomUUID(), providerLeagueId: UNKNOWN_PROVIDER_LEAGUE }) });
-      const { tick, findings } = tickOf({
-        leagues: [nfl, unknown],
-        schedule: offSchedule,
-        overdue: [
-          overdueGame(unknown.id, 'no-length', OVERDUE_AFTER_MS + 30_000),
-          overdueGame(nfl.id, 'unmapped', OVERDUE_AFTER_MS + 30_000, { providerGameIds: [] }),
-        ],
-      });
-
-      await tick.tick();
-
-      expect(findings.raiseOfSource).not.toHaveBeenCalled();
-    });
-
-    it('resolves the provider\'s other overdue findings on every tick, keeping and raising again those of the Games still overdue', async () => {
+  describe("each provider's findings (#2921)", () => {
+    it('queues one CHECK_PROVIDER_FINDINGS job per provider with a synced league, naming the provider by its code, and reads or writes no finding itself', async () => {
       const nfl = league();
       const nba = league();
-      const { tick, findings } = tickOf({
-        leagues: [nfl, nba],
-        schedule: offSchedule,
-        overdue: [
-          overdueGame(nfl.id, 'still-late', OVERDUE_AFTER_MS + minutes(10)),
-          overdueGame(nba.id, 'also-late', 3 * OVERDUE_AFTER_MS + minutes(10)),
-        ],
-      });
+      const otherFeed = league({ selectedProviderMapping: buildProviderMapping({ id: randomUUID(), providerCode: ProviderCode.BALLDONTLIE, providerId: 'other-feed' }) });
+      const { tick, jobs, dueWork } = tickOf({ leagues: [nfl, nba, otherFeed] });
 
       await tick.tick();
 
-      expect(findings.raiseOfSource).toHaveBeenCalledWith(nfl.selectedProviderMapping?.providerId, [
-        expect.objectContaining({ kind: 'GAME_OVERDUE', providerValue: 'still-late' }),
-        expect.objectContaining({ kind: 'GAME_OVERDUE', providerValue: 'also-late' }),
+      expect(jobs.rows.filter((row) => row.type === BackgroundJobType.CHECK_PROVIDER_FINDINGS).map((row) => ({ payload: row.payload, dedupeKey: row.dedupeKey }))).toEqual([
+        { payload: { providerCode: ProviderCode.BALLDONTLIE }, dedupeKey: 'CHECK_PROVIDER_FINDINGS:BALLDONTLIE' },
       ]);
-      expect(findings.resolveGameFindingsNoLongerHeld).toHaveBeenCalledTimes(2);
-      expect(findings.resolveGameFindingsNoLongerHeld).toHaveBeenCalledWith('GAME_OVERDUE', nfl.selectedProviderMapping?.providerId, ['still-late', 'also-late']);
-      expect(findings.resolveGameFindingsNoLongerHeld).toHaveBeenCalledWith('GAME_POSTPONED_NO_DATE', nfl.selectedProviderMapping?.providerId, []);
+      expect(dueWork.findOverdueGames).not.toHaveBeenCalled();
+      expect(dueWork.findCoveredSlotsWithoutGames).not.toHaveBeenCalled();
     });
 
-    it('raises GAME_POSTPONED_NO_DATE, not GAME_OVERDUE, for a Game the feed postponed that still has no new date a whole postponed wait after its start', async () => {
+    it("queues no second findings check for a provider while its first still waits to run, and one again once it has run", async () => {
       const nfl = league();
-      const game = overdueGame(nfl.id, 'bdl-postponed', 0, { status: MatchStatus.POSTPONED, scheduledDate: at(-POSTPONED_NO_DATE_AFTER_MS - 30_000) });
-      const { tick, findings } = tickOf({ leagues: [nfl], overdue: [game], schedule: offSchedule });
-
-      await tick.tick();
-
-      expect(findings.raiseOfSource).toHaveBeenCalledTimes(1);
-      expect(findings.raiseOfSource).toHaveBeenCalledWith(nfl.selectedProviderMapping?.providerId, [{
-        kind: 'GAME_POSTPONED_NO_DATE', severity: 'WARNING', sportLeagueId: nfl.id, sportEventId: game.sportEventId, providerValue: 'bdl-postponed', providerValueName: null,
-      }]);
-      expect(findings.resolveGameFindingsNoLongerHeld).toHaveBeenCalledWith('GAME_POSTPONED_NO_DATE', nfl.selectedProviderMapping?.providerId, ['bdl-postponed']);
-      expect(findings.resolveGameFindingsNoLongerHeld).toHaveBeenCalledWith('GAME_OVERDUE', nfl.selectedProviderMapping?.providerId, []);
-    });
-
-    it('raises nothing yet for a Game postponed within the postponed wait, though a scheduled Game that old would be overdue', async () => {
-      const nfl = league();
-      const { tick, findings } = tickOf({
-        leagues: [nfl],
-        schedule: offSchedule,
-        overdue: [overdueGame(nfl.id, 'bdl-postponed', 0, { status: MatchStatus.POSTPONED, scheduledDate: at(-OVERDUE_AFTER_MS - minutes(TYPICAL_GAME_MINUTES) - 30_000) })],
-      });
-
-      await tick.tick();
-
-      expect(findings.raiseOfSource).not.toHaveBeenCalled();
-      expect(findings.resolveGameFindingsNoLongerHeld).toHaveBeenCalledWith('GAME_POSTPONED_NO_DATE', nfl.selectedProviderMapping?.providerId, []);
-    });
-
-    it('raises a postponed Game\'s finding even in a league with no typical game length, since the postponed wait is the same for every league', async () => {
-      const unknown = league({ selectedProviderMapping: buildProviderMapping({ id: randomUUID(), providerLeagueId: UNKNOWN_PROVIDER_LEAGUE }) });
-      const { tick, findings } = tickOf({
-        leagues: [unknown],
-        schedule: offSchedule,
-        overdue: [overdueGame(unknown.id, 'bdl-postponed', 0, { status: MatchStatus.POSTPONED, scheduledDate: at(-POSTPONED_NO_DATE_AFTER_MS - 30_000) })],
-      });
-
-      await tick.tick();
-
-      expect(findings.raiseOfSource).toHaveBeenCalledWith(unknown.selectedProviderMapping?.providerId, [expect.objectContaining({ kind: 'GAME_POSTPONED_NO_DATE' })]);
-    });
-
-    it('still queues the due syncs and logs the failure when the overdue check fails', async () => {
-      const nfl = league();
-      const { tick, findings, logger, queued } = tickOf({ leagues: [nfl], overdue: [overdueGame(nfl.id, 'late', OVERDUE_AFTER_MS + 30_000)] });
-      findings.raiseOfSource.mockRejectedValueOnce(new Error('findings write failed'));
-
-      await tick.tick();
-
-      expect(queued()).toContainEqual({ type: BackgroundJobType.SYNC_LEAGUE_EVENTS, sportLeagueId: nfl.id, sportEventId: undefined });
-      expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ action: 'ingestion.syncFinding.overdueGamesFailed' }), expect.any(String));
-    });
-  });
-  describe('the covered slot with no Games finding (#2383)', () => {
-    const offSchedule = { ...SCHEDULE, EVENTS: { ...SCHEDULE.EVENTS, enabled: false }, SCORES: { ...SCHEDULE.SCORES, enabled: false } };
-    const slotEnded = (sportLeagueId: string, seasonSlotId: string, agoMs: number): CoveredSlotWithoutGamesView => ({ sportLeagueId, seasonSlotId, endsAt: at(-agoMs) });
-
-    it('raises one WARNING SLOT_HAS_NO_GAMES naming the Season slot once a whole overdue wait has passed since its end, even when the tick that crossed it was skipped, and again on each later tick', async () => {
-      const nfl = league();
-      const { tick, findings, advance } = tickOf({ leagues: [nfl], schedule: offSchedule, slotsWithoutGames: [slotEnded(nfl.id, 'week-9', OVERDUE_AFTER_MS + minutes(5))] });
+      const { tick, jobs, advance, finishAll } = tickOf({ leagues: [nfl] });
+      const checks = () => jobs.rows.filter((row) => row.type === BackgroundJobType.CHECK_PROVIDER_FINDINGS).length;
 
       await tick.tick();
       advance(minutes(1));
       await tick.tick();
+      expect(checks()).toBe(1);
 
-      expect(findings.raiseOfSource).toHaveBeenCalledTimes(2);
-      expect(findings.raiseOfSource).toHaveBeenCalledWith(nfl.selectedProviderMapping?.providerId, [{
-        kind: 'SLOT_HAS_NO_GAMES', severity: 'WARNING', sportLeagueId: nfl.id, sportEventId: null, seasonSlotId: 'week-9', providerValue: null, providerValueName: null,
-      }]);
+      finishAll();
+      advance(minutes(1));
+      await tick.tick();
+      expect(checks()).toBe(2);
     });
 
-    it('raises nothing yet for a slot that ended less than the overdue wait ago, and keeps its finding open', async () => {
-      const nfl = league();
-      const { tick, findings } = tickOf({ leagues: [nfl], schedule: offSchedule, slotsWithoutGames: [slotEnded(nfl.id, 'week-9', OVERDUE_AFTER_MS - minutes(1))] });
+    it('queues no findings check when no league is synced', async () => {
+      const { tick, jobs } = tickOf({ leagues: [league({ isActive: false })] });
 
       await tick.tick();
 
-      expect(findings.raiseOfSource).not.toHaveBeenCalled();
-      expect(findings.resolveSlotsWithoutGamesNoLongerHeld).toHaveBeenCalledWith(nfl.selectedProviderMapping?.providerId, ['week-9']);
-    });
-
-    it('resolves the provider\'s other slot findings on every tick, keeping those of every league\'s slots still without Games, and all of them when none is left', async () => {
-      const nfl = league();
-      const nba = league();
-      const { tick, findings, dueWork } = tickOf({
-        leagues: [nfl, nba],
-        schedule: offSchedule,
-        slotsWithoutGames: [slotEnded(nfl.id, 'week-9', minutes(10)), slotEnded(nba.id, 'round-2', minutes(20))],
-      });
-
-      await tick.tick();
-      jest.mocked(dueWork.findCoveredSlotsWithoutGames).mockResolvedValueOnce([]);
-      await tick.tick();
-
-      expect(findings.resolveSlotsWithoutGamesNoLongerHeld).toHaveBeenNthCalledWith(1, nfl.selectedProviderMapping?.providerId, ['week-9', 'round-2']);
-      expect(findings.resolveSlotsWithoutGamesNoLongerHeld).toHaveBeenNthCalledWith(2, nfl.selectedProviderMapping?.providerId, []);
-    });
-
-    it('still queues the due syncs and logs the failure when the slot check fails', async () => {
-      const nfl = league();
-      const { tick, findings, logger, queued } = tickOf({ leagues: [nfl], slotsWithoutGames: [slotEnded(nfl.id, 'week-9', OVERDUE_AFTER_MS + 30_000)] });
-      findings.resolveSlotsWithoutGamesNoLongerHeld.mockRejectedValueOnce(new Error('findings write failed'));
-
-      await tick.tick();
-
-      expect(queued()).toContainEqual({ type: BackgroundJobType.SYNC_LEAGUE_EVENTS, sportLeagueId: nfl.id, sportEventId: undefined });
-      expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ action: 'ingestion.syncFinding.slotsWithoutGamesFailed' }), expect.any(String));
+      expect(jobs.rows).toEqual([]);
     });
   });
 });

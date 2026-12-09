@@ -37,8 +37,10 @@ import { BulkService } from './bulk-service';
 import {
   existingLeagueFromPath,
   leagueFromPath,
+  leagueOfCallerMembership,
   requireCommissioner,
   requireMemberOfLeague,
+  requireWritableLeague,
 } from './permissions';
 import { createLeagueHandlers } from './handler';
 import { createLeagueEventEmailSettingsHandlers } from './event-email-settings-handler';
@@ -64,6 +66,8 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
 
   const prisma = getAppPrisma(fastify);
   const leagueRepo = new PrismaLeagueRepository(prisma);
+  // A write in an inactive league is refused (#2692), after the route's access gate.
+  const writableLeague = requireWritableLeague(leagueRepo, leagueFromPath);
   const membershipRepo = new PrismaLeagueMembershipRepository(prisma);
   const invitationRepo = new PrismaLeagueInvitationRepository(prisma);
   const squadRepo = new PrismaSquadRepository(prisma);
@@ -215,6 +219,8 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
       response: {
         200: schemaRef('LeagueResponse'),
         400: schemaRef('ErrorEnvelope'),
+        401: schemaRef('ErrorEnvelope'),
+        403: schemaRef('ErrorEnvelope'),
         404: schemaRef('ErrorEnvelope'),
       },
     },
@@ -429,6 +435,8 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
       response: {
         200: schemaRef('LeagueResponse'),
         400: schemaRef('ErrorEnvelope'),
+        401: schemaRef('ErrorEnvelope'),
+        403: schemaRef('ErrorEnvelope'),
         404: schemaRef('ErrorEnvelope'),
       },
     },
@@ -446,6 +454,8 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
       response: {
         200: schemaRef('LeagueResponse'),
         400: schemaRef('ErrorEnvelope'),
+        401: schemaRef('ErrorEnvelope'),
+        403: schemaRef('ErrorEnvelope'),
         404: schemaRef('ErrorEnvelope'),
       },
     },
@@ -464,6 +474,8 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
       response: {
         200: schemaRef('SuccessResponse'),
         400: schemaRef('ErrorEnvelope'),
+        401: schemaRef('ErrorEnvelope'),
+        403: schemaRef('ErrorEnvelope'),
         404: schemaRef('ErrorEnvelope'),
       },
     },
@@ -580,12 +592,12 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
     handler: member.listMembers,
   });
 
-  fastify.put('/:id/members/:uid/role', {
+  fastify.put('/:id/members/:userId/role', {
     schema: {
       tags: ['Leagues'],
       summary: 'Change a member role and permissions',
       description:
-        'Allows a commissioner to promote or demote a member within the league.',
+        'Allows a commissioner to promote or demote a member within the league. 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.',
       operationId: 'changeMemberRole',
       body: schemaRef('ChangeLeagueMemberRoleRequest'),
       response: {
@@ -595,7 +607,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    preHandler: [requireCommissioner(membershipRepo), writableLeague],
     handler: member.changeRole,
   });
 
@@ -604,7 +616,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
       tags: ['Leagues'],
       summary: 'Leave a league as the current member',
       description:
-        'Allows the authenticated user to leave a league through their own membership rather than through a commissioner-managed removal flow.',
+        'Allows the authenticated user to leave a league through their own membership rather than through a commissioner-managed removal flow. 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league: leaving ends the member\'s team there, which an inactive league keeps as it is.',
       operationId: 'leaveLeague',
       response: {
         200: schemaRef('SuccessResponse'),
@@ -613,6 +625,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
         404: schemaRef('ErrorEnvelope'),
       },
     },
+    preHandler: requireWritableLeague(leagueRepo, leagueOfCallerMembership(membershipRepo)),
     handler: member.leaveLeague,
   });
 
@@ -645,7 +658,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
       tags: ['Leagues'],
       summary: 'Bulk-import members via CSV rows',
       description:
-        'Imports member rows for the league and creates invitations or memberships according to the validated bulk payload.',
+        'Imports member rows for the league and creates invitations or memberships according to the validated bulk payload. 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.',
       operationId: 'importMembers',
       body: schemaRef('ImportLeagueMembersRequest'),
       response: {
@@ -654,7 +667,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
         403: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    preHandler: [requireCommissioner(membershipRepo), writableLeague],
     handler: bulk.importMembers,
   });
 }

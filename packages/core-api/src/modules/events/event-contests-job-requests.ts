@@ -1,12 +1,12 @@
 /**
  * The job that takes an event's contests live (#1952): when the event starts, and when a slot of it
  * starts (#2013). It is written with the status change, so a task that stops after the change still
- * moves them. The lifecycle sweep still asks the same question of every event in progress, as the
- * backstop. Its handler is `EventLifecycleService.activateEventContests`, which reads the event again.
+ * moves them. The lifecycle sweep queues the same job on the clock, for every event under way that a
+ * contest at its cutoff covers, as the backstop (#2913). Its handler is `EventLifecycleService.activateEventContests`, which reads the event again.
  */
 
 import { z } from 'zod';
-import { BackgroundJobType, SeasonSlotStatus, SportEventStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestStatus, SeasonSlotStatus, SportEventStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
 import type { DomainEventType } from '../domain-events/domain-event';
 import type { DomainEventHandler } from '../domain-events/domain-event-handler';
@@ -15,6 +15,14 @@ export const EventContestsJobPayloadSchema = z.object({
   sportEventId: z.string().min(1),
 });
 export type EventContestsJobPayload = z.infer<typeof EventContestsJobPayloadSchema>;
+
+/** A contest goes live from OPEN; any other status is left where it is. */
+export const CONTEST_STATUSES_STARTABLE: readonly ContestStatus[] = [ContestStatus.OPEN];
+/**
+ * The contests the go-live job reads at a cutoff: those that go live, and drafts that may never
+ * open (#2015). The lifecycle sweep queues the job only for an event one of these covers (#2913).
+ */
+export const CONTEST_STATUSES_AT_CUTOFF: readonly ContestStatus[] = [...CONTEST_STATUSES_STARTABLE, ContestStatus.DRAFT];
 
 /**
  * One job per event waiting for its first try: a second start of the event before it runs queues
@@ -26,6 +34,14 @@ function eventContestsJob(
   sportEventId: string,
 ): BackgroundJobRequest {
   return jobs.request(type, { sportEventId }, { dedupeKey: `${type}:${sportEventId}` });
+}
+
+/**
+ * The go-live job for one event (#1952), deduplicated with every other request for it: what the
+ * lifecycle sweep queues for each event with a contest at its cutoff (#2913).
+ */
+export function activateEventContestsJob(jobs: Pick<BackgroundJobQueue, 'request'>, sportEventId: string): BackgroundJobRequest {
+  return eventContestsJob(jobs, BackgroundJobType.ACTIVATE_EVENT_CONTESTS, sportEventId);
 }
 
 /** An event that starts takes its contests live at their cutoffs (#721), by this job written with the status. */
@@ -45,6 +61,25 @@ export const activateSlotContestsHandler: DomainEventHandler<typeof DomainEventT
   key: 'activate-slot-contests',
   queues: [BackgroundJobType.ACTIVATE_EVENT_CONTESTS],
   when: (event) => event.from === SeasonSlotStatus.SCHEDULED,
+  jobs: (event, { queue }) => [eventContestsJob(queue, BackgroundJobType.ACTIVATE_EVENT_CONTESTS, event.sportEventId)],
+};
+
+/**
+ * A game decided was played (#2914): an admin's or a provider's result, through the match result
+ * write. A contest whose cutoff is that game's kickoff (a squares contest, #711) or its slot's
+ * first game goes live, by the same job as a slot's start, deduplicated with it. A slot already
+ * under way moves no status, so this is what takes a squares contest on a later game of it live.
+ */
+export const activateDecidedGameContestsHandler: DomainEventHandler<typeof DomainEventType.GAME_DECIDED> = {
+  key: 'activate-decided-game-contests',
+  queues: [BackgroundJobType.ACTIVATE_EVENT_CONTESTS],
+  jobs: (event, { queue }) => [eventContestsJob(queue, BackgroundJobType.ACTIVATE_EVENT_CONTESTS, event.sportEventId)],
+};
+
+/** A scored period means the game is under way (#772, #2914): a squares contest on it goes live at its kickoff (#711). */
+export const activatePeriodScoredContestsHandler: DomainEventHandler<typeof DomainEventType.GAME_PERIOD_SCORED> = {
+  key: 'activate-period-scored-contests',
+  queues: [BackgroundJobType.ACTIVATE_EVENT_CONTESTS],
   jobs: (event, { queue }) => [eventContestsJob(queue, BackgroundJobType.ACTIVATE_EVENT_CONTESTS, event.sportEventId)],
 };
 

@@ -9,6 +9,8 @@ import { LeagueRosterSync } from '../../../packages/core-api/src/modules/ingesti
 import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { buildProviderMapping, buildSportLeague } from '../../factories';
 import { inMemorySyncRuns } from '../../support/in-memory-sync-runs';
+import { mockFn } from '../../support/mock-fn';
+import { type ProviderSyncFindingService } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
 
 // A sport league's roster sync (#2025): which players its current Season's roster rows name, with
 // their team and position, read by the Season's provider id. That the rows land, one per Season and
@@ -75,7 +77,8 @@ function build(options: {
     raiseUnmappedParticipants: jest.fn(async (..._input: unknown[]) => undefined),
     raise: jest.fn(async (..._input: unknown[]) => undefined),
     resolveOfLeague: jest.fn(async (..._input: unknown[]) => 0),
-    checkRunOutcome: jest.fn(async (_run: unknown, _outcome: unknown) => undefined),
+    resolveOfSource: jest.fn(async (..._input: unknown[]) => 0),
+    checkRunOutcome: mockFn<ProviderSyncFindingService['checkRunOutcome']>(async () => undefined),
     playersHeldForMapping: jest.fn(async ({ providerValues }: { sportLeagueId: string; providerId: string; providerValues: readonly string[] }) => new Set(providerValues.filter((value) => (options.heldForMapping ?? []).includes(value)))),
   };
   const syncRuns = inMemorySyncRuns();
@@ -110,7 +113,7 @@ describe('LeagueRosterSync', () => {
       [true, ProviderSyncRunStatus.FAILED, ProviderSyncRunOutcomeCode.INTERRUPTED],
       [false, ProviderSyncRunStatus.COMPLETED, null],
     ]);
-    expect(findings.checkRunOutcome.mock.calls.map(([checked, outcome]) => [(checked as { id: string }).id === stale.id, outcome])).toEqual([
+    expect(findings.checkRunOutcome.mock.calls.map(([checked, outcome]) => [checked.id === stale.id, outcome])).toEqual([
       [true, ProviderSyncRunStatus.FAILED],
       [false, ProviderSyncRunStatus.COMPLETED],
     ]);
@@ -238,6 +241,44 @@ describe('LeagueRosterSync', () => {
       kind: ProviderSyncFindingKind.ROSTER_TEAM_NOT_IN_SEASON,
       sportLeagueId: league.id,
       exceptParticipantIds: ['participant-buf'],
+    });
+  });
+
+  it('leaves off a player the feed lists on several teams without stating which is theirs now, raising one warning naming each whose position can be picked', async () => {
+    const { run, writes, findings, league } = build({
+      roster: [
+        player('60', { teamExternalId: null, teamName: null, teamsUnstated: true, name: 'Corey Perry' }),
+        player('61', { teamExternalId: null, teamName: null, teamsUnstated: true, positionCode: 'K' }),
+        player('62'),
+      ],
+    });
+
+    const outcome = await run();
+
+    expect(writes[0].newPlayers.map((each) => each.externalId)).toEqual(['62']);
+    expect(findings.raise).toHaveBeenCalledWith([{
+      kind: ProviderSyncFindingKind.ROSTER_PLAYER_TEAMS_UNSTATED,
+      severity: ProviderSyncFindingSeverity.WARNING,
+      sportLeagueId: league.id,
+      sportEventId: null,
+      providerId: 'provider-row',
+      providerValue: '60',
+      providerValueName: 'Corey Perry',
+    }]);
+    expect(outcome.result).toMatchObject({ listed: 3, rostered: 1, notEligible: 1, teamsUnstated: 1 });
+  });
+
+  it('resolves the league\'s unstated-teams warnings for every player the roster now lists on one team or no longer lists, keeping those still unstated', async () => {
+    const { run, findings, league } = build({
+      roster: [player('63', { teamExternalId: null, teamName: null, teamsUnstated: true }), player('64')],
+    });
+
+    await run();
+
+    expect(findings.resolveOfSource).toHaveBeenCalledWith(league.selectedProviderMapping?.providerId, {
+      kind: ProviderSyncFindingKind.ROSTER_PLAYER_TEAMS_UNSTATED,
+      sportLeagueId: league.id,
+      exceptProviderValues: ['63'],
     });
   });
 

@@ -25,7 +25,7 @@ function countingFactory(): { factory: SerializerFactory; builds: () => number; 
     const compile = real(externalSchemas, options);
     return (route) => {
       builds += 1;
-      handed.push(Object.keys(externalSchemas as object).sort());
+      handed.push(typeof externalSchemas === 'object' && externalSchemas !== null ? Object.keys(externalSchemas).sort() : []);
       return compile(route);
     };
   };

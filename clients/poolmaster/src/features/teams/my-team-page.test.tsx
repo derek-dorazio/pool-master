@@ -949,7 +949,7 @@ describe('My team › Owners', () => {
   it('shows the reason and keeps the email when a co-owner invite is rejected', async () => {
     primeTeam();
     createSquadOwnerInvitationMock.mockResolvedValue({
-      error: { error: { code: 'SQUAD_OWNER_INVITATION_SQUAD_CONFLICT', message: 'That person already belongs to this league.' } },
+      error: { error: { code: 'SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT', message: 'That person already belongs to this league.' } },
     });
 
     renderTeamRoutes();
@@ -957,7 +957,7 @@ describe('My team › Owners', () => {
     fireEvent.change(await screen.findByRole('textbox', { name: 'Co-owner email' }), { target: { value: 'member@example.com' } });
     fireEvent.click(screen.getByRole('button', { name: 'Invite' }));
 
-    expect(await screen.findByText('That user is already a member of this league.')).toBeInTheDocument();
+    expect(await screen.findByText('That user already belongs to this league.')).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Co-owner email' })).toHaveValue('member@example.com');
   });
 

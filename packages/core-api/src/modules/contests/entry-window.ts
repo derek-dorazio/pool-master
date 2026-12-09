@@ -19,7 +19,7 @@
  * change an entry, or the deal would no longer be the one every entry was given.
  */
 import type { Contest, ContestCoveredSlot, ContestRules, ContestSquaresGame, SportEventRoundMatch, SportEventRoundMatchGame, SportEventSlotDefinition } from '@poolmaster/shared/domain';
-import { ContestStatus, isMatchUnplayed, MatchFormat, MatchStatus, SeasonSlotStatus, ContestType, SportEventStatus, hasSportEventStarted, isSeasonSlotStatusStarted, isSportEventStatusFinished, isSportEventStatusStarted, hasPeriodScores, ACTIVE_LEAGUE_CONTEST_STATUSES } from '@poolmaster/shared/domain';
+import { ContestStatus, gameKickoffOf, isMatchUnplayed, MatchFormat, MatchStatus, SeasonSlotStatus, ContestType, SportEventStatus, hasSportEventStarted, isSeasonSlotStatusStarted, isSportEventStatusFinished, isSportEventStatusStarted, hasPeriodScores, ACTIVE_LEAGUE_CONTEST_STATUSES } from '@poolmaster/shared/domain';
 import { isLeagueReadOnly } from '../leagues/league-read-only';
 
 /**
@@ -32,7 +32,9 @@ export type EventTiming = { status: SportEventStatus; startDate: Date | null };
 type MatchTiming = Pick<SportEventRoundMatch, 'status' | 'scheduledDate' | 'games'>;
 type RoundMatchTiming = MatchTiming & { id: string; roundNumber: number };
 /** One Game's timing (#2050): its status, its kickoff and its period scores. */
-type GameTiming = Pick<SportEventRoundMatchGame, 'id' | 'status' | 'scheduledDate' | 'sideResults'>;
+type GameTiming = Pick<SportEventRoundMatchGame, 'id' | 'gameNumber' | 'status' | 'scheduledDate' | 'sideResults'>;
+/** A match's own kickoff, which its Game 1 takes (`gameKickoffOf`). */
+type MatchKickoff = Pick<SportEventRoundMatch, 'scheduledDate'>;
 
 /**
  * Where a contest's window on an event closes (#721): at the first Game of the slots it covers on
@@ -92,7 +94,7 @@ export function cutoffTiming(
   cutoff: ContestCutoff,
   sportEvent: EventTiming & { id: string },
   /** The event's matches with their Season slot; a caller with none to hand passes none, and a test slot then stands on its event's timing. */
-  matches: readonly { slot: { seasonSlotId: string }; games: readonly GameTiming[] }[],
+  matches: readonly (MatchKickoff & { slot: { seasonSlotId: string }; games: readonly GameTiming[] })[],
   /** The moment the window is judged at: a postponed Game's kickoff counts only while it is ahead (`gameWindow`). */
   now: Date,
 ): EventTiming {
@@ -113,8 +115,8 @@ export function cutoffTiming(
       if (covered.some((slot) => slot.isTestData)) {
         if (!testSlotsRunOnGames(covered, sportEvent) || matches.length === 0) return sportEvent;
         const coveredIds = new Set(covered.map((slot) => slot.seasonSlotId));
-        const games = matches.filter((match) => coveredIds.has(match.slot.seasonSlotId)).flatMap((match) => match.games);
-        const kickoffs = games.flatMap((game) => (game.scheduledDate ? [game.scheduledDate.getTime()] : []));
+        const kickoffs = matches.filter((match) => coveredIds.has(match.slot.seasonSlotId))
+          .flatMap((match) => match.games.flatMap((game) => gameKickoffOf(game, match)?.getTime() ?? []));
         return {
           // Started by its slot's status, which its games move as a synced slot's do (18.A).
           status: covered.some((slot) => isSeasonSlotStatusStarted(slot.status)) ? SportEventStatus.IN_PROGRESS : SportEventStatus.SCHEDULED,
@@ -133,11 +135,12 @@ export function cutoffTiming(
       };
     }
     case ContestCutoffKind.GAME_START: {
-      const game = matches.flatMap((match) => match.games).find((candidate) => candidate.id === cutoff.sportEventRoundMatchGameId);
-      if (!game) {
+      const match = matches.find((candidate) => candidate.games.some((game) => game.id === cutoff.sportEventRoundMatchGameId));
+      const game = match?.games.find((candidate) => candidate.id === cutoff.sportEventRoundMatchGameId);
+      if (!match || !game) {
         return sportEvent;
       }
-      return gameWindow(game, sportEvent, now);
+      return gameWindow(game, match, sportEvent, now);
     }
   }
 }
@@ -145,16 +148,17 @@ export function cutoffTiming(
 /**
  * One Game's window (#711, #2050), the timing a contest played on that Game alone (squares) closes,
  * draws and goes live by: started once the Game has moved on (any status but scheduled or
- * postponed, or a period score), else at its kickoff, its own time or else its event's start.
+ * postponed, or a period score), else at its kickoff (`gameKickoffOf`: Game 1's is its match's) or
+ * else its event's start.
  * A postponed Game whose kickoff is not ahead of `now` waits for its new date (#2701, Derek
  * 12-07): its window has no start, so claims stay open and the board is neither drawn nor taken
  * live at the old kickoff. Once the feed sends a new kickoff, the window runs to it. This is the
  * one-Game window only: a pick'em game's own lock (`hasMatchStarted`) still closes a postponed
  * game at its old kickoff.
  */
-export function gameWindow(game: GameTiming, sportEvent: EventTiming, now: Date): EventTiming {
+export function gameWindow(game: GameTiming, match: MatchKickoff, sportEvent: EventTiming, now: Date): EventTiming {
   const status = !isMatchUnplayed(game.status) || hasPeriodScores({ games: [game] }) ? SportEventStatus.IN_PROGRESS : stillToStart(sportEvent.status);
-  const kickoff = game.scheduledDate ?? sportEvent.startDate;
+  const kickoff = gameKickoffOf(game, match) ?? sportEvent.startDate;
   const awaitingNewDate = game.status === MatchStatus.POSTPONED && (kickoff === null || kickoff.getTime() <= now.getTime());
   return { status, startDate: awaitingNewDate ? null : kickoff };
 }
@@ -374,7 +378,7 @@ export function areMatchPicksRevealed(
  */
 export type SlotPickWindow = { closesAt: Date | null; isOpen: boolean; isRevealed: boolean; hasClosed: boolean };
 
-type SlotWindowMatch = Pick<SportEventRoundMatch, 'status' | 'sides'> & { slot: Pick<SportEventRoundMatch['slot'], 'seasonSlotId'>; games: readonly GameTiming[] };
+type SlotWindowMatch = Pick<SportEventRoundMatch, 'status' | 'sides' | 'scheduledDate'> & { slot: Pick<SportEventRoundMatch['slot'], 'seasonSlotId'>; games: readonly GameTiming[] };
 
 /**
  * Whose window a slot's picks follow (#2016): `SLOT`, its own, for a contest picked slot by slot
