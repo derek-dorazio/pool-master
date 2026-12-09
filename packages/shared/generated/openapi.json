@@ -95417,6 +95417,7 @@
               "CHECK_CHAMPIONSHIP_YEAR",
               "LEAGUE_PLAN_PREVIEW_ENDING_EMAILS",
               "LEAGUE_MEMBER_JOINED_EMAILS",
+              "LEAGUE_COMMISSIONER_NOTICES",
               "DRAW_SWEEPSTAKES",
               "CHECK_PROVIDER_FINDINGS",
               "REOPEN_VOIDED_ENTRY_WEEKS"
@@ -95794,6 +95795,7 @@
                     "CHECK_CHAMPIONSHIP_YEAR",
                     "LEAGUE_PLAN_PREVIEW_ENDING_EMAILS",
                     "LEAGUE_MEMBER_JOINED_EMAILS",
+                    "LEAGUE_COMMISSIONER_NOTICES",
                     "DRAW_SWEEPSTAKES",
                     "CHECK_PROVIDER_FINDINGS",
                     "REOPEN_VOIDED_ENTRY_WEEKS"
@@ -96130,6 +96132,7 @@
                   "CHECK_CHAMPIONSHIP_YEAR",
                   "LEAGUE_PLAN_PREVIEW_ENDING_EMAILS",
                   "LEAGUE_MEMBER_JOINED_EMAILS",
+                  "LEAGUE_COMMISSIONER_NOTICES",
                   "DRAW_SWEEPSTAKES",
                   "CHECK_PROVIDER_FINDINGS",
                   "REOPEN_VOIDED_ENTRY_WEEKS"

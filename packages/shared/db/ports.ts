@@ -728,6 +728,11 @@ export interface ContestRepository {
   findIdsCoveringSeasonSlot(seasonSlotId: string, filter?: ContestStatusFilter): Promise<string[]>;
   /** The contests on any of the events, each once, oldest first (#1255). */
   findBySportEvents(sportEventIds: readonly string[]): Promise<Contest[]>;
+  /**
+   * One league's contests on any of the events, each once, oldest first (#2850): a league's
+   * commissioner notices job reads only its own league's.
+   */
+  findLeagueContestsOnSportEvents(leagueId: string, sportEventIds: readonly string[]): Promise<Contest[]>;
   /** Every contest in one of `statuses`, oldest first, across leagues: the live standings sweep reads it (#877). */
   findByStatuses(statuses: readonly Contest['status'][]): Promise<Contest[]>;
   /**
@@ -738,6 +743,8 @@ export interface ContestRepository {
    * draft; a draft on a later slot of an event already under way is read by that slot.
    */
   findDraftsStartingBy(query: { startsAfter: Date; startsBy: Date; createdBy: Date; slotStatuses: readonly SeasonSlotStatus[]; eventStatuses: readonly SportEventStatus[] }): Promise<Contest[]>;
+  /** The same drafts of one league (#2850): a league's commissioner notices job reads only its own. */
+  findLeagueDraftsStartingBy(leagueId: string, query: { startsAfter: Date; startsBy: Date; createdBy: Date; slotStatuses: readonly SeasonSlotStatus[]; eventStatuses: readonly SportEventStatus[] }): Promise<Contest[]>;
   /**
    * The ids of the open Sweepstakes (random draw) contests still undrawn, with an entry, that a
    * covered slot starts by `startsBy` (#2700): a synced slot by its own start while still in one of
