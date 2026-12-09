@@ -100258,7 +100258,7 @@
         }
       }
     },
-    "/api/v1/leagues/{id}/members/{uid}/role": {
+    "/api/v1/leagues/{id}/members/{userId}/role": {
       "put": {
         "operationId": "changeMemberRole",
         "summary": "Change a member role and permissions",
@@ -100288,10 +100288,11 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
             "in": "path",
-            "name": "uid",
+            "name": "userId",
             "required": true
           }
         ],

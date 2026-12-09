@@ -929,7 +929,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/leagues/{id}/members/{uid}/role": {
+    "/api/v1/leagues/{id}/members/{userId}/role": {
         parameters: {
             query?: never;
             header?: never;
@@ -37575,7 +37575,7 @@ export interface operations {
             header?: never;
             path: {
                 id: string;
-                uid: string;
+                userId: string;
             };
             cookie?: never;
         };

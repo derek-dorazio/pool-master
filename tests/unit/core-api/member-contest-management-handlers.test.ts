@@ -39,7 +39,7 @@ describe('league member handlers', () => {
   }) as unknown as MemberService;
   const directory = { listMembers: jest.fn((..._args: unknown[]) => Promise.resolve([{ userId: 'user-2' }])) } as unknown as MemberDirectoryService;
   const users = (found: boolean) => ({ findById: () => Promise.resolve(found ? member : null) }) as unknown as UserRepository;
-  const roleRequest = (contextLogger?: false) => stubRequest({ params: { id: 'league-1', uid: 'user-2' }, body: { role: 'COMMISSIONER' }, contextLogger });
+  const roleRequest = (contextLogger?: false) => stubRequest({ params: { id: 'league-1', userId: 'user-2' }, body: { role: 'COMMISSIONER' }, contextLogger });
 
   it('lists a league\'s members', async () => {
     const handlers = createMemberHandlers(memberService(), directory, users(true));
@@ -68,7 +68,7 @@ describe('league member handlers', () => {
   });
 
   describe.each([
-    ['changeRole', 'changeRole', () => stubRequest({ params: { id: 'league-1', uid: 'user-2' }, body: { role: 'MEMBER' } })],
+    ['changeRole', 'changeRole', () => stubRequest({ params: { id: 'league-1', userId: 'user-2' }, body: { role: 'MEMBER' } })],
     ['leaveLeague', 'removeMember', () => stubRequest({ params: { id: 'league-1' }, authUser: authUser('user-2') })],
   ] as const)('%s', (handler, method, request) => {
     it('answers a member who is not in the league with 404 LEAGUE_MEMBER_NOT_FOUND', async () => {

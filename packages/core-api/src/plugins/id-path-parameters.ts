@@ -18,6 +18,13 @@
 import fp from 'fastify-plugin';
 import type { FastifyInstance, RouteOptions } from 'fastify';
 
+/**
+ * The one id path parameter that takes something besides a UUID: the user routes' `:userId` is
+ * `me` (the caller) or a user id. The users module declares it and the OpenAPI check lists it,
+ * both from here, so the two cannot drift.
+ */
+export const ME_OR_USER_ID_PATTERN = '^(me|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$';
+
 /** Whether a path parameter of this name is a row's id, and so a UUID. */
 export function isIdPathParameter(name: string): boolean {
   return name === 'id' || name.endsWith('Id');

@@ -224,7 +224,9 @@ and in the integration test app.
 - A parameter that takes something besides a UUID keeps a shape of its own (`userId`'s pattern
   also admits `me`) and is listed, with that pattern and its reason, in
   `scripts/check-openapi-id-path-parameters.mjs`. A value that is not a row's key (a code, a URL
-  segment, an invite code) is not named `…Id`.
+  segment, an invite code) is not named `…Id`; a bare string path parameter of that kind is
+  listed in the same script's `NON_ID_PATH_PARAMETERS`, so a row key under another name (`uid`
+  once was) fails the check instead of reaching Prisma.
 - `rules:check:id-path-parameters` holds the generated API to this, and
   `tests/integration/core-api/route-path-ids.integration.ts` calls every such route with a
   malformed id.

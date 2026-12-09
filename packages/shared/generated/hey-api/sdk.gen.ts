@@ -667,7 +667,7 @@ export const listLeagueMembers = <ThrowOnError extends boolean = false>(options:
  */
 export const changeMemberRole = <ThrowOnError extends boolean = false>(options: Options<ChangeMemberRoleData, ThrowOnError>): RequestResult<ChangeMemberRoleResponses, ChangeMemberRoleErrors, ThrowOnError> => (options.client ?? client).put<ChangeMemberRoleResponses, ChangeMemberRoleErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/leagues/{id}/members/{uid}/role',
+    url: '/api/v1/leagues/{id}/members/{userId}/role',
     ...options,
     headers: {
         'Content-Type': 'application/json',
