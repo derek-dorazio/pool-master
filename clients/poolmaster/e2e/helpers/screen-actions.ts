@@ -43,14 +43,15 @@ const ALLOWED_WHEN: Record<ContestAction, (reads: ViewerReads) => boolean> = {
   'make-picks': (reads) => reads.contest?.canEnter === true && reads.contest.membersPick && mine(reads) === 0,
   'join-draw': (reads) => reads.contest?.canEnter === true && !reads.contest.membersPick && mine(reads) === 0,
   'add-entry': (reads) => reads.contest?.canEnter === true && mine(reads) > 0,
-  // A team's own entry takes changes while the contest takes picks: open, and picking not over.
-  'edit-picks': (reads) => mine(reads) > 0 && reads.contest?.status === 'OPEN' && reads.contest.isPickingOver === false,
+  // A team's own entries take changes until the entry cutoff, as the API answers (#2873).
+  'edit-picks': (reads) => reads.contest?.canEditPicks === true,
   // A live contest picked slot by slot asks for the slot taking picks now (#2641).
   'week-picks': (reads) => mine(reads) > 0 && reads.contest?.status === 'ACTIVE' && (reads.contest.openPickSlotId ?? null) !== null,
   'withdraw': (reads) => mine(reads) > 0 && reads.contest?.canWithdraw === true,
-  'manage': ({ contest, isCommissioner }) => isCommissioner && contest?.status === 'DRAFT',
+  // The contest page's header links to the manage page in Set up, where it stands in for the entry button, for whoever the API says manages the contest (#2873).
+  'manage': ({ contest }) => contest?.canManage === true && contest.status === 'DRAFT',
   'open': ({ managed }) => managed?.status === 'DRAFT' && managed.openBlockedBy === null,
-  'edit-rules': ({ managed }) => managed?.status === 'DRAFT',
+  'edit-rules': ({ managed }) => managed?.canEditRules === true,
   'change-event': ({ managed }) => managed?.canChangeCoverage === true,
   'change-box-limit': ({ managed }) => managed?.canChangeBoxLimit === true,
   // Whether the draw can run now is the room's `drawOpen`, the rule the draw route enforces (#2854).

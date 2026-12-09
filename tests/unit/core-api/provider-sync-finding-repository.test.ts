@@ -1,6 +1,7 @@
-import type { PrismaClient } from '@prisma/client';
 import { ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SlotKind, Sport } from '@poolmaster/shared/domain';
 import { PrismaProviderSyncFindingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
+import { asPrismaClient } from '../../support/prisma-double';
+import type { Prisma } from '@prisma/client';
 
 // The finding repository's own-row subjects (#2347) as rows become findings and filters become
 // a where clause. The SQL itself, the keys and the subject index are pinned in sync-findings.integration.
@@ -34,8 +35,8 @@ function row(overrides: Record<string, unknown>) {
 
 function fakePrisma(rows: unknown[]) {
   const findMany = jest.fn(() => Promise.resolve(rows));
-  const updateMany = jest.fn(() => Promise.resolve({ count: 2 }));
-  const prisma = { providerSyncFinding: { findMany, updateMany } } as unknown as PrismaClient;
+  const updateMany = jest.fn((_args: Prisma.ProviderSyncFindingUpdateManyArgs) => Promise.resolve({ count: 2 }));
+  const prisma = asPrismaClient({ providerSyncFinding: { findMany, updateMany } });
   return { prisma, updateMany };
 }
 
@@ -62,7 +63,7 @@ describe('PrismaProviderSyncFindingRepository — own-row subjects', () => {
     await repository.resolveOpen({ kind: ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING, sportLeagueId: 'league-1', exceptParticipantIds: ['team-1'] }, AT);
     await repository.resolveOpen({ kind: ProviderSyncFindingKind.SEASON_MISSING, sportLeagueId: 'league-1' }, AT);
 
-    const wheres = updateMany.mock.calls.map((call) => (call as unknown as [{ where: Record<string, unknown> }])[0].where);
+    const wheres = updateMany.mock.calls.map(([args]) => args.where);
     expect(wheres[0]).toMatchObject({ kind: ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING, participantId: { notIn: ['team-1'] } });
     expect(wheres[1]).not.toHaveProperty('participantId');
   });

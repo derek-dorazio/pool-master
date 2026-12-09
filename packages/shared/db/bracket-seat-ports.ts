@@ -187,7 +187,12 @@ export interface BracketSeatRepository {
   findMatchHolders(sportLeagueSeasonId: string, seasonSlotIds: readonly string[], sportLeagueProviderMappingId: string): Promise<BracketMatchHolder[]>;
   /**
    * A Season slot's seats with what setting them needs; null for a slot that does not exist. A
-   * fixed number of statements however many seats and teams.
+   * fixed number of statements however many seats and teams. The seats are those of the slot's
+   * competition in scope:
+   * Cases:
+   * - real-slot: a real slot reads every real slot of its Season competition, leaving test slots out
+   * - test-event-slot: a test slot with a test event reads that event's slots alone
+   * - lone-test-slot: a test slot no event plays yet reads its own seats alone
    */
   findForSeasonSlot(seasonSlotId: string): Promise<SeasonSlotBracketSeats | null>;
   /** The Season's league, the named participants that are its teams, and its conferences; one read each. */

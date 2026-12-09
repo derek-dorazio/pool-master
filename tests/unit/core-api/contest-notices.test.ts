@@ -19,7 +19,6 @@ import {
   SportEventStatus,
   type SportEvent,
   type SportEventRoundMatch,
-  type SportLeague,
   UserStatus,
   ContestEventChangeKind,
 } from '@poolmaster/shared/domain';
@@ -32,6 +31,7 @@ import { fakeLogger } from '../../support/fake-logger';
 import { inMemoryEmailMessages, inMemoryEmailOptOuts, inMemoryEmailSuppressions, type InMemoryEmailMessages } from '../../support/in-memory-email-messages';
 import { TEST_UNSUBSCRIBE, TEST_PLAN_ENTITLEMENTS } from '../../support/email-service';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
+import { buildSportLeague } from '../../factories';
 
 const STARTS_AT = new Date('2026-04-09T11:40:00.000Z');
 /** A start an event moved from, before `STARTS_AT`. */
@@ -92,7 +92,7 @@ describe('ContestNotices', () => {
       sportLeagues: {
         findById: async (id) => {
           eventReads.push(`sportLeague:${id}`);
-          return { name: 'PGA Tour' } as unknown as SportLeague;
+          return buildSportLeague({ name: 'PGA Tour' });
         },
       },
       matches: {
