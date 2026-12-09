@@ -75,3 +75,15 @@ export function slotDatesRefreshJob(sportEventId: string): BackgroundJobRequest 
     dedupeKey: `${BackgroundJobType.REFRESH_SEASON_SLOT_DATES}:${sportEventId}`,
   };
 }
+
+/** The job a decided game or a scored period carries to take its event's contests past their cutoff live (#2914). */
+export function eventContestsActivationJob(sportEventId: string): BackgroundJobRequest {
+  return {
+    type: BackgroundJobType.ACTIVATE_EVENT_CONTESTS,
+    payload: { sportEventId },
+    sportEventId,
+    runAt: undefined,
+    start: TEST_JOB_START,
+    dedupeKey: `${BackgroundJobType.ACTIVATE_EVENT_CONTESTS}:${sportEventId}`,
+  };
+}

@@ -963,9 +963,6 @@ export const FINISHED_SPORT_EVENT_STATUSES: readonly SportEventStatus[] = [
 export const NOT_OVER_SPORT_EVENT_STATUSES: readonly SportEventStatus[] = Object.values(SportEventStatus)
   .filter((status) => !FINISHED_SPORT_EVENT_STATUSES.includes(status));
 
-/** Statuses of a released event not yet finished: scheduled or under way. */
-export const SCHEDULED_OR_LIVE_SPORT_EVENT_STATUSES: readonly SportEventStatus[] = [SportEventStatus.SCHEDULED, SportEventStatus.IN_PROGRESS];
-
 /** Whether the status says the event has started: under way, finished or called off. */
 export function isSportEventStatusStarted(status: SportEventStatus): boolean {
   return STARTED_SPORT_EVENT_STATUSES.includes(status);

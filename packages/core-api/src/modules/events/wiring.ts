@@ -214,9 +214,8 @@ export interface SportEventServices {
 
 export function createMatchResultService(
   prisma: PrismaClient,
+  /** What follows each result and score (#1946), contests going live included (#2914). */
   domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>,
-  /** The app's event lifecycle, so a result that passes a contest's cutoff puts it live with its email (#1954). */
-  contestActivation: Pick<EventLifecycleService, 'activateContestsPastCutoff'>,
   /** Where a result corrected after its slot completed is raised (18.B). */
   findings: Pick<ProviderSyncFindingService, 'raise'>,
   logger?: FastifyBaseLogger,
@@ -224,7 +223,6 @@ export function createMatchResultService(
   return new MatchResultService({
     sportEvents: new PrismaSportEventRepository(prisma),
     matches: new PrismaSportEventRoundMatchRepository(prisma),
-    contestActivation,
     domainEvents,
     settledSlots: createSettledSlotCorrections(prisma, findings, logger),
     logger,
@@ -240,7 +238,6 @@ export function createGameScoreWriterDeps(
   prisma: PrismaClient,
   providerId: string,
   domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>,
-  contestActivation: Pick<EventLifecycleService, 'activateContestsPastCutoff'>,
   findings: Pick<ProviderSyncFindingService, 'raise' | 'waivedValuesOfSource'>,
   logger?: FastifyBaseLogger,
 ): GameScoreWriterDeps {
@@ -250,7 +247,7 @@ export function createGameScoreWriterDeps(
     games: new PrismaSportEventRoundMatchGameRepository(prisma),
     eventParticipants: new PrismaSportEventParticipantRepository(prisma),
     mappings: new PrismaParticipantProviderMappingRepository(prisma),
-    results: createMatchResultService(prisma, domainEvents, contestActivation, findings, logger),
+    results: createMatchResultService(prisma, domainEvents, findings, logger),
     findings,
     settledSlots: createSettledSlotCorrections(prisma, findings, logger),
     domainEvents,
@@ -354,7 +351,7 @@ export function createSportEventServices(
     domainEvents,
     logger,
   });
-  const matchResults = createMatchResultService(prisma, domainEvents, lifecycle, findings, logger);
+  const matchResults = createMatchResultService(prisma, domainEvents, findings, logger);
   return {
     rounds,
     tiers,
