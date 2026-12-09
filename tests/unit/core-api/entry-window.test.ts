@@ -326,9 +326,11 @@ describe('cutoffTiming — a contest\'s window opens and closes at its first cov
   });
 
   it('keeps a later test round of an event under way open until its own first kickoff, and starts it with its slot, as each round is a week of its own (18.A0, 18.A)', () => {
+    // A round's one game: Game 1, whose kickoff is its match's (`gameKickoffOf`).
     const roundGame = (seasonSlotId: string, startOffsetHours: number, status: MatchStatus = MatchStatus.SCHEDULED) => ({
       slot: { seasonSlotId },
-      games: [{ id: `${seasonSlotId}-game`, status, scheduledDate: new Date(NOW.getTime() + startOffsetHours * HOUR), sideResults: [] }],
+      scheduledDate: new Date(NOW.getTime() + startOffsetHours * HOUR),
+      games: [{ id: `${seasonSlotId}-game`, gameNumber: 1, status, scheduledDate: null, sideResults: [] }],
     });
     const round2Slot = slot('playoffs', SeasonSlotStatus.SCHEDULED, null, true, 'round-2');
     const matches = [roundGame('round-1', -24, MatchStatus.COMPLETED), roundGame('round-2', 30)];
