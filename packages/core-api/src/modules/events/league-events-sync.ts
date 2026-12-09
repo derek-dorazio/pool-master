@@ -58,7 +58,7 @@ import type { PlayerRatingService } from '../player-ratings/player-rating-servic
 import { regularSeasonPlays, withRegularSeasonPlays } from './rating-window-weeks';
 import type { SeasonFirstGameRead } from './season-first-game-read';
 import type { SlotStatusService } from './slot-status-service';
-import type { CoveredEventUnlisted, ProviderSeasonImport, SportEventService } from './service';
+import type { CoveredEventUnlisted, ProviderSeasonImport, SlotCheck, SportEventService } from './service';
 
 /**
  * The provider's refusals a retry cannot fix: the league is unknown, is not synced from the provider, or is
@@ -667,60 +667,51 @@ export class LeagueEventsSync {
   }
 
   /**
-   * One WARNING SLOT_DATES_NEEDED per league, Provider and Season while slots its provider places
-   * by date window have no window or only a tentative one (#2012, #1924), naming their keys; the
-   * Season's finding resolves once none does. A Season with no slot placed by date window has
-   * nothing to check. The Seasons the sync reads are the open and upcoming ones, so an ended Season
-   * raises none.
+   * One WARNING SLOT_DATES_NEEDED per Season slot its provider places by date window while it has
+   * no window or only a tentative one (#2012, #1924), about that slot (#2909); a slot's finding
+   * resolves once its window is confirmed. A Season with no slot placed by date window has nothing
+   * to check. The Seasons the sync reads are the open and upcoming ones, so an ended Season raises none.
    */
-  private async checkSlotDates(
-    sportLeagueId: string,
-    providerId: string,
-    season: { providerSeasonId: string },
-    slotKeys: readonly string[] | null,
-  ): Promise<void> {
-    if (slotKeys === null) return;
-    if (slotKeys.length === 0) {
-      await this.options.findings.resolveOfSource(providerId, { kind: ProviderSyncFindingKind.SLOT_DATES_NEEDED, sportLeagueId, providerValues: [season.providerSeasonId] });
-      return;
-    }
-    await this.options.findings.raiseOfSource(providerId, [{
-      kind: ProviderSyncFindingKind.SLOT_DATES_NEEDED,
-      severity: ProviderSyncFindingSeverity.WARNING,
-      sportLeagueId,
-      sportEventId: null,
-      providerValue: season.providerSeasonId,
-      providerValueName: slotKeys.join(', '),
-    }]);
+  private async checkSlotDates(sportLeagueId: string, providerId: string, season: { providerSeasonId: string }, slots: readonly SlotCheck[] | null): Promise<void> {
+    await this.checkSlots(ProviderSyncFindingKind.SLOT_DATES_NEEDED, sportLeagueId, providerId, season, slots);
   }
 
   /**
-   * One WARNING CONFERENCE_TEAMS_MISSING per league, Provider and Season while slots whose
-   * competition names a conference have no team in it for the Season (#2052), naming their keys:
-   * such a slot places no game. The Season's finding resolves once every one has teams. A Season
-   * with no conference slot has nothing to check.
+   * One WARNING CONFERENCE_TEAMS_MISSING per Season slot whose competition names a conference with
+   * no team in it for the Season (#2052), about that slot (#2909): such a slot places no game. A
+   * slot's finding resolves once its conference has teams. A Season with no conference slot has
+   * nothing to check.
    */
-  private async checkConferenceTeams(
+  private async checkConferenceTeams(sportLeagueId: string, providerId: string, season: { providerSeasonId: string }, slots: readonly SlotCheck[] | null): Promise<void> {
+    await this.checkSlots(ProviderSyncFindingKind.CONFERENCE_TEAMS_MISSING, sportLeagueId, providerId, season, slots);
+  }
+
+  /** A per-slot check's findings: each failing slot's raised, each passing slot's resolved. */
+  private async checkSlots(
+    kind: typeof ProviderSyncFindingKind.SLOT_DATES_NEEDED | typeof ProviderSyncFindingKind.CONFERENCE_TEAMS_MISSING,
     sportLeagueId: string,
     providerId: string,
     season: { providerSeasonId: string },
-    slotKeys: readonly string[] | null,
+    slots: readonly SlotCheck[] | null,
   ): Promise<void> {
-    if (slotKeys === null) return;
-    if (slotKeys.length === 0) {
-      await this.options.findings.resolveOfSource(providerId, { kind: ProviderSyncFindingKind.CONFERENCE_TEAMS_MISSING, sportLeagueId, providerValues: [season.providerSeasonId] });
-      return;
+    if (slots === null) return;
+    const failing = slots.filter((slot) => slot.failing);
+    if (failing.length > 0) {
+      await this.options.findings.raiseOfSource(providerId, failing.map((slot) => ({
+        kind,
+        severity: ProviderSyncFindingSeverity.WARNING,
+        sportLeagueId,
+        sportEventId: null,
+        seasonSlotId: slot.seasonSlotId,
+        providerValue: null,
+        providerValueName: null,
+      })));
     }
-    await this.options.findings.raiseOfSource(providerId, [{
-      kind: ProviderSyncFindingKind.CONFERENCE_TEAMS_MISSING,
-      severity: ProviderSyncFindingSeverity.WARNING,
-      sportLeagueId,
-      sportEventId: null,
-      providerValue: season.providerSeasonId,
-      providerValueName: slotKeys.join(', '),
-    }]);
+    const passing = slots.filter((slot) => !slot.failing).map((slot) => slot.seasonSlotId);
+    if (passing.length > 0) await this.options.findings.resolveOfSource(providerId, { kind, sportLeagueId, seasonSlotIds: passing });
+    // A finding of the kind's earlier shape, one per Season naming no slot, resolves on the Season's first sync since (#2909).
+    await this.options.findings.resolveOfSource(providerId, { kind, sportLeagueId, providerValues: [season.providerSeasonId] });
   }
-
 }
 
 /** What a sync changed; `alreadyStarted` counts the skipped provider events whose start had passed (#1821). */

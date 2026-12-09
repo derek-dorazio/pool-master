@@ -38,13 +38,13 @@ afterAll(async () => {
 
 /**
  * The run's open findings, as kind and severity: the field warning only on the row's own events and
- * the dates warning only on its league and naming neither confirmed slot, any other finding as it is.
+ * the dates warning only on its league and about neither confirmed slot, any other finding as it is.
  */
-async function findingsOf(admin: SeasonRun['admin'], sportLeagueId: string, eventIds: ReadonlySet<string>) {
+async function findingsOf(admin: SeasonRun['admin'], sportLeagueId: string, eventIds: ReadonlySet<string>, confirmedSlotIds: ReadonlySet<string>) {
   return (await openFindings(admin)).map((finding) => {
     const kind = `${finding.kind} ${finding.severity}`;
-    const expected = (kind === FIELD_WARNING && eventIds.has(finding.sportEvent?.id ?? '')) || (kind === DATES_WARNING && finding.sportLeague.id === sportLeagueId && !CONFIRMED_SLOTS.some((key) => (finding.providerValueName ?? '').split(', ').includes(key)));
-    return expected ? kind : { kind, syncKind: finding.syncKind, value: finding.providerValue, names: finding.providerValueName, event: finding.sportEvent?.id };
+    const expected = (kind === FIELD_WARNING && eventIds.has(finding.sportEvent?.id ?? '')) || (kind === DATES_WARNING && finding.sportLeague.id === sportLeagueId && !confirmedSlotIds.has(finding.seasonSlot?.id ?? ''));
+    return expected ? kind : { kind, syncKind: finding.syncKind, value: finding.providerValue, names: finding.providerValueName, slot: finding.seasonSlot?.id, event: finding.sportEvent?.id };
   });
 }
 
@@ -117,7 +117,8 @@ test('college football\'s title games and bowls are confirmed on their slots by 
   expect(active.vendor.unscripted).toEqual([]);
   expect(active.vendor.violations).toEqual([]);
   expect(active.vendor.failures).toEqual([]);
-  expect((await findingsOf(active.admin, league.id, new Set([titleEventId, bowlEventId]))).filter((each) => each !== FIELD_WARNING && each !== DATES_WARNING)).toEqual([]);
+  const confirmedSlotIds = new Set((await seasonSlots(active.admin, league)).filter((slot) => CONFIRMED_SLOTS.some((key) => key === slot.key)).map((slot) => slot.id));
+  expect((await findingsOf(active.admin, league.id, new Set([titleEventId, bowlEventId]), confirmedSlotIds)).filter((each) => each !== FIELD_WARNING && each !== DATES_WARNING)).toEqual([]);
   for (const { castLeague, pickEms } of plays) {
     const winners = await settledWinners(castLeague, year, pickEms.map((pickEm) => pickEm.id), 60_000);
     expect(pickEms.map((pickEm) => [pickEm.name, winners(pickEm.id)])).toEqual(pickEms.map((pickEm) => [pickEm.name, keysLeaning(castLeague, 'BEST')]));
