@@ -195,6 +195,9 @@ export function buildContest(overrides: Partial<ContestDto> = {}): ContestDto {
     allEntryCount: 0,
     myEntryIds: [],
     ...overrides,
+    // The API's answer (#2881) for the contest as built, unless given: Open and undrawn. A test of
+    // a contest whose start has passed says so with `entriesOpen: false`, as the API would.
+    entriesOpen: overrides.entriesOpen ?? ((overrides.status ?? 'DRAFT') === 'OPEN' && !overrides.drawnAt),
   });
 }
 

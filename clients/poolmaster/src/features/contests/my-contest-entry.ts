@@ -6,8 +6,6 @@ import {
   buildLeagueContestPath,
 } from '@/features/leagues/league-routing';
 import { entryCurrentSlotStatus, entrySlotStatus } from './contest-events';
-import { areContestEntriesOpen } from './contest-status';
-import { listedContestStartsAt } from './use-contest-schedule';
 
 /** Whether the viewer's entries in the current contests are known yet. */
 export type MyEntriesState = 'loading' | 'failed' | 'ready';
@@ -106,7 +104,6 @@ export function describeContestNextStep({
   hasTeam,
   leagueCode,
   myEntries,
-  now = new Date(),
   placeByEntryId,
 }: {
   bestPlace: ContestEntryPlaceDto | undefined;
@@ -115,7 +112,6 @@ export function describeContestNextStep({
   hasTeam: boolean;
   leagueCode: string;
   myEntries: readonly ContestEntryDto[] | undefined;
-  now?: Date;
   /** Each of the team's live entries' place, which says whether a survivor entry is out. */
   placeByEntryId: ReadonlyMap<string, ContestEntryPlaceDto>;
 }): ContestNextStep {
@@ -124,7 +120,8 @@ export function describeContestNextStep({
     const picks = hasTeam && entriesState === 'ready' ? describeOpenSlotPicks(leagueCode, contest, myEntries, placeByEntryId) : null;
     return { kind: 'standing', place: bestPlace ?? null, picks };
   }
-  if (!areContestEntriesOpen(contest, listedContestStartsAt(contest), now)) {
+  // Whether the contest takes entries now is the API's answer (#2881).
+  if (contest.entriesOpen !== true) {
     return { kind: 'none' };
   }
   if (!hasTeam) {

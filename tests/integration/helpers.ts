@@ -435,9 +435,9 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   // Core plugins. Each request shares its point reads, as the API's do (#1355).
   testApp.register(requestReadMemo);
   testApp.register(requestJobStart);
+  testApp.register(authGuard);
   testApp.register(healthPlugin);
   testApp.register(etagPlugin);
-  testApp.register(authGuard);
   testApp.register(rootAdminRateLimitPlugin);
   testApp.setErrorHandler(globalErrorHandler);
 

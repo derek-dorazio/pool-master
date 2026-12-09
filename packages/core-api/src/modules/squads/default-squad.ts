@@ -38,10 +38,8 @@ export async function ensureDefaultSquadForLeagueMember(
         action: 'squad.ensureDefault.orphanedMembership',
         data: { leagueId: input.leagueId, userId: input.userId, squadId: existingMembership.squadId },
       }, 'Active squad membership points to missing squad');
-      throw new DefaultSquadProvisioningError(
-        'Active squad membership points to a missing squad',
-        'SQUAD_MEMBERSHIP_ORPHANED',
-      );
+      // The membership's squad id is a foreign key: a missing squad is a broken row (a 500).
+      throw new Error(`Squad membership ${existingMembership.id} names squad ${existingMembership.squadId}, which does not exist.`);
     }
     input.logger?.info({
       action: 'squad.ensureDefault.reusedActive',
@@ -85,10 +83,8 @@ export async function ensureDefaultSquadForLeagueMember(
         action: 'squad.ensureDefault.reloadFailed',
         data: { leagueId: input.leagueId, userId: input.userId, squadId: existingSquad.id },
       }, 'Failed to reload reactivated squad');
-      throw new DefaultSquadProvisioningError(
-        'Unable to reload the reactivated squad',
-        'SQUAD_RELOAD_FAILED',
-      );
+      // Read back right after its own update, and a squad is deleted only once inactive with no owner: a 500.
+      throw new Error(`Squad ${existingSquad.id} vanished while it was being reactivated.`);
     }
     input.logger?.info({
       action: 'squad.ensureDefault.reactivated',
@@ -143,7 +139,7 @@ export async function ensureDefaultSquadForLeagueMember(
 export class DefaultSquadProvisioningError extends Error {
   code: ApiErrorCode;
 
-  constructor(message: string, code: ApiErrorCode = 'SQUAD_PROVISIONING_FAILED') {
+  constructor(message: string, code: ApiErrorCode) {
     super(message);
     this.name = 'DefaultSquadProvisioningError';
     this.code = code;

@@ -13,24 +13,22 @@
  *   - Some integration test's title path (its `describe` titles and its own) names the method with
  *     its class or port, `<Owner>.<method>` or the method nested under a describe naming the owner,
  *     and carries `[<name>]`, e.g.
- *     `describe('PrismaSportEventRepository.findLiveNotifiedEvents') > it('[due-to-start] returns a
+ *     `describe('PrismaSportEventRepository.findNotifiedEventsOfGames') > it('[due-to-start] returns a
  *     scheduled auto-lifecycle event that starts by the given time')`. A function outside a class
  *     is named by its name alone.
  *
  * It fails on a forked query method whose `Cases:` list has fewer than two cases, and on a case no
- * test title names. `scripts/query-case-baseline.json` lists the forked methods that had no cases when the check
- * began; it only shrinks.
+ * test title names. There is no baseline: every forked method names its cases.
  *
- * Usage: `node scripts/check-query-cases.mjs` (`--write-baseline` at setup only, `--list` for tickets).
+ * Usage: `node scripts/check-query-cases.mjs` (`--list` to print each forked method and its cases).
  */
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
 
 import { walkFiles } from './rule-check-utils.mjs';
 import { createProgram, findQueryCallSites } from './query-call-sites.mjs';
 
-export const CASE_BASELINE_FILE = 'scripts/query-case-baseline.json';
 const CASE_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const FORKING_OPERATORS = new Set([
   ts.SyntaxKind.AmpersandAmpersandToken,
@@ -238,12 +236,11 @@ export function namesOwnMethod(path, method) {
   });
 }
 
-/** Findings: `{ undocumented, invalid, untestedCases, nowDocumented, gone }`. */
-export function checkQueryCases({ methods, titlePaths, baseline }) {
+/** Findings: `{ undocumented, invalid, untestedCases }`. */
+export function checkQueryCases({ methods, titlePaths }) {
   const undocumented = [];
   const invalid = [];
   const untestedCases = [];
-  const ids = new Set(methods.map((method) => method.id));
   for (const method of methods) {
     for (const { name } of method.cases) {
       if (!CASE_NAME.test(name)) invalid.push(`${method.documentedAt} ${method.name}: case "${name}" is not a kebab-case name`);
@@ -251,32 +248,21 @@ export function checkQueryCases({ methods, titlePaths, baseline }) {
         untestedCases.push(`${method.documentedAt} ${method.name} [${name}]`);
       }
     }
-    if (method.forked && method.cases.length < 2 && !(method.id in baseline)) undocumented.push(`${method.id} (${method.documentedAt})`);
+    if (method.forked && method.cases.length < 2) undocumented.push(`${method.id} (${method.documentedAt})`);
   }
-  const nowDocumented = Object.keys(baseline).filter((id) => methods.some((m) => m.id === id && m.cases.length >= 2));
-  const gone = Object.keys(baseline).filter((id) => !ids.has(id) || !methods.find((m) => m.id === id).forked);
-  return { undocumented, invalid, untestedCases, nowDocumented, gone };
+  return { undocumented, invalid, untestedCases };
 }
 
 function main(argv) {
   const methods = findQueryMethods();
-  const baseline = existsSync(CASE_BASELINE_FILE) ? JSON.parse(readFileSync(CASE_BASELINE_FILE, 'utf8')) : {};
-  if (argv.includes('--write-baseline')) {
-    const next = Object.fromEntries(
-      methods.filter((m) => m.forked && m.cases.length < 2).map((m) => [m.id, baseline[m.id] ?? 'forked with no named cases when the check began']),
-    );
-    writeFileSync(CASE_BASELINE_FILE, `${JSON.stringify(next, null, 2)}\n`);
-    console.log(`Wrote ${Object.keys(next).length} forked query methods to ${CASE_BASELINE_FILE}.`);
-    return 0;
-  }
   if (argv.includes('--list')) {
     for (const method of methods.filter((m) => m.forked)) console.log(`${method.id}\t${method.cases.map((c) => c.name).join(',') || '(no cases)'}`);
     return 0;
   }
   const titlePaths = readTestTitlePaths(walkFiles(['tests/integration'], { include: (path) => path.endsWith('.integration.ts') }));
-  const result = checkQueryCases({ methods, titlePaths, baseline });
+  const result = checkQueryCases({ methods, titlePaths });
   const forked = methods.filter((m) => m.forked).length;
-  console.log(`Query cases: ${methods.length} query methods, ${forked} with forked arguments; ${Object.keys(baseline).length} still in ${CASE_BASELINE_FILE}.`);
+  console.log(`Query cases: ${methods.length} query methods, ${forked} with forked arguments, each naming its cases.`);
   let failed = false;
   const report = (title, lines, advice) => {
     if (lines.length === 0) return;
@@ -297,8 +283,6 @@ function main(argv) {
     result.untestedCases,
     'Add a repository integration test whose describe/it titles name "<Class or port>.<method>" and carry "[<case>]".',
   );
-  report('Baseline entries that now name their cases', result.nowDocumented, `Remove them from ${CASE_BASELINE_FILE}.`);
-  report('Baseline entries that no longer exist or no longer fork', result.gone, `Remove them from ${CASE_BASELINE_FILE}.`);
   return failed ? 1 : 0;
 }
 

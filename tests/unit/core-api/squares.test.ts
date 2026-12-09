@@ -400,11 +400,11 @@ describe('SquaresService reading the board', () => {
     expect(fieldReads.mock.calls).toEqual([[[teams.awaySportEventParticipantId, teams.homeSportEventParticipantId]]]);
   });
 
-  it('refuses a board whose game is not one of its contest\'s event, as a broken setup', async () => {
+  it('fails as a fault (a 500) on a board whose game is not one of its contest\'s event, a broken setup', async () => {
     const context = setup();
     const otherEvent = context.world.addSportEvent({ name: 'Pro Bowl', startDate: KICKOFF, sport: Sport.FOOTBALL });
     context.updateGame({ sportEventId: otherEvent.id });
-    await expectRefused(context.service.getBoard(context.contest.id, context.actor('Alice')), 'SELECTION_CONFIG_INVALID', 400);
+    await expect(context.service.getBoard(context.contest.id, context.actor('Alice'))).rejects.toThrow(/does not have a usable roster size, pick count or rules/);
   });
 });
 

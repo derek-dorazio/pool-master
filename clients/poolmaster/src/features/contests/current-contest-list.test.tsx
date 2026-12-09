@@ -8,7 +8,6 @@ import type { ContestEntryDto, ContestEntryPlaceDto } from '@/lib/api';
 import { buildContest, buildContestEntry, buildContestSportEvent } from './test/contest-admin-fixtures';
 import { CurrentContestList } from './current-contest-list';
 
-const NOW = new Date('2026-04-01T12:00:00.000Z');
 const CLOSES = '2026-04-10T12:00:00.000Z';
 const onEvent = { sportEvents: [buildContestSportEvent({ startDate: CLOSES })] };
 
@@ -46,7 +45,6 @@ function drawList(props: Partial<ComponentProps<typeof CurrentContestList>> = {}
           hasTeam
           leagueCode="BIGDAWGS"
           myEntries={{ bestPlaceByContestId, entriesByContestId, placeByEntryId: new Map(), state: 'ready' }}
-          now={NOW}
           testIdPrefix="list"
           {...props}
         />

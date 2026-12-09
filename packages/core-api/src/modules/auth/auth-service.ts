@@ -20,7 +20,7 @@ import { randomUUID } from 'node:crypto';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import type { FastifyBaseLogger } from 'fastify';
 import type { UserRepository } from '@poolmaster/shared/db';
-import { AuthProvider, isActiveAccount, isKnownLocale, isKnownTimeZone, isSuspendedAccount, UserStatus, type User } from '@poolmaster/shared/domain';
+import { AuthProvider, isKnownLocale, isKnownTimeZone, isSuspendedAccount, UserStatus, type User } from '@poolmaster/shared/domain';
 import { readJwtSecret } from '../../core/config';
 import { lockMemberRow } from '../../adapters';
 import { hashRefreshToken } from './refresh-token-hash';
@@ -325,19 +325,8 @@ export class AuthService {
       }, 'Cannot issue session for missing user');
       throw new AuthError('User not found', 'USER_NOT_FOUND', 404);
     }
-    if (!isActiveAccount(user)) {
-      this.refuseSuspended(user, 'authService.issueSession.suspended');
-      this.logger?.warn({
-        action: 'authService.issueSession.inactiveAccount',
-        data: { userId },
-      }, 'Cannot issue session for inactive account');
-      throw new AuthError(
-        'This account is inactive. Session refresh is unavailable.',
-        'ACCOUNT_INACTIVE',
-        403,
-      );
-    }
-
+    // Its one caller has just made the account active again. An inactive account may sign in
+    // anyway (access rule A9), and `startSession` refuses a suspended one.
     const tokens = await this.startSession(user);
     this.logger?.info({
       action: 'authService.issueSession.success',
