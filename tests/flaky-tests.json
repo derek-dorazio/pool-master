@@ -56,6 +56,14 @@
       "firstSeen": "2026-12-09",
       "fixBy": "2026-12-23",
       "cause": "Timed out at 30 s in the same functional shard as test-participants (PR 2856, job 148055570050), which ran 3-5x slower than its recorded durations from the start; green on re-run. Shard-wide, not this test."
+    },
+    {
+      "file": "tests/functional/survivor-season.functional.ts",
+      "test": "puts an entry out after a loss or a week left in draft, refuses a team picked before and any pick of an entry that is out, and completes the contest on weeks survived",
+      "ticket": 2946,
+      "firstSeen": "2026-12-09",
+      "fixBy": "2026-12-23",
+      "cause": "Read the contest OPEN right after its event went IN_PROGRESS (PR 2941, job 148364391098); passes locally. Likely the go-live timing defect #2927: the harness does not wait on a go-live job the write joined."
     }
   ]
 }
