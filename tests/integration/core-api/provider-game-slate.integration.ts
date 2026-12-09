@@ -300,6 +300,18 @@ describe('Provider game slate (#1728)', () => {
     ]);
   });
 
+  it('moves a released single game\'s Game 1 to the kickoff the provider moved its match to, so whatever reads the Game finds the new time', async () => {
+    const { event, externalId, game } = await syncedWeek();
+    const { providerGames } = integrationSportEventServices();
+    await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games: [game('g1', 'Bears', 'Lions', 0)] });
+
+    await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.SCHEDULED } });
+    await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games: [game('g1', 'Bears', 'Lions', 5)] });
+
+    const games = await getPrisma().sportEventRoundMatchGame.findMany({ where: { sportEventId: event.id }, select: { gameNumber: true, scheduledDate: true } });
+    expect(games.map((row) => [row.gameNumber, row.scheduledDate?.toISOString() ?? null])).toEqual([[1, new Date(KICKOFF.getTime() + 5 * HOUR).toISOString()]]);
+  });
+
   it('writes each synced game with its away team on side 1 and its home team on side 2, and a released game the provider lists the other way round keeps its sides and changes only where each plays Game 1 (#2046)', async () => {
     const { event, externalId, field, game } = await syncedWeek();
     const { providerGames } = integrationSportEventServices();

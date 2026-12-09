@@ -162,6 +162,8 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
   async update(id: string, { sides = [], spread, gameOneHomeAway = [], isNeutralSite, ...patch }: SportEventRoundMatchPatch, jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
     await this.prisma.$transaction([
       this.prisma.sportEventRoundMatch.update({ where: { id }, data: patch }),
+      // The match's kickoff is its Game 1's: the Game is what a game's window reads (squares, a series' first game).
+      ...(patch.scheduledDate === undefined ? [] : [this.prisma.sportEventRoundMatchGame.updateMany({ where: { sportEventRoundMatchId: id, gameNumber: 1 }, data: { scheduledDate: patch.scheduledDate } })]),
       ...sideTeamUpdates(this.prisma, id, sides),
       ...(isNeutralSite === undefined ? [] : [this.prisma.sportEventRoundMatchGame.updateMany({ where: { sportEventRoundMatchId: id }, data: { isNeutralSite } })]),
       // poolmaster-allow-query-in-loop: a match's two sides at most
