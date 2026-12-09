@@ -165,10 +165,17 @@ export class PrismaGamePlayerStatRepository implements GamePlayerStatRepository 
     const stray = input.rows.find((row) => !named.has(row.sportEventRoundMatchGameId));
     if (stray !== undefined) throw new Error(`A stat row of Game ${stray.sportEventRoundMatchGameId} was given, which is not one of the Games named.`);
     const data = input.rows.map((row) => ({ sportLeagueId: input.sportLeagueId, ...row }));
-    await this.prisma.$transaction([
-      this.prisma.sportEventRoundMatchGamePlayerStat.deleteMany({ where: { sportEventRoundMatchGameId: { in: gameIds } } }),
-      this.prisma.sportEventRoundMatchGamePlayerStat.createMany({ data }),
-      ...(input.jobs.length === 0 ? [] : [backgroundJobsInsert(this.prisma, input.jobs)]),
-    ]);
+    // Two reads of one Game's box score can overlap (a queued read is not held back by another
+    // running for the same event), and each replaces the Game's whole set: without a lock the
+    // second's insert meets the first's rows on the (game, player, stat) key (#2844). Each write
+    // takes its Games' row locks first, in id order so two writes over several Games cannot
+    // deadlock, and so runs after the other: the later write's set stands.
+    await this.prisma.$transaction(async (tx) => {
+      // poolmaster-allow-raw-sql: a row lock (SELECT … FOR NO KEY UPDATE): Prisma has no row locks
+      await tx.$queryRaw`SELECT id FROM "sport_event_round_match_games" WHERE id = ANY(${[...gameIds].sort()}::uuid[]) ORDER BY id FOR NO KEY UPDATE`;
+      await tx.sportEventRoundMatchGamePlayerStat.deleteMany({ where: { sportEventRoundMatchGameId: { in: gameIds } } });
+      await tx.sportEventRoundMatchGamePlayerStat.createMany({ data });
+      if (input.jobs.length > 0) await backgroundJobsInsert(tx, input.jobs);
+    });
   }
 }

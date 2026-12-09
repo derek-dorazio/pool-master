@@ -171,6 +171,29 @@ describe('a Game\'s box score', () => {
     })).rejects.toThrow(/sport_event_round_match_game_player_stats_side_fkey/);
   });
 
+  it('replaces the same Game\'s stat rows from two overlapping writes, one after the other, leaving one write\'s whole set', async () => {
+    const { league, games, roster } = await footballWeek(2);
+    const prisma = getPrisma();
+    const side = await prisma.sportEventRoundMatchSide.findFirstOrThrow({ where: { sportEventRoundMatchId: games[0].sportEventRoundMatchId }, select: { id: true } });
+    const repo = new PrismaGamePlayerStatRepository(prisma);
+    const write = (value: number) => repo.replaceGameStats({
+      sportLeagueId: league.id,
+      sportEventRoundMatchGameIds: [games[0].id],
+      rows: roster.map((player) => ({ sportEventRoundMatchId: games[0].sportEventRoundMatchId, sportEventRoundMatchGameId: games[0].id, sportEventRoundMatchSideId: side.id, participantId: player.id, stat: SportStat.PASSING_YARDS, value })),
+      jobs: [],
+    });
+
+    // Two box score reads of one event can run at once: each write deletes the Game's rows and
+    // creates its own, so without a lock both deletes miss the other's rows and one create fails.
+    for (let round = 0; round < 5; round += 1) {
+      // poolmaster-allow-query-in-loop: repeats the race a few times so an unlocked write is caught
+      const results = await Promise.allSettled([write(100 + round), write(200 + round)]);
+      expect(results.map((result) => result.status)).toEqual(['fulfilled', 'fulfilled']);
+      const values = new Set((await statRows(league.id)).map((row) => row.value));
+      expect([new Set([100 + round]), new Set([200 + round])]).toContainEqual(values);
+    }
+  });
+
   it('reads nothing and writes nothing for no Games or no feed ids, and refuses a stat row of a Game it was not asked to rewrite', async () => {
     const { league, games, roster } = await footballWeek(1);
     const repo = new PrismaGamePlayerStatRepository(getPrisma());
