@@ -5,7 +5,7 @@
  * reaches the global error handler unchanged.
  */
 import { expect } from '@jest/globals';
-import { LeagueIconKey, LeagueMembershipStatus, PlanFeature, SquadMembershipStatus } from '@poolmaster/shared/domain';
+import { LeagueIconKey, LeagueMembershipStatus, LeagueRole, PlanFeature, SquadMembershipStatus } from '@poolmaster/shared/domain';
 import { LeaguePlanService } from '../../../packages/core-api/src/modules/plans/league-plan-service';
 import { PlanFeatureNotIncludedError } from '../../../packages/core-api/src/modules/plans/plan-feature-error';
 import { createLeagueHandlers } from '../../../packages/core-api/src/modules/leagues/handler';
@@ -139,6 +139,17 @@ describe('league create handler', () => {
     expect(reply.body).toMatchObject({ membership: null, squadMembership: null, squadName: null });
   });
 
+  it('answers that the creator manages the league they created, as its commissioner', async () => {
+    const commissioner = buildMembership({ leagueId: 'league-1', userId: 'user-1', role: LeagueRole.COMMISSIONER, status: LeagueMembershipStatus.ACTIVE });
+    const fake = leagueService({ createLeague: () => Promise.resolve({ league, membership: commissioner }) });
+
+    const reply = await callHandler(handlersOver(fake).createLeague, stubRequest({
+      body: { name: 'Office', leagueCode: 'OFFICE' }, authUser: me,
+    }));
+
+    expect(reply.body).toMatchObject({ managesLeague: true });
+  });
+
   it('refuses a create with no session with 401 AUTH_SESSION_REQUIRED', async () => {
     const fake = leagueService();
 
@@ -182,6 +193,19 @@ describe.each([
     for (const handlers of [left, never]) {
       expect(await callHandler(handlers[handler], stubRequest({ params, authUser: admin }))).toMatchObject({ statusCode: 200, body: { membership: null } });
     }
+  });
+
+  it.each([
+    ['a member', me, membership, false],
+    ['an active commissioner', me, buildMembership({ leagueId: 'league-1', userId: 'user-1', role: LeagueRole.COMMISSIONER, status: LeagueMembershipStatus.ACTIVE }), true],
+    ['a root admin with no membership', admin, null, true],
+    ['a root admin whose commissioner membership ended', admin, buildMembership({ leagueId: 'league-1', userId: 'admin', role: LeagueRole.COMMISSIONER, status: LeagueMembershipStatus.INACTIVE }), true],
+  ] as const)('answers whether %s manages the league, by the rule the commissioner routes enforce', async (_label, user, found, manages) => {
+    const handlers = handlersOver(leagueService({ [method]: () => Promise.resolve({ league, membership: found }) }));
+
+    const reply = await callHandler(handlers[handler], stubRequest({ params, authUser: user }));
+
+    expect(reply).toMatchObject({ statusCode: 200, body: { managesLeague: manages } });
   });
 
   it.each([

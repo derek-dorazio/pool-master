@@ -20,6 +20,7 @@ import { sendError } from '../../core/error-handler';
 import type { CreateLeagueInput, LeagueActivityCounts, LeagueForViewer, LeagueService, UpdateLeagueCupSettingsInput, UpdateLeagueDetailsInput } from './service';
 import { LeagueMembershipStatus } from '@poolmaster/shared/domain';
 import type { League, LeagueMembership } from '@poolmaster/shared/domain';
+import { managesLeague } from './league-manager';
 import type {
   SquadMembershipRepository,
   SquadRepository,
@@ -168,6 +169,7 @@ export function createLeagueHandlers(
       league: leagueDto(result.league, { memberCount: 1, activeContestCount: 0 }),
       membership: squadContext.viewer ? mapLeagueMembershipToDto(result.membership, squadContext.viewer) : null,
       squadMembership: squadContext.squadMembership,
+      managesLeague: managesLeague({ isRootAdmin: request.authUser?.isRootAdmin === true }, result.membership),
       squadName: squadContext.squadName,
       activeTeamCount: squadContext.activeTeamCount,
     });
@@ -324,6 +326,7 @@ export function createLeagueHandlers(
         ? mapLeagueMembershipToDto(membership, squadContext.viewer)
         : null,
       squadMembership: squadContext.squadMembership,
+      managesLeague: managesLeague({ isRootAdmin: rootAdminViewer }, membership),
       squadName: squadContext.squadName,
       activeTeamCount: squadContext.activeTeamCount,
     });

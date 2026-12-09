@@ -31,11 +31,14 @@ function renderMenu({
   hasSquad = true,
   isRootAdmin = false,
   leagueRole = 'MEMBER',
+  managesLeague = isRootAdmin || leagueRole === 'COMMISSIONER',
   path = '/league/BIGDAWGS',
 }: {
   hasSquad?: boolean;
   isRootAdmin?: boolean;
   leagueRole?: 'COMMISSIONER' | 'MEMBER';
+  /** What the API answers; as the role and the user say unless given. */
+  managesLeague?: boolean;
   path?: string;
 } = {}) {
   getCurrentUserMock.mockResolvedValue(apiSuccess({ user: buildCurrentUser({ isRootAdmin }) }));
@@ -44,6 +47,7 @@ function renderMenu({
     buildLeague(),
     {
       membership: buildLeagueMembership({ role: leagueRole }),
+      managesLeague,
       squadMembership: hasSquad ? buildLeagueSquadMember({ squadId: 'team-1' }) : null,
       squadName: "Derek's Great Golf Guys",
     },
@@ -131,6 +135,13 @@ describe('LeagueMenuBar', () => {
     renderMenu({ isRootAdmin: true, leagueRole: 'MEMBER' });
 
     expect(await screen.findByRole('link', { name: /Commissioner tools/ })).toBeInTheDocument();
+  });
+
+  it('offers Commissioner tools only when the API says the viewer manages the league, whatever their role reads', async () => {
+    renderMenu({ leagueRole: 'COMMISSIONER', managesLeague: false });
+
+    expect(await screen.findByRole('link', { name: /Leaderboards|Contests|Home/ })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Commissioner tools/ })).not.toBeInTheDocument();
   });
 });
 

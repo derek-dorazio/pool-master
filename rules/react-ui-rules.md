@@ -339,8 +339,9 @@ accumulate.
   Commissioner tools route guard. The read-only page may link to it for a
   commissioner or root admin; it does not embed those controls.
 - Decide what a viewer may do from the league context (`viewer.isMember`,
-  `isCommissioner`, `isRootAdmin`, `mySquadId`) at the page that renders the
-  action. Do not scatter ad hoc role checks across subcomponents; pass the
+  `managesLeague`, `isRootAdmin`, `mySquadId`) at the page that renders the
+  action. `managesLeague` is the API's answer (root admin or active
+  commissioner); never rebuild it from the membership role. Do not scatter ad hoc role checks across subcomponents; pass the
   decision down as a prop.
 - Does not apply to quick transactional admin actions on platform-admin list
   pages, where the workflow is search → act → done → next entity. Those use

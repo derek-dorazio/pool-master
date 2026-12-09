@@ -314,6 +314,7 @@ export function bracketLeagueContextFixture(): LeagueContextResponse {
       createdAt: '2026-04-15T00:00:00.000Z',
       updatedAt: '2026-04-15T00:00:00.000Z',
     },
+    managesLeague: false,
     squadMembership: {
       id: 'squad-membership-1',
       squadId: 'squad-1',

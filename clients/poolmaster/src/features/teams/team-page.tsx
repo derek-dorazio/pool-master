@@ -52,7 +52,7 @@ export function TeamPage() {
   return (
     <section className="space-y-8" data-testid="team-page">
       <PageHeader
-        actions={viewer.isCommissioner || viewer.isRootAdmin ? (
+        actions={viewer.managesLeague ? (
           <LinkButton
             data-testid="team-page-manage"
             size="sm"
