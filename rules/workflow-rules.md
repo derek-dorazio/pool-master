@@ -2,7 +2,7 @@
 
 ## 0. Document Lifecycle (Governing Rule)
 
-> **One source of truth per concept. Working documents are deleted when the work ships. Durable decisions become ADRs. Git history is the archive.**
+> **One source of truth per concept. Working documents are deleted when the work ships. What a table or column means goes in its `///` comment; concepts that span tables, and product choices that hold for now, go in `rules/domain-model-concepts.md`; ADRs are for architecture only. Git history is the archive.**
 
 The repository uses layered artifacts. Each artifact has a clear lifetime and a single canonical purpose. Do not duplicate content across layers — reference instead.
 
@@ -10,7 +10,8 @@ The repository uses layered artifacts. Each artifact has a clear lifetime and a 
 
 | Tier | Artifact | Lifetime | Purpose |
 |---|---|---|---|
-| Permanent | `rules/*.md`, `.claude/skills/**/SKILL.md`, `docs/adr/*.md`, `AGENTS.md` | Months–years | How we build here; who does what; why we chose durable patterns |
+| Permanent | `rules/*.md`, `.claude/skills/**/SKILL.md`, `docs/adr/*.md`, `AGENTS.md` | Months–years | How we build here; who does what; what the model means (`rules/domain-model-concepts.md`); why we chose an architecture |
+| Permanent, model | The `///` comments in `packages/core-api/prisma/schema.prisma` | Life of the table | What one table or column means, where its facts come from, and its odd cases (what a null means) |
 | Permanent, derived | `CLAUDE.md`, `.claude/rules/*.md` | Life of the rules they cite | Loading mechanics for Claude Code only. `CLAUDE.md` imports `AGENTS.md`; each `.claude/rules/` file is a short path-scoped summary that cites `rules/` and owns no policy — see §2 *Task Skills* |
 | Permanent, local | Code comments at the implementation site | Life of the code | Why *this* code is shaped this way — hidden constraints, non-obvious invariants, mechanisms that would surprise a reader |
 | Permanent | Top-level `requirements/product-requirements/*.md` — `domain-concepts.md`, `roles-and-actors.md`, `navigation-and-entry-points.md`, `glossary.md` | Months–years | What is *true* about the product: domain invariants, actors, information architecture. Durable despite the directory name — a relocation to a home named for what they are is tracked, not yet done |
@@ -22,11 +23,11 @@ The repository uses layered artifacts. Each artifact has a clear lifetime and a 
 
 ### Governing rules
 
-1. **One canonical home per concept.** If you're writing the same thing in two files, pick one and link from the other. Business rules live in `requirements/.../business-rules.md`. Task status and task lists live in GitHub Issues. Architecture decisions live in `rules/` or `docs/adr/`. The generated SDK + domain types are the API contract. The code + tests are the behavioral spec.
-2. **Short-lived artifacts reference long-lived ones, never the reverse.** Plans reference rules, not vice versa. A permanent document never cites a plan as current truth; what it needs from one moves into a rule, an ADR, the schema's `///` comments or a code comment. The `plans/` folder is retired; when a permanent document must cite an old plan file as history, the citation carries its own retrieval command — `` `git show <sha>^:plans/NN-name.md` ``, where `<sha>` is the commit that deleted it — so it survives the deletion; a citation of a plan's *content* as current truth is a sign that content belongs in a rule, an ADR, or a code comment instead. `rules:check:plan-references` (warn-only: CI prints its findings but does not fail on them) flags a `plans/NN` reference under `docs/`, `rules/`, `requirements/`, `tech-specs/`, `AGENTS.md`, `CLAUDE.md`, or any `README.md` under `packages/` or `clients/` whose plan is absent and which has no such command within three lines. Accepted ADRs are exempt: they are immutable, and git retrieval is the accepted path for their history. Find the deleting commit with full history (`git log --all --diff-filter=D -- 'plans/NN-*'`); a shallow clone reports nothing and makes a plan that existed look like one that never did.
-3. **Delete on ship, don't archive.** A plan lives on its epic issue and closes with it. When a tech spec's implementation lands on main, the spec is deleted. Git preserves history; `git show <sha>:path/to/file` retrieves any prior version. Archival directories are anti-patterns — files in the tree get read.
-4. **Capture durable decisions as ADRs.** Decisions that outlast a single slice (architectural choices, cross-cutting patterns, hard boundaries) are written as Architecture Decision Records in `docs/adr/`. Once accepted, ADRs are immutable; supersede with a new ADR rather than editing.
-5. **Rules absorb what plans learn.** If a plan introduces a durable pattern (a new convention, a hard boundary, a reusable approach), update `rules/` or write an ADR in the same effort. Don't leave the pattern only in the plan — nobody reads a closed epic.
+1. **One canonical home per concept.** If you're writing the same thing in two files, pick one and link from the other. Business rules live in `requirements/.../business-rules.md`. Task status and task lists live in GitHub Issues. Architecture decisions live in `rules/` or `docs/adr/`. What a table or column means lives in its `///` comment; concepts that span several tables and product choices that hold for now live in `rules/domain-model-concepts.md` (its *Not in the model* and *Deferred Concepts* sections for the choices), edited when they change. The generated SDK + domain types are the API contract. The code + tests are the behavioral spec.
+2. **Short-lived artifacts reference long-lived ones, never the reverse.** Plans reference rules, not vice versa. A permanent document never cites a plan as current truth; what it needs from one moves into a rule, the concepts doc, the schema's `///` comments, a code comment or (for architecture) an ADR. The `plans/` folder is retired; when a permanent document must cite an old plan file as history, the citation carries its own retrieval command — `` `git show <sha>^:plans/NN-name.md` ``, where `<sha>` is the commit that deleted it — so it survives the deletion; a citation of a plan's *content* as current truth is a sign that content belongs in a rule, an ADR, or a code comment instead. `rules:check:plan-references` (warn-only: CI prints its findings but does not fail on them) flags a `plans/NN` reference under `docs/`, `rules/`, `requirements/`, `tech-specs/`, `AGENTS.md`, `CLAUDE.md`, or any `README.md` under `packages/` or `clients/` whose plan is absent and which has no such command within three lines. Accepted ADRs are exempt: they are immutable, and git retrieval is the accepted path for their history. Find the deleting commit with full history (`git log --all --diff-filter=D -- 'plans/NN-*'`); a shallow clone reports nothing and makes a plan that existed look like one that never did.
+3. **Delete on ship, don't archive.** A plan lives on its epic issue and closes with it. When a tech spec's implementation lands on main, the spec is deleted, and any durable decision made in it moves to its permanent home first, or it is lost with the spec. Git preserves history; `git show <sha>:path/to/file` retrieves any prior version. Archival directories are anti-patterns — files in the tree get read.
+4. **ADRs are for architecture only.** An Architecture Decision Record in `docs/adr/` captures a choice about how the system is built (a cross-tier pattern, a tool or platform, where a kind of rule lives) together with the alternatives it rejected. A product choice is not an ADR, however deliberated: what the product does or deliberately does not do, such as "no multi-event field pools" or "results come only from the feed", is a choice for now and goes in `rules/domain-model-concepts.md`, where it is edited when it changes. A process choice goes in this file; a hard boundary future work must respect is a rule. Once accepted, an ADR is immutable; supersede it with a new one rather than editing.
+5. **Rules absorb what plans learn.** If a plan introduces a durable pattern (a new convention, a hard boundary, a reusable approach), update `rules/`, the concepts doc or the schema's `///` comments (or, for an architecture choice, write an ADR) in the same effort. Don't leave the pattern only in the plan — nobody reads a closed epic.
 6. **Delete-on-ship applies to production source too.** When a replacement UI,
    route, service, helper, or workflow ships, remove the superseded production
    source in the same slice unless a follow-up issue explicitly owns the
@@ -46,8 +47,13 @@ The repository uses layered artifacts. Each artifact has a clear lifetime and a 
      built. (These files are durable despite living under a directory named for
      inputs. Relocating them to a directory named for what they are is tracked
      separately and does not change their durability.)
-   - **`docs/adr/*.md`** — *why is the system like this?* Read by someone
-     questioning the approach, including the alternatives that were rejected.
+   - **`///` comments and `rules/domain-model-concepts.md`** — *what does the
+     model mean?* One table or column in its `///`; a concept that spans tables,
+     or a product choice for now, in the concepts doc. Read by whoever plans,
+     builds or questions model code, and shown to them where they open it.
+   - **`docs/adr/*.md`** — *why is the system built like this?* Architecture
+     only. Read by someone questioning the approach, including the alternatives
+     that were rejected.
 
    Three cuts separate these:
 
@@ -64,8 +70,10 @@ The repository uses layered artifacts. Each artifact has a clear lifetime and a 
    an absence — "there is no league-level Members page" — is invisible in code and
    has nowhere else to go.
 
-   **Anything vs an ADR** — did you reject a viable alternative? The rejection is
-   the value, and no other layer has somewhere to put it.
+   **Anything vs an ADR** — is it a choice about how the system is *built*, with a
+   viable alternative rejected? Then the rejection is the value, and an ADR holds
+   it. A product or model choice with rejected alternatives is still not an ADR: it
+   goes in the concepts doc, with its reason in a sentence, and changes there.
 
    Prefer a comment when the constraint is bounded by specific files someone must
    open to break it, and tests catch violation. Prose in `rules/` that describes
@@ -91,6 +99,9 @@ The repository uses layered artifacts. Each artifact has a clear lifetime and a 
   worked out and reviewed. Once approved, the plan text is posted on the epic and the epic
   is what tickets, builders and reviewers cite. A mockup the plan relies on is shown in the epic
   as an image (a screenshot of an HTML mockup), not only as a path to a project file.
+- **Citing a plan.** A code comment or rule that needs a plan's reasoning names the epic's plan
+  (`the #931 plan §3`), never a file path. What must outlast the epic moves to its permanent
+  home before the epic closes (*When an epic closes*, below).
 
 ### Pick the right shape: issue / epic / epic with a plan
 
@@ -131,7 +142,7 @@ What a plan does **not** contain:
 
 ### When an epic closes
 
-- Durable patterns and decisions the plan established are codified **before the epic closes**, in whichever layer fits per `§0` governing rule 7: the schema's `///` comments for a model fact, `rules/` for conventions that constrain code not yet written, `docs/adr/` for decisions with rejected alternatives, or a **code comment at the canonical implementation site** for a mechanism that is fully encapsulated and test-guarded. An epic whose plan introduced a convention without codifying it somewhere is not ready to close.
+- Durable patterns and decisions the plan established are codified **before the epic closes**, in whichever layer fits per `§0` governing rule 7: the schema's `///` comments for a fact about one table or column, `rules/domain-model-concepts.md` for a concept that spans tables or a product choice for now, `rules/` for conventions that constrain code not yet written, `docs/adr/` for an architecture choice with rejected alternatives, or a **code comment at the canonical implementation site** for a mechanism that is fully encapsulated and test-guarded. An epic whose plan introduced a convention without codifying it somewhere is not ready to close.
 - A well-placed code comment satisfies this requirement. It is often the *better* choice for a self-contained mechanism: `rules/` prose describing one implementation in one place is read by nobody doing feature work and drifts silently, while a comment is read by whoever opens the file and moves with the code. See `packages/shared/openapi/nullable-to-3-1.ts` for the reference example.
 - Its working folder is then deleted (*Working files*, below).
 
@@ -146,8 +157,8 @@ project files, never in the repo, and each belongs to one issue:
   works in its epic's folder, which goes when the epic closes, so closing a slice never deletes
   files the epic still needs; a ticket with no epic has its own folder.
 - **Nothing in the folder is the record.** Before the issue closes, what must outlast it moves to
-  its permanent home: the plan onto the epic, a decision into the schema's `///` comments, a rule
-  or an ADR, and a mockup a rule relies on into the repo as an image. An issue reopened after
+  its permanent home: the plan onto the epic, a model meaning into the schema's `///` comments or
+  `rules/domain-model-concepts.md`, a rule, an architecture ADR, and a mockup a rule relies on into the repo as an image. An issue reopened after
   its folder is gone loses nothing that matters: its record is on the issue.
 - **At close, the folder goes.** A project-file delete cannot be undone, and a thread's safety
   mode refuses it without the owner, so the thread that closes the issue posts a one-tap decision
@@ -248,7 +259,9 @@ not tell what was being asked, and each answer moved further from the settled de
   illustration). Search, at the least:
   - `docs/CONTEST-TEMPLATE-GUIDELINES.md` (which contest types each league offers, and why);
   - the `///` comments in `schema.prisma` for every table the question touches;
-  - `docs/adr/`;
+  - `rules/domain-model-concepts.md`, for concepts that span tables and product choices for now
+    (*Not in the model*, *Deferred Concepts*);
+  - `docs/adr/`, for architecture;
   - the `rules/` section for the layer;
   - the bodies **and comments** of the epic, the slice ticket and every ticket they link
     (`gh api -X GET search/issues -f q='repo:<repo> is:issue <terms>'`), and the discussions of
@@ -428,7 +441,7 @@ league fills in.
 
 - **Every active league is provider-synced; a league with no feed stays off.** There is no
   admin-authored path for a live league: its Seasons, events, fields and results come from
-  its provider (`docs/adr/0012-season-phase-slot-model-contests-cover-slots.md`). Admin edits
+  its provider (`domain-model-concepts.md` §1 *The sync owns events*). Admin edits
   correct a feed's mistake; they do not stand in for a missing feed. Seeded test data on QA
   is not a second path.
 - **More than one global path is fine** where a property any league can have chooses it (a
@@ -626,8 +639,8 @@ When a slice surfaces friction, avoidable rework, or a defect class:
   automation — a scanner, a lint rule, a tighter checklist — rather than only fixing the
   one occurrence. A rule nothing checks is a suggestion.
 - **If it exposed a rule gap**, update the matching `rules/*.md` file in the same effort, or
-  open an issue for the rule change. Durable workflow changes belong in `rules/` or
-  `docs/adr/`, not in a slice's closing comment.
+  open an issue for the rule change. Durable workflow changes belong in `rules/`, not in a
+  slice's closing comment.
 - **If the same pattern keeps appearing across slices**, track the cleanup as an epic so it
   is remediated in a batch rather than as isolated one-off defects.
 
@@ -646,7 +659,7 @@ not mistaken for a regression the new slice introduced.
 
 ### Durable-Decision Capture
 
-- Plans are execution tools, not long-lived policy documents. Durable rules belong in `rules/`, `docs/adr/` or the schema's `///` comments, not in a plan.
+- Plans are execution tools, not long-lived policy documents. Durable rules belong in `rules/`, `rules/domain-model-concepts.md` or the schema's `///` comments (architecture choices in `docs/adr/`), not in a plan.
 - Before an epic closes, verify that durable patterns, conventions, or boundaries its plan introduced have been codified (*When an epic closes*, §1). An epic whose plan introduced durable guidance without updating those layers is not ready to close.
 
 ### What belongs in a rule
@@ -734,7 +747,7 @@ A skill must not cite:
 |---|---|
 | A GitHub issue number | Issues close, and a closed issue explains nothing to a later reader |
 | A plan, or a `plans/` or `designs/` path | A plan lives on an epic and closes with it; `designs/` is outside the repo |
-| `tech-specs/**` | Deleted when the implementation ships (ADR-0003) |
+| `tech-specs/**` | Deleted when the implementation ships (§0 governing rule 3) |
 | A feature directory under `requirements/` | Retired when the feature stabilizes |
 | An ADR | Permanent, but a decision's rationale is not a work instruction. Put the instruction in a rule and let the rule carry the ADR link |
 | A source file line number | Drifts on the next edit above it. Name the file and the symbol |
@@ -797,9 +810,16 @@ multiple React apps. The full statement is `architecture-rules.md` §1 *One web 
 ### Task Skills
 
 Guidance is organised by the **task being performed**, not by a role performing it. The
-rationale, and the skill table, are in `AGENTS.md` *Task Skills*; the decision and the
-alternatives it rejected are ADR-0008. What this section adds is the constraints on the
-files themselves.
+skill table is in `AGENTS.md` *Task Skills*. A role tells an agent what it is not allowed to
+know; a task tells it what order to do things in. Role personas once partitioned knowledge
+(a frontend persona forbade reading backend source) to keep weaker models on task; a current
+model is better off holding it at once, and noticing when a description contradicts the code.
+Two shapes were rejected and stay rejected: keeping role personas on a single runtime (it
+keeps the partition, which was the cost), and moving `rules/` into skills as bundled
+references (shared policy would be copied per skill, and `rules/` has readers outside
+`.claude/`: people, `AGENTS.md`, the PR template and the scanners that name rule sections).
+Review is one pass with lenses (`review-triggers.md`), not reviewer personas or subagents.
+What this section adds is the constraints on the files themselves.
 
 - Task skills live in `.claude/skills/<name>/SKILL.md` — one copy, no wrappers. A suite
   skill (`wide-scan`) may keep one file per member beside its `SKILL.md`; those files obey
@@ -862,7 +882,7 @@ made in the slice, not a handoff.
 
 ## 2A. Source-Of-Truth Priority
 
-- `rules/` and `docs/adr/` are the authoritative durable guidance.
+- `rules/`, the schema's `///` comments and `docs/adr/` are the authoritative durable guidance; for what the model means, the `///` comments and `rules/domain-model-concepts.md`.
 - An open epic's plan is the authoritative narrative context for work in flight; its sub-issues own task state.
 - GitHub Issues is the canonical source for task status and slice lists.
 - For product intent: `requirements/product-requirements/features/<feature>/` is authoritative for *major* features while they are active; for code/behavioral contract, generated SDK/types + code + tests are authoritative; active plan prose never overrides either.

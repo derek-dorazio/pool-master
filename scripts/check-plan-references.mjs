@@ -1,11 +1,11 @@
 /**
  * #147 — a permanent document may cite a plan only if the citation survives the plan's deletion.
  *
- * LEGACY ONLY. Plans now live on their epic issue and `plans/` is always empty (ADR-0015,
+ * LEGACY ONLY. Plans now live on their epic issue and `plans/` is always empty (`rules/workflow-rules.md` §1 *Plans live on the epic issue*,
  * `rules:check:no-plan-files`), so this check only polices old citations of plan files deleted
  * before then. Retire it once `git grep 'plans/'` over the permanent roots finds none.
  *
- * Plans are slice-life: `plans/NN-*.md` is deleted when its epic closes (ADR-0002). A permanent
+ * Plans are slice-life: `plans/NN-*.md` is deleted when its epic closes. A permanent
  * document that cites one becomes a dangling pointer on a schedule, and reads as authoritative
  * the whole time (`rules/workflow-rules.md` §0, governing rule 2). Git is the archive, so the
  * citation that survives is the one carrying its own retrieval command:
@@ -38,7 +38,7 @@
  * printed, and the exit code is 0.
  *
  * WHY docs/adr IS EXEMPT. Accepted ADRs are immutable, so a finding there could never be fixed,
- * and ADR-0002 explicitly accepts git retrieval for an ADR's historical references.
+ * and git retrieval is the accepted path for an ADR's historical references.
  */
 import { existsSync, readdirSync } from 'node:fs';
 import { relative } from 'node:path';

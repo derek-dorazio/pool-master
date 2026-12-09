@@ -15,7 +15,7 @@
  * #83's squash half; #1429 did it in the end, and this reset is how QA moves onto a squashed
  * baseline (rules/model-change-rules.md, *Squashing The Migration History*).
  *
- * #83's narrative plan was deleted with the closed epic, per ADR-0002. It carried the squash
+ * #83's narrative plan was deleted with the closed epic. It carried the squash
  * script design and the "when this stops being free" analysis; retrieve it with
  * `git show 575513c6:plans/129-qa-database-reset-and-migration-squash.md`.
  *

@@ -36,6 +36,7 @@ import noDtoShapedLocalTypes from '../no-dto-shaped-local-types.mjs';
 import noLocalEnums from '../no-local-enums.mjs';
 import noPositionalPick from '../no-positional-pick.mjs';
 import noRawSql from '../no-raw-sql.mjs';
+import noTestDoubleCast from '../no-test-double-cast.mjs';
 import noNameMatch from '../no-name-match.mjs';
 import noPlanBranching from '../no-plan-branching.mjs';
 import noArbitraryTypeSizes from '../no-arbitrary-type-sizes.mjs';
@@ -1647,6 +1648,35 @@ ruleTester.run('no-positional-pick', noPositionalPick, {
       code: 'const a = rounds[0];\nconst b = games.at(-1);',
       filename: 'legacy.ts',
       options: [{ baseline: { 'legacy.ts': 1 } }],
+      errors: [{ messageId: 'overBaseline' }, { messageId: 'overBaseline' }],
+    },
+  ],
+});
+
+// No `as unknown as` in tests: a typed builder instead, with a shrink-only per-file baseline.
+ruleTester.run('no-test-double-cast', noTestDoubleCast, {
+  valid: [
+    'const league = aSportLeague({ id: "l1" });',
+    'const value = input as SportLeague;',
+    {
+      code: 'const repo = {} as unknown as LeagueRepository;',
+      filename: 'old.test.ts',
+      options: [{ baseline: { 'old.test.ts': 1 } }],
+    },
+  ],
+  invalid: [
+    { code: 'const repo = {} as unknown as LeagueRepository;', errors: [{ messageId: 'doubleCast' }] },
+    {
+      // A file that dropped a cast must lower its entry, so the cast cannot come back unnoticed.
+      code: 'const repo = {} as unknown as LeagueRepository;',
+      filename: 'old.test.ts',
+      options: [{ baseline: { 'old.test.ts': 2 } }],
+      errors: [{ messageId: 'underBaseline' }],
+    },
+    {
+      code: 'const a = {} as unknown as A;\nconst b = {} as unknown as B;',
+      filename: 'old.test.ts',
+      options: [{ baseline: { 'old.test.ts': 1 } }],
       errors: [{ messageId: 'overBaseline' }, { messageId: 'overBaseline' }],
     },
   ],

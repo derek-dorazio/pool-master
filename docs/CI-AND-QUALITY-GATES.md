@@ -1123,6 +1123,38 @@ release, the mock contest feed provider has its own suite, and the full-season s
   Use the Babel provider (the default). A V8 run counts per line, so its numbers are not comparable.
 - **Fixing a shortfall:** add an integration test for the query or branch the repository misses (`rules/testing-rules.md` *Repository Coverage Floor*).
 
+### Repository query gate
+
+Line coverage cannot see which case of a Prisma `where` ran, or that a query ran from a repository
+test rather than only through a route. These two checks hold `rules/testing-rules.md` §9C *Every
+Query Runs In A Repository Test*.
+
+- **Every query call runs in a repository test:** `scripts/query-call-sites.mjs` lists every Prisma
+  model operation in `packages/core-api/src` with the type checker. The integration config's
+  `setupFilesAfterEnv` recorder (`tests/integration/query-call-site-recorder.ts`) wraps
+  `PrismaClient._request` and reads the call-site stack Prisma captures, writing per test file the
+  query calls whose stack reaches the test's own code. Each shard uploads
+  `coverage/query-call-sites` as `query-call-sites-shard-k`; `service-integration-tests` downloads
+  all six and runs `scripts/check-query-call-sites.mjs`. It fails on an untested call that
+  `scripts/query-call-site-baseline.json` does not list, and on a baseline entry that is now tested
+  or gone. The recorder reads `PrismaClient._request`, a Prisma internal: a Prisma upgrade that
+  removes it fails the integration run at once with a message naming the recorder.
+- **Named cases:** `npm run rules:check:query-cases` (in `rules:check`) fails a query method whose
+  selecting arguments fork but whose port method has fewer than two cases in its `Cases:` list, and a case no
+  integration test title carries as `[<case>]`. Baseline: `scripts/query-case-baseline.json`.
+- **Job run-twice tests:** `npm run rules:check:job-repeat-tests` (in `rules:check`) fails a
+  `BackgroundJobType` that no integration test title names with `[run-twice]` (`rules/testing-rules.md`
+  §8A). Baseline: `scripts/job-repeat-baseline.json`.
+- **All three baselines only shrink:** `rules:check:baseline-ratchet` refuses a new entry.
+- **Reproduce locally:** one full unsharded run, then the check (a partial run makes everything it
+  skipped look untested):
+  ```
+  rm -rf coverage/query-call-sites
+  npm run test:integration
+  npm run queries:check
+  node scripts/check-query-call-sites.mjs --untested   # the untested calls by folder
+  ```
+
 ### Per-file floors on every file (#2103)
 
 - **Backend and shared, merged report:** `service-unit-tests` uploads its Babel report as `coverage-service-unit`. `service-integration-tests` merges it with the integration shards into `coverage/service-all-merged/` and runs `scripts/check-coverage-floors.mjs --config scripts/coverage-floors-merged.json`: every file under `packages/core-api/src` and `packages/shared` at 80% lines / 80% branches, and job code (bodies, runner, queue, domain events, schedulers, job lock) at 100% / 96%. Both runs are Babel, so the merge is sound.
