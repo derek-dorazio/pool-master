@@ -4,28 +4,30 @@
  * handler does not own reaches the global error handler unchanged.
  */
 import { expect } from '@jest/globals';
-import { ParticipantStatus } from '@poolmaster/shared/domain';
+import { ParticipantStatus, ParticipantType, type ParticipantProviderMapping } from '@poolmaster/shared/domain';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { createParticipantHandlers } from '../../../packages/core-api/src/modules/participants/handler';
-import { ParticipantNotFoundError, ProviderNotFoundError, type ParticipantService } from '../../../packages/core-api/src/modules/participants/service';
+import { ParticipantNotFoundError, ProviderNotFoundError, ParticipantService } from '../../../packages/core-api/src/modules/participants/service';
 import { callHandler, stubRequest } from '../../support/handler-call';
+import { buildParticipant } from '../../factories';
+import { stubInstance } from '../../support/stub-instance';
 
 const AT = new Date('2026-04-10T12:00:00.000Z');
 const boom = new Error('database down');
-const participant = {
+const participant = buildParticipant({
   id: 'p1',
   sportLeagueId: 'pga',
   name: 'Scottie Scheffler',
-  participantType: 'INDIVIDUAL',
+  participantType: ParticipantType.INDIVIDUAL,
   status: ParticipantStatus.ACTIVE,
   createdAt: AT,
   updatedAt: AT,
-};
+});
 const PROVIDER_ROW_ID = BALLDONTLIE_TEST_PROVIDER_ID;
-const mapping = { id: 'm1', participantId: 'p1', sportLeagueId: 'pga', participantType: 'INDIVIDUAL', providerId: PROVIDER_ROW_ID, providerName: 'BALLDONTLIE', externalId: 'x1', mappedAt: AT };
+const mapping: ParticipantProviderMapping = { id: 'm1', participantId: 'p1', sportLeagueId: 'pga', participantType: ParticipantType.INDIVIDUAL, providerId: PROVIDER_ROW_ID, providerName: 'BALLDONTLIE', externalId: 'x1', mappedAt: AT, createdAt: AT, updatedAt: AT };
 
-function service(overrides: Record<string, unknown> = {}) {
-  return {
+function service(overrides: Partial<ParticipantService> = {}) {
+  const defaults = {
     search: jest.fn((..._args: unknown[]) => Promise.resolve([participant])),
     findById: jest.fn((id: string) => Promise.resolve(id === 'p1' ? participant : null)),
     getProviderMappings: jest.fn((..._args: unknown[]) => Promise.resolve([mapping])),
@@ -34,10 +36,10 @@ function service(overrides: Record<string, unknown> = {}) {
     bindProviderMapping: jest.fn((..._args: unknown[]) => Promise.resolve(mapping)),
     create: jest.fn((..._args: unknown[]) => Promise.resolve(participant)),
     update: jest.fn((..._args: unknown[]) => Promise.resolve(participant)),
-    ...overrides,
-  };
+  } satisfies Partial<ParticipantService>;
+  return Object.assign(defaults, overrides);
 }
-const handlersOver = (fake: ReturnType<typeof service>) => createParticipantHandlers(fake as unknown as ParticipantService);
+const handlersOver = (fake: ReturnType<typeof service>) => createParticipantHandlers(stubInstance(ParticipantService, fake));
 
 describe('participant search', () => {
   it('refuses a list with neither a sport nor a long enough search term with 400 SEARCH_TERM_REQUIRED', async () => {
