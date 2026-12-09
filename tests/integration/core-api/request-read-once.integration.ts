@@ -242,7 +242,7 @@ describe('Joining a league by invitation (#1355)', () => {
       ['SELECT contests', 1],
       ['SELECT league_invitations', 1],
       ['SELECT league_memberships', 3],
-      ['SELECT leagues', 1],
+      ['SELECT leagues', 2], // one of them the league's row lock, taken before the joiner is seated (#2948)
       ['SELECT squad_memberships', 3],
       ['SELECT squads', 3],
       ['SELECT users', 2],
@@ -702,9 +702,8 @@ describe('Finishing an event (#1355, #1448, 18.A)', () => {
       { type: 'REBUILD_LEADERBOARDS', status: 'SUCCEEDED' },
       { type: 'REBUILD_LEADERBOARDS', status: 'SUCCEEDED' },
       { type: 'REBUILD_LEADERBOARDS', status: 'SUCCEEDED' },
-      // The slot's activation finds its contests live. Its event already stands where its slots put
-      // it, and this app runs no status refresh, so that job waits.
-      { type: 'ACTIVATE_EVENT_CONTESTS', status: 'SUCCEEDED' },
+      // The slot's activation finds its contests live, moves none and leaves no row (#1865). Its
+      // event already stands where its slots put it, and this app runs no status refresh, so that job waits.
       { type: 'REFRESH_EVENT_STATUS', status: 'QUEUED' },
       // This app runs no rating either, so the completed slot's rating of its league waits.
       { type: 'RATE_LEAGUE_PLAYERS', status: 'QUEUED' },

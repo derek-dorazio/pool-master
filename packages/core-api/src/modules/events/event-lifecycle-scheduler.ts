@@ -15,6 +15,13 @@
  * (`autoLifecycleEnabled = false`: a rain delay, a dispute) is swept too, since the hold stops
  * only its status (#2642). Postponement belongs to a Game, which the feed marks POSTPONED (#2013).
  *
+ * The sweep takes nothing live itself (#2913): it finds the events under way (or scheduled with a
+ * start passed) that a contest at its cutoff covers, and queues one ACTIVATE_EVENT_CONTESTS job per
+ * event in one insert, the job an event's or a slot's start queues. Each job reads its event again
+ * and works out which contests are past their cutoff, so one slow event holds up no other, and a
+ * job that fails is retried by the runner. A job's dedupe key keeps one waiting job per event, so
+ * a sweep that finds an event whose job has not run yet queues nothing more.
+ *
  * The emails that fire on the clock rather than on an action, such as entry reminders and live
  * standings, sweep on timers of their own (`DueNotificationsScheduler`), so a slow one never
  * holds up an event's move or its contests going live.
@@ -24,19 +31,18 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
-import type { AutoLifecycleCandidate, SportEventRepository } from '@poolmaster/shared/db';
-import { SportEventStatus } from '@poolmaster/shared/domain';
+import type { SportEventRepository } from '@poolmaster/shared/db';
 import type { JobLock } from '../../core/job-lock';
 import { LockedSweep } from '../../core/locked-sweep';
-import type { EventLifecycleService } from './event-lifecycle-service';
-import { errorMessage } from '../../core/error-message';
+import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import { activateEventContestsJob, CONTEST_STATUSES_AT_CUTOFF } from './event-contests-job-requests';
 
 const SWEEP_INTERVAL_MS = 5 * 60 * 1000;
 const SWEEP_LOCK_KEY = 'event-lifecycle-sweep';
 
 export interface EventLifecycleSchedulerOptions {
-  sportEvents: Pick<SportEventRepository, 'findAutoLifecycleCandidates'>;
-  eventLifecycleService: Pick<EventLifecycleService, 'activateContestsPastCutoff'>;
+  sportEvents: Pick<SportEventRepository, 'findIdsWithContestsAtCutoff'>;
+  jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
   /** Keeps the sweep to one server task. */
   jobLock: JobLock;
   logger?: FastifyBaseLogger;
@@ -45,15 +51,9 @@ export interface EventLifecycleSchedulerOptions {
 
 export class EventLifecycleScheduler {
   private readonly lockedSweep: LockedSweep;
-  private readonly sportEvents: EventLifecycleSchedulerOptions['sportEvents'];
-  private readonly eventLifecycleService: EventLifecycleSchedulerOptions['eventLifecycleService'];
-  private readonly logger?: FastifyBaseLogger;
   private readonly now: () => Date;
 
-  constructor(options: EventLifecycleSchedulerOptions) {
-    this.sportEvents = options.sportEvents;
-    this.eventLifecycleService = options.eventLifecycleService;
-    this.logger = options.logger;
+  constructor(private readonly options: EventLifecycleSchedulerOptions) {
     this.now = options.now ?? (() => new Date());
     this.lockedSweep = new LockedSweep({
       lockKey: SWEEP_LOCK_KEY,
@@ -66,7 +66,7 @@ export class EventLifecycleScheduler {
 
   start(): void {
     this.lockedSweep.start();
-    this.logger?.info('Event lifecycle scheduler started');
+    this.options.logger?.info('Event lifecycle scheduler started');
   }
 
   stop(): void {
@@ -75,37 +75,24 @@ export class EventLifecycleScheduler {
 
   /**
    * One sweep pass, when this task holds the sweep's lock and no sweep is still running here.
-   * Exposed directly so tests and manual triggers don't need to wait on the timer. One read memo
-   * per sweep (#1200), as a request has: the contests of one event share its sport league's read,
-   * and a write in the sweep forgets what it touches.
+   * Exposed directly so tests and manual triggers don't need to wait on the timer.
    */
   runSweep(): Promise<void> {
     return this.lockedSweep.run();
   }
 
   private async sweep(): Promise<void> {
-    const now = this.now();
-    const candidates = await this.sportEvents.findAutoLifecycleCandidates();
-
-    for (const candidate of candidates) {
-      try {
-        await this.activateDueContests(candidate, now);
-      } catch (error) {
-        this.logger?.error({
-          sportEventId: candidate.id,
-          error: errorMessage(error),
-        }, 'Event lifecycle scheduler failed to take an event\'s contests live');
-      }
-    }
-  }
-
-  private async activateDueContests(candidate: AutoLifecycleCandidate, now: Date): Promise<void> {
-    // Nothing on an event is due before its start: the sync sets it to its earliest slot's, and no
-    // contest's window opens earlier, so a future week reads nothing. Once it has started, a
-    // contest goes live at its first covered Game, and a squares contest at its game's kickoff,
-    // mid-event (#711).
-    if (candidate.status === SportEventStatus.SCHEDULED && now < candidate.startDate) return;
-    await this.eventLifecycleService.activateContestsPastCutoff(candidate, now);
+    // Nothing on an event is due before its start, so the read skips a scheduled event not yet
+    // started; once it has, a contest goes live at its first covered Game, and a squares contest
+    // at its game's kickoff, mid-event (#711): the job works out which.
+    const sportEventIds = await this.options.sportEvents.findIdsWithContestsAtCutoff(this.now(), CONTEST_STATUSES_AT_CUTOFF);
+    if (sportEventIds.length === 0) return;
+    // poolmaster-allow-direct-job: the event lifecycle sweep's timer starts each event's go-live
+    const queuedCount = await this.options.jobs.enqueueAll(sportEventIds.map((sportEventId) => activateEventContestsJob(this.options.jobs, sportEventId)));
+    // An event whose job is still waiting is due again but queues nothing.
+    this.options.logger?.info(
+      { action: 'events.lifecycleSweep.queued', data: { dueCount: sportEventIds.length, queuedCount } },
+      'Event lifecycle sweep queued its go-live jobs',
+    );
   }
 }
-

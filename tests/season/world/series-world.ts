@@ -15,7 +15,7 @@ const ROSTER_FIRST_ID = 85_001;
 
 export interface SeriesTeam {
   id: number;
-  /** The conference as the vendor spells it ("East", "Eastern", "American"). */
+  /** The conference as the vendor spells it ("East", "Eastern", "Eastern Conference", "American"). */
   conference: string;
   city: string;
   name: string;
@@ -113,7 +113,7 @@ const basketballTeam = (team: SeriesTeam) => team;
 export const WNBA_DIALECT: SeriesDialect = {
   code: 'wnba',
   prefix: '/wnba/v1',
-  conferences: ['Eastern', 'Western'],
+  conferences: ['Eastern Conference', 'Western Conference'],
   teamsPaged: false,
   gameFilters: ['seasons[]', 'start_date', 'end_date', 'per_page', 'cursor'],
   passes: (game, query) => inSeasons(game, query.getAll('seasons[]')) && inSpan(game, query),

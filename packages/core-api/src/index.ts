@@ -372,7 +372,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   const jobLock = new PostgresJobLock(process.env.DATABASE_URL, app.log);
   const eventLifecycleScheduler = new EventLifecycleScheduler({
     sportEvents: new PrismaSportEventRepository(prisma),
-    eventLifecycleService,
+    jobs: backgroundJobs,
     jobLock,
     logger: app.log,
   });
