@@ -1176,6 +1176,45 @@ describe('period scores from the feed (#2476)', () => {
   });
 });
 
+describe('PrismaSportEventRoundMatchGameRepository notifications and provider ids', () => {
+  /** The bracket's two semifinal Games, g1's and g2's. */
+  async function semifinalGames() {
+    const { event } = await linkedBracket();
+    const games = await gamesOf(event.id);
+    const gameOf = (providerGameId: string) => expectDefined(games.find((game) => game.providerGameId === providerGameId), providerGameId).id;
+    return { event, g1: gameOf('g1'), g2: gameOf('g2') };
+  }
+
+  it('reads the provider ids a Game is mapped to, and not another Game\'s', async () => {
+    const { g1 } = await semifinalGames();
+
+    await expect(new PrismaSportEventRoundMatchGameRepository(getAppPrisma()).findProviderIdsOfGame(g1))
+      .resolves.toEqual([{ providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId: 'g1' }]);
+  });
+
+  it('records a game\'s notification on the Games it names and leaves the event\'s other Games unmarked', async () => {
+    const { event, g1, g2 } = await semifinalGames();
+    const receivedAt = new Date('2027-04-03T23:00:00.000Z');
+
+    await new PrismaSportEventRoundMatchGameRepository(getAppPrisma()).recordProviderNotification([g1], receivedAt);
+
+    const marked = await getPrisma().sportEventRoundMatchGame.findMany({ where: { sportEventId: event.id, id: { in: [g1, g2] } }, select: { id: true, lastProviderNotificationAt: true } });
+    expect(new Map(marked.map((game) => [game.id, game.lastProviderNotificationAt]))).toEqual(new Map([[g1, receivedAt], [g2, null]]));
+  });
+
+  it('records an event\'s own notification on its Games in play and leaves a Game not yet due unmarked', async () => {
+    const { event, g1, g2 } = await semifinalGames();
+    const receivedAt = new Date('2027-04-03T23:00:00.000Z');
+    await getPrisma().sportEventRoundMatchGame.update({ where: { id: g1 }, data: { status: MatchStatus.IN_PROGRESS } });
+    await getPrisma().sportEventRoundMatchGame.update({ where: { id: g2 }, data: { status: MatchStatus.SCHEDULED, scheduledDate: new Date('2027-04-10T00:00:00.000Z') } });
+
+    await new PrismaSportEventRoundMatchGameRepository(getAppPrisma()).recordEventNotification([event.id], receivedAt);
+
+    const marked = await getPrisma().sportEventRoundMatchGame.findMany({ where: { id: { in: [g1, g2] } }, select: { id: true, lastProviderNotificationAt: true } });
+    expect(new Map(marked.map((game) => [game.id, game.lastProviderNotificationAt]))).toEqual(new Map([[g1, receivedAt], [g2, null]]));
+  });
+});
+
 describe('SYNC_EVENT_SCORES job', () => {
   it('[run-twice] a retry that reads the same scores writes no score, status, result or job again, only its own sync run', async () => {
     const { event, externalId, teamId, matches } = await linkedBracket(Sport.BASKETBALL, `Scores Twice League ${randomUUID().slice(0, 8)}`);

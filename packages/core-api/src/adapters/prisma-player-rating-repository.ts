@@ -125,9 +125,10 @@ export class PrismaPlayerRatingRepository implements PlayerRatingRepository {
       where: { id: sportLeagueId },
       select: { selectedProviderMappingId: true, seasons: { select: { id: true, championshipYear: true }, orderBy: { championshipYear: 'desc' } } },
     });
-    const sportLeagueProviderMappingId = league?.selectedProviderMappingId ?? null;
-    const seasonIds = league === null ? [] : ratingWindowSeasonIds(league.seasons, sportLeagueSeasonId);
-    if (sportLeagueProviderMappingId === null || seasonIds.length === 0) return [];
+    if (league?.selectedProviderMappingId == null) return [];
+    const sportLeagueProviderMappingId = league.selectedProviderMappingId;
+    const seasonIds = ratingWindowSeasonIds(league.seasons, sportLeagueSeasonId);
+    if (seasonIds.length === 0) return [];
     const byWeek = { sportLeagueProviderMappingId, matchType: PrismaSlotProviderMatchType.CALENDAR_WEEK };
     const slots = await this.prisma.sportLeagueSeasonCompetitionSlot.findMany({
       where: {

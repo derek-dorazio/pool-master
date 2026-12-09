@@ -391,6 +391,28 @@ describe('the sync findings table', () => {
       .rejects.toThrow(/provider_sync_findings_waive_note_required/);
   });
 
+  it('waives a league\'s open findings of a kind with the admin\'s note, leaving another league\'s and a resolved one as they were', async () => {
+    const [league, other] = [await golfLeague(), await golfLeague()];
+    const provider = await balldontlie();
+    const admin = (await createTestUser({ isRootAdmin: true })).user.id;
+    await repository().raise([unmapped(league.id, provider.id, 'g-open'), unmapped(league.id, provider.id, 'g-resolved'), unmapped(other.id, provider.id, 'g-open')], NOW);
+    await repository().resolveOpen({ kind: ProviderSyncFindingKind.UNMAPPED_PARTICIPANT, sportLeagueId: league.id, providerValue: 'g-resolved' }, NOW);
+
+    const waived = await repository().waiveOpen({ kind: ProviderSyncFindingKind.UNMAPPED_PARTICIPANT, sportLeagueId: league.id }, { waiveNote: 'Not in the field', changedByUserId: admin, changedAt: NOW });
+
+    expect(waived).toBe(1);
+    const rows = await getPrisma().providerSyncFinding.findMany({
+      where: { sportLeagueId: { in: [league.id, other.id] } },
+      select: { sportLeagueId: true, providerValue: true, status: true, waiveNote: true, statusChangedByUserId: true },
+    });
+    expect(rows).toEqual(expect.arrayContaining([
+      { sportLeagueId: league.id, providerValue: 'g-open', status: ProviderSyncFindingStatus.WAIVED, waiveNote: 'Not in the field', statusChangedByUserId: admin },
+      { sportLeagueId: league.id, providerValue: 'g-resolved', status: ProviderSyncFindingStatus.RESOLVED, waiveNote: null, statusChangedByUserId: null },
+      { sportLeagueId: other.id, providerValue: 'g-open', status: ProviderSyncFindingStatus.OPEN, waiveNote: null, statusChangedByUserId: null },
+    ]));
+    expect(rows).toHaveLength(3);
+  });
+
   it('the nightly cleanup deletes findings resolved over 90 days ago, and keeps newer resolved, open and waived ones however old', async () => {
     const league = await golfLeague();
     const provider = await balldontlie();
