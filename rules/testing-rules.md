@@ -380,6 +380,30 @@ from ordinary control flow — so it stays a review item:
 - Re-disabling a test that was re-enabled in a prior slice is a regression: surface it to
   the user rather than handling it in the diff.
 
+### Known flaky tests are tracked, never skipped
+
+A test that fails and then passes on a re-run of the same commit is a defect, in the test or
+in the code, that has not been found yet. "Flake" is never where it ends.
+
+- **Listed in the same turn.** Whoever sees such a failure adds the test to
+  `tests/flaky-tests.json`, with a ticket opened for it, in the same turn: `file` and `test`
+  (its title as written in the file), `ticket` (an open issue whose only scope is that
+  test's fix), `firstSeen`, `fixBy` (a date, normally two weeks out) and `cause` (what is
+  known, with the run that showed it). A test already listed gets the new run added to its
+  ticket. "Flake", "flaky" or "passed on re-run" is never a PR's or a ticket's closing note.
+- **Tracked, not quarantined.** The list changes nothing about how a test runs: no runner
+  reads it, and no listed test is skipped, retried or moved out of the gate. It still fails
+  its PR when it fails, and being listed earns it no extra re-run.
+- **Removed with the fix.** The PR that fixes the test removes its entry, and its ticket
+  closes with that PR. The fix follows §3 *Defect Verification Protocol*, which for a flaky
+  test means showing the cause (a race, a leftover, an ordering) and a test that pins it.
+- **Enforcement.** `scripts/check-flaky-tests.mjs`: on PRs (`rules:check`) it checks each
+  entry's test still exists and its fields are well formed; daily
+  (`.github/workflows/flaky-tests.yml`) it also fails on a ticket that is not open and on an
+  entry past its `fixBy` date, which the daily CI check reports. A date passing never blocks
+  an unrelated PR. An overdue entry is fixed or its date moved, on its ticket, with the
+  reason.
+
 ---
 
 ## 1D. Tests Follow The Code They Test

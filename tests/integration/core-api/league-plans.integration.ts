@@ -391,6 +391,26 @@ describe('League plans', () => {
     expect(await getPrisma().leaguePlanRenewalChange.count({ where: { leagueId: leftGift.id } })).toBe(0);
   });
 
+  describe('PrismaLeagueRepository.extendRunningPlanRenewals', () => {
+    it('moves each league on a running gift that ends sooner to the new date and logs its move, leaving a league moved off the gift plan alone', async () => {
+      const rootAdmin = await createTestUser({ displayName: 'Gift Root Admin', isRootAdmin: true });
+      const { league: running } = await createLeague();
+      const { league: leftGift } = await createLeague();
+      await getPrisma().league.update({ where: { id: leftGift.id }, data: { plan: LeaguePlan.FREE } });
+      const before = await getPrisma().league.findUniqueOrThrow({ where: { id: running.id } });
+      const later = new Date(before.planRenewsAt.getTime() + 500 * 24 * 60 * 60_000);
+
+      const extended = await new PrismaLeagueRepository(getAppPrisma())
+        .extendRunningPlanRenewals({ renewsAt: later, now: new Date(), changedById: rootAdmin.user.id, giftPlan: LeaguePlan.PREMIUM });
+
+      expect(extended).toBeGreaterThanOrEqual(1);
+      expect((await getPrisma().league.findUniqueOrThrow({ where: { id: running.id } })).planRenewsAt).toEqual(later);
+      expect(await getPrisma().leaguePlanRenewalChange.findMany({ where: { leagueId: running.id } }))
+        .toEqual([expect.objectContaining({ fromRenewsAt: before.planRenewsAt, toRenewsAt: later, changedById: rootAdmin.user.id })]);
+      expect(await getPrisma().leaguePlanRenewalChange.count({ where: { leagueId: leftGift.id } })).toBe(0);
+    });
+  });
+
   describe('PrismaLeagueRepository.extendPlanRenewal', () => {
     it('moves a league to a later renewal date and logs the move from its stored date, the plan unchanged', async () => {
       const { league } = await createLeague();
