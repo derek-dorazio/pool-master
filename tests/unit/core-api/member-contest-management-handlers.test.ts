@@ -13,6 +13,7 @@ import { createMemberHandlers } from '../../../packages/core-api/src/modules/lea
 import { MemberService } from '../../../packages/core-api/src/modules/leagues/member-service';
 import { mapLeagueMembershipToDto } from '../../../packages/core-api/src/mappers/leagues-extra.mapper';
 import { buildContestManagementDetailDto, buildContestOffering, buildMembership, buildUser } from '../../factories';
+import { mockFn } from '../../support/mock-fn';
 import { authUser, callHandler, stubRequest } from '../../support/handler-call';
 import { refusal } from '../../support/refusal';
 import { fakeUserRepo } from '../../support/repo-fakes';
@@ -44,7 +45,7 @@ describe('league member handlers', () => {
   };
   const directory = stubInstance(MemberDirectoryService, { listMembers: jest.fn((..._args: unknown[]) => Promise.resolve([memberDto])) });
   const users = (found: boolean) => fakeUserRepo({ findById: () => Promise.resolve(found ? member : null) });
-  const roleRequest = (contextLogger?: false) => stubRequest({ params: { id: 'league-1', uid: 'user-2' }, body: { role: 'COMMISSIONER' }, contextLogger });
+  const roleRequest = (contextLogger?: false) => stubRequest({ params: { id: 'league-1', userId: 'user-2' }, body: { role: 'COMMISSIONER' }, contextLogger });
 
   it('lists a league\'s members', async () => {
     const handlers = createMemberHandlers(memberService(), directory, users(true));
@@ -73,7 +74,7 @@ describe('league member handlers', () => {
   });
 
   describe.each([
-    ['changeRole', 'changeRole', () => stubRequest({ params: { id: 'league-1', uid: 'user-2' }, body: { role: 'MEMBER' } })],
+    ['changeRole', 'changeRole', () => stubRequest({ params: { id: 'league-1', userId: 'user-2' }, body: { role: 'MEMBER' } })],
     ['leaveLeague', 'removeMember', () => stubRequest({ params: { id: 'league-1' }, authUser: authUser('user-2') })],
   ] as const)('%s', (handler, method, request) => {
     it('answers a member who is not in the league with 404 LEAGUE_MEMBER_NOT_FOUND', async () => {
@@ -190,7 +191,7 @@ describe('contest management handlers', () => {
   });
 
   it('answers with only the league\'s contest already on a template\'s offering on a slot, and null when there is none', async () => {
-    const offeringAtSlot = jest.fn((..._args: unknown[]) => Promise.resolve({
+    const offeringAtSlot = mockFn<ContestManagementService['offeringAtSlot']>(() => Promise.resolve({
       offering: buildContestOffering({ templateId: 't1', seasonSlotIds: ['slot-1'], teams: [], startsAt: new Date('2027-02-07T23:30:00.000Z'), endsAt: null }),
       existingContestId: 'c1',
     }));
@@ -201,7 +202,7 @@ describe('contest management handlers', () => {
     expect(offeringAtSlot).toHaveBeenCalledWith({ leagueId: 'league-1', templateId: 't1', seasonSlotId: 'slot-1' });
     expect(reply.body).toEqual({ existingContestId: 'c1' });
 
-    offeringAtSlot.mockResolvedValueOnce({ offering: null, existingContestId: null } as never);
+    offeringAtSlot.mockResolvedValueOnce({ offering: null, existingContestId: null });
     const none = await callHandler(handlers.getOfferingAtSlot, stubRequest({ params: { id: 'league-1' }, query: { templateId: 't1', seasonSlotId: 'slot-9' } }));
     expect(none.body).toEqual({ existingContestId: null });
   });

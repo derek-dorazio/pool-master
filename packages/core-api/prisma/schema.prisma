@@ -1459,6 +1459,10 @@ model LeagueInvitation {
   emailSubjectCodes EmailSubjectLeagueInvitationCode[]
   emailSubjects     EmailSubjectLeagueInvitation[]
 
+  /// One PENDING invitation per address in a league: the partial unique index
+  /// `league_invitations_one_pending_per_email` on (league_id, email) WHERE status = 'PENDING',
+  /// which the migration adds and Prisma cannot declare (#2870). A join link has no email, so links
+  /// are not limited.
   @@index([leagueId, status])
   @@index([invitedBy])
   @@index([acceptedBy])
@@ -2386,6 +2390,9 @@ model SquadOwnerInvitation {
   emailSubjectCodes EmailSubjectOwnerInvitationCode[]
   emailSubjects     EmailSubjectOwnerInvitation[]
 
+  /// One PENDING co-owner invitation per address in a league, whichever team it is for: the partial
+  /// unique index `squad_owner_invitations_one_pending_per_email` on (league_id, email) WHERE
+  /// status = 'PENDING', which the migration adds and Prisma cannot declare (#2870).
   @@index([leagueId, status])
   @@index([squadId, status])
   @@index([invitedBy])

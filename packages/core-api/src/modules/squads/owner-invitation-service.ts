@@ -42,6 +42,7 @@ import {
 } from '../email';
 import type { MemberJoinedNotices } from '../notifications/member-joined-notices';
 import { errorMessage } from '../../core/error-message';
+import { answeringAsRepeat } from '../../core/pending-invitation-race';
 import { takenKeyOf, UniqueKey } from '../../core/unique-key-taken';
 import { SquadActorRole, type SquadActor } from './squad-actor';
 import {
@@ -122,7 +123,15 @@ export class SquadOwnerInvitationService {
     return this.mapInvitationDtos(leagueId, visibleInvitations);
   }
 
+  /**
+   * Invites a co-owner. The same invitation sent twice at once writes one: the losing request
+   * answers as a repeat, SQUAD_OWNER_INVITATION_DUPLICATE (#2870).
+   */
   async inviteOwner(input: InviteOwnerInput): Promise<TeamOwnerInvitationDto> {
+    return answeringAsRepeat(() => this.inviteOwnerOnce(input));
+  }
+
+  private async inviteOwnerOnce(input: InviteOwnerInput): Promise<TeamOwnerInvitationDto> {
     const normalizedEmail = normalizeInviteEmail(input.email);
     const actorUserId = input.actor.userId;
     await this.requireActiveLeague(input.leagueId);
@@ -174,7 +183,15 @@ export class SquadOwnerInvitationService {
     return toInvitationDto(invitation, squad);
   }
 
+  /**
+   * Hands an owner's seat to someone new. The same replacement sent twice at once replaces the
+   * owner once: the losing request answers as a repeat, 404 as the owner is gone (#2870).
+   */
   async replaceOwner(input: ReplaceOwnerInput): Promise<TeamOwnerInvitationDto> {
+    return answeringAsRepeat(() => this.replaceOwnerOnce(input));
+  }
+
+  private async replaceOwnerOnce(input: ReplaceOwnerInput): Promise<TeamOwnerInvitationDto> {
     const normalizedEmail = normalizeInviteEmail(input.email);
     const actorUserId = input.actor.userId;
     await this.requireActiveLeague(input.leagueId);
@@ -219,11 +236,20 @@ export class SquadOwnerInvitationService {
     // One transaction, so a failure part way never leaves the outgoing owner removed with no
     // invitation for their replacement, or the team inactive while it is being handed on.
     const { invitation, joined } = await this.membershipTransaction.run(async (repos) => {
+      // Takes the league's row lock first, so a replacement already under way commits before this
+      // one reads on.
       await requireCommissionerLeft({
         leagueId: input.leagueId,
         leavingUserIds: [input.targetUserId],
         leagueMemberships: repos.leagueMemberships,
       });
+      // The outgoing owner's seat is read again behind that lock: the same replacement sent twice
+      // at once both passed the check above, and the second finds the owner gone here (#2870),
+      // whatever address it names, as it does when sent again afterwards.
+      const seat = await repos.squadMemberships.findBySquadAndUser(input.squadId, input.targetUserId);
+      if (seat?.status !== SquadMembershipStatus.ACTIVE) {
+        throw new SquadOwnerInvitationNotFoundError(`Active owner not found for user ${input.targetUserId}`);
+      }
       const created = await repos.squadOwnerInvitations.create({
         leagueId: input.leagueId,
         squadId: input.squadId,

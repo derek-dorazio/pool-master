@@ -2,19 +2,25 @@ import { expect } from '@jest/globals';
 import type { PlayerSetPlacement, PlayerSetRow, ValuedSlot, SportEventSlotTierDefinition } from '@poolmaster/shared/db';
 import {
   FieldOrderBasis,
-  MatchSideOutcome,
+  MatchSide,
   MatchStatus,
   PlatformTierProfileLastTier,
   SeasonSlotStatus,
+  SlotKind,
   SportEventStatus,
   TierProfileType,
   ValuationSource,
   type PlatformTierProfile,
   type SportEvent,
+  type SportEventRoundMatch,
   type SportEventTierSlot,
 } from '@poolmaster/shared/domain';
 import { PlayerTierSetService, type PlayerTierSetServiceDeps } from '../../../packages/core-api/src/modules/events/player-tier-set-service';
-import { buildSportLeague } from '../../factories';
+import { buildParticipant, buildSportLeague } from '../../factories';
+import { fakeLogger } from '../../support/fake-logger';
+import { legacyMatch } from '../../support/match-sides';
+import { roundSlot } from '../../support/round-slots';
+import type { FastifyBaseLogger } from 'fastify';
 
 // The one builder of a league's player tier sets (#2030): which slots it builds, who is in each
 // set, and the order and tiers they take. What the writes do in Postgres is asserted in
@@ -47,16 +53,28 @@ function player(participantId: string, team: string): PlayerSetRow {
 }
 
 /** A completed match of the slot `slotId` that `winner` won over `loser`. */
-function decided(slotId: string, winner: string, loser: string) {
-  return {
+/** A completed game of the slot: `winner` won it, so `loser` is out. */
+function decided(slotId: string, winner: string, loser: string): SportEventRoundMatch {
+  return legacyMatch({
     id: `match-${winner}-${loser}`,
+    sportEventId: EVENT.id,
     status: MatchStatus.COMPLETED,
-    slot: { seasonSlotId: `season-${slotId}` },
-    sides: [
-      { sideNumber: 1, sportEventParticipantId: winner, outcome: MatchSideOutcome.WON, spread: null },
-      { sideNumber: 2, sportEventParticipantId: loser, outcome: MatchSideOutcome.LOST, spread: null },
-    ],
+    slot: roundSlot(SlotKind.WEEK, { seasonSlotId: `season-${slotId}` }),
+    awaySportEventParticipantId: winner,
+    homeSportEventParticipantId: loser,
+    winnerSide: MatchSide.AWAY,
+  });
+}
+
+/** A logger that keeps each message it is given, so a test reads what was logged. */
+function loggerInto(logged: string[] | undefined): FastifyBaseLogger {
+  const logger = fakeLogger();
+  const keep = (_context: unknown, message?: unknown) => {
+    if (typeof message === 'string') logged?.push(message);
   };
+  logger.info.mockImplementation(keep);
+  logger.warn.mockImplementation(keep);
+  return logger;
 }
 
 interface Setup {
@@ -67,7 +85,7 @@ interface Setup {
   slots?: SportEventTierSlot[];
   built?: string[];
   players?: PlayerSetRow[];
-  matches?: unknown[];
+  matches?: SportEventRoundMatch[];
   ratings?: Record<string, number>;
   writes?: boolean;
   /** What the rated slot still waits on (#2688): none unless a test says so. */
@@ -91,12 +109,12 @@ function serviceOver(setup: Setup = {}) {
         return setup.writes ?? true;
       },
     },
-    matches: { findBySportEvent: async () => (setup.matches ?? []) as never },
-    participants: { findByIds: async (ids) => ids.map((id) => ({ id, name: `Player ${id}` })) as never },
+    matches: { findBySportEvent: async () => setup.matches ?? [] },
+    participants: { findByIds: async (ids) => ids.map((id) => buildParticipant({ id, name: `Player ${id}` })) },
     ratings: { findFieldRatings: async () => new Map(Object.entries(setup.ratings ?? {})) },
     finalBoxScores: { waitingOn: async () => setup.waiting ?? null },
     stats: { findLatestFinalBoxScoreAt: async () => setup.lastFinalBoxScoreAt ?? null },
-    logger: { info: (_context: object, message: string) => setup.logged?.push(message), warn: (_context: object, message: string) => setup.logged?.push(message) } as never,
+    logger: loggerInto(setup.logged),
   };
   return { service: new PlayerTierSetService(deps), written };
 }
