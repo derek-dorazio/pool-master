@@ -326,7 +326,7 @@ describe('SMTP mail delivery provider', () => {
   function smtpTransport(answer: (mail: Mail.Options) => Promise<SMTPTransport.SentMessageInfo>) {
     const transport = nodemailer.createTransport({ host: 'mailpit', port: 1025, secure: false });
     const sendMail = jest.fn(answer);
-    Reflect.set(transport, 'sendMail', sendMail);
+    transport.sendMail = sendMail;
     return { transport, sendMail };
   }
 

@@ -1665,6 +1665,9 @@ ruleTester.run('no-test-double-cast', noTestDoubleCast, {
     { code: 'const a = {} as unknown as A;\nconst b = {} as unknown as B;', errors: [{ messageId: 'doubleCast' }, { messageId: 'doubleCast' }] },
     // `as never` fits any parameter, so it is the same escape hatch in one step.
     { code: 'service.handle({ id: "l1" } as never);', errors: [{ messageId: 'neverCast' }] },
+    // The angle-bracket form, which only a .ts file (not .tsx) can hold.
+    { code: 'service.handle(<never>{ id: "l1" });', filename: 'case.ts', errors: [{ messageId: 'neverCast' }] },
+    { code: 'const repo = <LeagueRepository><unknown>{};', filename: 'case.ts', errors: [{ messageId: 'doubleCast' }] },
   ],
 });
 

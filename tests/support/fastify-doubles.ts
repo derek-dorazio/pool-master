@@ -35,10 +35,8 @@ export function asFastifyReply(double: Partial<FastifyReply>): FastifyReply {
 /**
  * A stub request as the typed request of the route a handler serves: what Fastify's schema
  * validation gives a handler in the app. The one place a handler test crosses that step:
- * `callHandler` (tests/support/handler-call.ts) calls it. It answers `never` because callHandler
- * takes any route's handler, and only `never` fits every route's request type; a test calls
- * `callHandler`, not this.
+ * `callHandler` (tests/support/handler-call.ts) calls it with the handler's own request type.
  */
-export function asRouteRequest(request: FastifyRequest): never {
-  return request as never;
+export function asRouteRequest<R extends FastifyRequest>(request: FastifyRequest): R {
+  return request as R;
 }
