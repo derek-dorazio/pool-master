@@ -6,6 +6,7 @@
 import { legacyMatch, squaresGameOf } from '../../support/match-sides';
 import type { ContestEntrySeasonPrediction } from '@poolmaster/shared/db';
 import {
+  BackgroundJobType,
   ContestEntryStatus,
   ContestStatus,
   LeagueMembershipStatus,
@@ -23,6 +24,8 @@ import {
 import { EMAIL_SETTINGS, EmailService } from '../../../packages/core-api/src/modules/email';
 import { EntryReminders, dueReminderHours } from '../../../packages/core-api/src/modules/notifications';
 import { fakeLogger } from '../../support/fake-logger';
+import { BackgroundJobQueue, BackgroundJobRunner } from '../../../packages/core-api/src/modules/background-jobs';
+import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart, type InMemoryBackgroundJobs } from '../../support/in-memory-background-jobs';
 import { inMemoryEmailMessages, inMemoryEmailOptOuts, inMemoryEmailSuppressions, type InMemoryEmailMessages } from '../../support/in-memory-email-messages';
 import { TEST_UNSUBSCRIBE, TEST_PLAN_ENTITLEMENTS } from '../../support/email-service';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
@@ -73,9 +76,12 @@ describe('EntryReminders.queueDue', () => {
   let logger: ReturnType<typeof fakeLogger>;
   /** The sweeps' reads of rules and shared event data, as "<read>:<ids>". */
   let reads: string[];
+  /** The job table the sweeps queue each contest's check on (#2848). */
+  let jobRows: InMemoryBackgroundJobs;
 
   beforeEach(() => {
     reads = [];
+    jobRows = inMemoryBackgroundJobs();
     world = new InMemoryContestWorld();
     outbox = inMemoryEmailMessages();
     matches = [];
@@ -98,6 +104,7 @@ describe('EntryReminders.queueDue', () => {
     });
     return new EntryReminders({
       contests: world.contestRepo(),
+      jobs: new BackgroundJobQueue({ jobs: jobRows, currentStart: testCurrentJobStart }),
       sportEvents: {
         findByIds: async (ids) => {
           reads.push(`events:${ids.join(',')}`);
@@ -108,10 +115,6 @@ describe('EntryReminders.queueDue', () => {
         findByContest: async (contestId) => {
           reads.push(`rules:${contestId}`);
           return world.configurationRepo().findByContest(contestId);
-        },
-        findByContests: async (contestIds) => {
-          reads.push(`rules:${contestIds.join(',')}`);
-          return world.configurationRepo().findByContests(contestIds);
         },
       },
       matches: {
@@ -153,6 +156,19 @@ describe('EntryReminders.queueDue', () => {
       appBaseUrl: 'https://app.example.test/',
       logger,
     });
+  }
+
+  /**
+   * One sweep at `now` as the app runs it (#2848): the sweep queues each due contest's check as a
+   * CONTEST_ENTRY_REMINDERS job, and the runner then runs every job queued, each at the same time.
+   */
+  async function sweep(service: EntryReminders, now: Date): Promise<void> {
+    await service.queueDue(now);
+    await new BackgroundJobRunner({
+      jobs: jobRows,
+      handlers: jobHandlers({ CONTEST_ENTRY_REMINDERS: (payload) => service.remindContest(payload.contestId, now) }),
+      logger: fakeLogger(),
+    }).drain();
   }
 
   /** A member of the league who owns a squad of their own. */
@@ -202,7 +218,7 @@ describe('EntryReminders.queueDue', () => {
     await enter(contest.id, drafting.squad.id);
     await enter(contest.id, submitted.squad.id, masters.id);
 
-    await reminders().queueDue(before(CLOSES_AT, 48, 3));
+    await sweep(reminders(), before(CLOSES_AT, 48, 3));
 
     expect(remindedUserIds()).toEqual([drafting.user.id, notEntered.user.id].sort());
     const byUser = new Map(outbox.rows.map((row) => [row.recipientUserId, row]));
@@ -221,11 +237,11 @@ describe('EntryReminders.queueDue', () => {
     const nora = member(league.id, 'Nora');
     const service = reminders();
 
-    await service.queueDue(before(CLOSES_AT, 48, 3));
+    await sweep(service, before(CLOSES_AT, 48, 3));
     expect(outbox.rows).toEqual([]);
 
     world.contests.set(contest.id, { ...contest, leagueIsActive: true });
-    await service.queueDue(before(CLOSES_AT, 24, 3));
+    await sweep(service, before(CLOSES_AT, 24, 3));
     expect(remindedUserIds()).toEqual([nora.user.id]);
   });
 
@@ -236,13 +252,13 @@ describe('EntryReminders.queueDue', () => {
     const nora = member(league.id, 'Nora');
     const service = reminders();
 
-    await service.queueDue(before(CLOSES_AT, 48, 1));
-    await service.queueDue(before(CLOSES_AT, 48, 6));
-    await service.queueDue(before(CLOSES_AT, 48, 55));
+    await sweep(service, before(CLOSES_AT, 48, 1));
+    await sweep(service, before(CLOSES_AT, 48, 6));
+    await sweep(service, before(CLOSES_AT, 48, 55));
     expect(outbox.rows).toHaveLength(1);
 
-    await service.queueDue(before(CLOSES_AT, 24, 1));
-    await service.queueDue(before(CLOSES_AT, 3, 1));
+    await sweep(service, before(CLOSES_AT, 24, 1));
+    await sweep(service, before(CLOSES_AT, 3, 1));
     expect(remindedUserIds()).toEqual([nora.user.id, nora.user.id, nora.user.id]);
     expect(abouts()).toEqual([48, 24, 3].map((hoursBefore) =>
       ({ kind: EmailSubjectKind.CONTEST_EVENT_COUNTDOWN, contestId: [...world.contests.keys()][0], sportEventId: event.id, hoursBefore })));
@@ -256,10 +272,10 @@ describe('EntryReminders.queueDue', () => {
     member(league.id, 'Dana');
     const service = reminders();
 
-    await service.queueDue(before(CLOSES_AT, 48, 1));
+    await sweep(service, before(CLOSES_AT, 48, 1));
     expect(logger.info).toHaveBeenCalledTimes(2);
     logger.info.mockClear();
-    await service.queueDue(before(CLOSES_AT, 48, 6));
+    await sweep(service, before(CLOSES_AT, 48, 6));
 
     expect(logger.info).not.toHaveBeenCalled();
     expect(outbox.rows).toHaveLength(2);
@@ -278,7 +294,7 @@ describe('EntryReminders.queueDue', () => {
     await enter(golf.id, both.squad.id);
     await enter(golf.id, secondSquad.id, event.id);
 
-    await reminders().queueDue(before(CLOSES_AT, 24, 1));
+    await sweep(reminders(), before(CLOSES_AT, 24, 1));
 
     expect(outbox.rows).toHaveLength(0);
   });
@@ -298,7 +314,7 @@ describe('EntryReminders.queueDue', () => {
     await enter(contest.id, drafting.squad.id, week6.id);
     await enter(contest.id, submitted.squad.id, week7.id);
 
-    await reminders().queueDue(before(CLOSES_AT, 3, 2));
+    await sweep(reminders(), before(CLOSES_AT, 3, 2));
 
     expect(remindedUserIds()).toEqual([drafting.user.id]);
     expect(outbox.rows[0]?.textBody).toContain('Your Week 7 entry is saved as a draft.');
@@ -324,8 +340,8 @@ describe('EntryReminders.queueDue', () => {
     await enter(contest.id, drafting.squad.id, week6.id);
     await enter(contest.id, submitted.squad.id, week7.id);
 
-    await reminders().queueDue(CLOSES_AT);
-    await reminders().queueDue(new Date(CLOSES_AT.getTime() + 10 * 60_000));
+    await sweep(reminders(), CLOSES_AT);
+    await sweep(reminders(), new Date(CLOSES_AT.getTime() + 10 * 60_000));
 
     expect(remindedUserIds()).toEqual([drafting.user.id]);
     expect(outbox.rows[0]?.subject).toContain('Week 7 picks are open');
@@ -337,7 +353,7 @@ describe('EntryReminders.queueDue', () => {
     const drafting = member(league.id, 'Dana');
     await enter(contest.id, drafting.squad.id, week6.id);
 
-    await reminders().queueDue(before(CLOSES_AT, 48, 1));
+    await sweep(reminders(), before(CLOSES_AT, 48, 1));
 
     expect(outbox.rows).toHaveLength(1);
     expect(abouts()).toEqual([expect.objectContaining({ kind: EmailSubjectKind.CONTEST_SLOT_COUNTDOWN, hoursBefore: 48 })]);
@@ -350,7 +366,7 @@ describe('EntryReminders.queueDue', () => {
     const contest = contestWithRules(league.id, { status: ContestStatus.OPEN, contestType: ContestType.PICK_EM, sportEventIds: [week6.id, week7.id] });
     member(league.id, 'Dana');
 
-    await reminders().queueDue(CLOSES_AT);
+    await sweep(reminders(), CLOSES_AT);
 
     expect(outbox.rows).toEqual([]);
     expect(world.reminderChecks.get(contest.id)).toEqual(before(week6.startDate, 48));
@@ -364,10 +380,10 @@ describe('EntryReminders.queueDue', () => {
     const week8 = world.addSportEvent({ name: 'Week 8', startDate: new Date(week7ClosesAt.getTime() + 7 * 24 * HOUR) });
     const contest = contestWithRules(league.id, { status: ContestStatus.ACTIVE, contestType: ContestType.PICK_EM, sportEventIds: [week6.id, week7.id, week8.id] });
 
-    await reminders().queueDue(CLOSES_AT);
+    await sweep(reminders(), CLOSES_AT);
 
     expect(world.reminderChecks.get(contest.id)).toEqual(before(week7ClosesAt, 48));
-    await reminders().queueDue(before(week7ClosesAt, 3, 5));
+    await sweep(reminders(), before(week7ClosesAt, 3, 5));
     expect(world.reminderChecks.get(contest.id)).toEqual(week7ClosesAt);
   });
 
@@ -379,7 +395,7 @@ describe('EntryReminders.queueDue', () => {
     const settled = contestWithRules(league.id, { sportEventIds: [event.id], openedAt: new Date(now.getTime() - 6 * HOUR) });
     const nora = member(league.id, 'Nora');
 
-    await reminders().queueDue(now);
+    await sweep(reminders(), now);
 
     expect(remindedUserIds()).toEqual([nora.user.id]);
     expect(abouts()).toEqual([expect.objectContaining({ contestId: settled.id })]);
@@ -392,7 +408,7 @@ describe('EntryReminders.queueDue', () => {
     world.addContest(league.id, { status: ContestStatus.DRAFT, sportEventIds: [event.id] });
     member(league.id, 'Nora');
 
-    await reminders().queueDue(before(CLOSES_AT, 48, 1));
+    await sweep(reminders(), before(CLOSES_AT, 48, 1));
 
     expect(outbox.rows).toHaveLength(0);
   });
@@ -424,7 +440,7 @@ describe('EntryReminders.queueDue', () => {
     const entry = await enter(contest.id, dana.squad.id);
     for (const golfer of ['a', 'b', 'c', 'd']) world.addPick(entry.id, `golfer-${golfer}`, masters.id);
 
-    await reminders().queueDue(before(CLOSES_AT, 24, 1));
+    await sweep(reminders(), before(CLOSES_AT, 24, 1));
 
     expect(outbox.rows[0]?.textBody).toContain('Your The Masters entry is a draft with 4 of 6 picked.');
   });
@@ -452,7 +468,7 @@ describe('EntryReminders.queueDue', () => {
     const entry = await enter(contest.id, dana.squad.id);
     predictions = [pick(entry.id, week.id, 'game-1', 'bears')];
 
-    await reminders().queueDue(before(CLOSES_AT, 24, 1));
+    await sweep(reminders(), before(CLOSES_AT, 24, 1));
 
     expect(outbox.rows[0]?.textBody).toContain('Your Week 7 entry is a draft with 1 of 2 picked.');
   });
@@ -469,7 +485,7 @@ describe('EntryReminders.queueDue', () => {
     await enter(contest.id, bo.squad.id);
     await enter(contest.id, second.id);
 
-    await reminders().queueDue(before(CLOSES_AT, 24, 1));
+    await sweep(reminders(), before(CLOSES_AT, 24, 1));
 
     expect(remindedUserIds()).toEqual([bo.user.id]);
     expect(outbox.rows[0]?.textBody).toContain('You have 2 draft entries for The Masters.');
@@ -509,7 +525,7 @@ describe('EntryReminders.queueDue', () => {
     await enter(contest.id, missed.squad.id);
     predictions = [pick(survivor.id, week1.id, 'week1-game', 'bears'), pick(loser.id, week1.id, 'week1-game', 'lions')];
 
-    await reminders().queueDue(before(CLOSES_AT, 24, 1));
+    await sweep(reminders(), before(CLOSES_AT, 24, 1));
 
     expect(remindedUserIds()).toEqual([standing.user.id]);
     expect(outbox.rows[0]?.textBody).toContain('Your Week 2 entry is saved as a draft.');
@@ -523,7 +539,7 @@ describe('EntryReminders.queueDue', () => {
     const nora = member(league.id, 'Nora');
     await enter(contest.id, joined.squad.id);
 
-    await reminders().queueDue(before(CLOSES_AT, 48, 1));
+    await sweep(reminders(), before(CLOSES_AT, 48, 1));
 
     expect(remindedUserIds()).toEqual([nora.user.id]);
     expect(outbox.rows[0]?.textBody).toContain('Just join Sweepstake before entries close.');
@@ -554,7 +570,7 @@ describe('EntryReminders.queueDue', () => {
       claimedAt: new Date(),
     }));
 
-    await reminders().queueDue(before(CLOSES_AT, 24, 1));
+    await sweep(reminders(), before(CLOSES_AT, 24, 1));
 
     expect(outbox.rows).toHaveLength(0);
   });
@@ -577,14 +593,14 @@ describe('EntryReminders.queueDue', () => {
     const holding = await enter(contest.id, holder.squad.id);
     boxes = [{ contestId: contest.id, contestEntryId: holding.id, rowIndex: 0, columnIndex: 0, claimedByUserId: holder.user.id, claimedAt: new Date() }];
 
-    await reminders().queueDue(before(CLOSES_AT, 24, 1));
+    await sweep(reminders(), before(CLOSES_AT, 24, 1));
 
     expect(remindedUserIds()).toEqual([nora.user.id]);
     expect(outbox.rows[0]?.textBody).toContain('You haven\'t claimed a box on the Super Bowl Squares grid yet.');
     expect(outbox.rows[0]?.textBody).toContain('Game starts in 1 day: Thu, Apr 9, 2026');
 
     world.contests.set(contest.id, { ...contest, drawnAt: new Date() });
-    await reminders().queueDue(before(CLOSES_AT, 3, 1));
+    await sweep(reminders(), before(CLOSES_AT, 3, 1));
     expect(outbox.rows).toHaveLength(1);
   });
 
@@ -594,12 +610,12 @@ describe('EntryReminders.queueDue', () => {
     contestWithRules(league.id, { sportEventIds: [event.id] });
     member(league.id, 'Nora');
 
-    await reminders().queueDue(before(CLOSES_AT, 3, 1));
+    await sweep(reminders(), before(CLOSES_AT, 3, 1));
 
     expect(outbox.rows).toHaveLength(0);
   });
 
-  it('reads every due contest\'s rules in one read a sweep, and the event\'s sport league once, with no games for a bracket closing at the event\'s start, however many contests on it are reminded', async () => {
+  it('checks each due contest in a job of its own, reading only its own rules, events and sport league, with no games for a bracket closing at the event\'s start', async () => {
     const tournament = world.addSportEvent({
       name: 'March Madness',
       sportLeagueId: 'NCAA',
@@ -615,14 +631,12 @@ describe('EntryReminders.queueDue', () => {
       return contest;
     });
 
-    await reminders().queueDue(before(CLOSES_AT, 24, 1));
+    await sweep(reminders(), before(CLOSES_AT, 24, 1));
 
     expect(outbox.rows).toHaveLength(3);
-    expect(reads).toEqual([
-      `events:${tournament.id}`,
-      `rules:${contests.map((contest) => contest.id).join(',')}`,
-      'sportLeague:NCAA',
-    ]);
+    expect(jobRows.rows.filter((row) => row.type === BackgroundJobType.CONTEST_ENTRY_REMINDERS).map((row) => row.payload))
+      .toEqual(contests.map((contest) => ({ contestId: contest.id })));
+    expect([...reads].sort()).toEqual(contests.flatMap((contest) => [`events:${tournament.id}`, `rules:${contest.id}`, 'sportLeague:NCAA']).sort());
   });
 
   it('checks each contest once, then reads nothing until its next reminder time, which it stores on the contest (#1170)', async () => {
@@ -633,14 +647,14 @@ describe('EntryReminders.queueDue', () => {
     const notYet = contestWithRules(league.id, { sportEventIds: [later.id] });
     member(league.id, 'Nora');
 
-    await reminders().queueDue(before(CLOSES_AT, 48, 1));
+    await sweep(reminders(), before(CLOSES_AT, 48, 1));
 
     expect(outbox.rows).toHaveLength(1);
     expect(world.reminderChecks.get(due.id)).toEqual(before(CLOSES_AT, 24));
     expect(world.reminderChecks.get(notYet.id)).toEqual(before(later.startDate, 48));
 
     reads = [];
-    await reminders().queueDue(before(CLOSES_AT, 48, 6));
+    await sweep(reminders(), before(CLOSES_AT, 48, 6));
 
     expect(reads).toEqual([]);
     expect(outbox.rows).toHaveLength(1);
@@ -653,7 +667,7 @@ describe('EntryReminders.queueDue', () => {
     member(league.id, 'Nora');
 
     for (const hours of [48, 24, 3]) {
-      await reminders().queueDue(before(CLOSES_AT, hours, 1));
+      await sweep(reminders(), before(CLOSES_AT, hours, 1));
     }
 
     expect(abouts().map((about) => about !== undefined && 'hoursBefore' in about ? about.hoursBefore : null)).toEqual([48, 24, 3]);
@@ -677,13 +691,13 @@ describe('EntryReminders.queueDue', () => {
       },
     });
 
-    await reminders().queueDue(before(CLOSES_AT, 48, 1));
+    await sweep(reminders(), before(CLOSES_AT, 48, 1));
 
     expect(world.reminderChecks.get(stuck.id)).toEqual(new Date(0));
     expect(world.reminderChecks.get(sent.id)).toEqual(before(CLOSES_AT, 24));
   });
 
-  it('keeps a recheck made while the sweep ran, instead of the time it worked out from the times it read (#1170)', async () => {
+  it('keeps a recheck made while the contest\'s job ran, instead of the time it worked out from the times it read (#1170)', async () => {
     const league = world.addLeague();
     const event = world.addSportEvent({ startDate: CLOSES_AT });
     const contest = contestWithRules(league.id, { sportEventIds: [event.id] });
@@ -693,15 +707,15 @@ describe('EntryReminders.queueDue', () => {
     const contests = world.contestRepo();
     jest.spyOn(world, 'contestRepo').mockReturnValue({
       ...contests,
-      findReminderChecksDue: async (now) => {
-        const due = await contests.findReminderChecksDue(now);
-        // An admin moves the event's start just after the sweep read its contests.
+      findReminderCheckDue: async (contestId, now) => {
+        const due = await contests.findReminderCheckDue(contestId, now);
+        // An admin moves the event's start just after the job read its contest.
         await contests.recheckReminders({ sportEventId: event.id }, rechecked);
         return due;
       },
     });
 
-    await reminders().queueDue(sweptAt);
+    await sweep(reminders(), sweptAt);
 
     expect(outbox.rows).toHaveLength(1);
     expect(world.reminderChecks.get(contest.id)).toEqual(rechecked);
@@ -714,7 +728,7 @@ describe('EntryReminders.queueDue', () => {
     world.contests.set(contest.id, { ...contest, status: ContestStatus.COMPLETED });
     member(league.id, 'Nora');
 
-    await reminders().queueDue(before(CLOSES_AT, 48, 1));
+    await sweep(reminders(), before(CLOSES_AT, 48, 1));
 
     expect(outbox.rows).toHaveLength(0);
     expect(reads.filter((read) => read.startsWith('rules:'))).toEqual([]);
@@ -728,7 +742,7 @@ describe('EntryReminders.queueDue', () => {
     const contest = contestWithRules(league.id, { sportEventIds: [event.id], openedAt });
     member(league.id, 'Nora');
 
-    await reminders().queueDue(before(CLOSES_AT, 48, 1));
+    await sweep(reminders(), before(CLOSES_AT, 48, 1));
 
     expect(outbox.rows).toHaveLength(0);
     expect(world.reminderChecks.get(contest.id)).toEqual(new Date(openedAt.getTime() + 6 * HOUR));
@@ -741,10 +755,10 @@ describe('EntryReminders.queueDue', () => {
     member(league.id, 'Nora');
     const config = { ...EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }), entryReminderHours: [72] };
 
-    await reminders(config).queueDue(before(CLOSES_AT, 72, 1));
+    await sweep(reminders(config), before(CLOSES_AT, 72, 1));
     expect(abouts()).toEqual([expect.objectContaining({ hoursBefore: 72 })]);
 
-    await reminders(config).queueDue(before(CLOSES_AT, 48, 1));
+    await sweep(reminders(config), before(CLOSES_AT, 48, 1));
     expect(outbox.rows).toHaveLength(1);
   });
 });

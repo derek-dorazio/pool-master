@@ -161,6 +161,7 @@ import {
   createContestExpandedNotices,
   createContestNotices,
   createDueNotifications,
+  createEntryReminders,
   createMemberJoinedNotices,
   DueNotificationKind,
   staggeredDueNotificationsSchedulers,
@@ -385,6 +386,8 @@ export function buildApp(options: BuildAppOptions = {}) {
   });
   // The emails that come due on the clock (#845), each kind on a timer and lock of its own so a
   // slow one never holds up another or the lifecycle sweep, their ticks spread over the interval.
+  // Each contest's entry reminder check runs as its own job, which the sweep queues (#2848).
+  const entryReminders = createEntryReminders(prisma, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log });
   const dueNotificationsSchedulers = staggeredDueNotificationsSchedulers([
     ...createDueNotifications(prisma, {
       email,
@@ -393,6 +396,7 @@ export function buildApp(options: BuildAppOptions = {}) {
       logger: app.log,
       planEntitlements,
       memberJoined,
+      entryReminders,
       releaseReadiness: sportEventServices.sportEvents,
     }),
     // A sweepstakes draw's receipts, queued by the draw for the sweep (#1171).
@@ -674,6 +678,7 @@ export function buildApp(options: BuildAppOptions = {}) {
       FLAG_CROWNED_CUP_CORRECTION: (payload) => cupCrowning.flagCrownedCupCorrection(payload),
       REMAP_PROVIDER: (payload) => providerRemap.run(payload),
       DRAW_SQUARES_BOARD: drawSquaresBoardJobHandler(squaresAutoDraws, app.log.child({ module: 'squares.autoDraw' })),
+      CONTEST_ENTRY_REMINDERS: (payload) => entryReminders.remindContest(payload.contestId, new Date()),
       DRAW_SWEEPSTAKES: drawSweepstakesJobHandler(sweepstakesAutoDraws, syncFindings, app.log.child({ module: 'sweepstakes.autoDraw' })),
       REOPEN_EVENT_CONTESTS: (payload) => eventLifecycleService.reopenEventContests(payload),
       SCORE_GAME_PLAYERS: async (payload) => {

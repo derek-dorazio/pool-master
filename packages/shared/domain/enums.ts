@@ -3053,6 +3053,8 @@ export const BackgroundJobType = {
   DRAW_SQUARES_BOARD: 'DRAW_SQUARES_BOARD',
   /** Looks again at the entry reminders of every open and live contest, after a root admin changed the entry reminder hours (#1366). */
   RECHECK_ALL_REMINDERS: 'RECHECK_ALL_REMINDERS',
+  /** Checks one contest's entry reminders and queues those due (#2848): queued by the entry reminder sweep, one job per contest whose check has come. */
+  CONTEST_ENTRY_REMINDERS: 'CONTEST_ENTRY_REMINDERS',
   /** Draws one Sweepstakes still undrawn as its cutoff comes, unless it is drawn already (#2700): queued by the Sweepstakes automatic draw sweep. */
   DRAW_SWEEPSTAKES: 'DRAW_SWEEPSTAKES',
 } as const;

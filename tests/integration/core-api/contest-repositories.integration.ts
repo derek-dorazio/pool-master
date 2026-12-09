@@ -15,7 +15,7 @@ import {
   PrismaStandingsEmailPositionRepository,
   coversEventWhere,
 } from '../../../packages/core-api/src/adapters';
-import { recordStatements, statementShape } from '../statement-log';
+import { recordStatements, statementCounts, statementShape, StatementVerb, statementsOn } from '../statement-log';
 import { createEventLifecycleService } from '../../../packages/core-api/src/modules/events/wiring';
 import { createContestSettlementService } from '../../../packages/core-api/src/modules/contests/wiring';
 import { integrationSettlementWiring,
@@ -33,6 +33,7 @@ import { mockFn } from '../../support/mock-fn';
 import { expectDefined } from '../../support/expect-defined';
 import type { MailDeliveryProvider } from '../../../packages/core-api/src/modules/email/mail-delivery';
 import { deliverQueuedEmail, emailServiceOver } from '../../support/email-service';
+import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
 import { contestStartedEmailsJob, createContestEmailJobs, createContestNotices, createEntryReminders } from '../../../packages/core-api/src/modules/notifications';
 import { recheckAllRemindersJobHandler } from '../../../packages/core-api/src/modules/notifications/recheck-reminders-job';
@@ -203,6 +204,26 @@ async function byEvent(entry: ContestEntry) {
     .sort(([left], [right]) => left.localeCompare(right));
 }
 
+/**
+ * The entry reminders as the app runs them (#2848): `sweep(now)` is one sweep at `now`, which
+ * queues each due contest's check as a CONTEST_ENTRY_REMINDERS job, then runs every job queued,
+ * each at the same time.
+ */
+function entryReminderSweeps(options: Pick<Parameters<typeof createEntryReminders>[1], 'email' | 'readConfig'>) {
+  const jobs = integrationBackgroundJobs();
+  const reminders = createEntryReminders(getAppPrisma(), { ...options, jobs: jobs.queue, appBaseUrl: 'https://app.example.test' });
+  // One runner for every sweep, each job run at the time of the sweep that queued it.
+  let sweptAt = new Date(0);
+  const runner = jobs.runWith({ CONTEST_ENTRY_REMINDERS: (payload) => reminders.remindContest(payload.contestId, sweptAt) });
+  return {
+    async sweep(now: Date): Promise<void> {
+      sweptAt = now;
+      await reminders.queueDue(now);
+      await runner.drain();
+    },
+  };
+}
+
 describe('ContestRepository', () => {
   it('creates a contest and reads it back with its event\'s sport', async () => {
     const { league, event } = await createLeagueAndEvent();
@@ -280,26 +301,30 @@ describe('ContestRepository', () => {
       await getPrisma().contest.update({ where: { id: finished.id }, data: { nextReminderAt: new Date('2026-05-31T12:00:00.000Z') } });
       await getPrisma().contest.update({ where: { id: later.id }, data: { nextReminderAt: new Date('2026-06-02T12:00:00.000Z') } });
 
-      const due = await repos().contests.findReminderChecksDue(new Date('2026-06-01T12:30:00.000Z'));
+      const now = new Date('2026-06-01T12:30:00.000Z');
+      const dueIds = await repos().contests.findReminderCheckIdsDue(now);
+      const [finishedDue, draftDue, laterDue] = await Promise.all([finished, draft, later].map((contest) => repos().contests.findReminderCheckDue(contest.id, now)));
 
-      expect(due.filter((contest) => contest.leagueId === league.id).map((contest) => [contest.id, contest.sportEventIds]))
-        .toEqual([[finished.id, [event.id]], [draft.id, [event.id]]]);
+      const ours = new Set([draft.id, finished.id, later.id]);
+      expect(dueIds.filter((id) => ours.has(id))).toEqual([finished.id, draft.id]);
+      expect([finishedDue?.sportEventIds, draftDue?.sportEventIds, laterDue]).toEqual([[event.id], [event.id], null]);
       await expect(nextReminderAtOf(draft.id)).resolves.toEqual(openedAt);
     });
 
-    it('sets each contest its own next check, or clears it, in one transaction however many contests share a time', async () => {
+    it('sets one contest its next check, or clears it, leaving the other contests\' checks as they were', async () => {
       const { league, event } = await createLeagueAndEvent();
       const contests = await Promise.all(['A', 'B', 'C'].map((name) => createContest(league.id, event.id, name, ContestStatus.OPEN)));
       const sweptAt = new Date('2026-06-01T12:00:00.000Z');
       await repos().contests.recheckReminders({ contestIds: contests.map((contest) => contest.id) }, sweptAt);
       const at = new Date('2026-06-02T12:00:00.000Z');
-      const [a, b, c] = contests;
-      await repos().contests.scheduleReminderChecks([{ contestId: a.id, at }, { contestId: b.id, at: null }, { contestId: c.id, at }], sweptAt);
+      const [a, b] = contests;
+      await repos().contests.scheduleReminderCheck({ contestId: a.id, at }, sweptAt);
+      await repos().contests.scheduleReminderCheck({ contestId: b.id, at: null }, sweptAt);
 
-      await expect(Promise.all(contests.map((contest) => nextReminderAtOf(contest.id)))).resolves.toEqual([at, null, at]);
+      await expect(Promise.all(contests.map((contest) => nextReminderAtOf(contest.id)))).resolves.toEqual([at, null, sweptAt]);
     });
 
-    it('keeps a recheck made while the sweep ran instead of the time the sweep worked out from the old schedule', async () => {
+    it('keeps a recheck made while the contest\'s job ran instead of the time the job worked out from the old schedule', async () => {
       const { league, event } = await createLeagueAndEvent();
       const contest = await createContest(league.id, event.id, 'Moved', ContestStatus.OPEN);
       const sweptAt = new Date('2026-06-01T12:00:00.000Z');
@@ -308,7 +333,7 @@ describe('ContestRepository', () => {
       const rechecked = new Date('2026-06-01T12:00:05.000Z');
       await repos().contests.recheckReminders({ sportEventId: event.id }, rechecked);
 
-      await repos().contests.scheduleReminderChecks([{ contestId: contest.id, at: new Date('2026-06-03T12:00:00.000Z') }], sweptAt);
+      await repos().contests.scheduleReminderCheck({ contestId: contest.id, at: new Date('2026-06-03T12:00:00.000Z') }, sweptAt);
 
       await expect(nextReminderAtOf(contest.id)).resolves.toEqual(rechecked);
     });
@@ -2186,10 +2211,9 @@ describe('Entry reminders on the Prisma adapters (#845)', () => {
     await createEntry(open.id, squads[0].id, 1, 'Alpha Entry');
     const send = mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail' }));
     const settings = { hours: [48, 24, 3] };
-    const reminders = createEntryReminders(getAppPrisma(), {
+    const reminders = entryReminderSweeps({
       email: emailServiceOver({ providerName: 'smtp', send }),
       readConfig: () => ({ ...EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }), entryReminderHours: settings.hours }),
-      appBaseUrl: 'https://app.example.test',
     });
     const before = (hours: number, minutes = 0) => new Date(event.startDate.getTime() - hours * HOUR_MS + minutes * 60_000);
     // Other suites' contests may be due too; only this league's emails are this test's.
@@ -2197,23 +2221,75 @@ describe('Entry reminders on the Prisma adapters (#845)', () => {
     return { open, settings, reminders, before, sentHere };
   }
 
+  it('queues one entry reminder job per contest whose check has come, in the same statements however many are due, and none more while they wait', async () => {
+    const { league, event } = await createLeagueAndEvent();
+    const contests = await Promise.all(['One', 'Two', 'Three'].map((name) => createContest(league.id, event.id, `${name} Sweep Pool`, ContestStatus.OPEN)));
+    const jobs = integrationBackgroundJobs();
+    const reminders = createEntryReminders(getAppPrisma(), {
+      email: emailServiceOver({ providerName: 'smtp', send: mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail' })) }),
+      jobs: jobs.queue,
+      readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),
+      appBaseUrl: 'https://app.example.test',
+    });
+    const now = new Date('2026-06-01T12:00:00.000Z');
+    const queuedForOurs = async () => (await getPrisma().backgroundJob.findMany({ where: { type: 'CONTEST_ENTRY_REMINDERS' }, select: { payload: true } }))
+      .map(({ payload }) => (payload as { contestId: string }).contestId)
+      .filter((contestId) => contests.some((contest) => contest.id === contestId))
+      .sort();
+
+    await repos().contests.recheckReminders({ contestIds: [contests[0].id] }, now);
+    const { statements: oneDue } = await recordStatements(() => reminders.queueDue(now));
+    await repos().contests.recheckReminders({ contestIds: contests.map((contest) => contest.id) }, now);
+    const { statements: threeDue } = await recordStatements(() => reminders.queueDue(now));
+    await reminders.queueDue(now);
+
+    // One read of the due contests and one insert of their jobs, whether one is due or three.
+    expect(statementCounts(threeDue)).toEqual(statementCounts(oneDue));
+    expect(statementsOn(threeDue, StatementVerb.INSERT, 'background_jobs')).toHaveLength(1);
+    await expect(queuedForOurs()).resolves.toEqual(contests.map((contest) => contest.id).sort());
+  });
+
+  it('CONTEST_ENTRY_REMINDERS [run-twice]: a contest\'s check run again at the same time sends no second reminder and leaves its next check as the first run set it', async () => {
+    const { open, before } = await remindedContest('Twice Checked Pool');
+    const send = mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail' }));
+    const reminders = createEntryReminders(getAppPrisma(), {
+      email: emailServiceOver({ providerName: 'smtp', send }),
+      jobs: integrationBackgroundJobs().queue,
+      readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),
+      appBaseUrl: 'https://app.example.test',
+    });
+    const now = before(48, 1);
+    await repos().contests.recheckReminders({ contestIds: [open.id] }, now);
+
+    const first = await reminders.remindContest(open.id, now);
+    const second = await reminders.remindContest(open.id, now);
+    await deliverQueuedEmail();
+
+    expect(first).toMatchObject({ changedCount: 1 });
+    expect(second).toBe(DISCARD_BACKGROUND_JOB);
+    const ours = send.mock.calls.map(([message]) => message).filter((message) => message.subject === 'Picks close soon: Twice Checked Pool');
+    expect(ours).toHaveLength(1);
+    await expect(getPrisma().contest.findUniqueOrThrow({ where: { id: open.id }, select: { nextReminderAt: true } }))
+      .resolves.toEqual({ nextReminderAt: before(24) });
+  });
+
   it('sends a reminder at an hour the root admin added ahead of every contest\'s next one, once the recheck job has run, and not without it', async () => {
     const { open, settings, reminders, before, sentHere } = await remindedContest('Added Hours Pool');
     // Opened 100 hours out: the sweep sets its next look for the 48-hour reminder.
     await repos().contests.recheckReminders({ contestIds: [open.id] }, before(100));
-    await reminders.queueDue(before(100));
+    await reminders.sweep(before(100));
     await expect(getPrisma().contest.findUniqueOrThrow({ where: { id: open.id }, select: { nextReminderAt: true } }))
       .resolves.toEqual({ nextReminderAt: before(48) });
 
     // The root admin adds a 72-hour reminder. Without the recheck, the sweep at that hour does not look at the contest.
     settings.hours = [72, 48, 24, 3];
-    await reminders.queueDue(before(72, 1));
+    await reminders.sweep(before(72, 1));
     await deliverQueuedEmail();
     expect(sentHere()).toEqual([]);
 
     // The save's recheck job marks every open contest due, and the next sweep sends the 72-hour reminder.
     await recheckAllRemindersJobHandler(repos().contests, () => before(72, 2))();
-    await reminders.queueDue(before(72, 3));
+    await reminders.sweep(before(72, 3));
     await deliverQueuedEmail();
     expect(sentHere().map((message) => message.subject)).toEqual(['Picks close soon: Added Hours Pool']);
   });
@@ -2221,14 +2297,14 @@ describe('Entry reminders on the Prisma adapters (#845)', () => {
   it('sends no reminder for an hour added after its moment has passed: the sweep sends only the latest reminder due, which already went', async () => {
     const { open, settings, reminders, before, sentHere } = await remindedContest('Late Hours Pool');
     await repos().contests.recheckReminders({ contestIds: [open.id] }, before(48, 1));
-    await reminders.queueDue(before(48, 1));
+    await reminders.sweep(before(48, 1));
     await deliverQueuedEmail();
     expect(sentHere()).toHaveLength(1);
 
     // Two days before close, the root admin adds a 72-hour reminder: its moment passed a day ago.
     settings.hours = [72, 48, 24, 3];
     await recheckAllRemindersJobHandler(repos().contests, () => before(48, 2))();
-    await reminders.queueDue(before(48, 3));
+    await reminders.sweep(before(48, 3));
     await deliverQueuedEmail();
 
     expect(sentHere()).toHaveLength(1);
@@ -2263,17 +2339,16 @@ describe('Entry reminders on the Prisma adapters (#845)', () => {
     const bravoEntry = await createEntry(open.id, squads[1].id, 1, 'Bravo Entry');
     await submitEntryEvent(bravoEntry.id, event.id, new Date());
     const send = mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail' }));
-    const reminders = createEntryReminders(getAppPrisma(), {
+    const reminders = entryReminderSweeps({
       email: emailServiceOver({ providerName: 'smtp', send }),
       readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),
-      appBaseUrl: 'https://app.example.test',
     });
     const dayBefore = new Date(event.startDate.getTime() - 24 * 60 * 60_000 + 60_000);
     // Made OPEN directly, so the sweep is told to look at it, as opening it would (#1170).
     await repos().contests.recheckReminders({ contestIds: [open.id] }, dayBefore);
 
-    await reminders.queueDue(dayBefore);
-    await reminders.queueDue(dayBefore);
+    await reminders.sweep(dayBefore);
+    await reminders.sweep(dayBefore);
     await deliverQueuedEmail();
 
     // The sweep moved the check on to the 3-hour reminder.

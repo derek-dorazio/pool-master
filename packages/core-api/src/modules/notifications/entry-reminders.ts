@@ -35,7 +35,6 @@ import type {
   ContestRepository,
   ContestSquaresRepository,
   LeagueRepository,
-  ReminderCheck,
   SportEventRoundMatchRepository,
   SportEventRepository,
   SportLeagueRepository,
@@ -99,6 +98,9 @@ import { readEventMatchesOnce, readEventsOnce, readOncePerKey, readTiersOnce } f
 import { summarizeContest } from './contest-summary';
 import { activeLeagueMembers, type LeagueMemberDeps } from './league-members';
 import { errorMessage } from '../../core/error-message';
+import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
+import { contestEntryRemindersJob } from './entry-reminder-job';
 
 /**
  * How late a reminder may still go after its time. The scheduler sweeps every 5 minutes, and a
@@ -130,10 +132,12 @@ export function dueReminderHours(closesAt: Date, reminderHours: readonly number[
 }
 
 export interface EntryReminderDeps extends LeagueMemberDeps {
-  contests: Pick<ContestRepository, 'findReminderChecksDue' | 'scheduleReminderChecks'>;
+  contests: Pick<ContestRepository, 'findReminderCheckIdsDue' | 'findReminderCheckDue' | 'scheduleReminderCheck'>;
+  /** Where the sweep queues each contest's check (#2848). */
+  jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
   sportEvents: Pick<SportEventRepository, 'findByIds'>;
-  /** The contest's rules: its cutoff, and a draft's roster size. A sweep reads them together. */
-  configurations: Pick<ContestConfigurationRepository, 'findByContest' | 'findByContests'>;
+  /** The contest's rules: its cutoff, and a draft's roster size. */
+  configurations: Pick<ContestConfigurationRepository, 'findByContest'>;
   /** By event for cutoffs and a week's games; across events for a survivor season. */
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'findBySportEvents'>;
   entries: Pick<ContestEntryRepository, 'findByContest'>;
@@ -199,63 +203,64 @@ interface Recipient {
 export class EntryReminders implements DueNotifications {
   constructor(private readonly deps: EntryReminderDeps) {}
 
+  /**
+   * The sweep: queues one CONTEST_ENTRY_REMINDERS job per contest whose check has come (#2848), in
+   * one insert, and works out no contest's reminders itself, so its cost does not grow with the
+   * contests due and one slow or failing contest holds up no other. A contest whose job is still
+   * waiting queues nothing more.
+   */
   async queueDue(now: Date): Promise<void> {
-    const reminderHours = this.deps.readConfig().entryReminderHours;
-    if (reminderHours.length === 0) return;
+    if (this.deps.readConfig().entryReminderHours.length === 0) return;
     // Only the contests whose check has come are read (#1170), not every open and live contest.
-    const checked = await this.deps.contests.findReminderChecksDue(now);
-    if (checked.length === 0) return;
-    const schedule: ReminderCheck[] = [];
-    const ready: Contest[] = [];
-    for (const contest of checked) {
-      const at = checkAgainAt(contest, now);
-      if (at === undefined) ready.push(contest);
-      else schedule.push({ contestId: contest.id, at });
-    }
-    if (ready.length > 0) {
-      const sportEvents = new Map((await this.deps.sportEvents.findByIds(
-        [...new Set(ready.flatMap((contest) => contest.sportEventIds))],
-      )).map((sportEvent) => [sportEvent.id, sportEvent]));
-      const eventsOf = (contest: Contest): SportEvent[] => contest.sportEventIds
-        .map((id) => sportEvents.get(id))
-        .filter((sportEvent): sportEvent is SportEvent => sportEvent !== undefined);
-      const deps = await this.sweepReads(ready, [...sportEvents.values()]);
-
-      for (const contest of ready) {
-        try {
-          const { due, next } = await this.remindersOf(deps, contest, eventsOf(contest), reminderHours, now);
-          for (const reminder of due) {
-            await this.queueReminder(deps, reminder, now);
-          }
-          schedule.push({ contestId: contest.id, at: next });
-        } catch (error) {
-          // The contest keeps its check, so the next sweep tries again.
-          this.deps.logger?.error({
-            action: 'email.entryReminders.failed',
-            data: { contestId: contest.id, leagueId: contest.leagueId, error: errorMessage(error) },
-          }, 'Failed to queue entry reminders for a contest');
-        }
-      }
-    }
-    await this.deps.contests.scheduleReminderChecks(schedule, now);
+    const contestIds = await this.deps.contests.findReminderCheckIdsDue(now);
+    if (contestIds.length === 0) return;
+    // poolmaster-allow-direct-job: the entry reminder sweep's timer starts each contest's check
+    const queuedCount = await this.deps.jobs.enqueueAll(contestIds.map((contestId) => contestEntryRemindersJob(this.deps.jobs, contestId)));
+    this.deps.logger?.debug({ action: 'email.entryReminders.swept', data: { dueCount: contestIds.length, queuedCount } }, 'Entry reminder sweep queued its contests\' checks');
   }
 
   /**
-   * The sweep's reads, shared by its contests (#1199): their rules in one read, the events it
-   * already holds, and each event's matches, sport league and tiers read once.
+   * One contest's check, the CONTEST_ENTRY_REMINDERS job (#2848): queues the contest's reminders
+   * due now and sets when it is next checked. A contest whose check is not due (another try
+   * checked it, or a recheck moved it later) leaves no row. A check that throws keeps the
+   * contest's check time, so the next sweep queues it again.
    */
-  private async sweepReads(contests: Contest[], sportEvents: SportEvent[]): Promise<EntryReminderDeps> {
-    const swept = new Set(contests.map((contest) => contest.id));
-    const configurations = new Map((await this.deps.configurations.findByContests([...swept]))
-      .map((configuration) => [configuration.contestId, configuration]));
+  async remindContest(contestId: string, now: Date): Promise<BackgroundJobAnswer> {
+    const reminderHours = this.deps.readConfig().entryReminderHours;
+    if (reminderHours.length === 0) return DISCARD_BACKGROUND_JOB;
+    const contest = await this.deps.contests.findReminderCheckDue(contestId, now);
+    if (contest === null) return DISCARD_BACKGROUND_JOB;
+    const at = checkAgainAt(contest, now);
+    if (at !== undefined) {
+      await this.deps.contests.scheduleReminderCheck({ contestId, at }, now);
+      return DISCARD_BACKGROUND_JOB;
+    }
+    try {
+      const sportEvents = await this.deps.sportEvents.findByIds(contest.sportEventIds);
+      const deps = this.contestReads(sportEvents);
+      const { due, next } = await this.remindersOf(deps, contest, sportEvents, reminderHours, now);
+      for (const reminder of due) {
+        await this.queueReminder(deps, reminder, now);
+      }
+      await this.deps.contests.scheduleReminderCheck({ contestId, at: next }, now);
+      return { changedCount: due.length, result: { remindersDue: due.length, nextCheckAt: next?.toISOString() ?? null } };
+    } catch (error) {
+      this.deps.logger?.error({
+        action: 'email.entryReminders.failed',
+        data: { contestId: contest.id, leagueId: contest.leagueId, error: errorMessage(error) },
+      }, 'Failed to queue entry reminders for a contest');
+      throw error;
+    }
+  }
+
+  /**
+   * One contest's reads, shared by its windows: its rules, the events it already holds, and each
+   * event's matches, sport league and tiers, each read once.
+   */
+  private contestReads(sportEvents: SportEvent[]): EntryReminderDeps {
     return {
       ...this.deps,
-      configurations: {
-        findByContest: async (contestId) => (swept.has(contestId)
-          ? configurations.get(contestId) ?? null
-          : this.deps.configurations.findByContest(contestId)),
-        findByContests: (contestIds) => this.deps.configurations.findByContests(contestIds),
-      },
+      configurations: { findByContest: readOncePerKey((contestId) => this.deps.configurations.findByContest(contestId)) },
       sportEvents: readEventsOnce(this.deps.sportEvents, sportEvents),
       matches: readEventMatchesOnce(this.deps.matches),
       sportLeagues: { findById: readOncePerKey((id) => this.deps.sportLeagues.findById(id)) },
