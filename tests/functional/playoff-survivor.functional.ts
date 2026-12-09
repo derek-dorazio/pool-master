@@ -19,7 +19,7 @@ import { SportEventBracketResponseSchema, SurvivorLeaderboardResponseSchema } fr
 import { LoadMode } from '../../packages/core-api/scripts/seed-golf/load-report';
 import { loadSportData } from '../../packages/core-api/scripts/seed-golf/seed-golf';
 import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, contestTemplateFor, setEventSlotsStatus } from './builders';
-import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma } from './setup';
+import { awaitContestSettleJobs, cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
@@ -72,21 +72,6 @@ afterAll(async () => {
 });
 
 type Client = Awaited<ReturnType<typeof buildRegisteredUser>>['client'];
-
-/**
- * The contest's status once its settlement has finished. The last slot's settle jobs complete the
- * contest after the slot write answers, and under a full functional run's load they can still be
- * running when the event reads COMPLETED, so this reads again, as a member's next poll would, until
- * the contest is COMPLETED or five seconds pass.
- */
-async function contestStatusOnceSettled(client: Client, contestId: string): Promise<string> {
-  const deadline = Date.now() + 5_000;
-  for (;;) {
-    const { status } = expectDefined((await getContest({ client, path: { contestId } })).data).contest;
-    if (status === ContestStatus.COMPLETED || Date.now() > deadline) return status;
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  }
-}
 
 describe('SDK Functional: a playoff survivor pool on the NFL playoffs (#785)', () => {
   it('takes one pick per round, never the same team twice, puts an entry out after a loss, an empty round or a round with no unused team, and completes on rounds survived', async () => {
@@ -215,7 +200,8 @@ describe('SDK Functional: a playoff survivor pool on the NFL playoffs (#785)', (
     expectFunctionalError(await save('dan', 4, 'nfl-new-england-patriots'), { status: 409, code: 'PREDICTION_TEAM_ALREADY_USED' });
     await playRound(4);
     expect((await setEventSlotsStatus(a, eventId, 'COMPLETED')).data?.event.status).toBe('COMPLETED');
-    expect(await contestStatusOnceSettled(players.bob.client, contestId)).toBe(ContestStatus.COMPLETED);
+    await awaitContestSettleJobs(contestId);
+    expect(expectDefined((await getContest({ client: players.bob.client, path: { contestId } })).data).contest.status).toBe(ContestStatus.COMPLETED);
 
     const { SURVIVED: S, ELIMINATED: E } = SurvivorWeekOutcome;
     expect((await board()).entries).toEqual({

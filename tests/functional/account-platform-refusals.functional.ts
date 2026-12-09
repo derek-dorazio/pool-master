@@ -99,6 +99,8 @@ describe('Billing refusals while payments are on', () => {
       expect(before).toMatchObject({ paymentsEnabled: true, expandable: true });
       expectFunctionalError(expanded, { status: 409, code: 'PAYMENTS_CHECKOUT_UNAVAILABLE' });
       expect(expectDefined((await getContestExpansion({ client: commissioner.client, path })).data)).toMatchObject({ entriesPerContest: before.entriesPerContest, expandedTo: null });
+      expect(await getFunctionalPrisma().leaguePayment.count({ where: { leagueId: league.id } })).toBe(0);
+      expect(await getFunctionalPrisma().contestExpansion.count({ where: { contestId } })).toBe(0);
     } finally {
       const switchedOff = await updateSettingsGroup({
         client: admin.client,
