@@ -714,21 +714,31 @@ export interface ContestRepository {
    */
   findSweepstakesDueForDraw(query: { startsBy: Date; slotStatuses: readonly SeasonSlotStatus[]; eventStatuses: readonly SportEventStatus[] }): Promise<string[]>;
   /**
-   * The contests whose next reminder check has come (#1170), any status, oldest check first: the
-   * entry reminder sweep reads only these. A contest no longer OPEN or ACTIVE is answered once, so
-   * the sweep clears its check.
+   * The ids of the contests whose next reminder check has come (#1170), any status, oldest check
+   * first: the entry reminder sweep reads only these, and queues one job per contest (#2848).
    */
-  findReminderChecksDue(now: Date): Promise<Contest[]>;
+  findReminderCheckIdsDue(now: Date): Promise<string[]>;
   /**
-   * Sets when each contest's reminders are next checked, or clears it with null (#1170), for the
-   * contests whose check is still at or before `sweptAt`, the sweep's time: a recheck made while
-   * the sweep ran is kept, so the next sweep looks with the new times.
+   * The contest, when its next reminder check has come by `now` (#2848): what one contest's
+   * reminder job reads. Null when the contest is gone, or its check is cleared or still ahead, as
+   * when another try has already checked it. A contest no longer OPEN or ACTIVE is answered once,
+   * so the job clears its check.
    */
-  scheduleReminderChecks(schedule: readonly ReminderCheck[], sweptAt: Date): Promise<void>;
+  findReminderCheckDue(contestId: string, now: Date): Promise<Contest | null>;
+  /**
+   * Sets when one contest's reminders are next checked, or clears it with null (#1170), when its
+   * check is still at or before `sweptAt`, the time its job read it: a recheck made while the job
+   * ran is kept, so the next sweep looks with the new time.
+   */
+  scheduleReminderCheck(check: ReminderCheck, sweptAt: Date): Promise<void>;
   /**
    * Has the entry reminder sweep look again at `at` at the OPEN and ACTIVE contests named, or on
    * the event, because their events or their times changed (#1170), or at every one of them,
    * because the reminder hours changed (#1366). One write.
+   * Cases:
+   * - named-contests: the named contests
+   * - on-event: the contests on the event
+   * - every-open-contest: every open and live contest
    */
   recheckReminders(scope: { contestIds: readonly string[] } | { sportEventId: string } | { everyOpenContest: true }, at: Date): Promise<void>;
   /**
@@ -936,6 +946,9 @@ export interface ContestEntryRepository {
   /**
    * In entry-number order, then creation order. `submittedFor` keeps the entries that submitted
    * that covered slot (`contestSeasonSlotId`) alone (#481, per event since #713, per slot since #2016).
+   * Cases:
+   * - every-entry: every entry of the contest
+   * - submitted-for: the entries that submitted the named covered slot
    */
   findByContestWithSquad(contestId: string, options?: { submittedFor?: string }): Promise<ContestEntryWithSquad[]>;
   /** Every entry of each contest, in one read (#1315): by contest, then in `findByContestWithSquad`'s order. */
