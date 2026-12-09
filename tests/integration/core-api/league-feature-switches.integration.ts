@@ -17,6 +17,7 @@ import {
   type TestUserResult,
 } from '../helpers';
 import { get, okBody, seedLeagueWithTeams } from '../list-route-seeds';
+import { PrismaLeagueFeatureSwitchRepository } from '../../../packages/core-api/src/adapters';
 
 // No mocks.
 
@@ -78,5 +79,23 @@ describe('League championship and cups switches (#2667)', () => {
     expect(inactive.json()).toMatchObject({ error: { code: 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE' } });
     expect(await prisma.league.findUniqueOrThrow({ where: { id: league.id }, select: { championshipSwitch: true, cupsSwitch: true, setupGuideChampionshipsChosenAt: true } }))
       .toEqual({ championshipSwitch: 'ON', cupsSwitch: 'ON', setupGuideChampionshipsChosenAt: null });
+  });
+});
+
+describe('PrismaLeagueFeatureSwitchRepository.save', () => {
+  it('writes both switches on the one league and its guide step time once, a later save keeping the first time and another league untouched', async () => {
+    const prisma = getPrisma();
+    const [{ league }, other] = await Promise.all([seedLeagueWithTeams(0), seedLeagueWithTeams(0)]);
+    const repo = new PrismaLeagueFeatureSwitchRepository(getPrisma());
+    const first = new Date('2026-06-01T00:00:00Z');
+
+    await repo.save(league.id, { championshipSwitch: LeagueFeatureSwitch.OFF, cupsSwitch: LeagueFeatureSwitch.OFF }, first);
+    await repo.save(league.id, { championshipSwitch: LeagueFeatureSwitch.ON, cupsSwitch: LeagueFeatureSwitch.OFF }, new Date('2026-07-01T00:00:00Z'));
+
+    const select = { championshipSwitch: true, cupsSwitch: true, setupGuideChampionshipsChosenAt: true } as const;
+    await expect(prisma.league.findUniqueOrThrow({ where: { id: league.id }, select })).resolves
+      .toEqual({ championshipSwitch: LeagueFeatureSwitch.ON, cupsSwitch: LeagueFeatureSwitch.OFF, setupGuideChampionshipsChosenAt: first });
+    await expect(prisma.league.findUniqueOrThrow({ where: { id: other.league.id }, select })).resolves
+      .toEqual({ championshipSwitch: LeagueFeatureSwitch.ON, cupsSwitch: LeagueFeatureSwitch.ON, setupGuideChampionshipsChosenAt: null });
   });
 });

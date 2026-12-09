@@ -70,6 +70,10 @@ export function hasUserDeleteDependencies(counts: UserDeleteDependencyCounts): b
  *
  * `keepToken` spares one refresh token: the caller's own, when they inactivate themselves and
  * stay signed in to reactivate (A9).
+ *
+ * Cases:
+ * - every-session: every live refresh token of the user
+ * - keep-one: every live refresh token but the one named by `keepToken`
  */
 export async function revokeUserSessions(
   prisma: PrismaLike,

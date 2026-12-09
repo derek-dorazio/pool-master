@@ -464,6 +464,23 @@ describe('League plans', () => {
       expect(extended).toBeNull();
       expect(await getPrisma().leaguePlanRenewalChange.count({ where: { leagueId: missing } })).toBe(0);
     });
+
+    it('brings the gift plan back to a league below it and logs the restore, leaving another league on its plan', async () => {
+      const { league } = await createLeague();
+      const { league: bystander } = await createLeague();
+      const rootAdmin = await createTestUser({ displayName: 'Gift Root Admin', isRootAdmin: true });
+      await getPrisma().league.updateMany({ where: { id: { in: [league.id, bystander.id] } }, data: { plan: LeaguePlan.FREE } });
+      const before = await getPrisma().league.findUniqueOrThrow({ where: { id: league.id } });
+
+      const extended = await new PrismaLeagueRepository(getAppPrisma())
+        .extendPlanRenewal(league.id, { renewsAt: before.planRenewsAt, changedById: rootAdmin.user.id, giftPlan: LeaguePlan.PREMIUM });
+
+      expect(extended).toMatchObject({ id: league.id, plan: LeaguePlan.PREMIUM });
+      expect(await getPrisma().leaguePlanChange.findMany({ where: { leagueId: league.id, changeReason: LeaguePlanChangeReason.GIFT_RESTORED } }))
+        .toEqual([expect.objectContaining({ fromPlan: LeaguePlan.FREE, toPlan: LeaguePlan.PREMIUM, changedById: rootAdmin.user.id })]);
+      expect(await getPrisma().leaguePlanRenewalChange.count({ where: { leagueId: league.id } })).toBe(0);
+      expect((await getPrisma().league.findUniqueOrThrow({ where: { id: bystander.id } })).plan).toBe(LeaguePlan.FREE);
+    });
   });
 
   it('lets an extension that starts while another write holds the league wait for it, then log the move from the date that write left', async () => {

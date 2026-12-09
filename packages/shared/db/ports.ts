@@ -85,6 +85,9 @@ export interface UserRepository {
   /**
    * `findActiveByLeague` for several leagues in one read (#1255): each user once, in the same
    * order. Given `roles`, only the members holding one of them in one of the leagues (#1336).
+   * Cases:
+   * - every-role: the leagues' active members, whatever their role
+   * - named-roles: only the active members holding one of the named roles
    */
   findActiveByLeagues(leagueIds: readonly string[], roles?: readonly LeagueRole[]): Promise<User[]>;
 
@@ -304,6 +307,9 @@ export interface LeagueMembershipRepository {
   /**
    * Several leagues' ACTIVE memberships in one read, earliest joiner first (#1255). Given
    * `roles`, only the memberships with one of them (#1336).
+   * Cases:
+   * - every-role: the leagues' active memberships, whatever their role
+   * - named-roles: only the active memberships with one of the named roles
    */
   findByLeagues(leagueIds: readonly string[], roles?: readonly LeagueRole[]): Promise<LeagueMembership[]>;
   findByUser(userId: string): Promise<LeagueMembership[]>;
@@ -366,6 +372,12 @@ export interface SquadMembershipWithSquadName extends SquadMembership {
 
 export interface SquadRepository {
   findById(id: string): Promise<Squad | null>;
+  /**
+   * The league's squads, oldest first.
+   * Cases:
+   * - active-only: the league's active squads (the default)
+   * - with-inactive: every squad of the league, inactive ones too
+   */
   findByLeague(leagueId: string, includeInactive?: boolean): Promise<Squad[]>;
   findDetailsById(id: string): Promise<SquadDetails | null>;
   /** Every squad in the league, active and inactive, oldest first, with its owners. */
@@ -385,11 +397,20 @@ export interface SquadRepository {
 }
 
 export interface SquadMembershipRepository {
+  /**
+   * The squad's memberships, in join order.
+   * Cases:
+   * - active-only: the squad's active memberships (the default)
+   * - with-inactive: every membership of the squad, inactive ones too
+   */
   findBySquad(squadId: string, includeInactive?: boolean): Promise<SquadMembership[]>;
   /**
    * The memberships of several squads at once, join order then id. One grouped query instead of
    * one per squad — added in #324 so a selection room can resolve every entry's owner without a
    * query per entry, the same reason `countActiveByLeagues` exists above.
+   * Cases:
+   * - active-only: the squads' active memberships (the default)
+   * - with-inactive: every membership of the squads, inactive ones too
    */
   findBySquads(squadIds: readonly string[], includeInactive?: boolean): Promise<SquadMembership[]>;
   findBySquadAndUser(squadId: string, userId: string): Promise<SquadMembership | null>;
@@ -740,7 +761,8 @@ export interface ContestRepository {
   /**
    * Has the entry reminder sweep look again at `at` at the OPEN and ACTIVE contests named, or on
    * the event, because their events or their times changed (#1170), or at every one of them,
-   * because the reminder hours changed (#1366). One write.
+   * because the reminder hours changed (#1366). A contest already set to look at `at` is left as
+   * it is, so a retry writes nothing. One write.
    * Cases:
    * - named-contests: the named contests
    * - on-event: the contests on the event

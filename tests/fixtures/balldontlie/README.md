@@ -14,6 +14,10 @@ free plan's 5 a minute; the list, with the schema a sync parses each one with, i
 `packages/core-api/scripts/balldontlie-recordings.ts`. Each asks for a finished past season, so a
 re-recording changes nothing but a few timestamps. Each league's mapping tests read its recorded
 files beside the hand-written ones, and `feed-drift.test.ts` checks every one still parses.
+A recorded teams response is also the check on the reference data's conference and division
+provider codes: `conference-provider-codes-reference-data.integration.ts` reads every league's
+recorded teams through the adapter and holds each code the feed sends, and each code seeded, to
+the other, so a recording that changes a code fails it until a migration follows.
 
 Recorded on 2026-12-09 with the free key:
 
@@ -44,7 +48,8 @@ What the recordings showed that the document does not say:
   A conference is named `Eastern Conference` and `Western Conference`.
 - NCAAF: `/ncaaf/v1/teams` sends a team's `conference` as the conference's numeric id (`1`),
   or null for a team in none, where the document says a string. The adapter reads both and
-  keeps the id as the conference's provider code, as sent.
+  keeps the id as the conference's provider code, as sent. `/ncaaf/v1/conferences` (free key)
+  names each id.
 - EPL: `/epl/v2/matches` answers 401 on the free plan (`/epl/v1/games` answers, but the adapter
   reads v2); `/epl/v2/teams` answers.
 
