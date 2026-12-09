@@ -121,6 +121,7 @@ async function main(argv) {
     if (!token || !repository) throw new Error('GITHUB_TOKEN and GITHUB_REPOSITORY are required (or pass --structure-only).');
     const todayAt = argv.indexOf('--today');
     const today = todayAt >= 0 ? argv[todayAt + 1] : new Date().toISOString().slice(0, 10);
+    if (!isDate(today)) throw new Error(`--today needs a date as YYYY-MM-DD, got ${String(today)}`);
     problems.push(...await findTrackingProblems(list, { today, issueState: githubIssueState({ token, repository }) }));
   }
   if (problems.length > 0) {

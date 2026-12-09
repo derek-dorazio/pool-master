@@ -126,7 +126,8 @@ type JobWhere = NonNullable<Parameters<ReturnType<typeof getFunctionalPrisma>['b
 /**
  * Waits until the jobs `where` names have run. A job that fails, or is still waiting after
  * JOB_WAIT_MS, fails the test with its last error. Callers name only the jobs queued since their
- * write was sent, so an earlier test's failed job never fails a later one.
+ * write was sent, or jobs scoped to the caller's own contest, so an earlier test's failed job never
+ * fails a later one.
  */
 /** How many times a scenario's year end is queued before the year counts as stuck open. */
 const YEAR_END_ATTEMPTS = 5;
