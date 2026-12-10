@@ -175,8 +175,11 @@ export class ProviderCallPolicy {
       halfOpenAfter: PROVIDER_BREAKER_OPEN_MS,
       breaker: new ConsecutiveBreaker(PROVIDER_BREAKER_CONSECUTIVE_429S),
     });
-    // cockatiel decides when the circuit half-opens from the wall clock, so the time a refused job
-    // is deferred to is read from the injected clock, which the app wires to the wall clock.
+    // cockatiel decides when the circuit half-opens from the real wall clock (Date.now()), not
+    // from the injected clock. The app wires the injected clock to the wall clock, so in production
+    // the deferral read here matches the moment the breaker half-opens. A test that injects a fake
+    // clock gets deferrals on its fake time while the breaker still reopens on real time: such a
+    // test must not expect the two to line up.
     breaker.onBreak(() => { this.openedAt = this.now(); });
     const retries = retry(handleWhen(isWorthRetrying), {
       maxAttempts: PROVIDER_CALL_MAX_RETRIES,
