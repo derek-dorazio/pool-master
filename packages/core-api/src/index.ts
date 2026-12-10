@@ -894,7 +894,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     providerSettings: new ProviderSettingsService({ repository: providerSettingsRepository, store: providerSettings, webhooks: providerWebhooks, logger: app.log }),
   });
   app.register(syncFindingsModule, { prefix: '/api/v1/ingestion/sync-findings', syncFindings });
-  app.register(upcomingStartsModule, { prefix: '/api/v1/ingestion/upcoming-starts', upcomingStarts: new UpcomingStartsService({ reader: new PrismaUpcomingStartsReader(prisma), now: systemClock }) });
+  app.register(upcomingStartsModule, { prefix: '/api/v1/ingestion/upcoming-starts', upcomingStarts: new UpcomingStartsService({ reader: new PrismaUpcomingStartsReader(prisma), findings: syncFindings, now: systemClock }) });
   app.register(activityModule, { prefix: '/api/v1/activity', activity });
   app.register(customersModule, {
     prefix: '/api/v1/customers',

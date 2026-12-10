@@ -1049,7 +1049,9 @@ never works one out from other data, however reliable the inference looks.
   enters for a real big game (a Super Bowl's quarters, slice 18d); both stand behind a waived
   finding, so the feed does not overwrite them. A fact the feed does not send at all (playoff
   seeds, a slot's games the feed names no place for) is not a result: it is entered on real
-  events by a root admin or a skill, as above.
+  events by a root admin or a skill, as above. So is a Game's kickoff the feed sends none of, or
+  only its day (#3066): a root admin's entry stands behind the Game's waived GAME_KICKOFF_MISSING
+  until the feed's first timed kickoff replaces it and resolves the finding (`fedKickoffWriteOf`).
 - **Known violations.** None left for seeds: the BALLDONTLIE adapters' standings ranks
   (`toMlbSeeds`, `toNbaSeedRanks`, `toNhlSeedRanks`) and the bracket built from them were
   deleted by #2182. A seed is always set by a root admin: loaded with one press from a provider

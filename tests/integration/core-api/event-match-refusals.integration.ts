@@ -83,6 +83,17 @@ describe('a root admin\'s round and match saves refused (#2683)', () => {
     await expect(getPrisma().sportEventRound.findMany({ where: { sportEventId: event.id }, select: { scheduledDate: true } })).resolves.toEqual([{ scheduledDate: KICKOFF }]);
   });
 
+  it('refuses a kickoff entry on a test event with 409 GAME_KICKOFF_TEST_EVENT, moving no kickoff: its kickoffs are set in its bracket', async () => {
+    const { event, gameOf, rootAdmin } = await footballEvent({ rounds: 1 });
+    const enter = (gameId: string) => getApp().inject({
+      method: 'PUT', url: `/api/v1/events/${event.id}/games/${gameId}/kickoff`, headers: rootAdmin.headers, payload: { kickoff: '2099-09-13T20:00:00.000Z' },
+    });
+
+    expect(errorOf(await enter(await gameOf(0)))).toEqual([409, 'GAME_KICKOFF_TEST_EVENT']);
+    const kickoffs = () => getPrisma().sportEventRoundMatch.findMany({ where: { sportEventId: event.id }, select: { scheduledDate: true } });
+    await expect(kickoffs()).resolves.toEqual([{ scheduledDate: KICKOFF }, { scheduledDate: KICKOFF }]);
+  });
+
   it('refuses to cancel a game of a bracket with 422 MATCH_IN_BRACKET: a bracket cannot lose a game', async () => {
     const { event, rootAdmin } = await footballEvent({ rounds: 2 });
 

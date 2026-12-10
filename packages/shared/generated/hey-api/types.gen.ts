@@ -6824,6 +6824,16 @@ export type RecordSportEventMatchPeriodScoreRequest = {
 };
 
 /**
+ * A root admin's kickoff for a synced Game whose feed has sent none, or its day only (#3066).
+ */
+export type EnterGameKickoffRequest = {
+    /**
+     * The Game's kickoff, a time of day: the league's published start.
+     */
+    kickoff: string;
+};
+
+/**
  * Both sides of one match of a reseeded round.
  */
 export type RoundMatchupDto = {
@@ -41649,7 +41659,7 @@ export type UpcomingStartsResponse = {
         /**
          * What a root admin can do from it now, in the order to offer them.
          */
-        actions: Array<'SYNC_SCORES' | 'SYNC_SCHEDULE' | 'SET_SLOT_WINDOW' | 'CONFIRM_SLOT_GAMES' | 'WAIVE_FINDING' | 'OPEN_EVENT'>;
+        actions: Array<'SYNC_SCORES' | 'SYNC_SCHEDULE' | 'ENTER_KICKOFF' | 'SET_SLOT_WINDOW' | 'CONFIRM_SLOT_GAMES' | 'WAIVE_FINDING' | 'OPEN_EVENT'>;
         /**
          * Its open start findings.
          */
@@ -41685,6 +41695,10 @@ export type UpcomingStartsResponse = {
              */
             kickoffPrecision: 'DATE' | 'DATE_TIME' | null;
             /**
+             * Whether a root admin entered the kickoff (enterGameKickoff): the sync keeps it until the feed sends a timed one, which replaces it.
+             */
+            kickoffEntered: boolean;
+            /**
              * The feed's status of the Game.
              */
             status: 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | 'POSTPONED';
@@ -41709,7 +41723,7 @@ export type UpcomingStartsResponse = {
             /**
              * What a root admin can do from it now, in the order to offer them.
              */
-            actions: Array<'SYNC_SCORES' | 'SYNC_SCHEDULE' | 'SET_SLOT_WINDOW' | 'CONFIRM_SLOT_GAMES' | 'WAIVE_FINDING' | 'OPEN_EVENT'>;
+            actions: Array<'SYNC_SCORES' | 'SYNC_SCHEDULE' | 'ENTER_KICKOFF' | 'SET_SLOT_WINDOW' | 'CONFIRM_SLOT_GAMES' | 'WAIVE_FINDING' | 'OPEN_EVENT'>;
             /**
              * Its open start findings.
              */
@@ -48548,6 +48562,54 @@ export type RecordEventMatchPeriodScoreResponses = {
 };
 
 export type RecordEventMatchPeriodScoreResponse = RecordEventMatchPeriodScoreResponses[keyof RecordEventMatchPeriodScoreResponses];
+
+export type EnterGameKickoffData = {
+    body: EnterGameKickoffRequest;
+    path: {
+        eventId: string;
+        gameId: string;
+    };
+    query?: never;
+    url: '/api/v1/events/{eventId}/games/{gameId}/kickoff';
+};
+
+export type EnterGameKickoffErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+};
+
+export type EnterGameKickoffError = EnterGameKickoffErrors[keyof EnterGameKickoffErrors];
+
+export type EnterGameKickoffResponses = {
+    /**
+     * An event's bracket.
+     */
+    200: SportEventBracketResponse;
+};
+
+export type EnterGameKickoffResponse = EnterGameKickoffResponses[keyof EnterGameKickoffResponses];
 
 export type CancelEventMatchData = {
     body?: never;

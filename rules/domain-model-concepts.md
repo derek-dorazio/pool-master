@@ -658,7 +658,8 @@ operations and their codes are in `docs/DOMAIN-OPERATIONS.md`.
   `domain-model-conventions-rules.md` §17 *Real-world facts are fed or entered, never inferred*: a
   one-off remediation of an unforeseen feed failure (never a designed path) and period scores
   for a real big game, both behind a waived finding. Facts no feed states (playoff seeds, a
-  slot's games the feed names no place for) are entered, and are not results.
+  slot's games the feed names no place for, a Game's kickoff the feed sends none of or only its
+  day, #3066) are entered, and are not results.
 - **A correction after settlement re-settles the slot by itself, and the root admins are told
   (#3060).** The feed's new value is always stored and settled results stay frozen until the
   Re-settle: a changed result or player's stats in a settled slot (`RESULT_CHANGED_AFTER_SETTLEMENT`,

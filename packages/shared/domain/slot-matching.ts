@@ -12,7 +12,7 @@
  * window holds it when its teams are seated there (#2012).
  */
 
-import { EventGrouping, ProviderSeasonType, SeasonSlotStatus, SlotProviderMatchType, type MatchFormat, type SlotKind, type StartPrecision } from './enums';
+import { EventGrouping, ProviderSeasonType, SeasonSlotStatus, SlotProviderMatchType, StartPrecision, type MatchFormat, type SlotKind } from './enums';
 import type { CalendarWeek } from './calendar-weeks';
 import type { SlotWindow } from './sport-league-seasons';
 
@@ -416,6 +416,25 @@ export function gameKickoffWithPrecisionOf(
   const owner = game.gameNumber === 1 ? match : game;
   if (owner.scheduledDate === null || owner.scheduledDatePrecision === null) return null;
   return { at: owner.scheduledDate, precision: owner.scheduledDatePrecision };
+}
+
+/**
+ * What a sync does with the kickoff the feed sends for a Game (#3066, Derek's option A): `write`
+ * when the Game should take it, `release` when it ends a kickoff a root admin entered. A feed that
+ * sends none changes nothing. While the admin's kickoff stands (`entered`), a day with no time
+ * (#3068) leaves it, and the feed's first timed kickoff replaces it and releases it, even at the
+ * same instant. Otherwise the Game takes whatever the feed sends that differs from what it holds.
+ */
+export function fedKickoffWriteOf(
+  stored: { scheduledDate: Date | null; scheduledDatePrecision: StartPrecision | null },
+  fed: StartWithPrecision | null | undefined,
+  entered: boolean,
+): { write: boolean; release: boolean } {
+  if (fed === null || fed === undefined) return { write: false, release: false };
+  const differs = stored.scheduledDate?.getTime() !== fed.at.getTime() || stored.scheduledDatePrecision !== fed.precision;
+  if (!entered) return { write: differs, release: false };
+  const timed = fed.precision === StartPrecision.DATE_TIME;
+  return { write: timed && differs, release: timed };
 }
 
 /**

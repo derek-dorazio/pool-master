@@ -2018,6 +2018,7 @@ export const StartWatchStateOrder = explicitOrder<StartWatchState>({
 export const StartWatchAction = {
   SYNC_SCORES: 'SYNC_SCORES',
   SYNC_SCHEDULE: 'SYNC_SCHEDULE',
+  ENTER_KICKOFF: 'ENTER_KICKOFF',
   SET_SLOT_WINDOW: 'SET_SLOT_WINDOW',
   CONFIRM_SLOT_GAMES: 'CONFIRM_SLOT_GAMES',
   WAIVE_FINDING: 'WAIVE_FINDING',
@@ -2028,10 +2029,11 @@ export type StartWatchAction = (typeof StartWatchAction)[keyof typeof StartWatch
 export const StartWatchActionOrder = explicitOrder<StartWatchAction>({
   [StartWatchAction.SYNC_SCORES]: 0,
   [StartWatchAction.SYNC_SCHEDULE]: 1,
-  [StartWatchAction.SET_SLOT_WINDOW]: 2,
-  [StartWatchAction.CONFIRM_SLOT_GAMES]: 3,
-  [StartWatchAction.WAIVE_FINDING]: 4,
-  [StartWatchAction.OPEN_EVENT]: 5,
+  [StartWatchAction.ENTER_KICKOFF]: 2,
+  [StartWatchAction.SET_SLOT_WINDOW]: 3,
+  [StartWatchAction.CONFIRM_SLOT_GAMES]: 4,
+  [StartWatchAction.WAIVE_FINDING]: 5,
+  [StartWatchAction.OPEN_EVENT]: 6,
 });
 
 /** What an admin can do with a sync finding (#1999); the API says which each finding offers. */

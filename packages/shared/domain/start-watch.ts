@@ -221,6 +221,7 @@ export function slotStartWatchActionsOf(slot: SlotWatchActionFacts): StartWatchA
   const offered: Record<StartWatchAction, boolean> = {
     [StartWatchAction.SYNC_SCORES]: slot.state === StartWatchState.NOT_LIVE_AFTER_START,
     [StartWatchAction.SYNC_SCHEDULE]: slot.state === StartWatchState.START_MISSING || notPlaced || slot.eventStatus === null,
+    [StartWatchAction.ENTER_KICKOFF]: false,
     [StartWatchAction.SET_SLOT_WINDOW]: slot.state === StartWatchState.START_MISSING && slot.placedByWindow,
     [StartWatchAction.CONFIRM_SLOT_GAMES]: notPlaced && unreleased && slot.placedByConfirmedGames,
     [StartWatchAction.WAIVE_FINDING]: slot.openFindingKinds.length > 0,
@@ -229,16 +230,26 @@ export function slotStartWatchActionsOf(slot: SlotWatchActionFacts): StartWatchA
   return explicitOrderValues(StartWatchActionOrder).filter((action) => offered[action]);
 }
 
+/** The states of a Game the feed still calls scheduled, with a kickoff: an entered one can still be corrected (#3066). */
+const NOT_UNDER_WAY: ReadonlySet<StartWatchState> = new Set([
+  StartWatchState.NOT_LIVE_AFTER_START,
+  StartWatchState.NOT_RELEASED,
+  StartWatchState.STARTS_WITHIN_HOUR,
+  StartWatchState.UPCOMING,
+]);
+
 /**
- * What a root admin can do from a Game row (#3065), in the actions' order: a missing kickoff asks
- * the feed again, a kickoff passed with the feed still scheduled asks for scores, and every Game
- * opens its event. A Game's missing kickoff is never waived from here: waiving it is how an entered
- * kickoff is held (#3066).
+ * What a root admin can do from a Game row (#3065), in the actions' order: a missing kickoff, or a
+ * day with no time (#3068), asks the feed again or takes the admin's kickoff (#3066), and a kickoff
+ * the admin entered can be corrected until the game is under way; a kickoff passed with the feed
+ * still scheduled asks for scores, and every Game opens its event. A Game's missing kickoff is never
+ * waived from here: waiving it is how an entered kickoff is held (#3066).
  */
-export function gameStartWatchActionsOf(game: { state: StartWatchState }): StartWatchAction[] {
+export function gameStartWatchActionsOf(game: { state: StartWatchState; kickoffEntered: boolean }): StartWatchAction[] {
   const offered: Record<StartWatchAction, boolean> = {
     [StartWatchAction.SYNC_SCORES]: game.state === StartWatchState.NOT_LIVE_AFTER_START,
     [StartWatchAction.SYNC_SCHEDULE]: game.state === StartWatchState.START_MISSING,
+    [StartWatchAction.ENTER_KICKOFF]: game.state === StartWatchState.START_MISSING || (game.kickoffEntered && NOT_UNDER_WAY.has(game.state)),
     [StartWatchAction.SET_SLOT_WINDOW]: false,
     [StartWatchAction.CONFIRM_SLOT_GAMES]: false,
     [StartWatchAction.WAIVE_FINDING]: false,

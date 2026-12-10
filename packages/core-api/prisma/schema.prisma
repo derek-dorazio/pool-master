@@ -4945,11 +4945,13 @@ model SportEventRoundMatch {
   sportEventRoundId         String            @map("sport_event_round_id") @db.Uuid
   /// Source: FEED (the provider's game order or bracket) | COMPUTED (`seeded-bracket.ts`, from the bracket seats). Write: ONCE.
   matchNumber               Int               @map("match_number")
-  /// Source: FEED (the game's scheduled start) | ADMIN (test events). Write: SYNCED.
+  /// On a synced event a root admin may enter it where the feed sends none or a day only (#3066), held
+  /// by a waived GAME_KICKOFF_MISSING until the feed's timed kickoff replaces it.
+  /// Source: FEED (the game's scheduled start) | ADMIN (test events; an entered kickoff, #3066). Write: SYNCED.
   scheduledDate             DateTime?         @map("scheduled_date") @db.Timestamptz
   /// Whether `scheduledDate` is a day only (DATE) or a time of day (DATE_TIME) (#3068); set with it,
   /// null when it is null. A DATE start is missing its time: GAME_KICKOFF_MISSING holds for Game 1.
-  /// Source: FEED (the adapter mapping, which knows which field it read) | ADMIN (test events: DATE_TIME). Write: SYNCED.
+  /// Source: FEED (the adapter mapping, which knows which field it read) | ADMIN (test events and entered kickoffs: DATE_TIME). Write: SYNCED.
   scheduledDatePrecision    PrismaStartPrecision? @map("scheduled_date_precision")
   /// Rolled up from the match's Games by the result writer (#2046).
   /// Source: FEED (game status) | COMPUTED (rolled up from its Games by the result writer) | ADMIN (test slots). Write: SYNCED.
@@ -5079,11 +5081,13 @@ model SportEventRoundMatchGame {
   /// 1 for a single game; a series' games in the order they are played.
   /// Source: FEED (a series game's number) | SYSTEM (1 for a single game). Write: ONCE.
   gameNumber                 Int               @map("game_number")
-  /// Source: FEED (the game's scheduled start) | ADMIN (test events). Write: SYNCED.
+  /// On a synced event a root admin may enter it where the feed sends none or a day only (#3066), held
+  /// by a waived GAME_KICKOFF_MISSING until the feed's timed kickoff replaces it.
+  /// Source: FEED (the game's scheduled start) | ADMIN (test events; an entered kickoff, #3066). Write: SYNCED.
   scheduledDate              DateTime?         @map("scheduled_date") @db.Timestamptz
   /// Whether `scheduledDate` is a day only (DATE) or a time of day (DATE_TIME) (#3068); set with it,
   /// null when it is null. Game 1's kickoff is its Match's, with the Match's precision (`gameKickoffOf`).
-  /// Source: FEED (the adapter mapping, which knows which field it read) | ADMIN (test events: DATE_TIME). Write: SYNCED.
+  /// Source: FEED (the adapter mapping, which knows which field it read) | ADMIN (test events and entered kickoffs: DATE_TIME). Write: SYNCED.
   scheduledDatePrecision     PrismaStartPrecision? @map("scheduled_date_precision")
   /// When picks on this Game close (#3077, epic #3074): Poolmaster's lock, apart from the feed's
   /// kickoff. Worked out from the kickoff (`gameKickoffOf`) by the sport league's lock profile and

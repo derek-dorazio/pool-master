@@ -38,6 +38,7 @@ function toUpcomingStartGameDto(game: UpcomingStartGame): SlotDto['games'][numbe
     gameNumber: game.gameNumber,
     kickoff: game.kickoff?.toISOString() ?? null,
     kickoffPrecision: game.kickoffPrecision,
+    kickoffEntered: game.kickoffEntered,
     status: game.status,
     sides: game.sides.map((side) => ({ sideNumber: side.sideNumber, participantName: side.participantName })),
     watchState: game.watchState,

@@ -2911,6 +2911,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/events/{eventId}/games/{gameId}/kickoff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Enter a synced game's missing kickoff
+         * @description One-off remediation (#3066) for a synced Game whose feed has sent no kickoff, or its day only: the Upcoming starts row's ENTER_KICKOFF action. The kickoff is written through its owner (Game 1's is its match's) and its slot is dated again, as after any Game write. The Game's GAME_KICKOFF_MISSING finding is raised and waived in the admin's name: while it stays waived the sync keeps the entered kickoff where the feed sends none or a day only, and the feed's first timed kickoff replaces it and resolves the finding. Entering it again corrects it. 404 EVENT_NOT_FOUND. 404 GAME_KICKOFF_GAME_NOT_FOUND for a Game not in the event. 409 GAME_KICKOFF_TEST_EVENT for a test event, whose kickoffs are set in its bracket. 409 GAME_KICKOFF_FED when the feed sent the Game's kickoff with its time. Returns the bracket. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
+         */
+        put: operations["enterGameKickoff"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/events/{eventId}/bracket/rounds/{roundNumber}/matches/{matchNumber}/cancel": {
         parameters: {
             query?: never;
@@ -9443,6 +9463,14 @@ export interface components {
                 /** @description The side's score at the end of the period, earlier periods included. */
                 score: number;
             }[];
+        };
+        /** @description A root admin's kickoff for a synced Game whose feed has sent none, or its day only (#3066). */
+        EnterGameKickoffRequest: {
+            /**
+             * Format: date-time
+             * @description The Game's kickoff, a time of day: the league's published start.
+             */
+            kickoff: string;
         };
         /** @description Both sides of one match of a reseeded round. */
         RoundMatchupDto: {
@@ -34624,7 +34652,7 @@ export interface components {
                 /** @description Whole minutes from asOf to its posted start, negative once passed; null with no posted start. */
                 minutesToStart: number | null;
                 /** @description What a root admin can do from it now, in the order to offer them. */
-                actions: ("SYNC_SCORES" | "SYNC_SCHEDULE" | "SET_SLOT_WINDOW" | "CONFIRM_SLOT_GAMES" | "WAIVE_FINDING" | "OPEN_EVENT")[];
+                actions: ("SYNC_SCORES" | "SYNC_SCHEDULE" | "ENTER_KICKOFF" | "SET_SLOT_WINDOW" | "CONFIRM_SLOT_GAMES" | "WAIVE_FINDING" | "OPEN_EVENT")[];
                 /** @description Its open start findings. */
                 openFindings: {
                     /**
@@ -34656,6 +34684,8 @@ export interface components {
                      * @enum {string|null}
                      */
                     kickoffPrecision: "DATE" | "DATE_TIME" | null;
+                    /** @description Whether a root admin entered the kickoff (enterGameKickoff): the sync keeps it until the feed sends a timed one, which replaces it. */
+                    kickoffEntered: boolean;
                     /**
                      * @description The feed's status of the Game.
                      * @enum {string}
@@ -34675,7 +34705,7 @@ export interface components {
                     /** @description Whole minutes from asOf to its posted start, negative once passed; null with no posted start. */
                     minutesToStart: number | null;
                     /** @description What a root admin can do from it now, in the order to offer them. */
-                    actions: ("SYNC_SCORES" | "SYNC_SCHEDULE" | "SET_SLOT_WINDOW" | "CONFIRM_SLOT_GAMES" | "WAIVE_FINDING" | "OPEN_EVENT")[];
+                    actions: ("SYNC_SCORES" | "SYNC_SCHEDULE" | "ENTER_KICKOFF" | "SET_SLOT_WINDOW" | "CONFIRM_SLOT_GAMES" | "WAIVE_FINDING" | "OPEN_EVENT")[];
                     /** @description Its open start findings. */
                     openFindings: {
                         /**
@@ -44807,6 +44837,87 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    enterGameKickoff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+                gameId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnterGameKickoffRequest"];
+            };
+        };
+        responses: {
+            /** @description An event's bracket. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SportEventBracketResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

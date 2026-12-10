@@ -32,6 +32,7 @@ import { SportEventParticipantService } from '../../../packages/core-api/src/mod
 import { StrokePlayResultService } from '../../../packages/core-api/src/modules/scoring-families/stroke-play/stroke-play-result-service';
 import { RaceResultService } from '../../../packages/core-api/src/modules/scoring-families/finish-position/race-result-service';
 import { MatchResultService } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
+import { RootAdminKickoffEntry } from '../../../packages/core-api/src/modules/events/root-admin-kickoff-entry';
 import { RootAdminPeriodEntry } from '../../../packages/core-api/src/modules/events/root-admin-period-entry';
 import { SportLeagueService } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-service';
 import { ProviderGameSlateService } from '../../../packages/core-api/src/modules/events/provider-game-slate';
@@ -166,6 +167,7 @@ function fakes() {
       enterResult: fn([]), recordPeriodScore: fn([]), cancelMatch: fn([]),
     },
     periodEntries: { record: fn([]) },
+    kickoffEntries: { enter: fn([]) },
     testBoxScores: { write: fn({ changed: true, rowsWritten: 3 }) },
     testSeriesGames: { write: fn({ sportEventRoundMatchGameId: 'game-3', created: true }) },
     bracket: {
@@ -199,6 +201,7 @@ function fakes() {
     raceResults: stubInstance(RaceResultService, services.raceResults),
     matchResults: stubInstance(MatchResultService, services.matchResults),
     periodEntries: stubInstance(RootAdminPeriodEntry, services.periodEntries),
+    kickoffEntries: stubInstance(RootAdminKickoffEntry, services.kickoffEntries),
     sportLeagues: stubInstance(SportLeagueService, {}),
     providerGames: stubInstance(ProviderGameSlateService, {}),
     contests: stubInstance(SportEventContestService, services.contests),
@@ -580,6 +583,16 @@ describe('bracket', () => {
     expect(services.periodEntries.record).toHaveBeenCalledWith(EVENT_ID, place, 2, homeAwayPeriod({ homeScore: 7, awayScore: 3 }), admin.userId);
     expect(services.matchResults.enterResult).toHaveBeenCalledWith(EVENT_ID, place, resultBody({ winnerSide: MatchSide.HOME, homeScore: 70, awayScore: 65 }));
     expect(services.matchResults.cancelMatch).toHaveBeenCalledWith(EVENT_ID, place);
+  });
+
+  it('enters a synced Game\'s kickoff in the root admin\'s name, as the instant sent, and answers the bracket', async () => {
+    const { handlers, services } = fakes();
+    const kickoff = '2027-01-12T01:30:00.000Z';
+
+    const response = await callHandler(handlers.enterGameKickoff, stubRequest({ params: { eventId: EVENT_ID, gameId: 'game-1' }, body: { kickoff }, authUser: admin }));
+
+    expect(response.body).toEqual({ matches: [] });
+    expect(services.kickoffEntries.enter).toHaveBeenCalledWith(EVENT_ID, 'game-1', new Date(kickoff), admin.userId);
   });
 
   it('proposes and sets a round\'s matchups', async () => {

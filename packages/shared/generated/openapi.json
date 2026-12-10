@@ -15627,6 +15627,21 @@
         "additionalProperties": false,
         "description": "Both sides' score at the end of one period, as the scoreboard shows it. Neither may be below its score at an earlier period's end, or above its score at a later one's or its final score."
       },
+      "EnterGameKickoffRequest": {
+        "type": "object",
+        "properties": {
+          "kickoff": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The Game's kickoff, a time of day: the league's published start."
+          }
+        },
+        "required": [
+          "kickoff"
+        ],
+        "additionalProperties": false,
+        "description": "A root admin's kickoff for a synced Game whose feed has sent none, or its day only (#3066)."
+      },
       "RoundMatchupDto": {
         "type": "object",
         "properties": {
@@ -96278,12 +96293,13 @@
                     "enum": [
                       "SYNC_SCORES",
                       "SYNC_SCHEDULE",
+                      "ENTER_KICKOFF",
                       "SET_SLOT_WINDOW",
                       "CONFIRM_SLOT_GAMES",
                       "WAIVE_FINDING",
                       "OPEN_EVENT"
                     ],
-                    "description": "What a root admin can do from the row. SYNC_SCORES: submitEventSync with SCORES on the row's event. SYNC_SCHEDULE: syncLeagueEvents on the row's sport league. SET_SLOT_WINDOW: setSeasonSlotWindow on the slot. CONFIRM_SLOT_GAMES: setSeasonSlotGames on the slot. WAIVE_FINDING: changeProviderSyncFindingStatus with WAIVE on the row's open finding. OPEN_EVENT: the event's admin page."
+                    "description": "What a root admin can do from the row. SYNC_SCORES: submitEventSync with SCORES on the row's event. SYNC_SCHEDULE: syncLeagueEvents on the row's sport league. ENTER_KICKOFF: enterGameKickoff on the Game. SET_SLOT_WINDOW: setSeasonSlotWindow on the slot. CONFIRM_SLOT_GAMES: setSeasonSlotGames on the slot. WAIVE_FINDING: changeProviderSyncFindingStatus with WAIVE on the row's open finding. OPEN_EVENT: the event's admin page."
                   },
                   "description": "What a root admin can do from it now, in the order to offer them."
                 },
@@ -96420,6 +96436,10 @@
                           null
                         ]
                       },
+                      "kickoffEntered": {
+                        "type": "boolean",
+                        "description": "Whether a root admin entered the kickoff (enterGameKickoff): the sync keeps it until the feed sends a timed one, which replaces it."
+                      },
                       "status": {
                         "type": "string",
                         "enum": [
@@ -96488,12 +96508,13 @@
                           "enum": [
                             "SYNC_SCORES",
                             "SYNC_SCHEDULE",
+                            "ENTER_KICKOFF",
                             "SET_SLOT_WINDOW",
                             "CONFIRM_SLOT_GAMES",
                             "WAIVE_FINDING",
                             "OPEN_EVENT"
                           ],
-                          "description": "What a root admin can do from the row. SYNC_SCORES: submitEventSync with SCORES on the row's event. SYNC_SCHEDULE: syncLeagueEvents on the row's sport league. SET_SLOT_WINDOW: setSeasonSlotWindow on the slot. CONFIRM_SLOT_GAMES: setSeasonSlotGames on the slot. WAIVE_FINDING: changeProviderSyncFindingStatus with WAIVE on the row's open finding. OPEN_EVENT: the event's admin page."
+                          "description": "What a root admin can do from the row. SYNC_SCORES: submitEventSync with SCORES on the row's event. SYNC_SCHEDULE: syncLeagueEvents on the row's sport league. ENTER_KICKOFF: enterGameKickoff on the Game. SET_SLOT_WINDOW: setSeasonSlotWindow on the slot. CONFIRM_SLOT_GAMES: setSeasonSlotGames on the slot. WAIVE_FINDING: changeProviderSyncFindingStatus with WAIVE on the row's open finding. OPEN_EVENT: the event's admin page."
                         },
                         "description": "What a root admin can do from it now, in the order to offer them."
                       },
@@ -96596,6 +96617,7 @@
                       "gameNumber",
                       "kickoff",
                       "kickoffPrecision",
+                      "kickoffEntered",
                       "status",
                       "sides",
                       "watchState",
@@ -110490,6 +110512,118 @@
             }
           },
           "422": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/{eventId}/games/{gameId}/kickoff": {
+      "put": {
+        "operationId": "enterGameKickoff",
+        "summary": "Enter a synced game's missing kickoff",
+        "tags": [
+          "Events"
+        ],
+        "description": "One-off remediation (#3066) for a synced Game whose feed has sent no kickoff, or its day only: the Upcoming starts row's ENTER_KICKOFF action. The kickoff is written through its owner (Game 1's is its match's) and its slot is dated again, as after any Game write. The Game's GAME_KICKOFF_MISSING finding is raised and waived in the admin's name: while it stays waived the sync keeps the entered kickoff where the feed sends none or a day only, and the feed's first timed kickoff replaces it and resolves the finding. Entering it again corrects it. 404 EVENT_NOT_FOUND. 404 GAME_KICKOFF_GAME_NOT_FOUND for a Game not in the event. 409 GAME_KICKOFF_TEST_EVENT for a test event, whose kickoffs are set in its bracket. 409 GAME_KICKOFF_FED when the feed sent the Game's kickoff with its time. Returns the bracket. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnterGameKickoffRequest"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "eventId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "gameId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "An event's bracket.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SportEventBracketResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
             "description": "Standard API error envelope.",
             "content": {
               "application/json": {

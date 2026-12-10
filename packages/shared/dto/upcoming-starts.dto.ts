@@ -25,7 +25,7 @@ const StartWatchStateSchema = z.enum(StartWatchState).describe(
 );
 
 const StartWatchActionSchema = z.enum(StartWatchAction).describe(
-  'What a root admin can do from the row. SYNC_SCORES: submitEventSync with SCORES on the row\'s event. SYNC_SCHEDULE: syncLeagueEvents on the row\'s sport league. '
+  'What a root admin can do from the row. SYNC_SCORES: submitEventSync with SCORES on the row\'s event. SYNC_SCHEDULE: syncLeagueEvents on the row\'s sport league. ENTER_KICKOFF: enterGameKickoff on the Game. '
   + 'SET_SLOT_WINDOW: setSeasonSlotWindow on the slot. CONFIRM_SLOT_GAMES: setSeasonSlotGames on the slot. WAIVE_FINDING: changeProviderSyncFindingStatus with WAIVE on the row\'s open finding. OPEN_EVENT: the event\'s admin page.',
 );
 
@@ -47,6 +47,7 @@ const UpcomingStartGameDtoSchema = z.object({
   gameNumber: z.number().int().min(1).describe('Its number in its Match: 1 for a single game, the game of a series otherwise.'),
   kickoff: DateTimeSchema.nullable().describe('Its posted kickoff (Game 1\'s is its Match\'s); null when the feed sent none.'),
   kickoffPrecision: z.enum(StartPrecision).nullable().describe('How precise the kickoff is: DATE when the feed sent its day only, so its time is missing; null with no kickoff.'),
+  kickoffEntered: z.boolean().describe('Whether a root admin entered the kickoff (enterGameKickoff): the sync keeps it until the feed sends a timed one, which replaces it.'),
   status: z.enum(MatchStatus).describe('The feed\'s status of the Game.'),
   sides: z.array(z.object({
     sideNumber: z.number().int().min(1),
