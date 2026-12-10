@@ -13,7 +13,7 @@ import type {
   SportEventRepository,
   BracketSeatRepository,
 } from '@poolmaster/shared/db';
-import { tierSetSlotOf, TierSetKind, type SportLeagueSeasonSlot, MatchStatus, SportEventParticipantStatus, eventPlaysMatches, squaresGameChoices, hasSportEventStarted, matchSpread, coversMatchRound, type ContestRoundCoverage, type SportEventParticipant, type SportEventRoundMatch } from '@poolmaster/shared/domain';
+import { tierSetSlotOf, TierSetKind, type SportLeagueSeasonSlot, MatchStatus, SportEventParticipantStatus, eventPlaysMatches, squaresGameChoices, hasSportEventStarted, matchSpread, coversMatchRound, openingRoundNumber, type ContestRoundCoverage, type SportEventParticipant, type SportEventRoundMatch } from '@poolmaster/shared/domain';
 import { reseededRounds, type ReseedBye } from '../events/bracket-reseed';
 import { reseedByesOf } from '../events/seeded-bracket';
 import { fedSeatsOf, findBracketProblem, findKnockoutProblem, isPlayInGame, knockoutGames, type FedSeat } from '../scoring-families/head-to-head/bracket-picks';
@@ -117,7 +117,7 @@ export function createContestSportEventReader({ sportEvents, field, tiers, valua
     countUndecidedGames: async (sportEventId, coverage) => (await coveredGames(sportEventId, coverage)).filter(isUndecided).length,
     countUndecidedOpeningRoundGames: async (sportEventId) => {
       const games = await coveredGames(sportEventId, null);
-      const openingRound = Math.min(...games.map((match) => match.roundNumber));
+      const openingRound = openingRoundNumber(games);
       return games.filter((match) => match.roundNumber === openingRound && isUndecided(match)).length;
     },
     countGamesWithoutSpread: async (sportEventId, coverage) =>

@@ -169,7 +169,8 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
         logger.warn({ action: 'events.route.list.forbidden', data: { ...request.query } }, 'Rejected an unbounded sport event list from a caller without the root-admin claim');
         throw new SportEventError('Only a root admin may list events beyond those open for contests or one sport league season.', 'ROOT_ADMIN_ACCESS_REQUIRED', 403);
       }
-      const events = (await sportEvents.listEvents({ ...filters, statuses: status }, { adminCounts: rootAdmin })).map(mapSportEventToDto);
+      const query = { ...filters, statuses: status };
+      const events = (rootAdmin ? await sportEvents.listEventsForAdmin(query) : await sportEvents.listReleasedEvents(query)).map(mapSportEventToDto);
       logger.info({
         action: 'events.route.list.success',
         data: { count: events.length, contestEligibleCount: events.filter((event) => event.contestEligible).length },

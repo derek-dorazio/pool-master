@@ -308,22 +308,44 @@ describeRepositoryContract<ContestsWorld>(
         const late = await w.event({ startDate: at(72) });
         const early = await w.event({ startDate: at(24) });
         const done = await w.event({ startDate: at(12), status: SportEventStatus.COMPLETED });
-        const answered = ids(await w.events.findBySportInStatuses(Sport.GOLF, [SportEventStatus.SCHEDULED], { forMember: false }));
+        const answered = ids(await w.events.findBySportInStatuses(Sport.GOLF, [SportEventStatus.SCHEDULED]));
         expect(among(answered, [late.id, early.id, done.id])).toEqual([early.id, late.id]);
-        expect(among(ids(await w.events.findBySportInStatuses(Sport.FOOTBALL, [SportEventStatus.SCHEDULED], { forMember: false })), [late.id, early.id])).toEqual([]);
+        expect(among(ids(await w.events.findBySportInStatuses(Sport.FOOTBALL, [SportEventStatus.SCHEDULED])), [late.id, early.id])).toEqual([]);
       });
     });
 
     describe('SportEventRepository.findBySeason', () => {
-      it('answers the Season\'s events by start, and to a member only those past draft', async () => {
+      it('answers the Season\'s events by start, its draft included', async () => {
         const w = world();
         const later = await w.event({ startDate: at(72), championshipYear: 2031 });
         const sooner = await w.event({ startDate: at(24), championshipYear: 2031 });
         const draft = await w.event({ startDate: at(48), championshipYear: 2031, status: SportEventStatus.DRAFT });
         const otherYear = await w.event({ startDate: at(36), championshipYear: 2032 });
         const mine = [later.id, sooner.id, draft.id, otherYear.id];
-        expect(among(ids(await w.events.findBySeason(later.sportLeagueSeasonId, { forMember: false })), mine)).toEqual([sooner.id, draft.id, later.id]);
-        expect(among(ids(await w.events.findBySeason(later.sportLeagueSeasonId, { forMember: true })), mine)).toEqual([sooner.id, later.id]);
+        expect(among(ids(await w.events.findBySeason(later.sportLeagueSeasonId)), mine)).toEqual([sooner.id, draft.id, later.id]);
+      });
+    });
+
+    describe('SportEventRepository.findReleasedBySeason', () => {
+      it('answers the Season\'s events past draft, by start', async () => {
+        const w = world();
+        const later = await w.event({ startDate: at(72), championshipYear: 2031 });
+        const sooner = await w.event({ startDate: at(24), championshipYear: 2031 });
+        const draft = await w.event({ startDate: at(48), championshipYear: 2031, status: SportEventStatus.DRAFT });
+        const otherYear = await w.event({ startDate: at(36), championshipYear: 2032 });
+        const mine = [later.id, sooner.id, draft.id, otherYear.id];
+        expect(among(ids(await w.events.findReleasedBySeason(later.sportLeagueSeasonId)), mine)).toEqual([sooner.id, later.id]);
+      });
+    });
+
+    describe('SportEventRepository.findReleasedBySportInStatuses', () => {
+      it('answers the sport\'s released events in the statuses named, by start, leaving out a draft', async () => {
+        const w = world();
+        const late = await w.event({ startDate: at(72) });
+        const early = await w.event({ startDate: at(24) });
+        const draft = await w.event({ startDate: at(48), status: SportEventStatus.DRAFT });
+        const answered = ids(await w.events.findReleasedBySportInStatuses(Sport.GOLF, [SportEventStatus.SCHEDULED, SportEventStatus.DRAFT]));
+        expect(among(answered, [late.id, early.id, draft.id])).toEqual([early.id, late.id]);
       });
     });
 
