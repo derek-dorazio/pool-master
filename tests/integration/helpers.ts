@@ -82,14 +82,16 @@ import {
   emailTestModule,
   systemEmailModule,
   type EmailSender,
+  type EmailService,
 } from '../../packages/core-api/src/modules/email';
+import { emailServiceInto } from '../support/email-service';
 import { snsSigner, TEST_TOPIC_ARN } from '../support/sns-messages';
 import { ingestionModule } from '../../packages/core-api/src/modules/ingestion/routes';
 import { providerWebhooksModule } from '../../packages/core-api/src/modules/ingestion/provider-webhook-routes';
 import { ProviderNotificationService } from '../../packages/core-api/src/modules/ingestion/provider-notifications';
 import { ProviderCode, type ProviderSettings } from '@poolmaster/shared/domain';
 import { TEST_BALLDONTLIE_WEBHOOK_SECRET } from '../support/balldontlie-webhooks';
-import { createContestEmailJobs, createContestExpandedNotices, createContestNotices, createLiveStandings, createMemberJoinedNotices } from '../../packages/core-api/src/modules/notifications';
+import { createContestEmailJobs, createContestExpandedNotices, createContestNotices, createLiveStandings, createMemberJoinedNotices, createSlotResettleNotices } from '../../packages/core-api/src/modules/notifications';
 import { contestLiveStandingsJobHandler, sportEventLiveStandingsJobHandler } from '../../packages/core-api/src/modules/notifications/live-standings-job-handler';
 import { jobHandlers, testCurrentJobStart } from '../support/in-memory-background-jobs';
 import { createEventLifecycleService } from '../../packages/core-api/src/modules/events/wiring';
@@ -275,7 +277,7 @@ export function integrationEventLifecycle(prisma: PrismaClient = getAppPrisma())
  */
 export function integrationSlotResettles(
   prisma: PrismaClient = getAppPrisma(),
-  wiring: { settlement?: ContestSettlementService; domainEvents?: DomainEvents } = {},
+  wiring: { settlement?: ContestSettlementService; domainEvents?: DomainEvents; email?: EmailService } = {},
 ): SlotResettleService {
   const jobs = integrationBackgroundJobs(prisma).queue;
   const domainEvents = wiring.domainEvents ?? testDomainEvents({ queue: jobs });
@@ -286,6 +288,8 @@ export function integrationSlotResettles(
     findings: integrationSyncFindings(prisma),
     domainEvents,
     jobs,
+    sportEvents: new PrismaSportEventRepository(prisma),
+    notices: createSlotResettleNotices(prisma, { email: wiring.email ?? emailServiceInto(), appBaseUrl: readApplicationBaseUrl(process.env) }),
   });
 }
 
@@ -363,13 +367,15 @@ export function integrationSyncFindings(
   /** The clock a test's sync runs on, so a resolve by the run's start compares like with like. */
   now?: () => Date,
 ): ProviderSyncFindingService {
+  const jobs = new BackgroundJobQueue({ jobs: new PrismaBackgroundJobRepository(prisma), currentStart: testCurrentJobStart });
   return new ProviderSyncFindingService({
     ...(now !== undefined && { now }),
     repository: new PrismaProviderSyncFindingRepository(prisma),
     providers,
     participants: new ParticipantService(new PrismaParticipantRepository(prisma), new PrismaParticipantProviderMappingRepository(prisma), testDomainEvents()),
     slotNamePatterns: new PrismaSlotNamePatternRepository(prisma),
-    jobs: new BackgroundJobQueue({ jobs: new PrismaBackgroundJobRepository(prisma), currentStart: testCurrentJobStart }),
+    jobs,
+    domainEvents: testDomainEvents({ queue: jobs }),
   });
 }
 
@@ -565,7 +571,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   // A root admin's slot action (#2013) over the app's own lifecycle and follow-ups, as index.ts wires it.
   const slotStatuses = integrationSlotStatuses(prisma, { eventLifecycle: eventLifecycleService, domainEvents });
   // A root admin's Re-settle of a slot (18.B) and its two jobs, through the one settlement, as index.ts wires it.
-  const slotResettles = integrationSlotResettles(prisma, { settlement: contestSettlement, domainEvents });
+  const slotResettles = integrationSlotResettles(prisma, { settlement: contestSettlement, domainEvents, email });
   // Season competition and phase status (#2158), as index.ts wires it.
   const seasonCompetitionStatuses = integrationSeasonCompetitionStatuses(prisma, { domainEvents });
   // Players' composite Game scores, written as a box score write queues them (#2027), as index.ts wires it.

@@ -1,7 +1,9 @@
 /**
- * Re-settle (18.B, plan §9c, domain-model-concepts §4 *Not in the model*): a root admin corrects a Season slot whose results changed
- * after it completed. The feed's new value is always stored and settled results stay frozen until
- * then; a finding (`RESETTLE_FINDING_KINDS`) tells a root admin, who re-settles the slot here.
+ * Re-settle (18.B, plan §9c, domain-model-concepts §4 *Not in the model*): a Season slot whose results changed after it completed
+ * is settled again. The feed's new value is always stored and settled results stay frozen until
+ * then. A correction re-settles the slot by itself (#3060): its finding's raise queues the slot's
+ * job half an hour out (`resettleCorrectedSlotHandler`), and the root admins are emailed how it
+ * ended. A root admin may also re-settle the slot here from its findings (`RESETTLE_FINDING_KINDS`).
  *
  * Every contest covering the slot is settled again through the one settlement path
  * (`ContestSettlementService.resettleContest`), completed ones included, but a contest whose
@@ -9,20 +11,23 @@
  * still in play has settled nothing but its COMPLETED squares contests, which settle with their
  * Game (#2019): a Re-settle of it reaches those alone, never a pick'em still being played.
  *
- * The request queues one job, RESETTLE_SLOT_CONTESTS, as the root admin who asked. That job queues
+ * The request queues one job, RESETTLE_SLOT_CONTESTS, as the root admin who asked (or joins the
+ * correction's, waiting under the same key). A correction's job first waits while the slot's games
+ * no longer complete it, and gives up after a day. That job queues
  * one RESETTLE_CONTEST per contest and one CLOSE_RESETTLED_SLOT_FINDINGS. Each contest job settles
  * its contest again and records `Contest.resettledAt` with CONTEST_RESULTS_CORRECTED's jobs (the
  * boards' rebuild and the commissioners' "Results corrected" email, sent once per contest job),
  * those only when the settlement froze or rewrote something for the contest. The
  * close job looks every 10 minutes until every contest has been re-settled since the request, then
  * resolves the slot's findings last seen before it; past a day it gives up and leaves them open,
- * so a Re-settle whose contest job failed for good is seen and can be asked for again. The jobs'
+ * so a Re-settle whose contest job failed for good is seen and can be asked for again; for a
+ * correction's Re-settle it then emails the root admins how it ended. The jobs'
  * rows are the Re-settle's record: no table of its own.
  */
 
 import type { FastifyBaseLogger } from 'fastify';
-import type { ContestResettleRepository, ResettleCandidate, SlotStatusRepository } from '@poolmaster/shared/db';
-import { ContestStatus, ContestType, SeasonSlotStatus, type BackgroundJobOutcome } from '@poolmaster/shared/domain';
+import type { ContestResettleRepository, ResettleCandidate, SlotStatusRepository, SlotStatusState, SportEventRepository } from '@poolmaster/shared/db';
+import { ContestStatus, ContestType, isSlotChangedAfterCompleted, SeasonSlotStatus, type BackgroundJobOutcome } from '@poolmaster/shared/domain';
 import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
 import { RunAgainLater, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 import type { BackgroundJobContext } from '../background-jobs/background-job-runner';
@@ -30,8 +35,12 @@ import type { ContestSettlementService } from '../contests/contest-settlement-se
 import { DomainEventType, type DomainEvents } from '../domain-events';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { SportEventError } from './errors';
+import type { SlotResettleNotices } from '../notifications/slot-resettle-notices';
+import type { SlotResettleContestLine } from '../email/system-email-templates';
 import {
   RESETTLE_CHECK_EVERY_MS,
+  RESETTLE_GIVE_UP_AFTER_MS,
+  ResettleOf,
   closeResettledSlotFindingsJob,
   resettleContestJob,
   resettleSlotContestsJob,
@@ -42,7 +51,11 @@ import {
 
 export interface SlotResettleServiceDeps {
   slots: Pick<SlotStatusRepository, 'findBySportEvent'>;
+  /** The event's scoring family: whether a slot's games still complete it (#3060). */
+  sportEvents: Pick<SportEventRepository, 'findById'>;
   resettles: ContestResettleRepository;
+  /** The root admins told how a correction's Re-settle ended (#3060). */
+  notices: Pick<SlotResettleNotices, 'tellRootAdmins'>;
   settlement: Pick<ContestSettlementService, 'resettleContest'>;
   findings: Pick<ProviderSyncFindingService, 'resolveResettledSlot'>;
   domainEvents: Pick<DomainEvents, 'collect'>;
@@ -69,6 +82,12 @@ export interface SlotResettlePlan {
 function planOf(seasonSlotId: string, contests: ResettleCandidate[]): SlotResettlePlan {
   const contestsReached = contests.filter((contest) => !contest.yearClosed).length;
   return { seasonSlotId, contests, contestsReached, canResettle: contests.length === 0 || contestsReached > 0 };
+}
+
+/** One contest's line in the root admins' email: settled again, standing for its closed year, or not settled again. */
+function contestLineOf(contest: ResettleCandidate, waiting: readonly ResettleCandidate[]): SlotResettleContestLine {
+  const state = contest.yearClosed ? 'YEAR_CLOSED' : waiting.some((other) => other.contestId === contest.contestId) ? 'NOT_RESETTLED' : 'RESETTLED';
+  return { contestName: contest.contestName, leagueName: contest.leagueName, state };
 }
 
 /** Whether a contest has been settled again since the Re-settle was asked for. */
@@ -112,7 +131,7 @@ export class SlotResettleService {
       throw new SportEventError(`Every contest covering Season slot ${seasonSlotId} is in a championship year its league has closed.`, 'CHAMPIONSHIP_YEAR_CLOSED', 409);
     }
     // poolmaster-allow-direct-job: the Re-settle is its job; the request writes nothing else (18.B)
-    await this.deps.jobs.enqueueAll([resettleSlotContestsJob(this.deps.jobs, { seasonSlotId, sportEventId, requestedAt: this.now() })]);
+    await this.deps.jobs.enqueueAll([resettleSlotContestsJob(this.deps.jobs, { of: ResettleOf.ROOT_ADMIN, seasonSlotId, sportEventId, requestedAt: this.now() })]);
     this.deps.logger?.info({
       action: 'events.slotResettle.requested',
       userId: actorUserId,
@@ -125,14 +144,30 @@ export class SlotResettleService {
    * The RESETTLE_SLOT_CONTESTS job: one RESETTLE_CONTEST per contest covering the slot in a year
    * still open (one read here, however many), and the job that closes the slot's findings. A
    * retry queues them again; each contest job skips a contest already re-settled since the request.
+   * A correction's Re-settle (#3060) of a COMPLETED slot whose games no longer complete it waits:
+   * settling from a slot half played again would write wrong results. It looks again every check
+   * interval, and past a day tells the root admins and leaves the findings open.
    */
-  async resettleSlotContests(payload: ResettleSlotContestsJobPayload): Promise<BackgroundJobOutcome> {
-    const { seasonSlotId, sportEventId, requestedAt } = payload;
-    const contests = (await this.candidatesOf(await this.requireSlot(sportEventId, seasonSlotId))).filter((contest) => !contest.yearClosed);
+  async resettleSlotContests(payload: ResettleSlotContestsJobPayload): Promise<BackgroundJobAnswer> {
+    const { of, seasonSlotId, sportEventId, requestedAt } = payload;
+    const slot = await this.requireSlot(sportEventId, seasonSlotId);
+    if (of === ResettleOf.CORRECTION && await this.slotPlayedAgain(sportEventId, slot)) {
+      const now = this.now();
+      if (now.getTime() < new Date(requestedAt).getTime() + RESETTLE_GIVE_UP_AFTER_MS) {
+        return new RunAgainLater(new Date(now.getTime() + RESETTLE_CHECK_EVERY_MS), 'the slot\'s games no longer complete it');
+      }
+      this.deps.logger?.error(
+        { action: 'events.slotResettle.slotNotComplete', data: { seasonSlotId, sportEventId } },
+        'Gave up an automatic Re-settle: the slot\'s games have not completed it again for a day; its findings stay open',
+      );
+      await this.deps.notices.tellRootAdmins({ seasonSlotId, sportEventId, outcome: 'SLOT_NOT_COMPLETE', contests: [], requestedAt: new Date(requestedAt) });
+      return { changedCount: 0 };
+    }
+    const contests = (await this.candidatesOf(slot)).filter((contest) => !contest.yearClosed);
     // poolmaster-allow-direct-job: a Re-settle's job fans out one job per contest it settles again (18.B)
     const queued = await this.deps.jobs.enqueueAll([
       ...contests.map((contest) => resettleContestJob(this.deps.jobs, { contestId: contest.contestId, seasonSlotId, requestedAt })),
-      closeResettledSlotFindingsJob(this.deps.jobs, { seasonSlotId, sportEventId, requestedAt }, this.now()),
+      closeResettledSlotFindingsJob(this.deps.jobs, { of, seasonSlotId, sportEventId, requestedAt }, this.now()),
     ]);
     this.deps.logger?.info(
       { action: 'events.slotResettle.queued', data: { seasonSlotId, sportEventId, contests: contests.length } },
@@ -187,20 +222,31 @@ export class SlotResettleService {
    */
   async closeResettledSlotFindings(payload: CloseResettledSlotFindingsJobPayload): Promise<BackgroundJobAnswer> {
     const requestedAt = new Date(payload.requestedAt);
-    const waiting = (await this.candidatesOf(await this.requireSlot(payload.sportEventId, payload.seasonSlotId)))
-      .filter((contest) => !contest.yearClosed && !resettledSince(contest.resettledAt, requestedAt));
+    const candidates = await this.candidatesOf(await this.requireSlot(payload.sportEventId, payload.seasonSlotId));
+    const waiting = candidates.filter((contest) => !contest.yearClosed && !resettledSince(contest.resettledAt, requestedAt));
     const now = this.now();
+    const tell = (outcome: 'RESETTLED' | 'CONTESTS_NOT_RESETTLED') => (payload.of === ResettleOf.CORRECTION
+      ? this.deps.notices.tellRootAdmins({
+        seasonSlotId: payload.seasonSlotId,
+        sportEventId: payload.sportEventId,
+        outcome,
+        contests: candidates.map((contest) => contestLineOf(contest, waiting)),
+        requestedAt,
+      })
+      : Promise.resolve(0));
     if (waiting.length > 0) {
       if (now.getTime() >= new Date(payload.giveUpAt).getTime()) {
         this.deps.logger?.warn(
           { action: 'events.slotResettle.gaveUp', data: { seasonSlotId: payload.seasonSlotId, contestIds: waiting.map((contest) => contest.contestId) } },
           'Gave up closing a re-settled slot\'s findings: some of its contests were never settled again; they stay open',
         );
+        await tell('CONTESTS_NOT_RESETTLED');
         return { changedCount: 0, result: { contestsNotResettled: waiting.length } };
       }
       return new RunAgainLater(new Date(now.getTime() + RESETTLE_CHECK_EVERY_MS), `${waiting.length} contest(s) not settled again yet`);
     }
     const resolved = await this.deps.findings.resolveResettledSlot(payload.seasonSlotId, requestedAt);
+    await tell('RESETTLED');
     this.deps.logger?.info(
       { action: 'events.slotResettle.finished', data: { seasonSlotId: payload.seasonSlotId, findingsResolved: resolved } },
       'Finished a Re-settle: every contest settled again, and the slot\'s findings resolved',
@@ -216,6 +262,17 @@ export class SlotResettleService {
     return slot.status === SeasonSlotStatus.COMPLETED
       ? this.deps.resettles.findCandidates(slot.seasonSlotId)
       : this.deps.resettles.findCandidates(slot.seasonSlotId, { contestType: ContestType.SQUARES, status: ContestStatus.COMPLETED });
+  }
+
+  /**
+   * Whether a COMPLETED slot's games no longer complete it (#3060), by its event's scoring family:
+   * the slot is being played again, and a Re-settle now would settle half its results.
+   */
+  private async slotPlayedAgain(sportEventId: string, slot: { status: SeasonSlotStatus; matchStatuses: SlotStatusState['matchStatuses']; feedFinal: boolean }): Promise<boolean> {
+    if (slot.status !== SeasonSlotStatus.COMPLETED) return false;
+    const event = await this.deps.sportEvents.findById(sportEventId);
+    if (!event) throw new SportEventError(`Sport event ${sportEventId} was not found.`, 'SPORT_EVENT_NOT_FOUND', 404);
+    return isSlotChangedAfterCompleted(event.scoringFamily, { current: slot.status, matchStatuses: slot.matchStatuses, feedFinal: slot.feedFinal });
   }
 
   private async requireSlot(sportEventId: string, seasonSlotId: string) {

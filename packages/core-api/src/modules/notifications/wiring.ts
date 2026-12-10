@@ -27,6 +27,7 @@ import {
   PrismaStandingsEmailPositionRepository,
   PrismaUserRepository,
 } from '../../adapters';
+import { PrismaSportLeagueSeasonRepository } from '../../adapters/prisma-sport-league-season-repository';
 import { createContestService } from '../contests/wiring';
 import { createContestOfferingsReader } from '../contest-management/wiring';
 import { createEventPageService } from '../event-pages/wiring';
@@ -43,6 +44,7 @@ import { EntryReminders } from './entry-reminders';
 import { LiveStandings } from './live-standings';
 import { MemberJoinedNotices } from './member-joined-notices';
 import { PlanPreviewNotices } from './plan-preview-notices';
+import { SlotResettleNotices } from './slot-resettle-notices';
 import { LeaguePlanService } from '../plans/league-plan-service';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import { DueNotificationKind, type NamedDueNotifications } from './due-notifications-scheduler';
@@ -165,6 +167,19 @@ export function createDraftEventNotices(prisma: PrismaClient, options: {
   return new DraftEventNotices({
     sportEvents: new PrismaSportEventRepository(prisma),
     users: new PrismaUserRepository(prisma),
+    ...options,
+  });
+}
+
+export function createSlotResettleNotices(prisma: PrismaClient, options: {
+  email: EmailService;
+  appBaseUrl: string;
+  logger?: FastifyBaseLogger;
+}): SlotResettleNotices {
+  return new SlotResettleNotices({
+    users: new PrismaUserRepository(prisma),
+    sportEvents: new PrismaSportEventRepository(prisma),
+    seasons: new PrismaSportLeagueSeasonRepository(prisma),
     ...options,
   });
 }

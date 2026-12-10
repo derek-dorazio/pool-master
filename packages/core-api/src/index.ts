@@ -165,6 +165,7 @@ import {
   createContestExpandedNotices,
   createContestNotices,
   createDraftEventNotices,
+  createSlotResettleNotices,
   createDueNotifications,
   createEntryReminders,
   createCommissionerNotices,
@@ -301,6 +302,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     participants: new ParticipantService(new PrismaParticipantRepository(prisma), new PrismaParticipantProviderMappingRepository(prisma), domainEvents, app.log),
     slotNamePatterns: new PrismaSlotNamePatternRepository(prisma),
     jobs: backgroundJobs,
+    domainEvents,
     logger: app.log,
   });
   // Each event slot's tiebreaker game (#2048): the rule's job and the Slots tab both write through it.
@@ -357,6 +359,8 @@ export function buildApp(options: BuildAppOptions = {}) {
     findings: syncFindings,
     domainEvents,
     jobs: backgroundJobs,
+    sportEvents: new PrismaSportEventRepository(prisma),
+    notices: createSlotResettleNotices(prisma, { email, appBaseUrl, logger: app.log }),
     logger: app.log,
   });
   // A league's championship year closes once nothing in it is unfinished (#2021), on the close jobs' handlers.

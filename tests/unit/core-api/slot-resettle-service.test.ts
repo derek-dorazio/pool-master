@@ -6,11 +6,13 @@
 import type { ContestSettlementService } from '../../../packages/core-api/src/modules/contests/contest-settlement-service';
 import { expect, jest } from '@jest/globals';
 import type { ContestResettleRepository, ResettleCandidate, SlotStatusState } from '@poolmaster/shared/db';
-import { BackgroundJobStatus, BackgroundJobType, ContestStatus, ContestType, SeasonSlotStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, ContestStatus, ContestType, MatchStatus, ScoringFamily, SeasonSlotStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import { RunAgainLater } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { SlotResettleService } from '../../../packages/core-api/src/modules/events/slot-resettle-service';
-import { RESETTLE_CHECK_EVERY_MS } from '../../../packages/core-api/src/modules/events/slot-resettle-job-requests';
+import { RESETTLE_CHECK_EVERY_MS, RESETTLE_GIVE_UP_AFTER_MS, ResettleOf } from '../../../packages/core-api/src/modules/events/slot-resettle-job-requests';
+import type { SlotResettleNotices } from '../../../packages/core-api/src/modules/notifications/slot-resettle-notices';
+import { buildSportEvent } from '../../factories';
 import { expectDefined } from '../../support/expect-defined';
 import { fakeLogger } from '../../support/fake-logger';
 import { mockFn } from '../../support/mock-fn';
@@ -28,13 +30,15 @@ function candidate(contestId: string, { yearClosed = false, resettledAt = null }
   return { contestId, contestName: `Pool ${contestId}`, contestType: ContestType.PICK_EM, leagueId: 'league-1', leagueName: 'Office', championshipYear: 2026, yearClosed, resettledAt };
 }
 
-function setup({ status = SeasonSlotStatus.COMPLETED, candidates = [candidate('contest-a')], resettledAt = null, now = REQUESTED }: {
+function setup({ status = SeasonSlotStatus.COMPLETED, candidates = [candidate('contest-a')], resettledAt = null, now = REQUESTED, matchStatuses = [] }: {
   status?: SeasonSlotStatus;
   candidates?: ResettleCandidate[];
   resettledAt?: Date | null;
   now?: Date;
+  /** The slot's Matches: on a head-to-head event, one not decided means its games no longer complete it. */
+  matchStatuses?: MatchStatus[];
 } = {}) {
-  const slot: SlotStatusState = { seasonSlotId: SLOT, seasonCompetitionId: 'competition-1', sportLeagueId: 'nfl', status, isTestData: false, feedFinal: true, matchStatuses: [] };
+  const slot: SlotStatusState = { seasonSlotId: SLOT, seasonCompetitionId: 'competition-1', sportLeagueId: 'nfl', status, isTestData: false, feedFinal: true, matchStatuses };
   const jobRows = inMemoryBackgroundJobs();
   const queue = new BackgroundJobQueue({ jobs: jobRows, currentStart: testCurrentJobStart });
   const enqueueAll = jest.spyOn(queue, 'enqueueAll');
@@ -46,8 +50,11 @@ function setup({ status = SeasonSlotStatus.COMPLETED, candidates = [candidate('c
   const settlement = { resettleContest: mockFn<ContestSettlementService['resettleContest']>(async (contestId) => ({ contestId, slotsSettled: 1, standingsUpserted: 2, completed: true, recheckAt: null })) };
   const findings = { resolveResettledSlot: jest.fn<(seasonSlotId: string, lastSeenBefore: Date) => Promise<number>>(async () => 3) };
   const logger = fakeLogger();
+  const notices = { tellRootAdmins: mockFn<SlotResettleNotices['tellRootAdmins']>(async () => 1) };
   const service = new SlotResettleService({
     slots: { findBySportEvent: async () => [slot] },
+    sportEvents: { findById: async (id) => (id === EVENT ? buildSportEvent({ id: EVENT, scoringFamily: ScoringFamily.HEAD_TO_HEAD }) : null) },
+    notices,
     resettles,
     settlement,
     findings,
@@ -56,7 +63,7 @@ function setup({ status = SeasonSlotStatus.COMPLETED, candidates = [candidate('c
     now: () => now,
     logger,
   });
-  return { service, resettles, settlement, findings, enqueueAll, logger, jobRows };
+  return { service, resettles, settlement, findings, enqueueAll, logger, jobRows, notices };
 }
 
 /** The jobs of the one `enqueueAll` call made. */
@@ -65,7 +72,9 @@ function queuedJobs(enqueueAll: { mock: { calls: Array<Parameters<BackgroundJobQ
   return expectDefined(enqueueAll.mock.calls[0])[0];
 }
 
-const slotPayload = { seasonSlotId: SLOT, sportEventId: EVENT, requestedAt: REQUESTED.toISOString() };
+const slotPayload = { of: ResettleOf.ROOT_ADMIN, seasonSlotId: SLOT, sportEventId: EVENT, requestedAt: REQUESTED.toISOString() };
+/** A correction's Re-settle (#3060): due, and asked for, a quiet window after the change. */
+const correctionPayload = { ...slotPayload, of: ResettleOf.CORRECTION };
 /** The close job gives up a day after the request. */
 const closePayload = { ...slotPayload, giveUpAt: new Date(REQUESTED.getTime() + 24 * 60 * 60 * 1000).toISOString() };
 
@@ -261,5 +270,130 @@ describe('the Re-settle\'s close job', () => {
 
     expect(findings.resolveResettledSlot).not.toHaveBeenCalled();
     expect(logger.warn).toHaveBeenCalledWith(expect.objectContaining({ action: 'events.slotResettle.gaveUp', data: { seasonSlotId: SLOT, contestIds: ['contest-a'] } }), expect.any(String));
+  });
+});
+
+describe('a correction\'s automatic Re-settle of a slot', () => {
+  it('fans out like a root admin\'s once the slot\'s games still complete it, its close job carrying who started it', async () => {
+    const { service, enqueueAll, notices } = setup({ matchStatuses: [MatchStatus.COMPLETED] });
+
+    await expect(service.resettleSlotContests(correctionPayload)).resolves.toEqual({ changedCount: 2 });
+
+    expect(queuedJobs(enqueueAll).map((job) => [job.type, job.payload])).toEqual([
+      [BackgroundJobType.RESETTLE_CONTEST, { contestId: 'contest-a', seasonSlotId: SLOT, requestedAt: slotPayload.requestedAt }],
+      [BackgroundJobType.CLOSE_RESETTLED_SLOT_FINDINGS, { ...closePayload, of: ResettleOf.CORRECTION }],
+    ]);
+    expect(notices.tellRootAdmins).not.toHaveBeenCalled();
+  });
+
+  it('waits ten minutes, queueing nothing, while the slot\'s games no longer complete it', async () => {
+    const { service, enqueueAll, notices } = setup({ now: LATER, matchStatuses: [MatchStatus.COMPLETED, MatchStatus.IN_PROGRESS] });
+
+    const answer = await service.resettleSlotContests(correctionPayload);
+
+    expect(answer).toBeInstanceOf(RunAgainLater);
+    expect((answer as RunAgainLater).at).toEqual(new Date(LATER.getTime() + RESETTLE_CHECK_EVERY_MS));
+    expect(enqueueAll).not.toHaveBeenCalled();
+    expect(notices.tellRootAdmins).not.toHaveBeenCalled();
+  });
+
+  it('gives up a day after it was due when the slot\'s games still do not complete it, telling the root admins the slot needs them and queueing nothing', async () => {
+    const giveUp = new Date(REQUESTED.getTime() + RESETTLE_GIVE_UP_AFTER_MS);
+    const { service, enqueueAll, notices, logger } = setup({ now: giveUp, matchStatuses: [MatchStatus.IN_PROGRESS] });
+
+    await expect(service.resettleSlotContests(correctionPayload)).resolves.toEqual({ changedCount: 0 });
+
+    expect(enqueueAll).not.toHaveBeenCalled();
+    expect(notices.tellRootAdmins).toHaveBeenCalledWith({ seasonSlotId: SLOT, sportEventId: EVENT, outcome: 'SLOT_NOT_COMPLETE', contests: [], requestedAt: REQUESTED });
+    expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ action: 'events.slotResettle.slotNotComplete' }), expect.any(String));
+  });
+
+  it('never waits on a root admin\'s own Re-settle, whatever the slot\'s games say: the root admin chose to settle now', async () => {
+    const { service, enqueueAll } = setup({ matchStatuses: [MatchStatus.IN_PROGRESS] });
+
+    await expect(service.resettleSlotContests(slotPayload)).resolves.toEqual({ changedCount: 2 });
+    expect(enqueueAll).toHaveBeenCalledTimes(1);
+  });
+
+  it('queues only the close job when every contest covering the slot is in a closed year, and that close job tells the root admins it is done with every contest shown as standing for its closed year', async () => {
+    const { service, enqueueAll, notices, findings } = setup({ now: LATER, candidates: [candidate('contest-a', { yearClosed: true })] });
+
+    await expect(service.resettleSlotContests(correctionPayload)).resolves.toEqual({ changedCount: 1 });
+    expect(queuedJobs(enqueueAll).map((job) => job.type)).toEqual([BackgroundJobType.CLOSE_RESETTLED_SLOT_FINDINGS]);
+
+    await expect(service.closeResettledSlotFindings({ ...closePayload, of: ResettleOf.CORRECTION })).resolves.toEqual({ changedCount: 3 });
+    expect(findings.resolveResettledSlot).toHaveBeenCalledWith(SLOT, REQUESTED);
+    expect(notices.tellRootAdmins).toHaveBeenCalledWith({
+      seasonSlotId: SLOT,
+      sportEventId: EVENT,
+      outcome: 'RESETTLED',
+      contests: [{ contestName: 'Pool contest-a', leagueName: 'Office', state: 'YEAR_CLOSED' }],
+      requestedAt: REQUESTED,
+    });
+  });
+
+  it('refuses with 404 SPORT_EVENT_NOT_FOUND when the slot\'s event is gone, so the job fails rather than settling blind', async () => {
+    const { service } = setup({ matchStatuses: [MatchStatus.COMPLETED] });
+
+    await expect(service.resettleSlotContests({ ...correctionPayload, sportEventId: 'gone' })).rejects.toMatchObject({ statusCode: 404 });
+  });
+});
+
+describe('the close job of a correction\'s Re-settle', () => {
+  const correctionClose = { ...closePayload, of: ResettleOf.CORRECTION };
+
+  it('tells the root admins the slot was re-settled, each contest\'s line with it, once every contest is settled again', async () => {
+    const { service, notices } = setup({ now: LATER, candidates: [candidate('contest-a', { resettledAt: LATER }), candidate('contest-b', { yearClosed: true })] });
+
+    await service.closeResettledSlotFindings(correctionClose);
+
+    expect(notices.tellRootAdmins).toHaveBeenCalledWith({
+      seasonSlotId: SLOT,
+      sportEventId: EVENT,
+      outcome: 'RESETTLED',
+      contests: [
+        { contestName: 'Pool contest-a', leagueName: 'Office', state: 'RESETTLED' },
+        { contestName: 'Pool contest-b', leagueName: 'Office', state: 'YEAR_CLOSED' },
+      ],
+      requestedAt: REQUESTED,
+    });
+  });
+
+  it('tells no one while it waits for a contest', async () => {
+    const { service, notices } = setup({ now: LATER, candidates: [candidate('contest-a')] });
+
+    await expect(service.closeResettledSlotFindings(correctionClose)).resolves.toBeInstanceOf(RunAgainLater);
+    expect(notices.tellRootAdmins).not.toHaveBeenCalled();
+  });
+
+  it('tells the root admins which contests were never settled again when it gives up', async () => {
+    const { service, notices } = setup({ now: new Date(closePayload.giveUpAt), candidates: [candidate('contest-a'), candidate('contest-b', { resettledAt: LATER })] });
+
+    await service.closeResettledSlotFindings(correctionClose);
+
+    expect(notices.tellRootAdmins).toHaveBeenCalledWith(expect.objectContaining({
+      outcome: 'CONTESTS_NOT_RESETTLED',
+      contests: [
+        { contestName: 'Pool contest-a', leagueName: 'Office', state: 'NOT_RESETTLED' },
+        { contestName: 'Pool contest-b', leagueName: 'Office', state: 'RESETTLED' },
+      ],
+    }));
+  });
+
+  it('tells the root admins nothing for a root admin\'s own Re-settle, finished or given up', async () => {
+    const finished = setup({ now: LATER, candidates: [candidate('contest-a', { resettledAt: LATER })] });
+    await finished.service.closeResettledSlotFindings(closePayload);
+    expect(finished.notices.tellRootAdmins).not.toHaveBeenCalled();
+
+    const gaveUp = setup({ now: new Date(closePayload.giveUpAt), candidates: [candidate('contest-a')] });
+    await gaveUp.service.closeResettledSlotFindings(closePayload);
+    expect(gaveUp.notices.tellRootAdmins).not.toHaveBeenCalled();
+  });
+
+  it('throws when telling the root admins fails, so its retry tells them', async () => {
+    const { service, notices } = setup({ now: LATER, candidates: [candidate('contest-a', { resettledAt: LATER })] });
+    notices.tellRootAdmins.mockRejectedValueOnce(new Error('outbox down'));
+
+    await expect(service.closeResettledSlotFindings(correctionClose)).rejects.toThrow('outbox down');
   });
 });

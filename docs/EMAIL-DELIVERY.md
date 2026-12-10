@@ -702,8 +702,8 @@ for the contests it reopens: the postponement, or the postponed event's moved st
 event changed job for them (#1910). Which contests reopen is decided once, in
 `EventLifecycleService`, for both.
 
-Results corrected (`CONTEST_RESULTS_CORRECTED`, 18.B) goes when a root admin re-settles a
-Season slot after a result in it was corrected: each `RESETTLE_CONTEST` job writes one
+Results corrected (`CONTEST_RESULTS_CORRECTED`, 18.B) goes when a Season slot is re-settled
+after a result in it was corrected, by itself (#3060) or by a root admin: each `RESETTLE_CONTEST` job writes one
 `CONTEST_RESULTS_CORRECTED_EMAILS` job as it sets `Contest.resettledAt`, and the job tells the
 league's commissioners, once each, that the slot was settled again and the standings and finishes
 now count the corrected result, with a See the standings button. Its subject is the
@@ -802,6 +802,18 @@ bracket), or that it only needs releasing, with a link to its Manage page. Its s
 (event, start, whole days left; per person) sends one a day and stops once it is released or starts.
 The sweep only finds the drafts due and queues one `SPORT_EVENT_STILL_DRAFT_EMAILS` job per draft
 (#2917); the job reads the event again before it tells anyone (`docs/BACKGROUND-JOBS.md`).
+
+Slot re-settled automatically (`SLOT_RESETTLED_AUTOMATICALLY`, #3060, category Root admin, which
+can't be turned off) tells every active root admin how a correction's automatic Re-settle of a
+Season slot ended, from the app rather than a league, with an Open event button. "Re-settled
+automatically" lists each contest on the slot as settled again or standing for its closed year;
+"Re-settle needs you" says that some contests were not settled again within a day (named), or that
+the slot's games have not completed it again for a day, and that its findings stay open. It is
+sent by the Re-settle's own jobs (`CLOSE_RESETTLED_SLOT_FINDINGS` as it finishes or gives up,
+`RESETTLE_SLOT_CONTESTS` as it gives up waiting), all root admins in one write. Its subject is
+the slot and the job telling (`SLOT_RESETTLE`; per person), so a retry tells no one twice and
+each automatic Re-settle is told once. A root admin's own Re-settle sends none: they pressed it.
+A feed that corrects one slot again and again sends one per automatic Re-settle.
 
 **Premium preview period ending** (`LEAGUE_PLAN_PREVIEW_ENDING`, #986, category Account, which
 can't be turned off, and no plan feature) reminds a league's commissioners that its gifted

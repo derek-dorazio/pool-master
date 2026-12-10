@@ -2909,6 +2909,8 @@ export const EmailTemplateKey = {
   CONTEST_REOPENED: 'CONTEST_REOPENED',
   /** A root admin re-settled a slot of a contest after a result was corrected, for the league's commissioners (18.B). */
   CONTEST_RESULTS_CORRECTED: 'CONTEST_RESULTS_CORRECTED',
+  /** A correction re-settled a slot by itself, or could not, for the root admins (#3060). */
+  SLOT_RESETTLED_AUTOMATICALLY: 'SLOT_RESETTLED_AUTOMATICALLY',
 } as const;
 export type EmailTemplateKey = (typeof EmailTemplateKey)[keyof typeof EmailTemplateKey];
 /** No natural order: A to Z by its display strings. */
@@ -3250,6 +3252,8 @@ export const EmailSubjectKind = {
   LEAGUE_MEMBERSHIP: 'LEAGUE_MEMBERSHIP',
   LEAGUE_PLAN_RENEWAL: 'LEAGUE_PLAN_RENEWAL',
   EVENT_COUNTDOWN: 'EVENT_COUNTDOWN',
+  /** A Season slot and the Re-settle job that told of it (#3060). */
+  SLOT_RESETTLE: 'SLOT_RESETTLE',
 } as const;
 export type EmailSubjectKind = (typeof EmailSubjectKind)[keyof typeof EmailSubjectKind];
 /** The order the values are declared in. */
@@ -3280,6 +3284,7 @@ export const EmailSubjectKindOrder = explicitOrder<EmailSubjectKind>({
   [EmailSubjectKind.LEAGUE_MEMBERSHIP]: 23,
   [EmailSubjectKind.LEAGUE_PLAN_RENEWAL]: 24,
   [EmailSubjectKind.EVENT_COUNTDOWN]: 25,
+  [EmailSubjectKind.SLOT_RESETTLE]: 26,
 });
 
 /** Why an address is on the email suppression list. */

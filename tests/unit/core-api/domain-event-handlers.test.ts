@@ -178,6 +178,7 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
       PLAYER_FIELD_ROWS_WRITTEN: ['rate-league-on-player-field-rows'],
       PLAYER_RATINGS_WRITTEN: ['score-unscored-rating-games', 'backfill-rating-box-scores', 'build-player-tier-sets-on-ratings'],
       CONTEST_RESULTS_CORRECTED: ['rebuild-corrected-contest-leaderboards', 'tell-commissioners-results-corrected', 'flag-crowned-cup-correction'],
+      SETTLED_SLOT_CORRECTED: ['resettle-corrected-slot'],
       SPORT_LEAGUE_SEASON_CREATED: ['sync-created-season'],
       ENTRY_REMINDER_HOURS_CHANGED: ['recheck-all-reminders'],
       LEAGUE_CHAMPIONSHIP_YEAR_CLOSED: ['send-year-in-review'],
@@ -1124,6 +1125,7 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
       '| `CONTEST_RESULTS_CORRECTED` | `rebuild-corrected-contest-leaderboards` | `REBUILD_LEADERBOARDS` |',
       '| `CONTEST_RESULTS_CORRECTED` | `tell-commissioners-results-corrected` | `CONTEST_RESULTS_CORRECTED_EMAILS` |',
       '| `CONTEST_RESULTS_CORRECTED` | `flag-crowned-cup-correction` | `FLAG_CROWNED_CUP_CORRECTION` |',
+      '| `SETTLED_SLOT_CORRECTED` | `resettle-corrected-slot` | `RESETTLE_SLOT_CONTESTS` |',
       '| `SPORT_LEAGUE_SEASON_CREATED` | `sync-created-season` | `SYNC_LEAGUE_EVENTS` |',
       '| `ENTRY_REMINDER_HOURS_CHANGED` | `recheck-all-reminders` | `RECHECK_ALL_REMINDERS` |',
       '| `LEAGUE_CHAMPIONSHIP_YEAR_CLOSED` | `send-year-in-review` | `YEAR_IN_REVIEW_EMAILS` |',
@@ -1132,7 +1134,7 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
   });
 
   it('says so on purpose for an event type nothing follows', () => {
-    const nothingFollows: DomainEventHandlerMap = { SPORT_EVENT_STATUS_CHANGED: [], SPORT_EVENT_RESCHEDULED: [], SPORT_EVENT_RESULTS_CHANGED: [], SPORT_EVENT_GAMES_CHANGED: [], GAME_DECIDED: [], MATCH_GAME_DECIDED: [], GAME_PERIOD_SCORED: [], CONTEST_ENTRY_SLOT_STATUS_CHANGED: [], CONTEST_STATUS_CHANGED: [], SPORT_EVENT_FIELD_SYNCED: [], PARTICIPANT_PROVIDER_MAPPED: [], MATCH_STATUS_CHANGED: [], GAMES_POSTPONED_OR_MOVED: [], GAME_PICKS_VOIDED: [], SLOT_TIEBREAKER_GAMES_CHANGED: [], SEASON_SLOT_STATUS_CHANGED: [], SEASON_SLOTS_RESCHEDULED: [], SEASON_SLOT_FOUND_UNPLAYED: [], SEASON_COMPETITION_STATUS_CHANGED: [], SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON: [], GAME_PLAYER_STATS_CHANGED: [], GAME_PLAYER_SCORES_WRITTEN: [], PLAYER_FIELD_ROWS_WRITTEN: [], PLAYER_RATINGS_WRITTEN: [], CONTEST_RESULTS_CORRECTED: [], SPORT_LEAGUE_SEASON_CREATED: [], ENTRY_REMINDER_HOURS_CHANGED: [], LEAGUE_CHAMPIONSHIP_YEAR_CLOSED: [] };
+    const nothingFollows: DomainEventHandlerMap = { SPORT_EVENT_STATUS_CHANGED: [], SPORT_EVENT_RESCHEDULED: [], SPORT_EVENT_RESULTS_CHANGED: [], SPORT_EVENT_GAMES_CHANGED: [], GAME_DECIDED: [], MATCH_GAME_DECIDED: [], GAME_PERIOD_SCORED: [], CONTEST_ENTRY_SLOT_STATUS_CHANGED: [], CONTEST_STATUS_CHANGED: [], SPORT_EVENT_FIELD_SYNCED: [], PARTICIPANT_PROVIDER_MAPPED: [], MATCH_STATUS_CHANGED: [], GAMES_POSTPONED_OR_MOVED: [], GAME_PICKS_VOIDED: [], SLOT_TIEBREAKER_GAMES_CHANGED: [], SEASON_SLOT_STATUS_CHANGED: [], SEASON_SLOTS_RESCHEDULED: [], SEASON_SLOT_FOUND_UNPLAYED: [], SEASON_COMPETITION_STATUS_CHANGED: [], SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON: [], GAME_PLAYER_STATS_CHANGED: [], GAME_PLAYER_SCORES_WRITTEN: [], PLAYER_FIELD_ROWS_WRITTEN: [], PLAYER_RATINGS_WRITTEN: [], CONTEST_RESULTS_CORRECTED: [], SETTLED_SLOT_CORRECTED: [], SPORT_LEAGUE_SEASON_CREATED: [], ENTRY_REMINDER_HOURS_CHANGED: [], LEAGUE_CHAMPIONSHIP_YEAR_CLOSED: [] };
 
     expect(renderDomainEventTable(nothingFollows)).toContain('| `SPORT_EVENT_RESCHEDULED` | none | none |');
   });
@@ -1277,5 +1279,36 @@ describe('what follows a Re-settle (18.B)', () => {
       [BackgroundJobType.CONTEST_RESULTS_CORRECTED_EMAILS, { contestId: 'contest-1', seasonSlotId: 'slot-1', resettleJobId: 'job-1' }, `${BackgroundJobType.CONTEST_RESULTS_CORRECTED_EMAILS}:job-1`],
       [BackgroundJobType.FLAG_CROWNED_CUP_CORRECTION, { contestId: 'contest-1', seasonSlotId: 'slot-1' }, `${BackgroundJobType.FLAG_CROWNED_CUP_CORRECTION}:job-1:contest-1`],
     ]);
+  });
+});
+
+describe('what follows a correction to a settled slot (#3060)', () => {
+  const CORRECTED_AT = new Date('2026-05-04T23:00:00.000Z');
+  const DUE = new Date(CORRECTED_AT.getTime() + 30 * 60 * 1000);
+  const corrected = (correctedAt: Date) => ({ type: DomainEventType.SETTLED_SLOT_CORRECTED, seasonSlotId: 'slot-1', sportEventId: 'sport-event-1', correctedAt } as const);
+
+  it('queues the slot\'s automatic Re-settle half an hour after the correction, asked for as of then', async () => {
+    const jobs = await Promise.all(DOMAIN_EVENT_HANDLERS.SETTLED_SLOT_CORRECTED.map(async (handler) => handler.jobs(corrected(CORRECTED_AT), { queue: watchedQueue(), sportEventChanged: NOBODY_TOLD })));
+
+    expect(jobs.flat().map((job) => [job.type, job.payload, job.runAt, job.dedupeKey])).toEqual([
+      [BackgroundJobType.RESETTLE_SLOT_CONTESTS, { of: 'CORRECTION', seasonSlotId: 'slot-1', sportEventId: 'sport-event-1', requestedAt: DUE.toISOString() }, DUE, 'RESETTLE_SLOT_CONTESTS:slot-1'],
+    ]);
+  });
+
+  it('queues one Re-settle for corrections while it waits, and a new one for a correction after it was claimed', async () => {
+    const rows = inMemoryBackgroundJobs();
+    const { events } = domainEvents({ queue: new BackgroundJobQueue({ jobs: rows, currentStart: testCurrentJobStart }) });
+    const write = async (correctedAt: Date) => {
+      const followUps = await events.collectAll([corrected(correctedAt)]);
+      await rows.enqueueAll(followUps.jobs);
+    };
+
+    await write(CORRECTED_AT);
+    await write(new Date(CORRECTED_AT.getTime() + 10 * 60 * 1000));
+    expect(rows.rows.filter((row) => row.type === BackgroundJobType.RESETTLE_SLOT_CONTESTS)).toHaveLength(1);
+
+    await rows.claimDue({ now: DUE, limit: 1, leaseUntil: new Date(DUE.getTime() + 60_000) });
+    await write(new Date(DUE.getTime() + 60_000));
+    expect(rows.rows.filter((row) => row.type === BackgroundJobType.RESETTLE_SLOT_CONTESTS).map((row) => row.status)).toEqual(['RUNNING', 'QUEUED']);
   });
 });

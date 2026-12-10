@@ -22,8 +22,10 @@ import {
   type ProviderSeasonPlace,
   type ProviderSeasonType,
   type EventName,
+  type BackgroundJobRequest,
 } from '@poolmaster/shared/domain';
 import { eventNameIn, eventNamesOf } from './event-names';
+import { insertBackgroundJobs } from './prisma-background-job-repository';
 
 const FINDING_INCLUDE = {
   sportLeague: { select: { id: true, name: true, sport: { select: { sport: true, urlSegment: true } } } },
@@ -43,12 +45,16 @@ const RAISE_TRIES = 2;
 export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
-  async raise(raises: readonly ProviderSyncFindingRaise[], seenAt: Date): Promise<ProviderSyncFindingOpened[]> {
+  async raise(raises: readonly ProviderSyncFindingRaise[], seenAt: Date, jobs: readonly BackgroundJobRequest[] = []): Promise<ProviderSyncFindingOpened[]> {
     const bySubject = new Map(raises.map((raise) => [subjectKey(raise), raise]));
     if (bySubject.size === 0) return [];
     for (let attempt = 1; ; attempt += 1) {
       try {
-        return await this.prisma.$transaction((tx) => raiseIn(tx, [...bySubject.values()], seenAt));
+        return await this.prisma.$transaction(async (tx) => {
+          const opened = await raiseIn(tx, [...bySubject.values()], seenAt);
+          await insertBackgroundJobs(tx, jobs);
+          return opened;
+        });
       } catch (error) {
         if (attempt >= RAISE_TRIES || !isUniqueViolation(error)) throw error;
       }

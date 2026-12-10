@@ -1,5 +1,6 @@
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { expect } from '@jest/globals';
+import { automaticResettleDueNow } from '../season-of-two-weeks';
 import { testDomainEvents } from '../../support/domain-events';
 import { randomUUID } from 'node:crypto';
 import { BackgroundJobType, ContestStatus, SportEventStatus, HomeAway, JobTrigger, MatchSide, MatchStatus, PeriodKind, PeriodUnit, ProviderCode, ProviderGameState, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ProviderSyncKind, SeasonSlotStatus, ContestType, Sport } from '@poolmaster/shared/domain';
@@ -948,7 +949,7 @@ describe('period scores from the feed (#2476)', () => {
     await expect(squaresOutcome(contestId)).resolves.toEqual({ status: ContestStatus.COMPLETED, winners: QUARTER_WINNERS });
   });
 
-  it('moves a settled squares contest\'s frozen winners to the corrected quarters\' boxes when a root admin re-settles the slot after the feed corrects them (18.B)', async () => {
+  it('moves a settled squares contest\'s frozen winners to the corrected quarters\' boxes when the slot re-settles by itself after the feed corrects them (18.B, #3060)', async () => {
     const { event, externalId, teamId, matches } = await quartersBracket();
     const contestId = await drawnSquaresOnGameOne(event.id, matches);
     await publish(externalId, [finalWith(teamId, quartersOf(QUARTERS))]);
@@ -958,12 +959,7 @@ describe('period scores from the feed (#2476)', () => {
     // The feed corrects Duke's quarters to 6, 3, 14, 7: the same 30-27 final, running totals 6, 9, 23, 30.
     await publish(externalId, [finalWith(teamId, quartersOf([[6, 0], [3, 10], [14, 7], [7, 10]]))]);
     await drainBackgroundJobs();
-    const { eventSlot } = await getPrisma().sportEventRoundMatchGame.findFirstOrThrow({
-      where: { sportEventId: event.id, providerMappings: { some: { externalId: 'g1' } } }, select: { eventSlot: { select: { sportLeagueSeasonCompetitionSlotId: true } } },
-    });
-    const admin = await createTestUser({ isRootAdmin: true });
-    const resettled = await getApp().inject({ method: 'POST', url: `/api/v1/events/${event.id}/slots/${eventSlot.sportLeagueSeasonCompetitionSlotId}/resettle`, headers: admin.headers, payload: {} });
-    expect([resettled.statusCode, resettled.statusCode === 200 ? '' : resettled.body]).toEqual([200, '']);
+    await automaticResettleDueNow();
     await drainBackgroundJobs();
 
     await expect(squaresOutcome(contestId)).resolves.toEqual({

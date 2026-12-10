@@ -5002,7 +5002,7 @@ export interface components {
          * @description A system email template.
          * @enum {string}
          */
-        EmailTemplateKey: "LEAGUE_MEMBER_INVITE" | "LEAGUE_JOIN_SUCCESS" | "SQUAD_OWNER_INVITE" | "SQUAD_OWNER_ADDED" | "CONTEST_ENTRY_COMPLETED" | "CONTEST_STARTED_SUMMARY" | "CONTEST_ENTRY_REMINDER" | "CONTEST_OPENED" | "CONTEST_STANDINGS" | "CONTEST_RESULTS" | "CONTEST_EVENT_CHANGED" | "EVENT_COMING_UP" | "EVENT_READY_FOR_CONTESTS" | "CONTEST_NOT_OPEN" | "EVENT_STILL_DRAFT" | "PASSWORD_RESET" | "PASSWORD_CHANGED" | "EMAIL_CHANGED" | "EMAIL_TEST" | "YEAR_IN_REVIEW" | "EVENT_WEEKLY_DIGEST" | "LEAGUE_MEMBER_JOINED" | "CONTEST_EXPANDED" | "LEAGUE_PLAN_PREVIEW_ENDING" | "CONTEST_REOPENED" | "CONTEST_RESULTS_CORRECTED";
+        EmailTemplateKey: "LEAGUE_MEMBER_INVITE" | "LEAGUE_JOIN_SUCCESS" | "SQUAD_OWNER_INVITE" | "SQUAD_OWNER_ADDED" | "CONTEST_ENTRY_COMPLETED" | "CONTEST_STARTED_SUMMARY" | "CONTEST_ENTRY_REMINDER" | "CONTEST_OPENED" | "CONTEST_STANDINGS" | "CONTEST_RESULTS" | "CONTEST_EVENT_CHANGED" | "EVENT_COMING_UP" | "EVENT_READY_FOR_CONTESTS" | "CONTEST_NOT_OPEN" | "EVENT_STILL_DRAFT" | "PASSWORD_RESET" | "PASSWORD_CHANGED" | "EMAIL_CHANGED" | "EMAIL_TEST" | "YEAR_IN_REVIEW" | "EVENT_WEEKLY_DIGEST" | "LEAGUE_MEMBER_JOINED" | "CONTEST_EXPANDED" | "LEAGUE_PLAN_PREVIEW_ENDING" | "CONTEST_REOPENED" | "CONTEST_RESULTS_CORRECTED" | "SLOT_RESETTLED_AUTOMATICALLY";
         /** @description Whether and how system email is sent. */
         EmailConfig: {
             /** @description Whether any system email is sent. Off: every email is skipped and logged. */
@@ -5063,6 +5063,8 @@ export interface components {
                 CONTEST_NOT_OPEN: boolean;
                 /** @description Whether this email is sent. */
                 EVENT_STILL_DRAFT: boolean;
+                /** @description Whether this email is sent. */
+                SLOT_RESETTLED_AUTOMATICALLY: boolean;
                 /** @description Whether this email is sent. */
                 YEAR_IN_REVIEW: boolean;
             };
@@ -23151,7 +23153,7 @@ export interface components {
              * @description The system email, by its template key.
              * @enum {string}
              */
-            templateKey: "LEAGUE_MEMBER_INVITE" | "LEAGUE_JOIN_SUCCESS" | "SQUAD_OWNER_INVITE" | "SQUAD_OWNER_ADDED" | "CONTEST_ENTRY_COMPLETED" | "CONTEST_STARTED_SUMMARY" | "CONTEST_ENTRY_REMINDER" | "CONTEST_OPENED" | "CONTEST_STANDINGS" | "CONTEST_RESULTS" | "CONTEST_EVENT_CHANGED" | "EVENT_COMING_UP" | "EVENT_READY_FOR_CONTESTS" | "CONTEST_NOT_OPEN" | "EVENT_STILL_DRAFT" | "PASSWORD_RESET" | "PASSWORD_CHANGED" | "EMAIL_CHANGED" | "EMAIL_TEST" | "YEAR_IN_REVIEW" | "EVENT_WEEKLY_DIGEST" | "LEAGUE_MEMBER_JOINED" | "CONTEST_EXPANDED" | "LEAGUE_PLAN_PREVIEW_ENDING" | "CONTEST_REOPENED" | "CONTEST_RESULTS_CORRECTED";
+            templateKey: "LEAGUE_MEMBER_INVITE" | "LEAGUE_JOIN_SUCCESS" | "SQUAD_OWNER_INVITE" | "SQUAD_OWNER_ADDED" | "CONTEST_ENTRY_COMPLETED" | "CONTEST_STARTED_SUMMARY" | "CONTEST_ENTRY_REMINDER" | "CONTEST_OPENED" | "CONTEST_STANDINGS" | "CONTEST_RESULTS" | "CONTEST_EVENT_CHANGED" | "EVENT_COMING_UP" | "EVENT_READY_FOR_CONTESTS" | "CONTEST_NOT_OPEN" | "EVENT_STILL_DRAFT" | "PASSWORD_RESET" | "PASSWORD_CHANGED" | "EMAIL_CHANGED" | "EMAIL_TEST" | "YEAR_IN_REVIEW" | "EVENT_WEEKLY_DIGEST" | "LEAGUE_MEMBER_JOINED" | "CONTEST_EXPANDED" | "LEAGUE_PLAN_PREVIEW_ENDING" | "CONTEST_REOPENED" | "CONTEST_RESULTS_CORRECTED" | "SLOT_RESETTLED_AUTOMATICALLY";
             /**
              * @description The plan feature a league needs to get this email, or null for an email every league gets (account, membership and root admin email).
              * @enum {string|null}
@@ -23188,7 +23190,7 @@ export interface components {
                  * @description The system email, by its template key.
                  * @enum {string}
                  */
-                templateKey: "LEAGUE_MEMBER_INVITE" | "LEAGUE_JOIN_SUCCESS" | "SQUAD_OWNER_INVITE" | "SQUAD_OWNER_ADDED" | "CONTEST_ENTRY_COMPLETED" | "CONTEST_STARTED_SUMMARY" | "CONTEST_ENTRY_REMINDER" | "CONTEST_OPENED" | "CONTEST_STANDINGS" | "CONTEST_RESULTS" | "CONTEST_EVENT_CHANGED" | "EVENT_COMING_UP" | "EVENT_READY_FOR_CONTESTS" | "CONTEST_NOT_OPEN" | "EVENT_STILL_DRAFT" | "PASSWORD_RESET" | "PASSWORD_CHANGED" | "EMAIL_CHANGED" | "EMAIL_TEST" | "YEAR_IN_REVIEW" | "EVENT_WEEKLY_DIGEST" | "LEAGUE_MEMBER_JOINED" | "CONTEST_EXPANDED" | "LEAGUE_PLAN_PREVIEW_ENDING" | "CONTEST_REOPENED" | "CONTEST_RESULTS_CORRECTED";
+                templateKey: "LEAGUE_MEMBER_INVITE" | "LEAGUE_JOIN_SUCCESS" | "SQUAD_OWNER_INVITE" | "SQUAD_OWNER_ADDED" | "CONTEST_ENTRY_COMPLETED" | "CONTEST_STARTED_SUMMARY" | "CONTEST_ENTRY_REMINDER" | "CONTEST_OPENED" | "CONTEST_STANDINGS" | "CONTEST_RESULTS" | "CONTEST_EVENT_CHANGED" | "EVENT_COMING_UP" | "EVENT_READY_FOR_CONTESTS" | "CONTEST_NOT_OPEN" | "EVENT_STILL_DRAFT" | "PASSWORD_RESET" | "PASSWORD_CHANGED" | "EMAIL_CHANGED" | "EMAIL_TEST" | "YEAR_IN_REVIEW" | "EVENT_WEEKLY_DIGEST" | "LEAGUE_MEMBER_JOINED" | "CONTEST_EXPANDED" | "LEAGUE_PLAN_PREVIEW_ENDING" | "CONTEST_REOPENED" | "CONTEST_RESULTS_CORRECTED" | "SLOT_RESETTLED_AUTOMATICALLY";
                 /**
                  * @description The plan feature a league needs to get this email, or null for an email every league gets (account, membership and root admin email).
                  * @enum {string|null}
@@ -23224,7 +23226,7 @@ export interface components {
              * @description The system email, by its template key.
              * @enum {string}
              */
-            templateKey: "LEAGUE_MEMBER_INVITE" | "LEAGUE_JOIN_SUCCESS" | "SQUAD_OWNER_INVITE" | "SQUAD_OWNER_ADDED" | "CONTEST_ENTRY_COMPLETED" | "CONTEST_STARTED_SUMMARY" | "CONTEST_ENTRY_REMINDER" | "CONTEST_OPENED" | "CONTEST_STANDINGS" | "CONTEST_RESULTS" | "CONTEST_EVENT_CHANGED" | "EVENT_COMING_UP" | "EVENT_READY_FOR_CONTESTS" | "CONTEST_NOT_OPEN" | "EVENT_STILL_DRAFT" | "PASSWORD_RESET" | "PASSWORD_CHANGED" | "EMAIL_CHANGED" | "EMAIL_TEST" | "YEAR_IN_REVIEW" | "EVENT_WEEKLY_DIGEST" | "LEAGUE_MEMBER_JOINED" | "CONTEST_EXPANDED" | "LEAGUE_PLAN_PREVIEW_ENDING" | "CONTEST_REOPENED" | "CONTEST_RESULTS_CORRECTED";
+            templateKey: "LEAGUE_MEMBER_INVITE" | "LEAGUE_JOIN_SUCCESS" | "SQUAD_OWNER_INVITE" | "SQUAD_OWNER_ADDED" | "CONTEST_ENTRY_COMPLETED" | "CONTEST_STARTED_SUMMARY" | "CONTEST_ENTRY_REMINDER" | "CONTEST_OPENED" | "CONTEST_STANDINGS" | "CONTEST_RESULTS" | "CONTEST_EVENT_CHANGED" | "EVENT_COMING_UP" | "EVENT_READY_FOR_CONTESTS" | "CONTEST_NOT_OPEN" | "EVENT_STILL_DRAFT" | "PASSWORD_RESET" | "PASSWORD_CHANGED" | "EMAIL_CHANGED" | "EMAIL_TEST" | "YEAR_IN_REVIEW" | "EVENT_WEEKLY_DIGEST" | "LEAGUE_MEMBER_JOINED" | "CONTEST_EXPANDED" | "LEAGUE_PLAN_PREVIEW_ENDING" | "CONTEST_REOPENED" | "CONTEST_RESULTS_CORRECTED" | "SLOT_RESETTLED_AUTOMATICALLY";
             /** @description The subject it was sent with. */
             subject: string;
             /** @description The HTML it was sent with, exactly. Show it in a sandboxed frame: it is a whole email document. */
@@ -23603,6 +23605,8 @@ export interface components {
                     /** @description Whether this email is sent. */
                     EVENT_STILL_DRAFT: boolean;
                     /** @description Whether this email is sent. */
+                    SLOT_RESETTLED_AUTOMATICALLY: boolean;
+                    /** @description Whether this email is sent. */
                     YEAR_IN_REVIEW: boolean;
                 };
             };
@@ -23666,6 +23670,8 @@ export interface components {
                     CONTEST_NOT_OPEN: boolean;
                     /** @description Whether this email is sent. */
                     EVENT_STILL_DRAFT: boolean;
+                    /** @description Whether this email is sent. */
+                    SLOT_RESETTLED_AUTOMATICALLY: boolean;
                     /** @description Whether this email is sent. */
                     YEAR_IN_REVIEW: boolean;
                 };
@@ -24451,6 +24457,8 @@ export interface components {
                         /** @description Whether this email is sent. */
                         EVENT_STILL_DRAFT: boolean;
                         /** @description Whether this email is sent. */
+                        SLOT_RESETTLED_AUTOMATICALLY: boolean;
+                        /** @description Whether this email is sent. */
                         YEAR_IN_REVIEW: boolean;
                     };
                 };
@@ -24514,6 +24522,8 @@ export interface components {
                         CONTEST_NOT_OPEN: boolean;
                         /** @description Whether this email is sent. */
                         EVENT_STILL_DRAFT: boolean;
+                        /** @description Whether this email is sent. */
+                        SLOT_RESETTLED_AUTOMATICALLY: boolean;
                         /** @description Whether this email is sent. */
                         YEAR_IN_REVIEW: boolean;
                     };
@@ -25144,6 +25154,8 @@ export interface components {
                     /** @description Whether this email is sent. */
                     EVENT_STILL_DRAFT: boolean;
                     /** @description Whether this email is sent. */
+                    SLOT_RESETTLED_AUTOMATICALLY: boolean;
+                    /** @description Whether this email is sent. */
                     YEAR_IN_REVIEW: boolean;
                 };
             };
@@ -25686,6 +25698,8 @@ export interface components {
                     /** @description Whether this email is sent. */
                     EVENT_STILL_DRAFT: boolean;
                     /** @description Whether this email is sent. */
+                    SLOT_RESETTLED_AUTOMATICALLY: boolean;
+                    /** @description Whether this email is sent. */
                     YEAR_IN_REVIEW: boolean;
                 };
             } | null;
@@ -25749,6 +25763,8 @@ export interface components {
                     CONTEST_NOT_OPEN: boolean;
                     /** @description Whether this email is sent. */
                     EVENT_STILL_DRAFT: boolean;
+                    /** @description Whether this email is sent. */
+                    SLOT_RESETTLED_AUTOMATICALLY: boolean;
                     /** @description Whether this email is sent. */
                     YEAR_IN_REVIEW: boolean;
                 };
@@ -26506,6 +26522,8 @@ export interface components {
                         /** @description Whether this email is sent. */
                         EVENT_STILL_DRAFT: boolean;
                         /** @description Whether this email is sent. */
+                        SLOT_RESETTLED_AUTOMATICALLY: boolean;
+                        /** @description Whether this email is sent. */
                         YEAR_IN_REVIEW: boolean;
                     };
                 } | null;
@@ -26569,6 +26587,8 @@ export interface components {
                         CONTEST_NOT_OPEN: boolean;
                         /** @description Whether this email is sent. */
                         EVENT_STILL_DRAFT: boolean;
+                        /** @description Whether this email is sent. */
+                        SLOT_RESETTLED_AUTOMATICALLY: boolean;
                         /** @description Whether this email is sent. */
                         YEAR_IN_REVIEW: boolean;
                     };
@@ -48250,7 +48270,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                templateKey: "LEAGUE_MEMBER_INVITE" | "LEAGUE_JOIN_SUCCESS" | "SQUAD_OWNER_INVITE" | "SQUAD_OWNER_ADDED" | "CONTEST_ENTRY_COMPLETED" | "CONTEST_STARTED_SUMMARY" | "CONTEST_ENTRY_REMINDER" | "CONTEST_OPENED" | "CONTEST_STANDINGS" | "CONTEST_RESULTS" | "CONTEST_EVENT_CHANGED" | "EVENT_COMING_UP" | "EVENT_READY_FOR_CONTESTS" | "CONTEST_NOT_OPEN" | "EVENT_STILL_DRAFT" | "PASSWORD_RESET" | "PASSWORD_CHANGED" | "EMAIL_CHANGED" | "EMAIL_TEST" | "YEAR_IN_REVIEW" | "EVENT_WEEKLY_DIGEST" | "LEAGUE_MEMBER_JOINED" | "CONTEST_EXPANDED" | "LEAGUE_PLAN_PREVIEW_ENDING" | "CONTEST_REOPENED" | "CONTEST_RESULTS_CORRECTED";
+                templateKey: "LEAGUE_MEMBER_INVITE" | "LEAGUE_JOIN_SUCCESS" | "SQUAD_OWNER_INVITE" | "SQUAD_OWNER_ADDED" | "CONTEST_ENTRY_COMPLETED" | "CONTEST_STARTED_SUMMARY" | "CONTEST_ENTRY_REMINDER" | "CONTEST_OPENED" | "CONTEST_STANDINGS" | "CONTEST_RESULTS" | "CONTEST_EVENT_CHANGED" | "EVENT_COMING_UP" | "EVENT_READY_FOR_CONTESTS" | "CONTEST_NOT_OPEN" | "EVENT_STILL_DRAFT" | "PASSWORD_RESET" | "PASSWORD_CHANGED" | "EMAIL_CHANGED" | "EMAIL_TEST" | "YEAR_IN_REVIEW" | "EVENT_WEEKLY_DIGEST" | "LEAGUE_MEMBER_JOINED" | "CONTEST_EXPANDED" | "LEAGUE_PLAN_PREVIEW_ENDING" | "CONTEST_REOPENED" | "CONTEST_RESULTS_CORRECTED" | "SLOT_RESETTLED_AUTOMATICALLY";
             };
             cookie?: never;
         };
@@ -48317,7 +48337,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                templateKey: "LEAGUE_MEMBER_INVITE" | "LEAGUE_JOIN_SUCCESS" | "SQUAD_OWNER_INVITE" | "SQUAD_OWNER_ADDED" | "CONTEST_ENTRY_COMPLETED" | "CONTEST_STARTED_SUMMARY" | "CONTEST_ENTRY_REMINDER" | "CONTEST_OPENED" | "CONTEST_STANDINGS" | "CONTEST_RESULTS" | "CONTEST_EVENT_CHANGED" | "EVENT_COMING_UP" | "EVENT_READY_FOR_CONTESTS" | "CONTEST_NOT_OPEN" | "EVENT_STILL_DRAFT" | "PASSWORD_RESET" | "PASSWORD_CHANGED" | "EMAIL_CHANGED" | "EMAIL_TEST" | "YEAR_IN_REVIEW" | "EVENT_WEEKLY_DIGEST" | "LEAGUE_MEMBER_JOINED" | "CONTEST_EXPANDED" | "LEAGUE_PLAN_PREVIEW_ENDING" | "CONTEST_REOPENED" | "CONTEST_RESULTS_CORRECTED";
+                templateKey: "LEAGUE_MEMBER_INVITE" | "LEAGUE_JOIN_SUCCESS" | "SQUAD_OWNER_INVITE" | "SQUAD_OWNER_ADDED" | "CONTEST_ENTRY_COMPLETED" | "CONTEST_STARTED_SUMMARY" | "CONTEST_ENTRY_REMINDER" | "CONTEST_OPENED" | "CONTEST_STANDINGS" | "CONTEST_RESULTS" | "CONTEST_EVENT_CHANGED" | "EVENT_COMING_UP" | "EVENT_READY_FOR_CONTESTS" | "CONTEST_NOT_OPEN" | "EVENT_STILL_DRAFT" | "PASSWORD_RESET" | "PASSWORD_CHANGED" | "EMAIL_CHANGED" | "EMAIL_TEST" | "YEAR_IN_REVIEW" | "EVENT_WEEKLY_DIGEST" | "LEAGUE_MEMBER_JOINED" | "CONTEST_EXPANDED" | "LEAGUE_PLAN_PREVIEW_ENDING" | "CONTEST_REOPENED" | "CONTEST_RESULTS_CORRECTED" | "SLOT_RESETTLED_AUTOMATICALLY";
             };
             cookie?: never;
         };

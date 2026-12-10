@@ -101,6 +101,10 @@ export const SYSTEM_EMAIL_LABELS: Record<EmailTemplateKey, SystemEmailLabel> = {
     audience: EmailAudience.ROOT_ADMINS,
     when: 'Once a day while an event starting within 7 days is still a draft',
   },
+  [EmailTemplateKey.SLOT_RESETTLED_AUTOMATICALLY]: {
+    audience: EmailAudience.ROOT_ADMINS,
+    when: 'A corrected result re-settles a slot by itself, or the Re-settle needs a root admin',
+  },
   [EmailTemplateKey.PASSWORD_RESET]: {
     audience: EmailAudience.ACCOUNT_HOLDERS,
     when: 'Someone asks to reset their password',

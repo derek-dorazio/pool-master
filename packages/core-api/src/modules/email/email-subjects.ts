@@ -48,6 +48,8 @@ export interface EmailSubjectByTemplate {
   LEAGUE_MEMBER_JOINED: Of<'LEAGUE_MEMBERSHIP'> | Of<'LEAGUE_DAY'>;
   LEAGUE_PLAN_PREVIEW_ENDING: Of<'LEAGUE_PLAN_RENEWAL'>;
   EVENT_STILL_DRAFT: Of<'EVENT_COUNTDOWN'>;
+  /** The slot and the Re-settle job that told (#3060). */
+  SLOT_RESETTLED_AUTOMATICALLY: Of<'SLOT_RESETTLE'>;
 }
 
 /** What a send says its email is about: its template's typed subject. */

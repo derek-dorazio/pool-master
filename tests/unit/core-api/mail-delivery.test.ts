@@ -214,6 +214,7 @@ describe('EMAIL_CONFIG defaults', () => {
         LEAGUE_PLAN_PREVIEW_ENDING: true,
         CONTEST_NOT_OPEN: true,
         EVENT_STILL_DRAFT: true,
+        SLOT_RESETTLED_AUTOMATICALLY: true,
         SQUAD_OWNER_INVITE: true,
         SQUAD_OWNER_ADDED: true,
         YEAR_IN_REVIEW: true,

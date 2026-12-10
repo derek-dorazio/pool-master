@@ -32,7 +32,8 @@ export type EmailSubject =
   | { kind: typeof EmailSubjectKind.LEAGUE_DAY; leagueId: string; day: Date }
   | { kind: typeof EmailSubjectKind.LEAGUE_MEMBERSHIP; leagueMembershipId: string; joinedAt: Date }
   | { kind: typeof EmailSubjectKind.LEAGUE_PLAN_RENEWAL; leagueId: string; renewsAt: Date; reminderDays: number }
-  | { kind: typeof EmailSubjectKind.EVENT_COUNTDOWN; sportEventId: string; startsAt: Date; daysLeft: number };
+  | { kind: typeof EmailSubjectKind.EVENT_COUNTDOWN; sportEventId: string; startsAt: Date; daysLeft: number }
+  | { kind: typeof EmailSubjectKind.SLOT_RESETTLE; seasonSlotId: string; requestedAt: Date };
 
 /** A league-scoped subject without its league: what a sweep asks "which leagues were told?" about. */
 export type EmailLeagueSubjectQuery = EmailSubject extends infer Subject

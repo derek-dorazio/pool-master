@@ -77,6 +77,7 @@ export async function runChampionshipYearCheck(at: Date): Promise<void> {
     const providerRows = await new PrismaProviderSettingsRepository(prisma).findAll();
     const findings = new ProviderSyncFindingService({
       repository: new PrismaProviderSyncFindingRepository(prisma),
+      domainEvents: testDomainEvents({ queue: jobs }),
       providers: { all: () => providerRows },
       participants: new ParticipantService(new PrismaParticipantRepository(prisma), new PrismaParticipantProviderMappingRepository(prisma), testDomainEvents({ queue: jobs })),
       slotNamePatterns: new PrismaSlotNamePatternRepository(prisma),

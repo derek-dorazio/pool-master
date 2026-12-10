@@ -28,7 +28,8 @@ function ResettleContests({ plan, testId }: { plan: SlotResettleResponse; testId
 /**
  * Re-settle's confirm on a finding (18.B, domain-model-concepts §4 *Not in the model*): it lists the contests covering the finding's
  * slot, from the API's preview, and says which stand because their league closed that year. Yes
- * queues the Re-settle; the finding resolves once every contest is settled again.
+ * queues the Re-settle; the finding resolves once every contest is settled again. A correction
+ * re-settles its slot by itself (#3060); this is the root admin's way when that could not finish.
  */
 export function SyncFindingResettleConfirm({
   subject,
@@ -53,7 +54,7 @@ export function SyncFindingResettleConfirm({
     <ConfirmDialog
       confirmLabel={LABEL}
       confirmTestId={`${testId}-confirm`}
-      description="Settles every contest below again from the results stored now: their standings, totals and finishes are rewritten, and each league's commissioners are told. The finding resolves once every contest is done."
+      description="Settles every contest below again from the results stored now: their standings, totals and finishes are rewritten, and each league's commissioners are told. The finding resolves once every contest is done. A corrected result re-settles its slot by itself about half an hour later and emails the root admins, so this is for a slot that Re-settle could not finish; pressed while one waits, it joins it."
       error={mutation.isError ? extractErrorMessage(mutation.error, { fallback: 'We could not re-settle this slot.' }) : null}
       isConfirmDisabled={plan.data?.canResettle !== true}
       isPending={mutation.isPending}

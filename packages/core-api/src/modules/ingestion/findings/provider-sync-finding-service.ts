@@ -30,6 +30,7 @@ import { providerByCode } from '../provider-settings-store';
 import type { BackgroundJobQueue } from '../../background-jobs/background-job-queue';
 import { rateLeaguePlayersRequest } from '../../player-ratings/rate-league-players-job';
 import type { ResolveMappedParticipantFindingsJobPayload } from './mapped-participant-findings-job';
+import { DomainEventType, type DomainEvents, type SettledSlotCorrected } from '../../domain-events';
 
 class ProviderSyncFindingError extends Error {
   constructor(message: string, readonly code: ApiErrorCode, readonly statusCode: number) {
@@ -66,6 +67,8 @@ export interface ProviderSyncFindingServiceDeps {
   slotNamePatterns: SlotNamePatternRepository;
   /** Re-run ratings queues the league's rating job (#2028). */
   jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
+  /** A correction to a settled slot's follow-ups (#3060), written with its finding. */
+  domainEvents: Pick<DomainEvents, 'collectAll'>;
   now?: () => Date;
   logger?: FastifyBaseLogger;
 }
@@ -81,6 +84,27 @@ export type GameFindingKind = typeof ProviderSyncFindingKind.GAME_OVERDUE | type
  * waives (#2476): a waive needs a note, and this one is the system's, stored like any admin's note.
  */
 const PERIODS_HELD_BY_ROOT_ADMIN = 'Periods entered by a root admin: the scores sync leaves them while this finding stays waived.';
+
+/** The findings that say a settled slot's result or stats changed: each raise is a new change (#3060). */
+const SETTLED_SLOT_CORRECTION_KINDS: ReadonlySet<ProviderSyncFindingKind> = new Set([
+  ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT,
+  ProviderSyncFindingKind.STATS_CHANGED_AFTER_SETTLEMENT,
+]);
+
+/**
+ * A settled slot corrected, once per slot, for each raise of a result or stats change after
+ * settlement (#3060). SLOT_CHANGED_AFTER_COMPLETED is not one: it is raised again on every sync
+ * while a completed slot's games no longer complete it, and the slot's correction, once its games
+ * are decided, comes as a changed result.
+ */
+function settledSlotCorrectionsOf(raises: readonly ProviderSyncFindingRaise[], correctedAt: Date): SettledSlotCorrected[] {
+  const bySlot = new Map<string, SettledSlotCorrected>();
+  for (const raise of raises) {
+    if (!SETTLED_SLOT_CORRECTION_KINDS.has(raise.kind) || !raise.seasonSlotId || !raise.sportEventId || bySlot.has(raise.seasonSlotId)) continue;
+    bySlot.set(raise.seasonSlotId, { type: DomainEventType.SETTLED_SLOT_CORRECTED, seasonSlotId: raise.seasonSlotId, sportEventId: raise.sportEventId, correctedAt });
+  }
+  return [...bySlot.values()];
+}
 
 export class ProviderSyncFindingService {
   constructor(private readonly deps: ProviderSyncFindingServiceDeps) {}
@@ -105,7 +129,10 @@ export class ProviderSyncFindingService {
       const mismatch = providerSyncFindingSubjectMismatch(raise);
       if (mismatch !== null) throw new ProviderSyncFindingSubjectError(mismatch);
     }
-    const opened = await this.deps.repository.raise(raises, this.now());
+    const now = this.now();
+    const followUps = await this.deps.domainEvents.collectAll(settledSlotCorrectionsOf(raises, now));
+    const opened = await this.deps.repository.raise(raises, now, followUps.jobs);
+    followUps.queued();
     for (const finding of opened) {
       if (finding.severity === ProviderSyncFindingSeverity.ERROR) {
         this.deps.logger?.error(
@@ -331,7 +358,7 @@ export class ProviderSyncFindingService {
       providerId: input.providerId,
       providerValue: null,
       providerValueName: null,
-    })), this.now());
+    })), this.now(), []);
     const openedLeagues = new Set(opened.map((finding) => finding.sportLeagueId));
     for (const league of input.leagues) {
       if (league.severity !== ProviderSyncFindingSeverity.ERROR) continue;
@@ -546,7 +573,7 @@ export class ProviderSyncFindingService {
       providerId,
       providerValue: externalId,
       providerValueName: null,
-    })), now);
+    })), now, []);
     await this.deps.repository.waiveOpenOfEventValues(
       { kind, sportEventId: input.sportEventId, providerValues: input.mappings.map((mapping) => mapping.externalId) },
       { waiveNote: PERIODS_HELD_BY_ROOT_ADMIN, changedByUserId: input.userId, changedAt: now },

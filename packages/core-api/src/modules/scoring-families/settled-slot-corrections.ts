@@ -2,15 +2,17 @@
  * SettledSlotCorrections — the one step every result writer takes before it stores a result that
  * changes a Season slot's play (18.B): a slot that is COMPLETED has settled its contests on the
  * results as they stood, so a change now leaves those standings behind. The new result is still
- * stored (the feed is the source of truth, domain-model-concepts §4 *Not in the model*); a root admin is told through a
- * RESULT_CHANGED_AFTER_SETTLEMENT finding on the slot, and re-settles it. A slot still being
+ * stored (the feed is the source of truth, domain-model-concepts §4 *Not in the model*); a RESULT_CHANGED_AFTER_SETTLEMENT
+ * finding on the slot is raised, and its raise re-settles the slot by itself half an hour later
+ * and tells the root admins (#3060). A slot still being
  * played settles with the change on its own, so nothing is raised for it, unless the change is to
  * a Game a COMPLETED squares contest was played on (#2019): that contest settled with its Game, not
  * its slot, so a Saturday Wild Card game corrected while its round plays on to Monday is raised too.
  *
  * Writers call it before their write, outside its transaction (findings are written by their own
  * service): a raise that fails stops the write, so the sync's retry writes and raises again, and a
- * write that fails after the raise leaves a finding whose Re-settle changes nothing.
+ * write that fails after the raise leaves a finding whose Re-settle changes nothing. The automatic
+ * Re-settle is due half an hour after the raise, by when the write has landed.
  */
 import type { FastifyBaseLogger } from 'fastify';
 import type { ContestRepository, SlotStatusRepository } from '@poolmaster/shared/db';

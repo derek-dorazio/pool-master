@@ -209,8 +209,8 @@ Two readings of this chain have both been held at once, so it is worth stating p
   score, overtime included, wins the box matching both sides' last digits; an unclaimed box
   means no winner. It closes at its Game's kickoff, not its event's start, and settles when that
   Game is decided, not with its slot or event. Settlement freezes each moment's box and entry,
-  never its score; a later correction raises `RESULT_CHANGED_AFTER_SETTLEMENT` and Re-settle
-  moves the box. Its score is the moments won, ties shared; it has no picks and no tiebreaker.
+  never its score; a later correction raises `RESULT_CHANGED_AFTER_SETTLEMENT` and the automatic
+  Re-settle moves the box. Its score is the moments won, ties shared; it has no picks and no tiebreaker.
 - **A Clutch Card is a tiered contest of players on a playoff** (`CLUTCH_CARD`, #2030,
   `docs/CONTEST-TEMPLATE-GUIDELINES.md` *Clutch Card*). It runs on the team league itself, not
   a league of its own, playoffs only. Its picks are player field rows from the PLAYER tier set
@@ -623,7 +623,7 @@ operations and their codes are in `docs/DOMAIN-OPERATIONS.md`.
 | **cancel a game**, **cancel a slot** | The feed cancels a Game (a postponed NFL game called off); a cancelled game is dropped from its week. A Season slot is `CANCELLED` from the feed or by a root admin; a cancelled slot counts for nothing (*Not in the model* below) |
 | **postpone or move a game** | The sync marks a Game `POSTPONED` before it begins, or moves it to another slot's Game (`movedToGameId`, the provider's id going with it). A game pick on a postponed or moved game is voided: it stays on the entry, shown as voided, and counts for nothing |
 | **seed / load / refresh the field** | The field sync adds field rows from the feed and replaces each one's ranking, odds and withdrawal the provider reports; seeds are the Season seats', from the feed where it sends them, else entered (`set-bracket-seeds`). All act on `SportEventParticipant` rows |
-| **settle** | When a covered slot completes, each contest on it freezes a `ContestEntrySlotStanding` for every entry that submitted it. Once every covered slot is `COMPLETED` or `CANCELLED`, each entry's total is frozen as its `ContestEntryStanding`, the league championship finishes are written, and the contest becomes `COMPLETED`. A later score correction does not change a settled result; it raises `RESULT_CHANGED_AFTER_SETTLEMENT`, and Re-settle applies it. Entries can tie. In a pick'em contest each week's settled place 1 is that **week's winner** (#717) |
+| **settle** | When a covered slot completes, each contest on it freezes a `ContestEntrySlotStanding` for every entry that submitted it. Once every covered slot is `COMPLETED` or `CANCELLED`, each entry's total is frozen as its `ContestEntryStanding`, the league championship finishes are written, and the contest becomes `COMPLETED`. A later score correction does not change a settled result until a Re-settle applies it: it raises `RESULT_CHANGED_AFTER_SETTLEMENT`, which re-settles the slot by itself half an hour later and tells the root admins (#3060). Entries can tie. In a pick'em contest each week's settled place 1 is that **week's winner** (#717) |
 | **crown a cup**, **close a year** | Neither is a button. A cup crowns on its own once the slots it covers are over and every contest it counts is final, freezing each squad's `CupStanding`; a league's championship year closes on its own once every Season of that year has finished and every contest in it is final |
 | **inactivate / delete a squad** | §3 above |
 
@@ -658,12 +658,18 @@ operations and their codes are in `docs/DOMAIN-OPERATIONS.md`.
   one-off remediation of an unforeseen feed failure (never a designed path) and period scores
   for a real big game, both behind a waived finding. Facts no feed states (playoff seeds, a
   slot's games the feed names no place for) are entered, and are not results.
-- **A correction after settlement is a Re-settle, never automatic.** The feed's new value is
-  always stored and settled results stay frozen; a root admin's Re-settle of the slot settles
-  every contest on it again (finishes, medals, cups, the Championship), is recorded, and tells
-  the league's commissioners. It is refused once the contest's championship year has closed, so
-  history is final from then on. Recomputing automatically would change a finished contest's
-  winners without anyone deciding to.
+- **A correction after settlement re-settles the slot by itself, and the root admins are told
+  (#3060).** The feed's new value is always stored and settled results stay frozen until the
+  Re-settle: a changed result or player's stats in a settled slot (`RESULT_CHANGED_AFTER_SETTLEMENT`,
+  `STATS_CHANGED_AFTER_SETTLEMENT`) queues the slot's Re-settle half an hour out, so a burst of
+  corrections settles once. It settles every contest on the slot again (finishes, medals, cups, the
+  Championship), is recorded, tells the league's commissioners, and emails the root admins that
+  it ran. A slot whose games no longer complete it (`SLOT_CHANGED_AFTER_COMPLETED`) is waited
+  for until they do; after a day, or when some contests were never settled again, the root admins
+  are emailed that it needs them and the slot's findings stay open. A root admin's own Re-settle
+  from the findings page does the same at once; pressed while an automatic one waits, it joins
+  that one. Contests in a championship year that has closed are never settled again, so history
+  is final from then on.
 
 ---
 

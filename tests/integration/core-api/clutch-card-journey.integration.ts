@@ -8,6 +8,7 @@
  * the app's own jobs. No mocks of the database.
  */
 import { expect } from '@jest/globals';
+import { automaticResettleDueNow } from '../season-of-two-weeks';
 import { randomUUID } from 'node:crypto';
 import { ContestStatus, ContestType, ParticipantType, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingStatus, ScoringDefinition, SeasonSlotStatus, Sport, SportEventStatus, SportStat, TemplateCoverageMode, TierSetKind } from '@poolmaster/shared/domain';
 import { API_ROUTES } from '@poolmaster/shared/api-routes';
@@ -397,11 +398,10 @@ describe('a Clutch Card through the API (#2030)', () => {
       where: { kind: ProviderSyncFindingKind.STATS_CHANGED_AFTER_SETTLEMENT, sportEventId: playoff.event.id },
       select: { seasonSlotId: true, status: true },
     })).resolves.toEqual([{ seasonSlotId: playoff.semifinalSeasonSlotId, status: ProviderSyncFindingStatus.OPEN }]);
-    // Settled, the card keeps its frozen board until a root admin re-settles it.
+    // Settled, the card keeps its frozen board until the slot re-settles, by itself half an hour on (#3060).
     expect([await card.frozen(), await card.frozen(rival.entryId)]).toEqual([[36, '1'], [30, '2']]);
 
-    const resettled = await getApp().inject({ method: 'POST', url: `/api/v1/events/${playoff.event.id}/slots/${playoff.semifinalSeasonSlotId}/resettle`, headers: card.rootAdmin.headers, payload: {} });
-    expect([resettled.statusCode, resettled.statusCode === 200 ? '' : resettled.body]).toEqual([200, '']);
+    await automaticResettleDueNow();
     await drainBackgroundJobs();
 
     // The best 4 now: 10 + 7 + 5 + 3 = 25, behind the rival's 30.
