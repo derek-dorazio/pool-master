@@ -8,6 +8,7 @@
  *
  * Scaffolding only: no assertions and no test-specific data here.
  */
+import { unexercised } from './unexercised';
 import { movedToSlotsOf } from './moved-to-slots';
 import type {
   ContestEntryRoundMatchPredictionRepository,
@@ -219,7 +220,7 @@ export class InMemoryGamePicks {
         .sort((left, right) => compareMatchPlaces(this.matchOf(left), this.matchOf(right))
           || left.contestEntryId.localeCompare(right.contestEntryId)),
       findByEntriesAndEvents: async (contestEntryIds, sportEventIds) => seasonPredictions(contestEntryIds, sportEventIds),
-      hasAnyOnMatch: async (sportEventRoundMatchId) => [...this.predictions.values()].some((row) => row.sportEventRoundMatchId === sportEventRoundMatchId),
+      hasAnyOnMatch: unexercised('ContestEntryRoundMatchPredictionRepository.hasAnyOnMatch'),
       // Mirrors the adapter: the contests of the given types with a standing pick on the games.
       findContestsToVoid: async (sportEventRoundMatchIds, contestTypes) => [...new Set([...this.predictions.values()].flatMap((row) => {
         const contestId = this.world.entries.get(row.contestEntryId)?.contestId;

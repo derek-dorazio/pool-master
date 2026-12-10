@@ -26,6 +26,7 @@
  * The Prisma adapters behind these ports are tested against Postgres in the integration suite.
  */
 
+import { unexercised } from './unexercised';
 import type {
   LeagueInvitationRepository,
   LeagueMembershipRepository,
@@ -195,9 +196,9 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
 
   const userRepo: UserRepository = {
     findById: async (id) => users.get(id),
-    findByIds: async (ids) => users.where((row) => ids.includes(row.id)),
+    findByIds: unexercised('UserRepository.findByIds'),
     findByEmail: async (email) => one(users.where((row) => row.email === email)),
-    findActiveRootAdmins: async () => users.where((row) => row.isRootAdmin === true && row.status === 'ACTIVE'),
+    findActiveRootAdmins: unexercised('UserRepository.findActiveRootAdmins'),
     findActiveByLeague: async (leagueId) => {
       const userIds = new Set(memberships.where((row) => row.leagueId === leagueId && isActiveMembership(row)).map((row) => row.userId));
       return users.where((row) => userIds.has(row.id));
@@ -208,10 +209,8 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
         .map((row) => row.userId));
       return users.where((row) => userIds.has(row.id));
     },
-    findByIdentifier: async (identifier) =>
-      one(users.where((row) => row.email === identifier)) ?? one(users.where((row) => row.username === identifier)),
-    findHolderOtherThan: async (identifier, exceptUserId) =>
-      one(users.where((row) => row.id !== exceptUserId && (row.email === identifier || row.username === identifier))),
+    findByIdentifier: unexercised('UserRepository.findByIdentifier'),
+    findHolderOtherThan: unexercised('UserRepository.findHolderOtherThan'),
     create: async (row) => users.insert(row),
     // Account edits are outside the league world; no league use case writes a user.
     update: async () => {
@@ -224,9 +223,9 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
 
   const leagueRepo: LeagueRepository = {
     findById: async (id) => leagues.get(id),
-    findByIds: async (ids) => leagues.where((row) => ids.includes(row.id)),
+    findByIds: unexercised('LeagueRepository.findByIds'),
     findByCode: async (code) => one(leagues.where((row) => row.leagueCode === code)),
-    findActive: async () => leagues.where((row) => row.isActive),
+    findActive: unexercised('LeagueRepository.findActive'),
     findByUser: async (userId, filters = {}) => {
       const leagueIds = new Set(
         memberships.where((row) => row.userId === userId && isActiveMembership(row)).map((row) => row.leagueId),
@@ -345,7 +344,7 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
       return squad ? squadDetails(squad) : null;
     },
     findDetailsByLeague: async (leagueId) => squads.where((row) => row.leagueId === leagueId).map(squadDetails),
-    countActiveByLeague: async (leagueId) => squads.where((row) => row.leagueId === leagueId && row.isActive).length,
+    countActiveByLeague: unexercised('SquadRepository.countActiveByLeague'),
     findByLeagueAndName: async (leagueId, name) =>
       one(squads.where((row) => row.leagueId === leagueId && row.name === name)),
     create: async (row) => squads.insert(row),
@@ -355,8 +354,7 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
   const squadMembershipRepo: SquadMembershipRepository = {
     findBySquad: async (squadId) =>
       squadMemberships.where((row) => row.squadId === squadId && isActiveSquadMembership(row)),
-    findBySquads: async (squadIds) =>
-      squadMemberships.where((row) => squadIds.includes(row.squadId) && isActiveSquadMembership(row)),
+    findBySquads: unexercised('SquadMembershipRepository.findBySquads'),
     findBySquadAndUser: async (squadId, userId) =>
       one(squadMemberships.where((row) => row.squadId === squadId && row.userId === userId)),
     findByLeagueAndUser: async (leagueId, userId) =>
@@ -383,8 +381,7 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
 
   const leagueInvitationRepo: LeagueInvitationRepository = {
     findById: async (id) => leagueInvitations.get(id),
-    findOutstandingByLeague: async (leagueId) => leagueInvitations.where((row) =>
-      row.leagueId === leagueId && row.status === InvitationStatus.PENDING),
+    findOutstandingByLeague: unexercised('LeagueInvitationRepository.findOutstandingByLeague'),
     findByCode: async (code) => one(leagueInvitations.where((row) => row.inviteCode === code)),
     findPendingByEmails: async (leagueId, emails) => leagueInvitations.where((row) =>
       row.leagueId === leagueId && row.email !== undefined && emails.includes(row.email) && row.status === InvitationStatus.PENDING),
@@ -393,9 +390,7 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
     revokePending: async (id) => leagueInvitations.get(id)?.status === InvitationStatus.PENDING
       ? leagueInvitations.patch(id, { status: InvitationStatus.REVOKED })
       : null,
-    renewPending: async (id, terms) => leagueInvitations.get(id)?.status === InvitationStatus.PENDING
-      ? leagueInvitations.patch(id, terms)
-      : null,
+    renewPending: unexercised('LeagueInvitationRepository.renewPending'),
     recordUse: async (seen, acceptance) => {
       const invitation = leagueInvitations.get(seen.id);
       if (!invitation || invitation.status !== InvitationStatus.PENDING) return null;

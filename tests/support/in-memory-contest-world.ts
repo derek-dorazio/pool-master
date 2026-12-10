@@ -11,6 +11,7 @@
  *
  * Scaffolding only: no assertions and no test-specific data here.
  */
+import { unexercised } from './unexercised';
 import { NO_BRACKET_SEATS } from './no-bracket-seats';
 import { NO_POLLS } from './poll-ranks';
 import { sportEventSlots, sportPlay } from './sport-play';
@@ -25,15 +26,12 @@ import type {
   ContestEntryStandingResult,
   ContestEntryWithSquad,
   ContestRepository,
-  ContestYearFull,
-  ContestYearLimits,
   ContestStatusTransition,
   LeagueMembershipRepository,
   LeagueRepository,
   SportEventRepository,
   SportLeagueRepository,
   SquadMembershipRepository,
-  SquadDetails,
   SquadRepository,
   UserRepository,
 } from '@poolmaster/shared/db';
@@ -54,7 +52,6 @@ import type {
 import {
   entrySlotIdsOf,
   hasSportEventStarted,
-  isOverSportLeagueCap,
   ContestEntryStatus,
   ContestStatus,
   LeagueMembershipStatus,
@@ -452,20 +449,6 @@ export class InMemoryContestWorld {
       || left.createdAt.getTime() - right.createdAt.getTime();
   }
 
-  /** The adapter's year check (#947): the league's contests of the championship year, their sports leagues. */
-  private yearFull(leagueId: string, championshipYear: number, limits: ContestYearLimits): ContestYearFull | null {
-    if (limits.sportLeaguesPerYear === null) return null;
-    const used = this.sportLeagueIdsByYear(leagueId, championshipYear);
-    return isOverSportLeagueCap(used, limits.sportLeaguesPerYear, limits.sportLeagueId)
-      ? { status: 'sportsLeagueLimitReached', sportLeaguesPerYear: limits.sportLeaguesPerYear, sportLeagueCount: used.length }
-      : null;
-  }
-
-  private sportLeagueIdsByYear(leagueId: string, championshipYear: number): string[] {
-    return [...new Set([...this.contests.values()]
-      .filter((contest) => contest.leagueId === leagueId && contest.championshipYear === championshipYear)
-      .flatMap((contest) => contest.sportEventIds.flatMap((id) => this.sportEvents.get(id)?.sportLeagueId ?? [])))];
-  }
 
   /** A draft past every cutoff, as the current contest list leaves it out (#1217). */
   private canNeverOpen(contest: Contest, now: Date): boolean {
@@ -503,22 +486,11 @@ export class InMemoryContestWorld {
         [...this.contests.values()].filter((contest) => contest.leagueId === leagueId
           && contest.status !== ContestStatus.COMPLETED
           && !(contest.status === ContestStatus.DRAFT && this.canNeverOpen(contest, now))),
-      findFinishedByLeague: async (leagueId, year) =>
-        [...this.contests.values()].filter((contest) => contest.leagueId === leagueId
-          && contest.status === ContestStatus.COMPLETED
-          && contest.championshipYear === year),
-      findFinishedYearsByLeague: async (leagueId) =>
-        [...new Set([...this.contests.values()].flatMap((contest) =>
-          contest.leagueId === leagueId && contest.status === ContestStatus.COMPLETED ? [contest.championshipYear] : []))]
-          .sort((left, right) => right - left),
-      findOpenByLeague: async (leagueId) =>
-        [...this.contests.values()]
-          .filter((contest) => contest.leagueId === leagueId && contest.status === ContestStatus.OPEN)
-          .map(({ id, name }) => ({ id, name })),
-      findSportLeagueIdsByYear: async (leagueId, championshipYear) => this.sportLeagueIdsByYear(leagueId, championshipYear),
-      findSportLeagueIdsOfEveryYear: async (leagueId) => new Map([...new Set([...this.contests.values()]
-        .filter((contest) => contest.leagueId === leagueId).map((contest) => contest.championshipYear))]
-        .map((year) => [year, this.sportLeagueIdsByYear(leagueId, year)])),
+      findFinishedByLeague: unexercised('ContestRepository.findFinishedByLeague'),
+      findFinishedYearsByLeague: unexercised('ContestRepository.findFinishedYearsByLeague'),
+      findOpenByLeague: unexercised('ContestRepository.findOpenByLeague'),
+      findSportLeagueIdsByYear: unexercised('ContestRepository.findSportLeagueIdsByYear'),
+      findSportLeagueIdsOfEveryYear: unexercised('ContestRepository.findSportLeagueIdsOfEveryYear'),
       findBySportEvent: async (sportEventId, filter) =>
         [...this.contests.values()].filter((contest) =>
           contest.sportEventIds.includes(sportEventId)
@@ -529,25 +501,14 @@ export class InMemoryContestWorld {
           contest.squaresGame !== undefined && gameIds.includes(contest.squaresGame.sportEventRoundMatchGameId)
           && (!filter?.statuses || filter.statuses.includes(contest.status))
           && (!filter?.excludeStatuses || !filter.excludeStatuses.includes(contest.status))),
-      findIdsCoveringSeasonSlot: async (seasonSlotId, filter) =>
-        [...this.contests.values()].filter((contest) =>
-          contest.coveredSlots.some((slot) => slot.seasonSlotId === seasonSlotId)
-          && (!filter?.statuses || filter.statuses.includes(contest.status))
-          && (!filter?.excludeStatuses || !filter.excludeStatuses.includes(contest.status))).map((contest) => contest.id),
+      findIdsCoveringSeasonSlot: unexercised('ContestRepository.findIdsCoveringSeasonSlot'),
       findBySportEvents: async (sportEventIds) =>
         [...this.contests.values()].filter((contest) => contest.sportEventIds.some((sportEventId) => sportEventIds.includes(sportEventId))),
       findLeagueContestsOnSportEvents: async (leagueId, sportEventIds) =>
         [...this.contests.values()].filter((contest) => contest.leagueId === leagueId && contest.sportEventIds.some((sportEventId) => sportEventIds.includes(sportEventId))),
       findDraftsStartingBy: async (query) => this.draftsStartingBy(query),
       findLeagueDraftsStartingBy: async (leagueId, query) => this.draftsStartingBy(query).filter((contest) => contest.leagueId === leagueId),
-      findSweepstakesDueForDraw: async ({ startsBy, slotStatuses, eventStatuses }) => [...this.contests.values()].filter((contest) =>
-        contest.contestType === ContestType.RANDOM_DRAW && contest.status === ContestStatus.OPEN && contest.drawnAt === undefined
-        && [...this.entries.values()].some((entry) => entry.contestId === contest.id)
-        && contest.coveredSlots.some((slot) => {
-          if (!slot.isTestData) return slot.startsAt !== null && slot.startsAt <= startsBy && slotStatuses.includes(slot.status);
-          const event = this.sportEvents.get(slot.sportEventId ?? '');
-          return event !== undefined && event.startDate <= startsBy && eventStatuses.includes(event.status);
-        })).map((contest) => contest.id).sort(),
+      findSweepstakesDueForDraw: unexercised('ContestRepository.findSweepstakesDueForDraw'),
       findReminderCheckIdsDue: async (now) => [...this.reminderChecks]
         .flatMap(([contestId, at]) => (at !== null && at <= now && this.contests.has(contestId) ? [{ contestId, at }] : []))
         .sort((left, right) => left.at.getTime() - right.at.getTime())
@@ -573,40 +534,10 @@ export class InMemoryContestWorld {
       findDrawReceiptsPendingOf: async () => null,
       clearDrawReceiptsPending: async () => undefined,
       recordDrawReceiptsFailed: async () => undefined,
-      create: async ({ seasonSlotIds, configuration, ...input }, limits) => {
-        const full = this.yearFull(input.leagueId, input.championshipYear, limits);
-        if (full) return full;
-        const contest = this.addContest(input.leagueId, { ...input, coveredSeasonSlotIds: [...seasonSlotIds] });
-        this.addConfiguration(contest.id, configuration);
-        return { status: 'created', contest };
-      },
-      replaceCoveredSlots: async (id, seasonSlotIds, whileIn) => {
-        const existing = this.contests.get(id);
-        if (!existing) throw new Error(`Record to update not found: contest ${id}`);
-        if (!whileIn.includes(existing.status)) return false;
-        const coverage = this.coverageOf(seasonSlotIds);
-        const { sportEventIds } = coverage;
-        const removed = existing.sportEventIds.filter((eventId) => !sportEventIds.includes(eventId));
-        this.contests.set(id, { ...existing, ...coverage });
-        for (const [pickId, pick] of this.picks) {
-          if (this.entries.get(pick.entryId)?.contestId === id && removed.includes(pick.sportEventId)) {
-            this.picks.delete(pickId);
-          }
-        }
-        // The adapter keeps each entry's rows on the slots `entrySlotIdsOf` names, adding DRAFT rows.
-        const rowSlotIds = entrySlotIdsOf({ contestType: existing.contestType, coveredSlots: coverage.coveredSlots });
-        for (const entry of this.entries.values()) {
-          if (entry.contestId !== id) continue;
-          const kept = entry.slots.filter((slot) => rowSlotIds.includes(slot.contestSeasonSlotId));
-          const added = rowSlotIds
-            .filter((slotId) => !kept.some((slot) => slot.contestSeasonSlotId === slotId))
-            .map((contestSeasonSlotId) => ({ contestSeasonSlotId, status: 'DRAFT' as const }));
-          this.entries.set(entry.id, { ...entry, slots: [...kept, ...added] });
-        }
-        return true;
-      },
+      create: unexercised('ContestRepository.create'),
+      replaceCoveredSlots: unexercised('ContestRepository.replaceCoveredSlots'),
       transitionStatus: async (id, transition) => this.transitionContests([id], transition).length > 0,
-      transitionStatuses: async (ids, transition) => this.transitionContests(ids, transition),
+      transitionStatuses: unexercised('ContestRepository.transitionStatuses'),
       delete: async (id) => {
         this.contests.delete(id);
       },
@@ -716,8 +647,7 @@ export class InMemoryContestWorld {
           allEntryCount: all.length,
         };
       },
-      countByContests: async (contestIds) => new Map(contestIds.map((contestId) =>
-        [contestId, [...this.entries.values()].filter((entry) => entry.contestId === contestId).length])),
+      countByContests: unexercised('ContestEntryRepository.countByContests'),
       countSubmittedByContests: async (contestIds) => new Map(contestIds.map((contestId) =>
         [contestId, [...this.entries.values()].filter((entry) => entry.contestId === contestId
           && entry.slots.some((slot) => slot.status === ContestEntryStatus.SUBMITTED)).length])),
@@ -785,8 +715,7 @@ export class InMemoryContestWorld {
     const ordered = () => [...this.picks.values()].sort((left, right) =>
       left.pickedAt.getTime() - right.pickedAt.getTime() || left.id.localeCompare(right.id));
     return {
-      findByEntriesAndEvents: async (entryIds, sportEventIds) =>
-        ordered().filter((pick) => entryIds.includes(pick.entryId) && sportEventIds.includes(pick.sportEventId)),
+      findByEntriesAndEvents: unexercised('ContestEntryPickRepository.findByEntriesAndEvents'),
       findByEntriesWithParticipant: async (entryIds, options) =>
         ordered().filter((pick) => entryIds.includes(pick.entryId)
           && (options?.sportEventId === undefined || pick.sportEventId === options.sportEventId)),
@@ -804,18 +733,14 @@ export class InMemoryContestWorld {
 
   membershipRepo(): LeagueMembershipRepository {
     return {
-      findByLeague: async (leagueId) =>
-        [...this.memberships.values()].filter((row) => row.leagueId === leagueId),
+      findByLeague: unexercised('LeagueMembershipRepository.findByLeague'),
       // One request at a time here: there is no other writer to wait for.
       lockLeague: async () => undefined,
       findByLeagues: async (leagueIds, roles) =>
         [...this.memberships.values()].filter((row) => leagueIds.includes(row.leagueId) && (roles === undefined || roles.includes(row.role))),
-      findByUser: async (userId) =>
-        [...this.memberships.values()].filter((row) => row.userId === userId),
+      findByUser: unexercised('LeagueMembershipRepository.findByUser'),
       countActiveByLeagues: async () => new Map(),
-      findActiveJoinedSince: async (since) => [...this.memberships.values()]
-        .filter((row) => row.status === LeagueMembershipStatus.ACTIVE && row.joinedAt >= since)
-        .sort((left, right) => left.joinedAt.getTime() - right.joinedAt.getTime() || left.id.localeCompare(right.id)),
+      findActiveJoinedSince: unexercised('LeagueMembershipRepository.findActiveJoinedSince'),
       findByLeagueAndUser: async (leagueId, userId) =>
         [...this.memberships.values()].find((row) =>
           row.leagueId === leagueId && row.userId === userId) ?? null,
@@ -831,34 +756,13 @@ export class InMemoryContestWorld {
   }
 
   squadRepo(): SquadRepository {
-    const details = (squad: Squad): SquadDetails => ({
-      ...squad,
-      members: [...this.squadMemberships.values()]
-        .filter((row) => row.squadId === squad.id)
-        .sort((left, right) => left.joinedAt.getTime() - right.joinedAt.getTime())
-        .flatMap((membership) => {
-          const user = this.users.get(membership.userId);
-          const leagueRole = [...this.memberships.values()]
-            .find((row) => row.leagueId === squad.leagueId && row.userId === membership.userId)?.role ?? null;
-          return user ? [{ membership, user, leagueRole }] : [];
-        }),
-    });
     return {
       findById: async (id) => this.squads.get(id) ?? null,
-      findByLeague: async (leagueId, includeInactive = false) =>
-        [...this.squads.values()].filter((squad) =>
-          squad.leagueId === leagueId && (includeInactive || squad.isActive)),
-      findDetailsById: async (id) => {
-        const squad = this.squads.get(id);
-        return squad ? details(squad) : null;
-      },
-      findDetailsByLeague: async (leagueId) =>
-        [...this.squads.values()].filter((squad) => squad.leagueId === leagueId).map(details),
-      countActiveByLeague: async (leagueId) =>
-        [...this.squads.values()].filter((squad) => squad.leagueId === leagueId && squad.isActive).length,
-      findByLeagueAndName: async (leagueId, name) =>
-        [...this.squads.values()].find((squad) =>
-          squad.leagueId === leagueId && squad.name === name) ?? null,
+      findByLeague: unexercised('SquadRepository.findByLeague'),
+      findDetailsById: unexercised('SquadRepository.findDetailsById'),
+      findDetailsByLeague: unexercised('SquadRepository.findDetailsByLeague'),
+      countActiveByLeague: unexercised('SquadRepository.countActiveByLeague'),
+      findByLeagueAndName: unexercised('SquadRepository.findByLeagueAndName'),
       create: async (input) => this.addSquad(input.leagueId, input.name, input),
       update: async (id, updates) => {
         const existing = this.squads.get(id);
@@ -873,32 +777,18 @@ export class InMemoryContestWorld {
   squadMembershipRepo(): SquadMembershipRepository {
     const active = (row: SquadMembership) => row.status === SquadMembershipStatus.ACTIVE;
     return {
-      findBySquad: async (squadId) =>
-        [...this.squadMemberships.values()].filter((row) => row.squadId === squadId && active(row)),
+      findBySquad: unexercised('SquadMembershipRepository.findBySquad'),
       findBySquads: async (squadIds) =>
         [...this.squadMemberships.values()].filter((row) => squadIds.includes(row.squadId) && active(row)),
-      findBySquadAndUser: async (squadId, userId) =>
-        [...this.squadMemberships.values()].find((row) =>
-          row.squadId === squadId && row.userId === userId) ?? null,
+      findBySquadAndUser: unexercised('SquadMembershipRepository.findBySquadAndUser'),
       // The adapter prefers the ACTIVE row when a user has several in a league.
       findByLeagueAndUser: async (leagueId, userId) => {
         const rows = [...this.squadMemberships.values()].filter((row) =>
           row.leagueId === leagueId && row.userId === userId);
         return rows.find((row) => row.status === SquadMembershipStatus.ACTIVE) ?? rows.at(0) ?? null;
       },
-      findByLeagueAndUserWithSquadName: async (leagueId, userId) => {
-        const rows = [...this.squadMemberships.values()].filter((row) =>
-          row.leagueId === leagueId && row.userId === userId);
-        const membership = rows.find((row) => row.status === SquadMembershipStatus.ACTIVE) ?? rows.at(0);
-        const squad = membership ? this.squads.get(membership.squadId) : undefined;
-        return membership && squad ? { ...membership, squadName: squad.name } : null;
-      },
-      findByLeagueUsersWithSquadName: async (people) => [...this.squadMemberships.values()].flatMap((row) => {
-        const squad = this.squads.get(row.squadId);
-        return squad && people.some(({ leagueId, userId }) => row.leagueId === leagueId && row.userId === userId)
-          ? [{ ...row, squadName: squad.name }]
-          : [];
-      }),
+      findByLeagueAndUserWithSquadName: unexercised('SquadMembershipRepository.findByLeagueAndUserWithSquadName'),
+      findByLeagueUsersWithSquadName: unexercised('SquadMembershipRepository.findByLeagueUsersWithSquadName'),
       create: async (input) => this.addSquadMember(input.squadId, input.userId, input),
       update: async (id, updates) => {
         const existing = this.squadMemberships.get(id);
@@ -923,12 +813,7 @@ export class InMemoryContestWorld {
       findById: async (id) => this.users.get(id) ?? null,
       findByIds: async (ids) => [...this.users.values()].filter((user) => ids.includes(user.id)),
       // ACTIVE memberships only, as the port says.
-      findActiveByLeague: async (leagueId) => {
-        const memberIds = new Set([...this.memberships.values()]
-          .filter((membership) => membership.leagueId === leagueId && membership.status === LeagueMembershipStatus.ACTIVE)
-          .map((membership) => membership.userId));
-        return [...this.users.values()].filter((user) => memberIds.has(user.id));
-      },
+      findActiveByLeague: unexercised('UserRepository.findActiveByLeague'),
       findActiveByLeagues: async (leagueIds, roles) => {
         const memberIds = new Set([...this.memberships.values()]
           .filter((membership) => leagueIds.includes(membership.leagueId) && membership.status === LeagueMembershipStatus.ACTIVE
