@@ -8,6 +8,7 @@ import type { ChampionshipYearRepository } from '@poolmaster/shared/db';
 import { BackgroundJobType, JobTrigger, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import { ChampionshipYearSettleScheduler } from '../../../packages/core-api/src/modules/championship/year-settle-service';
 import { fakeLogger } from '../../support/fake-logger';
+import { passThroughUnitOfWork } from '../../support/unit-of-work';
 
 const NOW = new Date('2027-02-20T12:00:00.000Z');
 const ENDED = new Date('2027-02-15T04:00:00.000Z');
@@ -28,6 +29,7 @@ function build(years: Partial<SweepReads>, logger = fakeLogger()) {
     ...years,
   };
   const scheduler = new ChampionshipYearSettleScheduler({
+    unitOfWork: passThroughUnitOfWork,
     years: repo,
     jobs: {
       request: (type, payload, options) => ({ type, payload, dedupeKey: options?.dedupeKey, start: options?.start ?? { trigger: JobTrigger.SCHEDULE } }),
@@ -103,6 +105,7 @@ describe('ChampionshipYearSettleScheduler (#2666, #2922)', () => {
 
   it('checks against the clock when no time is given: a year whose last slot ended long ago is due', async () => {
     const scheduler = new ChampionshipYearSettleScheduler({
+      unitOfWork: passThroughUnitOfWork,
       years: {
         findOpenYears: async () => [2020],
         readSettleSeasons: async () => new Map([[2020, [{ sportLeagueId: 'nfl', slotCount: 1, datedSlotCount: 1, latestEndsAt: new Date('2021-02-08T00:00:00.000Z'), statCorrectionHours: 48 }]]]),

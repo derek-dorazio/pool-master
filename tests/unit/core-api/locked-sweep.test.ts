@@ -10,11 +10,13 @@ import { JobTrigger, type JobStart } from '@poolmaster/shared/domain';
 import { fakeLogger } from '../../support/fake-logger';
 import { heldElsewhere, heldHere } from '../../support/job-locks';
 import { asPrismaClient } from '../../support/prisma-double';
+import { passThroughUnitOfWork } from '../../support/unit-of-work';
 
 const INTERVAL_MS = 60 * 1000;
 
 function lockedSweep(work: () => Promise<void>, options: Partial<LockedSweepOptions> = {}) {
   return new LockedSweep({
+    unitOfWork: passThroughUnitOfWork,
     lockKey: 'test-sweep',
     jobLock: heldHere(),
     intervalMs: INTERVAL_MS,

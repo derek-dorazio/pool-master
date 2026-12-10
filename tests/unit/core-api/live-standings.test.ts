@@ -53,6 +53,7 @@ import { roundSlot } from '../../support/round-slots';
 import { golfRound, golfStanding } from '../../support/golf-rounds';
 import { expectDefined } from '../../support/expect-defined';
 import { buildCoveredSlot, buildSportLeague, buildSportEventParticipantView } from '../../factories';
+import { passThroughUnitOfWork } from '../../support/unit-of-work';
 
 /** The covered slot an event's standings are kept on in the contest (#2016): the event's first. */
 function slotOf(world: InMemoryContestWorld, contestId: string, sportEventId: string): string {
@@ -1462,6 +1463,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
     const { service } = standings();
     let now = after(ROUND_1_DONE, 1);
     const run = () => new BackgroundJobRunner({
+      unitOfWork: passThroughUnitOfWork,
       jobs: jobRows,
       handlers: jobHandlers({
         SPORT_EVENT_LIVE_STANDINGS: sportEventLiveStandingsJobHandler(service, () => now),
@@ -1492,6 +1494,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
     const { service } = standings();
     let now = new Date(finishedAt.getTime() + 5_000);
     const run = () => new BackgroundJobRunner({
+      unitOfWork: passThroughUnitOfWork,
       jobs: jobRows,
       handlers: jobHandlers({
         SPORT_EVENT_LIVE_STANDINGS: sportEventLiveStandingsJobHandler(service, () => now),

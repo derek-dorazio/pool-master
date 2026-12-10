@@ -8,6 +8,7 @@
  * Each case fixes the overlap rather than hoping for it: one call is held just after its read of
  * the invitation while the other runs to the end, which is the window an unguarded write loses.
  */
+import { outsideUnitOfWork } from '../../../packages/core-api/src/core/unit-of-work';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import type { MembershipTransaction } from '@poolmaster/shared/db';
@@ -63,7 +64,8 @@ function heldAfterFirst<T extends object>(target: T, method: keyof T, between: (
         const result: unknown = await Reflect.apply(value, object, args);
         if (!held) {
           held = true;
-          await between();
+          // The other request runs on its own connection, outside this one's unit of work.
+          await outsideUnitOfWork(between);
         }
         return result;
       };

@@ -1,0 +1,307 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
+import type { Prisma, PrismaClient } from '@prisma/client';
+import { outsideQueryUsage } from './request-query-usage';
+
+/**
+ * One unit of work: every write a request or a job makes commits together or not at all (#3005,
+ * `rules/architecture-rules.md` §5 *What shares a transaction*).
+ *
+ * Every POST, PUT, PATCH and DELETE route and every background job runs inside one. Repositories
+ * are built once with the app's client; that client is `unitOfWorkClient(...)`, which hands each
+ * model call to the transaction of the unit of work that is open, so no service passes a
+ * transaction around. Outside a unit of work reads go to the plain client, and a write throws
+ * `WriteOutsideUnitOfWorkError`: a GET that writes, or a timer that forgot its unit of work, is a
+ * programming error and fails loudly instead of committing half of something.
+ *
+ * Nothing that leaves the process runs inside a unit of work: a CDN purge or a job runner kick is
+ * an `afterCommit` hook, a provider fetch or an email send happens before or after it.
+ */
+
+interface UnitOfWorkScope {
+  readonly tx: Prisma.TransactionClient;
+  readonly afterCommit: Array<() => void>;
+  readonly afterEnd: Array<() => void>;
+  readonly afterRollback: Array<() => Promise<unknown>>;
+  /** Savepoints open on the transaction now: more than enclose the running code means two run at once. */
+  savepointsOpen: number;
+}
+
+const scope = new AsyncLocalStorage<UnitOfWorkScope>();
+
+/** Where a unit of work reports a failure it does not throw: an after-commit hook or a rollback record. */
+export interface UnitOfWorkFailureLog {
+  error(bindings: { action: string; err: unknown }, message: string): void;
+}
+
+/** Until the app names its logger, a failure not thrown is still reported, as a process warning. */
+let failureLog: UnitOfWorkFailureLog = {
+  error({ action, err }, message) {
+    process.emitWarning(`${message} (${action}): ${err instanceof Error ? err.message : String(err)}`);
+  },
+};
+
+/** Names the logger that hears of after-commit hooks and rollback records that failed. The app calls it once at startup. */
+export function logUnitOfWorkFailuresTo(log: UnitOfWorkFailureLog): void {
+  failureLog = log;
+}
+
+/** How many `mayFailOnConstraint` savepoints enclose the running code, within its unit of work. */
+const savepointDepth = new AsyncLocalStorage<number>();
+
+/**
+ * Set inside `writesCommitOneByOne`: work whose writes each commit alone, as every write did before
+ * #3005. Each use names its reason: a batch loop whose every batch is one statement, a claim and a
+ * mark around an outside call, or work not yet split (naming the ticket that splits it).
+ */
+const oneByOne = new AsyncLocalStorage<string>();
+
+/** The plain client a `unitOfWorkClient` wraps, for starting a transaction. */
+const BASE = Symbol('unitOfWorkBase');
+
+/** Model delegate methods that write. */
+const WRITE_METHODS = new Set([
+  'create', 'createMany', 'createManyAndReturn',
+  'update', 'updateMany', 'updateManyAndReturn', 'upsert',
+  'delete', 'deleteMany',
+]);
+
+/** Raw statements that write. `$queryRaw` only reads in this codebase (`poolmaster/no-raw-sql`). */
+const RAW_WRITES = new Set(['$executeRaw', '$executeRawUnsafe']);
+
+/** How long one unit of work may hold its transaction open, and wait for a connection to start one. */
+export interface UnitOfWorkLimits {
+  readonly timeoutMs: number;
+  readonly maxWaitMs: number;
+}
+
+/**
+ * A write route's limits: the slowest write route (a commissioner's bulk invite or a root admin's
+ * season import) finishes well inside them. `architecture-rules.md` §5 records them.
+ */
+export const ROUTE_UNIT_OF_WORK: UnitOfWorkLimits = { timeoutMs: 30_000, maxWaitMs: 10_000 };
+
+/**
+ * A job's limits: a job that writes a whole season or field in one unit of work. A job longer than
+ * this splits its work into batches, each its own unit of work.
+ */
+export const JOB_UNIT_OF_WORK: UnitOfWorkLimits = { timeoutMs: 120_000, maxWaitMs: 10_000 };
+
+/** A write made with no unit of work open: a GET that writes, or work that forgot to open one. */
+class WriteOutsideUnitOfWorkError extends Error {
+  constructor(what: string) {
+    super(`${what} was called outside a unit of work. Writes run only inside a write route, a job, or unitOfWork(): see rules/architecture-rules.md §5.`);
+    this.name = 'WriteOutsideUnitOfWorkError';
+  }
+}
+
+/** Whether a unit of work is open here. */
+export function inUnitOfWork(): boolean {
+  return scope.getStore() !== undefined;
+}
+
+/**
+ * Runs `hook` once the open unit of work commits, and never if it rolls back; runs it now when none
+ * is open. For calls that leave the process (a CDN purge) or start other work (a runner kick) that
+ * must see the committed rows.
+ */
+export function afterCommit(hook: () => void): void {
+  const open = scope.getStore();
+  if (open) open.afterCommit.push(hook);
+  else hook();
+}
+
+/**
+ * Writes `record` once the open unit of work rolls back, in a unit of work of its own, and never
+ * if it commits; writes it now when none is open. For the one write a failure keeps: a failed
+ * try's count, which the throw that follows would otherwise roll back with the rest.
+ */
+export async function afterRollback(record: () => Promise<unknown>): Promise<void> {
+  const open = scope.getStore();
+  if (open) open.afterRollback.push(record);
+  else await record();
+}
+
+/**
+ * Runs when the open unit of work ends, committed or rolled back; now when none is open. For
+ * in-process state that must not settle while the transaction's rows are still unseen by others.
+ */
+export function afterUnitOfWork(hook: () => void): void {
+  const open = scope.getStore();
+  if (open) open.afterEnd.push(hook);
+  else hook();
+}
+
+/**
+ * Runs `work` with each write committing on its own, as before #3005: for a batch loop whose every
+ * batch is one statement, for claims and marks around a call that leaves the process, and for a
+ * job not yet split into fetch, then one unit of work. `reason` says which, and names the ticket
+ * that splits it where there is one. A unit of work opened inside still holds its own writes.
+ */
+export function writesCommitOneByOne<T>(reason: string, work: () => T): T {
+  return oneByOne.run(reason, () => scope.exit(work));
+}
+
+/**
+ * A write a read may make (#3005's named exception): a store of what it derived from committed
+ * rows, such as a stale leaderboard it computed again. Inside a unit of work it joins it; in a GET,
+ * each of its writes commits alone. `reason` names what it stores.
+ */
+export function storeFromRead<T>(reason: string, work: () => T): T {
+  return scope.getStore() ? work() : writesCommitOneByOne(reason, work);
+}
+
+/**
+ * Runs a write that may fail on a constraint the caller answers (a unique key taken, a row still
+ * named), so that inside a unit of work its failure undoes only itself: Postgres aborts a whole
+ * transaction on a failed statement, and the caller's next query would fail with it. Outside a
+ * unit of work it just runs. Its failure still throws for the caller to answer.
+ *
+ * Never run two at once within one unit of work (a `Promise.all` over such writes): they share the
+ * transaction, and the first one's rollback would undo the other's savepoint. One started while
+ * another is open beside it (not around it) throws, so the misuse fails instead of undoing the
+ * wrong write.
+ */
+export async function mayFailOnConstraint<T>(work: () => Promise<T>): Promise<T> {
+  const open = scope.getStore();
+  if (!open) return work();
+  const depth = savepointDepth.getStore() ?? 0;
+  if (open.savepointsOpen !== depth) {
+    throw new Error('mayFailOnConstraint ran beside another on the same unit of work; run them one after another');
+  }
+  open.savepointsOpen += 1;
+  try {
+    // Transaction control, like BEGIN and COMMIT, is not one of the request's queries (its budget).
+    // poolmaster-allow-raw-sql: a savepoint, which Prisma's interactive transactions cannot open
+    await outsideQueryUsage(async () => { await open.tx.$executeRaw`SAVEPOINT may_fail_on_constraint`; });
+    try {
+      const result = await savepointDepth.run(depth + 1, work);
+      // poolmaster-allow-raw-sql: releases the savepoint above
+      await outsideQueryUsage(async () => { await open.tx.$executeRaw`RELEASE SAVEPOINT may_fail_on_constraint`; });
+      return result;
+    } catch (error) {
+      // poolmaster-allow-raw-sql: undoes only the failed write, keeping the transaction usable
+      await outsideQueryUsage(async () => { await open.tx.$executeRaw`ROLLBACK TO SAVEPOINT may_fail_on_constraint`; });
+      throw error;
+    }
+  } finally {
+    open.savepointsOpen -= 1;
+  }
+}
+
+/** Runs `work` with no unit of work open, for detached work a request starts but does not wait for. */
+export function outsideUnitOfWork<T>(work: () => T): T {
+  return scope.exit(work);
+}
+
+/**
+ * Runs `work` as one unit of work: its writes commit together when it returns and roll back when it
+ * throws; its `afterCommit` hooks run after the commit. Inside an open unit of work it joins it,
+ * so a service that opens one can be called from a route or job that already has.
+ */
+export async function unitOfWork<T>(client: PrismaClient, work: () => Promise<T>, limits: UnitOfWorkLimits): Promise<T> {
+  if (scope.getStore()) return work();
+  const base = baseOf(client);
+  const hooks: Array<() => void> = [];
+  const ended: Array<() => void> = [];
+  const failureRecords: Array<() => Promise<unknown>> = [];
+  let result: T;
+  try {
+    result = await base.$transaction(
+      async (tx) => scope.run({ tx, afterCommit: hooks, afterEnd: ended, afterRollback: failureRecords, savepointsOpen: 0 }, work),
+      { timeout: limits.timeoutMs, maxWait: limits.maxWaitMs },
+    );
+  } catch (error) {
+    for (const hook of ended) runReporting(hook, 'unitOfWork.afterEnd.failed');
+    for (const record of failureRecords) {
+      // A record that fails is reported; the error the work threw is still the one thrown.
+      try {
+        await unitOfWork(client, record, limits);
+      } catch (recordError) {
+        failureLog.error({ action: 'unitOfWork.afterRollback.failed', err: recordError }, 'A record kept after a rollback failed');
+      }
+    }
+    throw error;
+  }
+  for (const hook of ended) runReporting(hook, 'unitOfWork.afterEnd.failed');
+  // The writes have committed: a hook that fails is reported and the rest still run.
+  for (const hook of hooks) runReporting(hook, 'unitOfWork.afterCommit.failed');
+  return result;
+}
+
+function runReporting(hook: () => void, action: string): void {
+  try {
+    hook();
+  } catch (error) {
+    failureLog.error({ action, err: error }, 'A hook after a unit of work failed');
+  }
+}
+
+function baseOf(client: PrismaClient): PrismaClient {
+  const base: unknown = Reflect.get(client, BASE);
+  return base === undefined ? client : base as PrismaClient;
+}
+
+/** Whether a client property is a model delegate (`prisma.league`), not a `$` method. */
+function isModel(property: string | symbol, value: unknown): value is object {
+  return typeof property === 'string' && !property.startsWith('$') && typeof value === 'object' && value !== null;
+}
+
+/** A model delegate whose writes throw: what a client outside a unit of work hands out. */
+function readOnlyDelegate(model: string, delegate: object): object {
+  return new Proxy(delegate, {
+    get(target, method, receiver): unknown {
+      if (typeof method === 'string' && WRITE_METHODS.has(method)) {
+        return () => { throw new WriteOutsideUnitOfWorkError(`prisma.${model}.${method}`); };
+      }
+      return Reflect.get(target, method, receiver) as unknown;
+    },
+  });
+}
+
+/** Runs a batch `$transaction([...])` on the open transaction, in order. */
+async function inOrder(operations: readonly PromiseLike<unknown>[]): Promise<unknown[]> {
+  const results: unknown[] = [];
+  for (const operation of operations) results.push(await operation);
+  return results;
+}
+
+/**
+ * The app's client. Each model call goes to the open unit of work's transaction; with none open,
+ * reads go to `base` and writes throw (`writes: 'refuse'`, the app) or go to `base` (`'allow'`, for
+ * tests that seed and assert through repositories directly). `$transaction(fn)` opens a unit of
+ * work, or joins the open one.
+ */
+export function unitOfWorkClient(base: PrismaClient, writes: 'refuse' | 'allow'): PrismaClient {
+  return new Proxy(base, {
+    get(target, property, receiver): unknown {
+      if (property === BASE) return target;
+      const open = scope.getStore();
+      if (property === '$transaction') {
+        return (work: unknown, options?: { timeout?: number; maxWait?: number }) => {
+          if (typeof work === 'function') {
+            const run = work as (tx: Prisma.TransactionClient) => Promise<unknown>;
+            if (open) return run(open.tx);
+            return unitOfWork(target, () => run((scope.getStore() as UnitOfWorkScope).tx), {
+              timeoutMs: options?.timeout ?? ROUTE_UNIT_OF_WORK.timeoutMs,
+              maxWaitMs: options?.maxWait ?? ROUTE_UNIT_OF_WORK.maxWaitMs,
+            });
+          }
+          const operations = work as readonly PromiseLike<unknown>[];
+          return open ? inOrder(operations) : target.$transaction(operations as Prisma.PrismaPromise<unknown>[]);
+        };
+      }
+      if (typeof property === 'string' && RAW_WRITES.has(property)) {
+        if (open) return Reflect.get(open.tx, property) as unknown;
+        if (writes === 'refuse' && oneByOne.getStore() === undefined) return () => { throw new WriteOutsideUnitOfWorkError(`prisma.${property}`); };
+        return Reflect.get(target, property, receiver) as unknown;
+      }
+      if (open && (property === '$queryRaw' || property === '$queryRawUnsafe')) {
+        return Reflect.get(open.tx, property) as unknown;
+      }
+      const value = Reflect.get(target, property, receiver) as unknown;
+      if (!isModel(property, value)) return typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(target) : value;
+      if (open) return Reflect.get(open.tx, property) as unknown;
+      return writes === 'refuse' && oneByOne.getStore() === undefined ? readOnlyDelegate(String(property), value) : value;
+    },
+  });
+}

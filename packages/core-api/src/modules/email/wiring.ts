@@ -14,6 +14,8 @@ import {
   PrismaUserRepository,
 } from '../../adapters';
 import { readAppEnv, readJwtSecret } from '../../core/config';
+import { ROUTE_UNIT_OF_WORK } from '../../core/unit-of-work';
+import { PrismaUnitOfWork } from '../../adapters/prisma-unit-of-work';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import { EmailDeliveryEvents } from './email-delivery-events';
 import { EmailMessageRetention } from './email-message-retention';
@@ -89,7 +91,14 @@ export function createEmailOutbox(options: {
     tokens: unsubscribeTokens,
     logger: options.logger,
   });
-  const test = new EmailTestService({ email, sender: wakesSender ? sender : undefined, messages, users, environment: readAppEnv(options.env ?? process.env) });
+  const test = new EmailTestService({
+    email,
+    sender: wakesSender ? sender : undefined,
+    messages,
+    users,
+    environment: readAppEnv(options.env ?? process.env),
+    unitOfWork: new PrismaUnitOfWork(options.prisma, ROUTE_UNIT_OF_WORK),
+  });
   const retention = new EmailMessageRetention(messages);
   const systemEmails = new SystemEmailAdminService({
     messages,

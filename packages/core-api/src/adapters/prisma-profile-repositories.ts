@@ -12,6 +12,7 @@ import type {
   ProfileTaken,
 } from '@poolmaster/shared/db';
 import { TierProfileType, type FieldOrderBasis, type PlatformPricingProfile, type PlatformTierProfile } from '@poolmaster/shared/domain';
+import { mayFailOnConstraint } from '../core/unit-of-work';
 
 /** A profile's sources in list order, and a tier profile's ranges by tier: every read loads them with the profile. */
 const SOURCES_IN_ORDER = { orderBy: { orderIndex: 'asc' }, select: { basis: true } } as const;
@@ -84,7 +85,7 @@ function sourceRows(sources: readonly FieldOrderBasis[]): Array<{ orderIndex: nu
  */
 export async function deleteUnlessUsed(remove: () => Promise<unknown>, countUses: () => Promise<number>): Promise<number | null> {
   try {
-    await remove();
+    await mayFailOnConstraint(remove);
     return 0;
   } catch (error) {
     if (!(error instanceof Prisma.PrismaClientKnownRequestError)) throw error;
@@ -101,7 +102,7 @@ export async function deleteUnlessUsed(remove: () => Promise<unknown>, countUses
  */
 async function unlessTaken<T>(write: () => Promise<T>): Promise<T | ProfileTaken> {
   try {
-    return await write();
+    return await mayFailOnConstraint(write);
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
       // Prisma names the refused unique index's columns as the error's target.

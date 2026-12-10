@@ -13,7 +13,7 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
-import type { ChampionshipYearRepository } from '@poolmaster/shared/db';
+import type { ChampionshipYearRepository, UnitOfWork } from '@poolmaster/shared/db';
 import { championshipYearSettlesAt } from '@poolmaster/shared/domain';
 import type { JobLock } from '../../core/job-lock';
 import { LockedSweep } from '../../core/locked-sweep';
@@ -31,6 +31,8 @@ export interface ChampionshipYearSettleSchedulerOptions {
   jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
   /** Keeps the check to one server task. */
   jobLock: JobLock;
+  /** Each run of the sweep is one unit of work (#3005). */
+  unitOfWork: UnitOfWork;
   logger?: FastifyBaseLogger;
   now?: () => Date;
 }
@@ -44,6 +46,7 @@ export class ChampionshipYearSettleScheduler {
     this.lockedSweep = new LockedSweep({
       lockKey: CHECK_LOCK_KEY,
       jobLock: options.jobLock,
+      unitOfWork: options.unitOfWork,
       intervalMs: CHECK_INTERVAL_MS,
       firstRunAfterMs: FIRST_CHECK_AFTER_MS,
       label: 'championship year check',

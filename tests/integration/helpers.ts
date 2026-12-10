@@ -16,6 +16,9 @@ import { SYNCED_SLOT_KEY_PREFIX } from '../support/test-slots';
 import type { FastifyInstance } from 'fastify';
 import { PrismaClient, type Prisma } from '@prisma/client';
 import { separateRelationLoads } from '../../packages/core-api/src/core/relation-load-strategy';
+import { JOB_UNIT_OF_WORK, unitOfWorkClient } from '../../packages/core-api/src/core/unit-of-work';
+import { PrismaUnitOfWork } from '../../packages/core-api/src/adapters/prisma-unit-of-work';
+import { unitOfWorkRoutes } from '../../packages/core-api/src/plugins/unit-of-work';
 import jwt from 'jsonwebtoken';
 import { randomUUID } from 'crypto';
 import bcrypt from 'bcryptjs';
@@ -247,7 +250,9 @@ export function integrationBackgroundJobs(prisma: PrismaClient = getAppPrisma())
     queue,
     // A job given up after its leases kept lapsing fails the sync runs it left in progress (#1828).
     runWith(handlers, abandonedRuns = new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(prisma))) {
+      // A real unit of work, as index.ts wires it: a handler that throws rolls its writes back.
       const runner = new BackgroundJobRunner({
+        unitOfWork: new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK),
         jobs: repository,
         handlers: jobHandlers(handlers),
         abandonedRuns: { failRunsOfJob: (job) => abandonedRuns.failAbandonedRunsOfJob(job.id, submittedSyncRunIdsOf(job)) },
@@ -439,6 +444,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   // Core plugins. Each request shares its point reads, as the API's do (#1355).
   testApp.register(requestReadMemo);
   testApp.register(requestJobStart);
+  testApp.register(unitOfWorkRoutes);
   // Before every route, as in index.ts: each id in a route path is a UUID (#2863).
   testApp.register(idPathParametersPlugin);
   testApp.register(authGuard);
@@ -752,11 +758,14 @@ export async function setupIntegrationTests(): Promise<void> {
   appClient.$on('query', (event) => indexCheck.receive(event));
   // Each relation loads with its own statement unless a read asks to join, as the API's client does (#2544).
   prisma = separateRelationLoads(testClient);
-  appPrisma = separateRelationLoads(appClient);
-  await Promise.all([prisma.$connect(), appPrisma.$connect()]);
+  // Repositories the tests build themselves may write with no unit of work open, to seed and to
+  // test one write; the app's routes refuse a write outside one, as the API does (#3005).
+  const appBase = separateRelationLoads(appClient);
+  appPrisma = unitOfWorkClient(appBase, 'allow');
+  await Promise.all([prisma.$connect(), appBase.$connect()]);
   await cleanupTestData();
   await startIntegrationMailSink();
-  app = await buildTestApp(appPrisma);
+  app = await buildTestApp(unitOfWorkClient(appBase, 'refuse'));
 }
 
 /** Signs SNS messages the app's SES events route believes, as SNS would (#844 slice 4). */
