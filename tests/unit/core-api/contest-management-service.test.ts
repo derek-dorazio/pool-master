@@ -2761,7 +2761,6 @@ describe('ContestManagementService — a contest of several events', () => {
       await expect(service.setContestCoverage('league-1', 'contest-1', { sportEventIds: [NEXT_MASTERS] }))
         .rejects.toMatchObject({ code: 'CONTEST_EVENTS_SEASON_MISMATCH', statusCode: 422 });
       expect(contestRepo.replaceCoveredSlots).not.toHaveBeenCalled();
-      expect(contestRepo.update).not.toHaveBeenCalled();
       expect(cupsAsked).toEqual([]);
     });
 

@@ -193,7 +193,7 @@ from views and from use**. That is the whole of what it means, and it is enforce
 reads happen:
 
 - `SquadRepository.findByLeague(leagueId, includeInactive = false)`
-- `SquadMembershipRepository.findBySquad(squadId, includeInactive = false)`
+- `SquadMembershipRepository.findBySquad(squadId)` and `findBySquads`, ACTIVE rows only
 - `LeagueMembershipRepository.findByLeague` / `findByUser` / `countActiveByLeagues`, all
   filtering `status = ACTIVE`
 
