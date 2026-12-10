@@ -778,6 +778,29 @@ when it answers and roll back together when it throws, so no failure leaves half
 A write route answers after its commit: a body the handler returns, or one it hands to
 `reply.send()`, waits for the commit and is never sent when the unit of work rolls back.
 
+### One clock
+
+core-api reads "now" one way (#3082): from the `Clock` (`() => Date`, `core/clock.ts`) its
+dependencies hand it.
+
+- **Services, caches and runners take `now` as a dependency**, never as an optional one with a
+  fallback (`deps.now ?? …`). The composition root (`index.ts`, and the `wiring.ts` and
+  `routes.ts` files that build a module's services) hands them `systemClock`; it passes the clock
+  in and never calls it.
+- **A job reads `now` once at its start and passes that moment down**, so every decision in one
+  run uses the same moment. A helper or repository method that needs the time takes the moment
+  as an argument: no parameter defaults to the wall clock (`now: Date = new Date()`), which is a
+  test seam the caller never passes.
+- **A write's own stamp** that is only "when this row was written" is the column's database
+  default (`@default(now())`), not a clock read in the adapter.
+- **Tests set the moment** by injecting a clock, never by reaching the wall clock another way.
+- **Not a decision:** the log line's timestamp (`core/logger.ts`).
+
+**Check:** ESLint `poolmaster/one-clock` refuses a no-argument `new Date()` or `Date.now()`
+anywhere in core-api but `core/clock.ts` (and the logger), a parameter defaulting to one, and
+`systemClock` named outside the composition root or called anywhere. `new Date(value)` builds a
+date and is not a clock read.
+
 ### DTOs and routes
 
 **One canonical DTO per entity and per edge — not per caller, view or access level — and no

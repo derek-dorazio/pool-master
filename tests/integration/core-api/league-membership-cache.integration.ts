@@ -64,7 +64,7 @@ async function seedLeague() {
 
 /** One API task: its own cache, and its own repositories over the shared database. */
 function task() {
-  const cache = new LeagueMembershipCache(30_000);
+  const cache = new LeagueMembershipCache(30_000, () => new Date());
   return {
     cache,
     memberships: new PrismaLeagueMembershipRepository(getAppPrisma(), cache),

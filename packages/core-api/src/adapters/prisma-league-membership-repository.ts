@@ -6,7 +6,8 @@ import type { LeagueMembership as PrismaLeagueMembership, Prisma, PrismaClient }
 import type { LeagueMembershipRepository, MembershipReadOptions } from '@poolmaster/shared/db';
 import type { LeagueMembership } from '@poolmaster/shared/domain';
 import { LeagueMembershipStatus as MembershipStatus, LeagueRole } from '@poolmaster/shared/domain';
-import { leagueMembershipCache, type LeagueMembershipCache } from '../core/league-membership-cache';
+import type { LeagueMembershipCache } from '../core/league-membership-cache';
+import { leagueMembershipCache } from '../core/wiring';
 import { forgettingReads, isRootClient, memoizedRead, ReadMemoKey } from '../core/request-read-memo';
 import { refusingTakenKeys, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
 

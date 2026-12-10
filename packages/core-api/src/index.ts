@@ -26,6 +26,7 @@ import { readTaskRole, taskRolePlan } from './core/task-role';
 import { PostgresJobLock } from './core/job-lock';
 import { NightlyCleanupScheduler } from './core/nightly-cleanup';
 import { createCdnInvalidator } from './core/cdn-invalidator';
+import { systemClock } from './core/clock';
 import { countingQueries } from './core/request-query-usage';
 import { separateRelationLoads } from './core/relation-load-strategy';
 
@@ -381,7 +382,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   const sportEventServices = createSportEventServices(prisma, app.log.child({ module: 'events.service' }), eventLifecycleService, domainEvents, syncFindings, () => appSettings.get(EMAIL_SETTINGS), providers, new ProviderSeasonScheduleReader(prisma, registry));
   const memberJoined = createMemberJoinedNotices(prisma, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log });
   // Admin saves, and provider syncs that load an event's field, clear the public reads CloudFront keeps (#1181).
-  const cdn = createCdnInvalidator(process.env, app.log);
+  const cdn = createCdnInvalidator(process.env, app.log, systemClock);
   const ingestionPersistence = new IngestionPersistence(prisma, domainEvents, app.log, eventFieldCache, cdn, syncFindings);
   const jobLock = new PostgresJobLock(process.env.DATABASE_URL, app.log);
   const eventLifecycleScheduler = new EventLifecycleScheduler({
@@ -449,6 +450,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     ],
     jobLock,
     logger: app.log,
+    now: systemClock,
   });
   const ingestionConfigService = new IngestionConfigService(appSettings, app.log);
   const platformSettingsService = new PlatformSettingsService({
@@ -478,7 +480,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   app.register(authGuard);
   app.register(healthPlugin);
   app.register(versionModule, { prefix: '/version', operationId: 'getRootVersion' });
-  app.register(etagPlugin);
+  app.register(etagPlugin, { now: systemClock });
   // Before every module, so it sees every root admin route (#1834).
   app.register(rootAdminRateLimitPlugin);
   app.register(requestLoggingContext);
@@ -741,14 +743,14 @@ export function buildApp(options: BuildAppOptions = {}) {
       FLAG_CROWNED_CUP_CORRECTION: (payload) => cupCrowning.flagCrownedCupCorrection(payload),
       REMAP_PROVIDER: (payload) => providerRemap.run(payload),
       DRAW_SQUARES_BOARD: drawSquaresBoardJobHandler(squaresAutoDraws, app.log.child({ module: 'squares.autoDraw' })),
-      CONTEST_ENTRY_REMINDERS: contestEntryRemindersJobHandler(entryReminders, () => new Date()),
+      CONTEST_ENTRY_REMINDERS: contestEntryRemindersJobHandler(entryReminders, systemClock),
       SWEEPSTAKES_DRAW_RECEIPTS: sweepstakesDrawReceiptsJobHandler(drawReceipts),
-      LEAGUE_PLAN_PREVIEW_ENDING_EMAILS: planPreviewEndingJobHandler(planPreviewNotices, () => new Date()),
+      LEAGUE_PLAN_PREVIEW_ENDING_EMAILS: planPreviewEndingJobHandler(planPreviewNotices, systemClock),
       LEAGUE_MEMBER_JOINED_EMAILS: memberJoinedNextDayJobHandler(memberJoined),
-      LEAGUE_COMMISSIONER_NOTICES: commissionerNoticesJobHandler(commissionerNotices, () => new Date()),
-      SPORT_EVENT_LIVE_STANDINGS: sportEventLiveStandingsJobHandler(liveStandings, () => new Date()),
-      CONTEST_LIVE_STANDINGS: contestLiveStandingsJobHandler(liveStandings, () => new Date()),
-      SPORT_EVENT_STILL_DRAFT_EMAILS: sportEventStillDraftEmailsJobHandler(draftEventNotices, () => new Date()),
+      LEAGUE_COMMISSIONER_NOTICES: commissionerNoticesJobHandler(commissionerNotices, systemClock),
+      SPORT_EVENT_LIVE_STANDINGS: sportEventLiveStandingsJobHandler(liveStandings, systemClock),
+      CONTEST_LIVE_STANDINGS: contestLiveStandingsJobHandler(liveStandings, systemClock),
+      SPORT_EVENT_STILL_DRAFT_EMAILS: sportEventStillDraftEmailsJobHandler(draftEventNotices, systemClock),
       DRAW_SWEEPSTAKES: drawSweepstakesJobHandler(sweepstakesAutoDraws, syncFindings, app.log.child({ module: 'sweepstakes.autoDraw' })),
       REOPEN_EVENT_CONTESTS: (payload) => eventLifecycleService.reopenEventContests(payload),
       SCORE_GAME_PLAYERS: async (payload) => {

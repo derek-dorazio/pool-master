@@ -6,6 +6,7 @@ import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
 // Registers the named components this module's routes $ref (#192).
 import '@poolmaster/shared/dto/client-logs.dto';
+import { systemClock } from '../../core/clock';
 import { createClientLogHandlers } from './handler';
 import { ClientLogService } from './service';
 
@@ -14,6 +15,7 @@ export function clientLogsModule(fastify: FastifyInstance): void {
 
   const service = new ClientLogService({
     logger: fastify.log,
+    now: systemClock,
   });
   const handler = createClientLogHandlers(service);
 

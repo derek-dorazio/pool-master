@@ -1,4 +1,5 @@
 import type { FastifyBaseLogger } from 'fastify';
+import type { Clock } from './clock';
 import type { JobLock } from './job-lock';
 import { errorMessage } from './error-message';
 import { writesCommitOneByOne } from './unit-of-work';
@@ -68,7 +69,7 @@ export interface NightlyCleanupSchedulerOptions {
   /** Keeps each night's run to one server task. */
   jobLock: JobLock;
   logger?: FastifyBaseLogger;
-  now?: () => Date;
+  now: Clock;
 }
 
 export class NightlyCleanupScheduler {
@@ -76,10 +77,10 @@ export class NightlyCleanupScheduler {
   private running = false;
   /** The UTC date of the last run on this task, so a night's later ticks skip it. */
   private lastRunDay?: string;
-  private readonly now: () => Date;
+  private readonly now: Clock;
 
   constructor(private readonly options: NightlyCleanupSchedulerOptions) {
-    this.now = options.now ?? (() => new Date());
+    this.now = options.now;
   }
 
   start(): void {

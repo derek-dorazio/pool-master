@@ -79,18 +79,17 @@ export class PasswordResetService {
       deps.appBaseUrl,
       deps.logger,
     );
-    const nowMs = () => this.now().getTime();
     this.requestLimiter = new SlidingWindowRateLimiter(
       deps.requestsPerMinute
         ?? readPerMinuteLimit('PASSWORD_RESET_REQUESTS_PER_MIN', DEFAULT_REQUESTS_PER_MINUTE),
       MINUTE_MS,
-      nowMs,
+      this.now,
     );
     this.confirmLimiter = new SlidingWindowRateLimiter(
       deps.confirmsPerMinute
         ?? readPerMinuteLimit('PASSWORD_RESET_CONFIRMS_PER_MIN', DEFAULT_CONFIRMS_PER_MINUTE),
       MINUTE_MS,
-      nowMs,
+      this.now,
     );
   }
 

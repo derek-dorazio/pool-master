@@ -449,7 +449,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   testApp.register(idPathParametersPlugin);
   testApp.register(authGuard);
   testApp.register(healthPlugin);
-  testApp.register(etagPlugin);
+  testApp.register(etagPlugin, { now: () => new Date() });
   testApp.register(rootAdminRateLimitPlugin);
   testApp.setErrorHandler(globalErrorHandler);
 

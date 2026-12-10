@@ -97,7 +97,7 @@ function buildService(overrides: {
 
 describe('SlidingWindowRateLimiter', () => {
   it('allows hits up to the limit inside the window and refuses the next one', () => {
-    const limiter = new SlidingWindowRateLimiter(2, 60_000, () => 1_000);
+    const limiter = new SlidingWindowRateLimiter(2, 60_000, () => new Date(1_000));
 
     expect(limiter.hit('a').allowed).toBe(true);
     expect(limiter.hit('a').allowed).toBe(true);
@@ -105,7 +105,7 @@ describe('SlidingWindowRateLimiter', () => {
   });
 
   it('counts each key on its own', () => {
-    const limiter = new SlidingWindowRateLimiter(1, 60_000, () => 1_000);
+    const limiter = new SlidingWindowRateLimiter(1, 60_000, () => new Date(1_000));
 
     expect(limiter.hit('a').allowed).toBe(true);
     expect(limiter.hit('b').allowed).toBe(true);
@@ -113,7 +113,7 @@ describe('SlidingWindowRateLimiter', () => {
 
   it('lets a refused key back in once its oldest hit leaves the window', () => {
     let now = 1_000;
-    const limiter = new SlidingWindowRateLimiter(1, 60_000, () => now);
+    const limiter = new SlidingWindowRateLimiter(1, 60_000, () => new Date(now));
     limiter.hit('a');
     expect(limiter.hit('a').allowed).toBe(false);
 
@@ -123,17 +123,10 @@ describe('SlidingWindowRateLimiter', () => {
   });
 });
 
-describe('SlidingWindowRateLimiter defaults and idle keys', () => {
-  it('counts against a one-minute window on the real clock when given only a limit', () => {
-    const limiter = new SlidingWindowRateLimiter(1);
-
-    expect(limiter.hit('a').allowed).toBe(true);
-    expect(limiter.hit('a').allowed).toBe(false);
-  });
-
+describe('SlidingWindowRateLimiter idle keys', () => {
   it('forgets keys with no hit inside the window once a thousand are held, keeping the ones still in it', () => {
     let now = 0;
-    const limiter = new SlidingWindowRateLimiter(1, 60_000, () => now);
+    const limiter = new SlidingWindowRateLimiter(1, 60_000, () => new Date(now));
     for (let key = 0; key < 999; key += 1) limiter.hit(`idle-${String(key)}`);
     now = 30_000;
     limiter.hit('recent');

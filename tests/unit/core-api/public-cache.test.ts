@@ -28,7 +28,7 @@ function accessToken(): string {
 
 async function buildApp(): Promise<FastifyInstance> {
   const app = buildTestFastify();
-  await app.register(etagPlugin);
+  await app.register(etagPlugin, { now: () => new Date() });
   await app.register(authGuard);
   const prefixRoot = (prefix: string) => (scope: FastifyInstance) => {
     scope.get('/', async () => ({ read: prefix }));

@@ -15,6 +15,7 @@
  * is logged as an error, and the stale copy lasts at most the hour.
  */
 import { randomUUID } from 'node:crypto';
+import type { Clock } from './clock';
 import { CloudFrontClient, CreateInvalidationCommand } from '@aws-sdk/client-cloudfront';
 import type { FastifyBaseLogger } from 'fastify';
 import type { PublicReadPath } from './public-cache';
@@ -56,6 +57,8 @@ export interface CloudFrontInvalidatorOptions {
   maxWaitMs?: number;
   retryMs?: number;
   settleMs?: number;
+  /** The clock that times the batch (#3082). */
+  now: Clock;
 }
 
 export class CloudFrontInvalidator implements CdnInvalidator {
@@ -83,7 +86,7 @@ export class CloudFrontInvalidator implements CdnInvalidator {
   private queue(paths: readonly PublicReadPath[]): void {
     for (const path of paths) this.pending.add(path);
     if (this.pending.size === 0) return;
-    const now = Date.now();
+    const now = this.options.now().getTime();
     this.firstAskedAt ??= now;
     if (this.flushTimer !== null) clearTimeout(this.flushTimer);
     const wait = Math.min(this.batchMs, this.firstAskedAt + this.maxWaitMs - now);
@@ -137,12 +140,12 @@ export class NoCdnInvalidator implements CdnInvalidator {
  * CloudFront's invalidator when `CLOUDFRONT_DISTRIBUTION_ID` names the distribution in front of
  * this API (Terraform sets it on core-api's task), else none.
  */
-export function createCdnInvalidator(env: NodeJS.ProcessEnv, logger: InvalidatorLogger): CdnInvalidator {
+export function createCdnInvalidator(env: NodeJS.ProcessEnv, logger: InvalidatorLogger, now: Clock): CdnInvalidator {
   const distributionId = env['CLOUDFRONT_DISTRIBUTION_ID']?.trim();
   if (!distributionId) {
     logger.info({ action: 'cdn.invalidate.off' }, 'CLOUDFRONT_DISTRIBUTION_ID is unset; admin saves invalidate no CDN');
     return new NoCdnInvalidator();
   }
   // CloudFront is a global service; its API is served from us-east-1.
-  return new CloudFrontInvalidator({ distributionId, client: new CloudFrontClient({ region: 'us-east-1' }), logger });
+  return new CloudFrontInvalidator({ distributionId, client: new CloudFrontClient({ region: 'us-east-1' }), logger, now });
 }

@@ -144,7 +144,7 @@ export class PrismaGamePlayerScoreRepository implements GamePlayerScoreRepositor
     rows: readonly GamePlayerScoreRow[];
     jobs?: readonly BackgroundJobRequest[];
     finalBoxScoreGameIds?: readonly string[];
-    scoredAt?: Date;
+    scoredAt: Date;
   }): Promise<boolean> {
     const games = input.games.filter((game) => game.platformScoringProfileIds.length > 0);
     const finalGameIds = input.finalBoxScoreGameIds ?? [];
@@ -157,7 +157,7 @@ export class PrismaGamePlayerScoreRepository implements GamePlayerScoreRepositor
           }),
           this.prisma.sportEventRoundMatchGamePlayerScore.createMany({ data: input.rows.map((row) => ({ sportLeagueId: input.sportLeagueId, ...row })) }),
         ]),
-        ...(finalGameIds.length === 0 ? [] : [this.markFinalBoxScores(finalGameIds, input.scoredAt ?? new Date())]),
+        ...(finalGameIds.length === 0 ? [] : [this.markFinalBoxScores(finalGameIds, input.scoredAt)]),
         ...(input.jobs === undefined || input.jobs.length === 0 ? [] : [backgroundJobsInsert(this.prisma, input.jobs)]),
       ]));
       return true;
