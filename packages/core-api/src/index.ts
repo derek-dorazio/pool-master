@@ -960,6 +960,8 @@ export function buildApp(options: BuildAppOptions = {}) {
     nightlyCleanupScheduler.stop();
     // Stops claiming and lets the jobs in flight finish briefly; a lapsed lease re-runs the rest.
     await backgroundJobRunner.stop();
+    // The rate-limit findings already queued are written before the database connection closes.
+    await providerRateLimits.settled();
     // Closing the lock connection releases this task's job locks for another task to take.
     await jobLock.close();
     await prisma.$disconnect();

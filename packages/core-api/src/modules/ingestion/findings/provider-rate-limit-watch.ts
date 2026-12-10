@@ -64,7 +64,7 @@ export class ProviderRateLimitWatch {
     };
   }
 
-  /** Resolves once the database work already queued is done; for shutdown and tests. */
+  /** Resolves once the database work already queued is done: the app waits on it as it shuts down. */
   async settled(): Promise<void> {
     await Promise.all([...this.streaks.values()].map((streak) => streak.work));
   }

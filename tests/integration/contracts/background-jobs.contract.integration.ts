@@ -89,20 +89,18 @@ describeRepositoryContract<JobsWorld>(
     },
   },
   (world) => {
-    describe('BackgroundJobRepository.enqueue', () => {
+    describe('BackgroundJobRepository.enqueueAll', () => {
       it('writes no second job while one waiting for its first try holds the dedupe key, and writes one once that job is claimed', async () => {
         const { jobs } = world();
-        expect(await jobs.enqueue(request({ dedupeKey: 'contract-enqueue' }))).toBe(true);
-        expect(await jobs.enqueue(request({ dedupeKey: 'contract-enqueue' }))).toBe(false);
+        expect(await jobs.enqueueAll([request({ dedupeKey: 'contract-enqueue' })])).toBe(1);
+        expect(await jobs.enqueueAll([request({ dedupeKey: 'contract-enqueue' })])).toBe(0);
         await jobs.claimDue({ now: NOW, limit: 5, leaseUntil: minutesFromNow(10) });
-        expect(await jobs.enqueue(request({ dedupeKey: 'contract-enqueue' }))).toBe(true);
+        expect(await jobs.enqueueAll([request({ dedupeKey: 'contract-enqueue' })])).toBe(1);
       });
-    });
 
-    describe('BackgroundJobRepository.enqueueAll', () => {
       it('counts only the jobs it wrote, leaving out one whose dedupe key a waiting job holds', async () => {
         const { jobs } = world();
-        await jobs.enqueue(request({ dedupeKey: 'contract-all-held' }));
+        await jobs.enqueueAll([request({ dedupeKey: 'contract-all-held' })]);
         expect(await jobs.enqueueAll([request({ dedupeKey: 'contract-all-held' }), request({ dedupeKey: 'contract-all-free' }), request()])).toBe(2);
       });
     });

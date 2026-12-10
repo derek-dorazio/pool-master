@@ -16,6 +16,7 @@ import { templateScoringConfigurationId } from '../../support/scoring-configurat
 import { squaresGameCreate } from '../../support/squares-game-row';
 import { cleanupTestData, drainBackgroundJobs, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationEventLifecycle, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { HOUR, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
+import { enqueueOne } from '../../support/enqueue-one';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -127,7 +128,7 @@ describe('a saved result or quarter score takes contests past cutoff live throug
     const { event, game, contest } = await seedSquaresPastKickoff(new Date(Date.now() + 24 * HOUR));
     const gameId = expectDefined(game.games[0]).id;
     await getPrisma().sportEventRoundMatchGame.update({ where: { id: gameId }, data: { status: MatchStatus.CANCELLED } });
-    await integrationBackgroundJobs().queue.enqueue(BackgroundJobType.SETTLE_GAME_CONTESTS, { sportEventId: event.id, sportEventRoundMatchGameId: gameId, completedAt: new Date().toISOString() });
+    await enqueueOne(integrationBackgroundJobs().queue, BackgroundJobType.SETTLE_GAME_CONTESTS, { sportEventId: event.id, sportEventRoundMatchGameId: gameId, completedAt: new Date().toISOString() });
 
     await drainBackgroundJobs();
 

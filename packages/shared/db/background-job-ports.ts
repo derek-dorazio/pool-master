@@ -30,12 +30,10 @@ export type BackgroundJobRequeue =
 
 export interface BackgroundJobRepository {
   /**
-   * Queues one job, unless a job waiting for its first try holds its dedupe key; resolves to whether it was
-   * written. For a job whose cause is written elsewhere, the adapter that writes the cause queues
-   * it in the same transaction instead.
+   * Queues jobs in one write, each unless a job waiting for its first try holds its dedupe key;
+   * resolves to how many were written. For a job whose cause is written elsewhere, the adapter that
+   * writes the cause queues it in the same transaction instead.
    */
-  enqueue(request: BackgroundJobRequest): Promise<boolean>;
-  /** Queues several jobs in one write, each unless a waiting job holds its dedupe key; resolves to how many were written. */
   enqueueAll(requests: readonly BackgroundJobRequest[]): Promise<number>;
   /**
    * Queues one job and answers it, for a caller that shows the job it queued (an admin's Sync

@@ -44,7 +44,7 @@ export function inMemorySyncRuns(jobs: InMemoryBackgroundJobs = inMemoryBackgrou
       const runs = inputs.map(toRun);
       const request = job(runs.map((run) => ({ ...run })));
       rows.push(...runs);
-      await jobs.enqueue(request);
+      await jobs.enqueueAll([request]);
       return runs.map((run) => ({ ...run }));
     }),
     update: mockFn<ProviderSyncRunRepository['update']>((id, update) => {
