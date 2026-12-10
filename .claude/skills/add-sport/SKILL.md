@@ -46,7 +46,8 @@ no seed, so a sport seeded by odds needs only its odds before pricing.
    - Head to head: a bracket of matches, points per round won plus an optional seed upset
      bonus (basketball, American football, hockey, baseball, soccer, tennis). A league whose rounds the sport's names
      do not fit names its own (`SportLeague.roundNames`, seeded with the league: the NBA's). Every league names a tier
-     profile and a pricing profile (`platformTierProfileId`, `platformPricingProfileId`): the migration that seeds a new league
+     profile, a pricing profile and a lock profile (`platformTierProfileId`, `platformPricingProfileId`,
+     `platformLockProfileId`: when its slots and Games lock, `STANDARD` or `EARLY_START`): the migration that seeds a new league
      points it at an existing profile, or adds one first (the College Football Playoff names "6 tiers of 2"). Its matches are `SportEventRoundMatch` rows in the event core, not family tables.
      A sport whose level match is settled by a shoot-out sets the definition's `shootout` to
      true and gives the shoot-out its word (`sport.<SPORT>.shootout`, soccer's "pens"); every
@@ -110,7 +111,7 @@ In order:
    the same reference-data migration, and each template finds its league by sport and name
    (same section).
    **A sport league is added only by migration**, never on a screen: the league row, its
-   tier and pricing profiles, its provider mapping when a feed covers it, its participant type
+   tier, pricing and lock profiles, its provider mapping when a feed covers it, its participant type
    and scoring family, its playing positions with their provider codes, and its phase and
    slot definitions, all in the reference-data migration
    (`rules/domain-model-concepts.md` §1 *The Entity Chain*). Give it one `SportLeaguePhase` per

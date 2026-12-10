@@ -30,7 +30,7 @@ const LINKED_EVENT_ROUNDS = 4;
 const LINKED_EVENT_SLOT_KEY = 'LINKED_EVENT';
 let linkedEventCount = 0;
 
-type Db = Pick<PrismaClient, 'sport' | 'sportLeague' | 'sportLeaguePhase' | 'sportLeagueCompetition' | 'sportLeagueCompetitionSlot' | 'sportLeagueSeason' | 'championshipYear' | 'platformTierProfile' | 'platformPricingProfile'>;
+type Db = Pick<PrismaClient, 'sport' | 'sportLeague' | 'sportLeaguePhase' | 'sportLeagueCompetition' | 'sportLeagueCompetitionSlot' | 'sportLeagueSeason' | 'championshipYear' | 'platformTierProfile' | 'platformPricingProfile' | 'platformLockProfile'>;
 
 /** What an event row needs to be one league's (#2010): spread it into `sportEvent.create`. */
 export interface EventEdition {

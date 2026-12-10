@@ -204,8 +204,12 @@ jobs:
       # turbo typecheck compiles packages/ only (#181), so tests/ was never
       # type-checked anywhere. Both CI fallouts on #197 were tests importing
       # modules the change had deleted.
+      # tests/ outgrew Node's default ~4 GB heap too (main 0b4a54d and #3095 ran out of memory
+      # in this step on 12-10), so it gets the lint step's 6 GB.
       - name: service - typecheck tests
         run: npm run typecheck:tests
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
       # clients/poolmaster/tsconfig.json includes only `src`, so the Playwright specs were
       # typechecked by nothing: Playwright strips their types without checking them, and a
       # type error only surfaced as a runtime failure. #84 added ~500 lines there.
