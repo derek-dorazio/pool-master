@@ -191,6 +191,12 @@ import {
   type EmailService,
 } from '../email';
 import { errorMessage } from '../../core/error-message';
+import { storeFromRead } from '../../core/unit-of-work';
+
+/** Why a leaderboard GET may write: it stores the stale board it computed again. */
+const STALE_BOARD_STORE = 'a leaderboard read stores the stale board it computed again from committed rows';
+/** Why a read may queue jobs: it asks for the stale stored boards it found to be rebuilt. */
+const STALE_BOARD_REBUILDS = 'a read queues the rebuild of the stale stored boards it found';
 /** Who is reading contests, for what they may see: DRAFT contests are commissioner-only (#117). */
 export interface ContestViewer {
   userId: string;
@@ -787,7 +793,7 @@ export class ContestService {
   private async rebuildStaleStoredBoards(boards: readonly LiveBoard[]): Promise<void> {
     const stale = boards.flatMap((board) => (board.staleStored ? [board.contestId] : []));
     // poolmaster-allow-direct-job: a read that found stale stored boards asks for them, no write behind it (#1788)
-    if (stale.length > 0) await this.deps.leaderboardRebuilds.contestsChanged(stale);
+    if (stale.length > 0) await storeFromRead(STALE_BOARD_REBUILDS, () => this.deps.leaderboardRebuilds.contestsChanged(stale));
   }
 
   /**
@@ -938,8 +944,10 @@ export class ContestService {
         validUntil,
         board,
       };
-      // A newer board stored meanwhile answers instead of this one.
-      return (await this.deps.leaderboardSnapshots.save(write))
+      // A newer board stored meanwhile answers instead of this one. The one write a GET makes
+      // (#3005's named exception): the board is derived from rows already committed, and a GET
+      // that finds it stale stores it so the viewers polling it share it.
+      return (await storeFromRead(STALE_BOARD_STORE, () => this.deps.leaderboardSnapshots.save(write)))
         ?? (await this.deps.leaderboardSnapshots.find({ contestId: contest.id, contestSeasonSlotId: shownSlot }))
         ?? { ...write, version: 1 };
     })();

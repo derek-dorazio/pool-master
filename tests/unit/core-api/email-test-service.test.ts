@@ -16,6 +16,7 @@ import {
   inMemoryEmailSuppressions,
 } from '../../support/in-memory-email-messages';
 import { buildEmailMessage } from '../../factories';
+import { passThroughUnitOfWork } from '../../support/unit-of-work';
 
 const NOW = new Date('2026-10-23T16:20:00.000Z');
 const ADMIN: User = {
@@ -55,6 +56,7 @@ function testService(
   });
   const users = { findById: (id: string) => Promise.resolve(id === ADMIN.id ? ADMIN : null) };
   return new EmailTestService({
+    unitOfWork: passThroughUnitOfWork,
     email,
     sender: overrides.sender?.(messages) ?? sender,
     messages,
@@ -141,7 +143,7 @@ describe('the root admin test email', () => {
     const skipped = buildEmailMessage({ id: 'email-1', status: EmailMessageStatus.SKIPPED });
     const send = jest.fn(async (_templateKey: string, _input: { data?: unknown }) => skipped);
     const messages = { findById: jest.fn() };
-    const service = new EmailTestService({ email: { send }, messages, users: { findById: async () => null }, environment: 'qa' });
+    const service = new EmailTestService({ unitOfWork: passThroughUnitOfWork, email: { send }, messages, users: { findById: async () => null }, environment: 'qa' });
 
     await expect(service.send('derek@gmail.com', 'gone-admin')).resolves.toBe(skipped);
 
@@ -153,6 +155,7 @@ describe('the root admin test email', () => {
     const queued = buildEmailMessage({ id: 'email-1', status: EmailMessageStatus.QUEUED, attempts: 0 });
     const sleep = jest.fn(async (_ms: number) => undefined);
     const service = new EmailTestService({
+      unitOfWork: passThroughUnitOfWork,
       email: { send: async () => queued }, messages: { findById: async () => undefined }, users: { findById: async () => ADMIN }, environment: 'qa', now: () => NOW, sleep,
     });
 

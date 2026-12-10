@@ -16,6 +16,7 @@ import type {
 } from '@poolmaster/shared/db';
 import type { PlatformRuntimeConfig, PlatformRuntimeConfigChange } from '@poolmaster/shared/domain';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
+import { mayFailOnConstraint } from '../core/unit-of-work';
 import { toJsonValue } from './prisma-json-value';
 
 export class PrismaPlatformRuntimeConfigRepository implements PlatformRuntimeConfigRepository {
@@ -28,7 +29,7 @@ export class PrismaPlatformRuntimeConfigRepository implements PlatformRuntimeCon
 
   async save(input: PlatformRuntimeConfigSave): Promise<PlatformRuntimeConfigSaveResult> {
     try {
-      return await this.prisma.$transaction(async (tx) => {
+      return await mayFailOnConstraint(() => this.prisma.$transaction(async (tx) => {
         // Lock the row so the concurrency check, the write and the history's previous value all
         // see the same version. A row that does not exist yet cannot be locked; two first saves
         // racing meet at the unique key instead, handled below.
@@ -63,7 +64,7 @@ export class PrismaPlatformRuntimeConfigRepository implements PlatformRuntimeCon
           await insertBackgroundJobs(tx, input.followUps.jobs);
         }
         return { status: 'saved', config: toPlatformRuntimeConfig(saved) };
-      });
+      }));
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
         const current = await this.prisma.platformRuntimeConfig.findUnique({ where: { configKey: input.configKey } });

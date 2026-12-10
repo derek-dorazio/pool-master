@@ -65,3 +65,4 @@ export { PrismaLeagueChampionshipYearRepository } from './prisma-league-champion
 export { PrismaChampionshipYearRepository } from './prisma-championship-year-repository';
 export { PrismaContestExpansionRepository } from './prisma-contest-expansion-repository';
 export { PrismaLeaguePaymentRepository } from './prisma-league-payment-repository';
+export { PrismaUnitOfWork } from './prisma-unit-of-work';

@@ -18,6 +18,7 @@ import { InvitationService } from '../../../packages/core-api/src/modules/league
 import { LeagueService } from '../../../packages/core-api/src/modules/leagues/service';
 import { LeagueMembershipCache } from '../../../packages/core-api/src/core/league-membership-cache';
 import { runWithReadMemo } from '../../../packages/core-api/src/core/request-read-memo';
+import { outsideUnitOfWork } from '../../../packages/core-api/src/core/unit-of-work';
 import {
   cleanupTestData,
   createTestUser,
@@ -204,7 +205,7 @@ describe('league membership cache: a task forgets on its own writes', () => {
     await a.transaction.run(async (repos) => {
       await repos.leagueMemberships.changeRole(commissionerMembershipId, LeagueRole.MEMBER);
       // Another request on this task, outside the transaction, still sees the committed row.
-      seen.during = await request(() => a.memberships.findByLeagueAndUser(league.id, commissioner.id));
+      seen.during = await outsideUnitOfWork(() => request(() => a.memberships.findByLeagueAndUser(league.id, commissioner.id)));
     });
     const after = await request(() => a.memberships.findByLeagueAndUser(league.id, commissioner.id));
 

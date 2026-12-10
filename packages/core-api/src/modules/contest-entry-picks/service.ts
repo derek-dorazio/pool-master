@@ -18,6 +18,7 @@ import type {
 } from './types';
 import { COVERED_SLOT_ORDER, COVERED_SLOT_PLAY_ORDER_SELECT, inPlayOrder, insertBackgroundJobs, lockContestEntryRow, lockContestRow } from '../../adapters';
 import { forgettingReads, ReadMemoKey } from '../../core/request-read-memo';
+import { mayFailOnConstraint } from '../../core/unit-of-work';
 
 export class ContestEntryPickEntryMissingError extends Error {
   constructor(entryId: string) {
@@ -170,7 +171,7 @@ export class ContestEntryPickService {
       })).at(0);
       let draw: { drawnAt: Date };
       try {
-        draw = await tx.contestDraw.create({
+        draw = await mayFailOnConstraint(() => tx.contestDraw.create({
           data: {
             contestId,
             seed: input.seed,
@@ -181,7 +182,7 @@ export class ContestEntryPickService {
             receiptsPendingContestSeasonSlotId: dealtSlot?.id ?? null,
           },
           select: { drawnAt: true },
-        });
+        }));
       } catch (error) {
         if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
           throw new ContestDrawAlreadyRunError(contestId);

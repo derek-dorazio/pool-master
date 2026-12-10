@@ -36,6 +36,7 @@ import { sportPlay } from '../../support/sport-play';
 import { recordStatements } from '../statement-log';
 import { createSlottedEvent } from '../../support/slotted-events';
 import { deleteTestSportLeagues } from '../../support/test-slots';
+import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
 import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 
@@ -76,6 +77,7 @@ describe('background job table (#1440)', () => {
     }
     const ran: string[] = [];
     const runner = () => new BackgroundJobRunner({
+      unitOfWork: passThroughUnitOfWork,
       jobs: repository(),
       handlers: jobHandlers({
         SYNC_EVENT_FIELD: async (payload) => {
@@ -303,6 +305,7 @@ describe('background job table (#1440)', () => {
     const jobs = repository();
     const queue = new BackgroundJobQueue({ jobs, currentStart: testCurrentJobStart });
     const runner = new BackgroundJobRunner({
+      unitOfWork: passThroughUnitOfWork,
       jobs,
       handlers: jobHandlers({ RELEASE_SPORT_EVENT: releaseSportEventJobHandler({ autoReleaseEvent: async () => expectDefined(attempts.shift()) }) }),
     });

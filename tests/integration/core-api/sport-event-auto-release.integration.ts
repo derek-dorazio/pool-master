@@ -35,6 +35,7 @@ import {
 } from '../helpers';
 import { expectJobQueuedAgainWritesNothing } from '../run-twice';
 import { ErrorEnvelopeSchema } from '@poolmaster/shared/dto';
+import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { createEventRounds } from '../../support/slotted-events';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -56,6 +57,7 @@ afterEach(async () => {
 /** The hourly sweep, as index.ts wires it, holding its lock; its jobs wait for the app's runner. */
 function sweep() {
   return new SportEventAutoReleaseScheduler({
+    unitOfWork: passThroughUnitOfWork,
     sportEvents: new PrismaSportEventRepository(getAppPrisma()),
     jobs: integrationBackgroundJobs().queue,
     jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },

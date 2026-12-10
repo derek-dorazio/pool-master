@@ -252,6 +252,7 @@ export type {
   EmailSuppressionRepository,
   SentEmailContent,
 } from './email-ports';
+export type { UnitOfWork } from './unit-of-work-ports';
 export type { BackgroundJobClaim, BackgroundJobRepository, BackgroundJobRequeue, BackgroundJobScopeCount } from './background-job-ports';
 export type {
   CupContest,

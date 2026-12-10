@@ -349,8 +349,9 @@ export class SportEventParticipantService implements EventFieldReads {
    * `removable` limits the removals to those teams (a seat write's unseated teams), so one Season
    * slot's write never takes off the teams another slot's seats are still to take; omitted, any
    * unseated row goes (the field sync, once every seat is set). One write each way, with the
-   * field's follow-up jobs. Not atomic: it reads the field and its holds, then adds and removes in
-   * separate writes, so a seat write or pick that lands between them is not seen by this call.
+   * field's follow-up jobs. The adds and removes commit with the caller's unit of work (#3005), but
+   * it reads the field and its holds first, so a pick that lands between the read and the writes is
+   * not seen by this call.
    */
   async followSeats(sportEventId: string, seatedParticipantIds: ReadonlySet<string>, removable?: ReadonlySet<string>): Promise<{ added: number; removed: number; kept: number }> {
     const field = await this.deps.field.findBySportEvent(sportEventId);
