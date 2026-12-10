@@ -675,10 +675,11 @@ situation silently depends on the code of all the others.
   conditional spread, and use `Prisma.skip` only where leaving the field out is the meant case
   (never in a `where`).
 - **At most two optional selectors (rule R1).** A repository query method takes at most two
-  optional selectors: an optional parameter, an optional field of a filter object, an arm of a
-  union argument, or a boolean flag that changes which rows it picks or their order. Required
-  inputs (an id, the moment asked about, a limit) do not count. The measure is the distinct
-  inputs its forks test. "A league's events, optionally by status, optionally within a date
+  optional selectors: an optional parameter, an optional field of a filter object, a key of a
+  union argument that a fork tests, or a boolean flag that changes which rows it picks or their
+  order. Required inputs (an id, the moment asked about, a limit) do not count. The measure is
+  the distinct inputs its forks test, so a union's final `else` arm, which no fork tests, is not
+  counted: a three-arm union measures two. "A league's events, optionally by status, optionally within a date
   range" is allowed: the league is the question and status and range subset it. The same
   method with the league optional too, so it also serves "every league's events", is a second
   question and splits; at three or more selectors it splits into one named method per caller
