@@ -487,11 +487,11 @@ export class InMemoryContestWorld {
       },
       findByIds: async (ids) => ids.flatMap((id) => this.contests.get(id) ?? []),
       findByLeague: async (leagueId, statuses) =>
-        [...this.contests.values()].filter((contest) => contest.leagueId === leagueId && statuses.includes(contest.status)),
+        [...this.contests.values()].filter((contest) => contest.leagueId === leagueId && statuses.includes(contest.status)).sort(newestFirst),
       findCurrentByLeague: async (leagueId, now) =>
         [...this.contests.values()].filter((contest) => contest.leagueId === leagueId
           && contest.status !== ContestStatus.COMPLETED
-          && !(contest.status === ContestStatus.DRAFT && this.canNeverOpen(contest, now))),
+          && !(contest.status === ContestStatus.DRAFT && this.canNeverOpen(contest, now))).sort(newestFirst),
       findFinishedByLeague: unexercised('ContestRepository.findFinishedByLeague'),
       findFinishedYearsByLeague: unexercised('ContestRepository.findFinishedYearsByLeague'),
       findOpenByLeague: unexercised('ContestRepository.findOpenByLeague'),
@@ -501,7 +501,7 @@ export class InMemoryContestWorld {
         [...this.contests.values()].filter((contest) =>
           contest.sportEventIds.includes(sportEventId)
           && (!filter?.statuses || filter.statuses.includes(contest.status))
-          && (!filter?.excludeStatuses || !filter.excludeStatuses.includes(contest.status))),
+          && (!filter?.excludeStatuses || !filter.excludeStatuses.includes(contest.status))).sort(oldestFirst),
       findSquaresOnGames: async (gameIds, filter) =>
         [...this.contests.values()].filter((contest) =>
           contest.squaresGame !== undefined && gameIds.includes(contest.squaresGame.sportEventRoundMatchGameId)
@@ -509,11 +509,11 @@ export class InMemoryContestWorld {
           && (!filter?.excludeStatuses || !filter.excludeStatuses.includes(contest.status))),
       findIdsCoveringSeasonSlot: unexercised('ContestRepository.findIdsCoveringSeasonSlot'),
       findBySportEvents: async (sportEventIds) =>
-        [...this.contests.values()].filter((contest) => contest.sportEventIds.some((sportEventId) => sportEventIds.includes(sportEventId))),
+        [...this.contests.values()].filter((contest) => contest.sportEventIds.some((sportEventId) => sportEventIds.includes(sportEventId))).sort(oldestFirst),
       findLeagueContestsOnSportEvents: async (leagueId, sportEventIds) =>
-        [...this.contests.values()].filter((contest) => contest.leagueId === leagueId && contest.sportEventIds.some((sportEventId) => sportEventIds.includes(sportEventId))),
-      findDraftsStartingBy: async (query) => this.draftsStartingBy(query),
-      findLeagueDraftsStartingBy: async (leagueId, query) => this.draftsStartingBy(query).filter((contest) => contest.leagueId === leagueId),
+        [...this.contests.values()].filter((contest) => contest.leagueId === leagueId && contest.sportEventIds.some((sportEventId) => sportEventIds.includes(sportEventId))).sort(oldestFirst),
+      findDraftsStartingBy: async (query) => this.draftsStartingBy(query).sort(oldestFirst),
+      findLeagueDraftsStartingBy: async (leagueId, query) => this.draftsStartingBy(query).filter((contest) => contest.leagueId === leagueId).sort(oldestFirst),
       findSweepstakesDueForDraw: unexercised('ContestRepository.findSweepstakesDueForDraw'),
       findReminderCheckIdsDue: async (now) => [...this.reminderChecks]
         .flatMap(([contestId, at]) => (at !== null && at <= now && this.contests.has(contestId) ? [{ contestId, at }] : []))
@@ -985,4 +985,19 @@ export class InMemoryContestWorld {
       ...overrides,
     };
   }
+}
+
+/** Postgres orders uuids bytewise, which for lower-case hex text is plain character order. */
+function compareIds(left: string, right: string): number {
+  return left < right ? -1 : left > right ? 1 : 0;
+}
+
+/** As the adapter's `createdAt desc`. */
+function newestFirst(left: Contest, right: Contest): number {
+  return right.createdAt.getTime() - left.createdAt.getTime();
+}
+
+/** As the adapter's `createdAt, id`. */
+function oldestFirst(left: Contest, right: Contest): number {
+  return left.createdAt.getTime() - right.createdAt.getTime() || compareIds(left.id, right.id);
 }

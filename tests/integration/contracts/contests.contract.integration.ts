@@ -1,0 +1,364 @@
+/**
+ * The contests' contract: the contest, configuration and event reads of the in-memory contest
+ * world, the same cases against their Prisma adapters (rules/testing-rules.md §2 *In-memory
+ * fakes*). Each event covers one synced Season slot starting with it. Reads that span every league
+ * (drafts due, reminders due, abandoned drafts, a sport's events) are asserted on this case's rows.
+ */
+import { randomUUID } from 'node:crypto';
+import type { ContestConfigurationRepository, ContestRepository, SportEventRepository } from '@poolmaster/shared/db';
+import { ContestStatus, ContestType, ScoringDefinition, SeasonSlotStatus, Sport, SportEventStatus } from '@poolmaster/shared/domain';
+import { PrismaContestConfigurationRepository, PrismaContestRepository, PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
+import { writeFixtureConfiguration } from '../../support/contest-rows';
+import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
+import { dateSyncedSlot, linkTestSlot } from '../../support/test-slots';
+import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { describeRepositoryContract } from '../repository-contract';
+import { seedContest, seedEvent, seedLeague } from './postgres-rows';
+
+interface EventSeed {
+  startDate: Date;
+  status?: SportEventStatus;
+  championshipYear?: number;
+  /** The event's one slot's status; it starts with the event. */
+  slotStatus?: SeasonSlotStatus;
+}
+
+interface SeededEvent {
+  id: string;
+  sportLeagueSeasonId: string;
+  sportLeagueId: string;
+}
+
+interface ContestsWorld {
+  contests: ContestRepository;
+  configurations: ContestConfigurationRepository;
+  events: SportEventRepository;
+  league(): Promise<string>;
+  event(seed: EventSeed): Promise<SeededEvent>;
+  contest(leagueId: string, sportEventIds: readonly string[], options?: { status?: ContestStatus; contestType?: ContestType }): Promise<string>;
+  configure(contestId: string): Promise<string>;
+  remindAt(contestId: string, at: Date | null): Promise<void>;
+}
+
+beforeAll(() => setupIntegrationTests());
+afterAll(async () => {
+  await cleanupTestData();
+  await teardownIntegrationTests();
+});
+
+const NOW = new Date('2031-05-01T12:00:00.000Z');
+const HOUR = 60 * 60 * 1000;
+const at = (hours: number) => new Date(NOW.getTime() + hours * HOUR);
+/** A pause long enough that the next contest's createdAt is later on both targets. */
+const tick = () => new Promise((resolve) => { setTimeout(resolve, 5); });
+
+async function postgresWorld(): Promise<ContestsWorld> {
+  const prisma = getPrisma();
+  const app = getAppPrisma();
+  return {
+    contests: new PrismaContestRepository(app),
+    configurations: new PrismaContestConfigurationRepository(app),
+    events: new PrismaSportEventRepository(app),
+    league: async () => (await seedLeague()).leagueId,
+    event: async ({ startDate, status, championshipYear, slotStatus }) => {
+      const id = await seedEvent({ startDate, status, championshipYear });
+      const event = await prisma.sportEvent.findUniqueOrThrow({ where: { id }, select: { sportLeagueSeasonId: true, sportLeagueSeason: { select: { sportLeagueId: true } } } });
+      const slotId = await linkTestSlot(prisma, { id, sportLeagueSeasonId: event.sportLeagueSeasonId, startDate }, false);
+      await dateSyncedSlot(prisma, slotId, { startsAt: startDate, endsAt: null });
+      if (slotStatus !== undefined) await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: slotId }, data: { status: slotStatus } });
+      return { id, sportLeagueSeasonId: event.sportLeagueSeasonId, sportLeagueId: event.sportLeagueSeason.sportLeagueId };
+    },
+    contest: async (leagueId, sportEventIds, options = {}) => {
+      await tick();
+      return seedContest(leagueId, sportEventIds, options);
+    },
+    configure: async (contestId) => {
+      const template = await prisma.contestConfigTemplate.findFirstOrThrow({ where: { contestType: ContestType.TIERED }, orderBy: { id: 'asc' }, select: { id: true } });
+      return (await writeFixtureConfiguration(prisma, {
+        contestId,
+        templateId: template.id,
+        rules: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 1 },
+        maxEntriesPerSquad: null,
+        scoring: { scoringDefinition: ScoringDefinition.FINISH_POSITION_POINTS, settings: { places: [{ place: 1, points: 1 }], didNotFinishPoints: 0 } },
+      })).id;
+    },
+    remindAt: async (contestId, when) => {
+      await prisma.contest.update({ where: { id: contestId }, data: { nextReminderAt: when } });
+    },
+  };
+}
+
+function inMemoryWorld(): ContestsWorld {
+  const world = new InMemoryContestWorld();
+  let made = 0;
+  return {
+    contests: world.contestRepo(),
+    configurations: world.configurationRepo(),
+    events: world.sportEventRepo(),
+    league: async () => world.addLeague().id,
+    event: async ({ startDate, status = SportEventStatus.SCHEDULED, championshipYear = 2031, slotStatus = SeasonSlotStatus.SCHEDULED }) => {
+      const sportLeagueSeasonId = `season-${String(championshipYear)}`;
+      // One slot of its own, as the Postgres event has, rather than one per golf round.
+      const event = world.addSportEvent({ name: `Contract Event ${randomUUID().slice(0, 6)}`, startDate, status, sport: Sport.GOLF, sportLeagueId: 'fixture-tour', sportLeagueSeasonId, slotDefinitions: [] });
+      world.addSeasonSlot(event.id, { startsAt: startDate, status: slotStatus });
+      return { id: event.id, sportLeagueSeasonId, sportLeagueId: 'fixture-tour' };
+    },
+    contest: async (leagueId, sportEventIds, { status = ContestStatus.OPEN, contestType = ContestType.TIERED } = {}) => {
+      made += 1;
+      // Made in order, as the database stamps each row's createdAt.
+      return world.addContest(leagueId, { sportEventIds: [...sportEventIds], status, contestType, createdAt: new Date(Date.now() - 60_000 + made) }).id;
+    },
+    configure: async (contestId) => world.addConfiguration(contestId).id,
+    remindAt: async (contestId, when) => {
+      world.reminderChecks.set(contestId, when);
+    },
+  };
+}
+
+const ids = (rows: ReadonlyArray<{ id: string }>) => rows.map((row) => row.id);
+const byText = (left: string, right: string) => (left < right ? -1 : left > right ? 1 : 0);
+/** The rows among `mine`, in the order answered. */
+const among = (answered: readonly string[], mine: readonly string[]) => answered.filter((id) => mine.includes(id));
+
+describeRepositoryContract<ContestsWorld>(
+  'Contests',
+  { postgres: postgresWorld, inMemory: inMemoryWorld },
+  (world) => {
+    describe('ContestRepository.findByLeague', () => {
+      it('answers the league\'s contests in the statuses named, newest first, not another league\'s', async () => {
+        const w = world();
+        const league = await w.league();
+        const event = await w.event({ startDate: at(48) });
+        const older = await w.contest(league, [event.id]);
+        const newer = await w.contest(league, [event.id], { status: ContestStatus.ACTIVE });
+        await w.contest(league, [event.id], { status: ContestStatus.COMPLETED });
+        await w.contest(await w.league(), [event.id]);
+        expect(ids(await w.contests.findByLeague(league, [ContestStatus.OPEN, ContestStatus.ACTIVE]))).toEqual([newer, older]);
+      });
+    });
+
+    describe('ContestRepository.findCurrentByLeague', () => {
+      it('answers the league\'s unfinished contests newest first, leaving out a draft that can no longer open', async () => {
+        const w = world();
+        const league = await w.league();
+        const ahead = await w.event({ startDate: new Date(Date.now() + 48 * HOUR) });
+        const started = await w.event({ startDate: new Date(Date.now() - 48 * HOUR), status: SportEventStatus.IN_PROGRESS, slotStatus: SeasonSlotStatus.IN_PROGRESS });
+        const finished = await w.event({ startDate: new Date(Date.now() - 96 * HOUR), status: SportEventStatus.COMPLETED, slotStatus: SeasonSlotStatus.COMPLETED });
+        const open = await w.contest(league, [started.id]);
+        const draft = await w.contest(league, [ahead.id], { status: ContestStatus.DRAFT });
+        await w.contest(league, [started.id], { status: ContestStatus.DRAFT });
+        await w.contest(league, [finished.id], { status: ContestStatus.DRAFT });
+        await w.contest(league, [finished.id], { status: ContestStatus.COMPLETED });
+        await w.contest(await w.league(), [ahead.id]);
+        expect(ids(await w.contests.findCurrentByLeague(league, new Date()))).toEqual([draft, open]);
+      });
+    });
+
+    describe('ContestRepository.findBySportEvent', () => {
+      it('answers the contests covering the event oldest first, narrowed to the statuses named or with those left out', async () => {
+        const w = world();
+        const league = await w.league();
+        const event = await w.event({ startDate: at(48) });
+        const other = await w.event({ startDate: at(72) });
+        const open = await w.contest(league, [event.id]);
+        const done = await w.contest(league, [event.id, other.id], { status: ContestStatus.COMPLETED });
+        await w.contest(league, [other.id]);
+        expect(ids(await w.contests.findBySportEvent(event.id))).toEqual([open, done]);
+        expect(ids(await w.contests.findBySportEvent(event.id, { statuses: [ContestStatus.COMPLETED] }))).toEqual([done]);
+        expect(ids(await w.contests.findBySportEvent(event.id, { excludeStatuses: [ContestStatus.COMPLETED] }))).toEqual([open]);
+      });
+    });
+
+    describe('ContestRepository.findBySportEvents', () => {
+      it('answers each contest covering any of the events once, oldest first', async () => {
+        const w = world();
+        const league = await w.league();
+        const one = await w.event({ startDate: at(48) });
+        const two = await w.event({ startDate: at(72) });
+        const three = await w.event({ startDate: at(96) });
+        const first = await w.contest(league, [one.id, two.id]);
+        const second = await w.contest(await w.league(), [two.id]);
+        await w.contest(league, [three.id]);
+        expect(ids(await w.contests.findBySportEvents([one.id, two.id]))).toEqual([first, second]);
+        expect(await w.contests.findBySportEvents([])).toEqual([]);
+      });
+    });
+
+    describe('ContestRepository.findLeagueContestsOnSportEvents', () => {
+      it('answers the league\'s contests covering any of the events, oldest first, not another league\'s', async () => {
+        const w = world();
+        const league = await w.league();
+        const one = await w.event({ startDate: at(48) });
+        const two = await w.event({ startDate: at(72) });
+        const first = await w.contest(league, [one.id]);
+        const second = await w.contest(league, [two.id]);
+        await w.contest(await w.league(), [one.id]);
+        await w.contest(league, [(await w.event({ startDate: at(96) })).id]);
+        expect(ids(await w.contests.findLeagueContestsOnSportEvents(league, [one.id, two.id]))).toEqual([first, second]);
+      });
+    });
+
+    describe('ContestRepository.findDraftsStartingBy', () => {
+      it('answers the drafts made by the time with a slot in the statuses named starting in the window, oldest first', async () => {
+        const w = world();
+        const league = await w.league();
+        const inWindow = await w.event({ startDate: at(2) });
+        const later = await w.event({ startDate: at(10) });
+        const before = await w.event({ startDate: at(-1) });
+        const cancelled = await w.event({ startDate: at(3), slotStatus: SeasonSlotStatus.CANCELLED });
+        const due = await w.contest(league, [inWindow.id], { status: ContestStatus.DRAFT });
+        const alsoDue = await w.contest(await w.league(), [inWindow.id, later.id], { status: ContestStatus.DRAFT });
+        const mine = [due, alsoDue,
+          await w.contest(league, [later.id], { status: ContestStatus.DRAFT }),
+          await w.contest(league, [before.id], { status: ContestStatus.DRAFT }),
+          await w.contest(league, [cancelled.id], { status: ContestStatus.DRAFT }),
+          await w.contest(league, [inWindow.id])];
+        const query = { startsAfter: NOW, startsBy: at(4), createdBy: new Date(Date.now() + HOUR), slotStatuses: [SeasonSlotStatus.SCHEDULED], eventStatuses: [SportEventStatus.SCHEDULED] };
+        expect(among(ids(await w.contests.findDraftsStartingBy(query)), mine)).toEqual([due, alsoDue]);
+        expect(among(ids(await w.contests.findDraftsStartingBy({ ...query, createdBy: new Date('2000-01-01T00:00:00.000Z') })), mine)).toEqual([]);
+      });
+    });
+
+    describe('ContestRepository.findLeagueDraftsStartingBy', () => {
+      it('answers the league\'s drafts with a slot starting in the window, not another league\'s', async () => {
+        const w = world();
+        const league = await w.league();
+        const inWindow = await w.event({ startDate: at(2) });
+        const due = await w.contest(league, [inWindow.id], { status: ContestStatus.DRAFT });
+        await w.contest(await w.league(), [inWindow.id], { status: ContestStatus.DRAFT });
+        const query = { startsAfter: NOW, startsBy: at(4), createdBy: new Date(Date.now() + HOUR), slotStatuses: [SeasonSlotStatus.SCHEDULED], eventStatuses: [SportEventStatus.SCHEDULED] };
+        expect(ids(await w.contests.findLeagueDraftsStartingBy(league, query))).toEqual([due]);
+      });
+    });
+
+    describe('ContestRepository.findReminderCheckIdsDue', () => {
+      it('answers the contests whose reminder check is due by the time, earliest first, not one with none or one later', async () => {
+        const w = world();
+        const league = await w.league();
+        const event = await w.event({ startDate: at(48) });
+        const [first, second, later, none] = [await w.contest(league, [event.id]), await w.contest(league, [event.id]), await w.contest(league, [event.id]), await w.contest(league, [event.id])];
+        await w.remindAt(first, at(-2));
+        await w.remindAt(second, at(-1));
+        await w.remindAt(later, at(1));
+        await w.remindAt(none, null);
+        expect(among(await w.contests.findReminderCheckIdsDue(NOW), [first, second, later, none])).toEqual([first, second]);
+      });
+    });
+
+    describe('ContestRepository.transitionStatus', () => {
+      it('moves the contest only from one of the statuses named, leaving another contest', async () => {
+        const w = world();
+        const league = await w.league();
+        const event = await w.event({ startDate: at(48) });
+        const draft = await w.contest(league, [event.id], { status: ContestStatus.DRAFT });
+        const other = await w.contest(league, [event.id], { status: ContestStatus.DRAFT });
+        expect(await w.contests.transitionStatus(draft, { from: [ContestStatus.DRAFT], to: ContestStatus.OPEN, openedAt: NOW })).toBe(true);
+        expect(await w.contests.transitionStatus(draft, { from: [ContestStatus.DRAFT], to: ContestStatus.ACTIVE })).toBe(false);
+        expect([(await w.contests.findById(draft))?.status, (await w.contests.findById(other))?.status]).toEqual([ContestStatus.OPEN, ContestStatus.DRAFT]);
+      });
+    });
+
+    describe('ContestRepository.deleteAbandonedDraftsBatch', () => {
+      it('deletes, in id order up to the limit, the drafts whose every slot started before the cutoff, answering each one', async () => {
+        const w = world();
+        const league = await w.league();
+        const old = await w.event({ startDate: new Date('2001-01-01T00:00:00.000Z') });
+        const older = await w.event({ startDate: new Date('2000-01-01T00:00:00.000Z') });
+        const recent = await w.event({ startDate: at(48) });
+        const abandoned = [await w.contest(league, [old.id], { status: ContestStatus.DRAFT }), await w.contest(league, [older.id, old.id], { status: ContestStatus.DRAFT })];
+        const halfStarted = await w.contest(league, [old.id, recent.id], { status: ContestStatus.DRAFT });
+        const opened = await w.contest(league, [old.id]);
+        const deleted = await w.contests.deleteAbandonedDraftsBatch(new Date('2002-01-01T00:00:00.000Z'), 10_000);
+        expect(among(ids(deleted), [...abandoned, halfStarted, opened])).toEqual([...abandoned].sort(byText));
+        expect(deleted.find((row) => row.id === abandoned[0])?.leagueId).toBe(league);
+        expect([await w.contests.findById(abandoned[0] ?? ''), (await w.contests.findById(halfStarted))?.id, (await w.contests.findById(opened))?.id]).toEqual([null, halfStarted, opened]);
+      });
+    });
+
+    describe('ContestConfigurationRepository.findByContest', () => {
+      it('answers the contest\'s configuration, and null for a contest with none', async () => {
+        const w = world();
+        const league = await w.league();
+        const event = await w.event({ startDate: at(48) });
+        const configured = await w.contest(league, [event.id]);
+        const bare = await w.contest(league, [event.id]);
+        const configuration = await w.configure(configured);
+        expect((await w.configurations.findByContest(configured))?.id).toBe(configuration);
+        expect(await w.configurations.findByContest(bare)).toBeNull();
+      });
+    });
+
+    describe('ContestConfigurationRepository.findByContests', () => {
+      it('answers the configurations of the contests named only', async () => {
+        const w = world();
+        const league = await w.league();
+        const event = await w.event({ startDate: at(48) });
+        const [one, two, three] = [await w.contest(league, [event.id]), await w.contest(league, [event.id]), await w.contest(league, [event.id])];
+        const configured = [await w.configure(one), await w.configure(two)];
+        await w.configure(three);
+        expect(ids(await w.configurations.findByContests([one, two])).sort(byText)).toEqual([...configured].sort(byText));
+      });
+    });
+
+    describe('SportEventRepository.findBySportInStatuses', () => {
+      it('answers the sport\'s events in the statuses named, by start', async () => {
+        const w = world();
+        const late = await w.event({ startDate: at(72) });
+        const early = await w.event({ startDate: at(24) });
+        const done = await w.event({ startDate: at(12), status: SportEventStatus.COMPLETED });
+        const answered = ids(await w.events.findBySportInStatuses(Sport.GOLF, [SportEventStatus.SCHEDULED], { forMember: false }));
+        expect(among(answered, [late.id, early.id, done.id])).toEqual([early.id, late.id]);
+        expect(among(ids(await w.events.findBySportInStatuses(Sport.FOOTBALL, [SportEventStatus.SCHEDULED], { forMember: false })), [late.id, early.id])).toEqual([]);
+      });
+    });
+
+    describe('SportEventRepository.findBySeason', () => {
+      it('answers the Season\'s events by start, and to a member only those past draft', async () => {
+        const w = world();
+        const later = await w.event({ startDate: at(72), championshipYear: 2031 });
+        const sooner = await w.event({ startDate: at(24), championshipYear: 2031 });
+        const draft = await w.event({ startDate: at(48), championshipYear: 2031, status: SportEventStatus.DRAFT });
+        const otherYear = await w.event({ startDate: at(36), championshipYear: 2032 });
+        const mine = [later.id, sooner.id, draft.id, otherYear.id];
+        expect(among(ids(await w.events.findBySeason(later.sportLeagueSeasonId, { forMember: false })), mine)).toEqual([sooner.id, draft.id, later.id]);
+        expect(among(ids(await w.events.findBySeason(later.sportLeagueSeasonId, { forMember: true })), mine)).toEqual([sooner.id, later.id]);
+      });
+    });
+
+    describe('SportEventRepository.findBySportLeague', () => {
+      it('answers the sport league\'s events by start, narrowed to the statuses named', async () => {
+        const w = world();
+        const later = await w.event({ startDate: at(72) });
+        const sooner = await w.event({ startDate: at(24), status: SportEventStatus.IN_PROGRESS });
+        const mine = [later.id, sooner.id];
+        expect(among(ids(await w.events.findBySportLeague(later.sportLeagueId)), mine)).toEqual([sooner.id, later.id]);
+        expect(among(ids(await w.events.findBySportLeague(later.sportLeagueId, [SportEventStatus.SCHEDULED])), mine)).toEqual([later.id]);
+      });
+    });
+
+    describe('SportEventRepository.findDraftsWithSlotStartingWithin', () => {
+      it('answers the draft events with a slot not started or cancelled starting in the window, by start', async () => {
+        const w = world();
+        const due = await w.event({ startDate: at(2), status: SportEventStatus.DRAFT });
+        const released = await w.event({ startDate: at(2) });
+        const tooLate = await w.event({ startDate: at(10), status: SportEventStatus.DRAFT });
+        const cancelled = await w.event({ startDate: at(3), status: SportEventStatus.DRAFT, slotStatus: SeasonSlotStatus.CANCELLED });
+        const underway = await w.event({ startDate: at(3), status: SportEventStatus.DRAFT, slotStatus: SeasonSlotStatus.IN_PROGRESS });
+        const answered = ids(await w.events.findDraftsWithSlotStartingWithin(NOW, at(4)));
+        expect(among(answered, [due.id, released.id, tooLate.id, cancelled.id, underway.id])).toEqual([due.id]);
+      });
+    });
+
+    describe('SportEventRepository.findSlots', () => {
+      it('answers each event\'s Season slots, and none for an event asked about with none', async () => {
+        const w = world();
+        const one = await w.event({ startDate: at(24) });
+        const two = await w.event({ startDate: at(48), slotStatus: SeasonSlotStatus.CANCELLED });
+        const slots = await w.events.findSlots([one.id, two.id, randomUUID()]);
+        expect([one.id, two.id].map((id) => slots.get(id)?.map((slot) => [slot.status, slot.startsAt])))
+          .toEqual([[[SeasonSlotStatus.SCHEDULED, at(24)]], [[SeasonSlotStatus.CANCELLED, at(48)]]]);
+        expect([...slots.values()].flat()).toHaveLength(2);
+      });
+    });
+  },
+);
