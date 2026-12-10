@@ -21,8 +21,6 @@ import {
 } from '../../../packages/core-api/src/modules/contest-config-templates/service';
 import { createEventPageHandlers } from '../../../packages/core-api/src/modules/event-pages/handler';
 import { EventPageNotFoundError, EventPageService, type EventPageView } from '../../../packages/core-api/src/modules/event-pages/service';
-import { createBulkHandlers } from '../../../packages/core-api/src/modules/leagues/bulk-handler';
-import { BulkOperationError, BulkService, type CsvImportResult } from '../../../packages/core-api/src/modules/leagues/bulk-service';
 import { createLeagueEventEmailSettingsHandlers } from '../../../packages/core-api/src/modules/leagues/event-email-settings-handler';
 import { LeagueEventEmailSettingsService } from '../../../packages/core-api/src/modules/leagues/event-email-settings-service';
 import { LeagueNotFoundError, LeagueOperationError } from '../../../packages/core-api/src/modules/leagues/service';
@@ -122,39 +120,6 @@ describe('championship handlers', () => {
     const handlers = createChampionshipHandlers(service(() => Promise.reject(boom)), calendar);
 
     await expect(callHandler(handlers.getChampionship, stubRequest({ params: { id: 'league-1', year: 2026 } }))).rejects.toBe(boom);
-  });
-});
-
-describe('bulk member import handler', () => {
-  const handlersFailingWith = (error: Error) => createBulkHandlers(stubInstance(BulkService, {
-    importMembersFromCsv: () => Promise.reject(error),
-  }));
-  const request = () => stubRequest({ params: { id: 'league-1' }, body: { rows: [] }, authUser: authUser('commish') });
-
-  it('answers an import with 201 and what it did, as the signed-in commissioner', async () => {
-    const importMembersFromCsv = jest.fn((..._args: unknown[]) => Promise.resolve<CsvImportResult>({ total: 1, sent: 1, failed: [], duplicates: [] }));
-    const handlers = createBulkHandlers(stubInstance(BulkService, { importMembersFromCsv }));
-
-    const reply = await callHandler(handlers.importMembers, request());
-
-    expect(reply).toMatchObject({ statusCode: 201, body: { total: 1, sent: 1 } });
-    expect(importMembersFromCsv).toHaveBeenCalledWith('league-1', 'commish', []);
-  });
-
-  it('answers an import into a missing league with 404 and the error\'s own code', async () => {
-    const reply = await callHandler(handlersFailingWith(new BulkOperationError('No league', 'LEAGUE_NOT_FOUND')).importMembers, request());
-
-    expect(reply).toMatchObject({ statusCode: 404, body: { error: { code: 'LEAGUE_NOT_FOUND' } } });
-  });
-
-  it('answers any other refused import with 400 and the error\'s own code', async () => {
-    const reply = await callHandler(handlersFailingWith(new BulkOperationError('Bad row', 'LEAGUE_MEMBERSHIP_REQUIRED')).importMembers, request());
-
-    expect(reply).toMatchObject({ statusCode: 400, body: { error: { code: 'LEAGUE_MEMBERSHIP_REQUIRED' } } });
-  });
-
-  it('passes an unexpected import failure on to the global error handler', async () => {
-    await expect(callHandler(handlersFailingWith(boom).importMembers, request())).rejects.toBe(boom);
   });
 });
 

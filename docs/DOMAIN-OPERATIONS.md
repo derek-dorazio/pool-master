@@ -686,7 +686,7 @@ names the profile.
 
 | Operation | Role | Notes |
 |---|---|---|
-| List, read one | `rootAdmin` | `listPlatformTierProfiles`, `getPlatformTierProfile`, `listPlatformPricingProfiles`, `getPlatformPricingProfile`: by name, each with `sportLeagueCount`, the leagues naming it (two reads however many profiles). 404 `PLATFORM_TIER_PROFILE_NOT_FOUND` / `PLATFORM_PRICING_PROFILE_NOT_FOUND` |
+| List | `rootAdmin` | `listPlatformTierProfiles`, `listPlatformPricingProfiles`: by name, each with `sportLeagueCount`, the leagues naming it (two reads however many profiles) |
 | Create, update | `rootAdmin` | `createPlatformTierProfile`, `updatePlatformTierProfile`, `createPlatformPricingProfile`, `updatePlatformPricingProfile` take the whole profile. 409 `…_NAME_TAKEN` for another profile's name; 422 `PLATFORM_TIER_PROFILE_INVALID` when `lastTierMax` is not set exactly for a `CAPPED` last tier, `PLATFORM_PRICING_PROFILE_INVALID` when the floor share is above the top share or the unit above the worst price. An edit applies to every league naming the profile from then on; an event keeps the layout and values it was tiered and priced with |
 | Delete | `rootAdmin` | `deletePlatformTierProfile`, `deletePlatformPricingProfile`. 409 `…_IN_USE` while any sport league names it |
 
@@ -1567,12 +1567,12 @@ refreshes them from the database every 30 seconds, and every save is recorded in
 | Operation | Role | Notes |
 |---|---|---|
 | List, read settings groups | `rootAdmin` | `listSettingsGroups`, `getSettingsGroup` — value in use, defaults, `stored` or `defaults`, who last saved it. Each group is read by the page that edits it: Notifications (`EMAIL_CONFIG`), Providers (`INGESTION_SCHEDULE_CONFIG`), Plans (`PLAN_CONFIG`) and Pricing (`BILLING_CONFIG`); there is no page of every group (#1886) |
-| Save, reset a settings group | `rootAdmin` | `updateSettingsGroup` (the whole value plus `expectedUpdatedAt`; 409 `SETTINGS_CONFLICT` if someone saved in between), `resetSettingsGroup` |
+| Save a settings group | `rootAdmin` | `updateSettingsGroup` (the whole value plus `expectedUpdatedAt`; 409 `SETTINGS_CONFLICT` if someone saved in between) |
 | Read a group's recent changes | `rootAdmin` | `listSettingsGroupHistory` — newest first, at most 20; the limit is the bound on an append-only history. Each value is typed by its group's schema; a change whose stored values no longer validate is logged and left out |
 | Switch email, or one email, off | `rootAdmin` | `updateSettingsGroup` on `EMAIL_CONFIG`, from ⚙ Email settings on `/manage/notifications`. A skipped email still counts as sent |
 | Send a test email | `rootAdmin` | `sendTestEmail` (#910) — one fixed email to one address through the outbox and the saved `EMAIL_CONFIG`; waits for the sender's first try and returns `SENT`, `SKIPPED` with the reason, or `QUEUED` with the provider's error. The Notifications page (`/manage/notifications`) |
 | Set plan prices and expansion bands, switch payments | `rootAdmin` | `updateSettingsGroup` on `BILLING_CONFIG` from `/manage/pricing` (#1886): a plan's dialog sends the whole record with that plan's `planPrices` and `expansionPrices` changed, ⚙ Payments with `paymentsEnabled` changed. Nothing charges `planPrices` yet |
-| Read, update, reset the ingestion schedule | `rootAdmin` | `getIngestionSchedule`, `updateIngestionSchedule` (a patch: only the policies and properties it names change), `resetIngestionSchedule`. One schedule for every sport league, keyed by sync kind (`EVENTS`, `FIELD`, `SCORES`, #1999). There are no per-sport overrides (#1871) |
+| Read and update the ingestion schedule | `rootAdmin` | `getIngestionSchedule`, `updateIngestionSchedule` (a patch: only the policies and properties it names change). One schedule for every sport league, keyed by sync kind (`EVENTS`, `FIELD`, `SCORES`, #1999). There are no per-sport overrides (#1871) |
 
 ### Providers and ProviderSyncRun — `ingestion`
 
@@ -1615,7 +1615,6 @@ filters that existed on one half though they described the query rather than the
 |---|---|
 | Disable / enable a user | `POST /users/:userId/disable`, `/enable` |
 | Delete a user | `DELETE /users/:userId` |
-| Revoke a user's sessions | `POST /users/:userId/revoke-sessions` |
 | Read a user | `GET /users/:userId` (`me` resolves to the caller) |
 | Inactivate / delete a league | `POST /leagues/:id/inactivate`, `DELETE /leagues/:id` |
 | List squads | `GET /leagues/:id/squads` |

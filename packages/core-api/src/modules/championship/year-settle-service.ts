@@ -16,7 +16,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { ChampionshipYearRepository, UnitOfWork } from '@poolmaster/shared/db';
 import { championshipYearSettlesAt } from '@poolmaster/shared/domain';
 import type { JobLock } from '../../core/job-lock';
-import { LockedSweep } from '../../core/locked-sweep';
+import type { Sweep, SweepFactory } from '../../core/locked-sweep';
 import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
 import { checkChampionshipYearJob } from './year-check-job-requests';
 import { closeLeagueChampionshipYearJob } from './year-close-job-requests';
@@ -30,6 +30,8 @@ export interface ChampionshipYearSettleSchedulerOptions {
   years: Pick<ChampionshipYearRepository, 'findOpenYears' | 'readSettleSeasons' | 'findClosedYearsWithoutStandings'>;
   jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
   /** Keeps the check to one server task. */
+  /** Makes its sweep: `lockedSweeps` in the app. */
+  sweeps: SweepFactory;
   jobLock: JobLock;
   /** Each run of the sweep is one unit of work (#3005). */
   unitOfWork: UnitOfWork;
@@ -38,12 +40,12 @@ export interface ChampionshipYearSettleSchedulerOptions {
 }
 
 export class ChampionshipYearSettleScheduler {
-  private readonly lockedSweep: LockedSweep;
+  private readonly lockedSweep: Sweep;
   private readonly now: () => Date;
 
   constructor(private readonly options: ChampionshipYearSettleSchedulerOptions) {
     this.now = options.now ?? (() => new Date());
-    this.lockedSweep = new LockedSweep({
+    this.lockedSweep = options.sweeps({
       lockKey: CHECK_LOCK_KEY,
       jobLock: options.jobLock,
       unitOfWork: options.unitOfWork,
@@ -65,10 +67,6 @@ export class ChampionshipYearSettleScheduler {
     this.lockedSweep.stop();
   }
 
-  /** One run, when this task holds the lock and no run is still going here. Exposed so tests need not wait on the timer. */
-  runCheck(): Promise<void> {
-    return this.lockedSweep.run();
-  }
 
   /** Queues a check of every OPEN year past its settle date, and answers those years, oldest first. */
   async checkYears(): Promise<number[]> {

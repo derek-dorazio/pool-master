@@ -68,7 +68,7 @@ describe('ContestLifecycle through the event lifecycle', () => {
   it('takes every open contest on a started event live and writes one "Contest is live" job per contest with the move', async () => {
     const { event, contestIds } = await seedOpenContests(3);
 
-    await lifecycle().activateContestsPastCutoff(event);
+    await lifecycle().activateEventContests({ sportEventId: event.id });
 
     const contests = await getPrisma().contest.findMany({ where: { id: { in: contestIds } } });
     expect(contests.map((contest) => contest.status)).toEqual(contestIds.map(() => ContestStatus.ACTIVE));
@@ -80,7 +80,7 @@ describe('ContestLifecycle through the event lifecycle', () => {
   it('writes no job for a contest another caller already took live, so a second sweep tells nobody twice', async () => {
     const { event, contestIds } = await seedOpenContests(2, { status: ContestStatus.ACTIVE });
 
-    await lifecycle().activateContestsPastCutoff(event);
+    await lifecycle().activateEventContests({ sportEventId: event.id });
 
     expect(await jobsOf(BackgroundJobType.CONTEST_STARTED_EMAILS, contestIds)).toEqual([]);
   });
@@ -89,7 +89,7 @@ describe('ContestLifecycle through the event lifecycle', () => {
     await expectSameStatementCount({
       seed: (rows) => seedOpenContests(rows),
       call: async ({ event, contestIds }) => {
-        await lifecycle().activateContestsPastCutoff(event);
+        await lifecycle().activateEventContests({ sportEventId: event.id });
         return getPrisma().contest.count({ where: { id: { in: contestIds }, status: ContestStatus.ACTIVE } });
       },
       rowsShown: (moved) => moved,

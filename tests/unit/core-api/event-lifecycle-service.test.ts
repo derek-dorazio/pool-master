@@ -663,7 +663,7 @@ describe('EventLifecycleService taking contests live', () => {
     const jobs = startedJobs();
     const service = lifecycleService(contests, sportEvents, fakeLogger(), jobs);
 
-    await expect(service.activateContestsPastCutoff(expectDefined(await sportEvents.findById('sport-event-1')), new Date(kickoff.getTime() + 60_000)))
+    await expect(service.activateEventContests({ sportEventId: 'sport-event-1' }, new Date(kickoff.getTime() + 60_000)))
       .rejects.toThrow('database unavailable');
 
     expect(written).toEqual([startedEmailsJob('contest-at-start'), contestRebuildJob('contest-at-start')]);
@@ -695,7 +695,7 @@ describe('EventLifecycleService taking contests live', () => {
     contests.contests.transitionStatuses = guardedMove(written, (ids) => [...ids]);
     const service = lifecycleService(contests, sportEvents, fakeLogger(), startedJobs());
 
-    expect(await service.activateContestsPastCutoff(expectDefined(await sportEvents.findById('sport-event-1')), new Date(kickoff.getTime() - 60_000))).toBe(1);
+    expect(await service.activateEventContests({ sportEventId: 'sport-event-1' }, new Date(kickoff.getTime() - 60_000))).toEqual({ changedCount: 1 });
 
     expect(contests.contests.transitionStatuses).toHaveBeenCalledTimes(1);
     expect(contests.contests.transitionStatuses).toHaveBeenCalledWith(['contest-at-start'], expect.objectContaining({ to: ContestStatus.ACTIVE }));
@@ -724,7 +724,7 @@ describe('EventLifecycleService taking contests live', () => {
     contests.contests.transitionStatuses = guardedMove(written, (ids) => [...ids]);
     const service = lifecycleService(contests, sportEvents, fakeLogger(), startedJobs());
 
-    expect(await service.activateContestsPastCutoff(expectDefined(await sportEvents.findById('sport-event-1')), new Date(kickoff.getTime() + 2 * 60 * 60_000))).toBe(0);
+    expect(await service.activateEventContests({ sportEventId: 'sport-event-1' }, new Date(kickoff.getTime() + 2 * 60 * 60_000))).toBe(DISCARD_BACKGROUND_JOB);
 
     expect(contests.contests.transitionStatuses).not.toHaveBeenCalled();
   });
@@ -1436,9 +1436,9 @@ describe('EventLifecycleService field contests that can never open (#2015)', () 
   }
 
   it('raises one FIELD_CONTEST_CANNOT_OPEN warning for the event when a draft tiered contest\'s first round starts with a team still undecided, and takes no draft live', async () => {
-    const { service, sportEvents, contests, raise } = serviceOver([draftAtSecondRound(ContestType.TIERED), draftAtSecondRound(ContestType.BUDGET_PICK)], secondRoundGames(true));
+    const { service, contests, raise } = serviceOver([draftAtSecondRound(ContestType.TIERED), draftAtSecondRound(ContestType.BUDGET_PICK)], secondRoundGames(true));
 
-    expect(await service.activateContestsPastCutoff(expectDefined(await sportEvents.findById('sport-event-1')), after)).toBe(0);
+    expect(await service.activateEventContests({ sportEventId: 'sport-event-1' }, after)).toBe(DISCARD_BACKGROUND_JOB);
 
     expect(raise).toHaveBeenCalledWith([{
       kind: ProviderSyncFindingKind.FIELD_CONTEST_CANNOT_OPEN,
@@ -1454,27 +1454,27 @@ describe('EventLifecycleService field contests that can never open (#2015)', () 
   });
 
   it('raises nothing, and resolves the event\'s warning, when every team of the draft\'s first round is known, since the commissioner can open it now', async () => {
-    const { service, sportEvents, raise, resolveOfEvent } = serviceOver([draftAtSecondRound(ContestType.TIERED)], secondRoundGames(false));
+    const { service, raise, resolveOfEvent } = serviceOver([draftAtSecondRound(ContestType.TIERED)], secondRoundGames(false));
 
-    await service.activateContestsPastCutoff(expectDefined(await sportEvents.findById('sport-event-1')), after);
+    await service.activateEventContests({ sportEventId: 'sport-event-1' }, after);
 
     expect(raise).not.toHaveBeenCalled();
     expect(resolveOfEvent).toHaveBeenCalledWith({ kind: ProviderSyncFindingKind.FIELD_CONTEST_CANNOT_OPEN, sportLeagueId: 'sport-league-1', sportEventId: 'sport-event-1' });
   });
 
   it('raises nothing for a draft pick\'em contest, which picks sides and need not wait for the teams', async () => {
-    const { service, sportEvents, contests, raise } = serviceOver([draftAtSecondRound(ContestType.PICK_EM)], secondRoundGames(true));
+    const { service, contests, raise } = serviceOver([draftAtSecondRound(ContestType.PICK_EM)], secondRoundGames(true));
 
-    await service.activateContestsPastCutoff(expectDefined(await sportEvents.findById('sport-event-1')), after);
+    await service.activateEventContests({ sportEventId: 'sport-event-1' }, after);
 
     expect(raise).not.toHaveBeenCalled();
     expect(contests.matches.findBySportEvent).not.toHaveBeenCalled();
   });
 
   it('reads no games, and raises and resolves nothing, for a draft field contest whose first round has not started yet', async () => {
-    const { service, sportEvents, contests, raise, resolveOfEvent } = serviceOver([draftAtSecondRound(ContestType.TIERED, SeasonSlotStatus.SCHEDULED)], secondRoundGames(true));
+    const { service, contests, raise, resolveOfEvent } = serviceOver([draftAtSecondRound(ContestType.TIERED, SeasonSlotStatus.SCHEDULED)], secondRoundGames(true));
 
-    await service.activateContestsPastCutoff(expectDefined(await sportEvents.findById('sport-event-1')), new Date(roundStarted.getTime() - 60_000));
+    await service.activateEventContests({ sportEventId: 'sport-event-1' }, new Date(roundStarted.getTime() - 60_000));
 
     expect(raise).not.toHaveBeenCalled();
     expect(resolveOfEvent).not.toHaveBeenCalled();

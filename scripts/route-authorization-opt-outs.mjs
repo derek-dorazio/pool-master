@@ -56,7 +56,6 @@ export const ROUTE_AUTHORIZATION_OPT_OUTS = [
     'PUT /api/v1/users/:userId/email-preferences',
     'GET /api/v1/users/:userId/payments',
     'POST /api/v1/users/:userId/password',
-    'POST /api/v1/users/:userId/revoke-sessions',
     'DELETE /api/v1/users/:userId',
   ].map((route) => ({
     route,

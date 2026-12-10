@@ -27,10 +27,6 @@ export const BACKGROUND_JOB_ERROR_MAX_LENGTH = 2000;
 export class PrismaBackgroundJobRepository implements BackgroundJobRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
-  async enqueue(request: BackgroundJobRequest): Promise<boolean> {
-    return (await insertBackgroundJobs(this.prisma, [request])) === 1;
-  }
-
   enqueueAll(requests: readonly BackgroundJobRequest[]): Promise<number> {
     return insertBackgroundJobs(this.prisma, requests);
   }

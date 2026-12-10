@@ -27,7 +27,7 @@ import {
   withoutJsonBodyHeaders,
 } from '../helpers';
 import { get, okBody } from '../list-route-seeds';
-import { expectConstantQueries, expectFixedQueries } from '../query-scaling';
+import { expectConstantQueries } from '../query-scaling';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportPlay } from '../../support/sport-play';
 
@@ -42,6 +42,16 @@ afterAll(async () => {
   await cleanupTestData();
   await teardownIntegrationTests();
 });
+
+/** The tier profile as the list shows it, or undefined when the list has none by that id. */
+async function listedTierProfile(id: string, viewer: TestUserResult) {
+  return okBody(await get('/api/v1/tier-profiles/', viewer), PlatformTierProfileListResponseSchema).platformTierProfiles.find((profile) => profile.id === id);
+}
+
+/** The pricing profile as the list shows it, or undefined when the list has none by that id. */
+async function listedPricingProfile(id: string, viewer: TestUserResult) {
+  return okBody(await get('/api/v1/pricing-profiles/', viewer), PlatformPricingProfileListResponseSchema).platformPricingProfiles.find((profile) => profile.id === id);
+}
 
 function send(method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, viewer: TestUserResult, payload?: object) {
   return getApp().inject({ method, url, ...(payload ? { headers: viewer.headers, payload } : { headers: withoutJsonBodyHeaders(viewer.headers) }) });
@@ -93,7 +103,7 @@ async function leagueNaming(ids: { platformTierProfileId?: string; platformPrici
 }
 
 describe('Contract verification (tier and pricing profiles)', () => {
-  it('creates, reads, lists and deletes a tier profile, each response matching its DTO, and offers no edit: a PUT answers 404 and the profile keeps its code and layout', async () => {
+  it('creates, lists and deletes a tier profile, each response matching its DTO, and offers no edit: a PUT answers 404 and the profile keeps its code and layout', async () => {
     const rootAdmin = await createTestUser({ displayName: 'Tier Profile Admin', isRootAdmin: true });
     const name = `Capped ${randomUUID().slice(0, 8)}`;
 
@@ -103,8 +113,6 @@ describe('Contract verification (tier and pricing profiles)', () => {
     expect(platformTierProfile).toMatchObject({ name, tierCount: 6, tierSize: 10, lastTier: 'CAPPED', lastTierMax: 15, sportLeagueCount: 0 });
 
     await leagueNaming({ platformTierProfileId: platformTierProfile.id });
-    const read = okBody(await get(`/api/v1/tier-profiles/${platformTierProfile.id}`, rootAdmin), PlatformTierProfileResponseSchema);
-    expect(read.platformTierProfile.sportLeagueCount).toBe(1);
 
     const listResponse = await get('/api/v1/tier-profiles/', rootAdmin);
     expect(listResponse.statusCode).toBe(200);
@@ -114,16 +122,16 @@ describe('Contract verification (tier and pricing profiles)', () => {
 
     const edit = await send('PUT', `/api/v1/tier-profiles/${platformTierProfile.id}`, rootAdmin, { ...tierWrite(name, { tierCount: 4, tierSize: 8 }), code: 'RENAMED_CODE' });
     expect(edit.statusCode).toBe(404);
-    expect(okBody(await get(`/api/v1/tier-profiles/${platformTierProfile.id}`, rootAdmin), PlatformTierProfileResponseSchema).platformTierProfile)
+    expect(await listedTierProfile(platformTierProfile.id, rootAdmin))
       .toMatchObject({ code: platformTierProfile.code, tierCount: 6, tierSize: 10, lastTier: 'CAPPED', lastTierMax: 15 });
 
     const unused = PlatformTierProfileResponseSchema.parse((await send('POST', '/api/v1/tier-profiles/', rootAdmin, tierWrite(`Unused ${randomUUID().slice(0, 8)}`))).json()).platformTierProfile;
     const deleted = await send('DELETE', `/api/v1/tier-profiles/${unused.id}`, rootAdmin);
     expect(deleted.statusCode).toBe(204);
-    expect((await get(`/api/v1/tier-profiles/${unused.id}`, rootAdmin)).statusCode).toBe(404);
+    expect(await listedTierProfile(unused.id, rootAdmin)).toBeUndefined();
   });
 
-  it('refuses a tier profile create, read or delete with its stable codes: 404 unknown, 409 name taken, 409 in use, 422 a capped last tier with no maximum', async () => {
+  it('refuses a tier profile create or delete with its stable codes: 404 unknown, 409 name taken, 409 in use, 422 a capped last tier with no maximum', async () => {
     const rootAdmin = await createTestUser({ displayName: 'Tier Profile Refusals Admin', isRootAdmin: true });
     const name = `Refused ${randomUUID().slice(0, 8)}`;
     const { platformTierProfile } = PlatformTierProfileResponseSchema.parse((await send('POST', '/api/v1/tier-profiles/', rootAdmin, tierWrite(name))).json());
@@ -131,7 +139,6 @@ describe('Contract verification (tier and pricing profiles)', () => {
 
     const unknown = randomUUID();
     const responses = {
-      getUnknown: await get(`/api/v1/tier-profiles/${unknown}`, rootAdmin),
       deleteUnknown: await send('DELETE', `/api/v1/tier-profiles/${unknown}`, rootAdmin),
       nameTaken: await send('POST', '/api/v1/tier-profiles/', rootAdmin, { ...tierWrite(name, { tierSize: 8 }), code: `${codeOf(name)}_OTHER` }),
       inUse: await send('DELETE', `/api/v1/tier-profiles/${platformTierProfile.id}`, rootAdmin),
@@ -139,7 +146,6 @@ describe('Contract verification (tier and pricing profiles)', () => {
     };
 
     expect(Object.fromEntries(Object.entries(responses).map(([key, response]) => [key, [response.statusCode, errorCode(response)]]))).toEqual({
-      getUnknown: [404, 'PLATFORM_TIER_PROFILE_NOT_FOUND'],
       deleteUnknown: [404, 'PLATFORM_TIER_PROFILE_NOT_FOUND'],
       nameTaken: [409, 'PLATFORM_TIER_PROFILE_NAME_TAKEN'],
       inUse: [409, 'PLATFORM_TIER_PROFILE_IN_USE'],
@@ -148,7 +154,7 @@ describe('Contract verification (tier and pricing profiles)', () => {
     await expect(getPrisma().platformTierProfile.count({ where: { id: platformTierProfile.id } })).resolves.toBe(1);
   });
 
-  it('creates a ranges tier profile ordered by seed first and reads it back with its sources and ranges, matching its DTO', async () => {
+  it('creates a ranges tier profile ordered by seed first and lists it with its sources and ranges, matching its DTO', async () => {
     const rootAdmin = await createTestUser({ displayName: 'Ranges Profile Admin', isRootAdmin: true });
     const name = `Seed ranges ${randomUUID().slice(0, 8)}`;
 
@@ -157,7 +163,7 @@ describe('Contract verification (tier and pricing profiles)', () => {
     expect(created.statusCode).toBe(201);
     const { platformTierProfile } = PlatformTierProfileResponseSchema.parse(created.json());
     expect(platformTierProfile).toMatchObject({ name, type: 'RANGES', sources: SEED_FIRST, ranges: SEED_RANGES });
-    expect(okBody(await get(`/api/v1/tier-profiles/${platformTierProfile.id}`, rootAdmin), PlatformTierProfileResponseSchema).platformTierProfile).toMatchObject({ ranges: SEED_RANGES });
+    expect(await listedTierProfile(platformTierProfile.id, rootAdmin)).toMatchObject({ ranges: SEED_RANGES });
   });
 
   it('refuses (400) a tier or pricing profile write with no description, or a blank one, writing nothing (#2194)', async () => {
@@ -204,7 +210,7 @@ describe('Contract verification (tier and pricing profiles)', () => {
     await expect(getPrisma().sportLeague.findUniqueOrThrow({ where: { id: sportLeagueId } })).resolves.toMatchObject({ platformTierProfileId: tiers.id, platformPricingProfileId: prices.id });
   });
 
-  it('creates, reads, lists and deletes a pricing profile, each response matching its DTO, offers no edit (a PUT answers 404, the values unchanged), and refuses with pricing profiles\' own codes', async () => {
+  it('creates, lists and deletes a pricing profile, each response matching its DTO, offers no edit (a PUT answers 404, the values unchanged), and refuses with pricing profiles\' own codes', async () => {
     const rootAdmin = await createTestUser({ displayName: 'Pricing Profile Admin', isRootAdmin: true });
     const name = `Pricey ${randomUUID().slice(0, 8)}`;
 
@@ -213,7 +219,7 @@ describe('Contract verification (tier and pricing profiles)', () => {
     const { platformPricingProfile } = PlatformPricingProfileResponseSchema.parse(created.json());
     expect(platformPricingProfile).toMatchObject({ name, steepness: 2.5, sportLeagueCount: 0 });
 
-    expect(okBody(await get(`/api/v1/pricing-profiles/${platformPricingProfile.id}`, rootAdmin), PlatformPricingProfileResponseSchema).platformPricingProfile.name).toBe(name);
+    expect((await listedPricingProfile(platformPricingProfile.id, rootAdmin))?.name).toBe(name);
     const listResponse = await get('/api/v1/pricing-profiles/', rootAdmin);
     expect(listResponse.statusCode).toBe(200);
     const listed = PlatformPricingProfileListResponseSchema.parse(listResponse.json());
@@ -221,7 +227,7 @@ describe('Contract verification (tier and pricing profiles)', () => {
 
     const edit = await send('PUT', `/api/v1/pricing-profiles/${platformPricingProfile.id}`, rootAdmin, pricingWrite(name, { unit: 50 }));
     expect(edit.statusCode).toBe(404);
-    expect(okBody(await get(`/api/v1/pricing-profiles/${platformPricingProfile.id}`, rootAdmin), PlatformPricingProfileResponseSchema).platformPricingProfile).toMatchObject({ unit: platformPricingProfile.unit, steepness: 2.5 });
+    expect(await listedPricingProfile(platformPricingProfile.id, rootAdmin)).toMatchObject({ unit: platformPricingProfile.unit, steepness: 2.5 });
 
     const invalid = await send('POST', '/api/v1/pricing-profiles/', rootAdmin, pricingWrite(`Upside down ${randomUUID().slice(0, 8)}`, { floorSharePercent: 30 }));
     expect([invalid.statusCode, errorCode(invalid)]).toEqual([422, 'PLATFORM_PRICING_PROFILE_INVALID']);
@@ -234,8 +240,7 @@ describe('Contract verification (tier and pricing profiles)', () => {
 
     const unused = PlatformPricingProfileResponseSchema.parse((await send('POST', '/api/v1/pricing-profiles/', rootAdmin, pricingWrite(`Unused ${randomUUID().slice(0, 8)}`))).json()).platformPricingProfile;
     expect((await send('DELETE', `/api/v1/pricing-profiles/${unused.id}`, rootAdmin)).statusCode).toBe(204);
-    const gone = await get(`/api/v1/pricing-profiles/${unused.id}`, rootAdmin);
-    expect([gone.statusCode, errorCode(gone)]).toEqual([404, 'PLATFORM_PRICING_PROFILE_NOT_FOUND']);
+    expect(await listedPricingProfile(unused.id, rootAdmin)).toBeUndefined();
   });
 
   it('refuses every profile route to a member who is not a root admin with 403, writing nothing', async () => {
@@ -304,45 +309,6 @@ describe('profile lists cost the same statements for 2 profiles as for 20', () =
       seed: (rows) => seedProfiles('pricing', rows),
       call: ({ rootAdmin }) => get('/api/v1/pricing-profiles/', rootAdmin),
       rowsShown: (response) => okBody(response, PlatformPricingProfileListResponseSchema).platformPricingProfiles.filter((profile) => profile.sportLeagueCount === 1 && profile.name.startsWith('Scaling pricing')).length,
-    });
-  });
-});
-
-describe('one profile costs the same statements whatever rows it holds', () => {
-  /** A ranges tier profile of `rows` ranges, one value each and the last open-ended, and a root admin to read it. */
-  async function seedRangesProfile(rows: number) {
-    const { sources, ...write } = rangesWrite(`Scaling ranges ${randomUUID().slice(0, 8)}`, {
-      ranges: Array.from({ length: rows }, (_, index) => ({ tierNumber: index + 1, fromValue: index + 1, toValue: index === rows - 1 ? null : index + 1 })),
-    });
-    const profile = await getPrisma().platformTierProfile.create({
-      data: { code: write.code, name: write.name, description: write.description, type: write.type, sources: sourceRows(sources), ranges: { create: write.ranges } },
-    });
-    return { profileId: profile.id, rootAdmin: await createTestUser({ isRootAdmin: true }) };
-  }
-
-  it('GET one tier profile with its sources and ranges: the same statements for 2 ranges as for 20', async () => {
-    await expectConstantQueries({
-      route: 'GET /api/v1/tier-profiles/{profileId}',
-      seed: seedRangesProfile,
-      call: ({ profileId, rootAdmin }) => get(`/api/v1/tier-profiles/${profileId}`, rootAdmin),
-      rowsShown: (response) => {
-        const { platformTierProfile } = okBody(response, PlatformTierProfileResponseSchema);
-        return platformTierProfile.type === TierProfileType.RANGES ? platformTierProfile.ranges.length : 0;
-      },
-    });
-  });
-
-  it('GET one pricing profile: its league count, the profile and its sources in three statements, the sources a list no longer than the order sources', async () => {
-    const { sources, ...write } = pricingWrite(`Fixed pricing ${randomUUID().slice(0, 8)}`);
-    const profile = await getPrisma().platformPricingProfile.create({ data: { ...write, sources: sourceRows(sources) } });
-    const rootAdmin = await createTestUser({ isRootAdmin: true });
-
-    await expectFixedQueries({
-      route: 'GET /api/v1/pricing-profiles/{profileId}',
-      fixedBy: 'the order sources, each listed at most once',
-      call: () => get(`/api/v1/pricing-profiles/${profile.id}`, rootAdmin),
-      rowsShown: (response) => okBody(response, PlatformPricingProfileResponseSchema).platformPricingProfile.sources.length,
-      statements: 3,
     });
   });
 });

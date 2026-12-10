@@ -45,6 +45,7 @@ import { contestOnEvents, coverEvents, templateForEvent, entrySlotsCreate } from
 import { tierSetSlot, defineTiersByHand, valueByHand } from '../../support/event-tier-sets';
 import { squaresGameCreate } from '../../support/squares-game-row';
 import { createSlottedEvent } from '../../support/slotted-events';
+import { enqueueOne } from '../../support/enqueue-one';
 
 // The routes #1355 brought under the request query budget, against Postgres: each reads the
 // joiner, the team, the league and the contest's events once however many steps of the request
@@ -580,7 +581,7 @@ describe('Settling a squares contest with its game (#1355, #1460)', () => {
     expect(finalPlaceReads(jobStatements, contestId)).toBe(2);
     await expect(contestEmails(contestId)).resolves.toEqual([{ templateKey: 'CONTEST_RESULTS', recipientUserId: commissionerId }]);
     // A retry of the email job queues nothing twice: each email is recorded once for its contest and recipient.
-    await integrationBackgroundJobs().queue.enqueue(BackgroundJobType.CONTEST_SETTLED_EMAILS, { contestId });
+    await enqueueOne(integrationBackgroundJobs().queue, BackgroundJobType.CONTEST_SETTLED_EMAILS, { contestId });
     await drainBackgroundJobs();
     await expect(contestEmails(contestId)).resolves.toEqual([{ templateKey: 'CONTEST_RESULTS', recipientUserId: commissionerId }]);
   });

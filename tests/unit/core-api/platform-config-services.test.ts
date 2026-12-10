@@ -371,12 +371,9 @@ describe('platform config services on the settings registry', () => {
     expect(config.BOX_SCORES).toEqual({ enabled: true, intervals: seasonal({ intervalSeconds: 600 }, { intervalSeconds: 600 }) });
     expect(config.seasonLeadDays).toBe(14);
     expect(Object.keys(config).sort()).toEqual(['BOX_SCORES', 'EVENTS', 'FIELD', 'ROSTER', 'SCORES', 'seasonLeadDays']);
-    await expect(service.resetDefaults('admin-1')).resolves.toEqual(expect.objectContaining({
-      FIELD: { intervals: seasonal({ intervalMinutes: 360 }, { intervalMinutes: 1440 }) },
-    }));
   });
 
-  it('a partial update changes only the policies, Season states and properties it names, and a reset restores the defaults', async () => {
+  it('a partial update changes only the policies, Season states and properties it names', async () => {
     const { settings } = await loaded();
     const service = new IngestionConfigService(settings, fakeLogger());
 
@@ -394,12 +391,6 @@ describe('platform config services on the settings registry', () => {
       BOX_SCORES: { enabled: false, intervals: seasonal({ intervalSeconds: 600 }, { intervalSeconds: 600 }) },
       seasonLeadDays: 14,
     });
-    await expect(service.resetDefaults('admin-1')).resolves.toEqual(
-      expect.objectContaining({
-        EVENTS: { enabled: true, intervals: seasonal({ intervalMinutes: 360 }, { intervalMinutes: 1440 }) },
-        SCORES: expect.objectContaining({ intervals: seasonal({ intervalSeconds: 300 }, { intervalSeconds: 300 }) }),
-      }),
-    );
   });
 
   it('a partial update naming only the Season lead changes the lead and leaves every sync\'s intervals as saved', async () => {
@@ -411,7 +402,6 @@ describe('platform config services on the settings registry', () => {
 
     expect(updated.seasonLeadDays).toBe(21);
     expect(updated.SCORES).toEqual({ enabled: true, intervals: seasonal({ intervalSeconds: 45 }, { intervalSeconds: 300 }) });
-    await expect(service.resetDefaults('admin-1')).resolves.toEqual(expect.objectContaining({ seasonLeadDays: 14 }));
   });
 
   it('refuses a partial update that empties a Season state\'s interval, keeping the saved schedule, so no sync is set to run every minute', async () => {

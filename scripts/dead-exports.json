@@ -168,7 +168,7 @@
   "own:packages/shared/dto/golf-scores.dto.ts": 8,
   "own:packages/shared/dto/history.dto.ts": 26,
   "own:packages/shared/dto/ingestion.dto.ts": 27,
-  "own:packages/shared/dto/leagues.dto.ts": 27,
+  "own:packages/shared/dto/leagues.dto.ts": 24,
   "own:packages/shared/dto/live-score.dto.ts": 1,
   "own:packages/shared/dto/participants.dto.ts": 10,
   "own:packages/shared/dto/pick-preview.dto.ts": 7,
@@ -188,6 +188,6 @@
   "own:packages/shared/dto/sync-findings.dto.ts": 9,
   "own:packages/shared/dto/system-emails.dto.ts": 5,
   "own:packages/shared/dto/team-owner-invitations.dto.ts": 8,
-  "own:packages/shared/dto/users.dto.ts": 5,
+  "own:packages/shared/dto/users.dto.ts": 4,
   "own:packages/shared/dto/version.dto.ts": 1
 }

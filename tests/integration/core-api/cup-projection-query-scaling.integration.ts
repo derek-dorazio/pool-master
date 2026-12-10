@@ -300,7 +300,7 @@ describe('live positions read together (#1315)', () => {
 
     const batched = await contests.livePositionsOfMany(contestIds);
     const each = [];
-    for (const contestId of contestIds) each.push(await contests.livePositionsOf(contestId));
+    for (const contestId of contestIds) each.push((await contests.livePositionsOfMany([contestId])).get(contestId));
 
     expect(contestIds.map((contestId) => batched.get(contestId))).toEqual(each);
     // Not vacuous: the tied contest has both teams 1st, every other the first team 1st and the second 2nd.

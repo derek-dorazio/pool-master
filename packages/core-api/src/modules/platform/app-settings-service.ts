@@ -246,11 +246,6 @@ export class AppSettingsService {
     }
   }
 
-  /** Stores the group's defaults as its value; recorded in the history like any other save. */
-  async reset<T>(group: SettingsGroup<T>, options: SaveSettingsOptions): Promise<SettingsState<T>> {
-    return this.save(group, this.entry(group).state.defaults as T, options);
-  }
-
   private entry(group: SettingsGroup<unknown> | { key: string }): GroupEntry {
     const entry = this.entries.get(group.key);
     if (!entry) {

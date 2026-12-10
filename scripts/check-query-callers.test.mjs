@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import ts from 'typescript';
 
-import { checkRepositoryInputs, checkRouteParameters, inputsSent, isProductionFile, optionalInputs, queryKeysOfSource, readRouteQueryParameters } from './check-query-callers.mjs';
+import { checkRepositoryInputs, checkRouteParameters, findTestOnlyMethods, inputsSent, isProductionFile, optionalInputs, queryKeysOfSource, readRouteQueryParameters } from './check-query-callers.mjs';
 
 function programOf(code) {
   const fileName = '/virtual/x.ts';
@@ -136,5 +136,54 @@ describe('queryKeysOfSource', () => {
   it('reads an operational script\'s GET by path with params', () => {
     assert.deepEqual(sentBy("api.get('/api/v1/participants', { headers, params: { q: prefix } });", { operational: true }), { listParticipants: ['q'] });
     assert.deepEqual(sentBy("api.get('/api/v1/participants', { headers, params: { q: prefix } });"), {});
+  });
+});
+
+/** A program over virtual files: paths under `/virtual/src/` are production, under `/virtual/tests/` tests. */
+function programOfFiles(files) {
+  const options = { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022, moduleResolution: ts.ModuleResolutionKind.Bundler, strict: true, noEmit: true };
+  const host = ts.createCompilerHost(options);
+  const getSourceFile = host.getSourceFile.bind(host);
+  host.getSourceFile = (name, version) => (name in files ? ts.createSourceFile(name, files[name], version, true) : getSourceFile(name, version));
+  host.fileExists = ((exists) => (name) => name in files || exists(name))(host.fileExists.bind(host));
+  host.readFile = ((read) => (name) => files[name] ?? read(name))(host.readFile.bind(host));
+  host.directoryExists = ((exists) => (name) => name.startsWith('/virtual') || (exists?.(name) ?? false))(host.directoryExists?.bind(host));
+  return ts.createProgram(Object.keys(files), options, host);
+}
+
+function testOnlyMethods(files) {
+  return findTestOnlyMethods(programOfFiles(files), { classFile: (fileName) => fileName.startsWith('/virtual/src/'), relativeTo: '/virtual' })
+    .map((finding) => `${finding.method} ${finding.tests}`);
+}
+
+describe('findTestOnlyMethods', () => {
+  it('reports a public method only a test calls, and one nothing calls, with how many test files name each', () => {
+    assert.deepEqual(testOnlyMethods({
+      '/virtual/src/service.ts': 'export class Service { used(): number { return 1; } forTests(): number { return 2; } unused(): number { return 3; } }\nexport const answer = new Service().used();',
+      '/virtual/tests/service.test.ts': 'import { Service } from "../src/service";\nnew Service().forTests();',
+    }), ['Service.forTests 1', 'Service.unused 0']);
+  });
+
+  it('counts a production call through a port the class implements, a port it fits without naming, a base class, a read and a destructured name', () => {
+    assert.deepEqual(testOnlyMethods({
+      '/virtual/src/ports.ts': 'export interface Port { find(): number }\nexport interface Fits { fit(): number }\nexport class Base { shared(): number { return 0; } }',
+      '/virtual/src/adapter.ts': 'import { Base, type Port } from "./ports";\nexport class Adapter extends Base implements Port { find(): number { return 1; } fit(): number { return 2; } read(): number { return 3; } taken(): number { return 4; } }',
+      '/virtual/src/service.ts': 'import type { Fits, Port, Base } from "./ports";\nimport { Adapter } from "./adapter";\nexport function use(port: Port, fits: Fits, base: Base): number { return port.find() + fits.fit() + base.shared(); }\nconst adapter = new Adapter();\nexport const reader = adapter.read;\nexport const { taken } = adapter;',
+    }), []);
+  });
+
+  it('leaves out private and protected methods, and a class in a test file', () => {
+    assert.deepEqual(testOnlyMethods({
+      '/virtual/src/service.ts': 'export class Service { private hidden(): number { return 1; } protected inner(): number { return 2; } }',
+      '/virtual/tests/helper.ts': 'export class Helper { only(): number { return 1; } }',
+    }), []);
+  });
+
+  it('does not count a test\'s call through the port as a production call', () => {
+    assert.deepEqual(testOnlyMethods({
+      '/virtual/src/ports.ts': 'export interface Port { find(): number }',
+      '/virtual/src/adapter.ts': 'import type { Port } from "./ports";\nexport class Adapter implements Port { find(): number { return 1; } }',
+      '/virtual/tests/adapter.test.ts': 'import type { Port } from "../src/ports";\nimport { Adapter } from "../src/adapter";\nconst port: Port = new Adapter();\nport.find();',
+    }), ['Adapter.find 0']);
   });
 });
