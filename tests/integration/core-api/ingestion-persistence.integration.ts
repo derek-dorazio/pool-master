@@ -431,7 +431,7 @@ describe('IngestionPersistence', () => {
       return { event, detail, persistence, statuses, teamFindings, provider, seasonSlotId };
     }
 
-    it('withdraws from a draft the teams whose game left its slots, and keeps the teams of the games it still holds', async () => {
+    it('[leaves-others] IngestionPersistence.persistEventField withdraws from a draft the teams whose game left its slots, and keeps the teams of the games it still holds', async () => {
       const { detail, persistence, statuses } = await bowlsHoldingBoth('integration-stale-draft');
 
       await persistLinked(persistence, detail);
