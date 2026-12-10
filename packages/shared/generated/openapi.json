@@ -18255,7 +18255,7 @@
             "additionalProperties": false
           },
           "nextEventStartsAt": {
-            "description": "The start of its next Season slot still to be played (a late one included, a cancelled one never). Null when none.",
+            "description": "The start of its next Season slot still to come: scheduled, not cancelled, its posted start still ahead. Null when none.",
             "type": [
               "string",
               "null"
@@ -18651,7 +18651,7 @@
                   "additionalProperties": false
                 },
                 "nextEventStartsAt": {
-                  "description": "The start of its next Season slot still to be played (a late one included, a cancelled one never). Null when none.",
+                  "description": "The start of its next Season slot still to come: scheduled, not cancelled, its posted start still ahead. Null when none.",
                   "type": [
                     "string",
                     "null"

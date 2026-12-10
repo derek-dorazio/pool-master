@@ -775,9 +775,9 @@ export interface SportLeagueOverviewFacts {
   /** Each sport league's current Season's span (#2003); a league with no current Season has no entry. */
   currentSeasonSpans: Map<string, SeasonSpan>;
   /**
-   * Each sport league's next start (#2977): the earliest start among its Season slots still to be
-   * played, a synced slot by its status (SCHEDULED, though its start has passed) and a test slot by
-   * its event not yet started and not cancelled; absent when none.
+   * Each sport league's next start (#2977): the earliest start among its Season slots still to
+   * come, a synced slot SCHEDULED whose posted start is after `now` and a test slot by its event
+   * not yet started and not cancelled; absent when none.
    */
   nextEventStarts: Map<string, Date>;
   /**

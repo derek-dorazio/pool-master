@@ -41,15 +41,16 @@ export class PrismaSportLeagueOverviewReader implements SportLeagueOverviewReade
         by: ['sportLeagueSeasonId'],
         _count: { _all: true },
       }),
-      // Each league's next start is its earliest Season slot still to be played (#2977), read from
-      // the slots, never an event's computed start: a synced slot by its status, so one running
-      // late is still next and one called off never is; a test slot, which the sync never moves,
+      // Each league's next start is its earliest Season slot still to come (#2977), read from the
+      // slots, never an event's computed start: a synced slot not cancelled whose posted start is
+      // after now (a slot has started once its posted start passes, Derek 12-10, #3010), so a
+      // slot left open in a past Season never pins it; a test slot, which the sync never moves,
       // by its event, still to start. A league whose only such slots have no start yet has none.
       this.prisma.sportLeagueSeasonCompetitionSlot.groupBy({
         by: ['sportLeagueId'],
         where: {
           OR: [
-            { isTestData: false, status: SeasonSlotStatus.SCHEDULED },
+            { isTestData: false, status: SeasonSlotStatus.SCHEDULED, startsAt: { gt: now } },
             { isTestData: true, eventSlot: { sportEvent: { status: notCancelled, startDate: { gt: now } } } },
           ],
         },
