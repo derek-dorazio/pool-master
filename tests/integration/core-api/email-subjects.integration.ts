@@ -10,7 +10,7 @@ import { EmailSubjectKind, NO_EMAIL_SUBJECT, emailDay, emailSlotSet, type EmailL
 import { PrismaEmailMessageRepository } from '../../../packages/core-api/src/adapters';
 import { recordStatements, statementShape } from '../statement-log';
 import { contestOnEvents } from '../../support/contest-rows';
-import { eventRoundSlots, freshEventEdition } from '../../support/event-edition';
+import { freshEventEdition, createEventOnRoundSlots } from '../../support/event-edition';
 import { createMatchRow } from '../../support/match-rows';
 import { expectDefined } from '../../support/expect-defined';
 import {
@@ -170,19 +170,16 @@ async function subjectRows() {
   const resetToken = await prisma.passwordResetToken.create({ data: { userId, tokenHash: randomUUID().replace(/-/g, '').padEnd(64, '0'), expiresAt: later } });
   const undoToken = await prisma.emailChangeUndoToken.create({ data: { userId, tokenHash: randomUUID().replace(/-/g, '').padEnd(64, '1'), oldEmail: `old-${suffix}@integration.test`, expiresAt: later } });
   const startDate = new Date('2026-06-04T12:00:00.000Z');
-  const event = await prisma.sportEvent.create({
-    data: { ...(await freshEventEdition(prisma)), name: `Kinds Open ${suffix}`, startDate, status: 'SCHEDULED' },
-  });
+  // A round in a slot of its own, with one match whose Game 1 a tiebreaker can name.
+  const { event, eventSlotIds: [sportEventSlotId] } = await createEventOnRoundSlots(prisma, { ...(await freshEventEdition(prisma)), name: `Kinds Open ${suffix}`, status: 'SCHEDULED' }, [{ slotKind: 'FINAL', startsAt: startDate }]);
   const contest = await prisma.contest.create({
     data: { leagueId, ...(await contestOnEvents(prisma, [event.id])), name: `Kinds Contest ${suffix}`, status: 'OPEN', contestType: 'TIERED' },
   });
   const entry = await prisma.contestEntry.create({ data: { contestId: contest.id, squadId: squad.id, name: `Kinds Entry ${suffix}` } });
   const job = await prisma.backgroundJob.create({ data: { type: 'CONTEST_STARTED_EMAILS', payload: {}, trigger: 'SCHEDULE' } });
   const contestSeasonSlot = await prisma.contestSeasonSlot.findFirstOrThrow({ where: { contestId: contest.id }, select: { id: true } });
-  // A round in a slot of its own, with one match whose Game 1 a tiebreaker can name.
-  const [sportEventSlotId] = await eventRoundSlots(prisma, event.id, [{ slotKind: 'FINAL' }]);
   const { sportLeagueSeasonCompetitionSlotId: seasonSlotId } = await prisma.sportEventSlot.findUniqueOrThrow({ where: { id: expectDefined(sportEventSlotId) } });
-  const round = await prisma.sportEventRound.create({ data: { sportEventId: event.id, sportEventSlotId: expectDefined(sportEventSlotId), roundNumber: 1, scheduledDate: startDate } });
+  const round = await prisma.sportEventRound.findUniqueOrThrow({ where: { sportEventId_roundNumber: { sportEventId: event.id, roundNumber: 1 } } });
   const match = await createMatchRow(prisma, { sportEventId: event.id, sportEventRoundId: round.id, sportEventSlotId: expectDefined(sportEventSlotId), matchNumber: 1, teams: [null, null], isNeutralSite: false });
   const game = await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: match.id }, select: { id: true } });
   const membership = await prisma.leagueMembership.create({ data: { leagueId, userId, role: 'MEMBER', status: 'ACTIVE', joinedAt: startDate } });
@@ -287,6 +284,7 @@ describe('email subjects: what the database refuses', () => {
     // The row's kind is held by its table's check, and it must match its email's through the foreign key.
     await expect(prisma.emailSubjectLeagueYear.create({ data: { ...subjectRow, emailMessageId: message.id, subjectKind: 'CONTEST', championshipYear: 2030 } }))
       .rejects.toThrow(/email_subject_league_years_subject_kind_check/);
+    // poolmaster-allow-computed-write: an email row for the subject table's checks under test, not a sent email
     const twin = await prisma.emailMessage.create({ data: { templateKey: 'YEAR_IN_REVIEW', subjectKind: 'LEAGUE_YEAR', recipientEmail: to, recipientKey: to, leagueId, fromName: 'Subject League', fromAddress: 'league@integration.test', status: 'SKIPPED', skipReason: 'OPTED_OUT' } });
     await expect(prisma.emailSubjectLeagueYear.create({ data: { ...subjectRow, emailMessageId: twin.id, subjectKind: 'LEAGUE_YEAR' } }))
       .rejects.toMatchObject({ code: 'P2002' });
@@ -296,6 +294,7 @@ describe('email subjects: what the database refuses', () => {
     const { id: leagueId } = await league();
     const to = `slots-${RUN}@integration.test`;
     const prisma = getPrisma();
+    // poolmaster-allow-computed-write: an email row for the subject table's checks under test, not a sent email
     const { id: emailMessageId } = await prisma.emailMessage.create({ data: { templateKey: 'EVENT_COMING_UP', subjectKind: 'LEAGUE_SLOT_SET', recipientEmail: to, recipientKey: to, leagueId, fromName: 'Subject League', fromAddress: 'league@integration.test', status: 'SKIPPED', skipReason: 'OPTED_OUT' } });
     const insert = (seasonSlotIds: string) => prisma.$executeRawUnsafe(
       `INSERT INTO email_subject_league_slot_sets (email_message_id, subject_kind, template_key, recipient_key, league_id, season_slot_ids)

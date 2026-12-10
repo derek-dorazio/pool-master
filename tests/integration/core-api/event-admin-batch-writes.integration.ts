@@ -26,8 +26,9 @@ import { sportRowKeys } from '../../support/sport-rows';
 import { oneEventSlotId } from '../../support/test-slots';
 import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
 import { createMatchRow } from '../../support/match-rows';
-import { inTierSet, tierSetSlot, type TierSetSlot } from '../../support/event-tier-sets';
+import { defineTiersByHand, tierSetSlot, valueByHand, type TierSetSlot } from '../../support/event-tier-sets';
 import { standardPricingIn } from '../../support/budget-pricing';
+import { createSlottedEvent, createEventRounds } from '../../support/slotted-events';
 
 // The root-admin event tools' batch writes against real Postgres (#1252): each writes a whole
 // field in a fixed number of queries, however big the field, and leaves the rows as the
@@ -45,7 +46,7 @@ const BIG_FIELD = 6;
 const AS_OF = new Date('2026-05-08T20:00:00.000Z');
 
 /** A draft golf event with one round and no field, on a series of its own. */
-async function golfEvent() {
+async function golfEvent(rounds = 1) {
   const prisma = getPrisma();
   const sport = await prisma.sport.upsert({
     where: { sport: Sport.GOLF },
@@ -54,15 +55,8 @@ async function golfEvent() {
   });
   const edition = await freshEventEdition(prisma);
   const { sportLeagueId } = edition;
-  const event = await prisma.sportEvent.create({
-    data: {
-      ...edition,
-      name: `Batch Writes Open ${randomUUID().slice(0, 6)}`,
-      startDate: new Date('2026-05-07T12:00:00.000Z'),
-      status: SportEventStatus.DRAFT,
-    },
-  });
-  const round = await prisma.sportEventRound.create({ data: { sportEventId: event.id, sportEventSlotId: await oneEventSlotId(prisma, event.id), roundNumber: 1, scheduledDate: new Date('2026-05-07') } });
+  const event = await createSlottedEvent(prisma, { ...edition, name: `Batch Writes Open ${randomUUID().slice(0, 6)}`, status: SportEventStatus.DRAFT, slots: [{ startsAt: new Date('2026-05-07T12:00:00.000Z') }] });
+  const [round] = await createEventRounds(prisma, event.id, rounds);
   return { sport, sportLeagueId, event, round };
 }
 
@@ -75,9 +69,9 @@ async function participants(sportLeagueId: string, count: number) {
 }
 
 /** A golf event with a field of `size`, in participant creation order. */
-async function eventWithField(size: number) {
+async function eventWithField(size: number, rounds = 1) {
   const prisma = getPrisma();
-  const setup = await golfEvent();
+  const setup = await golfEvent(rounds);
   const golfers = await participants(setup.sportLeagueId, size);
   const field = [];
   for (const golfer of golfers) {
@@ -167,10 +161,9 @@ describe('Saving the field grid (#1252)', () => {
     const { event, field, slot } = await eventWithField(SMALL_FIELD);
     const prisma = getPrisma();
     const [first, second] = field;
-    const tier = await prisma.sportEventSlotTier.create({ data: { sportEventSlotId: slot.id, tierKey: 'A', tierNumber: 1 } });
-    const before = await prisma.sportEventSlotParticipantValuation.create({
-      data: { ...inTierSet(slot), sportEventParticipantId: expectDefined(first).id, sportEventSlotTierId: tier.id, tierOrderIndex: 0, tierAssignedSource: ValuationSource.MANUAL, price: 500, priceAssignedSource: ValuationSource.MANUAL },
-    });
+    const tier = { id: expectDefined((await defineTiersByHand(prisma, slot, [{ tierKey: 'A', tierNumber: 1 }])).get('A')) };
+    await valueByHand(prisma, slot, [{ sportEventParticipantId: expectDefined(first).id, tierKey: 'A', tierOrderIndex: 0, price: 500 }]);
+    const before = expectDefined(await valuationOf(slot, expectDefined(first).id));
 
     await new PrismaSportEventParticipantRepository(prisma).updateMany([
       { id: expectDefined(first).id, updates: { seedNumber: 2 }, valuation: { slot, price: null } },
@@ -186,13 +179,12 @@ describe('Saving the field grid (#1252)', () => {
     const { field, slot } = await eventWithField(SMALL_FIELD);
     const prisma = getPrisma();
     const row = expectDefined(field[0]);
-    const [tierA, tierB] = await Promise.all([
-      prisma.sportEventSlotTier.create({ data: { sportEventSlotId: slot.id, tierKey: 'A', tierNumber: 1 } }),
-      prisma.sportEventSlotTier.create({ data: { sportEventSlotId: slot.id, tierKey: 'B', tierNumber: 2 } }),
-    ]);
-    await prisma.sportEventSlotParticipantValuation.create({
-      data: { ...inTierSet(slot), sportEventParticipantId: row.id, sportEventSlotTierId: tierA.id, tierOrderIndex: 0, tierAssignedSource: ValuationSource.AUTO_ODDS, price: 500, priceAssignedSource: ValuationSource.AUTO_ODDS },
-    });
+    const tierIds = await defineTiersByHand(prisma, slot, [{ tierKey: 'A', tierNumber: 1 }, { tierKey: 'B', tierNumber: 2 }]);
+    const [tierA, tierB] = [{ id: expectDefined(tierIds.get('A')) }, { id: expectDefined(tierIds.get('B')) }];
+    // Tiered and priced by the odds, as the automatic valuation leaves a row.
+    const valuations = new PrismaSportEventSlotParticipantValuationRepository(prisma);
+    await valuations.assignTiers(slot, [{ sportEventParticipantId: row.id, sportEventSlotTierId: tierA.id, tierOrderIndex: 0, source: ValuationSource.AUTO_ODDS }]);
+    await valuations.assignSlotPrices({ slot, pricing: await standardPricingIn(prisma), assignments: [{ sportEventParticipantId: row.id, price: 500, source: ValuationSource.AUTO_ODDS }] });
     const repository = new PrismaSportEventParticipantRepository(getAppPrisma());
     const valuation = { slot, price: 900, tier: { sportEventSlotTierId: tierB.id, tierOrderIndex: 4 } };
 
@@ -215,10 +207,12 @@ describe('Assigning an event slot\'s tiers and prices (#1252, #2044)', () => {
   it('assigns every row a tier in a fixed number of queries, keeping a row\'s price, id and creation time', async () => {
     const counts = await queriesFor(async (size, measure) => {
       const { field, slot } = await eventWithField(size);
-      const tier = await getPrisma().sportEventSlotTier.create({ data: { sportEventSlotId: slot.id, tierKey: 'A', tierNumber: 1 } });
-      const priced = await getPrisma().sportEventSlotParticipantValuation.create({
-        data: { ...inTierSet(slot), sportEventParticipantId: expectDefined(field[0]).id, price: 700, priceAssignedSource: ValuationSource.AUTO_ODDS },
+      const tier = { id: expectDefined((await defineTiersByHand(getPrisma(), slot, [{ tierKey: 'A', tierNumber: 1 }])).get('A')) };
+      // Priced by the odds before any tier, as the automatic pricing leaves a row.
+      await new PrismaSportEventSlotParticipantValuationRepository(getPrisma()).assignSlotPrices({
+        slot, pricing: await standardPricingIn(getPrisma()), assignments: [{ sportEventParticipantId: expectDefined(field[0]).id, price: 700, source: ValuationSource.AUTO_ODDS }],
       });
+      const priced = expectDefined(await valuationOf(slot, expectDefined(field[0]).id));
 
       await measure(() => new PrismaSportEventSlotParticipantValuationRepository(getAppPrisma()).assignTiers(slot, field.map((row, index) => ({
         sportEventParticipantId: row.id,
@@ -239,10 +233,8 @@ describe('Assigning an event slot\'s tiers and prices (#1252, #2044)', () => {
   it('prices every row and saves the slot\'s pricing values in a fixed number of queries, keeping a row\'s tier', async () => {
     const counts = await queriesFor(async (size, measure) => {
       const { field, slot } = await eventWithField(size);
-      const tier = await getPrisma().sportEventSlotTier.create({ data: { sportEventSlotId: slot.id, tierKey: 'A', tierNumber: 1 } });
-      await getPrisma().sportEventSlotParticipantValuation.create({
-        data: { ...inTierSet(slot), sportEventParticipantId: expectDefined(field[0]).id, sportEventSlotTierId: tier.id, tierOrderIndex: 3, tierAssignedSource: ValuationSource.MANUAL },
-      });
+      const tier = { id: expectDefined((await defineTiersByHand(getPrisma(), slot, [{ tierKey: 'A', tierNumber: 1 }])).get('A')) };
+      await valueByHand(getPrisma(), slot, [{ sportEventParticipantId: expectDefined(field[0]).id, tierKey: 'A', tierOrderIndex: 3 }]);
       const pricing = await standardPricingIn(getPrisma());
 
       await measure(() => new PrismaSportEventSlotParticipantValuationRepository(getAppPrisma()).assignSlotPrices({
@@ -346,9 +338,8 @@ describe('Entering a bracket match\'s result (#1252)', () => {
         teams: [expectDefined(away).id, expectDefined(home).id],
         isNeutralSite: false,
       });
-      const earlier = await getPrisma().sportEventParticipantStanding.create({
-        data: { sportEventParticipantId: expectDefined(home).id, position: 4, status: ParticipantStandingStatus.ACTIVE },
-      });
+      // poolmaster-allow-computed-write: a standing an earlier result wrote, the row the write under test must keep
+      const earlier = await getPrisma().sportEventParticipantStanding.create({ data: { sportEventParticipantId: expectDefined(home).id, position: 4, status: ParticipantStandingStatus.ACTIVE } });
 
       await measure(() => new PrismaSportEventRoundMatchRepository(getAppPrisma()).applyResult({
         result: {
@@ -436,9 +427,8 @@ describe('Entering a golf round\'s scores (#1252, #2008)', () => {
 
   it('leaves alone the scored rounds a write does not name, when it names different rounds for different golfers', async () => {
     const prisma = getPrisma();
-    const { event, field } = await eventWithField(2);
+    const { event, field } = await eventWithField(2, 2);
     const [golferA, golferB] = [expectDefined(field[0]), expectDefined(field[1])];
-    await prisma.sportEventRound.create({ data: { sportEventId: event.id, sportEventSlotId: await oneEventSlotId(prisma, event.id), roundNumber: 2, scheduledDate: new Date('2026-05-08') } });
     const repo = new PrismaFieldGameRepository(prisma);
     await repo.applyResults(event.id, {
       games: [1, 2].map((roundNumber) => ({ roundNumber, status: MatchStatus.COMPLETED, completedAt: AS_OF, sides: [golferA, golferB].map((golfer) => golferSide(golfer.id, 69 + roundNumber)) })),

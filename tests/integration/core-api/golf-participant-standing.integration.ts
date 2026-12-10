@@ -20,6 +20,7 @@ const publishLinked = async (result: Extract<LiveScoreResult, { category: 'GOLF'
 import { expectDefined } from '../../support/expect-defined';
 import { sportRowKeys } from '../../support/sport-rows';
 import { oneEventSlotId, setEventSlotPeriods } from '../../support/test-slots';
+import { createSlottedEvent } from '../../support/slotted-events';
 
 // #435 — scores land only in rounds an admin scheduled, so each event gets the four-round
 // schedule an admin-created event starts with.
@@ -78,15 +79,7 @@ describe('pool-master-eux.2: Golf participant standing persistence', () => {
         externalId: 'golf-standing-player-1',
       },
     });
-    const event = await prisma.sportEvent.create({
-      data: {
-        ...(await freshEventEdition(prisma)),
-        name: 'Golf Standing Invitational',
-        startDate: new Date('2026-05-07T12:00:00.000Z'),
-        endDate: new Date('2026-05-10T22:00:00.000Z'),
-        status: 'IN_PROGRESS',
-      },
-    });
+    const event = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: 'Golf Standing Invitational', status: 'IN_PROGRESS', slots: [{ startsAt: new Date('2026-05-07T12:00:00.000Z'), endsAt: new Date('2026-05-10T22:00:00.000Z') }] });
     await addFourRounds(prisma, event.id);
     await mapEventToProvider(prisma, event.id, { providerId: 'balldontlie', externalId: 'golf-standing-event-1' });
     const sportEventParticipant = await prisma.sportEventParticipant.create({
@@ -150,14 +143,8 @@ describe('pool-master-eux.2: Golf participant standing persistence', () => {
     await expect(prisma.sportEventParticipantStanding.findUniqueOrThrow({ where: { sportEventParticipantId: sportEventParticipant.id } }))
       .resolves.toMatchObject({ status: 'IN_PROGRESS', scoreToPar: -7, total: 101 });
     // One standing per event participant, enforced by the core table.
-    await expect(
-      prisma.sportEventParticipantStanding.create({
-        data: {
-          sportEventParticipantId: sportEventParticipant.id,
-          status: 'IN_PROGRESS',
-        },
-      }),
-    ).rejects.toThrow();
+    // poolmaster-allow-computed-write: a second standing, which the database's unique key refuses
+    await expect(prisma.sportEventParticipantStanding.create({ data: { sportEventParticipantId: sportEventParticipant.id, status: 'IN_PROGRESS' } })).rejects.toThrow();
   });
 });
 
@@ -175,14 +162,7 @@ describe('Golf live-score persistence', () => {
       update: {},
     });
     const createEvent = async (tag: string) => {
-      const row = await prisma.sportEvent.create({
-        data: {
-          ...(await freshEventEdition(prisma)),
-          name: `Live ${suffix} ${tag}`,
-          startDate: new Date('2026-05-07T12:00:00.000Z'),
-          status: 'IN_PROGRESS',
-          },
-      });
+      const row = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: `Live ${suffix} ${tag}`, status: 'IN_PROGRESS', slots: [{ startsAt: new Date('2026-05-07T12:00:00.000Z') }] });
       await addFourRounds(prisma, row.id);
       return row;
     };
