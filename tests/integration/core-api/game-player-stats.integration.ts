@@ -158,6 +158,39 @@ describe('a Game\'s box score', () => {
     expect(await statRows(league.id)).toEqual([{ player: { name: 'Chief 0' }, side: { sideNumber: 1 }, stat: SportStat.PASSING_YARDS, value: 301 }]);
   });
 
+  it('[leaves-others] PrismaGamePlayerStatRepository.replaceGameStats rewrites its own Games\' stats, leaving another league\'s Games\' stats', async () => {
+    const mine = await footballWeek(1);
+    const other = await footballWeek(1, ['8001', '8002']);
+    const lineOf = (providerGameId: string, value: number) => [{ providerGameId, playerExternalId: '100', playerName: 'Chief 0', teamExternalId: CHIEFS_FEED_ID, stats: [{ stat: SportStat.PASSING_YARDS, value }] }];
+    await boxScoreSync(() => lineOf('8001', 200)).sync.syncGames(other.league.id, other.games.map((game) => game.id));
+    const before = await getPrisma().sportEventRoundMatchGamePlayerStat.findMany({ where: { sportLeagueId: other.league.id }, orderBy: { id: 'asc' } });
+
+    await boxScoreSync(() => lineOf('7001', 291)).sync.syncGames(mine.league.id, mine.games.map((game) => game.id));
+    await boxScoreSync(() => lineOf('7001', 301)).sync.syncGames(mine.league.id, mine.games.map((game) => game.id));
+
+    expect((await statRows(mine.league.id)).map((row) => row.value)).toEqual([301]);
+    expect(await getPrisma().sportEventRoundMatchGamePlayerStat.findMany({ where: { sportLeagueId: other.league.id }, orderBy: { id: 'asc' } })).toEqual(before);
+  });
+
+  it('[leaves-others] PrismaGamePlayerScoreRepository.replaceGameScores rewrites its own Game\'s scores under the profile named and marks it read (PrismaGamePlayerScoreRepository.markFinalBoxScores), leaving the other Game\'s scores and mark', async () => {
+    const prisma = getPrisma();
+    const { league, games, roster } = await footballWeek(1);
+    const [mine, other] = games;
+    const profile = await prisma.platformScoringProfile.findFirstOrThrow({ select: { id: true }, orderBy: { code: 'asc' } });
+    const scores = new PrismaGamePlayerScoreRepository(getAppPrisma());
+    const row = (game: typeof mine, value: number) => ({ sportEventRoundMatchId: game.sportEventRoundMatchId, sportEventRoundMatchGameId: game.id, participantId: roster[0].id, platformScoringProfileId: profile.id, value });
+    const at = new Date('2026-11-23T00:00:00Z');
+    await scores.replaceGameScores({ sportLeagueId: league.id, games: [{ sportEventRoundMatchGameId: other.id, platformScoringProfileIds: [profile.id] }], rows: [row(other, 4)] });
+    const scoreRowsOf = (gameId: string) => prisma.sportEventRoundMatchGamePlayerScore.findMany({ where: { sportEventRoundMatchGameId: gameId }, orderBy: { id: 'asc' } });
+    const before = { scores: await scoreRowsOf(other.id), game: await prisma.sportEventRoundMatchGame.findUniqueOrThrow({ where: { id: other.id } }) };
+
+    await scores.replaceGameScores({ sportLeagueId: league.id, games: [{ sportEventRoundMatchGameId: mine.id, platformScoringProfileIds: [profile.id] }], rows: [row(mine, 9)], finalBoxScoreGameIds: [mine.id], scoredAt: at });
+
+    expect((await scoreRowsOf(mine.id)).map((each) => each.value)).toEqual([9]);
+    expect((await prisma.sportEventRoundMatchGame.findUniqueOrThrow({ where: { id: mine.id } })).finalBoxScoreAt).toEqual(at);
+    expect({ scores: await scoreRowsOf(other.id), game: await prisma.sportEventRoundMatchGame.findUniqueOrThrow({ where: { id: other.id } }) }).toEqual(before);
+  });
+
   it('is refused by the database when the row\'s side belongs to another Game\'s Match', async () => {
     const { league, games, roster } = await footballWeek(1);
     const prisma = getPrisma();

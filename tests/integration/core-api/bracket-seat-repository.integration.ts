@@ -148,6 +148,23 @@ describe('PrismaBracketSeatRepository', () => {
     expect(held).toEqual([{ seed: 1, seasonTeam: { participantId: teamB } }, { seed: 2, seasonTeam: { participantId: teamA } }]);
   });
 
+  it('[leaves-others] PrismaBracketSeatRepository.setTeams sets and clears only the seats named, leaving another playoff\'s seats as they were', async () => {
+    const prisma = getPrisma();
+    const repository = new PrismaBracketSeatRepository(prisma);
+    const mine = await seatedPlayoff(1);
+    const other = await seatedPlayoff(1);
+    const seatsOf = (seasonSlotId: string) => prisma.sportLeagueSeasonCompetitionSlotBracketSeat.findMany({ where: { sportLeagueSeasonCompetitionSlotId: seasonSlotId }, orderBy: { id: 'asc' } });
+    const [otherFirst] = ((await repository.findForEvent(other.eventId))?.seats ?? []).sort((left, right) => (left.seed ?? 0) - (right.seed ?? 0));
+    await repository.setTeams([{ seatId: otherFirst.seatId, participantId: other.teams[0], teamSetAt: SET_AT }], []);
+    const before = await seatsOf(other.semifinalId);
+    const [first, second] = ((await repository.findForEvent(mine.eventId))?.seats ?? []).sort((left, right) => (left.seed ?? 0) - (right.seed ?? 0));
+
+    await repository.setTeams([{ seatId: first.seatId, participantId: mine.teams[0], teamSetAt: SET_AT }, { seatId: second.seatId, participantId: null, teamSetAt: null }], [{ seatId: second.seatId, seedGroupId: mine.groupId }]);
+
+    expect((await repository.findForEvent(mine.eventId))?.seats.find((seat) => seat.seatId === first.seatId)?.participantId).toBe(mine.teams[0]);
+    expect(await seatsOf(other.semifinalId)).toEqual(before);
+  });
+
   it('writes each seat\'s team with the time it was set, reads it back on the event\'s seats, and clears it with the team', async () => {
     const repository = new PrismaBracketSeatRepository(getPrisma());
     const playoff = await seatedPlayoff(1);
@@ -488,6 +505,19 @@ describe('PrismaBracketSeatRepository', () => {
       expect(await getPrisma().sportLeagueSeasonCompetitionSeedGroup.count({ where: { seedGroupId: playoff.groupId } })).toBe(1);
       await repository.setSeasonSeedGroupNames(playoff.target, [{ seedGroupId: playoff.groupId, name: null }]);
       expect(await seasonNameOf()).toEqual([[true, null]]);
+    });
+
+    it('[leaves-others] PrismaBracketSeatRepository.setSeasonSeedGroupNames clears its own Season\'s group name, leaving another playoff\'s Season name', async () => {
+      const repository = new PrismaBracketSeatRepository(getPrisma());
+      const mine = await namedPlayoff();
+      const other = await namedPlayoff();
+      await repository.setSeasonSeedGroupNames(mine.target, [{ seedGroupId: mine.groupId, name: 'South' }]);
+      await repository.setSeasonSeedGroupNames(other.target, [{ seedGroupId: other.groupId, name: 'West' }]);
+
+      await repository.setSeasonSeedGroupNames(mine.target, [{ seedGroupId: mine.groupId, name: null }]);
+
+      expect((await repository.findForSeasonSlot(mine.semifinalId))?.seedGroups.map((group) => group.seasonName)).toEqual([null]);
+      expect((await repository.findForSeasonSlot(other.semifinalId))?.seedGroups.map((group) => group.seasonName)).toEqual(['West']);
     });
 
     it('refuses, at the database, a Season name for a group of another competition than its Season competition\'s', async () => {

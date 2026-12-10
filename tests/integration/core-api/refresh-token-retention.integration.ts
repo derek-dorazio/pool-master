@@ -24,7 +24,7 @@ function daysAgo(days: number): Date {
 }
 
 describe('refresh-token retention (#1175)', () => {
-  it('deletes tokens expired more than 30 days ago, revoked or not, and keeps live tokens and ones expired for less', async () => {
+  it('[leaves-others] RefreshTokenRetention.purge deletes tokens expired more than 30 days ago, revoked or not, and keeps live tokens and ones expired for less', async () => {
     const { user } = await createTestUser();
     // A token expires 7 days after it is issued, so a revoked one expires at most 7 days after its revoke.
     const tokens = {

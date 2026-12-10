@@ -58,7 +58,7 @@ async function detailsByLabel(): Promise<Record<string, { details: Prisma.JsonVa
 }
 
 describe('sync-run details retention (#1174)', () => {
-  it('clears the details of runs submitted more than 30 days ago and keeps the runs, and keeps newer runs\' details', async () => {
+  it('[leaves-others] PrismaProviderSyncRunRepository.clearDetailsBatchSubmittedBefore clears the details of runs submitted more than 30 days ago and keeps the runs, and keeps newer runs\' details', async () => {
     await seedRun('submitted-31-days-ago', daysAgo(31));
     await seedRun('submitted-36-days-ago', daysAgo(36));
     await seedRun('submitted-29-days-ago', daysAgo(29));
@@ -107,7 +107,7 @@ describe('sync-run details retention (#1174)', () => {
 });
 
 describe('sync-run retention (#1174)', () => {
-  it('deletes runs submitted more than a year ago and keeps newer ones', async () => {
+  it('[leaves-others] PrismaProviderSyncRunRepository.deleteBatchSubmittedBefore deletes runs submitted more than a year ago and keeps newer ones', async () => {
     await seedRun('submitted-13-months-ago', new Date('2025-09-29T08:00:00.000Z'), null);
     await seedRun('submitted-a-year-and-a-day-ago', new Date('2025-10-28T08:00:00.000Z'), null);
     await seedRun('submitted-11-months-ago', new Date('2025-11-29T08:00:00.000Z'), null);

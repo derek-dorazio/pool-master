@@ -186,7 +186,7 @@ describeRepositoryContract<SportEventsWorld>(
     });
 
     describe('SportEventRepository.deleteProviderRefs', () => {
-      it('removes the provider\'s ids of the events named and leaves another event\'s id', async () => {
+      it('[leaves-others] removes the provider\'s ids of the events named and leaves another event\'s id', async () => {
         const w = world();
         const league = await w.sportLeague();
         const named = await w.event(league, { startsAt: at(5) });
