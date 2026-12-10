@@ -26,6 +26,7 @@ import {
   isRosterContestType,
   PLAYER_PICK_CONTEST_TYPES,
   contestCountsInCup,
+  type ContestConfigTemplate,
 } from '@poolmaster/shared/domain';
 import {
   cleanupTestData,
@@ -128,9 +129,19 @@ function scoringDefinitionsFor(contestType: ContestType): readonly ScoringDefini
   return [ScoringDefinition.STROKES_TO_PAR_TOTAL, ScoringDefinition.FINISH_POSITION_POINTS, ScoringDefinition.KNOCKOUT_ROUND_POINTS];
 }
 
+/**
+ * Every seeded template, switched off or in a switched-off league too, league by league in the
+ * order the template reads list them: no production read asks for every template (#2984).
+ */
+async function everySeededTemplate(): Promise<ContestConfigTemplate[]> {
+  const repo = new PrismaContestConfigTemplateRepository(getAppPrisma());
+  const leagues = await getPrisma().sportLeague.findMany({ select: { id: true }, orderBy: [{ sport: { displayOrder: 'asc' } }, { name: 'asc' }] });
+  return (await Promise.all(leagues.map((league) => repo.findOfLeague(league.id)))).flat();
+}
+
 beforeAll(async () => {
   await setupIntegrationTests();
-  const seeded = await new PrismaContestConfigTemplateRepository(getAppPrisma()).list();
+  const seeded = await everySeededTemplate();
   templateScorings = new Map(seeded.map((template) => [template.id, template.scoring]));
   templateRules = new Map(seeded.map((template) => [template.id, { ...template.rules, maxEntriesPerSquad: template.maxEntriesPerSquad }]));
   // The cleanup every suite runs keeps a league that a template names, and its sport's row.
@@ -1397,9 +1408,9 @@ describe('Every seeded sport league\'s test data', () => {
 });
 
 describe('Seeded template coverage (#2010)', () => {
-  const templates = () => new PrismaContestConfigTemplateRepository(getAppPrisma()).list({ active: true });
+  const templates = () => new PrismaContestConfigTemplateRepository(getAppPrisma()).findActive();
   /** Every seeded template, switched off or in a switched-off league too: each is held to the same checks (#2153). */
-  const everyTemplate = () => new PrismaContestConfigTemplateRepository(getAppPrisma()).list();
+  const everyTemplate = everySeededTemplate;
 
   it('gives every seeded template, active or not and in an active or a switched-off league, slots its coverage mode and contest type allow: ALL_LISTED and FROM_SLOT within one competition, ALL_LISTED within one event, a bracket only on knockout slots', async () => {
     const leagues = new Map((await getPrisma().sportLeague.findMany({ select: { id: true, isActive: true } })).map((league) => [league.id, league.isActive]));
@@ -1710,7 +1721,7 @@ describe('Seeded knockout round points cover every round a template lists', () =
    * team plays on. Spelled out here, apart from the shared rule, so the two check each other.
    */
   async function bracketTemplates() {
-    const all = await new PrismaContestConfigTemplateRepository(getAppPrisma()).list();
+    const all = await everySeededTemplate();
     return all.flatMap((template) => {
       const { scoring } = template;
       if (template.coverageMode !== TemplateCoverageMode.ALL_LISTED || scoring.scoringDefinition !== ScoringDefinition.KNOCKOUT_ROUND_POINTS) return [];
@@ -1783,7 +1794,7 @@ describe('Seeded knockout round points cover every round a template lists', () =
 
 describe('Against-the-spread pick\'em waits for a spread feed (#2360)', () => {
   it('offers no against-the-spread template on any league, an NFL week included, keeping each of them stored but switched off', async () => {
-    const offered = await new PrismaContestConfigTemplateRepository(getAppPrisma()).list({ active: true });
+    const offered = await new PrismaContestConfigTemplateRepository(getAppPrisma()).findActive();
     const nfl = expectDefined(await getPrisma().sportLeague.findFirst({ where: { sport: { sport: Sport.FOOTBALL }, name: 'NFL' }, select: { id: true } }));
     const nflPickEm = offered.filter((template) => template.sportLeagueId === nfl.id && seededRulesOf(template.id).contestType === ContestType.PICK_EM);
 

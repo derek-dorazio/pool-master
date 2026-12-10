@@ -159,7 +159,7 @@ describe('SDK Functional: Horse racing Win/Place/Show', () => {
 
     const templates = expectDefined((await listContestConfigTemplates({
       client: commissioner.client,
-      query: { sportLeagueId, active: true },
+      query: { sportLeagueId },
     })).data).templates
       .filter((template) => template.contestFormat === ContestFormat.ROSTER);
     const drawTemplate = expectDefined(templates.find((template) => template.contestType === ContestType.RANDOM_DRAW), 'the random-draw template');

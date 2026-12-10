@@ -434,8 +434,7 @@ describe('SDK Functional: Root Admin', () => {
 
     const listResponse = await listContestConfigTemplates({
       client: user.client,
-      query: {
-      },
+      query: { active: true },
     });
 
     const template = listResponse.data?.templates[0];
@@ -460,8 +459,7 @@ describe('SDK Functional: Root Admin', () => {
     });
     const plainListResponse = await listContestConfigTemplates({
       client: plainUser.client,
-      query: {
-      },
+      query: { active: true },
     });
     expect(plainListResponse.data?.templates.map((entry) => entry.id)).toContain(template.id);
     const plainUpdateResponse = await updateContestConfigTemplate({

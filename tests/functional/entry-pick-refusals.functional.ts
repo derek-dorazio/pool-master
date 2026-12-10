@@ -190,7 +190,7 @@ describe('SDK Functional: a team\'s entries and the roster rooms\' refusals', ()
     const invitation = await createSquadOwnerInvitation({ client: alice.client, path: { id: leagueId, squadId: aliceSquad.id }, body: { email: bob.email } });
     expect(expectDefined(invitation.data, `co-owner invite: ${JSON.stringify(invitation.error)}`).invitation.status).toBe('ACCEPTED');
 
-    const listed = expectDefined((await listContestConfigTemplates({ client: commissioner, query: { sportLeagueId: nascar.id, active: true } })).data).templates;
+    const listed = expectDefined((await listContestConfigTemplates({ client: commissioner, query: { sportLeagueId: nascar.id } })).data).templates;
     const defaultOf = (contestType: ContestType) => expectDefined(listed.find((template) => template.isDefault && template.contestType === contestType), `NASCAR's default ${contestType}`).id;
     templates = { tiered: defaultOf(ContestType.TIERED), budget: defaultOf(ContestType.BUDGET_PICK), draw: defaultOf(ContestType.RANDOM_DRAW) };
   });

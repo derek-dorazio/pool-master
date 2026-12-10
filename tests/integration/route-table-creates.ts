@@ -164,11 +164,13 @@ const BUILDERS: Readonly<Partial<Record<string, (context: CreateContext) => Prom
     return { caller: world.rootAdmin, url: `/api/v1/sport-leagues/${sportLeagueId}/seasons/${seasonId}/provider-ids`, payload: { providerLeagueId: other.id, providerSeasonId: '2087' } };
   },
   createPlatformTierProfile: ({ world }) => {
-    const code = `RT_${fresh().toUpperCase()}`;
+    // TEST_ marks it a test profile, which the seeded-profile checks leave out.
+    const code = `TEST_RT_${fresh().toUpperCase()}`;
     return Promise.resolve({ caller: world.rootAdmin, url: '/api/v1/tier-profiles/', payload: { type: 'EQUAL_GROUPS', tierCount: 2, tierSize: 5, lastTier: 'ALL_REMAINING', lastTierMax: null, code, name: code, description: 'Route table double submit', sources: ['RANKING'] } });
   },
   createPlatformPricingProfile: ({ world }) => {
-    const code = `RT_${fresh().toUpperCase()}`;
+    // TEST_ marks it a test profile, which the seeded-profile checks leave out.
+    const code = `TEST_RT_${fresh().toUpperCase()}`;
     return Promise.resolve({ caller: world.rootAdmin, url: '/api/v1/pricing-profiles/', payload: { salaryCap: 50000, unit: 100, topSharePercent: 20, floorSharePercent: 5, steepness: 1, code, name: code, description: 'Route table double submit', sources: ['RANKING'] } });
   },
   createParticipant: async ({ world }) => ({ caller: world.rootAdmin, url: '/api/v1/participants/', payload: { sportLeagueId: await newGolfLeague(), name: `Route Create Golfer ${fresh()}`, participantType: 'INDIVIDUAL' } }),

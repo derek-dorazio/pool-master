@@ -356,7 +356,7 @@ describe('Contest management integration', () => {
 
     const templateRes = await getApp().inject({
       method: 'GET',
-      url: `${CONTEST_CONFIG_TEMPLATES_URL}?sport=GOLF&sportLeagueId=${pgaTourId}&active=true`,
+      url: `${CONTEST_CONFIG_TEMPLATES_URL}?sport=GOLF&sportLeagueId=${pgaTourId}`,
       headers: ownerHeaders,
     });
 
@@ -564,7 +564,7 @@ describe('Contest management integration', () => {
     await addContestReadyGolfField(80);
     const templatesRes = await getApp().inject({
       method: 'GET',
-      url: `${CONTEST_CONFIG_TEMPLATES_URL}?sport=GOLF&sportLeagueId=${pgaTourId}&active=true`,
+      url: `${CONTEST_CONFIG_TEMPLATES_URL}?sport=GOLF&sportLeagueId=${pgaTourId}`,
       headers: ownerHeaders,
     });
     const defaultTemplate = templatesRes.json<ContestConfigTemplateListResponse>().templates.find(
@@ -806,13 +806,42 @@ describe('Contest management integration', () => {
     });
   });
 
+  // #2984 — the list answers the three questions its callers ask, one read each, and refuses any
+  // other query.
+  it('answers each web caller\'s template query (League page, every active, Create contest\'s choices) and refuses any other with 400 CONTEST_CONFIG_TEMPLATE_LIST_QUERY_UNSUPPORTED', async () => {
+    const list = async (query: string) => getApp().inject({ method: 'GET', url: `${CONTEST_CONFIG_TEMPLATES_URL}${query}`, headers: ownerHeaders });
+    const covered = await getPrisma().contestConfigTemplateSlot.findFirstOrThrow({
+      where: { sportLeagueId: pgaTourId, template: { active: true } },
+      select: { templateId: true, sportLeagueCompetitionSlotId: true },
+    });
+
+    const leaguePage = await list(`?sportLeagueId=${pgaTourId}`);
+    expect(leaguePage.statusCode).toBe(200);
+    expect(new Set(leaguePage.json<ContestConfigTemplateListResponse>().templates.map((template) => template.sportLeagueId))).toEqual(new Set([pgaTourId]));
+
+    const everyActive = await list('?active=true');
+    expect(everyActive.statusCode).toBe(200);
+    expect(everyActive.json<ContestConfigTemplateListResponse>().templates.every((template) => template.active)).toBe(true);
+
+    const choices = await list(`?sportLeagueId=${pgaTourId}&slotDefinitionIds=${covered.sportLeagueCompetitionSlotId}`);
+    expect(choices.statusCode).toBe(200);
+    const chosen = choices.json<ContestConfigTemplateListResponse>().templates;
+    expect(chosen.map((template) => template.id)).toContain(covered.templateId);
+    expect(chosen.every((template) => template.active && template.sportLeagueId === pgaTourId)).toBe(true);
+
+    for (const query of ['', '?active=false', `?sportLeagueId=${pgaTourId}&active=true`, `?slotDefinitionIds=${covered.sportLeagueCompetitionSlotId}`]) {
+      const refused = await list(query);
+      expect([query, refused.statusCode, refused.json<ErrorEnvelope>().error.code]).toEqual([query, 400, 'CONTEST_CONFIG_TEMPLATE_LIST_QUERY_UNSUPPORTED']);
+    }
+  });
+
   // #245 / A11 — templates are a global object: anyone reads them, no league membership involved,
   // and since #803 no session either, for the public How to Play page. Changing one stays root-admin.
   it('lists templates for a signed-in caller and a signed-out visitor alike, and refuses a signed-out update', async () => {
     const outsider = await createTestUser({ displayName: 'Template Reader' });
     const readRes = await getApp().inject({
       method: 'GET',
-      url: CONTEST_CONFIG_TEMPLATES_URL,
+      url: `${CONTEST_CONFIG_TEMPLATES_URL}?active=true`,
       headers: outsider.headers,
     });
     expect(readRes.statusCode).toBe(200);
@@ -821,7 +850,7 @@ describe('Contest management integration', () => {
 
     const anonymousRes = await getApp().inject({
       method: 'GET',
-      url: CONTEST_CONFIG_TEMPLATES_URL,
+      url: `${CONTEST_CONFIG_TEMPLATES_URL}?active=true`,
     });
     expect(anonymousRes.statusCode).toBe(200);
     expect(anonymousRes.json<ContestConfigTemplateListResponse>().templates).toEqual(templates);

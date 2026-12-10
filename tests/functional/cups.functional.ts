@@ -148,7 +148,7 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
     await acceptInvitation({ client: member.client, body: { inviteCode: expectDefined(invite.data).invitation.inviteCode } });
     const tieredTemplate = expectDefined(expectDefined((await listContestConfigTemplates({
       client: commissioner.client,
-      query: { sportLeagueId: majorsMen.id, active: true },
+      query: { sportLeagueId: majorsMen.id },
     })).data).templates.find((template) => template.templateKey === 'wmm-men-tiered-top-10'));
 
     /** A released race with the five runners, tiered one to a tier by ranking. */

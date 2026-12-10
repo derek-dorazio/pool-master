@@ -60,7 +60,7 @@ function harness(options: { hasPlayerStats?: boolean; source?: (sportLeagueId: s
       raise: (raises) => { raised.push(...raises); return Promise.resolve(); },
       raiseOfSource: (_source, raises) => { raised.push(...raises); return Promise.resolve(); },
       raiseUnmappedParticipants: () => Promise.resolve(),
-      resolveOfSource: (_source, input) => { resolved.push(input.kind); return Promise.resolve(1); },
+      resolveOfLeagueOfSource: (_source, input) => { resolved.push(input.kind); return Promise.resolve(1); },
       resolveMovedSubjectsOfSource: () => Promise.resolve(0),
       resolveOfEventValuesOfSource: () => Promise.resolve(0),
     },

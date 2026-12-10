@@ -99,7 +99,7 @@ describe('SDK Functional: a contest\'s event changes only in Set up', () => {
     const c = commissioner.client;
     const template = expectDefined(expectDefined((await listContestConfigTemplates({
       client: c,
-      query: { sportLeagueId: nascar.id, active: true },
+      query: { sportLeagueId: nascar.id },
     })).data).templates.find((candidate) => candidate.isDefault && candidate.contestFormat === ContestFormat.ROSTER));
     const draft = await createContest({
       client: c,
@@ -148,7 +148,7 @@ describe('SDK Functional: a contest\'s event changes only in Set up', () => {
     const race = await releasedRace(a, nascar.id, driverIds, 'Window 300', raceStart, `window ${RUN}`);
     const { commissioner, league } = await buildLeagueWithCommissioner({ displayName: 'Window Chief', leagueName: `Window Row ${RUN}` });
     const c = commissioner.client;
-    const template = expectDefined(expectDefined((await listContestConfigTemplates({ client: c, query: { sportLeagueId: nascar.id, active: true } })).data)
+    const template = expectDefined(expectDefined((await listContestConfigTemplates({ client: c, query: { sportLeagueId: nascar.id } })).data)
       .templates.find((candidate) => candidate.isDefault && candidate.contestFormat === ContestFormat.ROSTER));
     const draft = await createContest({
       client: c,

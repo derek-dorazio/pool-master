@@ -1388,7 +1388,7 @@ export const listContestResults = <ThrowOnError extends boolean = false>(options
 /**
  * List contest configuration templates
  *
- * The seeded configurations a contest can be created from. Anyone may read them, signed in or not: they are product copy shown on the public How to Play page. Every filter is optional; the create flow asks for the chosen event's sport league's active templates (every template is one league's) covering one of the event's slot definitions.
+ * The seeded configurations a contest can be created from. Anyone may read them, signed in or not: they are product copy shown on the public How to Play page. The query asks one of three questions: one sport league's templates, active or not (sportLeagueId); every active template (active=true); or Create contest's choices, the sport league's active templates covering one of the chosen event's slot definitions (sportLeagueId and slotDefinitionIds). Any other combination is refused (400 CONTEST_CONFIG_TEMPLATE_LIST_QUERY_UNSUPPORTED).
  */
 export const listContestConfigTemplates = <ThrowOnError extends boolean = false>(options?: Options<ListContestConfigTemplatesData, ThrowOnError>): RequestResult<ListContestConfigTemplatesResponses, ListContestConfigTemplatesErrors, ThrowOnError> => (options?.client ?? client).get<ListContestConfigTemplatesResponses, ListContestConfigTemplatesErrors, ThrowOnError>({ url: '/api/v1/contest-config-templates/', ...options });
 
