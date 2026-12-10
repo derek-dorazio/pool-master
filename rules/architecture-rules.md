@@ -892,6 +892,9 @@ that it was already there.
   unique, and let each template find its league by sport and name rather than by a fixed id.
   The template's foreign key restricts the
   league's delete, so test cleanup that empties sport leagues must keep the ones a template names.
+- A new sport league's row names its platform profiles, each a NOT NULL foreign key: tier, pricing
+  and lock (`platformLockProfileId`, #3077: when its slots and Games lock). Point each at an
+  existing profile row, or add the profile first in the same migration.
 
 **The test for "is this reference data" is whether the app breaks without it, not whether it is
 convenient to have.** A row the app merely starts empty without — `platform_runtime_configs`,

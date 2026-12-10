@@ -23,18 +23,22 @@ export const SPORT_PLATFORM_TIER_PROFILE_CODE: Record<Sport, string> = {
 /** The pricing profile every seeded sport league names, by its code. */
 export const STANDARD_PLATFORM_PRICING_PROFILE_CODE = 'STANDARD';
 
+/** The lock profile a test sport league names by default, by its code (#3077): five minutes before a timed start, noon for a window. */
+export const STANDARD_PLATFORM_LOCK_PROFILE_CODE = 'STANDARD';
+
 /**
  * What a test sport league row needs beside its sport and name: the profile ids it names, a tier
- * profile by code (golf's by default) and Standard pricing, and a URL segment no other test's
- * league has (#2042).
+ * profile by code (golf's by default), Standard pricing and the Standard lock profile, and a URL
+ * segment no other test's league has (#2042).
  */
 export async function sportLeagueRowDefaults(
-  prisma: Pick<PrismaClient, 'platformTierProfile' | 'platformPricingProfile'>,
+  prisma: Pick<PrismaClient, 'platformTierProfile' | 'platformPricingProfile' | 'platformLockProfile'>,
   platformTierProfileCode: string = SPORT_PLATFORM_TIER_PROFILE_CODE[Sport.GOLF],
-): Promise<{ platformTierProfileId: string; platformPricingProfileId: string; urlSegment: string }> {
-  const [platformTierProfile, platformPricingProfile] = await Promise.all([
+): Promise<{ platformTierProfileId: string; platformPricingProfileId: string; platformLockProfileId: string; urlSegment: string }> {
+  const [platformTierProfile, platformPricingProfile, platformLockProfile] = await Promise.all([
     prisma.platformTierProfile.findUniqueOrThrow({ where: { code: platformTierProfileCode }, select: { id: true } }),
     prisma.platformPricingProfile.findUniqueOrThrow({ where: { code: STANDARD_PLATFORM_PRICING_PROFILE_CODE }, select: { id: true } }),
+    prisma.platformLockProfile.findUniqueOrThrow({ where: { code: STANDARD_PLATFORM_LOCK_PROFILE_CODE }, select: { id: true } }),
   ]);
-  return { platformTierProfileId: platformTierProfile.id, platformPricingProfileId: platformPricingProfile.id, urlSegment: `test-${randomUUID()}` };
+  return { platformTierProfileId: platformTierProfile.id, platformPricingProfileId: platformPricingProfile.id, platformLockProfileId: platformLockProfile.id, urlSegment: `test-${randomUUID()}` };
 }

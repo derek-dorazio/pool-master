@@ -77,14 +77,15 @@ describe('#340 database-generated uuid ids', () => {
 
     // No "id" column. Before #340 this failed on the NOT NULL constraint, which is why
     // reference-data migrations had to supply gen_random_uuid() themselves.
-    const { platformTierProfileId, platformPricingProfileId, urlSegment } = await sportLeagueRowDefaults(prisma);
+    const { platformTierProfileId, platformPricingProfileId, platformLockProfileId, urlSegment } = await sportLeagueRowDefaults(prisma);
     await prisma.$executeRawUnsafe(
-      `INSERT INTO "sport_leagues" ("sport_id", "name", "url_segment", "platform_tier_profile_id", "platform_pricing_profile_id", "participant_type", "scoring_family", "time_zone", "updated_at") VALUES ($1::uuid, $2, $3, $4::uuid, $5::uuid, 'INDIVIDUAL', 'STROKE_PLAY', 'UTC', NOW())`,
+      `INSERT INTO "sport_leagues" ("sport_id", "name", "url_segment", "platform_tier_profile_id", "platform_pricing_profile_id", "platform_lock_profile_id", "participant_type", "scoring_family", "time_zone", "updated_at") VALUES ($1::uuid, $2, $3, $4::uuid, $5::uuid, $6::uuid, 'INDIVIDUAL', 'STROKE_PLAY', 'UTC', NOW())`,
       sportId,
       name,
       urlSegment,
       platformTierProfileId,
       platformPricingProfileId,
+      platformLockProfileId,
     );
 
     const inserted = await prisma.sportLeague.findUnique({ where: { sportId_name: { sportId, name } } });
@@ -122,10 +123,10 @@ describe('#340 database-generated uuid ids', () => {
     const first = uniqueName();
     const second = uniqueName();
 
-    const { platformTierProfileId, platformPricingProfileId } = await sportLeagueRowDefaults(prisma);
+    const { platformTierProfileId, platformPricingProfileId, platformLockProfileId } = await sportLeagueRowDefaults(prisma);
     await prisma.$executeRawUnsafe(
-      `INSERT INTO "sport_leagues" ("sport_id", "name", "url_segment", "platform_tier_profile_id", "platform_pricing_profile_id", "participant_type", "scoring_family", "time_zone", "updated_at")
-       VALUES ($1::uuid, $2, $6, $4::uuid, $5::uuid, 'INDIVIDUAL', 'STROKE_PLAY', 'UTC', NOW()), ($1::uuid, $3, $7, $4::uuid, $5::uuid, 'INDIVIDUAL', 'STROKE_PLAY', 'UTC', NOW())`,
+      `INSERT INTO "sport_leagues" ("sport_id", "name", "url_segment", "platform_tier_profile_id", "platform_pricing_profile_id", "platform_lock_profile_id", "participant_type", "scoring_family", "time_zone", "updated_at")
+       VALUES ($1::uuid, $2, $6, $4::uuid, $5::uuid, $8::uuid, 'INDIVIDUAL', 'STROKE_PLAY', 'UTC', NOW()), ($1::uuid, $3, $7, $4::uuid, $5::uuid, $8::uuid, 'INDIVIDUAL', 'STROKE_PLAY', 'UTC', NOW())`,
       sportId,
       first,
       second,
@@ -133,6 +134,7 @@ describe('#340 database-generated uuid ids', () => {
       platformPricingProfileId,
       `test-${randomUUID()}`,
       `test-${randomUUID()}`,
+      platformLockProfileId,
     );
 
     const rows = await prisma.sportLeague.findMany({

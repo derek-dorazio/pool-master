@@ -17,6 +17,8 @@ import type {
   SportLeagueSeasonRepository,
   SyncedSlotsRecord,
   EventSlotKickoffs,
+  EventLocks,
+  LockWrites,
   SyncableSportLeagueSeason,
   FirstGameCompetition,
   TestSeasonSlotCreate,
@@ -29,7 +31,7 @@ import type {
   SeasonProviderIdFacts,
   SeasonProviderIdLookup,
 } from '@poolmaster/shared/db';
-import { gameKickoffOf, ratingWindowSeasonIds, SportEventStatus, type BackgroundJobRequest, type CompetitionFormat, type SlotNamePattern, type SlotWindow, type SyncSeasonSlot } from '@poolmaster/shared/domain';
+import { gameKickoffOf, ratingWindowSeasonIds, type LockTime, SportEventStatus, type BackgroundJobRequest, type CompetitionFormat, type SlotNamePattern, type SlotWindow, type SyncSeasonSlot } from '@poolmaster/shared/domain';
 import { SEASON_SLOT_SELECT, toSeasonSlot, type SeasonSlotRow } from './season-slot-select';
 import { calendarWeekOf, PLACE_MATCH_TYPES, placeOfMappingRow, SLOT_PROVIDER_PLACE_SELECT } from './prisma-slot-provider-place';
 import { backgroundJobsInsert } from './prisma-background-job-repository';
@@ -686,6 +688,62 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
     }));
   }
 
+  async findEventLocks(sportEventId: string): Promise<EventLocks | null> {
+    const event = await this.prisma.sportEvent.findUnique({
+      where: { id: sportEventId },
+      select: {
+        sportLeague: { select: { timeZone: true, platformLockProfile: { select: { leadMinutes: true, fallbackDaysBefore: true, fallbackMinuteOfDay: true } } } },
+        slots: {
+          select: {
+            seasonSlot: { select: { id: true, status: true, startsAt: true, windowStartsAt: true, locksAt: true, lockSource: true } },
+            games: {
+              select: { id: true, gameNumber: true, status: true, movedToGameId: true, scheduledDate: true, locksAt: true, lockSource: true, match: { select: { scheduledDate: true } } },
+              orderBy: { id: 'asc' },
+            },
+          },
+          orderBy: { id: 'asc' },
+        },
+      },
+    });
+    if (event === null) return null;
+    return {
+      timeZone: event.sportLeague.timeZone,
+      profile: event.sportLeague.platformLockProfile,
+      slots: event.slots.map(({ seasonSlot, games }) => ({
+        seasonSlotId: seasonSlot.id,
+        status: seasonSlot.status,
+        startsAt: seasonSlot.startsAt,
+        windowStartsAt: seasonSlot.windowStartsAt,
+        lock: lockOf(seasonSlot),
+        games: games.map((game) => ({
+          gameId: game.id,
+          status: game.status,
+          moved: game.movedToGameId !== null,
+          kickoff: gameKickoffOf(game, game.match),
+          lock: lockOf(game),
+        })),
+      })),
+    };
+  }
+
+  async writeLocks(input: LockWrites): Promise<void> {
+    if (input.slots.length === 0 && input.games.length === 0) return;
+    // A lock that has passed is never rewritten, whoever asks (#3077).
+    const notPassed = { OR: [{ locksAt: null }, { locksAt: { gt: input.now } }] };
+    await this.prisma.$transaction([
+      // poolmaster-allow-query-in-loop: one update per slot whose lock moved, each to its own time; only the slots of one event whose start changed
+      ...input.slots.map((slot) => this.prisma.sportLeagueSeasonCompetitionSlot.updateMany({
+        where: { id: slot.seasonSlotId, ...notPassed },
+        data: { locksAt: slot.locksAt, lockSource: slot.lockSource },
+      })),
+      // poolmaster-allow-query-in-loop: one update per Game whose lock moved, each to its own time; only the Games of one event whose kickoff changed
+      ...input.games.map((game) => this.prisma.sportEventRoundMatchGame.updateMany({
+        where: { id: game.gameId, ...notPassed },
+        data: { locksAt: game.locksAt, lockSource: game.lockSource },
+      })),
+    ]);
+  }
+
   async recordSyncedSlots(input: SyncedSlotsRecord): Promise<void> {
     const jobs = input.jobs ?? [];
     if (input.eventSlots.length === 0 && input.slotDates.length === 0 && input.confirmedWindows.length === 0 && jobs.length === 0) return;
@@ -828,4 +886,9 @@ async function copyPlayInLinks(
     }];
   }));
   if (data.length > 0) await tx.sportLeagueSeasonCompetitionPlayInLink.createMany({ data, skipDuplicates: true });
+}
+
+/** A row's stored lock (#3077): its time and source, set together (database check), or none. */
+function lockOf(row: { locksAt: Date | null; lockSource: LockTime['lockSource'] | null }): LockTime | null {
+  return row.locksAt === null || row.lockSource === null ? null : { locksAt: row.locksAt, lockSource: row.lockSource };
 }
