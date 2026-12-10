@@ -216,14 +216,15 @@ describe('SportEventService.autoReleaseEvent: one automatic release attempt (#18
 });
 
 describe('SportEventService ready checks on a root admin\'s read (#1823)', () => {
-  it('carries a draft\'s checks on a root admin\'s read of it, none on a member\'s read or once it is released', async () => {
+  it('carries a draft\'s checks on a root admin\'s read of it, none once it is released, and a member\'s read finds no draft and no checks', async () => {
     const { store, service, sportLeague } = setup();
     const event = await readySyncedDraft(store, sportLeague.id, 3);
 
-    expect((await service.requireSummary(event.id, { adminCounts: true })).releaseChecks).toHaveLength(6);
-    expect((await service.requireSummary(event.id, { adminCounts: false })).releaseChecks).toBeUndefined();
+    expect((await service.requireAdminSummaryWithReleaseChecks(event.id)).releaseChecks).toHaveLength(6);
+    await expect(service.requireReleasedSummary(event.id)).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
     await service.releaseEvent(event.id);
-    expect((await service.requireSummary(event.id, { adminCounts: true })).releaseChecks).toBeUndefined();
+    expect((await service.requireAdminSummaryWithReleaseChecks(event.id)).releaseChecks).toBeUndefined();
+    expect((await service.requireReleasedSummary(event.id)).releaseChecks).toBeUndefined();
   });
 
   it('says whether a hold is for the same failed checks as the stored one: not the first, yes the same again, not a changed one (#1865)', async () => {
@@ -282,7 +283,7 @@ describe('SportEventService ready checks on a root admin\'s read (#1823)', () =>
     store.eventSlotOf(early.id).pairing = SlotPairing.RESEEDED;
 
     await expect(service.releaseEvent(inWindow.id)).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_READY', statusCode: 422, message: expect.stringContaining('3 active participant(s) have no seed') });
-    const earlyChecks = (await service.requireSummary(early.id, { adminCounts: true })).releaseChecks;
+    const earlyChecks = (await service.requireAdminSummaryWithReleaseChecks(early.id)).releaseChecks;
     expect(earlyChecks).toContainEqual({ key: ReleaseCheckKey.SEEDS_PRESENT, passed: false, holds: ReleaseCheckHold.NOTHING, value: 3 });
     await expect(service.releaseEvent(early.id)).resolves.toMatchObject({ event: { status: SportEventStatus.SCHEDULED } });
   });

@@ -410,6 +410,7 @@ function createSportEventReader(overrides?: Partial<{
   findActiveFieldPrices: jest.Mock;
   countGames: jest.Mock;
   countUndecidedGames: jest.Mock;
+  countUndecidedOpeningRoundGames: jest.Mock;
   countGamesWithoutSpread: jest.Mock;
   findBracketProblem: jest.Mock;
   isSlotFieldDecided: jest.Mock;
@@ -423,6 +424,7 @@ function createSportEventReader(overrides?: Partial<{
     findActiveFieldPrices: jest.fn().mockResolvedValue(overrides?.activeFieldPrices ?? []),
     countGames: jest.fn().mockResolvedValue(overrides?.gameCount ?? 0),
     countUndecidedGames: jest.fn().mockResolvedValue(overrides?.undecidedGameCount ?? 0),
+    countUndecidedOpeningRoundGames: jest.fn().mockResolvedValue(overrides?.undecidedGameCount ?? 0),
     countGamesWithoutSpread: jest.fn().mockResolvedValue(overrides?.gamesWithoutSpreadCount ?? 0),
     findBracketProblem: jest.fn().mockResolvedValue(overrides?.bracketProblem ?? null),
     isSlotFieldDecided: jest.fn().mockResolvedValue(overrides?.slotFieldDecided ?? true),
@@ -2489,6 +2491,7 @@ describe('ContestManagementService — a contest of several events', () => {
       findActiveFieldPrices: jest.fn().mockResolvedValue([10, 10, 10]),
       countGames: jest.fn().mockResolvedValue(0),
       countUndecidedGames: jest.fn().mockResolvedValue(0),
+      countUndecidedOpeningRoundGames: jest.fn().mockResolvedValue(0),
       countGamesWithoutSpread: jest.fn().mockResolvedValue(0),
       findBracketProblem: jest.fn().mockResolvedValue(null),
       isSlotFieldDecided: jest.fn().mockResolvedValue(true),
@@ -3880,7 +3883,7 @@ describe('createContestSportEventReader event and game counts', () => {
 
     await expect(reader.countGames(event.id, everyRound)).resolves.toBe(3);
     await expect(reader.countUndecidedGames(event.id, everyRound)).resolves.toBe(2);
-    await expect(reader.countUndecidedGames(event.id, everyRound, { openingRoundOnly: true })).resolves.toBe(1);
+    await expect(reader.countUndecidedOpeningRoundGames(event.id)).resolves.toBe(1);
   });
 });
 
