@@ -58,7 +58,7 @@ export interface CoveredSlotWithoutGamesView {
   endsAt: Date;
 }
 
-/** A Season slot a contest open or live covers, not over, with no posted start (#3064), with what says when its start is due. */
+/** A Season slot a contest open or live covers, not over, with no posted start (#3064), with what says when its start is due: each covering contest's slots played before it. */
 export interface CoveredSlotWithoutStartView extends SlotWithoutStartFacts {
   sportLeagueId: string;
   seasonSlotId: string;
@@ -125,7 +125,8 @@ export interface SyncDueWorkReader {
   findCoveredSlotsWithoutGames(input: { leagues: readonly SyncedLeagueRef[]; now: Date }): Promise<CoveredSlotWithoutGamesView[]>;
   /**
    * The leagues' Season slots that a contest open or live covers, not over, with no posted start
-   * (#3064), each with its window start and each covering contest's other covered slots. A test
+   * (#3064), each with its window start and, for each covering contest, the slots it plays before
+   * this one, in play order (`inPlayOrder`). A test
    * slot never is. A fixed few statements.
    * Due: a covered slot with no posted start: the check raises START_TIME_MISSING once `slotStartDueAt` passes.
    */

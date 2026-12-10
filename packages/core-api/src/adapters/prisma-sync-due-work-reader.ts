@@ -8,6 +8,7 @@ import type { Prisma, PrismaClient } from '@prisma/client';
 import type { BoxScoreGameView, BoxScoreLeagueRef, CoveredSlotWithoutGamesView, CoveredSlotWithoutStartView, LiveEventView, OverdueGameView, SeasonSpanView, SyncDueWorkReader, SyncedLeagueRef, UndatedGameView } from '@poolmaster/shared/db';
 import { ContestStatus, MatchFormat, MatchStatus, overdueStartCutoff, PLAYER_PICK_CONTEST_TYPES, ProviderSyncKind, ProviderSyncRunStatus, type FieldWindowSlot, ACTIVE_LEAGUE_CONTEST_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES } from '@poolmaster/shared/domain';
 import { gameInPlayWhere } from './prisma-game-in-play';
+import { COVERED_SLOT_ORDER, COVERED_SLOT_PLAY_ORDER_SELECT, inPlayOrder } from './prisma-contest-repository';
 import { NOT_TEST_EVENT, eventOfSyncedLeagues } from './prisma-synced-event';
 import { seasonSlotNotStartedWhere } from './prisma-season-slot-started';
 
@@ -112,7 +113,8 @@ export class PrismaSyncDueWorkReader implements SyncDueWorkReader {
         windowStartsAt: true,
         contestSlots: {
           where: { contest: ACTIVE_CONTEST },
-          select: { contest: { select: { seasonSlots: { select: { seasonSlot: { select: { id: true, status: true, startsAt: true, endsAt: true } } }, orderBy: { id: 'asc' } } } } },
+          // Each covering contest's slots in the order they are played, as every contest read orders them.
+          select: { contest: { select: { seasonSlots: { select: { seasonSlot: { select: { id: true, status: true, startsAt: true, endsAt: true, ...COVERED_SLOT_PLAY_ORDER_SELECT } } }, orderBy: COVERED_SLOT_ORDER } } } },
           orderBy: { contestId: 'asc' },
         },
       },
@@ -122,11 +124,13 @@ export class PrismaSyncDueWorkReader implements SyncDueWorkReader {
       sportLeagueId: slot.sportLeagueId,
       seasonSlotId: slot.id,
       windowStartsAt: slot.windowStartsAt,
-      coveringContests: slot.contestSlots.map(({ contest }) => ({
-        otherSlots: contest.seasonSlots.flatMap(({ seasonSlot }) => (seasonSlot.id === slot.id
-          ? []
-          : [{ status: seasonSlot.status, startsAt: seasonSlot.startsAt, endsAt: seasonSlot.endsAt }])),
-      })),
+      coveringContests: slot.contestSlots.map(({ contest }) => {
+        const played = inPlayOrder(contest.seasonSlots);
+        const place = played.findIndex(({ seasonSlot }) => seasonSlot.id === slot.id);
+        return {
+          earlierSlots: played.slice(0, place).map(({ seasonSlot }) => ({ status: seasonSlot.status, startsAt: seasonSlot.startsAt, endsAt: seasonSlot.endsAt })),
+        };
+      }),
     }));
   }
 

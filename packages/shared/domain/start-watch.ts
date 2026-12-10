@@ -28,8 +28,8 @@ const NEXT_START_GRACE_MS = 24 * HOUR_MS;
 /** How far ahead the start watch looks: 48 hours (#3063). */
 const START_WATCH_HORIZON_MS = 48 * HOUR_MS;
 
-/** One of a contest's other covered slots, as the due rule reads it. */
-interface OtherCoveredSlotTiming {
+/** One of a contest's covered slots played before the slot with no start, as the due rule reads it. */
+interface EarlierCoveredSlotTiming {
   status: SeasonSlotStatus;
   startsAt: Date | null;
   endsAt: Date | null;
@@ -39,25 +39,26 @@ interface OtherCoveredSlotTiming {
 export interface SlotWithoutStartFacts {
   /** The slot's published or tentative window start (DATE_WINDOW slots); null on every other slot. */
   windowStartsAt: Date | null;
-  /** Each contest open or live covering the slot: its other covered slots. */
-  coveringContests: ReadonlyArray<{ otherSlots: readonly OtherCoveredSlotTiming[] }>;
+  /** Each contest open or live covering the slot: its covered slots played before it, in play order (`inPlayOrder`). */
+  coveringContests: ReadonlyArray<{ earlierSlots: readonly EarlierCoveredSlotTiming[] }>;
 }
 
 /**
  * The moment a slot's missing start counts as missing, or null when nothing says it is due yet.
- * A slot dated by window is due at its window start. Otherwise it is due once a covering contest
- * has no other covered slot still to play with a posted start, at least one of them is COMPLETED,
- * and the next-start grace has passed since the latest of those completed slots' end. A contest
- * whose earlier slots are still being played, or that has completed none, says nothing: no date is
- * guessed. The earliest moment over the covering contests wins.
+ * A slot dated by window is due at its window start. Otherwise it is due once it is a covering
+ * contest's next slot: every slot that contest plays before it (cancelled ones aside) is COMPLETED,
+ * there is at least one, and the next-start grace has passed since the latest of their ends. A
+ * slot played after it never matters, dated or not, and a slot behind another still to play (an
+ * undated round 3 behind an undated round 2) is not next. A contest that has completed nothing
+ * before the slot says nothing: no date is guessed. The earliest moment over the contests wins.
  */
 export function slotStartDueAt(slot: SlotWithoutStartFacts): Date | null {
   if (slot.windowStartsAt !== null) return slot.windowStartsAt;
-  const dues = slot.coveringContests.flatMap(({ otherSlots }) => {
-    const live = otherSlots.filter((other) => other.status !== SeasonSlotStatus.CANCELLED);
-    if (live.some((other) => other.status !== SeasonSlotStatus.COMPLETED && other.startsAt !== null)) return [];
-    const completedEnds = live.flatMap((other) => (other.status === SeasonSlotStatus.COMPLETED && other.endsAt !== null ? [other.endsAt.getTime()] : []));
-    return completedEnds.length === 0 ? [] : [Math.max(...completedEnds) + NEXT_START_GRACE_MS];
+  const dues = slot.coveringContests.flatMap(({ earlierSlots }) => {
+    const played = earlierSlots.filter((earlier) => earlier.status !== SeasonSlotStatus.CANCELLED);
+    if (played.length === 0 || played.some((earlier) => earlier.status !== SeasonSlotStatus.COMPLETED)) return [];
+    const ends = played.flatMap((earlier) => (earlier.endsAt === null ? [] : [earlier.endsAt.getTime()]));
+    return ends.length === 0 ? [] : [Math.max(...ends) + NEXT_START_GRACE_MS];
   });
   return dues.length === 0 ? null : new Date(Math.min(...dues));
 }

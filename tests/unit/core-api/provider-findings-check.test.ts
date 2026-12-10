@@ -440,9 +440,9 @@ describe('ProviderFindingsCheck', () => {
   describe('the missing start time finding (#3064)', () => {
     const offSchedule = { ...SCHEDULE, EVENTS: { ...SCHEDULE.EVENTS, enabled: false }, SCORES: { ...SCHEDULE.SCORES, enabled: false } };
     const HOUR = minutes(60);
-    const roundOne = (status: CoveredSlotWithoutStartView['coveringContests'][number]['otherSlots'][number]['status'], endedAgoMs: number) => ({ status, startsAt: at(-endedAgoMs - 3 * 24 * HOUR), endsAt: at(-endedAgoMs) });
-    const roundTwo = (sportLeagueId: string, otherSlots: CoveredSlotWithoutStartView['coveringContests'][number]['otherSlots']): CoveredSlotWithoutStartView => ({
-      sportLeagueId, seasonSlotId: 'round-2', windowStartsAt: null, coveringContests: [{ otherSlots }],
+    const roundOne = (status: CoveredSlotWithoutStartView['coveringContests'][number]['earlierSlots'][number]['status'], endedAgoMs: number) => ({ status, startsAt: at(-endedAgoMs - 3 * 24 * HOUR), endsAt: at(-endedAgoMs) });
+    const roundTwo = (sportLeagueId: string, earlierSlots: CoveredSlotWithoutStartView['coveringContests'][number]['earlierSlots']): CoveredSlotWithoutStartView => ({
+      sportLeagueId, seasonSlotId: 'round-2', windowStartsAt: null, coveringContests: [{ earlierSlots }],
     });
 
     it('raises nothing for a bracket\'s second round while its first round is in play, and keeps nothing open', async () => {
@@ -472,7 +472,7 @@ describe('ProviderFindingsCheck', () => {
 
     it('raises it on a slot dated by window once its window start has passed, whatever its contest\'s other slots say', async () => {
       const ncaaf = league();
-      const bowl: CoveredSlotWithoutStartView = { sportLeagueId: ncaaf.id, seasonSlotId: 'bowl', windowStartsAt: at(-minutes(1)), coveringContests: [{ otherSlots: [] }] };
+      const bowl: CoveredSlotWithoutStartView = { sportLeagueId: ncaaf.id, seasonSlotId: 'bowl', windowStartsAt: at(-minutes(1)), coveringContests: [{ earlierSlots: [] }] };
       const { run, findings } = checkOf({ leagues: [ncaaf], schedule: offSchedule, slotsWithoutStart: [bowl] });
 
       await run();
