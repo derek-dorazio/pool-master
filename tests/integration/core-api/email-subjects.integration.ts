@@ -204,7 +204,7 @@ describe('email subjects: every kind recorded once', () => {
       ['CONTEST_OPENED', { kind: EmailSubjectKind.CONTEST, contestId }, { leagueId, contestId }],
       ['CONTEST_STARTED_SUMMARY', { kind: EmailSubjectKind.CONTEST_EVENT, contestId, sportEventId }, { leagueId, contestId }],
       ['CONTEST_EXPANDED', { kind: EmailSubjectKind.CONTEST_ENTRIES_LIMIT, contestId, entriesPerContest: 3 }, { leagueId, contestId }],
-      ['CONTEST_RESULTS_CORRECTED', { kind: EmailSubjectKind.CONTEST_RESETTLE, contestId, backgroundJobId: rows.jobId }, { leagueId, contestId }],
+      ['CONTEST_RESULTS_CORRECTED', { kind: EmailSubjectKind.CONTEST_RESETTLE, contestId, seasonSlotId: rows.seasonSlotId, day: emailDay('2026-06-01') }, { leagueId, contestId }],
       ['CONTEST_ENTRY_COMPLETED', { kind: EmailSubjectKind.ENTRY, entryId }, { leagueId, contestId, entryId }],
       ['CONTEST_ENTRY_COMPLETED', { kind: EmailSubjectKind.ENTRY_SUBMISSION, entryId, sportEventId, submittedAt: new Date('2026-06-01T12:00:00.000Z') }, { leagueId, contestId, entryId }],
       ['CONTEST_STANDINGS', { kind: EmailSubjectKind.CONTEST_ROUND, contestId, sportEventRoundId: rows.sportEventRoundId }, { leagueId, contestId }],

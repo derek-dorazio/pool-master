@@ -494,6 +494,30 @@ describe('ContestNotices', () => {
     });
   });
 
+  describe('contestResultsCorrected ("Results corrected", 18.B)', () => {
+    const WEEK = { seasonSlotId: 'week-12', name: 'Week 12' };
+    /** 11pm and 11:30pm Eastern on one day, and 12:30am Eastern the next: the cap's day is US Eastern (#3060). */
+    const LATE = new Date('2026-04-03T03:00:00.000Z');
+    const LATER_SAME_DAY = new Date('2026-04-03T03:30:00.000Z');
+    const NEXT_DAY = new Date('2026-04-03T04:30:00.000Z');
+
+    it('tells each commissioner once per slot per US Eastern day, however often the slot re-settles, and again the next day or for another slot', async () => {
+      const league = world.addLeague();
+      const event = world.addSportEvent({ startDate: STARTS_AT });
+      const contest = world.addContest(league.id, { sportEventIds: [event.id] });
+      const casey = member(league.id, 'Casey', { role: LeagueRole.COMMISSIONER });
+      member(league.id, 'Nora');
+
+      await expect(notices().contestResultsCorrected(contest, WEEK, LATE)).resolves.toBe(1);
+      await expect(notices().contestResultsCorrected(contest, WEEK, LATER_SAME_DAY)).resolves.toBe(0);
+      expect(recipientIds()).toEqual([casey.user.id]);
+
+      await expect(notices().contestResultsCorrected(contest, WEEK, NEXT_DAY)).resolves.toBe(1);
+      await expect(notices().contestResultsCorrected(contest, { seasonSlotId: 'week-13', name: 'Week 13' }, LATER_SAME_DAY)).resolves.toBe(1);
+      expect(outbox.rows.map((row) => row.templateKey)).toEqual(['CONTEST_RESULTS_CORRECTED', 'CONTEST_RESULTS_CORRECTED', 'CONTEST_RESULTS_CORRECTED']);
+    });
+  });
+
   describe('contestSettled (F1, F2, F3)', () => {
     /** A settled place for an entry of the squad, as `readFinalStandings` answers it. */
     function place(squad: { id: string; name: string }, entryName: string, position: number, displayPosition: string, score: number) {

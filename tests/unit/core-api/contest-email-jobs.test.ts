@@ -19,6 +19,9 @@ import type { BackgroundJobPayload } from '../../../packages/core-api/src/module
 import { fakeLogger } from '../../support/fake-logger';
 import { fakeContestConfigurationRepo } from '../../support/repo-fakes';
 
+/** The job's clock. */
+const NOW = new Date('2026-04-14T15:00:00.000Z');
+
 const SPORT_EVENT = { id: 'sport-event-1', name: 'Masters Tournament', startDate: new Date('2026-04-23T11:40:00.000Z') } as SportEvent;
 
 /** The tiered rules a reopened contest's cutoff is computed with: at its event's start, since it covers no synced slot here. */
@@ -59,6 +62,7 @@ function setup(options: { contest?: ReturnType<typeof buildContest> | null; spor
     matches: { findBySportEvent: jest.fn(async () => []) },
     notices,
     logger,
+    now: () => NOW,
   });
   return { jobs, notices, logger, contest };
 }
@@ -112,13 +116,13 @@ describe('ContestEmailJobs', () => {
     );
   });
 
-  it('asks for the results corrected emails with the contest, the corrected slot\'s name and the contest job that re-settled it', async () => {
+  it('asks for the results corrected emails with the contest, the corrected slot and its name, as of now: the day caps them (#3060)', async () => {
     const week = buildCoveredSlot({ seasonSlotId: 'week-12', name: 'Week 12' });
     const { jobs, notices } = setup({ contest: buildContest({ id: 'contest-1', status: ContestStatus.COMPLETED, coveredSlots: [week] }) });
 
     await jobs.contestResultsCorrected({ contestId: 'contest-1', seasonSlotId: 'week-12', resettleJobId: 'job-1' });
 
-    expect(notices.contestResultsCorrected).toHaveBeenCalledWith(expect.objectContaining({ id: 'contest-1' }), 'Week 12', 'job-1');
+    expect(notices.contestResultsCorrected).toHaveBeenCalledWith(expect.objectContaining({ id: 'contest-1' }), { seasonSlotId: 'week-12', name: 'Week 12' }, NOW);
   });
 
   it('skips the results corrected emails of a contest that is gone or no longer covers the slot', async () => {
