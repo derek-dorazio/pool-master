@@ -1,4 +1,5 @@
 import type { FastifyBaseLogger } from 'fastify';
+import type { Clock } from '../../core/clock';
 import { isLeagueReadOnly, LEAGUE_READ_ONLY } from '../leagues/league-read-only';
 import type {
   ContestConfigTemplateRepository,
@@ -236,7 +237,7 @@ export interface ContestManagementServiceDeps {
   contestOpened?: ContestOpenedNotice;
   /** What follows a contest's status change (#1949), for the contest writer opening a draft moves it through. */
   domainEvents: Pick<DomainEvents, 'collect' | 'collectEach'>;
-  now?: () => Date;
+  now: Clock;
 }
 
 /** What the server says when a new contest's coverage cannot be resolved (#2014), one line per problem. */
@@ -373,7 +374,7 @@ export class ContestManagementService {
   private readonly contestLifecycle: ContestLifecycle;
   /** The one read of a league's offerings (#2020), which the commissioner notices also make. */
   private readonly offeringsReader: ContestOfferingsReader;
-  private readonly now: () => Date;
+  private readonly now: Clock;
 
   constructor(deps: ContestManagementServiceDeps) {
     this.contestRepo = deps.contests;
@@ -390,7 +391,7 @@ export class ContestManagementService {
     this.logger = deps.logger ?? createNoopLogger();
     this.contestOpened = deps.contestOpened;
     this.contestLifecycle = new ContestLifecycle(deps.contests, deps.domainEvents);
-    this.now = deps.now ?? (() => new Date());
+    this.now = deps.now;
     this.offeringsReader = new ContestOfferingsReader({ templates: deps.configTemplates, seasons: deps.seasons, sportEvents: deps.sportEventReader, clutchCardOffering: deps.clutchCardOffering, now: this.now });
   }
 

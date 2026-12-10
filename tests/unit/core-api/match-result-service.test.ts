@@ -102,7 +102,7 @@ async function setup({ sport = Sport.BASKETBALL, status = SportEventStatus.IN_PR
     return store.addToField(event.id, team.id, { seedNumber: index + 1 });
   });
   let sequence = 0;
-  const brackets = new SportEventBracketService({ ...NO_BRACKET_SEATS, domainEvents: testDomainEvents(),
+  const brackets = new SportEventBracketService({ now: () => new Date(), ...NO_BRACKET_SEATS, domainEvents: testDomainEvents(),
     sportEvents: store.sportEventRepo(),
     rounds: store.roundRepo(),
     field: store.fieldRepo(),
@@ -141,7 +141,7 @@ async function week() {
   const [bills, jets, chiefs, raiders] = ['Bills', 'Jets', 'Chiefs', 'Raiders'].map((name) =>
     store.addToField(event.id, store.addParticipant(sportRow.id, name, { participantType: 'TEAM' }).id));
   let sequence = 0;
-  await new SportEventBracketService({ ...NO_BRACKET_SEATS, domainEvents: testDomainEvents(),
+  await new SportEventBracketService({ now: () => new Date(), ...NO_BRACKET_SEATS, domainEvents: testDomainEvents(),
     sportEvents: store.sportEventRepo(),
     rounds: store.roundRepo(),
     field: store.fieldRepo(),
@@ -908,7 +908,7 @@ describe('MatchResultService period scores — refusals and clock', () => {
 
   it('stamps results, cancellations and period scores with the current time when it has no clock of its own', async () => {
     const { store, event } = await week();
-    const service = new HomeAwayResults({ domainEvents: testDomainEvents(), sportEvents: store.sportEventRepo(), matches: store.matchRepo() });
+    const service = new HomeAwayResults({ now: () => new Date(), domainEvents: testDomainEvents(), sportEvents: store.sportEventRepo(), matches: store.matchRepo() });
     const before = Date.now();
 
     await service.recordPeriodScore(event.id, { roundNumber: 1, matchNumber: 1 }, 1, { homeScore: 7, awayScore: 0 });

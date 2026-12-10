@@ -169,6 +169,7 @@ function build(options: {
   const slotStatuses = { cancelUnplayedWeek: jest.fn(async (_seasonSlotId: string) => true) };
   const logger = fakeLogger();
   const sync = new LeagueEventsSync({
+    now: () => new Date(),
     sportLeagues,
     seasons,
     seasonSchedule,

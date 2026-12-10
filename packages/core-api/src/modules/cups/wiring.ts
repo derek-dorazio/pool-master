@@ -1,6 +1,7 @@
 /**
  * The one construction of CupService (#841): contest creation and the cups routes both build it here.
  */
+import { systemClock } from '../../core/clock';
 import type { PrismaClient } from '@prisma/client';
 import type { FastifyBaseLogger } from 'fastify';
 import { PrismaCupRepository, PrismaLeagueRepository, PrismaPointsProfileRepository, PrismaSportLeagueRepository, PrismaSquadRepository } from '../../adapters';
@@ -14,6 +15,7 @@ export function createCupService(
   planEntitlements: PlanEntitlementsService,
 ): CupService {
   return new CupService({
+    now: systemClock,
     cups: new PrismaCupRepository(prisma),
     leagues: new PrismaLeagueRepository(prisma),
     pointsProfiles: new PrismaPointsProfileRepository(prisma),

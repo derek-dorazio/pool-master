@@ -78,7 +78,7 @@ async function knockout() {
   await createMatchRow(prisma, { sportEventId: event.id, sportEventRoundId: semis.id, sportEventSlotId: semis.sportEventSlotId, matchNumber: 2, teams: [three, two], isNeutralSite: false, scheduledDate: startDate });
   const finalGame = await createMatchRow(prisma, { sportEventId: event.id, sportEventRoundId: final.id, sportEventSlotId: final.sportEventSlotId, matchNumber: 3, teams: [one, null], isNeutralSite: true, scheduledDate: final.scheduledDate });
   // The feed places the final's other team.
-  const decideFinal = () => new PrismaSportEventRoundMatchRepository(prisma).placeSides([{ id: finalGame.id, sides: [{ sideNumber: 2, sportEventParticipantId: two }] }]);
+  const decideFinal = () => new PrismaSportEventRoundMatchRepository(prisma).placeSides([{ id: finalGame.id, sides: [{ sideNumber: 2, sportEventParticipantId: two }] }], new Date());
   return { event, semifinalSlot, finalSlot, semifinalStart, finalStart, decideFinal };
 }
 

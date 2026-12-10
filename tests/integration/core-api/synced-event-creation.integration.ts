@@ -359,7 +359,7 @@ describe('Synced event creation', () => {
 
     const events = await getPrisma().sportEvent.findMany({ where: { sportLeagueId: synced.id }, select: { id: true } });
     const flags = await Promise.all(events.map(async ({ id }) => {
-      const read = mapSportEventToDto(await sportEvents.requireAdminSummary(id));
+      const read = mapSportEventToDto(await sportEvents.requireAdminSummary(id), new Date());
       return [read.name, !read.isTestData] as const;
     }));
     const byName = (a: readonly [string | null, boolean], b: readonly [string | null, boolean]) => String(a[0]).localeCompare(String(b[0]));

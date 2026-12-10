@@ -73,6 +73,7 @@ function predictionService(before: () => Promise<void> = async () => {}) {
     },
   };
   return new PredictionService({
+    now: () => new Date(),
     seats: new PrismaBracketSeatRepository(prisma),
     polls: new PrismaPollRankReader(prisma),
     domainEvents: testDomainEvents(),

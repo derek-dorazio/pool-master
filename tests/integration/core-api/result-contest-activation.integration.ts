@@ -156,7 +156,7 @@ describe('the go-live job waits for a contest\'s cutoff and takes it live then, 
     expect(waiting).toEqual([{ runAt: kickoff, dedupeKey: `ACTIVATE_EVENT_CONTESTS:${event.id}:${kickoff.toISOString()}`, status: 'QUEUED' }]);
 
     // The runner runs the waiting job at its time.
-    await integrationEventLifecycle().activateEventContests({ sportEventId: event.id }, kickoff);
+    await integrationEventLifecycle(undefined, () => kickoff).activateEventContests({ sportEventId: event.id });
 
     expect(await contestStatus(contest.id)).toBe(ContestStatus.ACTIVE);
     await expect(getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.CONTEST_STARTED_EMAILS, payload: { path: ['contestId'], equals: contest.id } } })).resolves.toBe(1);

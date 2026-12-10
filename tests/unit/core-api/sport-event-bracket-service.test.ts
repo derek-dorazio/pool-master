@@ -470,7 +470,7 @@ describe('SportEventBracketService.releaseBlockers (reseeded bracket)', () => {
     const seed = (number: number): string => expectDefined(seeds[number - 1]).id;
     // The conference is the competition's seed group, which a gap names.
     store.eventSeedGroups.set(event.id, [{ id: 'AFC', code: 'AFC', name: 'AFC' }]);
-    const service = new SportEventBracketService({ ...NO_BRACKET_SEATS, domainEvents: testDomainEvents(),
+    const service = new SportEventBracketService({ now: () => new Date(), ...NO_BRACKET_SEATS, domainEvents: testDomainEvents(),
       sportEvents: store.sportEventRepo(),
       rounds: store.roundRepo(),
       field: store.fieldRepo(),

@@ -13,6 +13,7 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
+import type { Clock } from '../../core/clock';
 import type { ChampionshipYearRepository, UnitOfWork } from '@poolmaster/shared/db';
 import { championshipYearSettlesAt } from '@poolmaster/shared/domain';
 import type { JobLock } from '../../core/job-lock';
@@ -36,15 +37,15 @@ export interface ChampionshipYearSettleSchedulerOptions {
   /** Each run of the sweep is one unit of work (#3005). */
   unitOfWork: UnitOfWork;
   logger?: FastifyBaseLogger;
-  now?: () => Date;
+  now: Clock;
 }
 
 export class ChampionshipYearSettleScheduler {
   private readonly lockedSweep: Sweep;
-  private readonly now: () => Date;
+  private readonly now: Clock;
 
   constructor(private readonly options: ChampionshipYearSettleSchedulerOptions) {
-    this.now = options.now ?? (() => new Date());
+    this.now = options.now;
     this.lockedSweep = options.sweeps({
       lockKey: CHECK_LOCK_KEY,
       jobLock: options.jobLock,

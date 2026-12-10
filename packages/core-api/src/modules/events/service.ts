@@ -15,6 +15,7 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
+import type { Clock } from '../../core/clock';
 import type {
   ContestConfigTemplateRepository,
   ContestRepository,
@@ -345,7 +346,7 @@ export interface SportEventServiceDeps {
   /** What follows each results, field or game change it writes (#1946): the app's one map. */
   domainEvents: Pick<DomainEvents, 'collect'>;
   logger?: FastifyBaseLogger;
-  now?: () => Date;
+  now: Clock;
 }
 
 /** The error each test-slot refusal answers with (#2004). */
@@ -1318,7 +1319,7 @@ export class SportEventService {
   }
 
   private now(): Date {
-    return this.deps.now?.() ?? new Date();
+    return this.deps.now();
   }
 
   /**

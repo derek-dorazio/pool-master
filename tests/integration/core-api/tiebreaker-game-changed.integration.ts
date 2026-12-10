@@ -42,7 +42,7 @@ function app() {
   const notices = createContestNotices(prisma, { email, jobs: jobs.queue, appBaseUrl: 'https://app.example.test', logger });
   const domainEvents = new DomainEvents({ queue: jobs.queue, sportEventChanged: notices });
   return {
-    tiebreakers: new SlotTiebreakerService({ slots: new PrismaSlotTiebreakerRepository(prisma), findings: integrationSyncFindings(prisma), domainEvents, logger }),
+    tiebreakers: new SlotTiebreakerService({ now: () => new Date(), slots: new PrismaSlotTiebreakerRepository(prisma), findings: integrationSyncFindings(prisma), domainEvents, logger }),
     emailJobs: createContestEmailJobs(prisma, { notices, logger }),
     predictions: createPredictionService(prisma, logger, { domainEvents }),
     /** Resolves once every email queued has reached the transport. */

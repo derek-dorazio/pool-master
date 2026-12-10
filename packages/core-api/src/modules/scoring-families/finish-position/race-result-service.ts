@@ -20,6 +20,7 @@
  * writes nothing.
  */
 import type { FastifyBaseLogger } from 'fastify';
+import type { Clock } from '../../../core/clock';
 import type {
   ParticipantRepository,
   FieldGameRepository,
@@ -137,7 +138,7 @@ export interface RaceResultServiceDeps {
   domainEvents: Pick<DomainEvents, 'collect'>;
   /** Raises a finishing order changed in a slot that has settled, for a root admin (18.B). */
   settledSlots: Pick<SettledSlotCorrections, 'raiseIfSettled'>;
-  now?: () => Date;
+  now: Clock;
   logger?: FastifyBaseLogger;
 }
 
@@ -270,7 +271,7 @@ export class RaceResultService {
     );
     for (const row of preview.rows) merged.set(row.sportEventParticipantId as string, { resultStatus: row.row.resultStatus, finishPosition: row.row.finishPosition });
     const places = finishingPlaces(merged.values());
-    const asOf = (this.deps.now ?? (() => new Date()))();
+    const asOf = this.deps.now();
     const standings: FieldStandingWrite[] = [...merged].map(([sportEventParticipantId, result]) => ({
       sportEventParticipantId,
       position: result.finishPosition,
@@ -296,6 +297,7 @@ export class RaceResultService {
       games: [{ roundNumber: RACE_ROUND_NUMBER, status, completedAt: input.isOfficial ? asOf : null, sides }],
       standings,
       jobs: [...rebuild.jobs, ...statusChanged.jobs],
+      writtenAt: asOf,
     });
     rebuild.queued();
     statusChanged.queued();
@@ -344,7 +346,7 @@ export class RaceResultService {
     const games: FieldGameWrite[] = [];
     const changedRoundNumbers = new Set<number>();
     let standings: FieldStandingWrite[] = [];
-    const asOf = (this.deps.now ?? (() => new Date()))();
+    const asOf = this.deps.now();
     for (const { roundNumber, session } of played) {
       if (!roundNumbers.has(roundNumber)) {
         this.deps.logger?.warn({ action: 'liveScore.race.unscheduledRoundSkipped', data: { sportEventId, roundNumber, providerSessionId: session.providerSessionId } }, 'Skipping a race session for a round the event does not have');
@@ -408,7 +410,7 @@ export class RaceResultService {
       // and a race the feed calls final completes its slot.
       const rebuild = await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId });
       const statusChanged = await this.deps.domainEvents.collect({ type: DomainEventType.MATCH_STATUS_CHANGED, sportEventId });
-      await this.deps.fieldGames.applyResults(sportEventId, { games, standings, jobs: [...rebuild.jobs, ...statusChanged.jobs] });
+      await this.deps.fieldGames.applyResults(sportEventId, { games, standings, jobs: [...rebuild.jobs, ...statusChanged.jobs], writtenAt: asOf });
       rebuild.queued();
       statusChanged.queued();
     }

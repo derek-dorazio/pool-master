@@ -21,6 +21,7 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
+import type { Clock } from '../../../core/clock';
 import type { GolfRoundUpdate, ApiErrorCode } from '@poolmaster/shared/dto';
 import type {
   FieldGameRepository,
@@ -135,7 +136,7 @@ export interface StrokePlayResultServiceDeps {
   domainEvents: Pick<DomainEvents, 'collect'>;
   /** Raises a round changed in a slot that has settled, for a root admin (18.B). */
   settledSlots: Pick<SettledSlotCorrections, 'raiseIfSettled'>;
-  now?: () => Date;
+  now: Clock;
   logger?: FastifyBaseLogger;
 }
 
@@ -312,7 +313,7 @@ export class StrokePlayResultService {
     // raised before the write (SettledSlotCorrections says why).
     await this.deps.settledSlots.raiseIfSettled(sportEventId, changed.map((plan) => plan.write.round.slot.seasonSlotId));
 
-    const asOf = (this.deps.now ?? (() => new Date()))();
+    const asOf = this.deps.now();
     // The event's results as they stand after the write: every golfer's rounds, by field row.
     const merged = new Map<string, FieldSideWrite & { roundNumber: number }>(storedByKey);
     for (const { write, side } of changed) {
@@ -340,6 +341,7 @@ export class StrokePlayResultService {
         games,
         standings: changedStandings,
         jobs: [...rebuild.jobs, ...(statusChanged?.jobs ?? [])],
+        writtenAt: asOf,
         ...(feedFinal && { feedFinalAt: asOf }),
         ...(cancelUnfinished && { cancelUnfinished }),
       });

@@ -2,6 +2,7 @@
  * The constructions of the contest services (#247), so each route module and the lifecycle
  * wiring build them one way, from ports.
  */
+import { systemClock } from '../../core/clock';
 import { FinalBoxScoreWait, type FinalBoxScoreWaitDeps } from '../ingestion/stats/final-box-score-wait';
 import { PrismaGamePlayerStatRepository } from '../../adapters/prisma-game-player-stat-repository';
 import type { PrismaClient } from '@prisma/client';
@@ -77,6 +78,7 @@ export function createContestService(
   options: { planEntitlements: PlanEntitlementsService; email?: EmailService; appBaseUrl?: string },
 ): ContestService {
   return new ContestService({
+    now: systemClock,
     ...createContestLeaderboardReadDeps(prisma),
     contests: new PrismaContestRepository(prisma),
     standings: new PrismaContestEntryStandingRepository(prisma),
@@ -117,6 +119,7 @@ export function createContestSettlementService(
   },
 ): ContestSettlementService {
   return new ContestSettlementService({
+    now: systemClock,
     ...createContestLeaderboardReadDeps(prisma),
     sportEvents: new PrismaSportEventRepository(prisma),
     contests: new PrismaContestRepository(prisma),

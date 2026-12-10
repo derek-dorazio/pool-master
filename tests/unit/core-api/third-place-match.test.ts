@@ -51,7 +51,7 @@ async function setup() {
     return store.addToField(event.id, team.id, { seedNumber: index + 1 }).id;
   });
   let sequence = 0;
-  const brackets = new SportEventBracketService({ ...NO_BRACKET_SEATS,
+  const brackets = new SportEventBracketService({ now: () => new Date(), ...NO_BRACKET_SEATS,
     domainEvents: testDomainEvents(),
     sportEvents: store.sportEventRepo(),
     rounds: store.roundRepo(),

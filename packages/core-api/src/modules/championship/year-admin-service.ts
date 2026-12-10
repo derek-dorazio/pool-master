@@ -6,6 +6,7 @@
  */
 
 import type { ChampionshipYearRepository, ChampionshipYearUnfinishedContest } from '@poolmaster/shared/db';
+import type { Clock } from '../../core/clock';
 import { ChampionshipYearStatus, championshipYearSettlesAt } from '@poolmaster/shared/domain';
 
 /** One championship year as the root admin reads it. */
@@ -24,14 +25,14 @@ export interface ChampionshipYearAdminView {
 
 export interface ChampionshipYearAdminServiceDeps {
   years: Pick<ChampionshipYearRepository, 'findAll' | 'readSettleSeasons' | 'findUnfinishedContests'>;
-  now?: () => Date;
+  now: Clock;
 }
 
 export class ChampionshipYearAdminService {
-  private readonly now: () => Date;
+  private readonly now: Clock;
 
   constructor(private readonly deps: ChampionshipYearAdminServiceDeps) {
-    this.now = deps.now ?? (() => new Date());
+    this.now = deps.now;
   }
 
   /** Every year, newest first, in three reads however many years there are. */

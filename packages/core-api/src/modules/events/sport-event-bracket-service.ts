@@ -18,6 +18,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
+import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
   BracketSeatRepository,
@@ -344,7 +345,7 @@ export interface SportEventBracketServiceDeps {
   /** What follows each results, field or game change it writes (#1946): the app's one map. */
   domainEvents: Pick<DomainEvents, 'collect'>;
   newId?: () => string;
-  now?: () => Date;
+  now: Clock;
   logger?: FastifyBaseLogger;
 }
 
@@ -365,7 +366,7 @@ export class SportEventBracketService {
    */
   async listSquaresGameChoices(sportEventId: string): Promise<SquaresGameChoice[]> {
     await this.requireBracketEvent(sportEventId);
-    return squaresGameChoices(await this.deps.matches.findBySportEvent(sportEventId), this.deps.now?.() ?? new Date());
+    return squaresGameChoices(await this.deps.matches.findBySportEvent(sportEventId), this.deps.now());
   }
 
   /**
@@ -473,7 +474,7 @@ export class SportEventBracketService {
   /** The rows of matches about to be written, each with a new id and its links to the others' ids. */
   private matchWrites(matches: readonly BracketMatchInput[]): SportEventRoundMatchWrite[] {
     const newId = this.deps.newId ?? randomUUID;
-    const now = new Date();
+    const now = this.deps.now();
     const idByPlace = new MatchPlaceMap(matches.map((match) => [match, newId()] as const));
     return matches.map((match) => ({
       id: idByPlace.get(match) as string,
@@ -520,11 +521,11 @@ export class SportEventBracketService {
       await this.assertSpreadUnpicked(event, match);
     }
     const rebuild = await this.gamesWrite(sportEventId);
-    await this.deps.matches.update(match.id, toPatch(edit), rebuild.jobs);
+    await this.deps.matches.update(match.id, toPatch(edit), this.deps.now(), rebuild.jobs);
     rebuild.queued();
     // A squares grid closes at its game's start (#1170).
     if (edit.scheduledDate !== undefined && edit.scheduledDate?.getTime() !== match.scheduledDate?.getTime()) {
-      await this.deps.contests.recheckReminders({ sportEventId }, this.deps.now?.() ?? new Date());
+      await this.deps.contests.recheckReminders({ sportEventId }, this.deps.now());
     }
     this.deps.logger?.info({ sportEventId, ...place, changesSides, changesSpread }, 'Updated bracket match');
     const updated = (await this.deps.matches.findBySportEvent(sportEventId)).find((candidate) => candidate.id === match.id);
@@ -633,7 +634,7 @@ export class SportEventBracketService {
     await this.deps.matches.placeSides(matchups.map((matchup) => ({
       id: idByNumber.get(matchup.matchNumber) as string,
       sides: matchup.sides,
-    })), rebuild.jobs);
+    })), this.deps.now(), rebuild.jobs);
     rebuild.queued();
     this.deps.logger?.info({ sportEventId, roundNumber, matches: matchups.length }, 'Placed a reseeded round');
     return this.deps.matches.findBySportEvent(sportEventId);

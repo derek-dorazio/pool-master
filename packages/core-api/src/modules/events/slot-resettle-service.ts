@@ -21,6 +21,7 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
+import type { Clock } from '../../core/clock';
 import type { ContestResettleRepository, ResettleCandidate, SlotStatusRepository } from '@poolmaster/shared/db';
 import { ContestStatus, ContestType, SeasonSlotStatus, type BackgroundJobOutcome } from '@poolmaster/shared/domain';
 import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
@@ -48,7 +49,7 @@ export interface SlotResettleServiceDeps {
   domainEvents: Pick<DomainEvents, 'collect'>;
   /** The request queues the Re-settle's job, and that job fans out (`poolmaster-allow-direct-job`). */
   jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
-  now?: () => Date;
+  now: Clock;
   logger?: FastifyBaseLogger;
 }
 
@@ -80,7 +81,7 @@ export class SlotResettleService {
   constructor(private readonly deps: SlotResettleServiceDeps) {}
 
   private now(): Date {
-    return this.deps.now?.() ?? new Date();
+    return this.deps.now();
   }
 
   /**

@@ -447,7 +447,7 @@ describe('a Clutch Card through the API (#2030)', () => {
     expect([refused.statusCode, errorCode(refused)]).toEqual([409, 'CONTEST_FIELD_NOT_DECIDED']);
     expect((await getPrisma().contest.findUniqueOrThrow({ where: { id: contestId }, select: { status: true } })).status).toBe('DRAFT');
     // The second semifinal's winner is placed: the card now waits only for the final's stars' tiers.
-    await new PrismaSportEventRoundMatchRepository(prisma).placeSides([{ id: finalGame.id, sides: [{ sideNumber: 2, sportEventParticipantId: playoff.teamRowOf(2) }] }]);
+    await new PrismaSportEventRoundMatchRepository(prisma).placeSides([{ id: finalGame.id, sides: [{ sideNumber: 2, sportEventParticipantId: playoff.teamRowOf(2) }] }], new Date());
     const waiting = await open();
     expect([waiting.statusCode, errorCode(waiting)]).toEqual([409, 'CONTEST_PICKS_NOT_TIERED']);
   });

@@ -93,6 +93,7 @@ function raceRepository() {
   return {
     applyOrder: (sportEventId: string, order: { sides: FieldSideWrite[]; isOfficial: boolean; at: Date; standings: FieldStandingWrite[]; jobs?: BackgroundJobRequest[] }) =>
       repo.applyResults(sportEventId, {
+        writtenAt: new Date(),
         games: [{
           roundNumber: 1,
           status: order.isOfficial ? MatchStatus.COMPLETED : MatchStatus.IN_PROGRESS,
