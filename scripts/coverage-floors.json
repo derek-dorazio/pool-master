@@ -12,9 +12,9 @@
           "branches": 56
         },
         "packages/core-api/src/adapters/prisma-sport-league-overview-reader.ts": {
-          "reason": "The overview reader's last uncovered branches guard rows the database's check constraints forbid (a SYNC_FAILED finding with no sync kind, a HELD draft with no check time, an event whose Season was not read, a next start with no date), so Postgres cannot hold them; the unit tests cover them (merged floor met). It sat at the floor only through the run summary's empty-string branch, which #2095 dropped.",
+          "reason": "The overview reader's last uncovered branches guard rows the database's check constraints forbid (a SYNC_FAILED finding with no sync kind, a HELD draft with no check time, an event whose Season was not read), so Postgres cannot hold them; the unit tests cover them (merged floor met). It sat at the floor only through the run summary's empty-string branch, which #2095 dropped. A league with no dated slot still to be played is covered since #2977.",
           "lines": 100,
-          "branches": 77
+          "branches": 78
         }
       }
     }
