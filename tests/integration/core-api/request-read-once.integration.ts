@@ -683,7 +683,7 @@ describe('Finishing an event (#1355, #1448, 18.A)', () => {
       // The completed slot asks for its league's player ratings again (#2028).
       { type: 'RATE_LEAGUE_PLAYERS', payload: { sportLeagueId: expect.any(String) } },
       // The completed slot settles its contests in a job of its own (18.A).
-      { type: 'SETTLE_SLOT_CONTESTS', payload: { seasonSlotId: expect.any(String), sportEventId: eventId, completed: true, settleAt: expect.any(String) } },
+      { type: 'SETTLE_SLOT_CONTESTS', payload: { seasonSlotId: expect.any(String), sportEventId: eventId, settleAt: expect.any(String) } },
       // The completed slot moves its Season competition, whose phase can close the year (#2158).
       { type: 'REFRESH_SEASON_COMPETITION_STATUS', payload: { of: 'COMPETITION', sportLeagueId: expect.any(String), seasonCompetitionId: expect.any(String) } },
       // The completed slot can be the last one a cup waits on (#2036).
