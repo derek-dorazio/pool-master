@@ -5,7 +5,7 @@
  * never an event's status, which slice 14 writes from its Games.
  */
 
-import { MatchStatus } from './enums';
+import { type MatchStatus } from './enums';
 import { overdueStartCutoff } from './game-overdue';
 
 /** How often the sync tick runs: every due sync waits at most this long to be queued. */
@@ -50,7 +50,7 @@ export function fieldWindowEventIds(slots: readonly FieldWindowSlot[], now: Date
   return [...new Set(eventIds)];
 }
 
-/** A Game as the scores sync reads it: its status and its scheduled start. */
+/** A Game as the overdue check reads it: its status and its scheduled start. */
 export interface ScoresGame {
   status: MatchStatus;
   scheduledDate: Date | null;
@@ -66,24 +66,13 @@ export function scoresDueSince(now: Date): Date {
 }
 
 /**
- * Whether a Game's scores are synced at `now` (#2009): one in progress, and one scheduled whose
- * start has come but not more than the overdue wait ago. A finished, cancelled or
- * postponed Game is not.
+ * When play got under way in an event's Games in play (#1499): the earliest scheduled start among
+ * them, or null when none has one, since a row's last change is not when play began. The games are
+ * those the sync due-work reader read as in play (`gameInPlayWhere`, #3006): that query is the one
+ * home of the in-play rule, so nothing here judges status or time again.
  */
-function isGameScoresDue(game: ScoresGame, now: Date): boolean {
-  if (game.status === MatchStatus.IN_PROGRESS) return true;
-  if (game.status !== MatchStatus.SCHEDULED || game.scheduledDate === null) return false;
-  return game.scheduledDate <= now && game.scheduledDate >= scoresDueSince(now);
-}
-
-/**
- * When play got under way in an event's due Games (#1499): the earliest start among them, or null
- * when none has a scheduled start, since a row's last change is not when play began.
- */
-export function playUnderwaySince(games: readonly ScoresGame[], now: Date): Date | null {
-  const starts = games
-    .filter((game) => isGameScoresDue(game, now) && game.scheduledDate !== null)
-    .map((game) => game.scheduledDate?.getTime() ?? 0);
+export function playUnderwaySince(games: ReadonlyArray<{ scheduledDate: Date | null }>): Date | null {
+  const starts = games.flatMap((game) => (game.scheduledDate === null ? [] : [game.scheduledDate.getTime()]));
   return starts.length === 0 ? null : new Date(Math.min(...starts));
 }
 

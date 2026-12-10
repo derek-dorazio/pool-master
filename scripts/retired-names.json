@@ -439,7 +439,8 @@
     "squaresScoreByPeriod": "epic #1917: #2019 (18c): SquaresBoardDto.scoreLines, read from the Game by the API",
     "SquaresScoreByPeriod": "epic #1917: #2019 (18c): SquaresScoreLinesDto",
     "SquaresPeriodScoreLine": "epic #1917: #2019 (18c): SquaresScoreLineDto",
-    "regulationPeriodScores": "epic #1917: #2019 (18c): squaresScoringMoments / squaresScoreLines in the shared domain"
+    "regulationPeriodScores": "epic #1917: #2019 (18c): squaresScoringMoments / squaresScoreLines in the shared domain",
+    "isGameScoresDue": "epic #2972: #3006: gameInPlayWhere, the sync due-work reader's in-play query"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -879,5 +880,6 @@
   "squaresScoreByPeriod": 0,
   "SquaresScoreByPeriod": 0,
   "SquaresPeriodScoreLine": 0,
-  "regulationPeriodScores": 0
+  "regulationPeriodScores": 0,
+  "isGameScoresDue": 0
 }
