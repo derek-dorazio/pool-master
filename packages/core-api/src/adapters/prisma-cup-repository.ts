@@ -191,14 +191,6 @@ export class PrismaCupRepository implements CupRepository {
     return row === null ? null : toCup(row);
   }
 
-  async findByKey(key: CupKey): Promise<Cup | null> {
-    const row = await this.prisma.cup.findFirst({
-      where: { leagueId: key.leagueId, cupDefinitionId: key.cupDefinitionId, sportLeagueSeason: { sportLeagueId: key.sportLeagueId, championshipYear: key.championshipYear } },
-      select: CUP_SELECT,
-    });
-    return row === null ? null : toCup(row);
-  }
-
   async findByLeagueSeason(leagueId: string, championshipYear: number): Promise<Cup[]> {
     const rows = await this.prisma.cup.findMany({
       where: { leagueId, sportLeagueSeason: { championshipYear } },

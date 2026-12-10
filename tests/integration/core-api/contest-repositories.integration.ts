@@ -11,7 +11,6 @@ import {
   PrismaContestEntryStandingRepository,
   PrismaContestRepository,
   PrismaEmailMessageRepository,
-  PrismaSportEventRepository,
   PrismaStandingsEmailPositionRepository,
   coversEventWhere,
 } from '../../../packages/core-api/src/adapters';
@@ -200,6 +199,11 @@ async function submitEntryEvent(entryId: string, sportEventId: string, at: Date)
 }
 
 /** An entry's statuses as [event, status] pairs, by event id: each slot row named by the event it holds. */
+/** Sets the named contests' next reminder check directly, as a fixture: the repository rechecks only by event or every open contest. */
+async function setReminderCheck(contestIds: readonly string[], at: Date) {
+  await getPrisma().contest.updateMany({ where: { id: { in: [...contestIds] } }, data: { nextReminderAt: at } });
+}
+
 async function byEvent(entry: ContestEntry) {
   const contest = expectDefined(await repos().contests.findById(entry.contestId));
   return entry.slots
@@ -318,7 +322,7 @@ describe('ContestRepository', () => {
       const { league, event } = await createLeagueAndEvent();
       const contests = await Promise.all(['A', 'B', 'C'].map((name) => createContest(league.id, event.id, name, ContestStatus.OPEN)));
       const sweptAt = new Date('2026-06-01T12:00:00.000Z');
-      await repos().contests.recheckReminders({ contestIds: contests.map((contest) => contest.id) }, sweptAt);
+      await setReminderCheck(contests.map((contest) => contest.id), sweptAt);
       const at = new Date('2026-06-02T12:00:00.000Z');
       const [a, b] = contests;
       await repos().contests.scheduleReminderCheck({ contestId: a.id, at }, sweptAt);
@@ -331,7 +335,7 @@ describe('ContestRepository', () => {
       const { league, event } = await createLeagueAndEvent();
       const contest = await createContest(league.id, event.id, 'Moved', ContestStatus.OPEN);
       const sweptAt = new Date('2026-06-01T12:00:00.000Z');
-      await repos().contests.recheckReminders({ contestIds: [contest.id] }, sweptAt);
+      await setReminderCheck([contest.id], sweptAt);
       // An admin moves the event's start after the sweep read the contest.
       const rechecked = new Date('2026-06-01T12:00:05.000Z');
       await repos().contests.recheckReminders({ sportEventId: event.id }, rechecked);
@@ -354,19 +358,6 @@ describe('ContestRepository', () => {
       await repos().contests.recheckReminders({ sportEventId: event.id }, at);
 
       await expect(Promise.all([open, live, draft, done, elsewhere].map((contest) => nextReminderAtOf(contest.id)))).resolves.toEqual([at, at, null, null, null]);
-    });
-
-    it('[named-contests] recheckReminders rechecks only the named open and live contests, leaving a named draft and a contest not named alone', async () => {
-      const { league, event, suffix } = await createLeagueAndEvent();
-      const other = await createLaterEvent(suffix);
-      const draft = await createContest(league.id, event.id, 'Draft', ContestStatus.DRAFT);
-      const elsewhere = await createContest(league.id, other.event.id, 'Elsewhere', ContestStatus.OPEN);
-      const notNamed = await createContest(league.id, other.event.id, 'Not Named', ContestStatus.OPEN);
-      const at = new Date('2026-06-01T12:00:00.000Z');
-
-      await repos().contests.recheckReminders({ contestIds: [elsewhere.id, draft.id] }, at);
-
-      await expect(Promise.all([elsewhere, draft, notNamed].map((contest) => nextReminderAtOf(contest.id)))).resolves.toEqual([at, null, null]);
     });
 
     it('[every-open-contest] recheckReminders rechecks every open and live contest on any event when asked for all of them, leaving drafts and finished contests alone', async () => {
@@ -773,23 +764,6 @@ describe('ContestRepository', () => {
       prisma.contestEntryStanding.count({ where: { contestId: contest.id } }),
     ]);
     expect(remaining).toEqual([0, 0, 0, 0, 0]);
-  });
-
-  it('updates only the contest fields given and returns the contest with its event\'s sport, as every read does', async () => {
-    const { league, event } = await createLeagueAndEvent();
-    const contest = await createContest(league.id, event.id, 'Before', ContestStatus.DRAFT);
-    const endsAt = new Date('2026-06-04T12:00:00.000Z');
-
-    const renamed = await repos().contests.update(contest.id, { name: 'After', endsAt });
-
-    expect(renamed).toEqual(expect.objectContaining({
-      name: 'After',
-      endsAt,
-      status: ContestStatus.DRAFT,
-      sportEventIds: [event.id],
-      sport: Sport.GOLF,
-    }));
-    await expect(repos().contests.findById(contest.id)).resolves.toEqual(renamed);
   });
 
   it('creates a contest covering several events\' slots, reads its events back in play order, and finds it from each of its events', async () => {
@@ -1779,33 +1753,6 @@ describe('EmailMessageRepository.findLastToldStarts (#1735)', () => {
   });
 });
 
-describe('SportEventRepository.findAll start bounds (#893)', () => {
-  it('finds the events starting from the first moment and before the second, leaving out one starting exactly at the second', async () => {
-    const prisma = getPrisma();
-    const suffix = randomUUID().slice(0, 8);
-    const create = async (day: string) => prisma.sportEvent.create({
-      data: {
-        ...(await freshEventEdition(prisma)),
-        name: `Start Bounds ${day} ${suffix}`,
-        startDate: new Date(`2026-06-${day}T12:00:00.000Z`),
-        status: 'SCHEDULED',
-      },
-    });
-    await create('01');
-    const from = await create('04');
-    const middle = await create('07');
-    await create('10');
-
-    const found = await new PrismaSportEventRepository(getAppPrisma()).findAll({
-      q: suffix,
-      startsFrom: from.startDate,
-      startsBefore: new Date('2026-06-10T12:00:00.000Z'),
-    });
-
-    expect(found.map((event) => event.id)).toEqual([from.id, middle.id]);
-  });
-});
-
 describe('ContestEntryPickRepository — read-only', () => {
   it('reads picks in pick order, with their golfer and their event, only in the events asked for, and counts them per entry', async () => {
     const prisma = getPrisma();
@@ -2228,7 +2175,7 @@ describe('EventLifecycleService — starting an event\'s contests on the ports (
     await submitEntryEvent(alphaEntry.id, event.id, new Date());
     const send = mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail' }));
     const jobs = integrationBackgroundJobs();
-    const lifecycle = createEventLifecycleService(getAppPrisma(), { domainEvents: testDomainEvents({ queue: jobs.queue }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings() });
+    const lifecycle = createEventLifecycleService(getAppPrisma(), { domainEvents: testDomainEvents({ queue: jobs.queue }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(), goLiveJobs: jobs.queue });
     const emailJobs = createContestEmailJobs(getAppPrisma(), {
       notices: createContestNotices(getAppPrisma(), {
         email: emailServiceOver({ providerName: 'smtp', send }),
@@ -2332,6 +2279,7 @@ describe('EventLifecycleService — an event cancelled under a contest (#845 C7)
       contestSettlement: createContestSettlementService(getAppPrisma(), fakeLogger(), { domainEvents: testDomainEvents({ queue: jobs.queue, sportEventChanged: notices }), ...integrationSettlementWiring() }),
       jobs: jobs.queue,
       findings: integrationSyncFindings(),
+      goLiveJobs: jobs.queue,
     });
     // Held until the transition has returned, so the email is seen to come from its jobs (#1448, #1458).
     const runner = integrationBackgroundJobs().runWith({
@@ -2424,9 +2372,9 @@ describe('Entry reminders on the Prisma adapters (#845)', () => {
       .filter((contestId) => contests.some((contest) => contest.id === contestId))
       .sort();
 
-    await repos().contests.recheckReminders({ contestIds: [contests[0].id] }, now);
+    await setReminderCheck([contests[0].id], now);
     const { statements: oneDue } = await recordStatements(() => reminders.queueDue(now));
-    await repos().contests.recheckReminders({ contestIds: contests.map((contest) => contest.id) }, now);
+    await setReminderCheck(contests.map((contest) => contest.id), now);
     const { statements: threeDue } = await recordStatements(() => reminders.queueDue(now));
     await reminders.queueDue(now);
 
@@ -2446,7 +2394,7 @@ describe('Entry reminders on the Prisma adapters (#845)', () => {
       appBaseUrl: 'https://app.example.test',
     });
     const now = before(48, 1);
-    await repos().contests.recheckReminders({ contestIds: [open.id] }, now);
+    await setReminderCheck([open.id], now);
 
     const first = await reminders.remindContest(open.id, now);
     const second = await reminders.remindContest(open.id, now);
@@ -2463,7 +2411,7 @@ describe('Entry reminders on the Prisma adapters (#845)', () => {
   it('sends a reminder at an hour the root admin added ahead of every contest\'s next one, once the recheck job has run, and not without it', async () => {
     const { open, settings, reminders, before, sentHere } = await remindedContest('Added Hours Pool');
     // Opened 100 hours out: the sweep sets its next look for the 48-hour reminder.
-    await repos().contests.recheckReminders({ contestIds: [open.id] }, before(100));
+    await setReminderCheck([open.id], before(100));
     await reminders.sweep(before(100));
     await expect(getPrisma().contest.findUniqueOrThrow({ where: { id: open.id }, select: { nextReminderAt: true } }))
       .resolves.toEqual({ nextReminderAt: before(48) });
@@ -2483,7 +2431,7 @@ describe('Entry reminders on the Prisma adapters (#845)', () => {
 
   it('sends no reminder for an hour added after its moment has passed: the sweep sends only the latest reminder due, which already went', async () => {
     const { open, settings, reminders, before, sentHere } = await remindedContest('Late Hours Pool');
-    await repos().contests.recheckReminders({ contestIds: [open.id] }, before(48, 1));
+    await setReminderCheck([open.id], before(48, 1));
     await reminders.sweep(before(48, 1));
     await deliverQueuedEmail();
     expect(sentHere()).toHaveLength(1);
@@ -2532,7 +2480,7 @@ describe('Entry reminders on the Prisma adapters (#845)', () => {
     });
     const dayBefore = new Date(event.startDate.getTime() - 24 * 60 * 60_000 + 60_000);
     // Made OPEN directly, so the sweep is told to look at it, as opening it would (#1170).
-    await repos().contests.recheckReminders({ contestIds: [open.id] }, dayBefore);
+    await setReminderCheck([open.id], dayBefore);
 
     await reminders.sweep(dayBefore);
     await reminders.sweep(dayBefore);

@@ -341,7 +341,8 @@ accumulate.
 - Decide what a viewer may do from the league context (`viewer.isMember`,
   `managesLeague`, `isRootAdmin`, `mySquadId`) at the page that renders the
   action. `managesLeague` is the API's answer (root admin or active
-  commissioner); never rebuild it from the membership role. Do not scatter ad hoc role checks across subcomponents; pass the
+  commissioner), as are `seesSetupGuide` and the leagues list's
+  `commissionerLeagueIds`; never rebuild them from the membership role. Do not scatter ad hoc role checks across subcomponents; pass the
   decision down as a prop.
 - Does not apply to quick transactional admin actions on platform-admin list
   pages, where the workflow is search → act → done → next entity. Those use

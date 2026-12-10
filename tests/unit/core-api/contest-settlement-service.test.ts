@@ -665,6 +665,6 @@ describe('ContestSettlementService.settleGameContest (#2691)', () => {
 
     await expect(w.service.settleGameContest({ contestId: 'majors', sportEventId: 'no-such-event', sportEventRoundMatchGameId: 'match-1', completedAt: at })).resolves.toBe(false);
     await expect(w.service.settleGameContest({ contestId: 'majors', sportEventId: MASTERS, sportEventRoundMatchGameId: 'no-such-match', completedAt: at })).resolves.toBe(false);
-    await expect(w.service.squaresContestIdsToSettleOnGame('no-such-match')).resolves.toEqual([]);
+    await expect(w.service.squaresContestsToSettleOnGame('no-such-match')).resolves.toEqual({ contestIds: [], gameCancelled: false });
   });
 });

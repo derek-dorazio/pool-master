@@ -124,10 +124,6 @@ export class InMemoryCups implements CupRepository {
     return this.cups.find((cup) => cup.id === id) ?? null;
   }
 
-  async findByKey(key: CupKey): Promise<Cup | null> {
-    return this.cups.find((cup) => sameKey(cup, key)) ?? null;
-  }
-
   async findByLeagueSeason(leagueId: string, championshipYear: number): Promise<Cup[]> {
     return this.cups.filter((cup) => cup.leagueId === leagueId && cup.championshipYear === championshipYear);
   }

@@ -803,6 +803,7 @@ enum PrismaProviderSyncFindingKind {
   SWEEPSTAKES_CANNOT_DRAW
   ROSTER_PLAYER_TEAMS_UNSTATED
   SEASON_TEAMS_UNSOURCED
+  CONTEST_NOT_LIVE_AT_SETTLE
 }
 
 /// A player's stat in a Game's box score (#2026): SportStat.
