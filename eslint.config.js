@@ -568,6 +568,14 @@ export default tseslint.config(
     rules: { 'poolmaster/follow-ups-via-domain-events': 'error' },
   },
   {
+    // Backend source: every background job request names a dedupe key, or says on the line
+    // before why a duplicate is harmless (#3015).
+    files: ['packages/core-api/src/**/*.ts'],
+    ignores: ['**/*.test.ts', '**/__tests__/**'],
+    plugins: { poolmaster },
+    rules: { 'poolmaster/job-request-dedupe-key': 'error' },
+  },
+  {
     // Test files across every workspace, matching the scanner's walk roots
     // (tests/, packages/, clients/poolmaster/src/), plus the Playwright suites in
     // clients/poolmaster/e2e/ since they joined lint (#616). The rule also fires on the

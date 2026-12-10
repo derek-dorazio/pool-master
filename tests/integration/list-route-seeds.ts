@@ -113,7 +113,7 @@ export async function seedTiers(sportEventId: string, field: readonly { id: stri
  * the sync leaves it (#2007), and its last kickoff the slot's tiebreaker game (#2048). With `played`, the first that many games are final, the home team
  * winning 20-17.
  */
-export async function seedFootballWeek({ games, startDate, status, played = 0 }: { games: number; startDate: Date; status: SportEventStatus; played?: number }) {
+export async function seedFootballWeek({ games, startDate, status, played = 0, rounds = 1 }: { games: number; startDate: Date; status: SportEventStatus; played?: number; rounds?: number }) {
   const prisma = getPrisma();
   const suffix = randomUUID().slice(0, 8);
   // The integration cleanup empties sport leagues no template names, so the football rows are set up here.
@@ -132,7 +132,8 @@ export async function seedFootballWeek({ games, startDate, status, played = 0 }:
     sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeague.id, startDate.getUTCFullYear()),
     name: `Scaling Week ${suffix}`,
     slots: [{ startsAt: startDate }],
-    rounds: 1,
+    // Its games are round 1's; a later round, a day after each, has none.
+    rounds,
     status,
   });
   const round = await prisma.sportEventRound.findUniqueOrThrow({ where: { sportEventId_roundNumber: { sportEventId: event.id, roundNumber: 1 } } });

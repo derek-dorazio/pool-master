@@ -36,9 +36,11 @@ import { sportRowKeys } from '../../support/sport-rows';
 import { fixtureSeasonId } from '../../support/event-edition';
 import { sportPlay } from '../../support/sport-play';
 import { templateForEvent } from '../../support/contest-rows';
-import { inTierSet, tierSetSlot } from '../../support/event-tier-sets';
+import { defineTiersByHand, tierSetSlot, valueByHand } from '../../support/event-tier-sets';
+import { moveEventStart } from '../../support/clock-passes';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId, storedRulesOf } from '../../support/rules-configuration';
+import { createSlottedEvent } from '../../support/slotted-events';
 
 // No api-routes manifest entry for the new template list (the manifest is not extended without
 // approval); the literal is the published path.
@@ -141,15 +143,7 @@ describe('Contest management integration', () => {
     // template tests create from.
     const pgaTour = await prisma.sportLeague.findFirstOrThrow({ where: { sportId: sport.id, name: 'PGA TOUR' } });
     pgaTourId = pgaTour.id;
-    const sportEvent = await prisma.sportEvent.create({
-      data: {
-        sportLeagueId: pgaTour.id,
-        sportLeagueSeasonId: await fixtureSeasonId(prisma, pgaTour.id, eventTiming.startDate.getUTCFullYear()),
-        name: 'Masters Tournament 2026',
-        startDate: eventTiming.startDate,
-        status: 'SCHEDULED',
-      },
-    });
+    const sportEvent = await createSlottedEvent(prisma, { sportLeagueId: pgaTour.id, sportLeagueSeasonId: await fixtureSeasonId(prisma, pgaTour.id, eventTiming.startDate.getUTCFullYear()), name: 'Masters Tournament 2026', status: 'SCHEDULED', slots: [{ startsAt: eventTiming.startDate }] });
     sportEventId = sportEvent.id;
     // Every contest is made from a template and covers a slot it lists (#2014): the event plays one.
     templateIds = {
@@ -180,36 +174,11 @@ describe('Contest management integration', () => {
     // SportEventTier + valuation row per golfer. Six tiers, so a contest picking one golfer
     // per tier has a roster of 6 (#479: the roster is the event's tier count × picksPerTier).
     const tierSet = await tierSetSlot(prisma, sportEventId);
-    const tier = await prisma.sportEventSlotTier.create({
-      data: {
-        sportEventSlotId: tierSet.id,
-        tierKey: 'A',
-        tierNumber: 1,
-      },
-    });
-    for (const [index, tierKey] of ['B', 'C', 'D', 'E', 'F'].entries()) {
-      await prisma.sportEventSlotTier.create({
-        data: { sportEventSlotId: tierSet.id, tierKey, tierNumber: index + 2 },
-      });
-    }
-    await prisma.sportEventSlotParticipantValuation.create({
-      data: {
-        ...inTierSet(tierSet),
-        sportEventParticipantId: topEventParticipant.id,
-        sportEventSlotTierId: tier.id,
-        tierOrderIndex: 1,
-        tierAssignedSource: 'MANUAL',
-      },
-    });
-    await prisma.sportEventSlotParticipantValuation.create({
-      data: {
-        ...inTierSet(tierSet),
-        sportEventParticipantId: secondEventParticipant.id,
-        sportEventSlotTierId: tier.id,
-        tierOrderIndex: 2,
-        tierAssignedSource: 'MANUAL',
-      },
-    });
+    await defineTiersByHand(prisma, tierSet, ['A', 'B', 'C', 'D', 'E', 'F'].map((tierKey, index) => ({ tierKey, tierNumber: index + 1 })));
+    await valueByHand(prisma, tierSet, [
+      { sportEventParticipantId: topEventParticipant.id, tierKey: 'A', tierOrderIndex: 1 },
+      { sportEventParticipantId: secondEventParticipant.id, tierKey: 'A', tierOrderIndex: 2 },
+    ]);
   });
 
   it('creates a contest as a draft that takes edits but no entries, then opens it so entries work and the configuration locks', async () => {
@@ -766,10 +735,7 @@ describe('Contest management integration', () => {
       const draftId = await createDraft('Too Late Draft');
       const prisma = getPrisma();
       const { startDate } = await prisma.sportEvent.findUniqueOrThrow({ where: { id: sportEventId } });
-      await prisma.sportEvent.update({
-        where: { id: sportEventId },
-        data: { startDate: new Date(Date.now() - 60 * 1000) },
-      });
+      await moveEventStart(prisma, sportEventId, new Date(Date.now() - 60 * 1000));
       try {
         const openRes = await getApp().inject({
           method: 'POST',
@@ -781,7 +747,7 @@ describe('Contest management integration', () => {
         await expect(prisma.contest.findUniqueOrThrow({ where: { id: draftId } }))
           .resolves.toMatchObject({ status: ContestStatus.DRAFT });
       } finally {
-        await prisma.sportEvent.update({ where: { id: sportEventId }, data: { startDate } });
+        await moveEventStart(prisma, sportEventId, startDate);
       }
     });
 

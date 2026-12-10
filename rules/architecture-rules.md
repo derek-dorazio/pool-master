@@ -354,6 +354,12 @@ provider loops, the email sender), and prod runs more than one task. So that a j
   per contest or event, keyed so a waiting job absorbs the next ask (`dedupeKey`), never one
   job row per entry or pick: members' actions could mean millions of rows. That is why
   `JobTrigger` has no member value; such upkeep records SYSTEM.
+- **Every job request names a dedupe key** (#3015), built from the ids of what the job is
+  about (`<TYPE>:<id>`), so a double-submitted request, a retried write or a second sweep before
+  the first job runs queues nothing more: the waiting job absorbs it. Where a second job does no
+  harm (each carries ids the other does not, and running twice changes nothing), the line before
+  the request says why: `// No dedupe: <reason>`. `poolmaster/job-request-dedupe-key` (ESLint)
+  refuses a request with neither.
 - **Every job records what started it** (`JobTrigger`, #1861), from the entry point under way:
   a root admin route (`requireRootAdmin`) is ADMIN and a commissioner gate COMMISSIONER, each
   with the person; a `LockedSweep` or the ingestion scheduler SCHEDULE; a job's handler SYSTEM
