@@ -435,10 +435,12 @@ export interface SportEventRepository {
   /**
    * The events the lifecycle sweep queues a go-live job for (#2913): `IN_PROGRESS`, or `SCHEDULED`
    * with a start by `now` (no contest window on an event opens before its start), that a contest
-   * in one of `contestStatuses` covers. Held events too, since a hold stops only the event's own
-   * status (#2642). Ids only, unordered: the job reads each event again.
+   * in one of `contestStatuses` covers; and `COMPLETED` ones that a contest in one of
+   * `finishedEventContestStatuses` still covers, which missed going live (#2927). Held events too,
+   * since a hold stops only the event's own status (#2642). Ids only, unordered: the job reads each
+   * event again.
    */
-  findIdsWithContestsAtCutoff(now: Date, contestStatuses: readonly ContestStatus[]): Promise<string[]>;
+  findIdsWithContestsAtCutoff(now: Date, contestStatuses: readonly ContestStatus[], finishedEventContestStatuses: readonly ContestStatus[]): Promise<string[]>;
 }
 
 export interface SportEventRoundSchedule {

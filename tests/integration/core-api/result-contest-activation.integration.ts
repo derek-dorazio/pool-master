@@ -4,7 +4,7 @@
  * and no contest moved, and the job, once run, takes the squares contest on the game live.
  */
 import { expect } from '@jest/globals';
-import { BackgroundJobStatus, BackgroundJobType, ContestStatus, ContestType, SportEventStatus, matchPlaceOf } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, ContestStatus, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ContestType, MatchStatus, SportEventStatus, matchPlaceOf } from '@poolmaster/shared/domain';
 import { PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters';
 import { createMatchResultService } from '../../../packages/core-api/src/modules/events/wiring';
 import { expectDefined } from '../../support/expect-defined';
@@ -24,11 +24,11 @@ afterAll(async () => {
 });
 beforeEach(() => cleanupTestData());
 
-/** An OPEN squares contest on a game that kicked off an hour ago, its event not yet moved by the sync. */
-async function seedSquaresPastKickoff() {
+/** An OPEN squares contest on a game that kicked off an hour ago (or kicks off at `kickoff`), its event not yet moved by the sync. */
+async function seedSquaresPastKickoff(kickoff = new Date(Date.now() - HOUR)) {
   const prisma = getPrisma();
   const seeded = await seedLeagueWithTeams(1);
-  const { event, games: [game] } = await seedFootballWeek({ games: 1, startDate: new Date(Date.now() - HOUR), status: SportEventStatus.SCHEDULED });
+  const { event, games: [game] } = await seedFootballWeek({ games: 1, startDate: kickoff, status: SportEventStatus.SCHEDULED });
   const contest = await prisma.contest.create({
     data: {
       leagueId: seeded.league.id,
@@ -92,7 +92,7 @@ describe('a saved result or quarter score takes contests past cutoff live throug
     expect(await contestStatus(contest.id)).toBe(ContestStatus.ACTIVE);
   });
 
-  it('settles the squares contest only after a go-live job took it live, with its "Contest is live" job, when the game\'s settle job finds its go-live job lost (#2927)', async () => {
+  it('raises CONTEST_NOT_LIVE_AT_SETTLE and settles the squares contest only after a go-live job took it live, with its "Contest is live" job, when the game\'s settle job finds its go-live job lost (#2927)', async () => {
     const { event, game, contest } = await seedSquaresPastKickoff();
     await matchResults().recordResult(event.id, matchPlaceOf(game), { winnerSideNumber: HOME_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: 17 }, { sideNumber: HOME_SIDE, score: 20 }] });
     // The go-live job is lost: the settle job runs with none waiting.
@@ -105,6 +105,9 @@ describe('a saved result or quarter score takes contests past cutoff live throug
     const waiting = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.SETTLE_GAME_CONTESTS, status: BackgroundJobStatus.QUEUED }, select: { id: true, runAt: true } });
     expect(waiting).toHaveLength(1);
     expect(expectDefined(waiting[0]).runAt.getTime()).toBeGreaterThan(Date.now());
+    // A root admin is told a contest reached settlement not live, with no go-live job left (#2927).
+    await expect(getPrisma().providerSyncFinding.findMany({ where: { sportEventId: event.id, kind: ProviderSyncFindingKind.CONTEST_NOT_LIVE_AT_SETTLE }, select: { severity: true } }))
+      .resolves.toEqual([{ severity: ProviderSyncFindingSeverity.ERROR }]);
 
     // Its minute passes.
     await getPrisma().backgroundJob.update({ where: { id: expectDefined(waiting[0]).id }, data: { runAt: new Date() } });
@@ -118,5 +121,43 @@ describe('a saved result or quarter score takes contests past cutoff live throug
     expect(settled).toHaveLength(1);
     // Told it went live before its settlement was even queued.
     expect(expectDefined(started[0]).createdAt.getTime()).toBeLessThanOrEqual(expectDefined(settled[0]).createdAt.getTime());
+  });
+
+  it('settles an OPEN squares contest on a Game cancelled before its kickoff Final with no winners, raising no finding and queuing no go-live job (#2927)', async () => {
+    const { event, game, contest } = await seedSquaresPastKickoff(new Date(Date.now() + 24 * HOUR));
+    const gameId = expectDefined(game.games[0]).id;
+    await getPrisma().sportEventRoundMatchGame.update({ where: { id: gameId }, data: { status: MatchStatus.CANCELLED } });
+    await integrationBackgroundJobs().queue.enqueue(BackgroundJobType.SETTLE_GAME_CONTESTS, { sportEventId: event.id, sportEventRoundMatchGameId: gameId, completedAt: new Date().toISOString() });
+
+    await drainBackgroundJobs();
+
+    const prisma = getPrisma();
+    expect(await contestStatus(contest.id)).toBe(ContestStatus.COMPLETED);
+    await expect(prisma.contestSquaresWinner.count({ where: { contestId: contest.id } })).resolves.toBe(0);
+    await expect(prisma.providerSyncFinding.count({ where: { sportEventId: event.id, kind: ProviderSyncFindingKind.CONTEST_NOT_LIVE_AT_SETTLE } })).resolves.toBe(0);
+    await expect(prisma.backgroundJob.count({ where: { type: { in: [BackgroundJobType.ACTIVATE_EVENT_CONTESTS, BackgroundJobType.SETTLE_GAME_CONTESTS] }, status: BackgroundJobStatus.QUEUED } })).resolves.toBe(0);
+  });
+});
+
+describe('the go-live job waits for a contest\'s cutoff and takes it live then, with no sweep (#2927)', () => {
+  it('queues itself for the squares game\'s kickoff when run before it, and at that time takes the contest live with its "Contest is live" job', async () => {
+    const kickoff = new Date(Date.now() + HOUR);
+    const { event, contest } = await seedSquaresPastKickoff(kickoff);
+
+    // The job a cutoff being set queues to run now: nothing is due yet.
+    await integrationEventLifecycle().activateEventContests({ sportEventId: event.id });
+
+    expect(await contestStatus(contest.id)).toBe(ContestStatus.OPEN);
+    const waiting = await getPrisma().backgroundJob.findMany({
+      where: { type: BackgroundJobType.ACTIVATE_EVENT_CONTESTS, sportEventId: event.id },
+      select: { runAt: true, dedupeKey: true, status: true },
+    });
+    expect(waiting).toEqual([{ runAt: kickoff, dedupeKey: `ACTIVATE_EVENT_CONTESTS:${event.id}:${kickoff.toISOString()}`, status: 'QUEUED' }]);
+
+    // The runner runs the waiting job at its time.
+    await integrationEventLifecycle().activateEventContests({ sportEventId: event.id }, kickoff);
+
+    expect(await contestStatus(contest.id)).toBe(ContestStatus.ACTIVE);
+    await expect(getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.CONTEST_STARTED_EMAILS, payload: { path: ['contestId'], equals: contest.id } } })).resolves.toBe(1);
   });
 });

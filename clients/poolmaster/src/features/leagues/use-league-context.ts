@@ -1,4 +1,4 @@
-import { LeagueMembershipStatus, LeagueRole, SquadMembershipStatus } from '@poolmaster/shared/domain';
+import { LeagueMembershipStatus, SquadMembershipStatus } from '@poolmaster/shared/domain';
 import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { useEffect, useMemo } from 'react';
 import {
@@ -42,11 +42,11 @@ export interface LeagueViewer {
    */
   managesLeague: boolean;
   /**
-   * An ACTIVE commissioner membership of the viewer's own: the setup guide's gate and nothing
-   * else (#2705). A root admin who manages the league without one never sees the guide. Every
-   * other commissioner tool reads `managesLeague`.
+   * Whether the viewer is shown the setup guide (#2705): the league-context read's
+   * `seesSetupGuide` (#2962), an active commissioner membership of their own. A root admin who
+   * manages the league without one is not. Every other commissioner tool reads `managesLeague`.
    */
-  isOwnCommissioner: boolean;
+  seesSetupGuide: boolean;
   /** The viewer's own membership, or null when they hold none (a root admin looking in). */
   membership: LeagueMembershipDto | null;
   /** The viewer's own squad membership in this league, or null. */
@@ -160,6 +160,7 @@ function useLeagueContextQuery(options: {
   const squadMembership = context?.squadMembership ?? null;
   const isRootAdmin = auth.user?.isRootAdmin === true;
   const managesLeague = context?.managesLeague === true;
+  const seesSetupGuide = context?.seesSetupGuide === true;
 
   const viewer = useMemo<LeagueViewer>(() => {
     const isMember = membership?.status === LeagueMembershipStatus.ACTIVE;
@@ -167,12 +168,12 @@ function useLeagueContextQuery(options: {
       isRootAdmin,
       isMember,
       managesLeague,
-      isOwnCommissioner: isMember && membership.role === LeagueRole.COMMISSIONER,
+      seesSetupGuide,
       membership,
       squadMembership,
       mySquadId: squadMembership?.status === SquadMembershipStatus.ACTIVE ? squadMembership.squadId : null,
     };
-  }, [isRootAdmin, managesLeague, membership, squadMembership]);
+  }, [isRootAdmin, managesLeague, membership, seesSetupGuide, squadMembership]);
 
   return {
     query,

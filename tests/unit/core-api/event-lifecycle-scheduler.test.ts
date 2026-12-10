@@ -89,7 +89,7 @@ describe('EventLifecycleScheduler.runSweep queues one go-live job per event with
 
     await scheduler.runSweep();
 
-    expect(findIdsWithContestsAtCutoff).toHaveBeenCalledWith(sweptAt, [ContestStatus.OPEN, ContestStatus.DRAFT]);
+    expect(findIdsWithContestsAtCutoff).toHaveBeenCalledWith(sweptAt, [ContestStatus.OPEN, ContestStatus.DRAFT], [ContestStatus.OPEN]);
   });
 
   it('keeps queueing an IN_PROGRESS event\'s job past its own end date, since it completes when its slots do, not on the clock', async () => {

@@ -84,6 +84,21 @@ describe('league list handler', () => {
     expect(reply.body).toHaveProperty('memberships.length', 1);
   });
 
+  it('names the leagues where the caller holds an active commissioner membership, and no other', async () => {
+    const fake = leagueService({
+      listLeagues: () => Promise.resolve([
+        { league, membership: buildMembership({ leagueId: 'league-1', userId: 'user-1', role: LeagueRole.COMMISSIONER, status: LeagueMembershipStatus.ACTIVE }), ...counts },
+        { league: buildLeague({ id: 'league-2' }), membership: buildMembership({ leagueId: 'league-2', userId: 'user-1', role: LeagueRole.COMMISSIONER, status: LeagueMembershipStatus.INACTIVE }), ...counts },
+        { league: buildLeague({ id: 'league-3' }), membership: buildMembership({ leagueId: 'league-3', userId: 'user-1' }), ...counts },
+        { league: buildLeague({ id: 'league-4' }), membership: null, ...counts },
+      ]),
+    });
+
+    const reply = await callHandler(handlersOver(fake).listLeagues, stubRequest({ query: {}, authUser: admin }));
+
+    expect(reply.body).toMatchObject({ commissionerLeagueIds: ['league-1'] });
+  });
+
   it('passes no filters on for a list of the caller\'s leagues that names none', async () => {
     const fake = leagueService();
 
@@ -147,7 +162,7 @@ describe('league create handler', () => {
       body: { name: 'Office', leagueCode: 'OFFICE' }, authUser: me,
     }));
 
-    expect(reply.body).toMatchObject({ managesLeague: true });
+    expect(reply.body).toMatchObject({ managesLeague: true, seesSetupGuide: true });
   });
 
   it('refuses a create with no session with 401 AUTH_SESSION_REQUIRED', async () => {
@@ -196,16 +211,16 @@ describe.each([
   });
 
   it.each([
-    ['a member', me, membership, false],
-    ['an active commissioner', me, buildMembership({ leagueId: 'league-1', userId: 'user-1', role: LeagueRole.COMMISSIONER, status: LeagueMembershipStatus.ACTIVE }), true],
-    ['a root admin with no membership', admin, null, true],
-    ['a root admin whose commissioner membership ended', admin, buildMembership({ leagueId: 'league-1', userId: 'admin', role: LeagueRole.COMMISSIONER, status: LeagueMembershipStatus.INACTIVE }), true],
-  ] as const)('answers whether %s manages the league, by the rule the commissioner routes enforce', async (_label, user, found, manages) => {
+    ['a member', me, membership, false, false],
+    ['an active commissioner', me, buildMembership({ leagueId: 'league-1', userId: 'user-1', role: LeagueRole.COMMISSIONER, status: LeagueMembershipStatus.ACTIVE }), true, true],
+    ['a root admin with no membership', admin, null, true, false],
+    ['a root admin whose commissioner membership ended', admin, buildMembership({ leagueId: 'league-1', userId: 'admin', role: LeagueRole.COMMISSIONER, status: LeagueMembershipStatus.INACTIVE }), true, false],
+  ] as const)('answers whether %s manages the league, and sees the setup guide only with an active commissioner membership of their own', async (_label, user, found, manages, seesGuide) => {
     const handlers = handlersOver(leagueService({ [method]: () => Promise.resolve({ league, membership: found }) }));
 
     const reply = await callHandler(handlers[handler], stubRequest({ params, authUser: user }));
 
-    expect(reply).toMatchObject({ statusCode: 200, body: { managesLeague: manages } });
+    expect(reply).toMatchObject({ statusCode: 200, body: { managesLeague: manages, seesSetupGuide: seesGuide } });
   });
 
   it.each([
