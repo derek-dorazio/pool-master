@@ -454,7 +454,7 @@ export function createEventLifecycleService(
     },
     new PrismaSportEventRepository(prisma),
     options.domainEvents,
-    { contestSettlement: options.contestSettlement, jobs: options.jobs },
+    { contestSettlement: options.contestSettlement, jobs: options.jobs, slots: new PrismaSlotStatusRepository(prisma) },
     options.logger,
   );
 }

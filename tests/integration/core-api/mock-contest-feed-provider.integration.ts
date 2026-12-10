@@ -54,6 +54,7 @@ import { golfRoundsOf } from '../../support/live-score-rounds';
 import { contestOnEvents, contestTemplateId, entrySlotsCreate } from '../../support/contest-rows';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
+import { dateSyncedSlot } from '../../support/test-slots';
 
 const providerId = 'balldontlie';
 /** The mock feed's golf events: the fake answers as BALLDONTLIE, and its event ids start `golf-`. */
@@ -192,7 +193,7 @@ async function startSlotsAtEventStarts(prisma: ReturnType<typeof getPrisma>): Pr
   });
   for (const slot of slots) {
     // poolmaster-allow-query-in-loop: test setup, once per linked event.
-    await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: slot.sportLeagueSeasonCompetitionSlotId }, data: { startsAt: slot.sportEvent.startDate } });
+    await dateSyncedSlot(prisma, slot.sportLeagueSeasonCompetitionSlotId, { startsAt: slot.sportEvent.startDate, endsAt: null });
   }
 }
 

@@ -161,9 +161,8 @@ describe('notification batch reads (#1336)', () => {
     const squad = (index: number) => expectDefined(squads[index]).id;
     const place = async (contestId: string, squadIndex: number, entryNumber: number, name: string, position: number) => {
       const entry = await prisma.contestEntry.create({ data: { contestId, squadId: squad(squadIndex), entryNumber, name } });
-      await prisma.contestEntryStanding.create({
-        data: { contestId, contestEntryId: entry.id, position, displayPosition: String(position), scoredPickCount: 0, settledAt: new Date() },
-      });
+      // poolmaster-allow-computed-write: settled places are the notification read's input, not its subject
+      await prisma.contestEntryStanding.create({ data: { contestId, contestEntryId: entry.id, position, displayPosition: String(position), scoredPickCount: 0, settledAt: new Date() } });
     };
     await place(tied.id, 0, 2, 'Azalea', 1);
     await place(tied.id, 1, 1, 'Magnolia', 1);
