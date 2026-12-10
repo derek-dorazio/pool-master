@@ -819,12 +819,13 @@ export interface ContestRepository {
   /** Deletes a contest with its entries, picks, selection state, configuration and rules. */
   delete(id: string): Promise<void>;
   /**
-   * Deletes up to `limit` abandoned drafts (#1195): DRAFT contests with at least one event, every
-   * one of which started before `lastEventStartedBefore`. Each goes as `delete` takes one, with
-   * its configuration and rules, in a few set-based deletes under the drafts' row locks, so a
-   * draft opened or given a later event meanwhile is kept. Resolves to the drafts deleted.
+   * Deletes up to `limit` abandoned drafts (#1195, #2976): DRAFT contests covering at least one
+   * Season slot, every one of which started before `lastSlotStartedBefore` (a synced slot by its
+   * own start, a test slot by its event's), never by the event's start. Each goes as `delete`
+   * takes one, with its configuration and rules, in a few set-based deletes under the drafts' row
+   * locks, so a draft opened or given a later slot meanwhile is kept. Resolves to the drafts deleted.
    */
-  deleteAbandonedDraftsBatch(lastEventStartedBefore: Date, limit: number): Promise<DeletedDraftContest[]>;
+  deleteAbandonedDraftsBatch(lastSlotStartedBefore: Date, limit: number): Promise<DeletedDraftContest[]>;
 }
 
 export interface ContestStatusFilter {

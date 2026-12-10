@@ -611,14 +611,12 @@ export class InMemoryContestWorld {
       delete: async (id) => {
         this.contests.delete(id);
       },
-      deleteAbandonedDraftsBatch: async (lastEventStartedBefore, limit) => {
+      // A draft ages by its covered slots' own starts, never its events' (#2976); this world's slots are synced.
+      deleteAbandonedDraftsBatch: async (lastSlotStartedBefore, limit) => {
         const abandoned = [...this.contests.values()]
-          .filter((contest) => {
-            const events = contest.sportEventIds.flatMap((id) => this.sportEvents.get(id) ?? []);
-            return contest.status === ContestStatus.DRAFT
-              && events.length > 0
-              && events.every((event) => event.startDate < lastEventStartedBefore);
-          })
+          .filter((contest) => contest.status === ContestStatus.DRAFT
+            && contest.coveredSlots.length > 0
+            && contest.coveredSlots.every((slot) => slot.startsAt !== null && new Date(slot.startsAt) < lastSlotStartedBefore))
           .sort((left, right) => left.id.localeCompare(right.id))
           .slice(0, limit);
         for (const contest of abandoned) this.contests.delete(contest.id);
