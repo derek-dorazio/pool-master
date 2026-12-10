@@ -143,7 +143,7 @@ export async function createContestOn(
   adminHeaders: AuthHeaders,
   input: { leagueId: string; template: ContestConfigTemplateDto; event: WorldEvent; name: string },
 ): Promise<string> {
-  const { offerings } = await commissioner<ContestOfferingListResponse>('get', `/api/v1/leagues/${input.leagueId}/contest-management/offerings?sportLeagueId=${input.template.sportLeagueId}`);
+  const { offerings } = await commissioner<ContestOfferingListResponse>('get', `/api/v1/leagues/${input.leagueId}/contest-management/offerings`);
   const offering = offerings.find((candidate) => candidate.templateId === input.template.id && candidate.sportEventId === input.event.eventId);
   if (!offering) throw new Error(`the API makes no ${input.template.contestType} offering on event ${input.event.eventId}`);
   const squaresGameId = input.template.contestType === 'SQUARES'

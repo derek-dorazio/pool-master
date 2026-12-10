@@ -16,6 +16,7 @@ export class PrismaEmailChangeTransaction implements EmailChangeTransaction {
   }
 }
 
+/** Due: retention: the user's undo links older than the kept window are deleted as a new one is issued. */
 async function issueUndoToken(tx: Prisma.TransactionClient, token: EmailChangeUndoTokenIssue): Promise<void> {
   const { pruneBefore, ...row } = token;
   await tx.emailChangeUndoToken.deleteMany({ where: { userId: token.userId, createdAt: { lt: pruneBefore } } });

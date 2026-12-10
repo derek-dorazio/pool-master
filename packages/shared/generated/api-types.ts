@@ -494,7 +494,7 @@ export interface paths {
         };
         /**
          * List leagues
-         * @description Returns the leagues the caller belongs to, together with the caller's own memberships once as an array. It powers the welcome page, header selector and My Leagues overview. The leagues list is the one inherently multi-league surface, so it is the one place the viewer's relationship travels as a set rather than per row (access rule A8). `search` and `isActive` narrow it; nothing pages it.
+         * @description Returns the leagues the caller belongs to, together with the caller's own memberships once as an array. It powers the welcome page, header selector and My Leagues overview. The leagues list is the one inherently multi-league surface, so it is the one place the viewer's relationship travels as a set rather than per row (access rule A8). Nothing narrows or pages it.
          *
          *     A root admin reads every league through `listCustomerLeagues`.
          */
@@ -1484,7 +1484,7 @@ export interface paths {
         };
         /**
          * List what a contest can be made of now
-         * @description Every active template, of one sport league or all, with the Season slots of its league's current Season a contest made from it would cover now (#2020): its label, suggested name, dates, the teams seated in its slots' games, whether it can open now, and its default scoring; and each of their events once, with the name of its next slot still to start, for its card: the league's favorite sport leagues' events first (#2722). And every sport in the order Create contest lists its chips, the league's favorites' sports first. Create contest sends an offering's templateId, contestType, sportEventId and startingSlotId, and starts from its suggested name. An offering that can no longer open is left out. Commissioner only. Seven reads, however many templates, slots, events and favorites: the five of the offerings, the league's favorites and the sports.
+         * @description Every active template of every sport league, with the Season slots of its league's current Season a contest made from it would cover now (#2020): its label, suggested name, dates, the teams seated in its slots' games, whether it can open now, and its default scoring; and each of their events once, with the name of its next slot still to start, for its card: the league's favorite sport leagues' events first (#2722). And every sport in the order Create contest lists its chips, the league's favorites' sports first. Create contest sends an offering's templateId, contestType, sportEventId and startingSlotId, and starts from its suggested name. An offering that can no longer open is left out. Commissioner only. Seven reads, however many templates, slots, events and favorites: the five of the offerings, the league's favorites and the sports.
          */
         get: operations["listContestOfferings"];
         put?: never;
@@ -7093,13 +7093,6 @@ export interface components {
                  */
                 role?: "COMMISSIONER" | "MEMBER";
             }[];
-        };
-        /** @description League-list query. Narrows the result; it never pages it. */
-        LeagueListQuery: {
-            /** @description Case-insensitive substring matched against the league name. A filter, never a slice — see §16. */
-            search?: string;
-            /** @description Optional active/inactive filter. Omitted returns both. */
-            isActive?: boolean;
         };
         /** @description A league. Returned wherever a league is read — the selector, league home, and root-admin management rows are the same object. */
         LeagueDto: {
@@ -13534,7 +13527,7 @@ export interface components {
              */
             seasonSlotId: string;
             /**
-             * @description Which set of the slot this is (#2054): FIELD, the teams or individuals a tiered or budget contest picks from, or PLAYER, the players a Clutch Card picks one a tier from. A slot may hold one of each. The slot tier read takes it as its setKind query.
+             * @description Which set of the slot this is (#2054): FIELD, the teams or individuals a tiered or budget contest picks from, or PLAYER, the players a Clutch Card picks one a tier from. A slot may hold one of each. The slot tier read lists the FIELD set.
              * @enum {string}
              */
             setKind: "FIELD" | "PLAYER";
@@ -13778,7 +13771,7 @@ export interface components {
                  */
                 seasonSlotId: string;
                 /**
-                 * @description Which set of the slot this is (#2054): FIELD, the teams or individuals a tiered or budget contest picks from, or PLAYER, the players a Clutch Card picks one a tier from. A slot may hold one of each. The slot tier read takes it as its setKind query.
+                 * @description Which set of the slot this is (#2054): FIELD, the teams or individuals a tiered or budget contest picks from, or PLAYER, the players a Clutch Card picks one a tier from. A slot may hold one of each. The slot tier read lists the FIELD set.
                  * @enum {string}
                  */
                 setKind: "FIELD" | "PLAYER";
@@ -14320,7 +14313,7 @@ export interface components {
                      */
                     seasonSlotId: string;
                     /**
-                     * @description Which set of the slot this is (#2054): FIELD, the teams or individuals a tiered or budget contest picks from, or PLAYER, the players a Clutch Card picks one a tier from. A slot may hold one of each. The slot tier read takes it as its setKind query.
+                     * @description Which set of the slot this is (#2054): FIELD, the teams or individuals a tiered or budget contest picks from, or PLAYER, the players a Clutch Card picks one a tier from. A slot may hold one of each. The slot tier read lists the FIELD set.
                      * @enum {string}
                      */
                     setKind: "FIELD" | "PLAYER";
@@ -14843,7 +14836,7 @@ export interface components {
                      */
                     seasonSlotId: string;
                     /**
-                     * @description Which set of the slot this is (#2054): FIELD, the teams or individuals a tiered or budget contest picks from, or PLAYER, the players a Clutch Card picks one a tier from. A slot may hold one of each. The slot tier read takes it as its setKind query.
+                     * @description Which set of the slot this is (#2054): FIELD, the teams or individuals a tiered or budget contest picks from, or PLAYER, the players a Clutch Card picks one a tier from. A slot may hold one of each. The slot tier read lists the FIELD set.
                      * @enum {string}
                      */
                     setKind: "FIELD" | "PLAYER";
@@ -15576,14 +15569,6 @@ export interface components {
             floorSharePercent: number;
             /** @description How fast prices fall from the top: 1 is a straight line; higher keeps the top few expensive and drops the middle of the field towards the floor. */
             steepness: number;
-        };
-        /** @description Which set of a slot a tier read takes (#2054). */
-        SportEventSlotTierQuery: {
-            /**
-             * @description Which of the slot's sets to read (#2054): FIELD (the default), its team or individual set, or PLAYER, the players a Clutch Card picks from. A slot holding no set of that kind reads no tiers.
-             * @enum {string}
-             */
-            setKind?: "FIELD" | "PLAYER";
         };
         /** @description What pricing a slot's active field with the values sent would charge its best and worst participant (#2107). Nothing is written. */
         SportEventPricePreviewResponse: {
@@ -17407,14 +17392,6 @@ export interface components {
                 /** @description Its name. */
                 name: string;
             }[];
-        };
-        /** @description Narrows a league's offerings. */
-        ListContestOfferingsQuery: {
-            /**
-             * Format: uuid
-             * @description Only this sport league's offerings; omitted, every sport league's.
-             */
-            sportLeagueId?: string;
         };
         /** @description What a commissioner can make a contest of (#2020). */
         ContestOfferingListResponse: {
@@ -36238,12 +36215,7 @@ export interface operations {
     };
     listLeagues: {
         parameters: {
-            query?: {
-                /** @description Case-insensitive substring matched against the league name. A filter, never a slice — see §16. */
-                search?: string;
-                /** @description Optional active/inactive filter. Omitted returns both. */
-                isActive?: boolean;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
@@ -39288,10 +39260,7 @@ export interface operations {
     };
     listContestOfferings: {
         parameters: {
-            query?: {
-                /** @description Only this sport league's offerings; omitted, every sport league's. */
-                sportLeagueId?: string;
-            };
+            query?: never;
             header?: never;
             path: {
                 id: string;
@@ -42267,10 +42236,7 @@ export interface operations {
     };
     listEventSlotTiers: {
         parameters: {
-            query?: {
-                /** @description Which of the slot's sets to read (#2054): FIELD (the default), its team or individual set, or PLAYER, the players a Clutch Card picks from. A slot holding no set of that kind reads no tiers. */
-                setKind?: "FIELD" | "PLAYER";
-            };
+            query?: never;
             header?: never;
             path: {
                 eventId: string;

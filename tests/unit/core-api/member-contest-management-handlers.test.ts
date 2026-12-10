@@ -161,15 +161,15 @@ describe('contest management handlers', () => {
     await expect(callHandler(handlers[name], requests[name]())).rejects.toBe(boom);
   });
 
-  it('lists the offerings for the sport league asked for, with their dates as ISO strings, and the events they draw on', async () => {
+  it('lists every sport league\'s offerings, with their dates as ISO strings, and the events they draw on', async () => {
     const events = [{ sportEventId: 'event-1', nextSlotName: null }];
     const offering = buildContestOffering({ templateId: 't1', seasonSlotIds: ['slot-1'], teams: [], startsAt: new Date('2027-04-08T12:00:00.000Z'), endsAt: null });
     const listOfferings = jest.fn((..._args: unknown[]) => Promise.resolve({ offerings: [offering], events }));
     const handlers = createContestManagementHandlers(stubInstance(ContestManagementService, { listOfferings }), noFavorites);
 
-    const reply = await callHandler(handlers.listOfferings, stubRequest({ params: { id: 'league-1' }, query: { sportLeagueId: 'golf' } }));
+    const reply = await callHandler(handlers.listOfferings, stubRequest({ params: { id: 'league-1' } }));
 
-    expect(listOfferings).toHaveBeenCalledWith({ sportLeagueId: 'golf' });
+    expect(listOfferings).toHaveBeenCalledWith();
     expect(reply.body).toEqual({ offerings: [{ ...offering, startsAt: '2027-04-08T12:00:00.000Z', endsAt: null }], events, sports: [Sport.FOOTBALL, Sport.GOLF] });
   });
 
@@ -184,7 +184,7 @@ describe('contest management handlers', () => {
     const read = jest.fn((_leagueId: string): Promise<LeaguePickerOrder> => pickerOrderFor([{ sportLeagueId: 'pga', sport: Sport.GOLF }], [Sport.FOOTBALL, Sport.GOLF]));
     const handlers = createContestManagementHandlers(stubInstance(ContestManagementService, { listOfferings }), { read });
 
-    const reply = await callHandler(handlers.listOfferings, stubRequest({ params: { id: 'league-1' }, query: {} }));
+    const reply = await callHandler(handlers.listOfferings, stubRequest({ params: { id: 'league-1' } }));
 
     expect(read).toHaveBeenCalledWith('league-1');
     expect(reply.body).toMatchObject({ events: [{ sportEventId: 'pga-e' }, { sportEventId: 'nfl-e' }], sports: [Sport.GOLF, Sport.FOOTBALL] });

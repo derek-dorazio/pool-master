@@ -71,12 +71,12 @@ function handlersOver(service = leagueService(), plans = planService(), repos: R
 }
 
 describe('league list handler', () => {
-  it('lists the caller\'s own leagues, narrowed by the search and active filter, with their memberships beside the leagues', async () => {
+  it('lists the caller\'s own leagues with their memberships beside the leagues', async () => {
     const fake = leagueService();
 
-    const reply = await callHandler(handlersOver(fake).listLeagues, stubRequest({ query: { search: 'off', isActive: true }, authUser: me, contextLogger: false }));
+    const reply = await callHandler(handlersOver(fake).listLeagues, stubRequest({ query: {}, authUser: me, contextLogger: false }));
 
-    expect(fake.listLeagues).toHaveBeenCalledWith({ userId: 'user-1', filters: { search: 'off', isActive: true } });
+    expect(fake.listLeagues).toHaveBeenCalledWith({ userId: 'user-1' });
     expect(reply.body).toMatchObject({
       leagues: [{ id: 'league-1', memberCount: 4, activeContestCount: 2 }, { id: 'league-2' }],
       memberships: [{ leagueId: 'league-1', user: { id: 'user-1' } }],
@@ -97,14 +97,6 @@ describe('league list handler', () => {
     const reply = await callHandler(handlersOver(fake).listLeagues, stubRequest({ query: {}, authUser: admin }));
 
     expect(reply.body).toMatchObject({ commissionerLeagueIds: ['league-1'] });
-  });
-
-  it('passes no filters on for a list of the caller\'s leagues that names none', async () => {
-    const fake = leagueService();
-
-    await callHandler(handlersOver(fake).listLeagues, stubRequest({ query: {}, authUser: me }));
-
-    expect(fake.listLeagues).toHaveBeenCalledWith({ userId: 'user-1', filters: {} });
   });
 
   it('sends no memberships when the viewer\'s user record is gone', async () => {

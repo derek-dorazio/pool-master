@@ -68,7 +68,7 @@ export class InMemorySquares {
     };
   }
 
-  /** As the Prisma read: open or live squares contests with no digits whose game is under way or kicks off by `kickoffBy` (a postponed game only while its kickoff is after `now`), or whose board is full, while the draw is open (game not over or cancelled, first period not scored). */
+  /** As the Prisma read: open or live squares contests with no digits whose game is under way or kicks off (else its slot starts) by `kickoffBy` (a postponed game only while its kickoff is after `now`), or whose board is full, while the draw is open (game not over or cancelled, first period not scored). */
   private findDueForAutoDraw(now: Date, kickoffBy: Date): string[] {
     return [...this.world.contests.values()]
       .filter((contest) => contest.contestType === ContestType.SQUARES
@@ -82,8 +82,12 @@ export class InMemorySquares {
         if (game.status === MatchStatus.COMPLETED || game.status === MatchStatus.CANCELLED) return false;
         if (game.sideResults.some((side) => side.periodScores.some((period) => period.kind === PeriodKind.REGULAR && period.periodNumber === 1))) return false;
         if (game.status === MatchStatus.IN_PROGRESS || this.boxesOf(contest.id).length === 100) return true;
-        // As `gameKickoffWhere`: Game 1 kicks off with its match, a later Game by its own date, else the event's start.
-        const kickoff = (game.gameNumber === 1 ? match.scheduledDate : game.scheduledDate) ?? this.world.sportEvents.get(match.sportEventId)?.startDate;
+        // As `gameKickoffWhere`: Game 1 kicks off with its match, a later Game by its own date; a Game
+        // with neither goes by its slot's start, as Postgres reads it (#2985), a world slot with no
+        // start of its own starting with its event, as its covered slots say.
+        const slot = this.world.seasonSlots.get(match.slot.seasonSlotId);
+        const kickoff = (game.gameNumber === 1 ? match.scheduledDate : game.scheduledDate)
+          ?? slot?.startsAt ?? (slot ? this.world.sportEvents.get(slot.sportEventId)?.startDate : undefined);
         if (kickoff === undefined || kickoff > kickoffBy) return false;
         // A postponed game (the only other status left) counts only while its kickoff is ahead (#2701).
         if (game.status === MatchStatus.SCHEDULED) return true;

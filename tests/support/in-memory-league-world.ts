@@ -31,7 +31,6 @@ import type {
   LeagueInvitationRepository,
   LeagueMembershipRepository,
   LeagueRepository,
-  LeagueSearchFilters,
   EmailMessageRepository,
   InvitationEmailTransaction,
   LeagueJoinTransaction,
@@ -186,11 +185,6 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
   const ownerInvitations = new Table<SquadOwnerInvitation>('owner-invitation');
 
   const isActiveMembership = (row: LeagueMembership) => row.status === LeagueMembershipStatus.ACTIVE;
-  const matchesLeagueSearch = (row: League, filters: LeagueSearchFilters) => {
-    const search = filters.search?.trim().toLowerCase();
-    return (filters.isActive === undefined || row.isActive === filters.isActive)
-      && (!search || row.name.toLowerCase().includes(search));
-  };
   const isActiveSquadMembership = (row: SquadMembership) => row.status === SquadMembershipStatus.ACTIVE;
   const one = <T>(rows: T[]): T | null => rows[0] ?? null;
   /** As the adapters order people: last name, then first. */
@@ -232,11 +226,11 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
     findByIds: unexercised('LeagueRepository.findByIds'),
     findByCode: async (code) => one(leagues.where((row) => row.leagueCode === code)),
     findActive: unexercised('LeagueRepository.findActive'),
-    findByUser: async (userId, filters = {}) => {
+    findByUser: async (userId) => {
       const leagueIds = new Set(
         memberships.where((row) => row.userId === userId && isActiveMembership(row)).map((row) => row.leagueId),
       );
-      return leagues.where((row) => leagueIds.has(row.id) && matchesLeagueSearch(row, filters)).sort(newestFirst);
+      return leagues.where((row) => leagueIds.has(row.id)).sort(newestFirst);
     },
     // The points profile starts Standard and the championship counts all contests, the Hall of Lame shown, the plan PREMIUM renewing in six
     // months and no sport league muted, as the database defaults have them.

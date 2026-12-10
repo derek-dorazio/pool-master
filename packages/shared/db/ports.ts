@@ -146,13 +146,6 @@ export interface UserRepository {
 
 // --- League ---
 
-/** Filters that narrow a member's own league list. */
-export interface LeagueSearchFilters {
-  /** Case-insensitive substring matched against the league name. */
-  search?: string;
-  isActive?: boolean;
-}
-
 /** A league's details as the details form replaces them, all three in one write. */
 export type LeagueDetails = Pick<League, 'name' | 'description' | 'iconKey'>;
 
@@ -237,15 +230,8 @@ export interface LeagueRepository {
    * application code: `membershipRepo.findByUser` followed by a `findById` per membership,
    * which is N+1 and had to log and skip memberships whose league had vanished. One query
    * cannot produce that orphan case, because the join only returns rows that exist.
-   *
-   * `filters` narrow it in SQL (#1182), so a member's search never reads all their leagues to
-   * keep a few.
-   * Cases:
-   * - every-league: no filter, every league the user is an active member of
-   * - name-search: only leagues whose name contains the search, any case
-   * - active-flag: only leagues whose active flag is the one asked for
    */
-  findByUser(userId: string, filters?: LeagueSearchFilters): Promise<League[]>;
+  findByUser(userId: string): Promise<League[]>;
 
   /**
    * The points table starts STANDARD, the plan PREMIUM renewing six months from now and event
@@ -293,6 +279,7 @@ export interface LeagueRepository {
    * Cases:
    * - every-league: every league ending in the window, for the sweep
    * - given-leagues: only the given leagues ending in the window, for one league's job
+   * Due: a plan's renewal time comes within the window: the renewal reminder and renewal jobs act on it.
    */
   findPlansEndingBetween(after: Date, through: Date, leagueIds?: readonly string[]): Promise<League[]>;
 
@@ -353,6 +340,7 @@ export interface LeagueMembershipRepository {
   /**
    * Every league's active memberships that joined at or after `since`, in the order they joined:
    * the next day's "New member joined" email lists a busy day's joins (#903).
+   * Due: a since-window: the members who joined since the digest's last run.
    */
   findActiveJoinedSince(since: Date): Promise<LeagueMembership[]>;
   create(membership: Omit<LeagueMembership, 'id' | 'createdAt' | 'updatedAt'>): Promise<LeagueMembership>;
@@ -664,25 +652,20 @@ export interface ParticipantRepository {
 }
 
 /**
- * Where a provider identity is looked up (#1853): one sport league, the sport league of one event,
- * or any sport league of a sport.
+ * Where a provider identity is looked up (#1853): the sport league of the event being synced. A
+ * sync always knows its event, so no other scope has a caller (#2985).
  */
-export type ProviderMappingScope = { sportLeagueId: string } | { sportEventId: string } | { sport: Sport };
+export type ProviderMappingScope = { sportEventId: string };
 
 export interface ParticipantProviderMappingRepository {
   findByParticipant(participantId: string): Promise<ParticipantProviderMapping[]>;
   /** Every mapping of these participants, in one read. */
   findByParticipantIds(participantIds: readonly string[]): Promise<ParticipantProviderMapping[]>;
   /**
-   * Every mapping a provider has for these of its identifiers within the scope (#1853): a feed id
-   * names one participant per sport league, so a lookup is always scoped to a league, the league
-   * of the event being synced, or every league of a sport. The provider is named by its Provider
-   * code, as a sync knows it from the adapter (#2040). Only the league's own competitors, of its
-   * participant type: a team league's rostered players are left out (#2025).
-   * Cases:
-   * - of-league: the mappings in one sport league
-   * - of-event: the mappings in the league of the event being synced
-   * - of-sport: the mappings in every league of a sport
+   * Every mapping a provider has for these of its identifiers in the sport league of the event
+   * being synced (#1853): a feed id names one participant per sport league. The provider is named
+   * by its Provider code, as a sync knows it from the adapter (#2040). Only the league's own
+   * competitors, of its participant type: a team league's rostered players are left out (#2025).
    */
   findByProviderExternalIds(providerCode: ProviderCode, scope: ProviderMappingScope, externalIds: readonly string[]): Promise<ParticipantProviderMapping[]>;
   /** Every mapping a provider has for the participants of one sport league, in one read. Never paged. */
@@ -787,9 +770,13 @@ export interface ContestRepository {
    * `startsAfter` and not cancelled, never by the feed's status (#3010), a test slot (which has no start of its own) by its event's start while the
    * event is in one of `eventStatuses`. The "contest not open" sweep reads them, never every
    * draft; a draft on a later slot of an event already under way is read by that slot.
+   * Due: a draft whose covered slot starts within the window: the draft-event notice tells its commissioner.
    */
   findDraftsStartingBy(query: { startsAfter: Date; startsBy: Date; createdBy: Date; eventStatuses: readonly SportEventStatus[] }): Promise<Contest[]>;
-  /** The same drafts of one league (#2850): a league's commissioner notices job reads only its own. */
+  /**
+   * The same drafts of one league (#2850): a league's commissioner notices job reads only its own.
+   * Due: a draft whose covered slot starts within the window: the draft-event notice tells its commissioner.
+   */
   findLeagueDraftsStartingBy(leagueId: string, query: { startsAfter: Date; startsBy: Date; createdBy: Date; eventStatuses: readonly SportEventStatus[] }): Promise<Contest[]>;
   /**
    * The ids of the open Sweepstakes (random draw) contests still undrawn, with an entry, that a
@@ -797,11 +784,13 @@ export interface ContestRepository {
    * `startsAfter` and not cancelled (#3010), a test slot by its event's start while the event is in one of `eventStatuses`,
    * as `findDraftsStartingBy` reads them. The automatic draw sweep reads only these; its job works
    * out each contest's own cutoff again before it draws.
+   * Due: a sweepstakes whose covered slot starts by the time: the draw runs.
    */
   findSweepstakesDueForDraw(query: { startsAfter: Date; startsBy: Date; eventStatuses: readonly SportEventStatus[] }): Promise<string[]>;
   /**
    * The ids of the contests whose next reminder check has come (#1170), any status, oldest check
    * first: the entry reminder sweep reads only these, and queues one job per contest (#2848).
+   * Due: a contest's next reminder check has come: the reminder job runs it.
    */
   findReminderCheckIdsDue(now: Date): Promise<string[]>;
   /**
@@ -809,12 +798,14 @@ export interface ContestRepository {
    * reminder job reads. Null when the contest is gone, or its check is cleared or still ahead, as
    * when another try has already checked it. A contest no longer OPEN or ACTIVE is answered once,
    * so the job clears its check.
+   * Due: a contest's next reminder check has come: the reminder job runs it.
    */
   findReminderCheckDue(contestId: string, now: Date): Promise<Contest | null>;
   /**
    * Sets when one contest's reminders are next checked, or clears it with null (#1170), when its
    * check is still at or before `sweptAt`, the time its job read it: a recheck made while the job
    * ran is kept, so the next sweep looks with the new time.
+   * Due: a contest's next reminder check has come: the sweep that schedules the next one claims it.
    */
   scheduleReminderCheck(check: ReminderCheck, sweptAt: Date): Promise<void>;
   /**
@@ -878,6 +869,7 @@ export interface ContestRepository {
    * own start, a test slot by its event's), never by the event's start. Each goes as `delete`
    * takes one, with its configuration and rules, in a few set-based deletes under the drafts' row
    * locks, so a draft opened or given a later slot meanwhile is kept. Resolves to the drafts deleted.
+   * Due: retention: a draft whose last covered slot started before the cutoff can no longer open and is deleted.
    */
   deleteAbandonedDraftsBatch(lastSlotStartedBefore: Date, limit: number): Promise<DeletedDraftContest[]>;
 }

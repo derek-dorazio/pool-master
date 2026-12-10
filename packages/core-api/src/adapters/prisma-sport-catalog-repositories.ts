@@ -11,7 +11,7 @@
 
 import { randomUUID } from 'node:crypto';
 import { PrismaSlotProviderMatchType, type Prisma, type PrismaClient } from '@prisma/client';
-import { seasonSlotStartingWithinWhere } from './prisma-season-slot-started';
+import { seasonSlotStartingWithinWhere, sportEventSlotStartedWhere } from './prisma-season-slot-started';
 import { readSeatSeeds, seededBySeat } from './seat-seeds';
 import { PLAY_IN_LINK_SELECT, toPlayInLink } from './prisma-bracket-seat-repository';
 import { FIELD_ROWS, forgettingFieldRows } from './field-rows';
@@ -952,7 +952,8 @@ export class PrismaSportEventRepository implements SportEventRepository {
         // Held events too (#2642): a hold stops only the event's own status, never its contests going live.
         OR: [
           { status: SportEventStatus.IN_PROGRESS, ...coveredBy(contestStatuses) },
-          { status: SportEventStatus.SCHEDULED, startDate: { lte: now }, ...coveredBy(contestStatuses) },
+          // Scheduled, with a slot started by the one rule: the event's computed start is never read (#2985).
+          { status: SportEventStatus.SCHEDULED, AND: [sportEventSlotStartedWhere(now)], ...coveredBy(contestStatuses) },
           // A finished event whose contest never went live (#2927): its go-live job was lost.
           { status: SportEventStatus.COMPLETED, ...coveredBy(finishedEventContestStatuses) },
         ],
@@ -1912,14 +1913,15 @@ function toValuation(row: Prisma.SportEventSlotParticipantValuationGetPayload<ob
 const LIVE_EVENTS = { status: SportEventStatus.IN_PROGRESS } as const satisfies Prisma.SportEventWhereInput;
 
 /**
- * For a start notification, also `SCHEDULED` auto-lifecycle events that start by `startedBy`
- * (#1499), which the lifecycle sweep has yet to move (due-to-start).
+ * For a start notification, also `SCHEDULED` auto-lifecycle events with a slot started by
+ * `startedBy` (#1499, by the one slot rule, never the event's computed start), which the
+ * lifecycle sweep has yet to move (due-to-start).
  */
 function liveOrDueToStart(startedBy: Date): Prisma.SportEventWhereInput {
   return {
     OR: [
       LIVE_EVENTS,
-      { status: SportEventStatus.SCHEDULED, autoLifecycleEnabled: true, startDate: { lte: startedBy } },
+      { status: SportEventStatus.SCHEDULED, autoLifecycleEnabled: true, ...sportEventSlotStartedWhere(startedBy) },
     ],
   };
 }

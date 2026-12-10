@@ -62,13 +62,18 @@ export interface ProviderSyncRunRepository {
    * Clears the detailed diagnostics of up to `limit` runs submitted before `before` that still
    * have them; returns how many. Open-ended, so a missed night or a backfilled run is still
    * cleared on the next pass.
+   * Due: retention: sync runs' details submitted before the cutoff are cleared.
    */
   clearDetailsBatchSubmittedBefore(before: Date, limit: number): Promise<number>;
-  /** Deletes up to `limit` runs submitted before `before`; returns how many. One batch per call. */
+  /**
+   * Deletes up to `limit` runs submitted before `before`; returns how many. One batch per call.
+   * Due: retention: sync runs submitted before the cutoff are deleted.
+   */
   deleteBatchSubmittedBefore(before: Date, limit: number): Promise<number>;
   /**
    * Each Provider's runs submitted since `since` that have finished, and how many of them failed
    * (#1999), in one read. A Provider with no finished run there is left out.
+   * Due: a since-window: the finished sync runs the provider health counts.
    */
   countFinishedByProvider(since: Date): Promise<ProviderSyncRunCounts[]>;
 }

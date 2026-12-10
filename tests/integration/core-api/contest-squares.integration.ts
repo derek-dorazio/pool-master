@@ -276,6 +276,17 @@ describe('PrismaSquaresRepository finding the boards the automatic draw is due o
     expect(await squares.findDueForAutoDraw(EARLIER, KICKOFF)).toContain(fixture.contestId);
   });
 
+  it('goes by its slot\'s start, not its event\'s, for a game with no time of its own on a later slot of a long event', async () => {
+    const fixture = await seedSquaresContest();
+    // The event's computed start is its first slot's, weeks before this game's slot starts.
+    // poolmaster-allow-computed-write: an event's start earlier than this game's slot is the case under test; no sync runs here
+    await getPrisma().sportEvent.update({ where: { id: fixture.sportEventId }, data: { startDate: new Date(KICKOFF.getTime() - 30 * 24 * 60 * 60 * 1000) } });
+    const squares = new PrismaSquaresRepository(getAppPrisma());
+
+    expect(await squares.findDueForAutoDraw(EARLIER, justBefore)).not.toContain(fixture.contestId);
+    expect(await squares.findDueForAutoDraw(EARLIER, KICKOFF)).toContain(fixture.contestId);
+  });
+
   it('follows the game\'s own kickoff over its event\'s start, so a moved game is found at its new time', async () => {
     const fixture = await seedSquaresContest();
     const moved = new Date(KICKOFF.getTime() + 2 * 60 * 60 * 1000);

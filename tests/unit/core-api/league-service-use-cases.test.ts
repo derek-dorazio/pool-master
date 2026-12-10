@@ -163,24 +163,6 @@ describe('LeagueService — the caller\'s league list', () => {
     expect(rows.every((row) => row.membership !== null)).toBe(true);
   });
 
-  it('narrows the caller\'s leagues by a case-insensitive name search and by isActive', async () => {
-    const world = inMemoryLeagueWorld();
-    const viewer = world.addUser();
-    for (const [name, isActive] of [['Golf Masters', true], ['Golf Archive', false], ['Hoops', true]] as const) {
-      world.addMember({ league: world.addLeague({ name, isActive }), user: viewer });
-    }
-    const service = serviceFor(world);
-
-    const golf = await service.listLeagues({ userId: viewer.id, filters: { search: '  GOLF ' } });
-    const activeGolf = await service.listLeagues({
-      userId: viewer.id,
-      filters: { search: 'golf', isActive: true },
-    });
-
-    expect(golf.map((row) => row.league.name).sort()).toEqual(['Golf Archive', 'Golf Masters']);
-    expect(activeGolf.map((row) => row.league.name)).toEqual(['Golf Masters']);
-  });
-
   it('reports real member and active-contest counts, counting OPEN through ACTIVE contests but not DRAFT', async () => {
     const world = inMemoryLeagueWorld();
     const viewer = world.addUser();

@@ -3,7 +3,7 @@
  */
 
 import type { League as PrismaLeague, Prisma, PrismaClient } from '@prisma/client';
-import type { LeagueCupSettings, LeagueDetails, LeagueRepository, LeagueSearchFilters } from '@poolmaster/shared/db';
+import type { LeagueCupSettings, LeagueDetails, LeagueRepository } from '@poolmaster/shared/db';
 import type { League, LeaguePlan } from '@poolmaster/shared/domain';
 import { LeagueMembershipStatus as MembershipStatus, LeaguePlanChangeReason, planOnGiftExtended } from '@poolmaster/shared/domain';
 import { forgettingReads, memoizedRead, ReadMemoKey } from '../core/request-read-memo';
@@ -46,19 +46,14 @@ export class PrismaLeagueRepository implements LeagueRepository {
     return rows.map(mapToLeague);
   }
 
-  async findByUser(userId: string, filters: LeagueSearchFilters = {}): Promise<League[]> {
+  async findByUser(userId: string): Promise<League[]> {
     // One join, replacing the service-level findByUser's membership fetch plus a findById
     // per membership (#202). A join cannot produce the orphaned-membership case that
     // version had to log and skip, because it only returns leagues that exist.
     // ACTIVE only: a removed member keeps an INACTIVE row (so a re-invitation can restore it),
     // and that row must not keep the league in their list.
-    const search = filters.search?.trim();
     const rows = await this.prisma.league.findMany({
-      where: {
-        memberships: { some: { userId, status: MembershipStatus.ACTIVE } },
-        ...(search ? { name: { contains: search, mode: 'insensitive' as const } } : {}),
-        ...(filters.isActive !== undefined && { isActive: filters.isActive }),
-      },
+      where: { memberships: { some: { userId, status: MembershipStatus.ACTIVE } } },
       orderBy: { createdAt: 'desc' },
     });
     return rows.map(mapToLeague);

@@ -66,12 +66,7 @@ export function createLeagueHandlers(
    * themselves — see `mapLeagueMembershipToDto` below and `LeagueContextResponse`.
    */
   async function listLeagues(
-    request: FastifyRequest<{
-      Querystring: {
-        search?: string;
-        isActive?: boolean;
-      };
-    }>,
+    request: FastifyRequest,
     reply: FastifyReply,
   ): Promise<LeagueListResponse | FastifyReply> {
     const logger = request.contextLogger ?? request.log;
@@ -87,13 +82,7 @@ export function createLeagueHandlers(
       return sendError(reply, 401, 'AUTH_SESSION_REQUIRED', 'Authenticated session required');
     }
 
-    const rows = await leagueService.listLeagues({
-      userId,
-      filters: {
-        ...(request.query.search ? { search: request.query.search } : {}),
-        ...(request.query.isActive !== undefined ? { isActive: request.query.isActive } : {}),
-      },
-    });
+    const rows = await leagueService.listLeagues({ userId });
     // The memberships below are all the VIEWER's, so the member embedded in each is the
     // viewer — one read, not one per league.
     const viewer = await userRepo.findById(userId);
