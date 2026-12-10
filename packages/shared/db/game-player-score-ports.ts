@@ -103,7 +103,7 @@ export interface GamePlayerScoreRepository {
     rows: readonly GamePlayerScoreRow[];
     jobs?: readonly BackgroundJobRequest[];
     finalBoxScoreGameIds?: readonly string[];
-    scoredAt?: Date;
+    scoredAt: Date;
   }): Promise<boolean>;
 }
 

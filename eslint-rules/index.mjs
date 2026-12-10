@@ -37,6 +37,7 @@ import noInlineThemeStyles from './no-inline-theme-styles.mjs';
 import noListLookup from './no-list-lookup.mjs';
 import noMockedApi from './no-mocked-api.mjs';
 import noNodeEnvReads from './no-node-env-reads.mjs';
+import oneClock from './one-clock.mjs';
 import noQueryInLoop from './no-query-in-loop.mjs';
 import noPlanBranching from './no-plan-branching.mjs';
 import noSportBranching from './no-sport-branching.mjs';
@@ -79,6 +80,7 @@ export default {
     'no-list-lookup': noListLookup,
     'no-mocked-api': noMockedApi,
     'no-node-env-reads': noNodeEnvReads,
+    'one-clock': oneClock,
     'no-plan-branching': noPlanBranching,
     'no-query-in-loop': noQueryInLoop,
     'no-sport-branching': noSportBranching,

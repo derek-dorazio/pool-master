@@ -64,7 +64,7 @@ describe('nightly cleanup scheduler', () => {
     jest.useFakeTimers();
     try {
       const logger = fakeLogger();
-      const scheduler = new NightlyCleanupScheduler({ steps: [], jobLock: heldHere(), logger });
+      const scheduler = new NightlyCleanupScheduler({ steps: [], jobLock: heldHere(), logger, now: () => new Date() });
 
       scheduler.start();
       scheduler.start();

@@ -257,6 +257,17 @@ export const EMAIL_TEMPLATE_FIXTURES: { [Key in SystemEmailTemplateKey]: SystemE
     stillNeeded: ['its prices have not been assigned'],
     eventAdminUrl: `${QA_HOST}/manage/sports/golf/events/event-1`,
   },
+  SLOT_RESETTLED_AUTOMATICALLY: {
+    firstName: 'Riley',
+    eventName: 'NFL Regular Season',
+    slotName: 'Week 12',
+    outcome: 'RESETTLED',
+    contests: [
+      { contestName: 'Sunday Pick\'em', leagueName: 'Office League', state: 'RESETTLED' },
+      { contestName: 'Survivor', leagueName: 'Family League', state: 'YEAR_CLOSED' },
+    ],
+    eventAdminUrl: `${QA_HOST}/manage/sports/football/events/event-1`,
+  },
   PASSWORD_RESET: {
     firstName: 'Morgan',
     username: 'morgan',

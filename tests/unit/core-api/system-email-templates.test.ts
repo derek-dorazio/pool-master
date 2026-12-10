@@ -1034,6 +1034,7 @@ describe('the email template registry', () => {
       EVENT_WEEKLY_DIGEST: EmailCategory.COMMISSIONER_UPDATES,
       CONTEST_NOT_OPEN: EmailCategory.COMMISSIONER_UPDATES,
       EVENT_STILL_DRAFT: EmailCategory.ROOT_ADMIN,
+      SLOT_RESETTLED_AUTOMATICALLY: EmailCategory.ROOT_ADMIN,
       SQUAD_OWNER_INVITE: EmailCategory.MEMBERSHIP,
       SQUAD_OWNER_ADDED: EmailCategory.MEMBERSHIP,
       PASSWORD_RESET: EmailCategory.ACCOUNT,
@@ -1065,6 +1066,7 @@ describe('the email template registry', () => {
       EVENT_WEEKLY_DIGEST: PlanFeature.EMAIL_EVENT_COMING_UP,
       CONTEST_NOT_OPEN: PlanFeature.EMAIL_CONTEST_NOT_OPEN,
       EVENT_STILL_DRAFT: null,
+      SLOT_RESETTLED_AUTOMATICALLY: null,
       SQUAD_OWNER_INVITE: null,
       SQUAD_OWNER_ADDED: null,
       PASSWORD_RESET: null,
@@ -1383,5 +1385,34 @@ describe('the email preview examples', () => {
     });
 
     expect(linksOffQa).toEqual([]);
+  });
+});
+
+describe('the root admins\' automatic Re-settle email', () => {
+  const resettled = EMAIL_TEMPLATE_FIXTURES.SLOT_RESETTLED_AUTOMATICALLY;
+
+  it('says the slot was re-settled by itself, listing each contest settled again or standing for its closed year, with a link to the event', () => {
+    const message = renderSystemEmailTemplate('SLOT_RESETTLED_AUTOMATICALLY', resettled, UTC);
+
+    expect(message.subject).toBe('Re-settled automatically: Week 12 of NFL Regular Season');
+    expect(message.text).toContain('- Sunday Pick\'em (Office League): settled again');
+    expect(message.text).toContain('- Survivor (Family League): ');
+    expect(message.text).toContain(`Open event: ${resettled.eventAdminUrl}`);
+    expect(message.html).toContain(resettled.eventAdminUrl);
+  });
+
+  it('asks the root admins to step in when contests were not settled again, naming them, or when the slot never completed again, listing no contests', () => {
+    const notResettled = renderSystemEmailTemplate('SLOT_RESETTLED_AUTOMATICALLY', {
+      ...resettled,
+      outcome: 'CONTESTS_NOT_RESETTLED',
+      contests: [{ contestName: 'Sunday Pick\'em', leagueName: 'Office League', state: 'NOT_RESETTLED' }],
+    }, UTC);
+    const notComplete = renderSystemEmailTemplate('SLOT_RESETTLED_AUTOMATICALLY', { ...resettled, outcome: 'SLOT_NOT_COMPLETE', contests: [] }, UTC);
+
+    expect(notResettled.subject).toBe('Re-settle needs you: Week 12 of NFL Regular Season');
+    expect(notResettled.text).toContain('Sunday Pick\'em (Office League): not settled again');
+    expect(notComplete.subject).toBe('Re-settle needs you: Week 12 of NFL Regular Season');
+    expect(notComplete.text).toContain('have not completed it again for a day');
+    expect(notComplete.text).not.toContain('Contests on the slot');
   });
 });

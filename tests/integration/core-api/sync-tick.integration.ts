@@ -518,6 +518,7 @@ describe('the Games that may be overdue (#2013)', () => {
     let now = NOW;
     const findings = new ProviderSyncFindingService({
       jobs: testJobQueue(),
+      domainEvents: testDomainEvents(),
       repository: new PrismaProviderSyncFindingRepository(getAppPrisma()),
       providers: { all: () => [{ ...provider, leagues: [] }] },
       participants: new ParticipantService(new PrismaParticipantRepository(getAppPrisma()), new PrismaParticipantProviderMappingRepository(getAppPrisma()), testDomainEvents()),

@@ -1,4 +1,5 @@
 import type { FastifyBaseLogger } from 'fastify';
+import type { Clock } from '../../core/clock';
 import type { ClientLogBatch, ApiErrorCode } from '@poolmaster/shared/dto';
 import { SlidingWindowRateLimiter } from '../../core/sliding-window-rate-limiter';
 
@@ -51,7 +52,7 @@ type ClientLogEmitter = Pick<
 
 type ClientLogServiceOptions = {
   logger?: FastifyBaseLogger;
-  now?: () => number;
+  now: Clock;
   rateLimitPerMinute?: number;
   maxBatchBytes?: number;
 };
@@ -63,7 +64,7 @@ export class ClientLogService {
   private readonly maxBatchBytes: number;
   private readonly rateLimiter: SlidingWindowRateLimiter;
 
-  constructor(options: ClientLogServiceOptions = {}) {
+  constructor(options: ClientLogServiceOptions) {
     this.logger = options.logger;
     this.rateLimitPerMinute = options.rateLimitPerMinute
       ?? Number(process.env.CLIENT_LOGS_RATE_LIMIT_PER_MIN ?? DEFAULT_RATE_LIMIT_PER_MINUTE);

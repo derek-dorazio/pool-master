@@ -83,7 +83,7 @@ export class EmailChangeUndoService {
     this.undoLimiter = new SlidingWindowRateLimiter(
       deps.undosPerMinute ?? readPerMinuteLimit('EMAIL_CHANGE_UNDOS_PER_MIN', DEFAULT_UNDOS_PER_MINUTE),
       MINUTE_MS,
-      () => this.now().getTime(),
+      this.now,
     );
   }
 

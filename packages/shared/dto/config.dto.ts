@@ -204,6 +204,7 @@ export const EmailConfigSchema = z.object({
     LEAGUE_PLAN_PREVIEW_ENDING: templateSwitch,
     CONTEST_NOT_OPEN: templateSwitch,
     EVENT_STILL_DRAFT: templateSwitch,
+    SLOT_RESETTLED_AUTOMATICALLY: templateSwitch,
     YEAR_IN_REVIEW: templateSwitch,
   } satisfies Record<SwitchableEmailTemplateKey, z.ZodBoolean>).describe(
     'Per-template switches. A template that is off is skipped even while email is on.',
