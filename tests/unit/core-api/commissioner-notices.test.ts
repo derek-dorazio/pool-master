@@ -881,6 +881,21 @@ describe('CommissionerNotices', () => {
       expect(sent('CONTEST_NOT_OPEN').map(({ userId }) => userId ?? '').sort((a, b) => a.localeCompare(b))).toEqual([casey.id, robin.id].sort((a, b) => a.localeCompare(b)));
     });
 
+    it('sends every commissioner their weekly digest on the next sweep when the outbox write fails part way, so none is lost to the told check, and a sweep after that sends none again', async () => {
+      const office = world.addLeague({ name: 'Office League', eventEmailDelivery: EventEmailDelivery.WEEKLY_DIGEST });
+      const casey = person(office.id, 'Casey');
+      const robin = person(office.id, 'Robin');
+      event({ name: 'The Masters', startDate: mondayPlus(2) });
+      failFirstOutboxWrite(outbox);
+      const run = notices();
+
+      await run.queueDue(MONDAY);
+      await run.queueDue(new Date(MONDAY.getTime() + 5 * 60_000));
+      await run.queueDue(new Date(MONDAY.getTime() + 10 * 60_000));
+
+      expect(sent('EVENT_WEEKLY_DIGEST').map(({ userId }) => userId ?? '').sort((a, b) => a.localeCompare(b))).toEqual([casey.id, robin.id].sort((a, b) => a.localeCompare(b)));
+    });
+
     it('answers a league\'s job with no row when the league has no active commissioner to tell, rather than counting a notice no one was sent', async () => {
       const office = world.addLeague({ name: 'Office League' });
       person(office.id, 'Morgan', LeagueRole.MEMBER);

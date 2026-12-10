@@ -24,7 +24,7 @@ A clock-driven notice that asks whether its subject was told before it sends (`t
 draft event warning to the root admins, C1, C2, the digest and C4 to a league's commissioners,
 the Premium preview reminder and the next day "more joined" email. The told check answers for
 the subject, not the person, so a send that took some recipients and then failed would leave
-the rest untold for good: the retry finds the subject told and sends nothing. One write either
+the rest untold for good: the retry finds the subject told and sends nothing. One transaction (the message rows and their subject rows) either
 records every recipient's email or none, and the next sweep then tells them all.
 
 ## Outbox
