@@ -59,7 +59,7 @@ async function seedSent(
     htmlBody: `<p>HTML of ${about}</p>`,
     dueAt: sentAt,
   });
-  await outbox.markSent(message.id, { sentAt, clearContent: options.cleared ?? false });
+  await outbox.markSent(outbox.claim(message.id), { sentAt, clearContent: options.cleared ?? false });
   if (options.status) Object.assign(outbox.rows.find((row) => row.id === message.id) ?? {}, { status: options.status });
   return message.id;
 }
@@ -236,7 +236,7 @@ describe('system email admin service: send me this email', () => {
     const before = (await service.list()).find((email) => email.templateKey === 'CONTEST_RESULTS');
 
     const copy = await service.sendLatestTo('CONTEST_RESULTS', ADMIN.id);
-    await outbox.markSent(copy.id, { sentAt: NOW, clearContent: false });
+    await outbox.markSent(outbox.claim(copy.id), { sentAt: NOW, clearContent: false });
 
     expect((await service.list()).find((email) => email.templateKey === 'CONTEST_RESULTS')).toEqual(before);
     expect(before).toMatchObject({ sentCount: 1, lastSentAt: daysAgo(1), previewSentAt: daysAgo(1) });

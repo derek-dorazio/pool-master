@@ -55,6 +55,11 @@ function queued(overrides: Partial<QueuedRecord> = {}): QueuedRecord {
   };
 }
 
+/** The claim an email's first `claimDue` gave it: its first attempt. */
+function firstClaimOf(id: string) {
+  return { id, attempts: 1 };
+}
+
 function repository() {
   return new PrismaEmailMessageRepository(getAppPrisma());
 }
@@ -211,7 +216,8 @@ describe('email outbox: who may be emailed, for many at once (#1173)', () => {
 describe('email outbox: reading one email', () => {
   it('finds a recorded email by its id as it stands, and nothing for an id never recorded', async () => {
     const { message } = await repository().record(queued());
-    await repository().markSent(message.id, { providerMessageId: `ses-find-${RUN}`, sentAt: DUE, clearContent: false });
+    await repository().claimDue({ now: DUE, limit: 10, claimUntil: new Date(DUE.getTime() + 5 * MINUTE), firstTemplateKeys: [] });
+    await repository().markSent(firstClaimOf(message.id), { providerMessageId: `ses-find-${RUN}`, sentAt: DUE, clearContent: false });
 
     expect(await repository().findById(message.id)).toMatchObject({ id: message.id, status: 'SENT', providerMessageId: `ses-find-${RUN}` });
     expect(await repository().findById(randomUUID())).toBeUndefined();
@@ -254,7 +260,8 @@ describe('email outbox: claiming', () => {
   it('passes over skipped and sent emails and ones not yet due', async () => {
     await repository().record({ ...queued(), status: 'SKIPPED', skipReason: 'EMAIL_DISABLED' });
     const { message: sent } = await repository().record(queued());
-    await repository().markSent(sent.id, { providerMessageId: 'ses-1', sentAt: DUE, clearContent: false });
+    await repository().claimDue({ now: DUE, limit: 10, claimUntil: new Date(DUE.getTime() + 5 * MINUTE), firstTemplateKeys: [] });
+    await repository().markSent(firstClaimOf(sent.id), { providerMessageId: 'ses-1', sentAt: DUE, clearContent: false });
     await repository().record(queued({ dueAt: new Date(DUE.getTime() + MINUTE) }));
 
     expect(await repository().claimDue({ now: DUE, limit: 10, claimUntil: new Date(DUE.getTime() + 5 * MINUTE), firstTemplateKeys: [] })).toEqual([]);
@@ -287,12 +294,54 @@ describe('email outbox: claiming', () => {
   });
 });
 
+describe('email outbox: a sender whose claim lapsed', () => {
+  it('leaves an email the second claim sent as SENT when the first claim\'s late retry lands, so it is not queued to go again', async () => {
+    const { message } = await repository().record(queued());
+    const lapsesAt = new Date(DUE.getTime() + 5 * MINUTE);
+    const [first] = await repository().claimDue({ now: DUE, limit: 10, claimUntil: lapsesAt, firstTemplateKeys: [] });
+    const [second] = await repository().claimDue({ now: lapsesAt, limit: 10, claimUntil: new Date(lapsesAt.getTime() + 5 * MINUTE), firstTemplateKeys: [] });
+    expect([first.attempts, second.attempts]).toEqual([1, 2]);
+    await repository().markSent(second, { providerMessageId: 'ses-second', sentAt: lapsesAt, clearContent: false });
+
+    const retried = await repository().markRetry(first, { nextAttemptAt: new Date(lapsesAt.getTime() + MINUTE), error: 'Connection reset' });
+
+    await expect(getPrisma().emailMessage.findUniqueOrThrow({ where: { id: message.id } }))
+      .resolves.toMatchObject({ status: 'SENT', providerMessageId: 'ses-second', nextAttemptAt: null });
+    expect(retried).toBe(false);
+  });
+
+  it.each([
+    ['sent', (claim: { id: string; attempts: number }) => repository().markSent(claim, { sentAt: DUE, clearContent: false })],
+    ['retried', (claim: { id: string; attempts: number }) => repository().markRetry(claim, { nextAttemptAt: DUE, error: 'Connection reset' })],
+    ['throttled', (claim: { id: string; attempts: number }) => repository().markThrottled(claim, DUE)],
+    ['skipped', (claim: { id: string; attempts: number }) => repository().markSkipped(claim, 'EMAIL_DISABLED')],
+    ['failed', (claim: { id: string; attempts: number }) => repository().markFailed(claim, { error: 'Message rejected', clearContent: false })],
+  ] as const)('writes nothing and answers false when marked %s under a claim another sender has since taken', async (_outcome, mark) => {
+    const { message } = await repository().record(queued());
+    const lapsesAt = new Date(DUE.getTime() + 5 * MINUTE);
+    const [first] = await repository().claimDue({ now: DUE, limit: 10, claimUntil: lapsesAt, firstTemplateKeys: [] });
+    await repository().claimDue({ now: lapsesAt, limit: 10, claimUntil: new Date(lapsesAt.getTime() + 5 * MINUTE), firstTemplateKeys: [] });
+
+    await expect(mark(first)).resolves.toBe(false);
+
+    await expect(getPrisma().emailMessage.findUniqueOrThrow({ where: { id: message.id } }))
+      .resolves.toMatchObject({ status: 'SENDING', attempts: 2, lastError: null, skipReason: null });
+  });
+
+  it('answers true for a mark under the claim that holds the email', async () => {
+    await repository().record(queued());
+    const [claim] = await repository().claimDue({ now: DUE, limit: 10, claimUntil: new Date(DUE.getTime() + 5 * MINUTE), firstTemplateKeys: [] });
+
+    await expect(repository().markSent(claim, { sentAt: DUE, clearContent: false })).resolves.toBe(true);
+  });
+});
+
 describe('email outbox: outcomes', () => {
   it('records a sent email with the transport\'s id and when, and no due time', async () => {
     const { message } = await repository().record(queued());
     await repository().claimDue({ now: DUE, limit: 10, claimUntil: new Date(DUE.getTime() + 5 * MINUTE), firstTemplateKeys: [] });
 
-    await repository().markSent(message.id, { providerMessageId: 'ses-message-1', sentAt: new Date(DUE.getTime() + 1000), clearContent: false });
+    await repository().markSent(firstClaimOf(message.id), { providerMessageId: 'ses-message-1', sentAt: new Date(DUE.getTime() + 1000), clearContent: false });
 
     const row = await getPrisma().emailMessage.findUniqueOrThrow({ where: { id: message.id } });
     expect(row).toMatchObject({ status: 'SENT', providerMessageId: 'ses-message-1', nextAttemptAt: null, attempts: 1 });
@@ -305,9 +354,9 @@ describe('email outbox: outcomes', () => {
     const kept = await repository().record(queued());
     await repository().claimDue({ now: DUE, limit: 10, claimUntil: new Date(DUE.getTime() + 5 * MINUTE), firstTemplateKeys: [] });
 
-    await repository().markSent(sent.message.id, { sentAt: DUE, clearContent: true });
-    await repository().markFailed(failed.message.id, { error: 'Message rejected', clearContent: true });
-    await repository().markSent(kept.message.id, { sentAt: DUE, clearContent: false });
+    await repository().markSent(firstClaimOf(sent.message.id), { sentAt: DUE, clearContent: true });
+    await repository().markFailed(firstClaimOf(failed.message.id), { error: 'Message rejected', clearContent: true });
+    await repository().markSent(firstClaimOf(kept.message.id), { sentAt: DUE, clearContent: false });
 
     const rows = await getPrisma().emailMessage.findMany({
       where: { id: { in: [sent.message.id, failed.message.id, kept.message.id] } },
@@ -327,8 +376,8 @@ describe('email outbox: outcomes', () => {
     await repository().claimDue({ now: DUE, limit: 10, claimUntil: new Date(DUE.getTime() + 5 * MINUTE), firstTemplateKeys: [] });
     const retryAt = new Date(DUE.getTime() + MINUTE);
 
-    await repository().markRetry(failed.message.id, { nextAttemptAt: retryAt, error: 'Connection reset' });
-    await repository().markThrottled(throttled.message.id, retryAt);
+    await repository().markRetry(firstClaimOf(failed.message.id), { nextAttemptAt: retryAt, error: 'Connection reset' });
+    await repository().markThrottled(firstClaimOf(throttled.message.id), retryAt);
 
     const rows = await getPrisma().emailMessage.findMany({
       where: { id: { in: [failed.message.id, throttled.message.id] } },
@@ -344,7 +393,7 @@ describe('email outbox: outcomes', () => {
     const { message } = await repository().record(queued());
     await repository().claimDue({ now: DUE, limit: 10, claimUntil: new Date(DUE.getTime() + 5 * MINUTE), firstTemplateKeys: [] });
 
-    await repository().markFailed(message.id, { error: 'Message rejected', clearContent: false });
+    await repository().markFailed(firstClaimOf(message.id), { error: 'Message rejected', clearContent: false });
 
     expect(await getPrisma().emailMessage.findUniqueOrThrow({ where: { id: message.id } })).toMatchObject({
       status: 'FAILED',
@@ -357,7 +406,7 @@ describe('email outbox: outcomes', () => {
     const { message } = await repository().record(queued());
     await repository().claimDue({ now: DUE, limit: 10, claimUntil: new Date(DUE.getTime() + 5 * MINUTE), firstTemplateKeys: [] });
 
-    await repository().markSkipped(message.id, 'EMAIL_DISABLED');
+    await repository().markSkipped(firstClaimOf(message.id), 'EMAIL_DISABLED');
 
     expect(await getPrisma().emailMessage.findUniqueOrThrow({ where: { id: message.id } })).toMatchObject({
       status: 'SKIPPED',
@@ -424,7 +473,8 @@ describe('email outbox: an invitation\'s email', () => {
     const invite = (invitationId: string, inviteCode: string) =>
       queued({ invitationId, leagueId: invitedLeagueId, templateKey: 'LEAGUE_MEMBER_INVITE', about: { kind: EmailSubjectKind.LEAGUE_INVITATION_CODE, leagueInvitationId: invitationId, inviteCode } });
     const first = await repository().record(invite(resent.id, 'FIRST'));
-    await repository().markFailed(first.message.id, { error: 'Message rejected', clearContent: false });
+    await repository().claimDue({ now: DUE, limit: 10, claimUntil: new Date(DUE.getTime() + 5 * MINUTE), firstTemplateKeys: [] });
+    await repository().markFailed(firstClaimOf(first.message.id), { error: 'Message rejected', clearContent: false });
     await getPrisma().emailMessage.update({ where: { id: first.message.id }, data: { createdAt: DUE } });
     await repository().record(invite(resent.id, 'SECOND'));
     await repository().record({ ...invite(sentOnce.id, 'ONCE'), status: 'SKIPPED', skipReason: 'EMAIL_DISABLED' });

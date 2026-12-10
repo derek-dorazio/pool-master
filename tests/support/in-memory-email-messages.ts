@@ -5,6 +5,7 @@
  */
 
 import type {
+  EmailMessageClaim,
   EmailMessageRecord,
   EmailMessageRecordResult,
   EmailMessageRecordState,
@@ -42,6 +43,8 @@ export interface InMemoryEmailMessages extends EmailMessageRepository {
   rows: EmailMessage[];
   /** What each recorded email is about (#2418), by its id: its subject table's row. */
   abouts: Map<string, EmailSubject>;
+  /** Claims this one email as `claimDue` claims a due one, for a test that seeds its outcome. */
+  claim(id: string): EmailMessageClaim;
 }
 
 /** A subject compared in memory, its fields in one order whatever order they were written in. */
@@ -75,6 +78,14 @@ export function inMemoryEmailMessages(now: () => Date = () => new Date()): InMem
       const about = abouts.get(row.id);
       return about?.kind === EmailSubjectKind.CONTEST_EVENT_RESCHEDULED ? [{ row, about }] : [];
     });
+  }
+
+  /** An outcome, written only while the email is still SENDING on the claim's attempt, as the adapter writes it (#3021). */
+  function markClaimed(claim: EmailMessageClaim, changes: Partial<EmailMessage>): Promise<boolean> {
+    const row = rows.find((candidate) => candidate.id === claim.id);
+    if (row?.status !== EmailMessageStatus.SENDING || row.attempts !== claim.attempts) return Promise.resolve(false);
+    update(claim.id, changes);
+    return Promise.resolve(true);
   }
 
   return {
@@ -127,37 +138,36 @@ export function inMemoryEmailMessages(now: () => Date = () => new Date()): InMem
       // Answered in the order recorded, as the adapter reads the claimed rows back.
       return Promise.resolve(rows.filter((row) => due.includes(row)).map((row) => ({ ...row })));
     },
-    markSent(id, sent) {
-      update(id, {
+    claim(id) {
+      const attempts = (rows.find((candidate) => candidate.id === id)?.attempts ?? 0) + 1;
+      update(id, { status: EmailMessageStatus.SENDING, attempts });
+      return { id, attempts };
+    },
+    markSent(claim, sent) {
+      return markClaimed(claim, {
         status: EmailMessageStatus.SENT,
         providerMessageId: sent.providerMessageId,
         sentAt: sent.sentAt,
         nextAttemptAt: undefined,
         ...(sent.clearContent ? CLEARED_CONTENT : {}),
       });
-      return Promise.resolve();
     },
-    markRetry(id, retry) {
-      update(id, { status: EmailMessageStatus.QUEUED, nextAttemptAt: retry.nextAttemptAt, lastError: retry.error });
-      return Promise.resolve();
+    markRetry(claim, retry) {
+      return markClaimed(claim, { status: EmailMessageStatus.QUEUED, nextAttemptAt: retry.nextAttemptAt, lastError: retry.error });
     },
-    markThrottled(id, nextAttemptAt) {
-      const row = rows.find((candidate) => candidate.id === id);
-      update(id, { status: EmailMessageStatus.QUEUED, nextAttemptAt, attempts: (row?.attempts ?? 1) - 1 });
-      return Promise.resolve();
+    markThrottled(claim, nextAttemptAt) {
+      return markClaimed(claim, { status: EmailMessageStatus.QUEUED, nextAttemptAt, attempts: claim.attempts - 1 });
     },
-    markSkipped(id, skipReason) {
-      update(id, { status: EmailMessageStatus.SKIPPED, skipReason, nextAttemptAt: undefined, ...CLEARED_CONTENT });
-      return Promise.resolve();
+    markSkipped(claim, skipReason) {
+      return markClaimed(claim, { status: EmailMessageStatus.SKIPPED, skipReason, nextAttemptAt: undefined, ...CLEARED_CONTENT });
     },
-    markFailed(id, failed) {
-      update(id, {
+    markFailed(claim, failed) {
+      return markClaimed(claim, {
         status: EmailMessageStatus.FAILED,
         nextAttemptAt: undefined,
         lastError: failed.error,
         ...(failed.clearContent ? CLEARED_CONTENT : {}),
       });
-      return Promise.resolve();
     },
     recordDeliveryOutcome(providerMessageId, outcome) {
       const row = rows.find((candidate) => candidate.providerMessageId === providerMessageId);

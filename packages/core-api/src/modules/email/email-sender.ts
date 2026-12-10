@@ -8,7 +8,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { EmailConfig } from '@poolmaster/shared/dto';
 import type { EmailMessageRepository } from '@poolmaster/shared/db';
-import { EmailSkipReason, type EmailMessage, type EmailTemplateKey } from '@poolmaster/shared/domain';
+import { EmailSkipReason, type EmailMessage, EmailMessageStatus, type EmailTemplateKey } from '@poolmaster/shared/domain';
 import { emailSwitchedOffReason, mayReceive } from './email-settings';
 import { MailDeliveryThrottledError, type MailDeliveryProvider } from './mail-delivery';
 import { EMAIL_TEMPLATES } from './system-email-templates';
@@ -152,7 +152,7 @@ export class EmailSender {
           ? undefined
           : EmailSkipReason.NOT_ALLOWED_IN_ENVIRONMENT);
       if (stopped) {
-        await this.options.messages.markSkipped(message.id, stopped);
+        if (!await this.marked(message, EmailMessageStatus.SKIPPED, this.options.messages.markSkipped(message, stopped))) return;
         this.options.logger?.info({
           action: 'email.sender.skip',
           data: { ...refs, reason: stopped },
@@ -165,18 +165,18 @@ export class EmailSender {
       }
       if (message.attempts > MAX_ATTEMPTS) {
         // Only a claim that lapsed again and again gets here: each task holding it stopped mid-send.
-        await this.options.messages.markFailed(message.id, {
+        if (!await this.marked(message, EmailMessageStatus.FAILED, this.options.messages.markFailed(message, {
           error: 'Gave up: every claim on this email lapsed',
           clearContent: carriesSecret(message),
-        });
+        }))) return;
         this.options.logger?.error({ action: 'email.sender.abandoned', data: refs }, 'Gave up on an email whose claims kept lapsing');
         return;
       }
       if (message.subject === undefined || message.textBody === undefined || message.htmlBody === undefined) {
-        await this.options.messages.markFailed(message.id, {
+        if (!await this.marked(message, EmailMessageStatus.FAILED, this.options.messages.markFailed(message, {
           error: 'Content was cleared before it was sent',
           clearContent: false,
-        });
+        }))) return;
         this.options.logger?.error({ action: 'email.sender.noContent', data: refs }, 'Email content was cleared before it was sent');
         return;
       }
@@ -195,11 +195,11 @@ export class EmailSender {
           invitationId: message.invitationId,
         },
       });
-      await this.options.messages.markSent(message.id, {
+      if (!await this.marked(message, EmailMessageStatus.SENT, this.options.messages.markSent(message, {
         providerMessageId: result.messageId,
         sentAt: this.now(),
         clearContent: carriesSecret(message),
-      });
+      }))) return;
       this.options.logger?.info({
         action: 'email.sender.sent',
         data: { ...refs, attempts: message.attempts },
@@ -217,10 +217,10 @@ export class EmailSender {
 
   /** FAILED, neither sent nor retried, once its send-by window has passed. */
   private async giveUpLate(message: EmailMessage): Promise<void> {
-    await this.options.messages.markFailed(message.id, {
+    if (!await this.marked(message, EmailMessageStatus.FAILED, this.options.messages.markFailed(message, {
       error: 'Not sent within its send-by window',
       clearContent: carriesSecret(message),
-    });
+    }))) return;
     this.options.logger?.warn({
       action: 'email.sender.expired',
       data: { ...logRefs(message), attempts: message.attempts },
@@ -237,7 +237,7 @@ export class EmailSender {
           await this.giveUpLate(message);
           return;
         }
-        await this.options.messages.markThrottled(message.id, new Date(now + THROTTLED_DELAY_MS));
+        if (!await this.marked(message, EmailMessageStatus.QUEUED, this.options.messages.markThrottled(message, new Date(now + THROTTLED_DELAY_MS)))) return;
         this.options.logger?.warn({ action: 'email.sender.throttled', data: refs }, 'Email transport throttled; trying again shortly');
         return;
       }
@@ -247,14 +247,14 @@ export class EmailSender {
           await this.giveUpLate(message);
           return;
         }
-        await this.options.messages.markRetry(message.id, { nextAttemptAt: new Date(now + retryDelay), error });
+        if (!await this.marked(message, EmailMessageStatus.QUEUED, this.options.messages.markRetry(message, { nextAttemptAt: new Date(now + retryDelay), error }))) return;
         this.options.logger?.warn({
           action: 'email.sender.retry',
           data: { ...refs, attempts: message.attempts, retryInMs: retryDelay, error },
         }, 'Email send failed; it will be tried again');
         return;
       }
-      await this.options.messages.markFailed(message.id, { error, clearContent: carriesSecret(message) });
+      if (!await this.marked(message, EmailMessageStatus.FAILED, this.options.messages.markFailed(message, { error, clearContent: carriesSecret(message) }))) return;
       this.options.logger?.error({
         action: 'email.sender.failed',
         data: { ...refs, attempts: message.attempts, error },
@@ -266,6 +266,20 @@ export class EmailSender {
         data: { ...refs, error, recordError: errorMessageWithCause(recordErr) },
       }, 'Could not record an email send failure');
     }
+  }
+
+  /**
+   * Whether an outcome mark landed (#3021). A sender whose claim lapsed while it sent was overtaken
+   * by another claim, which owns the email's outcome now: its mark writes nothing, and this logs
+   * it rather than failing, so the newer claim's outcome stands.
+   */
+  private async marked(message: EmailMessage, outcome: EmailMessageStatus, mark: Promise<boolean>): Promise<boolean> {
+    if (await mark) return true;
+    this.options.logger?.warn({
+      action: 'email.sender.claimLost',
+      data: { ...logRefs(message), attempts: message.attempts, outcome },
+    }, 'Another sender claimed this email after this claim lapsed; its outcome is left to that sender');
+    return false;
   }
 
   private async clearOldContent(): Promise<void> {
