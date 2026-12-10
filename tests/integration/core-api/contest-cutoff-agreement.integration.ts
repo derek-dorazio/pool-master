@@ -62,6 +62,7 @@ async function draftCovering(draft: DraftCase): Promise<{ contestId: string; lea
   const sportLeagueSeasonId = await fixtureSeasonId(prisma, sportLeague.id, 2025);
   const event = await prisma.sportEvent.create({ data: { sportLeagueId: sportLeague.id, sportLeagueSeasonId, name: `Cutoff ${draft.name} ${suffix}`, ...draft.event } });
   const seasonSlotId = await linkTestSlot(prisma, event, draft.slot.isTestData);
+  // poolmaster-allow-computed-write: each case sets the slot's state as given, combinations the sync never leaves included, to check the two cutoff readings agree on any state
   await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: seasonSlotId }, data: { status: draft.slot.status, startsAt: draft.slot.startsAt } });
   const league = await prisma.league.create({ data: { cupName: 'Cutoff Cup', leagueCode: `CUT${suffix.toUpperCase()}`, name: `Cutoff League ${suffix}` } });
   const contest = await prisma.contest.create({

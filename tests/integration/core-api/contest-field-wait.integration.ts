@@ -19,13 +19,16 @@ import { contestOpening } from '../../../packages/core-api/src/modules/contest-m
 import { createContestOpeningReader } from '../../../packages/core-api/src/modules/contest-management/wiring';
 import {
   cleanupTestData,
+  createTestUser,
   getAppPrisma,
   getPrisma,
   integrationEventLifecycle,
   setupIntegrationTests,
   teardownIntegrationTests,
 } from '../helpers';
-import { eventRoundSlots, freshEventEdition } from '../../support/event-edition';
+import { createEventOnRoundSlots, freshEventEdition } from '../../support/event-edition';
+import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
+import { PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters/prisma-match-repositories';
 import { createMatchRow } from '../../support/match-rows';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportPlay } from '../../support/sport-play';
@@ -52,10 +55,11 @@ async function knockout() {
   const sportLeague = await prisma.sportLeague.create({
     data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: `Field Wait League ${suffix}` },
   });
-  const event = await prisma.sportEvent.create({
-    data: { ...(await freshEventEdition(prisma, { sport: Sport.FOOTBALL, sportLeagueId: sportLeague.id })), name: `Field Wait Playoffs ${suffix}`, startDate, status: SportEventStatus.SCHEDULED },
-  });
-  const slotIds = await eventRoundSlots(prisma, event.id, [{ slotKind: 'SEMIFINAL' }, { slotKind: 'FINAL' }], { isTestData: false });
+  // Synced semifinal and final slots a week apart, a round in each.
+  const { event, eventSlotIds: slotIds } = await createEventOnRoundSlots(prisma, { ...(await freshEventEdition(prisma, { sport: Sport.FOOTBALL, sportLeagueId: sportLeague.id })), name: `Field Wait Playoffs ${suffix}`, status: SportEventStatus.SCHEDULED }, [
+    { slotKind: 'SEMIFINAL', startsAt: startDate },
+    { slotKind: 'FINAL', startsAt: new Date(startDate.getTime() + 7 * DAY) },
+  ], { isTestData: false });
   const slots = await Promise.all(slotIds.map(async (id) => {
     const { seasonSlot } = await prisma.sportEventSlot.findUniqueOrThrow({ where: { id }, select: { seasonSlot: { select: { id: true, sportLeagueCompetitionSlotId: true } } } });
     return { seasonSlotId: seasonSlot.id, slotDefinitionId: seasonSlot.sportLeagueCompetitionSlotId };
@@ -68,14 +72,13 @@ async function knockout() {
     return prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: participant.id, seedNumber } });
   }));
   const [one, two, three, four] = teams.map((team) => team.id) as [string, string, string, string];
-  const rounds = await Promise.all(slotIds.map((sportEventSlotId, index) => prisma.sportEventRound.create({
-    data: { sportEventId: event.id, sportEventSlotId, roundNumber: index + 1, scheduledDate: new Date(startDate.getTime() + index * 7 * DAY) },
-  })));
+  const rounds = await prisma.sportEventRound.findMany({ where: { sportEventId: event.id }, orderBy: { roundNumber: 'asc' } });
   const [semis, final] = rounds as [typeof rounds[number], typeof rounds[number]];
   await createMatchRow(prisma, { sportEventId: event.id, sportEventRoundId: semis.id, sportEventSlotId: semis.sportEventSlotId, matchNumber: 1, teams: [four, one], isNeutralSite: false, scheduledDate: startDate });
   await createMatchRow(prisma, { sportEventId: event.id, sportEventRoundId: semis.id, sportEventSlotId: semis.sportEventSlotId, matchNumber: 2, teams: [three, two], isNeutralSite: false, scheduledDate: startDate });
   const finalGame = await createMatchRow(prisma, { sportEventId: event.id, sportEventRoundId: final.id, sportEventSlotId: final.sportEventSlotId, matchNumber: 3, teams: [one, null], isNeutralSite: true, scheduledDate: final.scheduledDate });
-  const decideFinal = () => prisma.sportEventRoundMatchSide.updateMany({ where: { sportEventRoundMatchId: finalGame.id, sportEventParticipantId: null }, data: { sportEventParticipantId: two } });
+  // The feed places the final's other team.
+  const decideFinal = () => new PrismaSportEventRoundMatchRepository(prisma).placeSides([{ id: finalGame.id, sides: [{ sideNumber: 2, sportEventParticipantId: two }] }]);
   return { event, semifinalSlot, finalSlot, semifinalStart, finalStart, decideFinal };
 }
 
@@ -116,10 +119,12 @@ describe('the lifecycle\'s finding for a field contest that can never open, agai
         seasonSlots: { create: { sportLeagueSeasonCompetitionSlotId: ready.finalSlot } },
       },
     });
-    // The final is under way: its slot reached its posted start with one of its teams still undecided.
+    // The final is under way: its slot reached its posted start with one of its teams still undecided (#3010).
+    const rootAdmin = await createTestUser({ isRootAdmin: true });
+    await setSlotStatusByHand(prisma, [ready.finalSlot], SeasonSlotStatus.IN_PROGRESS, rootAdmin.user.id);
     // poolmaster-allow-computed-write: the slot's posted start is the subject here: a slot starts, and its picks lock, by it alone (#3010)
-    await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: ready.finalSlot }, data: { status: SeasonSlotStatus.IN_PROGRESS, startsAt: new Date(Date.now() - 60_000) } });
-    await prisma.sportEvent.update({ where: { id: ready.event.id }, data: { status: SportEventStatus.IN_PROGRESS } });
+    await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: ready.finalSlot }, data: { startsAt: new Date(Date.now() - 60_000) } });
+    await integrationEventLifecycle().applySportEventStatusTransition({ sportEventId: ready.event.id, toStatus: SportEventStatus.IN_PROGRESS, actor: { type: 'ROOT_ADMIN' } });
     return ready;
   }
 

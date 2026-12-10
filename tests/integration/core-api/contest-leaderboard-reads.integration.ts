@@ -17,8 +17,8 @@ import {
   teardownIntegrationTests,
   withBackgroundJobsFailing,
   integrationSettlementWiring,
+  integrationSyncFindings,
 } from '../helpers';
-import { writeGolfRounds } from '../golf-rounds';
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import { recordStatements, statementParams, statementsOn, statementTarget, StatementVerb, type RecordedStatement } from '../statement-log';
 import { freshEventEdition } from '../../support/event-edition';
@@ -27,11 +27,12 @@ import { expectDefined } from '../../support/expect-defined';
 import { participantLeagueId } from '../../support/participant-league';
 import { testDomainEvents } from '../../support/domain-events';
 import { sportRowKeys } from '../../support/sport-rows';
-import { oneEventSlotId } from '../../support/test-slots';
 import { contestOnEvents, contestTemplateId, entrySlotsCreate, standingSlotOfEventRow } from '../../support/contest-rows';
 import { finishSlotsAndSettle } from '../finish-slots';
 import { newScoringConfigurationId, scoreContestByCorrectPick } from '../../support/scoring-configuration';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
+import { createEventRounds, createSlottedEvent } from '../../support/slotted-events';
+import { createStrokePlayResultService } from '../../../packages/core-api/src/modules/events/wiring';
 
 // The roster contest leaderboard's reads against real Postgres (#1162): however many events the
 // contest has, its entries come from one query and its picks from one more, and only the picks
@@ -60,37 +61,30 @@ async function createEvent(label: string, daysAgo: number, status: SportEventSta
     create: { sport: Sport.GOLF, ...sportRowKeys(Sport.GOLF) },
     update: {},
   });
-  const event = await prisma.sportEvent.create({
-    data: {
-      ...(await freshEventEdition(prisma)),
-      name: `${label} ${randomUUID().slice(0, 6)}`,
-      startDate: new Date(Date.now() - daysAgo * DAY),
-      endDate: new Date(Date.now() - daysAgo * DAY + 3 * DAY),
-      status,
-    },
-  });
-  const sportEventSlotId = await oneEventSlotId(prisma, event.id);
-  const rounds = scoresToPar && await Promise.all([1, 2].map((roundNumber) => prisma.sportEventRound.create({
-    data: { sportEventId: event.id, sportEventSlotId, roundNumber, scheduledDate: new Date(event.startDate.getTime() + (roundNumber - 1) * DAY) },
-  })));
+  const event = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: `${label} ${randomUUID().slice(0, 6)}`, status, slots: [{ startsAt: new Date(Date.now() - daysAgo * DAY), endsAt: new Date(Date.now() - daysAgo * DAY + 3 * DAY) }] });
+  // Two rounds a day apart, in the event's slot.
+  if (scoresToPar) await createEventRounds(prisma, event.id, 2);
   const field = [];
   for (let golfer = 1; golfer <= PICKS_PER_EVENT; golfer++) {
     const participant = await prisma.participant.create({
       data: { sportLeagueId: await participantLeagueId(prisma, sport.id), name: `Golfer ${golfer} ${randomUUID().slice(0, 6)}`, participantType: 'INDIVIDUAL', status: 'ACTIVE' },
     });
-    const row = await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: participant.id } });
-    const scoreToPar = scoresToPar?.[golfer - 1];
-    if (rounds && scoreToPar !== undefined) {
-      // The first round carries the event's score to par, the second is level.
-      await writeGolfRounds(prisma, event.id, rounds.map((round, index) => ({
-        roundNumber: round.roundNumber,
-        scores: [{ sportEventParticipantId: row.id, strokes: index === 0 ? 72 + scoreToPar : 72, scoreToPar: index === 0 ? scoreToPar : 0 }],
-      })));
-      await prisma.sportEventParticipantStanding.create({
-        data: { sportEventParticipantId: row.id, status: 'COMPLETE', asOf: new Date(), scoreToPar, total: 144 + scoreToPar },
-      });
+    field.push(await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: participant.id }, include: { participant: { select: { id: true } } } }));
+  }
+  if (scoresToPar) {
+    // Entered as a root admin's round upload is, which works out each golfer's standing: the
+    // first round carries the event's score to par, the second is level.
+    const scores = createStrokePlayResultService(getAppPrisma(), testDomainEvents(), integrationSyncFindings());
+    for (const roundNumber of [1, 2]) {
+      await scores.applyRoundScores(event.id, roundNumber, field.flatMap((row, index) => {
+        const scoreToPar = scoresToPar.at(index);
+        if (scoreToPar === undefined) return [];
+        const toPar = roundNumber === 1 ? scoreToPar : 0;
+        return [{ participantId: row.participant.id, strokes: 72 + toPar, scoreToPar: toPar, status: 'FINISHED' as const }];
+      }));
     }
-    field.push(row);
+    // The upload queues the event's board rebuild; it runs now, before any contest is on the event.
+    await drainBackgroundJobs();
   }
   return { event, field };
 }
@@ -157,33 +151,17 @@ async function fourMajors(status: ContestStatus, lastSettled: boolean) {
       }))),
     });
     // Entry 1 settles first in every major, entry 3 last.
+    // The frozen standings at set places are this read test's input; settlement's ranking is tested in contest-settlement.
     for (const { event } of settledMajors) {
       await prisma.contestEntrySlotStanding.create({
-        data: {
-          contestId: contest.id,
-          contestEntryId: entry.id,
-          contestSeasonSlotId: await standingSlotOfEventRow(prisma, contest.id, event.id),
-          position: number,
-          displayPosition: String(number),
-          scoredPickCount: 2,
-          asOf: settledAt,
-          settledAt,
-          totalScore: number - 4,
-        },
+        // poolmaster-allow-computed-write: frozen standings at set places are the leaderboard read's input, not its subject
+        data: { contestId: contest.id, contestEntryId: entry.id, contestSeasonSlotId: await standingSlotOfEventRow(prisma, contest.id, event.id), position: number, displayPosition: String(number), scoredPickCount: 2, asOf: settledAt, settledAt, totalScore: number - 4 },
       });
     }
     if (status === ContestStatus.COMPLETED) {
       await prisma.contestEntryStanding.create({
-        data: {
-          contestId: contest.id,
-          contestEntryId: entry.id,
-          position: number,
-          displayPosition: String(number),
-          scoredPickCount: 8,
-          asOf: settledAt,
-          settledAt,
-          totalScore: 4 * (number - 4),
-        },
+        // poolmaster-allow-computed-write: frozen standings at set places are the leaderboard read's input, not its subject
+        data: { contestId: contest.id, contestEntryId: entry.id, position: number, displayPosition: String(number), scoredPickCount: 8, asOf: settledAt, settledAt, totalScore: 4 * (number - 4) },
       });
     }
   }
@@ -240,10 +218,8 @@ async function golfContest(events: ReadonlyArray<{ event: { id: string } }>) {
   };
   /** The entry's frozen standing in a settled event. */
   const freeze = async (contestEntryId: string, sportEventId: string, position: number, totalScore: number) => prisma.contestEntrySlotStanding.create({
-    data: {
-      contestId: contest.id, contestEntryId, contestSeasonSlotId: await standingSlotOfEventRow(prisma, contest.id, sportEventId), position, displayPosition: String(position),
-      scoredPickCount: 2, asOf: new Date(), settledAt: new Date(), totalScore,
-    },
+    // poolmaster-allow-computed-write: frozen standings at set places are the leaderboard read's input, not its subject
+    data: { contestId: contest.id, contestEntryId, contestSeasonSlotId: await standingSlotOfEventRow(prisma, contest.id, sportEventId), position, displayPosition: String(position), scoredPickCount: 2, asOf: new Date(), settledAt: new Date(), totalScore },
   });
   return { contest, viewerId: owner.user.id, viewerHeaders: owner.headers, addEntry, freeze };
 }
@@ -440,14 +416,16 @@ describe('Roster settlement freezes the last live board (#1435)', () => {
 describe('Contest leaderboard snapshots (#1435)', () => {
   /** The golfer on this field row now stands at `scoreToPar`, as a score save writes it. */
   async function setScore(fieldRowId: string, scoreToPar: number) {
-    await getPrisma().sportEventParticipantStanding.updateMany({
-      where: { sportEventParticipantId: fieldRowId },
-      data: { scoreToPar, total: 144 + scoreToPar },
-    });
+    // A correction of the golfer's first round, the second being level: the save works out the standing.
+    const { sportEventId } = await getPrisma().sportEventParticipant.findUniqueOrThrow({ where: { id: fieldRowId }, select: { sportEventId: true } });
+    await createStrokePlayResultService(getAppPrisma(), testDomainEvents(), integrationSyncFindings()).updateRoundScore(sportEventId, 1, fieldRowId, { strokes: 72 + scoreToPar, scoreToPar });
   }
 
   async function liveContest() {
-    const live = await createEvent('PGA', 1, SportEventStatus.IN_PROGRESS, [-5, -3, -2, 0]);
+    const event = await createEvent('PGA', 1, SportEventStatus.IN_PROGRESS, [-5, -3, -2, 0]);
+    // The scores' upload ran its own rebuild; a test counts only the jobs after it.
+    const setupJobIds = (await rebuildJobRows(event.event.id)).map((job) => job.id);
+    const live = { ...event, setupJobIds };
     const { contest, viewerId, viewerHeaders, addEntry } = await golfContest([live]);
     const golfers = live.field.map((row) => row.id);
     const entry = await addEntry('Entry 1', [{ eventId: live.event.id, fieldRowIds: [golfers[0], golfers[1]].map((id) => expectDefined(id)) }]);
@@ -455,11 +433,13 @@ describe('Contest leaderboard snapshots (#1435)', () => {
   }
 
   const snapshotRows = (contestId: string) => getPrisma().contestLeaderboardSnapshot.findMany({ where: { contestId } });
-  const rebuildJobs = (sportEventId: string) => getPrisma().backgroundJob.findMany({
-    where: { type: 'REBUILD_LEADERBOARDS', payload: { path: ['id'], equals: sportEventId } },
-    select: { status: true },
+  const rebuildJobRows = (sportEventId: string, setupJobIds: string[] = []) => getPrisma().backgroundJob.findMany({
+    where: { type: 'REBUILD_LEADERBOARDS', payload: { path: ['id'], equals: sportEventId }, id: { notIn: setupJobIds } },
+    select: { id: true, status: true },
     orderBy: { createdAt: 'asc' },
   });
+  const rebuildJobs = async (live: { event: { id: string }; setupJobIds: string[] }) =>
+    (await rebuildJobRows(live.event.id, live.setupJobIds)).map(({ status }) => ({ status }));
 
   it('answers a poll from the stored board in one read by its key, after the access check, reading no entries, picks or field', async () => {
     const { contest, viewerId } = await liveContest();
@@ -539,11 +519,11 @@ describe('Contest leaderboard snapshots (#1435)', () => {
     expect(saves).toEqual([200, 200]);
     // The saves answered with the board as it was: the rebuild waits as one job for the event.
     expect(await snapshotRows(contest.id)).toMatchObject([{ version: 1 }]);
-    expect(await rebuildJobs(live.event.id)).toEqual([{ status: 'QUEUED' }]);
+    expect(await rebuildJobs(live)).toEqual([{ status: 'QUEUED' }]);
 
     await drainBackgroundJobs();
 
-    expect(await rebuildJobs(live.event.id)).toEqual([{ status: 'SUCCEEDED' }]);
+    expect(await rebuildJobs(live)).toEqual([{ status: 'SUCCEEDED' }]);
     expect(await snapshotRows(contest.id)).toMatchObject([{ version: 2 }]);
     const { board } = await serviceOn(getAppPrisma()).getLeaderboard(contest.id, viewerId);
     expect(board.entries.map((entry) => entry.totalScore)).toEqual([-11]);
@@ -563,7 +543,7 @@ describe('Contest leaderboard snapshots (#1435)', () => {
     const response = await holdingBackgroundJobs(() => correctRound(live.event.id, expectDefined(golfers[0]), admin.headers));
 
     expect(response.statusCode).toBe(200);
-    expect(await rebuildJobs(live.event.id)).toEqual([{ status: 'QUEUED' }]);
+    expect(await rebuildJobs(live)).toEqual([{ status: 'QUEUED' }]);
     await drainBackgroundJobs();
     expect(await snapshotRows(contest.id)).toMatchObject([{ version: 2 }]);
   });
@@ -580,11 +560,11 @@ describe('Contest leaderboard snapshots (#1435)', () => {
     // The ranks, the score write's last statement, roll back with the job; the error tells the
     // admin the save did not finish, so they save again.
     expect(failed.statusCode).toBe(500);
-    expect(await rebuildJobs(live.event.id)).toEqual([]);
+    expect(await rebuildJobs(live)).toEqual([]);
 
     const retried = await holdingBackgroundJobs(() => correctRound(live.event.id, golfer, admin.headers));
     expect(retried.statusCode).toBe(200);
-    expect(await rebuildJobs(live.event.id)).toEqual([{ status: 'QUEUED' }]);
+    expect(await rebuildJobs(live)).toEqual([{ status: 'QUEUED' }]);
   });
 
   it('queues one more rebuild for a save made while the event\'s rebuild job runs, so the board ends on that save\'s scores (#1463)', async () => {
@@ -602,7 +582,7 @@ describe('Contest leaderboard snapshots (#1435)', () => {
     await setScore(expectDefined(golfers[1]), -6);
     await holdingBackgroundJobs(save);
 
-    expect(await rebuildJobs(live.event.id)).toEqual([{ status: 'RUNNING' }, { status: 'QUEUED' }]);
+    expect(await rebuildJobs(live)).toEqual([{ status: 'RUNNING' }, { status: 'QUEUED' }]);
     await drainBackgroundJobs();
     const { board } = await serviceOn(getAppPrisma()).getLeaderboard(contest.id, viewerId);
     expect(board.entries.map((entry) => entry.totalScore)).toEqual([-11]);
@@ -708,6 +688,7 @@ describe('Contest leaderboard snapshots (#1435)', () => {
     const { contest, viewerId } = await liveContest();
     const service = serviceOn(getAppPrisma());
     await service.getLeaderboard(contest.id, viewerId);
+    // poolmaster-allow-computed-write: stands in for a board an earlier deploy stored under an older format
     await getPrisma().contestLeaderboardSnapshot.updateMany({ where: { contestId: contest.id }, data: { boardFormat: LEADERBOARD_BOARD_FORMAT - 1 } });
 
     const { statements } = await recordStatements(() => service.getLeaderboard(contest.id, viewerId));
@@ -787,6 +768,7 @@ describe('Contest leaderboard snapshots (#1435)', () => {
       const stored = expectDefined(row).board as { board: { entries: Record<string, unknown>[] } };
       // As a board written before a deploy that added `totalScore` to each entry would be stored.
       const withoutField = { ...stored, board: { ...stored.board, entries: stored.board.entries.map(({ totalScore: _dropped, ...entry }) => entry) } };
+      // poolmaster-allow-computed-write: stands in for a board an earlier deploy stored
       const storeOldBoard = (boardFormat: number) => getPrisma().contestLeaderboardSnapshot.updateMany({ where: { contestId: contest.id }, data: { boardFormat, board: withoutField as Prisma.InputJsonValue } });
 
       // Served as stored, such a board cannot be sent: the response requires the field.

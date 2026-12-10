@@ -125,28 +125,9 @@ export interface ParticipantRanking {
   ranking: number | null;
 }
 
-export interface SportEventFilters {
-  sport?: Sport;
-  /** Only events in one of these statuses. */
-  statuses?: readonly SportEventStatus[];
-  /** Only events of this sport league. */
-  sportLeagueId?: string;
-  /** Only events of this Season (#2003). */
-  sportLeagueSeasonId?: string;
-  /** Only events that own a Season slot of one of these slot definitions (#2010). */
-  slotDefinitionIds?: readonly string[];
-  /** Leave out DRAFT events: what a non-admin may see (#431). */
-  releasedOnly?: boolean;
-  /**
-   * Leave out events of an inactive sport league (#1812): what a member may start a contest on.
-   * A switched-off league's season is still read by its sport league id for contests already made.
-   */
-  activeSportLeaguesOnly?: boolean;
-  /**
-   * Only events with a slot still to start, by its status, whose start falls after `after` and by
-   * `by` (#2049). The caller judges the next slot to start (`nextSlotToStart`) from the slots.
-   */
-  slotStillToStartWithin?: { after: Date; by: Date };
+/** Who reads an event list (#431, #1812): a member sees released events of sport leagues switched on. */
+export interface SportEventListAudience {
+  forMember: boolean;
 }
 
 /**
@@ -310,19 +291,36 @@ export interface SportEventRepository {
    */
   findPlacedGames(sportEventId: string, providerId: string): Promise<ReadonlyArray<{ seasonSlotId: string; providerGameId: string }>>;
   /**
-   * Ordered by start date, then name. Each filter narrows the one list; a caller names a sport,
-   * a sport league, a Season or statuses, so the list never reads every event (#1180).
+   * A sport's events (its sport leagues' sport, #2042) in one of the statuses, by start date then
+   * name: what Create contest chooses from. Never paged (§16).
    * Cases:
-   * - by-sport: the events of the named sport's leagues
-   * - by-status: the events in one of the named statuses
-   * - by-league: the events of the named sport league
-   * - active-leagues-only: the events of sport leagues switched on
-   * - by-season: the events of the named Season
-   * - by-slot-definition: the events owning a Season slot of a named slot definition
-   * - released-only: the events past DRAFT
-   * - slot-to-start: the events with a slot still to start within the given window
+   * - root-admin: every event in the statuses, DRAFT and switched-off sport leagues included
+   * - for-member: only released events (#431) of sport leagues switched on (#1812)
    */
-  findAll(filters: SportEventFilters): Promise<SportEvent[]>;
+  findBySportInStatuses(sport: Sport, statuses: readonly SportEventStatus[], audience: SportEventListAudience): Promise<SportEvent[]>;
+  /**
+   * One Season's events (#2003), by start date then name. Never paged (§16).
+   * Cases:
+   * - root-admin: every event of the Season
+   * - for-member: only its released events (#431); a switched-off league's Season still reads, for
+   *   the contests already made on it (#1812)
+   */
+  findBySeason(sportLeagueSeasonId: string, audience: SportEventListAudience): Promise<SportEvent[]>;
+  /**
+   * A sport league's events, every Season, by start date then name: the root admin's and the
+   * test-data loaders' list, and the player tier sets' build. Never paged (§16).
+   * Cases:
+   * - every-status: every event of the league
+   * - in-statuses: only those in one of the statuses
+   */
+  findBySportLeague(sportLeagueId: string, statuses?: readonly SportEventStatus[]): Promise<SportEvent[]>;
+  /**
+   * DRAFT events with a Season slot still to start (by its status) after `after` and by `by`
+   * (#2049), by start date then name. The caller judges the next slot to start
+   * (`nextSlotToStart`) from the slots.
+   * A due read: a slot's start inside the window is what makes a draft due a warning.
+   */
+  findDraftsWithSlotStartingWithin(after: Date, by: Date): Promise<SportEvent[]>;
   /**
    * The event's previous edition (#2975): the events on its slot definitions' Season slots in its
    * sport league's previous Season (`previousSeasonIds`: the next lower championship year), never

@@ -218,36 +218,24 @@ function fakes() {
 const params = { eventId: EVENT_ID };
 
 describe('event reads: drafts and admin counts are a root admin\'s', () => {
-  it('lists every event a root admin asks for, drafts included, with the admin counts', async () => {
+  it('passes a root admin\'s list on as asked, with the admin counts', async () => {
     const { services, handlers } = fakes();
 
-    const reply = await callHandler(handlers.listEvents, stubRequest({ query: { sport: 'GOLF' }, authUser: admin, contextLogger: false }));
+    const reply = await callHandler(handlers.listEvents, stubRequest({ query: { sportLeagueId: 'pga' }, authUser: admin, contextLogger: false }));
 
-    expect(services.sportEvents.listEvents).toHaveBeenCalledWith({ sport: 'GOLF', statuses: undefined, releasedOnly: false, activeSportLeaguesOnly: false }, { adminCounts: true });
+    expect(services.sportEvents.listEvents).toHaveBeenCalledWith({ sportLeagueId: 'pga', statuses: undefined }, { adminCounts: true });
     expect(reply.body).toMatchObject({ events: [{ id: EVENT_ID }] });
   });
 
-  it('lets a member list the events open for contests, or one Season\'s, released only and without counts', async () => {
+  it('lets a member list a sport\'s events open for contests, or one Season\'s, without counts', async () => {
     const { services, handlers } = fakes();
 
-    await callHandler(handlers.listEvents, stubRequest({ query: { status: [SportEventStatus.SCHEDULED] }, authUser: member }));
+    await callHandler(handlers.listEvents, stubRequest({ query: { sport: 'GOLF', status: [SportEventStatus.SCHEDULED] }, authUser: member }));
     await callHandler(handlers.listEvents, stubRequest({ query: { sportLeagueSeasonId: 'season-2026' } }));
 
     expect(services.sportEvents.listEvents.mock.calls).toEqual([
-      [{ statuses: [SportEventStatus.SCHEDULED], releasedOnly: true, activeSportLeaguesOnly: true }, { adminCounts: false }],
-      [{ sportLeagueSeasonId: 'season-2026', statuses: undefined, releasedOnly: true, activeSportLeaguesOnly: false }, { adminCounts: false }],
-    ]);
-  });
-
-  it('offers a member no event of a switched-off sport league to start a contest on, while a root admin still lists them', async () => {
-    const { services, handlers } = fakes();
-
-    await callHandler(handlers.listEvents, stubRequest({ query: { status: [SportEventStatus.SCHEDULED] }, authUser: member }));
-    await callHandler(handlers.listEvents, stubRequest({ query: { status: [SportEventStatus.SCHEDULED] }, authUser: admin, contextLogger: false }));
-
-    expect(services.sportEvents.listEvents.mock.calls).toEqual([
-      [expect.objectContaining({ activeSportLeaguesOnly: true }), { adminCounts: false }],
-      [expect.objectContaining({ activeSportLeaguesOnly: false }), { adminCounts: true }],
+      [{ sport: 'GOLF', statuses: [SportEventStatus.SCHEDULED] }, { adminCounts: false }],
+      [{ sportLeagueSeasonId: 'season-2026', statuses: undefined }, { adminCounts: false }],
     ]);
   });
 
