@@ -56,4 +56,18 @@ describe('PrismaProviderSettingsRepository', () => {
 
     await repository().updateLeague(provider.id, league.id, { statCorrectionHours: league.statCorrectionHours });
   });
+
+  it('[leaves-others] PrismaProviderSettingsRepository.updateLeague changes the league named, leaving the provider\'s other leagues', async () => {
+    const provider = await seededProvider();
+    const [league, ...others] = provider.leagues;
+
+    await repository().updateLeague(provider.id, league.id, { typicalGameMinutes: league.typicalGameMinutes + 1 });
+
+    try {
+      expect(others.length).toBeGreaterThan(0);
+      expect(await getPrisma().providerLeague.findMany({ where: { id: { in: others.map((each) => each.id) } }, orderBy: { code: 'asc' } })).toEqual(others);
+    } finally {
+      await repository().updateLeague(provider.id, league.id, { typicalGameMinutes: league.typicalGameMinutes });
+    }
+  });
 });
