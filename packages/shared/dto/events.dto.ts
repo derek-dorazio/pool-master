@@ -181,13 +181,13 @@ export const SportEventDtoSchema = z.object({
 }).describe('A real-world event a contest can be run on — a golf tournament, a race, a match.');
 export type SportEventDto = z.infer<typeof SportEventDtoSchema>;
 
-/** Filters narrow the list; nothing pages it (§16). One of sport, sportLeagueId and sportLeagueSeasonId is required (#1180). */
+/** Which events to list, never paged (§16): exactly one list, a Season, a sport league, or a sport with statuses (#1180, #2983). */
 export const SportEventListQuerySchema = z.object({
-  sport: z.enum(Sport).optional().describe('Only events of this sport.'),
-  status: z.array(EventStatusDtoSchema).optional().describe('Only events in one of these lifecycle statuses: repeat the parameter for several. Contest setup asks for the statuses an event can still take a contest in.'),
-  sportLeagueId: z.uuid().optional().describe('Only events of this sport league.'),
-  sportLeagueSeasonId: z.uuid().optional().describe('Only events of this Season (SportLeagueSeasonDto).'),
-}).describe('Filters for the sport-event list. At least one of sport, sportLeagueId and sportLeagueSeasonId is required.');
+  sport: z.enum(Sport).optional().describe('A sport\'s events in the `status` statuses (both required together): what contest setup chooses from.'),
+  status: z.array(EventStatusDtoSchema).optional().describe('With `sport` only: events in one of these lifecycle statuses; repeat the parameter for several. Contest setup asks for the statuses an event can still take a contest in.'),
+  sportLeagueId: z.uuid().optional().describe('One sport league\'s events, every Season (root admin only).'),
+  sportLeagueSeasonId: z.uuid().optional().describe('One Season\'s events (SportLeagueSeasonDto).'),
+}).describe('Which events to list: exactly one of a Season, a sport league, or a sport with statuses; 400 SPORT_EVENT_FILTER_REQUIRED otherwise.');
 export type SportEventListQuery = z.infer<typeof SportEventListQuerySchema>;
 
 export const SportEventListResponseSchema = z.object({
