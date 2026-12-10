@@ -77,7 +77,6 @@ export function inMemorySyncRuns(jobs: InMemoryBackgroundJobs = inMemoryBackgrou
       }
       return Promise.resolve(failed.map((row) => row.id));
     }),
-    findAll: mockFn<ProviderSyncRunRepository['findAll']>(() => Promise.resolve(rows.map((run) => ({ ...run })))),
     findById: mockFn<ProviderSyncRunRepository['findById']>((id) => {
       const row = rows.find((candidate) => candidate.id === id);
       return Promise.resolve(row ? { ...row, details: {} } : null);

@@ -7,7 +7,6 @@ import { randomUUID } from 'node:crypto';
 import { Prisma, type PrismaClient, type ProviderSyncRun as ProviderSyncRunRow } from '@prisma/client';
 import type {
   ProviderSyncRunCreate,
-  ProviderSyncRunFilters,
   ProviderSyncRunRepository,
   ProviderSyncRunUpdate,
 } from '@poolmaster/shared/db';
@@ -111,23 +110,6 @@ export class PrismaProviderSyncRunRepository implements ProviderSyncRunRepositor
       select: { id: true },
     });
     return rows.map((row) => row.id);
-  }
-
-  async findAll(filters: ProviderSyncRunFilters): Promise<ProviderSyncRun[]> {
-    // Each filter has a (column, created_at DESC) index; the unfiltered window has created_at's own.
-    const rows = await this.prisma.providerSyncRun.findMany({
-      where: {
-        providerId: filters.providerId,
-        // A run's sport is its sport league's (#2042).
-        ...(filters.sport !== undefined && { sportLeague: { sport: { sport: filters.sport } } }),
-        status: filters.status,
-        createdAt: { gte: filters.createdFrom, lte: filters.createdTo },
-      },
-      omit: { detailsJson: true },
-      include: RUN_RELATIONS,
-      orderBy: { createdAt: 'desc' },
-    });
-    return rows.map(toProviderSyncRun);
   }
 
   async findById(id: string): Promise<ProviderSyncRunWithDetails | null> {

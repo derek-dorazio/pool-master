@@ -10,7 +10,7 @@
 import { expect } from '@jest/globals';
 import { Sport } from '@poolmaster/shared/domain';
 import {
-  ProviderSyncRunListResponseSchema,
+  ProviderSyncRunDetailDtoSchema,
   SportEventResponseSchema,
 } from '@poolmaster/shared/dto';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
@@ -42,20 +42,16 @@ describe('a row\'s sport is its sport league\'s (#2042)', () => {
     expect([answered.event.sport, answered.event.sportUrlSegment]).toEqual([Sport.BASKETBALL, 'basketball']);
   });
 
-  it('answers a sync run with its sport league\'s sport, and filters runs by it', async () => {
+  it('answers a sync run with its sport league\'s sport', async () => {
     const prisma = getPrisma();
-    const [hockey, golf] = await Promise.all([fixtureTourId(prisma, Sport.HOCKEY), fixtureTourId(prisma, Sport.GOLF)]);
-    await prisma.providerSyncRun.createMany({
-      data: [hockey, golf].map((sportLeagueId) => ({
-        kind: 'EVENTS' as const, trigger: 'SCHEDULE' as const, providerId: BALLDONTLIE_TEST_PROVIDER_ID, sportLeagueId, status: 'COMPLETED' as const,
-      })),
+    const hockey = await fixtureTourId(prisma, Sport.HOCKEY);
+    const run = await prisma.providerSyncRun.create({
+      data: { kind: 'EVENTS', trigger: 'SCHEDULE', providerId: BALLDONTLIE_TEST_PROVIDER_ID, sportLeagueId: hockey, status: 'COMPLETED' },
+      select: { id: true },
     });
 
-    const answered = okBody(
-      await get(`/api/v1/ingestion/sync-runs?providerId=${BALLDONTLIE_TEST_PROVIDER_ID}&sport=${Sport.HOCKEY}`, await createTestUser({ isRootAdmin: true })),
-      ProviderSyncRunListResponseSchema,
-    );
+    const answered = okBody(await get(`/api/v1/ingestion/sync-runs/${run.id}`, await createTestUser({ isRootAdmin: true })), ProviderSyncRunDetailDtoSchema);
 
-    expect(answered.syncRuns.map((run) => [run.sport, run.sportLeagueId])).toEqual([[Sport.HOCKEY, hockey]]);
+    expect([answered.sport, answered.sportLeagueId]).toEqual([Sport.HOCKEY, hockey]);
   });
 });

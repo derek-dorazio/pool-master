@@ -28,7 +28,7 @@ import type {
   Squad,
   SquadMembership,
   SquadOwnerInvitation,
-  User, EventEmailDelivery, LeagueFeatureSwitch, ParticipantStatus, TimeFormat, ColorScheme, UserStatus, PredictionVoidReason, ContestType
+  User, EventEmailDelivery, LeagueFeatureSwitch, TimeFormat, ColorScheme, UserStatus, PredictionVoidReason, ContestType
 } from '../domain';
 
 import type { ParticipantRanking } from './sport-catalog-ports';
@@ -573,7 +573,6 @@ export interface EmailChangeTransaction {
 
 export interface ParticipantSearchFilters {
   sportLeagueId?: string;
-  status?: ParticipantStatus;
 }
 
 /** A provider's id for a participant: the Provider row and the feed's own id (#2096). */
@@ -590,7 +589,6 @@ export interface ParticipantRepository {
    * Cases:
    * - every-league: no league named, matches from every sport league
    * - one-league: the matches of the named sport league only
-   * - one-status: also only the participants of the named status
    */
   search(query: string, filters: ParticipantSearchFilters): Promise<Participant[]>;
   /**
