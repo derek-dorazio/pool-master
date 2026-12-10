@@ -528,6 +528,7 @@ describe('toGamePicksResponse', () => {
     status: 'DRAFT',
     submittedAt,
     picksCloseAt: AT,
+    picksCloseInRound: null,
     ownEntry: true,
     canSubmit: true,
     pickedCount: 1,

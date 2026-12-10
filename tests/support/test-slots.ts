@@ -188,6 +188,18 @@ export async function dateSyncedSlot(
   });
 }
 
+/**
+ * Takes a synced slot's posted start away, as for a slot whose feed has sent no games or dates yet
+ * (a later round whose matchups are not set). Test data has no feed to leave it undated.
+ */
+export async function undateSyncedSlot(prisma: PrismaClient | Prisma.TransactionClient, seasonSlotId: string): Promise<void> {
+  await prisma.sportLeagueSeasonCompetitionSlot.update({
+    where: { id: seasonSlotId, isTestData: false },
+    // poolmaster-allow-computed-write: a synced slot the feed has not dated yet; the sync writes its dates only once it has games or dates for it
+    data: { startsAt: null, endsAt: null },
+  });
+}
+
 /** The key prefix of a slot definition a test adds to a seeded league (a synced event's copy of a test definition, or a scaling test's own), which test cleanup removes. */
 export const SYNCED_SLOT_KEY_PREFIX = 'SYNCED_';
 let syncedPlaceCount = 0;

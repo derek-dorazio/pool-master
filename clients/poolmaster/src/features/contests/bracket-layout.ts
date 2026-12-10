@@ -94,12 +94,12 @@ export function buildBracketRounds(games: readonly BracketGame[]): BracketRound[
 /**
  * When the bracket's picks close, for a sentence: the event's start ("the opening tip-off") for a
  * full bracket, or for a second-chance bracket, whose games start at a later round (#721), that
- * round's first game ("the first game of the Sweet 16").
+ * round's first game ("the first game of the Sweet 16"). Which round is the API's
+ * (`picksCloseInRound`, #3076); this names it.
  */
-export function describeBracketClose(rounds: readonly BracketRound[], eventStart: string): string {
-  // poolmaster-allow-position: buildBracketRounds returns rounds sorted by round number
-  const first = rounds.at(0);
-  return first && first.roundNumber > 1 ? displayString('page.contests.layoutFirstGameOf', { round: first.label }) : displayString('page.contests.layoutThe', { eventStart });
+export function describeBracketClose(rounds: readonly BracketRound[], picksCloseInRound: number | null, eventStart: string): string {
+  const closing = picksCloseInRound === null ? undefined : rounds.find((round) => round.roundNumber === picksCloseInRound);
+  return closing ? displayString('page.contests.layoutFirstGameOf', { round: closing.label }) : displayString('page.contests.layoutThe', { eventStart });
 }
 
 /**

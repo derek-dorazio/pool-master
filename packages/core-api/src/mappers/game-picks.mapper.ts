@@ -81,6 +81,7 @@ export function toGamePicksResponse(view: GamePicksView): GamePicksResponse {
     survivor: view.survivor,
     status: view.status,
     submittedAt: view.submittedAt?.toISOString() ?? null,
+    picksCloseInRound: view.picksCloseInRound,
     ownEntry: view.ownEntry,
     canSubmit: view.canSubmit,
     missedWeek: view.missedWeek,

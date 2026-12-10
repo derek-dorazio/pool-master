@@ -62,6 +62,7 @@ export * from './calendar-weeks';
 export * from './lock-time';
 export * from './brand';
 export * from './game-overdue';
+export * from './start-watch';
 export * from './release-checks';
 export * from './customers';
 export * from './sport-league-overview';

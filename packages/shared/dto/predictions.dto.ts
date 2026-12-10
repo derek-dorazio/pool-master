@@ -133,6 +133,7 @@ export const GamePicksResponseSchema = z.object({
   survivor: GamePicksSurvivorDtoSchema.nullable().describe('A survivor pool\'s season for the entry; null in the other pools.'),
   status: z.enum(ContestEntryStatus).describe('The entry\'s status on this entry slot: DRAFT while picking, SUBMITTED once every game is picked and submitted. Only a submitted week counts.'),
   submittedAt: z.iso.datetime().nullable(),
+  picksCloseInRound: z.number().int().nullable().describe('A bracket that starts after the event\'s opening round (a second-chance bracket, #721): its first round, whose first game closes the picks; that round\'s games are in `games`. Null for a bracket that starts with the event, whose picks close at the event\'s start, and in a pick\'em or survivor pool (#3076). A client words the close from this and works out no round of its own.'),
   ownEntry: z.boolean().describe('Whether the caller is on the entry\'s team, and so sees every pick on it.'),
   canSubmit: z.boolean().describe('Whether the caller can submit the event now: their own draft entry, every game picked with valid confidence values and the tiebreaker given, before the first game starts.'),
   missedWeek: z.boolean().describe('Whether the caller\'s own entry missed the week (#2633): still in draft when the week\'s first game kicked off, so it takes no picks for the week. False for another team\'s entry. A client shows the missed-week notice only when this is true.'),

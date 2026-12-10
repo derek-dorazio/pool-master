@@ -55495,6 +55495,15 @@
             ],
             "format": "date-time"
           },
+          "picksCloseInRound": {
+            "description": "A bracket that starts after the event's opening round (a second-chance bracket, #721): its first round, whose first game closes the picks; that round's games are in `games`. Null for a bracket that starts with the event, whose picks close at the event's start, and in a pick'em or survivor pool (#3076). A client words the close from this and works out no round of its own.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
           "ownEntry": {
             "type": "boolean",
             "description": "Whether the caller is on the entry's team, and so sees every pick on it."
@@ -56160,6 +56169,7 @@
           "survivor",
           "status",
           "submittedAt",
+          "picksCloseInRound",
           "ownEntry",
           "canSubmit",
           "missedWeek",
@@ -71532,6 +71542,9 @@
               "ROSTER_TEAM_NOT_IN_SEASON",
               "ROSTER_PLAYER_TEAMS_UNSTATED",
               "SEASON_TEAMS_UNSOURCED",
+              "START_TIME_MISSING",
+              "GAME_KICKOFF_MISSING",
+              "SLOT_GAMES_NOT_PLACED_AT_START",
               "PERIOD_SCORES_DISAGREE",
               "CUP_CHANGED_AFTER_CROWNING",
               "CUP_WAITING_ON_CONTEST",
@@ -72212,6 +72225,9 @@
                     "ROSTER_TEAM_NOT_IN_SEASON",
                     "ROSTER_PLAYER_TEAMS_UNSTATED",
                     "SEASON_TEAMS_UNSOURCED",
+                    "START_TIME_MISSING",
+                    "GAME_KICKOFF_MISSING",
+                    "SLOT_GAMES_NOT_PLACED_AT_START",
                     "PERIOD_SCORES_DISAGREE",
                     "CUP_CHANGED_AFTER_CROWNING",
                     "CUP_WAITING_ON_CONTEST",
@@ -72745,6 +72761,9 @@
                   "ROSTER_TEAM_NOT_IN_SEASON",
                   "ROSTER_PLAYER_TEAMS_UNSTATED",
                   "SEASON_TEAMS_UNSOURCED",
+                  "START_TIME_MISSING",
+                  "GAME_KICKOFF_MISSING",
+                  "SLOT_GAMES_NOT_PLACED_AT_START",
                   "PERIOD_SCORES_DISAGREE",
                   "CUP_CHANGED_AFTER_CROWNING",
                   "CUP_WAITING_ON_CONTEST",
@@ -73495,6 +73514,9 @@
                     "ROSTER_TEAM_NOT_IN_SEASON",
                     "ROSTER_PLAYER_TEAMS_UNSTATED",
                     "SEASON_TEAMS_UNSOURCED",
+                    "START_TIME_MISSING",
+                    "GAME_KICKOFF_MISSING",
+                    "SLOT_GAMES_NOT_PLACED_AT_START",
                     "PERIOD_SCORES_DISAGREE",
                     "CUP_CHANGED_AFTER_CROWNING",
                     "CUP_WAITING_ON_CONTEST",
@@ -74134,6 +74156,9 @@
                         "ROSTER_TEAM_NOT_IN_SEASON",
                         "ROSTER_PLAYER_TEAMS_UNSTATED",
                         "SEASON_TEAMS_UNSOURCED",
+                        "START_TIME_MISSING",
+                        "GAME_KICKOFF_MISSING",
+                        "SLOT_GAMES_NOT_PLACED_AT_START",
                         "PERIOD_SCORES_DISAGREE",
                         "CUP_CHANGED_AFTER_CROWNING",
                         "CUP_WAITING_ON_CONTEST",
