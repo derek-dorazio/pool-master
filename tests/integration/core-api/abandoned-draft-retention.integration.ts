@@ -178,16 +178,19 @@ describe('abandoned draft contest retention (#1195)', () => {
     expect(await remainingContestIds()).toEqual([]);
   });
 
-  it('keeps a draft on a synced slot the sync has given no start yet, which has no date to age by, though its event started 100 days ago', async () => {
+  it('keeps a draft on a synced slot the sync has given no start yet, which has no date to age by, alone or beside a slot that started 100 days ago', async () => {
     const { league } = await seedLeagueWithTeams(0);
-    const { event, second } = await seasonLongEvent(100, 7);
+    const { event, first, second } = await seasonLongEvent(100, 7);
     // poolmaster-allow-computed-write: a slot's start is its first Game's, which the sync has not placed yet
     await getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: second }, data: { startsAt: null } });
-    const kept = await seedContestOnSlots(league.id, ContestStatus.DRAFT, event.sportLeagueSeasonId, [second]);
+    const kept = [
+      await seedContestOnSlots(league.id, ContestStatus.DRAFT, event.sportLeagueSeasonId, [second]),
+      await seedContestOnSlots(league.id, ContestStatus.DRAFT, event.sportLeagueSeasonId, [first, second]),
+    ];
 
     expect(await retention().purge(new Date())).toBe(0);
 
-    expect(await remainingContestIds()).toEqual([kept.id]);
+    expect(await remainingContestIds()).toEqual(kept.map((contest) => contest.id).sort());
   });
 
   it('ages a draft on a test slot by its event\'s start, which the sync never schedules', async () => {
