@@ -2891,6 +2891,18 @@
       "key": "own:packages/shared/dto/leagues.dto.ts",
       "now": 28,
       "reason": "#2709: LeagueFavoriteSportLeaguesResponseSchema is exported for the favorites read's contract, functional and query-scaling tests, as the file's other response schemas are"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "isGameScoresDue",
+      "now": 0,
+      "reason": "retired by #3006"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ScoresGame",
+      "now": 0,
+      "reason": "retired by #3006"
     }
   ]
 }
