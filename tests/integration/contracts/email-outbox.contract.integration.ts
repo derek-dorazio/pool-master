@@ -396,6 +396,19 @@ describeRepositoryContract<OutboxWorld>(
       });
     });
 
+    describe('EmailOptOutRepository.setOptedOut', () => {
+      it('[leaves-others] turns one category of one user back on, leaving the user\'s other category and another user\'s same category off', async () => {
+        const { optOuts, userIds: [user, other] } = world();
+        await optOuts.setOptedOut(user, OptionalEmailCategory.CONTEST_UPDATES, true);
+        await optOuts.setOptedOut(user, OptionalEmailCategory.RESULTS, true);
+        await optOuts.setOptedOut(other, OptionalEmailCategory.RESULTS, true);
+        await optOuts.setOptedOut(user, OptionalEmailCategory.RESULTS, false);
+        expect([await optOuts.findByUser(user), await optOuts.findByUser(other)]).toEqual([[OptionalEmailCategory.CONTEST_UPDATES], [OptionalEmailCategory.RESULTS]]);
+        await optOuts.setOptedOut(user, OptionalEmailCategory.CONTEST_UPDATES, false);
+        await optOuts.setOptedOut(other, OptionalEmailCategory.RESULTS, false);
+      });
+    });
+
     describe('EmailOptOutRepository.findOptedOutUsers', () => {
       it('answers which asked users turned the category off', async () => {
         const { optOuts, userIds: [user, other] } = world();

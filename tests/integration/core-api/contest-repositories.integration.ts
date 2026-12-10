@@ -1244,7 +1244,7 @@ describe('ContestConfigTemplateRepository', () => {
     await expect(repo.findById(randomUUID())).resolves.toBeNull();
   });
 
-  it('replaces a template\'s scoring settings, leaving another template\'s as they were', async () => {
+  it('[leaves-others] PrismaContestConfigTemplateRepository.update replaces a template\'s scoring settings (replaceScoring), leaving another template\'s as they were', async () => {
     const [changed, other] = [await createTemplate('rescored', [], 0), await createTemplate('unchanged', [], 1)];
     const repo = new PrismaContestConfigTemplateRepository(getAppPrisma());
     const before = await repo.findById(other.id);
@@ -1259,14 +1259,17 @@ describe('ContestConfigTemplateRepository', () => {
     await expect(repo.findById(other.id)).resolves.toMatchObject({ scoring: expectDefined(before).scoring });
   });
 
-  it('makes a template its league\'s default for its contest type, taking the default from the one that had it, and replaces the slot definitions it covers', async () => {
-    const { pga } = await createGolfLeagues();
+  it('[leaves-others] PrismaContestConfigTemplateRepository.update makes a template its league\'s default for its contest type, taking the default from the one that had it, and replaces the slot definitions it covers and its rules (replaceRules), leaving another league\'s default and its rules', async () => {
+    const { pga, lpga } = await createGolfLeagues();
     const masters = await keyedSlotDefinitionId(getPrisma(), pga.id, 'MASTERS');
     const open = await keyedSlotDefinitionId(getPrisma(), pga.id, 'OPEN');
     const previous = await createTemplate('previous', [masters], 0, pga.id);
     await getPrisma().contestConfigTemplate.update({ where: { id: previous.id }, data: { isDefault: true } });
     const next = await createTemplate('next', [masters], 1, pga.id);
+    const elsewhere = await createTemplate('elsewhere', [], 2, lpga.id);
+    await getPrisma().contestConfigTemplate.update({ where: { id: elsewhere.id }, data: { isDefault: true } });
     const repo = new PrismaContestConfigTemplateRepository(getAppPrisma());
+    const elsewhereBefore = await repo.findById(elsewhere.id);
 
     const updated = await repo.update(next.id, {
       isDefault: true,
@@ -1286,6 +1289,8 @@ describe('ContestConfigTemplateRepository', () => {
     }));
     expect(updated.slots.map((slot) => slot.id)).toEqual([open]);
     expect((await getPrisma().contestConfigTemplate.findUniqueOrThrow({ where: { id: previous.id } })).isDefault).toBe(false);
+    await expect(repo.findById(elsewhere.id)).resolves.toEqual(elsewhereBefore);
+    expect(elsewhereBefore).toMatchObject({ isDefault: true });
   });
 
   it('finds only the league\'s own slot definitions asked for, and none for an empty ask without reading', async () => {

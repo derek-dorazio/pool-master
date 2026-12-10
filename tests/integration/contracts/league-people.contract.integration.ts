@@ -288,7 +288,7 @@ describeRepositoryContract<LeaguePeople>(
     });
 
     describe('LeagueRepository.changePlan', () => {
-      it('moves the plan only while it is still the plan the change was made from', async () => {
+      it('[leaves-others] moves the plan only while it is still the plan the change was made from, leaving another league\'s', async () => {
         const w = world();
         const by = await user(w);
         const mine = await league(w);
@@ -315,7 +315,7 @@ describeRepositoryContract<LeaguePeople>(
     });
 
     describe('LeagueRepository.extendRunningPlanRenewals', () => {
-      it('moves only the gift plan\'s leagues still running and renewing before the new date', async () => {
+      it('[leaves-others] moves only the gift plan\'s leagues still running and renewing before the new date', async () => {
         const w = world();
         const by = await user(w);
         const running = await league(w);
@@ -353,7 +353,7 @@ describeRepositoryContract<LeaguePeople>(
     });
 
     describe('LeagueRepository.moveEndedPlansToFree', () => {
-      it('moves every paid league whose renewal has passed to Free, saying the plan it left, and leaves the rest', async () => {
+      it('[leaves-others] moves every paid league whose renewal has passed to Free, saying the plan it left, and leaves the rest', async () => {
         const w = world();
         const ended = await league(w);
         const running = await league(w);
@@ -480,7 +480,7 @@ describeRepositoryContract<LeaguePeople>(
     });
 
     describe('LeagueMembershipRepository.inactivate', () => {
-      it('ends that active membership only, and answers null for one already inactive', async () => {
+      it('[leaves-others] ends that active membership only (PrismaLeagueMembershipRepository.movedFrom), and answers null for one already inactive', async () => {
         const w = world();
         const home = await league(w);
         const mine = await join(w, home, await user(w));
@@ -669,7 +669,7 @@ describeRepositoryContract<LeaguePeople>(
     });
 
     describe('SquadMembershipRepository.inactivate', () => {
-      it('ends that active seat only, and answers null for a seat already inactive', async () => {
+      it('[leaves-others] ends that active seat only (PrismaSquadMembershipRepository.movedFrom), and answers null for a seat already inactive', async () => {
         const w = world();
         const home = await league(w);
         const mine = await squad(w, home, await user(w));
@@ -737,7 +737,7 @@ describeRepositoryContract<LeaguePeople>(
     });
 
     describe('LeagueInvitationRepository.revokePending', () => {
-      it('revokes a pending invitation, answers null for one no longer pending, and leaves the others', async () => {
+      it('[leaves-others] revokes a pending invitation (PrismaLeagueInvitationRepository.movePending), answers null for one no longer pending, and leaves the others', async () => {
         const w = world();
         const home = await league(w);
         const mine = await leagueInvite(w, home);
@@ -749,17 +749,20 @@ describeRepositoryContract<LeaguePeople>(
     });
 
     describe('LeagueInvitationRepository.recordUse', () => {
-      it('counts a use, marks a limited invitation accepted on its last use and refuses one used up', async () => {
+      it('[leaves-others] counts a use, marks a limited invitation accepted on its last use and refuses one used up, leaving another invitation\'s count', async () => {
         const w = world();
         const home = await league(w);
         const who = await user(w);
         const twoUses = await leagueInvite(w, home, { maxUses: 2 });
+        const neighbour = await leagueInvite(w, home, { maxUses: 2 });
         const once = await w.leagueInvitations.recordUse(twoUses, null);
         expect([once?.currentUses, once?.status]).toEqual([1, InvitationStatus.PENDING]);
         // Read as the caller saw it before the first use: the count is checked against the row as it stands.
         const last = await w.leagueInvitations.recordUse(twoUses, { acceptedBy: who.id, acceptedAt: JOINED });
         expect([last?.currentUses, last?.status, last?.acceptedBy]).toEqual([2, InvitationStatus.ACCEPTED, who.id]);
         expect(await w.leagueInvitations.recordUse(twoUses, null)).toBeNull();
+        const untouched = await w.leagueInvitations.findById(neighbour.id);
+        expect([untouched?.currentUses, untouched?.status]).toEqual([0, InvitationStatus.PENDING]);
       });
 
       it('counts every use of an unlimited link and keeps it pending', async () => {
@@ -809,7 +812,7 @@ describeRepositoryContract<LeaguePeople>(
     });
 
     describe('SquadOwnerInvitationRepository.revokePendingBySquad', () => {
-      it('revokes the squad\'s pending owner invitations, counting them, and leaves another squad\'s and a settled one', async () => {
+      it('[leaves-others] revokes the squad\'s pending owner invitations, counting them, and leaves another squad\'s and a settled one', async () => {
         const w = world();
         const home = await league(w);
         const owner = await user(w);
