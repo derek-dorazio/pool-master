@@ -479,6 +479,13 @@ enum PrismaPeriodKind {
   SHOOTOUT
 }
 
+/// How precise a fed start is (#3068): a whole day (DATE, stored at 00:00 UTC) or a time of day
+/// (DATE_TIME). Mirrors the domain `StartPrecision`.
+enum PrismaStartPrecision {
+  DATE
+  DATE_TIME
+}
+
 /// How a match with a result ended (#704). Mirrors the domain `MatchEnding`.
 enum PrismaMatchEnding {
   PLAYED
@@ -810,6 +817,7 @@ enum PrismaProviderSyncFindingKind {
   START_TIME_MISSING
   GAME_KICKOFF_MISSING
   SLOT_GAMES_NOT_PLACED_AT_START
+  GAME_NOT_STARTED_AT_KICKOFF
 }
 
 /// A player's stat in a Game's box score (#2026): SportStat.
@@ -4861,6 +4869,10 @@ model SportEventRoundMatch {
   matchNumber               Int               @map("match_number")
   /// Source: FEED (the game's scheduled start) | ADMIN (test events). Write: SYNCED.
   scheduledDate             DateTime?         @map("scheduled_date") @db.Timestamptz
+  /// Whether `scheduledDate` is a day only (DATE) or a time of day (DATE_TIME) (#3068); set with it,
+  /// null when it is null. A DATE start is missing its time: GAME_KICKOFF_MISSING holds for Game 1.
+  /// Source: FEED (the adapter mapping, which knows which field it read) | ADMIN (test events: DATE_TIME). Write: SYNCED.
+  scheduledDatePrecision    PrismaStartPrecision? @map("scheduled_date_precision")
   /// Rolled up from the match's Games by the result writer (#2046).
   /// Source: FEED (game status) | COMPUTED (rolled up from its Games by the result writer) | ADMIN (test slots). Write: SYNCED.
   status                    PrismaMatchStatus @default(SCHEDULED)
@@ -4991,6 +5003,10 @@ model SportEventRoundMatchGame {
   gameNumber                 Int               @map("game_number")
   /// Source: FEED (the game's scheduled start) | ADMIN (test events). Write: SYNCED.
   scheduledDate              DateTime?         @map("scheduled_date") @db.Timestamptz
+  /// Whether `scheduledDate` is a day only (DATE) or a time of day (DATE_TIME) (#3068); set with it,
+  /// null when it is null. Game 1's kickoff is its Match's, with the Match's precision (`gameKickoffOf`).
+  /// Source: FEED (the adapter mapping, which knows which field it read) | ADMIN (test events: DATE_TIME). Write: SYNCED.
+  scheduledDatePrecision     PrismaStartPrecision? @map("scheduled_date_precision")
   /// Neither side plays at home (#2047): a Super Bowl, a tournament game. Its side results then
   /// say NONE for home or away.
   /// Source: COPY (SportLeagueCompetitionSlot.isNeutralSite) | ADMIN (match edit, applied to every Game of the match). Write: UPDATED.

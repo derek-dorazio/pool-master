@@ -42,8 +42,8 @@ describe('WNBA playoffs league', () => {
     for (const { games, scheduledAt } of series) {
       const [gameOne, ...later] = games;
       expect(gameOne.startsAt).toBeUndefined();
-      const starts = later.map((each) => expectDefined(each.startsAt).getTime());
-      expect(starts.every((start, index) => start > (index === 0 ? expectDefined(scheduledAt).getTime() : starts[index - 1]))).toBe(true);
+      const starts = later.map((each) => expectDefined(each.startsAt).at.getTime());
+      expect(starts.every((start, index) => start > (index === 0 ? expectDefined(scheduledAt).at.getTime() : starts[index - 1]))).toBe(true);
     }
     expect(series.some(({ games }) => games.length > 1)).toBe(true);
   });

@@ -144,7 +144,7 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
       }),
       // Every match has its Game 1 from the start, played in its round's slot, with both sides' results.
       this.prisma.sportEventRoundMatchGame.createMany({
-        data: data.map(({ match, gameId, sportEventSlotId, isNeutralSite }) => ({ id: gameId, sportEventId, sportEventRoundMatchId: match.id, sportEventSlotId, gameNumber: 1, scheduledDate: match.scheduledDate, isNeutralSite })),
+        data: data.map(({ match, gameId, sportEventSlotId, isNeutralSite }) => ({ id: gameId, sportEventId, sportEventRoundMatchId: match.id, sportEventSlotId, gameNumber: 1, scheduledDate: match.scheduledDate, scheduledDatePrecision: match.scheduledDatePrecision, isNeutralSite })),
       }),
       this.prisma.sportEventRoundMatchGameSideResult.createMany({
         data: data.flatMap(({ match, gameId, sides }) => sides.map((side) => ({
@@ -154,9 +154,11 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
     ];
   }
 
-  async update(id: string, { sides = [], spread, gameOneHomeAway = [], isNeutralSite, ...patch }: SportEventRoundMatchPatch, jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
+  async update(id: string, { sides = [], spread, gameOneHomeAway = [], isNeutralSite, scheduled }: SportEventRoundMatchPatch, jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
+    // A kickoff and its precision change together (#3068).
+    const kickoff = scheduled === undefined ? {} : (scheduled ?? { scheduledDate: null, scheduledDatePrecision: null });
     await this.prisma.$transaction([
-      this.prisma.sportEventRoundMatch.update({ where: { id }, data: patch }),
+      this.prisma.sportEventRoundMatch.update({ where: { id }, data: kickoff }),
       ...sideTeamUpdates(this.prisma, id, sides),
       ...(isNeutralSite === undefined ? [] : [this.prisma.sportEventRoundMatchGame.updateMany({ where: { sportEventRoundMatchId: id }, data: { isNeutralSite } })]),
       // poolmaster-allow-query-in-loop: a match's two sides at most
@@ -498,7 +500,7 @@ export class PrismaSportEventRoundMatchGameRepository implements SportEventRound
       // poolmaster-allow-query-in-loop: the Games one sync found moved (per-row values, one transaction)
       for (const { id, movedToGameId } of moved) await tx.sportEventRoundMatchGame.update({ where: { id }, data: { movedToGameId } });
       // poolmaster-allow-query-in-loop: the later Games one sync gave a new kickoff (per-row values, one transaction)
-      for (const { id, scheduledDate } of rescheduled) await tx.sportEventRoundMatchGame.update({ where: { id }, data: { scheduledDate } });
+      for (const { id, scheduledDate, scheduledDatePrecision } of rescheduled) await tx.sportEventRoundMatchGame.update({ where: { id }, data: { scheduledDate, scheduledDatePrecision } });
       // poolmaster-allow-query-in-loop: the Games one sync scored (per-row values, one transaction)
       for (const { id, status, completedAt } of scores) await tx.sportEventRoundMatchGame.update({ where: { id }, data: { status, completedAt } });
       await writeSideScores(tx, scores.map(({ id, sportEventRoundMatchId, sides }) => ({ sportEventRoundMatchId, gameId: id, scores: sides })));

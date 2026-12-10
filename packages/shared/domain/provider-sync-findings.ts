@@ -203,6 +203,7 @@ const KIND_ACTIONS: Readonly<Record<ProviderSyncFindingKind, readonly ProviderSy
   [ProviderSyncFindingKind.SEASON_TEAMS_UNSOURCED]: [],
   [ProviderSyncFindingKind.START_TIME_MISSING]: [],
   [ProviderSyncFindingKind.GAME_KICKOFF_MISSING]: [],
+  [ProviderSyncFindingKind.GAME_NOT_STARTED_AT_KICKOFF]: [],
   [ProviderSyncFindingKind.SLOT_GAMES_NOT_PLACED_AT_START]: [],
 };
 
@@ -283,6 +284,7 @@ const KIND_OWN_SUBJECTS: Readonly<Record<ProviderSyncFindingKind, readonly Provi
   [ProviderSyncFindingKind.START_TIME_MISSING]: ['seasonSlotId'],
   // The provider's game id, in providerValue.
   [ProviderSyncFindingKind.GAME_KICKOFF_MISSING]: [],
+  [ProviderSyncFindingKind.GAME_NOT_STARTED_AT_KICKOFF]: [],
   [ProviderSyncFindingKind.SLOT_GAMES_NOT_PLACED_AT_START]: ['seasonSlotId'],
 };
 

@@ -6,7 +6,7 @@
  */
 
 import type { ScoringFamily } from './sports/scoring-family';
-import type { ProviderCode, HomeAway, MatchEnding, MatchSideOutcome, MatchStatus, PeriodKind, ParticipantType, ParticipantStandingStatus, GameSideStatus, SeasonSlotStatus, SlotKind, SlotPairing, SportLeagueNoun, ValuationSource } from './enums';
+import type { ProviderCode, HomeAway, MatchEnding, MatchSideOutcome, MatchStatus, PeriodKind, ParticipantType, ParticipantStandingStatus, GameSideStatus, SeasonSlotStatus, SlotKind, SlotPairing, SportLeagueNoun, ValuationSource, StartPrecision } from './enums';
 import type { DomainEntity } from './types';
 import type { SlotPricing } from './budget-pricing';
 import type { SlotTierLayout } from './tier-profiles';
@@ -237,6 +237,8 @@ export interface SportEventRoundMatch extends DomainEntity {
   /** Unique within its round (#2161): the match's place in the round and its display order. */
   matchNumber: number;
   scheduledDate: Date | null;
+  /** How precise `scheduledDate` is, as the feed sent it (#3068); null when it is null. */
+  scheduledDatePrecision: StartPrecision | null;
   /** Rolled up from the Games by the result writer. */
   status: MatchStatus;
   /**
@@ -302,6 +304,8 @@ export interface SportEventRoundMatchGame extends DomainEntity {
   /** 1 for the first game of its match; a series' games in the order they are played. */
   gameNumber: number;
   scheduledDate: Date | null;
+  /** How precise `scheduledDate` is, as the feed sent it (#3068); null when it is null. */
+  scheduledDatePrecision: StartPrecision | null;
   /** Neither side plays at home (#2047); its side results then say NONE for home or away. */
   isNeutralSite: boolean;
   status: MatchStatus;

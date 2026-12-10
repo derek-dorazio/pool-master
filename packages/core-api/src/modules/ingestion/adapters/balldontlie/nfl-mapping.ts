@@ -10,7 +10,7 @@
  * league and kind of participant, so a bare number never collides with a golfer's.
  */
 
-import { ProviderEventIdKind, type Sport } from '@poolmaster/shared/domain';
+import { ProviderEventIdKind, type Sport, StartPrecision } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, ProviderPlayoffSeed, ProviderScheduledGame, SportEvent, SportEventDetail } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
@@ -116,7 +116,7 @@ function toNflScheduledGame(game: NflGame): ProviderScheduledGame {
     games: [{ providerGameId: String(required(game.id, game.id, 'id')), gameNumber: 1 }],
     homeTeamExternalId: participantFeedId(required(required(game.home_team, game.id, 'home_team').id, game.id, 'home_team.id')),
     awayTeamExternalId: participantFeedId(required(required(game.visitor_team, game.id, 'visitor_team').id, game.id, 'visitor_team.id')),
-    scheduledAt: new Date(required(game.date, game.id, 'date')),
+    scheduledAt: { at: new Date(required(game.date, game.id, 'date')), precision: StartPrecision.DATE_TIME },
   };
 }
 

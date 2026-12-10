@@ -12,7 +12,7 @@ import {
   setupIntegrationTests,
   teardownIntegrationTests,
 } from '../helpers';
-import { BackgroundJobStatus, BackgroundJobType, ContestStatus } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, ContestStatus, StartPrecision } from '@poolmaster/shared/domain';
 import { SquaresAutoDrawScheduler } from '../../../packages/core-api/src/modules/selections/squares-auto-draw-scheduler';
 import { holdContestLocks, waitUntilBlockedBy } from '../contest-lock';
 import {
@@ -293,7 +293,7 @@ describe('PrismaSquaresRepository finding the boards the automatic draw is due o
     const fixture = await seedSquaresContest();
     const moved = new Date(KICKOFF.getTime() + 2 * 60 * 60 * 1000);
     // The Game's kickoff moves (#2050): the squares contest is on Game 1, whose kickoff is its match's (#2923).
-    await getPrisma().sportEventRoundMatch.update({ where: { id: fixture.gameId }, data: { scheduledDate: moved } });
+    await getPrisma().sportEventRoundMatch.update({ where: { id: fixture.gameId }, data: { scheduledDate: moved, scheduledDatePrecision: StartPrecision.DATE_TIME } });
     const squares = new PrismaSquaresRepository(getAppPrisma());
 
     expect(await squares.findDueForAutoDraw(EARLIER, KICKOFF)).not.toContain(fixture.contestId);
@@ -303,8 +303,8 @@ describe('PrismaSquaresRepository finding the boards the automatic draw is due o
   it('finds a board on a later round\'s Game 1 at its match\'s kickoff, not at its event\'s start, though the Game holds no time of its own (#2923)', async () => {
     const fixture = await seedSquaresContest();
     const later = new Date(KICKOFF.getTime() + 3 * 24 * 60 * 60 * 1000);
-    await getPrisma().sportEventRoundMatchGame.update({ where: { id: fixture.gameOneId }, data: { scheduledDate: null } });
-    await getPrisma().sportEventRoundMatch.update({ where: { id: fixture.gameId }, data: { scheduledDate: later } });
+    await getPrisma().sportEventRoundMatchGame.update({ where: { id: fixture.gameOneId }, data: { scheduledDate: null, scheduledDatePrecision: null } });
+    await getPrisma().sportEventRoundMatch.update({ where: { id: fixture.gameId }, data: { scheduledDate: later, scheduledDatePrecision: StartPrecision.DATE_TIME } });
     const squares = new PrismaSquaresRepository(getAppPrisma());
 
     expect(await squares.findDueForAutoDraw(EARLIER, KICKOFF)).not.toContain(fixture.contestId);
@@ -315,8 +315,8 @@ describe('PrismaSquaresRepository finding the boards the automatic draw is due o
     const [ahead, passed] = await Promise.all([seedSquaresContest(), seedSquaresContest()]);
     const prisma = getPrisma();
     await prisma.sportEventRoundMatchGame.updateMany({ where: { sportEventRoundMatchId: { in: [ahead.gameId, passed.gameId] } }, data: { status: 'POSTPONED' } });
-    await prisma.sportEventRoundMatch.update({ where: { id: ahead.gameId }, data: { scheduledDate: KICKOFF } });
-    await prisma.sportEventRoundMatch.update({ where: { id: passed.gameId }, data: { scheduledDate: EARLIER } });
+    await prisma.sportEventRoundMatch.update({ where: { id: ahead.gameId }, data: { scheduledDate: KICKOFF, scheduledDatePrecision: StartPrecision.DATE_TIME } });
+    await prisma.sportEventRoundMatch.update({ where: { id: passed.gameId }, data: { scheduledDate: EARLIER, scheduledDatePrecision: StartPrecision.DATE_TIME } });
     const squares = new PrismaSquaresRepository(getAppPrisma());
 
     const due = await squares.findDueForAutoDraw(justBefore, KICKOFF);

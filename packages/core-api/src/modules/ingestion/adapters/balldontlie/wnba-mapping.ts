@@ -19,6 +19,7 @@ import { participantFeedId } from './participant-feed-id';
 import { type PlayoffGame, type PlayoffTeam } from './series-playoffs';
 import type { PlayoffsSource, SeriesLeaguePaths } from './series-playoffs-reader';
 import { teamConference } from './team-conference';
+import { StartPrecision } from '@poolmaster/shared/domain';
 
 /** A field the document leaves optional but without which a row cannot be placed or scored. */
 function required<Value>(value: Value | undefined, path: string, row: string, field: string): Value {
@@ -44,6 +45,7 @@ export function toWnbaPlayoffGame(game: WnbaGame, path: string): PlayoffGame {
     // A game that does not say whether it is a playoff game cannot be placed.
     postseason: required(game.postseason, path, row, 'postseason'),
     start: Date.parse(required(game.date, path, row, 'date')),
+    startPrecision: StartPrecision.DATE_TIME,
     home: toWnbaPlayoffTeam(required(game.home_team, path, row, 'home_team'), path),
     away: toWnbaPlayoffTeam(required(game.visitor_team, path, row, 'visitor_team'), path),
     state: game.status_state,

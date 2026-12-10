@@ -19,6 +19,7 @@ import {
   SeasonSlotStatus,
   Sport,
   scoresDueSince,
+  StartPrecision,
 } from '@poolmaster/shared/domain';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';
 import { setupIntegrationTests, teardownIntegrationTests } from '../helpers';
@@ -40,7 +41,7 @@ const side = (sideNumber: number, sportEventParticipantId: string | null) => ({ 
 function matchWrite(roundNumber: number, matchNumber: number, teams: readonly [string | null, string | null], extra: Partial<SportEventRoundMatchWrite> = {}): SportEventRoundMatchWrite {
   return {
     id: randomUUID(), roundNumber, matchNumber, sides: [side(1, teams[0]), side(2, teams[1])], isNeutralSite: false,
-    scheduledDate: at(roundNumber * 7), advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null,
+    scheduledDate: at(roundNumber * 7), scheduledDatePrecision: StartPrecision.DATE_TIME, advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null,
     ...extra,
   };
 }
@@ -194,7 +195,7 @@ describeRepositoryContract<SportEventsWorld>(
         const { event, rowOf } = await h2hEvent(w, league, ['A', 'B', 'C', 'D']);
         const { semiOne, semiTwo } = await fourTeamBracket(w, event, rowOf);
         await w.matches.update(semiOne, {
-          scheduledDate: at(8), sides: [{ sideNumber: 2, sportEventParticipantId: rowOf('C') }], spread: -3.5, isNeutralSite: true,
+          scheduled: { scheduledDate: at(8), scheduledDatePrecision: StartPrecision.DATE_TIME }, sides: [{ sideNumber: 2, sportEventParticipantId: rowOf('C') }], spread: -3.5, isNeutralSite: true,
           gameOneHomeAway: [{ sideNumber: 1, homeAway: HomeAway.AWAY }, { sideNumber: 2, homeAway: HomeAway.HOME }],
         });
         const updated = await matchOf(w, event, semiOne);
@@ -306,10 +307,10 @@ describeRepositoryContract<SportEventsWorld>(
         await sync({ mapped: [{ sportEventRoundMatchGameId: one.id, externalId: 'S-1' }] });
         const gameTwoId = randomUUID();
         await sync({
-          created: [{ id: gameTwoId, sportEventId: event, sportEventRoundMatchId: semiOne, sportEventSlotId: one.sportEventSlotId, gameNumber: 2, isNeutralSite: false, scheduledDate: null }],
+          created: [{ id: gameTwoId, sportEventId: event, sportEventRoundMatchId: semiOne, sportEventSlotId: one.sportEventSlotId, gameNumber: 2, isNeutralSite: false, scheduledDate: null, scheduledDatePrecision: null}],
           mapped: [{ sportEventRoundMatchGameId: two.id, externalId: 'S-1' }],
           moved: [{ id: one.id, movedToGameId: two.id }],
-          rescheduled: [{ id: gameTwoId, scheduledDate: at(9) }],
+          rescheduled: [{ id: gameTwoId, scheduledDate: at(9), scheduledDatePrecision: StartPrecision.DATE_TIME}],
           scores: [{ id: two.id, sportEventRoundMatchId: semiTwo, status: MatchStatus.IN_PROGRESS, completedAt: null, sides: [{ sideNumber: 1, score: 7, shootoutScore: null, homeAway: HomeAway.HOME }, { sideNumber: 2, score: 3, shootoutScore: null, homeAway: HomeAway.AWAY }] }],
           periods: [{ sportEventRoundMatchId: semiTwo, gameId: two.id, sides: [{ sideNumber: 1, periodScores: [{ kind: PeriodKind.REGULAR, periodNumber: 1, score: 7 }] }, { sideNumber: 2, periodScores: [{ kind: PeriodKind.REGULAR, periodNumber: 1, score: 3 }] }] }],
         });

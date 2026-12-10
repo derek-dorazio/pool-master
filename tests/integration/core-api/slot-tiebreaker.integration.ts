@@ -1,6 +1,7 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobType, HomeAway, ProviderSyncFindingKind, Sport } from '@poolmaster/shared/domain';
+import { BackgroundJobType, HomeAway, ProviderSyncFindingKind, Sport, StartPrecision } from '@poolmaster/shared/domain';
+import { timedPrecisionOf } from '../../support/timed-starts';
 import { PrismaSportEventParticipantRepository, PrismaSportEventRepository, PrismaSportEventRoundMatchRepository, PrismaSportEventRoundRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaSlotTiebreakerRepository } from '../../../packages/core-api/src/adapters/prisma-slot-tiebreaker-repository';
 import { SlotTiebreakerService } from '../../../packages/core-api/src/modules/events/slot-tiebreaker-service';
@@ -64,7 +65,7 @@ async function week() {
       { sideNumber: 1, sportEventParticipantId: row(index * 2 + 1), homeAway: HomeAway.AWAY },
       { sideNumber: 2, sportEventParticipantId: row(index * 2), homeAway: HomeAway.HOME },
     ],
-    isNeutralSite: false, scheduledDate: kickoffs[index] ?? null, advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null,
+    isNeutralSite: false, scheduledDate: kickoffs[index] ?? null, scheduledDatePrecision: timedPrecisionOf(kickoffs[index] ?? null), advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null,
   })));
   const games = await prisma.sportEventRoundMatchGame.findMany({ where: { sportEventId: event.id }, select: { id: true, sportEventRoundMatchId: true } });
   const gameOf = (index: number) => expectDefined(games.find((game) => game.sportEventRoundMatchId === ids[index]), 'game').id;
@@ -131,7 +132,7 @@ describe('SlotTiebreakerService.refresh', () => {
     const { event, matchIds, gameOf, slot, matches } = await week();
     await service(SUNDAY_EARLY).refresh(event.id);
 
-    await matches.update(expectDefined(matchIds[1]), { scheduledDate: new Date('2027-01-12T03:00:00.000Z') });
+    await matches.update(expectDefined(matchIds[1]), { scheduled: { scheduledDate: new Date('2027-01-12T03:00:00.000Z'), scheduledDatePrecision: StartPrecision.DATE_TIME } });
     await service(SUNDAY_EARLY).refresh(event.id);
 
     expect(await storedTiebreaker(slot.id)).toBe(gameOf(1));
@@ -141,7 +142,7 @@ describe('SlotTiebreakerService.refresh', () => {
     const { event, matchIds, gameOf, slot, matches } = await week();
     await service(SUNDAY_EARLY).refresh(event.id);
 
-    await matches.update(expectDefined(matchIds[1]), { scheduledDate: new Date('2027-01-12T03:00:00.000Z') });
+    await matches.update(expectDefined(matchIds[1]), { scheduled: { scheduledDate: new Date('2027-01-12T03:00:00.000Z'), scheduledDatePrecision: StartPrecision.DATE_TIME } });
     expect(await service(new Date('2027-01-12T01:30:00.000Z')).refresh(event.id)).toEqual({ changedCount: 0, replacedCount: 0 });
 
     expect(await storedTiebreaker(slot.id)).toBe(gameOf(2));
@@ -184,7 +185,7 @@ describe('SlotTiebreakerService.refresh', () => {
     const admin = await rootAdmin();
     await tiebreakers.chooseTiebreakerGame(event.id, slot.sportLeagueSeasonCompetitionSlotId, gameOf(0), admin.id);
 
-    await matches.update(expectDefined(matchIds[0]), { scheduledDate: new Date('2027-01-10T19:00:00.000Z') });
+    await matches.update(expectDefined(matchIds[0]), { scheduled: { scheduledDate: new Date('2027-01-10T19:00:00.000Z'), scheduledDatePrecision: StartPrecision.DATE_TIME } });
     expect(await tiebreakers.refresh(event.id)).toEqual({ changedCount: 0, replacedCount: 0 });
 
     expect(await storedTiebreaker(slot.id)).toBe(gameOf(0));

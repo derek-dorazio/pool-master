@@ -1,7 +1,7 @@
 import { expect } from '@jest/globals';
 import type { LockedPredictionWeek } from '@poolmaster/shared/db';
 import { randomUUID } from 'node:crypto';
-import { ContestEntryStatus, ContestStatus, ContestType, HomeAway, PredictionVoidReason, Sport, contestEntrySlotStatus, contestEntrySlotTiebreaker, entrySlotIdsOf, sideOf, sideParticipantId } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ContestStatus, ContestType, HomeAway, PredictionVoidReason, Sport, contestEntrySlotStatus, contestEntrySlotTiebreaker, entrySlotIdsOf, sideOf, sideParticipantId, StartPrecision } from '@poolmaster/shared/domain';
 import type { Contest, SportEventRoundMatch } from '@poolmaster/shared/domain';
 import {
   PrismaContestEntryRoundMatchPredictionRepository,
@@ -97,7 +97,7 @@ async function createWeek(label: string, startDate: Date) {
       { sideNumber: 2, sportEventParticipantId: rowOf((matchNumber - 1) * 2).id, homeAway: HomeAway.HOME },
     ],
     isNeutralSite: false,
-    scheduledDate: new Date(startDate.getTime() + matchNumber * 60 * 60 * 1000),
+    scheduledDate: new Date(startDate.getTime() + matchNumber * 60 * 60 * 1000), scheduledDatePrecision: StartPrecision.DATE_TIME,
     advancesToMatchId: null,
     advancesToSideNumber: null,
     loserAdvancesToMatchId: null,

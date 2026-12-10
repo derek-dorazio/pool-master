@@ -19,7 +19,7 @@
  * teams, which share a name, each map to their own league's participant.
  */
 
-import { ProviderEventIdKind, ProviderSeasonType, seasonPlace, type ProviderSlotPlay, type Sport } from '@poolmaster/shared/domain';
+import { ProviderEventIdKind, ProviderSeasonType, seasonPlace, type ProviderSlotPlay, type Sport, StartPrecision } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, ProviderScheduledGame, SportEvent } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
@@ -108,7 +108,7 @@ export function toNcaaListedScheduledGames(league: NcaaTournamentLeague, games: 
       games: [{ providerGameId: listedGameId(league, game), gameNumber: 1 }],
       homeTeamExternalId,
       awayTeamExternalId,
-      scheduledAt: new Date(required(game.date, path, name, 'date')),
+      scheduledAt: { at: new Date(required(game.date, path, name, 'date')), precision: StartPrecision.DATE_TIME },
     };
   });
 }
@@ -245,7 +245,7 @@ export function toNcaaScheduledGames(games: readonly NcaaBracketGame[]): Provide
       slotPlace: seasonPlace(ProviderSeasonType.POSTSEASON, round),
       homeTeamExternalId: participantFeedId(home.id),
       awayTeamExternalId: participantFeedId(away.id),
-      scheduledAt: game.date ? new Date(game.date) : null,
+      scheduledAt: game.date ? { at: new Date(game.date), precision: StartPrecision.DATE_TIME } : null,
     }];
   });
 }

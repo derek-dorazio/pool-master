@@ -1196,9 +1196,9 @@ export class InMemorySportEvents {
           const { match, game } = this.requireGame(id);
           this.putGame(match, { ...game, movedToGameId });
         }
-        for (const { id, scheduledDate } of rescheduled) {
+        for (const { id, scheduledDate, scheduledDatePrecision } of rescheduled) {
           const { match, game } = this.requireGame(id);
-          this.putGame(match, { ...game, scheduledDate });
+          this.putGame(match, { ...game, scheduledDate, scheduledDatePrecision });
         }
         for (const { id, sides, ...values } of scores) {
           const { match, game } = this.requireGame(id);
@@ -1265,7 +1265,7 @@ export class InMemorySportEvents {
               sides: stored,
               games: [stamp({
                 id: `${match.id}-g1`, sportEventId, sportEventRoundMatchId: match.id, sportEventSlotId: `event-slot-${String(match.roundNumber)}`, gameNumber: 1,
-                scheduledDate: match.scheduledDate, isNeutralSite, status: MatchStatus.SCHEDULED, completedAt: null, movedToGameId: null, lastProviderNotificationAt: null,
+                scheduledDate: match.scheduledDate, scheduledDatePrecision: match.scheduledDatePrecision, isNeutralSite, status: MatchStatus.SCHEDULED, completedAt: null, movedToGameId: null, lastProviderNotificationAt: null,
                 sideResults: sides.map((side, index) => ({ sportEventRoundMatchSideId: stored[index].id, sideNumber: side.sideNumber, score: null, homeAway: side.homeAway, position: null, startPosition: null, scoreToPar: null, periodsCompleted: null, status: null, periodScores: [] })),
               })],
             });
@@ -1294,10 +1294,11 @@ export class InMemorySportEvents {
         this.backgroundJobs.push(...(jobs ?? []));
         for (const { id, sides } of matches) setTeams(requireRow(id), sides);
       },
-      update: async (id, { sides = [], spread, gameOneHomeAway = [], isNeutralSite, ...patch }, jobs) => {
+      update: async (id, { sides = [], spread, gameOneHomeAway = [], isNeutralSite, scheduled, ...patch }, jobs) => {
         this.backgroundJobs.push(...(jobs ?? []));
         const row = requireRow(id);
         Object.assign(row, patch);
+        if (scheduled !== undefined) Object.assign(row, scheduled ?? { scheduledDate: null, scheduledDatePrecision: null });
         setTeams(row, sides);
         if (spread !== undefined) row.sides = row.sides.map((side) => (side.sideNumber === 1 ? { ...side, spread } : side));
         row.games = row.games.map((game) => ({ ...game, isNeutralSite: isNeutralSite ?? game.isNeutralSite }));

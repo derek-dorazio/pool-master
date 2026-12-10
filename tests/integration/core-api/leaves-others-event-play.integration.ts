@@ -5,7 +5,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { SportEventRoundMatchWrite } from '@poolmaster/shared/db';
-import { GameSideStatus, HomeAway, MatchEnding, MatchSideOutcome, MatchStatus, ParticipantStandingStatus, PeriodKind, ProviderCode, Sport } from '@poolmaster/shared/domain';
+import { GameSideStatus, HomeAway, MatchEnding, MatchSideOutcome, MatchStatus, ParticipantStandingStatus, PeriodKind, ProviderCode, Sport, StartPrecision } from '@poolmaster/shared/domain';
 import { teardownIntegrationTests, setupIntegrationTests } from '../helpers';
 import { afterSportEventsWorlds, at, NOW, postgresSportEvents, type SeededLeague, type SportEventsWorld } from '../contracts/sport-events-world';
 import { eventRows } from '../leaves-others';
@@ -21,7 +21,7 @@ const side = (sideNumber: number, sportEventParticipantId: string | null) => ({ 
 function matchWrite(roundNumber: number, matchNumber: number, teams: readonly [string | null, string | null], extra: Partial<SportEventRoundMatchWrite> = {}): SportEventRoundMatchWrite {
   return {
     id: randomUUID(), roundNumber, matchNumber, sides: [side(1, teams[0]), side(2, teams[1])], isNeutralSite: false,
-    scheduledDate: at(roundNumber * 7), advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null,
+    scheduledDate: at(roundNumber * 7), scheduledDatePrecision: StartPrecision.DATE_TIME, advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null,
     ...extra,
   };
 }
@@ -139,7 +139,7 @@ describe('PrismaSportEventRoundMatchGameRepository.applySync', () => {
     const one = await mine.gameOf(mine.semiOne);
     const two = await mine.gameOf(mine.semiTwo);
     await w.games.applySync({
-      sportEventId: mine.event, providerCode: ProviderCode.BALLDONTLIE, created: [], moved: [], rescheduled: [{ id: one.id, scheduledDate: at(8) }], periods: [],
+      sportEventId: mine.event, providerCode: ProviderCode.BALLDONTLIE, created: [], moved: [], rescheduled: [{ id: one.id, scheduledDate: at(8), scheduledDatePrecision: StartPrecision.DATE_TIME}], periods: [],
       mapped: [{ sportEventRoundMatchGameId: one.id, externalId: `S-${randomUUID().slice(0, 6)}` }],
       scores: [{ id: two.id, sportEventRoundMatchId: mine.semiTwo, status: MatchStatus.IN_PROGRESS, completedAt: null, sides: [{ sideNumber: 1, score: 7, shootoutScore: null, homeAway: HomeAway.HOME }, { sideNumber: 2, score: 3, shootoutScore: null, homeAway: HomeAway.AWAY }] }],
     });

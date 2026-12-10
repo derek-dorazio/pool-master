@@ -1,6 +1,6 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { ContestStatus, ContestType, PredictionVoidReason, entrySlotIdsOf } from '@poolmaster/shared/domain';
+import { ContestStatus, ContestType, PredictionVoidReason, entrySlotIdsOf, StartPrecision } from '@poolmaster/shared/domain';
 import { PrismaContestEntryRepository, PrismaContestEntryRoundMatchPredictionRepository, PrismaContestRepository, PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters';
 import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationSportEventServices, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { createContestRow, fixtureTemplateId } from '../../support/contest-rows';
@@ -111,8 +111,8 @@ describe('a bracket pick of a play-in-fed seat (10h.2f.2)', () => {
     await moveEventStart(prisma, fixture.event.id, ahead);
     await prisma.sportEvent.update({ where: { id: fixture.event.id }, data: { status: 'SCHEDULED' } });
     await rescheduleEventRounds(prisma, fixture.event.id, (await prisma.sportEventRound.findMany({ where: { sportEventId: fixture.event.id }, select: { id: true } })).map(() => ahead));
-    await prisma.sportEventRoundMatch.updateMany({ where: { sportEventId: fixture.event.id }, data: { scheduledDate: ahead } });
-    await prisma.sportEventRoundMatchGame.updateMany({ where: { sportEventId: fixture.event.id }, data: { scheduledDate: ahead } });
+    await prisma.sportEventRoundMatch.updateMany({ where: { sportEventId: fixture.event.id }, data: { scheduledDate: ahead, scheduledDatePrecision: StartPrecision.DATE_TIME } });
+    await prisma.sportEventRoundMatchGame.updateMany({ where: { sportEventId: fixture.event.id }, data: { scheduledDate: ahead, scheduledDatePrecision: StartPrecision.DATE_TIME } });
     const fedSide = await prisma.sportEventRoundMatchSide.findUniqueOrThrow({ where: { id: fedSideId }, select: { sportEventRoundMatchId: true, sideNumber: true } });
     await new PrismaSportEventRoundMatchRepository(prisma).placeSides([{ id: fedSide.sportEventRoundMatchId, sides: [{ sideNumber: fedSide.sideNumber, sportEventParticipantId: fixture.playInTeams[0].rowId }] }]);
     await prisma.leagueMembership.create({ data: { leagueId, userId: owner.user.id } });

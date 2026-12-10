@@ -24,6 +24,7 @@ import {
   PickEmMode,
   ContestType,
   Sport,
+  StartPrecision,
 } from '@poolmaster/shared/domain';
 import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, createTestEvent, contestTemplateFor, setEventSlotsStatus } from './builders';
 import {
@@ -236,7 +237,7 @@ describe('SDK Functional: a pick\'em week (#716)', () => {
     // --- The first game kicks off ---------------------------------------------------------------
     const kickedOff = new Date(Date.now() - 60 * 60 * 1000);
     await moveEventStart(db, eventId, kickedOff);
-    await db.sportEventRoundMatch.update({ where: { id: game1.id }, data: { scheduledDate: kickedOff } });
+    await db.sportEventRoundMatch.update({ where: { id: game1.id }, data: { scheduledDate: kickedOff, scheduledDatePrecision: StartPrecision.DATE_TIME } });
     expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
 
     const own = expectDefined((await getGamePicks({ client: commissioner.client, path: week })).data);

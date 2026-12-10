@@ -1,7 +1,7 @@
 import { expect } from '@jest/globals';
 import type { MatchStatusWrite } from '@poolmaster/shared/db';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobType, HomeAway, MatchStatus, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SeasonSlotStatus, Sport, SportEventStatus } from '@poolmaster/shared/domain';
+import { BackgroundJobType, HomeAway, MatchStatus, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SeasonSlotStatus, Sport, SportEventStatus, StartPrecision } from '@poolmaster/shared/domain';
 import {
   PrismaSportEventParticipantRepository,
   PrismaSportEventRepository,
@@ -70,7 +70,7 @@ async function week(games: number, status: 'SCHEDULED' | 'DRAFT' = 'SCHEDULED') 
       { sideNumber: 1, sportEventParticipantId: row(index * 2 + 1), homeAway: HomeAway.AWAY },
       { sideNumber: 2, sportEventParticipantId: row(index * 2), homeAway: HomeAway.HOME },
     ],
-    isNeutralSite: false, scheduledDate: KICKOFF, advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null,
+    isNeutralSite: false, scheduledDate: KICKOFF, scheduledDatePrecision: StartPrecision.DATE_TIME, advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null,
   })));
   const slot = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
   return { event, matchIds, seasonSlotId: slot.sportLeagueSeasonCompetitionSlotId };

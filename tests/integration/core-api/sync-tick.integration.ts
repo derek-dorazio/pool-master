@@ -6,7 +6,7 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import type { SyncedLeagueRef } from '@poolmaster/shared/db';
-import { BackgroundJobType, ContestStatus, ContestType, fieldWindowEventIds, JobTrigger, MatchStatus, OVERDUE_AFTER_MS, POSTPONED_NO_DATE_AFTER_MS, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, scoresDueSince, SeasonSlotStatus, Sport, SyncSeasonState, syncSeasonStateOf } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestStatus, ContestType, fieldWindowEventIds, JobTrigger, MatchStatus, OVERDUE_AFTER_MS, POSTPONED_NO_DATE_AFTER_MS, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, scoresDueSince, SeasonSlotStatus, Sport, SyncSeasonState, syncSeasonStateOf, StartPrecision } from '@poolmaster/shared/domain';
 import { PrismaBackgroundJobRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaSyncDueWorkReader } from '../../../packages/core-api/src/adapters/prisma-sync-due-work-reader';
 import { PrismaProviderSyncFindingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
@@ -43,6 +43,7 @@ import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { dateSyncedSlot, undateSyncedSlot } from '../../support/test-slots';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { runnableSweep } from '../../support/runnable-sweep';
+import { timedPrecisionOf } from '../../support/timed-starts';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -86,7 +87,7 @@ async function gameOf(event: { id: string; sportEventSlotId: string }, game: { s
   // poolmaster-allow-computed-write: a Game in the status the tick reads, without the feed's Game sync, which is not under test
   const match = await prisma.sportEventRoundMatch.create({ data: { sportEventId: event.id, sportEventRoundId: round.id, matchNumber: await prisma.sportEventRoundMatch.count({ where: { sportEventId: event.id } }) + 1 } });
   return prisma.sportEventRoundMatchGame.create({
-    data: { sportEventId: event.id, sportEventRoundMatchId: match.id, sportEventSlotId: event.sportEventSlotId, gameNumber: 1, ...game },
+    data: { sportEventId: event.id, sportEventRoundMatchId: match.id, sportEventSlotId: event.sportEventSlotId, gameNumber: 1, ...game, scheduledDatePrecision: timedPrecisionOf(game.scheduledDate) },
   });
 }
 
@@ -730,7 +731,7 @@ describe('the Games that may be overdue (#2013)', () => {
 
     // Game 1's kickoff is its Match's (`gameKickoffOf`).
     // poolmaster-allow-computed-write: the kickoff the feed's Game sync would write on the Match
-    await prisma.sportEventRoundMatch.update({ where: { id: game.sportEventRoundMatchId }, data: { scheduledDate: at(10 * HOUR) } });
+    await prisma.sportEventRoundMatch.update({ where: { id: game.sportEventRoundMatchId }, data: { scheduledDate: at(10 * HOUR), scheduledDatePrecision: StartPrecision.DATE_TIME } });
     advance(60_000);
     await syncTick.tick();
     expect(await findingsOf(ProviderSyncFindingKind.GAME_KICKOFF_MISSING, league.sportLeagueId)).toEqual([expect.objectContaining({ status: ProviderSyncFindingStatus.RESOLVED })]);
@@ -921,7 +922,7 @@ describe('the covered Games with no kickoff (#3064)', () => {
     const dated = await gameOf(soon, { status: MatchStatus.SCHEDULED, scheduledDate: at(10 * HOUR) });
     // Game 1's kickoff is its Match's (`gameKickoffOf`).
     // poolmaster-allow-computed-write: the kickoff the feed's Game sync would write on the Match
-    await getPrisma().sportEventRoundMatch.update({ where: { id: dated.sportEventRoundMatchId }, data: { scheduledDate: at(10 * HOUR) } });
+    await getPrisma().sportEventRoundMatch.update({ where: { id: dated.sportEventRoundMatchId }, data: { scheduledDate: at(10 * HOUR), scheduledDatePrecision: StartPrecision.DATE_TIME } });
     const far = await linkedEventStarting(league, at(72 * HOUR));
     await contestOver([far.id]);
     await gameOf(far, { status: MatchStatus.SCHEDULED, scheduledDate: null });

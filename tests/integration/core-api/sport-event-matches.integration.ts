@@ -1,6 +1,6 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobType, HomeAway, JobTrigger, MatchEnding, MatchSideOutcome, MatchStatus, PeriodKind, matchCompletedAt, matchIsNeutralSite, Sport, gameNumbered, matchSpread, shootoutScoreOf, sideParticipantId, gameScoreOf } from '@poolmaster/shared/domain';
+import { BackgroundJobType, HomeAway, JobTrigger, MatchEnding, MatchSideOutcome, MatchStatus, PeriodKind, matchCompletedAt, matchIsNeutralSite, Sport, gameNumbered, matchSpread, shootoutScoreOf, sideParticipantId, gameScoreOf, StartPrecision } from '@poolmaster/shared/domain';
 import type { SportEventRoundMatch } from '@poolmaster/shared/domain';
 import type { MatchResultWrite, MatchSideWrite, SportEventRoundMatchWrite } from '@poolmaster/shared/db';
 import { expectDefined } from '../../support/expect-defined';
@@ -105,9 +105,9 @@ function neutralSides(sideOne: string | null, sideTwo: string | null): MatchSide
 function fourTeamBracket(entryOf: (name: string) => { id: string }): SportEventRoundMatchWrite[] {
   const finalId = randomUUID();
   return [
-    { id: randomUUID(), roundNumber: 1, matchNumber: 1, sides: neutralSides(entryOf('Vermont').id, entryOf('Duke').id), isNeutralSite: true, scheduledDate: new Date('2027-03-18T19:10:00.000Z'), advancesToMatchId: finalId, advancesToSideNumber: 2, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null },
-    { id: randomUUID(), roundNumber: 1, matchNumber: 2, sides: neutralSides(entryOf('Texas').id, entryOf('Houston').id), isNeutralSite: true, scheduledDate: null, advancesToMatchId: finalId, advancesToSideNumber: 1, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null },
-    { id: finalId, roundNumber: 2, matchNumber: 3, sides: neutralSides(null, null), isNeutralSite: true, scheduledDate: null, advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null },
+    { id: randomUUID(), roundNumber: 1, matchNumber: 1, sides: neutralSides(entryOf('Vermont').id, entryOf('Duke').id), isNeutralSite: true, scheduledDate: new Date('2027-03-18T19:10:00.000Z'), scheduledDatePrecision: StartPrecision.DATE_TIME, advancesToMatchId: finalId, advancesToSideNumber: 2, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null },
+    { id: randomUUID(), roundNumber: 1, matchNumber: 2, sides: neutralSides(entryOf('Texas').id, entryOf('Houston').id), isNeutralSite: true, scheduledDate: null, scheduledDatePrecision: null, advancesToMatchId: finalId, advancesToSideNumber: 1, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null },
+    { id: finalId, roundNumber: 2, matchNumber: 3, sides: neutralSides(null, null), isNeutralSite: true, scheduledDate: null, scheduledDatePrecision: null, advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null },
   ];
 }
 
@@ -295,7 +295,7 @@ describe('PrismaSportEventRoundMatchRepository', () => {
     await repos().matches.replaceBracket(event.id, fourTeamBracket(entryOf));
     const [first] = await repos().matches.findBySportEvent(event.id);
 
-    await repos().matches.update(first.id, { scheduledDate: null, isNeutralSite: false });
+    await repos().matches.update(first.id, { scheduled: null, isNeutralSite: false });
 
     const [edited] = await repos().matches.findBySportEvent(event.id);
     expect([edited.scheduledDate, matchIsNeutralSite(edited)]).toEqual([null, false]);
@@ -310,7 +310,7 @@ describe('PrismaSportEventRoundMatchRepository', () => {
     await repos().games.applySync({
       providerCode: 'BALLDONTLIE',
       sportEventId: event.id,
-      created: [{ id: randomUUID(), sportEventId: event.id, sportEventRoundMatchId: first.id, sportEventSlotId: gameOne.sportEventSlotId, gameNumber: 2, isNeutralSite: false, scheduledDate: null }],
+      created: [{ id: randomUUID(), sportEventId: event.id, sportEventRoundMatchId: first.id, sportEventSlotId: gameOne.sportEventSlotId, gameNumber: 2, isNeutralSite: false, scheduledDate: null, scheduledDatePrecision: null}],
       mapped: [], moved: [], rescheduled: [], scores: [],
       periods: [],
     });
@@ -332,7 +332,7 @@ describe('PrismaSportEventRoundMatchRepository', () => {
     await repos().games.applySync({
       providerCode: 'BALLDONTLIE',
       sportEventId: event.id,
-      created: [{ id: gameTwoId, sportEventId: event.id, sportEventRoundMatchId: first.id, sportEventSlotId: gameOne.sportEventSlotId, gameNumber: 2, isNeutralSite: false, scheduledDate: new Date('2027-04-22T23:00:00.000Z') }],
+      created: [{ id: gameTwoId, sportEventId: event.id, sportEventRoundMatchId: first.id, sportEventSlotId: gameOne.sportEventSlotId, gameNumber: 2, isNeutralSite: false, scheduledDate: new Date('2027-04-22T23:00:00.000Z'), scheduledDatePrecision: StartPrecision.DATE_TIME}],
       mapped: [], moved: [], rescheduled: [], scores: [], periods: [],
     });
 
@@ -340,7 +340,7 @@ describe('PrismaSportEventRoundMatchRepository', () => {
       providerCode: 'BALLDONTLIE',
       sportEventId: event.id,
       created: [], mapped: [], moved: [], scores: [], periods: [],
-      rescheduled: [{ id: gameTwoId, scheduledDate: new Date('2027-04-23T19:30:00.000Z') }],
+      rescheduled: [{ id: gameTwoId, scheduledDate: new Date('2027-04-23T19:30:00.000Z'), scheduledDatePrecision: StartPrecision.DATE_TIME}],
     });
 
     const moved = expectDefined(await matchById(first.id));

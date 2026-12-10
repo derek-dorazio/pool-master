@@ -15,6 +15,8 @@ import {
   ProviderSeasonType,
   SlotProviderMatchType,
   type BackgroundJobRequest,
+  StartPrecision,
+  type StartWithPrecision,
 } from '@poolmaster/shared/domain';
 import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
 import type { DomainEventType, SportEventFieldSynced } from '../domain-events/domain-event';
@@ -27,14 +29,17 @@ const ProviderPlaceSchema = z.discriminatedUnion('matchType', [
   z.object({ matchType: z.literal(SlotProviderMatchType.PROVIDER_CODE), code: z.string().min(1) }),
 ]);
 
+/** A fed start as an instant, with how precise the feed sent it (#3068). */
+const StartSchema = z.object({ at: z.iso.datetime(), precision: z.enum(StartPrecision) });
+
 const ProviderScheduledGameSchema = z.object({
   // A series' later game carries its own start (#2773), as an instant.
-  games: z.array(z.object({ providerGameId: z.string().min(1), gameNumber: z.number().int().min(1), startsAt: z.iso.datetime().optional() })).min(1),
+  games: z.array(z.object({ providerGameId: z.string().min(1), gameNumber: z.number().int().min(1), startsAt: StartSchema.optional() })).min(1),
   // The place the provider puts the game in (#2341), absent where the feed names none (#2442).
   slotPlace: ProviderPlaceSchema.optional(),
   homeTeamExternalId: z.string().min(1),
   awayTeamExternalId: z.string().min(1),
-  scheduledAt: z.iso.datetime().nullable(),
+  scheduledAt: StartSchema.nullable(),
 });
 
 /** True when each type is assignable to the other. */
@@ -49,8 +54,8 @@ type Holds<Check extends true> = Check;
  * and this schema does not fails typecheck here, never dropped by the runner's parse (#2442).
  */
 export type JobGameIsPortGame = Holds<SameGame<z.infer<typeof ProviderScheduledGameSchema>, Omit<ProviderScheduledGame, 'scheduledAt' | 'games'> & {
-  scheduledAt: string | null;
-  games: Array<Omit<ProviderScheduledGameId, 'startsAt'> & { startsAt?: string }>;
+  scheduledAt: JobStart | null;
+  games: Array<Omit<ProviderScheduledGameId, 'startsAt'> & { startsAt?: JobStart }>;
 }>>;
 
 // poolmaster-allow-job-payload-shape: the games field waits on the owner's decision on this job's write-up and #3005 (from #3014); the change that settles it removes this line
@@ -64,7 +69,9 @@ export const SyncEventGamesAndTiersJobPayloadSchema = z.object({
 });
 export type SyncEventGamesAndTiersJobPayload = z.infer<typeof SyncEventGamesAndTiersJobPayloadSchema>;
 
-const isoOrNull = (date: Date | null): string | null => (date === null ? null : date.toISOString());
+/** A fed start as the job carries it: its instant as an ISO string. */
+type JobStart = { at: string; precision: StartPrecision };
+const jobStartOf = (start: StartWithPrecision): JobStart => ({ at: start.at.toISOString(), precision: start.precision });
 /**
  * The job for one event whose field a sync just wrote. Its dedupe key holds one such job per event
  * waiting for its first try: a second sync of the event before it runs queues nothing more, and the
@@ -76,7 +83,7 @@ export function syncEventGamesAndTiersJob(jobs: Pick<BackgroundJobQueue, 'reques
     sportEventId: synced.sportEvent.id,
     providerId: synced.providerId,
     externalId: synced.externalId,
-    ...(synced.games !== undefined && { games: synced.games.map((game) => ({ ...game, scheduledAt: isoOrNull(game.scheduledAt), games: game.games.map(({ startsAt, ...each }) => ({ ...each, ...(startsAt !== undefined && { startsAt: startsAt.toISOString() }) })) })) }),
+    ...(synced.games !== undefined && { games: synced.games.map((game) => ({ ...game, scheduledAt: game.scheduledAt === null ? null : jobStartOf(game.scheduledAt), games: game.games.map(({ startsAt, ...each }) => ({ ...each, ...(startsAt !== undefined && { startsAt: jobStartOf(startsAt) }) })) })) }),
   }, {
     dedupeKey: `${BackgroundJobType.SYNC_EVENT_GAMES_AND_TIERS}:${synced.sportEvent.id}`,
   });

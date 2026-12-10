@@ -14,6 +14,7 @@ import { fakeLogger } from '../../support/fake-logger';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { moveEventStatus } from '../../support/sport-event-status';
 import { post, reg } from '../../support/provider-places';
+import { timed } from '../../support/timed-starts';
 
 // A synced league's game week takes its games from its provider (domain-model-concepts §1 *The sync owns events*, #1728), against an
 // in-memory store and the real bracket service: what a draft loads and replaces, what a released
@@ -94,7 +95,7 @@ function setup({ status = SportEventStatus.DRAFT, synced = true, rounds = 1, neu
 }
 
 function game(id: string, home: string, away: string, hoursAfterKickoff: number): ProviderScheduledGame {
-  return { games: [{ providerGameId: id, gameNumber: 1 }], slotPlace: reg(11), homeTeamExternalId: `team-${home}`, awayTeamExternalId: `team-${away}`, scheduledAt: new Date(KICKOFF.getTime() + hoursAfterKickoff * HOUR) };
+  return { games: [{ providerGameId: id, gameNumber: 1 }], slotPlace: reg(11), homeTeamExternalId: `team-${home}`, awayTeamExternalId: `team-${away}`, scheduledAt: timed(new Date(KICKOFF.getTime() + hoursAfterKickoff * HOUR)) };
 }
 
 const WEEK = [game('g2', 'Packers', 'Vikings', 3), game('g1', 'Bears', 'Lions', 0)];
@@ -174,7 +175,7 @@ describe('ProviderGameSlateService', () => {
     await store.gameRepo().applySync({
       providerCode: 'BALLDONTLIE',
       sportEventId: event.id,
-      created: [{ id: 'game-two', sportEventId: event.id, sportEventRoundMatchId: first.id, sportEventSlotId: gameOne.sportEventSlotId, gameNumber: 2, isNeutralSite: gameOne.isNeutralSite, scheduledDate: null }],
+      created: [{ id: 'game-two', sportEventId: event.id, sportEventRoundMatchId: first.id, sportEventSlotId: gameOne.sportEventSlotId, gameNumber: 2, isNeutralSite: gameOne.isNeutralSite, scheduledDate: null, scheduledDatePrecision: null}],
       mapped: [], moved: [], rescheduled: [], scores: [], periods: [],
     });
 
@@ -187,8 +188,8 @@ describe('ProviderGameSlateService', () => {
     /** A best-of-three between the Bears and the Lions: Game 1 at the kickoff, the later games' starts as the feed lists them. */
     function series(gameTwoAt: Date, gameThreeAt: Date): ProviderScheduledGame {
       return {
-        games: [{ providerGameId: 's1', gameNumber: 1 }, { providerGameId: 's2', gameNumber: 2, startsAt: gameTwoAt }, { providerGameId: 's3', gameNumber: 3, startsAt: gameThreeAt }],
-        slotPlace: reg(11), homeTeamExternalId: 'team-Bears', awayTeamExternalId: 'team-Lions', scheduledAt: KICKOFF,
+        games: [{ providerGameId: 's1', gameNumber: 1 }, { providerGameId: 's2', gameNumber: 2, startsAt: timed(gameTwoAt) }, { providerGameId: 's3', gameNumber: 3, startsAt: timed(gameThreeAt) }],
+        slotPlace: reg(11), homeTeamExternalId: 'team-Bears', awayTeamExternalId: 'team-Lions', scheduledAt: timed(KICKOFF),
       };
     }
     const kickoffs = async (store: InMemorySportEvents, sportEventId: string) => {
@@ -559,7 +560,7 @@ describe('ProviderGameSlateService', () => {
       slotPlace: post(roundNumber),
       homeTeamExternalId: team(home),
       awayTeamExternalId: team(away),
-      scheduledAt: new Date(KICKOFF.getTime() + hoursAfterKickoff * HOUR),
+      scheduledAt: timed(new Date(KICKOFF.getTime() + hoursAfterKickoff * HOUR)),
     });
     const WILD_CARD = [playoffGame('w1', 1, 2, 7), playoffGame('w2', 1, 3, 6), playoffGame('w3', 1, 4, 5)];
 
@@ -786,7 +787,7 @@ describe('ProviderGameSlateService', () => {
 
     /** A group match: no place in the feed, kicking off this many hours after the first matchday opens. */
     const groupMatch = (id: string, home: string, away: string, hoursIn: number): ProviderScheduledGame => ({
-      games: [{ providerGameId: id, gameNumber: 1 }], homeTeamExternalId: `team-${home}`, awayTeamExternalId: `team-${away}`, scheduledAt: new Date(KICKOFF.getTime() + hoursIn * HOUR),
+      games: [{ providerGameId: id, gameNumber: 1 }], homeTeamExternalId: `team-${home}`, awayTeamExternalId: `team-${away}`, scheduledAt: timed(new Date(KICKOFF.getTime() + hoursIn * HOUR)),
     });
     const GROUP_STAGE = [
       groupMatch('m1', 'Argentina', 'Brazil', 2), groupMatch('m2', 'France', 'Japan', 5),

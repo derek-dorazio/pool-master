@@ -15,6 +15,7 @@ import {
   ProviderSyncFindingStatus,
   ProviderSyncRunStatus,
   Sport,
+  StartPrecision,
 } from '@poolmaster/shared/domain';
 import {
   IngestionScheduleConfigSchema,
@@ -422,7 +423,7 @@ async function seedLeagueEventOverviews(events: number) {
     if (!inPlay) await new PrismaSportEventRepository(getAppPrisma()).recordAutoReleaseCheck(event.id, { checkedAt: new Date(), outcome: 'HELD', failedChecks: ['TIERS_ASSIGNED'] });
     const [round] = await createEventRounds(prisma, event.id, 1);
     // poolmaster-allow-computed-write: the round's FIELD match; no field result is loaded to make it
-    await prisma.sportEventRoundMatch.create({ data: { sportEventId: event.id, sportEventRoundId: round.id, matchNumber: 1, scheduledDate: startDate } });
+    await prisma.sportEventRoundMatch.create({ data: { sportEventId: event.id, sportEventRoundId: round.id, matchNumber: 1, scheduledDate: startDate, scheduledDatePrecision: StartPrecision.DATE_TIME } });
     const golfer = await prisma.participant.create({ data: { sportLeagueId: sportLeague.id, name: `League Page Golfer ${suffix} ${String(index)}`, participantType: 'INDIVIDUAL' } });
     await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: golfer.id } });
     await prisma.providerSyncRun.create({

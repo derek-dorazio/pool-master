@@ -5,14 +5,15 @@
  */
 
 import type { SportEventRepository } from '@poolmaster/shared/db';
-import { ProviderSyncFindingKind } from '@poolmaster/shared/domain';
+import { ProviderSyncFindingKind, type StartPrecision, type StartWithPrecision } from '@poolmaster/shared/domain';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 import type { ProviderGameSlateOutcome, ProviderGameSlateService } from './provider-game-slate';
 import type { SyncEventGamesAndTiersJobPayload } from './synced-field-follow-up-job';
 import { fieldValuationReport, type FieldValuationOutcome, type SyncedFieldValuationService } from './synced-field-valuation';
 
-const dateOrNull = (iso: string | null): Date | null => (iso === null ? null : new Date(iso));
+/** A fed start as the job carried it, its instant back to a Date (#3068). */
+const startOf = (start: { at: string; precision: StartPrecision }): StartWithPrecision => ({ at: new Date(start.at), precision: start.precision });
 
 /** How many of the event's games one slate sync loaded or changed. */
 function gamesChanged(slate: ProviderGameSlateOutcome | null): number {
@@ -54,7 +55,7 @@ export class SyncedFieldFollowUps {
     const ref = { sportEventId: payload.sportEventId, providerId: payload.providerId, externalId: payload.externalId };
     const slate = await this.deps.providerGames.afterFieldLoad({
       ...ref,
-      ...(payload.games !== undefined && { games: payload.games.map((game) => ({ ...game, scheduledAt: dateOrNull(game.scheduledAt), games: game.games.map(({ startsAt, ...each }) => ({ ...each, ...(startsAt !== undefined && { startsAt: new Date(startsAt) }) })) })) }),
+      ...(payload.games !== undefined && { games: payload.games.map((game) => ({ ...game, scheduledAt: game.scheduledAt === null ? null : startOf(game.scheduledAt), games: game.games.map(({ startsAt, ...each }) => ({ ...each, ...(startsAt !== undefined && { startsAt: startOf(startsAt) }) })) })) }),
     });
     const valuation = await this.deps.valuation.afterFieldLoad(ref);
     const { stats, warnings: valuationWarnings } = fieldValuationReport(valuation);

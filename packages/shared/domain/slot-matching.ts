@@ -12,7 +12,7 @@
  * window holds it when its teams are seated there (#2012).
  */
 
-import { EventGrouping, ProviderSeasonType, SeasonSlotStatus, SlotProviderMatchType, type MatchFormat, type SlotKind } from './enums';
+import { EventGrouping, ProviderSeasonType, SeasonSlotStatus, SlotProviderMatchType, type MatchFormat, type SlotKind, type StartPrecision } from './enums';
 import type { CalendarWeek } from './calendar-weeks';
 import type { SlotWindow } from './sport-league-seasons';
 
@@ -396,6 +396,26 @@ export function slotDatesChange(slot: Pick<SyncSeasonSlot, 'startsAt' | 'endsAt'
  */
 export function gameKickoffOf(game: { gameNumber: number; scheduledDate: Date | null }, match: { scheduledDate: Date | null }): Date | null {
   return game.gameNumber === 1 ? match.scheduledDate : game.scheduledDate;
+}
+
+/** A stored start with how precise the feed sent it (#3068). */
+export interface StartWithPrecision {
+  at: Date;
+  precision: StartPrecision;
+}
+
+/**
+ * A Game's kickoff with its precision (#3068), read where `gameKickoffOf` is: Game 1's is its
+ * match's, a later game of a series keeps its own. Null when unknown. A DATE kickoff is a day the
+ * feed has not set the time of: it is missing its time, and never late.
+ */
+export function gameKickoffWithPrecisionOf(
+  game: { gameNumber: number; scheduledDate: Date | null; scheduledDatePrecision: StartPrecision | null },
+  match: { scheduledDate: Date | null; scheduledDatePrecision: StartPrecision | null },
+): StartWithPrecision | null {
+  const owner = game.gameNumber === 1 ? match : game;
+  if (owner.scheduledDate === null || owner.scheduledDatePrecision === null) return null;
+  return { at: owner.scheduledDate, precision: owner.scheduledDatePrecision };
 }
 
 /**
