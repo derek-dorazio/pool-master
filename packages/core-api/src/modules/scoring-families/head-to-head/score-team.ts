@@ -34,6 +34,7 @@ import {
   type KnockoutRoundPointsSettings,
   type SportEventRoundMatch,
   type SportEventParticipant,
+  openingRoundNumber,
 } from '@poolmaster/shared/domain';
 import type { SportEventParticipantView } from '../../events/sport-event-participant-service';
 import { isMatchRoundDecided } from './finished-rounds';
@@ -96,7 +97,7 @@ function leftOutOfKnockout(
   knockout: ReadonlyArray<Pick<SportEventRoundMatch, 'id' | 'roundNumber' | 'sides'>>,
 ): Set<string> {
   if (knockout.length === 0) return new Set();
-  const firstRound = Math.min(...knockout.map((match) => match.roundNumber));
+  const firstRound = openingRoundNumber(knockout);
   const drawn = knockout.filter((match) => match.roundNumber === firstRound).every((match) => match.sides.every((side) => side.sportEventParticipantId !== null));
   if (!drawn) return new Set();
   const named = new Set(knockout.flatMap(matchParticipantIds));
