@@ -11,7 +11,7 @@ import {
   eventPlaysMatches,
   hasSportEventStarted,
   isRosterContestType,
-  slotToStartNext,
+  slotToLockNext,
   ContestType,
   SportEventStatus,
   TierSetKind,
@@ -75,18 +75,18 @@ export interface EventContestOpening {
 }
 
 /** A Season slot as an opening reads it: its status, its start, and whether it is a test slot. */
-export type OpeningSlot = Pick<SportLeagueSeasonSlot, 'id' | 'status' | 'startsAt' | 'isTestData'>;
+export type OpeningSlot = Pick<SportLeagueSeasonSlot, 'id' | 'status' | 'locksAt'>;
 
 /**
  * The window of a contest covering these slots of the event, by the one cutoff rule
  * (`cutoffTiming`): it starts at the first of them, so a play-in under way does not close a
- * contest on the round after it (#2639). A test slot stands on its event's timing.
+ * contest on the round after it (#2639). The window is the slots' lock (#3078).
  */
-export function slotsWindow(event: EventTiming & { id: string }, slots: readonly OpeningSlot[], now: Date): EventTiming {
+export function slotsWindow(event: EventTiming & { id: string }, slots: readonly OpeningSlot[]): EventTiming {
   return cutoffTiming({
     kind: ContestCutoffKind.FIRST_COVERED_GAME,
-    coveredSlots: slots.map((slot) => ({ seasonSlotId: slot.id, sportEventId: event.id, status: slot.status, startsAt: slot.startsAt, isTestData: slot.isTestData })),
-  }, event, [], now);
+    coveredSlots: slots.map((slot) => ({ seasonSlotId: slot.id, sportEventId: event.id, status: slot.status, locksAt: slot.locksAt })),
+  }, event, []);
 }
 
 /**
@@ -149,7 +149,7 @@ export async function contestOpening(
   const startSlot = setup.startSlot === undefined
     ? undefined
     : (await reader.findSlots([sportEvent.id])).get(sportEvent.id)?.find((slot) => slot.id === setup.startSlot?.seasonSlotId);
-  const window = startSlot === undefined ? undefined : slotsWindow(sportEvent, [startSlot], now);
+  const window = startSlot === undefined ? undefined : slotsWindow(sportEvent, [startSlot]);
   const eventRow = eventOpening(sportEvent, setup.contestType, now, window);
   if (eventRow.opening === ContestOpening.CLOSED) {
     return { opening: ContestOpening.CLOSED, reason: eventRow.reason, closesAt: null };
@@ -205,12 +205,12 @@ export interface EventOpeningFacts extends SportLeagueEvent, Pick<SportEvent, 's
  * Whether each contest type the event's sport league offers (its active templates', #2020) can
  * start a contest on it now (#1929), by the event-level rule, so the event list answers it for
  * every event with no further read. A contest made now starts at the event's next slot still to
- * start (`slotToStartNext`), so that slot's window is the one judged (#2639); with none ahead, the
+ * lock (`slotToLockNext`, #3078), so that slot's window is the one judged (#2639); with none ahead, the
  * event's own. Create contest checks the chosen slots' and game's own cutoff when it takes the contest.
  */
 export function eventContestOpenings(event: EventOpeningFacts, offeredContestTypes: readonly ContestType[], now: Date): EventContestOpening[] {
   const state: EventOpeningState = { ...event, playsMatches: eventPlaysMatches(event) };
-  const next = slotToStartNext(event.slots, event, now);
-  const window = next === null ? undefined : slotsWindow(event, [next], now);
+  const next = slotToLockNext(event.slots, now);
+  const window = next === null ? undefined : slotsWindow(event, [next]);
   return offeredContestTypes.map((contestType) => eventOpening(state, contestType, now, window));
 }

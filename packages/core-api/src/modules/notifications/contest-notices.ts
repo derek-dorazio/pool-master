@@ -157,7 +157,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
     if (!contest) return;
     const [league, summary] = await Promise.all([
       this.deps.leagues.findById(contest.leagueId),
-      summarizeContest(this.deps, contest, this.deps.now?.() ?? new Date()),
+      summarizeContest(this.deps, contest),
     ]);
     if (!league || !summary) {
       this.skipped('email.contestOpened.skipped', contest, 'Skipped the new contest email because its league, rules or events are gone');
@@ -192,7 +192,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
     const shared = shareSummaryReads(this.deps, [sportEvent]);
     const [league, summary, entries] = await Promise.all([
       this.deps.leagues.findById(contest.leagueId),
-      summarizeContest(shared, contest, this.deps.now?.() ?? new Date()),
+      summarizeContest(shared, contest),
       this.deps.entries.findByContest(contest.id),
     ]);
     if (!league || !summary) {
@@ -389,7 +389,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
             // No games are read here, so a test slot under way stands on its event's timing. A
             // squares board closes at its own Game's kickoff, which a new event start does not
             // decide, so the email says nothing of its picks.
-            : { kind: change.kind, previousStart: new Date(change.previousStart), newStart: sportEvent.startDate, picksOpen: contest.contestType !== ContestType.SQUARES && areEventPicksOpen(contest, contestEventWindow(contest, undefined, sportEvent, [], now), now) },
+            : { kind: change.kind, previousStart: new Date(change.previousStart), newStart: sportEvent.startDate, picksOpen: contest.contestType !== ContestType.SQUARES && areEventPicksOpen(contest, contestEventWindow(contest, undefined, sportEvent, []), now) },
           recipient: (userId, role) => isCommissionerOrEntrant(userId, role, entrants),
         };
       }

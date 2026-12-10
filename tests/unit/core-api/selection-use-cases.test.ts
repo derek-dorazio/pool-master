@@ -1,4 +1,5 @@
 import { buildCoveredSlot, buildSportEvent, buildSportEventTierGroup } from '../../factories';
+import { testSlotsLockedAtEventStart } from '../../support/test-slot-locks';
 import { sportEventSlots } from '../../support/sport-play';
 import { ContestEntryStatus, ContestStatus, ContestType, Sport, SportEventParticipantStatus, SportEventStatus } from '@poolmaster/shared/domain';
 import type {
@@ -231,7 +232,7 @@ function buildWorld(options: WorldOptions = {}) {
     sportEvents: { findByIds: async (ids: readonly string[]) => (ids.includes(EVENT_ID) ? [sportEvent] : []) },
     matches: { findBySportEvent: async () => [] },
     now: () => NOW,
-    contests: fakeContestRepo({ findById: async (id: string) => (id === CONTEST_ID ? contest : null) }),
+    contests: fakeContestRepo({ findById: async (id: string) => (id === CONTEST_ID ? testSlotsLockedAtEventStart(contest, [sportEvent]) : null) }),
     configurations: fakeContestConfigurationRepo({ findByContest: async () => configuration }),
     entries: fakeContestEntryRepo({ findByContest: async () => entries }),
     memberships: fakeLeagueMembershipRepo({

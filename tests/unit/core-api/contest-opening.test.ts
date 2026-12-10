@@ -58,8 +58,8 @@ function reader(sportEvent: ContestCreateSportEventState | null, options: {
 }
 
 /** A Season slot of the event: a play-in under way, or a later round still to start. */
-function slot(id: string, status: SeasonSlotStatus, startsAt: Date | null): OpeningSlot {
-  return { id, status, startsAt, isTestData: false };
+function slot(id: string, status: SeasonSlotStatus, locksAt: Date | null): OpeningSlot {
+  return { id, status, locksAt };
 }
 const PLAY_IN_UNDER_WAY = slot('play-in-2027', SeasonSlotStatus.IN_PROGRESS, EARLIER);
 const FIRST_ROUND_AHEAD = slot('round-of-64-2027', SeasonSlotStatus.SCHEDULED, LATER);

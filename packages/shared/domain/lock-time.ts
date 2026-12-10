@@ -7,7 +7,7 @@
  * (from a timed start). `LockTimeService` is the one writer; every reader asks `isLocked`.
  */
 import { calendarDayIn, wallClockInstant } from './calendar-weeks';
-import { LockSource, LockSourceOrder } from './enums';
+import { LockSource, LockSourceOrder, SeasonSlotStatus } from './enums';
 
 const MINUTE_MS = 60 * 1000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
@@ -83,4 +83,19 @@ export function nextLock(current: LockTime | null, candidate: LockTime | null, n
 /** The earliest of some locks, or null for none: a slot's lock from its Games' (`LockTimeService`). */
 export function earliestLock(locks: readonly LockTime[]): LockTime | null {
   return locks.reduce<LockTime | null>((earliest, lock) => (earliest === null || lock.locksAt.getTime() < earliest.locksAt.getTime() ? lock : earliest), null);
+}
+
+/**
+ * The next slot still to lock (#3078), or null when none is ahead: of the slots whose lock has not
+ * passed, the one locking earliest, the first in play order on a tie, so callers pass the slots in
+ * play order. A cancelled slot, and one with no lock yet, is no next slot: a contest made now starts
+ * at the slot this names. The start-time twin for auto release is `slotToStartNext`.
+ */
+export function slotToLockNext<Slot extends { status: SeasonSlotStatus; locksAt: Date | null }>(slots: readonly Slot[], now: Date): Slot | null {
+  return slots.reduce<Slot | null>((soonest, slot) => (
+    slot.status === SeasonSlotStatus.CANCELLED || slot.locksAt === null || isLocked(slot, now)
+      || (soonest?.locksAt != null && soonest.locksAt.getTime() <= slot.locksAt.getTime())
+      ? soonest
+      : slot
+  ), null);
 }

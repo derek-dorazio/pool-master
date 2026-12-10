@@ -214,7 +214,7 @@ describe('sport league handlers', () => {
   const participant = buildParticipant({ id: 'p1', sportLeagueId: 'sl1', ranking: 1, name: 'One', createdAt: AT, updatedAt: AT });
   const testSlot = {
     id: 'slot-1', slotDefinitionId: 'def-1', key: 'test-1', slotKind: SlotKind.TOURNAMENT, weekNumber: null, name: null,
-    startsAt: AT, endsAt: null, status: SeasonSlotStatus.SCHEDULED, statusSetAt: null, seriesFormat: SeriesFormat.SINGLE_GAME, seriesGames: 1,
+    startsAt: AT, endsAt: null, locksAt: AT, status: SeasonSlotStatus.SCHEDULED, statusSetAt: null, seriesFormat: SeriesFormat.SINGLE_GAME, seriesGames: 1,
     pairing: SlotPairing.FIXED, isTestData: true, label: 'QA run', window: null,
   } satisfies SportLeagueSeasonSlot;
   const service = {

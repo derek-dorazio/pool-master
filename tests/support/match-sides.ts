@@ -141,7 +141,8 @@ function gamesOf(
     sportEventSlotId: `event-slot-${String(match.roundNumber)}`,
     gameNumber,
     scheduledDate: gameNumber === 1 ? match.scheduledDate : null,
-    locksAt: null,
+    // Locked at its kickoff, as a lock profile with no lead places it (#3078).
+    locksAt: gameNumber === 1 ? match.scheduledDate : null,
     isNeutralSite: match.isNeutralSite,
     status,
     completedAt,

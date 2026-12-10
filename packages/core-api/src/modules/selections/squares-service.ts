@@ -42,7 +42,7 @@ import {
   squaresScoreLines,
   squaresScoringMoments,
   squaresWinners,
-  hasSportEventStarted,
+  isLocked,
   type Contest,
   type ContestEntrySquare,
   type ContestSquaresDraw,
@@ -57,8 +57,6 @@ import {
   sideParticipantId,
 } from '@poolmaster/shared/domain';
 import { errorMessage } from '../../core/error-message';
-import { gameWindow } from '../contests/entry-window';
-import { AUTO_DRAW_LEAD_MS } from './auto-draw';
 import { seededShuffle } from './selection-engines/random-draw';
 import { SelectionError, selectionErrors } from './selection-errors';
 import type { SquaresDrawnNotice } from '../notifications/entry-receipts';
@@ -295,8 +293,7 @@ export class SquaresService {
   }
 
   /**
-   * The automatic draw (#1760): draws the board's numbers once its game kicks off within five
-   * minutes or is under way, or once every box is claimed (a full board whose draw at the filling
+   * The automatic draw (#1760): draws the board's numbers once its Game's lock passes (#3078), or once every box is claimed (a full board whose draw at the filling
    * claim failed), unless they are drawn already. The scheduler calls it for each board its read
    * finds; the board is read again here, so a kickoff moved since, a commissioner's draw or a
    * first quarter already scored draws nothing.
@@ -305,10 +302,8 @@ export class SquaresService {
     const context = await this.loadContext(contestId, AUTOMATIC_DRAW);
     if (context.draw) return 'alreadyDrawn';
     if (!isDrawOpen(context)) return 'closed';
-    // The game's window (`gameWindow`): a postponed game waiting for its new date has no kickoff to draw before (#2701).
-    const now = this.now();
-    const kickoffDue = hasSportEventStarted(gameWindow(context.game, context.match, context.sportEvent, now), new Date(now.getTime() + AUTO_DRAW_LEAD_MS));
-    if (!kickoffDue && !isBoardFull(context)) return 'notDue';
+    // The numbers draw at the Game's lock (#3078), the moment claims close.
+    if (!isLocked(context.game, this.now()) && !isBoardFull(context)) return 'notDue';
     return (await this.recordDraw(context, null)).outcome;
   }
 
@@ -461,8 +456,9 @@ export class SquaresService {
     return context.contest.status === ContestStatus.OPEN
       && !isLeagueReadOnly({ isActive: context.contest.leagueIsActive })
       && context.draw === null
-      // A postponed game waiting for its new date keeps claims open (#2701).
-      && !hasSportEventStarted(gameWindow(context.game, context.match, context.sportEvent, now), now);
+      // Claims close at the Game's lock (#3078); a Game with no lock yet takes none.
+      && context.game.locksAt !== null
+      && !isLocked(context.game, now);
   }
 
   private assertClaimsOpen(context: SquaresContext): void {

@@ -222,12 +222,13 @@ export function buildCoveredSlot(overrides: Partial<ContestCoveredSlot> = {}): C
     status: SeasonSlotStatus.SCHEDULED,
     startsAt: null,
     endsAt: null,
-    locksAt: null,
     isTestData: false,
     sportEventId: null,
     competitionCode: 'REGULAR',
     competitionName: null,
     ...overrides,
+    // Locked at its start unless the test says otherwise, as a lock profile with no lead places it (#3078).
+    locksAt: overrides.locksAt !== undefined ? overrides.locksAt : overrides.startsAt ?? null,
   };
 }
 

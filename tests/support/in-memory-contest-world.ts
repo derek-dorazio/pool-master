@@ -141,7 +141,7 @@ export class InMemoryContestWorld {
   readonly switchedOffSportLeagueIds = new Set<string>();
   /** Each event's Season slots, one per slot definition it plays (#2014): what a contest covers. */
   /** Each event's Season slots, with the status its games give them: an event seeded under way has its slots under way (#2013). */
-  readonly seasonSlots = new Map<string, { sportEventId: string; slotDefinitionId: string; status: SeasonSlotStatus; startsAt?: Date }>();
+  readonly seasonSlots = new Map<string, { sportEventId: string; slotDefinitionId: string; status: SeasonSlotStatus; startsAt?: Date; locksAt?: Date | null }>();
   /** The event's tiers, per sport event — what `listTiers` answers. */
   readonly eventTiers = new Map<string, SetTier[]>();
   /** Each contest's expansion bands, in the order they were added (#980); the highest applies. */
@@ -359,7 +359,8 @@ export class InMemoryContestWorld {
     if (event === undefined) throw new Error(`No event ${sportEventId}`);
     // `startedAt` moves the event's start, and its slots' posted start, to when it began: a slot
     // starts by its posted start alone, never by its status (#3010).
-    const started = startedAt === undefined ? {} : { startsAt: startedAt };
+    // The lock passed by then too: a test starting an event means its contests locked (#3078).
+    const started = startedAt === undefined ? {} : { startsAt: startedAt, locksAt: startedAt };
     this.sportEvents.set(sportEventId, { ...event, status, ...(startedAt !== undefined && { startDate: startedAt }) });
     const slotStatus = SEASON_SLOT_STATUS_OF_EVENT[status];
     for (const [id, slot] of this.seasonSlots) if (slot.sportEventId === sportEventId) this.seasonSlots.set(id, { ...slot, status: slotStatus, ...started });
@@ -383,6 +384,7 @@ export class InMemoryContestWorld {
       slotDefinitionId: slot.slotDefinitionId,
       status: slot.status,
       startsAt: slot.startsAt ?? event?.startDate ?? null,
+      locksAt: slot.locksAt !== undefined ? slot.locksAt : slot.startsAt ?? event?.startDate ?? null,
       isTestData: false,
     }) as SportLeagueSeasonSlot);
   }
@@ -467,7 +469,7 @@ export class InMemoryContestWorld {
     }
     const configuration = [...this.configurations.values()].find((row) => row.contestId === contest.id);
     const cutoff = contestCutoff(configuration?.rules, contest);
-    return cutoff.kind === ContestCutoffKind.FIRST_COVERED_GAME && events.some((event) => hasSportEventStarted(cutoffTiming(cutoff, event, [], now), now));
+    return cutoff.kind === ContestCutoffKind.FIRST_COVERED_GAME && events.some((event) => hasSportEventStarted(cutoffTiming(cutoff, event, []), now));
   }
 
 

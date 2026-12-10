@@ -30,6 +30,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { SportEventTierService } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
 import { ContestEntryPickService } from '../../../packages/core-api/src/modules/contest-entry-picks';
 import { buildCoveredSlot, buildMembership } from '../../factories';
+import { testSlotsLockedAtEventStart } from '../../support/test-slot-locks';
 import {
   fakeContestConfigurationRepo,
   fakeContestEntryPickRepo,
@@ -107,8 +108,8 @@ function contest(overrides: Partial<Contest> = {}): Contest {
     sportEventIds: [EVENT_ID],
     coveredSlotDefinitionIds: ['def-tournament'],
     coveredSeasonSlotIds: ['season-slot-tournament'],
-    // A test tournament slot, which stands on its event's own timing (#2615): a test that moves the
-    // event's start moves the contest's window with it.
+    // A test tournament slot, locked at its event's start (#3078): a test that moves the event's
+    // start moves the contest's lock with it (`testSlotsLockedAtEventStart`).
     coveredSlots: [buildCoveredSlot({ seasonSlotId: 'season-slot-tournament', slotDefinitionId: 'def-tournament', sportEventId: EVENT_ID, isTestData: true })],
     name: 'Masters Pool',
     sportLeagueSeasonId: 'season-2026',
@@ -302,9 +303,11 @@ function setup(options: SetupOptions = {}) {
 
   const deps: SelectionServiceDeps = {
     contests: fakeContestRepo({
-      findById: jest.fn().mockResolvedValue(
+      // Its test slot locked at the event's start as the test has it now (`testSlotsLockedAtEventStart`).
+      findById: jest.fn().mockImplementation(async () => testSlotsLockedAtEventStart(
         options.contest === undefined ? contest() : contest(options.contest),
-      ),
+        await currentEvents(),
+      )),
     }),
     configurations: fakeContestConfigurationRepo({
       findByContest: jest.fn().mockResolvedValue(
@@ -354,6 +357,12 @@ function setup(options: SetupOptions = {}) {
     drawSeed: () => 'seed-1',
     domainEvents: testDomainEvents({ queue: jobQueue }),
   };
+
+  // The events as the test has them now, read without counting as a read of the service's.
+  async function currentEvents(): Promise<readonly SportEvent[]> {
+    const read: SelectionServiceDeps['sportEvents']['findByIds'] | undefined = jest.mocked(deps.sportEvents.findByIds).getMockImplementation();
+    return read === undefined ? [] : read([EVENT_ID]);
+  }
 
   return { service: new SelectionService(deps), deps, addPick, removePick, changeEntryPick, writeStatus, statuses, recordDraw, writtenJobs, wakes };
 }
@@ -1507,7 +1516,7 @@ describe('SelectionService.runDraw — the random draw deals every entry its pic
 });
 
 
-describe('SelectionService.drawWhenDue — the automatic draw deals a Sweepstakes nobody drew as its cutoff comes', () => {
+describe('SelectionService.drawWhenDue — the automatic draw deals a Sweepstakes nobody drew at its lock (#3078)', () => {
   const DRAW = {
     contest: { contestType: ContestType.RANDOM_DRAW },
     configuration: {
@@ -1516,13 +1525,14 @@ describe('SelectionService.drawWhenDue — the automatic draw deals a Sweepstake
     },
     entries: [entry(ENTRY_ID, SQUAD_ID), entry(OTHER_ENTRY_ID, 'squad-2')],
   } as const;
-  const startingIn = (minutes: number) => eventStarting(new Date(Date.now() + minutes * 60_000));
+  // The event's start, at which its test slot locks (`testSlotsLockedAtEventStart`).
+  const lockedIn = (minutes: number) => eventStarting(new Date(Date.now() + minutes * 60_000));
 
-  it('deals every entry its picks, with no one as its drawer, once its cutoff is within five minutes', async () => {
-    const { service, recordDraw } = setup({ ...DRAW, entries: [...DRAW.entries], sportEvent: startingIn(3) });
+  it('deals every entry its picks, with no one as its drawer, once its lock has passed, though picks closed there', async () => {
+    const { service, recordDraw } = setup({ ...DRAW, entries: [...DRAW.entries], sportEvent: lockedIn(-1) });
 
     const drawn = await service.drawWhenDue(CONTEST_ID);
-    expect([drawn.outcome, 'sportEvent' in drawn ? drawn.sportEvent.id : null]).toEqual(['drawn', startingIn(3).id]);
+    expect([drawn.outcome, 'sportEvent' in drawn ? drawn.sportEvent.id : null]).toEqual(['drawn', lockedIn(-1).id]);
 
     const [[recorded]] = recordDraw.mock.calls;
     expect(recorded.drawnByUserId).toBeNull();
@@ -1530,8 +1540,8 @@ describe('SelectionService.drawWhenDue — the automatic draw deals a Sweepstake
     expect(recorded.entries.every((dealt) => dealt.sportEventParticipantIds.length === 2)).toBe(true);
   });
 
-  it('draws nothing while its cutoff is still more than five minutes off', async () => {
-    const { service, recordDraw } = setup({ ...DRAW, entries: [...DRAW.entries], sportEvent: startingIn(30) });
+  it('draws nothing while its lock is still ahead, however close', async () => {
+    const { service, recordDraw } = setup({ ...DRAW, entries: [...DRAW.entries], sportEvent: lockedIn(1) });
 
     expect(await service.drawWhenDue(CONTEST_ID)).toEqual({ outcome: 'notDue' });
     expect(recordDraw).not.toHaveBeenCalled();
@@ -1543,21 +1553,21 @@ describe('SelectionService.drawWhenDue — the automatic draw deals a Sweepstake
     ['closed for a draft', { contest: { ...DRAW.contest, status: ContestStatus.DRAFT } }, 'closed'],
     ['noEntries for a Sweepstakes nobody entered', { entries: [] }, 'noEntries'],
   ])('answers %s, drawing nothing', async (_name, overrides, outcome) => {
-    const { service, recordDraw } = setup({ ...DRAW, entries: [...DRAW.entries], sportEvent: startingIn(3), ...overrides });
+    const { service, recordDraw } = setup({ ...DRAW, entries: [...DRAW.entries], sportEvent: lockedIn(-1), ...overrides });
 
     expect(await service.drawWhenDue(CONTEST_ID)).toEqual({ outcome });
     expect(recordDraw).not.toHaveBeenCalled();
   });
 
-  it('answers closed once its event is under way, since its picks have closed', async () => {
-    const { service, recordDraw } = setup({ ...DRAW, entries: [...DRAW.entries], sportEvent: startingIn(-1) });
+  it('answers closed in an inactive league, which is read-only, though its lock has passed', async () => {
+    const { service, recordDraw } = setup({ ...DRAW, contest: { ...DRAW.contest, leagueIsActive: false }, entries: [...DRAW.entries], sportEvent: lockedIn(-1) });
 
     expect(await service.drawWhenDue(CONTEST_ID)).toEqual({ outcome: 'closed' });
     expect(recordDraw).not.toHaveBeenCalled();
   });
 
   it('answers fieldTooSmall with its event when the field cannot deal every entry, recording nothing', async () => {
-    const sportEvent = startingIn(3);
+    const sportEvent = lockedIn(-1);
     const { service, recordDraw } = setup({
       ...DRAW,
       entries: [entry(ENTRY_ID, SQUAD_ID), entry(OTHER_ENTRY_ID, 'squad-2'), entry('entry-3', 'squad-3')],
@@ -1569,7 +1579,7 @@ describe('SelectionService.drawWhenDue — the automatic draw deals a Sweepstake
   });
 
   it('answers alreadyDrawn when its commissioner\'s draw is recorded first', async () => {
-    const { service, recordDraw } = setup({ ...DRAW, entries: [...DRAW.entries], sportEvent: startingIn(3) });
+    const { service, recordDraw } = setup({ ...DRAW, entries: [...DRAW.entries], sportEvent: lockedIn(-1) });
     recordDraw.mockRejectedValue(new ContestDrawAlreadyRunError(CONTEST_ID));
 
     expect(await service.drawWhenDue(CONTEST_ID)).toEqual({ outcome: 'alreadyDrawn' });

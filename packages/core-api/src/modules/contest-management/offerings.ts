@@ -17,7 +17,7 @@ import {
   type ContestType,
   type CoverableSeasonSlot,
   type SportLeagueSeasonSlot,
-  slotToStartNext,
+  slotToLockNext,
   NOT_OVER_SEASON_SLOT_STATUSES,
   hasSeasonSlotStarted,
 } from '@poolmaster/shared/domain';
@@ -72,7 +72,7 @@ export interface ContestOffering {
 /** An event an offering is made on, as its card reads it (#2020). */
 export interface OfferingEvent {
   sportEventId: string;
-  /** The name of its next slot still to start (`slotToStartNext`); null when none is ahead. */
+  /** The name of its next slot still to lock (`slotToLockNext`, #3078); null when none is ahead. */
   nextSlotName: string | null;
 }
 
@@ -171,7 +171,7 @@ export function offeringsOf(
         return row === undefined ? [] : [row];
       });
       // Judged by the window of the slots it would cover (#2639): a play-in under way leaves the round after it open.
-      const opening = eventOpening(event, template.contestType, now, slotsWindow(event, covered.map((row) => row.slot), now));
+      const opening = eventOpening(event, template.contestType, now, slotsWindow(event, covered.map((row) => row.slot)));
       if (opening.opening === ContestOpening.CLOSED) return [];
       const startRow = slotsById.get(start.id);
       if (startRow === undefined) return [];
@@ -224,7 +224,7 @@ function teamsOf(seasonSlotIds: readonly string[], teamsBySlot: ReadonlyMap<stri
 
 /**
  * The events the offerings are made on, each once in the offerings' order, with its next slot still
- * to start by the one rule (`slotToStartNext`): what an event card says comes next.
+ * to lock (`slotToLockNext`, #3078): what an event card says comes next.
  */
 export function offeringEventsOf(
   offerings: readonly ContestOffering[],
@@ -235,7 +235,7 @@ export function offeringEventsOf(
   return [...new Set(offerings.map((offering) => offering.sportEventId))].flatMap((sportEventId) => {
     const event = events.get(sportEventId);
     if (event === undefined) return [];
-    const next = slotToStartNext(eventSlots.get(sportEventId) ?? [], event, now);
+    const next = slotToLockNext(eventSlots.get(sportEventId) ?? [], now);
     return [{ sportEventId, nextSlotName: next === null ? null : testSlotName(next) }];
   });
 }

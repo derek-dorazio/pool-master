@@ -38,7 +38,7 @@ import {
   hasSportEventStarted,
   isSportEventStatusFinished,
 } from '@poolmaster/shared/domain';
-import { ContestCutoffKind, contestCutoff, cutoffTiming, hasGameMovedOn, isSlotFieldDecided, slotWaitsForFeedingGames, type EventTiming } from '../contests/entry-window';
+import { ContestCutoffKind, contestCutoff, cutoffTiming, isSlotFieldDecided, slotWaitsForFeedingGames, type EventTiming } from '../contests/entry-window';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { ContestLifecycle } from '../contests/contest-lifecycle';
 import { settleContestJob, type SettleSlotContestsJobPayload } from '../contests/settle-slot-job-requests';
@@ -468,11 +468,10 @@ export class EventLifecycleService {
       .flatMap((contest) => {
         // No rules are passed: squares, the one contest whose rules move its cutoff to a Game, is
         // filtered out above, so every contest here closes at its first covered Game.
-        const window = cutoffTiming(contestCutoff(undefined, contest), sportEvent, [], now);
+        const window = cutoffTiming(contestCutoff(undefined, contest), sportEvent, []);
         return window.startDate !== null && !hasSportEventStarted(window, now) ? [{ contest, startsAt: window.startDate }] : [];
       });
     if (ahead.length === 0) return dueByStart;
-    const games = await this.contestDeps.matches.findBySportEvent(sportEvent.id);
     // A contest's later events: one already started keeps it live, and one still ahead may start before this one's new start.
     const otherEventIds = [...new Set(ahead.flatMap(({ contest }) => contest.sportEventIds))].filter((id) => id !== sportEvent.id);
     const others = otherEventIds.length === 0 ? [] : await this.sportEvents.findByIds(otherEventIds);
@@ -480,9 +479,6 @@ export class EventLifecycleService {
     const started = new Set(others.filter((other) => hasSportEventStarted(other, now)).map((other) => other.id));
     for (const { contest, startsAt } of ahead) {
       if (contest.sportEventIds.some((id) => started.has(id))) continue;
-      // A contest on its event's own timing covers every game of it; one covering slots, theirs.
-      const covered = new Set(contest.coveredSlots.flatMap((slot) => (slot.sportEventId === sportEvent.id && !slot.isTestData ? [slot.seasonSlotId] : [])));
-      if (games.some((game) => (covered.size === 0 || covered.has(game.slot.seasonSlotId)) && hasGameMovedOn(game))) continue;
       // It closes again at the earliest of its events' starts, now ahead.
       const closesAt = Math.min(startsAt.getTime(), ...contest.sportEventIds.flatMap((id) => startById.get(id)?.getTime() ?? []));
       dueByStart.set(closesAt, [...(dueByStart.get(closesAt) ?? []), contest.id]);
@@ -547,7 +543,6 @@ export class EventLifecycleService {
         cutoff,
         sportEvent,
         cutoff.kind === ContestCutoffKind.GAME_START ? games ??= await this.contestDeps.matches.findBySportEvent(sportEvent.id) : [],
-        now,
       );
       if (!hasSportEventStarted(window, now)) {
         const startsAt = window.startDate?.getTime();
@@ -607,7 +602,7 @@ export class EventLifecycleService {
       const firstSlot = first?.sportEventId === sportEvent.id ? first : undefined;
       if (!isRosterContestType(contest.contestType) || firstSlot === undefined
         || !slotWaitsForFeedingGames(played, firstSlot.slotDefinitionId)) return [];
-      return hasSportEventStarted(cutoffTiming(contestCutoff(undefined, contest), sportEvent, [], now), now) ? [firstSlot.seasonSlotId] : [];
+      return hasSportEventStarted(cutoffTiming(contestCutoff(undefined, contest), sportEvent, []), now) ? [firstSlot.seasonSlotId] : [];
     });
     if (pastCutoff.length === 0) return;
     const games = knownGames ?? await this.contestDeps.matches.findBySportEvent(sportEvent.id);

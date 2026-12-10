@@ -58,6 +58,8 @@ export interface SportLeagueSeasonSlot {
   /** The earliest start and latest end of its Games; null until the sync has matched one. */
   startsAt: Date | null;
   endsAt: Date | null;
+  /** When entries and picks on the slot close (#3074, `LockTimeService`); null with no Game lock, start or window yet. */
+  locksAt: Date | null;
   status: SeasonSlotStatus;
   /** When a root admin last set the status by hand (#2013); null while its Matches set it. */
   statusSetAt: Date | null;

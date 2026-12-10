@@ -193,7 +193,7 @@ export interface ContestCreateSportEventReader {
   /** The Games a squares contest can be played on at `now` (`squaresGameChoices`, #2050), default first. */
   findSquaresGameChoices(sportEventId: string, now: Date): Promise<SquaresGameChoice[]>;
   /** When a contest with this cutoff closes on the event (#721): at its start, or at its squares game's kickoff. */
-  findCutoffTiming(sportEvent: ContestCreateSportEventState, cutoff: ContestCutoff, now: Date): Promise<EventTiming>;
+  findCutoffTiming(sportEvent: ContestCreateSportEventState, cutoff: ContestCutoff): Promise<EventTiming>;
 }
 
 function createNoopLogger(): LifecycleLogger {
@@ -344,15 +344,15 @@ function templateOffersSpread(template: Pick<ContestConfigTemplate, 'scoring'>):
  * Owns a contest's configuration and setup checks (templates, coverage, year limits); every setup
  * path goes through it.
  */
-/** A Season slot a contest could cover, with the status and start its window runs on (#2639). */
-type TimedCoverableSlot = CoverableSeasonSlot & Pick<CoverableSeasonSlotRow, 'status' | 'startsAt'>;
+/** A Season slot a contest could cover, with the status and lock its window runs on (#2639, #3078). */
+type TimedCoverableSlot = CoverableSeasonSlot & Pick<CoverableSeasonSlotRow, 'status' | 'locksAt'>;
 
 /** The covered slots' timing, from the Season's coverable slots, as a contest's cutoff reads them (#2639). */
 function coveredSlotTimings(coverable: readonly TimedCoverableSlot[], seasonSlotIds: readonly string[]): CoveredSlotTiming[] {
   const covered = new Set(seasonSlotIds);
   return coverable.flatMap((slot) => (slot.sportEventId === null || !covered.has(slot.id)
     ? []
-    : [{ seasonSlotId: slot.id, sportEventId: slot.sportEventId, status: slot.status, startsAt: slot.startsAt, isTestData: slot.isTestData }]));
+    : [{ seasonSlotId: slot.id, sportEventId: slot.sportEventId, status: slot.status, locksAt: slot.locksAt }]));
 }
 
 export class ContestManagementService {
@@ -963,7 +963,7 @@ export class ContestManagementService {
     cutoff: ContestCutoff,
   ): Promise<ContestOpenRefusal | null> {
     const now = this.now();
-    const timings = await Promise.all(sportEvents.map((sportEvent) => this.sportEventReader.findCutoffTiming(sportEvent, cutoff, now)));
+    const timings = await Promise.all(sportEvents.map((sportEvent) => this.sportEventReader.findCutoffTiming(sportEvent, cutoff)));
     if (timings.some((timing) => hasSportEventStarted(timing, now))) return ContestOpeningReason.EVENT_STARTED;
     // Each event's own wait (#2672), by the rule contest setup reads (`eventOpening`): its
     // release, then its field. The contest's own cutoff, read above, stands for the event's start.
@@ -1173,7 +1173,7 @@ export class ContestManagementService {
     cutoff: ContestCutoff,
   ): Promise<void> {
     const now = this.now();
-    const timings = await Promise.all(sportEvents.map((sportEvent) => this.sportEventReader.findCutoffTiming(sportEvent, cutoff, now)));
+    const timings = await Promise.all(sportEvents.map((sportEvent) => this.sportEventReader.findCutoffTiming(sportEvent, cutoff)));
     sportEvents.forEach((sportEvent, index) => {
       const timing = timings[index];
       const { reason } = eventOpening(sportEvent, contestType, now, timing);

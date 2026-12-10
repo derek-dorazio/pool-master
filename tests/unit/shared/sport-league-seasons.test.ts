@@ -86,7 +86,7 @@ describe('seasonsToSync', () => {
 function slot(key: string, overrides: Partial<SportLeagueSeasonCompetitionSlot> = {}): SportLeagueSeasonCompetitionSlot {
   return {
     id: `slot-${key}`, slotDefinitionId: `def-${key}`, key, slotKind: SlotKind.WEEK, weekNumber: null, name: null,
-    startsAt: null, endsAt: null, status: SeasonSlotStatus.SCHEDULED, statusSetAt: null, seriesFormat: SeriesFormat.SINGLE_GAME, seriesGames: 1,
+    startsAt: null, endsAt: null, locksAt: null, status: SeasonSlotStatus.SCHEDULED, statusSetAt: null, seriesFormat: SeriesFormat.SINGLE_GAME, seriesGames: 1,
     pairing: SlotPairing.FIXED, isTestData: false, label: null, window: null, sportEventId: null, placedByWindow: false, placedByConfirmedGames: false, bracketSeatCount: 0, ...overrides,
   };
 }

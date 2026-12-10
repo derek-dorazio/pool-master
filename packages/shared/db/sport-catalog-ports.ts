@@ -1058,8 +1058,10 @@ export interface CoverableSeasonSlotRow {
   seasonCompetitionId: string;
   sportEventId: string | null;
   isTestData: boolean;
-  /** Its status and first game's start, which a new contest's window on it runs on (#2639). */
+  /** Its status and lock, which a new contest's window on it runs on (#2639, #3078). */
   status: SeasonSlotStatus;
+  locksAt: Date | null;
+  /** Its first game's start, which orders slots of one definition (`CoverableSeasonSlot`, #2855). */
   startsAt: Date | null;
 }
 

@@ -71,7 +71,7 @@ export function shareSummaryReads(
 }
 
 /** The contest's summary, or null when its configuration or events are gone. */
-export async function summarizeContest(deps: ContestSummaryDeps, contest: Contest, now: Date): Promise<ContestSummary | null> {
+export async function summarizeContest(deps: ContestSummaryDeps, contest: Contest): Promise<ContestSummary | null> {
   const [configuration, found] = await Promise.all([
     deps.configurations.findByContest(contest.id),
     deps.sportEvents.findByIds(contest.sportEventIds),
@@ -85,7 +85,7 @@ export async function summarizeContest(deps: ContestSummaryDeps, contest: Contes
   if (!first || !rules) return null;
 
   const [closesAt, sportLeague] = await Promise.all([
-    contestClosesAt(deps, contest, rules, first, now),
+    contestClosesAt(deps, contest, rules, first),
     deps.sportLeagues.findById(first.sportLeagueId),
   ]);
   const tierCount = picksByTier(rules.contestType)
@@ -108,18 +108,16 @@ export async function summarizeContest(deps: ContestSummaryDeps, contest: Contes
 }
 
 /**
- * When the contest's picks close on its first event: the first Game of the slots it covers there
- * or a squares game's kickoff, and null while those slots are not scheduled yet (#2013). Never
- * before the event starts.
+ * When the contest's picks close on its first event: the stored lock of the slots it covers there
+ * or of a squares game (#3078), and null while none has a lock yet.
  */
 export async function contestClosesAt(
   deps: { matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'> },
   contest: Contest,
   rules: ContestRules,
   first: SportEvent,
-  now: Date,
 ): Promise<Date | null> {
-  return contestClosesAtGiven(contest, rules, first, closesOnAGame(contest, rules) ? await deps.matches.findBySportEvent(first.id) : [], now);
+  return contestClosesAtGiven(contest, rules, first, closesOnAGame(contest, rules) ? await deps.matches.findBySportEvent(first.id) : []);
 }
 
 /** Whether the contest's picks close at one of its first event's games, so its close needs the event's games. */
@@ -133,9 +131,8 @@ export function contestClosesAtGiven(
   rules: ContestRules,
   first: SportEvent,
   games: readonly SportEventRoundMatch[],
-  now: Date,
 ): Date | null {
-  return cutoffTiming(contestCutoff(rules, contest), first, games, now).startDate;
+  return cutoffTiming(contestCutoff(rules, contest), first, games).startDate;
 }
 
 /**
