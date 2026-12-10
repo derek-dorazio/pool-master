@@ -297,6 +297,9 @@ describeRepositoryContract<OutboxWorld>(
       it('deletes the oldest emails created before the cutoff, up to the limit', async () => {
         const w = world();
         const oldest = await recorded(w.messages, queued(w));
+        // A creation time is whole milliseconds: two emails recorded back to back can share one,
+        // and then neither is the oldest.
+        await new Promise((resolve) => setTimeout(resolve, 5));
         const newer = await recorded(w.messages, queued(w));
         expect(await w.messages.deleteBatchCreatedBefore(new Date(Date.now() - 60 * MINUTE), 5)).toBe(0);
         expect(await w.messages.deleteBatchCreatedBefore(new Date(Date.now() + MINUTE), 1)).toBe(1);
