@@ -11,7 +11,9 @@ import {
 } from '../../../packages/core-api/src/adapters';
 import { createContestSportEventReader } from '../../../packages/core-api/src/modules/contest-management/contest-sport-event-reader';
 import { PrismaBracketSeatRepository } from '../../../packages/core-api/src/adapters/prisma-bracket-seat-repository';
-import { fixtureSeasonId, putEventInSlot } from '../../support/event-edition';
+import { fixtureSeasonId, seasonSlotOfDefinition } from '../../support/event-edition';
+import { createEventOnSlots } from '../../support/slotted-events';
+import { uniqueTestSlotLabel } from '../../support/test-slots';
 
 // Contest creation's event reads against real Postgres (#2241): a soccer tournament's sweepstake is
 // drawn before the group stage, when the event has its rounds, one per slot, and no knockout game
@@ -43,25 +45,19 @@ function reader() {
 async function worldCupBeforeTheGroupStage() {
   const prisma = getPrisma();
   const league = await prisma.sportLeague.findFirstOrThrow({ where: { urlSegment: 'world-cup' }, select: { id: true } });
-  const event = await prisma.sportEvent.create({
-    data: {
-      sportLeagueId: league.id,
-      sportLeagueSeasonId: await fixtureSeasonId(prisma, league.id, 2098),
-      name: 'Reader World Cup',
-      startDate: new Date('2098-06-11T16:00:00.000Z'),
-    },
-    select: { id: true, sportLeagueId: true },
-  });
+  const edition = { sportLeagueId: league.id, sportLeagueSeasonId: await fixtureSeasonId(prisma, league.id, 2098) };
   const definitions = (await prisma.sportLeagueCompetitionSlot.findMany({
     where: { sportLeagueId: league.id },
     select: { id: true, slotKind: true, weekNumber: true, key: true },
   })).sort(compareSlotDefinitions);
+  const seasonSlotIds: string[] = [];
   for (const [index, definition] of definitions.entries()) {
-    // poolmaster-allow-query-in-loop: one Season slot and round per slot definition, in play order
-    const seasonSlotId = await putEventInSlot(prisma, event.id, definition.id);
-    const { id: sportEventSlotId } = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id, sportLeagueSeasonCompetitionSlotId: seasonSlotId }, select: { id: true } });
-    await prisma.sportEventRound.create({ data: { sportEventId: event.id, sportEventSlotId, roundNumber: index + 1, scheduledDate: new Date(Date.UTC(2098, 5, 11 + index * 4)) } });
+    // poolmaster-allow-query-in-loop: one Season slot per slot definition, dated in play order
+    seasonSlotIds.push(await seasonSlotOfDefinition(prisma, edition, definition.id, {
+      isTestData: true, label: uniqueTestSlotLabel(), dates: { startsAt: new Date(Date.UTC(2098, 5, 11 + index * 4, 16)), endsAt: null },
+    }));
   }
+  const event = await createEventOnSlots(prisma, { ...edition, name: 'Reader World Cup', seasonSlotIds, rounds: definitions.length });
   return { event, definitions };
 }
 

@@ -13,12 +13,14 @@ import {
   setupIntegrationTests,
   teardownIntegrationTests,
 } from '../helpers';
-import { fixtureSeasonId, freshEventEdition, keyedSlotDefinitionId, putEventInSlot } from '../../support/event-edition';
+import { fixtureSeasonId, freshEventEdition, keyedSlotDefinitionId, seasonSlotOfDefinition, type EventEdition } from '../../support/event-edition';
+import { uniqueTestSlotLabel } from '../../support/test-slots';
 import { contestOnEvents, contestTemplateId } from '../../support/contest-rows';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { sportPlay } from '../../support/sport-play';
 import { templateRulesConfigurationId } from '../../support/rules-configuration';
+import { createEventOnSlots, createSlottedEvent } from '../../support/slotted-events';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -39,17 +41,7 @@ async function seedLeague() {
     const editions = [];
     for (let index = 0; index < (options.events ?? 1); index++) {
       const edition = await freshEventEdition(prisma, { championshipYear: options.championshipYear ?? 2026 });
-      editions.push(await prisma.sportEvent.create({
-        data: {
-          ...edition,
-          name: `${name} ${index} ${suffix}`,
-          startDate: new Date(`${String(options.championshipYear ?? 2026)}-04-09T12:00:00.000Z`),
-        },
-      }));
-    }
-    for (const edition of editions) {
-      // poolmaster-allow-query-in-loop: a fixture's few events, each put in its slot
-      if (options.slotDefinitionId !== undefined) await putEventInSlot(prisma, edition.id, options.slotDefinitionId);
+      editions.push(await eventOn(edition, `${name} ${index} ${suffix}`, new Date(`${String(options.championshipYear ?? 2026)}-04-09T12:00:00.000Z`), options.slotDefinitionId));
     }
     const sportEventIds = editions.map((event) => event.id);
     const created = await prisma.contest.create({
@@ -66,6 +58,15 @@ async function seedLeague() {
     return { ...created, sportEventIds };
   };
   return { league, squads, contest };
+}
+
+
+/** An event of the edition starting at `startsAt`, in a test slot of `slotDefinitionId` when given, else in a slot of its own. */
+async function eventOn(edition: EventEdition, name: string, startsAt: Date, slotDefinitionId?: string) {
+  const prisma = getPrisma();
+  if (slotDefinitionId === undefined) return createSlottedEvent(prisma, { ...edition, name, slots: [{ startsAt }] });
+  const seasonSlotId = await seasonSlotOfDefinition(prisma, edition, slotDefinitionId, { isTestData: true, label: uniqueTestSlotLabel(), dates: { startsAt, endsAt: null } });
+  return createEventOnSlots(prisma, { ...edition, name, seasonSlotIds: [seasonSlotId] });
 }
 
 describe('PrismaChampionshipRepository (#863)', () => {
@@ -256,10 +257,7 @@ describe('PrismaChampionshipRepository (#863)', () => {
     // The tour held no 2020 Season, so 2021's previous Season is 2019's.
     const seasons = { 2019: await fixtureSeasonId(prisma, tour.id, 2019), 2021: await fixtureSeasonId(prisma, tour.id, 2021) };
     const run = async (championshipYear: 2019 | 2021, contestType: ContestType, withTemplate = true) => {
-      const event = await prisma.sportEvent.create({
-        data: { ...(await freshEventEdition(prisma, { sportLeagueId: tour.id, championshipYear })), name: `Major ${String(championshipYear)} ${randomUUID()}`, startDate: new Date(`${String(championshipYear)}-04-09T12:00:00.000Z`) },
-      });
-      await putEventInSlot(prisma, event.id, major);
+      const event = await eventOn(await freshEventEdition(prisma, { sportLeagueId: tour.id, championshipYear }), `Major ${String(championshipYear)} ${randomUUID()}`, new Date(`${String(championshipYear)}-04-09T12:00:00.000Z`), major);
       const row = await prisma.contest.create({
         data: { leagueId: league.id, ...(await contestOnEvents(prisma, [event.id])), name: `Major ${String(championshipYear)}`, status: 'COMPLETED', contestType, endsAt: new Date(`${String(championshipYear)}-04-14T00:00:00.000Z`) },
       });

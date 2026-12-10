@@ -18,12 +18,14 @@ import { fixtureSeasonId } from '../../support/event-edition';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
-import { linkTestSlot, testSlotIdIn } from '../../support/test-slots';
+import { testSlotIdIn } from '../../support/test-slots';
+import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { anySeasonId } from '../../support/contest-rows';
 import { StatementVerb, recordStatements, statementsOn } from '../statement-log';
 import { testDomainEvents } from '../../support/domain-events';
 import { CLOSED_ON_DEFAULTS, STANDARD_PROFILE, TOP_TEN_PROFILE } from '../../support/points-profiles';
 import { FINDING_SEEN_AGAIN, expectJobQueuedAgainWritesNothing, expectSecondRunWritesNothing } from '../run-twice';
+import { createSlottedEvent } from '../../support/slotted-events';
 
 beforeAll(async () => {
   await setupIntegrationTests();
@@ -58,7 +60,7 @@ async function completedContest(championshipYear: number) {
  * A league that ran contests in one football Season of 2025 of a sport league of its own: two real
  * slots (the Divisional round and the Super Bowl), each with its event, and its contests.
  */
-async function footballYear(championshipYear = 2025) {
+async function footballYear(championshipYear = 2025, ends: { divisional?: Date; superBowl?: Date } = {}) {
   const prisma = getPrisma();
   const suffix = randomUUID().slice(0, 8);
   const sport = await prisma.sport.upsert({ where: { sport: Sport.FOOTBALL }, create: { sport: Sport.FOOTBALL, ...sportRowKeys(Sport.FOOTBALL) }, update: {} });
@@ -66,12 +68,15 @@ async function footballYear(championshipYear = 2025) {
     data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: `Year Close League ${suffix}` },
   });
   const sportLeagueSeasonId = await fixtureSeasonId(prisma, sportLeague.id, championshipYear);
-  const slot = async (name: string, startDate: Date) => {
-    const event = await prisma.sportEvent.create({ data: { sportLeagueId: sportLeague.id, sportLeagueSeasonId, name: `${name} ${suffix}`, startDate, status: 'SCHEDULED' } });
-    return { event, seasonSlotId: await linkTestSlot(prisma, event, false) };
+  // Each round an event on a synced slot, dated as the feed dates it.
+  const slot = async (name: string, startDate: Date, endsAt?: Date) => {
+    const event = await createSlottedEvent(prisma, { sportLeagueId: sportLeague.id, sportLeagueSeasonId, name: `${name} ${suffix}`, status: 'SCHEDULED', slots: [{ startsAt: startDate, endsAt: endsAt ?? null }] });
+    const { sportLeagueSeasonCompetitionSlotId: seasonSlotId } = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
+    return { event, seasonSlotId };
   };
-  const divisional = await slot('Divisional Round', new Date('2026-01-17T21:00:00.000Z'));
-  const superBowl = await slot('Super Bowl', new Date('2026-02-08T23:30:00.000Z'));
+  const divisional = await slot('Divisional Round', new Date('2026-01-17T21:00:00.000Z'), ends.divisional);
+  const superBowl = await slot('Super Bowl', new Date('2026-02-08T23:30:00.000Z'), ends.superBowl);
+  const rootAdmin = await createTestUser({ isRootAdmin: true });
   const commissioner = await createTestUser({ firstName: 'Close', lastName: `Keeper${suffix}` });
   const league = await prisma.league.create({ data: { cupName: 'Close Cup', leagueCode: `CLS${suffix.toUpperCase()}`, name: `Close League ${suffix}` } });
   await prisma.leagueMembership.create({ data: { leagueId: league.id, userId: commissioner.user.id, role: 'COMMISSIONER' } });
@@ -93,10 +98,10 @@ async function footballYear(championshipYear = 2025) {
     }
   };
   const finish = async (seasonSlotId: string) => {
-    await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: seasonSlotId }, data: { status: SeasonSlotStatus.COMPLETED } });
+    await setSlotStatusByHand(prisma, [seasonSlotId], SeasonSlotStatus.COMPLETED, rootAdmin.user.id);
     await bubble();
   };
-  return { league, sportLeague, sportLeagueSeasonId, divisional, superBowl, contest, finish, bubble, key: { leagueId: league.id, championshipYear } };
+  return { rootAdmin, league, sportLeague, sportLeagueSeasonId, divisional, superBowl, contest, finish, bubble, key: { leagueId: league.id, championshipYear } };
 }
 
 const closer = (now: Date) => new ChampionshipYearCloseService({
@@ -255,6 +260,7 @@ describe('the hourly championship year check against Postgres (#2666)', () => {
 
   // The years are global rows no test cleanup removes, so a run settled earlier must not leave this one's years settled.
   beforeEach(async () => {
+    // poolmaster-allow-computed-write: resets global year rows an earlier run settled; teardown of shared rows, not test data
     await getPrisma().championshipYear.updateMany({ where: { id: { in: [YEAR - 1, YEAR, YEAR + 1, YEAR + 2, YEAR + 3, YEAR + 4] } }, data: { status: 'OPEN', settledAt: null } });
   });
 
@@ -274,10 +280,7 @@ describe('the hourly championship year check against Postgres (#2666)', () => {
   });
 
   async function datedYear(championshipYear = YEAR) {
-    const year = await footballYear(championshipYear);
-    await getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: year.divisional.seasonSlotId }, data: { endsAt: DIVISIONAL_ENDS } });
-    await getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: year.superBowl.seasonSlotId }, data: { endsAt: SUPER_BOWL_ENDS } });
-    return year;
+    return footballYear(championshipYear, { divisional: DIVISIONAL_ENDS, superBowl: SUPER_BOWL_ENDS });
   }
 
   it('reads each Season of the year with its real slots grouped, and keeps the year undated while a real slot has no end', async () => {
@@ -298,7 +301,7 @@ describe('the hourly championship year check against Postgres (#2666)', () => {
     const providerLeague = await getPrisma().providerLeague.findFirstOrThrow({ select: { id: true, statCorrectionHours: true } });
     const mapping = await getPrisma().sportLeagueProviderMapping.create({ data: { sportLeagueId: fed.sportLeague.id, providerLeagueId: providerLeague.id } });
     await getPrisma().sportLeague.update({ where: { id: fed.sportLeague.id }, data: { selectedProviderMappingId: mapping.id } });
-    await getPrisma().sportLeagueSeasonCompetitionSlot.updateMany({ where: { id: { in: [fed.divisional.seasonSlotId, fed.superBowl.seasonSlotId] } }, data: { status: 'CANCELLED' } });
+    await setSlotStatusByHand(getPrisma(), [fed.divisional.seasonSlotId, fed.superBowl.seasonSlotId], SeasonSlotStatus.CANCELLED, fed.rootAdmin.user.id);
     expect(await yearSeasons(fed.sportLeague.id))
       .toEqual([{ sportLeagueId: fed.sportLeague.id, slotCount: 0, datedSlotCount: 0, latestEndsAt: null, statCorrectionHours: providerLeague.statCorrectionHours }]);
 
@@ -470,7 +473,9 @@ describe('the championship calendar\'s reads against Postgres (#2021)', () => {
   it('reads the current championship year of every active sport league that has a current Season, and none for an active league with none yet', async () => {
     const year = await footballYear();
     const prisma = getPrisma();
-    await prisma.sportLeague.update({ where: { id: year.sportLeague.id }, data: { isActive: true, currentSeasonId: null } });
+    // An active league with no Season yet, so none is current.
+    const sport = await prisma.sport.findUniqueOrThrow({ where: { sport: Sport.FOOTBALL }, select: { id: true, sport: true } });
+    await prisma.sportLeague.create({ data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: `Year Close League ${randomUUID().slice(0, 8)} unseasoned`, isActive: true } });
     const active = await prisma.sportLeague.findMany({ where: { isActive: true }, select: { currentSeason: { select: { championshipYear: true } } } });
 
     const input = await new PrismaLeagueChampionshipYearRepository(getAppPrisma()).readCalendarInput(year.league.id, BEFORE_SUPER_BOWL);

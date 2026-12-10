@@ -12,13 +12,13 @@ import { randomUUID } from 'node:crypto';
 import { ContestStatus, ContestType, ParticipantType, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingStatus, ScoringDefinition, SeasonSlotStatus, Sport, SportEventStatus, SportStat, TemplateCoverageMode, TierSetKind } from '@poolmaster/shared/domain';
 import { API_ROUTES } from '@poolmaster/shared/api-routes';
 import { ErrorEnvelopeSchema, type ContestResponse, type ContestEntryResponse, type LeagueContextResponse } from '@poolmaster/shared/dto';
+import { PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters/prisma-match-repositories';
 import { createPlayerTierSetService } from '../../../packages/core-api/src/modules/events/wiring';
-import { freshEventEdition, eventRoundSlots } from '../../support/event-edition';
+import { createEventOnRoundSlots, freshEventEdition } from '../../support/event-edition';
 import { expectDefined } from '../../support/expect-defined';
 import { syncLeagueTo } from '../../support/league-sync';
 import { createMatchRow } from '../../support/match-rows';
 import { contestOnEvents } from '../../support/contest-rows';
-import { linkTestSlot } from '../../support/test-slots';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { COVERING_TEMPLATE_KEY } from '../../support/sync-slots';
@@ -38,6 +38,7 @@ import {
   type TestUserResult,
   withoutJsonBodyHeaders,
 } from '../helpers';
+import { createSlottedEvent } from '../../support/slotted-events';
 
 const YEAR = 2026;
 const TEAMS = 4;
@@ -83,8 +84,11 @@ async function clutchPlayoff({ offered = true, coverageMode = TemplateCoverageMo
   ]);
   await prisma.sportLeague.update({ where: { id: league.id }, data: { platformScoringProfileId: scoring.id, playerPlatformTierProfileId: offered ? stars.id : null } });
   const edition = await freshEventEdition(prisma, { sport: Sport.FOOTBALL, sportLeagueId: league.id, championshipYear: YEAR });
-  const event = await prisma.sportEvent.create({ data: { ...edition, name: `Playoffs ${randomUUID().slice(0, 8)}`, startDate: kickoff, status: SportEventStatus.SCHEDULED } });
-  const [semifinalSlotId, finalSlotId] = await eventRoundSlots(prisma, event.id, [{ slotKind: 'SEMIFINAL' }, { slotKind: 'FINAL', isNeutralSite: true }]);
+  // The semifinals at kickoff and the final a week later, a round in each.
+  const { event, eventSlotIds: [semifinalSlotId, finalSlotId] } = await createEventOnRoundSlots(prisma, { ...edition, name: `Playoffs ${randomUUID().slice(0, 8)}`, status: SportEventStatus.SCHEDULED }, [
+    { slotKind: 'SEMIFINAL', startsAt: kickoff },
+    { slotKind: 'FINAL', isNeutralSite: true, startsAt: new Date(kickoff.getTime() + 7 * 24 * 60 * 60 * 1000) },
+  ]);
   const eventSlots = await prisma.sportEventSlot.findMany({ where: { sportEventId: event.id }, select: { id: true, sportLeagueSeasonCompetitionSlotId: true, seasonSlot: { select: { sportLeagueCompetitionSlotId: true } } } });
   const seasonSlotOf = (eventSlotId: string) => expectDefined(eventSlots.find((slot) => slot.id === eventSlotId)).sportLeagueSeasonCompetitionSlotId;
 
@@ -132,7 +136,7 @@ async function clutchPlayoff({ offered = true, coverageMode = TemplateCoverageMo
   });
 
   // The semifinals, as the feed will settle them: team 0 beats team 1, team 2 beats team 3.
-  const semifinalRound = await prisma.sportEventRound.create({ data: { sportEventId: event.id, sportEventSlotId: semifinalSlotId, roundNumber: 1, scheduledDate: kickoff } });
+  const semifinalRound = await prisma.sportEventRound.findUniqueOrThrow({ where: { sportEventId_roundNumber: { sportEventId: event.id, roundNumber: 1 } } });
   const games: { gameId: string; teams: [string, string] }[] = [];
   for (let pair = 0; pair < TEAMS / 2; pair += 1) {
     // poolmaster-allow-query-in-loop: fixture matches
@@ -318,11 +322,14 @@ describe('a Clutch Card through the API (#2030)', () => {
     // A player rostered after the semifinal's set was built, tiered only in the final's player set.
     const prisma = getPrisma();
     const late = await prisma.participant.create({ data: { sportLeagueId: playoff.league.id, name: 'Late Signing', participantType: ParticipantType.INDIVIDUAL }, select: { id: true } });
+    // The final's player set is built from ratings after the semifinals' final box scores, a run this
+    // pick refusal does not make: the late signing's field row and final tier are written as that build leaves them.
+    // poolmaster-allow-computed-write: the player field sync and the final's player set build are not run here
     const lateRow = await prisma.sportEventParticipant.create({ data: { sportEventId: playoff.event.id, participantId: late.id, teamSportEventParticipantId: playoff.teamRowOf(0) }, select: { id: true } });
+    // poolmaster-allow-computed-write: the final's player set build is not run here
     const finalTier = await prisma.sportEventSlotTier.create({ data: { sportEventSlotId: playoff.finalSlotId, setKind: TierSetKind.PLAYER, tierKey: 'final-1', tierNumber: 1 }, select: { id: true } });
-    await prisma.sportEventSlotParticipantValuation.create({
-      data: { sportEventId: playoff.event.id, sportEventSlotId: playoff.finalSlotId, sportEventParticipantId: lateRow.id, setKind: TierSetKind.PLAYER, sportEventSlotTierId: finalTier.id, tierOrderIndex: 1, tierAssignedSource: 'MANUAL' },
-    });
+    // poolmaster-allow-computed-write: the final's player set build is not run here
+    await prisma.sportEventSlotParticipantValuation.create({ data: { sportEventId: playoff.event.id, sportEventSlotId: playoff.finalSlotId, sportEventParticipantId: lateRow.id, setKind: TierSetKind.PLAYER, sportEventSlotTierId: finalTier.id, tierOrderIndex: 1, tierAssignedSource: 'MANUAL' } });
 
     const team = await card.pick(playoff.teamRowOf(0));
     const otherSet = await card.pick(lateRow.id);
@@ -344,7 +351,7 @@ describe('a Clutch Card through the API (#2030)', () => {
 
     // The final: team 0 against team 2. Teams 1 and 3 are out.
     const prisma = getPrisma();
-    const finalRound = await prisma.sportEventRound.create({ data: { sportEventId: playoff.event.id, sportEventSlotId: playoff.finalSlotId, roundNumber: 2, scheduledDate: playoff.kickoff } });
+    const finalRound = await prisma.sportEventRound.findUniqueOrThrow({ where: { sportEventId_roundNumber: { sportEventId: playoff.event.id, roundNumber: 2 } } });
     const finalMatch = await createMatchRow(prisma, {
       sportEventId: playoff.event.id, sportEventRoundId: finalRound.id, sportEventSlotId: playoff.finalSlotId, matchNumber: 1,
       teams: [playoff.teamRowOf(0), playoff.teamRowOf(2)], isNeutralSite: true, scheduledDate: playoff.kickoff, result: { scores: [27, 20], winnerSideNumber: 1 },
@@ -371,8 +378,7 @@ describe('a Clutch Card through the API (#2030)', () => {
     const rival = await memberEntry(card, [playoff.player(0, 1), playoff.player(1, 0), playoff.player(1, 2), playoff.player(2, 0), playoff.player(2, 4), playoff.player(3, 1)]);
     // The pool's year stays open while another of its contests, on a later event of the year, still runs.
     const prisma = getPrisma();
-    const later = await prisma.sportEvent.create({ data: { ...await freshEventEdition(prisma, { sport: Sport.FOOTBALL, sportLeagueId: playoff.league.id, championshipYear: YEAR }), name: `Later ${randomUUID().slice(0, 8)}`, startDate: new Date(playoff.kickoff.getTime() + 7 * 24 * 60 * 60 * 1000), status: SportEventStatus.SCHEDULED } });
-    await linkTestSlot(prisma, later);
+    const later = await createSlottedEvent(prisma, { ...await freshEventEdition(prisma, { sport: Sport.FOOTBALL, sportLeagueId: playoff.league.id, championshipYear: YEAR }), name: `Later ${randomUUID().slice(0, 8)}`, status: SportEventStatus.SCHEDULED, isTestData: true, slots: [{ startsAt: new Date(playoff.kickoff.getTime() + 7 * 24 * 60 * 60 * 1000) }] });
     await prisma.contest.create({ data: { leagueId: card.leagueId, ...(await contestOnEvents(prisma, [later.id])), name: 'Later contest', status: ContestStatus.OPEN, contestType: ContestType.TIERED } });
 
     // The rival's players score 10, 6, 10 and 4: the best 4 make 30.
@@ -423,7 +429,7 @@ describe('a Clutch Card through the API (#2030)', () => {
     const playoff = await clutchPlayoff();
     const prisma = getPrisma();
     // The final, one side placed and the other still waiting on the second semifinal.
-    const finalRound = await prisma.sportEventRound.create({ data: { sportEventId: playoff.event.id, sportEventSlotId: playoff.finalSlotId, roundNumber: 2, scheduledDate: new Date(playoff.kickoff.getTime() + 7 * 24 * 60 * 60 * 1000) } });
+    const finalRound = await prisma.sportEventRound.findUniqueOrThrow({ where: { sportEventId_roundNumber: { sportEventId: playoff.event.id, roundNumber: 2 } } });
     const finalGame = await createMatchRow(prisma, {
       sportEventId: playoff.event.id, sportEventRoundId: finalRound.id, sportEventSlotId: playoff.finalSlotId, matchNumber: TEAMS / 2 + 1,
       teams: [playoff.teamRowOf(0), null], isNeutralSite: true, scheduledDate: finalRound.scheduledDate,
@@ -441,7 +447,7 @@ describe('a Clutch Card through the API (#2030)', () => {
     expect([refused.statusCode, errorCode(refused)]).toEqual([409, 'CONTEST_FIELD_NOT_DECIDED']);
     expect((await getPrisma().contest.findUniqueOrThrow({ where: { id: contestId }, select: { status: true } })).status).toBe('DRAFT');
     // The second semifinal's winner is placed: the card now waits only for the final's stars' tiers.
-    await prisma.sportEventRoundMatchSide.updateMany({ where: { sportEventRoundMatchId: finalGame.id, sportEventParticipantId: null }, data: { sportEventParticipantId: playoff.teamRowOf(2) } });
+    await new PrismaSportEventRoundMatchRepository(prisma).placeSides([{ id: finalGame.id, sides: [{ sideNumber: 2, sportEventParticipantId: playoff.teamRowOf(2) }] }]);
     const waiting = await open();
     expect([waiting.statusCode, errorCode(waiting)]).toEqual([409, 'CONTEST_PICKS_NOT_TIERED']);
   });
@@ -477,7 +483,7 @@ describe('a Clutch Card through the API (#2030)', () => {
   it('is refused with 422 CONTEST_CLUTCH_CARD_SINGLE_EVENT over two events: its stars are one playoff\'s', async () => {
     const playoff = await clutchPlayoff();
     const prisma = getPrisma();
-    const other = await prisma.sportEvent.create({ data: { ...await freshEventEdition(prisma, { sport: Sport.FOOTBALL, sportLeagueId: playoff.league.id, championshipYear: YEAR }), name: `Other ${randomUUID().slice(0, 8)}`, startDate: playoff.event.startDate, status: SportEventStatus.SCHEDULED } });
+    const other = await createSlottedEvent(prisma, { ...await freshEventEdition(prisma, { sport: Sport.FOOTBALL, sportLeagueId: playoff.league.id, championshipYear: YEAR }), name: `Other ${randomUUID().slice(0, 8)}`, status: SportEventStatus.SCHEDULED, slots: [{ startsAt: playoff.event.startDate }] });
     const team = await prisma.participant.create({ data: { sportLeagueId: playoff.league.id, name: 'Other Team', participantType: ParticipantType.TEAM } });
     await prisma.sportEventParticipant.create({ data: { sportEventId: other.id, participantId: team.id } });
     const { commissioner, leagueId } = await commissionerLeague();

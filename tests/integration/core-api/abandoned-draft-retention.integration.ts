@@ -20,6 +20,7 @@ import { DAY, seedEventWithField, seedLeagueWithTeams } from '../list-route-seed
 import { contestOnEvents, fixtureTemplateId } from '../../support/contest-rows';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { templateRulesConfigurationId } from '../../support/rules-configuration';
+import { moveEventStart } from '../../support/clock-passes';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -132,7 +133,7 @@ describe('abandoned draft contest retention (#1195)', () => {
     const now = new Date();
     // An event that started exactly 90 days before the run is still inside the horizon.
     const onTheLine = await eventStarted(80);
-    await getPrisma().sportEvent.update({ where: { id: onTheLine.id }, data: { startDate: new Date(now.getTime() - 90 * DAY) } });
+    await moveEventStart(getPrisma(), onTheLine.id, new Date(now.getTime() - 90 * DAY));
     kept.push(await seedContest(league.id, ContestStatus.DRAFT, [onTheLine.id]));
 
     expect(await retention().purge(now)).toBe(0);
