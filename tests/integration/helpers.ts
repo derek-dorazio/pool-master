@@ -89,7 +89,8 @@ import { providerWebhooksModule } from '../../packages/core-api/src/modules/inge
 import { ProviderNotificationService } from '../../packages/core-api/src/modules/ingestion/provider-notifications';
 import { ProviderCode, type ProviderSettings } from '@poolmaster/shared/domain';
 import { TEST_BALLDONTLIE_WEBHOOK_SECRET } from '../support/balldontlie-webhooks';
-import { createContestEmailJobs, createContestExpandedNotices, createContestNotices, createMemberJoinedNotices } from '../../packages/core-api/src/modules/notifications';
+import { createContestEmailJobs, createContestExpandedNotices, createContestNotices, createLiveStandings, createMemberJoinedNotices } from '../../packages/core-api/src/modules/notifications';
+import { contestLiveStandingsJobHandler, sportEventLiveStandingsJobHandler } from '../../packages/core-api/src/modules/notifications/live-standings-job-handler';
 import { jobHandlers, testCurrentJobStart } from '../support/in-memory-background-jobs';
 import { createEventLifecycleService } from '../../packages/core-api/src/modules/events/wiring';
 import type { EventLifecycleService } from '../../packages/core-api/src/modules/events/event-lifecycle-service';
@@ -264,7 +265,8 @@ export function integrationBackgroundJobs(prisma: PrismaClient = getAppPrisma())
  * (`NO_SETTLE_JOBS`), so a settlement test builds a lifecycle with the settlement it watches.
  */
 export function integrationEventLifecycle(prisma: PrismaClient = getAppPrisma()): EventLifecycleService {
-  return createEventLifecycleService(prisma, { domainEvents: testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(prisma) });
+  const { queue } = integrationBackgroundJobs(prisma);
+  return createEventLifecycleService(prisma, { domainEvents: testDomainEvents({ queue }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(prisma), goLiveJobs: queue });
 }
 
 /**
@@ -500,6 +502,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
     contestSettlement,
     jobs: backgroundJobs.queue,
     findings: integrationSyncFindings(prisma, providerSettings),
+    goLiveJobs: backgroundJobs.queue,
   });
   // The app's event services, as index.ts wires them: the event sync's, and the automatic release job's (#1823).
   const appSportEvents = createSportEventServices(prisma, testApp.log, eventLifecycleService, domainEvents, integrationSyncFindings(prisma, providerSettings), integrationEmailConfig, providers).sportEvents;
@@ -567,8 +570,12 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   const seasonCompetitionStatuses = integrationSeasonCompetitionStatuses(prisma, { domainEvents });
   // Players' composite Game scores, written as a box score write queues them (#2027), as index.ts wires it.
   const gamePlayerScores = new GamePlayerScoreService({ scores: new PrismaGamePlayerScoreRepository(prisma), stats: new PrismaGamePlayerStatRepository(prisma), domainEvents });
+  // Live standings (#2849): a results write's event job queues each live contest's check, as index.ts wires it.
+  const liveStandings = createLiveStandings(prisma, { email, jobs: backgroundJobs.queue, readConfig: () => settings.get(EMAIL_SETTINGS), appBaseUrl: readApplicationBaseUrl(process.env), logger: testApp.log, planEntitlements });
   const runner = backgroundJobs.runWith({
     SYNC_LEAGUE_EVENTS: (payload, context) => leagueEventsSync.run(payload, context),
+    SPORT_EVENT_LIVE_STANDINGS: sportEventLiveStandingsJobHandler(liveStandings, () => new Date()),
+    CONTEST_LIVE_STANDINGS: contestLiveStandingsJobHandler(liveStandings, () => new Date()),
     CONTEST_STARTED_EMAILS: (payload) => contestEmailJobs.contestStarted(payload),
     CONTEST_SETTLED_EMAILS: (payload) => contestEmailJobs.contestSettled(payload),
     CONTEST_EVENT_CHANGED_EMAILS: (payload) => contestEmailJobs.contestEventChanged(payload),

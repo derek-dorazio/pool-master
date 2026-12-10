@@ -190,23 +190,6 @@ describe('PrismaChampionshipRepository (#863)', () => {
     await expect(repo.findEnteredContestIds(squads.birdies.id, [quiet.id])).resolves.toEqual([]);
   });
 
-  it('answers whether the league has a finish in a year: not for a year with none, nor another league\'s (#1166)', async () => {
-    const repo = new PrismaChampionshipRepository(getAppPrisma());
-    const { league, squads, contest } = await seedLeague();
-    const other = await seedLeague();
-    const counted = await contest('Counted', { championshipYear: 2025 });
-    await repo.replaceContestFinishes(counted.id, [
-      { leagueId: league.id, championshipYear: 2025, squadId: squads.eagles.id, contestId: counted.id, place: 1, tiedCount: 1, rankedEntryCount: 2 },
-    ]);
-
-    await expect(Promise.all([
-      repo.hasCountedFinish(league.id, 2025),
-      repo.hasCountedFinish(league.id, 2024),
-      repo.hasCountedFinish(league.id, 2026),
-      repo.hasCountedFinish(other.league.id, 2025),
-    ])).resolves.toEqual([true, false, false, false]);
-  });
-
   it('counts the league\'s open and live contests by their championship year, every one counting, not drafts or finals', async () => {
     const repo = new PrismaChampionshipRepository(getAppPrisma());
     const { league, contest } = await seedLeague();

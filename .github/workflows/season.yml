@@ -16,6 +16,8 @@ on:
 
 permissions:
   contents: read
+  # The coverage guard reads whether each pending entry's ticket is still open.
+  issues: read
 
 concurrency:
   group: full-season-suite
@@ -74,3 +76,6 @@ jobs:
       - run: npx prisma generate --schema=packages/core-api/prisma/schema.prisma
       - name: Run ${{ matrix.row }}
         run: npm run test:season -- tests/season/${{ matrix.row }}
+        env:
+          # Only the coverage guard reads issues (each pending entry's ticket must be open).
+          GITHUB_TOKEN: ${{ matrix.row == 'coverage.season.ts' && secrets.GITHUB_TOKEN || '' }}

@@ -123,7 +123,7 @@ function hearsAbout(favorites: ReadonlyMap<string, ReadonlySet<string>>, leagueI
 export interface CommissionerNoticeDeps extends LeagueMemberDeps {
   /** A draft contest's first event's games, for a contest whose picks close at one of them. */
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvents'>;
-  sportEvents: Pick<SportEventRepository, 'findAll' | 'findByIds' | 'countParticipants'>;
+  sportEvents: Pick<SportEventRepository, 'findByIds' | 'countParticipants' | 'findPreviousEditionIds'>;
   /** The sweep reads every league's; a league's job reads its own league's only (#2850). */
   contests: Pick<ContestRepository, 'findBySportEvents' | 'findLeagueContestsOnSportEvents' | 'findDraftsStartingBy' | 'findLeagueDraftsStartingBy'>;
   /** A draft contest's rules, for when its picks close. */
@@ -603,15 +603,12 @@ export class CommissionerNotices implements DueNotifications {
 
   /** The league's settled one-event contests on the event's previous edition, with their winners. */
   private async lastYearWinners(sportEvent: SportEvent, leagueId: string): Promise<PreviousContestWinners[]> {
-    // The latest event before this one on one of its slot definitions (#2010): last Season's, or
-    // the last World Cup's. An event with no Season slot has none.
-    const slotDefinitionIds = sportEvent.slotDefinitions.map((definition) => definition.id);
-    if (slotDefinitionIds.length === 0) return [];
-    const previous = (await this.deps.sportEvents.findAll({ sportLeagueId: sportEvent.sportLeagueId, slotDefinitionIds, startsBefore: sportEvent.startDate }))
-      .reduce<SportEvent | undefined>((latest, edition) => (latest === undefined || edition.startDate > latest.startDate ? edition : latest), undefined);
-    if (!previous) return [];
+    // The events on its slot definitions in its league's previous Season (#2975): last Season's, or
+    // the last World Cup's, never the latest that started before it. None without one.
+    const previous = await this.deps.sportEvents.findPreviousEditionIds(sportEvent.id);
+    if (previous.length === 0) return [];
     // Only the job's league's (#2850): a job never reads another league's contests.
-    const contests = (await this.deps.contests.findLeagueContestsOnSportEvents(leagueId, [previous.id]))
+    const contests = (await this.deps.contests.findLeagueContestsOnSportEvents(leagueId, previous))
       // A season contest that included the edition didn't make anyone its winner.
       .filter((contest) => contest.status === ContestStatus.COMPLETED && contest.sportEventIds.length === 1);
     if (contests.length === 0) return [];

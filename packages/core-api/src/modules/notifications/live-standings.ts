@@ -24,11 +24,16 @@
  * Events and weeks settled in one sitting wait for the last of them, so one email tells them all
  * and its board is the standings after the last; an email tells only those settled since the
  * last one told, whose places were its baseline.
- * Its sweep (`DueNotificationsScheduler`) calls `queueDue` every five minutes. The first
- * sweep in that hour queues the email and records the board's places; later sweeps find the email
- * already in the outbox and leave both alone, so the next email's movement is measured from the
- * places this one showed, whatever a correction changes after it. The outbox idempotency key (the
- * contest, the moment and the person) keeps two sweeps that overlap from sending it twice.
+ *
+ * No sweep looks for them (#2849). Every moment follows a write of its event's results: a round's
+ * scores, a settled event's or week's standings (settlement says so for each event it settles), a
+ * decided bracket game. Each such write queues the event's SPORT_EVENT_LIVE_STANDINGS job
+ * (`queueEventContests`), which queues one CONTEST_LIVE_STANDINGS job per live contest on the event,
+ * due a buffer later (`tellContest`), when the moment the write made is due. The first such job in
+ * the hour queues the email and records the board's places; later ones find the email already in
+ * the outbox and leave both alone, so the next email's movement is measured from the places this
+ * one showed, whatever a correction changes after it. The outbox idempotency key (the contest, the
+ * moment and the person) keeps two jobs that overlap from sending it twice.
  *
  * It goes to every active league member who owns an entry on the board, plus the league's
  * commissioners, each once. It shows the top 10 (and anyone tied with the 10th), the reader's
@@ -88,7 +93,9 @@ import {
   type StandingsNextWeek,
 } from '../email';
 import type { EmailSubjectByTemplate } from '../email/email-subjects';
-import type { DueNotifications } from './due-notifications-scheduler';
+import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
+import { contestLiveStandingsJob } from './live-standings-job-requests';
 import type { SportEventParticipantService, SportEventParticipantView } from '../events/sport-event-participant-service';
 import { eventStoresGolfRoundScores } from '../scoring-families/golf-round-scores';
 import { scoredRoundsOf } from '../scoring-families/stroke-play/scored-rounds';
@@ -105,7 +112,9 @@ const STANDINGS_GRACE_MS = 60 * 60_000;
 const STANDINGS_LEADERS = 10;
 
 export interface LiveStandingsDeps extends LeagueMemberDeps {
-  contests: Pick<ContestRepository, 'findByStatuses'>;
+  contests: Pick<ContestRepository, 'findById' | 'findBySportEvent'>;
+  /** Where a results write's event job queues each live contest's check (#2849). */
+  jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
   sportEvents: Pick<SportEventRepository, 'findByIds'>;
   /** An event's field, with each golfer's rounds, for when a round finished. */
   eventParticipants: Pick<SportEventParticipantService, 'listEventParticipants'>;
@@ -169,57 +178,76 @@ interface StandingsWindow {
   isOpen: (at: Date) => boolean;
 }
 
-export class LiveStandings implements DueNotifications {
+/** Whether a contest of this type is told its live standings: roster, pick'em, survivor and bracket contests. */
+function isLiveStandingsContest(contest: Pick<Contest, 'contestType'>): boolean {
+  return isRosterContestType(contest.contestType)
+    || contest.contestType === ContestType.PICK_EM
+    || contest.contestType === ContestType.SURVIVOR
+    || contest.contestType === ContestType.BRACKET;
+}
+
+export class LiveStandings {
   constructor(private readonly deps: LiveStandingsDeps) {}
 
-  async queueDue(now: Date): Promise<void> {
-    const contests = (await this.deps.contests.findByStatuses([ContestStatus.ACTIVE]))
-      .filter((contest) => isRosterContestType(contest.contestType)
-        || contest.contestType === ContestType.PICK_EM
-        || contest.contestType === ContestType.SURVIVOR
-        || contest.contestType === ContestType.BRACKET);
-    if (contests.length === 0) return;
-    const bufferMs = this.deps.readConfig().standingsBufferMinutes * 60_000;
-    const sportEvents = new Map((await this.deps.sportEvents.findByIds(
-      [...new Set(contests.flatMap((contest) => contest.sportEventIds))],
-    )).map((sportEvent) => [sportEvent.id, sportEvent]));
-    // One field read per event a sweep, however many contests are on it.
-    const fields = new Map<string, Promise<SportEventParticipantView[]>>();
-    const fieldOf = (sportEventId: string): Promise<SportEventParticipantView[]> => {
-      let field = fields.get(sportEventId);
-      if (!field) {
-        field = this.deps.eventParticipants.listEventParticipants(sportEventId);
-        fields.set(sportEventId, field);
-      }
-      return field;
-    };
-    const lateBy = (at: Date): number => now.getTime() - (at.getTime() + bufferMs);
-    const isDue = (at: Date): boolean => lateBy(at) >= 0 && lateBy(at) <= STANDINGS_GRACE_MS;
-    // Still to tell: due now, or not yet due, rather than past its hour.
-    const window: StandingsWindow = { isDue, isOpen: (at) => lateBy(at) <= STANDINGS_GRACE_MS };
+  /**
+   * The SPORT_EVENT_LIVE_STANDINGS job (#2849): one CONTEST_LIVE_STANDINGS job per live contest on
+   * the event whose results were written, in one insert, each due a buffer after `now`, when a
+   * moment the write made is due. It reads the event's contests once and tells none itself.
+   */
+  async queueEventContests(sportEventId: string, now: Date): Promise<BackgroundJobAnswer> {
+    const contestIds = (await this.deps.contests.findBySportEvent(sportEventId, { statuses: [ContestStatus.ACTIVE] }))
+      .filter(isLiveStandingsContest)
+      .map((contest) => contest.id);
+    if (contestIds.length === 0) return DISCARD_BACKGROUND_JOB;
+    const runAt = new Date(now.getTime() + this.deps.readConfig().standingsBufferMinutes * 60_000);
+    // poolmaster-allow-direct-job: a results write's event job fans out one check per live contest on it (#2849)
+    const queuedCount = await this.deps.jobs.enqueueAll(contestIds.map((contestId) => contestLiveStandingsJob(this.deps.jobs, contestId, runAt)));
+    return { changedCount: queuedCount, result: { contestCount: contestIds.length } };
+  }
 
-    for (const contest of contests) {
-      try {
-        const contestEvents = contest.sportEventIds
-          .map((id) => sportEvents.get(id))
-          .filter((sportEvent): sportEvent is SportEvent => sportEvent !== undefined);
-        const due = isRosterContestType(contest.contestType)
-          ? [
-            ...await this.dueRoundStandings(contest, contestEvents, fieldOf, isDue),
-            ...await this.dueEventResults(contest, contestEvents, window),
-          ]
-          : contest.contestType === ContestType.BRACKET
-            ? await this.dueBracketRound(contest, contestEvents, isDue)
-            : await this.dueWeekResults(contest, contestEvents, window);
-        for (const standings of due) {
-          await this.queueStandings(standings);
+  /**
+   * The CONTEST_LIVE_STANDINGS job (#2849): the standings emails of one live contest due at `now`.
+   * A contest no longer live, or with none due, leaves no row. A read or a send that fails fails the
+   * job, and the runner tries it again: no sweep looks again, and the moment stays due for its hour.
+   */
+  async tellContest(contestId: string, now: Date): Promise<BackgroundJobAnswer> {
+    const contest = await this.deps.contests.findById(contestId);
+    if (contest?.status !== ContestStatus.ACTIVE || !isLiveStandingsContest(contest)) return DISCARD_BACKGROUND_JOB;
+    try {
+      const contestEvents = await this.deps.sportEvents.findByIds(contest.sportEventIds);
+      const bufferMs = this.deps.readConfig().standingsBufferMinutes * 60_000;
+      const lateBy = (at: Date): number => now.getTime() - (at.getTime() + bufferMs);
+      const isDue = (at: Date): boolean => lateBy(at) >= 0 && lateBy(at) <= STANDINGS_GRACE_MS;
+      // Still to tell: due now, or not yet due, rather than past its hour.
+      const window: StandingsWindow = { isDue, isOpen: (at) => lateBy(at) <= STANDINGS_GRACE_MS };
+      const fieldOf = (sportEventId: string): Promise<SportEventParticipantView[]> => this.deps.eventParticipants.listEventParticipants(sportEventId);
+      const due = isRosterContestType(contest.contestType)
+        ? [
+          ...await this.dueRoundStandings(contest, contestEvents, fieldOf, isDue),
+          ...await this.dueEventResults(contest, contestEvents, window),
+        ]
+        : contest.contestType === ContestType.BRACKET
+          ? await this.dueBracketRound(contest, contestEvents, isDue)
+          : await this.dueWeekResults(contest, contestEvents, window);
+      // Every due moment is tried, so one that cannot be queued never holds back another; the
+      // job then fails with the first error, and the runner's retry finds the rest already told.
+      let queued = 0;
+      let failure: { error: unknown } | null = null;
+      for (const standings of due) {
+        try {
+          if (await this.queueStandings(standings)) queued += 1;
+        } catch (error) {
+          failure ??= { error };
         }
-      } catch (error) {
-        this.deps.logger?.error({
-          action: 'email.liveStandings.failed',
-          data: { contestId: contest.id, leagueId: contest.leagueId, error: errorMessage(error) },
-        }, 'Failed to queue live standings emails for a contest');
       }
+      if (failure !== null) throw failure.error;
+      return queued === 0 ? DISCARD_BACKGROUND_JOB : { changedCount: queued };
+    } catch (error) {
+      this.deps.logger?.error({
+        action: 'email.liveStandings.failed',
+        data: { contestId: contest.id, leagueId: contest.leagueId, error: errorMessage(error) },
+      }, 'Failed to queue live standings emails for a contest');
+      throw error;
     }
   }
 
@@ -636,15 +664,16 @@ export class LiveStandings implements DueNotifications {
     };
   }
 
-  private async queueStandings(due: DueStandings): Promise<void> {
+  /** Queues one due standings email to each reader, unless it went already; whether it queued them. */
+  private async queueStandings(due: DueStandings): Promise<boolean> {
     const { contest, sportEvent } = due;
     const [told] = await this.deps.email.toldAbout('CONTEST_STANDINGS', [due.about]);
-    if (told) return;
+    if (told) return false;
     const [league, sportLeague] = await Promise.all([
       this.deps.leagues.findById(contest.leagueId),
       this.deps.sportLeagues.findById(sportEvent.sportLeagueId),
     ]);
-    if (!league) return;
+    if (!league) return false;
     const event = buildEmailEventHeader(this.deps.appBaseUrl, sportEvent, sportLeague?.name ?? '');
     const board = await due.board(await this.deps.positions.findByContest(contest.id), league);
     const { rows } = board;
@@ -682,8 +711,8 @@ export class LiveStandings implements DueNotifications {
         action: 'email.liveStandings.sendFailed',
         data: { contestId: contest.id, leagueId: league.id, recipients: recipients.length, error: errorMessage(error) },
       }, 'Failed to queue the live standings emails');
-      // Nothing was recorded, so the next sweep sends it again, measured from the last baseline.
-      return;
+      // Nothing was recorded, so the job's next try sends it again, measured from the last baseline.
+      throw error;
     }
     // After the emails: the places they showed are the next email's baseline.
     await this.deps.positions.record(rows.map((row) => ({ contestEntryId: row.entryId, position: row.position })));
@@ -691,6 +720,7 @@ export class LiveStandings implements DueNotifications {
       action: 'email.liveStandings.queued',
       data: { contestId: contest.id, leagueId: league.id, sportEventId: sportEvent.id, about: due.about.kind, recipients: recipients.length },
     }, 'Live standings email queued for each recipient');
+    return true;
   }
 
   /** The league's active commissioners and the active members who own an entry on the board, each once. */

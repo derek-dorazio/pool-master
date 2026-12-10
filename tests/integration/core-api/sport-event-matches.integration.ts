@@ -22,6 +22,7 @@ import {
 } from '../helpers';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
 import { eventRebuildJob } from '../../support/recording-leaderboard-rebuilds';
+import { readMatchById } from '../../support/match-rows';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportRowKeys } from '../../support/sport-rows';
 import { fixtureSeasonId, putEventInSlot } from '../../support/event-edition';
@@ -47,6 +48,8 @@ function repos() {
     games: new PrismaSportEventRoundMatchGameRepository(getAppPrisma()),
   };
 }
+
+const matchById = (id: string) => readMatchById(getPrisma(), repos().matches, id);
 
 /** A two-round basketball event with a field of four teams. */
 async function createBracketEvent() {
@@ -275,17 +278,16 @@ describe('PrismaSportEventRoundMatchRepository', () => {
     await expect(repos().matches.findBySportEvents([])).resolves.toEqual([]);
   });
 
-  it('reads one match by id, as the event read reads it with its round number and each side\'s period scores in period order, and null for no match', async () => {
+  it('reads a match with its round number and each side\'s period scores in period order', async () => {
     const { event, entryOf } = await createBracketEvent();
     await repos().matches.replaceBracket(event.id, fourTeamBracket(entryOf));
     const final = expectDefined((await repos().matches.findBySportEvent(event.id)).find((match) => match.roundNumber === 2));
     await repos().matches.saveGamePeriodScores({ sportEventRoundMatchId: final.id, gameId: gameOneOf(final).id, sides: regularPeriods([[2, 28, 30], [1, 10, 14]]) });
 
-    const read = expectDefined(await repos().matches.findById(final.id));
+    const read = expectDefined((await repos().matches.findBySportEvent(event.id)).find((match) => match.id === final.id));
 
-    expect(read).toEqual((await repos().matches.findBySportEvent(event.id)).find((match) => match.id === final.id));
+    expect(read.roundNumber).toBe(2);
     expect(gameOneOf(read).sideResults.map((result) => result.periodScores.map((period) => period.periodNumber))).toEqual([[1, 2], [1, 2]]);
-    await expect(repos().matches.findById(randomUUID())).resolves.toBeNull();
   });
 
   it('edits one match, clearing a value sent as null and keeping the ones left out', async () => {
@@ -316,7 +318,7 @@ describe('PrismaSportEventRoundMatchRepository', () => {
 
     await repos().matches.update(first.id, { isNeutralSite: true });
 
-    const edited = expectDefined(await repos().matches.findById(first.id));
+    const edited = expectDefined(await matchById(first.id));
     expect(edited.games.map((game) => [game.gameNumber, game.isNeutralSite])).toEqual([[1, true], [2, true]]);
     expect(matchIsNeutralSite(edited)).toBe(true);
   });
@@ -341,7 +343,7 @@ describe('PrismaSportEventRoundMatchRepository', () => {
       rescheduled: [{ id: gameTwoId, scheduledDate: new Date('2027-04-23T19:30:00.000Z') }],
     });
 
-    const moved = expectDefined(await repos().matches.findById(first.id));
+    const moved = expectDefined(await matchById(first.id));
     expect(moved.games.map((game) => [game.gameNumber, game.scheduledDate?.toISOString() ?? null])).toEqual([[1, gameOne.scheduledDate?.toISOString() ?? null], [2, '2027-04-23T19:30:00.000Z']]);
     expect(moved.scheduledDate).toEqual(first.scheduledDate);
   });
@@ -399,7 +401,7 @@ describe('PrismaSportEventRoundMatchRepository', () => {
 
     await repos().matches.saveGamePeriodScores({ sportEventRoundMatchId: first.id, gameId: gameOneOf(first).id, sides: regularPeriods([[1, 1, 0], [2, 0, 1]]) });
 
-    const game = gameOneOf(expectDefined(await repos().matches.findById(first.id)));
+    const game = gameOneOf(expectDefined(await matchById(first.id)));
     expect([shootoutScoreOf(game, 1), shootoutScoreOf(game, 2)]).toEqual([3, 4]);
     expect(game.sideResults.find((result) => result.sideNumber === 1)?.periodScores.map((period) => period.kind)).toEqual([PeriodKind.REGULAR, PeriodKind.REGULAR, PeriodKind.SHOOTOUT]);
   });
@@ -436,7 +438,7 @@ describe('PrismaSportEventRoundMatchRepository', () => {
       { type: BackgroundJobType.SYNC_EVENT_SCORES, payload: { sportEventId: event.id }, start: { trigger: JobTrigger.SYSTEM } },
     ]);
 
-    expect(periodScoresOf(expectDefined(await repos().matches.findById(first.id))).map((side) => side.periodScores.map((period) => period.score))).toEqual([[8], [10]]);
+    expect(periodScoresOf(expectDefined(await matchById(first.id))).map((side) => side.periodScores.map((period) => period.score))).toEqual([[8], [10]]);
     await expect(getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.SYNC_EVENT_SCORES } })).resolves.toBe(1);
   });
 
@@ -566,7 +568,7 @@ describe('PrismaSportEventRoundMatchRepository.applyResult', () => {
       standings: [],
     });
 
-    const filled = expectDefined(await repos().matches.findById(final.id));
+    const filled = expectDefined(await matchById(final.id));
     expect([sideParticipantId(filled, 1), sideParticipantId(filled, 2)]).toEqual([entryOf('Houston').id, null]);
   });
 
@@ -594,9 +596,9 @@ describe('PrismaSportEventRoundMatchRepository.applyResult', () => {
       standings: [],
     });
 
-    const thirdPlace = expectDefined(await repos().matches.findById(thirdPlaceId));
+    const thirdPlace = expectDefined(await matchById(thirdPlaceId));
     expect([sideParticipantId(thirdPlace, 1), sideParticipantId(thirdPlace, 2)]).toEqual([entryOf('Duke').id, null]);
-    expect(sideParticipantId(expectDefined(await repos().matches.findById(final.id)), 2)).toBe(entryOf('Vermont').id);
+    expect(sideParticipantId(expectDefined(await matchById(final.id)), 2)).toBe(entryOf('Vermont').id);
   });
 
   it('stores a level game\'s shoot-out apart from its score, and clears it with the result (#791)', async () => {
@@ -605,9 +607,9 @@ describe('PrismaSportEventRoundMatchRepository.applyResult', () => {
     const [first] = await repos().matches.findBySportEvent(event.id);
 
     await repos().matches.applyResult({ result: resultOf(first, { outcomes: SIDE_TWO_WINS, scores: [1, 1], shootout: [3, 4] }), sideFills: [], standings: [] });
-    const settled = gameOneOf(expectDefined(await repos().matches.findById(first.id)));
+    const settled = gameOneOf(expectDefined(await matchById(first.id)));
     await repos().matches.applyResult({ result: clearedResultOf(first), sideFills: [], standings: [] });
-    const cleared = expectDefined(await repos().matches.findById(first.id));
+    const cleared = expectDefined(await matchById(first.id));
 
     expect([gameScoreOf(settled, 1), gameScoreOf(settled, 2), shootoutScoreOf(settled, 1), shootoutScoreOf(settled, 2)]).toEqual([1, 1, 3, 4]);
     expect([shootoutScoreOf(gameOneOf(cleared), 1), shootoutScoreOf(gameOneOf(cleared), 2)]).toEqual([null, null]);
@@ -621,9 +623,9 @@ describe('PrismaSportEventRoundMatchRepository.applyResult', () => {
     const [first] = await repos().matches.findBySportEvent(event.id);
 
     await repos().matches.applyResult({ result: resultOf(first, { outcomes: SIDE_TWO_WINS, scores: [null, null], ending: MatchEnding.WALKOVER }), sideFills: [], standings: [] });
-    const walkover = expectDefined(await repos().matches.findById(first.id));
+    const walkover = expectDefined(await matchById(first.id));
     await repos().matches.applyResult({ result: clearedResultOf(first), sideFills: [], standings: [] });
-    const cleared = expectDefined(await repos().matches.findById(first.id));
+    const cleared = expectDefined(await matchById(first.id));
 
     expect(walkover).toMatchObject({ status: MatchStatus.COMPLETED, ending: MatchEnding.WALKOVER });
     expect(walkover.sides.map((side) => side.outcome)).toEqual(SIDE_TWO_WINS);
@@ -639,7 +641,7 @@ describe('PrismaSportEventRoundMatchRepository.applyResult', () => {
 
     await repos().matches.applyResult({ result: resultOf(first, { outcomes: SIDE_ONE_WINS, scores: null }), sideFills: [], standings: [] });
 
-    const decided = expectDefined(await repos().matches.findById(first.id));
+    const decided = expectDefined(await matchById(first.id));
     expect(decided.status).toBe(MatchStatus.COMPLETED);
     expect(decided.games).toEqual(first.games);
   });
@@ -697,7 +699,7 @@ describe('PrismaSportEventRoundMatchRepository.applyResult', () => {
       standings: [],
     })).rejects.toThrow();
 
-    const unchanged = expectDefined(await repos().matches.findById(first.id));
+    const unchanged = expectDefined(await matchById(first.id));
     expect(unchanged).toEqual(first);
   });
 });

@@ -53,7 +53,7 @@ import { eventStoresGolfRoundScores } from '../scoring-families/golf-round-score
 import { eventStoresRaceResults } from '../scoring-families/race-results';
 import { SportLeagueService, type SportDataProviderLookup } from '../sport-catalog/sport-league-service';
 import { NO_PROVIDERS } from '../ingestion/provider-lookup';
-import { EventLifecycleService, type EventSettlementDeps, type FinishedSportEventSettlement } from './event-lifecycle-service';
+import { EventLifecycleService, type EventLifecycleContestDeps, type EventSettlementDeps, type FinishedSportEventSettlement } from './event-lifecycle-service';
 import type { DomainEvents } from '../domain-events';
 import { SportEventService } from './service';
 import { SportEventBracketService } from './sport-event-bracket-service';
@@ -440,6 +440,8 @@ export function createEventLifecycleService(
     jobs: EventSettlementDeps['jobs'];
     /** Where a draft field contest that can never open is raised (#2015). */
     findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent' | 'resolveLeagueValuesOfProvider'>;
+    /** Where the go-live job queues itself again at the next contest's cutoff (#2927). */
+    goLiveJobs: EventLifecycleContestDeps['goLiveJobs'];
   },
 ): EventLifecycleService {
   return new EventLifecycleService(
@@ -448,6 +450,7 @@ export function createEventLifecycleService(
       configurations: new PrismaContestConfigurationRepository(prisma),
       matches: new PrismaSportEventRoundMatchRepository(prisma),
       findings: options.findings,
+      goLiveJobs: options.goLiveJobs,
     },
     new PrismaSportEventRepository(prisma),
     options.domainEvents,

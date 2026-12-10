@@ -220,6 +220,23 @@ export function compareSeasonSlots(left: SeasonSlotOrderFields, right: SeasonSlo
 }
 
 /**
+ * Each Season's previous one in its sport league (#2975): the Season with the next lower
+ * championship year, the model's order of Seasons, never their dates. A league's first Season has
+ * none, so it is left out. The one rule for "last year's" Season: last year's edition of an event
+ * is its slot definition's Season slot there, and a perpetual trophy's run continues through it.
+ */
+export function previousSeasonIds(seasons: ReadonlyArray<Pick<SportLeagueSeason, 'id' | 'sportLeagueId' | 'championshipYear'>>): Map<string, string> {
+  const previous = new Map<string, string>();
+  const lastOf = new Map<string, string>();
+  for (const season of [...seasons].sort((left, right) => left.championshipYear - right.championshipYear)) {
+    const last = lastOf.get(season.sportLeagueId);
+    if (last !== undefined) previous.set(season.id, last);
+    lastOf.set(season.sportLeagueId, season.id);
+  }
+  return previous;
+}
+
+/**
  * A league's Seasons in their one order, latest first; each Season's phases in play order, each
  * phase's competitions by their order, and each competition's slots in play order.
  */

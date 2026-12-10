@@ -402,22 +402,14 @@ export interface SquadRepository {
 }
 
 export interface SquadMembershipRepository {
+  /** The squad's active memberships, in join order. */
+  findBySquad(squadId: string): Promise<SquadMembership[]>;
   /**
-   * The squad's memberships, in join order.
-   * Cases:
-   * - active-only: the squad's active memberships (the default)
-   * - with-inactive: every membership of the squad, inactive ones too
-   */
-  findBySquad(squadId: string, includeInactive?: boolean): Promise<SquadMembership[]>;
-  /**
-   * The memberships of several squads at once, join order then id. One grouped query instead of
-   * one per squad — added in #324 so a selection room can resolve every entry's owner without a
+   * The active memberships of several squads at once, join order then id. One grouped query instead
+   * of one per squad — added in #324 so a selection room can resolve every entry's owner without a
    * query per entry, the same reason `countActiveByLeagues` exists above.
-   * Cases:
-   * - active-only: the squads' active memberships (the default)
-   * - with-inactive: every membership of the squads, inactive ones too
    */
-  findBySquads(squadIds: readonly string[], includeInactive?: boolean): Promise<SquadMembership[]>;
+  findBySquads(squadIds: readonly string[]): Promise<SquadMembership[]>;
   findBySquadAndUser(squadId: string, userId: string): Promise<SquadMembership | null>;
   findByLeagueAndUser(leagueId: string, userId: string): Promise<SquadMembership | null>;
   /** `findByLeagueAndUser` with the squad's name, in the same read. */
@@ -446,7 +438,13 @@ export interface SquadOwnerInvitationRepository {
   create(
     invitation: Omit<SquadOwnerInvitation, 'id' | 'createdAt' | 'updatedAt'>,
   ): Promise<SquadOwnerInvitation>;
-  update(id: string, updates: Partial<SquadOwnerInvitation>): Promise<SquadOwnerInvitation>;
+  /**
+   * Moves a PENDING invitation to REVOKED in one guarded write (#2981). Null when it is no longer
+   * PENDING: an accept or revoke that committed after the caller's read won.
+   */
+  revokePending(id: string): Promise<SquadOwnerInvitation | null>;
+  /** Moves a PENDING invitation to ACCEPTED by `acceptance.acceptedBy`, guarded as `revokePending` is. */
+  acceptPending(id: string, acceptance: { acceptedBy: string; acceptedAt: Date }): Promise<SquadOwnerInvitation | null>;
 }
 
 /**
@@ -485,7 +483,13 @@ export interface LeagueInvitationRepository {
    * comes with its id, so its invite email can be worked out before either is written (#1357).
    */
   createMany(invitations: readonly Omit<LeagueInvitation, 'createdAt' | 'updatedAt'>[]): Promise<LeagueInvitation[]>;
-  update(id: string, updates: Partial<LeagueInvitation>): Promise<LeagueInvitation>;
+  /**
+   * Moves a PENDING invitation to REVOKED in one guarded write (#2981). Null when it is no longer
+   * PENDING: an acceptance or revoke that committed after the caller's read won.
+   */
+  revokePending(id: string): Promise<LeagueInvitation | null>;
+  /** Gives a PENDING invitation a new code and expiry (a resend), guarded as `revokePending` is. */
+  renewPending(id: string, terms: { inviteCode: string; expiresAt: Date }): Promise<LeagueInvitation | null>;
   /**
    * Counts one use of a PENDING invitation (#2405), in the database and only while it is under its
    * `maxUses` (0 is unlimited); its last use marks it ACCEPTED. `invitation` is the row as the
@@ -510,7 +514,7 @@ export interface LeagueJoinRepositories {
   leagueMemberships: Pick<LeagueMembershipRepository, 'create' | 'update' | 'lockLeague' | 'findByLeagueAndUser'>;
   squads: SquadRepository;
   squadMemberships: SquadMembershipRepository;
-  leagueInvitations: Pick<LeagueInvitationRepository, 'recordUse'>;
+  leagueInvitations: Pick<LeagueInvitationRepository, 'recordUse' | 'findById'>;
 }
 
 /**
@@ -731,8 +735,6 @@ export interface ContestRepository {
    * commissioner notices job reads only its own league's.
    */
   findLeagueContestsOnSportEvents(leagueId: string, sportEventIds: readonly string[]): Promise<Contest[]>;
-  /** Every contest in one of `statuses`, oldest first, across leagues: the live standings sweep reads it (#877). */
-  findByStatuses(statuses: readonly Contest['status'][]): Promise<Contest[]>;
   /**
    * The draft contests created by `createdBy` covering a Season slot that starts by `startsBy`
    * (#1170, #2694), oldest first, across leagues: a synced slot by its own start, after
@@ -770,16 +772,15 @@ export interface ContestRepository {
    */
   scheduleReminderCheck(check: ReminderCheck, sweptAt: Date): Promise<void>;
   /**
-   * Has the entry reminder sweep look again at `at` at the OPEN and ACTIVE contests named, or on
-   * the event, because their events or their times changed (#1170), or at every one of them,
-   * because the reminder hours changed (#1366). A contest already set to look at `at` is left as
-   * it is, so a retry writes nothing. One write.
+   * Has the entry reminder sweep look again at `at` at the OPEN and ACTIVE contests on the event,
+   * because its games or times changed (#1170), or at every one of them, because the reminder
+   * hours changed (#1366). A contest already set to look at `at` is left as it is, so a retry
+   * writes nothing. One write.
    * Cases:
-   * - named-contests: the named contests
    * - on-event: the contests on the event
    * - every-open-contest: every open and live contest
    */
-  recheckReminders(scope: { contestIds: readonly string[] } | { sportEventId: string } | { everyOpenContest: true }, at: Date): Promise<void>;
+  recheckReminders(scope: { sportEventId: string } | { everyOpenContest: true }, at: Date): Promise<void>;
   /**
    * The ids of the drawn sweepstakes contests whose entries' receipts are still to send (#1171),
    * oldest draw first: the receipts sweep queues one job per contest (#2853).
@@ -801,7 +802,6 @@ export interface ContestRepository {
    * `findSportLeagueIdsByYear` does, so two contests racing for the last one cannot both get it.
    */
   create(contest: ContestCreate, limits: ContestYearLimits): Promise<ContestCreateResult>;
-  update(id: string, updates: ContestUpdate): Promise<Contest>;
   /**
    * Sets the Season slots the contest covers to `seasonSlotIds` (#2014), resolved again as at
    * creation, but only while the contest is in one of the `whileIn` statuses. In one transaction
@@ -827,12 +827,13 @@ export interface ContestRepository {
   /** Deletes a contest with its entries, picks, selection state, configuration and rules. */
   delete(id: string): Promise<void>;
   /**
-   * Deletes up to `limit` abandoned drafts (#1195): DRAFT contests with at least one event, every
-   * one of which started before `lastEventStartedBefore`. Each goes as `delete` takes one, with
-   * its configuration and rules, in a few set-based deletes under the drafts' row locks, so a
-   * draft opened or given a later event meanwhile is kept. Resolves to the drafts deleted.
+   * Deletes up to `limit` abandoned drafts (#1195, #2976): DRAFT contests covering at least one
+   * Season slot, every one of which started before `lastSlotStartedBefore` (a synced slot by its
+   * own start, a test slot by its event's), never by the event's start. Each goes as `delete`
+   * takes one, with its configuration and rules, in a few set-based deletes under the drafts' row
+   * locks, so a draft opened or given a later slot meanwhile is kept. Resolves to the drafts deleted.
    */
-  deleteAbandonedDraftsBatch(lastEventStartedBefore: Date, limit: number): Promise<DeletedDraftContest[]>;
+  deleteAbandonedDraftsBatch(lastSlotStartedBefore: Date, limit: number): Promise<DeletedDraftContest[]>;
 }
 
 export interface ContestStatusFilter {
@@ -885,13 +886,6 @@ export type ContestCreate = Pick<
    */
   configuration: Omit<ContestConfigurationWrite, 'contestId'> & { tiebreaker: ContestTiebreaker | null };
 };
-
-/**
- * What can change on a contest row itself; its covered slots change through `replaceCoveredSlots`
- * (in Set up only, #2014), its season never (fixed at creation), and its status only through
- * `ContestLifecycle` (#1949).
- */
-export type ContestUpdate = Partial<Pick<Contest, 'name' | 'endsAt'>>;
 
 /**
  * The plan's sports leagues a year (#947) for a contest's championship year, with the contest's own

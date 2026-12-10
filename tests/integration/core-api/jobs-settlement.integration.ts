@@ -15,8 +15,8 @@ import { PLAN_SETTINGS } from '../../../packages/core-api/src/modules/plans/plan
 import { deliverQueuedEmail, emailServiceOver } from '../../support/email-service';
 import { fakeLogger } from '../../support/fake-logger';
 import { mockFn } from '../../support/mock-fn';
-import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
-import { expectJobQueuedAgainWritesNothing } from '../run-twice';
+import { cleanupTestData, getAppPrisma, integrationBackgroundJobs, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { expectJobQueuedAgainWritesNothing, expectSecondRunWritesNothing } from '../run-twice';
 import { seasonPlayed, seasonResettled, seasonSettled } from '../season-of-two-weeks';
 
 beforeAll(() => setupIntegrationTests());
@@ -90,6 +90,7 @@ describe('SETTLE_CONTEST job, settling a week long after it finished', () => {
     const readConfig = () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
     const standings = createLiveStandings(getAppPrisma(), {
       email: emailServiceOver({ providerName: 'smtp', send }),
+      jobs: integrationBackgroundJobs().queue,
       readConfig,
       appBaseUrl: 'https://app.example.test',
       logger: fakeLogger(),
@@ -103,18 +104,18 @@ describe('SETTLE_CONTEST job, settling a week long after it finished', () => {
     await season.completeWeek(season.week1);
     const afterBuffer = new Date(settledFrom.getTime() + (readConfig().standingsBufferMinutes + 1) * 60_000);
 
-    // Timed from the games' final time, the buffer would be long past: a sweep right at the settle sends nothing.
-    await standings.queueDue(settledFrom);
+    // Timed from the games' final time, the buffer would be long past: the contest's job run right at the settle sends nothing (#2849).
+    await standings.tellContest(season.contest.id, settledFrom);
     await deliverQueuedEmail();
     expect(sentHere()).toHaveLength(0);
 
-    await standings.queueDue(afterBuffer);
+    await standings.tellContest(season.contest.id, afterBuffer);
     await deliverQueuedEmail();
     expect(sentHere().length).toBeGreaterThan(0);
     const told = sentHere().length;
 
-    // The next sweep, five minutes on, finds the email already sent.
-    await standings.queueDue(new Date(afterBuffer.getTime() + 5 * 60_000));
+    // The contest's job run again five minutes on (a later write's) finds the email already sent, and writes no row anywhere.
+    await expectSecondRunWritesNothing(() => standings.tellContest(season.contest.id, new Date(afterBuffer.getTime() + 5 * 60_000)));
     await deliverQueuedEmail();
     expect(sentHere()).toHaveLength(told);
   });

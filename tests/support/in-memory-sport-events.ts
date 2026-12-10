@@ -9,6 +9,7 @@
  */
 
 import { movedToSlotsOf } from './moved-to-slots';
+import { previousEditionIdsAmong } from './sport-event-rows';
 import type {
   CoveredProviderEvent,
   ParticipantProviderMappingRepository,
@@ -45,7 +46,6 @@ import type {
 import { TEST_PROVIDER_ROWS } from './balldontlie-provider-rows';
 import type { SportEventBracketServiceDeps } from '../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import { type CompetitionFormat, chooseTierSetSlot, chooseTierSetSlots, EventGrouping, eventNameOf, compareMatchPlaces, compareSeasonSlots, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, type CalendarWeek, findSportRow, isTestEvent, providerSourceIdOf, requireProviderCodeOfSourceId, scoresDueSince, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, isMatchUnplayed, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, TierSetKind, type TierSetTemplateListing } from '@poolmaster/shared/domain';
-import { eventSearchWords, type EventSearchWord } from '@poolmaster/shared/display-strings';
 import { sportEventSlots, sportPlay } from './sport-play';
 import type {
   AutoReleaseCheck,
@@ -167,14 +167,6 @@ export function providerMappingOf(ref: ProviderEventRef): SportEventProviderMapp
 
 /** Every source, odds first: the order every seeded profile but the NFL's lists (#2160). */
 export const ODDS_FIRST: readonly FieldOrderBasis[] = [FieldOrderBasis.ODDS, FieldOrderBasis.SEED, FieldOrderBasis.RANKING];
-
-/** An event search word against an event as the repository matches it (#2314): its stored name, else a week event's league name or week number. */
-function matchesSearchWord(row: Pick<SportEvent, 'name' | 'weekName'>, word: EventSearchWord): boolean {
-  const text = word.text.toLowerCase();
-  if (row.name !== null) return row.name.toLowerCase().includes(text);
-  if (row.weekName === null) return false;
-  return word.weekNumber === null ? row.weekName.league.toLowerCase().includes(text) : row.weekName.weekNumber === word.weekNumber;
-}
 
 export class InMemorySportEvents {
   private sequence = 0;
@@ -773,13 +765,11 @@ export class InMemorySportEvents {
         && (filters.sportLeagueId === undefined || row.sportLeagueId === filters.sportLeagueId)
         && (filters.sportLeagueSeasonId === undefined || row.sportLeagueSeasonId === filters.sportLeagueSeasonId)
         && (filters.slotDefinitionIds === undefined || row.slotDefinitions.some((definition) => filters.slotDefinitionIds?.includes(definition.id) === true))
-        && (filters.q === undefined || eventSearchWords(filters.q).every((word) => matchesSearchWord(row, word)))
         && (!filters.releasedOnly || row.status !== 'DRAFT')
         // An event's league the store never made (addEvent's default) counts as on.
         && (!filters.activeSportLeaguesOnly || !this.sportLeagues.some((league) => league.id === row.sportLeagueId && !league.isActive))
-        && (filters.startsFrom === undefined || row.startDate >= filters.startsFrom)
-        && (filters.startsBefore === undefined || row.startDate < filters.startsBefore)
       )),
+      findPreviousEditionIds: async (id) => previousEditionIdsAmong(this.events, id),
       createMany: async (inputs: readonly SportEventCreate[]) => {
         // A Season slot belongs to at most one event: its unique key, raised the same way.
         const taken = new Set([...this.slotsByEvent.values()].flat().map((slot) => slot.id));
@@ -904,7 +894,7 @@ export class InMemorySportEvents {
       findAutoReleaseCheck: async (sportEventId) => this.autoReleaseChecks.get(sportEventId) ?? null,
       findIdsWithContestsAtCutoff: async (now) => this.events
         .filter((row) => this.coveredAtCutoff.has(row.id))
-        .filter((row) => row.status === 'IN_PROGRESS' || (row.status === 'SCHEDULED' && row.startDate <= now))
+        .filter((row) => row.status === 'IN_PROGRESS' || row.status === 'COMPLETED' || (row.status === 'SCHEDULED' && row.startDate <= now))
         .map((row) => row.id),
     };
   }
@@ -914,12 +904,6 @@ export class InMemorySportEvents {
       findBySportEvent: async (sportEventId) => this.roundRows
         .filter((row) => row.sportEventId === sportEventId)
         .sort((left, right) => left.roundNumber - right.roundNumber),
-      findBySportEvents: async (sportEventIds) => new Map(sportEventIds.map((sportEventId) => [
-        sportEventId,
-        this.roundRows
-          .filter((row) => row.sportEventId === sportEventId)
-          .sort((left, right) => left.roundNumber - right.roundNumber),
-      ])),
       createMany: async (rounds) => {
         for (const round of rounds) {
           // A round is played in one of its own event's slots: the composite key, raised as a throw.
@@ -1318,10 +1302,6 @@ export class InMemorySportEvents {
           });
     };
     return {
-      findById: async (id) => {
-        const row = this.matchRows.find((match) => match.id === id);
-        return row ? copyMatch(row) : null;
-      },
       findByGameId: async (gameId) => {
         const row = this.matchRows.find((match) => match.games.some((game) => game.id === gameId));
         return row ? copyMatch(row) : null;

@@ -1882,6 +1882,15 @@ export const ProviderSyncFindingKind = {
    * nothing, so a root admin tells the league and closes the finding (waived) once it is told.
    */
   SWEEPSTAKES_CANNOT_DRAW: 'SWEEPSTAKES_CANNOT_DRAW',
+  /**
+   * A slot or a Game finished while a contest it settles was still OPEN, and no go-live job was
+   * left to take it live (#2927): the go-live job was lost, or ran and could not take it live.
+   * ERROR, since settling never takes a contest live, so the contest waits unsettled. Subject: the
+   * league and the event; raised by the settle job each time it looks again (once a minute, for a
+   * day), and the go-live job it queues may yet take the contest live. It stays open as the record of a late go-live: a
+   * root admin finds why and closes it.
+   */
+  CONTEST_NOT_LIVE_AT_SETTLE: 'CONTEST_NOT_LIVE_AT_SETTLE',
 } as const;
 export type ProviderSyncFindingKind = (typeof ProviderSyncFindingKind)[keyof typeof ProviderSyncFindingKind];
 export const ProviderSyncFindingKindOrder = alphabeticalOrder('ProviderSyncFindingKind');
@@ -3084,6 +3093,10 @@ export const BackgroundJobType = {
   LEAGUE_MEMBER_JOINED_EMAILS: 'LEAGUE_MEMBER_JOINED_EMAILS',
   /** Sends one league's commissioner notices due now (C1, C2, the weekly digest, C4) (#2850): queued by the commissioner notices sweep, one job per league due one. */
   LEAGUE_COMMISSIONER_NOTICES: 'LEAGUE_COMMISSIONER_NOTICES',
+  /** Queues one CONTEST_LIVE_STANDINGS job per live contest on an event whose results were written (#2849): queued by the results write. */
+  SPORT_EVENT_LIVE_STANDINGS: 'SPORT_EVENT_LIVE_STANDINGS',
+  /** Tells one live contest the standings emails due when it runs (#2849): queued by SPORT_EVENT_LIVE_STANDINGS, a buffer after the write. */
+  CONTEST_LIVE_STANDINGS: 'CONTEST_LIVE_STANDINGS',
   /** Draws one Sweepstakes still undrawn as its cutoff comes, unless it is drawn already (#2700): queued by the Sweepstakes automatic draw sweep. */
   DRAW_SWEEPSTAKES: 'DRAW_SWEEPSTAKES',
   /** Raises and resolves one provider's clock-driven sync findings (#2921): queued by the sync tick, one job per provider with a synced league. */

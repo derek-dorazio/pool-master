@@ -72,7 +72,7 @@ export function LeagueHomePage() {
   // The setup guide is a commissioner's alone (#2705); a member's Home keeps its own empty state.
   // The setup guide is a commissioner's own onboarding (#2705): a root admin looking in, who
   // manages the league, never reads it.
-  const setupGuideShown = useLeagueSetupGuideQuery(leagueId, { enabled: viewer.isOwnCommissioner }).data?.isShown === true;
+  const setupGuideShown = useLeagueSetupGuideQuery(leagueId, { enabled: viewer.seesSetupGuide }).data?.isShown === true;
   const myEntries = useMyContestEntries(leagueId, viewer.mySquadId !== null);
   const finals = useRecentlyFinalContests(leagueId, viewer.mySquadId, now);
   // The cups card reads the league's current championship year (#2021), never the clock's.

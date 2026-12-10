@@ -453,6 +453,7 @@ export const enUS = {
       EVENT_START_FLAPPING: 'Event start keeps moving',
       CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST: 'Championship year waiting on a contest',
       SWEEPSTAKES_CANNOT_DRAW: 'Sweepstakes cannot be drawn',
+      CONTEST_NOT_LIVE_AT_SETTLE: 'Contest not live at settlement',
     },
     ProviderSyncFindingAction: {
       MAP_PARTICIPANT: 'Map participant',
@@ -948,6 +949,8 @@ export const enUS = {
       LEAGUE_PLAN_PREVIEW_ENDING_EMAILS: 'Premium preview ending emails',
       LEAGUE_MEMBER_JOINED_EMAILS: 'New member emails',
       LEAGUE_COMMISSIONER_NOTICES: 'Commissioner emails',
+      SPORT_EVENT_LIVE_STANDINGS: 'Live standings (event)',
+      CONTEST_LIVE_STANDINGS: 'Live standings',
     },
     BackgroundJobKind: {
       SYNC: 'Sync',
