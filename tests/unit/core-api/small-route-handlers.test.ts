@@ -45,6 +45,7 @@ describe('championship handlers', () => {
     getYear,
   });
   const calendar = new ChampionshipCalendarService({
+    now: () => new Date(),
     years: { readCalendarInput: () => Promise.resolve({ contestYears: [], unfinishedContests: [], closedYears: [2025], unfinishedSlots: [], currentSeasonYears: [2026] }) },
     settleSeasons: { readSettleSeasons: () => Promise.resolve(new Map()) },
   });

@@ -54,6 +54,7 @@ describe('ChampionshipYearAdminService (#2666)', () => {
     let askedAt: Date | null = null;
     const before = Date.now();
     const service = new ChampionshipYearAdminService({
+      now: () => new Date(),
       years: {
         findAll: async () => [{ year: 2026, status: ChampionshipYearStatus.OPEN, settledAt: null }],
         readSettleSeasons: async () => new Map(),

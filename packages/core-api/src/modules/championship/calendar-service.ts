@@ -5,6 +5,7 @@
  */
 
 import type { ChampionshipYearRepository, LeagueChampionshipYearRepository } from '@poolmaster/shared/db';
+import type { Clock } from '../../core/clock';
 import { type ChampionshipCalendarYear, championshipCalendar, championshipYearSettlesAt } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 
@@ -13,7 +14,7 @@ export interface ChampionshipCalendarServiceDeps {
   /** Each open year's Seasons and slots, for its settle date (`championshipYearSettlesAt`). */
   settleSeasons: Pick<ChampionshipYearRepository, 'readSettleSeasons'>;
   /** Only decides which drafts can never open, as the year close does. */
-  now?: () => Date;
+  now: Clock;
   logger?: Pick<FastifyBaseLogger, 'debug'>;
 }
 
@@ -37,10 +38,10 @@ export interface ChampionshipCalendarView {
  * never from the clock.
  */
 export class ChampionshipCalendarService {
-  private readonly now: () => Date;
+  private readonly now: Clock;
 
   constructor(private readonly deps: ChampionshipCalendarServiceDeps) {
-    this.now = deps.now ?? (() => new Date());
+    this.now = deps.now;
   }
 
   async getCalendar(leagueId: string): Promise<ChampionshipCalendarView> {

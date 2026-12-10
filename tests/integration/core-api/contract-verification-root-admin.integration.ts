@@ -341,6 +341,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     jobs: backgroundJobs.queue,
   });
   const leagueEventsSync = new LeagueEventsSync({
+    now: () => new Date(),
     sportLeagues: new PrismaSportLeagueRepository(getAppPrisma()),
     seasonSchedule: new ProviderSeasonScheduleReader(getAppPrisma(), registry),
     firstGames: { readFirstGames: async () => [] },
@@ -395,7 +396,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     cdn: new RecordingCdnInvalidator(),
     domainEvents: testDomainEvents(),
     webhookProviderIds: providerRows.webhookProviderIds,
-    slotTiebreakers: new SlotTiebreakerService({ slots: new PrismaSlotTiebreakerRepository(prisma), findings: integrationSyncFindings(prisma), domainEvents: testDomainEvents() }),
+    slotTiebreakers: new SlotTiebreakerService({ now: () => new Date(), slots: new PrismaSlotTiebreakerRepository(prisma), findings: integrationSyncFindings(prisma), domainEvents: testDomainEvents() }),
     slotStatuses: integrationSlotStatuses(prisma),
     slotResettles: integrationSlotResettles(prisma),
     findings: integrationSyncFindings(prisma),

@@ -3,6 +3,7 @@
  * module's `createContest` route (#245) and the configuration reads and writes on this module's,
  * so both build the service here rather than each wiring its dependencies.
  */
+import { systemClock } from '../../core/clock';
 import type { ContestOpenedNotice } from '../notifications/contest-notices';
 import type { DomainEvents } from '../domain-events';
 import type { PrismaClient } from '@prisma/client';
@@ -45,6 +46,7 @@ export function createContestManagementService(
 ): ContestManagementService {
   const sportEventTierService = createSportEventTierService(prisma, logger);
   return new ContestManagementService({
+    now: systemClock,
     contests: new PrismaContestRepository(prisma),
     configTemplates: new PrismaContestConfigTemplateRepository(prisma),
     configurations: new PrismaContestConfigurationRepository(prisma),
@@ -96,6 +98,7 @@ export function createContestOpeningReader(prisma: PrismaClient): ContestOpening
  */
 export function createContestOfferingsReader(prisma: PrismaClient): ContestOfferingsReader {
   return new ContestOfferingsReader({
+    now: systemClock,
     templates: new PrismaContestConfigTemplateRepository(prisma),
     seasons: new PrismaSportLeagueSeasonRepository(prisma),
     sportEvents: createContestSportEventReader({

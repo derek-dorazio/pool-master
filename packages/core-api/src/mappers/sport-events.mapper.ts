@@ -42,8 +42,7 @@ export function mapSportEventToDto({
   releaseChecks,
   slots,
   offeredContestTypes,
-}: SportEventSummary): SportEventDto {
-  const now = new Date();
+}: SportEventSummary, now: Date): SportEventDto {
   const operationalState = evaluateEventOperationalState({
     status: event.status,
     startDate: event.startDate,
@@ -102,7 +101,7 @@ export function mapSportEventToDto({
       : null,
     adminCounts,
     releaseChecks: releaseChecks?.map(mapReleaseCheckToDto) ?? null,
-    syncKinds: eventSyncKindsOf(event, new Date()),
+    syncKinds: eventSyncKindsOf(event, now),
     createdAt: event.createdAt.toISOString(),
     updatedAt: event.updatedAt.toISOString(),
   };

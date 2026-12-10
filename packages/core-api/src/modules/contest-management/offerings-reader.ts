@@ -3,6 +3,7 @@
  * notices, so what a commissioner is told of and what Create contest offers cannot differ.
  */
 import { offeredTemplates, playerPickLeagueIds, type ContestConfigTemplate, type SportLeagueSeasonSlot } from '@poolmaster/shared/domain';
+import type { Clock } from '../../core/clock';
 import type { ClutchCardOfferingReader, ContestConfigTemplateRepository, CurrentSeasonSlot, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
 import { offeringEventsOf, offeringsOf, type ContestOffering, type OfferingEvent } from './offerings';
 import type { ContestCreateSportEventReader } from './service';
@@ -13,7 +14,7 @@ export interface ContestOfferingsReaderDeps {
   sportEvents: Pick<ContestCreateSportEventReader, 'findByIds' | 'findSlots'>;
   /** Which leagues offer the Clutch Card (#2030): a player-pick template of any other is not offered. */
   clutchCardOffering: Pick<ClutchCardOfferingReader, 'findOfferingLeagueIds'>;
-  now?: () => Date;
+  now: Clock;
 }
 
 /** The offerings, their events' next slots, and what they were made from. */
@@ -27,10 +28,10 @@ export interface ContestOfferingsRead {
 }
 
 export class ContestOfferingsReader {
-  private readonly now: () => Date;
+  private readonly now: Clock;
 
   constructor(private readonly deps: ContestOfferingsReaderDeps) {
-    this.now = deps.now ?? (() => new Date());
+    this.now = deps.now;
   }
 
   /**

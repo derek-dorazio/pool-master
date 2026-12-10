@@ -33,6 +33,7 @@
  * place there, under the same lock, and the admin can set the round again before it starts.
  */
 import type { FastifyBaseLogger } from 'fastify';
+import type { Clock } from '../../../core/clock';
 import type {
   BracketStandingWrite,
   GameSideScoreWrite,
@@ -112,7 +113,7 @@ export interface MatchResultServiceDeps {
   domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>;
   /** Raises a result corrected on a completed Match whose slot has settled, for a root admin (18.B). */
   settledSlots: Pick<SettledSlotCorrections, 'raiseIfSettled'>;
-  now?: () => Date;
+  now: Clock;
   logger?: FastifyBaseLogger;
 }
 
@@ -338,7 +339,7 @@ export class MatchResultService {
       this.assertNextMatchOpen(sportEventId, bracket, match);
     }
 
-    const now = this.deps.now?.() ?? new Date();
+    const now = this.deps.now();
     const gameOne = gameNumbered(match, 1);
     const result: MatchResultWrite = {
       id: match.id,
@@ -413,7 +414,7 @@ export class MatchResultService {
       gameOne: gameOne === null ? null : { gameId: gameOne.id, scores: [] },
     };
     // A squares contest on the game ends Final with no scores (#711, #743), in a job written with it.
-    const jobs = await this.decided(sportEventId, match.id, gameOne === null ? [] : [gameOne.id], this.deps.now?.() ?? new Date());
+    const jobs = await this.decided(sportEventId, match.id, gameOne === null ? [] : [gameOne.id], this.deps.now());
     const after = await this.write(sportEventId, bracket, result, [], jobs.jobs);
     jobs.queued();
     this.deps.logger?.info({ sportEventId, ...place }, 'Cancelled a game');
@@ -448,7 +449,7 @@ export class MatchResultService {
         422,
       );
     }
-    const now = this.deps.now?.() ?? new Date();
+    const now = this.deps.now();
     // A quarter entered after the result may be the last one a squares contest waits for: its
     // settling job is written with the score.
     const write = periodPointsWrite(match, periodNumber, input);
@@ -534,7 +535,7 @@ export class MatchResultService {
         }),
       };
     });
-    const asOf = (this.deps.now ?? (() => new Date()))();
+    const asOf = this.deps.now();
     const standings = formsNoBracket(after, linksOn) ? gameStandings(after, asOf) : bracketStandings(after, asOf);
     // Every result write may move the match's status, which its slot's status follows (#2013). Its
     // job rides with the caller's, whose `queued()` wakes the runner once for both.

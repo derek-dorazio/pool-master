@@ -1,6 +1,7 @@
 /**
  * The one construction of ChampionshipService (#863): settlement and the championship routes both build it here.
  */
+import { systemClock } from '../../core/clock';
 import type { PrismaClient } from '@prisma/client';
 import type { FastifyBaseLogger } from 'fastify';
 import {
@@ -28,5 +29,5 @@ export function createChampionshipService(prisma: PrismaClient, logger?: Fastify
 }
 
 export function createChampionshipCalendarService(prisma: PrismaClient, logger?: FastifyBaseLogger): ChampionshipCalendarService {
-  return new ChampionshipCalendarService({ years: new PrismaLeagueChampionshipYearRepository(prisma), settleSeasons: new PrismaChampionshipYearRepository(prisma), logger });
+  return new ChampionshipCalendarService({ now: systemClock, years: new PrismaLeagueChampionshipYearRepository(prisma), settleSeasons: new PrismaChampionshipYearRepository(prisma), logger });
 }

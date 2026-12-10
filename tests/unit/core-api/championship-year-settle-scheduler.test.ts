@@ -105,7 +105,7 @@ describe('ChampionshipYearSettleScheduler (#2666, #2922)', () => {
   });
 
   it('checks against the clock when no time is given: a year whose last slot ended long ago is due', async () => {
-    const scheduler = runnableSweep((sweeps) => new ChampionshipYearSettleScheduler({ sweeps,
+    const scheduler = runnableSweep((sweeps) => new ChampionshipYearSettleScheduler({ sweeps, now: () => new Date(),
       unitOfWork: passThroughUnitOfWork,
       years: {
         findOpenYears: async () => [2020],

@@ -23,6 +23,7 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
+import type { Clock } from '../../core/clock';
 import type { SlotTiebreakerGame, SlotTiebreakerRepository, SlotTiebreakerState, SlotTiebreakerWrite } from '@poolmaster/shared/db';
 import {
   MatchStatus,
@@ -42,7 +43,7 @@ export interface SlotTiebreakerServiceDeps {
   slots: SlotTiebreakerRepository;
   findings: Pick<ProviderSyncFindingService, 'raise'>;
   domainEvents: Pick<DomainEvents, 'collect'>;
-  now?: () => Date;
+  now: Clock;
   logger?: FastifyBaseLogger;
 }
 
@@ -77,7 +78,7 @@ export class SlotTiebreakerService {
   constructor(private readonly deps: SlotTiebreakerServiceDeps) {}
 
   private now(): Date {
-    return this.deps.now?.() ?? new Date();
+    return this.deps.now();
   }
 
   /** Each slot of the event with its tiebreaker game and the Games it could be. */

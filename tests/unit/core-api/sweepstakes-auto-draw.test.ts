@@ -62,7 +62,7 @@ describe('SweepstakesAutoDrawScheduler', () => {
     try {
       const logger = fakeLogger();
       const findSweepstakesDueForDraw = jest.fn().mockResolvedValue([]);
-      const scheduler = runnableSweep((sweeps) => new SweepstakesAutoDrawScheduler({ sweeps,
+      const scheduler = runnableSweep((sweeps) => new SweepstakesAutoDrawScheduler({ sweeps, now: () => new Date(),
         unitOfWork: passThroughUnitOfWork,
         contests: { findSweepstakesDueForDraw },
         jobs: new BackgroundJobQueue({ jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart }),
@@ -83,7 +83,7 @@ describe('SweepstakesAutoDrawScheduler', () => {
 
   it('reads the real clock when given none, asking five minutes ahead of now', async () => {
     const findSweepstakesDueForDraw = mockFn<ContestRepository['findSweepstakesDueForDraw']>(async () => []);
-    const scheduler = runnableSweep((sweeps) => new SweepstakesAutoDrawScheduler({ sweeps,
+    const scheduler = runnableSweep((sweeps) => new SweepstakesAutoDrawScheduler({ sweeps, now: () => new Date(),
       unitOfWork: passThroughUnitOfWork,
       contests: { findSweepstakesDueForDraw },
       jobs: new BackgroundJobQueue({ jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart }),

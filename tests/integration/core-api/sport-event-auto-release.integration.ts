@@ -57,7 +57,7 @@ afterEach(async () => {
 
 /** The hourly sweep, as index.ts wires it, holding its lock; its jobs wait for the app's runner. */
 function sweep() {
-  return runnableSweep((sweeps) => new SportEventAutoReleaseScheduler({ sweeps,
+  return runnableSweep((sweeps) => new SportEventAutoReleaseScheduler({ sweeps, now: () => new Date(),
     unitOfWork: passThroughUnitOfWork,
     sportEvents: new PrismaSportEventRepository(getAppPrisma()),
     jobs: integrationBackgroundJobs().queue,

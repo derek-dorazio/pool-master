@@ -99,6 +99,7 @@ describe('RaceResultService — preview', () => {
     const side = (sportEventParticipantId: string, status: GameSideStatus | null) => ({ sportEventParticipantId, status, position: null, startPosition: null, score: null, scoreToPar: null, periodsCompleted: null });
     await store.addRounds(event.id, [{ roundNumber: 2, scheduledDate: NOW }]);
     await store.fieldGameRepo().applyResults(event.id, {
+      writtenAt: new Date(),
       games: [
         { roundNumber: 1, status: MatchStatus.IN_PROGRESS, completedAt: null, sides: [side(arrow.id, null)] },
         { roundNumber: 2, status: MatchStatus.COMPLETED, completedAt: NOW, sides: [side(bolt.id, GameSideStatus.FINISHED)] },
@@ -277,7 +278,7 @@ describe('RaceResultService — apply', () => {
 describe('RaceResultService — clock', () => {
   it('stamps the standings an apply writes with the current time when it has no clock of its own', async () => {
     const { store, event } = await setup();
-    const service = new RaceResultService({ ...NO_SETTLED_SLOTS, domainEvents: testDomainEvents(),
+    const service = new RaceResultService({ now: () => new Date(), ...NO_SETTLED_SLOTS, domainEvents: testDomainEvents(),
       events: store.sportEventRepo(),
       field: store.fieldRepo(),
       participants: store.participantRepo(), mappings: store.mappingRepo(),
@@ -428,7 +429,7 @@ describe('RaceResultService — the feed\'s race sessions (#2045)', () => {
 
   it('stamps the feed\'s race with the current time when the service has no clock of its own', async () => {
     const { store, event } = await setup(Sport.AUTO_RACING);
-    const service = new RaceResultService({ ...NO_SETTLED_SLOTS, domainEvents: testDomainEvents(),
+    const service = new RaceResultService({ now: () => new Date(), ...NO_SETTLED_SLOTS, domainEvents: testDomainEvents(),
       events: store.sportEventRepo(), field: store.fieldRepo(), participants: store.participantRepo(), mappings: store.mappingRepo(),
       fieldGames: store.fieldGameRepo(), rounds: store.roundRepo(), sessionTypes: { findEventSessionTypes: async () => ['Race'] },
       storesRaceResults: eventStoresRaceResults,

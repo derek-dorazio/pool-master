@@ -154,10 +154,10 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
     ];
   }
 
-  async update(id: string, { sides = [], spread, gameOneHomeAway = [], isNeutralSite, ...patch }: SportEventRoundMatchPatch, jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
+  async update(id: string, { sides = [], spread, gameOneHomeAway = [], isNeutralSite, ...patch }: SportEventRoundMatchPatch, at: Date, jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
     await this.prisma.$transaction([
       this.prisma.sportEventRoundMatch.update({ where: { id }, data: patch }),
-      ...sideTeamUpdates(this.prisma, id, sides),
+      ...sideTeamUpdates(this.prisma, id, sides, at),
       ...(isNeutralSite === undefined ? [] : [this.prisma.sportEventRoundMatchGame.updateMany({ where: { sportEventRoundMatchId: id }, data: { isNeutralSite } })]),
       // poolmaster-allow-query-in-loop: a match's two sides at most
       ...gameOneHomeAway.map(({ sideNumber, homeAway }) => this.prisma.sportEventRoundMatchGameSideResult.updateMany({
@@ -196,7 +196,7 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
     ]);
   }
 
-  async placeSides(matches: readonly { id: string; sides: readonly MatchSideTeam[] }[], jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
+  async placeSides(matches: readonly { id: string; sides: readonly MatchSideTeam[] }[], at: Date, jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
       // Only the sides whose team changes are written, so a side keeping its team keeps its time (10h.2d).
       const stored = await tx.sportEventRoundMatchSide.findMany({
@@ -208,7 +208,7 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
       const freed = changed.flatMap(({ id, sides }) => sides.flatMap((side) => storedSide(id, side.sideNumber)?.id ?? []));
       // A team moving between two sides of one round is free first, so the unique team-per-match key holds.
       await tx.sportEventRoundMatchSide.updateMany({ where: { id: { in: freed } }, data: { sportEventParticipantId: null, teamSetAt: null } });
-      for (const { id, sides } of changed) await Promise.all(sideTeamUpdates(tx, id, sides));
+      for (const { id, sides } of changed) await Promise.all(sideTeamUpdates(tx, id, sides, at));
       if (jobs.length > 0) await insertBackgroundJobs(tx, jobs);
     });
   }
@@ -247,7 +247,7 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
  * The statements setting each named side's team, at the time of the write (10h.2d): a side that
  * already holds the team is left alone, so it keeps its time.
  */
-function sideTeamUpdates(db: Db, sportEventRoundMatchId: string, sides: readonly MatchSideTeam[], now = new Date()) {
+function sideTeamUpdates(db: Db, sportEventRoundMatchId: string, sides: readonly MatchSideTeam[], now: Date) {
   // poolmaster-allow-query-in-loop: a match's two sides at most
   return sides.map(({ sideNumber, sportEventParticipantId }) => db.sportEventRoundMatchSide.updateMany({
     where: { sportEventRoundMatchId, sideNumber, ...otherTeamThan(sportEventParticipantId) },

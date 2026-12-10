@@ -851,7 +851,7 @@ describe('mock contest feed provider event-first verification', () => {
     // claim the other's jobs and fail them as unexpected.
     const backgroundJobs = integrationBackgroundJobs();
     const domainEvents = testDomainEvents({ queue: backgroundJobs.queue });
-    const eventLifecycleService = createEventLifecycleService(getAppPrisma(), {
+    const eventLifecycleService = createEventLifecycleService(getAppPrisma(), { now: () => new Date(),
       domainEvents,
       contestSettlement: settlement,
       jobs: backgroundJobs.queue,

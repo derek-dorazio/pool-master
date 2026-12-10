@@ -214,6 +214,7 @@ const STARTED_EVENT = {
  */
 function buildService(deps: Partial<ContestServiceDeps> = {}): ContestService {
   return new ContestService({
+    now: () => new Date(),
     seats: NO_BRACKET_SEATS,
     polls: NO_POLLS,
     compositeTotals: { findCompositeTotals: async () => [] },

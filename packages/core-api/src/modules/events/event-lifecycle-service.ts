@@ -14,6 +14,7 @@
  * doing so is a fault too.
  */
 
+import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
   ContestConfigurationRepository,
@@ -165,6 +166,7 @@ export class EventLifecycleService {
     /** What follows a status change or a moved start: the jobs each writes with its change (#1946). */
     private readonly domainEvents: Pick<DomainEvents, 'collect' | 'collectEach'>,
     private readonly settlement: EventSettlementDeps,
+    private readonly now: Clock,
     private readonly logger?: FastifyBaseLogger,
   ) {
     this.contestLifecycle = new ContestLifecycle(contestDeps.contests, domainEvents);
@@ -196,7 +198,7 @@ export class EventLifecycleService {
       throw new Error(`Sport event ${input.sportEventId} is a draft: only the release moves it to SCHEDULED.`);
     }
 
-    const now = new Date();
+    const now = this.now();
     const endDate = input.toStatus === SportEventStatus.COMPLETED && !before.endDate ? now : undefined;
     // What follows the change (the contests going live, the cancellation notices, the boards' rebuild) is
     // written with the status (#1946), so a change that fails or loses a race queues nothing and
@@ -260,8 +262,8 @@ export class EventLifecycleService {
     sportEvent: Pick<SportEvent, 'id' | 'startDate' | 'status'>,
     previousStart: Date,
     options: { membersToldRecently: boolean },
-    now: Date = new Date(),
   ): Promise<JobsForWrite> {
+    const now = this.now();
     // Only a later start can move a cutoff back past now.
     const reopening = sportEvent.startDate > previousStart ? [...(await this.contestsToReopen(sportEvent, now)).values()].flat() : [];
     return this.domainEvents.collect({
@@ -280,7 +282,8 @@ export class EventLifecycleService {
    * contests on the Game already live settle now, and one still OPEN waits for the go-live job
    * (`waitForGoLive`), so it is told it went live (E1) before it is told it finished.
    */
-  async settleFinishedGameContests(payload: SettleGameContestsJobPayload, now: Date = new Date()): Promise<BackgroundJobAnswer> {
+  async settleFinishedGameContests(payload: SettleGameContestsJobPayload): Promise<BackgroundJobAnswer> {
+    const now = this.now();
     const toSettle = await this.settlement.contestSettlement.squaresContestsToSettleOnGame(payload.sportEventRoundMatchGameId);
     // A Game cancelled before its kickoff never takes its contests live: they settle as they stand,
     // Final with no winners (#743), as a cancelled slot's do.
@@ -313,7 +316,8 @@ export class EventLifecycleService {
    * the payload. Settlement is idempotent, so a retry queues nothing new: each contest's job is deduplicated
    * while it waits, and a contest settled since settles nothing more.
    */
-  async settleSlotContests(payload: SettleSlotContestsJobPayload, now: Date = new Date()): Promise<BackgroundJobAnswer> {
+  async settleSlotContests(payload: SettleSlotContestsJobPayload): Promise<BackgroundJobAnswer> {
+    const now = this.now();
     const settleAt = new Date(payload.settleAt);
     const slot = (await this.settlement.slots.findBySportEvent(payload.sportEventId)).find((row) => row.seasonSlotId === payload.seasonSlotId);
     // A slot is settled once it is COMPLETED or CANCELLED, and stays so: only a completed slot's
@@ -413,7 +417,8 @@ export class EventLifecycleService {
    * (#2927), so each contest goes live at its cutoff rather than at the sweep's next pass. Anything
    * that sets or moves a cutoff queues it to run now, which works out that time again.
    */
-  async activateEventContests(payload: EventContestsJobPayload, now: Date = new Date()): Promise<BackgroundJobAnswer> {
+  async activateEventContests(payload: EventContestsJobPayload): Promise<BackgroundJobAnswer> {
+    const now = this.now();
     const sportEvent = await this.sportEvents.findById(payload.sportEventId);
     if (!sportEvent || !ACTIVATABLE_EVENT_STATUSES.includes(sportEvent.status)) {
       this.logger?.info(
@@ -438,7 +443,8 @@ export class EventLifecycleService {
    * Once the new start passes, the lifecycle takes the contest live again as at any start; the
    * "Contest is live" email is keyed by contest and event, so nobody is told twice.
    */
-  async reopenEventContests(payload: EventContestsJobPayload, now: Date = new Date()): Promise<BackgroundJobOutcome> {
+  async reopenEventContests(payload: EventContestsJobPayload): Promise<BackgroundJobOutcome> {
+    const now = this.now();
     const sportEvent = await this.sportEvents.findById(payload.sportEventId);
     if (!sportEvent || isSportEventStatusFinished(sportEvent.status)) {
       this.logger?.info(

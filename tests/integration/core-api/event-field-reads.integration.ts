@@ -249,7 +249,7 @@ describe('An event\'s field, for every scoring family', () => {
     // poolmaster-allow-computed-write: the matches carry no bracket; the link is a bracket write's, and the read of it is the subject
     await prisma.sportEventRoundMatch.update({ where: { id: match1.id }, data: { advancesToMatchId: match2.id, advancesToSideNumber: 2 } });
     const matchRepo = new PrismaSportEventRoundMatchRepository(getAppPrisma());
-    await matchRepo.update(match1.id, { spread: 3.5 });
+    await matchRepo.update(match1.id, { spread: 3.5 }, new Date());
     const gameOne = await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: match1.id, gameNumber: 1 } });
     await matchRepo.saveGamePeriodScores({
       sportEventRoundMatchId: match1.id,
@@ -283,6 +283,7 @@ describe('An event\'s field, for every scoring family', () => {
     const fieldGames = new PrismaFieldGameRepository(getAppPrisma());
     const raced = { score: null, scoreToPar: null, periodsCompleted: null };
     await fieldGames.applyResults(event.id, {
+      writtenAt: new Date(),
       games: [{
         roundNumber: 1,
         status: MatchStatus.COMPLETED,
@@ -397,6 +398,7 @@ describe('Within one request (#2371)', () => {
       await fieldGames.findResults(event.id);
       const repeatQueries = usage.queryCount - afterFirst;
       await fieldGames.applyResults(event.id, {
+        writtenAt: new Date(),
         games: [{ roundNumber: 1, status: MatchStatus.IN_PROGRESS, completedAt: null, sides: [{ sportEventParticipantId: bea.id, score: 71, scoreToPar: -1, periodsCompleted: 18, position: null, startPosition: null, status: null }] }],
         standings: [],
       });

@@ -11,6 +11,7 @@
  */
 
 import type { LeagueChampionshipYearKey, LeagueChampionshipYearRepository, LeagueChampionshipYearStandingRow } from '@poolmaster/shared/db';
+import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import { DomainEventType } from '../domain-events/domain-event';
 import type { DomainEvents } from '../domain-events/domain-events';
@@ -23,7 +24,7 @@ export interface ChampionshipYearCloseServiceDeps {
   standings: Pick<ChampionshipService, 'getYear'>;
   /** The close's follow-ups (#2666): the year in review. */
   domainEvents: Pick<DomainEvents, 'collect'>;
-  now?: () => Date;
+  now: Clock;
   logger?: Pick<FastifyBaseLogger, 'debug' | 'info'>;
 }
 
@@ -34,10 +35,10 @@ export interface YearCloseResult {
 
 /** The one writer of a league's closed championship years; closes a year once, when it is over. */
 export class ChampionshipYearCloseService {
-  private readonly now: () => Date;
+  private readonly now: Clock;
 
   constructor(private readonly deps: ChampionshipYearCloseServiceDeps) {
-    this.now = deps.now ?? (() => new Date());
+    this.now = deps.now;
   }
 
   /** The CLOSE_LEAGUE_CHAMPIONSHIP_YEAR job. */

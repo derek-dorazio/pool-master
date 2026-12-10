@@ -61,7 +61,7 @@ describe('EventFieldReader', () => {
 
   it('keeps a cache of its own on the wall clock when none is shared with it', async () => {
     const { masters, ana, sportEvents, field } = setup();
-    const reader = new EventFieldReader({ sportEvents, field });
+    const reader = new EventFieldReader({ now: () => new Date(), sportEvents, field });
 
     await reader.listCachedEventParticipants(masters.id);
     ana.seedNumber = 0;

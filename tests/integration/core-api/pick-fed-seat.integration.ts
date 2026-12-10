@@ -114,7 +114,7 @@ describe('a bracket pick of a play-in-fed seat (10h.2f.2)', () => {
     await prisma.sportEventRoundMatch.updateMany({ where: { sportEventId: fixture.event.id }, data: { scheduledDate: ahead } });
     await prisma.sportEventRoundMatchGame.updateMany({ where: { sportEventId: fixture.event.id }, data: { scheduledDate: ahead } });
     const fedSide = await prisma.sportEventRoundMatchSide.findUniqueOrThrow({ where: { id: fedSideId }, select: { sportEventRoundMatchId: true, sideNumber: true } });
-    await new PrismaSportEventRoundMatchRepository(prisma).placeSides([{ id: fedSide.sportEventRoundMatchId, sides: [{ sideNumber: fedSide.sideNumber, sportEventParticipantId: fixture.playInTeams[0].rowId }] }]);
+    await new PrismaSportEventRoundMatchRepository(prisma).placeSides([{ id: fedSide.sportEventRoundMatchId, sides: [{ sideNumber: fedSide.sideNumber, sportEventParticipantId: fixture.playInTeams[0].rowId }] }], new Date());
     await prisma.leagueMembership.create({ data: { leagueId, userId: owner.user.id } });
     await prisma.squadMembership.create({ data: { leagueId, squadId, userId: owner.user.id } });
     // Every contest is made with its configuration (#2014): the seeded bracket contest type's.

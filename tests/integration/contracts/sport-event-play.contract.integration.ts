@@ -178,7 +178,7 @@ describeRepositoryContract<SportEventsWorld>(
         const { event, rowOf } = await h2hEvent(w, league, ['A', 'B', 'C', 'D']);
         const { final, semiOne } = await fourTeamBracket(w, event, rowOf);
         const before = (await matchOf(w, event, semiOne)).sides[0].teamSetAt;
-        await w.matches.placeSides([{ id: final, sides: [{ sideNumber: 1, sportEventParticipantId: rowOf('A') }, { sideNumber: 2, sportEventParticipantId: rowOf('C') }] }, { id: semiOne, sides: [{ sideNumber: 1, sportEventParticipantId: rowOf('A') }, { sideNumber: 2, sportEventParticipantId: rowOf('D') }] }]);
+        await w.matches.placeSides([{ id: final, sides: [{ sideNumber: 1, sportEventParticipantId: rowOf('A') }, { sideNumber: 2, sportEventParticipantId: rowOf('C') }] }, { id: semiOne, sides: [{ sideNumber: 1, sportEventParticipantId: rowOf('A') }, { sideNumber: 2, sportEventParticipantId: rowOf('D') }] }], new Date());
         const placedFinal = await matchOf(w, event, final);
         const placedSemi = await matchOf(w, event, semiOne);
         expect(placedFinal.sides.map((each) => [each.sportEventParticipantId, each.teamSetAt !== null])).toEqual([[rowOf('A'), true], [rowOf('C'), true]]);
@@ -196,7 +196,7 @@ describeRepositoryContract<SportEventsWorld>(
         await w.matches.update(semiOne, {
           scheduledDate: at(8), sides: [{ sideNumber: 2, sportEventParticipantId: rowOf('C') }], spread: -3.5, isNeutralSite: true,
           gameOneHomeAway: [{ sideNumber: 1, homeAway: HomeAway.AWAY }, { sideNumber: 2, homeAway: HomeAway.HOME }],
-        });
+        }, new Date());
         const updated = await matchOf(w, event, semiOne);
         expect({
           at: updated.scheduledDate, teams: updated.sides.map((each) => each.sportEventParticipantId), spread: updated.sides.map((each) => each.spread),
@@ -360,11 +360,12 @@ describeRepositoryContract<SportEventsWorld>(
         const league = await w.sportLeague();
         const { event, rowOf } = await fieldEvent(w, league, ['Amy', 'Bob']);
         await w.fieldGames.applyResults(event, {
+          writtenAt: new Date(),
           games: [{ roundNumber: 1, status: MatchStatus.COMPLETED, completedAt: at(7.5), sides: [fieldSide(rowOf('Amy'), 68, 1), fieldSide(rowOf('Bob'), 71, 2)] }],
           standings: [standing(rowOf('Amy'), 1), standing(rowOf('Bob'), 2)],
         });
-        await w.fieldGames.applyResults(event, { games: [{ roundNumber: 1, status: MatchStatus.COMPLETED, completedAt: at(7.5), sides: [fieldSide(rowOf('Bob'), 69, 1)] }], standings: [standing(rowOf('Bob'), 1)] });
-        await expect(w.fieldGames.applyResults(event, { games: [{ roundNumber: 9, status: MatchStatus.IN_PROGRESS, completedAt: null, sides: [] }], standings: [] })).rejects.toThrow();
+        await w.fieldGames.applyResults(event, { writtenAt: new Date(), games: [{ roundNumber: 1, status: MatchStatus.COMPLETED, completedAt: at(7.5), sides: [fieldSide(rowOf('Bob'), 69, 1)] }], standings: [standing(rowOf('Bob'), 1)] });
+        await expect(w.fieldGames.applyResults(event, { writtenAt: new Date(), games: [{ roundNumber: 9, status: MatchStatus.IN_PROGRESS, completedAt: null, sides: [] }], standings: [] })).rejects.toThrow();
         const results = await w.fieldGames.findResults(event);
         expect(results.map((row) => [row.sportEventParticipantId, row.score, row.gameStatus]).sort((left, right) => byText(String(left[0]), String(right[0]))))
           .toEqual([[rowOf('Amy'), 68, MatchStatus.COMPLETED], [rowOf('Bob'), 69, MatchStatus.COMPLETED]].sort((left, right) => byText(String(left[0]), String(right[0]))));
@@ -375,8 +376,8 @@ describeRepositoryContract<SportEventsWorld>(
         const w = world();
         const league = await w.sportLeague();
         const { event, rowOf } = await fieldEvent(w, league, ['Amy'], 3);
-        await w.fieldGames.applyResults(event, { games: [{ roundNumber: 1, status: MatchStatus.COMPLETED, completedAt: at(7.5), sides: [fieldSide(rowOf('Amy'), 70, 1)] }], standings: [] });
-        await w.fieldGames.applyResults(event, { games: [{ roundNumber: 2, status: MatchStatus.IN_PROGRESS, completedAt: null, sides: [fieldSide(rowOf('Amy'), 35, 1)] }], standings: [], cancelUnfinished: true });
+        await w.fieldGames.applyResults(event, { writtenAt: new Date(), games: [{ roundNumber: 1, status: MatchStatus.COMPLETED, completedAt: at(7.5), sides: [fieldSide(rowOf('Amy'), 70, 1)] }], standings: [] });
+        await w.fieldGames.applyResults(event, { writtenAt: new Date(), games: [{ roundNumber: 2, status: MatchStatus.IN_PROGRESS, completedAt: null, sides: [fieldSide(rowOf('Amy'), 35, 1)] }], standings: [], cancelUnfinished: true });
         expect((await w.fieldGames.findResults(event)).map((row) => [row.roundNumber, row.gameStatus])).toEqual([[1, MatchStatus.COMPLETED], [2, MatchStatus.CANCELLED]]);
         expect(await w.fieldGames.hasUndecidedRounds(event)).toBe(false);
       });
@@ -389,13 +390,14 @@ describeRepositoryContract<SportEventsWorld>(
         const { event, rowOf } = await fieldEvent(w, league, ['Amy', 'Bob']);
         const other = await fieldEvent(w, league, ['Cat']);
         await w.fieldGames.applyResults(event, {
+          writtenAt: new Date(),
           games: [
             { roundNumber: 2, status: MatchStatus.IN_PROGRESS, completedAt: null, sides: [fieldSide(rowOf('Bob'), 36, 1), fieldSide(rowOf('Amy'), 37, 2)] },
             { roundNumber: 1, status: MatchStatus.COMPLETED, completedAt: at(7.5), sides: [fieldSide(rowOf('Amy'), 70, 1), fieldSide(rowOf('Bob'), 72, 2)] },
           ],
           standings: [],
         });
-        await w.fieldGames.applyResults(other.event, { games: [{ roundNumber: 1, status: MatchStatus.COMPLETED, completedAt: at(7.5), sides: [fieldSide(other.rowOf('Cat'), 70, 1)] }], standings: [] });
+        await w.fieldGames.applyResults(other.event, { writtenAt: new Date(), games: [{ roundNumber: 1, status: MatchStatus.COMPLETED, completedAt: at(7.5), sides: [fieldSide(other.rowOf('Cat'), 70, 1)] }], standings: [] });
         const [first, second] = [rowOf('Amy'), rowOf('Bob')].sort(byText);
         expect((await w.fieldGames.findResults(event)).map((row) => [row.roundNumber, row.sportEventParticipantId])).toEqual([[1, first], [1, second], [2, first], [2, second]]);
       });
@@ -407,8 +409,8 @@ describeRepositoryContract<SportEventsWorld>(
         const league = await w.sportLeague();
         const { event, rowOf } = await fieldEvent(w, league, ['Amy', 'Bob', 'Cat']);
         const other = await fieldEvent(w, league, ['Dan']);
-        await w.fieldGames.applyResults(event, { games: [], standings: [standing(rowOf('Cat'), 1), standing(rowOf('Amy'), 2), standing(rowOf('Bob'), 3)] });
-        await w.fieldGames.applyResults(other.event, { games: [], standings: [standing(other.rowOf('Dan'), 1)] });
+        await w.fieldGames.applyResults(event, { writtenAt: new Date(), games: [], standings: [standing(rowOf('Cat'), 1), standing(rowOf('Amy'), 2), standing(rowOf('Bob'), 3)] });
+        await w.fieldGames.applyResults(other.event, { writtenAt: new Date(), games: [], standings: [standing(other.rowOf('Dan'), 1)] });
         expect((await w.fieldGames.findStandings(event)).map((row) => row.sportEventParticipantId)).toEqual([rowOf('Amy'), rowOf('Bob'), rowOf('Cat')].sort(byText));
       });
     });
@@ -418,7 +420,7 @@ describeRepositoryContract<SportEventsWorld>(
         const w = world();
         const league = await w.sportLeague();
         const { event, rowOf } = await fieldEvent(w, league, ['Amy'], 2);
-        const done = (roundNumber: number, status: MatchStatus) => w.fieldGames.applyResults(event, { games: [{ roundNumber, status, completedAt: status === MatchStatus.COMPLETED ? at(7.5) : null, sides: [fieldSide(rowOf('Amy'), 70, 1)] }], standings: [] });
+        const done = (roundNumber: number, status: MatchStatus) => w.fieldGames.applyResults(event, { writtenAt: new Date(), games: [{ roundNumber, status, completedAt: status === MatchStatus.COMPLETED ? at(7.5) : null, sides: [fieldSide(rowOf('Amy'), 70, 1)] }], standings: [] });
         expect(await w.fieldGames.hasUndecidedRounds(event)).toBe(true);
         await done(1, MatchStatus.COMPLETED);
         await done(2, MatchStatus.IN_PROGRESS);

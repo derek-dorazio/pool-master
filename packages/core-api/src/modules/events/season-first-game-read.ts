@@ -22,6 +22,7 @@
  * Season would miss for good.
  */
 import type { FastifyBaseLogger } from 'fastify';
+import type { Clock } from '../../core/clock';
 import type { FirstGameCompetition, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
 import { ProviderSyncFindingKind, ProviderSyncFindingSeverity } from '@poolmaster/shared/domain';
 import type { ProviderRegularSeasonGame } from '../ingestion/core/provider-interface';
@@ -41,7 +42,7 @@ interface SeasonFirstGameReadDeps {
   seasons: Pick<SportLeagueSeasonRepository, 'findCompetitionsAwaitingFirstGame' | 'recordFirstGame'>;
   schedule: Pick<ProviderSeasonScheduleReader, 'listRegularSeasonGames'>;
   findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfSeasonSlot'>;
-  now?: () => Date;
+  now: Clock;
   logger?: FastifyBaseLogger;
 }
 
@@ -92,7 +93,7 @@ export class SeasonFirstGameRead {
    * holds a game.
    */
   private async firstWeekWithGames(sportLeagueId: string, competition: FirstGameCompetition): Promise<ProviderRegularSeasonGame[] | 'WAITING' | 'NONE'> {
-    const now = this.deps.now?.() ?? new Date();
+    const now = this.deps.now();
     for (let week = 0; week < FIRST_GAME_READ_WEEKS; week += 1) {
       const startsAt = new Date(competition.seasonStartsAt.getTime() + week * WEEK_MS);
       // A week not begun has no game to show yet.

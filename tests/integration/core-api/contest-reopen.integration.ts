@@ -30,7 +30,7 @@ function lifecycle() {
   const { email } = createEmailOutbox({ prisma, readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }), planEntitlements: integrationPlanEntitlements(prisma), env: process.env, logger });
   const jobs = integrationBackgroundJobs(prisma);
   const domainEvents = new DomainEvents({ queue: jobs.queue, sportEventChanged: createContestNotices(prisma, { email, jobs: jobs.queue, appBaseUrl: 'https://app.example.test', logger }) });
-  return createEventLifecycleService(prisma, {
+  return createEventLifecycleService(prisma, { now: () => new Date(),
     domainEvents,
     logger,
     contestSettlement: createContestSettlementService(prisma, logger, { domainEvents, ...integrationSettlementWiring() }),

@@ -301,6 +301,7 @@ function setup(options: SetupOptions = {}) {
   });
 
   const deps: SelectionServiceDeps = {
+    now: () => new Date(),
     contests: fakeContestRepo({
       findById: jest.fn().mockResolvedValue(
         options.contest === undefined ? contest() : contest(options.contest),

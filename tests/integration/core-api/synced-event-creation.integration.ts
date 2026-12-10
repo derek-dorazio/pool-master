@@ -103,7 +103,7 @@ function buildScheduler(feed: { shiftDays: number; name?: string; dropped?: bool
     // A moved start's members' notice is recorded, as the app's contest notices would queue it.
     sportEvents: createSportEventServices(
       prisma, undefined,
-      createEventLifecycleService(prisma, { domainEvents: testDomainEvents({ queue: backgroundJobs.queue, sportEventChanged: notice }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(prisma), goLiveJobs: backgroundJobs.queue }),
+      createEventLifecycleService(prisma, { now: () => new Date(), domainEvents: testDomainEvents({ queue: backgroundJobs.queue, sportEventChanged: notice }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(prisma), goLiveJobs: backgroundJobs.queue }),
       testDomainEvents({ queue: backgroundJobs.queue }), integrationSyncFindings(prisma), () => emailConfig,
     ).sportEvents,
     runLedger: new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(prisma), undefined, findings),
@@ -359,7 +359,7 @@ describe('Synced event creation', () => {
 
     const events = await getPrisma().sportEvent.findMany({ where: { sportLeagueId: synced.id }, select: { id: true } });
     const flags = await Promise.all(events.map(async ({ id }) => {
-      const read = mapSportEventToDto(await sportEvents.requireAdminSummary(id));
+      const read = mapSportEventToDto(await sportEvents.requireAdminSummary(id), new Date());
       return [read.name, !read.isTestData] as const;
     }));
     const byName = (a: readonly [string | null, boolean], b: readonly [string | null, boolean]) => String(a[0]).localeCompare(String(b[0]));

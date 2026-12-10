@@ -97,6 +97,7 @@ function harness(options: {
   const reads: string[] = [];
   const event = { id: EVENT_ID, sportLeagueId: LEAGUE_ID, status: SportEventStatus.DRAFT } as SportEvent;
   const service = new BracketSeatService({
+    now: () => new Date(),
     seats: {
       findForEvent: () => Promise.resolve(options.seats),
       findForSeasonSlot: (seasonSlotId) => Promise.resolve(options.season?.seasonSlotId === seasonSlotId ? options.season : null),
