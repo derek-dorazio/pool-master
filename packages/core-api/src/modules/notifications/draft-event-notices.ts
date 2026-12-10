@@ -34,7 +34,7 @@ function warningAbout({ sportEvent, nextStart }: { sportEvent: SportEvent; nextS
 const WARN_DAYS = 7;
 
 export interface DraftEventNoticeDeps {
-  sportEvents: Pick<SportEventRepository, 'findAll' | 'findByIds' | 'findSlots'>;
+  sportEvents: Pick<SportEventRepository, 'findDraftsWithSlotStartingWithin' | 'findByIds' | 'findSlots'>;
   /** What each draft event still needs before it can be released. */
   releaseReadiness: Pick<SportEventService, 'releaseBlockersOf'>;
   users: Pick<UserRepository, 'findActiveRootAdmins'>;
@@ -127,10 +127,7 @@ export class DraftEventNotices implements DueNotifications {
   private async draftsDue(now: Date, of: { sportEventId?: string }): Promise<Array<{ sportEvent: SportEvent; nextStart: Date }>> {
     const warnUntil = new Date(now.getTime() + WARN_DAYS * DAY_MS);
     const candidates = of.sportEventId === undefined
-      ? await this.deps.sportEvents.findAll({
-        statuses: [SportEventStatus.DRAFT],
-        slotStillToStartWithin: { after: now, by: warnUntil },
-      })
+      ? await this.deps.sportEvents.findDraftsWithSlotStartingWithin(now, warnUntil)
       : (await this.deps.sportEvents.findByIds([of.sportEventId])).filter((sportEvent) => sportEvent.status === SportEventStatus.DRAFT);
     if (candidates.length === 0) return [];
     const slotsByEvent = await this.deps.sportEvents.findSlots(candidates.map((event) => event.id));
