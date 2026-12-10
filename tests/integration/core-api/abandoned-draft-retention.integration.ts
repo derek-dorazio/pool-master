@@ -7,7 +7,7 @@
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { ContestStatus } from '@poolmaster/shared/domain';
+import { ContestStatus, SeasonSlotStatus } from '@poolmaster/shared/domain';
 import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { AbandonedDraftRetention } from '../../../packages/core-api/src/modules/contests/abandoned-draft-retention';
 import { expectDefined } from '../../support/expect-defined';
@@ -164,6 +164,30 @@ describe('abandoned draft contest retention (#1195)', () => {
 
     expect(await remainingContestIds()).toEqual([recent.id]);
     await expect(getPrisma().contestSeasonSlot.count({ where: { contestId: abandoned.id } })).resolves.toBe(0);
+  });
+
+  it('deletes a draft whose only slot was cancelled more than 90 days ago, since a slot called off can never open it', async () => {
+    const { league } = await seedLeagueWithTeams(0);
+    const { event, first } = await seasonLongEvent(100, 7);
+    // poolmaster-allow-computed-write: the feed or a root admin calls a slot off; the test plays that call
+    await getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: first }, data: { status: SeasonSlotStatus.CANCELLED } });
+    await seedContestOnSlots(league.id, ContestStatus.DRAFT, event.sportLeagueSeasonId, [first]);
+
+    expect(await retention().purge(new Date())).toBe(1);
+
+    expect(await remainingContestIds()).toEqual([]);
+  });
+
+  it('keeps a draft on a synced slot the sync has given no start yet, which has no date to age by, though its event started 100 days ago', async () => {
+    const { league } = await seedLeagueWithTeams(0);
+    const { event, second } = await seasonLongEvent(100, 7);
+    // poolmaster-allow-computed-write: a slot's start is its first Game's, which the sync has not placed yet
+    await getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: second }, data: { startsAt: null } });
+    const kept = await seedContestOnSlots(league.id, ContestStatus.DRAFT, event.sportLeagueSeasonId, [second]);
+
+    expect(await retention().purge(new Date())).toBe(0);
+
+    expect(await remainingContestIds()).toEqual([kept.id]);
   });
 
   it('ages a draft on a test slot by its event\'s start, which the sync never schedules', async () => {

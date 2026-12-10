@@ -643,7 +643,9 @@ function abandonedDraftWhere(lastSlotStartedBefore: Date): Prisma.ContestWhereIn
       every: {
         seasonSlot: {
           OR: [
-            { isTestData: false, startsAt: { lt: lastSlotStartedBefore } },
+            // Not null said out loud: `every` is a NOT EXISTS of the slots failing this, and SQL
+            // reads `NULL < cutoff` as unknown, so a slot with no start would not fail it.
+            { isTestData: false, startsAt: { not: null, lt: lastSlotStartedBefore } },
             { isTestData: true, eventSlot: { sportEvent: { startDate: { lt: lastSlotStartedBefore } } } },
           ],
         },
