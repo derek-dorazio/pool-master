@@ -1,11 +1,16 @@
 /**
- * "Event still in draft" (#845 G1), queued by the scheduler's sweep for root admins. The events
- * and users are in memory; the email service is the real one over an in-memory outbox, so the
- * tests assert on the emails recorded.
+ * "Event still in draft" (#845 G1), queued by the scheduler's sweep for root admins: the sweep
+ * queues one SPORT_EVENT_STILL_DRAFT_EMAILS job per draft (#2917) and the job tells the admins.
+ * The events, users and job table are in memory; the email service is the real one over an
+ * in-memory outbox, so the tests assert on the emails recorded.
  */
-import { SeasonSlotStatus, Sport, SportEventStatus, type SportEvent, type User } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, SeasonSlotStatus, Sport, SportEventStatus, type SportEvent, type User } from '@poolmaster/shared/domain';
 import { EMAIL_SETTINGS, EmailService } from '../../../packages/core-api/src/modules/email';
 import { DraftEventNotices } from '../../../packages/core-api/src/modules/notifications';
+import { sportEventStillDraftEmailsJobHandler } from '../../../packages/core-api/src/modules/notifications/draft-event-notices-job-handler';
+import { SportEventStillDraftEmailsJobPayloadSchema } from '../../../packages/core-api/src/modules/notifications/draft-event-notices-job';
+import { BackgroundJobQueue, BackgroundJobRunner, DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs';
+import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart, type InMemoryBackgroundJobs } from '../../support/in-memory-background-jobs';
 import { fakeLogger } from '../../support/fake-logger';
 import { inMemoryEmailMessages, inMemoryEmailOptOuts, inMemoryEmailSuppressions, type InMemoryEmailMessages } from '../../support/in-memory-email-messages';
 import { TEST_UNSUBSCRIBE, TEST_PLAN_ENTITLEMENTS } from '../../support/email-service';
@@ -21,8 +26,11 @@ describe('DraftEventNotices', () => {
   let outbox: InMemoryEmailMessages;
   let blockers: Map<string, string[]>;
   let logger: ReturnType<typeof fakeLogger>;
+  /** The job table the sweep queues each draft's warning on (#2917). */
+  let jobRows: InMemoryBackgroundJobs;
 
   beforeEach(() => {
+    jobRows = inMemoryBackgroundJobs();
     world = new InMemoryContestWorld();
     outbox = inMemoryEmailMessages();
     blockers = new Map();
@@ -58,10 +66,28 @@ describe('DraftEventNotices', () => {
         unsubscribe: TEST_UNSUBSCRIBE,
         logger,
       }),
+      jobs: new BackgroundJobQueue({ jobs: jobRows, currentStart: testCurrentJobStart }),
       appBaseUrl: 'https://app.example.test/',
       logger,
     };
   }
+
+  /** Runs every job queued, each at `now`, as the app's runner would. */
+  async function runJobs(service: DraftEventNotices, now: Date): Promise<void> {
+    await new BackgroundJobRunner({
+      jobs: jobRows,
+      handlers: jobHandlers({ SPORT_EVENT_STILL_DRAFT_EMAILS: sportEventStillDraftEmailsJobHandler(service, () => now) }),
+      logger: fakeLogger(),
+    }).drain();
+  }
+
+  /** One sweep at `now` as the app runs it: the sweep queues each due draft's job, then the runner runs them. */
+  async function sweep(service: DraftEventNotices, now: Date): Promise<void> {
+    await service.queueDue(now);
+    await runJobs(service, now);
+  }
+
+  const draftJobs = () => jobRows.rows.filter((row) => row.type === BackgroundJobType.SPORT_EVENT_STILL_DRAFT_EMAILS);
 
   function draft(overrides: Partial<SportEvent> & { startDate: Date }): SportEvent {
     return world.addSportEvent({ status: SportEventStatus.DRAFT, ...overrides });
@@ -74,8 +100,8 @@ describe('DraftEventNotices', () => {
     const masters = draft({ name: 'The Masters', startDate: inDays(6.5) });
     blockers.set(masters.id, ['its field is not loaded', 'its prices have not been assigned']);
 
-    await notices().queueDue(NOW);
-    await notices().queueDue(new Date(NOW.getTime() + HOUR));
+    await sweep(notices(), NOW);
+    await sweep(notices(), new Date(NOW.getTime() + HOUR));
 
     expect(outbox.rows.map((row) => [row.templateKey, row.recipientUserId, row.leagueId])).toEqual([['EVENT_STILL_DRAFT', riley.id, undefined]]);
     const text = outbox.rows[0]?.textBody ?? '';
@@ -88,10 +114,10 @@ describe('DraftEventNotices', () => {
     const riley = world.addUser({ firstName: 'Riley', isRootAdmin: true });
     const race = draft({ name: 'Daytona 500', sport: Sport.AUTO_RACING, startDate: inDays(2.5) });
 
-    await notices().queueDue(NOW);
-    await notices().queueDue(inDays(1));
-    await notices().queueDue(inDays(2));
-    await notices().queueDue(inDays(2.6));
+    await sweep(notices(), NOW);
+    await sweep(notices(), inDays(1));
+    await sweep(notices(), inDays(2));
+    await sweep(notices(), inDays(2.6));
 
     const texts = outbox.rows.filter((row) => row.recipientUserId === riley.id).map((row) => row.textBody ?? '');
     expect(texts.map((text) => /starts (in \d days|within a day)/.exec(text)?.[0])).toEqual(['starts in 3 days', 'starts in 2 days', 'starts within a day']);
@@ -105,7 +131,7 @@ describe('DraftEventNotices', () => {
     draft({ name: 'Started', startDate: new Date(NOW.getTime() - HOUR) });
     world.addSportEvent({ name: 'Released', status: SportEventStatus.SCHEDULED, startDate: inDays(3) });
 
-    await notices().queueDue(NOW);
+    await sweep(notices(), NOW);
 
     expect(outbox.rows).toEqual([]);
   });
@@ -117,24 +143,105 @@ describe('DraftEventNotices', () => {
     const over = draft({ name: 'Over', startDate: new Date(NOW.getTime() - DAY) });
     world.addSeasonSlot(over.id, { startsAt: inDays(2.5), status: SeasonSlotStatus.IN_PROGRESS });
 
-    await notices().queueDue(NOW);
+    await sweep(notices(), NOW);
 
     expect(outbox.rows.map((row) => row.textBody ?? '')).toEqual([expect.stringContaining('Playoffs starts in 3 days')]);
   });
 
-  it('sends nothing for a draft whose slot ahead started or was cancelled between the sweep\'s two reads', async () => {
+  it('sends nothing for a draft whose slot ahead started between the sweep queueing its job and the job running', async () => {
     world.addUser({ firstName: 'Riley', isRootAdmin: true });
     const playoffs = draft({ name: 'Playoffs', startDate: new Date(NOW.getTime() - DAY) });
-    world.addSeasonSlot(playoffs.id, { startsAt: inDays(2.5), status: SeasonSlotStatus.SCHEDULED });
-    const repo = world.sportEventRepo();
-    const sweep = new DraftEventNotices({
-      ...noticeDeps(),
-      sportEvents: { findAll: repo.findAll, findSlots: async () => new Map() },
-    });
+    const slotId = world.addSeasonSlot(playoffs.id, { startsAt: inDays(2.5), status: SeasonSlotStatus.SCHEDULED });
+    const service = notices();
 
-    await sweep.queueDue(NOW);
+    await service.queueDue(NOW);
+    const slot = world.seasonSlots.get(slotId);
+    if (slot !== undefined) world.seasonSlots.set(slotId, { ...slot, status: SeasonSlotStatus.IN_PROGRESS });
+    await runJobs(service, NOW);
 
     expect(outbox.rows).toEqual([]);
+    // The job did nothing worth a row, so the runner deleted it.
+    expect(draftJobs()).toEqual([]);
+  });
+
+  it('sends nothing for a draft released between the sweep queueing its job and the job running', async () => {
+    world.addUser({ firstName: 'Riley', isRootAdmin: true });
+    const masters = draft({ name: 'The Masters', startDate: inDays(3) });
+    const service = notices();
+
+    await service.queueDue(NOW);
+    world.sportEvents.set(masters.id, { ...masters, status: SportEventStatus.SCHEDULED });
+    await runJobs(service, NOW);
+
+    expect(outbox.rows).toEqual([]);
+  });
+
+  it('queues one job per draft due and none for a draft whose job is still waiting, then tells nothing itself', async () => {
+    world.addUser({ firstName: 'Riley', isRootAdmin: true });
+    const masters = draft({ name: 'The Masters', startDate: inDays(3) });
+    const race = draft({ name: 'Daytona 500', startDate: inDays(4) });
+    const service = notices();
+
+    await service.queueDue(NOW);
+    await service.queueDue(new Date(NOW.getTime() + HOUR));
+
+    expect(outbox.rows).toEqual([]);
+    expect(draftJobs().map((row) => row.payload)).toEqual([{ sportEventId: masters.id }, { sportEventId: race.id }]);
+  });
+
+  it('[run-twice] a draft\'s job run twice the same day tells each root admin once, the second run leaving no row', async () => {
+    world.addUser({ firstName: 'Riley', isRootAdmin: true });
+    world.addUser({ firstName: 'Sam', isRootAdmin: true });
+    const masters = draft({ name: 'The Masters', startDate: inDays(3) });
+    const service = notices();
+
+    expect(await service.noticeEvent(masters.id, NOW)).toEqual({ changedCount: 2 });
+    expect(await service.noticeEvent(masters.id, new Date(NOW.getTime() + HOUR))).toBe(DISCARD_BACKGROUND_JOB);
+
+    expect(outbox.rows).toHaveLength(2);
+  });
+
+  it('still tells the other root admins when one admin\'s email cannot be queued, counts only the emails queued, then fails the job', async () => {
+    world.addUser({ firstName: 'Riley', isRootAdmin: true });
+    const sam = world.addUser({ firstName: 'Sam', isRootAdmin: true });
+    world.addUser({ firstName: 'Tess', isRootAdmin: true });
+    const masters = draft({ name: 'The Masters', startDate: inDays(3) });
+    const deps = noticeDeps();
+    const email = deps.email;
+    const service = new DraftEventNotices({
+      ...deps,
+      email: {
+        toldAbout: email.toldAbout.bind(email),
+        send: async (templateKey, message) => {
+          if (message.to.userId === sam.id) throw new Error('mail queue full');
+          return email.send(templateKey, message);
+        },
+      },
+    });
+
+    await expect(service.noticeEvent(masters.id, NOW)).rejects.toThrow('mail queue full');
+
+    expect(outbox.rows.map((row) => row.recipientUserId).filter((id) => id !== sam.id)).toHaveLength(2);
+    expect(outbox.rows.map((row) => row.recipientUserId)).not.toContain(sam.id);
+  });
+
+  it('queues no job for a draft already told today, so the sweep does not wake a job every five minutes only for it to find the warning sent', async () => {
+    world.addUser({ firstName: 'Riley', isRootAdmin: true });
+    draft({ name: 'The Masters', startDate: inDays(3) });
+    const service = notices();
+    await sweep(service, NOW);
+    const before = draftJobs().length;
+
+    await service.queueDue(new Date(NOW.getTime() + HOUR));
+
+    expect(draftJobs()).toHaveLength(before);
+    expect(outbox.rows).toHaveLength(1);
+  });
+
+  it('leaves no row for a draft when there is no active root admin to tell', async () => {
+    const masters = draft({ name: 'The Masters', startDate: inDays(3) });
+
+    expect(await notices().noticeEvent(masters.id, NOW)).toBe(DISCARD_BACKGROUND_JOB);
   });
 
   it('greets a root admin with no first name by username, and logs a draft whose readiness cannot be read while still telling the others', async () => {
@@ -142,7 +249,7 @@ describe('DraftEventNotices', () => {
     draft({ id: 'unreadable', name: 'Broken', startDate: inDays(2) });
     draft({ name: 'Fine', startDate: inDays(3) });
 
-    await notices().queueDue(NOW);
+    await sweep(notices(), NOW);
 
     expect(outbox.rows.map((row) => row.recipientUserId)).toEqual([admin.id]);
     expect(outbox.rows[0]?.textBody).toContain('Hi commish');
@@ -150,5 +257,8 @@ describe('DraftEventNotices', () => {
       { action: 'email.eventStillDraft.failed', data: { sportEventId: 'unreadable', error: 'readiness read failed' } },
       expect.any(String),
     );
+    // The sweep is the retry: the failed job is not queued again by the runner.
+    const failed = draftJobs().filter((row) => SportEventStillDraftEmailsJobPayloadSchema.parse(row.payload).sportEventId === 'unreadable');
+    expect(failed.map(({ status, attempts }) => ({ status, attempts }))).toEqual([{ status: BackgroundJobStatus.FAILED, attempts: 1 }]);
   });
 });
