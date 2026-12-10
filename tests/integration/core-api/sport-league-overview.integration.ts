@@ -64,8 +64,9 @@ async function event(sportLeagueId: string, { championshipYear, ...input }: { ch
     data: { sportLeagueId: sportLeagueId, sportLeagueSeasonId, name: `Event ${randomUUID().slice(0, 8)}`, ...input },
   });
   const slotId = await linkTestSlot(prisma, created, false);
-  const slotStatus = { COMPLETED: SeasonSlotStatus.COMPLETED, CANCELLED: SeasonSlotStatus.CANCELLED }[input.status ?? 'SCHEDULED'] ?? SeasonSlotStatus.SCHEDULED;
-  await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: slotId }, data: { status: slotStatus } });
+  const slotStatus: Record<NonNullable<typeof input.status>, SeasonSlotStatus> = { DRAFT: SeasonSlotStatus.SCHEDULED, SCHEDULED: SeasonSlotStatus.SCHEDULED, COMPLETED: SeasonSlotStatus.COMPLETED, CANCELLED: SeasonSlotStatus.CANCELLED };
+  // poolmaster-allow-computed-write: the slot refresh sets a synced slot's status from its Games; these events have none, so the test gives the status that refresh would
+  await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: slotId }, data: { status: slotStatus[input.status ?? 'SCHEDULED'] } });
   return created;
 }
 

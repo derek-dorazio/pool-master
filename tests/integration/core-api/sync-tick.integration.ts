@@ -134,6 +134,7 @@ describe('the slots each synced league plays next', () => {
     const league = await syncedLeague();
     const prisma = getPrisma();
     const cancelled = await linkedEventStarting(league, at(2 * HOUR));
+    // poolmaster-allow-computed-write: the feed or a root admin calls a slot off; the test plays that call
     await prisma.sportLeagueSeasonCompetitionSlot.updateMany({ where: { eventSlot: { sportEventId: cancelled.id } }, data: { status: SeasonSlotStatus.CANCELLED } });
     const next = await linkedEventStarting(league, at(24 * HOUR));
 
