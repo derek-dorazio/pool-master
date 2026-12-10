@@ -16,7 +16,7 @@ export interface SeasonSlotGamesServiceDeps {
   seasons: Pick<SportLeagueSeasonRepository, 'findSlotGameChoices' | 'setSlotGames'>;
   seasonSchedule: Pick<ProviderSeasonScheduleReader, 'listSeasonEvents'>;
   /** The slot's open findings (#2375), read with its games. */
-  findings: Pick<ProviderSyncFindingRepository, 'findOpen'>;
+  findings: Pick<ProviderSyncFindingRepository, 'findOpenOfLeagueValues'>;
   logger?: FastifyBaseLogger;
 }
 
@@ -123,8 +123,8 @@ export class SeasonSlotGamesService {
   private async openFindings(choices: SeasonSlotGameChoices, feedGames: ReadonlyArray<{ gameId: string }>): Promise<ProviderSyncFinding[]> {
     const providerSeasonId = choices.provider?.providerSeasonId ?? null;
     if (!choices.confirmable || providerSeasonId === null) return [];
-    return this.deps.findings.findOpen([
-      { kind: ProviderSyncFindingKind.GAMES_UNPLACED, sportLeagueId: choices.sportLeagueId, providerValue: providerSeasonId },
+    return this.deps.findings.findOpenOfLeagueValues([
+      { kind: ProviderSyncFindingKind.GAMES_UNPLACED, sportLeagueId: choices.sportLeagueId, providerValues: [providerSeasonId] },
       { kind: ProviderSyncFindingKind.GAME_PLACEMENT_CONFLICT, sportLeagueId: choices.sportLeagueId, providerValues: feedGames.map((game) => game.gameId) },
     ]);
   }

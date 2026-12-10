@@ -272,8 +272,9 @@ export type { ProviderSettingsRepository } from './provider-ports';
 export type { ProviderRemapRepository, RemapConfirmedSlotGame, RemapGame, RemapGameMappingWrite, RemapMissingMapping, RemapPlayer, RemapPlayers, RemapProviderMapping, RemapSeasonGames, RemapUnmappedEvent } from './provider-remap-ports';
 export type {
   ProviderSyncFindingOpenCount,
+  ProviderSyncFindingLeagueValues,
+  ProviderSyncFindingMovedSubject,
   ProviderSyncFindingRepository,
-  ProviderSyncFindingResolveFilter,
 } from './provider-sync-finding-ports';
 export type { BoxScoreGameView, BoxScoreLeagueRef, CoveredSlotWithoutGamesView, LiveEventView, OverdueGameView, SeasonSpanView, SyncDueWorkReader, SyncedLeagueRef } from './sync-due-work-ports';
 export type { RosterIds, RosterPositionCode, RosterRowWrite, RosterWrite, SportLeagueRosterRepository } from './roster-ports';
