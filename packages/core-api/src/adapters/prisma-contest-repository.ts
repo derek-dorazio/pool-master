@@ -85,6 +85,7 @@ const COVERED_SEASON_SLOT_SELECT = {
   status: true,
   startsAt: true,
   endsAt: true,
+  locksAt: true,
   label: true,
   isTestData: true,
   definition: {
@@ -622,6 +623,7 @@ type CoveredSeasonSlotRow = {
   status: SeasonSlotStatus;
   startsAt: Date | null;
   endsAt: Date | null;
+  locksAt: Date | null;
   label: string | null;
   isTestData: boolean;
   definition: { key: string; name: string | null; slotKind: SlotKind; weekNumber: number | null; competition: SlotPlaceRow['competition'] & { name: string | null } };
@@ -642,6 +644,7 @@ function toCoveredSlot(contestSeasonSlotId: string, seasonSlotId: string, slot: 
     status: slot.status,
     startsAt: slot.startsAt,
     endsAt: slot.endsAt,
+    locksAt: slot.locksAt,
     isTestData: slot.isTestData,
     sportEventId: slot.eventSlot?.sportEventId ?? null,
     competitionCode: slot.definition.competition.code,

@@ -302,6 +302,8 @@ export interface SportEventRoundMatchGame extends DomainEntity {
   /** 1 for the first game of its match; a series' games in the order they are played. */
   gameNumber: number;
   scheduledDate: Date | null;
+  /** When picks on the Game close (#3074): its own lock, kept apart from its kickoff; null with no kickoff yet. */
+  locksAt: Date | null;
   /** Neither side plays at home (#2047); its side results then say NONE for home or away. */
   isNeutralSite: boolean;
   status: MatchStatus;

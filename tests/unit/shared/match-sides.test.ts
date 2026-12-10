@@ -46,6 +46,7 @@ function game(gameNumber: number, status: MatchStatus, sideResults: readonly Spo
     sportEventSlotId: 'slot',
     gameNumber,
     scheduledDate: null,
+    locksAt: null,
     isNeutralSite: false,
     status,
     completedAt: null,

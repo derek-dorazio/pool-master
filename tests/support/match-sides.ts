@@ -141,6 +141,7 @@ function gamesOf(
     sportEventSlotId: `event-slot-${String(match.roundNumber)}`,
     gameNumber,
     scheduledDate: gameNumber === 1 ? match.scheduledDate : null,
+    locksAt: null,
     isNeutralSite: match.isNeutralSite,
     status,
     completedAt,

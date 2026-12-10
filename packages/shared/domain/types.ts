@@ -354,6 +354,11 @@ export interface ContestCoveredSlot {
   /** The earliest start of the slot's Games; null until the sync places one (a playoff round before the one ahead of it is played). */
   startsAt: Date | null;
   endsAt: Date | null;
+  /**
+   * When entries and picks on the slot close (#3074): Poolmaster's own lock, kept apart from the
+   * start (`LockTimeService`). Null while the slot has no Game lock, start or window: it takes none.
+   */
+  locksAt: Date | null;
   /** A test slot (QA only): the sync never schedules it, so its event's start stands for its own. */
   isTestData: boolean;
   sportEventId: string | null;

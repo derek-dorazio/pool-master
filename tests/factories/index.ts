@@ -222,6 +222,7 @@ export function buildCoveredSlot(overrides: Partial<ContestCoveredSlot> = {}): C
     status: SeasonSlotStatus.SCHEDULED,
     startsAt: null,
     endsAt: null,
+    locksAt: null,
     isTestData: false,
     sportEventId: null,
     competitionCode: 'REGULAR',
