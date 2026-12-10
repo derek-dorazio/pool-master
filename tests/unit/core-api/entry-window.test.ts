@@ -298,10 +298,11 @@ describe('cutoffTiming — a contest\'s window opens and closes at its first cov
     expect(areContestEntriesOpen({ leagueIsActive: true, status: ContestStatus.OPEN }, [timing], new Date(NOW.getTime() + 30 * HOUR))).toBe(false);
   });
 
-  it('starts at the earliest of the slots it covers on the event, and once any of them is under way, though its first game\'s time has not come', () => {
+  it('starts at the earliest posted start of the slots it covers on the event, and not before, though the feed calls one under way early (#3010)', () => {
     expect(cutoffTiming(covering(slot('playoffs', SeasonSlotStatus.SCHEDULED, 50), slot('playoffs', SeasonSlotStatus.SCHEDULED, 30)), playoffs, [], NOW).startDate)
       .toEqual(new Date(NOW.getTime() + 30 * HOUR));
-    expect(cutoffTiming(covering(slot('playoffs', SeasonSlotStatus.IN_PROGRESS, 30)), playoffs, [], NOW).status).toBe(SportEventStatus.IN_PROGRESS);
+    expect(cutoffTiming(covering(slot('playoffs', SeasonSlotStatus.IN_PROGRESS, 30)), playoffs, [], NOW))
+      .toEqual({ status: SportEventStatus.SCHEDULED, startDate: new Date(NOW.getTime() + 30 * HOUR) });
   });
 
   it('reads only the slots it covers on this event, and is the event\'s own timing where it covers none', () => {
@@ -315,7 +316,8 @@ describe('cutoffTiming — a contest\'s window opens and closes at its first cov
     expect(conferenceFinals).toEqual({ status: SportEventStatus.SCHEDULED, startDate: null });
     expect(areContestEntriesOpen({ leagueIsActive: true, status: ContestStatus.OPEN }, [conferenceFinals], NOW)).toBe(true);
     expect(areEventPicksOpen({ leagueIsActive: true, status: ContestStatus.ACTIVE }, conferenceFinals, NOW)).toBe(true);
-    expect(cutoffTiming(covering(slot('playoffs', SeasonSlotStatus.IN_PROGRESS, null)), playoffs, [], NOW)).toEqual({ status: SportEventStatus.IN_PROGRESS, startDate: null });
+    // The feed calling the round under way before it has a posted start does not start it (#3010).
+    expect(cutoffTiming(covering(slot('playoffs', SeasonSlotStatus.IN_PROGRESS, null)), playoffs, [], NOW)).toEqual({ status: SportEventStatus.SCHEDULED, startDate: null });
   });
 
   it('stands a test slot, which the sync never schedules, on its event\'s own timing until the event is under way', () => {
@@ -349,7 +351,7 @@ describe('cutoffTiming — a contest\'s window opens and closes at its first cov
   it('leaves a cancelled slot out: it neither starts the window nor gives it its start', () => {
     expect(cutoffTiming(covering(slot('playoffs', SeasonSlotStatus.CANCELLED, -5), slot('playoffs', SeasonSlotStatus.SCHEDULED, 30)), playoffs, [], NOW))
       .toEqual({ status: SportEventStatus.SCHEDULED, startDate: new Date(NOW.getTime() + 30 * HOUR) });
-    expect(cutoffTiming(covering(slot('playoffs', SeasonSlotStatus.COMPLETED, -5)), playoffs, [], NOW).status).toBe(SportEventStatus.IN_PROGRESS);
+    expect(cutoffTiming(covering(slot('playoffs', SeasonSlotStatus.COMPLETED, -5)), playoffs, [], NOW)).toEqual({ status: SportEventStatus.SCHEDULED, startDate: new Date(NOW.getTime() - 5 * HOUR) });
   });
 
   it('keeps a finished event finished, whatever its slots say', () => {

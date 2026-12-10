@@ -189,7 +189,7 @@ describe('offeringsOf', () => {
 
   it('says an offering on an event not released yet is not open yet, and leaves out one whose slot has started', () => {
     const pickEm = template('pick-em', ContestType.PICK_EM, TemplateCoverageMode.ONE_SLOT, [WEEK_1, WEEK_2]);
-    const offerings = offeringsOf([pickEm], [seasonSlot(WEEK_1, 'event-1', { status: SeasonSlotStatus.IN_PROGRESS }), seasonSlot(WEEK_2, 'event-2')], eventsOf(
+    const offerings = offeringsOf([pickEm], [seasonSlot(WEEK_1, 'event-1', { status: SeasonSlotStatus.IN_PROGRESS, startsAt: new Date(NOW.getTime() - 86_400_000) }), seasonSlot(WEEK_2, 'event-2')], eventsOf(
       event('event-1', -1, { status: SportEventStatus.IN_PROGRESS }),
       event('event-2', 7, { status: SportEventStatus.DRAFT }),
     ), NO_TEAMS, NOW);
@@ -202,7 +202,7 @@ describe('offeringsOf', () => {
   it('offers a contest on a later slot of an event already under way, judged by that slot, not by the event (#2639)', () => {
     const pickEm = template('pick-em', ContestType.PICK_EM, TemplateCoverageMode.ONE_SLOT, [WEEK_1, WEEK_2]);
     const offerings = offeringsOf([pickEm], [
-      seasonSlot(WEEK_1, 'event-1', { status: SeasonSlotStatus.IN_PROGRESS }),
+      seasonSlot(WEEK_1, 'event-1', { status: SeasonSlotStatus.IN_PROGRESS, startsAt: new Date(NOW.getTime() - 86_400_000) }),
       seasonSlot(WEEK_2, 'event-1', { startsAt: new Date(NOW.getTime() + 86_400_000) }),
     ], eventsOf(event('event-1', -1, { status: SportEventStatus.IN_PROGRESS })), NO_TEAMS, NOW);
 

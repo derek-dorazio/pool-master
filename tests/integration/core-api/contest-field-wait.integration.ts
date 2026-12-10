@@ -116,8 +116,9 @@ describe('the lifecycle\'s finding for a field contest that can never open, agai
         seasonSlots: { create: { sportLeagueSeasonCompetitionSlotId: ready.finalSlot } },
       },
     });
-    // The final is under way: its slot started with one of its teams still undecided.
-    await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: ready.finalSlot }, data: { status: SeasonSlotStatus.IN_PROGRESS } });
+    // The final is under way: its slot reached its posted start with one of its teams still undecided.
+    // poolmaster-allow-computed-write: the slot's posted start is the subject here: a slot starts, and its picks lock, by it alone (#3010)
+    await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: ready.finalSlot }, data: { status: SeasonSlotStatus.IN_PROGRESS, startsAt: new Date(Date.now() - 60_000) } });
     await prisma.sportEvent.update({ where: { id: ready.event.id }, data: { status: SportEventStatus.IN_PROGRESS } });
     return ready;
   }

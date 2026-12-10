@@ -11,6 +11,7 @@
 
 import { randomUUID } from 'node:crypto';
 import { PrismaSlotProviderMatchType, type Prisma, type PrismaClient } from '@prisma/client';
+import { seasonSlotStartingWithinWhere } from './prisma-season-slot-started';
 import { readSeatSeeds, seededBySeat } from './seat-seeds';
 import { PLAY_IN_LINK_SELECT, toPlayInLink } from './prisma-bracket-seat-repository';
 import { FIELD_ROWS, forgettingFieldRows } from './field-rows';
@@ -75,7 +76,7 @@ import type {
   SlotPricing,
   SlotTierSettings, CompetitionFormat, ContestStatus, ProviderCode
 } from '@poolmaster/shared/domain';
-import { ACTIVE_LEAGUE_CONTEST_STATUSES, eventNameOf, chooseTierSetSlot, chooseTierSetSlots, choosePlayerSetSlots, compareCoveredSlots, tierSetContestTypes, TierSetKind, compareMatchPlaces, compareSeasonSlots, isTestEvent, nextSlotToStart, previousSeasonIds, providerCodeOfSourceId, providerSourceIdOf, requireProviderCodeOfSourceId, slotPeriodsOf, SeasonSlotStatus, slotTierLayoutOf, SportEventParticipantStatus, STARTED_SEASON_SLOT_STATUSES, seatsHoldingRelease, SportEventStatus, ValuationSource } from '@poolmaster/shared/domain';
+import { ACTIVE_LEAGUE_CONTEST_STATUSES, eventNameOf, chooseTierSetSlot, chooseTierSetSlots, choosePlayerSetSlots, compareCoveredSlots, tierSetContestTypes, TierSetKind, compareMatchPlaces, compareSeasonSlots, isTestEvent, nextSlotToStart, previousSeasonIds, providerCodeOfSourceId, providerSourceIdOf, requireProviderCodeOfSourceId, slotPeriodsOf, SeasonSlotStatus, slotTierLayoutOf, SportEventParticipantStatus, seatsHoldingRelease, SportEventStatus, ValuationSource } from '@poolmaster/shared/domain';
 import { forgettingReads, memoizedRead, memoizedReadGroups, memoizedReadMany, ReadMemoKey, type ReadMemoPrefix } from '../core/request-read-memo';
 import { backgroundJobsInsert, insertBackgroundJobs } from './prisma-background-job-repository';
 import { TIER_PROFILE_INCLUDE, toPlatformTierProfile } from './prisma-profile-repositories';
@@ -253,13 +254,13 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
 const SLOT_START_TIMING_SELECT = { startsAt: true, status: true, isTestData: true } as const satisfies Prisma.SportLeagueSeasonCompetitionSlotSelect;
 
 /**
- * Events with a slot whose start falls after `after` and by `by` and whose status does not say it
- * has started or been cancelled (#2049): a superset of the events whose next slot to start
- * (`nextSlotToStart`) falls there, which the caller narrows with that rule.
+ * Events with a slot not started at `after` that starts by `by` (`seasonSlotStartingWithinWhere`,
+ * #2049, #3010): a superset of the events whose next slot to start (`nextSlotToStart`) falls there,
+ * which the caller narrows with that rule.
  */
 function slotStillToStartWithin(after: Date, by: Date): Prisma.SportEventWhereInput {
   return {
-    slots: { some: { seasonSlot: { startsAt: { gt: after, lte: by }, status: { notIn: [SeasonSlotStatus.CANCELLED, ...STARTED_SEASON_SLOT_STATUSES] } } } },
+    slots: { some: { seasonSlot: seasonSlotStartingWithinWhere(after, by) } },
   };
 }
 

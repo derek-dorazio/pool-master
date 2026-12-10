@@ -20,6 +20,7 @@ import type {
 import { compareCoveredSlots, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, ContestType, type SeasonSlotStatus, type SlotKind, type SportEventStatus, type SportLeagueSlotDefinition, ACTIVE_LEAGUE_CONTEST_STATUSES, UNFINISHED_CONTEST_STATUSES } from '@poolmaster/shared/domain';
 import { SLOT_PLACE_SELECT, slotPlaceOf, type SlotPlaceRow } from './slot-place-select';
 import { neverOpeningDraft } from './never-opening-draft';
+import { seasonSlotStartingWithinWhere } from './prisma-season-slot-started';
 import { forgettingReads, memoizedRead, memoizedReadMany, ReadMemoKey } from '../core/request-read-memo';
 import { lockContestRow, lockContestRowsAtOnce } from './contest-row-lock';
 import { deleteContestConfigurations } from './contest-configuration-delete';
@@ -346,9 +347,9 @@ export class PrismaContestRepository implements ContestRepository {
     return rows.map(mapToContest);
   }
 
-  async findSweepstakesDueForDraw({ startsBy, slotStatuses, eventStatuses }: {
+  async findSweepstakesDueForDraw({ startsAfter, startsBy, eventStatuses }: {
+    startsAfter: Date;
     startsBy: Date;
-    slotStatuses: readonly SeasonSlotStatus[];
     eventStatuses: readonly SportEventStatus[];
   }): Promise<string[]> {
     const rows = await this.prisma.contest.findMany({
@@ -358,12 +359,12 @@ export class PrismaContestRepository implements ContestRepository {
         draw: { is: null },
         entries: { some: {} },
         // A covered slot starts by then, as `findDraftsStartingBy` reads it (#2694): a synced one by
-        // its own start, a test slot by its event's.
+        // its own posted start, not yet passed (#3010), a test slot by its event's.
         seasonSlots: {
           some: {
             seasonSlot: {
               OR: [
-                { isTestData: false, startsAt: { lte: startsBy }, status: { in: [...slotStatuses] } },
+                { isTestData: false, ...seasonSlotStartingWithinWhere(startsAfter, startsBy) },
                 { isTestData: true, eventSlot: { sportEvent: { startDate: { lte: startsBy }, status: { in: [...eventStatuses] } } } },
               ],
             },
@@ -581,11 +582,11 @@ type DraftsStartingByQuery = Parameters<ContestRepository['findDraftsStartingBy'
 
 /**
  * The drafts created by `createdBy` covering a slot that starts by `startsBy` (#2694): a synced
- * slot by its own start, never its event's, so a draft on a later slot of an event under way is
- * read; a test slot, which the sync never schedules, by its event's. The sweep works out the
- * draft's own close.
+ * slot by its own posted start, never its event's, so a draft on a later slot of an event under
+ * way is read, and never by the feed's status (`seasonSlotStartingWithinWhere`, #3010); a test
+ * slot, which the sync never schedules, by its event's. The sweep works out the draft's own close.
  */
-function draftsStartingByWhere({ startsAfter, startsBy, createdBy, slotStatuses, eventStatuses }: DraftsStartingByQuery): Prisma.ContestWhereInput {
+function draftsStartingByWhere({ startsAfter, startsBy, createdBy, eventStatuses }: DraftsStartingByQuery): Prisma.ContestWhereInput {
   return {
     status: ContestStatus.DRAFT,
     createdAt: { lte: createdBy },
@@ -593,7 +594,7 @@ function draftsStartingByWhere({ startsAfter, startsBy, createdBy, slotStatuses,
       some: {
         seasonSlot: {
           OR: [
-            { isTestData: false, startsAt: { gt: startsAfter, lte: startsBy }, status: { in: [...slotStatuses] } },
+            { isTestData: false, ...seasonSlotStartingWithinWhere(startsAfter, startsBy) },
             { isTestData: true, eventSlot: { sportEvent: { startDate: { lte: startsBy }, status: { in: [...eventStatuses] } } } },
           ],
         },

@@ -955,18 +955,19 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
     await expect(findUnindexedScans(getPrisma(), statements.map(({ sql }) => ({ sql, test: 'findAutoReleaseCandidates' })))).resolves.toEqual([]);
   });
 
-  it('finds a draft by its next slot to start, though its first slot started, and leaves out one whose later slot the feed already started or cancelled (#2049)', async () => {
+  it('finds a draft by its next slot to start by posted start, though its first slot started or the feed calls the later one under way early, and leaves out one whose later slot was cancelled (#2049, #3010)', async () => {
     const league = await syncedLeague(true, 5);
     const lateRelease = await draftIn(league.id, -1);
     await addSlot(lateRelease, 4);
-    const startedEarly = await draftIn(league.id, -1);
-    await addSlot(startedEarly, 4, SeasonSlotStatus.IN_PROGRESS);
+    const earlyFeed = await draftIn(league.id, -1);
+    await addSlot(earlyFeed, 4, SeasonSlotStatus.IN_PROGRESS);
     const cancelled = await draftIn(league.id, -1);
     await addSlot(cancelled, 4, SeasonSlotStatus.CANCELLED);
 
     const result = await repos().events.findAutoReleaseCandidates(NOW, new Date(NOW.getTime() + 30 * DAY_MS));
 
-    expect(result).toEqual([{ id: lateRelease.id, nextSlotStart: new Date(NOW.getTime() + 4 * DAY_MS), syncProviderId: 'balldontlie', autoReleaseDaysBeforeStart: 5 }]);
+    const candidate = (id: string) => ({ id, nextSlotStart: new Date(NOW.getTime() + 4 * DAY_MS), syncProviderId: 'balldontlie', autoReleaseDaysBeforeStart: 5 });
+    expect(result).toEqual([lateRelease.id, earlyFeed.id].sort().map(candidate));
   });
 
   it('counts an event\'s active participants with no seed only when asked for an event that pairs by seed, in one more statement', async () => {

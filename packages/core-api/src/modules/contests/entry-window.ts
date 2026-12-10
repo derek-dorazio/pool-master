@@ -123,14 +123,14 @@ export function cutoffTiming(
           startDate: kickoffs.length === 0 ? null : new Date(Math.min(...kickoffs)),
         };
       }
-      // Started by the one slot rule (`hasSeasonSlotStarted`): by status here, and by a start passed
-      // through the window's start date, which every check reads with `hasSportEventStarted`.
-      const started = covered.some((slot) => isSeasonSlotStatusStarted(slot.status));
+      // Started by the one slot rule (`hasSeasonSlotStarted`, #3010): by the posted start alone,
+      // passed through the window's start date, which every check reads with `hasSportEventStarted`.
+      // The feed's status, and the event's own, never start it early.
       const starts = covered.flatMap((slot) => (
         slot.status === SeasonSlotStatus.CANCELLED || slot.startsAt === null ? [] : [slot.startsAt.getTime()]
       ));
       return {
-        status: started ? SportEventStatus.IN_PROGRESS : stillToStart(sportEvent.status),
+        status: stillToStart(sportEvent.status),
         startDate: starts.length === 0 ? null : new Date(Math.min(...starts)),
       };
     }

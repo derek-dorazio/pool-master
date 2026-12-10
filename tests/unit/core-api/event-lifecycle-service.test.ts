@@ -761,22 +761,23 @@ describe('EventLifecycleService — the job that takes an event\'s contests live
     expect(await lifecycleService(contestDeps({ startedContest: true }), sportEvents, fakeLogger()).activateEventContests({ sportEventId: 'sport-event-1' })).toEqual({ changedCount: 1 });
   });
 
-  it('takes a scheduled event\'s contest live once the slot it covers is under way, before the event\'s own status follows, and none whose slot is still to start, leaving no job row then (#2013)', async () => {
+  it('takes a scheduled event\'s contest live once the slot it covers reaches its posted start, before the feed or the event\'s own status follows, and none whose slot is still to start though the feed calls it under way, leaving no job row then (#2013, #3010)', async () => {
     const later = new Date(Date.now() + 7 * 24 * 60 * 60_000);
+    const passed = new Date(Date.now() - 60_000);
     const { sportEvents } = seededEvents({ status: SportEventStatus.SCHEDULED, startDate: later });
-    const onSlot = (status: SeasonSlotStatus) => buildContest({
+    const onSlot = (status: SeasonSlotStatus, startsAt: Date) => buildContest({
       ...STARTED_CONTEST,
-      coveredSlots: [buildCoveredSlot({ sportEventId: 'sport-event-1', status, startsAt: later })],
+      coveredSlots: [buildCoveredSlot({ sportEventId: 'sport-event-1', status, startsAt })],
     });
-    const contests = (status: SeasonSlotStatus) => {
+    const contests = (status: SeasonSlotStatus, startsAt: Date) => {
       const deps = contestDeps({ startedContest: true });
-      jest.mocked(deps.contests.findBySportEvent).mockResolvedValue([onSlot(status)]);
+      jest.mocked(deps.contests.findBySportEvent).mockResolvedValue([onSlot(status, startsAt)]);
       return deps;
     };
 
-    const waiting = contests(SeasonSlotStatus.SCHEDULED);
-    expect(await lifecycleService(waiting, sportEvents, fakeLogger()).activateEventContests({ sportEventId: 'sport-event-1' })).toBe(DISCARD_BACKGROUND_JOB);
-    expect(await lifecycleService(contests(SeasonSlotStatus.IN_PROGRESS), sportEvents, fakeLogger()).activateEventContests({ sportEventId: 'sport-event-1' })).toEqual({ changedCount: 1 });
+    expect(await lifecycleService(contests(SeasonSlotStatus.SCHEDULED, later), sportEvents, fakeLogger()).activateEventContests({ sportEventId: 'sport-event-1' })).toBe(DISCARD_BACKGROUND_JOB);
+    expect(await lifecycleService(contests(SeasonSlotStatus.IN_PROGRESS, later), sportEvents, fakeLogger()).activateEventContests({ sportEventId: 'sport-event-1' })).toBe(DISCARD_BACKGROUND_JOB);
+    expect(await lifecycleService(contests(SeasonSlotStatus.SCHEDULED, passed), sportEvents, fakeLogger()).activateEventContests({ sportEventId: 'sport-event-1' })).toEqual({ changedCount: 1 });
   });
 });
 

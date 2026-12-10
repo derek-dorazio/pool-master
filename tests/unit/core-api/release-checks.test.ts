@@ -228,14 +228,19 @@ describe('when a Season slot has started, the one rule (#2013, #2049)', () => {
     expect(hasSeasonSlotStarted(synced(SeasonSlotStatus.SCHEDULED, past), event, NOW)).toBe(true);
   });
 
-  it('counts a synced slot started once its status says so, even before its scheduled start', () => {
-    expect(hasSeasonSlotStarted(synced(SeasonSlotStatus.IN_PROGRESS, ahead), event, NOW)).toBe(true);
-    expect(hasSeasonSlotStarted(synced(SeasonSlotStatus.COMPLETED, ahead), event, NOW)).toBe(true);
+  it('does not count a synced slot started before its posted start, whatever the feed says of its status (#3010)', () => {
+    expect(hasSeasonSlotStarted(synced(SeasonSlotStatus.IN_PROGRESS, ahead), event, NOW)).toBe(false);
+    expect(hasSeasonSlotStarted(synced(SeasonSlotStatus.COMPLETED, ahead), event, NOW)).toBe(false);
   });
 
-  it('never counts a cancelled slot, or one with no start yet, as started', () => {
+  it('counts a synced slot started at its posted start exactly', () => {
+    expect(hasSeasonSlotStarted(synced(SeasonSlotStatus.SCHEDULED, NOW), event, NOW)).toBe(true);
+  });
+
+  it('never counts a cancelled slot, or one with no posted start, as started, whatever its status', () => {
     expect(hasSeasonSlotStarted(synced(SeasonSlotStatus.CANCELLED, past), event, NOW)).toBe(false);
     expect(hasSeasonSlotStarted(synced(SeasonSlotStatus.SCHEDULED, null), event, NOW)).toBe(false);
+    expect(hasSeasonSlotStarted(synced(SeasonSlotStatus.IN_PROGRESS, null), event, NOW)).toBe(false);
   });
 
   it('judges a test slot by its event\'s timing, not its own', () => {
@@ -262,8 +267,8 @@ describe('nextSlotToStart (#2049)', () => {
     expect(next).toEqual(new Date(NOW.getTime() + 3 * DAY));
   });
 
-  it('skips a slot the feed already started early, though its scheduled start is still ahead', () => {
-    expect(nextSlotToStart([slot(SeasonSlotStatus.IN_PROGRESS, new Date(NOW.getTime() + DAY))], event, NOW)).toBeNull();
+  it('keeps a slot the feed calls under way early as the next to start, by its posted start still ahead (#3010)', () => {
+    expect(nextSlotToStart([slot(SeasonSlotStatus.IN_PROGRESS, new Date(NOW.getTime() + DAY))], event, NOW)).toEqual(new Date(NOW.getTime() + DAY));
   });
 
   it('is null for an event with every slot started', () => {

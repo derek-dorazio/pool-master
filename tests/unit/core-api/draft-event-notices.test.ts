@@ -136,28 +136,27 @@ describe('DraftEventNotices', () => {
     expect(outbox.rows).toEqual([]);
   });
 
-  it('tells about a draft whose first slot already started while a later slot starts within 7 days, counting the days to that slot (#2049)', async () => {
+  it('tells about a draft whose first slot already started while a later slot starts within 7 days, counting the days to that slot by its posted start, though the feed calls it under way early (#2049, #3010)', async () => {
     world.addUser({ firstName: 'Riley', isRootAdmin: true });
     const playoffs = draft({ name: 'Playoffs', startDate: new Date(NOW.getTime() - DAY) });
     world.addSeasonSlot(playoffs.id, { startsAt: inDays(2.5), status: SeasonSlotStatus.SCHEDULED });
-    const over = draft({ name: 'Over', startDate: new Date(NOW.getTime() - DAY) });
-    world.addSeasonSlot(over.id, { startsAt: inDays(2.5), status: SeasonSlotStatus.IN_PROGRESS });
+    const earlyFeed = draft({ name: 'Early Feed', startDate: new Date(NOW.getTime() - DAY) });
+    world.addSeasonSlot(earlyFeed.id, { startsAt: inDays(4.5), status: SeasonSlotStatus.IN_PROGRESS });
 
     await sweep(notices(), NOW);
 
-    expect(outbox.rows.map((row) => row.textBody ?? '')).toEqual([expect.stringContaining('Playoffs starts in 3 days')]);
+    expect(outbox.rows.map((row) => row.textBody ?? '').sort()).toEqual([expect.stringContaining('Early Feed starts in 5 days'), expect.stringContaining('Playoffs starts in 3 days')]);
   });
 
-  it('sends nothing for a draft whose slot ahead started between the sweep queueing its job and the job running', async () => {
+  it('sends nothing for a draft whose slot ahead reached its posted start between the sweep queueing its job and the job running (#3010)', async () => {
     world.addUser({ firstName: 'Riley', isRootAdmin: true });
     const playoffs = draft({ name: 'Playoffs', startDate: new Date(NOW.getTime() - DAY) });
-    const slotId = world.addSeasonSlot(playoffs.id, { startsAt: inDays(2.5), status: SeasonSlotStatus.SCHEDULED });
+    world.addSeasonSlot(playoffs.id, { startsAt: inDays(2.5), status: SeasonSlotStatus.SCHEDULED });
     const service = notices();
 
     await service.queueDue(NOW);
-    const slot = world.seasonSlots.get(slotId);
-    if (slot !== undefined) world.seasonSlots.set(slotId, { ...slot, status: SeasonSlotStatus.IN_PROGRESS });
-    await runJobs(service, NOW);
+    // The feed is silent: the slot is still SCHEDULED, but its posted start has passed.
+    await runJobs(service, inDays(2.6));
 
     expect(outbox.rows).toEqual([]);
     // The job did nothing worth a row, so the runner deleted it.

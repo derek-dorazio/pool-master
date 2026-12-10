@@ -355,14 +355,17 @@ export class InMemoryContestWorld {
    * Moves an event to `status`, and its Season slots with it, as the slot refresh moves a weekly
    * event's one slot with its games; each contest's covered slots read the new status.
    */
-  setEventStatus(sportEventId: string, status: SportEventStatus): void {
+  setEventStatus(sportEventId: string, status: SportEventStatus, startedAt?: Date): void {
     const event = this.sportEvents.get(sportEventId);
     if (event === undefined) throw new Error(`No event ${sportEventId}`);
-    this.sportEvents.set(sportEventId, { ...event, status });
+    // `startedAt` moves the event's start, and its slots' posted start, to when it began: a slot
+    // starts by its posted start alone, never by its status (#3010).
+    const started = startedAt === undefined ? {} : { startsAt: startedAt };
+    this.sportEvents.set(sportEventId, { ...event, status, ...(startedAt !== undefined && { startDate: startedAt }) });
     const slotStatus = SEASON_SLOT_STATUS_OF_EVENT[status];
-    for (const [id, slot] of this.seasonSlots) if (slot.sportEventId === sportEventId) this.seasonSlots.set(id, { ...slot, status: slotStatus });
+    for (const [id, slot] of this.seasonSlots) if (slot.sportEventId === sportEventId) this.seasonSlots.set(id, { ...slot, status: slotStatus, ...started });
     for (const [id, contest] of this.contests) {
-      this.contests.set(id, { ...contest, coveredSlots: contest.coveredSlots.map((slot) => (slot.sportEventId === sportEventId ? { ...slot, status: slotStatus } : slot)) });
+      this.contests.set(id, { ...contest, coveredSlots: contest.coveredSlots.map((slot) => (slot.sportEventId === sportEventId ? { ...slot, status: slotStatus, ...started } : slot)) });
     }
   }
 
@@ -385,10 +388,10 @@ export class InMemoryContestWorld {
     }) as SportLeagueSeasonSlot);
   }
 
-  /** Whether a slot of the event, not started or cancelled by its status, starts after `after` and by `by`: the adapter's filter. */
+  /** Whether a slot of the event, not cancelled, has a posted start after `after` and by `by` (#3010): the adapter's filter. */
   private hasSlotStillToStartWithin(sportEventId: string, { after, by }: { after: Date; by: Date }): boolean {
     return this.seasonSlotsOf(sportEventId).some((slot) => (
-      slot.startsAt !== null && slot.startsAt > after && slot.startsAt <= by && slot.status === SeasonSlotStatus.SCHEDULED));
+      slot.startsAt !== null && slot.startsAt > after && slot.startsAt <= by && slot.status !== SeasonSlotStatus.CANCELLED));
   }
 
   /** Seeds an event's tiers, numbered 1..tierCount. A tiered roster is tierCount × picksPerTier. */
@@ -480,11 +483,11 @@ export class InMemoryContestWorld {
 
 
   /** The drafts `findDraftsStartingBy` reads, as the adapter reads them. */
-  private draftsStartingBy({ startsAfter, startsBy, createdBy, slotStatuses, eventStatuses }: Parameters<ContestRepository['findDraftsStartingBy']>[0]): Contest[] {
+  private draftsStartingBy({ startsAfter, startsBy, createdBy, eventStatuses }: Parameters<ContestRepository['findDraftsStartingBy']>[0]): Contest[] {
     return [...this.contests.values()].filter((contest) =>
       contest.status === ContestStatus.DRAFT && contest.createdAt <= createdBy
       && contest.coveredSlots.some((slot) => {
-        if (!slot.isTestData) return slot.startsAt !== null && slot.startsAt > startsAfter && slot.startsAt <= startsBy && slotStatuses.includes(slot.status);
+        if (!slot.isTestData) return slot.status !== SeasonSlotStatus.CANCELLED && slot.startsAt !== null && slot.startsAt > startsAfter && slot.startsAt <= startsBy;
         const event = this.sportEvents.get(slot.sportEventId ?? '');
         return event !== undefined && event.startDate <= startsBy && eventStatuses.includes(event.status);
       }));
@@ -540,11 +543,11 @@ export class InMemoryContestWorld {
         [...this.contests.values()].filter((contest) => contest.leagueId === leagueId && contest.sportEventIds.some((sportEventId) => sportEventIds.includes(sportEventId))),
       findDraftsStartingBy: async (query) => this.draftsStartingBy(query),
       findLeagueDraftsStartingBy: async (leagueId, query) => this.draftsStartingBy(query).filter((contest) => contest.leagueId === leagueId),
-      findSweepstakesDueForDraw: async ({ startsBy, slotStatuses, eventStatuses }) => [...this.contests.values()].filter((contest) =>
+      findSweepstakesDueForDraw: async ({ startsAfter, startsBy, eventStatuses }) => [...this.contests.values()].filter((contest) =>
         contest.contestType === ContestType.RANDOM_DRAW && contest.status === ContestStatus.OPEN && contest.drawnAt === undefined
         && [...this.entries.values()].some((entry) => entry.contestId === contest.id)
         && contest.coveredSlots.some((slot) => {
-          if (!slot.isTestData) return slot.startsAt !== null && slot.startsAt <= startsBy && slotStatuses.includes(slot.status);
+          if (!slot.isTestData) return slot.status !== SeasonSlotStatus.CANCELLED && slot.startsAt !== null && slot.startsAt > startsAfter && slot.startsAt <= startsBy;
           const event = this.sportEvents.get(slot.sportEventId ?? '');
           return event !== undefined && event.startDate <= startsBy && eventStatuses.includes(event.status);
         })).map((contest) => contest.id).sort(),

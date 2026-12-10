@@ -1854,13 +1854,13 @@ describe('SelectionService pick window: the contest\'s covered slots, not its ev
   // A knockout whose play-in is one slot of the event: the event went under way at the play-in,
   // while the round the contest starts at is days away.
   const PLAY_IN_UNDER_WAY = { ...eventStarting(new Date('2026-03-17T23:00:00.000Z')), status: SportEventStatus.IN_PROGRESS } as SportEvent;
-  const roundOf64 = (status: SeasonSlotStatus) => ({
+  const roundOf64 = (status: SeasonSlotStatus, startsAt = new Date('2099-03-19T16:00:00.000Z')) => ({
     coveredSlots: [buildCoveredSlot({
       seasonSlotId: 'season-slot-round-64',
       slotDefinitionId: 'def-round-64',
       sportEventId: EVENT_ID,
       status,
-      startsAt: new Date('2099-03-19T16:00:00.000Z'),
+      startsAt,
     })],
   });
 
@@ -1874,13 +1874,23 @@ describe('SelectionService pick window: the contest\'s covered slots, not its ev
     expect(addPick).toHaveBeenCalledTimes(1);
   });
 
-  it('locks picks once the contest\'s first covered round has started', async () => {
-    const { service } = setup({ contest: roundOf64(SeasonSlotStatus.IN_PROGRESS), sportEvent: PLAY_IN_UNDER_WAY });
+  it('[late-data] locks picks once the contest\'s first covered round reaches its posted start, though the feed still calls it scheduled (#3010)', async () => {
+    const { service } = setup({ contest: roundOf64(SeasonSlotStatus.SCHEDULED, new Date('2026-03-19T16:00:00.000Z')), sportEvent: PLAY_IN_UNDER_WAY });
 
     const view = await service.getSelectionState({ contestId: CONTEST_ID, actorUserId: OWNER_USER_ID });
 
     expect(view.acceptsPicks).toBe(false);
     await expect(service.selectPick(pickChange())).rejects.toMatchObject({ statusCode: 409 });
+  });
+
+  it('still takes picks on a first covered round the feed calls under way before its posted start (#3010)', async () => {
+    const { service, addPick } = setup({ contest: roundOf64(SeasonSlotStatus.IN_PROGRESS), sportEvent: PLAY_IN_UNDER_WAY });
+
+    const view = await service.getSelectionState({ contestId: CONTEST_ID, actorUserId: OWNER_USER_ID });
+    await service.selectPick(pickChange());
+
+    expect(view.acceptsPicks).toBe(true);
+    expect(addPick).toHaveBeenCalledTimes(1);
   });
 
   it('runs a sweepstakes draw while the event is under way at its play-in and the covered round is still to start', async () => {
