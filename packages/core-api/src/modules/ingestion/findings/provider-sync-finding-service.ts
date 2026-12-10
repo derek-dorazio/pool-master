@@ -71,7 +71,10 @@ export interface ProviderSyncFindingServiceDeps {
 }
 
 /** The findings the sync tick raises on a Game and resolves once the Game no longer holds them (#2013). */
-export type GameFindingKind = typeof ProviderSyncFindingKind.GAME_OVERDUE | typeof ProviderSyncFindingKind.GAME_POSTPONED_NO_DATE;
+export type GameFindingKind = typeof ProviderSyncFindingKind.GAME_OVERDUE | typeof ProviderSyncFindingKind.GAME_POSTPONED_NO_DATE | typeof ProviderSyncFindingKind.GAME_KICKOFF_MISSING;
+
+/** The findings the provider findings check holds on a Season slot it reads (#2383, #3064). */
+export type SlotFindingKind = typeof ProviderSyncFindingKind.SLOT_HAS_NO_GAMES | typeof ProviderSyncFindingKind.SLOT_GAMES_NOT_PLACED_AT_START | typeof ProviderSyncFindingKind.START_TIME_MISSING;
 
 /**
  * The one list of sync findings: the sync raises them here and the root admin resolves them here.
@@ -614,15 +617,15 @@ export class ProviderSyncFindingService {
   }
 
   /**
-   * The sync tick found these of the Provider's (by its adapter's source id) covered Season slots
-   * past their end with no Game (#2383): every other OPEN SLOT_HAS_NO_GAMES of the Provider
-   * resolves, in one statement, since its slot now has a Game or is completed or cancelled.
-   * Returns how many did.
+   * The findings check found these of the Provider's (by its adapter's source id) covered Season
+   * slots still holding a slot finding of `kind` (#2383, #3064): past their end with no Game,
+   * started with no Game placed, or due with no posted start. Every other OPEN finding of that kind
+   * of the Provider resolves, in one statement, since its slot no longer holds it. Returns how many did.
    */
-  async resolveSlotsWithoutGamesNoLongerHeld(providerSourceId: string, heldSeasonSlotIds: readonly string[]): Promise<number> {
+  async resolveSlotFindingsNoLongerHeld(kind: SlotFindingKind, providerSourceId: string, heldSeasonSlotIds: readonly string[]): Promise<number> {
     const provider = this.providerOfSourceId(providerSourceId);
     if (provider === undefined) return 0;
-    return this.deps.repository.resolveOpenOfProviderExceptSlots({ kind: ProviderSyncFindingKind.SLOT_HAS_NO_GAMES, providerId: provider.id, exceptSeasonSlotIds: heldSeasonSlotIds }, this.now());
+    return this.deps.repository.resolveOpenOfProviderExceptSlots({ kind, providerId: provider.id, exceptSeasonSlotIds: heldSeasonSlotIds }, this.now());
   }
 
   /** The Provider answered again: its rate-limit findings resolve. Returns how many did. */
