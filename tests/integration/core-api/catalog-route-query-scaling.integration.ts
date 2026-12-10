@@ -37,13 +37,12 @@ import { expectConstantQueries, expectFixedQueries } from '../query-scaling';
 import { recordStatements, statementCounts } from '../statement-log';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportRowKeys } from '../../support/sport-rows';
-import { eventRoundSlots, fixtureSeasonId } from '../../support/event-edition';
-import { linkTestSlot } from '../../support/test-slots';
+import { createEventOnRoundSlots, fixtureSeasonId } from '../../support/event-edition';
 import { sportPlay } from '../../support/sport-play';
-import { oneEventSlotId } from '../../support/test-slots';
 import { createMatchRow } from '../../support/match-rows';
 import { HOME_SIDE } from '../../support/match-sides';
 import { tierSetSlot } from '../../support/event-tier-sets';
+import { createEventRounds, createSlottedEvent } from '../../support/slotted-events';
 
 // No mocks.
 
@@ -76,12 +75,7 @@ async function seedSportLeague(participants: number) {
   const sport = await golf();
   const suffix = randomUUID().slice(0, 8);
   const sportLeague = await prisma.sportLeague.create({ data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: `Scaling Catalog Tour ${suffix}` } });
-  await prisma.sportEvent.create({
-    data: {
-      sportLeagueId: sportLeague.id, sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeague.id, new Date().getUTCFullYear()), 
-      name: `Scaling Catalog Open ${suffix}`, startDate: new Date(Date.now() + 30 * DAY),
-    },
-  });
+  await createSlottedEvent(prisma, { sportLeagueId: sportLeague.id, sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeague.id, new Date().getUTCFullYear()), name: `Scaling Catalog Open ${suffix}`, isTestData: true, slots: [{ startsAt: new Date(Date.now() + 30 * DAY) }] });
   for (let index = 0; index < participants; index += 1) {
     await prisma.participant.create({
       data: { sportLeagueId: sportLeague.id, ranking: index + 1, name: `League Golfer ${suffix} ${String(index)}`, participantType: 'INDIVIDUAL', status: 'ACTIVE' },
@@ -107,12 +101,7 @@ async function seedSportLeagueEvents(events: number) {
   const sportLeague = await seedSportLeague(0);
   for (let index = 0; index < events; index += 1) {
     const startDate = new Date(Date.now() + (31 + index) * DAY);
-    const event = await prisma.sportEvent.create({
-      data: {
-        sportLeagueId: sportLeague.id, sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeague.id, startDate.getUTCFullYear()), 
-        name: `${sportLeague.name} Event ${String(index)}`, startDate,
-      },
-    });
+    const event = await createSlottedEvent(prisma, { sportLeagueId: sportLeague.id, sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeague.id, startDate.getUTCFullYear()), name: `${sportLeague.name} Event ${String(index)}`, isTestData: true, slots: [{ startsAt: startDate }] });
     const field = [];
     for (let golfer = 0; golfer < 2; golfer += 1) {
       const participant = await prisma.participant.create({
@@ -122,11 +111,8 @@ async function seedSportLeagueEvents(events: number) {
     }
     await seedTiers(event.id, field, 1);
   }
-  // Each event covers a slot, the league's own event included, so the list reads every event's slots
-  // (#2004); an event given tiers already covers the slot its tier set is on (#2044).
-  for (const event of await prisma.sportEvent.findMany({ where: { sportLeagueId: sportLeague.id, slots: { none: {} } }, select: { id: true, sportLeagueSeasonId: true, startDate: true } })) {
-    await linkTestSlot(prisma, event);
-  }
+  // Each event covers its slot, the league's own event included, so the list reads every event's slots
+  // (#2004); an event given tiers covers the slot its tier set is on (#2044).
   return { sportLeague, rootAdmin: await createTestUser({ isRootAdmin: true }) };
 }
 
@@ -134,11 +120,7 @@ async function seedSportLeagueEvents(events: number) {
 async function seedEventRounds(rounds: number) {
   const prisma = getPrisma();
   const { event } = await seedEventWithField(2);
-  for (let roundNumber = 1; roundNumber <= rounds; roundNumber += 1) {
-    await prisma.sportEventRound.create({
-      data: { sportEventId: event.id, sportEventSlotId: await oneEventSlotId(prisma, event.id), roundNumber, scheduledDate: new Date(event.startDate.getTime() + (roundNumber - 1) * DAY) },
-    });
-  }
+  await createEventRounds(prisma, event.id, rounds);
   return { event, rootAdmin: await createTestUser({ isRootAdmin: true }) };
 }
 
@@ -159,18 +141,15 @@ async function seedReseededRound(matchups: number) {
     data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: `Scaling Reseed League ${suffix}` },
   });
   const startDate = new Date(Date.now() + 7 * DAY);
-  const event = await prisma.sportEvent.create({
-    data: {
-      sportLeagueId: sportLeague.id, sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeague.id, startDate.getUTCFullYear()), 
-      name: `Scaling Reseed Playoffs ${suffix}`, startDate, status: SportEventStatus.SCHEDULED,
-    },
-  });
   // Round 1's slot pairs its winners by reseeding, so round 2's games are placed by seed (#2006, #1926).
-  const slotIds = await eventRoundSlots(prisma, event.id, [{ slotKind: 'QUARTERFINAL', pairing: 'RESEEDED' }, { slotKind: 'SEMIFINAL' }, { slotKind: 'FINAL' }]);
-  const rounds = [];
-  for (const [index, sportEventSlotId] of slotIds.entries()) {
-    rounds.push(await prisma.sportEventRound.create({ data: { sportEventId: event.id, sportEventSlotId, roundNumber: index + 1, scheduledDate: new Date(startDate.getTime() + index * 7 * DAY) } }));
-  }
+  const { event } = await createEventOnRoundSlots(prisma, {
+    sportLeagueId: sportLeague.id, sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeague.id, startDate.getUTCFullYear()), name: `Scaling Reseed Playoffs ${suffix}`, status: SportEventStatus.SCHEDULED,
+  }, [
+    { slotKind: 'QUARTERFINAL', pairing: 'RESEEDED', startsAt: startDate },
+    { slotKind: 'SEMIFINAL', startsAt: new Date(startDate.getTime() + 7 * DAY) },
+    { slotKind: 'FINAL', startsAt: new Date(startDate.getTime() + 14 * DAY) },
+  ]);
+  const rounds = await prisma.sportEventRound.findMany({ where: { sportEventId: event.id }, orderBy: { roundNumber: 'asc' } });
   const [wildCard, divisional, final] = rounds as [typeof rounds[number], typeof rounds[number], typeof rounds[number]];
   const firstRoundGames = matchups * 2;
   let matchNumber = 0;

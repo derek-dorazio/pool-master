@@ -10616,7 +10616,7 @@ export interface components {
             } | null;
             /**
              * Format: date-time
-             * @description The start of its next event that has not started, cancelled ones aside. Null when none, as while a season-long event is under way.
+             * @description The start of its next Season slot still to come: scheduled, not cancelled, its posted start still ahead. Null when none.
              */
             nextEventStartsAt: string | null;
             /** @description Its events, past and upcoming, cancelled ones included. */
@@ -10748,7 +10748,7 @@ export interface components {
                 } | null;
                 /**
                  * Format: date-time
-                 * @description The start of its next event that has not started, cancelled ones aside. Null when none, as while a season-long event is under way.
+                 * @description The start of its next Season slot still to come: scheduled, not cancelled, its posted start still ahead. Null when none.
                  */
                 nextEventStartsAt: string | null;
                 /** @description Its events, past and upcoming, cancelled ones included. */

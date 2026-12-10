@@ -21,6 +21,7 @@ import {
   insertBackgroundJobs,
 } from '../../../packages/core-api/src/adapters/prisma-background-job-repository';
 import { PrismaProviderSyncRunRepository } from '../../../packages/core-api/src/adapters';
+import { LeaderboardRebuildSubject } from '../../../packages/core-api/src/modules/contests/leaderboard-rebuild-job-requests';
 import { jobHandlers, TEST_JOB_START, testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { expectDefined } from '../../support/expect-defined';
 import {
@@ -33,6 +34,8 @@ import { sportRowKeys } from '../../support/sport-rows';
 import { fixtureSeasonId } from '../../support/event-edition';
 import { sportPlay } from '../../support/sport-play';
 import { recordStatements } from '../statement-log';
+import { createSlottedEvent } from '../../support/slotted-events';
+import { deleteTestSportLeagues } from '../../support/test-slots';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(() => teardownIntegrationTests());
@@ -341,12 +344,7 @@ describe('Activity reads and job results (#1819)', () => {
       update: {},
     });
     const sportLeague = await prisma.sportLeague.create({ data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: `Activity Jobs ${suffix}` } });
-    const event = await prisma.sportEvent.create({
-      data: {
-        sportLeagueId: sportLeague.id, sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeague.id, 2026), name: `Activity Jobs Open ${suffix}`,
-        startDate: new Date(),
-      },
-    });
+    const event = await createSlottedEvent(prisma, { sportLeagueId: sportLeague.id, sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeague.id, 2026), name: `Activity Jobs Open ${suffix}`, slots: [{ startsAt: new Date() }] });
     return { sportLeague, event };
   }
 
@@ -357,7 +355,8 @@ describe('Activity reads and job results (#1819)', () => {
     const leagues = await prisma.sportLeague.findMany({ where: { name: { startsWith: 'Activity Jobs ' } }, select: { id: true } });
     const leagueIds = leagues.map((league) => league.id);
     await prisma.sportEvent.deleteMany({ where: { sportLeagueId: { in: leagueIds } } });
-    await prisma.sportLeague.deleteMany({ where: { id: { in: leagueIds } } });
+    // Their events' Season slots go with them.
+    await deleteTestSportLeagues(prisma, leagueIds);
   });
 
   it('writes each job\'s scope to its own columns when it is queued, alone or in a batch', async () => {
@@ -506,12 +505,21 @@ describe('Activity reads and job results (#1819)', () => {
     const now = Date.now();
     const at = (hoursAgo: number) => new Date(now - hoursAgo * HOUR);
     const prisma = getPrisma();
-    const leagueSync = await prisma.backgroundJob.create({ data: { type: 'SYNC_LEAGUE_EVENTS', trigger: JobTrigger.SYSTEM, payload: {}, sportLeagueId: sportLeague.id, createdAt: at(1), status: 'SUCCEEDED', completedAt: at(1) } });
-    const eventSettle = await prisma.backgroundJob.create({ data: { type: 'SETTLE_SLOT_CONTESTS', trigger: JobTrigger.SYSTEM, payload: {}, sportEventId: event.id, createdAt: at(2) } });
-    const oldEventSettle = await prisma.backgroundJob.create({ data: { type: 'SETTLE_SLOT_CONTESTS', trigger: JobTrigger.SYSTEM, payload: {}, sportEventId: event.id, createdAt: at(48) } });
-    await prisma.backgroundJob.create({ data: { type: 'SYNC_LEAGUE_EVENTS', trigger: JobTrigger.SYSTEM, payload: {}, sportLeagueId: other.sportLeague.id, createdAt: at(1) } });
-    await prisma.backgroundJob.create({ data: { type: 'SETTLE_SLOT_CONTESTS', trigger: JobTrigger.SYSTEM, payload: {}, sportEventId: other.event.id, createdAt: at(1) } });
-    await prisma.backgroundJob.create({ data: { type: 'REBUILD_LEADERBOARDS', trigger: JobTrigger.SYSTEM, payload: {}, createdAt: at(1) } });
+    // Each queued as its handler queues it (its scope worked out from its payload), then dated.
+    const queue = new BackgroundJobQueue({ jobs: repository(), currentStart: testCurrentJobStart });
+    const queuedAt = async (queued: Promise<{ id: string }>, createdAt: Date, finished = false) => {
+      const { id } = await queued;
+      await prisma.backgroundJob.update({ where: { id }, data: { createdAt, ...(finished ? { status: BackgroundJobStatus.SUCCEEDED, completedAt: createdAt } : {}) } });
+      return { id };
+    };
+    const settle = (sportEventId: string) => queue.enqueueReturning(BackgroundJobType.SETTLE_SLOT_CONTESTS, { seasonSlotId: randomUUID(), sportEventId, completed: true, settleAt: new Date(now).toISOString() }, { start: TEST_JOB_START });
+    const syncLeague = (sportLeagueId: string) => queue.enqueueReturning(BackgroundJobType.SYNC_LEAGUE_EVENTS, { sportLeagueId }, { start: TEST_JOB_START });
+    const leagueSync = await queuedAt(syncLeague(sportLeague.id), at(1), true);
+    const eventSettle = await queuedAt(settle(event.id), at(2));
+    const oldEventSettle = await queuedAt(settle(event.id), at(48));
+    await queuedAt(syncLeague(other.sportLeague.id), at(1));
+    await queuedAt(settle(other.event.id), at(1));
+    await queuedAt(queue.enqueueReturning(BackgroundJobType.REBUILD_LEADERBOARDS, { subject: LeaderboardRebuildSubject.CONTEST, id: randomUUID() }, { start: TEST_JOB_START }), at(1));
     const window = { createdFrom: at(24), createdTo: at(0) };
     const ids = (found: Array<{ id: string }>) => found.map((job) => job.id);
 
@@ -530,7 +538,7 @@ describe('Activity reads and job results (#1819)', () => {
       update: {},
     });
     const empty = await prisma.sportLeague.create({ data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: `Activity Jobs Empty ${randomUUID().slice(0, 8)}` } });
-    const job = await prisma.backgroundJob.create({ data: { type: 'SYNC_LEAGUE_EVENTS', trigger: JobTrigger.SYSTEM, payload: {}, sportLeagueId: empty.id } });
+    const job = await new BackgroundJobQueue({ jobs: repository(), currentStart: testCurrentJobStart }).enqueueReturning(BackgroundJobType.SYNC_LEAGUE_EVENTS, { sportLeagueId: empty.id }, { start: TEST_JOB_START });
 
     await expect(repository().findActivity({ sportLeagueId: empty.id, createdFrom: new Date(Date.now() - HOUR), createdTo: new Date(Date.now() + HOUR) }))
       .resolves.toEqual([expect.objectContaining({ id: job.id, sportLeagueId: empty.id })]);

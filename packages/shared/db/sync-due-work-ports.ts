@@ -73,7 +73,8 @@ export interface SyncDueWorkReader {
   findSeasonSpans(input: { leagues: readonly SyncedLeagueRef[]; now: Date }): Promise<SeasonSpanView[]>;
   /**
    * The slots each league plays next (`fieldWindowEventIds`): of the league's synced Season slots
-   * starting after `now` with an event linked under its provider mapping, those with the earliest
+   * still to be played (SCHEDULED, #2977) starting after `now` with an event linked under its
+   * provider mapping, those with the earliest
    * start, each with that event. A test slot never is.
    * Due: a slot still to start: the field sync pulls the next slots' fields.
    */
