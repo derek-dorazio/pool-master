@@ -179,7 +179,7 @@ describe('events routes', () => {
       type EventList = { events: Array<{ id: string; status: string; readinessStatus: string; readinessReasons: string[] }> };
       const adminRes = await getApp().inject({
         method: 'GET',
-        url: '/api/v1/events/?sport=GOLF',
+        url: '/api/v1/events/?sport=GOLF&status=DRAFT&status=SCHEDULED&status=IN_PROGRESS',
         headers: admin.headers,
       });
       expect(adminRes.statusCode).toBe(200);

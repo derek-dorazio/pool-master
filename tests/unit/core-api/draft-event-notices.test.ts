@@ -129,7 +129,7 @@ describe('DraftEventNotices', () => {
     const repo = world.sportEventRepo();
     const sweep = new DraftEventNotices({
       ...noticeDeps(),
-      sportEvents: { findAll: repo.findAll, findSlots: async () => new Map() },
+      sportEvents: { findDraftsWithSlotStartingWithin: repo.findDraftsWithSlotStartingWithin, findSlots: async () => new Map() },
     });
 
     await sweep.queueDue(NOW);

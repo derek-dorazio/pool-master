@@ -306,25 +306,12 @@ describe('SportEventRepository — sport league and Season', () => {
     await edition(lpga.id, 2026, 'us-open-2026');
     const events = new PrismaSportEventRepository(getAppPrisma());
 
-    expect((await events.findAll({ sportLeagueId: pga.id })).map((row) => row.id).sort()).toEqual([masters2025.id, masters2026.id].sort());
-    expect((await events.findAll({ sportLeagueSeasonId: masters2026.sportLeagueSeasonId })).map((row) => row.id)).toEqual([masters2026.id]);
+    expect((await events.findBySportLeague(pga.id)).map((row) => row.id).sort()).toEqual([masters2025.id, masters2026.id].sort());
+    expect((await events.findBySeason(masters2026.sportLeagueSeasonId, { forMember: false })).map((row) => row.id)).toEqual([masters2026.id]);
     await expect(events.findById(masters2025.id)).resolves.toMatchObject({
       sportLeagueSeasonId: masters2025.sportLeagueSeasonId, championshipYear: 2025, sportLeagueId: pga.id, slotDefinitions: [],
     });
     expect(await events.countBySportLeagues([pga.id, lpga.id, empty.id])).toEqual(new Map([[pga.id, 2], [lpga.id, 1], [empty.id, 0]]));
-  });
-
-  it('leaves out the events of a switched-off sport league when asked for active sport leagues only, alone or with one sport league named', async () => {
-    const [pga, switchedOff] = [await tour('PGA Tour'), await tour('Switched-off Tour')];
-    await new PrismaSportLeagueRepository(getAppPrisma()).update(switchedOff.id, { isActive: false });
-    const masters = await edition(pga.id, 2026, 'masters-active');
-    const hidden = await edition(switchedOff.id, 2026, 'hidden-open');
-    const events = new PrismaSportEventRepository(getAppPrisma());
-    const ours = (rows: Array<{ id: string }>) => rows.map((row) => row.id).filter((id) => id === masters.id || id === hidden.id).sort();
-
-    expect(ours(await events.findAll({ sport: Sport.GOLF }))).toEqual([masters.id, hidden.id].sort());
-    expect(ours(await events.findAll({ sport: Sport.GOLF, activeSportLeaguesOnly: true }))).toEqual([masters.id]);
-    expect(ours(await events.findAll({ sportLeagueId: switchedOff.id, activeSportLeaguesOnly: true }))).toEqual([]);
   });
 
   // #2010 — an event's Season is its own sport league's: the composite key refuses a Season of
@@ -390,7 +377,7 @@ describe('ParticipantRepository — a sport league\'s roster (#1853)', () => {
   });
 });
 
-describe('PrismaSportEventRepository.findAll', () => {
+describe('PrismaSportEventRepository event lists (#2983)', () => {
   /** Golf events across two leagues, one switched off, two Seasons and four statuses, and one basketball event. */
   async function catalog() {
     const prisma = getPrisma();
@@ -413,52 +400,56 @@ describe('PrismaSportEventRepository.findAll', () => {
     const ids = [slotted, hoops, draft, switchedOff, nextSeason].map((row) => row.id);
     return {
       tag, active, slotDefinitionId: sportLeagueCompetitionSlotId, nextSeasonId: nextSeason.sportLeagueSeasonId,
-      slotted: slotted.id, hoops: hoops.id, draft: draft.id, switchedOff: switchedOff.id, nextSeason: nextSeason.id,
+      slotted: slotted.id, hoops: hoops.id, draft: draft.id, switchedOff: switchedOff.id, nextSeason: nextSeason.id, draftRow: draft,
       /** The fixture's events among those found, in the order found. */
       ours: (found: readonly { id: string }[]) => found.map((row) => row.id).filter((id) => ids.includes(id)),
     };
   }
   const events = () => new PrismaSportEventRepository(getAppPrisma());
 
-  it('[by-sport] lists the events of the sport\'s leagues by start date and leaves another sport\'s out', async () => {
+  const ROOT_ADMIN = { forMember: false };
+  const MEMBER = { forMember: true };
+
+  it('[root-admin] findBySportInStatuses lists the sport\'s events in the statuses by start date, DRAFT and switched-off leagues included, another sport\'s left out', async () => {
     const fixture = await catalog();
-    expect(fixture.ours(await events().findAll({ sport: Sport.GOLF }))).toEqual([fixture.slotted, fixture.draft, fixture.switchedOff, fixture.nextSeason]);
+    expect(fixture.ours(await events().findBySportInStatuses(Sport.GOLF, ['SCHEDULED', 'DRAFT'], ROOT_ADMIN))).toEqual([fixture.slotted, fixture.draft, fixture.switchedOff]);
   });
 
-  it('[by-status] lists the events in the named statuses only', async () => {
+  it('[for-member] findBySportInStatuses leaves out the DRAFT event and the switched-off sport league\'s', async () => {
     const fixture = await catalog();
-    expect(fixture.ours(await events().findAll({ statuses: ['IN_PROGRESS', 'DRAFT'] }))).toEqual([fixture.draft, fixture.nextSeason]);
+    expect(fixture.ours(await events().findBySportInStatuses(Sport.GOLF, ['SCHEDULED', 'IN_PROGRESS', 'DRAFT'], MEMBER))).toEqual([fixture.slotted, fixture.nextSeason]);
   });
 
-  it('[by-league] lists the named sport league\'s events in every Season and leaves another league\'s out', async () => {
+  it('[root-admin] findBySeason lists the Season\'s events, its DRAFT one included, and leaves the league\'s other Season out', async () => {
     const fixture = await catalog();
-    expect(fixture.ours(await events().findAll({ sportLeagueId: fixture.active.id }))).toEqual([fixture.slotted, fixture.draft, fixture.nextSeason]);
+    const thisSeason = (await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: fixture.slotted }, select: { sportLeagueSeasonId: true } })).sportLeagueSeasonId;
+    expect(fixture.ours(await events().findBySeason(thisSeason, ROOT_ADMIN))).toEqual([fixture.slotted, fixture.draft]);
+    expect(fixture.ours(await events().findBySeason(fixture.nextSeasonId, ROOT_ADMIN))).toEqual([fixture.nextSeason]);
   });
 
-  it('[active-leagues-only] leaves out the events of a switched-off sport league of the sport', async () => {
+  it('[for-member] findBySeason leaves out the Season\'s DRAFT event', async () => {
     const fixture = await catalog();
-    expect(fixture.ours(await events().findAll({ sport: Sport.GOLF, activeSportLeaguesOnly: true }))).toEqual([fixture.slotted, fixture.draft, fixture.nextSeason]);
+    const thisSeason = (await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: fixture.slotted }, select: { sportLeagueSeasonId: true } })).sportLeagueSeasonId;
+    expect(fixture.ours(await events().findBySeason(thisSeason, MEMBER))).toEqual([fixture.slotted]);
   });
 
-  it('[by-season] lists the named Season\'s events and leaves the league\'s other Season out', async () => {
+  it('[every-status] findBySportLeague lists the league\'s events in every Season and status, another league\'s left out', async () => {
     const fixture = await catalog();
-    expect(fixture.ours(await events().findAll({ sportLeagueSeasonId: fixture.nextSeasonId }))).toEqual([fixture.nextSeason]);
+    expect(fixture.ours(await events().findBySportLeague(fixture.active.id))).toEqual([fixture.slotted, fixture.draft, fixture.nextSeason]);
   });
 
-  it('[by-slot-definition] lists the events owning a Season slot of the named definition only', async () => {
+  it('[in-statuses] findBySportLeague lists only the league\'s events in the statuses', async () => {
     const fixture = await catalog();
-    expect(fixture.ours(await events().findAll({ slotDefinitionIds: [fixture.slotDefinitionId] }))).toEqual([fixture.slotted]);
+    expect(fixture.ours(await events().findBySportLeague(fixture.active.id, ['IN_PROGRESS', 'DRAFT']))).toEqual([fixture.draft, fixture.nextSeason]);
   });
 
-  it('[released-only] leaves out the sport\'s DRAFT event', async () => {
+  it('findDraftsWithSlotStartingWithin lists a DRAFT event with a slot starting in the window, never a released one with a slot there nor a draft with none', async () => {
     const fixture = await catalog();
-    expect(fixture.ours(await events().findAll({ sport: Sport.GOLF, releasedOnly: true }))).toEqual([fixture.slotted, fixture.switchedOff, fixture.nextSeason]);
-  });
+    await linkTestSlot(getPrisma(), fixture.draftRow);
+    const window = { after: new Date('2026-05-01T00:00:00.000Z'), by: new Date('2026-05-20T00:00:00.000Z') };
 
-  it('[slot-to-start] lists the events with a slot still to start in the window, and none without a slot there', async () => {
-    const fixture = await catalog();
-    const found = await events().findAll({ sport: Sport.GOLF, slotStillToStartWithin: { after: new Date('2026-05-01T00:00:00.000Z'), by: new Date('2026-05-10T00:00:00.000Z') } });
-    expect(fixture.ours(found)).toEqual([fixture.slotted]);
+    expect(fixture.ours(await events().findDraftsWithSlotStartingWithin(window.after, window.by))).toEqual([fixture.draft]);
+    expect(fixture.ours(await events().findDraftsWithSlotStartingWithin(window.after, new Date('2026-05-10T00:00:00.000Z')))).toEqual([]);
   });
 });
 
@@ -863,11 +854,11 @@ describe('SportEvent core repositories', () => {
     await getPrisma().sportEventParticipant.create({ data: { sportEventId: later.id, participantId: golfer.id } });
     const events = new PrismaSportEventRepository(getAppPrisma());
 
-    expect((await events.findAll({ sport: Sport.GOLF })).map((row) => row.id)).toEqual([earlier.id, later.id]);
-    expect((await events.findAll({ statuses: ['IN_PROGRESS'] })).map((row) => row.id)).toEqual([earlier.id]);
-    expect((await events.findAll({ statuses: ['SCHEDULED', 'IN_PROGRESS'] })).map((row) => row.id)).toEqual([earlier.id, later.id]);
-    expect(await events.findAll({ statuses: ['COMPLETED'] })).toEqual([]);
-    expect((await events.findAll({ sportLeagueId: pga.id })).map((row) => row.id)).toEqual([later.id]);
+    const ours = (rows: readonly { id: string }[]) => rows.map((row) => row.id).filter((id) => id === earlier.id || id === later.id);
+    expect(ours(await events.findBySportInStatuses(Sport.GOLF, ['IN_PROGRESS'], { forMember: false }))).toEqual([earlier.id]);
+    expect(ours(await events.findBySportInStatuses(Sport.GOLF, ['SCHEDULED', 'IN_PROGRESS'], { forMember: false }))).toEqual([earlier.id, later.id]);
+    expect(ours(await events.findBySportInStatuses(Sport.GOLF, ['COMPLETED'], { forMember: false }))).toEqual([]);
+    expect((await events.findBySportLeague(pga.id)).map((row) => row.id)).toEqual([later.id]);
     await expect(events.findById(later.id)).resolves.toMatchObject({ sportLeagueId: pga.id, providerMappings: [], autoLifecycleEnabled: true });
     expect(await events.countParticipants([later.id, earlier.id])).toEqual(new Map([[later.id, 1], [earlier.id, 0]]));
   });

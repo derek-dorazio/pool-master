@@ -1438,7 +1438,7 @@ export const enUS = {
     SLOT_COMPETITION_NOT_IN_SEASON: 'This league\'s current Season has no place for that slot yet.',
     SPORT_EVENT_BRACKET_LOCKED: 'This event has been released, so its bracket is locked.',
     SPORT_EVENT_FIELD_NOT_LOADED: 'This event\'s field has not loaded yet.',
-    SPORT_EVENT_FILTER_REQUIRED: 'Choose a sport, a sport league or a year to list events.',
+    SPORT_EVENT_FILTER_REQUIRED: 'Choose one Season, one sport league, or a sport with the statuses to list.',
     SPORT_EVENT_GAMES_LOCKED: 'This event has been released, so its games are locked.',
     SPORT_EVENT_HAS_NO_SLOT: 'This event is in no slot of its season yet, so it has no tiers or prices to set.',
     SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED: 'This result can no longer change.',

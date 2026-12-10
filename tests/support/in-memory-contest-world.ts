@@ -946,18 +946,24 @@ export class InMemoryContestWorld {
     return { findById: async (id) => ({ id, name: id }) as SportLeague };
   }
 
+  /** The events that pass, by start date as the database orders them. */
+  private eventsWhere(passes: (event: SportEvent) => boolean): SportEvent[] {
+    return [...this.sportEvents.values()].filter(passes).sort((a, b) => a.startDate.getTime() - b.startDate.getTime());
+  }
+
   sportEventRepo(): SportEventRepository {
     return fakeSportEventRepo({
       findById: async (id) => this.sportEvents.get(id) ?? null,
       findByIds: async (ids) => ids.flatMap((id) => this.sportEvents.get(id) ?? []),
-      // Ordered by start, as the database orders them.
-      findAll: async (filters) => [...this.sportEvents.values()]
-        .filter((event) => (filters.statuses === undefined || filters.statuses.includes(event.status))
-          && (filters.sportLeagueId === undefined || event.sportLeagueId === filters.sportLeagueId)
-          && (filters.sportLeagueSeasonId === undefined || event.sportLeagueSeasonId === filters.sportLeagueSeasonId)
-          && (filters.slotDefinitionIds === undefined || event.slotDefinitions.some((definition) => filters.slotDefinitionIds?.includes(definition.id) === true))
-          && (filters.slotStillToStartWithin === undefined || this.hasSlotStillToStartWithin(event.id, filters.slotStillToStartWithin)))
-        .sort((a, b) => a.startDate.getTime() - b.startDate.getTime()),
+      // Each read ordered by start, as the database orders them.
+      findBySportInStatuses: async (sport, statuses, audience) => this.eventsWhere((event) => event.sport === sport && statuses.includes(event.status)
+        && (!audience.forMember || event.status !== SportEventStatus.DRAFT)),
+      findBySeason: async (sportLeagueSeasonId, audience) => this.eventsWhere((event) => event.sportLeagueSeasonId === sportLeagueSeasonId
+        && (!audience.forMember || event.status !== SportEventStatus.DRAFT)),
+      findBySportLeague: async (sportLeagueId, statuses) => this.eventsWhere((event) => event.sportLeagueId === sportLeagueId
+        && (statuses === undefined || statuses.includes(event.status))),
+      findDraftsWithSlotStartingWithin: async (after, by) => this.eventsWhere((event) => event.status === SportEventStatus.DRAFT
+        && this.hasSlotStillToStartWithin(event.id, { after, by })),
       findPreviousEditionIds: async (id) => previousEditionIdsAmong([...this.sportEvents.values()], id),
       findSlots: async (ids) => new Map(ids.map((id) => [id, this.seasonSlotsOf(id)])),
       countParticipants: async (ids) =>

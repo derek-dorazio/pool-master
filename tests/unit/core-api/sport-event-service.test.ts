@@ -1444,18 +1444,61 @@ describe('SportEventService — read, update, delete', () => {
     }
   });
 
-  it('narrows the list to the statuses asked for', async () => {
+  it('narrows a sport\'s list to the statuses asked for', async () => {
     const { store, service } = setup();
     const scheduled = store.addEvent({ status: SportEventStatus.SCHEDULED });
     const live = store.addEvent({ status: SportEventStatus.IN_PROGRESS });
     store.addEvent({ status: SportEventStatus.COMPLETED });
 
     const listed = await service.listEvents(
-      { sportLeagueSeasonId: IN_MEMORY_SEASON_ID, statuses: [SportEventStatus.SCHEDULED, SportEventStatus.IN_PROGRESS] },
+      { sport: Sport.GOLF, statuses: [SportEventStatus.SCHEDULED, SportEventStatus.IN_PROGRESS] },
       { adminCounts: false },
     );
 
     expect(listed.map(({ event }) => event.id).sort()).toEqual([scheduled.id, live.id].sort());
+  });
+
+  it('gives a member a sport\'s released events of sport leagues switched on, and a root admin every one in the statuses', async () => {
+    const { store, service } = setup();
+    const sportId = store.sports[0]?.id ?? 'sport-golf';
+    const on = store.addSportLeague(sportId, 'Tour On');
+    const off = store.addSportLeague(sportId, 'Tour Off');
+    off.isActive = false;
+    const offered = store.addEvent({ status: SportEventStatus.SCHEDULED, sportLeagueId: on.id });
+    const draft = store.addEvent({ status: SportEventStatus.DRAFT, sportLeagueId: on.id });
+    const switchedOff = store.addEvent({ status: SportEventStatus.SCHEDULED, sportLeagueId: off.id });
+    const statuses = [SportEventStatus.DRAFT, SportEventStatus.SCHEDULED];
+
+    const forMember = await service.listEvents({ sport: Sport.GOLF, statuses }, { adminCounts: false });
+    const forRootAdmin = await service.listEvents({ sport: Sport.GOLF, statuses }, { adminCounts: true });
+
+    expect(forMember.map(({ event }) => event.id)).toEqual([offered.id]);
+    expect(forRootAdmin.map(({ event }) => event.id).sort()).toEqual([offered.id, draft.id, switchedOff.id].sort());
+  });
+
+  it('gives a member one Season\'s released events and a root admin its drafts too', async () => {
+    const { store, service } = setup();
+    const released = store.addEvent({ status: SportEventStatus.SCHEDULED });
+    const draft = store.addEvent({ status: SportEventStatus.DRAFT });
+
+    const forMember = await service.listEvents({ sportLeagueSeasonId: IN_MEMORY_SEASON_ID }, { adminCounts: false });
+    const forRootAdmin = await service.listEvents({ sportLeagueSeasonId: IN_MEMORY_SEASON_ID }, { adminCounts: true });
+
+    expect(forMember.map(({ event }) => event.id)).toEqual([released.id]);
+    expect(forRootAdmin.map(({ event }) => event.id).sort()).toEqual([released.id, draft.id].sort());
+  });
+
+  it('lists one sport league\'s events in every status', async () => {
+    const { store, service } = setup();
+    const sportId = store.sports[0]?.id ?? 'sport-golf';
+    const league = store.addSportLeague(sportId, 'Own Tour');
+    const draft = store.addEvent({ status: SportEventStatus.DRAFT, sportLeagueId: league.id });
+    const done = store.addEvent({ status: SportEventStatus.COMPLETED, sportLeagueId: league.id });
+    store.addEvent({ status: SportEventStatus.SCHEDULED });
+
+    const listed = await service.listEvents({ sportLeagueId: league.id }, { adminCounts: true });
+
+    expect(listed.map(({ event }) => event.id).sort()).toEqual([draft.id, done.id].sort());
   });
 
   it('reads one event with no counts at all, and 404s a draft for a released-only read or an unknown id', async () => {
@@ -1471,12 +1514,20 @@ describe('SportEventService — read, update, delete', () => {
     expect(countTiers).not.toHaveBeenCalled();
   });
 
-  it('refuses to list every event: a sport, a sport league or a Season is required', async () => {
+  it.each([
+    ['nothing named', {}],
+    ['statuses alone', { statuses: [SportEventStatus.DRAFT] }],
+    ['a sport without statuses', { sport: Sport.GOLF }],
+    ['a sport with no statuses', { sport: Sport.GOLF, statuses: [] }],
+    ['statuses with a Season', { sportLeagueSeasonId: IN_MEMORY_SEASON_ID, statuses: [SportEventStatus.SCHEDULED] }],
+    ['statuses with a sport league', { sportLeagueId: 'pga', statuses: [SportEventStatus.SCHEDULED] }],
+    ['a Season and a sport league', { sportLeagueSeasonId: IN_MEMORY_SEASON_ID, sportLeagueId: 'pga' }],
+    ['a sport and a Season', { sport: Sport.GOLF, statuses: [SportEventStatus.SCHEDULED], sportLeagueSeasonId: IN_MEMORY_SEASON_ID }],
+  ])('refuses a list naming %s with 400 SPORT_EVENT_FILTER_REQUIRED: exactly one list is named', async (_label, query) => {
     const { store, service } = setup();
     store.addEvent();
 
-    await expect(service.listEvents({}, { adminCounts: true })).rejects.toMatchObject({ code: 'SPORT_EVENT_FILTER_REQUIRED', statusCode: 400 });
-    await expect(service.listEvents({ statuses: [SportEventStatus.DRAFT] }, { adminCounts: true })).rejects.toMatchObject({ code: 'SPORT_EVENT_FILTER_REQUIRED', statusCode: 400 });
+    await expect(service.listEvents(query, { adminCounts: true })).rejects.toMatchObject({ code: 'SPORT_EVENT_FILTER_REQUIRED', statusCode: 400 });
   });
 
   it('updates an admin-managed event, clearing a field set to null', async () => {
@@ -1665,7 +1716,7 @@ describe('event read handlers count admin numbers for a root admin only (#1198)'
     const event = store.addEvent({ status: SportEventStatus.SCHEDULED });
     store.contestsByEvent.set(event.id, 3);
 
-    const response = await handlers.listEvents(asFastifyRequest<ListEventsRequest>({ query: { sportLeagueSeasonId: IN_MEMORY_SEASON_ID, status: [SportEventStatus.SCHEDULED] }, authUser: MEMBER, log }));
+    const response = await handlers.listEvents(asFastifyRequest<ListEventsRequest>({ query: { sportLeagueSeasonId: IN_MEMORY_SEASON_ID }, authUser: MEMBER, log }));
 
     expect(response.events).toEqual([expect.objectContaining({ id: event.id, adminCounts: null })]);
     expect(countContests).not.toHaveBeenCalled();
@@ -1687,7 +1738,7 @@ describe('event read handlers count admin numbers for a root admin only (#1198)'
     store.addEvent({ status: SportEventStatus.COMPLETED });
 
     const response = await handlers.listEvents(asFastifyRequest<ListEventsRequest>({
-      query: { sportLeagueSeasonId: IN_MEMORY_SEASON_ID, status: [SportEventStatus.SCHEDULED, SportEventStatus.IN_PROGRESS] },
+      query: { sport: Sport.GOLF, status: [SportEventStatus.SCHEDULED, SportEventStatus.IN_PROGRESS] },
       authUser: MEMBER,
       log,
     }));

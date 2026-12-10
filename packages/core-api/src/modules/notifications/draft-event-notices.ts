@@ -12,7 +12,7 @@
 import { eventNameLabel } from '@poolmaster/shared/display-strings';
 import type { FastifyBaseLogger } from 'fastify';
 import type { SportEventRepository, UserRepository } from '@poolmaster/shared/db';
-import { EmailSubjectKind, nextSlotToStart, SportEventStatus, type SportEvent, type User } from '@poolmaster/shared/domain';
+import { EmailSubjectKind, nextSlotToStart, type SportEvent, type User } from '@poolmaster/shared/domain';
 import { emailRecipientOf, buildSportEventAdminUrl, type EmailService } from '../email';
 import type { DueNotifications } from './due-notifications-scheduler';
 import type { SportEventService } from '../events/service';
@@ -23,7 +23,7 @@ const DAY_MS = 24 * 60 * 60_000;
 const WARN_DAYS = 7;
 
 export interface DraftEventNoticeDeps {
-  sportEvents: Pick<SportEventRepository, 'findAll' | 'findSlots'>;
+  sportEvents: Pick<SportEventRepository, 'findDraftsWithSlotStartingWithin' | 'findSlots'>;
   /** What each draft event still needs before it can be released. */
   releaseReadiness: Pick<SportEventService, 'releaseBlockersOf'>;
   users: Pick<UserRepository, 'findActiveRootAdmins'>;
@@ -37,10 +37,7 @@ export class DraftEventNotices implements DueNotifications {
 
   async queueDue(now: Date): Promise<void> {
     const warnUntil = new Date(now.getTime() + WARN_DAYS * DAY_MS);
-    const candidates = await this.deps.sportEvents.findAll({
-      statuses: [SportEventStatus.DRAFT],
-      slotStillToStartWithin: { after: now, by: warnUntil },
-    });
+    const candidates = await this.deps.sportEvents.findDraftsWithSlotStartingWithin(now, warnUntil);
     if (candidates.length === 0) return;
     const slotsByEvent = await this.deps.sportEvents.findSlots(candidates.map((event) => event.id));
     const drafts = candidates.flatMap((sportEvent) => {

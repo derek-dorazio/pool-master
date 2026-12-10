@@ -12600,23 +12600,23 @@ export type SportEventDto = {
 };
 
 /**
- * Filters for the sport-event list. At least one of sport, sportLeagueId and sportLeagueSeasonId is required.
+ * Which events to list: exactly one of a Season, a sport league, or a sport with statuses; 400 SPORT_EVENT_FILTER_REQUIRED otherwise.
  */
 export type SportEventListQuery = {
     /**
-     * Only events of this sport.
+     * A sport's events in the `status` statuses (both required together): what contest setup chooses from.
      */
     sport?: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS';
     /**
-     * Only events in one of these lifecycle statuses: repeat the parameter for several. Contest setup asks for the statuses an event can still take a contest in.
+     * With `sport` only: events in one of these lifecycle statuses; repeat the parameter for several. Contest setup asks for the statuses an event can still take a contest in.
      */
     status?: Array<'DRAFT' | 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'>;
     /**
-     * Only events of this sport league.
+     * One sport league's events, every Season (root admin only).
      */
     sportLeagueId?: string;
     /**
-     * Only events of this Season (SportLeagueSeasonDto).
+     * One Season's events (SportLeagueSeasonDto).
      */
     sportLeagueSeasonId?: string;
 };
@@ -46356,19 +46356,19 @@ export type ListEventsData = {
     path?: never;
     query?: {
         /**
-         * Only events of this sport.
+         * A sport's events in the `status` statuses (both required together): what contest setup chooses from.
          */
         sport?: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS';
         /**
-         * Only events in one of these lifecycle statuses: repeat the parameter for several. Contest setup asks for the statuses an event can still take a contest in.
+         * With `sport` only: events in one of these lifecycle statuses; repeat the parameter for several. Contest setup asks for the statuses an event can still take a contest in.
          */
         status?: Array<'DRAFT' | 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'>;
         /**
-         * Only events of this sport league.
+         * One sport league's events, every Season (root admin only).
          */
         sportLeagueId?: string;
         /**
-         * Only events of this Season (SportLeagueSeasonDto).
+         * One Season's events (SportLeagueSeasonDto).
          */
         sportLeagueSeasonId?: string;
     };
