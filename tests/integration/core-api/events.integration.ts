@@ -477,8 +477,7 @@ describe('each slot a tiered or budget template lists holds its own tier set (#2
   it('reads, edits and prices a later listed slot on its slot routes while the tier-set slot keeps its own, refuses an unknown slot with 404 and a slot no such template lists with 409', async () => {
     const prisma = getPrisma();
     const admin = await createTestUser({ displayName: 'Slot Tier Admin', isRootAdmin: true });
-    const { event, eventSlotIds: slotIdsMade } = await createEventOnRoundSlots(prisma, { ...(await freshEventEdition(prisma)), name: 'Slot Tier Open', status: 'DRAFT' }, [{ slotKind: 'PLAY_IN', startsAt: new Date(Date.UTC(2099, 3, 20, 15)) }, { slotKind: 'ROUND_OF_64', startsAt: new Date(Date.UTC(2099, 3, 27, 15)) }, { slotKind: 'ROUND_OF_32', startsAt: new Date(Date.UTC(2099, 3, 34, 15)) }]);
-    const slotIds = slotIdsMade;
+    const { event, eventSlotIds: slotIds } = await createEventOnRoundSlots(prisma, { ...(await freshEventEdition(prisma)), name: 'Slot Tier Open', status: 'DRAFT' }, [{ slotKind: 'PLAY_IN', startsAt: new Date(Date.UTC(2099, 3, 20, 15)) }, { slotKind: 'ROUND_OF_64', startsAt: new Date(Date.UTC(2099, 3, 27, 15)) }, { slotKind: 'ROUND_OF_32', startsAt: new Date(Date.UTC(2099, 4, 4, 15)) }]);
     const slots = await prisma.sportEventSlot.findMany({
       where: { id: { in: slotIds } },
       select: { id: true, sportLeagueSeasonCompetitionSlotId: true, seasonSlot: { select: { sportLeagueCompetitionSlotId: true } } },
@@ -547,8 +546,7 @@ describe('each slot a tiered or budget template lists holds its own tier set (#2
   it('tiers a later slot from the teams that lost no decided game in an earlier slot, in Postgres: a loser is left out, a team on a bye and both teams of an unplayed game are in', async () => {
     const prisma = getPrisma();
     const admin = await createTestUser({ displayName: 'Still In Admin', isRootAdmin: true });
-    const { event, eventSlotIds: slotIdsMade } = await createEventOnRoundSlots(prisma, { ...(await freshEventEdition(prisma, { sport: Sport.BASKETBALL })), name: 'Still In Open', status: 'DRAFT' }, [{ slotKind: 'ROUND_OF_64', startsAt: new Date(Date.UTC(2099, 3, 20, 15)) }, { slotKind: 'ROUND_OF_32', startsAt: new Date(Date.UTC(2099, 3, 27, 15)) }]);
-    const [roundOf64SlotId, roundOf32SlotId] = slotIdsMade;
+    const { event, eventSlotIds: [roundOf64SlotId, roundOf32SlotId] } = await createEventOnRoundSlots(prisma, { ...(await freshEventEdition(prisma, { sport: Sport.BASKETBALL })), name: 'Still In Open', status: 'DRAFT' }, [{ slotKind: 'ROUND_OF_64', startsAt: new Date(Date.UTC(2099, 3, 20, 15)) }, { slotKind: 'ROUND_OF_32', startsAt: new Date(Date.UTC(2099, 3, 27, 15)) }]);
     const slots = await prisma.sportEventSlot.findMany({
       where: { sportEventId: event.id },
       select: { id: true, sportLeagueSeasonCompetitionSlotId: true, seasonSlot: { select: { sportLeagueCompetitionSlotId: true } } },
@@ -612,8 +610,7 @@ describe('each slot a tiered or budget template lists holds its own tier set (#2
     try {
       await expectSameStatementCount({
         seed: async (losers) => {
-          const { event, eventSlotIds: slotIdsMade } = await createEventOnRoundSlots(prisma, { ...(await freshEventEdition(prisma, { sport: Sport.BASKETBALL })), name: `Still In Scaling ${String(losers)}`, status: 'DRAFT' }, [{ slotKind: 'ROUND_OF_64', startsAt: new Date(Date.UTC(2099, 3, 20, 15)) }, { slotKind: 'ROUND_OF_32', startsAt: new Date(Date.UTC(2099, 3, 27, 15)) }]);
-          const [roundOf64SlotId, roundOf32SlotId] = slotIdsMade;
+          const { event, eventSlotIds: [roundOf64SlotId, roundOf32SlotId] } = await createEventOnRoundSlots(prisma, { ...(await freshEventEdition(prisma, { sport: Sport.BASKETBALL })), name: `Still In Scaling ${String(losers)}`, status: 'DRAFT' }, [{ slotKind: 'ROUND_OF_64', startsAt: new Date(Date.UTC(2099, 3, 20, 15)) }, { slotKind: 'ROUND_OF_32', startsAt: new Date(Date.UTC(2099, 3, 27, 15)) }]);
           const slots = await prisma.sportEventSlot.findMany({
             where: { sportEventId: event.id },
             select: { id: true, sportLeagueSeasonCompetitionSlotId: true, seasonSlot: { select: { sportLeagueCompetitionSlotId: true } } },
@@ -664,8 +661,7 @@ describe('each slot a tiered or budget template lists holds its own tier set (#2
   it('keeps a later listed slot editable on its slot route once the event is released, while the tier-set slot locks', async () => {
     const prisma = getPrisma();
     const admin = await createTestUser({ displayName: 'Released Slot Tier Admin', isRootAdmin: true });
-    const { event, eventSlotIds: slotIdsMade } = await createEventOnRoundSlots(prisma, { ...(await freshEventEdition(prisma)), name: 'Released Slot Tier Open', status: 'SCHEDULED' }, [{ slotKind: 'ROUND_OF_64', startsAt: new Date(Date.UTC(2099, 3, 20, 15)) }, { slotKind: 'ROUND_OF_32', startsAt: new Date(Date.UTC(2099, 3, 27, 15)) }]);
-    const slotIds = slotIdsMade;
+    const { event, eventSlotIds: slotIds } = await createEventOnRoundSlots(prisma, { ...(await freshEventEdition(prisma)), name: 'Released Slot Tier Open', status: 'SCHEDULED' }, [{ slotKind: 'ROUND_OF_64', startsAt: new Date(Date.UTC(2099, 3, 20, 15)) }, { slotKind: 'ROUND_OF_32', startsAt: new Date(Date.UTC(2099, 3, 27, 15)) }]);
     const slots = await prisma.sportEventSlot.findMany({
       where: { id: { in: slotIds } },
       select: { id: true, sportLeagueSeasonCompetitionSlotId: true, seasonSlot: { select: { sportLeagueCompetitionSlotId: true } } },

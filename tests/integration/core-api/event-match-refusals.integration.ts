@@ -10,7 +10,6 @@ import { MatchStatus, ParticipantType, PeriodUnit, Sport, SportEventStatus } fro
 import { freshEventEdition } from '../../support/event-edition';
 import { createMatchRow } from '../../support/match-rows';
 import { insertTestSportLeague } from '../../support/test-sport-league';
-import { linkTestSlot } from '../../support/test-slots';
 import {
   cleanupTestData,
   createTestUser,
@@ -118,7 +117,6 @@ describe('a root admin\'s round and match saves refused (#2683)', () => {
     const prisma = getPrisma();
     const rootAdmin = await createTestUser({ isRootAdmin: true });
     const golf = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma, { onPgaTour: true })), name: `Field Open ${randomUUID().slice(0, 8)}`, status: SportEventStatus.SCHEDULED, slots: [{ startsAt: KICKOFF }] });
-    await linkTestSlot(prisma, golf);
 
     const refused = await getApp().inject({ method: 'GET', url: `/api/v1/events/${golf.id}/bracket`, headers: rootAdmin.headers });
 
