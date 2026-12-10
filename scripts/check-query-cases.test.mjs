@@ -196,6 +196,12 @@ describe('picksRowsByFilter', () => {
     assert.equal(firstWrite('db.x.update({ where: { leagueId_code: { leagueId, code } }, data: {} })'), false);
   });
 
+  it('counts a write whose where spreads a built where, on its own or beside an id', () => {
+    assert.equal(firstWrite('db.x.updateMany({ where: { ...openWhere(a) }, data: {} })'), true);
+    assert.equal(firstWrite('db.x.update({ where: { id, ...guard }, data: {} })'), true);
+    assert.equal(firstWrite('db.x.delete({ where: { ...byKey } })'), true);
+  });
+
   it('leaves out reads and upserts', () => {
     assert.equal(firstWrite('db.x.findMany({ where: { leagueId } })'), false);
     assert.equal(firstWrite('db.x.upsert({ where: { id }, create: {}, update: {} })'), false);

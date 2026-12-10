@@ -272,14 +272,19 @@ describeRepositoryContract<OutboxWorld>(
         expect((await w.messages.findById(id))?.subject).toBeUndefined();
       });
 
-      it('[leaves-others] keeps the content of an email created before the window opens', async () => {
+      it('[leaves-others] keeps the content of an email created before the window opens and of one created after it closes', async () => {
         const w = world();
+        const tick = () => new Promise((resolve) => { setTimeout(resolve, 50); });
         const before = await recorded(w.messages, queued(w));
-        await new Promise((resolve) => { setTimeout(resolve, 50); });
+        await tick();
         const from = new Date();
         const inside = await recorded(w.messages, queued(w));
-        expect(await w.messages.clearContentCreatedBetween(from, new Date(Date.now() + MINUTE))).toBe(1);
-        expect([(await w.messages.findById(before))?.subject, (await w.messages.findById(inside))?.subject]).toEqual(['Your year', undefined]);
+        await tick();
+        const to = new Date();
+        await tick();
+        const after = await recorded(w.messages, queued(w));
+        expect(await w.messages.clearContentCreatedBetween(from, to)).toBe(1);
+        expect(await Promise.all([before, inside, after].map(async (id) => (await w.messages.findById(id))?.subject))).toEqual(['Your year', undefined, 'Your year']);
       });
     });
 
