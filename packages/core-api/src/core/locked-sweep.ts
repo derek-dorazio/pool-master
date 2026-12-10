@@ -55,7 +55,7 @@ export type SweepFactory = (options: LockedSweepOptions, work: () => Promise<voi
 /** The app's sweeps: each a `LockedSweep`. */
 export const lockedSweeps: SweepFactory = (options, work) => new LockedSweep(options, work);
 
-export class LockedSweep implements Sweep {
+class LockedSweep implements Sweep {
   private timer?: ReturnType<typeof setTimeout>;
   private running = false;
   /** Bumped by each start and stop, so a read-interval run that ends after a stop schedules nothing. */
