@@ -72,3 +72,15 @@ ALTER TABLE "email_messages" ADD CONSTRAINT email_messages_subject_kind_check CH
   ('EVENT_STILL_DRAFT', 'EVENT_COUNTDOWN'),
   ('SLOT_RESETTLED_AUTOMATICALLY', 'SLOT_RESETTLE')
 )) NOT VALID;
+
+-- RESETTLE_SLOT_CONTESTS, CLOSE_RESETTLED_SLOT_FINDINGS: a Re-settle names who started it (`of`) and
+-- when it was first asked for (`askedAt`). Every Re-settle queued before this was a root admin's
+-- press, first asked for when it was asked for. A row already in the new shape is skipped, so
+-- running it again changes nothing.
+UPDATE "background_jobs"
+SET "payload" = "payload" || jsonb_build_object(
+  'of', COALESCE("payload"->'of', '"ROOT_ADMIN"'::jsonb),
+  'askedAt', COALESCE("payload"->'askedAt', "payload"->'requestedAt')
+)
+WHERE "type" IN ('RESETTLE_SLOT_CONTESTS', 'CLOSE_RESETTLED_SLOT_FINDINGS')
+  AND NOT ("payload" ? 'of' AND "payload" ? 'askedAt');
