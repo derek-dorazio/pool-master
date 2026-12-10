@@ -89,7 +89,3 @@ export async function valueByHand(prisma: PrismaClient, slot: TierSetSlot, rows:
   }));
 }
 
-/** Places field rows in the slot's tiers by hand (`valueByHand`): each in the tier its key names, at its place. */
-export async function placeInTiersByHand(prisma: PrismaClient, slot: TierSetSlot, places: ReadonlyArray<{ sportEventParticipantId: string; tierKey: string; tierOrderIndex: number }>): Promise<void> {
-  await valueByHand(prisma, slot, places);
-}

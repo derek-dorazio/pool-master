@@ -25,7 +25,7 @@ import { freshEventEdition } from '../support/event-edition';
 import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
 import { participantLeagueId } from '../support/participant-league';
 import { sportRowKeys } from '../support/sport-rows';
-import { defineTiersByHand, placeInTiersByHand, tierSetSlot, valueByHand } from '../support/event-tier-sets';
+import { defineTiersByHand, valueByHand, tierSetSlot } from '../support/event-tier-sets';
 import { priceTierSetIn, standardPricingIn } from '../support/budget-pricing';
 import { createSlottedEvent } from '../support/slotted-events';
 
@@ -444,7 +444,7 @@ async function seedMultiTierGolfEvent(options: { tierCount: number; golfersPerTi
         data: { sportEventId: event.id, participantId: participant.id },
       });
       createdSportEventParticipantIds.push(fieldRow.id);
-      await placeInTiersByHand(prisma, slot, [{ sportEventParticipantId: fieldRow.id, tierKey: tierKeyOf(tierIndex), tierOrderIndex: golferIndex + 1 }]);
+      await valueByHand(prisma, slot, [{ sportEventParticipantId: fieldRow.id, tierKey: tierKeyOf(tierIndex), tierOrderIndex: golferIndex + 1 }]);
       fieldRowIds.push(fieldRow.id);
     }
     tierFieldRowIds.push(fieldRowIds);

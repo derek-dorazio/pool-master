@@ -39,7 +39,7 @@ import { expectDefined } from '../support/expect-defined';
 import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
 import { participantLeagueId } from '../support/participant-league';
 import { sportRowKeys } from '../support/sport-rows';
-import { defineTiersByHand, placeInTiersByHand, tierSetSlot, valueByHand } from '../support/event-tier-sets';
+import { defineTiersByHand, valueByHand, tierSetSlot } from '../support/event-tier-sets';
 import { createSlottedEvent } from '../support/slotted-events';
 
 const createdParticipantIds: string[] = [];
@@ -177,7 +177,7 @@ async function seedImportedGolfEvent(options: {
       },
     });
     createdSportEventParticipantIds.push(sportEventParticipant.id);
-    await placeInTiersByHand(prisma, slot, [{ sportEventParticipantId: sportEventParticipant.id, tierKey: tierKeyOf(index % tierCount), tierOrderIndex: Math.floor(index / tierCount) + 1 }]);
+    await valueByHand(prisma, slot, [{ sportEventParticipantId: sportEventParticipant.id, tierKey: tierKeyOf(index % tierCount), tierOrderIndex: Math.floor(index / tierCount) + 1 }]);
 
     seededParticipants.push({
       participantId: participant.id,

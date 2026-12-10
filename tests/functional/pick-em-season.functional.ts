@@ -171,7 +171,7 @@ async function releasedWeek(a: Client, sportLeagueId: string, teamIds: readonly 
   // The later rounds are called off, so they are not among the week's games.
   await getFunctionalPrisma().sportEventRoundMatch.updateMany({
     where: { sportEventId: eventId, sportEventRound: { roundNumber: { gt: 1 } } },
-    // poolmaster-allow-computed-write: the feed calls the later rounds off; a functional run has no feed, and a root admin cannot cancel a bracket's game (MATCH_IN_BRACKET)
+    // poolmaster-allow-computed-write: no production path cancels a bracket game; the fixture loads games its week does not have (#2995)
     data: { status: MatchStatus.CANCELLED },
   });
 

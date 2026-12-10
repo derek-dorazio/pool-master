@@ -10,6 +10,7 @@
 import type { PrismaClient } from '@prisma/client';
 import { eventDatesFromSlots } from '@poolmaster/shared/domain';
 import { PrismaSportEventRepository } from '../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
+import { PrismaSportLeagueSeasonRepository } from '../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 
 /**
  * Moves every Season slot of the event by the same amount so its earliest starts at `startsAt`,
@@ -24,14 +25,18 @@ export async function moveEventStart(prisma: PrismaClient, sportEventId: string,
   if (before === null) throw new Error(`Sport event ${sportEventId} has no dated slot to move.`);
   const shift = startsAt.getTime() - before.startDate.getTime();
   const moved = (date: Date | null) => (date === null ? null : new Date(date.getTime() + shift));
-  for (const slot of slots) {
-    await prisma.sportLeagueSeasonCompetitionSlot.update({
-      where: { id: slot.id },
-      // poolmaster-allow-computed-write: the clock cannot pass a slot's start in a test, so the slot's dates move to it instead, as the feed reports a kickoff
-      data: { startsAt: moved(slot.startsAt), endsAt: moved(slot.endsAt) },
-    });
-  }
-  const after = eventDatesFromSlots(slots.map((slot) => ({ startsAt: moved(slot.startsAt), endsAt: moved(slot.endsAt) })));
+  // The clock cannot pass a slot's start in a test, so the slots' dates move to it, as the events sync records a rescheduled kickoff.
+  await new PrismaSportLeagueSeasonRepository(prisma).recordSyncedSlots({
+    eventSlots: [],
+    slotDates: slots.map((slot) => {
+      const startsAt = moved(slot.startsAt);
+      if (startsAt === null) throw new Error(`Season slot ${slot.id} has no start to move.`);
+      // The sync dates a slot from its games' kickoffs, so one with an open end is one game's, ending at its kickoff.
+      return { seasonSlotId: slot.id, startsAt, endsAt: moved(slot.endsAt) ?? startsAt };
+    }),
+    confirmedWindows: [],
+  });
+  const after = eventDatesFromSlots(slots.map((slot) => ({ startsAt: moved(slot.startsAt), endsAt: moved(slot.endsAt) ?? moved(slot.startsAt) })));
   if (after === null) throw new Error(`Sport event ${sportEventId} lost its slots' dates.`);
   await new PrismaSportEventRepository(prisma).update(sportEventId, { startDate: after.startDate, endDate: after.endDate });
   return after;

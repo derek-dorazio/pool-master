@@ -160,7 +160,7 @@ describe('SDK Functional: a pick\'em week (#716)', () => {
     // The final is called off, so it is not one of the week's games.
     await db.sportEventRoundMatch.updateMany({
       where: { sportEventId: eventId, sportEventRound: { roundNumber: 2 }, matchNumber: 1 },
-      // poolmaster-allow-computed-write: the feed calls the final off; a functional run has no feed, and a root admin cannot cancel a bracket's game (MATCH_IN_BRACKET)
+      // poolmaster-allow-computed-write: no production path cancels a bracket game; the fixture loads games its week does not have (#2995)
       data: { status: MatchStatus.CANCELLED },
     });
     const games = await db.sportEventRoundMatch.findMany({ where: { sportEventId: eventId }, include: { sides: true }, orderBy: [{ sportEventRound: { roundNumber: 'asc' } }, { matchNumber: 'asc' }] });

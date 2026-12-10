@@ -33,7 +33,7 @@ import { freshEventEdition } from '../support/event-edition';
 import { seededSportLeagueId } from '../support/contest-setups';
 import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
 import { participantLeagueId } from '../support/participant-league';
-import { defineTiersByHand, placeInTiersByHand, tierSetSlot } from '../support/event-tier-sets';
+import { defineTiersByHand, valueByHand, tierSetSlot } from '../support/event-tier-sets';
 import { createSlottedEvent } from '../support/slotted-events';
 
 // #442 — every system email the app sends, proven end to end: the functional server sends
@@ -90,7 +90,7 @@ async function seedScheduledGolfEvent(eventName: string): Promise<{
     data: { sportEventId: sportEvent.id, participantId: participant.id },
   });
   createdSportEventParticipantIds.push(sportEventParticipant.id);
-  await placeInTiersByHand(prisma, slot, [{ sportEventParticipantId: sportEventParticipant.id, tierKey: 'A', tierOrderIndex: 1 }]);
+  await valueByHand(prisma, slot, [{ sportEventParticipantId: sportEventParticipant.id, tierKey: 'A', tierOrderIndex: 1 }]);
 
   return { sportEventId: sportEvent.id, sportEventParticipantId: sportEventParticipant.id };
 }

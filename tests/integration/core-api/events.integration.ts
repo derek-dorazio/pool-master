@@ -608,7 +608,6 @@ describe('each slot a tiered or budget template lists holds its own tier set (#2
 
   it('tiers a later slot from the teams that lost no decided game in an earlier slot, in Postgres: a loser is left out, a team on a bye and both teams of an unplayed game are in', async () => {
     const prisma = getPrisma();
-    // Released once its first slot's set is made: only a released event's games take results, and a later slot's set stays open until that slot starts.
     const admin = await createTestUser({ displayName: 'Still In Admin', isRootAdmin: true });
     const event = await prisma.sportEvent.create({
       data: { ...(await freshEventEdition(prisma, { sport: Sport.BASKETBALL })), id: randomUUID(), name: 'Still In Open', startDate: new Date('2099-04-20T15:00:00.000Z'), endDate: null, status: 'DRAFT' },
@@ -645,6 +644,7 @@ describe('each slot a tiered or budget template lists holds its own tier set (#2
     }
     const first = slots.find((slot) => slot.id === roundOf64SlotId);
     if (!first) throw new Error('The round of 64 slot was not made');
+    // Released once its first slot's set is made: only a released event's games take results, and a later slot's set stays open until that slot starts.
     await releaseWithFirstSetMade(admin.headers, event.id, first.sportLeagueSeasonCompetitionSlotId);
     const round = await prisma.sportEventRound.create({ data: { sportEventId: event.id, sportEventSlotId: roundOf64SlotId, roundNumber: 1, scheduledDate: new Date('2099-04-20T15:00:00.000Z') } });
     const game = (matchNumber: number, teams: readonly [string, string], result?: { winnerSideNumber: number; scores: readonly [number, number] }) => createMatchRow(prisma, {

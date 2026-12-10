@@ -17,7 +17,7 @@ import { sportPlay } from '../support/sport-play';
 import { applySlotTiebreakerRule } from './slot-tiebreakers';
 import { createSlottedEvent } from '../support/slotted-events';
 import { createMatchRow } from '../support/match-rows';
-import { defineTiersByHand, placeInTiersByHand, tierSetSlot } from '../support/event-tier-sets';
+import { defineTiersByHand, valueByHand, tierSetSlot } from '../support/event-tier-sets';
 
 export const DAY = 24 * 60 * 60 * 1000;
 export const HOUR = 60 * 60 * 1000;
@@ -104,7 +104,7 @@ export async function seedTiers(sportEventId: string, field: readonly { id: stri
   const slot = await tierSetSlot(prisma, sportEventId);
   const tierKey = (tierNumber: number) => `T${String(tierNumber)}`;
   await defineTiersByHand(prisma, slot, Array.from({ length: tiers }, (_, index) => ({ tierKey: tierKey(index + 1), tierNumber: index + 1 })));
-  await placeInTiersByHand(prisma, slot, field.map((row, index) => ({ sportEventParticipantId: row.id, tierKey: tierKey((index % tiers) + 1), tierOrderIndex: Math.floor(index / tiers) + 1 })));
+  await valueByHand(prisma, slot, field.map((row, index) => ({ sportEventParticipantId: row.id, tierKey: tierKey((index % tiers) + 1), tierOrderIndex: Math.floor(index / tiers) + 1 })));
 }
 
 /**

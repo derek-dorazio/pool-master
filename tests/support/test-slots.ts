@@ -164,19 +164,20 @@ export async function testSlotIdIn(
 }
 
 /**
- * Dates a slot the sync keeps, as the events sync dates one from its provider's games (or
- * `SeasonSlotDatesService` from its placed Games' kickoffs). Test data has no feed, so this one
- * write stands in for the sync's for every synced slot a test makes.
+ * Dates a slot the sync keeps through the events sync's own write of a slot's dates (the call
+ * `SeasonSlotDatesService` also makes from placed Games' kickoffs). Test data has no feed, so the
+ * test names the dates the provider's games would give; an open end is one game's slot, which
+ * the sync dates from its one kickoff to the same kickoff (`slotDatesFromKickoffs`).
  */
 export async function dateSyncedSlot(
   prisma: PrismaClient | Prisma.TransactionClient,
   seasonSlotId: string,
   dates: { startsAt: Date; endsAt: Date | null },
 ): Promise<void> {
-  await prisma.sportLeagueSeasonCompetitionSlot.update({
-    where: { id: seasonSlotId, isTestData: false },
-    // poolmaster-allow-computed-write: a synced slot's dates come from its provider's games through the events sync, and test data has no feed
-    data: { startsAt: dates.startsAt, endsAt: dates.endsAt },
+  if (!('$transaction' in prisma)) throw new Error('A synced slot is dated on the client, not in a transaction.');
+  await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: seasonSlotId, isTestData: false }, select: { id: true } });
+  await new PrismaSportLeagueSeasonRepository(prisma).recordSyncedSlots({
+    eventSlots: [], slotDates: [{ seasonSlotId, startsAt: dates.startsAt, endsAt: dates.endsAt ?? dates.startsAt }], confirmedWindows: [],
   });
 }
 
