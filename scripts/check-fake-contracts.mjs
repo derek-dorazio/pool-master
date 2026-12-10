@@ -50,14 +50,24 @@ function memberName(member) {
   return member.name && (ts.isIdentifier(member.name) || ts.isStringLiteral(member.name)) ? member.name.text : null;
 }
 
-/** The names a body calls: `name(...)`, `x.name(...)`, `this.name(...)`. */
-function calledNames(body) {
+/** Whether the type checker resolves a called name to the standard library only (a Map's `get`, an array's `map`). */
+function isLibraryCall(checker, name) {
+  const declarations = checker?.getSymbolAtLocation(name)?.getDeclarations() ?? [];
+  return declarations.length > 0 && declarations.every((declaration) => /[\\/]typescript[\\/]lib[\\/]lib\.[^\\/]*\.d\.ts$/.test(declaration.getSourceFile().fileName));
+}
+
+/**
+ * The names a body calls: `name(...)`, `x.name(...)`, `this.name(...)`. Given the type checker, a
+ * call it resolves to the standard library keeps only its own name for the selecting calls, so a
+ * Map's `get` is not taken for a helper of the fake's named `get`.
+ */
+function calledNames(body, checker) {
   const names = new Set();
   const visit = (node) => {
     if (ts.isCallExpression(node)) {
       const callee = node.expression;
-      if (ts.isIdentifier(callee)) names.add(callee.text);
-      else if (ts.isPropertyAccessExpression(callee)) names.add(callee.name.text);
+      const name = ts.isIdentifier(callee) ? callee : ts.isPropertyAccessExpression(callee) ? callee.name : null;
+      if (name && (SELECTING_CALLS.has(name.text) || !isLibraryCall(checker, name))) names.add(name.text);
     }
     ts.forEachChild(node, visit);
   };
@@ -69,7 +79,7 @@ function calledNames(body) {
  * The names of the file's functions and methods that pick or order rows, directly or through
  * another one of them: a fixpoint over the file's own helpers, by name.
  */
-export function selectingNames(source) {
+export function selectingNames(source, checker) {
   const bodies = new Map();
   const visit = (node) => {
     const isMember = ts.isMethodDeclaration(node) || ts.isFunctionDeclaration(node)
@@ -83,7 +93,7 @@ export function selectingNames(source) {
   };
   visit(source);
   const selecting = new Set();
-  const called = new Map([...bodies].map(([name, list]) => [name, list.map(calledNames)]));
+  const called = new Map([...bodies].map(([name, list]) => [name, list.map((body) => calledNames(body, checker))]));
   for (const [name, list] of called) {
     if (list.some((names) => [...names].some((n) => SELECTING_CALLS.has(n)))) selecting.add(name);
   }
@@ -98,7 +108,7 @@ export function selectingNames(source) {
       }
     }
   }
-  return { selecting, bodySelects: (body) => [...calledNames(body)].some((n) => SELECTING_CALLS.has(n) || (selecting.has(n) && bodies.has(n))) };
+  return { selecting, bodySelects: (body) => [...calledNames(body, checker)].some((n) => SELECTING_CALLS.has(n) || (selecting.has(n) && bodies.has(n))) };
 }
 
 /** The port a property symbol is declared on, when that declaration is under packages/shared/db. */
@@ -154,7 +164,7 @@ export function findFilteringFakeMethods(files) {
   for (const file of files) {
     const source = program.getSourceFile(file);
     if (!source) continue;
-    const { bodySelects } = selectingNames(source);
+    const { bodySelects } = selectingNames(source, checker);
     const visit = (node) => {
       if ((ts.isMethodDeclaration(node) || ts.isPropertyAssignment(node) || ts.isPropertyDeclaration(node)) && bodyOf(node)) {
         const name = memberName(node);

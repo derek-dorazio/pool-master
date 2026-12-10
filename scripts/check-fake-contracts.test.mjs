@@ -31,6 +31,20 @@ describe('selectingNames', () => {
     const names = selecting('class Fake { findById(id) { return this.rows.get(id); } names() { return this.list.map((row) => row.name); } }');
     assert.deepEqual([...names], []);
   });
+
+  it('does not take a Map\'s get for a helper of the fake that shares its name, given the type checker', () => {
+    const code = `class Table { rows: number[] = []; get(id: number) { return this.rows.find((row) => row === id); } }
+      class Fake { scopes = new Map<string, number>(); findScope(id: string) { return this.scopes.get(id); } }`;
+    const host = ts.createCompilerHost({});
+    const readFile = host.readFile;
+    host.readFile = (name) => (name === 'fake.ts' ? code : readFile(name));
+    host.fileExists = ((exists) => (name) => name === 'fake.ts' || exists(name))(host.fileExists);
+    const program = ts.createProgram({ rootNames: ['fake.ts'], options: { lib: ['lib.es2022.d.ts'] }, host });
+    const names = selectingNames(program.getSourceFile('fake.ts'), program.getTypeChecker()).selecting;
+    assert.equal(names.has('get'), true);
+    assert.equal(names.has('findScope'), false);
+    assert.equal(selecting(code).has('findScope'), true);
+  });
 });
 
 describe('importsFake', () => {
