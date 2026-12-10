@@ -45,6 +45,7 @@ import noUnawaitedSendError from '../no-unawaited-send-error.mjs';
 import noQueryInLoop from '../no-query-in-loop.mjs';
 import noListLookup from '../no-list-lookup.mjs';
 import followUpsViaDomainEvents from '../follow-ups-via-domain-events.mjs';
+import jobRequestDedupeKey from '../job-request-dedupe-key.mjs';
 
 const ruleTester = new RuleTester({
   languageOptions: {
@@ -1799,6 +1800,77 @@ ruleTester.run('no-name-match', noNameMatch, {
     },
   ],
 });
+
+ruleTester.run('job-request-dedupe-key', jobRequestDedupeKey, {
+  valid: [
+    // Keyed by what the job is about.
+    "jobs.request(BackgroundJobType.RESETTLE_SLOT_CONTESTS, payload, { dedupeKey: `RESETTLE_SLOT_CONTESTS:${id}` });",
+    "this.jobs.request(BackgroundJobType.X, payload, { runAt, 'dedupeKey': key });",
+    // A builder shared by several types, keyed by its type variable.
+    'queue.request(jobType, payload, { dedupeKey: `${jobType}:${id}` });',
+    // A spread may carry the key; options passed through are the caller's to key.
+    'jobs.request(BackgroundJobType.X, payload, { ...keyed, runAt });',
+    // The queue's own methods pass their options parameter through: their caller keys it.
+    'function request(type, payload, options) { return jobs.request(type, payload, options); }',
+    'async function enqueue(type, payload, options = {}) { return this.jobs.enqueue(type, payload, options); }',
+    // A request that is not a background job.
+    "client.request('https://example.test', body);",
+    'http.request(url, payload);',
+    // The escape hatch with a reason, before the call or before the statement holding it.
+    `// No dedupe: resolving a finding twice changes nothing
+    jobs.request(BackgroundJobType.X, payload);`,
+    `function f() {
+      // No dedupe: each job carries its own ids
+      return [jobs.request(BackgroundJobType.X, payload)];
+    }`,
+  ],
+  invalid: [
+    {
+      code: 'jobs.request(BackgroundJobType.RESETTLE_SLOT_CONTESTS, payload);',
+      errors: [{ messageId: 'missingDedupeKey', data: { type: 'RESETTLE_SLOT_CONTESTS' } }],
+    },
+    {
+      // Options that name other things but no key.
+      code: 'this.jobs.request(BackgroundJobType.X, payload, { runAt });',
+      errors: [{ messageId: 'missingDedupeKey' }],
+    },
+    {
+      code: 'queue.request(jobType, payload, {});',
+      errors: [{ messageId: 'missingDedupeKey', data: { type: 'jobType' } }],
+    },
+    {
+      // A marker without a reason.
+      code: `// No dedupe
+      jobs.request(BackgroundJobType.X, payload);`,
+      errors: [{ messageId: 'missingReason' }],
+    },
+    {
+      // A marker that covers no request.
+      code: `// No dedupe: nothing here
+      const a = 1;`,
+      errors: [{ messageId: 'unusedAllow' }],
+    },
+    {
+      // Options in a local variable are not passed through from a caller.
+      code: 'const o = { runAt }; jobs.request(BackgroundJobType.X, p, o);',
+      errors: [{ messageId: 'missingDedupeKey' }],
+    },
+    {
+      code: 'jobs.request(BackgroundJobType.X, p, undefined);',
+      errors: [{ messageId: 'missingDedupeKey' }],
+    },
+    {
+      // The queue's enqueue and enqueueReturning take a type and payload like request.
+      code: 'queue.enqueue(BackgroundJobType.X, payload);',
+      errors: [{ messageId: 'missingDedupeKey' }],
+    },
+    {
+      code: 'queue.enqueueReturning(BackgroundJobType.X, payload, { runAt });',
+      errors: [{ messageId: 'missingDedupeKey' }],
+    },
+  ],
+});
+
 
 // Last, so the Jest wrapper's check of this line means every suite above ran.
 console.log('Local ESLint rule tests passed.');

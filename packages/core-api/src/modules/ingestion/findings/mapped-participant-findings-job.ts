@@ -25,6 +25,7 @@ export const resolveMappedParticipantFindingsHandler: DomainEventHandler<typeof 
   key: 'resolve-mapped-participant-findings',
   queues: [BackgroundJobType.RESOLVE_MAPPED_PARTICIPANT_FINDINGS],
   when: (event) => event.externalIds.length > 0,
+  // No dedupe: each job carries its own mapped ids, so a key per league and provider would drop a second mapping's ids; resolving a finding twice changes nothing.
   jobs: (event, { queue }) => [queue.request(BackgroundJobType.RESOLVE_MAPPED_PARTICIPANT_FINDINGS, {
     sportLeagueId: event.sportLeagueId,
     providerId: event.providerId,
