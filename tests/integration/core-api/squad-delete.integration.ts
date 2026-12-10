@@ -32,6 +32,7 @@ import { freshEventEdition } from '../../support/event-edition';
 import { participantLeagueId } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
 import { contestOnEvents, entrySlotsCreate } from '../../support/contest-rows';
+import { createSlottedEvent } from '../../support/slotted-events';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -77,14 +78,7 @@ async function seedLeagueWithContestHistory() {
     create: { sport: 'GOLF', ...sportRowKeys('GOLF') },
     update: {},
   });
-  const sportEvent = await prisma.sportEvent.create({
-    data: {
-      ...(await freshEventEdition(prisma)),
-      name: `Delete Team Event ${suffix}`,
-      startDate: new Date('2030-01-01T12:00:00.000Z'),
-      status: 'SCHEDULED',
-    },
-  });
+  const sportEvent = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: `Delete Team Event ${suffix}`, status: 'SCHEDULED', slots: [{ startsAt: new Date('2030-01-01T12:00:00.000Z') }] });
   const participant = await prisma.participant.create({
     data: {
       sportLeagueId: await participantLeagueId(prisma, sport.id),
@@ -115,15 +109,8 @@ async function seedLeagueWithContestHistory() {
         isAutoPicked: false,
       },
     });
-    await prisma.contestEntryStanding.create({
-      data: {
-        contestId: contest.id,
-        contestEntryId: entry.id,
-        position: 1,
-        scoredPickCount: 1,
-        settledAt: new Date(),
-      },
-    });
+    // poolmaster-allow-computed-write: a settled standing the squad's delete must remove; how it was settled is not the subject
+    await prisma.contestEntryStanding.create({ data: { contestId: contest.id, contestEntryId: entry.id, position: 1, scoredPickCount: 1, settledAt: new Date() } });
     return entry;
   };
   const ownerEntry = await seedEntry(ownerSquad.id);

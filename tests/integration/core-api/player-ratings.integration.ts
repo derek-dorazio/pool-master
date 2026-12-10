@@ -42,7 +42,9 @@ import { createMatchRow } from '../../support/match-rows';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { oneEventSlotId } from '../../support/test-slots';
 import { expectSameStatementCount } from '../query-scaling';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, createTestUser } from '../helpers';
+import { createSlottedEvent } from '../../support/slotted-events';
+import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -97,14 +99,15 @@ async function ratedLeague(input: { teams: number; playersPerTeam: number; weeks
   });
 
   const weeks: { seasonSlotId: string; games: { id: string; matchId: string; sportEventId: string; sideOfTeam: Map<string, string> }[] }[] = [];
+  const rootAdminId = (await createTestUser({ isRootAdmin: true })).user.id;
   for (let week = 1; week <= input.weeks; week += 1) {
     const startDate = new Date(FIRST_KICKOFF.getTime() + (week - 1) * 7 * DAY_MS);
     // poolmaster-allow-query-in-loop: fixture weeks
-    const event = await prisma.sportEvent.create({ data: { ...edition, name: `Week ${String(week)} ${randomUUID().slice(0, 8)}`, startDate, status: 'COMPLETED' } });
+    const event = await createSlottedEvent(prisma, { ...edition, name: `Week ${String(week)} ${randomUUID().slice(0, 8)}`, status: 'COMPLETED', slots: [{ startsAt: startDate }], rounds: 1 });
     // poolmaster-allow-query-in-loop: fixture weeks
     const eventSlotId = await oneEventSlotId(prisma, event.id);
     // poolmaster-allow-query-in-loop: fixture weeks
-    const round = await prisma.sportEventRound.create({ data: { sportEventId: event.id, sportEventSlotId: eventSlotId, roundNumber: 1, scheduledDate: startDate } });
+    const round = await prisma.sportEventRound.findUniqueOrThrow({ where: { sportEventId_roundNumber: { sportEventId: event.id, roundNumber: 1 } } });
     // poolmaster-allow-query-in-loop: fixture weeks
     const field = await prisma.sportEventParticipant.createManyAndReturn({ data: teams.map((team) => ({ sportEventId: event.id, participantId: team.id })) });
     const games = [];
@@ -126,7 +129,7 @@ async function ratedLeague(input: { teams: number; playersPerTeam: number; weeks
     // poolmaster-allow-query-in-loop: fixture weeks
     const { sportLeagueSeasonCompetitionSlotId: seasonSlotId } = await prisma.sportEventSlot.findUniqueOrThrow({ where: { id: eventSlotId }, select: { sportLeagueSeasonCompetitionSlotId: true } });
     // poolmaster-allow-query-in-loop: fixture weeks
-    await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: seasonSlotId }, data: { status: SeasonSlotStatus.COMPLETED } });
+    await setSlotStatusByHand(prisma, [seasonSlotId], SeasonSlotStatus.COMPLETED, rootAdminId);
     weeks.push({ seasonSlotId, games });
   }
 

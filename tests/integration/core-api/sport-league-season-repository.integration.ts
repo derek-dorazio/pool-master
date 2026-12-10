@@ -17,7 +17,9 @@ import { competitionFor } from '../../support/competitions';
 import { expectDefined } from '../../support/expect-defined';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { sportPlay } from '../../support/sport-play';
-import { linkTestSlot, testSlotDefinitionId, testSlotIdIn } from '../../support/test-slots';
+import { testSlotDefinitionId, testSlotIdIn } from '../../support/test-slots';
+import { createSlottedEvent } from '../../support/slotted-events';
+import { putBackCurrentSeasons } from '../../support/current-season';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -41,12 +43,7 @@ async function seasonedLeague() {
 /** One event in `seasonId`, kept under the provider's id for it as the sync makes one when `synced`, else a test event with none. */
 async function eventIn(sportLeagueId: string, seasonId: string, synced: boolean) {
   const prisma = getPrisma();
-  const event = await prisma.sportEvent.create({
-    data: {
-      sportLeagueId: sportLeagueId, sportLeagueSeasonId: seasonId, name: `Season event ${randomUUID()}`,
-      startDate: new Date('2026-03-01T00:00:00.000Z'),
-    },
-  });
+  const event = await createSlottedEvent(prisma, { sportLeagueId: sportLeagueId, sportLeagueSeasonId: seasonId, name: `Season event ${randomUUID()}`, slots: [{ startsAt: new Date('2026-03-01T00:00:00.000Z') }] });
   if (synced) await mapEventToProvider(prisma, event.id, { providerId: 'balldontlie', externalId: `season-${event.id}` }, 'nba');
 }
 
@@ -144,8 +141,8 @@ describe('PrismaSportLeagueSeasonRepository test slots (#2004)', () => {
     const { league, s2026 } = await seasonedLeague();
     const prisma = getPrisma();
     const freeSlotId = await testSlotIdIn(prisma, league.id, s2026, STARTS);
-    const event = await prisma.sportEvent.create({ data: { sportLeagueId: league.id, sportLeagueSeasonId: s2026, name: `Event ${randomUUID().slice(0, 8)}`, startDate: STARTS } });
-    const takenSlotId = await linkTestSlot(prisma, event);
+    const event = await createSlottedEvent(prisma, { sportLeagueId: league.id, sportLeagueSeasonId: s2026, name: `Event ${randomUUID().slice(0, 8)}`, slots: [{ startsAt: STARTS }], isTestData: true });
+    const { sportLeagueSeasonCompetitionSlotId: takenSlotId } = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
     const repository = new PrismaSportLeagueSeasonRepository(prisma);
 
     await expect(repository.findSlot(freeSlotId)).resolves.toMatchObject({ sportLeagueId: league.id, sportLeagueSeasonId: s2026, sportEventId: null, slot: { id: freeSlotId, isTestData: true } });
@@ -225,6 +222,7 @@ describe('PrismaSportLeaguePageReader.readSeasons', () => {
         expect(target?.otherWindows.some((other) => other.seasonSlotId === sibling.id)).toBe(false);
       }
     } finally {
+      // poolmaster-allow-computed-write: teardown puts back a seeded slot's window as it was
       await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: windowed.id }, data: { windowStartsAt: windowed.windowStartsAt, windowEndsAt: windowed.windowEndsAt, windowStatus: windowed.windowStatus } });
       await prisma.sportLeague.update({ where: { id: NCAA_FOOTBALL_ID }, data: { selectedProviderMappingId } });
     }
@@ -248,7 +246,7 @@ describe('PrismaSportLeaguePageReader.readSeasons', () => {
 
   it('gives a league with no Seasons none, and null for a league that does not exist', async () => {
     const { league } = await seasonedLeague();
-    await getPrisma().sportLeague.update({ where: { id: league.id }, data: { currentSeasonId: null } });
+    await putBackCurrentSeasons(getPrisma(), new Map([[league.id, null]]));
     await getPrisma().sportLeagueSeason.deleteMany({ where: { sportLeagueId: league.id } });
     const reader = new PrismaSportLeaguePageReader(getPrisma());
 

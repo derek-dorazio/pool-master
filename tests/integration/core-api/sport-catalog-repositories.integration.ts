@@ -33,6 +33,8 @@ import { seasonTeamIdOf } from '../../support/season-team';
 import { createSportEventTierService } from '../../../packages/core-api/src/modules/events/wiring';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId, testRules } from '../../support/rules-configuration';
+import { createEventRounds } from '../../support/slotted-events';
+import { valueByHand } from '../../support/event-tier-sets';
 
 // The catalog and event-core ports against real Postgres: each query returns the right
 // rows, scoping actually scopes, ordering is what the port promises, and the bulk writes
@@ -54,14 +56,8 @@ async function golfSport() {
 }
 
 async function createEvent(tag: string, overrides: Record<string, unknown> = {}) {
-  return getPrisma().sportEvent.create({
-    data: {
-      ...(await freshEventEdition(getPrisma())),
-      name: `Catalog ${tag}`,
-      startDate: new Date('2026-05-07T12:00:00.000Z'),
-      ...overrides,
-    },
-  });
+  // poolmaster-allow-computed-write: an event on no slot yet; the tests below put it in the slots each needs (linkTestSlot, eventRoundSlots), and its start stands for theirs
+  return getPrisma().sportEvent.create({ data: { ...(await freshEventEdition(getPrisma())), name: `Catalog ${tag}`, startDate: new Date('2026-05-07T12:00:00.000Z'), ...overrides } });
 }
 
 /** An event's sport league and that league's Season named for `championshipYear`. */
@@ -966,10 +962,8 @@ describe('SportEvent core repositories', () => {
     const sport = await golfSport();
     const event = await createEvent('standings');
     const otherEvent = await createEvent('other');
-    const [round2, round1] = [
-      await getPrisma().sportEventRound.create({ data: { sportEventId: event.id, sportEventSlotId: await oneEventSlotId(getPrisma(), event.id), roundNumber: 2, scheduledDate: new Date('2026-05-08') } }),
-      await getPrisma().sportEventRound.create({ data: { sportEventId: event.id, sportEventSlotId: await oneEventSlotId(getPrisma(), event.id), roundNumber: 1, scheduledDate: new Date('2026-05-07') } }),
-    ];
+    await oneEventSlotId(getPrisma(), event.id);
+    const [round1, round2] = await createEventRounds(getPrisma(), event.id, 2);
     const seps = [];
     for (const name of ['Leader', 'Unranked', 'Second']) {
       const person = await createParticipant(sport.id, name);
@@ -980,6 +974,7 @@ describe('SportEvent core repositories', () => {
       data: { sportEventId: otherEvent.id, participantId: (await createParticipant(sport.id, 'Elsewhere')).id },
     });
     for (const [sep, position] of [[leader, 1], [unranked, null], [second, 2], [outsider, 1]] as const) {
+      // poolmaster-allow-computed-write: standings at set places are the read's input, not its subject
       await getPrisma().sportEventParticipantStanding.create({ data: { sportEventParticipantId: sep.id, position, status: 'ACTIVE' } });
     }
     await writeGolfRounds(getPrisma(), event.id, [round2, round1].map((round) => ({
@@ -1010,11 +1005,9 @@ describe('SportEvent core repositories', () => {
     const [oneSlotId] = await eventRoundSlots(getPrisma(), oneSlot.id, [{ slotKind: 'FINAL' }]);
     const golfer = await createParticipant(sport.id, 'Two Slot Golfer');
     const [row, oneSlotRow] = await Promise.all([event, oneSlot].map((sportEvent) => getPrisma().sportEventParticipant.create({ data: { sportEventId: sportEvent.id, participantId: golfer.id } })));
-    await getPrisma().sportEventSlotParticipantValuation.createMany({ data: [
-      { sportEventId: event.id, sportEventSlotId: finalSlotId, sportEventParticipantId: row.id, price: 7000 },
-      { sportEventId: event.id, sportEventSlotId: semifinalSlotId, sportEventParticipantId: row.id, price: 9000 },
-      { sportEventId: oneSlot.id, sportEventSlotId: oneSlotId, sportEventParticipantId: oneSlotRow.id, price: 5000 },
-    ] });
+    await valueByHand(getPrisma(), { id: finalSlotId, sportEventId: event.id }, [{ sportEventParticipantId: row.id, price: 7000 }]);
+    await valueByHand(getPrisma(), { id: semifinalSlotId, sportEventId: event.id }, [{ sportEventParticipantId: row.id, price: 9000 }]);
+    await valueByHand(getPrisma(), { id: oneSlotId, sportEventId: oneSlot.id }, [{ sportEventParticipantId: oneSlotRow.id, price: 5000 }]);
 
     const fields = await new PrismaSportEventParticipantRepository(getAppPrisma()).findFieldsForEvents([
       { sportEventId: event.id, sportLeagueId: event.sportLeagueId, playsField: true },
@@ -1046,10 +1039,8 @@ describe('SportEvent core repositories', () => {
     // The setups have no rules of their own, so they go once read: other tests list every template.
     const dropTemplates = () => getPrisma().contestConfigTemplate.deleteMany({ where: { id: { in: templateIds } } });
     const row = await getPrisma().sportEventParticipant.create({ data: { sportEventId: event.id, participantId: (await createParticipant(sport.id, 'Play-in Golfer')).id } });
-    await getPrisma().sportEventSlotParticipantValuation.createMany({ data: [
-      { sportEventId: event.id, sportEventSlotId: playInSlotId, sportEventParticipantId: row.id, price: 7000 },
-      { sportEventId: event.id, sportEventSlotId: roundOf64SlotId, sportEventParticipantId: row.id, price: 9000 },
-    ] });
+    await valueByHand(getPrisma(), { id: playInSlotId, sportEventId: event.id }, [{ sportEventParticipantId: row.id, price: 7000 }]);
+    await valueByHand(getPrisma(), { id: roundOf64SlotId, sportEventId: event.id }, [{ sportEventParticipantId: row.id, price: 9000 }]);
 
     const [tierSlots, field] = await Promise.all([
       new PrismaSportEventSlotTierRepository(getAppPrisma()).findTierSlots([event.id]).then((slots) => slots.get(event.id) ?? []),
@@ -1087,7 +1078,7 @@ describe('SportEvent core repositories', () => {
     // The set was built while the template chose the round of 64: tiered from a profile, its prices stored there.
     const { id: platformTierProfileId } = await getPrisma().platformTierProfile.findFirstOrThrow({ select: { id: true } });
     await getPrisma().sportEventSlot.update({ where: { id: roundOf64SlotId }, data: { platformTierProfileId } });
-    await getPrisma().sportEventSlotParticipantValuation.create({ data: { sportEventId: event.id, sportEventSlotId: roundOf64SlotId, sportEventParticipantId: row.id, price: 9000 } });
+    await valueByHand(getPrisma(), { id: roundOf64SlotId, sportEventId: event.id }, [{ sportEventParticipantId: row.id, price: 9000 }]);
     await getPrisma().contestConfigTemplate.update({ where: { id: template.id }, data: { active: false } });
 
     const read = () => Promise.all([
@@ -1133,7 +1124,7 @@ describe('SportEvent core repositories', () => {
     await getPrisma().sportEventSlotTier.createMany({ data: [roundOf64SlotId, roundOf32SlotId].map((sportEventSlotId) => ({ sportEventSlotId, tierKey: 'tier-1', tierNumber: 1 })) });
     const { id: platformTierProfileId } = await getPrisma().platformTierProfile.findFirstOrThrow({ select: { id: true } });
     await getPrisma().sportEventSlot.update({ where: { id: roundOf32SlotId }, data: { platformTierProfileId } });
-    await getPrisma().sportEventSlotParticipantValuation.create({ data: { sportEventId: event.id, sportEventSlotId: roundOf32SlotId, sportEventParticipantId: row.id, price: 9000 } });
+    await valueByHand(getPrisma(), { id: roundOf32SlotId, sportEventId: event.id }, [{ sportEventParticipantId: row.id, price: 9000 }]);
     // An admin then has the template list the round of 64 too, before the slot its set was built for.
     await getPrisma().contestConfigTemplate.update({ where: { id: template.id }, data: { slots: { create: { sportLeagueCompetitionSlotId: roundOf64Definition } } } });
 

@@ -22,6 +22,7 @@ import { sportRowKeys } from '../../support/sport-rows';
 import { eventRoundSlots, fixtureSeasonId } from '../../support/event-edition';
 import { sportPlay } from '../../support/sport-play';
 import { recordStatements } from '../statement-log';
+import { testMatchResults } from '../../support/match-rows';
 
 // #2749: an NFL-shaped playoff seated from its Season seats, the 1 seeds waiting out Wild Card
 // weekend on match-less seats, against real Postgres. The match seed group rows give each
@@ -144,16 +145,13 @@ async function nflPlayoff() {
   return { event: loaded, externalId, rowOf, wildCardGames };
 }
 
-/** Plays a match of a round: its winner's side WON and the other LOST, the match and its Game final. */
+/** Plays a match of a round through the head-to-head result writer: its winner's side won, 1–0. */
 async function play(sportEventId: string, roundNumber: number, matchNumber: number, winnerRowId: string) {
   const prisma = getPrisma();
   const match = await prisma.sportEventRoundMatch.findFirstOrThrow({ where: { sportEventId, sportEventRound: { roundNumber }, matchNumber }, select: { id: true, sides: { select: { sideNumber: true, sportEventParticipantId: true } } } });
   const winner = match.sides.find((side) => side.sportEventParticipantId === winnerRowId)?.sideNumber;
   if (winner === undefined) throw new Error(`fixture: ${winnerRowId} plays no side of round ${String(roundNumber)} match ${String(matchNumber)}`);
-  await prisma.sportEventRoundMatch.update({ where: { id: match.id }, data: { status: 'COMPLETED' } });
-  await prisma.sportEventRoundMatchGame.updateMany({ where: { sportEventRoundMatchId: match.id }, data: { status: 'COMPLETED', completedAt: new Date() } });
-  await prisma.sportEventRoundMatchSide.updateMany({ where: { sportEventRoundMatchId: match.id, sideNumber: winner }, data: { outcome: 'WON' } });
-  await prisma.sportEventRoundMatchSide.updateMany({ where: { sportEventRoundMatchId: match.id, sideNumber: { not: winner } }, data: { outcome: 'LOST' } });
+  await testMatchResults(prisma).recordResult(sportEventId, { roundNumber, matchNumber }, { winnerSideNumber: winner, sides: [1, 2].map((sideNumber) => ({ sideNumber, score: sideNumber === winner ? 1 : 0 })) });
 }
 
 /** AFC: the 7 upsets the 2, the 3 and the 5 win; NFC: the better seed wins every game. */
