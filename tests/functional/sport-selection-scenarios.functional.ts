@@ -260,7 +260,7 @@ describe('SDK Functional: one journey per sport and contest type', () => {
 
       const templates = expectDefined((await listContestConfigTemplates({
         client: commissioner.client,
-        query: { sportLeagueId: sportLeague.id, active: true },
+        query: { sportLeagueId: sportLeague.id },
       })).data).templates
         .filter((template) => template.contestFormat === ContestFormat.ROSTER)
         .filter((template) => template.contestType === contestType)

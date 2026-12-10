@@ -236,7 +236,7 @@ describe('SDK Functional: American football', () => {
 
     const templates = expectDefined((await listContestConfigTemplates({
       client: commissioner.client,
-      query: { sportLeagueId: nfl.id, active: true },
+      query: { sportLeagueId: nfl.id },
     })).data).templates
       .filter((template) => template.contestFormat === ContestFormat.ROSTER);
     expect(templates.map((template) => template.templateKey).sort()).toEqual([

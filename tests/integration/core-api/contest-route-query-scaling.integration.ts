@@ -358,7 +358,7 @@ async function seedOfferings({ templates, events }: { templates: number; events:
     });
   }
   const { commissioner, league } = await seedLeagueWithTeams(0);
-  return { sportLeagueId, commissioner, league };
+  return { sportLeagueId, slotDefinitionIds: definitionIds, commissioner, league };
 }
 
 type PredictionType = typeof ContestType.PICK_EM | typeof ContestType.SURVIVOR;
@@ -725,8 +725,36 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
     await expectConstantQueries({
       route: 'GET /api/v1/contest-config-templates/',
       seed: seedTemplates,
-      call: ({ sportLeagueId, viewer }) => get(`/api/v1/contest-config-templates/?sport=${Sport.GOLF}&sportLeagueId=${sportLeagueId}`, viewer),
+      call: ({ sportLeagueId, viewer }) => get(`/api/v1/contest-config-templates/?sportLeagueId=${sportLeagueId}`, viewer),
       rowsShown: (response) => okBody(response, ContestConfigTemplateListResponseSchema).templates.length,
+    });
+  });
+
+  it("GET Create contest's template choices for an event's slot definitions: the same statements for 2 templates as for 20 (#2984)", async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/contest-config-templates/',
+      seed: (templates) => seedOfferings({ templates, events: 1 }),
+      call: ({ sportLeagueId, slotDefinitionIds, commissioner }) => get(`/api/v1/contest-config-templates/?sportLeagueId=${sportLeagueId}&${slotDefinitionIds.map((id) => `slotDefinitionIds=${id}`).join('&')}`, commissioner),
+      rowsShown: (response) => okBody(response, ContestConfigTemplateListResponseSchema).templates.length,
+    });
+  });
+
+  it('GET every active contest template: the same statements for 2 templates as for 20 (#2984)', async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/contest-config-templates/',
+      seed: async (templates) => {
+        const seeded = await seedTemplates(templates);
+        // The list is kept by its query (#1181), and every run asks the same one: a template save
+        // clears it, so each run reads the templates afresh.
+        const admin = await createTestUser({ isRootAdmin: true });
+        const saved = await getPrisma().contestConfigTemplate.findFirstOrThrow({ where: { sportLeagueId: seeded.sportLeagueId }, select: { id: true, description: true } });
+        const save = await getApp().inject({ method: 'PUT', url: `/api/v1/contest-config-templates/${saved.id}`, headers: admin.headers, payload: { description: saved.description } });
+        expect(save.statusCode).toBe(200);
+        return seeded;
+      },
+      call: ({ viewer }) => get('/api/v1/contest-config-templates/?active=true', viewer),
+      // Every league's active templates, the seeded ones among them: each seed adds its own league's.
+      rowsShown: (response) => okBody(response, ContestConfigTemplateListResponseSchema).templates.filter((template) => template.templateKey.startsWith(SCALING_TEMPLATE_KEY)).length,
     });
   });
 

@@ -64,7 +64,7 @@ export class IngestionPersistence {
      * A released rest-of-phase event's teams with no game left in its slots are a finding (#2223),
      * and so is a team's conference or division code the league has no row for (#2052).
      */
-    private readonly findings?: Pick<ProviderSyncFindingService, 'checkEventParticipantsOfSource' | 'raiseOfSource' | 'resolveOfSource'>,
+    private readonly findings?: Pick<ProviderSyncFindingService, 'checkEventParticipantsOfSource' | 'raiseOfSource' | 'resolveValuesWithoutEventOfSource'>,
   ) {}
 
   /**
@@ -119,7 +119,7 @@ export class IngestionPersistence {
       { kind: ProviderSyncFindingKind.DIVISION_UNMAPPED, codes: written.placedCodes.division },
     ];
     for (const { kind, codes } of placed) {
-      if (codes.length > 0) await this.findings?.resolveOfSource(providerId, { kind, sportLeagueId, sportEventId: null, providerValues: codes });
+      if (codes.length > 0) await this.findings?.resolveValuesWithoutEventOfSource(providerId, { kind, sportLeagueId, providerValues: codes });
     }
   }
 

@@ -1202,6 +1202,7 @@ export const enUS = {
     CONTEST_CONFIGURATION_LOCKED: 'This contest is open to the league, so its settings are locked.',
     CONTEST_CONFIGURATION_REQUIRED: 'This contest needs its settings first.',
     CONTEST_CONFIG_TEMPLATE_LEAGUE_MISMATCH: 'That contest type is not offered in this league.',
+    CONTEST_CONFIG_TEMPLATE_LIST_QUERY_UNSUPPORTED: 'Contest types could not be listed for that request.',
     CONTEST_CONFIG_TEMPLATE_NOT_FOUND: 'That contest type was not found.',
     CONTEST_CONFIG_TEMPLATE_RULES_MISMATCH: 'These settings do not match the contest type.',
     CONTEST_CONFIG_TEMPLATE_SCORING_MISMATCH: 'This scoring does not match how the contest type is scored.',

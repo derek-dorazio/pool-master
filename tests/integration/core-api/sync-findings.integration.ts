@@ -160,7 +160,7 @@ describe('the sync findings table', () => {
     ]));
   });
 
-  it('reads the open findings any filter names in one read, leaving out a resolved one, another league\'s and another kind\'s, and none for no filters (#2375)', async () => {
+  it('reads the open findings of each kind about its league\'s values in one read, leaving out a resolved one, another league\'s and another kind\'s, and none for no filters (#2375)', async () => {
     const league = await golfLeague();
     const other = await golfLeague();
     const provider = await balldontlie();
@@ -176,13 +176,13 @@ describe('the sync findings table', () => {
     );
     await getPrisma().providerSyncFinding.update({ where: { id: resolvedGame.id }, data: { status: ProviderSyncFindingStatus.RESOLVED } });
 
-    const found = await repository().findOpen([
-      { kind: ProviderSyncFindingKind.GAMES_UNPLACED, sportLeagueId: league.id, providerValue: '2027' },
+    const found = await repository().findOpenOfLeagueValues([
+      { kind: ProviderSyncFindingKind.GAMES_UNPLACED, sportLeagueId: league.id, providerValues: ['2027'] },
       { kind: ProviderSyncFindingKind.GAME_PLACEMENT_CONFLICT, sportLeagueId: league.id, providerValues: ['game-a', 'game-b', 'game-c'] },
     ]);
 
     expect(found.map((finding) => finding.id).sort()).toEqual([season.id, gameA.id, gameB.id].sort());
-    await expect(repository().findOpen([])).resolves.toEqual([]);
+    await expect(repository().findOpenOfLeagueValues([])).resolves.toEqual([]);
   });
 
   it('resolves one event\'s open finding of a kind, leaving the same kind on another event open', async () => {
@@ -200,7 +200,7 @@ describe('the sync findings table', () => {
     });
     await repository().raise([noField(week1.id), noField(week2.id)], NOW);
 
-    const resolved = await repository().resolveOpen({ kind: ProviderSyncFindingKind.NO_PROVIDER_PARTICIPANTS, sportLeagueId, sportEventId: week1.id, providerId: provider.id }, NOW);
+    const resolved = await repository().resolveOpenOfEventAtProvider({ kind: ProviderSyncFindingKind.NO_PROVIDER_PARTICIPANTS, sportLeagueId, sportEventId: week1.id, providerId: provider.id }, NOW);
 
     expect(resolved).toBe(1);
     const statuses = await prisma.providerSyncFinding.findMany({ where: { sportLeagueId, kind: ProviderSyncFindingKind.NO_PROVIDER_PARTICIPANTS }, select: { sportEventId: true, status: true } });
@@ -225,7 +225,7 @@ describe('the sync findings table', () => {
     await repository().raise([unlisted(dropped.id, 'dropped'), unlisted(back.id, 'back'), unlisted(nextYear.id, 'next')], NOW);
     const season2027 = await fixtureSeasonId(prisma, league.id, 2027);
 
-    const resolved = await repository().resolveOpen({ kind: ProviderSyncFindingKind.COVERED_EVENT_UNLISTED, sportLeagueId: league.id, sportLeagueSeasonId: season2027, providerId: provider.id, exceptProviderValues: ['dropped'] }, NOW);
+    const resolved = await repository().resolveOpenOfSeasonEventsExceptValues({ kind: ProviderSyncFindingKind.COVERED_EVENT_UNLISTED, sportLeagueId: league.id, sportLeagueSeasonId: season2027, providerId: provider.id, exceptProviderValues: ['dropped'] }, NOW);
 
     expect(resolved).toBe(1);
     const statuses = await prisma.providerSyncFinding.findMany({ where: { sportLeagueId: league.id }, select: { providerValue: true, status: true }, orderBy: { providerValue: 'asc' } });
@@ -251,11 +251,11 @@ describe('the sync findings table', () => {
     // Player 33's line once named a team the league did not map, then the Ravens; it names the Chiefs now.
     await repository().raise([notInGame('33', null), notInGame('33', ravens.id), notInGame('33', chiefs.id), notInGame('44', null)], NOW);
 
-    const resolved = await repository().resolveOpen({
+    const resolved = await repository().resolveOpenMovedSubjects({
       kind: ProviderSyncFindingKind.BOX_SCORE_PLAYER_NOT_IN_GAME,
       sportLeagueId,
       providerId: provider.id,
-      movedFrom: [{ sportEventId, providerValue: '33', participantId: chiefs.id }],
+      subjects: [{ sportEventId, providerValue: '33', participantId: chiefs.id }],
     }, NOW);
 
     expect(resolved).toBe(2);
@@ -268,15 +268,17 @@ describe('the sync findings table', () => {
     ]));
 
     // A line that now names no mapped team closes the one naming a team, and keeps its own.
-    await expect(repository().resolveOpen({
+    await expect(repository().resolveOpenMovedSubjects({
       kind: ProviderSyncFindingKind.BOX_SCORE_PLAYER_NOT_IN_GAME,
       sportLeagueId,
       providerId: provider.id,
-      movedFrom: [{ sportEventId, providerValue: '44', participantId: null }],
+      subjects: [{ sportEventId, providerValue: '44', participantId: null }],
     }, NOW)).resolves.toBe(0);
+    // No subjects resolve nothing, without a statement.
+    await expect(repository().resolveOpenMovedSubjects({ kind: ProviderSyncFindingKind.BOX_SCORE_PLAYER_NOT_IN_GAME, sportLeagueId, providerId: provider.id, subjects: [] }, NOW)).resolves.toBe(0);
   });
 
-  it('turns only the open findings a filter names to a new severity, counting the sighting, and leaves a resolved one resolved and a new subject unraised', async () => {
+  it('turns only the league\'s open findings about the values given to a new severity, counting the sighting, and leaves a resolved one resolved and a new subject unraised', async () => {
     const prisma = getPrisma();
     const provider = await balldontlie();
     const { sportLeagueId } = await prisma.sportEvent.create({ data: { ...(await freshEventEdition(prisma)), name: 'Edition', startDate: NOW }, select: { sportLeagueId: true } });
@@ -284,10 +286,10 @@ describe('the sync findings table', () => {
       kind: ProviderSyncFindingKind.EVENT_ROUNDS_UNLISTED, severity: ProviderSyncFindingSeverity.INFO, sportLeagueId, sportEventId: null, providerId: provider.id, providerValue, providerValueName: providerValue,
     });
     await repository().raise([unlisted('players'), unlisted('memorial'), unlisted('masters')], NOW);
-    await repository().resolveOpen({ kind: ProviderSyncFindingKind.EVENT_ROUNDS_UNLISTED, sportLeagueId, providerValues: ['masters'] }, NOW);
+    await repository().resolveOpenOfLeagueValues({ kind: ProviderSyncFindingKind.EVENT_ROUNDS_UNLISTED, sportLeagueId, providerId: provider.id, providerValues: ['masters'] }, NOW);
     const later = new Date(NOW.getTime() + 60_000);
 
-    const escalated = await repository().escalateOpen(
+    const escalated = await repository().escalateOpenOfLeagueValues(
       { kind: ProviderSyncFindingKind.EVENT_ROUNDS_UNLISTED, sportLeagueId, providerId: provider.id, providerValues: ['players', 'masters', 'never-raised'] },
       ProviderSyncFindingSeverity.WARNING,
       later,
@@ -338,7 +340,7 @@ describe('the sync findings table', () => {
     });
     await repository().raise([unnamed(stillUnnamed), unnamed(namedNow)], NOW);
 
-    const resolved = await repository().resolveOpen({ kind: ProviderSyncFindingKind.EVENT_NAME_MISSING, sportLeagueId: event.sportLeagueId, sportEventId: null, providerId: provider.id, providerValues: ['2026'], exceptSeasonSlotIds: [stillUnnamed] }, NOW);
+    const resolved = await repository().resolveOpenOfSeasonValueExceptSlots({ kind: ProviderSyncFindingKind.EVENT_NAME_MISSING, sportLeagueId: event.sportLeagueId, providerId: provider.id, providerValue: '2026', exceptSeasonSlotIds: [stillUnnamed] }, NOW);
 
     expect(resolved).toBe(1);
     const rows = await prisma.providerSyncFinding.findMany({ where: { kind: ProviderSyncFindingKind.EVENT_NAME_MISSING }, select: { seasonSlotId: true, status: true } });
@@ -359,7 +361,7 @@ describe('the sync findings table', () => {
     });
     await repository().raise([missing(kept.id), missing(cleared.id)], NOW);
 
-    const resolved = await repository().resolveOpen({ kind: ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING, sportLeagueId: league.id, exceptParticipantIds: [kept.id] }, NOW);
+    const resolved = await repository().resolveOpenOfLeagueExceptParticipants({ kind: ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING, sportLeagueId: league.id, exceptParticipantIds: [kept.id] }, NOW);
 
     expect(resolved).toBe(1);
     const rows = await prisma.providerSyncFinding.findMany({ where: { sportLeagueId: league.id }, select: { participantId: true, providerValue: true, status: true } });
@@ -379,7 +381,7 @@ describe('the sync findings table', () => {
     });
     await repository().raise([waiting(first.id), waiting(second.id), waiting(other.id), waiting(first.id, ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING)], NOW);
 
-    const resolved = await repository().resolveOpen({ kind: ProviderSyncFindingKind.CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST, sportLeagueIds: [first.id, second.id] }, NOW);
+    const resolved = await repository().resolveOpenOfLeagues({ kind: ProviderSyncFindingKind.CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST, sportLeagueIds: [first.id, second.id] }, NOW);
 
     expect(resolved).toBe(2);
     const rows = await prisma.providerSyncFinding.findMany({ where: { sportLeagueId: { in: [first.id, second.id, other.id] } }, select: { sportLeagueId: true, kind: true, status: true } });
@@ -390,8 +392,6 @@ describe('the sync findings table', () => {
       { sportLeagueId: first.id, kind: ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING, status: ProviderSyncFindingStatus.OPEN },
     ]));
     expect(rows).toHaveLength(4);
-    // Given with every league but some, both narrow: a league in both lists is left open.
-    await expect(repository().resolveOpen({ kind: ProviderSyncFindingKind.CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST, sportLeagueIds: [other.id], exceptSportLeagueIds: [other.id] }, NOW)).resolves.toBe(0);
   });
 
   it('refuses, in the database, a finding naming a team or a Season slot of another league than its own', async () => {
@@ -413,28 +413,6 @@ describe('the sync findings table', () => {
 
     await expect(getPrisma().providerSyncFinding.update({ where: { id: finding.id }, data: { status: ProviderSyncFindingStatus.WAIVED, waiveNote: '  ' } }))
       .rejects.toThrow(/provider_sync_findings_waive_note_required/);
-  });
-
-  it('waives a league\'s open findings of a kind with the admin\'s note, leaving another league\'s and a resolved one as they were', async () => {
-    const [league, other] = [await golfLeague(), await golfLeague()];
-    const provider = await balldontlie();
-    const admin = (await createTestUser({ isRootAdmin: true })).user.id;
-    await repository().raise([unmapped(league.id, provider.id, 'g-open'), unmapped(league.id, provider.id, 'g-resolved'), unmapped(other.id, provider.id, 'g-open')], NOW);
-    await repository().resolveOpen({ kind: ProviderSyncFindingKind.UNMAPPED_PARTICIPANT, sportLeagueId: league.id, providerValue: 'g-resolved' }, NOW);
-
-    const waived = await repository().waiveOpen({ kind: ProviderSyncFindingKind.UNMAPPED_PARTICIPANT, sportLeagueId: league.id }, { waiveNote: 'Not in the field', changedByUserId: admin, changedAt: NOW });
-
-    expect(waived).toBe(1);
-    const rows = await getPrisma().providerSyncFinding.findMany({
-      where: { sportLeagueId: { in: [league.id, other.id] } },
-      select: { sportLeagueId: true, providerValue: true, status: true, waiveNote: true, statusChangedByUserId: true },
-    });
-    expect(rows).toEqual(expect.arrayContaining([
-      { sportLeagueId: league.id, providerValue: 'g-open', status: ProviderSyncFindingStatus.WAIVED, waiveNote: 'Not in the field', statusChangedByUserId: admin },
-      { sportLeagueId: league.id, providerValue: 'g-resolved', status: ProviderSyncFindingStatus.RESOLVED, waiveNote: null, statusChangedByUserId: null },
-      { sportLeagueId: other.id, providerValue: 'g-open', status: ProviderSyncFindingStatus.OPEN, waiveNote: null, statusChangedByUserId: null },
-    ]));
-    expect(rows).toHaveLength(3);
   });
 
   it('the nightly cleanup deletes findings resolved over 90 days ago, and keeps newer resolved, open and waived ones however old', async () => {

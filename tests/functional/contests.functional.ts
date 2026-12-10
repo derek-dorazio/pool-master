@@ -234,7 +234,6 @@ describe('SDK Functional: Contests and Entries', () => {
       client: commissioner.client,
       query: {
         sportLeagueId: await seededSportLeagueId(getFunctionalPrisma(), 'GOLF', 'PGA TOUR'),
-        active: true,
       },
     });
 
@@ -348,7 +347,6 @@ describe('SDK Functional: Contests and Entries', () => {
       client: commissioner.client,
       query: {
         sportLeagueId: await seededSportLeagueId(getFunctionalPrisma(), 'GOLF', 'PGA TOUR'),
-        active: true,
       },
     });
     const defaultTemplate = templatesResponse.data?.templates.find(
@@ -487,7 +485,6 @@ describe('SDK Functional: Contests and Entries', () => {
       client: commissioner.client,
       query: {
         sportLeagueId: await seededSportLeagueId(getFunctionalPrisma(), 'GOLF', 'PGA TOUR'),
-        active: true,
       },
     });
     const defaultTemplate = templatesResponse.data?.templates.find(

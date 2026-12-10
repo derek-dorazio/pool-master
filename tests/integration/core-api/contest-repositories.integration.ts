@@ -1124,16 +1124,24 @@ describe('ContestConfigTemplateRepository', () => {
     return template;
   }
 
-  it('[by-slot-definition] list returns the templates covering any slot definition asked for, in sort order, leaving out one covering only others and one covering none', async () => {
-    const { pga } = await createGolfLeagues();
+  /** Switches a template off, as the root admin does. */
+  async function switchOff(templateId: string) {
+    await new PrismaContestConfigTemplateRepository(getAppPrisma()).update(templateId, { active: false });
+  }
+
+  it('findActiveCoveringSlotDefinitions returns Create contest\'s choices: the league\'s active templates covering any slot definition asked for, in sort order, leaving out one covering only others, one covering none, a switched-off one and another league\'s', async () => {
+    const { pga, lpga } = await createGolfLeagues();
     const masters = await keyedSlotDefinitionId(getPrisma(), pga.id, 'MASTERS');
     const open = await keyedSlotDefinitionId(getPrisma(), pga.id, 'OPEN');
+    const lpgaMajor = await keyedSlotDefinitionId(getPrisma(), lpga.id, 'MAJOR');
     await createTemplate('both', [masters, open], 2, pga.id);
     await createTemplate('masters', [masters], 1, pga.id);
     await createTemplate('open', [open], 0, pga.id);
     await createTemplate('none', [], 3, pga.id);
+    await switchOff((await createTemplate('retired', [masters], 4, pga.id)).id);
+    await createTemplate('lpga-major', [lpgaMajor], 0, lpga.id);
 
-    const templates = await new PrismaContestConfigTemplateRepository(getAppPrisma()).list({ slotDefinitionIds: [masters] });
+    const templates = await new PrismaContestConfigTemplateRepository(getAppPrisma()).findActiveCoveringSlotDefinitions(pga.id, [masters, lpgaMajor]);
 
     expect(ours(templates).map((template) => [template.templateKey, template.slots.map((slot) => slot.id)])).toEqual([
       [`${prefix}masters`, [masters]],
@@ -1141,40 +1149,47 @@ describe('ContestConfigTemplateRepository', () => {
     ]);
   });
 
-  it("[one-league] list returns only a sport league's own templates, never another league's copy of the same setup", async () => {
+  it('findActiveCoveringSlotDefinitions returns nothing for no slot definition, without reading', async () => {
+    const { pga } = await createGolfLeagues();
+    await createTemplate('none', [], 0, pga.id);
+
+    await expect(new PrismaContestConfigTemplateRepository(getAppPrisma()).findActiveCoveringSlotDefinitions(pga.id, [])).resolves.toEqual([]);
+  });
+
+  it("findOfLeague returns a sport league's own templates, switched-off ones too, never another league's copy of the same setup", async () => {
     const { pga, lpga } = await createGolfLeagues();
     await createTemplate('lpga', [], 1, lpga.id);
+    await switchOff((await createTemplate('lpga-retired', [], 2, lpga.id)).id);
     await createTemplate('pga', [], 2, pga.id);
 
-    const forLpga = await new PrismaContestConfigTemplateRepository(getAppPrisma()).list({ sportLeagueId: lpga.id });
+    const forLpga = await new PrismaContestConfigTemplateRepository(getAppPrisma()).findOfLeague(lpga.id);
 
-    expect(ours(forLpga).map((template) => [template.templateKey, template.sportLeagueId])).toEqual([
-      [`${prefix}lpga`, lpga.id],
+    expect(ours(forLpga).map((template) => [template.templateKey, template.sportLeagueId, template.active])).toEqual([
+      [`${prefix}lpga`, lpga.id, true],
+      [`${prefix}lpga-retired`, lpga.id, false],
     ]);
   });
 
-  it('[every-template] list returns every sport league\'s templates when given no filter', async () => {
+  it('findActive returns every sport league\'s active templates, leaving out a switched-off one', async () => {
     const { pga, lpga } = await createGolfLeagues();
     await createTemplate('lpga', [], 1, lpga.id);
     await createTemplate('pga', [], 2, pga.id);
+    await switchOff((await createTemplate('pga-retired', [], 0, pga.id)).id);
 
-    const unfiltered = await new PrismaContestConfigTemplateRepository(getAppPrisma()).list({ });
+    const active = await new PrismaContestConfigTemplateRepository(getAppPrisma()).findActive();
 
-    expect(ours(unfiltered).map((template) => template.templateKey)).toEqual([`${prefix}lpga`, `${prefix}pga`]);
+    expect(ours(active).map((template) => template.templateKey).sort()).toEqual([`${prefix}lpga`, `${prefix}pga`]);
   });
 
-  it('narrows by sport league and slot definition together: the league must match and the template cover one of the definitions', async () => {
+  it('findActiveOfLeague returns one sport league\'s active templates, leaving out a switched-off one and another league\'s', async () => {
     const { pga, lpga } = await createGolfLeagues();
-    const lpgaMajor = await keyedSlotDefinitionId(getPrisma(), lpga.id, 'MAJOR');
-    const lpgaOther = await keyedSlotDefinitionId(getPrisma(), lpga.id, 'OTHER');
-    await createTemplate('lpga-major', [lpgaMajor], 0, lpga.id);
-    await createTemplate('lpga-other', [lpgaOther], 1, lpga.id);
-    await createTemplate('pga-any', [], 3, pga.id);
+    await createTemplate('lpga', [], 1, lpga.id);
+    await createTemplate('pga', [], 2, pga.id);
+    await switchOff((await createTemplate('pga-retired', [], 0, pga.id)).id);
 
-    const templates = await new PrismaContestConfigTemplateRepository(getAppPrisma())
-      .list({ sportLeagueId: lpga.id, slotDefinitionIds: [lpgaMajor] });
+    const offered = await new PrismaContestConfigTemplateRepository(getAppPrisma()).findActiveOfLeague(pga.id);
 
-    expect(ours(templates).map((template) => template.templateKey)).toEqual([`${prefix}lpga-major`]);
+    expect(ours(offered).map((template) => template.templateKey)).toEqual([`${prefix}pga`]);
   });
 
   it("refuses a template covering another sport league's slot definition", async () => {
@@ -1199,7 +1214,7 @@ describe('ContestConfigTemplateRepository', () => {
     await expect(getPrisma().sportLeague.delete({ where: { id: lpga.id } })).rejects.toThrow();
   });
 
-  it('[by-activity] updates only the fields given, and list returns the active templates or the switched-off ones as asked, a retired template only in the latter', async () => {
+  it('updates only the fields given, and a switched-off template leaves the active templates', async () => {
     const kept = await createTemplate('kept', [], 0);
     const retired = await createTemplate('retired', [], 1);
     const repo = new PrismaContestConfigTemplateRepository(getAppPrisma());
@@ -1213,10 +1228,8 @@ describe('ContestConfigTemplateRepository', () => {
       sortOrder: 1,
       rules: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 1 },
     }));
-    const active = await repo.list({ active: true });
+    const active = await repo.findActive();
     expect(ours(active).map((template) => template.id)).toEqual([kept.id]);
-    const switchedOff = await repo.list({ active: false });
-    expect(ours(switchedOff).map((template) => template.id)).toEqual([retired.id]);
   });
 
   it('reads a template by id with its rules and slots, and null for no template', async () => {

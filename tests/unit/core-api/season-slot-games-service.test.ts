@@ -1,7 +1,6 @@
 import { expect } from '@jest/globals';
-import type { SeasonSlotGameChoices } from '@poolmaster/shared/db';
 import { ProviderEventIdKind, ProviderSeasonType, ProviderSyncFindingKind, seasonPlace, type ProviderPlace, type ProviderSyncFinding } from '@poolmaster/shared/domain';
-import type { ProviderSyncFindingResolveFilter } from '@poolmaster/shared/db';
+import type { ProviderSyncFindingLeagueValues, SeasonSlotGameChoices } from '@poolmaster/shared/db';
 import { SeasonSlotGamesService } from '../../../packages/core-api/src/modules/events/season-slot-games-service';
 import { reg } from '../../support/provider-places';
 
@@ -25,11 +24,11 @@ const play = (gameId: string, startsAt: string, place: ProviderPlace | null = nu
 
 function serviceOver(choices: SeasonSlotGameChoices | null, openFindings: ProviderSyncFinding[] = []) {
   const writes: unknown[] = [];
-  const findingReads: Array<readonly ProviderSyncFindingResolveFilter[]> = [];
+  const findingReads: Array<readonly ProviderSyncFindingLeagueValues[]> = [];
   const service = new SeasonSlotGamesService({
     findings: {
-      findOpen: async (filters) => {
-        findingReads.push(filters);
+      findOpenOfLeagueValues: async (questions) => {
+        findingReads.push(questions);
         return openFindings;
       },
     },
@@ -68,7 +67,7 @@ describe('SeasonSlotGamesService', () => {
 
     expect(view.findings).toEqual([unplaced]);
     expect(findingReads).toEqual([[
-      { kind: ProviderSyncFindingKind.GAMES_UNPLACED, sportLeagueId: 'league', providerValue: '2027' },
+      { kind: ProviderSyncFindingKind.GAMES_UNPLACED, sportLeagueId: 'league', providerValues: ['2027'] },
       { kind: ProviderSyncFindingKind.GAME_PLACEMENT_CONFLICT, sportLeagueId: 'league', providerValues: ['sec-title', 'army-navy'] },
     ]]);
   });

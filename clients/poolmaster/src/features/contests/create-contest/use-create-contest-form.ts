@@ -215,12 +215,13 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
 
   const templatesQuery = useQuery({
     // An empty list, never undefined, while no event is chosen: undefined filters would share the
-    // every-active-template key (`useActiveContestTemplatesQuery`) and offer those as presets.
-    queryKey: QueryKeys.contestConfigTemplates.list({ sportLeagueId, slotDefinitionIds: slotDefinitionIds ?? [], active: true }),
+    // League page's key (`useSportLeagueContestTemplatesQuery`) and offer inactive templates as presets.
+    // Create contest's choices are always active ones (#2984).
+    queryKey: QueryKeys.contestConfigTemplates.list({ sportLeagueId, slotDefinitionIds: slotDefinitionIds ?? [] }),
     queryFn: async (): Promise<ContestConfigTemplateDto[]> => {
       if (!slotDefinitionIds?.length) return [];
       const response = await listContestConfigTemplates({
-        query: { sportLeagueId, slotDefinitionIds, active: true },
+        query: { sportLeagueId, slotDefinitionIds },
       });
       if (!response.data?.templates) {
         throwApiError(response.error, 'Contest template response is missing data.');

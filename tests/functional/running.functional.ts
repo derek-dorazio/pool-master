@@ -149,7 +149,7 @@ describe('SDK Functional: Running World Marathon Majors Top 10 points', () => {
     // The series' own templates, never the women's series'.
     const templates = expectDefined((await listContestConfigTemplates({
       client: commissioner.client,
-      query: { sportLeagueId: majorsMen.id, active: true },
+      query: { sportLeagueId: majorsMen.id },
     })).data).templates
       .filter((template) => template.contestFormat === ContestFormat.ROSTER);
     expect(templates.map((template) => template.templateKey).sort()).toEqual([

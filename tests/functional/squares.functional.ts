@@ -121,7 +121,7 @@ describe('SDK Functional: Super Bowl squares', () => {
     }
     const [preset] = expectDefined((await listContestConfigTemplates({
       client: commissioner.client,
-      query: { sportLeagueId: nfl.id, active: true },
+      query: { sportLeagueId: nfl.id },
     })).data).templates
       .filter((template) => template.contestFormat === ContestFormat.SQUARES);
     expect([preset.templateKey, preset.isDefault]).toEqual(['nfl-squares', true]);
@@ -232,7 +232,7 @@ describe('SDK Functional: Super Bowl squares', () => {
       path: { id: league.id },
       body: { name: `Late Squares ${RUN}`, sportEventIds: [event.id], sportEventRoundMatchGameId: superBowlGameId, contestType: ContestType.SQUARES, templateId: preset.id },
     }), { status: 422, code: 'CONTEST_SQUARES_GAME_STARTED' });
-    const otherPreset = expectDefined(expectDefined((await listContestConfigTemplates({ client: commissioner.client, query: { sportLeagueId: nfl.id, active: true } })).data).templates
+    const otherPreset = expectDefined(expectDefined((await listContestConfigTemplates({ client: commissioner.client, query: { sportLeagueId: nfl.id } })).data).templates
       .find((template) => template.contestFormat !== ContestFormat.SQUARES), 'an NFL preset other than squares');
     expectFunctionalError(await createContest({
       client: commissioner.client,
@@ -304,7 +304,7 @@ describe('SDK Functional: squares on each league\'s final, scored at the end of 
       await acceptInvitation({ client: member.client, body: { inviteCode: expectDefined(invite.data).invitation.inviteCode } });
       const preset = expectDefined(expectDefined((await listContestConfigTemplates({
         client: commissioner.client,
-        query: { sportLeagueId: sportLeague.id, active: true },
+        query: { sportLeagueId: sportLeague.id },
       })).data).templates.find((template) => template.contestFormat === ContestFormat.SQUARES && template.sportLeagueId === sportLeague.id), `${row.league}'s squares preset`);
       expect([preset.templateKey, preset.isDefault]).toEqual([row.templateKey, true]);
       const contest = await createContest({

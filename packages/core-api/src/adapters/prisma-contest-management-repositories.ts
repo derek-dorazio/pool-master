@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@prisma/client';
+import type { Prisma, PrismaClient } from '@prisma/client';
 import { forgettingReads, memoizedRead, ReadMemoKey } from '../core/request-read-memo';
 import { SLOT_PLACE_SELECT, slotPlaceOf, type SlotPlaceRow } from './slot-place-select';
 import type {
@@ -112,18 +112,32 @@ export class PrismaContestConfigTemplateRepository
     return offered;
   }
 
-  async list(input: {
-    sportLeagueId?: string;
-    slotDefinitionIds?: readonly string[];
-    active?: boolean;
-  } = {}): Promise<ContestConfigTemplate[]> {
+  async findOfLeague(sportLeagueId: string): Promise<ContestConfigTemplate[]> {
+    return this.findTemplates({ sportLeagueId });
+  }
+
+  async findActive(): Promise<ContestConfigTemplate[]> {
+    return this.findTemplates({ active: true });
+  }
+
+  async findActiveOfLeague(sportLeagueId: string): Promise<ContestConfigTemplate[]> {
+    return this.findTemplates({ sportLeagueId, active: true });
+  }
+
+  async findActiveCoveringSlotDefinitions(sportLeagueId: string, slotDefinitionIds: readonly string[]): Promise<ContestConfigTemplate[]> {
+    if (slotDefinitionIds.length === 0) return [];
+    return this.findTemplates({
+      sportLeagueId,
+      active: true,
+      // Covering one of the slot definitions: where the template is offered (#2010).
+      slots: { some: { sportLeagueCompetitionSlotId: { in: [...new Set(slotDefinitionIds)] } } },
+    });
+  }
+
+  /** The templates a fixed where picks, in the one order every template read lists them. */
+  private async findTemplates(where: Prisma.ContestConfigTemplateWhereInput): Promise<ContestConfigTemplate[]> {
     const rows = await this.prisma.contestConfigTemplate.findMany({
-      where: {
-        ...(input.sportLeagueId !== undefined && { sportLeagueId: input.sportLeagueId }),
-        // Covering one of the slot definitions: where the template is offered (#2010).
-        ...(input.slotDefinitionIds !== undefined && { slots: { some: { sportLeagueCompetitionSlotId: { in: [...input.slotDefinitionIds] } } } }),
-        ...(input.active !== undefined && { active: input.active }),
-      },
+      where,
       include: TEMPLATE_INCLUDE,
       relationLoadStrategy: 'join',
       orderBy: [
@@ -134,7 +148,6 @@ export class PrismaContestConfigTemplateRepository
         { templateKey: 'asc' },
       ],
     });
-
     return rows.map(mapContestConfigTemplate);
   }
 

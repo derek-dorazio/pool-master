@@ -149,7 +149,7 @@ describe('SDK Functional: NBA and WNBA playoffs', () => {
 
     const templates = expectDefined((await listContestConfigTemplates({
       client: commissioner.client,
-      query: { sportLeagueId: nba.id, active: true },
+      query: { sportLeagueId: nba.id },
     })).data).templates
       .filter((template) => template.contestFormat === ContestFormat.ROSTER);
     const tiered = expectDefined(templates.find((template) => template.isDefault && template.contestType === ContestType.TIERED), 'the NBA tiered default');
