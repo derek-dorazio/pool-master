@@ -80,7 +80,7 @@ async function seedLeague() {
 }
 
 describe('PrismaCupRepository (#841)', () => {
-  it('keeps a finding about a cup as one row per cup, read back naming the cup by its league, year and name, resolved by cup, and refused for a cup of another sport league (#2036)', async () => {
+  it('[leaves-others] keeps a finding about a cup as one row per cup (raiseIn counts only the cup raised again), read back naming the cup by its league, year and name, resolved by cup (PrismaProviderSyncFindingRepository.resolveOpenOfCup, the other cup\'s kept open), and refused for a cup of another sport league (#2036)', async () => {
     const prisma = getPrisma();
     const cups = new PrismaCupRepository(getAppPrisma());
     const findings = new PrismaProviderSyncFindingRepository(getAppPrisma());
