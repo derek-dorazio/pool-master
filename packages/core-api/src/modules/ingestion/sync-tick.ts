@@ -53,10 +53,10 @@ import { SCHEDULE_START } from '../../core/job-start';
 import { LockedSweep } from '../../core/locked-sweep';
 import { schedulePolicyDelayMs } from '../../core/schedule-policy-delay';
 import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
-import { syncLeagueEventsJob } from '../events/league-events-sync-job';
+import { SyncLeagueEventsOf, syncLeagueEventsJob } from '../events/league-events-sync-job';
 import { syncLeagueRosterJob } from './roster/league-roster-sync-job';
 import { syncEventBoxScoresJob } from './stats/event-box-score-sync-job';
-import { EVENT_SYNC_JOB_TYPES, eventSyncJob } from './event-sync-job-requests';
+import { EVENT_SYNC_JOB_TYPES, eventSyncJob, EventSyncOf } from './event-sync-job-requests';
 import { checkProviderFindingsJob } from './findings/provider-findings-job';
 import { syncedLeagueMappings, type SyncedLeagueMapping } from './synced-leagues';
 import type { EventSyncKind } from './core/sync-orchestrator';
@@ -226,7 +226,7 @@ export class SyncTick {
     });
     return leagues
       .filter((league) => isSyncDue(lastRunAt.get(league.sportLeagueId), intervalMs(league), now))
-      .map((league) => syncLeagueEventsJob(this.options.jobs, { sportLeagueId: league.sportLeagueId }, { start: SCHEDULE_START, providerCode: league.providerCode }));
+      .map((league) => syncLeagueEventsJob(this.options.jobs, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: league.sportLeagueId }, { start: SCHEDULE_START, providerCode: league.providerCode }));
   }
 
   /** Each league with a roster whose roster sync is due: the leagues are read for positions once. */
@@ -288,7 +288,7 @@ export class SyncTick {
     return eventIds.flatMap((sportEventId) => {
       const league = leaguesById.get(leagueOfEvent.get(sportEventId) ?? '');
       if (league === undefined || !isSyncDue(lastRunAt.get(sportEventId), intervalMs(league), now)) return [];
-      return [eventSyncJob(this.options.jobs, ProviderSyncKind.FIELD, { sportEventId }, { start: SCHEDULE_START, providerCode: league.providerCode })];
+      return [eventSyncJob(this.options.jobs, ProviderSyncKind.FIELD, { of: EventSyncOf.OWN_RUN, sportEventId }, { start: SCHEDULE_START, providerCode: league.providerCode })];
     });
   }
 
@@ -306,7 +306,7 @@ export class SyncTick {
         ? intervalMs(league)
         : event.games.some((game) => game.playedAsField) ? cadence.roundPollIntervalMs : cadence.pollIntervalMs;
       if (!isSyncDue(lastRunAt.get(event.sportEventId), eventIntervalMs, now)) return [];
-      return [eventSyncJob(this.options.jobs, ProviderSyncKind.SCORES, { sportEventId: event.sportEventId }, { start: SCHEDULE_START, providerCode: league.providerCode })];
+      return [eventSyncJob(this.options.jobs, ProviderSyncKind.SCORES, { of: EventSyncOf.OWN_RUN, sportEventId: event.sportEventId }, { start: SCHEDULE_START, providerCode: league.providerCode })];
     });
   }
 

@@ -1174,7 +1174,7 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
 
     const queued = await releaseJobs();
     expect(queued).toHaveLength(2);
-    expect(queued.map((job) => job.payload)).toEqual([{ sportEventId: event.id, trigger: 'SCHEDULE' }, { sportEventId: event.id, trigger: 'SCHEDULE' }]);
+    expect(queued.map((job) => job.payload)).toEqual([{ sportEventId: event.id }, { sportEventId: event.id }]);
     // Each job is scoped to its event, so Activity finds it on the event and on its league.
     expect(queued.map((job) => job.sportEventId)).toEqual([event.id, event.id]);
   });

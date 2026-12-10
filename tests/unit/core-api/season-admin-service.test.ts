@@ -9,6 +9,7 @@ import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/backg
 import type { DomainEvents } from '../../../packages/core-api/src/modules/domain-events';
 import { BackgroundJobType } from '@poolmaster/shared/domain';
 import { instanceOf } from '../../support/narrow';
+import { SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
 
 // The next Season a root admin adds (#1995): what the form is prefilled with, which entries are
 // refused before anything is written, and that the write carries the follow-up sync, the current
@@ -57,7 +58,7 @@ function build(options: { seasons?: NextSeasonFactsSeason[]; selectedProviderMap
     }),
   } satisfies Pick<SportLeagueSeasonRepository, 'findNextSeasonFacts' | 'findCurrentSeasonFactsOfLeague' | 'createNextSeason' | 'findSeasonProviderIdFacts' | 'addSeasonProviderId'>;
   const queued = jest.fn();
-  const job = new BackgroundJobQueue({ jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart }).request(BackgroundJobType.SYNC_LEAGUE_EVENTS, { sportLeagueId: '00000000-0000-4000-8000-000000000001' });
+  const job = new BackgroundJobQueue({ jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart }).request(BackgroundJobType.SYNC_LEAGUE_EVENTS, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: '00000000-0000-4000-8000-000000000001' });
   const domainEvents = { collect: mockFn<DomainEvents['collect']>(async () => ({ jobs: [job], queued })) };
   const logger = fakeLogger();
   const service = new SeasonAdminService({

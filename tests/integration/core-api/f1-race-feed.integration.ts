@@ -31,6 +31,7 @@ import {
   teardownIntegrationTests,
 } from '../helpers';
 import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
+import { SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
 
 // Formula 1 from the feed (#2045) against real Postgres: a Grand Prix weekend lands on its Season
 // slot with only the sessions its league plays as Rounds, and the feed's race results land on the
@@ -99,7 +100,7 @@ async function runEventsSync(sportLeagueId: string, events: Array<ProviderEventD
     jobs: integrationBackgroundJobs(prisma).queue,
     now: () => NOW,
   });
-  await sync.run({ sportLeagueId }, { jobId: randomUUID(), attempt: 1, renewLease: async () => true, trigger: JobTrigger.SCHEDULE });
+  await sync.run({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId }, { jobId: randomUUID(), attempt: 1, renewLease: async () => true, trigger: JobTrigger.SCHEDULE });
 }
 
 const eventsOf = (sportLeagueId: string) => getPrisma().sportEvent.findMany({

@@ -17,6 +17,8 @@ import { sportRowKeys } from '../../support/sport-rows';
 import { fixtureSeasonId } from '../../support/event-edition';
 import { expectDefined } from '../../support/expect-defined';
 import { sportPlay } from '../../support/sport-play';
+import { SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
+import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 
 const jobIds: string[] = [];
 beforeAll(() => setupIntegrationTests());
@@ -56,8 +58,8 @@ async function job(input: { scope: { sportLeagueId: string } | { sportEventId: s
   const request = input.scope === 'none'
     ? queue.request(BackgroundJobType.REBUILD_LEADERBOARDS, { subject: LeaderboardRebuildSubject.CONTEST, id: randomUUID() })
     : 'sportLeagueId' in input.scope
-      ? queue.request(BackgroundJobType.SYNC_LEAGUE_EVENTS, { sportLeagueId: input.scope.sportLeagueId })
-      : queue.request(input.type ?? BackgroundJobType.SYNC_EVENT_FIELD, { sportEventId: input.scope.sportEventId });
+      ? queue.request(BackgroundJobType.SYNC_LEAGUE_EVENTS, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: input.scope.sportLeagueId })
+      : queue.request(input.type ?? BackgroundJobType.SYNC_EVENT_FIELD, { of: EventSyncOf.OWN_RUN, sportEventId: input.scope.sportEventId });
   const queued = await repository.enqueueReturning(request);
   jobIds.push(queued.id);
   const finished = input.status === BackgroundJobStatus.FAILED || input.status === BackgroundJobStatus.SUCCEEDED;
@@ -146,6 +148,29 @@ describe('PrismaBackgroundJobRepository.claimDue', () => {
     const claimed = await repository().claimDue({ now: at(0), limit: 3, leaseUntil: at(-1) });
 
     expect(ids(claimed)).toEqual([runsFirst.id, queuedFirst.id, queuedLater.id]);
+  });
+
+  it('claims nothing, and leaves the job queued, when the only due job is held by another worker\'s claim', async () => {
+    // Due long before any other test's jobs, so it is the only one this claim can see.
+    const held = await job({ scope: 'none', createdAt: at(1001) });
+    await getPrisma().backgroundJob.update({ where: { id: held.id }, data: { runAt: at(1001) } });
+    let lockTaken!: () => void;
+    let releaseLock!: () => void;
+    const taken = new Promise<void>((resolve) => { lockTaken = resolve; });
+    const released = new Promise<void>((resolve) => { releaseLock = resolve; });
+    const otherWorker = getPrisma().$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "background_jobs" WHERE "id" = ${held.id}::uuid FOR UPDATE`;
+      lockTaken();
+      await released;
+    });
+    await taken;
+
+    const claimed = await repository().claimDue({ now: at(1000), limit: 5, leaseUntil: at(999) });
+    releaseLock();
+    await otherWorker;
+
+    expect(claimed).toEqual([]);
+    expect((await getPrisma().backgroundJob.findUniqueOrThrow({ where: { id: held.id } })).status).toBe(BackgroundJobStatus.QUEUED);
   });
 });
 

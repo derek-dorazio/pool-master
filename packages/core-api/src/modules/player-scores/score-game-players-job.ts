@@ -19,7 +19,7 @@ export const ScoreGamePlayersJobPayloadSchema = z.object({
    * Of those, the Games a box score read begun after their final wrote (#2670): once scored, each
    * is marked as having its final box score, which a contest picking players settles on.
    */
-  finalBoxScoreGameIds: z.array(z.string().min(1)).default([]),
+  finalBoxScoreGameIds: z.array(z.string().min(1)),
 });
 
 /**

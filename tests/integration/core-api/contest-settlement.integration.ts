@@ -419,7 +419,7 @@ describe('settling a finished slot — query scaling (18.A)', () => {
     const jobs = integrationBackgroundJobs();
     const lifecycle = createEventLifecycleService(getAppPrisma(), { domainEvents: testDomainEvents({ queue: jobs.queue }), contestSettlement: settlement, jobs: jobs.queue, findings: integrationSyncFindings(), goLiveJobs: jobs.queue });
     const fanOut = async ({ event, seasonSlotId }: Awaited<ReturnType<typeof seedEvent>>) => statementCounts((await recordStatements(() =>
-      lifecycle.settleSlotContests({ seasonSlotId, sportEventId: event.id, completed: true, settleAt: EVENT_END.toISOString() }))).statements);
+      lifecycle.settleSlotContests({ seasonSlotId, sportEventId: event.id, settleAt: EVENT_END.toISOString() }))).statements);
     const [two, twenty] = [await seedEvent(2, 1), await seedEvent(20, 1)];
 
     expect(await fanOut(twenty)).toEqual(await fanOut(two));
