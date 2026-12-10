@@ -710,6 +710,16 @@ The failing test goes in the layer that most naturally proves the defect:
 
 Adding the test only at a layer where it cannot actually catch the defect (e.g., a unit test for a bug that only reproduces with a real DB) does not satisfy this rule.
 
+### The failing second write
+
+A change that writes more than once (a row and its finding, standings and the contest's status)
+proves it commits together with an integration test in which the second write fails and the first
+did not stick. The database refuses the second write through a trigger the test adds and drops
+(`tests/integration/refused-writes.ts`, `whileTableRefuses`), optionally only when a column
+changes; the test drives the real route or job, and asserts the first write's rows as they were.
+It must fail with the unit of work switched off (`architecture-rules.md` §5 *What shares a
+transaction*): a refusal that stops the first write too proves nothing.
+
 ### Traceability
 
 **No defect id is required.** §1A's reference requirement was struck in 2026-09; this section

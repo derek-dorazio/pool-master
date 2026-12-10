@@ -17,7 +17,7 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
-import type { ContestSquaresRepository } from '@poolmaster/shared/db';
+import type { ContestSquaresRepository, UnitOfWork } from '@poolmaster/shared/db';
 import type { JobLock } from '../../core/job-lock';
 import { LockedSweep } from '../../core/locked-sweep';
 import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
@@ -35,6 +35,8 @@ export interface SquaresAutoDrawSchedulerOptions {
   jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
   /** Keeps the sweep to one server task. */
   jobLock: JobLock;
+  /** Each run of the sweep is one unit of work (#3005). */
+  unitOfWork: UnitOfWork;
   logger?: FastifyBaseLogger;
   now?: () => Date;
 }
@@ -48,6 +50,7 @@ export class SquaresAutoDrawScheduler {
     this.lockedSweep = new LockedSweep({
       lockKey: SWEEP_LOCK_KEY,
       jobLock: options.jobLock,
+      unitOfWork: options.unitOfWork,
       intervalMs: SWEEP_INTERVAL_MS,
       firstRunAfterMs: FIRST_SWEEP_AFTER_MS,
       label: 'squares automatic draw sweep',

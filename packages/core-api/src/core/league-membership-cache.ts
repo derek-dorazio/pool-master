@@ -19,6 +19,7 @@
 import type { LeagueMembership } from '@poolmaster/shared/domain';
 import { LeagueMembershipStatus } from '@poolmaster/shared/domain';
 import { readCacheTtlMs } from './read-cache';
+import { afterCommit, afterUnitOfWork } from './unit-of-work';
 
 /** The TTL from `LEAGUE_MEMBERSHIP_CACHE_TTL_MS`, in milliseconds, else 30 seconds; see `readCacheTtlMs`. */
 export function readLeagueMembershipCacheTtlMs(env: NodeJS.ProcessEnv): number {
@@ -80,22 +81,31 @@ export class LeagueMembershipCache {
     try {
       return await write();
     } finally {
-      this.writesUnderWay -= 1;
-      this.writesFinished += 1;
+      // Inside a unit of work the write is unseen by other reads until it ends (#3005).
+      afterUnitOfWork(() => {
+        this.writesUnderWay -= 1;
+        this.writesFinished += 1;
+      });
     }
   }
 
   /** Drops the membership kept for `leagueId` and `userId`: a write to it calls this. */
   forget(leagueId: string, userId: string): void {
-    this.kept.delete(keyOf(leagueId, userId));
+    const key = keyOf(leagueId, userId);
+    this.kept.delete(key);
+    afterCommit(() => { this.kept.delete(key); });
   }
 
   /** Drops every membership kept in `leagueId`, for a write that reaches them all, such as deleting it. */
   forgetLeague(leagueId: string): void {
     const prefix = `${leagueId}:`;
-    for (const key of this.kept.keys()) {
-      if (key.startsWith(prefix)) this.kept.delete(key);
-    }
+    const drop = (): void => {
+      for (const key of this.kept.keys()) {
+        if (key.startsWith(prefix)) this.kept.delete(key);
+      }
+    };
+    drop();
+    afterCommit(drop);
   }
 
   /** Forgets every membership past its TTL, at most once a TTL, so the map holds only recent callers. */

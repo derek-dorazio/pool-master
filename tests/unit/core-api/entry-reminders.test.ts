@@ -34,6 +34,7 @@ import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { slotOfRound } from '../../support/round-slots';
 import { expectDefined } from '../../support/expect-defined';
 import { ContestEntryRemindersJobPayloadSchema } from '../../../packages/core-api/src/modules/notifications/entry-reminder-job';
+import { passThroughUnitOfWork } from '../../support/unit-of-work';
 
 const HOUR = 60 * 60_000;
 const CLOSES_AT = new Date('2026-04-09T11:40:00.000Z');
@@ -168,6 +169,7 @@ describe('EntryReminders.queueDue', () => {
   async function sweep(service: EntryReminders, now: Date): Promise<void> {
     await service.queueDue(now);
     await new BackgroundJobRunner({
+      unitOfWork: passThroughUnitOfWork,
       jobs: jobRows,
       handlers: jobHandlers({ CONTEST_ENTRY_REMINDERS: contestEntryRemindersJobHandler(service, () => now) }),
       logger: fakeLogger(),

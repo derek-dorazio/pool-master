@@ -4,6 +4,7 @@
  * webhook check, and the root admin's routes over them. No mocks.
  */
 import { buildProviderMapping } from '../../factories';
+import { whileTableRefuses } from '../refused-writes';
 import { testDomainEvents, testJobQueue } from '../../support/domain-events';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
@@ -715,6 +716,42 @@ describe('the sync findings routes (contract)', () => {
     expect(linkedRes.statusCode).toBe(200);
     expect(await prisma.sportLeagueCompetitionSlotProviderMapping.findMany({ where: { sportLeagueCompetitionSlotId: read }, select: { sportLeagueProviderMappingId: true, providerValue: true }, orderBy: { providerValue: 'asc' } }))
       .toEqual([{ sportLeagueProviderMappingId: selected, providerValue: 'u.s. open' }, { sportLeagueProviderMappingId: selected, providerValue: 'us open' }]);
+  });
+
+  it('leaves no slot name pattern behind when resolving the linked finding fails, since the link is one unit of work', async () => {
+    const rootAdmin = await createTestUser({ isRootAdmin: true });
+    const prisma = getPrisma();
+    const league = await golfLeague();
+    const provider = await balldontlie();
+    const sportLeagueProviderMappingId = await syncLeagueTo(prisma, league.id, 'pga');
+    const [seasonId] = await syncSeasonsTo(prisma, league.id, sportLeagueProviderMappingId, [2027]);
+    const memorial = await nameSlotDefinitionFor(prisma, { sportLeagueId: league.id, sportLeagueProviderMappingId, pattern: 'the memorial tournament', seasonIds: [seasonId], covered: false });
+    const [finding] = await new PrismaProviderSyncFindingRepository(prisma).raise([{
+      kind: ProviderSyncFindingKind.SLOT_NAME_UNMATCHED, severity: ProviderSyncFindingSeverity.INFO, sportLeagueId: league.id, sportEventId: null, providerId: provider.id, providerValue: 'memorial tournament', providerValueName: 'Memorial Tournament',
+    }], NOW);
+
+    const linkRes = await whileTableRefuses(prisma, 'provider_sync_findings', 'UPDATE', () => getApp().inject({
+      method: 'POST', url: `/api/v1/ingestion/sync-findings/${finding.id}/slot-link`, headers: rootAdmin.headers, payload: { slotDefinitionId: memorial },
+    }));
+
+    expect(linkRes.statusCode).toBe(500);
+    expect(await prisma.sportLeagueCompetitionSlotProviderMapping.findMany({ where: { sportLeagueCompetitionSlotId: memorial }, select: { providerValue: true } }))
+      .toEqual([{ providerValue: 'the memorial tournament' }]);
+    expect((await prisma.providerSyncFinding.findUniqueOrThrow({ where: { id: finding.id } })).status).toBe(ProviderSyncFindingStatus.OPEN);
+  });
+
+  it('leaves the participant unbound when resolving the mapped finding fails, since the mapping is one unit of work', async () => {
+    const rootAdmin = await createTestUser({ isRootAdmin: true });
+    const { league, findingId } = await seedUnmappedFinding();
+    const prisma = getPrisma();
+    const participant = await prisma.participant.create({ data: { sportLeagueId: league.id, name: 'Rowan Hale', participantType: 'INDIVIDUAL' } });
+
+    const mapRes = await whileTableRefuses(prisma, 'provider_sync_findings', 'UPDATE', () => getApp().inject({
+      method: 'POST', url: `/api/v1/ingestion/sync-findings/${findingId}/participant-mapping`, headers: rootAdmin.headers, payload: { participantId: participant.id },
+    }));
+
+    expect(mapRes.statusCode).toBe(500);
+    expect(await prisma.participantProviderMapping.findMany({ where: { participantId: participant.id } })).toEqual([]);
   });
 
   it('maps an unmapped participant finding to a participant of its league, which binds the feed id and resolves it; a participant of another league is 422', async () => {

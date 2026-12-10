@@ -40,6 +40,7 @@ import { fakeLogger } from '../../support/fake-logger';
 import { inMemoryEmailMessages, inMemoryEmailOptOuts, inMemoryEmailSuppressions, type InMemoryEmailMessages } from '../../support/in-memory-email-messages';
 import { TEST_UNSUBSCRIBE, TEST_PLAN_ENTITLEMENTS } from '../../support/email-service';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
+import { passThroughUnitOfWork } from '../../support/unit-of-work';
 
 /** The tests' clock, a day after the world's contests were created. */
 const NOW = new Date('2026-04-02T12:00:00.000Z');
@@ -143,6 +144,7 @@ describe('CommissionerNotices', () => {
       /** Runs every job queued, at `now`. */
       async runJobs(now: Date): Promise<void> {
         await new BackgroundJobRunner({
+          unitOfWork: passThroughUnitOfWork,
           jobs: jobRows,
           handlers: jobHandlers({ LEAGUE_COMMISSIONER_NOTICES: commissionerNoticesJobHandler(service, () => now) }),
           logger: fakeLogger(),

@@ -683,6 +683,42 @@ shapes in one method. The game case kept a filter only the event case needed, so
 synced nothing for any game league. Neither case had its own test. It is now two methods,
 `findNotifiedEventsByProviderId` and `findNotifiedEventsOfGames`, each with its two cases tested.
 
+### What shares a transaction
+
+**Every write request and every job is one unit of work** (#3005): its writes commit together
+when it answers and roll back together when it throws, so no failure leaves half a change behind.
+
+- **Where it opens.** The `unit-of-work` plugin wraps the handler of every POST, PUT, PATCH and
+  DELETE route; the background job runner wraps each handler with the job's outcome; each
+  sweep's pass (`LockedSweep`) is one. GET, HEAD and OPTIONS handlers run with none. A service
+  never opens or passes a transaction: repositories are built with the app's client
+  (`unitOfWorkClient`), which hands each call to the open unit of work. A `$transaction(fn)`
+  inside one joins it.
+- **A write outside one throws** `WriteOutsideUnitOfWorkError`: a GET that writes, or a timer that
+  forgot its unit of work, fails loudly instead of committing part of something. The named
+  exception is a read that stores what it derived from committed rows (a stale leaderboard it
+  computed again): `storeFromRead(reason, …)`.
+- **Nothing leaves the process inside one.** A provider fetch, a password hash or a signing
+  certificate fetch runs before it; a CDN purge, a runner kick and a cache forget run after the
+  commit (`afterCommit`), and never after a rollback. Email is queued as rows in the same
+  transaction and sent after it. Work that calls out between its writes commits each write alone
+  until it is split into fetch, then one unit of work: `writesCommitOneByOne(reason, …)`, whose
+  reason names the ticket that splits it; the job types still on that list are
+  `JOBS_COMMITTING_EACH_WRITE`.
+- **Batches commit per batch.** A retention delete or a long import commits each batch on its
+  own, so no transaction runs long.
+- **A failure that keeps a record.** A failed try's count, which the throw after it would roll back
+  with the rest, is written with `afterRollback`, in a unit of work of its own.
+- **Limits.** A write route's transaction may stay open 30 seconds and wait 10 for a connection
+  (`ROUTE_UNIT_OF_WORK`); a job's or sweep's 120 and 10 (`JOB_UNIT_OF_WORK`). Work longer than
+  that splits into batches.
+- **In-process state follows the commit.** A read cache keeps nothing read inside a unit of work
+  and forgets a key again at its commit; the membership cache counts a write as under way until
+  its unit of work ends.
+
+A route answers when its handler returns, after the commit: a handler that calls `reply.send()`
+itself answers before it. Return the body instead.
+
 ### DTOs and routes
 
 **One canonical DTO per entity and per edge — not per caller, view or access level — and no

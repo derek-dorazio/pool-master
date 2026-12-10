@@ -1,4 +1,5 @@
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
+import { whileTableRefuses } from '../refused-writes';
 import { expect } from '@jest/globals';
 import { testDomainEvents } from '../../support/domain-events';
 import { randomUUID } from 'node:crypto';
@@ -30,7 +31,7 @@ import { publishLiveScoreUpdate } from '../../../packages/core-api/src/modules/i
 import { headToHeadScoringFamily } from '../../../packages/core-api/src/modules/scoring-families/head-to-head';
 import { expectDefined } from '../../support/expect-defined';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
-import { cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationEventLifecycle, integrationEventSyncJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, holdingBackgroundJobs, integrationBackgroundJobs, integrationEventLifecycle, integrationEventSyncJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { PrismaSlotStatusRepository } from '../../../packages/core-api/src/adapters/prisma-slot-status-repository';
 import { SlotStatusService } from '../../../packages/core-api/src/modules/events/slot-status-service';
 import { createEventLifecycleService } from '../../../packages/core-api/src/modules/events/wiring';
@@ -958,6 +959,18 @@ describe('period scores from the feed (#2476)', () => {
     await expect(squaresOutcome(contestId)).resolves.toEqual({ status: ContestStatus.COMPLETED, winners: QUARTER_WINNERS });
   });
 
+  it('freezes no squares winners when completing the contest fails, since its settle job is one unit of work', async () => {
+    const { event, externalId, teamId, matches } = await quartersBracket();
+    const contestId = await drawnSquaresOnGameOne(event.id, matches);
+
+    await holdingBackgroundJobs(() => publish(externalId, [finalWith(teamId, quartersOf(QUARTERS))]));
+    await whileTableRefuses(getPrisma(), 'contests', 'UPDATE', () => drainBackgroundJobs(), "NEW.status = 'COMPLETED'");
+
+    const outcome = await squaresOutcome(contestId);
+    expect(outcome.status).not.toBe(ContestStatus.COMPLETED);
+    expect(outcome.winners).toEqual([]);
+  });
+
   it('moves a settled squares contest\'s frozen winners to the corrected quarters\' boxes when a root admin re-settles the slot after the feed corrects them (18.B)', async () => {
     const { event, externalId, teamId, matches } = await quartersBracket();
     const contestId = await drawnSquaresOnGameOne(event.id, matches);
@@ -1111,6 +1124,21 @@ describe('period scores from the feed (#2476)', () => {
     await publish(externalId, [finalWith(teamId, quartersOf(QUARTERS))]);
 
     expect(await periodsOfGameOne(event.id)).toEqual(STORED_QUARTERS);
+  });
+
+  it('keeps neither a root admin\'s quarter nor its finding when waiving the finding fails, since the entry is one unit of work', async () => {
+    const { event, externalId, teamId } = await quartersBracket();
+    const admin = await createTestUser({ isRootAdmin: true });
+    await publish(externalId, [{ providerGameId: 'g1', homeTeamExternalId: teamId('Duke'), awayTeamExternalId: teamId('Houston'), state: ProviderGameState.IN_PROGRESS, homeScore: 9, awayScore: 0 }]);
+    const before = await periodsOfGameOne(event.id);
+
+    const response = await whileTableRefuses(getPrisma(), 'provider_sync_findings', 'UPDATE', () => getApp().inject({
+      method: 'PUT', url: `/api/v1/events/${event.id}/bracket/rounds/1/matches/1/periods/1`, headers: admin.headers, payload: periodBody({ homeScore: 9, awayScore: 0 }),
+    }));
+
+    expect(response.statusCode).toBe(500);
+    expect(await periodsOfGameOne(event.id)).toEqual(before);
+    expect(await getPrisma().providerSyncFinding.count({ where: { sportEventId: event.id, kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE } })).toBe(0);
   });
 
   it('pays a fixed set of statements for a batch of finals\' quarters that fit, however many Games: one read of the waived findings, one write of the periods and one finding close', async () => {

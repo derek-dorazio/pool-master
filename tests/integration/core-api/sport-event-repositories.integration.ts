@@ -45,6 +45,7 @@ import { contestOnEvents, entrySlotsCreate } from '../../support/contest-rows';
 import { newScoringConfigurationId, newScoringConfigurationIds } from '../../support/scoring-configuration';
 import { moveEventStatus } from '../../support/sport-event-status';
 import { newRulesConfigurationId, testRules } from '../../support/rules-configuration';
+import { passThroughUnitOfWork } from '../../support/unit-of-work';
 
 // The event-core write ports and the FIELD Game port (#236, #2008) against real Postgres:
 // what each write leaves in the tables, that "all or none" is all or none, and that
@@ -881,6 +882,7 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
     return {
       jobs,
       scheduler: new SportEventAutoReleaseScheduler({
+        unitOfWork: passThroughUnitOfWork,
         sportEvents: repos().events,
         jobs: new BackgroundJobQueue({ jobs, currentStart: testCurrentJobStart }),
         jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },

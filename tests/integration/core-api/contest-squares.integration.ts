@@ -30,6 +30,7 @@ import { createMatchRow } from '../../support/match-rows';
 import { PrismaContestResettleRepository } from '../../../packages/core-api/src/adapters/prisma-contest-resettle-repository';
 import { contestOnEvents, entrySlotIdsOfRow, entrySlotsCreate } from '../../support/contest-rows';
 import { createSlottedEvent } from '../../support/slotted-events';
+import { passThroughUnitOfWork } from '../../support/unit-of-work';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -502,6 +503,7 @@ describe('PrismaSquaresRepository frozen winners', () => {
 describe('the automatic draw sweep queues one job per due board', () => {
   const KICKOFF = new Date('2030-02-03T23:30:00.000Z');
   const sweepAt = () => new SquaresAutoDrawScheduler({
+    unitOfWork: passThroughUnitOfWork,
     squares: new PrismaSquaresRepository(getAppPrisma()),
     jobs: integrationBackgroundJobs().queue,
     jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },

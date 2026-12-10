@@ -19,6 +19,7 @@ import { CloudFrontClient, CreateInvalidationCommand } from '@aws-sdk/client-clo
 import type { FastifyBaseLogger } from 'fastify';
 import type { PublicReadPath } from './public-cache';
 import { errorMessage } from './error-message';
+import { afterCommit } from './unit-of-work';
 
 type InvalidatorLogger = Pick<FastifyBaseLogger, 'info' | 'error'>;
 
@@ -74,7 +75,12 @@ export class CloudFrontInvalidator implements CdnInvalidator {
     this.settleMs = options.settleMs ?? CDN_INVALIDATION_SETTLE_MS;
   }
 
+  /** Inside a unit of work the paths wait for its commit, so a rolled-back save clears nothing. */
   invalidate(paths: readonly PublicReadPath[]): void {
+    afterCommit(() => { this.queue(paths); });
+  }
+
+  private queue(paths: readonly PublicReadPath[]): void {
     for (const path of paths) this.pending.add(path);
     if (this.pending.size === 0) return;
     const now = Date.now();

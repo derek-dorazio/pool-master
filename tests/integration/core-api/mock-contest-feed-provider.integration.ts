@@ -54,6 +54,7 @@ import { golfRoundsOf } from '../../support/live-score-rounds';
 import { contestOnEvents, contestTemplateId, entrySlotsCreate } from '../../support/contest-rows';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
+import { passThroughUnitOfWork } from '../../support/unit-of-work';
 
 const providerId = 'balldontlie';
 /** The mock feed's golf events: the fake answers as BALLDONTLIE, and its event ids start `golf-`. */
@@ -740,6 +741,7 @@ describe('mock contest feed provider event-first verification', () => {
       CHECK_PROVIDER_FINDINGS: () => Promise.resolve(DISCARD_BACKGROUND_JOB),
     });
     const syncTick = new SyncTick({
+      unitOfWork: passThroughUnitOfWork,
       sportLeagues: new PrismaSportLeagueRepository(getAppPrisma()),
       dueWork,
       jobHistory: new PrismaBackgroundJobRepository(getAppPrisma()),

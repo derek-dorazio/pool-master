@@ -14,6 +14,7 @@ import { MailDeliveryThrottledError, type MailDeliveryProvider } from './mail-de
 import { EMAIL_TEMPLATES } from './system-email-templates';
 import { errorMessageWithCause } from '../../core/error-message';
 import { outsideRequest } from '../../core/request-scope';
+import { afterCommit, writesCommitOneByOne } from '../../core/unit-of-work';
 
 /** How long after each failed try the next one is due: 1, 5 and 30 minutes, then FAILED. */
 const RETRY_DELAYS_MS = [60_000, 5 * 60_000, 30 * 60_000];
@@ -37,6 +38,8 @@ const CONTENT_SWEEP_EVERY_MS = 60 * 60_000;
  * sweeps, and the window keeps the sweep on the `created_at` index. A week covers any outage.
  */
 const CONTENT_SWEEP_WINDOW_MS = 7 * 24 * 60 * 60_000;
+
+const EACH_WRITE_COMMITS_ALONE = 'email sender: each claim and mark is one statement around a send to the mail provider';
 
 export interface EmailSenderOptions {
   messages: Pick<
@@ -81,9 +84,12 @@ export class EmailSender {
     }
   }
 
-  /** An email was queued: send it now rather than at the next tick. */
+  /**
+   * An email was queued: send it now rather than at the next tick. Queued inside a unit of work,
+   * the drain waits for its commit, since until then no other connection can claim the email.
+   */
   wake(): void {
-    void this.drain();
+    afterCommit(() => { void this.drain(); });
   }
 
   /**
@@ -97,7 +103,9 @@ export class EmailSender {
   drain(): Promise<void> {
     this.wakes++;
     if (this.draining) return this.draining;
-    this.draining = outsideRequest(() => this.run());
+    // Each claim and mark commits alone: a send to the mail provider sits between them, and no
+    // outside call runs inside a unit of work (#3005).
+    this.draining = outsideRequest(() => writesCommitOneByOne(EACH_WRITE_COMMITS_ALONE, () => this.run()));
     return this.draining;
   }
 

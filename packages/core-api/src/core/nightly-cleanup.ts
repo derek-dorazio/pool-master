@@ -1,6 +1,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { JobLock } from './job-lock';
 import { errorMessage } from './error-message';
+import { writesCommitOneByOne } from './unit-of-work';
 
 /**
  * The nightly cleanup (#1175): once a day, each step deletes the rows its retention period no
@@ -49,6 +50,12 @@ export async function deleteInBatches(
     if (deleted < batchSize) return total;
   }
 }
+
+/**
+ * Each batch a step deletes commits on its own (#3005: batches commit per batch), so a large
+ * backlog never holds one transaction open; a step whose writes belong together opens its own.
+ */
+const BATCHES_COMMIT_ALONE = 'nightly cleanup: each batch delete is one statement and commits alone';
 
 const TICK_MS = 15 * 60_000;
 /** 08:00 UTC: 3 or 4 AM US Eastern, after the 3 AM overnight emails have queued. */
@@ -122,7 +129,7 @@ export class NightlyCleanupScheduler {
     const failed: NightlyCleanupStepName[] = [];
     for (const step of this.options.steps) {
       try {
-        deleted[step.name] = await step.purge(now);
+        deleted[step.name] = await writesCommitOneByOne(BATCHES_COMMIT_ALONE, () => step.purge(now));
       } catch (error) {
         failed.push(step.name);
         this.options.logger?.error({

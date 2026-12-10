@@ -35,6 +35,7 @@ import { post, reg } from '../../support/provider-places';
 import { mockFn } from '../../support/mock-fn';
 import { type ProviderSyncFindingService } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
 import { expectDefined } from '../../support/expect-defined';
+import { passThroughUnitOfWork } from '../../support/unit-of-work';
 
 // A sport league's events sync (#1819, #2003): what its job does with the provider's events for
 // each Season it reads, the run it records, how a failure ends it, and the two triggers (the
@@ -182,6 +183,7 @@ function build(options: {
     ...(options.ownClock ? {} : { now: () => now }),
   });
   const runner = new BackgroundJobRunner({
+    unitOfWork: passThroughUnitOfWork,
     jobs,
     handlers: jobHandlers({ SYNC_LEAGUE_EVENTS: (payload, context) => sync.run(payload, context) }),
     now: () => NOW,

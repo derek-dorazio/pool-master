@@ -16,6 +16,7 @@ import { callsLogging, fakeLogger } from '../../support/fake-logger';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
 import { inMemoryBackgroundJobs, testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { heldElsewhere, heldHere } from '../../support/job-locks';
+import { passThroughUnitOfWork } from '../../support/unit-of-work';
 
 const NOW = new Date('2026-11-27T18:00:00.000Z');
 const minutes = (count: number) => count * 60_000;
@@ -94,6 +95,7 @@ function tickOf(options: {
   const sportLeagues = { findEventSynced: jest.fn(async () => options.leagues) };
   const logger = fakeLogger();
   const tick = new SyncTick({
+    unitOfWork: passThroughUnitOfWork,
     sportLeagues,
     dueWork,
     jobHistory: jobs,
