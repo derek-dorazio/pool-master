@@ -1,12 +1,7 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobType, HomeAway, MatchStatus, ProviderSyncFindingKind, Sport } from '@poolmaster/shared/domain';
-import {
-  PrismaSportEventParticipantRepository,
-  PrismaSportEventRepository,
-  PrismaSportEventRoundMatchRepository,
-  PrismaSportEventRoundRepository,
-} from '../../../packages/core-api/src/adapters';
+import { BackgroundJobType, HomeAway, ProviderSyncFindingKind, Sport } from '@poolmaster/shared/domain';
+import { PrismaSportEventParticipantRepository, PrismaSportEventRepository, PrismaSportEventRoundMatchRepository, PrismaSportEventRoundRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaSlotTiebreakerRepository } from '../../../packages/core-api/src/adapters/prisma-slot-tiebreaker-repository';
 import { SlotTiebreakerService } from '../../../packages/core-api/src/modules/events/slot-tiebreaker-service';
 import { testDomainEvents } from '../../support/domain-events';
@@ -18,6 +13,7 @@ import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
 import { cleanupTestData, getAppPrisma, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { recordStatements, statementCounts } from '../statement-log';
+import { cancelMatches } from '../../support/match-rows';
 
 // An event slot's tiebreaker game (#2048) against real Postgres: the rule over a week's Games, run
 // again on a schedule change until the chosen game starts, and a cancelled or moved game replaced
@@ -155,7 +151,8 @@ describe('SlotTiebreakerService.refresh', () => {
     const { event, sportLeague, matchIds, gameOf, slot } = await week();
     await service(SUNDAY_EARLY).refresh(event.id);
 
-    await getPrisma().sportEventRoundMatch.update({ where: { id: expectDefined(matchIds[2]) }, data: { status: MatchStatus.CANCELLED } });
+    // The feed calls the game off.
+    await cancelMatches(getAppPrisma(), [expectDefined(matchIds[2])]);
     expect(await service(new Date('2027-01-12T02:00:00.000Z')).refresh(event.id)).toEqual({ changedCount: 1, replacedCount: 1 });
 
     expect(await storedTiebreaker(slot.id)).toBe(gameOf(1));

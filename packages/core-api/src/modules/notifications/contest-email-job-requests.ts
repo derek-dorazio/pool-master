@@ -43,6 +43,7 @@ export const ContestEventChangedEmailsChangeSchema = z.discriminatedUnion('kind'
   }),
 ]);
 
+// poolmaster-allow-job-payload-shape: #3039 reshapes the change (nullable game start, copied starts)
 export const ContestEventChangedEmailsJobPayloadSchema = z.object({
   contestId: z.string().min(1),
   sportEventId: z.string().min(1),

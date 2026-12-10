@@ -10,6 +10,7 @@ import {
 import { inMemoryBackgroundJobs, testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { fakeLogger } from '../../support/fake-logger';
 import { buildSportLeague } from '../../factories';
+import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 
 const NOW = new Date('2026-11-15T18:00:00.000Z');
 
@@ -101,7 +102,7 @@ describe('provider notifications (#1498)', () => {
     expect(findNotifiedEventsOfGames).toHaveBeenCalledWith({ providerId: 'balldontlie', sport: Sport.FOOTBALL, sportEventIds: [LIVE_EVENT_ID] });
     expect(jobs.rows).toEqual([expect.objectContaining({
       type: BackgroundJobType.SYNC_EVENT_SCORES,
-      payload: { sportEventId: LIVE_EVENT_ID },
+      payload: { of: EventSyncOf.OWN_RUN, sportEventId: LIVE_EVENT_ID },
       sportEventId: LIVE_EVENT_ID,
       runAt: new Date(NOW.getTime() + PROVIDER_NOTIFICATION_COALESCE_MS),
       dedupeKey: `SYNC_EVENT_SCORES:SYNC:${LIVE_EVENT_ID}`,
@@ -220,7 +221,7 @@ describe('provider notifications as play starts and ends (#1499)', () => {
       }),
       expect.objectContaining({
         type: BackgroundJobType.SYNC_EVENT_SCORES,
-        payload: { sportEventId: LIVE_EVENT_ID },
+        payload: { of: EventSyncOf.OWN_RUN, sportEventId: LIVE_EVENT_ID },
         sportEventId: LIVE_EVENT_ID,
         runAt: new Date(NOW.getTime() + PROVIDER_NOTIFICATION_RECONCILE_DELAY_MS),
         dedupeKey: `SYNC_EVENT_SCORES:RECONCILE:${LIVE_EVENT_ID}`,

@@ -100,6 +100,7 @@ async function createWeek(label: string, startDate: Date, status: SportEventStat
   });
   await createRoundRows(getPrisma(), new PrismaSportEventRoundRepository(getAppPrisma()), event, [{ roundNumber: 1, scheduledDate: startDate }]);
   // The week is its Season slot (18.A0): the slot stands where its games' results would have moved it.
+  // poolmaster-allow-computed-write: the slot's status as its games' results would move it; these games carry no results
   await prisma.sportLeagueSeasonCompetitionSlot.updateMany({ where: { eventSlot: { sportEventId: event.id } }, data: { status: SEASON_SLOT_STATUS_OF_WEEK[status] } });
   const teams = await Promise.all(['Bills', 'Jets', 'Chiefs', 'Raiders', 'Eagles', 'Giants'].map((name) => prisma.participant.create({
     data: { sportLeagueId: sportLeague.id, name: `${name} ${randomUUID().slice(0, 6)}`, participantType: 'TEAM' },

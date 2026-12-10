@@ -4,11 +4,8 @@
 
 import type { LeagueMembership as PrismaLeagueMembership, Prisma, PrismaClient } from '@prisma/client';
 import type { LeagueMembershipRepository, MembershipReadOptions } from '@poolmaster/shared/db';
-import type {
-  LeagueMembership,
-  LeagueRole,
-} from '@poolmaster/shared/domain';
-import { LeagueMembershipStatus as MembershipStatus } from '@poolmaster/shared/domain';
+import type { LeagueMembership } from '@poolmaster/shared/domain';
+import { LeagueMembershipStatus as MembershipStatus, LeagueRole } from '@poolmaster/shared/domain';
 import { leagueMembershipCache, type LeagueMembershipCache } from '../core/league-membership-cache';
 import { forgettingReads, isRootClient, memoizedRead, ReadMemoKey } from '../core/request-read-memo';
 import { refusingTakenKeys, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
@@ -113,16 +110,35 @@ export class PrismaLeagueMembershipRepository implements LeagueMembershipReposit
     return mapToMembership(row);
   }
 
-  async update(id: string, updates: Partial<LeagueMembership>): Promise<LeagueMembership> {
-    const row = await this.cache.writing(() => forgettingReads(ReadMemoKey.leagueMembership, () => this.prisma.leagueMembership.update({
-      where: { id },
-      data: {
-        ...(updates.role !== undefined && { role: updates.role }),
-        ...(updates.status !== undefined && { status: updates.status }),
-        ...(updates.joinedAt !== undefined && { joinedAt: updates.joinedAt }),
-      },
-    })));
+  async changeRole(id: string, role: LeagueRole): Promise<LeagueMembership> {
+    return this.written(() => this.prisma.leagueMembership.update({ where: { id }, data: { role } }));
+  }
+
+  async rejoinAsMember(id: string, joinedAt: Date): Promise<LeagueMembership | null> {
+    return this.movedFrom(id, MembershipStatus.INACTIVE, { role: LeagueRole.MEMBER, status: MembershipStatus.ACTIVE, joinedAt });
+  }
+
+  async inactivate(id: string): Promise<LeagueMembership | null> {
+    return this.movedFrom(id, MembershipStatus.ACTIVE, { status: MembershipStatus.INACTIVE });
+  }
+
+  /** One write that moves the membership only while it still has status `from`; null when it did not. */
+  private async movedFrom(
+    id: string,
+    from: MembershipStatus,
+    data: Prisma.LeagueMembershipUpdateManyMutationInput,
+  ): Promise<LeagueMembership | null> {
+    const rows = await this.cache.writing(() => forgettingReads(ReadMemoKey.leagueMembership, () =>
+      this.prisma.leagueMembership.updateManyAndReturn({ where: { id, status: from }, data })));
+    if (rows.length === 0) return null;
     // A role change or a leave/removal: this task stops granting the old access at once (#1438).
+    this.cache.forget(rows[0].leagueId, rows[0].userId);
+    return mapToMembership(rows[0]);
+  }
+
+  private async written(write: () => Promise<PrismaLeagueMembership>): Promise<LeagueMembership> {
+    const row = await this.cache.writing(() => forgettingReads(ReadMemoKey.leagueMembership, write));
+    // A role change: this task stops granting the old access at once (#1438).
     this.cache.forget(row.leagueId, row.userId);
     return mapToMembership(row);
   }

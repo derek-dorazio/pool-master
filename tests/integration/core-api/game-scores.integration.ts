@@ -8,20 +8,7 @@ import { ProviderRateLimitedError } from '../../../packages/core-api/src/modules
 import { INGESTION_SCHEDULE_SETTINGS } from '../../../packages/core-api/src/modules/platform/ingestion-config-service';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
 import type { GameScoreUpdate, LiveScoreResult } from '@poolmaster/shared/dto';
-import {
-  PrismaContestConfigurationRepository,
-  PrismaContestEntryRepository,
-  PrismaContestEntryStandingRepository,
-  PrismaContestRepository,
-  PrismaLeagueMembershipRepository,
-  PrismaParticipantRepository,
-  PrismaSportEventRoundMatchRepository,
-  PrismaSportEventParticipantRepository,
-  PrismaSportEventRepository,
-  PrismaSportEventRoundRepository,
-  PrismaSquadMembershipRepository,
-  PrismaSquaresRepository,
-} from '../../../packages/core-api/src/adapters';
+import { PrismaContestConfigurationRepository, PrismaContestEntryRepository, PrismaContestEntryStandingRepository, PrismaContestRepository, PrismaLeagueMembershipRepository, PrismaParticipantRepository, PrismaSportEventRoundMatchRepository, PrismaSportEventParticipantRepository, PrismaSportEventRepository, PrismaSportEventRoundRepository, PrismaSquadMembershipRepository, PrismaSquaresRepository, PrismaBackgroundJobRepository } from '../../../packages/core-api/src/adapters';
 import { SquaresService } from '../../../packages/core-api/src/modules/selections/squares-service';
 import { drawSquaresBoardJobHandler } from '../../../packages/core-api/src/modules/selections/squares-draw-job-handler';
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
@@ -49,6 +36,10 @@ import { templateScoringConfigurationId } from '../../support/scoring-configurat
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { mapGameAtProvider } from '../../support/game-provider-mappings';
 import { PrismaSportEventRoundMatchGameRepository } from '../../../packages/core-api/src/adapters/prisma-match-repositories';
+import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
+import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
+import { testCurrentJobStart } from '../../support/in-memory-background-jobs';
+import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 
 // A provider's game scores written into a linked bracket against real Postgres (#1496): the
 // head-to-head family's GAME writer, through the admin's result path, with the teams' provider
@@ -231,6 +222,12 @@ async function squaresContestOn(sportEventId: string, sportEventRoundMatchId: st
  */
 async function publish(externalId: string, games: GameScoreUpdate[], scope?: { sportEventId: string }) {
   return publishResult({ category: 'GAME', games }, scope ?? await feedScopeOf(getPrisma(), { providerId: PROVIDER, externalId }));
+}
+
+/** A scores job queued by the system for the event, as the scores sweep queues one. */
+function queuedScoresJob(sportEventId: string) {
+  return new BackgroundJobQueue({ jobs: new PrismaBackgroundJobRepository(getAppPrisma()), currentStart: testCurrentJobStart })
+    .enqueueReturning(BackgroundJobType.SYNC_EVENT_SCORES, { of: EventSyncOf.OWN_RUN, sportEventId }, { start: { trigger: JobTrigger.SYSTEM } });
 }
 
 /** A provider's live scores written as the app writes them, for the event a scores job is about. */
@@ -684,10 +681,8 @@ describe('game scores from a provider', () => {
         onEventDetail: () => Promise.reject(new Error('a scores job loads no event detail')),
         onLiveScores: (result, scope) => publishResult(result, scope),
       }, { schedule: { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults({})) } });
-      const job = await getPrisma().backgroundJob.create({
-        data: { type: BackgroundJobType.SYNC_EVENT_SCORES, trigger: JobTrigger.SYSTEM, payload: { sportEventId: event.id }, sportEventId: event.id },
-      });
-      return eventSyncJobs.run(ProviderSyncKind.SCORES, { sportEventId: event.id }, { jobId: job.id, attempt: 1, trigger: JobTrigger.SYSTEM });
+      const job = await queuedScoresJob(event.id);
+      return eventSyncJobs.run(ProviderSyncKind.SCORES, { of: EventSyncOf.OWN_RUN, sportEventId: event.id }, { jobId: job.id, attempt: 1, trigger: JobTrigger.SYSTEM });
     };
     const statuses = async () => (await viewsOf(matches, event.id)).map((view) => view.status);
     const before = await statuses();
@@ -723,10 +718,8 @@ describe('game scores from a provider', () => {
         onEventDetail: () => Promise.reject(new Error('a scores job loads no event detail')),
         onLiveScores: (result, scope) => publishResult(result, scope),
       }, { schedule: { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults({})) }, findings });
-      const job = await prisma.backgroundJob.create({
-        data: { type: BackgroundJobType.SYNC_EVENT_SCORES, trigger: JobTrigger.SYSTEM, payload: { sportEventId: event.id }, sportEventId: event.id },
-      });
-      return eventSyncJobs.run(ProviderSyncKind.SCORES, { sportEventId: event.id }, { jobId: job.id, attempt: 1, trigger: JobTrigger.SYSTEM });
+      const job = await queuedScoresJob(event.id);
+      return eventSyncJobs.run(ProviderSyncKind.SCORES, { of: EventSyncOf.OWN_RUN, sportEventId: event.id }, { jobId: job.id, attempt: 1, trigger: JobTrigger.SYSTEM });
     };
     const quiet = () => prisma.providerSyncFinding.findMany({ where: { kind: ProviderSyncFindingKind.NO_PROVIDER_LIVE_SCORES, sportEventId: event.id }, select: { status: true } });
 
@@ -766,11 +759,9 @@ describe('game scores from a provider', () => {
       onEventDetail: () => Promise.reject(new Error('a scores job loads no event detail')),
       onLiveScores: (result, scope) => publishResult(result, scope),
     }, { schedule: { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults({})) } });
-    const job = await prisma.backgroundJob.create({
-      data: { type: BackgroundJobType.SYNC_EVENT_SCORES, trigger: JobTrigger.SYSTEM, payload: { sportEventId: event.id }, sportEventId: event.id },
-    });
+    const job = await queuedScoresJob(event.id);
 
-    await eventSyncJobs.run(ProviderSyncKind.SCORES, { sportEventId: event.id }, { jobId: job.id, attempt: 1, trigger: JobTrigger.SYSTEM });
+    await eventSyncJobs.run(ProviderSyncKind.SCORES, { of: EventSyncOf.OWN_RUN, sportEventId: event.id }, { jobId: job.id, attempt: 1, trigger: JobTrigger.SYSTEM });
 
     expect((await viewsOf(matches, event.id))[0].status).toBe(MatchStatus.POSTPONED);
   });
@@ -917,9 +908,8 @@ describe('period scores from the feed (#2476)', () => {
   async function drawnSquaresOnGameOne(sportEventId: string, matches: PrismaSportEventRoundMatchRepository): Promise<string> {
     const [game] = await viewsOf(matches, sportEventId);
     const contestId = await squaresContestOn(sportEventId, expectDefined(game, 'g1').id);
-    await getPrisma().contestSquaresDraw.create({
-      data: { contestId, seed: 'period-scores', rowDigits: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], columnDigits: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] },
-    });
+    // poolmaster-allow-computed-write: digits in order, so the test knows which box each score lands in; the draw itself shuffles them
+    await getPrisma().contestSquaresDraw.create({ data: { contestId, seed: 'period-scores', rowDigits: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], columnDigits: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] } });
     return contestId;
   }
 
@@ -1150,7 +1140,7 @@ describe('period scores from the feed (#2476)', () => {
     await drainBackgroundJobs();
     const prisma = getPrisma();
     const slots = await prisma.sportEventSlot.findMany({ where: { sportEventId: event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
-    await prisma.sportLeagueSeasonCompetitionSlot.updateMany({ where: { id: { in: slots.map((slot) => slot.sportLeagueSeasonCompetitionSlotId) } }, data: { status: SeasonSlotStatus.COMPLETED } });
+    await setSlotStatusByHand(prisma, slots.map((slot) => slot.sportLeagueSeasonCompetitionSlotId), SeasonSlotStatus.COMPLETED, (await createTestUser({ isRootAdmin: true })).user.id);
 
     // The feed moves a Duke field goal from the third quarter to the fourth; the score stands.
     await publish(externalId, [finalWith(teamId, quartersOf([[7, 0], [3, 10], [11, 7], [9, 10]]))]);
@@ -1242,7 +1232,7 @@ describe('SYNC_EVENT_SCORES job', () => {
       onLiveScores: (result, scope) => publishResult(result, scope),
     }, { schedule: { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults({})) }, findings: integrationSyncFindings() });
     const jobId = randomUUID();
-    const run = (attempt: number) => eventSyncJobs.run(ProviderSyncKind.SCORES, { sportEventId: event.id }, { jobId, attempt, trigger: JobTrigger.SYSTEM });
+    const run = (attempt: number) => eventSyncJobs.run(ProviderSyncKind.SCORES, { of: EventSyncOf.OWN_RUN, sportEventId: event.id }, { jobId, attempt, trigger: JobTrigger.SYSTEM });
 
     await run(1);
     const [first, second] = await viewsOf(matches, event.id);

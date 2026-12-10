@@ -18,15 +18,12 @@ export const SeasonCompetitionRefreshOf = {
   COMPETITION: 'COMPETITION',
   /** The competitions whose FINAL slot an event plays, after a result was written in it: a corrected final moves the champion. */
   EVENT_FINALS: 'EVENT_FINALS',
-  /** Every competition of one Season, one after another: the migration that first fills them (one job per Season). */
-  SEASON: 'SEASON',
 } as const;
 export type SeasonCompetitionRefreshOf = (typeof SeasonCompetitionRefreshOf)[keyof typeof SeasonCompetitionRefreshOf];
 
 export const RefreshSeasonCompetitionStatusJobPayloadSchema = z.discriminatedUnion('of', [
   z.object({ of: z.literal(SeasonCompetitionRefreshOf.COMPETITION), sportLeagueId: z.string().min(1), seasonCompetitionId: z.string().min(1) }),
   z.object({ of: z.literal(SeasonCompetitionRefreshOf.EVENT_FINALS), sportEventId: z.string().min(1) }),
-  z.object({ of: z.literal(SeasonCompetitionRefreshOf.SEASON), sportLeagueId: z.string().min(1), sportLeagueSeasonId: z.string().min(1) }),
 ]);
 export type RefreshSeasonCompetitionStatusJobPayload = z.infer<typeof RefreshSeasonCompetitionStatusJobPayloadSchema>;
 
@@ -35,10 +32,7 @@ export const RefreshSeasonPhaseStatusJobPayloadSchema = z.object({
   seasonPhaseId: z.string().min(1),
 });
 
-/**
- * One refresh waiting per target: `target` is the id the payload names (a competition, or an
- * event). Only the first-fill migration queues a whole Season's, in SQL.
- */
+/** One refresh waiting per target: `target` is the id the payload names (a competition, or an event). */
 function competitionRefresh(jobs: Pick<BackgroundJobQueue, 'request'>, payload: RefreshSeasonCompetitionStatusJobPayload, target: string): BackgroundJobRequest {
   return jobs.request(BackgroundJobType.REFRESH_SEASON_COMPETITION_STATUS, payload, {
     dedupeKey: `${BackgroundJobType.REFRESH_SEASON_COMPETITION_STATUS}:${payload.of}:${target}`,

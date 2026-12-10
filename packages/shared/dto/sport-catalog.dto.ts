@@ -120,7 +120,6 @@ export type SportLeagueDto = z.infer<typeof SportLeagueDtoSchema>;
 /** The one list that takes a sport: a sport league is where the sport is chosen (#203 stage 2, decision 5). */
 export const SportLeagueListQuerySchema = z.object({
   sport: z.enum(Sport).optional().describe('Only sport leagues of this sport.'),
-  isActive: z.boolean().optional().describe('Only active, or only inactive, sport leagues.'),
 }).describe('Filters for the sport-league list.');
 export type SportLeagueListQuery = z.infer<typeof SportLeagueListQuerySchema>;
 
@@ -237,7 +236,7 @@ export const SportLeagueOverviewDtoSchema = z.object({
     start: DateTimeSchema.describe('The start of its first event.'),
     end: DateTimeSchema.describe('The end of its last event, or its start when it has no end.'),
   }).nullable().describe('The first to last event of its event year under way now; between seasons, of the next one to start; with no next one known, of the latest one. Cancelled events are left out. Null while it has no events.'),
-  nextEventStartsAt: DateTimeSchema.nullable().describe('The start of its next event that has not started, cancelled ones aside. Null when none, as while a season-long event is under way.'),
+  nextEventStartsAt: DateTimeSchema.nullable().describe('The start of its next Season slot still to come: scheduled, not cancelled, its posted start still ahead. Null when none.'),
   eventCount: z.number().int().min(0).describe('Its events, past and upcoming, cancelled ones included.'),
 }).describe('One sport league on the root admin\'s Sports page: what it is, how its syncs are doing, what needs attention, and when it plays. No contest counts.');
 export type SportLeagueOverviewDto = z.infer<typeof SportLeagueOverviewDtoSchema>;

@@ -94,6 +94,9 @@ export class PrismaFieldGameRepository implements FieldGameRepository {
    * written (its Match's and Game's statuses): the rounds' Matches and Games are found or
    * created, a competitor new to a round gets its next side number, and the named competitors'
    * side results are deleted and inserted again.
+   *
+   * Unguarded: a game's status is the feed's value (or a test event's entered one) and replaces the
+   * last one written whatever it was: a result is reported, not a move a request makes.
    */
   async applyResults(sportEventId: string, apply: FieldResultsApply): Promise<void> {
     // A round named twice keeps the later write, and in it a competitor named twice the later result.

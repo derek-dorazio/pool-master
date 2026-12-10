@@ -46,19 +46,19 @@ describe('ParticipantService writes', () => {
   it('updates an existing participant with exactly the fields given', async () => {
     const participants = fakeParticipantRepo({
       findById: jest.fn().mockResolvedValue(PARTICIPANT),
-      update: jest.fn().mockResolvedValue({ ...PARTICIPANT, name: 'S. Scheffler' }),
+      edit: jest.fn().mockResolvedValue({ ...PARTICIPANT, name: 'S. Scheffler' }),
     });
     const service = new ParticipantService(participants, fakeParticipantProviderMappingRepo(), testDomainEvents(), fakeLogger());
 
     await expect(service.update('participant-1', { name: 'S. Scheffler' })).resolves.toMatchObject({ name: 'S. Scheffler' });
-    expect(participants.update).toHaveBeenCalledWith('participant-1', { name: 'S. Scheffler' });
+    expect(participants.edit).toHaveBeenCalledWith('participant-1', { name: 'S. Scheffler' });
   });
 
   it('logs and rethrows a store failure on update rather than reporting success', async () => {
     const logger = fakeLogger();
     const participants = fakeParticipantRepo({
       findById: jest.fn().mockResolvedValue(PARTICIPANT),
-      update: jest.fn().mockRejectedValue(new Error('constraint violated')),
+      edit: jest.fn().mockRejectedValue(new Error('constraint violated')),
     });
     const service = new ParticipantService(participants, fakeParticipantProviderMappingRepo(), testDomainEvents(), logger);
 

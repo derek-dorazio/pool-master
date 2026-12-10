@@ -1,5 +1,5 @@
 import type { Prisma, PrismaClient, Squad as PrismaSquad } from '@prisma/client';
-import type { SquadDetails, SquadRepository } from '@poolmaster/shared/db';
+import type { SquadDetails, SquadDetailsEdit, SquadRepository } from '@poolmaster/shared/db';
 import type { Squad } from '@poolmaster/shared/domain';
 import { forgettingReads, memoizedRead, ReadMemoKey } from '../core/request-read-memo';
 import { mapToSquadMembership } from './prisma-squad-membership-repository';
@@ -101,16 +101,23 @@ export class PrismaSquadRepository implements SquadRepository {
     return mapToSquad(row);
   }
 
-  async update(id: string, updates: Partial<Squad>): Promise<Squad> {
-    const row = await forgettingReads(ReadMemoKey.squad, () => this.prisma.squad.update({
-      where: { id },
-      data: {
-        ...(updates.name !== undefined && { name: updates.name }),
-        ...(updates.iconKey !== undefined && { iconKey: updates.iconKey }),
-        ...(updates.isActive !== undefined && { isActive: updates.isActive }),
-      },
-    }));
-    return mapToSquad(row);
+  async editDetails(id: string, details: SquadDetailsEdit): Promise<Squad> {
+    return this.written(id, {
+      ...(details.name !== undefined && { name: details.name }),
+      ...(details.iconKey !== undefined && { iconKey: details.iconKey }),
+    });
+  }
+
+  async inactivate(id: string): Promise<Squad> {
+    return this.written(id, { isActive: false });
+  }
+
+  async activate(id: string): Promise<Squad> {
+    return this.written(id, { isActive: true });
+  }
+
+  private async written(id: string, data: Prisma.SquadUpdateInput): Promise<Squad> {
+    return mapToSquad(await forgettingReads(ReadMemoKey.squad, () => this.prisma.squad.update({ where: { id }, data })));
   }
 
 }

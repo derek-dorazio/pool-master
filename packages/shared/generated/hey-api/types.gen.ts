@@ -7704,10 +7704,6 @@ export type SportLeagueListQuery = {
      * Only sport leagues of this sport.
      */
     sport?: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS';
-    /**
-     * Only active, or only inactive, sport leagues.
-     */
-    isActive?: boolean;
 };
 
 /**
@@ -8248,7 +8244,7 @@ export type SportLeagueOverviewDto = {
         end: string;
     } | null;
     /**
-     * The start of its next event that has not started, cancelled ones aside. Null when none, as while a season-long event is under way.
+     * The start of its next Season slot still to come: scheduled, not cancelled, its posted start still ahead. Null when none.
      */
     nextEventStartsAt: string | null;
     /**
@@ -8414,7 +8410,7 @@ export type SportLeagueOverviewListResponse = {
             end: string;
         } | null;
         /**
-         * The start of its next event that has not started, cancelled ones aside. Null when none, as while a season-long event is under way.
+         * The start of its next Season slot still to come: scheduled, not cancelled, its posted start still ahead. Null when none.
          */
         nextEventStartsAt: string | null;
         /**
@@ -48742,10 +48738,6 @@ export type ListSportLeaguesData = {
          * Only sport leagues of this sport.
          */
         sport?: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS';
-        /**
-         * Only active, or only inactive, sport leagues.
-         */
-        isActive?: boolean;
     };
     url: '/api/v1/sport-leagues/';
 };

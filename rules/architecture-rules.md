@@ -360,6 +360,15 @@ provider loops, the email sender), and prod runs more than one task. So that a j
   harm (each carries ids the other does not, and running twice changes nothing), the line before
   the request says why: `// No dedupe: <reason>`. `poolmaster/job-request-dedupe-key` (ESLint)
   refuses a request with neither.
+- **A job payload holds only ids, the moment of the change and who asked** (#3014): the ids of
+  its subject, the time the change happened (`settleAt`, `ratedAt`) and the person or run that
+  asked. It holds no feed data and no fact a row already holds: the job reads those as it runs.
+  No field is optional: a job that answers more than one question names its case with a typed
+  `of` (`z.discriminatedUnion('of', ...)`, as `CROWN_DUE_CUPS` does), each case with its own
+  required fields. `poolmaster/job-payload-shape` (ESLint) refuses an optional, nullable,
+  defaulted or partial field (or `z.null()` in a union), a `z.boolean()`, a list of anything but
+  ids and an open value in any `<Name>JobPayloadSchema` and the same-file sub-schemas it names. A payload changed in shape has a migration that rewrites the rows
+  already written.
 - **Every job records what started it** (`JobTrigger`, #1861), from the entry point under way:
   a root admin route (`requireRootAdmin`) is ADMIN and a commissioner gate COMMISSIONER, each
   with the person; a `LockedSweep` or the ingestion scheduler SCHEDULE; a job's handler SYSTEM
@@ -651,6 +660,24 @@ situation silently depends on the code of all the others.
   method whose `where` is assembled from forks for different callers is split into a method
   per caller's question, and each is tested against Postgres for its own cases
   (`testing-rules.md` §2 *Test Layers*).
+- **Writes too: one named method per change.** A repository port never takes
+  `Partial<Entity>` (or `Partial<Omit<Entity, …>>`): that accepts ids, foreign keys and
+  create-only columns the adapter silently drops, and its callers use the one method for
+  different changes. Name each change (`rename`, `changeRole`, `inactivate`, `revokePending`); a
+  typed edit lists the columns it may change (`Partial<Pick<Squad, 'name' | 'iconKey'>>`), and
+  only columns the schema's `///` marks writable after create. `poolmaster/no-catch-all-updates`
+  holds this in `packages/shared/db/*ports.ts`.
+- **A status column moves only through a guarded write.** A write that sets a status (a column
+  named `status` or `…Status`) names the status it moves from in its `where` (`updateMany`, or
+  `updateManyAndReturn` to answer the row), so a request that read the row before another
+  committed matches nothing instead of overwriting it, and the method answers whether its move
+  won (null or false); the caller refuses the loser with its typed error. Where a status is not a
+  state the row moves through by request (the feed's value replacing the last one, an attribute
+  an admin sets to anything, rows already locked in the same transaction), the method's JSDoc
+  says so on a line starting `Unguarded:` with the reason, and review holds the reason.
+  `poolmaster/guarded-status-writes` holds this in `packages/core-api/src`. The defect it
+  prevents: an invitation revoke read PENDING, an accept committed, and the revoke's write by id
+  left the invitation REVOKED with the invitee seated (#2981).
 - **Name what it answers.** The name says which question and for whom
   (`findNotifiedEventsOfGames`, not `findEvents(query)`), so a reader and a reviewer can tell
   what the function must and must not return without reading its body.

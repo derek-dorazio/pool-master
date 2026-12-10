@@ -44,6 +44,9 @@ async function leagueBuildsPlayerFieldRows(prisma: PrismaClient, sportLeagueId: 
  * roster any more is withdrawn. Nothing is deleted, as for team rows. Roster rows hold only the
  * positions a field keeps, so every roster row is a player of the field. A write that changes any
  * row carries PLAYER_FIELD_ROWS_WRITTEN's follow-ups (#2028: the league's players are rated).
+ *
+ * Unguarded: a player row's status follows the feed's team lists: a listed player is ACTIVE on
+ * their team and an unlisted one WITHDRAWN, whatever either was.
  */
 export async function writePlayerFieldRows(
   prisma: PrismaClient,

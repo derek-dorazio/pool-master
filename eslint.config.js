@@ -533,6 +533,19 @@ export default tseslint.config(
     rules: { 'poolmaster/no-unawaited-send-error': 'error' },
   },
   {
+    // #2982: a repository port names each change, never a Partial<Entity> catch-all update; and a
+    // write that sets a status column says which status it moves from, or why not
+    // (rules/architecture-rules.md §5 One function per question). No baseline.
+    files: ['packages/shared/db/**/*ports.ts'],
+    plugins: { poolmaster },
+    rules: { 'poolmaster/no-catch-all-updates': 'error' },
+  },
+  {
+    files: ['packages/core-api/src/**/*.ts'],
+    plugins: { poolmaster },
+    rules: { 'poolmaster/guarded-status-writes': 'error' },
+  },
+  {
     // Backend source: one database call per loop iteration is the N+1 / fan-out shape most of
     // the performance audit found (#1158, #1240). Seeds and scripts sit outside src/.
     files: ['packages/core-api/src/**/*.ts'],
@@ -561,6 +574,14 @@ export default tseslint.config(
     ignores: ['**/*.test.ts', '**/__tests__/**'],
     plugins: { poolmaster },
     rules: { 'poolmaster/job-request-dedupe-key': 'error' },
+  },
+  {
+    // Backend source: a job payload holds ids, the moment of the change and who asked, with a
+    // typed `of` for its cases: no optional field, flag or list of anything but ids (#3014).
+    files: ['packages/core-api/src/**/*.ts'],
+    ignores: ['**/*.test.ts', '**/__tests__/**'],
+    plugins: { poolmaster },
+    rules: { 'poolmaster/job-payload-shape': 'error' },
   },
   {
     // Test files across every workspace, matching the scanner's walk roots

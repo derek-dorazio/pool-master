@@ -91,7 +91,7 @@ export class MemberService {
           logger: this.logger,
         });
       }
-      return repos.leagueMemberships.update(membership.id, { role: input.newRole });
+      return repos.leagueMemberships.changeRole(membership.id, input.newRole);
     });
     this.logger?.info({
       action: 'leagueMember.changeRole.success',

@@ -16,7 +16,6 @@ function createMockLeagueRepo(overrides: Partial<LeagueRepository> = {}): League
   return fakeLeagueRepo({
     findById: jest.fn().mockResolvedValue(buildLeague()),
     create: jest.fn().mockResolvedValue(buildLeague()),
-    update: jest.fn().mockResolvedValue(buildLeague()),
     ...overrides,
   });
 }
@@ -25,7 +24,6 @@ function createMockMembershipRepo(overrides: Partial<LeagueMembershipRepository>
   return fakeLeagueMembershipRepo({
     findByLeague: jest.fn().mockResolvedValue([buildMembership()]),
     create: jest.fn().mockResolvedValue(buildMembership()),
-    update: jest.fn().mockResolvedValue(buildMembership()),
     ...overrides,
   });
 }

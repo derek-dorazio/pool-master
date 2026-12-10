@@ -205,7 +205,7 @@ describe('MemberService — removing a member', () => {
     const coOwner = world.addUser();
     const { squad } = world.addMember({ league, user: owner });
     world.addMember({ league, user: coOwner, squadId: squad.id });
-    jest.spyOn(world.squadMemberships, 'update').mockRejectedValue(new Error('database unavailable'));
+    jest.spyOn(world.squadMemberships, 'inactivate').mockRejectedValue(new Error('database unavailable'));
 
     await expect(memberService(world).removeMember(league.id, coOwner.id)).rejects.toThrow('database unavailable');
 

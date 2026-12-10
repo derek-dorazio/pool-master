@@ -54,6 +54,7 @@ import type {
   ContestCreate,
   ContestEntryCreate,
   ContestConfigTemplateRepository,
+  LeagueCupSettingsWriter,
   ContestConfigurationRepository,
   ContestEntryPickRepository,
   ContestEntrySlotStandingRepository,
@@ -83,7 +84,7 @@ import type {
   UserRepository,
 } from '@poolmaster/shared/db';
 import type { Contest, ContestEntry, LeagueInvitation, SquadOwnerInvitation } from '@poolmaster/shared/domain';
-import { InvitationStatus, SquadOwnerInvitationStatus } from '@poolmaster/shared/domain';
+import { InvitationStatus, LeagueMembershipStatus, LeagueRole, SquadMembershipStatus, SquadOwnerInvitationStatus } from '@poolmaster/shared/domain';
 
 /** Echoes a create input back with the fields a repository would have assigned. */
 function echoCreate(idPrefix: string) {
@@ -103,6 +104,16 @@ function echoCreate(idPrefix: string) {
 function echoCreateMany(idPrefix: string) {
   const create = echoCreate(idPrefix);
   return jest.fn().mockImplementation(async (inputs: readonly Record<string, unknown>[]) => Promise.all(inputs.map((input): unknown => create(input))));
+}
+
+/** A named change's fake: answers the row it names with what the change writes, as the adapter does. */
+function echoChange(change: (...args: never[]) => Record<string, unknown>) {
+  return jest.fn().mockImplementation(async (id: string, ...args: never[]) => ({
+    id,
+    createdAt: new Date('2026-01-01T00:00:00.000Z'),
+    updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+    ...change(...args),
+  }));
 }
 
 /** Echoes an update back as the id plus the patch, which is what callers read. */
@@ -136,6 +147,11 @@ export function fakeUserRepo(overrides: Partial<UserRepository> = {}): UserRepos
   };
 }
 
+/** The cup settings write's fake: answers the league with the settings written. */
+export function fakeLeagueCupSettingsWriter(): LeagueCupSettingsWriter {
+  return { replaceCupSettings: echoUpdate() };
+}
+
 export function fakeLeagueRepo(overrides: Partial<LeagueRepository> = {}): LeagueRepository {
   return {
     findById: one(),
@@ -144,7 +160,9 @@ export function fakeLeagueRepo(overrides: Partial<LeagueRepository> = {}): Leagu
     findActive: many(),
     findByUser: many(),
     create: echoCreate('league'),
-    update: echoUpdate(),
+    replaceDetails: echoUpdate(),
+    inactivate: echoChange(() => ({ isActive: false })),
+    activate: echoChange(() => ({ isActive: true })),
     changePlan: jest.fn().mockImplementation(async (id: string, change: { toPlan: string }) => ({ id, plan: change.toPlan })),
     extendPlanRenewal: jest.fn().mockImplementation(async (id: string, change: { renewsAt: Date }) => ({ id, planRenewsAt: change.renewsAt })),
     extendRunningPlanRenewals: jest.fn().mockResolvedValue(0),
@@ -166,7 +184,9 @@ export function fakeLeagueMembershipRepo(
     findByLeagueAndUser: one(),
     findActiveJoinedSince: many(),
     create: echoCreate('league-membership'),
-    update: echoUpdate(),
+    changeRole: echoChange((role: LeagueRole) => ({ role })),
+    rejoinAsMember: echoChange((joinedAt: Date) => ({ role: LeagueRole.MEMBER, status: LeagueMembershipStatus.ACTIVE, joinedAt })),
+    inactivate: echoChange(() => ({ status: LeagueMembershipStatus.INACTIVE })),
     ...overrides,
   };
 }
@@ -180,7 +200,9 @@ export function fakeSquadRepo(overrides: Partial<SquadRepository> = {}): SquadRe
     countActiveByLeague: jest.fn().mockResolvedValue(0),
     findByLeagueAndName: one(),
     create: echoCreate('squad'),
-    update: echoUpdate(),
+    editDetails: echoUpdate(),
+    inactivate: echoChange(() => ({ isActive: false })),
+    activate: echoChange(() => ({ isActive: true })),
     ...overrides,
   };
 }
@@ -196,7 +218,9 @@ export function fakeSquadMembershipRepo(
     findByLeagueAndUserWithSquadName: one(),
     findByLeagueUsersWithSquadName: many(),
     create: echoCreate('squad-membership'),
-    update: echoUpdate(),
+    reactivate: echoChange((joinedAt: Date) => ({ status: SquadMembershipStatus.ACTIVE, joinedAt })),
+    reseat: echoChange((squadId: string, joinedAt: Date) => ({ squadId, status: SquadMembershipStatus.ACTIVE, joinedAt })),
+    inactivate: echoChange(() => ({ status: SquadMembershipStatus.INACTIVE })),
     ...overrides,
   };
 }
@@ -253,7 +277,7 @@ export function passThroughMembershipTransaction<D extends MembershipRepositorie
  */
 export function withPassThroughJoins<D extends {
   leagues: Pick<LeagueRepository, 'create'>;
-  memberships: Pick<LeagueMembershipRepository, 'create' | 'update' | 'lockLeague' | 'findByLeagueAndUser'>;
+  memberships: Pick<LeagueMembershipRepository, 'create' | 'rejoinAsMember' | 'lockLeague' | 'findByLeagueAndUser'>;
   invitations?: Pick<LeagueInvitationRepository, 'recordUse' | 'findById'>;
   squads?: SquadRepository;
   squadMemberships?: SquadMembershipRepository;
@@ -433,7 +457,7 @@ export function fakeParticipantRepo(
     countBySportLeagues: noCounts(),
     create: echoCreate('participant'),
     createWithProviderMapping: echoCreate('participant'),
-    update: echoUpdate(),
+    edit: echoUpdate(),
     deleteUnlessOnAField: jest.fn().mockResolvedValue(0),
     ...overrides,
   };
@@ -574,7 +598,7 @@ export function fakeContestConfigurationRepo(
   return {
     findByContest: one(),
     findByContests: many(),
-    update: echoUpdate(),
+    editSettings: echoUpdate(),
     ...overrides,
   };
 }

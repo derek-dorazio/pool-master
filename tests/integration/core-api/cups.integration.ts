@@ -21,6 +21,7 @@ import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportPlay } from '../../support/sport-play';
 import { contestOnEvents, writeFixtureConfiguration } from '../../support/contest-rows';
 import { PrismaChampionshipRepository } from '../../../packages/core-api/src/adapters/prisma-championship-repository';
+import { createSlottedEvent } from '../../support/slotted-events';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -46,13 +47,7 @@ async function seedLeague() {
     places?: Array<[squadId: string, position: number | null]>;
   } = {}) => {
     const edition = await freshEventEdition(prisma, { championshipYear: options.championshipYear ?? 2026, sportLeagueId: options.sportLeagueId });
-    const event = await prisma.sportEvent.create({
-      data: {
-        ...edition,
-        name: `${name} ${suffix}`,
-        startDate: new Date(options.startDate ?? '2026-04-09T12:00:00.000Z'),
-      },
-    });
+    const event = await createSlottedEvent(prisma, { ...edition, name: `${name} ${suffix}`, slots: [{ startsAt: new Date(options.startDate ?? '2026-04-09T12:00:00.000Z') }] });
     const status = options.status ?? 'COMPLETED';
     const row = await prisma.contest.create({
       data: {
@@ -66,9 +61,8 @@ async function seedLeague() {
     });
     for (const [index, [squadId, position]] of (options.places ?? []).entries()) {
       const entry = await prisma.contestEntry.create({ data: { contestId: row.id, squadId, entryNumber: index + 1, name: `Entry ${index + 1}` } });
-      await prisma.contestEntryStanding.create({
-        data: { contestId: row.id, contestEntryId: entry.id, position, scoredPickCount: 4, settledAt: new Date() },
-      });
+      // poolmaster-allow-computed-write: settled places are the cup read's input, not its subject
+      await prisma.contestEntryStanding.create({ data: { contestId: row.id, contestEntryId: entry.id, position, scoredPickCount: 4, settledAt: new Date() } });
     }
     // A cup is a Season's (#2014): each year these tests name a cup for has one.
     for (const year of [2024, 2025, 2026, 2027]) {
@@ -237,7 +231,9 @@ describe('PrismaCupRepository (#841)', () => {
     const { contest: masters } = await contest('Masters');
     await prisma.contestSquadFinish.createMany({
       data: [
+        // poolmaster-allow-computed-write: settled finishes are the cup read's input, not its subject
         { leagueId: league.id, championshipYear: 2026, squadId: squads.eagles.id, contestId: masters.id, place: 1, tiedCount: 1, rankedEntryCount: 3 },
+        // poolmaster-allow-computed-write: settled finishes are the cup read's input, not its subject
         { leagueId: league.id, championshipYear: 2026, squadId: squads.birdies.id, contestId: masters.id, place: 2, tiedCount: 2, rankedEntryCount: 3 },
       ],
     });
@@ -348,7 +344,9 @@ describe('PrismaCupRepository (#841)', () => {
     const masters = await contest('Masters');
     const open = await contest('Open');
     const lastSeason = await contest('Last season', { championshipYear: 2025 });
+    // poolmaster-allow-computed-write: combinations of slot state and window the read must handle
     await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: masters.seasonSlotId }, data: { status: 'COMPLETED', endsAt: new Date('2026-04-12T23:00:00.000Z'), windowStartsAt: new Date('2026-04-09T00:00:00.000Z'), windowEndsAt: new Date('2026-04-13T00:00:00.000Z'), windowStatus: 'CONFIRMED' } });
+    // poolmaster-allow-computed-write: combinations of slot state and window the read must handle
     await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: open.seasonSlotId }, data: { startsAt: null, endsAt: null, windowStartsAt: new Date('2026-07-16T00:00:00.000Z'), windowEndsAt: new Date('2026-07-20T00:00:00.000Z'), windowStatus: 'CONFIRMED', isTestData: true, label: 'QA run' } });
 
     const slots = await repo.findSeasonSlots([{ sportLeagueId: masters.sportLeagueId, championshipYear: 2026 }]);

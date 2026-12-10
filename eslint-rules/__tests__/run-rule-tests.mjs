@@ -46,6 +46,9 @@ import noQueryInLoop from '../no-query-in-loop.mjs';
 import noListLookup from '../no-list-lookup.mjs';
 import followUpsViaDomainEvents from '../follow-ups-via-domain-events.mjs';
 import jobRequestDedupeKey from '../job-request-dedupe-key.mjs';
+import jobPayloadShape from '../job-payload-shape.mjs';
+import guardedStatusWrites from '../guarded-status-writes.mjs';
+import noCatchAllUpdates from '../no-catch-all-updates.mjs';
 
 const ruleTester = new RuleTester({
   languageOptions: {
@@ -1871,6 +1874,158 @@ ruleTester.run('job-request-dedupe-key', jobRequestDedupeKey, {
   ],
 });
 
+
+ruleTester.run('no-catch-all-updates', noCatchAllUpdates, {
+  valid: [
+    'interface SquadRepository { rename(id: string, name: string): Promise<Squad>; }',
+    // A typed edit that lists the columns it may change.
+    'interface SquadRepository { editDetails(id: string, details: Partial<Pick<Squad, "name" | "iconKey">>): Promise<Squad>; }',
+    'type SquadDetailsEdit = Partial<Pick<Squad, "name" | "iconKey">>;',
+  ],
+  invalid: [
+    {
+      code: 'interface SquadRepository { update(id: string, updates: Partial<Squad>): Promise<Squad>; }',
+      errors: [{ messageId: 'catchAll' }],
+    },
+    // An Omit of the entity still takes every other column.
+    { code: 'type LeagueUpdates = Partial<Omit<League, "id" | "leagueCode">>;', errors: [{ messageId: 'catchAll' }] },
+    {
+      code: 'interface ContestConfigurationRepository { update(id: string, updates: Partial<ContestConfigurationWrite> & { contestName?: string }): Promise<void>; }',
+      errors: [{ messageId: 'catchAll' }],
+    },
+  ],
+});
+
+// #2982: a write that sets a status column says which status it moves from, or its JSDoc says why not.
+ruleTester.run('guarded-status-writes', guardedStatusWrites, {
+  valid: [
+    // Guarded: only while still PENDING.
+    'class R { async revokePending(id) { return this.prisma.invitation.updateManyAndReturn({ where: { id, status: "PENDING" }, data: { status: "REVOKED" } }); } }',
+    // A status read from a list of states it may move from.
+    'class R { async resolve(ids) { await this.prisma.finding.updateMany({ where: { id: { in: ids }, status: { in: ["OPEN", "WAIVED"] } }, data: { status: "RESOLVED" } }); } }',
+    // A write that sets no status column.
+    'class R { async rename(id, name) { await this.prisma.squad.update({ where: { id }, data: { name } }); } }',
+    // The JSDoc says why the status is not a move.
+    'class R {\n  /**\n   * Writes the feed\'s result.\n   *\n   * Unguarded: the feed\'s value replaces the last one.\n   */\n  async apply(id, status) { await this.prisma.game.update({ where: { id }, data: { status } }); }\n}',
+    // The reason on a method covers a write inside its transaction callback.
+    'class R {\n  /** Unguarded: under the contest lock every entry is submitted. */\n  async draw(ids) { return this.prisma.$transaction(async (tx) => tx.entry.updateMany({ where: { id: { in: ids } }, data: { status: "SUBMITTED" } })); }\n}',
+    // A function declaration documents its own writes.
+    '/** Unguarded: a player\'s row follows the feed. */\nexport async function writeRows(prisma, ids) { await prisma.row.updateMany({ where: { id: { in: ids } }, data: { status: "WITHDRAWN" } }); }',
+    // A guard spread into the where counts.
+    'class R { async move(id, s, from) { await this.prisma.job.updateMany({ where: { id, ...(from && { status: from }) }, data: { ...(s && { status: s }) } }); } }',
+    // A guarded upsert: its update sets no status.
+    'class R { async touch(key) { await this.prisma.slot.upsert({ where: { key }, create: { key, status: "DRAFT" }, update: { seenAt: new Date() } }); } }',
+  ],
+  invalid: [
+    {
+      code: 'class R { async revoke(id) { await this.prisma.invitation.update({ where: { id }, data: { status: "REVOKED" } }); } }',
+      errors: [{ messageId: 'unguarded' }],
+    },
+    // A column named for its status counts too.
+    {
+      code: 'class R { async setWindow(id, w) { await this.prisma.slot.update({ where: { id }, data: { windowStatus: w.status } }); } }',
+      errors: [{ messageId: 'unguarded' }],
+    },
+    // An upsert's update is held the same way.
+    {
+      code: 'class R { async settle(key, next) { await this.prisma.slot.upsert({ where: { key }, create: { key, status: next }, update: { status: next } }); } }',
+      errors: [{ messageId: 'unguarded' }],
+    },
+    // A JSDoc without the Unguarded line does not excuse it.
+    {
+      code: 'class R {\n  /** Moves the job on. */\n  async run(id) { await this.prisma.job.updateMany({ where: { id }, data: { status: "RUNNING" } }); }\n}',
+      errors: [{ messageId: 'unguarded' }],
+    },
+    // A status spread in under a condition, as optional columns are written.
+    {
+      code: 'class R { async update(id, u) { await this.prisma.user.update({ where: { id }, data: { ...(u.status !== undefined && { status: u.status }) } }); } }',
+      errors: [{ messageId: 'unguarded' }],
+    },
+    // Either branch of a conditional spread.
+    {
+      code: 'class R { async set(id, s) { await this.prisma.job.update({ where: { id }, data: { ...(s ? { status: s } : {}) } }); } }',
+      errors: [{ messageId: 'unguarded' }],
+    },
+    // An Unguarded line needs its reason.
+    {
+      code: 'class R {\n  /**\n   * Unguarded:\n   */\n  async run(id) { await this.prisma.job.update({ where: { id }, data: { status: "RUNNING" } }); }\n}',
+      errors: [{ messageId: 'emptyReason' }],
+    },
+  ],
+});
+
+ruleTester.run('job-payload-shape', jobPayloadShape, {
+  valid: [
+    // Ids, the moment of the change, and lists of ids.
+    'const SettleContestJobPayloadSchema = z.object({ contestId: z.string().min(1), settleAt: z.iso.datetime(), gameIds: z.array(z.uuid()).min(1), ids: z.array(z.string().min(1)) });',
+    // Cases named by a typed `of`, each with its own required fields.
+    "const SyncJobPayloadSchema = z.discriminatedUnion('of', [z.object({ of: z.literal('SEASON'), seasonId: z.uuid() }), z.object({ of: z.literal('ALL') })]);",
+    'const SettleGameContestJobPayloadSchema = SettleGameContestsJobPayloadSchema.extend({ contestId: z.string().min(1) });',
+    // Other schemas are not job payloads.
+    'const RouteBodySchema = z.object({ name: z.string().optional(), on: z.boolean() });',
+    // A payload waiting on a decision, with the ticket that settles it.
+    `// poolmaster-allow-job-payload-shape: #3005 settles the games field
+    export const GamesJobPayloadSchema = z.object({ eventId: z.string(), games: z.array(GameSchema).optional() });`,
+    // A same-file sub-schema's finding is excused by the payload's own marker.
+    `const ChangeSchema = z.object({ startsAt: z.iso.datetime().nullable() });
+    // poolmaster-allow-job-payload-shape: #1 settles the change's start
+    export const ChangedJobPayloadSchema = z.object({ change: ChangeSchema });`,
+  ],
+  invalid: [
+    {
+      code: 'const SyncJobPayloadSchema = z.object({ eventId: z.uuid(), syncRunId: z.uuid().optional() });',
+      errors: [{ messageId: 'optionalField', data: { method: 'optional' } }],
+    },
+    {
+      code: 'const BuildJobPayloadSchema = z.object({ slotId: z.string().nullable(), ratedAt: z.iso.datetime().nullable().default(null) });',
+      errors: [{ messageId: 'optionalField' }, { messageId: 'optionalField' }, { messageId: 'optionalField' }],
+    },
+    {
+      code: 'const SettleJobPayloadSchema = z.object({ slotId: z.string(), completed: z.boolean() });',
+      errors: [{ messageId: 'flag' }],
+    },
+    {
+      // Feed data, and a list of anything but ids.
+      code: 'const GamesJobPayloadSchema = z.object({ games: z.array(GameSchema), rows: z.array(z.object({ id: z.string() })) });',
+      errors: [{ messageId: 'notIds' }, { messageId: 'notIds' }],
+    },
+    {
+      code: 'const OpenJobPayloadSchema = z.object({ extra: z.record(z.string(), z.unknown()) });',
+      errors: [{ messageId: 'openValue', data: { method: 'record' } }, { messageId: 'openValue', data: { method: 'unknown' } }],
+    },
+    {
+      // Inside a case, a field is still never optional.
+      code: "const CaseJobPayloadSchema = z.discriminatedUnion('of', [z.object({ of: z.literal('A'), id: z.string().optional() })]);",
+      errors: [{ messageId: 'optionalField' }],
+    },
+    {
+      // A same-file sub-schema the payload names is part of the payload, reported where it is named.
+      code: `const ChangeSchema = z.object({ kind: z.literal('MOVED'), startsAt: isoInstant.nullable() });
+      const ChangedJobPayloadSchema = z.object({ contestId: z.string(), change: ChangeSchema });`,
+      errors: [{ messageId: 'optionalField', data: { method: 'nullable' }, line: 2 }],
+    },
+    {
+      // The method form of a list, a partial object, and null or undefined in a union.
+      code: "const RowsJobPayloadSchema = z.object({ rows: z.object({ id: z.string() }).array(), ids: z.string().array(), part: z.object({ id: z.string() }).partial(), at: z.union([z.iso.datetime(), z.null()]), by: z.union([z.string(), z.undefined()]) });",
+      errors: [
+        { messageId: 'notIds' },
+        { messageId: 'optionalField', data: { method: 'partial' } },
+        { messageId: 'optionalField', data: { method: 'null' } },
+        { messageId: 'optionalField', data: { method: 'undefined' } },
+      ],
+    },
+    {
+      code: `// poolmaster-allow-job-payload-shape
+      const GamesJobPayloadSchema = z.object({ games: z.array(GameSchema) });`,
+      errors: [{ messageId: 'missingReason' }],
+    },
+    {
+      code: `// poolmaster-allow-job-payload-shape: nothing waits here
+      const IdsJobPayloadSchema = z.object({ id: z.string() });`,
+      errors: [{ messageId: 'unusedAllow' }],
+    },
+  ],
+});
 
 // Last, so the Jest wrapper's check of this line means every suite above ran.
 console.log('Local ESLint rule tests passed.');

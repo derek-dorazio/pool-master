@@ -16,12 +16,20 @@ import {
 import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
 import type { EventSyncKind } from './core/sync-orchestrator';
 
-/** An event sync job's payload: the event, and the run a root admin's Sync now submitted for it. */
-export const EventSyncJobPayloadSchema = z.object({
-  sportEventId: z.uuid(),
-  /** The SUBMITTED run this job runs (Sync now, #1441); absent, the job records a run of its own. */
-  syncRunId: z.uuid().optional(),
-});
+/** Which run an event sync job records (#3014). */
+export const EventSyncOf = {
+  /** The SUBMITTED run a root admin's Sync now wrote for it (#1441): the job runs that run. */
+  SUBMITTED_RUN: 'SUBMITTED_RUN',
+  /** A run of its own, recorded by its trigger: the schedule's, a webhook's, or a rating week's sync. */
+  OWN_RUN: 'OWN_RUN',
+} as const;
+export type EventSyncOf = (typeof EventSyncOf)[keyof typeof EventSyncOf];
+
+/** An event sync job's payload: the event, and for a Sync now the run its admin submitted. */
+export const EventSyncJobPayloadSchema = z.discriminatedUnion('of', [
+  z.object({ of: z.literal(EventSyncOf.SUBMITTED_RUN), sportEventId: z.uuid(), syncRunId: z.uuid() }),
+  z.object({ of: z.literal(EventSyncOf.OWN_RUN), sportEventId: z.uuid() }),
+]);
 export type EventSyncJobPayload = z.infer<typeof EventSyncJobPayloadSchema>;
 
 /** Each event sync kind's job type. */
@@ -37,7 +45,7 @@ export const EVENT_SYNC_JOB_TYPES = {
 export function submittedSyncRunIdsOf(job: Pick<BackgroundJob, 'type' | 'payload'>): string[] {
   if (!(Object.values(EVENT_SYNC_JOB_TYPES) as BackgroundJob['type'][]).includes(job.type)) return [];
   const parsed = EventSyncJobPayloadSchema.safeParse(job.payload);
-  return parsed.success && parsed.data.syncRunId !== undefined ? [parsed.data.syncRunId] : [];
+  return parsed.success && parsed.data.of === EventSyncOf.SUBMITTED_RUN ? [parsed.data.syncRunId] : [];
 }
 
 /**
@@ -52,9 +60,9 @@ export const EventSyncWait = {
 export type EventSyncWait = (typeof EventSyncWait)[keyof typeof EventSyncWait];
 
 /**
- * One event sync job, built for a write. A Sync now's job (`syncRunId`) holds no dedupe key, since
- * each runs the runs its admin submitted; any other holds one waiting job per event, kind and wait,
- * keyed by our own ids.
+ * One event sync job, built for a write. A Sync now's job is keyed by the run its admin submitted,
+ * so it is queued once however often it is asked for; any other holds one waiting job per event,
+ * kind and wait, keyed by our own ids.
  */
 export function eventSyncJob(
   jobs: Pick<BackgroundJobQueue, 'request'>,
@@ -63,13 +71,12 @@ export function eventSyncJob(
   options: { start: JobStart; providerCode: ProviderCode; runAt?: Date; wait?: EventSyncWait },
 ): BackgroundJobRequest {
   const type = EVENT_SYNC_JOB_TYPES[kind];
-  const dedupeKey = payload.syncRunId === undefined
-    ? `${type}:${options.wait ?? EventSyncWait.SYNC}:${payload.sportEventId}`
-    : undefined;
   return jobs.request(type, payload, {
     start: options.start,
     providerCode: options.providerCode,
     ...(options.runAt !== undefined && { runAt: options.runAt }),
-    ...(dedupeKey !== undefined && { dedupeKey }),
+    dedupeKey: payload.of === EventSyncOf.SUBMITTED_RUN
+      ? `${type}:${payload.of}:${payload.syncRunId}`
+      : `${type}:${options.wait ?? EventSyncWait.SYNC}:${payload.sportEventId}`,
   });
 }

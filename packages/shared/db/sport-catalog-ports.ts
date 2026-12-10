@@ -68,7 +68,6 @@ export interface SportRepository {
 
 export interface SportLeagueFilters {
   sportId?: string;
-  isActive?: boolean;
 }
 
 export type SportLeagueUpdate = Partial<Pick<SportLeague, 'name' | 'isActive' | 'autoReleaseDaysBeforeStart' | 'platformTierProfileId' | 'platformPricingProfileId' | 'platformScoringProfileId' | 'platformRatingProfileId' | 'playerPlatformTierProfileId'>> & {
@@ -105,7 +104,6 @@ export interface SportLeagueRepository {
    * Cases:
    * - every-league: no filter, every sport league
    * - one-sport: the leagues of the named sport
-   * - by-activity: the leagues switched on, or off, as asked
    */
   findAll(filters: SportLeagueFilters): Promise<SportLeague[]>;
   /** The active sport leagues whose events a provider's sync creates (domain-model-concepts §1 *The sync owns events*, #1725), by name. */
@@ -772,7 +770,11 @@ export interface SportLeagueOverviewFacts {
   eventCounts: Map<string, number>;
   /** Each sport league's current Season's span (#2003); a league with no current Season has no entry. */
   currentSeasonSpans: Map<string, SeasonSpan>;
-  /** The earliest start after `now` among each sport league's events not cancelled; absent when none. */
+  /**
+   * Each sport league's next start (#2977): the earliest start among its Season slots still to
+   * come, a synced slot SCHEDULED whose posted start is after `now` and a test slot by its event
+   * not yet started and not cancelled; absent when none.
+   */
   nextEventStarts: Map<string, Date>;
   /**
    * Each sport league's OPEN sync findings, per severity (#1999); a league with none has no entry.

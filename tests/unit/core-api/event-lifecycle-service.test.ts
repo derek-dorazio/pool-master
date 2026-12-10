@@ -27,7 +27,7 @@ import {
 import { testDomainEvents } from '../../support/domain-events';
 import type { SportEventChangedNotice } from '../../../packages/core-api/src/modules/notifications/contest-notices';
 import { eventChangedJob, recordingSportEventChangedNotice } from '../../support/sport-event-changed-notice';
-import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
+import { BackgroundJobQueue, PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs';
 import { inMemoryBackgroundJobs, TEST_JOB_START, testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { buildContest, buildCoveredSlot } from '../../factories';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';
@@ -39,6 +39,7 @@ import { NO_SETTLE_JOBS } from '../../support/event-settlement';
 import { slotOfRound } from '../../support/round-slots';
 import { ContestReopenedEmailsJobPayloadSchema } from '../../../packages/core-api/src/modules/notifications/contest-email-job-requests';
 import { z } from 'zod';
+
 
 const STARTED_EVENT_START = new Date('2026-05-02T20:00:00.000Z');
 
@@ -114,12 +115,14 @@ function lifecycleService(
   jobs?: BackgroundJobQueue,
   settlement?: FinishedSportEventSettlement,
   notice?: SportEventChangedNotice,
+  slotStatus: SeasonSlotStatus = SeasonSlotStatus.COMPLETED,
 ): EventLifecycleService {
   const queue = jobs ?? startedJobs();
   const domainEvents = testDomainEvents({ queue, sportEventChanged: notice });
   return new EventLifecycleService({ ...contests, goLiveJobs: queue }, sportEvents, domainEvents, {
     contestSettlement: settlement ?? NO_SETTLE_JOBS.contestSettlement,
     jobs: queue,
+    slots: { findBySportEvent: async (sportEventId) => [{ seasonSlotId: 'season-slot-1', seasonCompetitionId: 'competition-1', sportLeagueId: 'league-1', status: slotStatus, isTestData: false, feedFinal: true, matchStatuses: [] }].filter(() => sportEventId === 'sport-event-1') },
   }, logger);
 }
 
@@ -269,7 +272,7 @@ describe('EventLifecycleService release guard (#431)', () => {
     expect(store.backgroundJobs.map((job) => [job.type, job.payload])).toEqual([
       [BackgroundJobType.REBUILD_LEADERBOARDS, { subject: 'EVENT', id: 'sport-event-1' }],
       [BackgroundJobType.REFRESH_EVENT_STATUS, { sportEventId: 'sport-event-1' }],
-      [BackgroundJobType.BUILD_PLAYER_TIER_SETS, { sportLeagueId: event.sportLeagueId, ratedAsOfSeasonSlotId: null, ratedAt: null }],
+      [BackgroundJobType.BUILD_PLAYER_TIER_SETS, { of: 'FIRST_SLOTS' as const, sportLeagueId: event.sportLeagueId }],
       [BackgroundJobType.ACTIVATE_EVENT_CONTESTS, { sportEventId: 'sport-event-1' }],
       [BackgroundJobType.REBUILD_LEADERBOARDS, { subject: 'EVENT', id: 'sport-event-1' }],
     ]);
@@ -460,7 +463,7 @@ describe('EventLifecycleService.applySportEventStatusTransition', () => {
 
 describe('EventLifecycleService — the job that settles a finished slot\'s contests (18.A)', () => {
   const settleAt = new Date('2026-05-31T22:00:00.000Z');
-  const payload = (completed: boolean) => ({ seasonSlotId: 'season-slot-1', sportEventId: 'sport-event-1', completed, settleAt: settleAt.toISOString() });
+  const payload = () => ({ seasonSlotId: 'season-slot-1', sportEventId: 'sport-event-1', settleAt: settleAt.toISOString() });
 
   it('queues one settle job per contest covering the slot, at the moment the slot finished, settling none itself', async () => {
     const settlement = fakeSettlement();
@@ -468,7 +471,7 @@ describe('EventLifecycleService — the job that settles a finished slot\'s cont
     const jobs = startedJobs();
     const enqueueAll = jest.spyOn(jobs, 'enqueueAll');
 
-    const outcome = await lifecycleService(contestDeps(), sportEvents, fakeLogger(), jobs, settlement).settleSlotContests(payload(true));
+    const outcome = await lifecycleService(contestDeps(), sportEvents, fakeLogger(), jobs, settlement).settleSlotContests(payload());
 
     expect(settlement.contestIdsToSettleOnSlot).toHaveBeenCalledWith('season-slot-1');
     expect(enqueueAll.mock.calls).toEqual([[[settleContestRow('contest-1', settleAt), settleContestRow('contest-2', settleAt)]]]);
@@ -484,7 +487,7 @@ describe('EventLifecycleService — the job that settles a finished slot\'s cont
     const enqueueAll = jest.spyOn(jobs, 'enqueueAll');
     const now = new Date(settleAt.getTime() + 5_000);
 
-    const answer = await lifecycleService(contests, seededEvents({ status: SportEventStatus.IN_PROGRESS, startDate: STARTED_EVENT_START }).sportEvents, fakeLogger(), jobs, settlement).settleSlotContests(payload(true), now);
+    const answer = await lifecycleService(contests, seededEvents({ status: SportEventStatus.IN_PROGRESS, startDate: STARTED_EVENT_START }).sportEvents, fakeLogger(), jobs, settlement).settleSlotContests(payload(), now);
 
     expect(answer).toEqual(new RunAgainLater(now, '1 contest(s) not live yet'));
     expect(contests.contests.findIdsCoveringSeasonSlot).toHaveBeenCalledWith('season-slot-1', { statuses: [ContestStatus.OPEN] });
@@ -501,7 +504,7 @@ describe('EventLifecycleService — the job that settles a finished slot\'s cont
     const enqueueAll = jest.spyOn(jobs, 'enqueueAll');
     const now = new Date(settleAt.getTime() + 5_000);
 
-    const answer = await lifecycleService(contests, seededEvents({ status: SportEventStatus.COMPLETED }).sportEvents, fakeLogger(), jobs, fakeSettlement()).settleSlotContests(payload(true), now);
+    const answer = await lifecycleService(contests, seededEvents({ status: SportEventStatus.COMPLETED }).sportEvents, fakeLogger(), jobs, fakeSettlement()).settleSlotContests(payload(), now);
 
     expect(answer).toEqual(new RunAgainLater(new Date(now.getTime() + 60_000), '1 contest(s) not live yet'));
     expect(enqueueAll.mock.calls).toEqual([[[settleContestRow('contest-2', settleAt)]], [[activateJob]]]);
@@ -519,7 +522,7 @@ describe('EventLifecycleService — the job that settles a finished slot\'s cont
     const jobs = startedJobs();
     jest.spyOn(jobs, 'hasActiveJob').mockResolvedValue(true);
 
-    await lifecycleService(contests, seededEvents({ status: SportEventStatus.COMPLETED }).sportEvents, fakeLogger(), jobs, fakeSettlement()).settleSlotContests(payload(true), new Date(settleAt.getTime() + 5_000));
+    await lifecycleService(contests, seededEvents({ status: SportEventStatus.COMPLETED }).sportEvents, fakeLogger(), jobs, fakeSettlement()).settleSlotContests(payload(), new Date(settleAt.getTime() + 5_000));
 
     expect(contests.findings.raise).not.toHaveBeenCalled();
   });
@@ -531,23 +534,38 @@ describe('EventLifecycleService — the job that settles a finished slot\'s cont
     const enqueueAll = jest.spyOn(jobs, 'enqueueAll');
     const logger = fakeLogger();
 
-    const answer = await lifecycleService(contests, seededEvents({ status: SportEventStatus.COMPLETED }).sportEvents, logger, jobs, fakeSettlement()).settleSlotContests(payload(true), new Date(settleAt.getTime() + 24 * 60 * 60 * 1000));
+    const answer = await lifecycleService(contests, seededEvents({ status: SportEventStatus.COMPLETED }).sportEvents, logger, jobs, fakeSettlement()).settleSlotContests(payload(), new Date(settleAt.getTime() + 24 * 60 * 60 * 1000));
 
     expect(answer).toEqual({ changedCount: 1 });
     expect(enqueueAll.mock.calls).toEqual([[[settleContestRow('contest-2', settleAt)]]]);
     expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ action: 'events.settle.contestNotLive' }), expect.any(String));
   });
 
-  it('waits on no contest for a cancelled slot, and settles its covering contests at once', async () => {
+  it('waits on no contest for a slot that reads as cancelled when the job runs, and settles its covering contests at once', async () => {
     const settlement = fakeSettlement();
     const { sportEvents } = seededEvents({ status: SportEventStatus.IN_PROGRESS, startDate: STARTED_EVENT_START });
     const contests = contestDeps({ startedContest: true });
     jest.mocked(contests.contests.findIdsCoveringSeasonSlot).mockResolvedValue(['contest-1']);
 
-    await expect(lifecycleService(contests, sportEvents, fakeLogger(), startedJobs(), settlement).settleSlotContests(payload(false), settleAt)).resolves.toEqual({ changedCount: 2 });
+    await expect(lifecycleService(contests, sportEvents, fakeLogger(), startedJobs(), settlement, undefined, SeasonSlotStatus.CANCELLED).settleSlotContests(payload(), settleAt)).resolves.toEqual({ changedCount: 2 });
 
     expect(contests.contests.findIdsCoveringSeasonSlot).not.toHaveBeenCalled();
     expect(contests.contests.transitionStatuses).not.toHaveBeenCalled();
+  });
+
+  it('fails the job for good, settling and waiting on nothing, when its slot is not found or not settled', async () => {
+    const settlement = fakeSettlement();
+    const { sportEvents } = seededEvents({ status: SportEventStatus.IN_PROGRESS, startDate: STARTED_EVENT_START });
+    const jobs = startedJobs();
+    const enqueueAll = jest.spyOn(jobs, 'enqueueAll');
+
+    await expect(lifecycleService(contestDeps(), sportEvents, fakeLogger(), jobs, settlement).settleSlotContests({ ...payload(), seasonSlotId: 'season-slot-gone' }))
+      .rejects.toBeInstanceOf(PermanentBackgroundJobError);
+    await expect(lifecycleService(contestDeps(), sportEvents, fakeLogger(), jobs, settlement, undefined, SeasonSlotStatus.IN_PROGRESS).settleSlotContests(payload()))
+      .rejects.toThrow('it is IN_PROGRESS, not settled');
+
+    expect(settlement.contestIdsToSettleOnSlot).not.toHaveBeenCalled();
+    expect(enqueueAll).not.toHaveBeenCalled();
   });
 
   it('lets a failure to read the slot\'s contests throw from the job, so the runner retries it', async () => {
@@ -555,7 +573,7 @@ describe('EventLifecycleService — the job that settles a finished slot\'s cont
     settlement.contestIdsToSettleOnSlot.mockRejectedValueOnce(new Error('connection reset'));
     const { sportEvents } = seededEvents({ status: SportEventStatus.COMPLETED });
 
-    await expect(lifecycleService(contestDeps(), sportEvents, fakeLogger(), startedJobs(), settlement).settleSlotContests(payload(false)))
+    await expect(lifecycleService(contestDeps(), sportEvents, fakeLogger(), startedJobs(), settlement, undefined, SeasonSlotStatus.CANCELLED).settleSlotContests(payload()))
       .rejects.toThrow('connection reset');
   });
 });

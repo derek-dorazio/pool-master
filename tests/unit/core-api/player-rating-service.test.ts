@@ -10,6 +10,7 @@ import { BackgroundJobType, ProviderCode, ProviderSyncFindingKind, ProviderSyncF
 import { PlayerRatingService } from '../../../packages/core-api/src/modules/player-ratings/player-rating-service';
 import { testDomainEvents } from '../../support/domain-events';
 
+
 const NOW = new Date('2027-01-10T12:00:00.000Z');
 const LEAGUE: RatingLeague = {
   sportLeagueId: 'league-1',
@@ -116,7 +117,7 @@ describe('PlayerRatingService.rateLeague over a player\'s window', () => {
 
     await expect(store.service.rateLeague('league-1')).resolves.toEqual({ playersRated: 1, ratingsChanged: 1, teamsMissingHistory: 0, gamesQueuedForScoring: 0 });
     // Window g5..g2 is 10, 20, 0, 30; the 0 is dropped: (10 + 20 + 30) / 3.
-    expect(store.written).toEqual([{ writes: [{ rosterRowId: 'row-p1', rating: 20 }], ratingAsOfSeasonSlotId: 'slot-5', ratedAt: NOW, jobs: [expect.objectContaining({ type: BackgroundJobType.BUILD_PLAYER_TIER_SETS, payload: { sportLeagueId: 'league-1', ratedAsOfSeasonSlotId: 'slot-5', ratedAt: NOW.toISOString() } })] }]);
+    expect(store.written).toEqual([{ writes: [{ rosterRowId: 'row-p1', rating: 20 }], ratingAsOfSeasonSlotId: 'slot-5', ratedAt: NOW, jobs: [expect.objectContaining({ type: BackgroundJobType.BUILD_PLAYER_TIER_SETS, payload: { of: 'RATINGS' as const, sportLeagueId: 'league-1', ratedAsOfSeasonSlotId: 'slot-5', ratedAt: NOW.toISOString() } })] }]);
     expect(store.scoresAsked).toEqual([['g5', 'g4', 'g3', 'g2']]);
   });
 
