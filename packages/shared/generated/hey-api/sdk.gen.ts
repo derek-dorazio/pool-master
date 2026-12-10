@@ -2131,7 +2131,7 @@ export const listSports = <ThrowOnError extends boolean = false>(options?: Optio
 /**
  * List sport leagues
  *
- * Every sport league, or one sport's, each with its participant and event counts. The one list that takes a sport: a sport league is where the sport is chosen. Anyone may read it, signed in or not: the public How to Play page names each sport's leagues from it. `sports` covers only the sport leagues listed, so a list filtered by sport or by active answers only those sports' types, not the full catalog.
+ * Every sport league, or one sport's, each with its participant and event counts. The one list that takes a sport: a sport league is where the sport is chosen. Anyone may read it, signed in or not: the public How to Play page names each sport's leagues from it. `sports` covers only the sport leagues listed, so a list filtered by sport answers only that sport's types, not the full catalog.
  */
 export const listSportLeagues = <ThrowOnError extends boolean = false>(options?: Options<ListSportLeaguesData, ThrowOnError>): RequestResult<ListSportLeaguesResponses, ListSportLeaguesErrors, ThrowOnError> => (options?.client ?? client).get<ListSportLeaguesResponses, ListSportLeaguesErrors, ThrowOnError>({ url: '/api/v1/sport-leagues/', ...options });
 

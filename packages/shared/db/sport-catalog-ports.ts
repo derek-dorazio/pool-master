@@ -68,7 +68,6 @@ export interface SportRepository {
 
 export interface SportLeagueFilters {
   sportId?: string;
-  isActive?: boolean;
 }
 
 export type SportLeagueUpdate = Partial<Pick<SportLeague, 'name' | 'isActive' | 'autoReleaseDaysBeforeStart' | 'platformTierProfileId' | 'platformPricingProfileId' | 'platformScoringProfileId' | 'platformRatingProfileId' | 'playerPlatformTierProfileId'>> & {
@@ -105,7 +104,6 @@ export interface SportLeagueRepository {
    * Cases:
    * - every-league: no filter, every sport league
    * - one-sport: the leagues of the named sport
-   * - by-activity: the leagues switched on, or off, as asked
    */
   findAll(filters: SportLeagueFilters): Promise<SportLeague[]>;
   /** The active sport leagues whose events a provider's sync creates (domain-model-concepts §1 *The sync owns events*, #1725), by name. */

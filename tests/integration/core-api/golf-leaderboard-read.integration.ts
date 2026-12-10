@@ -16,10 +16,10 @@ import { expectDefined } from '../../support/expect-defined';
 import { forgetStoredLeaderboards, passReadCacheTtl, restoreReadCacheClock } from '../../support/read-cache-clock';
 import { participantLeagueId } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
-import { oneEventSlotId } from '../../support/test-slots';
 import { contestOnEvents, contestTemplateId, entrySlotsCreate, standingSlotOfEventRow } from '../../support/contest-rows';
 import { newScoringConfigurationId, scoreContestByCorrectPick } from '../../support/scoring-configuration';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
+import { createSlottedEvent, createEventRounds } from '../../support/slotted-events';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -80,31 +80,9 @@ describe('pool-master-eux.4: Golf leaderboard read API', () => {
         status: 'ACTIVE',
       },
     });
-    const event = await prisma.sportEvent.create({
-      data: {
-        ...(await freshEventEdition(prisma)),
-        name: `Golf Leaderboard Invitational ${suffix}`,
-        startDate: new Date('2026-05-28T12:00:00.000Z'),
-        endDate: new Date('2026-05-31T22:00:00.000Z'),
-        status: 'IN_PROGRESS',
-      },
-    });
-    // The rounds belong to the event, not to any one participant, so they are
-    // created once here rather than inside createGolfLeaderboardParticipant.
-    // That helper runs four times concurrently in the Promise.all below, and
-    // Prisma's upsert is a read-then-write, not an atomic INSERT ... ON CONFLICT:
-    // two racing callers both saw "does not exist", both INSERTed, and the loser
-    // failed on sport_event_rounds_sport_event_id_round_number_key. See #142.
-    // `create` rather than `upsert` on purpose -- the event was just created with
-    // a unique suffix, so a pre-existing round is a broken assumption worth failing on.
-    await Promise.all([
-      prisma.sportEventRound.create({
-        data: { sportEventId: event.id, sportEventSlotId: await oneEventSlotId(prisma, event.id), roundNumber: 1, scheduledDate: new Date('2026-04-09T12:00:00.000Z') },
-      }),
-      prisma.sportEventRound.create({
-        data: { sportEventId: event.id, sportEventSlotId: await oneEventSlotId(prisma, event.id), roundNumber: 2, scheduledDate: new Date('2026-04-10T12:00:00.000Z') },
-      }),
-    ]);
+    const event = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: `Golf Leaderboard Invitational ${suffix}`, status: 'IN_PROGRESS', slots: [{ startsAt: new Date('2026-05-28T12:00:00.000Z'), endsAt: new Date('2026-05-31T22:00:00.000Z') }] });
+    // The rounds belong to the event, not to any one participant, so they are made once here (#142).
+    await createEventRounds(prisma, event.id, 2);
     // One golfer at a time: each one's sides join the rounds' FIELD Games in turn.
     const participants: Awaited<ReturnType<typeof createGolfLeaderboardParticipant>>[] = [];
     for (const golfer of [
@@ -242,32 +220,12 @@ describe('pool-master-eux.4: Golf leaderboard read API', () => {
     const settledAt = new Date('2026-05-31T22:00:00.000Z');
     await prisma.contest.update({ where: { id: contest.id }, data: { status: 'COMPLETED' } });
     for (const [entryId, totalScore, position] of [[entryOne.id, -11, 1], [entryTwo.id, -4, 2]] as const) {
-      await prisma.contestEntryStanding.create({
-        data: {
-          contestId: contest.id,
-          contestEntryId: entryId,
-          position,
-          displayPosition: String(position),
-          scoredPickCount: 3,
-          asOf: settledAt,
-          settledAt,
-          totalScore,
-        },
-      });
+      // poolmaster-allow-computed-write: settled standings at set places are the leaderboard read's input, not its subject
+      await prisma.contestEntryStanding.create({ data: { contestId: contest.id, contestEntryId: entryId, position, displayPosition: String(position), scoredPickCount: 3, asOf: settledAt, settledAt, totalScore } });
       // Settlement freezes the event's own standing alongside the contest total (#713).
-      await prisma.contestEntrySlotStanding.create({
-        data: {
-          contestId: contest.id,
-          contestEntryId: entryId,
-          contestSeasonSlotId: await standingSlotOfEventRow(prisma, contest.id, event.id),
-          position,
-          displayPosition: String(position),
-          scoredPickCount: 3,
-          asOf: settledAt,
-          settledAt,
-          totalScore,
-        },
-      });
+      const contestSeasonSlotId = await standingSlotOfEventRow(prisma, contest.id, event.id);
+      // poolmaster-allow-computed-write: settled standings at set places are the leaderboard read's input, not its subject
+      await prisma.contestEntrySlotStanding.create({ data: { contestId: contest.id, contestEntryId: entryId, contestSeasonSlotId, position, displayPosition: String(position), scoredPickCount: 3, asOf: settledAt, settledAt, totalScore } });
     }
     // The next viewer poll, after standings the test froze without a write that tells (#1435).
     passReadCacheTtl();
@@ -333,15 +291,8 @@ async function createGolfLeaderboardParticipant(input: {
       scores: [{ sportEventParticipantId: sportEventParticipant.id, strokes: 47, scoreToPar: -2, ...(playing ? { status: null, thru: input.thru ?? null } : {}) }],
     },
   ]);
-  await prisma.sportEventParticipantStanding.create({
-    data: {
-      sportEventParticipantId: sportEventParticipant.id,
-      status: input.status,
-      asOf: new Date('2026-05-31T18:00:00.000Z'),
-      scoreToPar: input.scoreToPar,
-      total: input.strokes,
-    },
-  });
+  // poolmaster-allow-computed-write: a golfer's standing at set scores is the leaderboard read's input, not its subject
+  await prisma.sportEventParticipantStanding.create({ data: { sportEventParticipantId: sportEventParticipant.id, status: input.status, asOf: new Date('2026-05-31T18:00:00.000Z'), scoreToPar: input.scoreToPar, total: input.strokes } });
   return sportEventParticipant;
 }
 

@@ -666,10 +666,7 @@ export class InMemorySportEvents {
     return {
       findById: async (id) => this.sportLeagues.find((row) => row.id === id) ?? null,
       findByIds: async (ids) => this.sportLeagues.filter((row) => ids.includes(row.id)),
-      findAll: async (filters) => this.sportLeagues.filter((row) => (
-        (filters.sportId === undefined || row.sportId === filters.sportId)
-        && (filters.isActive === undefined || row.isActive === filters.isActive)
-      )),
+      findAll: async (filters) => this.sportLeagues.filter((row) => filters.sportId === undefined || row.sportId === filters.sportId),
       findEventSynced: async () => this.sportLeagues.filter((row) => row.isActive && row.selectedProviderMapping !== null),
       update: async (id, { syncProviderLeagueId, ...updates }) => {
         const row = this.sportLeagues.find((candidate) => candidate.id === id) as SportLeague;

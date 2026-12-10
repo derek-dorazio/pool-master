@@ -7690,10 +7690,6 @@ export type SportLeagueListQuery = {
      * Only sport leagues of this sport.
      */
     sport?: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS';
-    /**
-     * Only active, or only inactive, sport leagues.
-     */
-    isActive?: boolean;
 };
 
 /**
@@ -48689,10 +48685,6 @@ export type ListSportLeaguesData = {
          * Only sport leagues of this sport.
          */
         sport?: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS';
-        /**
-         * Only active, or only inactive, sport leagues.
-         */
-        isActive?: boolean;
     };
     url: '/api/v1/sport-leagues/';
 };

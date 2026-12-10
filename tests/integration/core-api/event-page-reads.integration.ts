@@ -29,10 +29,10 @@ import { expectConstantQueries } from '../query-scaling';
 import { writeGolfRounds } from '../golf-rounds';
 import { expectDefined } from '../../support/expect-defined';
 import { linkTestSlot } from '../../support/test-slots';
-import { oneEventSlotId } from '../../support/test-slots';
 import { contestOnEvents } from '../../support/contest-rows';
 import { newScoringConfigurationId, templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId, templateRulesConfigurationId, testRules } from '../../support/rules-configuration';
+import { createEventRounds } from '../../support/slotted-events';
 
 // No mocks.
 
@@ -163,10 +163,7 @@ describe('an event\'s rounds read where each round stands', () => {
     const prisma = getPrisma();
     const { event, field } = await seedEventWithField(2, { status: SportEventStatus.IN_PROGRESS, startsInDays: -1 });
     const [first, second] = field;
-    const rounds = [];
-    for (let roundNumber = 1; roundNumber <= 3; roundNumber += 1) {
-      rounds.push(await prisma.sportEventRound.create({ data: { sportEventId: event.id, sportEventSlotId: await oneEventSlotId(prisma, event.id), roundNumber, scheduledDate: new Date(event.startDate.getTime() + (roundNumber - 1) * DAY) } }));
-    }
+    const rounds = await createEventRounds(prisma, event.id, 3);
     const [roundOne, roundTwo] = rounds;
     const finishedAt = new Date('2026-11-02T22:00:00.000Z');
     // Each round is one FIELD Game (#2008), completed once every golfer in it has a status.
