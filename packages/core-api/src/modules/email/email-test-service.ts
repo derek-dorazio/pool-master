@@ -5,7 +5,7 @@
  * this email's first try, so the Email settings can show what happened; it never waits for the
  * rest of the queue.
  */
-import type { EmailMessageRepository, UserRepository } from '@poolmaster/shared/db';
+import type { EmailMessageRepository, UnitOfWork, UserRepository } from '@poolmaster/shared/db';
 import { NO_EMAIL_SUBJECT, EmailMessageStatus, EmailTemplateKey, type EmailMessage, formatPersonName } from '@poolmaster/shared/domain';
 import type { EmailSender } from './email-sender';
 import type { EmailService } from './email-service';
@@ -22,6 +22,8 @@ export interface EmailTestServiceOptions {
   users: Pick<UserRepository, 'findById'>;
   /** POOLMASTER_ENVIRONMENT, named in the email. */
   environment: string;
+  /** Queues the email in a unit of work of its own, committed before the wait for the sender's try (#3005). */
+  unitOfWork: UnitOfWork;
   now?: () => Date;
   sleep?: (ms: number) => Promise<void>;
 }
@@ -50,12 +52,13 @@ export class EmailTestService {
     const requestedAt = this.now();
     const admin = await this.options.users.findById(requestedByUserId);
     const requestedBy = admin ? formatPersonName(admin) : 'A root admin';
-    const message = await this.options.email.send(EmailTemplateKey.EMAIL_TEST, {
+    // Committed before the wait: until then the sender cannot see the email to send it.
+    const message = await this.options.unitOfWork.run(() => this.options.email.send(EmailTemplateKey.EMAIL_TEST, {
       to: { email: to },
       // Each press is its own email.
       about: NO_EMAIL_SUBJECT,
       data: { environment: this.options.environment, requestedBy, requestedAt },
-    });
+    }));
     if (message.status !== EmailMessageStatus.QUEUED) return message;
     this.options.sender?.wake();
     let current = message;

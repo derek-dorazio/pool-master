@@ -138,6 +138,23 @@ describe('unit of work for routes', () => {
     await app.close();
   });
 
+  it('rolls back the writes of a handler that catches its error and answers a refusal itself, sending that refusal', async () => {
+    const email = addressOf('answers-refusal');
+    const app = await appWithRoutes((routes) => {
+      routes.post('/writes-then-refuses', async (_request, reply) => {
+        await suppress(refusing, email);
+        return reply.code(400).send({ error: 'REFUSED' });
+      });
+    });
+
+    const response = await app.inject({ method: 'POST', url: '/writes-then-refuses' });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toEqual({ error: 'REFUSED' });
+    expect(await suppressed(email)).toBe(false);
+    await app.close();
+  });
+
   it('runs a GET with no transaction and a PUT, PATCH and DELETE inside one', async () => {
     const seen: Record<string, boolean> = {};
     const app = await appWithRoutes((routes) => {

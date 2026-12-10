@@ -17,9 +17,21 @@ declare module 'fastify' {
 }
 
 /**
+ * A handler's own refusal (an answer of 400 or above that it sent rather than threw), carried out of
+ * the unit of work so the writes made before it roll back.
+ */
+class AnsweredRefusal extends Error {
+  constructor(readonly returned: unknown) {
+    super('The handler answered a refusal');
+    this.name = 'AnsweredRefusal';
+  }
+}
+
+/**
  * Runs the handler of every POST, PUT, PATCH and DELETE route in one unit of work (#3005): its
- * writes commit together when it answers and roll back when it throws, before the error handler
- * answers. GET handlers run with none.
+ * writes commit together when it answers with success, and roll back when it throws or answers a
+ * refusal (status 400 or above) itself, as a handler that catches its service's error does. GET
+ * handlers run with none.
  *
  * Registered before any route, so `onRoute` sees each one as it is added.
  */
@@ -46,7 +58,14 @@ async function unitOfWorkPlugin(fastify: FastifyInstance): Promise<void> {
       reply.then = (fulfilled) => { fulfilled(); };
       let returned: unknown;
       try {
-        returned = await unitOfWork(fastify.prisma, () => Promise.resolve(answer()), ROUTE_UNIT_OF_WORK);
+        returned = await unitOfWork(fastify.prisma, async () => {
+          const answered = await answer();
+          if (reply.statusCode >= 400) throw new AnsweredRefusal(answered);
+          return answered;
+        }, ROUTE_UNIT_OF_WORK);
+      } catch (error) {
+        if (!(error instanceof AnsweredRefusal)) throw error;
+        returned = error.returned;
       } finally {
         // Dropping the overrides puts the Reply's own methods back.
         Reflect.deleteProperty(reply, 'send');
