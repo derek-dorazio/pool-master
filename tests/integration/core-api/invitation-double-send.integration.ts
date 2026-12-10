@@ -191,7 +191,7 @@ describe('the pending invitation index', () => {
     const { commissioner, leagueId } = await leagueWithCommissioner('Index Allows');
     const email = 'index.allows@integration.test';
     const first = await repository().create(emailed(leagueId, commissioner.user.id, email));
-    await repository().update(first.id, { status: InvitationStatus.REVOKED });
+    await repository().revokePending(first.id);
 
     await repository().create(emailed(leagueId, commissioner.user.id, email));
     await repository().create(emailed(leagueId, commissioner.user.id, undefined, InviteType.LINK));

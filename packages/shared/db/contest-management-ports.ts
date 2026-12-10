@@ -31,21 +31,21 @@ export interface ContestConfigTemplateRepository {
    * active template has no entry. One read, however many leagues.
    */
   findOfferedContestTypes(sportLeagueIds: readonly string[]): Promise<Map<string, ContestType[]>>;
-  /**
-   * Ordered by sport league, format, sort order, name. `slotDefinitionIds` narrows to the
-   * templates covering one of those slot definitions (#2010); `sportLeagueId` narrows to that
-   * league's own templates (never another league's); every filter is optional.
-   * Cases:
-   * - every-template: no filter, every template
-   * - one-league: the named sport league's own templates
-   * - by-slot-definition: the templates covering one of the named slot definitions
-   * - by-activity: the templates switched on, or off, as asked
+  /*
+   * The template reads below are one per question a caller asks (#2984); each lists in the same
+   * order, by sport, sport league, sort order, name and key, and none forks its where.
    */
-  list(input?: {
-    sportLeagueId?: string;
-    slotDefinitionIds?: readonly string[];
-    active?: boolean;
-  }): Promise<ContestConfigTemplate[]>;
+  /** One sport league's own templates, switched on or off: the root admin League page. */
+  findOfLeague(sportLeagueId: string): Promise<ContestConfigTemplate[]>;
+  /** Every active template of every sport league: How to Play and the offerings of all leagues. */
+  findActive(): Promise<ContestConfigTemplate[]>;
+  /** One sport league's active templates: its offerings. */
+  findActiveOfLeague(sportLeagueId: string): Promise<ContestConfigTemplate[]>;
+  /**
+   * Create contest's choices: the sport league's active templates covering one of the event's
+   * slot definitions (#2010). Another league's template is never listed, whatever it covers.
+   */
+  findActiveCoveringSlotDefinitions(sportLeagueId: string, slotDefinitionIds: readonly string[]): Promise<ContestConfigTemplate[]>;
   /**
    * Updates the template in one transaction. `slotDefinitionIds` replaces the slots it covers;
    * `isDefault: true` first unsets the default of its sport league and contest type (#2010).

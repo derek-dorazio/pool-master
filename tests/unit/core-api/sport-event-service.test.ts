@@ -40,7 +40,7 @@ import { mockFn } from '../../support/mock-fn';
 import { eventChangedJob, recordingSportEventChangedNotice } from '../../support/sport-event-changed-notice';
 import { fakeLogger } from '../../support/fake-logger';
 import { expectDefined } from '../../support/expect-defined';
-import { eventRebuildJob } from '../../support/recording-leaderboard-rebuilds';
+import { eventRebuildJob, eventLiveStandingsJob } from '../../support/recording-leaderboard-rebuilds';
 import { RecordingDomainEvents } from '../../support/recording-domain-events';
 import { NO_SETTLE_JOBS } from '../../support/event-settlement';
 import { moveEventStatus } from '../../support/sport-event-status';
@@ -1665,7 +1665,7 @@ describe('SportEventService — a start the feed moves keeps the round schedule 
     await built.service.updateEvent(built.eventId, { name: 'Renamed Open' });
     await feedMovesStart(built, 1);
 
-    expect(built.store.backgroundJobs).toEqual([eventRebuildJob(built.eventId), eventChangedJob(built.eventId, 'RESCHEDULED'), eventContestsActivationJob(built.eventId), eventRebuildJob(built.eventId)]);
+    expect(built.store.backgroundJobs).toEqual([eventRebuildJob(built.eventId), eventLiveStandingsJob(built.eventId), eventChangedJob(built.eventId, 'RESCHEDULED'), eventContestsActivationJob(built.eventId), eventRebuildJob(built.eventId), eventLiveStandingsJob(built.eventId)]);
     expect(domainEvents.changedSportEventIds).toEqual([built.eventId, built.eventId]);
   });
 });

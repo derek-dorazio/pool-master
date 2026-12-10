@@ -54,9 +54,9 @@ describe('participant search', () => {
   it('searches a sport\'s catalog by its trimmed term and status', async () => {
     const fake = service();
 
-    const reply = await callHandler(handlersOver(fake).searchParticipants, stubRequest({ query: { q: '  scottie ', sportLeagueId: 'pga', status: ParticipantStatus.ACTIVE } }));
+    const reply = await callHandler(handlersOver(fake).searchParticipants, stubRequest({ query: { q: '  scottie ', sportLeagueId: 'pga' } }));
 
-    expect(fake.search).toHaveBeenCalledWith({ query: 'scottie', filters: { sportLeagueId: 'pga', status: ParticipantStatus.ACTIVE } });
+    expect(fake.search).toHaveBeenCalledWith({ query: 'scottie', filters: { sportLeagueId: 'pga' } });
     expect(reply.body).toMatchObject({ participants: [{ id: 'p1' }] });
   });
 
@@ -65,7 +65,7 @@ describe('participant search', () => {
 
     await callHandler(handlersOver(fake).searchParticipants, stubRequest({ query: { q: 'scottie' } }));
 
-    expect(fake.search).toHaveBeenCalledWith({ query: 'scottie', filters: { sportLeagueId: undefined, status: undefined } });
+    expect(fake.search).toHaveBeenCalledWith({ query: 'scottie', filters: { sportLeagueId: undefined } });
   });
 });
 

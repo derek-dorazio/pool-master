@@ -102,18 +102,6 @@ export function ingestionModule(fastify: FastifyInstance, opts: IngestionModuleO
     handler: handler.updateProviderLeague,
   });
 
-  fastify.get('/sync-runs', {
-    schema: {
-      tags: ['Ingestion'],
-      summary: 'List provider sync runs inside a time window',
-      description: 'The sync-run history, filtered by provider, sport and status and bounded by a submission-time window. `to` defaults to now and `from` to 6 hours before `to`; nothing pages the result. Newest submission first. Each run carries its outcome only; read one run\'s detailed diagnostics with getProviderSyncRun.',
-      operationId: 'listProviderSyncRuns',
-      querystring: schemaRef('ProviderSyncRunListQuery'),
-      response: { 200: schemaRef('ProviderSyncRunListResponse'), ...errors() },
-    },
-    handler: handler.listSyncRuns,
-  });
-
   fastify.get('/sync-runs/:syncRunId', {
     schema: {
       tags: ['Ingestion'],

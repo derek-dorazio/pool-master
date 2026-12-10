@@ -56,15 +56,15 @@ describe('PrismaProviderSyncFindingRepository — own-row subjects', () => {
     ]);
   });
 
-  it('resolves every open finding of a kind but those naming a team a check still finds, and filters on no team when given none to keep', async () => {
+  it('resolves a league\'s open findings of a kind but those naming a team a check still finds, and a league\'s at a Provider with no team filter', async () => {
     const { prisma, updateMany } = fakePrisma([]);
     const repository = new PrismaProviderSyncFindingRepository(prisma);
 
-    await repository.resolveOpen({ kind: ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING, sportLeagueId: 'league-1', exceptParticipantIds: ['team-1'] }, AT);
-    await repository.resolveOpen({ kind: ProviderSyncFindingKind.SEASON_MISSING, sportLeagueId: 'league-1' }, AT);
+    await repository.resolveOpenOfLeagueExceptParticipants({ kind: ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING, sportLeagueId: 'league-1', exceptParticipantIds: ['team-1'] }, AT);
+    await repository.resolveOpenOfLeagueAtProvider({ kind: ProviderSyncFindingKind.SEASON_MISSING, sportLeagueId: 'league-1', providerId: 'provider-1' }, AT);
 
     const wheres = updateMany.mock.calls.map(([args]) => args.where);
-    expect(wheres[0]).toMatchObject({ kind: ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING, participantId: { notIn: ['team-1'] } });
-    expect(wheres[1]).not.toHaveProperty('participantId');
+    expect(wheres[0]).toEqual({ kind: ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING, status: ProviderSyncFindingStatus.OPEN, sportLeagueId: 'league-1', participantId: { notIn: ['team-1'] } });
+    expect(wheres[1]).toEqual({ kind: ProviderSyncFindingKind.SEASON_MISSING, status: ProviderSyncFindingStatus.OPEN, sportLeagueId: 'league-1', providerId: 'provider-1' });
   });
 });

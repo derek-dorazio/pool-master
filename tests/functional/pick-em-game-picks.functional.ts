@@ -45,6 +45,7 @@ import { rowSideTeam } from '../support/match-rows';
 import { bracketMatch } from '../support/match-requests';
 import { setFieldRows } from './field-rows';
 import { tierSetSlotPath } from './tier-set-slot';
+import { moveEventStart } from '../support/clock-passes';
 
 // A confidence pick'em week end to end over HTTP (#716). An admin builds a four-team basketball
 // event and releases it; its final, whose teams are still to be decided, is called off, so the
@@ -157,7 +158,11 @@ describe('SDK Functional: a pick\'em week (#716)', () => {
     expect(loaded.response?.status).toBe(200);
     expect((await releaseEvent({ client: a, path: { eventId } })).data?.event.status).toBe('SCHEDULED');
     // The final is called off, so it is not one of the week's games.
-    await db.sportEventRoundMatch.updateMany({ where: { sportEventId: eventId, sportEventRound: { roundNumber: 2 }, matchNumber: 1 }, data: { status: MatchStatus.CANCELLED } });
+    await db.sportEventRoundMatch.updateMany({
+      where: { sportEventId: eventId, sportEventRound: { roundNumber: 2 }, matchNumber: 1 },
+      // poolmaster-allow-computed-write: no production path cancels a bracket game; the fixture loads games its week does not have (#2995)
+      data: { status: MatchStatus.CANCELLED },
+    });
     const games = await db.sportEventRoundMatch.findMany({ where: { sportEventId: eventId }, include: { sides: true }, orderBy: [{ sportEventRound: { roundNumber: 'asc' } }, { matchNumber: 'asc' }] });
     const [game1, game2] = [expectDefined(games[0]), expectDefined(games[1])];
 
@@ -240,7 +245,7 @@ describe('SDK Functional: a pick\'em week (#716)', () => {
 
     // --- The first game kicks off ---------------------------------------------------------------
     const kickedOff = new Date(Date.now() - 60 * 60 * 1000);
-    await db.sportEvent.update({ where: { id: eventId }, data: { startDate: kickedOff } });
+    await moveEventStart(db, eventId, kickedOff);
     await db.sportEventRoundMatch.update({ where: { id: game1.id }, data: { scheduledDate: kickedOff } });
     expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
 

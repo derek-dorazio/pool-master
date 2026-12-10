@@ -1,8 +1,10 @@
 import type { PrismaClient } from '@prisma/client';
+import { chooseSlotTiebreakerGame } from '@poolmaster/shared/domain';
+import { PrismaSlotTiebreakerRepository } from '../../packages/core-api/src/adapters/prisma-slot-tiebreaker-repository';
 
 /**
- * Makes a match written straight to the database its slot's tiebreaker game (#2048), as the rule
- * leaves it once a bracket load runs it: the match's Game 1, made in its round's slot when the
+ * Makes a match written straight to the database its slot's tiebreaker game (#2048), by the rule,
+ * as a bracket load leaves it (the match must be its slot's last kickoff): the match's Game 1, made in its round's slot when the
  * fixture made none, named on that slot. For fixtures that build matches row by row rather than
  * through the bracket service, which would queue the rule.
  */
@@ -21,6 +23,11 @@ export async function makeSlotTiebreaker(prisma: PrismaClient, sportEventRoundMa
     },
     select: { id: true },
   })).id;
-  await prisma.sportEventSlot.update({ where: { id: match.sportEventRound.sportEventSlotId }, data: { tiebreakerGameId: gameId } });
+  // The slot's tiebreaker game is the rule's choice (`chooseSlotTiebreakerGame`), as the bracket load leaves it.
+  const slots = new PrismaSlotTiebreakerRepository(prisma);
+  const slot = (await slots.findBySportEvent(match.sportEventId)).find((each) => each.sportEventSlotId === match.sportEventRound.sportEventSlotId);
+  const chosen = slot === undefined ? null : chooseSlotTiebreakerGame(slot.games)?.id ?? null;
+  if (chosen !== gameId) throw new Error(`The tiebreaker rule chooses game ${String(chosen)} in this slot, not the match's Game 1 ${gameId}: make it the slot's last kickoff.`);
+  await slots.saveTiebreakerGames([{ sportEventSlotId: match.sportEventRound.sportEventSlotId, tiebreakerGameId: gameId, chosen: null }], []);
   return gameId;
 }

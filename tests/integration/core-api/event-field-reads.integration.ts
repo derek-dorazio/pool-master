@@ -22,6 +22,7 @@ import {
   getPrisma,
   setupIntegrationTests,
   teardownIntegrationTests,
+  integrationEventLifecycle,
 } from '../helpers';
 import { recordStatements, statementCounts, statementParams, statementsOn, StatementVerb, type RecordedStatement } from '../statement-log';
 import { freshEventEdition } from '../../support/event-edition';
@@ -252,6 +253,8 @@ describe('An event\'s field, for every scoring family', () => {
   it('gives each team the bracket matches naming it on either side, in match order, as the event\'s match read gives them', async () => {
     const prisma = getPrisma();
     const { event, field: [duke, unc, kansas, baylor] } = await eventWithField(Sport.BASKETBALL, ['Duke', 'UNC', 'Kansas', 'Baylor']);
+    // Released, as an event whose games take results is.
+    await integrationEventLifecycle().applySportEventStatusTransition({ sportEventId: event.id, toStatus: SportEventStatus.SCHEDULED, actor: { type: 'ROOT_ADMIN' }, release: { autoReleaseCheck: null } });
     const sportEventSlotId = await oneEventSlotId(prisma, event.id);
     const [round1, round2] = await Promise.all([1, 2].map((roundNumber) => prisma.sportEventRound.create({
       data: { sportEventId: event.id, sportEventSlotId, roundNumber, scheduledDate: new Date(`2026-03-${19 + roundNumber}`) },

@@ -29,8 +29,8 @@ import { insertTestSportLeague } from '../../support/test-sport-league';
 import { linkTestSlot, oneEventSlotId } from '../../support/test-slots';
 import { syncLeagueTo } from '../../support/league-sync';
 import { expectDefined } from '../../support/expect-defined';
-import { createSportEventTierService } from '../../../packages/core-api/src/modules/events/wiring';
 import { seasonTeamIdOf } from '../../support/season-team';
+import { createSportEventTierService } from '../../../packages/core-api/src/modules/events/wiring';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId, testRules } from '../../support/rules-configuration';
 
@@ -554,14 +554,6 @@ describe('ParticipantRepository.search', () => {
 
     expect(found.map((participant) => participant.id)).toEqual([here.id, retired.id]);
   });
-
-  it('[one-status] finds only the named status\'s matches in the league, leaving an active one out', async () => {
-    const { tag, first, retired } = await twoLeaguesOfGolfers();
-
-    const found = await new PrismaParticipantRepository(getAppPrisma()).search(`Golfer ${tag}`, { sportLeagueId: first.id, status: 'INACTIVE' });
-
-    expect(found.map((participant) => participant.id)).toEqual([retired.id]);
-  });
 });
 
 describe('a synced league taking a participant with its feed id (#2096)', () => {
@@ -731,14 +723,13 @@ describe('ParticipantRepository — search and matching', () => {
     await expect(participants.findById(randomUUID())).resolves.toBeNull();
   });
 
-  it('searches by status within a sport league, and an empty search lists every participant of the league by name', async () => {
+  it('lists every participant of the sport league by name, inactive ones too, for an empty search', async () => {
     const sport = await golfSport();
     const league = await participantLeagueId(getPrisma(), sport.id);
     const participants = new PrismaParticipantRepository(getAppPrisma());
     const active = await createParticipant(sport.id, 'Active Golfer');
     const retired = await getPrisma().participant.create({ data: { sportLeagueId: league, name: 'Retired Golfer', participantType: 'INDIVIDUAL', status: 'INACTIVE' } });
 
-    await expect(participants.search('Golfer', { sportLeagueId: league, status: 'INACTIVE' })).resolves.toEqual([expect.objectContaining({ id: retired.id })]);
     expect((await participants.search('  ', { sportLeagueId: league })).map((participant) => participant.id)).toEqual([active.id, retired.id]);
   });
 

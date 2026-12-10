@@ -18,6 +18,7 @@ import { addRunSportLeague, attachContestEvent, buildLeagueWithCommissioner, bui
 import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
 import { deleteTestSportLeagues } from '../support/test-slots';
+import { insertTestSportLeague } from '../support/test-sport-league';
 import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
 
 // Account, billing and platform refusals no API test asserted (#2687): each request is refused
@@ -166,8 +167,9 @@ describe('Root admin platform refusals (#2687)', () => {
 
   it('refuses a test slot in a league with no current Season with 422 SPORT_LEAGUE_HAS_NO_SEASON', async () => {
     const admin = await rootAdmin();
-    const sportLeagueId = await runLeague(Sport.GOLF, 'Seasonless League');
-    await getFunctionalPrisma().sportLeague.update({ where: { id: sportLeagueId }, data: { currentSeasonId: null } });
+    // A league no Season has been added to has no current one.
+    const { id: sportLeagueId } = await insertTestSportLeague(getFunctionalPrisma(), { sport: Sport.GOLF, name: `Seasonless League ${RUN}`, withSeason: false });
+    created.sportLeagueIds.add(sportLeagueId);
 
     const slot = await createTestSlot({
       client: admin.client,

@@ -6,6 +6,7 @@ import {
   createTestUser,
   getApp,
   getPrisma,
+  integrationEventLifecycle,
   setupIntegrationTests,
   teardownIntegrationTests,
   withoutJsonBodyHeaders,
@@ -29,6 +30,18 @@ afterAll(async () => {
   await cleanupTestData();
   await teardownIntegrationTests();
 });
+
+
+/**
+ * Makes the event's first slot's set through the route while the event is a draft, then releases
+ * it through the lifecycle (the release route's readiness checks are not this file's subject):
+ * a released event's tier-set slot already holds its set, as one released in production does.
+ */
+async function releaseWithFirstSetMade(headers: Record<string, string>, sportEventId: string, firstSeasonSlotId: string): Promise<void> {
+  const made = await getApp().inject({ method: 'PUT', url: `/api/v1/events/${sportEventId}/slots/${firstSeasonSlotId}/tiers`, headers, payload: { tiers: [{ tierKey: 'A', tierNumber: 1 }] } });
+  expect(made.statusCode).toBe(200);
+  await integrationEventLifecycle().applySportEventStatusTransition({ sportEventId, toStatus: 'SCHEDULED', actor: { type: 'ROOT_ADMIN' }, release: { autoReleaseCheck: null } });
+}
 
 describe('events routes', () => {
   it('filters events by status and returns contest-eligible readiness for loaded fields', async () => {
@@ -629,6 +642,10 @@ describe('each slot a tiered or budget template lists holds its own tier set (#2
       const participant = await prisma.participant.create({ data: { sportLeagueId: participantLeagueId, participantType: 'TEAM', name: `Still In ${name}` } });
       rows.set(name, (await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: participant.id, ranking: index + 1 } })).id);
     }
+    const first = slots.find((slot) => slot.id === roundOf64SlotId);
+    if (!first) throw new Error('The round of 64 slot was not made');
+    // Released once its first slot's set is made: only a released event's games take results, and a later slot's set stays open until that slot starts.
+    await releaseWithFirstSetMade(admin.headers, event.id, first.sportLeagueSeasonCompetitionSlotId);
     const round = await prisma.sportEventRound.create({ data: { sportEventId: event.id, sportEventSlotId: roundOf64SlotId, roundNumber: 1, scheduledDate: new Date('2099-04-20T15:00:00.000Z') } });
     const game = (matchNumber: number, teams: readonly [string, string], result?: { winnerSideNumber: number; scores: readonly [number, number] }) => createMatchRow(prisma, {
       sportEventId: event.id, sportEventRoundId: round.id, sportEventSlotId: round.sportEventSlotId, matchNumber, teams, isNeutralSite: true, ...(result ? { result } : {}),
@@ -679,12 +696,18 @@ describe('each slot a tiered or budget template lists holds its own tier set (#2
             select: { id: true },
           })).id);
           const participantLeagueId = await participantLeagueIdForSport(prisma, Sport.BASKETBALL);
+          const first = slots.find((slot) => slot.id === roundOf64SlotId);
+          if (!first) throw new Error('The round of 64 slot was not made');
           const round = await prisma.sportEventRound.create({ data: { sportEventId: event.id, sportEventSlotId: roundOf64SlotId, roundNumber: 1, scheduledDate: new Date('2099-04-20T15:00:00.000Z') } });
+          const pairs: Array<[string, string]> = [];
           for (let game = 0; game < losers; game += 1) {
-            const [loser, winner] = await Promise.all([2 * game + 1, 2 * game + 2].map(async (ranking) => {
+            pairs.push(await Promise.all([2 * game + 1, 2 * game + 2].map(async (ranking) => {
               const participant = await prisma.participant.create({ data: { sportLeagueId: participantLeagueId, participantType: 'TEAM', name: `Still In Scaling ${String(ranking)}` } });
               return (await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: participant.id, ranking } })).id;
-            })) as [string, string];
+            })) as [string, string]);
+          }
+          await releaseWithFirstSetMade(admin.headers, event.id, first.sportLeagueSeasonCompetitionSlotId);
+          for (const [game, [loser, winner]] of pairs.entries()) {
             await createMatchRow(prisma, {
               sportEventId: event.id, sportEventRoundId: round.id, sportEventSlotId: round.sportEventSlotId, matchNumber: game + 1, teams: [loser, winner], isNeutralSite: true,
               result: { winnerSideNumber: 2, scores: [1, 3] },

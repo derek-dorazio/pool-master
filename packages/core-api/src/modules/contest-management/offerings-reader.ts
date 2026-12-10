@@ -8,7 +8,7 @@ import { offeringEventsOf, offeringsOf, type ContestOffering, type OfferingEvent
 import type { ContestCreateSportEventReader } from './service';
 
 export interface ContestOfferingsReaderDeps {
-  templates: Pick<ContestConfigTemplateRepository, 'list'>;
+  templates: Pick<ContestConfigTemplateRepository, 'findActive' | 'findActiveOfLeague'>;
   seasons: Pick<SportLeagueSeasonRepository, 'findCurrentSeasonSlots' | 'findEventSlotTeams'>;
   sportEvents: Pick<ContestCreateSportEventReader, 'findByIds' | 'findSlots'>;
   /** Which leagues offer the Clutch Card (#2030): a player-pick template of any other is not offered. */
@@ -42,7 +42,9 @@ export class ContestOfferingsReader {
    * sweep passes its own.
    */
   async read(input: { sportLeagueId?: string; now?: Date }): Promise<ContestOfferingsRead> {
-    const active = await this.deps.templates.list({ active: true, ...(input.sportLeagueId !== undefined && { sportLeagueId: input.sportLeagueId }) });
+    const active = input.sportLeagueId === undefined
+      ? await this.deps.templates.findActive()
+      : await this.deps.templates.findActiveOfLeague(input.sportLeagueId);
     const templates = offeredTemplates(active, await this.deps.clutchCardOffering.findOfferingLeagueIds(playerPickLeagueIds(active)));
     const seasonSlots = await this.deps.seasons.findCurrentSeasonSlots([...new Set(templates.flatMap((template) => template.slots.map((slot) => slot.id)))]);
     const sportEventIds = [...new Set(seasonSlots.flatMap((row) => (row.sportEventId === null ? [] : [row.sportEventId])))];

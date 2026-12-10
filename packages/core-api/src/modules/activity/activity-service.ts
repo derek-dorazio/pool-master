@@ -17,11 +17,8 @@ import type {
 } from '@poolmaster/shared/db';
 import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
 import {
-  backgroundJobTypesOfKind,
   canRetryBackgroundJob,
   type BackgroundJob,
-  type BackgroundJobKind,
-  type BackgroundJobStatus,
   type EventNameFields,
 } from '@poolmaster/shared/domain';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
@@ -65,8 +62,6 @@ class ActivityJobNotFailedError extends Error {
 }
 
 export interface ActivityFilters {
-  kind?: BackgroundJobKind;
-  status?: BackgroundJobStatus;
   sportLeagueId?: string;
   sportEventId?: string;
   from?: Date;
@@ -112,8 +107,6 @@ export class ActivityService {
     const createdFrom = filters.from ?? new Date(createdTo.getTime() - windowHours * HOUR_MS);
     if (createdFrom > createdTo) throw new ActivityWindowError();
     const jobs = await this.deps.jobs.findActivity({
-      ...(filters.kind !== undefined && { types: backgroundJobTypesOfKind(filters.kind) }),
-      status: filters.status,
       sportLeagueId: filters.sportLeagueId,
       sportEventId: filters.sportEventId,
       createdFrom,

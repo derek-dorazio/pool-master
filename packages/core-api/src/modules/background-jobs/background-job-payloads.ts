@@ -45,6 +45,8 @@ import { CheckChampionshipYearJobPayloadSchema } from '../championship/year-chec
 import { PlanPreviewEndingJobPayloadSchema } from '../notifications/plan-preview-ending-job';
 import { MemberJoinedNextDayJobPayloadSchema } from '../notifications/member-joined-job';
 import { CommissionerNoticesJobPayloadSchema } from '../notifications/commissioner-notices-job';
+import { ContestLiveStandingsJobPayloadSchema, SportEventLiveStandingsJobPayloadSchema } from '../notifications/live-standings-job-requests';
+import { SportEventStillDraftEmailsJobPayloadSchema } from '../notifications/draft-event-notices-job';
 import { DrawSweepstakesJobPayloadSchema } from '../selections/sweepstakes-draw-job';
 import { CheckProviderFindingsJobPayloadSchema } from '../ingestion/findings/provider-findings-job';
 
@@ -100,6 +102,9 @@ export const BACKGROUND_JOB_PAYLOADS = {
   [BackgroundJobType.LEAGUE_PLAN_PREVIEW_ENDING_EMAILS]: PlanPreviewEndingJobPayloadSchema,
   [BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAILS]: MemberJoinedNextDayJobPayloadSchema,
   [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICES]: CommissionerNoticesJobPayloadSchema,
+  [BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]: SportEventLiveStandingsJobPayloadSchema,
+  [BackgroundJobType.CONTEST_LIVE_STANDINGS]: ContestLiveStandingsJobPayloadSchema,
+  [BackgroundJobType.SPORT_EVENT_STILL_DRAFT_EMAILS]: SportEventStillDraftEmailsJobPayloadSchema,
 } as const satisfies Record<BackgroundJobType, z.ZodType>;
 
 /** What a job of type `T` carries. */
@@ -180,4 +185,8 @@ export const BACKGROUND_JOB_SCOPES: {
   [BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAILS]: () => ({}),
   // An office league's notices span every sport league it hears about, so the job names none.
   [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICES]: () => ({}),
+  [BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]: ({ sportEventId }) => ({ sportEventId }),
+  // A contest may cover several events, so the job names none.
+  [BackgroundJobType.CONTEST_LIVE_STANDINGS]: () => ({}),
+  [BackgroundJobType.SPORT_EVENT_STILL_DRAFT_EMAILS]: ({ sportEventId }) => ({ sportEventId }),
 };

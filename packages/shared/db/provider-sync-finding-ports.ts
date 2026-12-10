@@ -8,45 +8,40 @@ import type {
   ProviderSyncKind,
 } from '../domain';
 
-/** The OPEN findings of one kind to resolve: every part given narrows it. */
-export interface ProviderSyncFindingResolveFilter {
+/**
+ * The parts every question about OPEN findings names: the kind. Each question below adds the
+ * subject it is about, all required unless the question says otherwise.
+ */
+interface OpenOfKind {
   kind: ProviderSyncFindingKind;
-  sportLeagueId?: string;
-  /** Null reaches the findings with no event (a league's events sync, #2092). */
-  sportEventId?: string | null;
-  providerId?: string;
-  providerValue?: string;
-  syncKind?: ProviderSyncKind;
-  /** Any of these provider values (#2069): the feed ids one mapping write named. */
-  providerValues?: readonly string[];
-  /** Any of these leagues (#2922): the sport leagues a championship year check no longer finds holding it. */
-  sportLeagueIds?: readonly string[];
-  /** Every league but these (#2070): the leagues a Provider no longer syncs. */
-  exceptSportLeagueIds?: readonly string[];
-  /** Every value but these (#2223): the feed ids a check still finds. */
-  exceptProviderValues?: readonly string[];
-  /** Every participant but these (#2347): our own participants a check still finds. */
-  exceptParticipantIds?: readonly string[];
-  /** Every Season slot but these (#2383): our own slots a check still finds. */
-  exceptSeasonSlotIds?: readonly string[];
-  /**
-   * The findings about one of these events and provider values that name a participant other
-   * than the one given, none counting as other (#2388): those a raise naming the new one replaces.
-   */
-  movedFrom?: ReadonlyArray<{ sportEventId: string; providerValue: string; participantId: string | null }>;
-  /** The findings about an event of this Season (#2431): those a Season's events sync checks. */
-  sportLeagueSeasonId?: string;
-  /** The findings naming this Season slot (18.B): those a Re-settle of it corrects. */
-  seasonSlotId?: string;
-  /** The findings naming any of these Season slots (#2670): those a contest's settlement no longer waits on. */
-  seasonSlotIds?: readonly string[];
-  /** The findings naming this cup (#2036): those its crowning settles. */
-  cupId?: string;
-  /**
-   * Only the findings last seen before this moment (18.B): a Re-settle closes what was raised
-   * before it began, and a finding raised again while it ran stays open for the next one.
-   */
-  lastSeenBefore?: Date;
+}
+
+/** A league's findings against one Provider. */
+interface OfLeagueAtProvider extends OpenOfKind {
+  sportLeagueId: string;
+  providerId: string;
+}
+
+/** One event's findings in its league. */
+interface OfEvent extends OpenOfKind {
+  sportLeagueId: string;
+  sportEventId: string;
+}
+
+/** One event's findings against one Provider. */
+type OfEventAtProvider = OfEvent & { providerId: string };
+
+/** A subject raised now about an event and provider value, naming this participant (none counting as one). */
+export interface ProviderSyncFindingMovedSubject {
+  sportEventId: string;
+  providerValue: string;
+  participantId: string | null;
+}
+
+/** A league's OPEN findings of one kind about any of these provider values, for `findOpenOfLeagueValues`. */
+export interface ProviderSyncFindingLeagueValues extends OpenOfKind {
+  sportLeagueId: string;
+  providerValues: readonly string[];
 }
 
 /** A sport league's OPEN findings of one severity, for the Sports page. */
@@ -79,25 +74,106 @@ export interface ProviderSyncFindingRepository {
   resolveOpenBelowError(filter: { sportLeagueId: string; providerId: string }, resolvedAt: Date): Promise<number>;
   /** The provider values of a league's OPEN findings of the kind against a Provider, among those given (#2032). One read. */
   findOpenLeagueValues(filter: { kind: ProviderSyncFindingKind; sportLeagueId: string; providerId: string; providerValues: readonly string[] }): Promise<Set<string>>;
-  /** Resolves the OPEN findings the filter names, as the sync; returns how many. */
-  resolveOpen(filter: ProviderSyncFindingResolveFilter, resolvedAt: Date): Promise<number>;
+  // Each question below resolves, as the sync, the OPEN findings of one kind about one subject, in
+  // one statement, and returns how many it resolved (#2979: one method per question, never a filter).
+
+  /** An event's findings, whatever Provider they name (#2015): an app check on the event no longer finds what it raised. */
+  resolveOpenOfEvent(question: OfEvent, resolvedAt: Date): Promise<number>;
+  /** An event's findings naming a Provider: an event check that no longer finds what it raised. */
+  resolveOpenOfEventAtProvider(question: OfEventAtProvider, resolvedAt: Date): Promise<number>;
   /**
-   * Waives the OPEN findings the filter names as a root admin's own step (#2476): one statement.
-   * Returns how many changed.
+   * An event's findings naming a Provider, but those about one of `exceptProviderValues` (#2223):
+   * the participants an event check still finds. A finding naming no value stays open, unless the
+   * list is empty, when every one resolves (SQL `NOT IN` matches no null; Prisma drops an empty `notIn`).
    */
-  waiveOpen(filter: ProviderSyncFindingResolveFilter, change: Omit<ProviderSyncFindingStatusChange, 'status'>): Promise<number>;
+  resolveOpenOfEventAtProviderExceptValues(question: OfEventAtProvider & { exceptProviderValues: readonly string[] }, resolvedAt: Date): Promise<number>;
+  /** An event's findings naming a Provider about one of these provider values (#2476): the subjects a sync found fixed. */
+  resolveOpenOfEventValues(question: OfEventAtProvider & { providerValues: readonly string[] }, resolvedAt: Date): Promise<number>;
+  /** The findings of one sync's subject (#2092): its league, its event (null for a league's events sync), Provider and sync kind. */
+  resolveOpenOfSyncRun(question: OpenOfKind & { sportLeagueId: string; sportEventId: string | null; providerId: string; syncKind: ProviderSyncKind }, resolvedAt: Date): Promise<number>;
   /**
-   * Gives the OPEN findings the filter names a new severity, as a sighting (#2355): one statement,
-   * and no finding opens. Returns how many changed.
+   * A Provider's findings in every league.
+   *
+   * Cases:
+   * - every-league: every league's (a Provider that answers again, a secret now set)
+   * - except-leagues: every league's but those of `exceptSportLeagueIds` (#2070): the leagues the Provider still syncs
    */
-  escalateOpen(filter: ProviderSyncFindingResolveFilter, severity: ProviderSyncFindingSeverity, seenAt: Date): Promise<number>;
+  resolveOpenOfProvider(question: OpenOfKind & { providerId: string; exceptSportLeagueIds?: readonly string[] }, resolvedAt: Date): Promise<number>;
+  /** A Provider's findings in every league but those about one of `exceptProviderValues` (#2013): the Games that still hold one. */
+  resolveOpenOfProviderExceptValues(question: OpenOfKind & { providerId: string; exceptProviderValues: readonly string[] }, resolvedAt: Date): Promise<number>;
+  /** A Provider's findings in every league but those naming one of `exceptSeasonSlotIds` (#2383): the slots that still hold one. */
+  resolveOpenOfProviderExceptSlots(question: OpenOfKind & { providerId: string; exceptSeasonSlotIds: readonly string[] }, resolvedAt: Date): Promise<number>;
+  /**
+   * The findings naming any of these Season slots, whatever league or Provider they name.
+   *
+   * Cases:
+   * - any-sighting: every one (an app check on the slots, #2158, #2670)
+   * - seen-before: only those last seen before `lastSeenBefore` (18.B): a Re-settle closes what was
+   *   raised before it began, and one raised again while it ran stays open
+   */
+  resolveOpenOfSeasonSlots(question: OpenOfKind & { seasonSlotIds: readonly string[]; lastSeenBefore?: Date }, resolvedAt: Date): Promise<number>;
+  /** A cup's findings (#2036): those its crowning settles. */
+  resolveOpenOfCup(question: OpenOfKind & { cupId: string }, resolvedAt: Date): Promise<number>;
+  /** The findings of any of these sport leagues (#2922): the leagues a championship year check no longer finds holding it. */
+  resolveOpenOfLeagues(question: OpenOfKind & { sportLeagueIds: readonly string[] }, resolvedAt: Date): Promise<number>;
+  /**
+   * A league's findings but those naming one of `exceptParticipantIds` (#2347): our own participants
+   * a check still finds. A finding naming no participant stays open, unless the list is empty, when
+   * every one resolves (SQL `NOT IN` matches no null; Prisma drops an empty `notIn`).
+   */
+  resolveOpenOfLeagueExceptParticipants(question: OpenOfKind & { sportLeagueId: string; exceptParticipantIds: readonly string[] }, resolvedAt: Date): Promise<number>;
+  /**
+   * A league's findings against a Provider, on any event or none.
+   *
+   * Cases:
+   * - any-sighting: every one (a sync that no longer finds what it raised)
+   * - seen-before: only those last seen before `lastSeenBefore`: a whole-league check that raised
+   *   again everything it still found this run (#2032, #2537)
+   */
+  resolveOpenOfLeagueAtProvider(question: OfLeagueAtProvider & { lastSeenBefore?: Date }, resolvedAt: Date): Promise<number>;
+  /** A league's findings against a Provider about one of these provider values, on any event or none (#2069, #2433). */
+  resolveOpenOfLeagueValues(question: OfLeagueAtProvider & { providerValues: readonly string[] }, resolvedAt: Date): Promise<number>;
+  /** A league's findings against a Provider but those about one of `exceptProviderValues`, on any event or none: the players a roster sync still finds. */
+  resolveOpenOfLeagueExceptValues(question: OfLeagueAtProvider & { exceptProviderValues: readonly string[] }, resolvedAt: Date): Promise<number>;
+  /** A league's findings about no event against a Provider, about one of these provider values (#2092, #2621). */
+  resolveOpenOfLeagueWithoutEventValues(question: OfLeagueAtProvider & { providerValues: readonly string[] }, resolvedAt: Date): Promise<number>;
+  /** A league's findings about no event against a Provider, but those about one of `exceptProviderValues` (10h.3a): the values a check still finds. */
+  resolveOpenOfLeagueWithoutEventExceptValues(question: OfLeagueAtProvider & { exceptProviderValues: readonly string[] }, resolvedAt: Date): Promise<number>;
+  /** A league's findings against a Provider naming one of these Season slots (#2909): the slots a check now passes. */
+  resolveOpenOfLeagueSlots(question: OfLeagueAtProvider & { seasonSlotIds: readonly string[] }, resolvedAt: Date): Promise<number>;
+  /**
+   * A league's findings against a Provider about one provider value (a provider Season), but those
+   * naming one of `exceptSeasonSlotIds` (#2442): the slate's slots a check still finds. A finding
+   * naming no slot stays open, unless the list is empty, when every one resolves (SQL `NOT IN`
+   * matches no null; Prisma drops an empty `notIn`).
+   */
+  resolveOpenOfSeasonValueExceptSlots(question: OfLeagueAtProvider & { providerValue: string; exceptSeasonSlotIds: readonly string[] }, resolvedAt: Date): Promise<number>;
+  /** A league's findings against a Provider about an event of this Season, but those about one of `exceptProviderValues` (#2431): the events still unlisted. */
+  resolveOpenOfSeasonEventsExceptValues(question: OfLeagueAtProvider & { sportLeagueSeasonId: string; exceptProviderValues: readonly string[] }, resolvedAt: Date): Promise<number>;
+  /**
+   * A league's findings against a Provider about one of the subjects' events and provider values
+   * that name another participant than the subject does (#2388): those the subject raised now
+   * replaces. None for no subjects.
+   */
+  resolveOpenMovedSubjects(question: OfLeagueAtProvider & { subjects: readonly ProviderSyncFindingMovedSubject[] }, resolvedAt: Date): Promise<number>;
+  /**
+   * Waives an event's OPEN findings of the kind about one of these provider values, whatever
+   * Provider they name, as a root admin's own step (#2476): one statement. Returns how many changed.
+   */
+  waiveOpenOfEventValues(question: OpenOfKind & { sportEventId: string; providerValues: readonly string[] }, change: Omit<ProviderSyncFindingStatusChange, 'status'>): Promise<number>;
+  /**
+   * Gives a league's OPEN findings of the kind against a Provider, about one of these provider
+   * values, a new severity, as a sighting (#2355): one statement, and no finding opens. Returns how
+   * many changed.
+   */
+  escalateOpenOfLeagueValues(question: OfLeagueAtProvider & { providerValues: readonly string[] }, severity: ProviderSyncFindingSeverity, seenAt: Date): Promise<number>;
   /** Every finding kept, with its league, event, Provider and changer, most recently seen first. */
   findAll(): Promise<ProviderSyncFinding[]>;
   /**
-   * The OPEN findings any of the filters names, as `findAll` gives them, most recently seen first
-   * (#2375): one read however many filters; none for none.
+   * The OPEN findings of each kind in its league about one of its provider values, as `findAll`
+   * gives them, most recently seen first (#2375): one read however many; none for none.
    */
-  findOpen(filters: readonly ProviderSyncFindingResolveFilter[]): Promise<ProviderSyncFinding[]>;
+  findOpenOfLeagueValues(questions: readonly ProviderSyncFindingLeagueValues[]): Promise<ProviderSyncFinding[]>;
   findById(id: string): Promise<ProviderSyncFinding | null>;
   /** Sets one finding's status as a root admin; null when there is no such finding. */
   setStatus(id: string, change: ProviderSyncFindingStatusChange): Promise<ProviderSyncFinding | null>;

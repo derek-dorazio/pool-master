@@ -281,11 +281,7 @@ export class SquadOwnerInvitationService {
       }
       const joined = await this.provisionOwnerOnSquad(repos, input.leagueId, input.squadId, existingUser.id);
       return {
-        invitation: await repos.squadOwnerInvitations.update(created.id, {
-          status: SharedSquadOwnerInvitationStatus.ACCEPTED,
-          acceptedAt: new Date(),
-          acceptedBy: existingUser.id,
-        }),
+        invitation: await acceptJustCreated(repos.squadOwnerInvitations, created.id, existingUser.id),
         joined,
       };
     });
@@ -379,10 +375,16 @@ export class SquadOwnerInvitationService {
         'SQUAD_OWNER_INVITATION_NOT_PENDING',
       );
     }
-    const updated = await this.invitationRepo.update(invitation.id, {
-      status: SharedSquadOwnerInvitationStatus.REVOKED,
-    });
-    return this.mapInvitationDto(updated);
+    // Revoked only while still PENDING (#2981): an accept that committed since the read above wins,
+    // and this revoke is refused as a revoke of an accepted invitation is.
+    const revoked = await this.invitationRepo.revokePending(invitation.id);
+    if (!revoked) {
+      throw new SquadOwnerInvitationOperationError(
+        'Only pending co-owner invitations can be revoked',
+        'SQUAD_OWNER_INVITATION_NOT_PENDING',
+      );
+    }
+    return this.mapInvitationDto(revoked);
   }
 
   async getInvitationPreview(inviteCode: string): Promise<TeamOwnerInvitationPreviewResponse['invitation']> {
@@ -502,14 +504,15 @@ export class SquadOwnerInvitationService {
       const current = await repos.squadOwnerInvitations.findById(invitation.id);
       const refusal = current ? acceptRefusalOf(current, new Date()) : InvitationRefusal.REVOKED;
       if (refusal) throw refusedInvitationError(refusal);
-      return {
-        joined: await this.provisionOwnerOnSquad(repos, invitation.leagueId, invitation.squadId, userId),
-        accepted: await repos.squadOwnerInvitations.update(invitation.id, {
-          status: SharedSquadOwnerInvitationStatus.ACCEPTED,
-          acceptedAt: new Date(),
-          acceptedBy: userId,
-        }),
-      };
+      const joined = await this.provisionOwnerOnSquad(repos, invitation.leagueId, invitation.squadId, userId);
+      // Accepted only while still PENDING (#2981): a revoke takes no league lock, so one that
+      // committed since the read above wins, and this accept rolls back with nobody seated.
+      const accepted = await repos.squadOwnerInvitations.acceptPending(invitation.id, { acceptedBy: userId, acceptedAt: new Date() });
+      if (!accepted) {
+        const settled = await repos.squadOwnerInvitations.findById(invitation.id);
+        throw refusedInvitationError((settled && acceptRefusalOf(settled, new Date())) ?? InvitationRefusal.REVOKED);
+      }
+      return { accepted, joined };
     }).catch((error: unknown) => {
       // A second accept of this invitation waits on the lock and is refused by the re-read, so it
       // never gets here. A league invite link accepted at the same moment can: that join takes
@@ -678,6 +681,17 @@ function toInvitationDto(
       iconKey: squad.iconKey,
     },
   };
+}
+
+/** Accepts the invitation this transaction just wrote PENDING, which nothing else can have moved yet. */
+async function acceptJustCreated(
+  invitations: SquadOwnerInvitationRepository,
+  invitationId: string,
+  acceptedBy: string,
+): Promise<SquadOwnerInvitation> {
+  const accepted = await invitations.acceptPending(invitationId, { acceptedBy, acceptedAt: new Date() });
+  if (!accepted) throw new Error(`Co-owner invitation ${invitationId} was written PENDING in this transaction but is no longer PENDING.`);
+  return accepted;
 }
 
 /** A refusal from the shared accept guard, as this module's error. */

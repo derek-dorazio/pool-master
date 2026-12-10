@@ -589,9 +589,14 @@ Who is told depends on the format:
   draw deals the picks, so entrants have nothing to do.
 - **Squares** ("Boxes close soon"): members holding no box, until the game starts or the numbers are drawn, and nobody once the grid is full.
 
-Live standings emails (`CONTEST_STANDINGS`, #877) are the same step's second kind. While a
+Live standings emails (`CONTEST_STANDINGS`, #877) are not swept for (#2849). While a
 roster, pick'em, survivor or bracket contest is `ACTIVE`, one goes after each moment it can report on, once that moment is
-`standingsBufferMinutes` old, and none more than an hour after that:
+`standingsBufferMinutes` old, and none more than an hour after that. Every such moment follows a
+write of its event's results (`SPORT_EVENT_RESULTS_CHANGED`: a round's scores, or the settlement
+that froze an event's or week's standings) or a decided game (`GAME_DECIDED`). Each queues the
+event's `SPORT_EVENT_LIVE_STANDINGS` job, which queues one `CONTEST_LIVE_STANDINGS` job per live
+contest on the event, due `standingsBufferMinutes` later, and that job sends the contest's emails
+then due (`docs/BACKGROUND-JOBS.md`). A job that fails is tried again by the runner within the hour:
 
 - **After a round** ("After round 2: Masters Pick 6"): a stroke-play round is finished when every
   golfer still in the event (cut, withdrawn and removed golfers left out) has played it to the
@@ -628,7 +633,7 @@ contest's last standings email. Each standings email records every entry's place
 (`contest_entries.last_standings_email_position`) after it is queued, for the next one to measure
 from. After a round it also names the reader's golfers who missed the cut in it. The
 subject (the contest and its event, its covered slot for a week, or the event's round or bracket round; per person) keeps a
-second sweep or task from sending one twice.
+second job or task from sending one twice.
 
 Final results emails (`CONTEST_RESULTS`, #845 slice 4) are queued for each contest settlement
 moves to `COMPLETED`, whatever its format, by the `CONTEST_SETTLED_EMAILS` background job the
@@ -784,6 +789,8 @@ every active root admin is told once a day, from the app rather than a league: w
 what it still needs before release (the release refusal's own list: field, tiers, prices, a
 bracket), or that it only needs releasing, with a link to its Manage page. Its subject
 (event, start, whole days left; per person) sends one a day and stops once it is released or starts.
+The sweep only finds the drafts due and queues one `SPORT_EVENT_STILL_DRAFT_EMAILS` job per draft
+(#2917); the job reads the event again before it tells anyone (`docs/BACKGROUND-JOBS.md`).
 
 **Premium preview period ending** (`LEAGUE_PLAN_PREVIEW_ENDING`, #986, category Account, which
 can't be turned off, and no plan feature) reminds a league's commissioners that its gifted

@@ -28,7 +28,7 @@ import type {
   Squad,
   SquadMembership,
   SquadOwnerInvitation,
-  User, EventEmailDelivery, LeagueFeatureSwitch, ParticipantStatus, TimeFormat, ColorScheme, UserStatus, PredictionVoidReason, ContestType
+  User, EventEmailDelivery, LeagueFeatureSwitch, TimeFormat, ColorScheme, UserStatus, PredictionVoidReason, ContestType
 } from '../domain';
 
 import type { ParticipantRanking } from './sport-catalog-ports';
@@ -438,7 +438,13 @@ export interface SquadOwnerInvitationRepository {
   create(
     invitation: Omit<SquadOwnerInvitation, 'id' | 'createdAt' | 'updatedAt'>,
   ): Promise<SquadOwnerInvitation>;
-  update(id: string, updates: Partial<SquadOwnerInvitation>): Promise<SquadOwnerInvitation>;
+  /**
+   * Moves a PENDING invitation to REVOKED in one guarded write (#2981). Null when it is no longer
+   * PENDING: an accept or revoke that committed after the caller's read won.
+   */
+  revokePending(id: string): Promise<SquadOwnerInvitation | null>;
+  /** Moves a PENDING invitation to ACCEPTED by `acceptance.acceptedBy`, guarded as `revokePending` is. */
+  acceptPending(id: string, acceptance: { acceptedBy: string; acceptedAt: Date }): Promise<SquadOwnerInvitation | null>;
 }
 
 /**
@@ -477,7 +483,13 @@ export interface LeagueInvitationRepository {
    * comes with its id, so its invite email can be worked out before either is written (#1357).
    */
   createMany(invitations: readonly Omit<LeagueInvitation, 'createdAt' | 'updatedAt'>[]): Promise<LeagueInvitation[]>;
-  update(id: string, updates: Partial<LeagueInvitation>): Promise<LeagueInvitation>;
+  /**
+   * Moves a PENDING invitation to REVOKED in one guarded write (#2981). Null when it is no longer
+   * PENDING: an acceptance or revoke that committed after the caller's read won.
+   */
+  revokePending(id: string): Promise<LeagueInvitation | null>;
+  /** Gives a PENDING invitation a new code and expiry (a resend), guarded as `revokePending` is. */
+  renewPending(id: string, terms: { inviteCode: string; expiresAt: Date }): Promise<LeagueInvitation | null>;
   /**
    * Counts one use of a PENDING invitation (#2405), in the database and only while it is under its
    * `maxUses` (0 is unlimited); its last use marks it ACCEPTED. `invitation` is the row as the
@@ -502,7 +514,7 @@ export interface LeagueJoinRepositories {
   leagueMemberships: Pick<LeagueMembershipRepository, 'create' | 'update' | 'lockLeague' | 'findByLeagueAndUser'>;
   squads: SquadRepository;
   squadMemberships: SquadMembershipRepository;
-  leagueInvitations: Pick<LeagueInvitationRepository, 'recordUse'>;
+  leagueInvitations: Pick<LeagueInvitationRepository, 'recordUse' | 'findById'>;
 }
 
 /**
@@ -561,7 +573,6 @@ export interface EmailChangeTransaction {
 
 export interface ParticipantSearchFilters {
   sportLeagueId?: string;
-  status?: ParticipantStatus;
 }
 
 /** A provider's id for a participant: the Provider row and the feed's own id (#2096). */
@@ -578,7 +589,6 @@ export interface ParticipantRepository {
    * Cases:
    * - every-league: no league named, matches from every sport league
    * - one-league: the matches of the named sport league only
-   * - one-status: also only the participants of the named status
    */
   search(query: string, filters: ParticipantSearchFilters): Promise<Participant[]>;
   /**
@@ -725,8 +735,6 @@ export interface ContestRepository {
    * commissioner notices job reads only its own league's.
    */
   findLeagueContestsOnSportEvents(leagueId: string, sportEventIds: readonly string[]): Promise<Contest[]>;
-  /** Every contest in one of `statuses`, oldest first, across leagues: the live standings sweep reads it (#877). */
-  findByStatuses(statuses: readonly Contest['status'][]): Promise<Contest[]>;
   /**
    * The draft contests created by `createdBy` covering a Season slot that starts by `startsBy`
    * (#1170, #2694), oldest first, across leagues: a synced slot by its own start, after
