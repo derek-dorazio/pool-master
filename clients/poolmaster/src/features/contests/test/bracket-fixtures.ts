@@ -163,6 +163,7 @@ export function gamePicksFixture(overrides: Partial<GamePicksResponse> = {}): Ga
     voidedPicks: [],
     status: 'DRAFT',
     submittedAt: null,
+    picksCloseInRound: null,
     ownEntry: true,
     canSubmit: false,
     missedWeek: false,

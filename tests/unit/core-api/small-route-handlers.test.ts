@@ -369,6 +369,7 @@ describe('selection handlers', () => {
     status: ContestEntryStatus.DRAFT,
     submittedAt: null,
     picksCloseAt: null,
+    picksCloseInRound: null,
     ownEntry: true,
     canSubmit: false,
     missedWeek: false,
