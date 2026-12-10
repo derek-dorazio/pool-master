@@ -4374,6 +4374,10 @@ export type LeagueContextResponse = {
         updatedAt: string;
     } | null;
     /**
+     * Whether the viewer is shown the league's setup guide: they hold an active COMMISSIONER membership of their own. A root admin who manages the league without one is not. A client reads the setup guide only when this is true.
+     */
+    seesSetupGuide: boolean;
+    /**
      * Whether the viewer may manage this league, by the rule the commissioner routes enforce: a root admin, or an active member whose role is COMMISSIONER. A client offers commissioner tools from this and works out no rule of its own.
      */
     managesLeague: boolean;
@@ -4549,6 +4553,10 @@ export type LeagueListResponse = {
             name: string;
         };
     }>;
+    /**
+     * The returned leagues where the viewer holds an active COMMISSIONER membership. The league selector labels these, and keeps an inactive one, from this list; a client works out no rule of its own.
+     */
+    commissionerLeagueIds: Array<string>;
 };
 
 /**

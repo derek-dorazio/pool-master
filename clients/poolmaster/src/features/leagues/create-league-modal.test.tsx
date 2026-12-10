@@ -98,7 +98,7 @@ describe('pool-master-rop.23: CreateLeagueModal generated DTO fixtures', () => {
     const onCreated = vi.fn();
     const leaguesQueryFn = vi
       .fn<() => Promise<LeagueListCache>>()
-      .mockResolvedValue({ leagues: [], memberships: [] });
+      .mockResolvedValue({ leagues: [], memberships: [], commissionerLeagueIds: [] });
     const queryClient = new QueryClient({
       defaultOptions: {
         queries: {
