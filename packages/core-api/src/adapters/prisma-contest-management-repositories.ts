@@ -4,12 +4,12 @@ import { SLOT_PLACE_SELECT, slotPlaceOf, type SlotPlaceRow } from './slot-place-
 import type {
   ContestConfigTemplateRepository,
   ContestConfigTemplateUpdate,
+  ContestConfigurationEdit,
   ContestConfigurationRepository,
 } from '@poolmaster/shared/db';
 import type {
   ContestConfigTemplate,
   ContestConfiguration,
-  ContestConfigurationWrite,
   ContestTemplateSlot,
   MatchFormat,
   ContestType,
@@ -58,38 +58,20 @@ export class PrismaContestConfigurationRepository
   }
 
   /** Writes a contest's configuration with its own scoring and rules rows, the template's tiebreaker copied onto it (#2018, #2120). */
-  /** Updates a configuration; a `scoring` or `rules` replaces its settings rows in the same transaction (#2018, #2120). */
-  async update(
-    id: string,
-    updates: Partial<ContestConfigurationWrite> & { contestName?: string },
-  ): Promise<ContestConfiguration> {
+  /** Edit contest's one write: the rules and entry limit, any scoring and name, in one transaction (#2018, #2120, #2626). */
+  async editSettings(id: string, edit: ContestConfigurationEdit): Promise<ContestConfiguration> {
     const row = await forgettingReads([ReadMemoKey.contestConfiguration, ReadMemoKey.contest], () => this.prisma.$transaction(async (tx) => {
-      if (updates.scoring !== undefined) {
-        const { scoringConfigurationId } = await tx.contestConfiguration.findUniqueOrThrow({ where: { id }, select: { scoringConfigurationId: true } });
-        await replaceScoring(tx, scoringConfigurationId, updates.scoring);
-      }
-      if (updates.rules !== undefined) {
-        const { rulesConfigurationId } = await tx.contestConfiguration.findUniqueOrThrow({ where: { id }, select: { rulesConfigurationId: true } });
-        await replaceRules(tx, rulesConfigurationId, updates.rules);
-      }
+      const { scoringConfigurationId, rulesConfigurationId } = await tx.contestConfiguration.findUniqueOrThrow({
+        where: { id },
+        select: { scoringConfigurationId: true, rulesConfigurationId: true },
+      });
+      if (edit.scoring !== undefined) await replaceScoring(tx, scoringConfigurationId, edit.scoring);
+      await replaceRules(tx, rulesConfigurationId, edit.rules);
       return tx.contestConfiguration.update({
         where: { id },
         data: {
-          ...(updates.templateId !== undefined && {
-            template: { connect: { id: updates.templateId } },
-          }),
-          ...(updates.minimumEntries !== undefined && {
-            minimumEntries: updates.minimumEntries,
-          }),
-          ...(updates.maxEntriesPerSquad !== undefined && {
-            maxEntriesPerSquad: updates.maxEntriesPerSquad,
-          }),
-          ...(updates.totalPrizePoolAmount !== undefined && {
-            totalPrizePoolAmount: updates.totalPrizePoolAmount,
-          }),
-          ...(updates.contestName !== undefined && {
-            contest: { update: { name: updates.contestName } },
-          }),
+          maxEntriesPerSquad: edit.maxEntriesPerSquad,
+          ...(edit.contestName !== undefined && { contest: { update: { name: edit.contestName } } }),
         },
         include: CONFIGURATION_INCLUDE,
         relationLoadStrategy: 'join',

@@ -86,16 +86,27 @@ export class PrismaSquadMembershipRepository implements SquadMembershipRepositor
     return mapToSquadMembership(row);
   }
 
-  async update(id: string, updates: Partial<SquadMembership>): Promise<SquadMembership> {
-    const row = await forgettingReads(ReadMemoKey.squadMembership, () => this.prisma.squadMembership.update({
-      where: { id },
-      data: {
-        ...(updates.squadId !== undefined && { squadId: updates.squadId }),
-        ...(updates.status !== undefined && { status: updates.status }),
-        ...(updates.joinedAt !== undefined && { joinedAt: updates.joinedAt }),
-      },
-    }));
-    return mapToSquadMembership(row);
+  async reactivate(id: string, joinedAt: Date): Promise<SquadMembership | null> {
+    return this.movedFrom(id, SharedSquadMembershipStatus.INACTIVE, { status: SharedSquadMembershipStatus.ACTIVE, joinedAt });
+  }
+
+  async reseat(id: string, squadId: string, joinedAt: Date): Promise<SquadMembership | null> {
+    return this.movedFrom(id, SharedSquadMembershipStatus.INACTIVE, { squadId, status: SharedSquadMembershipStatus.ACTIVE, joinedAt });
+  }
+
+  async inactivate(id: string): Promise<SquadMembership | null> {
+    return this.movedFrom(id, SharedSquadMembershipStatus.ACTIVE, { status: SharedSquadMembershipStatus.INACTIVE });
+  }
+
+  /** One write that moves the membership only while it still has status `from`; null when it did not. */
+  private async movedFrom(
+    id: string,
+    from: SharedSquadMembershipStatus,
+    data: Prisma.SquadMembershipUncheckedUpdateManyInput,
+  ): Promise<SquadMembership | null> {
+    const rows = await forgettingReads(ReadMemoKey.squadMembership, () =>
+      this.prisma.squadMembership.updateManyAndReturn({ where: { id, status: from }, data }));
+    return rows.length > 0 ? mapToSquadMembership(rows[0]) : null;
   }
 
 }

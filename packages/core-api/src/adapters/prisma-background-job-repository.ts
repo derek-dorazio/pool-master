@@ -137,6 +137,10 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository {
     return latest;
   }
 
+  /**
+   * Unguarded: the rows were picked by their status FOR UPDATE SKIP LOCKED in this same
+   * transaction, so no other task can move them before this write.
+   */
   async claimDue(claim: { now: Date; limit: number; leaseUntil: Date }): Promise<BackgroundJob[]> {
     const { now, limit, leaseUntil } = claim;
     // An idle poll, every task's usual one, is one read with no transaction (#1446): the claim's

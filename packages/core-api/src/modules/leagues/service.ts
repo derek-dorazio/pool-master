@@ -307,7 +307,7 @@ export class LeagueService {
       );
     }
 
-    const updatedLeague = await this.deps.leagues.update(leagueId, { isActive: false });
+    const updatedLeague = await this.deps.leagues.inactivate(leagueId);
     this.logger?.info({
       action: 'league.inactivate.success',
       data: { leagueId },
@@ -340,7 +340,7 @@ export class LeagueService {
       );
     }
 
-    const updatedLeague = await this.deps.leagues.update(leagueId, { isActive: true });
+    const updatedLeague = await this.deps.leagues.activate(leagueId);
     this.logger?.info({
       action: 'league.activate.success',
       data: { leagueId },
@@ -380,7 +380,7 @@ export class LeagueService {
     // The details PUT replaces name, description and icon in one write, so a save never lands
     // half-applied. An omitted or blank description clears it, as the request contract
     // documents. `undefined` here would mean "leave it", so clearing is `null`.
-    const updatedLeague = await this.deps.leagues.update(leagueId, {
+    const updatedLeague = await this.deps.leagues.replaceDetails(leagueId, {
       name: updates.name,
       description: updates.description?.trim() || null,
       iconKey: updates.iconKey,
@@ -445,7 +445,7 @@ export class LeagueService {
 
     // Custom points become the league's own profile in the transaction that points the league at it,
     // so a failed league write leaves no profile behind.
-    const updatedLeague = await this.deps.cupSettings.run(async (repos) => repos.leagues.update(leagueId, {
+    const updatedLeague = await this.deps.cupSettings.run(async (repos) => repos.leagues.replaceCupSettings(leagueId, {
       cupName: updates.cupName.trim(),
       platformPointsProfileId: 'customPoints' in picked
         ? (await repos.pointsProfiles.findOrCreateForLeague(leagueId, picked.customPoints)).id

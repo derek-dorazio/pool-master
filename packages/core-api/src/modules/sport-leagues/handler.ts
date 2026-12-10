@@ -149,9 +149,9 @@ export function buildSportLeagueHandlers(
     },
 
     listSportLeagues: async (request: FastifyRequest<{ Querystring: SportLeagueListQuery }>): Promise<SportLeagueListResponse> => {
-      const { sport, isActive } = request.query;
-      return lists.get(`${sport ?? ''}:${isActive ?? ''}`, new Date(), async () => {
-        const rows = await sportLeagues.listSportLeagues({ sport, isActive });
+      const { sport } = request.query;
+      return lists.get(sport ?? '', new Date(), async () => {
+        const rows = await sportLeagues.listSportLeagues({ sport });
         return { sportLeagues: rows.map(mapSportLeagueToDto), sports: sportContestTypesOf(rows).map(mapSportContestTypesToDto) };
       });
     },

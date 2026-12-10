@@ -305,12 +305,12 @@ describe('sport league handlers', () => {
     });
   });
 
-  it('keeps the public list by sport and active filter, an omitted filter read as blank', async () => {
+  it('keeps the public list by sport, an omitted sport read as blank', async () => {
     await callHandler(handlers.listSportLeagues, stubRequest({ query: {} }));
     await callHandler(handlers.listSportLeagues, stubRequest({ query: {} }));
-    const filtered = await callHandler(handlers.listSportLeagues, stubRequest({ query: { sport: Sport.GOLF, isActive: true } }));
+    const filtered = await callHandler(handlers.listSportLeagues, stubRequest({ query: { sport: Sport.GOLF } }));
 
-    expect(service.listSportLeagues.mock.calls).toEqual([[{ sport: undefined, isActive: undefined }], [{ sport: Sport.GOLF, isActive: true }]]);
+    expect(service.listSportLeagues.mock.calls).toEqual([[{ sport: undefined }], [{ sport: Sport.GOLF }]]);
     expect(filtered.body).toMatchObject({ sportLeagues: [{ id: 'sl1' }] });
   });
 

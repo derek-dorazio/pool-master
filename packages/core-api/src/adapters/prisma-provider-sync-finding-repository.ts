@@ -305,7 +305,7 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
     change: Omit<ProviderSyncFindingStatusChange, 'status'>,
   ): Promise<number> {
     const { count } = await this.prisma.providerSyncFinding.updateMany({
-      where: openOfKind(question.kind, { sportEventId: question.sportEventId, providerValue: { in: [...question.providerValues] } }),
+      where: { ...openOfKind(question.kind, { sportEventId: question.sportEventId, providerValue: { in: [...question.providerValues] } }), status: ProviderSyncFindingStatus.OPEN },
       data: { status: ProviderSyncFindingStatus.WAIVED, waiveNote: change.waiveNote, statusChangedAt: change.changedAt, statusChangedByUserId: change.changedByUserId },
     });
     return count;
@@ -354,6 +354,10 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
     return row === null ? null : (await this.toFindings([row]))[0];
   }
 
+  /**
+   * Unguarded: a known race, #3022. A root admin sets the status they chose, but the status they
+   * saw is not checked: a RESOLVED the sync wrote after the admin's read is overwritten.
+   */
   async setStatus(id: string, change: ProviderSyncFindingStatusChange): Promise<ProviderSyncFinding | null> {
     try {
       const row = await this.prisma.providerSyncFinding.update({
@@ -481,7 +485,7 @@ async function raiseIn(tx: Prisma.TransactionClient, raises: readonly ProviderSy
   const reopened = seenAgain.filter(({ row }) => row.status === ProviderSyncFindingStatus.RESOLVED);
   if (reopened.length > 0) {
     await tx.providerSyncFinding.updateMany({
-      where: { id: { in: reopened.map(({ row }) => row.id) } },
+      where: { id: { in: reopened.map(({ row }) => row.id) }, status: ProviderSyncFindingStatus.RESOLVED },
       data: { status: ProviderSyncFindingStatus.OPEN, statusChangedAt: seenAt, statusChangedByUserId: null, waiveNote: null },
     });
   }

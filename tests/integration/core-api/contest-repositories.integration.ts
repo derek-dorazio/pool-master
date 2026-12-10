@@ -1010,7 +1010,7 @@ describe('ContestConfigurationRepository scoring (#2018)', () => {
     }, null);
     const knockout: ContestScoring = { scoringDefinition: ScoringDefinition.KNOCKOUT_ROUND_POINTS, settings: { pointsPerWin: 2, roundMultiplier: 2, upsetBonusPerSeed: 1 } };
 
-    const updated = await repository.update(created.id, { scoring: knockout });
+    const updated = await repository.editSettings(created.id, { rules: created.rules, maxEntriesPerSquad: null, scoring: knockout });
 
     expect(updated.scoring).toEqual(knockout);
     const { scoringConfigurationId: configurationId } = await getPrisma().contestConfiguration.findUniqueOrThrow({ where: { id: created.id }, select: { scoringConfigurationId: true } });
@@ -1032,7 +1032,7 @@ describe('ContestConfigurationRepository scoring (#2018)', () => {
       scoring: FINISH,
     }, null);
 
-    const updated = await repository.update(created.id, { rules: { contestType: ContestType.TIERED, picksPerTier: 2, countedScores: 4 } });
+    const updated = await repository.editSettings(created.id, { rules: { contestType: ContestType.TIERED, picksPerTier: 2, countedScores: 4 }, maxEntriesPerSquad: null });
 
     expect(updated).toMatchObject({ rules: { contestType: ContestType.TIERED, picksPerTier: 2, countedScores: 4 }, scoring: FINISH });
     await expect(repository.findByContest(contest.id)).resolves.toMatchObject({ rules: { picksPerTier: 2, countedScores: 4 } });
