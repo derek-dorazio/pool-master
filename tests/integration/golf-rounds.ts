@@ -24,6 +24,7 @@ export async function writeGolfRounds(
   rounds: ReadonlyArray<{ roundNumber: number; scores: readonly GolfRoundScore[]; completedAt?: Date | null }>,
 ): Promise<void> {
   await new PrismaFieldGameRepository(prisma).applyResults(sportEventId, {
+    writtenAt: new Date(),
     games: rounds.map(({ roundNumber, scores, completedAt }) => {
       const sides = scores.map((score) => {
         const status = score.status === undefined ? GameSideStatus.FINISHED : score.status;

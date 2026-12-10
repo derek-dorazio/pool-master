@@ -664,8 +664,8 @@ operations and their codes are in `docs/DOMAIN-OPERATIONS.md`.
   Re-settle: a changed result or player's stats in a settled slot (`RESULT_CHANGED_AFTER_SETTLEMENT`,
   `STATS_CHANGED_AFTER_SETTLEMENT`) queues the slot's Re-settle half an hour out, so a burst of
   corrections settles once. It settles every contest on the slot again (finishes, medals, cups, the
-  Championship), is recorded, tells the league's commissioners, and emails the root admins that
-  it ran. A slot whose games no longer complete it (`SLOT_CHANGED_AFTER_COMPLETED`) is waited
+  Championship), is recorded, tells the league's commissioners (once a day per contest and slot),
+  and emails the root admins that it ran. A slot whose games no longer complete it (`SLOT_CHANGED_AFTER_COMPLETED`) is waited
   for until they do; after a day, or when some contests were never settled again, the root admins
   are emailed that it needs them and the slot's findings stay open. A root admin's own Re-settle
   from the findings page does the same at once; pressed while an automatic one waits, it joins

@@ -17,6 +17,7 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
+import type { Clock } from '../../core/clock';
 import type { ContestSquaresRepository, UnitOfWork } from '@poolmaster/shared/db';
 import type { JobLock } from '../../core/job-lock';
 import type { Sweep, SweepFactory } from '../../core/locked-sweep';
@@ -39,15 +40,15 @@ export interface SquaresAutoDrawSchedulerOptions {
   /** Each run of the sweep is one unit of work (#3005). */
   unitOfWork: UnitOfWork;
   logger?: FastifyBaseLogger;
-  now?: () => Date;
+  now: Clock;
 }
 
 export class SquaresAutoDrawScheduler {
   private readonly lockedSweep: Sweep;
-  private readonly now: () => Date;
+  private readonly now: Clock;
 
   constructor(private readonly options: SquaresAutoDrawSchedulerOptions) {
-    this.now = options.now ?? (() => new Date());
+    this.now = options.now;
     this.lockedSweep = options.sweeps({
       lockKey: SWEEP_LOCK_KEY,
       jobLock: options.jobLock,

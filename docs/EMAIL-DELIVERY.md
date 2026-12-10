@@ -707,8 +707,9 @@ after a result in it was corrected, by itself (#3060) or by a root admin: each `
 `CONTEST_RESULTS_CORRECTED_EMAILS` job as it sets `Contest.resettledAt`, and the job tells the
 league's commissioners, once each, that the slot was settled again and the standings and finishes
 now count the corrected result, with a See the standings button. Its subject is the
-contest and its job, so it is sent once per contest job, and a later Re-settle of the same slot tells
-them again. It is in the
+contest, the slot and the US Eastern day (#3060), so each commissioner hears of a slot's
+corrections at most once a day for each contest: a feed that corrects the slot again that day
+re-settles it again without telling them, and the root admins are still told of each Re-settle. It is in the
 Commissioner updates category, with no plan feature, so every league's commissioners get it.
 
 Commissioner event emails (#845 C1, C2 and C4) are the third kind of clock-driven email,

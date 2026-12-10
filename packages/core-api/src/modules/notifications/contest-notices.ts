@@ -18,6 +18,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { ContestEntryRepository, ContestRepository, LeagueRepository, SquadMembershipRepository } from '@poolmaster/shared/db';
 import {
   EmailSubjectKind,
+  emailDay,
   formatPersonName,
   ContestEntryStatus,
   ContestType,
@@ -36,6 +37,7 @@ import {
   ContestEventChangeKind,
   ACTIVE_LEAGUE_CONTEST_STATUSES,
 } from '@poolmaster/shared/domain';
+import { easternDateOf } from './overnight-day';
 import type { EmailSubjectByTemplate } from '../email/email-subjects';
 import { eventNameLabel, slotLabel } from '@poolmaster/shared/display-strings';
 import { areEventPicksOpen, contestEventWindow } from '../contests/entry-window';
@@ -435,11 +437,12 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
   }
 
   /**
-   * "Results corrected", from its job (18.B): tells the league's commissioners a root admin
-   * re-settled `slotName` of the contest, each once per contest job that settled it again (`about`). A failure to queue
-   * throws, for its job to retry. Answers how many it queued.
+   * "Results corrected", from its job (18.B): tells the league's commissioners the slot was
+   * re-settled for the contest, each at most once per contest, slot and US Eastern day of `now`
+   * (#3060, `about`): a feed correcting a slot again and again re-settles it each time, and tells
+   * them once that day. A failure to queue throws, for its job to retry. Answers how many it queued.
    */
-  async contestResultsCorrected(contest: Contest, slotName: string, resettleJobId: string): Promise<number> {
+  async contestResultsCorrected(contest: Contest, slot: { seasonSlotId: string; name: string }, now: Date): Promise<number> {
     const [league, members] = await Promise.all([
       this.deps.leagues.findById(contest.leagueId),
       activeLeagueMembersWithRoles(this.deps, contest.leagueId),
@@ -452,9 +455,9 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
     const commissioners = members.filter(({ role }) => role === LeagueRole.COMMISSIONER).map(({ user }) => user);
     return this.queueEach('CONTEST_RESULTS_CORRECTED', commissioners, (user) => ({
       to: emailRecipientOf(user),
-      about: { kind: EmailSubjectKind.CONTEST_RESETTLE, contestId: contest.id, backgroundJobId: resettleJobId },
+      about: { kind: EmailSubjectKind.CONTEST_RESETTLE, contestId: contest.id, seasonSlotId: slot.seasonSlotId, day: emailDay(easternDateOf(now)) },
       league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
-      data: { userName: formatPersonName(user), leagueName: league.name, contestName: contest.name, slotName, leaderboardUrl },
+      data: { userName: formatPersonName(user), leagueName: league.name, contestName: contest.name, slotName: slot.name, leaderboardUrl },
     }));
   }
 

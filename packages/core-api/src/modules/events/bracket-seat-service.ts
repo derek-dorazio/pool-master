@@ -25,6 +25,7 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
+import type { Clock } from '../../core/clock';
 import type { BracketMatchHolder, BracketSeatRepository, BracketSeatTeam, EventBracketSeats, SeasonSeatGroup, SeasonSeedGroup, SeasonSeedGroupName, SeasonSlotBracketSeats, SeasonTeamRow, SeasonTeamsTarget, SeasonTeamView, SportEventParticipantRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
 import { BracketShapeProblemKind, CompetitionFieldSource, ProviderPlayoffSeeds, ProviderSyncFindingKind, ProviderSyncFindingSeverity, seatsHoldingRelease, seatsRefedBy, type PlayInLink, type SportEvent } from '@poolmaster/shared/domain';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
@@ -52,7 +53,7 @@ export interface BracketSeatServiceDeps {
   providerSeeds: Pick<ProviderSeasonScheduleReader, 'listPlayoffSeeds'>;
   /** The jobs a link correction's voided seat picks set off: the event's boards rebuilt (10h.2f.2). */
   domainEvents: Pick<DomainEvents, 'collect'>;
-  now?: () => Date;
+  now: Clock;
   logger?: FastifyBaseLogger;
 }
 
@@ -159,11 +160,12 @@ export class BracketSeatService {
    */
   async setSeasonSlotSeats(seasonSlotId: string, changes: readonly SeasonSeatChange[], userId: string, teamsSetAt?: Date): Promise<SeasonSlotSeats> {
     // A stated announcement is a past bracket's (10h.2d): one in the future would hold back every game until then.
-    if (teamsSetAt !== undefined && teamsSetAt.getTime() > Date.now()) {
+    const now = this.deps.now();
+    if (teamsSetAt !== undefined && teamsSetAt > now) {
       throw new SportEventError(`Season slot ${seasonSlotId}'s seats cannot have been set at ${teamsSetAt.toISOString()}, which is in the future.`, 'BRACKET_SEATS_SET_IN_FUTURE', 422);
     }
     const data = await this.readEditableSeasonSlot(seasonSlotId);
-    const view = await this.writeSeasonSlotSeats(data, changes, teamsSetAt);
+    const view = await this.writeSeasonSlotSeats(data, changes, teamsSetAt ?? now);
     this.deps.logger?.info({ action: 'events.seasonBracketSeats.set', seasonSlotId, sportEventId: data.event?.id ?? null, userId, seats: changes }, 'A root admin set Season bracket seats');
     return view;
   }
@@ -251,7 +253,7 @@ export class BracketSeatService {
       return seedGroupId === undefined ? [] : [{ externalId: seed.externalId, seed: seed.seed, seedGroupId }];
     });
     const changes = providerSeedChanges(data, seeds);
-    const view = await this.writeSeasonSlotSeats(data, changes);
+    const view = await this.writeSeasonSlotSeats(data, changes, this.deps.now());
     this.deps.logger?.info(
       { action: 'events.seasonBracketSeats.loaded', seasonSlotId, sportEventId: data.event?.id ?? null, userId, providerSeeds: fed.length, unmappedGroups: unmapped, seats: changes },
       'A root admin loaded Season bracket seats from the provider\'s seeds',
@@ -304,7 +306,7 @@ export class BracketSeatService {
       { seasonSlotId, sportLeagueSeasonCompetitionId: data.sportLeagueSeasonCompetitionId },
       links,
       advances,
-      rebuild === null ? null : { seasonSeatIds: refed, at: this.deps.now?.() ?? new Date(), jobs: rebuild.jobs },
+      rebuild === null ? null : { seasonSeatIds: refed, at: this.deps.now(), jobs: rebuild.jobs },
     );
     rebuild?.queued();
     this.deps.logger?.info({ action: 'events.playInLinks.set', seasonSlotId, sportEventId: event?.id ?? null, userId, links, reapplied: advances.length, repointedSeatIds: refed }, 'A root admin set Season play-in links');
@@ -339,7 +341,7 @@ export class BracketSeatService {
    * Each seat whose team changes takes `teamsSetAt` (a past bracket's announcement), else the time
    * of the write; a seat given its own team again keeps its time (10h.2d).
    */
-  private async writeSeasonSlotSeats(data: SeasonSlotBracketSeats, changes: readonly SeasonSeatChange[], teamsSetAt: Date = new Date()): Promise<SeasonSlotSeats> {
+  private async writeSeasonSlotSeats(data: SeasonSlotBracketSeats, changes: readonly SeasonSeatChange[], teamsSetAt: Date): Promise<SeasonSlotSeats> {
     const problem = seasonSeatChangeProblem(data, changes);
     if (problem !== null) {
       this.deps.logger?.warn({ seasonSlotId: data.seasonSlotId, problem }, 'Refused a root admin\'s Season bracket seats');

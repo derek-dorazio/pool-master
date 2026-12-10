@@ -50,6 +50,7 @@ function setup() {
     sportEvents,
     testDomainEvents(),
     NO_SETTLE_JOBS,
+    () => new Date(),
   );
   const service = new SportEventService({ domainEvents: testDomainEvents(),
     sportEvents,
@@ -59,7 +60,7 @@ function setup() {
     seasons: store.seasonRepo(),
     rounds: new SportEventRoundService({ rounds: store.roundRepo() }),
     tiers: new SportEventTierService({ sportEvents, tiers: store.tierRepo(), valuations: store.valuationRepo(), field: store.fieldRepo(), matches: store.matchRepo(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo() }),
-    bracket: new SportEventBracketService({ ...NO_BRACKET_SEATS, domainEvents: testDomainEvents(),
+    bracket: new SportEventBracketService({ now: () => new Date(), ...NO_BRACKET_SEATS, domainEvents: testDomainEvents(),
       sportEvents,
       rounds: store.roundRepo(),
       field: store.fieldRepo(),
@@ -401,7 +402,7 @@ describe('SportEventAutoReleaseScheduler: the hourly sweep (#1823)', () => {
     const { store, sportLeague, jobRows } = setup();
     await readySyncedDraft(store, sportLeague.id, 3);
     const logger = fakeLogger();
-    const logged = runnableSweep((sweeps) => new SportEventAutoReleaseScheduler({ sweeps,
+    const logged = runnableSweep((sweeps) => new SportEventAutoReleaseScheduler({ sweeps, now: () => new Date(),
       unitOfWork: passThroughUnitOfWork,
       sportEvents: store.sportEventRepo(),
       jobs: new BackgroundJobQueue({ jobs: jobRows, currentStart: testCurrentJobStart }),

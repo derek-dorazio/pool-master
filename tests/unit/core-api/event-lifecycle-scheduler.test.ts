@@ -123,7 +123,7 @@ describe('EventLifecycleScheduler.runSweep queues one go-live job per event with
     store.addEvent({ id: 'evt-live', status: 'IN_PROGRESS', startDate: new Date('2026-06-01T00:00:00.000Z') });
     store.coveredAtCutoff.add('evt-live');
     const jobRows = inMemoryBackgroundJobs();
-    const scheduler = runnableSweep((sweeps) => new EventLifecycleScheduler({ sweeps,
+    const scheduler = runnableSweep((sweeps) => new EventLifecycleScheduler({ sweeps, now: () => new Date(),
       unitOfWork: passThroughUnitOfWork,
       sportEvents: store.sportEventRepo(),
       jobs: new BackgroundJobQueue({ jobs: jobRows, currentStart: testCurrentJobStart }),

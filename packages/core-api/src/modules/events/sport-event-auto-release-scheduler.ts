@@ -13,6 +13,7 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
+import type { Clock } from '../../core/clock';
 import type { SportEventRepository, UnitOfWork } from '@poolmaster/shared/db';
 import { autoReleaseHorizon, isWithinAutoReleaseWindow } from '@poolmaster/shared/domain';
 import type { JobLock } from '../../core/job-lock';
@@ -36,15 +37,15 @@ export interface SportEventAutoReleaseSchedulerOptions {
   /** Each run of the sweep is one unit of work (#3005). */
   unitOfWork: UnitOfWork;
   logger?: FastifyBaseLogger;
-  now?: () => Date;
+  now: Clock;
 }
 
 export class SportEventAutoReleaseScheduler {
   private readonly lockedSweep: Sweep;
-  private readonly now: () => Date;
+  private readonly now: Clock;
 
   constructor(private readonly options: SportEventAutoReleaseSchedulerOptions) {
-    this.now = options.now ?? (() => new Date());
+    this.now = options.now;
     this.lockedSweep = options.sweeps({
       lockKey: SWEEP_LOCK_KEY,
       jobLock: options.jobLock,

@@ -10,6 +10,7 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
+import type { Clock } from '../../core/clock';
 import type { CupRepository } from '@poolmaster/shared/db';
 import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
 import { CupStatus, ProviderSyncFindingKind, ProviderSyncFindingSeverity, type Cup } from '@poolmaster/shared/domain';
@@ -25,7 +26,7 @@ export interface CupCrowningServiceDeps {
   findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfCup'>;
   /** The queue a slot's run puts its cups' runs on (#2915). */
   jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
-  now?: () => Date;
+  now: Clock;
   logger?: Pick<FastifyBaseLogger, 'debug' | 'info' | 'warn'>;
 }
 
@@ -38,10 +39,10 @@ export interface CupCrowningResult {
 }
 
 export class CupCrowningService {
-  private readonly now: () => Date;
+  private readonly now: Clock;
 
   constructor(private readonly deps: CupCrowningServiceDeps) {
-    this.now = deps.now ?? (() => new Date());
+    this.now = deps.now;
   }
 
   /**

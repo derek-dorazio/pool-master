@@ -43,6 +43,7 @@ async function scoredTournament(golfers: number) {
     scores: field.map((row, index) => ({ sportEventParticipantId: row.id, strokes: 68 + (index % 6), scoreToPar: (index % 6) - 4, status: GameSideStatus.FINISHED })),
   })));
   await new PrismaFieldGameRepository(getAppPrisma()).applyResults(event.id, {
+    writtenAt: new Date(),
     games: [],
     standings: field.map((row, index) => ({
       sportEventParticipantId: row.id, position: index + 1, displayPosition: String(index + 1), status: ParticipantStandingStatus.ACTIVE, asOf: new Date(), total: 280 + index, scoreToPar: index - 8,

@@ -83,7 +83,7 @@ export class ContestEmailJobs {
       this.skipped('email.contestResultsCorrected.skipped', payload.contestId, 'Skipped the results corrected email because its contest is gone or no longer covers the slot');
       return NOTHING_SENT;
     }
-    return { changedCount: await this.deps.notices.contestResultsCorrected(contest, slotLabel(slot), payload.resettleJobId) };
+    return { changedCount: await this.deps.notices.contestResultsCorrected(contest, { seasonSlotId: payload.seasonSlotId, name: slotLabel(slot) }, this.deps.now?.() ?? new Date()) };
   }
 
   /**

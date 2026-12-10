@@ -17,6 +17,7 @@
  */
 
 import { managesLeague } from '../leagues/league-manager';
+import type { Clock } from '../../core/clock';
 import { randomBytes } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
@@ -87,7 +88,7 @@ export interface SquaresServiceDeps {
   standings: Pick<ContestEntryStandingRepository, 'findByContest'>;
   /** Sends each entry with a box a receipt of its boxes' numbers once they are drawn (#867); none sends nothing. */
   receipts?: SquaresDrawnNotice;
-  now?: () => Date;
+  now: Clock;
   /** The seed the digits are shuffled by; a fresh random one per draw unless given. */
   drawSeed?: () => string;
   logger?: FastifyBaseLogger;
@@ -481,7 +482,7 @@ export class SquaresService {
   }
 
   private now(): Date {
-    return this.deps.now?.() ?? new Date();
+    return this.deps.now();
   }
 }
 

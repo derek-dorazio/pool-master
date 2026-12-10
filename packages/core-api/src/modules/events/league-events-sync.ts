@@ -22,6 +22,7 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
+import type { Clock } from '../../core/clock';
 import type { RatingWeekSlot, SportLeagueRepository, SportLeagueSeasonRepository, SyncableSportLeagueSeason } from '@poolmaster/shared/db';
 import {
   ProviderSyncFindingKind,
@@ -93,7 +94,7 @@ export interface LeagueEventsSyncOptions {
   runLedger: Pick<ProviderSyncRunLedger, 'failInterruptedRunsOfJob' | 'startRunOfJob' | 'recordProgress' | 'completeRun' | 'failRun'>;
   jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll' | 'enqueueRequestReturning'>;
   logger?: FastifyBaseLogger;
-  now?: () => Date;
+  now: Clock;
 }
 
 /** What one Season of a league's events sync did. */
@@ -109,10 +110,10 @@ interface SeasonSync {
  * Runs a sport league's events sync job: the league's Seasons' events from its selected provider.
  */
 export class LeagueEventsSync {
-  private readonly now: () => Date;
+  private readonly now: Clock;
 
   constructor(private readonly options: LeagueEventsSyncOptions) {
-    this.now = options.now ?? (() => new Date());
+    this.now = options.now;
   }
 
   /**

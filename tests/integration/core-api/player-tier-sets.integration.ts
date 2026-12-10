@@ -276,7 +276,7 @@ describe('Player tier sets (#2030)', () => {
     expect(playerSets.map((set) => [set.slot.id, set.tierCount])).toEqual([[playoff.semifinalSlotId, playerTiers.length], [playoff.finalSlotId, 0]]);
     expect(playerTiers.length).toBeGreaterThan(0);
     expect(playerTiers.some((tier) => teamTiers.some((team) => team.id === tier.id))).toBe(false);
-    const dto = mapSportEventToDto(summary);
+    const dto = mapSportEventToDto(summary, new Date());
     const playerDtos = dto.tierSets.filter((set) => set.setKind === TierSetKind.PLAYER);
     expect(playerDtos.map((set) => [set.isTierSetSlot, set.tiersLocked])).toEqual([[false, true], [false, true]]);
     // The built set offers a Clutch Card its picks per tier; the final's, not built yet, offers none.

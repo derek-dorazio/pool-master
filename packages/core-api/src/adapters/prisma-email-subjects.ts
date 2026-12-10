@@ -162,7 +162,7 @@ export async function writeEmailSubjects(db: Db, kind: TypedEmailSubjectKind, ro
       return ids(await db.emailSubjectContestResettle.createManyAndReturn({
         data: rows.map((row) => {
           const s = subjectOf(EmailSubjectKind.CONTEST_RESETTLE, row.about);
-          return { ...keyOf(row, kind), contestId: s.contestId, backgroundJobId: s.backgroundJobId };
+          return { ...keyOf(row, kind), contestId: s.contestId, seasonSlotId: s.seasonSlotId, day: s.day };
         }),
         skipDuplicates: true,
         select: WRITTEN,
@@ -396,10 +396,10 @@ export async function findEmailsBySubject(db: Db, kind: TypedEmailSubjectKind, k
       return (await db.emailSubjectContestResettle.findMany({
         where: { OR: keys.map((key) => {
           const s = subjectOf(EmailSubjectKind.CONTEST_RESETTLE, key.about);
-          return { templateKey: key.templateKey, recipientKey: key.recipientKey, contestId: s.contestId, backgroundJobId: s.backgroundJobId };
+          return { templateKey: key.templateKey, recipientKey: key.recipientKey, contestId: s.contestId, seasonSlotId: s.seasonSlotId, day: s.day };
         }) },
-        select: { ...FOUND, contestId: true, backgroundJobId: true },
-      })).map((row) => ({ ...foundOf(row), about: { kind, contestId: row.contestId, backgroundJobId: row.backgroundJobId } }));
+        select: { ...FOUND, contestId: true, seasonSlotId: true, day: true },
+      })).map((row) => ({ ...foundOf(row), about: { kind, contestId: row.contestId, seasonSlotId: row.seasonSlotId, day: row.day } }));
     case EmailSubjectKind.SLOT_RESETTLE:
       return (await db.emailSubjectSlotResettle.findMany({
         where: { OR: keys.map((key) => {
@@ -630,11 +630,11 @@ export async function findSubjectsTold(
       return (await db.emailSubjectContestResettle.findMany({
         where: { templateKey, OR: abouts.map((about) => {
           const s = matchOf(EmailSubjectKind.CONTEST_RESETTLE, about);
-          return { contestId: s.contestId, backgroundJobId: s.backgroundJobId };
+          return { contestId: s.contestId, seasonSlotId: s.seasonSlotId, day: s.day };
         }) },
-        distinct: ['contestId', 'backgroundJobId'],
-        select: { contestId: true, backgroundJobId: true },
-      })).map((row) => ({ kind, contestId: row.contestId, backgroundJobId: row.backgroundJobId }));
+        distinct: ['contestId', 'seasonSlotId', 'day'],
+        select: { contestId: true, seasonSlotId: true, day: true },
+      })).map((row) => ({ kind, contestId: row.contestId, seasonSlotId: row.seasonSlotId, day: row.day }));
     case EmailSubjectKind.SLOT_RESETTLE:
       return (await db.emailSubjectSlotResettle.findMany({
         where: { templateKey, OR: abouts.map((about) => {

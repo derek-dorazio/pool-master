@@ -18,6 +18,7 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
+import type { Clock } from '../../core/clock';
 import type {
   ParticipantRepository,
   SportEventParticipantPatch,
@@ -93,7 +94,7 @@ export interface SportEventParticipantServiceDeps {
    * event's is. It writes nothing in a league with no active player-pick template.
    */
   playerFieldRows: (input: { sportEventId: string; sportLeagueId: string; sportLeagueSeasonId: string }) => Promise<unknown>;
-  now?: () => Date;
+  now: Clock;
   logger?: FastifyBaseLogger;
 }
 

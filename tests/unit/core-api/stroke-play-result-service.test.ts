@@ -45,7 +45,7 @@ function setup({ rounds = 4, holes, ...eventOverrides }: { rounds?: number; hole
     fieldGames,
     storesGolfRoundScores: eventStoresGolfRoundScores,
     domainEvents,
-    now,
+    now: now ?? (() => new Date()),
   });
   return { store, service, event, anaEntry, benEntry, sport, domainEvents, fieldGames };
 }
@@ -365,7 +365,7 @@ describe('StrokePlayResultService — provider sync', () => {
     await store.mappingRepo().bind({ providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId: 'ext-ben', participantId: ben.id, sportLeagueId: ben.sportLeagueId, participantType: 'INDIVIDUAL', mappedAt });
     const logger = fakeLogger();
     const fieldGames = store.fieldGameRepo();
-    const service = new StrokePlayResultService({ ...NO_SETTLED_SLOTS, domainEvents: testDomainEvents(),
+    const service = new StrokePlayResultService({ now: () => new Date(), ...NO_SETTLED_SLOTS, domainEvents: testDomainEvents(),
       events: store.sportEventRepo(),
       rounds: store.roundRepo(),
       field: store.fieldRepo(),
@@ -713,7 +713,7 @@ describe('StrokePlayResultService — leaderboard rebuild (#1466)', () => {
 
   it('wakes no runner when the write carrying the rebuild fails, and the failure reaches the caller', async () => {
     const { store, event, anaEntry, domainEvents, fieldGames } = setup();
-    const failing = new StrokePlayResultService({ ...NO_SETTLED_SLOTS,
+    const failing = new StrokePlayResultService({ now: () => new Date(), ...NO_SETTLED_SLOTS,
       events: store.sportEventRepo(),
       rounds: store.roundRepo(),
       field: store.fieldRepo(),
@@ -735,6 +735,7 @@ describe('StrokePlayResultService — a round changed after its slot settled (18
     const { store, event, anaEntry, domainEvents, fieldGames } = setup();
     const named: string[][] = [];
     const service = new StrokePlayResultService({
+      now: () => new Date(),
       events: store.sportEventRepo(), rounds: store.roundRepo(), field: store.fieldRepo(), participants: store.participantRepo(), mappings: store.mappingRepo(),
       fieldGames, storesGolfRoundScores: eventStoresGolfRoundScores, domainEvents,
       settledSlots: { raiseIfSettled: (_sportEventId, seasonSlotIds) => { named.push([...seasonSlotIds]); return Promise.resolve(); } },
@@ -751,6 +752,7 @@ describe('StrokePlayResultService — a round changed after its slot settled (18
   it('writes no round when the settled-slot step fails, and the failure reaches the caller', async () => {
     const { store, event, anaEntry, domainEvents, fieldGames } = setup();
     const service = new StrokePlayResultService({
+      now: () => new Date(),
       events: store.sportEventRepo(), rounds: store.roundRepo(), field: store.fieldRepo(), participants: store.participantRepo(), mappings: store.mappingRepo(),
       fieldGames, storesGolfRoundScores: eventStoresGolfRoundScores, domainEvents,
       settledSlots: { raiseIfSettled: () => Promise.reject(new Error('findings write failed')) },

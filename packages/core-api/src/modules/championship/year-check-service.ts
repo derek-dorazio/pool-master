@@ -15,6 +15,7 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
+import type { Clock } from '../../core/clock';
 import type { ChampionshipYearRepository } from '@poolmaster/shared/db';
 import { championshipYearSettlesAt, ProviderSyncFindingKind, ProviderSyncFindingSeverity } from '@poolmaster/shared/domain';
 import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
@@ -28,7 +29,7 @@ export interface ChampionshipYearCheckDeps {
   jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
   findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfLeagues'>;
   logger?: FastifyBaseLogger;
-  now?: () => Date;
+  now: Clock;
 }
 
 /** What one year's check did. */
@@ -47,10 +48,10 @@ interface YearCheckResult {
 }
 
 export class ChampionshipYearCheck {
-  private readonly now: () => Date;
+  private readonly now: Clock;
 
   constructor(private readonly deps: ChampionshipYearCheckDeps) {
-    this.now = deps.now ?? (() => new Date());
+    this.now = deps.now;
   }
 
   /**

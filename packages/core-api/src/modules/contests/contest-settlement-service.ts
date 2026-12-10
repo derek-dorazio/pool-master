@@ -1,4 +1,5 @@
 import type { FastifyBaseLogger } from 'fastify';
+import type { Clock } from '../../core/clock';
 import type {
   ContestEntrySlotStandingRepository,
   ContestEntryStandingRepository,
@@ -127,7 +128,7 @@ export interface ContestSettlementDeps extends BracketStandingsReadDeps {
   domainEvents: Pick<DomainEvents, 'collect' | 'collectEach'>;
   logger?: LifecycleLogger;
   /** When a settle runs, stamped as its standings' `settledAt` (#2690). */
-  now?: () => Date;
+  now: Clock;
 }
 
 /** A survivor week whose game is decided for the entry: survived, a life lost (#1754), or out. */
@@ -217,11 +218,11 @@ export class ContestSettlementService {
   private readonly logger: LifecycleLogger;
   /** The one writer of a contest's status (#1949). */
   private readonly contestLifecycle: ContestLifecycle;
-  private readonly now: () => Date;
+  private readonly now: Clock;
 
   constructor(private readonly deps: ContestSettlementDeps) {
     this.logger = deps.logger ?? createNoopLogger();
-    this.now = deps.now ?? (() => new Date());
+    this.now = deps.now;
     this.contestLifecycle = new ContestLifecycle(deps.contests, deps.domainEvents);
   }
 

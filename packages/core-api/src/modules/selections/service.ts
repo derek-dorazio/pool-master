@@ -27,6 +27,7 @@
  */
 
 import { managesLeague } from '../leagues/league-manager';
+import type { Clock } from '../../core/clock';
 import { tierLabel } from '@poolmaster/shared/display-strings';
 import { randomBytes } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
@@ -141,7 +142,7 @@ export interface SelectionServiceDeps {
   sportEvents: Pick<SportEventRepository, 'findByIds'>;
   /** An event's games: a test slot's pick window runs on them once its event is under way (#2615). */
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
-  now?: () => Date;
+  now: Clock;
   /** The seed a random draw shuffles by (#601); a fresh random one per draw unless given. */
   drawSeed?: () => string;
   /** What follows an entry's status moving (#1969): its contest's leaderboard rebuild, from the domain event map. */
@@ -799,7 +800,7 @@ export class SelectionService {
   }
 
   private now(): Date {
-    return this.deps.now?.() ?? new Date();
+    return this.deps.now();
   }
 
   /**

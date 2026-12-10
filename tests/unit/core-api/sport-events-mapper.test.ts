@@ -60,32 +60,32 @@ describe('SportEvent pricing on the wire (#93)', () => {
     const pricing = inMemoryStandardPricing();
     const priced = event();
 
-    expect(mapSportEventToDto(summary(priced, 72, 0, firstSlot(priced, { pricing }))).pricing).toEqual(pricing);
+    expect(mapSportEventToDto(summary(priced, 72, 0, firstSlot(priced, { pricing })), new Date()).pricing).toEqual(pricing);
   });
 
   it('locks the tiers of a draft that covers no slot, which has no set to edit', () => {
-    expect(mapSportEventToDto(summary(event({ status: 'DRAFT' }), 0, 0, null))).toMatchObject({ tiersLocked: true, pricing: null, tierLayout: null });
+    expect(mapSportEventToDto(summary(event({ status: 'DRAFT' }), 0, 0, null), new Date())).toMatchObject({ tiersLocked: true, pricing: null, tierLayout: null });
   });
 
   it('leaves a draft\'s first-slot set editable and locks it once the event is released', () => {
-    expect(mapSportEventToDto(summary(event({ status: 'DRAFT' }), 0)).tiersLocked).toBe(false);
-    expect(mapSportEventToDto(summary(event({ status: 'SCHEDULED' }), 0)).tiersLocked).toBe(true);
+    expect(mapSportEventToDto(summary(event({ status: 'DRAFT' }), 0), new Date()).tiersLocked).toBe(false);
+    expect(mapSportEventToDto(summary(event({ status: 'SCHEDULED' }), 0), new Date()).tiersLocked).toBe(true);
   });
 
   it('carries null pricing for an event whose prices were never assigned', () => {
-    expect(mapSportEventToDto(summary(event(), 72)).pricing).toBeNull();
+    expect(mapSportEventToDto(summary(event(), 72), new Date()).pricing).toBeNull();
   });
 });
 
 describe('SportEvent round count on the wire (#2008)', () => {
   it('sends the count of the event\'s Round rows as roundCount', () => {
-    expect(mapSportEventToDto(summary(event({ roundCount: 4 }), 72)).roundCount).toBe(4);
+    expect(mapSportEventToDto(summary(event({ roundCount: 4 }), 72), new Date()).roundCount).toBe(4);
   });
 });
 
 describe('SportEvent contest openings and tier lock on the wire (#1929)', () => {
   it('opens every format the event\'s league offers on a contest-ready event, and locks its tiers and prices since it is released', () => {
-    expect(mapSportEventToDto(summary(event(), 72))).toMatchObject({
+    expect(mapSportEventToDto(summary(event(), 72), new Date())).toMatchObject({
       contestOpenings: [
         { contestType: 'TIERED', opening: 'OPEN' },
         { contestType: 'BUDGET_PICK', opening: 'OPEN' },
@@ -96,7 +96,7 @@ describe('SportEvent contest openings and tier lock on the wire (#1929)', () => 
   });
 
   it('opens nothing yet on a draft, whose tiers and prices are still editable', () => {
-    const dto = mapSportEventToDto(summary(event({ status: 'DRAFT' }), 72));
+    const dto = mapSportEventToDto(summary(event({ status: 'DRAFT' }), 72), new Date());
     expect(dto.tiersLocked).toBe(false);
     expect(dto.contestOpenings.map((row) => row.opening)).toEqual(['NOT_YET', 'NOT_YET', 'NOT_YET']);
   });
@@ -104,7 +104,7 @@ describe('SportEvent contest openings and tier lock on the wire (#1929)', () => 
 
 describe('SportEvent readiness on the wire', () => {
   it('is contest-eligible once released with a loaded field and before it starts', () => {
-    expect(mapSportEventToDto(summary(event(), 72))).toMatchObject({
+    expect(mapSportEventToDto(summary(event(), 72), new Date())).toMatchObject({
       participantCount: 72,
       readinessStatus: 'CONTEST_ELIGIBLE',
       contestEligible: true,
@@ -112,7 +112,7 @@ describe('SportEvent readiness on the wire', () => {
   });
 
   it('is not released while the event is a draft, and carries how many active participants have no tier', () => {
-    expect(mapSportEventToDto(summary(event({ status: 'DRAFT' }), 72, 5))).toMatchObject({
+    expect(mapSportEventToDto(summary(event({ status: 'DRAFT' }), 72, 5), new Date())).toMatchObject({
       status: 'DRAFT',
       adminCounts: { untieredParticipantCount: 5 },
       readinessStatus: 'NOT_RELEASED',
@@ -122,7 +122,7 @@ describe('SportEvent readiness on the wire', () => {
   });
 
   it('is pending, with a field size of 0, while no participant is loaded', () => {
-    expect(mapSportEventToDto(summary(event(), 0))).toMatchObject({
+    expect(mapSportEventToDto(summary(event(), 0), new Date())).toMatchObject({
       participantCount: 0,
       readinessStatus: 'PENDING_FIELD',
       readinessReasons: ['FIELD_NOT_LOADED'],
@@ -131,14 +131,14 @@ describe('SportEvent readiness on the wire', () => {
   });
 
   it('reports a released event whose start time has passed as started', () => {
-    expect(mapSportEventToDto(summary(event({ startDate: new Date('2000-04-12T16:00:00.000Z') }), 72))).toMatchObject({
+    expect(mapSportEventToDto(summary(event({ startDate: new Date('2000-04-12T16:00:00.000Z') }), 72), new Date())).toMatchObject({
       readinessStatus: 'EVENT_STARTED',
       contestEligible: false,
     });
   });
 
   it('carries null, not undefined, for absent optional columns', () => {
-    expect(mapSportEventToDto(summary(event(), 1))).toMatchObject({
+    expect(mapSportEventToDto(summary(event(), 1), new Date())).toMatchObject({
       venue: null,
       location: null,
       endDate: null,
@@ -148,7 +148,7 @@ describe('SportEvent readiness on the wire', () => {
   // The Season and the sport league are always present: an event has exactly one of each (#2010).
   it('carries the event\'s slot definitions in play order, its Season with that Season\'s championship year, and its sport league', () => {
     const slotted = event({ slotDefinitions: [{ id: 'afc-championship', slotKind: SlotKind.SEMIFINAL, canEndTied: false, periods: null, matchFormat: MatchFormat.HEAD_TO_HEAD }, { id: 'nfc-championship', slotKind: SlotKind.SEMIFINAL, canEndTied: false, periods: null, matchFormat: MatchFormat.HEAD_TO_HEAD }] });
-    expect(mapSportEventToDto(summary(slotted, 1))).toMatchObject({
+    expect(mapSportEventToDto(summary(slotted, 1), new Date())).toMatchObject({
       slotDefinitionIds: ['afc-championship', 'nfc-championship'],
       sportLeagueSeasonId: 'season-2026',
       championshipYear: 2026,
@@ -158,8 +158,8 @@ describe('SportEvent readiness on the wire', () => {
 
   it('says the event plays matches when one of its slots is HEAD_TO_HEAD, and not when its slots are all FIELD (#2008)', () => {
     const slot = (id: string, matchFormat: MatchFormat) => ({ id, slotKind: SlotKind.TOURNAMENT, canEndTied: true, periods: null, matchFormat });
-    expect(mapSportEventToDto(summary(event({ slotDefinitions: [slot('final', MatchFormat.HEAD_TO_HEAD)] }), 1)).playsMatches).toBe(true);
-    expect(mapSportEventToDto(summary(event({ slotDefinitions: [slot('masters', MatchFormat.FIELD)] }), 1)).playsMatches).toBe(false);
+    expect(mapSportEventToDto(summary(event({ slotDefinitions: [slot('final', MatchFormat.HEAD_TO_HEAD)] }), 1), new Date()).playsMatches).toBe(true);
+    expect(mapSportEventToDto(summary(event({ slotDefinitions: [slot('masters', MatchFormat.FIELD)] }), 1), new Date()).playsMatches).toBe(false);
   });
 });
 
@@ -169,13 +169,13 @@ describe('SportEvent last automatic release try on the wire (#1889)', () => {
     const dto = mapSportEventToDto(summary(event({
       status: 'DRAFT',
       autoReleaseCheck: { checkedAt, outcome: AutoReleaseCheckOutcome.HELD, failedChecks: [ReleaseCheckKey.TIERS_FILLED] },
-    }), 1));
+    }), 1), new Date());
 
     expect(dto.lastAutoReleaseCheck).toEqual({ checkedAt: checkedAt.toISOString(), outcome: AutoReleaseCheckOutcome.HELD, failedChecks: [ReleaseCheckKey.TIERS_FILLED] });
   });
 
   it('sends null for an event never tried', () => {
-    expect(mapSportEventToDto(summary(event(), 1)).lastAutoReleaseCheck).toBeNull();
+    expect(mapSportEventToDto(summary(event(), 1), new Date()).lastAutoReleaseCheck).toBeNull();
   });
 });
 
@@ -199,7 +199,7 @@ describe('the contests on an event on the wire (#1889)', () => {
 
 describe('SportEvent tiered roster choices on the wire (#2107)', () => {
   it('offers picks per tier from 1 to the smallest tier\'s size, each with its roster and default scores that count', () => {
-    const dto = mapSportEventToDto({ ...summary(event(), 18), tierCount: 3, tierSizes: [6, 2, 4] });
+    const dto = mapSportEventToDto({ ...summary(event(), 18), tierCount: 3, tierSizes: [6, 2, 4] }, new Date());
     expect(dto.tieredRosterChoices).toEqual([
       { picksPerTier: 1, rosterSize: 3, countedScoresDefault: 1 },
       { picksPerTier: 2, rosterSize: 6, countedScoresDefault: 2 },
@@ -207,14 +207,14 @@ describe('SportEvent tiered roster choices on the wire (#2107)', () => {
   });
 
   it('offers none while a tier is empty or the event has no tiers, so no picks-per-tier bound is checked yet', () => {
-    expect(mapSportEventToDto({ ...summary(event(), 18), tierCount: 3, tierSizes: [6, 0, 4] }).tieredRosterChoices).toEqual([]);
-    expect(mapSportEventToDto(summary(event(), 18)).tieredRosterChoices).toEqual([]);
+    expect(mapSportEventToDto({ ...summary(event(), 18), tierCount: 3, tierSizes: [6, 0, 4] }, new Date()).tieredRosterChoices).toEqual([]);
+    expect(mapSportEventToDto(summary(event(), 18), new Date()).tieredRosterChoices).toEqual([]);
   });
 });
 
 describe('SportEvent admin counts on the wire (#1198)', () => {
   it('carries null admin counts for a read that did not count them, keeping the field size and tier count', () => {
-    expect(mapSportEventToDto({ event: event(), participantCount: 72, tierCount: 6, tierSizes: [], tierSetSlot: null, tierSets: [], adminCounts: null, slots: [], offeredContestTypes: [] })).toMatchObject({
+    expect(mapSportEventToDto({ event: event(), participantCount: 72, tierCount: 6, tierSizes: [], tierSetSlot: null, tierSets: [], adminCounts: null, slots: [], offeredContestTypes: [] }, new Date())).toMatchObject({
       participantCount: 72,
       tierCount: 6,
       adminCounts: null,
@@ -226,15 +226,15 @@ describe('SportEvent admin counts on the wire (#1198)', () => {
 describe('SportEvent admin facts on the wire', () => {
   it('carries the event\'s tier count and admin counts', () => {
     const adminCounts = { untieredParticipantCount: 0, unpricedParticipantCount: 0, emptyTierNumbers: [6], contestCount: 2 };
-    expect(mapSportEventToDto({ event: event({ status: 'SCHEDULED' }), participantCount: 0, tierCount: 6, tierSizes: [], tierSetSlot: null, tierSets: [], adminCounts, slots: [], offeredContestTypes: [] })).toMatchObject({
+    expect(mapSportEventToDto({ event: event({ status: 'SCHEDULED' }), participantCount: 0, tierCount: 6, tierSizes: [], tierSetSlot: null, tierSets: [], adminCounts, slots: [], offeredContestTypes: [] }, new Date())).toMatchObject({
       tierCount: 6,
       adminCounts,
     });
   });
 
   it('answers the sync kinds the event can run now: an in-play synced event its field and scores, a test event, which no provider syncs, none', () => {
-    expect(mapSportEventToDto(summary(event({ status: 'IN_PROGRESS', syncProviderId: 'balldontlie' }), 0)).syncKinds).toEqual(['FIELD', 'SCORES']);
-    expect(mapSportEventToDto(summary(event({ status: 'IN_PROGRESS', syncProviderId: undefined, providerMappings: [] }), 0)).syncKinds).toEqual([]);
+    expect(mapSportEventToDto(summary(event({ status: 'IN_PROGRESS', syncProviderId: 'balldontlie' }), 0), new Date()).syncKinds).toEqual(['FIELD', 'SCORES']);
+    expect(mapSportEventToDto(summary(event({ status: 'IN_PROGRESS', syncProviderId: undefined, providerMappings: [] }), 0), new Date()).syncKinds).toEqual([]);
   });
 
 });
@@ -275,14 +275,14 @@ describe('the event\'s rounds and tiers on the wire', () => {
 
 describe('SportEvent provider sync on the wire', () => {
   it('names an event\'s provider when its sport league\'s sync provider syncs it, and sends every provider\'s id', () => {
-    const dto = mapSportEventToDto(summary(event({ syncProviderId: 'balldontlie', syncProviderName: 'BALLDONTLIE' }), 72));
+    const dto = mapSportEventToDto(summary(event({ syncProviderId: 'balldontlie', syncProviderName: 'BALLDONTLIE' }), 72), new Date());
 
     expect(dto).toMatchObject({ isTestData: false, providerName: 'BALLDONTLIE', slots: [] });
     expect(dto.providerMappings).toEqual([{ providerCode: 'BALLDONTLIE', providerName: 'BALLDONTLIE', externalId: 'mock-major-2026' }]);
   });
 
   it('names no provider for an event of a league no provider syncs', () => {
-    expect(mapSportEventToDto(summary(event(), 72))).toMatchObject({ providerName: null });
+    expect(mapSportEventToDto(summary(event(), 72), new Date())).toMatchObject({ providerName: null });
   });
 
   it('marks an event on a test slot a test event, with its slot on the wire and no provider ids, even in a synced league', () => {
@@ -292,7 +292,7 @@ describe('SportEvent provider sync on the wire', () => {
       startsAt: AT, endsAt: null, locksAt: AT, status: SeasonSlotStatus.SCHEDULED, statusSetAt: null, seriesFormat: SeriesFormat.SINGLE_GAME, seriesGames: 1,
       pairing: SlotPairing.FIXED, isTestData: true, label: 'QA A', window: null,
     };
-    const dto = mapSportEventToDto({ ...summary(event({ syncProviderId: 'balldontlie', providerMappings: [] }), 72), slots: [slot] });
+    const dto = mapSportEventToDto({ ...summary(event({ syncProviderId: 'balldontlie', providerMappings: [] }), 72), slots: [slot] }, new Date());
 
     expect(dto).toMatchObject({ isTestData: true, providerName: null, providerMappings: [] });
     // A scheduled slot may be started, completed or cancelled by a root admin (#2013).

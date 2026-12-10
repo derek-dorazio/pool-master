@@ -127,6 +127,7 @@ describe('CROWN_DUE_CUPS for a finished slot (#2915)', () => {
     const cups = new PrismaCupRepository(getAppPrisma());
     const notOnTheSlotRun = () => Promise.reject(new Error('the slot\'s run neither crowns a cup nor raises a finding'));
     const service = new CupCrowningService({
+      now: () => new Date(),
       cups,
       standings: { openCupsCoveringSlot: (seasonSlotId) => cups.findOpenCupsCoveringSlot(seasonSlotId), ensureCups: notOnTheSlotRun, crowningOf: notOnTheSlotRun, crowningHoldOf: notOnTheSlotRun, cupsCountingContest: notOnTheSlotRun },
       findings: { raise: notOnTheSlotRun, resolveOfCup: notOnTheSlotRun },

@@ -190,6 +190,7 @@ function world({
   /** Each contest move and the jobs written with it. */
   const moves: Array<{ contestId: string; to: ContestStatus; endsAt?: Date | null; settledAt?: Date | null; jobs: readonly BackgroundJobRequest[] }> = [];
   const service = new ContestSettlementService({
+    now: () => new Date(),
     ...(now !== undefined && { now }),
     finalBoxScores,
     domainEvents: testDomainEvents({ queue }),

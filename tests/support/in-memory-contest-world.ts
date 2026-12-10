@@ -980,6 +980,7 @@ export class InMemoryContestWorld {
    */
   contestServiceDeps(overrides: Partial<ContestServiceDeps> = {}): ContestServiceDeps {
     return {
+      now: () => new Date(),
       contests: this.contestRepo(),
       // The world keeps no Game player scores (#2030).
       compositeTotals: { findCompositeTotals: async () => [] },

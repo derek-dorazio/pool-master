@@ -9,6 +9,7 @@
  * write needs the root-admin claim (access rule A10). Admin-only fields on the DTOs are
  * annotated, not stripped (plans/145 rule 4).
  */
+import { systemClock } from '../../core/clock';
 import { ProviderSeasonScheduleReader } from './provider-season-schedule-reader';
 import { PrismaSportLeagueSeasonRepository } from '../../adapters/prisma-sport-league-season-repository';
 import { PrismaProviderSyncFindingRepository } from '../../adapters/prisma-provider-sync-finding-repository';
@@ -99,6 +100,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
   const prisma = getAppPrisma(fastify);
   const eventLifecycle = opts.eventLifecycleService;
   const handler = createEventHandlers({
+    now: systemClock,
     services: opts.services ?? createSportEventServices(
       prisma, fastify.log.child({ module: 'events.service' }), eventLifecycle, opts.domainEvents, opts.findings, opts.readEmailConfig, undefined,
       // A root admin's seed load reads the league's provider through the app's registry (#2182).

@@ -219,6 +219,7 @@ describe('Formula 1 race results from the feed (#2045)', () => {
     const queued = await prisma.backgroundJob.findMany({ where: { sportEventId: event.id, status: 'QUEUED' }, select: { type: true } });
     expect(queued.map((job) => job.type)).toContain(BackgroundJobType.REFRESH_SLOT_STATUS);
     await new SlotStatusService({
+      now: () => new Date(),
       slots: new PrismaSlotStatusRepository(getAppPrisma()),
       sportEvents: new PrismaSportEventRepository(getAppPrisma()),
       eventLifecycle: integrationEventLifecycle(),

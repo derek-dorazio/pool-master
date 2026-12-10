@@ -302,6 +302,7 @@ function setup(options: SetupOptions = {}) {
   });
 
   const deps: SelectionServiceDeps = {
+    now: () => new Date(),
     contests: fakeContestRepo({
       // Its test slot locked at the event's start as the test has it now (`testSlotsLockedAtEventStart`).
       findById: jest.fn().mockImplementation(async () => testSlotsLockedAtEventStart(

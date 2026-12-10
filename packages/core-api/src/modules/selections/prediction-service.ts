@@ -29,6 +29,7 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
+import type { Clock } from '../../core/clock';
 import {
   ContestEntryStatus,
   ContestStatus,
@@ -140,7 +141,7 @@ export interface PredictionServiceDeps {
    * written in its transaction: the contest's board rebuild among them (#1435, #1466).
    */
   domainEvents: Pick<DomainEvents, 'collect' | 'collectEach'>;
-  now?: () => Date;
+  now: Clock;
   logger?: FastifyBaseLogger;
 }
 
@@ -1062,7 +1063,7 @@ export class PredictionService {
   }
 
   private now(): Date {
-    return this.deps.now?.() ?? new Date();
+    return this.deps.now();
   }
 
   private async loadWeek(input: GamePicksInput): Promise<WeekContext> {

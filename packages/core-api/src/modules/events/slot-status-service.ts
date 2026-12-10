@@ -10,6 +10,7 @@
  * of COMPLETED raises SLOT_CHANGED_AFTER_COMPLETED for a root admin instead.
  */
 
+import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type { SlotStatusRepository, SportEventRepository } from '@poolmaster/shared/db';
 import {
@@ -37,6 +38,7 @@ export interface SlotStatusServiceDeps {
   /** A completed slot changed after it completed (#2013): the finding a root admin sees. */
   findings: Pick<ProviderSyncFindingService, 'raise'>;
   logger?: FastifyBaseLogger;
+  now: Clock;
 }
 
 /** What one refresh moved, for the job's record. */
@@ -80,6 +82,7 @@ export class SlotStatusService {
       })));
     }
     let changedCount = 0;
+    const changedAt = this.deps.now();
     for (const slot of slots) {
       const to = seasonSlotStatusOf(event.scoringFamily, { current: slot.status, matchStatuses: slot.matchStatuses, feedFinal: slot.feedFinal });
       if (to === slot.status) continue;
@@ -92,7 +95,7 @@ export class SlotStatusService {
         seasonCompetitionId: slot.seasonCompetitionId,
         from: slot.status,
         to,
-        changedAt: new Date(),
+        changedAt,
       });
       // poolmaster-allow-query-in-loop: one event's slots, each a guarded write of its own
       const moved = await this.deps.slots.transitionStatus(slot.seasonSlotId, { from: slot.status, to }, followUps.jobs);
@@ -118,7 +121,7 @@ export class SlotStatusService {
    * (`adminSlotStatusMoves`), or when it moved elsewhere while this ran. Setting the status it
    * already has changes nothing.
    */
-  async setSlotStatus(input: { sportEventId: string; seasonSlotId: string; toStatus: SeasonSlotStatus; actorUserId: string; now?: Date }): Promise<StatusRefreshResult> {
+  async setSlotStatus(input: { sportEventId: string; seasonSlotId: string; toStatus: SeasonSlotStatus; actorUserId: string }): Promise<StatusRefreshResult> {
     const { sportEventId, seasonSlotId, toStatus, actorUserId } = input;
     const slots = await this.deps.slots.findBySportEvent(sportEventId);
     const slot = slots.find((each) => each.seasonSlotId === seasonSlotId);
@@ -129,7 +132,7 @@ export class SlotStatusService {
     if (!adminSlotStatusMoves(slot.status).includes(toStatus)) {
       throw new SportEventError(`Season slot ${seasonSlotId} cannot be set from ${slot.status} to ${toStatus}.`, 'SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED', 409);
     }
-    const setBy = { userId: actorUserId, at: input.now ?? new Date() };
+    const setBy = { userId: actorUserId, at: this.deps.now() };
     const followUps = await this.deps.domainEvents.collect({
       type: DomainEventType.SEASON_SLOT_STATUS_CHANGED,
       sportEventId,

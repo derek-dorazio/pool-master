@@ -18,7 +18,11 @@ export type EmailSubject =
   | { kind: typeof EmailSubjectKind.CONTEST; contestId: string }
   | { kind: typeof EmailSubjectKind.CONTEST_EVENT; contestId: string; sportEventId: string }
   | { kind: typeof EmailSubjectKind.CONTEST_ENTRIES_LIMIT; contestId: string; entriesPerContest: number }
-  | { kind: typeof EmailSubjectKind.CONTEST_RESETTLE; contestId: string; backgroundJobId: string }
+  /**
+   * A contest's correction on one slot, per US Eastern day (#3060): its commissioners hear of a
+   * slot's Re-settles once a day, however often the feed corrects it.
+   */
+  | { kind: typeof EmailSubjectKind.CONTEST_RESETTLE; contestId: string; seasonSlotId: string; day: Date }
   | { kind: typeof EmailSubjectKind.ENTRY; entryId: string }
   | { kind: typeof EmailSubjectKind.ENTRY_SUBMISSION; entryId: string; sportEventId: string; submittedAt: Date }
   | { kind: typeof EmailSubjectKind.CONTEST_ROUND; contestId: string; sportEventRoundId: string }
@@ -91,7 +95,7 @@ export function emailSubjectLeagueId(subject: EmailSubject): string | undefined 
 }
 
 /**
- * The day a LEAGUE_DAY subject names (#2418): a calendar date (YYYY-MM-DD, in US Eastern time as
+ * The day a LEAGUE_DAY or CONTEST_RESETTLE subject names (#2418, #3060): a calendar date (YYYY-MM-DD, in US Eastern time as
  * the sweeps count days) at midnight UTC, as the database's date column holds it, so the same day
  * is always the same value.
  */

@@ -1291,11 +1291,11 @@ export class InMemorySportEvents {
         this.matchRows = [...this.matchRows, ...matchRowsOf(sportEventId, matches)];
       },
       applyStatuses: unexercised('SportEventRoundMatchRepository.applyStatuses'),
-      placeSides: async (matches, jobs) => {
+      placeSides: async (matches, _at, jobs) => {
         this.backgroundJobs.push(...(jobs ?? []));
         for (const { id, sides } of matches) setTeams(requireRow(id), sides);
       },
-      update: async (id, { sides = [], spread, gameOneHomeAway = [], isNeutralSite, ...patch }, jobs) => {
+      update: async (id, { sides = [], spread, gameOneHomeAway = [], isNeutralSite, ...patch }, _at, jobs) => {
         this.backgroundJobs.push(...(jobs ?? []));
         const row = requireRow(id);
         Object.assign(row, patch);

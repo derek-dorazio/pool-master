@@ -11,6 +11,7 @@
  * route checks first that the event is a test event (`SportEventService.requireTestEvent`).
  */
 import { randomUUID } from 'node:crypto';
+import type { Clock } from '../../core/clock';
 import { MatchStatus } from '@poolmaster/shared/domain';
 import type { SportEventRoundMatchGameRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
 import type { TestSeriesGameRequest, TestSeriesGameResponse } from '@poolmaster/shared/dto';
@@ -22,7 +23,7 @@ interface TestSeriesGameServiceDeps {
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
   games: Pick<SportEventRoundMatchGameRepository, 'applySync'>;
   domainEvents: Pick<DomainEvents, 'collect'>;
-  now?: () => Date;
+  now: Clock;
 }
 
 export class TestSeriesGameService {
@@ -64,7 +65,7 @@ export class TestSeriesGameService {
     // fed one is: sending the same final again (a loader re-run) settles nothing twice.
     const storedScore = (sideNumber: number) => stored?.sideResults.find((side) => side.sideNumber === sideNumber)?.score ?? null;
     const decides = completed && (stored?.status !== MatchStatus.COMPLETED || body.sides.some((side) => side.score !== storedScore(side.sideNumber)));
-    const decidedAt = this.deps.now?.() ?? new Date();
+    const decidedAt = this.deps.now();
     const followUps = combineJobsForWrite(...await Promise.all([
       ...(created.length > 0 ? [this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_GAMES_CHANGED, sportEventId })] : []),
       ...(decides

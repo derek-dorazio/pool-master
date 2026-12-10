@@ -19,9 +19,9 @@ export function evaluateEventOperationalState(input: {
   status: SportEventStatus;
   startDate: Date;
   participantCount?: number | null;
-  now?: Date;
+  now: Date;
 }): EventOperationalState {
-  const now = input.now ?? new Date();
+  const { now } = input;
   const readinessReasons: SportEventReadinessReason[] = [];
 
   if (input.status === SportEventStatus.DRAFT) {
