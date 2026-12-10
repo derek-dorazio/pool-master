@@ -149,6 +149,29 @@ describe('PrismaBackgroundJobRepository.claimDue', () => {
 
     expect(ids(claimed)).toEqual([runsFirst.id, queuedFirst.id, queuedLater.id]);
   });
+
+  it('claims nothing, and leaves the job queued, when the only due job is held by another worker\'s claim', async () => {
+    // Due long before any other test's jobs, so it is the only one this claim can see.
+    const held = await job({ scope: 'none', createdAt: at(1001) });
+    await getPrisma().backgroundJob.update({ where: { id: held.id }, data: { runAt: at(1001) } });
+    let lockTaken!: () => void;
+    let releaseLock!: () => void;
+    const taken = new Promise<void>((resolve) => { lockTaken = resolve; });
+    const released = new Promise<void>((resolve) => { releaseLock = resolve; });
+    const otherWorker = getPrisma().$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "background_jobs" WHERE "id" = ${held.id}::uuid FOR UPDATE`;
+      lockTaken();
+      await released;
+    });
+    await taken;
+
+    const claimed = await repository().claimDue({ now: at(1000), limit: 5, leaseUntil: at(999) });
+    releaseLock();
+    await otherWorker;
+
+    expect(claimed).toEqual([]);
+    expect((await getPrisma().backgroundJob.findUniqueOrThrow({ where: { id: held.id } })).status).toBe(BackgroundJobStatus.QUEUED);
+  });
 });
 
 describe('insertBackgroundJobs', () => {

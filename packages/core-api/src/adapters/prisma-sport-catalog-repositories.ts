@@ -165,7 +165,6 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
     const rows = await this.prisma.sportLeague.findMany({
       where: {
         ...(filters.sportId !== undefined && { sportId: filters.sportId }),
-        ...(filters.isActive !== undefined && { isActive: filters.isActive }),
       },
       include: SELECTED_PROVIDER_MAPPING_INCLUDE,
       orderBy: { name: 'asc' },

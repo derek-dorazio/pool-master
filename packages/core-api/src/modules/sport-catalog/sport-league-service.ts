@@ -150,9 +150,9 @@ export class SportLeagueService {
   constructor(private readonly deps: SportLeagueServiceDeps) {}
 
   /** Every sport league, or one sport's; the one list that takes a sport (#203 stage 2, decision 5). */
-  async listSportLeagues(filters: { sport?: Sport; isActive?: boolean } = {}): Promise<SportLeagueSummary[]> {
+  async listSportLeagues(filters: { sport?: Sport } = {}): Promise<SportLeagueSummary[]> {
     const sportId = filters.sport ? (await requireSport(this.deps.sports, filters.sport)).id : undefined;
-    return this.summarize(await this.deps.sportLeagues.findAll({ sportId, isActive: filters.isActive }));
+    return this.summarize(await this.deps.sportLeagues.findAll({ sportId }));
   }
 
   async getSportLeague(sportLeagueId: string): Promise<SportLeagueSummary | null> {
