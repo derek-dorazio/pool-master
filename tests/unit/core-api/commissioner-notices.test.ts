@@ -4,6 +4,7 @@
  * memory; the email service is the real one over an in-memory outbox, so the tests assert on
  * the emails recorded.
  */
+import { failFirstOutboxWrite } from '../../support/outbox-failures';
 import type { CurrentSeasonSlot } from '@poolmaster/shared/db';
 import {
   BackgroundJobStatus,
@@ -849,9 +850,9 @@ describe('CommissionerNotices', () => {
       const run = notices({}, (email) => ({
         toldAbout: email.toldAbout.bind(email),
         leaguesToldAbout: email.leaguesToldAbout.bind(email),
-        send: async (templateKey, message) => {
-          if ('contestId' in message.about && message.about.contestId === broken.id) throw new Error('connection reset');
-          return email.send(templateKey, message);
+        sendMany: async (templateKey, messages) => {
+          if (messages.some((message) => 'contestId' in message.about && message.about.contestId === broken.id)) throw new Error('connection reset');
+          return email.sendMany(templateKey, messages);
         },
       }));
 
@@ -862,6 +863,37 @@ describe('CommissionerNotices', () => {
         .toEqual([{ status: BackgroundJobStatus.FAILED, attempts: 1 }]);
       expect(run.logger.error).toHaveBeenCalledWith(expect.objectContaining({ action: 'email.contestNotOpen.failed' }), expect.any(String));
       expect(JSON.stringify(run.logger.error.mock.calls)).toContain(broken.id);
+    });
+
+    it('tells every commissioner on the next sweep when the outbox write fails part way, so none is lost to the told check, and a sweep after that tells nobody again', async () => {
+      const office = world.addLeague({ name: 'Office League' });
+      const casey = person(office.id, 'Casey');
+      const robin = person(office.id, 'Robin');
+      const sportEvent = event({ name: 'The Masters', status: SportEventStatus.DRAFT, startDate: inDays(1.9) });
+      world.addConfiguration(world.addContest(office.id, { name: 'Masters Pool', status: ContestStatus.DRAFT, sportEventIds: [sportEvent.id] }).id);
+      failFirstOutboxWrite(outbox);
+      const run = notices();
+
+      await run.queueDue(NOW);
+      await run.queueDue(new Date(NOW.getTime() + 5 * 60_000));
+      await run.queueDue(new Date(NOW.getTime() + 10 * 60_000));
+
+      expect(sent('CONTEST_NOT_OPEN').map(({ userId }) => userId ?? '').sort((a, b) => a.localeCompare(b))).toEqual([casey.id, robin.id].sort((a, b) => a.localeCompare(b)));
+    });
+
+    it('sends every commissioner their weekly digest on the next sweep when the outbox write fails part way, so none is lost to the told check, and a sweep after that sends none again', async () => {
+      const office = world.addLeague({ name: 'Office League', eventEmailDelivery: EventEmailDelivery.WEEKLY_DIGEST });
+      const casey = person(office.id, 'Casey');
+      const robin = person(office.id, 'Robin');
+      event({ name: 'The Masters', startDate: mondayPlus(2) });
+      failFirstOutboxWrite(outbox);
+      const run = notices();
+
+      await run.queueDue(MONDAY);
+      await run.queueDue(new Date(MONDAY.getTime() + 5 * 60_000));
+      await run.queueDue(new Date(MONDAY.getTime() + 10 * 60_000));
+
+      expect(sent('EVENT_WEEKLY_DIGEST').map(({ userId }) => userId ?? '').sort((a, b) => a.localeCompare(b))).toEqual([casey.id, robin.id].sort((a, b) => a.localeCompare(b)));
     });
 
     it('answers a league\'s job with no row when the league has no active commissioner to tell, rather than counting a notice no one was sent', async () => {
