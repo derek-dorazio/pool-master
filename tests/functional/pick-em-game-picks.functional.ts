@@ -21,8 +21,6 @@ import {
   ContestFormat,
   ContestStatus,
   isAtPlace,
-  MatchSide,
-  MatchStatus,
   PickEmMode,
   ContestType,
   Sport,
@@ -111,7 +109,7 @@ describe('SDK Functional: a pick\'em week (#716)', () => {
     await promoteToRootAdmin(admin);
     const a = admin.client;
 
-    // --- An event of two first-round games and a final, released ----------------------------
+    // --- An event of two games, released ------------------------------------------------------
     const firstKickoff = new Date(Date.now() + 2 * DAY);
     const secondKickoff = new Date(firstKickoff.getTime() + DAY);
     const conference = await insertTestSportLeague(getFunctionalPrisma(), { sport: Sport.BASKETBALL, name: `Pickem Conference ${RUN}` });
@@ -119,7 +117,7 @@ describe('SDK Functional: a pick\'em week (#716)', () => {
     created.sportLeagueIds.add(sportLeagueId);
     const tournament = await createTestEvent({
       client: a,
-      body: { sportLeagueId: sportLeagueId, championshipYear: 2099, name: `Pickem Classic ${RUN}`, startDate: firstKickoff.toISOString(), rounds: 2, autoLifecycleEnabled: false },
+      body: { sportLeagueId: sportLeagueId, championshipYear: 2099, name: `Pickem Classic ${RUN}`, startDate: firstKickoff.toISOString(), rounds: 1, autoLifecycleEnabled: false },
     });
     expect(tournament.response?.status).toBe(201);
     const eventId = expectDefined(tournament.data).event.id;
@@ -149,20 +147,13 @@ describe('SDK Functional: a pick\'em week (#716)', () => {
       path: { eventId },
       body: {
         matches: [
-          bracketMatch({ matchNumber: 1, roundNumber: 1, homeSportEventParticipantId: rowOf('Duke'), awaySportEventParticipantId: rowOf('Vermont'), isNeutralSite: true, scheduledDate: firstKickoff.toISOString(), advancesTo: { roundNumber: 2, matchNumber: 1, side: MatchSide.HOME } }),
-          bracketMatch({ matchNumber: 2, roundNumber: 1, homeSportEventParticipantId: rowOf('Houston'), awaySportEventParticipantId: rowOf('Texas'), isNeutralSite: true, scheduledDate: secondKickoff.toISOString(), advancesTo: { roundNumber: 2, matchNumber: 1, side: MatchSide.AWAY } }),
-          bracketMatch({ matchNumber: 1, roundNumber: 2, homeSportEventParticipantId: null, awaySportEventParticipantId: null, isNeutralSite: true, scheduledDate: null, advancesTo: null }),
+          bracketMatch({ matchNumber: 1, roundNumber: 1, homeSportEventParticipantId: rowOf('Duke'), awaySportEventParticipantId: rowOf('Vermont'), isNeutralSite: true, scheduledDate: firstKickoff.toISOString(), advancesTo: null }),
+          bracketMatch({ matchNumber: 2, roundNumber: 1, homeSportEventParticipantId: rowOf('Houston'), awaySportEventParticipantId: rowOf('Texas'), isNeutralSite: true, scheduledDate: secondKickoff.toISOString(), advancesTo: null }),
         ],
       },
     });
     expect(loaded.response?.status).toBe(200);
     expect((await releaseEvent({ client: a, path: { eventId } })).data?.event.status).toBe('SCHEDULED');
-    // The final is called off, so it is not one of the week's games.
-    await db.sportEventRoundMatch.updateMany({
-      where: { sportEventId: eventId, sportEventRound: { roundNumber: 2 }, matchNumber: 1 },
-      // poolmaster-allow-computed-write: no production path cancels a bracket game; the fixture loads games its week does not have (#2995)
-      data: { status: MatchStatus.CANCELLED },
-    });
     const games = await db.sportEventRoundMatch.findMany({ where: { sportEventId: eventId }, include: { sides: true }, orderBy: [{ sportEventRound: { roundNumber: 'asc' } }, { matchNumber: 'asc' }] });
     const [game1, game2] = [expectDefined(games[0]), expectDefined(games[1])];
 
