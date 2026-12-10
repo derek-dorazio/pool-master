@@ -72,6 +72,14 @@
       "firstSeen": "2026-12-09",
       "fixBy": "2026-12-23",
       "cause": "Read the contest OPEN right after its event went IN_PROGRESS (PR 2941, job 148364391098); passes locally. Likely the go-live timing defect #2927: the harness does not wait on a go-live job the write joined."
+    },
+    {
+      "file": "tests/integration/core-api/lifecycle-sweep.integration.ts",
+      "test": "takes the contests live on an event covering a slot whose start has passed, leaving the event to its slots (#2013), queues each of the five kinds of clock-driven email that is due, moves an ended preview to Free, and logs no failure from any step, while a settled week's standings come from its contest's job",
+      "ticket": 3070,
+      "firstSeen": "2026-12-10",
+      "fixBy": "2026-12-23",
+      "cause": "The file's index-plan check (teardownIntegrationTests) sometimes finds the contest-activation sweep's read walking all of sport_league_season_competition_slots_season_id_key: the plan follows table statistics, which depend on autovacuum timing. Seen on PR 3085 run 48568497205 (shard 1/6) and on PR 3054 and main at 96943c1; green on re-run."
     }
   ]
 }

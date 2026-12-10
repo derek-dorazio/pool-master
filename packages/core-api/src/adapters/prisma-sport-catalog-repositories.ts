@@ -85,16 +85,13 @@ import { SYNC_PROVIDER_SELECT, syncCorrectionHoursOf, syncProviderIdOf, syncProv
 import { catalogProviderLeague } from './provider-catalog';
 import { SPORT_EVENT_SPORT_SELECT, SPORT_LEAGUE_SPORT_SELECT, sportEventSportWhere, sportOfEvent, sportUrlSegmentOfEvent } from './sport-of';
 import { readFieldMatchIds } from './field-match-read';
-import { eventSyncedByProvider } from './prisma-synced-event';
+import { eventSyncedByProvider, SYNCED_LEAGUE } from './prisma-synced-event';
 import { COVERS_TEST_SLOT, ROUND_EVENT_SLOT_SELECT, SEASON_SLOT_SELECT, toRoundSlot, toSeasonSlot } from './season-slot-select';
 import { SLOT_PLACE_SELECT, slotPlaceOf } from './slot-place-select';
 import { eventNameIn, eventNamesOf } from './event-names';
 
 
 type Db = PrismaClient;
-
-/** An active sport league whose events a provider's sync creates (domain-model-concepts §1 *The sync owns events*): it has a selected provider mapping (#1997). */
-const EVENT_SYNCED_LEAGUE = { isActive: true, selectedProviderMappingId: { not: null } } satisfies Prisma.SportLeagueWhereInput;
 
 /**
  * A sport league's selected provider mapping (#1997): its id and its provider league's id, whose
@@ -174,7 +171,7 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
 
   async findEventSynced(): Promise<SportLeague[]> {
     const rows = await this.prisma.sportLeague.findMany({
-      where: EVENT_SYNCED_LEAGUE,
+      where: SYNCED_LEAGUE,
       include: SELECTED_PROVIDER_MAPPING_INCLUDE,
       orderBy: { name: 'asc' },
     });
@@ -817,7 +814,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
     const rows = await this.prisma.sportEvent.findMany({
       where: {
         status: SportEventStatus.DRAFT,
-        sportLeagueSeason: { sportLeague: { isActive: true, selectedProviderMappingId: { not: null }, autoReleaseDaysBeforeStart: { not: null } } },
+        sportLeagueSeason: { sportLeague: { ...SYNCED_LEAGUE, autoReleaseDaysBeforeStart: { not: null } } },
         // A test event is released by hand only (#2004).
         AND: [{ slots: { none: COVERS_TEST_SLOT } }, slotStillToStartWithin(now, horizon)],
       },

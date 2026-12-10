@@ -1,0 +1,47 @@
+/** Upcoming starts mapper (#3065): the service's rows to their DTO. */
+import type { UpcomingStartsResponse } from '@poolmaster/shared/dto';
+import type { UpcomingStartGame, UpcomingStartSlot, UpcomingStarts } from '../modules/ingestion/upcoming-starts-service';
+
+type SlotDto = UpcomingStartsResponse['slots'][number];
+
+export function toUpcomingStartsResponse(starts: UpcomingStarts): UpcomingStartsResponse {
+  return {
+    asOf: starts.asOf.toISOString(),
+    window: { from: starts.window.from.toISOString(), to: starts.window.to.toISOString() },
+    slots: starts.slots.map(toUpcomingStartSlotDto),
+  };
+}
+
+function toUpcomingStartSlotDto(slot: UpcomingStartSlot): SlotDto {
+  return {
+    seasonSlotId: slot.seasonSlotId,
+    sportLeague: { id: slot.sportLeague.id, name: slot.sportLeague.name, sport: slot.sportLeague.sport, sportUrlSegment: slot.sportLeague.sportUrlSegment },
+    name: slot.name,
+    slotKind: slot.slotKind,
+    weekNumber: slot.weekNumber,
+    startsAt: slot.startsAt?.toISOString() ?? null,
+    status: slot.status,
+    event: slot.event === null ? null : { id: slot.event.id, name: slot.event.name.name, weekName: slot.event.name.weekName, status: slot.event.status },
+    covered: slot.covered,
+    watchState: slot.watchState,
+    minutesToStart: slot.minutesToStart,
+    actions: slot.actions,
+    openFindings: slot.openFindings.map((finding) => ({ id: finding.id, kind: finding.kind })),
+    games: slot.games.map(toUpcomingStartGameDto),
+  };
+}
+
+function toUpcomingStartGameDto(game: UpcomingStartGame): SlotDto['games'][number] {
+  return {
+    id: game.id,
+    matchNumber: game.matchNumber,
+    gameNumber: game.gameNumber,
+    kickoff: game.kickoff?.toISOString() ?? null,
+    status: game.status,
+    sides: game.sides.map((side) => ({ sideNumber: side.sideNumber, participantName: side.participantName })),
+    watchState: game.watchState,
+    minutesToStart: game.minutesToStart,
+    actions: game.actions,
+    openFindings: game.openFindings.map((finding) => ({ id: finding.id, kind: finding.kind })),
+  };
+}

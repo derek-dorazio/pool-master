@@ -6577,6 +6577,8 @@ model SportLeagueSeasonCompetitionSlot {
   @@index([sportLeagueSeasonId, sportLeagueSeasonCompetitionId], map: "sport_league_season_competition_slots_season_competition_idx")
   @@index([sportLeagueId, sportLeagueCompetitionSlotId], map: "sport_league_season_competition_slots_definition_idx")
   @@index([statusSetByUserId], map: "sport_league_season_competition_slots_status_set_by_idx")
+  /// Upcoming starts (#3065) reads the slots whose posted span meets its window, from their end.
+  @@index([endsAt], map: "sport_league_season_competition_slots_ends_at_idx")
   @@map("sport_league_season_competition_slots")
 }
 

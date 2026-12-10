@@ -150,6 +150,7 @@ import { ProviderFindingsCheck } from './modules/ingestion/findings/provider-fin
 import { EventSyncJobs } from './modules/ingestion/event-sync-jobs';
 import { submittedSyncRunIdsOf } from './modules/ingestion/event-sync-job-requests';
 import { PrismaSyncDueWorkReader } from './adapters/prisma-sync-due-work-reader';
+import { PrismaUpcomingStartsReader } from './adapters/prisma-upcoming-starts-reader';
 import { SeasonFirstGameRead } from './modules/events/season-first-game-read';
 import { LeagueEventsSync } from './modules/events/league-events-sync';
 import { LeagueRosterSync } from './modules/ingestion/roster/league-roster-sync';
@@ -185,6 +186,8 @@ import { SyncFindingRetention } from './modules/ingestion/findings/sync-finding-
 import { CurrentSeasonRecompute } from './modules/sport-catalog/current-season-recompute';
 import { PrismaSportLeagueSeasonRepository } from './adapters/prisma-sport-league-season-repository';
 import { syncFindingsModule } from './modules/ingestion/findings/routes';
+import { upcomingStartsModule } from './modules/ingestion/upcoming-starts-routes';
+import { UpcomingStartsService } from './modules/ingestion/upcoming-starts-service';
 import { resolveMappedParticipantFindingsJobHandler } from './modules/ingestion/findings/mapped-participant-findings-job';
 import { ProviderRateLimitWatch } from './modules/ingestion/findings/provider-rate-limit-watch';
 import { PrismaSlotNamePatternRepository } from './adapters/prisma-slot-name-pattern-repository';
@@ -858,6 +861,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     providerSettings: new ProviderSettingsService({ repository: providerSettingsRepository, store: providerSettings, webhooks: providerWebhooks, logger: app.log }),
   });
   app.register(syncFindingsModule, { prefix: '/api/v1/ingestion/sync-findings', syncFindings });
+  app.register(upcomingStartsModule, { prefix: '/api/v1/ingestion/upcoming-starts', upcomingStarts: new UpcomingStartsService({ reader: new PrismaUpcomingStartsReader(prisma) }) });
   app.register(activityModule, { prefix: '/api/v1/activity', activity });
   app.register(customersModule, {
     prefix: '/api/v1/customers',
