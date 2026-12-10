@@ -20,7 +20,7 @@ import { sendError } from '../../core/error-handler';
 import type { CreateLeagueInput, LeagueActivityCounts, LeagueForViewer, LeagueService, UpdateLeagueCupSettingsInput, UpdateLeagueDetailsInput } from './service';
 import { LeagueMembershipStatus } from '@poolmaster/shared/domain';
 import type { League, LeagueMembership } from '@poolmaster/shared/domain';
-import { managesLeague } from './league-manager';
+import { isActiveCommissioner, managesLeague } from './league-manager';
 import type {
   SquadMembershipRepository,
   SquadRepository,
@@ -115,6 +115,9 @@ export function createLeagueHandlers(
           .filter((membership): membership is LeagueMembership => Boolean(membership))
           .map((membership) => mapLeagueMembershipToDto(membership, viewer))
         : [],
+      commissionerLeagueIds: rows
+        .filter((row) => isActiveCommissioner(row.membership))
+        .map((row) => row.league.id),
     };
   }
 
@@ -170,6 +173,7 @@ export function createLeagueHandlers(
       membership: squadContext.viewer ? mapLeagueMembershipToDto(result.membership, squadContext.viewer) : null,
       squadMembership: squadContext.squadMembership,
       managesLeague: managesLeague({ isRootAdmin: request.authUser?.isRootAdmin === true }, result.membership),
+      seesSetupGuide: isActiveCommissioner(result.membership),
       squadName: squadContext.squadName,
       activeTeamCount: squadContext.activeTeamCount,
     });
@@ -327,6 +331,7 @@ export function createLeagueHandlers(
         : null,
       squadMembership: squadContext.squadMembership,
       managesLeague: managesLeague({ isRootAdmin: rootAdminViewer }, membership),
+      seesSetupGuide: isActiveCommissioner(membership),
       squadName: squadContext.squadName,
       activeTeamCount: squadContext.activeTeamCount,
     });

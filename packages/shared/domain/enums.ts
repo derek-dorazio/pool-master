@@ -1882,6 +1882,15 @@ export const ProviderSyncFindingKind = {
    * nothing, so a root admin tells the league and closes the finding (waived) once it is told.
    */
   SWEEPSTAKES_CANNOT_DRAW: 'SWEEPSTAKES_CANNOT_DRAW',
+  /**
+   * A slot or a Game finished while a contest it settles was still OPEN, and no go-live job was
+   * left to take it live (#2927): the go-live job was lost, or ran and could not take it live.
+   * ERROR, since settling never takes a contest live, so the contest waits unsettled. Subject: the
+   * league and the event; raised by the settle job each time it looks again (once a minute, for a
+   * day), and the go-live job it queues may yet take the contest live. It stays open as the record of a late go-live: a
+   * root admin finds why and closes it.
+   */
+  CONTEST_NOT_LIVE_AT_SETTLE: 'CONTEST_NOT_LIVE_AT_SETTLE',
 } as const;
 export type ProviderSyncFindingKind = (typeof ProviderSyncFindingKind)[keyof typeof ProviderSyncFindingKind];
 export const ProviderSyncFindingKindOrder = alphabeticalOrder('ProviderSyncFindingKind');

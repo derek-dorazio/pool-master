@@ -954,15 +954,17 @@ export class PrismaSportEventRepository implements SportEventRepository {
     return rows.map((row) => toNotifiedEvent(row, query.providerId));
   }
 
-  async findIdsWithContestsAtCutoff(now: Date, contestStatuses: readonly ContestStatus[]): Promise<string[]> {
+  async findIdsWithContestsAtCutoff(now: Date, contestStatuses: readonly ContestStatus[], finishedEventContestStatuses: readonly ContestStatus[]): Promise<string[]> {
+    const coveredBy = (statuses: readonly ContestStatus[]) => ({ slots: { some: { seasonSlot: { contestSlots: { some: { contest: { status: { in: [...statuses] } } } } } } } });
     const rows = await this.prisma.sportEvent.findMany({
       where: {
         // Held events too (#2642): a hold stops only the event's own status, never its contests going live.
         OR: [
-          { status: SportEventStatus.IN_PROGRESS },
-          { status: SportEventStatus.SCHEDULED, startDate: { lte: now } },
+          { status: SportEventStatus.IN_PROGRESS, ...coveredBy(contestStatuses) },
+          { status: SportEventStatus.SCHEDULED, startDate: { lte: now }, ...coveredBy(contestStatuses) },
+          // A finished event whose contest never went live (#2927): its go-live job was lost.
+          { status: SportEventStatus.COMPLETED, ...coveredBy(finishedEventContestStatuses) },
         ],
-        slots: { some: { seasonSlot: { contestSlots: { some: { contest: { status: { in: [...contestStatuses] } } } } } } },
       },
       select: { id: true },
     });
