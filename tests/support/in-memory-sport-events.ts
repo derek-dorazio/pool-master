@@ -904,7 +904,7 @@ export class InMemorySportEvents {
       findAutoReleaseCheck: async (sportEventId) => this.autoReleaseChecks.get(sportEventId) ?? null,
       findIdsWithContestsAtCutoff: async (now) => this.events
         .filter((row) => this.coveredAtCutoff.has(row.id))
-        .filter((row) => row.status === 'IN_PROGRESS' || (row.status === 'SCHEDULED' && row.startDate <= now))
+        .filter((row) => row.status === 'IN_PROGRESS' || row.status === 'COMPLETED' || (row.status === 'SCHEDULED' && row.startDate <= now))
         .map((row) => row.id),
     };
   }
