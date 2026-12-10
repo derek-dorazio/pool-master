@@ -1615,7 +1615,6 @@ filters that existed on one half though they described the query rather than the
 |---|---|
 | Disable / enable a user | `POST /users/:userId/disable`, `/enable` |
 | Delete a user | `DELETE /users/:userId` |
-| Revoke a user's sessions | `POST /users/:userId/revoke-sessions` |
 | Read a user | `GET /users/:userId` (`me` resolves to the caller) |
 | Inactivate / delete a league | `POST /leagues/:id/inactivate`, `DELETE /leagues/:id` |
 | List squads | `GET /leagues/:id/squads` |

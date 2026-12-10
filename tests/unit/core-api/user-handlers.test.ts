@@ -32,7 +32,6 @@ function userService(overrides: Partial<UserService> = {}) {
     disableUser: jest.fn((_actor: unknown, userId: string, ..._rest: unknown[]) => answer(userId)),
     enableUser: jest.fn((_actor: unknown, userId: string) => answer(userId)),
     setStatus: jest.fn((_actor: unknown, userId: string, ..._rest: unknown[]) => answer(userId)),
-    revokeSessions: jest.fn((..._args: unknown[]) => Promise.resolve(3)),
     deleteUser: jest.fn((..._args: unknown[]) => Promise.resolve()),
     setRootAdmin: jest.fn((..._args: unknown[]) => Promise.resolve()),
   } satisfies Partial<UserService>;
@@ -172,17 +171,13 @@ describe('user handlers: credentials and lifecycle', () => {
     expect(reply.headers['set-cookie']).toBeUndefined();
   });
 
-  it('clears the session cookies when the caller revokes their own sessions or deletes their own account, and not another\'s', async () => {
+  it('clears the session cookies when the caller deletes their own account, and not another\'s', async () => {
     const fake = userService();
     const handlers = handlersOver(fake);
 
-    const revokedSelf = await callHandler(handlers.revokeSessions, stubRequest({ params: { userId: 'me' }, authUser: me }));
-    const revokedOther = await callHandler(handlers.revokeSessions, stubRequest({ params: { userId: 'user-2' }, authUser: admin }));
     const deletedSelf = await callHandler(handlers.deleteUser, stubRequest({ params: { userId: 'me' }, body: { email: 'user-1@example.test' }, authUser: me }));
     const deletedOther = await callHandler(handlers.deleteUser, stubRequest({ params: { userId: 'user-2' }, body: { email: 'x@example.test' }, authUser: admin }));
 
-    expect(revokedSelf).toMatchObject({ body: { revokedCount: 3 }, headers: { 'set-cookie': expect.any(Array) as unknown } });
-    expect(revokedOther.headers['set-cookie']).toBeUndefined();
     expect(deletedSelf).toMatchObject({ body: { success: true }, headers: { 'set-cookie': expect.any(Array) as unknown } });
     expect(deletedOther.headers['set-cookie']).toBeUndefined();
     expect(fake.deleteUser).toHaveBeenCalledWith(actorOf(me), 'user-1', 'user-1@example.test');

@@ -291,9 +291,10 @@ describe('the auth guard', () => {
     const session = await signedIn();
 
     const response = await getApp().inject({
-      method: 'POST',
-      url: '/api/v1/users/me/revoke-sessions',
+      method: 'DELETE',
+      url: '/api/v1/users/me',
       headers: { cookie: session.cookieSession.cookie },
+      payload: { email: session.identity.email },
     });
 
     expect(response.statusCode).toBe(403);
@@ -653,21 +654,6 @@ describe('account lifecycle', () => {
     expect(enabled.cookies).toEqual([]);
     expect(enabled.json<UserResponse>().user.status).toBe('ACTIVE');
     expect((await login(session.identity.email)).statusCode).toBe(200);
-  });
-
-  it('revoking your own sessions revokes every refresh token and clears the cookies', async () => {
-    const session = await signedIn();
-    await login(session.identity.email);
-
-    const response = await getApp().inject({
-      method: 'POST',
-      url: '/api/v1/users/me/revoke-sessions',
-      headers: session.bearer,
-    });
-
-    expect(response.json<{ revokedCount: number }>().revokedCount).toBe(2);
-    expect(response.cookies.every((cookie) => cookie.maxAge === 0)).toBe(true);
-    expect(await liveRefreshTokens(session.userId)).toBe(0);
   });
 
   it('refuses to delete an active account with 409 and a mistyped confirmation email with 400, then deletes it', async () => {

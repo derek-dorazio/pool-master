@@ -254,19 +254,6 @@ export function usersModule(fastify: FastifyInstance, opts: UsersModuleOptions):
     handler: handlers.setStatus,
   });
 
-  fastify.post('/:userId/revoke-sessions', {
-    schema: {
-      tags: ['Users'],
-      summary: 'Revoke every live session for a user',
-      description:
-        'Revokes all refresh tokens, forcing re-authentication. Self sign-out-everywhere and admin force-logout are ONE operation (A6).',
-      operationId: 'revokeUserSessions',
-      params: USER_ID_PARAMS,
-      response: withUserErrorResponses({ 200: schemaRef('RevokeUserSessionsResponse') }),
-    },
-    handler: handlers.revokeSessions,
-  });
-
   fastify.delete('/:userId', {
     schema: {
       tags: ['Users'],

@@ -480,15 +480,6 @@ describe('setting a status — root admin only', () => {
   });
 });
 
-describe('revoke sessions — one operation, either caller', () => {
-  it('refuses to revoke the sessions of a user who does not exist with 404 USER_NOT_FOUND', async () => {
-    const { service } = serviceFor(null);
-
-    await expect(service.revokeSessions(rootAdmin, 'missing'))
-      .rejects.toMatchObject({ code: 'USER_NOT_FOUND', statusCode: 404 });
-  });
-});
-
 describe('permanent delete — one operation, either caller', () => {
   const inactive = () => buildUser({ status: 'INACTIVE' });
 
