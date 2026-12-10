@@ -23,6 +23,11 @@ import { BatchedRead, batchedByIds, batchedByKey, withReads } from '../../core/b
 import type { ContestOpeningReader } from './contest-opening';
 import type { ContestCreateSportEventReader, ContestCreateSportEventState } from './service';
 
+/** A game with a team still to be decided. */
+function isUndecided(match: SportEventRoundMatch): boolean {
+  return match.sides.some((side) => side.sportEventParticipantId === null);
+}
+
 /**
  * What contest creation and opening need to know about the event: its status and start time,
  * its release and field-lock timing, its sport league (for a league's own template), whether it plays matches, how much of its field has
@@ -30,11 +35,6 @@ import type { ContestCreateSportEventReader, ContestCreateSportEventState } from
  * slot's set's (#2044). Composed
  * from the slice-2 ports (#247) — it was a raw Prisma read inlined here.
  */
-/** A game with a team still to be decided. */
-function isUndecided(match: SportEventRoundMatch): boolean {
-  return match.sides.some((side) => side.sportEventParticipantId === null);
-}
-
 export function createContestSportEventReader({ sportEvents, field, tiers, valuations, playerSets, matches, rounds, seats }: {
   sportEvents: SportEventRepository;
   field: SportEventParticipantRepository;

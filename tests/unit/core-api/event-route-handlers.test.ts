@@ -260,12 +260,13 @@ describe('event reads: drafts and admin counts are a root admin\'s', () => {
     const event = await callHandler(handlers.getEvent, stubRequest({ params, authUser: member }));
     await callHandler(handlers.getEvent, stubRequest({ params, authUser: admin }));
     const bracket = await callHandler(handlers.getEventBracket, stubRequest({ params }));
+    await callHandler(handlers.getEventBracket, stubRequest({ params, authUser: admin }));
 
     expect(event.body).toMatchObject({ event: { id: EVENT_ID } });
     expect(services.sportEvents.requireReleasedSummary.mock.calls).toEqual([[EVENT_ID]]);
     expect(services.sportEvents.requireAdminSummaryWithReleaseChecks.mock.calls).toEqual([[EVENT_ID]]);
-    expect(services.sportEvents.requireReleasedEvent).toHaveBeenCalledWith(EVENT_ID);
-    expect(services.sportEvents.requireEvent).not.toHaveBeenCalled();
+    expect(services.sportEvents.requireReleasedEvent.mock.calls).toEqual([[EVENT_ID]]);
+    expect(services.sportEvents.requireEvent.mock.calls).toEqual([[EVENT_ID]]);
     expect(bracket.body).toEqual({ matches: [] });
   });
 });
