@@ -36,6 +36,7 @@ import { templateScoringConfigurationId } from '../../support/scoring-configurat
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { mapGameAtProvider } from '../../support/game-provider-mappings';
 import { PrismaSportEventRoundMatchGameRepository } from '../../../packages/core-api/src/adapters/prisma-match-repositories';
+import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
@@ -226,7 +227,7 @@ async function publish(externalId: string, games: GameScoreUpdate[], scope?: { s
 /** A scores job queued by the system for the event, as the scores sweep queues one. */
 function queuedScoresJob(sportEventId: string) {
   return new BackgroundJobQueue({ jobs: new PrismaBackgroundJobRepository(getAppPrisma()), currentStart: testCurrentJobStart })
-    .enqueueReturning(BackgroundJobType.SYNC_EVENT_SCORES, { sportEventId }, { start: { trigger: JobTrigger.SYSTEM } });
+    .enqueueReturning(BackgroundJobType.SYNC_EVENT_SCORES, { of: EventSyncOf.OWN_RUN, sportEventId }, { start: { trigger: JobTrigger.SYSTEM } });
 }
 
 /** A provider's live scores written as the app writes them, for the event a scores job is about. */
@@ -681,7 +682,7 @@ describe('game scores from a provider', () => {
         onLiveScores: (result, scope) => publishResult(result, scope),
       }, { schedule: { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults({})) } });
       const job = await queuedScoresJob(event.id);
-      return eventSyncJobs.run(ProviderSyncKind.SCORES, { sportEventId: event.id }, { jobId: job.id, attempt: 1, trigger: JobTrigger.SYSTEM });
+      return eventSyncJobs.run(ProviderSyncKind.SCORES, { of: EventSyncOf.OWN_RUN, sportEventId: event.id }, { jobId: job.id, attempt: 1, trigger: JobTrigger.SYSTEM });
     };
     const statuses = async () => (await viewsOf(matches, event.id)).map((view) => view.status);
     const before = await statuses();
@@ -718,7 +719,7 @@ describe('game scores from a provider', () => {
         onLiveScores: (result, scope) => publishResult(result, scope),
       }, { schedule: { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults({})) }, findings });
       const job = await queuedScoresJob(event.id);
-      return eventSyncJobs.run(ProviderSyncKind.SCORES, { sportEventId: event.id }, { jobId: job.id, attempt: 1, trigger: JobTrigger.SYSTEM });
+      return eventSyncJobs.run(ProviderSyncKind.SCORES, { of: EventSyncOf.OWN_RUN, sportEventId: event.id }, { jobId: job.id, attempt: 1, trigger: JobTrigger.SYSTEM });
     };
     const quiet = () => prisma.providerSyncFinding.findMany({ where: { kind: ProviderSyncFindingKind.NO_PROVIDER_LIVE_SCORES, sportEventId: event.id }, select: { status: true } });
 
@@ -760,7 +761,7 @@ describe('game scores from a provider', () => {
     }, { schedule: { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults({})) } });
     const job = await queuedScoresJob(event.id);
 
-    await eventSyncJobs.run(ProviderSyncKind.SCORES, { sportEventId: event.id }, { jobId: job.id, attempt: 1, trigger: JobTrigger.SYSTEM });
+    await eventSyncJobs.run(ProviderSyncKind.SCORES, { of: EventSyncOf.OWN_RUN, sportEventId: event.id }, { jobId: job.id, attempt: 1, trigger: JobTrigger.SYSTEM });
 
     expect((await viewsOf(matches, event.id))[0].status).toBe(MatchStatus.POSTPONED);
   });
@@ -1231,7 +1232,7 @@ describe('SYNC_EVENT_SCORES job', () => {
       onLiveScores: (result, scope) => publishResult(result, scope),
     }, { schedule: { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults({})) }, findings: integrationSyncFindings() });
     const jobId = randomUUID();
-    const run = (attempt: number) => eventSyncJobs.run(ProviderSyncKind.SCORES, { sportEventId: event.id }, { jobId, attempt, trigger: JobTrigger.SYSTEM });
+    const run = (attempt: number) => eventSyncJobs.run(ProviderSyncKind.SCORES, { of: EventSyncOf.OWN_RUN, sportEventId: event.id }, { jobId, attempt, trigger: JobTrigger.SYSTEM });
 
     await run(1);
     const [first, second] = await viewsOf(matches, event.id);

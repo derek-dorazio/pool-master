@@ -16,6 +16,7 @@ import { callsLogging, fakeLogger } from '../../support/fake-logger';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
 import { inMemoryBackgroundJobs, testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { heldElsewhere, heldHere } from '../../support/job-locks';
+import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 
 const NOW = new Date('2026-11-27T18:00:00.000Z');
 const minutes = (count: number) => count * 60_000;
@@ -267,7 +268,7 @@ describe('SyncTick', () => {
     const nfl = league();
     const live = liveEvent(nfl.id);
     const { tick, queue, queued } = tickOf({ leagues: [nfl], live: [live] });
-    await queue.enqueueAll([eventSyncJob(queue, ProviderSyncKind.SCORES, { sportEventId: live.sportEventId }, {
+    await queue.enqueueAll([eventSyncJob(queue, ProviderSyncKind.SCORES, { of: EventSyncOf.OWN_RUN, sportEventId: live.sportEventId }, {
       start: SCHEDULE_START, providerCode: ProviderCode.BALLDONTLIE, runAt: at(minutes(10)), wait: EventSyncWait.RECONCILE,
     })]);
 

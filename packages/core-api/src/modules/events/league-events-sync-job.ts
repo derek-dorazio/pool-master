@@ -12,11 +12,19 @@ import type { BackgroundJobRequest } from '@poolmaster/shared/domain';
 import type { DomainEventHandler } from '../domain-events/domain-event-handler';
 import type { DomainEventType } from '../domain-events/domain-event';
 
-export const SyncLeagueEventsJobPayloadSchema = z.object({
-  sportLeagueId: z.uuid(),
-  /** The one Season to sync; absent, the league's current Season and every later one, as the job runs. */
-  sportLeagueSeasonId: z.uuid().optional(),
-});
+/** Which Seasons one events sync reads (#3014): the choice changes which findings its run resolves. */
+export const SyncLeagueEventsOf = {
+  /** One named Season (a new Season's slate, or an admin's Sync now of last season, say): it resolves no league-wide finding, since another Season may still hold the place. */
+  SEASON: 'SEASON',
+  /** The league's current Season and every later one, as the job runs: the schedule's sync, and an admin's Sync now naming no Season. */
+  ALL_SEASONS: 'ALL_SEASONS',
+} as const;
+export type SyncLeagueEventsOf = (typeof SyncLeagueEventsOf)[keyof typeof SyncLeagueEventsOf];
+
+export const SyncLeagueEventsJobPayloadSchema = z.discriminatedUnion('of', [
+  z.object({ of: z.literal(SyncLeagueEventsOf.SEASON), sportLeagueId: z.uuid(), sportLeagueSeasonId: z.uuid() }),
+  z.object({ of: z.literal(SyncLeagueEventsOf.ALL_SEASONS), sportLeagueId: z.uuid() }),
+]);
 export type SyncLeagueEventsJobPayload = z.infer<typeof SyncLeagueEventsJobPayloadSchema>;
 
 /**
@@ -31,7 +39,9 @@ export function syncLeagueEventsJob(
 ): BackgroundJobRequest {
   return jobs.request(BackgroundJobType.SYNC_LEAGUE_EVENTS, payload, {
     ...options,
-    dedupeKey: `${BackgroundJobType.SYNC_LEAGUE_EVENTS}:${payload.sportLeagueId}:${payload.sportLeagueSeasonId ?? 'current'}`,
+    dedupeKey: payload.of === SyncLeagueEventsOf.SEASON
+      ? `${BackgroundJobType.SYNC_LEAGUE_EVENTS}:${payload.sportLeagueId}:${payload.of}:${payload.sportLeagueSeasonId}`
+      : `${BackgroundJobType.SYNC_LEAGUE_EVENTS}:${payload.sportLeagueId}:${payload.of}`,
   });
 }
 
@@ -42,5 +52,5 @@ export function syncLeagueEventsJob(
 export const syncCreatedSeasonHandler: DomainEventHandler<typeof DomainEventType.SPORT_LEAGUE_SEASON_CREATED> = {
   key: 'sync-created-season',
   queues: [BackgroundJobType.SYNC_LEAGUE_EVENTS],
-  jobs: (event, { queue }) => [syncLeagueEventsJob(queue, { sportLeagueId: event.sportLeagueId, sportLeagueSeasonId: event.sportLeagueSeasonId }, {})],
+  jobs: (event, { queue }) => [syncLeagueEventsJob(queue, { of: SyncLeagueEventsOf.SEASON, sportLeagueId: event.sportLeagueId, sportLeagueSeasonId: event.sportLeagueSeasonId }, {})],
 };
