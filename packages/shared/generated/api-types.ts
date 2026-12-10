@@ -3040,7 +3040,7 @@ export interface paths {
         };
         /**
          * List sport leagues
-         * @description Every sport league, or one sport's, each with its participant and event counts. The one list that takes a sport: a sport league is where the sport is chosen. Anyone may read it, signed in or not: the public How to Play page names each sport's leagues from it. `sports` covers only the sport leagues listed, so a list filtered by sport or by active answers only those sports' types, not the full catalog.
+         * @description Every sport league, or one sport's, each with its participant and event counts. The one list that takes a sport: a sport league is where the sport is chosen. Anyone may read it, signed in or not: the public How to Play page names each sport's leagues from it. `sports` covers only the sport leagues listed, so a list filtered by sport answers only that sport's types, not the full catalog.
          */
         get: operations["listSportLeagues"];
         put?: never;
@@ -10176,8 +10176,6 @@ export interface components {
              * @enum {string}
              */
             sport?: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS";
-            /** @description Only active, or only inactive, sport leagues. */
-            isActive?: boolean;
         };
         /** @description Which of a sport league's participants to list. */
         SportLeagueParticipantListQuery: {
@@ -45207,8 +45205,6 @@ export interface operations {
             query?: {
                 /** @description Only sport leagues of this sport. */
                 sport?: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS";
-                /** @description Only active, or only inactive, sport leagues. */
-                isActive?: boolean;
             };
             header?: never;
             path?: never;

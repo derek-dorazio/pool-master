@@ -315,7 +315,8 @@ describe('a Season competition\'s champion (#2158)', () => {
 
     await setSlot(final, SeasonSlotStatus.COMPLETED);
     await setSlot(week, SeasonSlotStatus.COMPLETED);
-    await statuses().refreshCompetitions({ of: SeasonCompetitionRefreshOf.SEASON, sportLeagueId: fixture.sportLeagueId, sportLeagueSeasonId: fixture.sportLeagueSeasonId });
+    await statuses().refreshCompetition(fixture.playoffs);
+    await statuses().refreshCompetition(fixture.regular.id);
 
     expect(await competitionRow(fixture.playoffs)).toEqual({ status: SeasonCompetitionStatus.COMPLETED, championParticipantId: expectDefined(matches[0], 'final').sides[1] });
     expect(await competitionRow(fixture.regular.id)).toEqual({ status: SeasonCompetitionStatus.COMPLETED, championParticipantId: null });
@@ -399,7 +400,7 @@ describe('a Season competition\'s champion (#2158)', () => {
 
 describe('the Season status refresh jobs run twice (#2810)', () => {
   describe('REFRESH_SEASON_COMPETITION_STATUS job', () => {
-    it('[run-twice] a second refresh of the season after its playoffs completed with a champion moves nothing, names no champion again and queues no second phase refresh', async () => {
+    it('[run-twice] a second refresh of the playoffs after they completed with a champion moves nothing, names no champion again and queues no second phase refresh', async () => {
       const fixture = await season();
       const semi = await fixture.slot(SlotKind.SEMIFINAL);
       const final = await fixture.slot(SlotKind.FINAL);
@@ -407,7 +408,7 @@ describe('the Season status refresh jobs run twice (#2810)', () => {
       await decide(expectDefined(matches[0], 'final').id, 1);
       await setSlot(semi, SeasonSlotStatus.COMPLETED);
       await setSlot(final, SeasonSlotStatus.COMPLETED);
-      const payload = { of: SeasonCompetitionRefreshOf.SEASON, sportLeagueId: fixture.sportLeagueId, sportLeagueSeasonId: fixture.sportLeagueSeasonId } as const;
+      const payload = { of: SeasonCompetitionRefreshOf.COMPETITION, sportLeagueId: fixture.sportLeagueId, seasonCompetitionId: fixture.playoffs } as const;
 
       await expect(statuses().refreshCompetitions(payload)).resolves.toMatchObject({ changedCount: 1 });
       expect((await competitionRow(fixture.playoffs)).status).toBe(SeasonCompetitionStatus.COMPLETED);

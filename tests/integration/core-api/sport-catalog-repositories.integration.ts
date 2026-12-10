@@ -8,7 +8,7 @@ import {
 } from '../helpers';
 import { writeGolfRounds } from '../golf-rounds';
 import { PrismaGamePlayerStatRepository } from '../../../packages/core-api/src/adapters/prisma-game-player-stat-repository';
-import { MatchFormat, ParticipantType, ProviderCode, ScoringFamily, Sport, eventDatesFromSlots, isLeaguePlayValid } from '@poolmaster/shared/domain';
+import { LEAGUE_PLAY_BY_SCORING_FAMILY, type MatchFormat, ParticipantType, ProviderCode, Sport, eventDatesFromSlots } from '@poolmaster/shared/domain';
 import {
   PrismaParticipantProviderMappingRepository,
   PrismaParticipantRepository,
@@ -147,15 +147,13 @@ describe('Sport and SportLeague repositories', () => {
     });
 
     expect(definitions.length).toBeGreaterThan(0);
-    expect(definitions.filter((definition) => !isLeaguePlayValid(
-      definition.sportLeague.scoringFamily, definition.sportLeague.participantType, definition.matchFormat,
-    )).map((definition) => `${definition.sportLeague.name} ${definition.key}`)).toEqual([]);
-  });
-
-  it('refuses a league play its scoring family does not admit: a race scored head to head, a stroke-play field of teams', () => {
-    expect(isLeaguePlayValid(ScoringFamily.FINISH_POSITION, ParticipantType.INDIVIDUAL, MatchFormat.HEAD_TO_HEAD)).toBe(false);
-    expect(isLeaguePlayValid(ScoringFamily.STROKE_PLAY, ParticipantType.TEAM, MatchFormat.FIELD)).toBe(false);
-    expect(isLeaguePlayValid(ScoringFamily.HEAD_TO_HEAD, ParticipantType.INDIVIDUAL, MatchFormat.HEAD_TO_HEAD)).toBe(true);
+    const admitted = ({ matchFormat, sportLeague }: (typeof definitions)[number]) => {
+      const play = LEAGUE_PLAY_BY_SCORING_FAMILY[sportLeague.scoringFamily];
+      return (play.matchFormats as readonly MatchFormat[]).includes(matchFormat)
+        && (play.participantTypes as readonly ParticipantType[]).includes(sportLeague.participantType);
+    };
+    expect(definitions.filter((definition) => !admitted(definition))
+      .map((definition) => `${definition.sportLeague.name} ${definition.key}`)).toEqual([]);
   });
 
   // The provider tables migration maps each league BALLDONTLIE lists to its provider league (#1997),
@@ -204,7 +202,7 @@ describe('Sport and SportLeague repositories', () => {
     await expect(getPrisma().provider.updateMany({ where: { code: 'BALLDONTLIE' }, data: { requestsPerMinute: 0 } })).rejects.toThrow();
   });
 
-  it('finds a sport by its sport value and lists sport leagues filtered by sport and activity, ordered by name', async () => {
+  it('finds a sport by its sport value and lists a sport\'s leagues, switched off or not, ordered by name', async () => {
     const sport = await golfSport();
     const sports = new PrismaSportRepository(getAppPrisma());
     const sportLeagues = new PrismaSportLeagueRepository(getAppPrisma());
@@ -218,7 +216,6 @@ describe('Sport and SportLeague repositories', () => {
 
     await expect(sports.findBySport(Sport.GOLF)).resolves.toMatchObject({ id: sport.id, sport: Sport.GOLF });
     expect(ours(await sportLeagues.findAll({ sportId: sport.id }))).toEqual(['LIV Golf', 'PGA Tour']);
-    expect(ours(await sportLeagues.findAll({ sportId: sport.id, isActive: true }))).toEqual(['PGA Tour']);
   });
 
   it('reads the sport leagues with the ids asked for in one read, none for an unknown id or no ids (#1166)', async () => {
@@ -524,12 +521,6 @@ describe('PrismaSportLeagueRepository.findAll', () => {
   it('[one-sport] lists the named sport\'s leagues and leaves another sport\'s out', async () => {
     const fixture = await leagues();
     expect(fixture.ours(await repository().findAll({ sportId: fixture.golfSportId }))).toEqual([fixture.off, fixture.on]);
-  });
-
-  it('[by-activity] lists the switched-off leagues when asked for them, and the switched-on ones otherwise', async () => {
-    const fixture = await leagues();
-    expect(fixture.ours(await repository().findAll({ isActive: false }))).toEqual([fixture.off]);
-    expect(fixture.ours(await repository().findAll({ isActive: true }))).toEqual([fixture.on, fixture.hoops]);
   });
 });
 

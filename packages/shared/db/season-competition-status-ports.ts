@@ -41,8 +41,6 @@ export interface SeasonCompetitionStatusRepository {
   findCompetition(seasonCompetitionId: string): Promise<SeasonCompetitionStatusState | null>;
   /** The Season competitions whose real FINAL Season slot the event plays. */
   findCompetitionIdsOfEventFinals(sportEventId: string): Promise<string[]>;
-  /** Every Season competition of the Season. */
-  findCompetitionIdsOfSeason(sportLeagueSeasonId: string): Promise<string[]>;
   /** Writes the move with the follow-up jobs, in one transaction; false when the row had moved on. */
   moveCompetition(seasonCompetitionId: string, move: SeasonCompetitionMove, jobs: readonly BackgroundJobRequest[]): Promise<boolean>;
   findPhase(seasonPhaseId: string): Promise<SeasonPhaseStatusState | null>;

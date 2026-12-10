@@ -16,15 +16,6 @@ export const LEAGUE_PLAY_BY_SCORING_FAMILY = {
   [ScoringFamily.HEAD_TO_HEAD]: { matchFormats: [MatchFormat.HEAD_TO_HEAD], participantTypes: [ParticipantType.TEAM, ParticipantType.INDIVIDUAL] },
 } as const satisfies Record<ScoringFamily, { matchFormats: readonly MatchFormat[]; participantTypes: readonly ParticipantType[] }>;
 
-/** Whether a sport league of this scoring family may field these participants in games of this match format. */
-// poolmaster-allow-test-export: sport leagues are written only by migrations, so the reference-data test that checks every seeded league is its reader
-/** Whether a scoring family can score a league of this participant type and match format. */
-export function isLeaguePlayValid(scoringFamily: ScoringFamily, participantType: ParticipantType, matchFormat: MatchFormat): boolean {
-  const play = LEAGUE_PLAY_BY_SCORING_FAMILY[scoringFamily];
-  return (play.matchFormats as readonly MatchFormat[]).includes(matchFormat)
-    && (play.participantTypes as readonly ParticipantType[]).includes(participantType);
-}
-
 /**
  * The contest formats an event's games allow, by whether it plays matches (#2008): a field is
  * picked from, while games between two sides can also be predicted or played as squares.

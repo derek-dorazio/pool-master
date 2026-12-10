@@ -120,7 +120,6 @@ export type SportLeagueDto = z.infer<typeof SportLeagueDtoSchema>;
 /** The one list that takes a sport: a sport league is where the sport is chosen (#203 stage 2, decision 5). */
 export const SportLeagueListQuerySchema = z.object({
   sport: z.enum(Sport).optional().describe('Only sport leagues of this sport.'),
-  isActive: z.boolean().optional().describe('Only active, or only inactive, sport leagues.'),
 }).describe('Filters for the sport-league list.');
 export type SportLeagueListQuery = z.infer<typeof SportLeagueListQuerySchema>;
 
