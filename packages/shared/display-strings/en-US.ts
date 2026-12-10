@@ -959,7 +959,6 @@ export const enUS = {
       REFRESH_SEASON_PHASE_STATUS: 'Season phase status',
       CLOSE_LEAGUE_CHAMPIONSHIP_YEAR: 'Championship year close',
       YEAR_IN_REVIEW_EMAILS: 'Year in review emails',
-      REOPEN_EVENT_CONTESTS: 'Contests reopen for a later start',
       VOID_UNPLAYED_GAME_PICKS: 'Picks on postponed or moved games voided',
       SCORE_GAME_PLAYERS: 'Players scored from box scores',
       SYNC_EVENT_BOX_SCORES: 'Box scores',

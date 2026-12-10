@@ -2915,6 +2915,84 @@
       "key": "own:packages/shared/dto/upcoming-starts.dto.ts",
       "now": 1,
       "reason": "#3065: a new DTO file; its UpcomingStartsResponseSchema is exported so the contract test can parse a live response (testing-rules §4), as every DTO file's response schema is"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "hasGameMovedOn",
+      "now": 0,
+      "reason": "retired by #3078"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "hasMatchStarted",
+      "now": 0,
+      "reason": "retired by #3078"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "hasRoundMatchStarted",
+      "now": 0,
+      "reason": "retired by #3078"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "contestWindowReadsGames",
+      "now": 0,
+      "reason": "retired by #3078"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "testSlotsRunOnGames",
+      "now": 0,
+      "reason": "retired by #3078"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "gameWindow",
+      "now": 0,
+      "reason": "retired by #3078"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "contestsToReopen",
+      "now": 0,
+      "reason": "retired by #3078"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "reopenEventContests",
+      "now": 0,
+      "reason": "retired by #3078"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "REOPEN_EVENT_CONTESTS",
+      "now": 0,
+      "reason": "retired by #3078"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "reopenRescheduledEventContestsHandler",
+      "now": 0,
+      "reason": "retired by #3078"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "reopenRescheduledSlotContestsHandler",
+      "now": 0,
+      "reason": "retired by #3078"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "reopeningContestIds",
+      "now": 0,
+      "reason": "retired by #3078"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SportEventChangeContext",
+      "now": 0,
+      "reason": "retired by #3078"
     }
   ]
 }

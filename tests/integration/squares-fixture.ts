@@ -1,8 +1,9 @@
 /**
  * A squares contest on a football event's first game, with two entries of their own squads and a
  * commissioner, written straight to Postgres: what the squares repository tests and its contract
- * suite start from. The game is Game 1 of its match, with no kickoff of its own, so its event's
- * start (KICKOFF) is its kickoff until a test moves the match.
+ * suite start from. The game is Game 1 of its match, which kicks off at KICKOFF; its lock is the one
+ * the lock-time job works out from that kickoff (#3078), until a test moves the match and runs the
+ * job again.
  */
 import { randomUUID } from 'node:crypto';
 import { ParticipantType, Sport } from '@poolmaster/shared/domain';
@@ -12,6 +13,7 @@ import { createMatchRow } from '../support/match-rows';
 import { participantLeagueId } from '../support/participant-league';
 import { sportRowKeys } from '../support/sport-rows';
 import { createSlottedEvent } from '../support/slotted-events';
+import { refreshEventLocks, gameLocksAt } from './event-locks';
 import { getPrisma } from './helpers';
 
 /** The fixture event's start, which its game kicks off at. */
@@ -23,6 +25,8 @@ export interface SquaresFixture {
   gameId: string;
   /** The match's Game 1, the contest's Game. */
   gameOneId: string;
+  /** Game 1's lock, as the lock-time job wrote it from the kickoff: when its numbers draw. */
+  locksAt: Date;
   userId: string;
   entryIds: [string, string];
 }
@@ -55,7 +59,7 @@ export async function seedSquaresContest(): Promise<SquaresFixture> {
   const round = await prisma.sportEventRound.findUniqueOrThrow({ where: { sportEventId_roundNumber: { sportEventId: sportEvent.id, roundNumber: 1 } } });
   const game = await createMatchRow(prisma, {
     sportEventId: sportEvent.id, sportEventRoundId: round.id, sportEventSlotId: round.sportEventSlotId, matchNumber: 1, isNeutralSite: true,
-    teams: [away.id, home.id],
+    teams: [away.id, home.id], scheduledDate: SQUARES_KICKOFF,
   });
   const gameOne = await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: game.id, gameNumber: 1 } });
   const contest = await prisma.contest.create({
@@ -73,5 +77,8 @@ export async function seedSquaresContest(): Promise<SquaresFixture> {
     data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: `Squares Entry ${index} ${suffix}`, slots },
   })));
   const [first, second] = entries.map((entry) => entry.id);
-  return { contestId: contest.id, sportEventId: sportEvent.id, gameId: game.id, gameOneId: gameOne.id, userId: user.id, entryIds: [first, second] as [string, string] };
+  await refreshEventLocks([sportEvent.id]);
+  const locksAt = await gameLocksAt(gameOne.id);
+  if (locksAt === null) throw new Error('The squares fixture\'s Game took no lock from its kickoff');
+  return { contestId: contest.id, sportEventId: sportEvent.id, gameId: game.id, gameOneId: gameOne.id, locksAt, userId: user.id, entryIds: [first, second] as [string, string] };
 }

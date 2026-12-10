@@ -785,21 +785,6 @@ describe('ContestNotices', () => {
       expect(jobRows.rows).toEqual([]);
     });
 
-    it('answers no job for a contest the change reopens, since its picks are open again email tells the whole league, and one for every other contest', async () => {
-      const league = world.addLeague();
-      const masters = world.addSportEvent({ name: 'The Masters', startDate: STARTS_AT });
-      const reopening = world.addContest(league.id, { sportEventIds: [masters.id], status: ContestStatus.ACTIVE });
-      const open = world.addContest(league.id, { sportEventIds: [masters.id] });
-
-      const jobs = await notices().sportEventChangedJobs(
-        { id: masters.id, startDate: STARTS_AT },
-        { kind: ContestEventChangeKind.RESCHEDULED, previousStart: EARLIER },
-        { reopening: new Set([reopening.id]) },
-      );
-
-      expect(jobs.map((job) => ContestEventChangedEmailsJobPayloadSchema.parse(job.payload).contestId)).toEqual([open.id]);
-    });
-
     it('tells, from each contest\'s job, its commissioners and its members with a submitted entry, and only them, league by league', async () => {
       const masters = world.addSportEvent({ name: 'The Masters', startDate: STARTS_AT });
       const office = world.addLeague();

@@ -14,11 +14,12 @@ import { squaresGameOf } from '../../support/match-sides';
 import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { describeRepositoryContract } from '../repository-contract';
 import { seedSquaresContest, SQUARES_KICKOFF } from '../squares-fixture';
+import { gameLocksAt, refreshEventLocks } from '../event-locks';
 
 const HOUR = 60 * 60 * 1000;
 const KICKOFF = SQUARES_KICKOFF;
-/** The sweep's own time, an hour before kickoff. */
-const EARLIER = new Date(KICKOFF.getTime() - HOUR);
+/** A day before kickoff: before any board's lock, in either world. */
+const EARLIER = new Date(KICKOFF.getTime() - 24 * HOUR);
 const DRAWN_AT = new Date('2030-02-01T12:00:00.000Z');
 const IN_ORDER = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 
@@ -29,6 +30,8 @@ interface Board {
   sportEventId: string;
   /** The game the board is drawn for. */
   gameId: string;
+  /** The game's lock when the board was made: when its numbers draw (#3078). */
+  locksAt: Date;
 }
 
 interface SquaresWorld {
@@ -38,8 +41,8 @@ interface SquaresWorld {
   board(): Promise<Board>;
   /** Sets the status of the board's game. */
   setGameStatus(board: Board, status: MatchStatus): Promise<void>;
-  /** Moves the board's match (and so its Game 1) to a kickoff of its own. */
-  moveMatch(board: Board, kickoff: Date): Promise<void>;
+  /** Moves the board's match (and so its Game 1) to a kickoff of its own before its lock passes, answering the Game's new lock. */
+  moveMatch(board: Board, kickoff: Date): Promise<Date>;
   setContestStatus(board: Board, status: ContestStatus): Promise<void>;
 }
 
@@ -58,7 +61,7 @@ async function postgresWorld(): Promise<SquaresWorld> {
     board: async () => {
       const fixture = await seedSquaresContest();
       games.set(fixture.contestId, fixture.gameId);
-      return { contestId: fixture.contestId, entryIds: fixture.entryIds, userId: fixture.userId, sportEventId: fixture.sportEventId, gameId: fixture.gameOneId };
+      return { contestId: fixture.contestId, entryIds: fixture.entryIds, userId: fixture.userId, sportEventId: fixture.sportEventId, gameId: fixture.gameOneId, locksAt: fixture.locksAt };
     },
     setGameStatus: async (board, status) => {
       await prisma.sportEventRoundMatchGame.updateMany({
@@ -68,6 +71,9 @@ async function postgresWorld(): Promise<SquaresWorld> {
     },
     moveMatch: async (board, kickoff) => {
       await prisma.sportEventRoundMatch.update({ where: { id: expectDefined(games.get(board.contestId)) }, data: { scheduledDate: kickoff } });
+      // The feed's move queues the lock-time job, which moves a lock that has not passed.
+      await refreshEventLocks([board.sportEventId]);
+      return expectDefined(await gameLocksAt(board.gameId), 'moved lock');
     },
     setContestStatus: async (board, status) => {
       await prisma.contest.update({ where: { id: board.contestId }, data: { status } });
@@ -92,8 +98,8 @@ function inMemoryWorld(): SquaresWorld {
       const league = world.addLeague();
       const event = world.addSportEvent({ name: `Squares Event ${randomUUID().slice(0, 6)}`, startDate: KICKOFF, sport: Sport.FOOTBALL });
       matchNumber += 1;
-      // Game 1 of its match, with no kickoff of its own: its event's start is its kickoff.
-      const match = games.addGame(event.id, matchNumber, null);
+      // Game 1 of its match, kicking off at KICKOFF and locked then.
+      const match = games.addGame(event.id, matchNumber, KICKOFF);
       const contest = world.addContest(league.id, {
         status: ContestStatus.OPEN,
         contestType: ContestType.SQUARES,
@@ -103,13 +109,15 @@ function inMemoryWorld(): SquaresWorld {
         createdAt: new Date(Date.now() - 60_000 + matchNumber),
       });
       matchOf.set(contest.id, match.id);
-      return { contestId: contest.id, entryIds: [randomUUID(), randomUUID()], userId: randomUUID(), sportEventId: event.id, gameId: squaresGameOf(match.id).sportEventRoundMatchGameId };
+      return { contestId: contest.id, entryIds: [randomUUID(), randomUUID()], userId: randomUUID(), sportEventId: event.id, gameId: squaresGameOf(match.id).sportEventRoundMatchGameId, locksAt: KICKOFF };
     },
     setGameStatus: async (board, status) => {
       putMatch(board, (match) => ({ ...match, status, games: match.games.map((game) => ({ ...game, status })) }));
     },
     moveMatch: async (board, kickoff) => {
-      putMatch(board, (match) => ({ ...match, scheduledDate: kickoff }));
+      // The lock follows a kickoff that moves before it passes, as the lock-time job moves it.
+      putMatch(board, (match) => ({ ...match, scheduledDate: kickoff, games: match.games.map((game) => ({ ...game, locksAt: kickoff })) }));
+      return kickoff;
     },
     setContestStatus: async (board, status) => {
       const contest = expectDefined(world.contests.get(board.contestId));
@@ -202,40 +210,41 @@ describeRepositoryContract<SquaresWorld>(
     });
 
     describe('ContestSquaresRepository.findDueForAutoDraw', () => {
-      it('finds an undrawn open board once its event\'s start is reached, its game having no kickoff of its own', async () => {
+      const justBefore = (at: Date) => new Date(at.getTime() - 1);
+
+      it('finds an undrawn open board at its Game\'s stored lock, and not a moment before (#3078)', async () => {
         const w = world();
         const board = await w.board();
-        expect(await w.squares.findDueForAutoDraw(EARLIER, new Date(KICKOFF.getTime() - 1))).not.toContain(board.contestId);
-        expect(await w.squares.findDueForAutoDraw(EARLIER, KICKOFF)).toContain(board.contestId);
+        expect(await w.squares.findDueForAutoDraw(justBefore(board.locksAt))).not.toContain(board.contestId);
+        expect(await w.squares.findDueForAutoDraw(board.locksAt)).toContain(board.contestId);
       });
 
-      it('follows a moved match\'s kickoff over its event\'s start, Game 1 kicking off with its match', async () => {
+      it('follows a kickoff moved before the lock passed, the board drawing at the new lock', async () => {
         const w = world();
         const board = await w.board();
-        const moved = new Date(KICKOFF.getTime() + 2 * HOUR);
-        await w.moveMatch(board, moved);
-        expect(await w.squares.findDueForAutoDraw(EARLIER, KICKOFF)).not.toContain(board.contestId);
-        expect(await w.squares.findDueForAutoDraw(EARLIER, moved)).toContain(board.contestId);
+        const newLock = await w.moveMatch(board, new Date(KICKOFF.getTime() + 2 * HOUR));
+        expect(await w.squares.findDueForAutoDraw(board.locksAt)).not.toContain(board.contestId);
+        expect(await w.squares.findDueForAutoDraw(newLock)).toContain(board.contestId);
       });
 
-      it('finds a board whose game is under way before its kickoff, and none whose game is over or cancelled', async () => {
+      it('finds no board before its lock whatever its game\'s status, and at the lock none whose game is over or cancelled (#3074 rule 9)', async () => {
         const w = world();
         const [underWay, over, cancelled] = [await w.board(), await w.board(), await w.board()];
         await w.setGameStatus(underWay, MatchStatus.IN_PROGRESS);
         await w.setGameStatus(over, MatchStatus.COMPLETED);
         await w.setGameStatus(cancelled, MatchStatus.CANCELLED);
-        const due = await w.squares.findDueForAutoDraw(EARLIER, new Date(EARLIER.getTime() + 1));
-        expect(due).toContain(underWay.contestId);
-        expect(await w.squares.findDueForAutoDraw(EARLIER, KICKOFF)).not.toContain(over.contestId);
-        expect(await w.squares.findDueForAutoDraw(EARLIER, KICKOFF)).not.toContain(cancelled.contestId);
+        expect(await w.squares.findDueForAutoDraw(justBefore(underWay.locksAt))).not.toContain(underWay.contestId);
+        expect(await w.squares.findDueForAutoDraw(underWay.locksAt)).toContain(underWay.contestId);
+        expect(await w.squares.findDueForAutoDraw(KICKOFF)).not.toContain(over.contestId);
+        expect(await w.squares.findDueForAutoDraw(KICKOFF)).not.toContain(cancelled.contestId);
       });
 
-      it('finds a postponed game\'s board only while its kickoff is still ahead', async () => {
+      it('keeps a postponed game\'s board due once its lock has passed (#2701 reversed)', async () => {
         const w = world();
         const board = await w.board();
         await w.setGameStatus(board, MatchStatus.POSTPONED);
-        expect(await w.squares.findDueForAutoDraw(EARLIER, KICKOFF)).toContain(board.contestId);
-        expect(await w.squares.findDueForAutoDraw(KICKOFF, new Date(KICKOFF.getTime() + HOUR))).not.toContain(board.contestId);
+        expect(await w.squares.findDueForAutoDraw(board.locksAt)).toContain(board.contestId);
+        expect(await w.squares.findDueForAutoDraw(new Date(KICKOFF.getTime() + HOUR))).toContain(board.contestId);
       });
 
       it('finds no board that is drawn already, a draft, or completed', async () => {
@@ -244,13 +253,13 @@ describeRepositoryContract<SquaresWorld>(
         await w.squares.recordDraw(drawOf(drawn));
         await w.setContestStatus(draft, ContestStatus.DRAFT);
         await w.setContestStatus(done, ContestStatus.COMPLETED);
-        const due = await w.squares.findDueForAutoDraw(EARLIER, KICKOFF);
+        const due = await w.squares.findDueForAutoDraw(KICKOFF);
         expect(due).not.toContain(drawn.contestId);
         expect(due).not.toContain(draft.contestId);
         expect(due).not.toContain(done.contestId);
       });
 
-      it('finds a full board before its kickoff', async () => {
+      it('finds a full board before its lock', async () => {
         const w = world();
         const [full, partly] = [await w.board(), await w.board()];
         for (let row = 0; row < 10; row += 1) {
@@ -259,7 +268,7 @@ describeRepositoryContract<SquaresWorld>(
             if (row === 0) await w.squares.claim(claimOf(partly, 0, row, column, 100));
           }
         }
-        const due = await w.squares.findDueForAutoDraw(EARLIER, new Date(EARLIER.getTime() + 1));
+        const due = await w.squares.findDueForAutoDraw(EARLIER);
         expect(due).toContain(full.contestId);
         expect(due).not.toContain(partly.contestId);
       });

@@ -200,20 +200,6 @@ describe('The events sync matches games to Season slots by provider code (#2005)
     await expect(events.findFeedScope(randomUUID(), providerSourceIdOf(ProviderCode.BALLDONTLIE))).resolves.toBeNull();
   });
 
-  it('queues one reopen of the week\'s live contests with the write when a second sync moves its played slot later, and none when it moves earlier (#2015)', async () => {
-    const { league, slotIdOf } = await footballLeague([{ place: reg(5) }]);
-    const week = (start: string) => slateEvent('nfl-2027-week-5', 'NFL Week 5', [play(reg(5), start, '2027-10-12T00:15:00Z')]);
-    await runSync(buildSync({ events: [week('2027-10-07T00:15:00Z')] }), league.id);
-    const reopens = () => getPrisma().backgroundJob.findMany({ where: { type: 'REOPEN_EVENT_CONTESTS', sportEventId: { in: eventIds } }, select: { payload: true } });
-    const eventIds = (await getPrisma().sportEventSlot.findMany({ where: { sportLeagueSeasonCompetitionSlotId: slotIdOf(reg(5)) }, select: { sportEventId: true } })).map((row) => row.sportEventId);
-
-    await runSync(buildSync({ events: [week('2027-10-06T00:15:00Z')] }), league.id);
-    expect(await reopens()).toEqual([]);
-
-    await runSync(buildSync({ events: [week('2027-10-09T00:15:00Z')] }), league.id);
-    expect(await reopens()).toEqual([{ payload: { sportEventId: eventIds[0] } }]);
-  });
-
   describe('REFRESH_SEASON_SLOT_DATES job: a slot whose event placed a Game is dated from its Games alone (#2689)', () => {
     /** The week's event, with one placed match whose Game 1 kicks off at `kickoff`. */
     async function weekWithGame(kickoff: string) {
@@ -231,7 +217,7 @@ describe('The events sync matches games to Season slots by provider code (#2005)
       return [slot.startsAt, slot.endsAt];
     };
     const jobsOf = async (sportEventId: string) => (await getPrisma().backgroundJob.findMany({
-      where: { sportEventId, type: { in: ['REOPEN_EVENT_CONTESTS', 'RECHECK_EVENT_REMINDERS', 'REFRESH_SLOT_TIEBREAKERS'] } },
+      where: { sportEventId, type: { in: ['RECHECK_EVENT_REMINDERS', 'REFRESH_SLOT_TIEBREAKERS'] } },
       select: { type: true },
     })).map((job) => job.type).sort();
     /** The job, on a clock before every kickoff here unless a test says otherwise. */
@@ -240,7 +226,7 @@ describe('The events sync matches games to Season slots by provider code (#2005)
       return new SeasonSlotDatesService({ seasons: new PrismaSportLeagueSeasonRepository(prisma), domainEvents: testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue }), now: () => now });
     };
 
-    it('[late-data] moves the dated slot, and so its cutoff, to its Games\' kickoff when a game sync moves a kickoff later, with a reopen, a reminder recheck and a tiebreaker refresh, and moves nothing run again', async () => {
+    it('[late-data] moves the dated slot, and so its cutoff, to its Games\' kickoff when a game sync moves a kickoff later, with a reminder recheck and a tiebreaker refresh, and moves nothing run again', async () => {
       const { slotId, sportEventId, match } = await weekWithGame('2027-10-07T00:15:00Z');
       await getPrisma().sportEventRoundMatch.update({ where: { id: match.id }, data: { scheduledDate: new Date('2027-10-07T03:30:00Z') } });
 
@@ -248,10 +234,10 @@ describe('The events sync matches games to Season slots by provider code (#2005)
       await expect(expectSecondRunWritesNothing(() => slotDates().refreshFromGames(sportEventId))).resolves.toEqual({ changedCount: 0 });
 
       expect(await datesOf(slotId)).toEqual([new Date('2027-10-07T03:30:00Z'), new Date('2027-10-07T03:30:00Z')]);
-      expect(await jobsOf(sportEventId)).toEqual(['RECHECK_EVENT_REMINDERS', 'REFRESH_SLOT_TIEBREAKERS', 'REOPEN_EVENT_CONTESTS']);
+      expect(await jobsOf(sportEventId)).toEqual(['RECHECK_EVENT_REMINDERS', 'REFRESH_SLOT_TIEBREAKERS']);
     });
 
-    it('[late-data] keeps a slot started once its posted start has passed when a game sync then moves its earliest kickoff later: the start stays, the end moves, and nothing reopens', async () => {
+    it('[late-data] keeps a slot started once its posted start has passed when a game sync then moves its earliest kickoff later: the start stays and the end moves', async () => {
       const { slotId, sportEventId, match } = await weekWithGame('2027-10-07T00:15:00Z');
       const afterKickoff = slotDates(new Date('2027-10-07T01:00:00Z'));
       await afterKickoff.refreshFromGames(sportEventId);
@@ -260,10 +246,10 @@ describe('The events sync matches games to Season slots by provider code (#2005)
       await expect(afterKickoff.refreshFromGames(sportEventId)).resolves.toEqual({ changedCount: 1 });
 
       expect(await datesOf(slotId)).toEqual([new Date('2027-10-07T00:15:00Z'), new Date('2027-10-07T03:30:00Z')]);
-      expect(await jobsOf(sportEventId)).not.toContain('REOPEN_EVENT_CONTESTS');
+      expect(await jobsOf(sportEventId)).toEqual(['RECHECK_EVENT_REMINDERS', 'REFRESH_SLOT_TIEBREAKERS']);
     });
 
-    it('[run-twice] rechecks reminders but reopens nothing when a Game\'s kickoff moves earlier, and a second run moves nothing and queues nothing', async () => {
+    it('[run-twice] rechecks reminders when a Game\'s kickoff moves earlier, and a second run moves nothing and queues nothing', async () => {
       const { sportEventId, match } = await weekWithGame('2027-10-07T00:15:00Z');
       await getPrisma().sportEventRoundMatch.update({ where: { id: match.id }, data: { scheduledDate: new Date('2027-10-06T20:00:00Z') } });
 
@@ -493,7 +479,7 @@ describe('The events sync matches games to Season slots by provider code (#2005)
 
     await runSync(buildSync({ events: [week('2027-10-06T00:15:00Z')] }), league.id);
 
-    const jobs = await getPrisma().backgroundJob.findMany({ where: { sportEventId, type: { in: ['REOPEN_EVENT_CONTESTS', 'RECHECK_EVENT_REMINDERS', 'REFRESH_SLOT_TIEBREAKERS'] } }, select: { type: true } });
+    const jobs = await getPrisma().backgroundJob.findMany({ where: { sportEventId, type: { in: ['RECHECK_EVENT_REMINDERS', 'REFRESH_SLOT_TIEBREAKERS'] } }, select: { type: true } });
     expect(jobs.map((job) => job.type).sort()).toEqual(['RECHECK_EVENT_REMINDERS', 'REFRESH_SLOT_TIEBREAKERS']);
   });
 

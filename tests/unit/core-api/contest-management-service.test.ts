@@ -1776,6 +1776,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       championshipYears: noClosedYears,
+      now: () => new Date(),
     });
 
     await expect(service.createContest(

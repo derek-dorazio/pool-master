@@ -208,7 +208,6 @@ export const tellLeaguesEventRescheduledHandler: DomainEventHandler<typeof Domai
   jobs: (event, { sportEventChanged }) => sportEventChanged.sportEventChangedJobs(
     { id: event.sportEvent.id, startDate: event.sportEvent.startDate },
     { kind: ContestEventChangeKind.RESCHEDULED, previousStart: event.previousStart },
-    { reopening: event.reopeningContestIds },
   ),
 };
 

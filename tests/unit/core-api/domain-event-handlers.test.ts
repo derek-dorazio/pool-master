@@ -52,12 +52,11 @@ function statusChanged(from: SportEventStatus, to: SportEventStatus, overrides: 
   };
 }
 
-function rescheduled(status: SportEventStatus, reopening: ReadonlySet<string> = new Set()): SportEventRescheduled {
+function rescheduled(status: SportEventStatus): SportEventRescheduled {
   return {
     type: DomainEventType.SPORT_EVENT_RESCHEDULED,
     sportEvent: { id: 'sport-event-1', startDate: START, status },
     previousStart: new Date('2026-04-25T20:00:00.000Z'),
-    reopeningContestIds: reopening,
     membersToldRecently: false,
   };
 }
@@ -155,7 +154,7 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
         'refresh-released-event-status',
         'build-player-tier-sets-on-release',
       ],
-      SPORT_EVENT_RESCHEDULED: ['tell-leagues-event-rescheduled', 'reopen-rescheduled-event-contests', 'time-rescheduled-event-go-live'],
+      SPORT_EVENT_RESCHEDULED: ['tell-leagues-event-rescheduled', 'time-rescheduled-event-go-live'],
       SPORT_EVENT_RESULTS_CHANGED: ['rebuild-leaderboards-for-changed-results', 'tell-live-standings-for-changed-results'],
       SPORT_EVENT_GAMES_CHANGED: ['refresh-slot-tiebreakers', 'recheck-event-reminders', 'refresh-season-slot-dates', 'refresh-games-changed-locks'],
       GAME_DECIDED: ['rebuild-leaderboards-for-decided-game', 'refresh-slot-tiebreakers-for-decided-game', 'recheck-event-reminders-for-decided-game', 'activate-decided-game-contests', 'tell-live-standings-for-decided-game'],
@@ -177,7 +176,7 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
       GAME_PICKS_VOIDED: ['reopen-voided-entry-weeks'],
       SLOT_TIEBREAKER_GAMES_CHANGED: ['tell-tiebreaker-game-changed'],
       SEASON_SLOT_STATUS_CHANGED: ['refresh-event-status', 'activate-slot-contests', 'settle-finished-slot-contests', 'refresh-season-competition-status', 'rate-league-on-slot-completed', 'crown-slot-cups'],
-      SEASON_SLOTS_RESCHEDULED: ['reopen-rescheduled-slot-contests', 'recheck-event-reminders-for-rescheduled-slots', 'refresh-slot-tiebreakers-for-rescheduled-slots', 'time-rescheduled-slots-go-live', 'refresh-rescheduled-slot-locks'],
+      SEASON_SLOTS_RESCHEDULED: ['recheck-event-reminders-for-rescheduled-slots', 'refresh-slot-tiebreakers-for-rescheduled-slots', 'time-rescheduled-slots-go-live', 'refresh-rescheduled-slot-locks'],
       SEASON_SLOT_WINDOW_SET: ['refresh-window-set-locks'],
       SEASON_SLOT_FOUND_UNPLAYED: ['refresh-unplayed-slot-competition'],
       SEASON_COMPETITION_STATUS_CHANGED: ['refresh-season-phase-status'],
@@ -612,29 +611,11 @@ describe('The player tier set handlers (#2030)', () => {
   });
 });
 
-describe('Reopen handlers (#2015)', () => {
-  const [reopenSlots] = DOMAIN_EVENT_HANDLERS.SEASON_SLOTS_RESCHEDULED;
-  const reopenEvent = expectDefined(DOMAIN_EVENT_HANDLERS.SPORT_EVENT_RESCHEDULED.find((handler) => handler.key === 'reopen-rescheduled-event-contests'), 'handler');
+describe('Rescheduled slot handlers (#2689)', () => {
   const context = () => ({ queue: watchedQueue(), sportEventChanged: NOBODY_TOLD });
 
-  it('slots moved later queue one reopen per event playing them, held to one waiting per event', async () => {
-    const jobs = await reopenSlots.jobs({ type: DomainEventType.SEASON_SLOTS_RESCHEDULED, events: [{ sportEventId: 'event-1', movedLater: true }, { sportEventId: 'event-2', movedLater: true }] }, context());
-
-    expect(jobs.map((job) => [job.type, job.payload, job.dedupeKey])).toEqual([
-      [BackgroundJobType.REOPEN_EVENT_CONTESTS, { sportEventId: 'event-1' }, 'REOPEN_EVENT_CONTESTS:event-1'],
-      [BackgroundJobType.REOPEN_EVENT_CONTESTS, { sportEventId: 'event-2' }, 'REOPEN_EVENT_CONTESTS:event-2'],
-    ]);
-  });
-
-  it('reopens nothing for slots dated for the first time or moved earlier, and reopens only the event whose slot moved later (#2689)', async () => {
-    const event = { type: DomainEventType.SEASON_SLOTS_RESCHEDULED, events: [{ sportEventId: 'event-1', movedLater: false }, { sportEventId: 'event-2', movedLater: true }] } as const;
-
-    expect(reopenSlots.when?.({ type: DomainEventType.SEASON_SLOTS_RESCHEDULED, events: [{ sportEventId: 'event-1', movedLater: false }] })).toBe(false);
-    expect((await reopenSlots.jobs(event, context())).map((job) => job.payload)).toEqual([{ sportEventId: 'event-2' }]);
-  });
-
   it('any change of a slot\'s dates rechecks its event\'s reminders and tiebreakers, one job of each per event however many of its slots moved (#2689)', async () => {
-    const [, recheck, tiebreakers] = DOMAIN_EVENT_HANDLERS.SEASON_SLOTS_RESCHEDULED;
+    const [recheck, tiebreakers] = DOMAIN_EVENT_HANDLERS.SEASON_SLOTS_RESCHEDULED;
     const queue = watchedQueue();
     const event = { type: DomainEventType.SEASON_SLOTS_RESCHEDULED, events: [{ sportEventId: 'event-1', movedLater: false }] } as const;
 
@@ -666,21 +647,6 @@ describe('Reopen handlers (#2015)', () => {
       [BackgroundJobType.REFRESH_EVENT_LOCKS, { sportEventId: 'event-1' }, 'REFRESH_EVENT_LOCKS:event-1'],
       [BackgroundJobType.REFRESH_EVENT_LOCKS, { sportEventId: 'event-2' }, 'REFRESH_EVENT_LOCKS:event-2'],
     ]);
-  });
-
-  it('an event moved later queues its reopen only when the move reopens some contest', async () => {
-    const moved = (reopening: string[]) => ({
-      type: DomainEventType.SPORT_EVENT_RESCHEDULED,
-      sportEvent: { id: 'event-1', startDate: new Date('2027-01-10T00:00:00.000Z'), status: SportEventStatus.SCHEDULED },
-      previousStart: new Date('2027-01-03T00:00:00.000Z'),
-      reopeningContestIds: new Set(reopening),
-      membersToldRecently: false,
-    } as const);
-
-    expect(reopenEvent.when?.(moved([]))).toBe(false);
-    expect(reopenEvent.when?.(moved(['contest-1']))).toBe(true);
-    expect(reopenEvent.when?.({ ...moved(['contest-1']), membersToldRecently: true })).toBe(true);
-    expect(await reopenEvent.jobs(moved(['contest-1']), context())).toEqual([expect.objectContaining({ type: BackgroundJobType.REOPEN_EVENT_CONTESTS, payload: { sportEventId: 'event-1' } })]);
   });
 });
 
@@ -757,16 +723,15 @@ describe('Cup crowning handlers (#2036)', () => {
 describe('SPORT_EVENT_RESCHEDULED handlers', () => {
   const [tell] = DOMAIN_EVENT_HANDLERS.SPORT_EVENT_RESCHEDULED;
 
-  it('tells the leagues on a released event whose start moved, with the previous start, leaving out the contests the new start reopens', async () => {
+  it('tells the leagues on a released event whose start moved, with the previous start', async () => {
     const notice = recordingSportEventChangedNotice();
-    const event = rescheduled(SportEventStatus.SCHEDULED, new Set(['contest-live']));
+    const event = rescheduled(SportEventStatus.SCHEDULED);
 
     expect(await tell.jobs(event, { queue: watchedQueue(), sportEventChanged: notice }))
       .toEqual([eventChangedJob('sport-event-1', 'RESCHEDULED')]);
     expect(notice.sportEventChangedJobs).toHaveBeenCalledWith(
       { id: 'sport-event-1', startDate: START },
       { kind: 'RESCHEDULED', previousStart: event.previousStart },
-      { reopening: new Set(['contest-live']) },
     );
   });
 
@@ -1094,7 +1059,6 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
       '| `SPORT_EVENT_STATUS_CHANGED` | `refresh-released-event-status` | `REFRESH_EVENT_STATUS` |',
       '| `SPORT_EVENT_STATUS_CHANGED` | `build-player-tier-sets-on-release` | `BUILD_PLAYER_TIER_SETS` |',
       '| `SPORT_EVENT_RESCHEDULED` | `tell-leagues-event-rescheduled` | `CONTEST_EVENT_CHANGED_EMAILS` |',
-      '| `SPORT_EVENT_RESCHEDULED` | `reopen-rescheduled-event-contests` | `REOPEN_EVENT_CONTESTS` |',
       '| `SPORT_EVENT_RESCHEDULED` | `time-rescheduled-event-go-live` | `ACTIVATE_EVENT_CONTESTS` |',
       '| `SPORT_EVENT_RESULTS_CHANGED` | `rebuild-leaderboards-for-changed-results` | `REBUILD_LEADERBOARDS` |',
       '| `SPORT_EVENT_RESULTS_CHANGED` | `tell-live-standings-for-changed-results` | `SPORT_EVENT_LIVE_STANDINGS` |',
@@ -1133,7 +1097,6 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
       '| `SEASON_SLOT_STATUS_CHANGED` | `rate-league-on-slot-completed` | `RATE_LEAGUE_PLAYERS` |',
       '| `SEASON_SLOT_STATUS_CHANGED` | `crown-slot-cups` | `CROWN_DUE_CUPS` |',
       '| `SEASON_COMPETITION_STATUS_CHANGED` | `refresh-season-phase-status` | `REFRESH_SEASON_PHASE_STATUS` |',
-      '| `SEASON_SLOTS_RESCHEDULED` | `reopen-rescheduled-slot-contests` | `REOPEN_EVENT_CONTESTS` |',
       '| `SEASON_SLOTS_RESCHEDULED` | `recheck-event-reminders-for-rescheduled-slots` | `RECHECK_EVENT_REMINDERS` |',
       '| `SEASON_SLOTS_RESCHEDULED` | `refresh-slot-tiebreakers-for-rescheduled-slots` | `REFRESH_SLOT_TIEBREAKERS` |',
       '| `SEASON_SLOTS_RESCHEDULED` | `time-rescheduled-slots-go-live` | `ACTIVATE_EVENT_CONTESTS` |',

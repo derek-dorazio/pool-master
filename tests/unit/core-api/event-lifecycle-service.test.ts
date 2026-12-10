@@ -37,8 +37,6 @@ import { fakeLogger } from '../../support/fake-logger';
 import { mockFn } from '../../support/mock-fn';
 import { NO_SETTLE_JOBS } from '../../support/event-settlement';
 import { slotOfRound } from '../../support/round-slots';
-import { ContestReopenedEmailsJobPayloadSchema } from '../../../packages/core-api/src/modules/notifications/contest-email-job-requests';
-import { z } from 'zod';
 
 
 const STARTED_EVENT_START = new Date('2026-05-02T20:00:00.000Z');
@@ -81,19 +79,6 @@ function contestDeps(options: { startedContest?: boolean; transitioned?: boolean
     matches: { findBySportEvent: jest.fn().mockResolvedValue([]) },
     findings: { raise: jest.fn(), resolveOfEvent: jest.fn(async () => 0) },
   };
-}
-
-/**
- * The start each move's "picks are open again" job names, with its contest: a move's start goes to
- * its follow-ups, not the contest row, since a contest's cutoff is computed (#2015).
- */
-function reopenedStarts(transitionStatuses: ContestRepository['transitionStatuses']): Array<{ contestId: string; startsAt: string }> {
-  return jest.mocked(transitionStatuses).mock.calls.flatMap(([ids, transition]) => (transition.jobs?.(ids) ?? [])
-    .filter((job) => job.type === BackgroundJobType.CONTEST_REOPENED_EMAILS)
-    .map((job) => {
-      const payload = ContestReopenedEmailsJobPayloadSchema.parse(job.payload);
-      return { contestId: payload.contestId, startsAt: payload.startsAt };
-    }));
 }
 
 /** A real job queue, whose `queued` (the wake after commit) is watched. */
@@ -712,7 +697,7 @@ describe('EventLifecycleService taking contests live', () => {
     expect(contests.contests.transitionStatuses).toHaveBeenCalledWith(['contest-at-start'], expect.objectContaining({ to: ContestStatus.ACTIVE }));
   });
 
-  it('leaves a squares contest open past its game\'s old kickoff while the game is postponed with no new date', async () => {
+  it('takes a squares contest live at its Game\'s lock though the game was postponed with no new date, as the lock is never cleared (#3078, #2701 reversed)', async () => {
     const kickoff = new Date(STARTED_EVENT_START.getTime() + 60 * 60_000);
     const { sportEvents } = seededEvents({ status: SportEventStatus.IN_PROGRESS });
     const squares = buildContest({
@@ -736,9 +721,9 @@ describe('EventLifecycleService taking contests live', () => {
     const service = lifecycleService(contests, sportEvents, fakeLogger(), startedJobs());
 
     clockAt = new Date(kickoff.getTime() + 2 * 60 * 60_000);
-    expect(await service.activateEventContests({ sportEventId: 'sport-event-1' })).toBe(DISCARD_BACKGROUND_JOB);
+    expect(await service.activateEventContests({ sportEventId: 'sport-event-1' })).toEqual({ changedCount: 1 });
 
-    expect(contests.contests.transitionStatuses).not.toHaveBeenCalled();
+    expect(contests.contests.transitionStatuses).toHaveBeenCalledWith([squares.id], expect.objectContaining({ to: ContestStatus.ACTIVE }));
   });
 
   it('writes no contest-started email job when the contest is already active, leaves no job row for the go-live run that moved nothing, and wakes the runner only for the status change\'s own follow-ups', async () => {
@@ -973,7 +958,7 @@ describe('EventLifecycleService event change emails (#845 C6, C7)', () => {
     const told = await lifecycleService(contestDeps(), sportEvents, fakeLogger(), jobs, undefined, notice)
       .sportEventRescheduledJobs({ ...moved, status: SportEventStatus.SCHEDULED }, previousStart, { membersToldRecently: false });
 
-    expect(notice.sportEventChangedJobs).toHaveBeenCalledWith(moved, { kind: 'RESCHEDULED', previousStart }, { reopening: new Set() });
+    expect(notice.sportEventChangedJobs).toHaveBeenCalledWith(moved, { kind: 'RESCHEDULED', previousStart });
     expect(told.jobs).toEqual([eventChangedJob('sport-event-1', 'RESCHEDULED'), eventContestsActivationJob('sport-event-1')]);
     expect(jobs.queued).not.toHaveBeenCalled();
     told.queued();
@@ -1127,259 +1112,7 @@ describe('EventLifecycleService — leaderboard rebuild (#1466)', () => {
   });
 });
 
-describe('EventLifecycleService — a live contest reopens when its cutoff moves back past now (#2015)', () => {
-  const NOW = new Date('2026-05-02T21:00:00.000Z');
-  const NEW_START = new Date('2026-05-09T20:00:00.000Z');
-  const LIVE = buildContest({ ...STARTED_CONTEST, status: ContestStatus.ACTIVE });
-
-  /** The event, its start moved to `startDate`, and any other events the contests score. */
-  function postponedEvents(startDate: Date, others: Array<Partial<SportEvent> & { id: string }> = []) {
-    const store = new InMemorySportEvents();
-    store.addEvent({ id: 'sport-event-1', name: 'Week 6', startDate, status: SportEventStatus.SCHEDULED });
-    for (const other of others) store.addEvent({ name: other.id, startDate: NEW_START, status: SportEventStatus.SCHEDULED, ...other });
-    return store.sportEventRepo();
-  }
-
-  function liveContests(contests: readonly Contest[], options: { games?: SportEventRoundMatch[]; configurations?: Array<{ contestId: string; rules: unknown }> } = {}) {
-    const deps = contestDeps();
-    deps.contests.findBySportEvent = jest.fn().mockResolvedValue(contests);
-    deps.configurations = fakeContestConfigurationRepo({ findByContests: jest.fn().mockResolvedValue(options.configurations ?? []) });
-    deps.matches = { findBySportEvent: jest.fn().mockResolvedValue(options.games ?? []) };
-    return deps;
-  }
-
-  async function follow(deps: ContestPorts, sportEvents: ReturnType<typeof postponedEvents>) {
-    clockAt = NOW;
-    return lifecycleService(deps, sportEvents, fakeLogger()).reopenEventContests({ sportEventId: 'sport-event-1' });
-  }
-
-  it('takes a live contest back to OPEN, so it takes entries and pick changes, when its postponed event has not started', async () => {
-    const deps = liveContests([LIVE]);
-
-    await follow(deps, postponedEvents(NEW_START));
-
-    expect(deps.contests.findBySportEvent).toHaveBeenCalledWith('sport-event-1', [ContestStatus.ACTIVE]);
-    expect(deps.contests.transitionStatuses).toHaveBeenCalledWith(['contest-1'], expect.objectContaining({ from: [ContestStatus.ACTIVE], to: ContestStatus.OPEN }));
-    expect(reopenedStarts(deps.contests.transitionStatuses)).toEqual([{ contestId: 'contest-1', startsAt: NEW_START.toISOString() }]);
-  });
-
-  it('keeps live a season contest whose earlier event has started, and reopens one whose every event is still ahead, starting at its first event', async () => {
-    const season = buildContest({ ...LIVE, id: 'contest-season', sportEventIds: ['sport-event-0', 'sport-event-1'] });
-    const ahead = buildContest({ ...LIVE, id: 'contest-ahead', sportEventIds: ['sport-event-1', 'sport-event-2'] });
-    const earlierWeek = new Date('2026-05-05T20:00:00.000Z');
-    const sportEvents = postponedEvents(NEW_START, [
-      { id: 'sport-event-0', startDate: new Date('2026-04-25T20:00:00.000Z'), status: SportEventStatus.COMPLETED },
-      { id: 'sport-event-2', startDate: earlierWeek },
-    ]);
-    const deps = liveContests([season, ahead]);
-
-    await follow(deps, sportEvents);
-
-    expect(deps.contests.transitionStatuses).toHaveBeenCalledTimes(1);
-    expect(deps.contests.transitionStatuses).toHaveBeenCalledWith(['contest-ahead'], expect.objectContaining({ to: ContestStatus.OPEN }));
-    expect(reopenedStarts(deps.contests.transitionStatuses)).toEqual([{ contestId: 'contest-ahead', startsAt: earlierWeek.toISOString() }]);
-  });
-
-  it('reopens a season contest whose first week moved past its second week\'s start, from the second week\'s start, while that week is still ahead', async () => {
-    const weekTwoStart = new Date('2026-05-05T20:00:00.000Z');
-    const season = buildContest({ ...LIVE, id: 'contest-season', sportEventIds: ['sport-event-1', 'sport-event-2'] });
-    const deps = liveContests([season]);
-
-    await follow(deps, postponedEvents(NEW_START, [{ id: 'sport-event-2', startDate: weekTwoStart }]));
-
-    expect(weekTwoStart.getTime()).toBeLessThan(NEW_START.getTime());
-    expect(deps.contests.transitionStatuses).toHaveBeenCalledWith(['contest-season'], expect.objectContaining({ to: ContestStatus.OPEN }));
-    expect(reopenedStarts(deps.contests.transitionStatuses)).toEqual([{ contestId: 'contest-season', startsAt: weekTwoStart.toISOString() }]);
-  });
-
-  it('keeps a season contest live once the week after its postponed first week has started', async () => {
-    const season = buildContest({ ...LIVE, id: 'contest-season', sportEventIds: ['sport-event-1', 'sport-event-2'] });
-    const deps = liveContests([season]);
-
-    await follow(deps, postponedEvents(NEW_START, [{ id: 'sport-event-2', startDate: new Date(NOW.getTime() - 60_000), status: SportEventStatus.IN_PROGRESS }]));
-
-    expect(deps.contests.transitionStatuses).not.toHaveBeenCalled();
-  });
-
-  it('reopens the contests starting at the same moment in one write', async () => {
-    const second = buildContest({ ...LIVE, id: 'contest-2', leagueId: 'league-2' });
-    const deps = liveContests([LIVE, second]);
-
-    await follow(deps, postponedEvents(NEW_START));
-
-    expect(deps.contests.transitionStatuses).toHaveBeenCalledTimes(1);
-    expect(deps.contests.transitionStatuses).toHaveBeenCalledWith(['contest-1', 'contest-2'], expect.objectContaining({ to: ContestStatus.OPEN }));
-    expect(reopenedStarts(deps.contests.transitionStatuses)).toEqual(['contest-1', 'contest-2'].map((contestId) => ({ contestId, startsAt: NEW_START.toISOString() })));
-  });
-
-  it('keeps live a squares contest and a contest whose draw dealt its picks, and reopens a bracket, reading no rules to decide', async () => {
-    const squares = buildContest({ ...LIVE, id: 'contest-squares', contestType: ContestType.SQUARES, squaresGame: squaresGameOf('game-1') });
-    const drawn = buildContest({ ...LIVE, id: 'contest-drawn', drawnAt: new Date('2026-05-01T00:00:00.000Z') });
-    const fullBracket = buildContest({ ...LIVE, id: 'contest-full-bracket', contestType: ContestType.BRACKET });
-    const deps = liveContests([squares, drawn, fullBracket], {
-      configurations: [{ contestId: fullBracket.id, rules: { contestType: ContestType.BRACKET } }],
-    });
-
-    await follow(deps, postponedEvents(NEW_START));
-
-    expect(deps.configurations.findByContests).not.toHaveBeenCalled();
-    expect(deps.contests.transitionStatuses).toHaveBeenCalledWith([fullBracket.id], expect.objectContaining({ to: ContestStatus.OPEN }));
-  });
-
-  it('keeps every contest live when a game of the event was already under way before the postponement', async () => {
-    const deps = liveContests([LIVE], {
-      games: [legacyMatch({ id: 'game-1', sportEventId: 'sport-event-1', roundNumber: 1, slot: slotOfRound(1), status: MatchStatus.IN_PROGRESS, scheduledDate: NEW_START })],
-    });
-
-    await follow(deps, postponedEvents(NEW_START));
-
-    expect(deps.contests.transitionStatuses).not.toHaveBeenCalled();
-  });
-
-  it('still reopens when the event\'s games are scheduled or postponed themselves, none of them begun', async () => {
-    const deps = liveContests([LIVE], {
-      games: [
-        legacyMatch({ id: 'game-1', sportEventId: 'sport-event-1', roundNumber: 1, slot: slotOfRound(1), status: MatchStatus.SCHEDULED, scheduledDate: NEW_START }),
-        legacyMatch({ id: 'game-2', sportEventId: 'sport-event-1', roundNumber: 1, slot: slotOfRound(1), status: MatchStatus.POSTPONED, scheduledDate: NEW_START }),
-      ],
-    });
-
-    await follow(deps, postponedEvents(NEW_START));
-
-    expect(deps.contests.transitionStatuses).toHaveBeenCalledWith(['contest-1'], expect.objectContaining({ to: ContestStatus.OPEN }));
-  });
-
-  it('writes one "Picks are open again" job with each contest it reopens, keyed by the new start, and wakes the runner once', async () => {
-    const second = buildContest({ ...LIVE, id: 'contest-2', leagueId: 'league-2' });
-    const deps = liveContests([LIVE, second]);
-    const written: unknown[] = [];
-    // contest-2 went live again, or reopened, between the read and the guarded write.
-    deps.contests.transitionStatuses = guardedMove(written, (ids) => ids.filter((id) => id === 'contest-1'));
-    const jobs = startedJobs();
-    const sportEvents = postponedEvents(NEW_START);
-
-    clockAt = NOW;
-    await lifecycleService(deps, sportEvents, fakeLogger(), jobs).reopenEventContests({ sportEventId: 'sport-event-1' });
-
-    expect(written).toEqual([{
-      type: BackgroundJobType.CONTEST_REOPENED_EMAILS,
-      payload: { contestId: 'contest-1', sportEventId: 'sport-event-1', startsAt: NEW_START.toISOString() },
-      sportEventId: 'sport-event-1',
-      runAt: undefined,
-      start: TEST_JOB_START,
-      dedupeKey: `CONTEST_REOPENED_EMAILS:contest-1:sport-event-1:reopened-${NEW_START.toISOString()}`,
-    }, contestRebuildJob('contest-1'), eventContestsActivationJob('sport-event-1')]);
-    expect(jobs.queued).toHaveBeenCalledTimes(1);
-  });
-
-  it('lets a failed reopen write throw, and a second try sends the picks are open again email', async () => {
-    const sportEvents = postponedEvents(NEW_START);
-    const deps = liveContests([LIVE]);
-    const written: unknown[] = [];
-    const move = guardedMove(written);
-    deps.contests.transitionStatuses = mockFn<ContestRepository['transitionStatuses']>(async () => { throw new Error('database unavailable'); });
-    await expect(follow(deps, sportEvents)).rejects.toThrow('database unavailable');
-
-    deps.contests.transitionStatuses = move;
-    await follow(deps, sportEvents);
-
-    expect(z.array(z.object({ type: z.string(), payload: z.object({ contestId: z.string().optional(), id: z.string().optional() }) })).parse(written).map(({ type, payload }) => [type, payload.contestId ?? payload.id]))
-      .toEqual([[BackgroundJobType.CONTEST_REOPENED_EMAILS, 'contest-1'], [BackgroundJobType.REBUILD_LEADERBOARDS, 'contest-1'], [BackgroundJobType.ACTIVATE_EVENT_CONTESTS, undefined]]);
-  });
-
-  it('writes no job and wakes nothing when the guarded write finds no contest still live', async () => {
-    const deps = liveContests([LIVE]);
-    const written: unknown[] = [];
-    deps.contests.transitionStatuses = guardedMove(written, () => []);
-    const jobs = startedJobs();
-    const sportEvents = postponedEvents(NEW_START);
-
-    clockAt = NOW;
-    await lifecycleService(deps, sportEvents, fakeLogger(), jobs).reopenEventContests({ sportEventId: 'sport-event-1' });
-
-    expect(written).toEqual([]);
-    expect(jobs.queued).not.toHaveBeenCalled();
-  });
-
-  it('writes nothing when no contest on the postponed event is live', async () => {
-    const deps = liveContests([]);
-
-    await follow(deps, postponedEvents(NEW_START));
-
-    expect(deps.matches.findBySportEvent).not.toHaveBeenCalled();
-    expect(deps.contests.transitionStatuses).not.toHaveBeenCalled();
-  });
-
-  it('reopens nothing once the new start has passed, leaving the contest live as at any start', async () => {
-    const deps = liveContests([LIVE]);
-
-    expect(await follow(deps, postponedEvents(new Date(NOW.getTime() - 60_000)))).toEqual({ changedCount: 0 });
-
-    expect(deps.matches.findBySportEvent).not.toHaveBeenCalled();
-    expect(deps.contests.transitionStatuses).not.toHaveBeenCalled();
-  });
-
-  it('reopens nothing on an event gone or finished', async () => {
-    const deps = liveContests([LIVE]);
-    const store = new InMemorySportEvents();
-    store.addEvent({ id: 'sport-event-1', startDate: NEW_START, status: SportEventStatus.COMPLETED });
-
-    expect(await follow(deps, store.sportEventRepo())).toEqual({ changedCount: 0 });
-    clockAt = NOW;
-    expect(await lifecycleService(deps, new InMemorySportEvents().sportEventRepo(), fakeLogger()).reopenEventContests({ sportEventId: 'sport-event-1' })).toEqual({ changedCount: 0 });
-
-    expect(deps.contests.findBySportEvent).not.toHaveBeenCalled();
-  });
-
-  describe('on covered slots', () => {
-    const ROUND_ONE = slotOfRound(1);
-    const ROUND_TWO = slotOfRound(2);
-    const slotStart = new Date('2026-05-10T18:00:00.000Z');
-    /** A live contest covering round two of the event (and round one when `withRoundOne`), round two now starting at `startsAt`. */
-    function liveOnRoundTwo(startsAt: Date | null, withRoundOne = false) {
-      return buildContest({
-        ...LIVE,
-        coveredSlots: [
-          ...(withRoundOne ? [buildCoveredSlot({ seasonSlotId: ROUND_ONE.seasonSlotId, slotDefinitionId: ROUND_ONE.slotDefinitionId, sportEventId: 'sport-event-1', status: SeasonSlotStatus.SCHEDULED, startsAt: slotStart })] : []),
-          buildCoveredSlot({ seasonSlotId: ROUND_TWO.seasonSlotId, slotDefinitionId: ROUND_TWO.slotDefinitionId, sportEventId: 'sport-event-1', status: SeasonSlotStatus.SCHEDULED, startsAt }),
-        ],
-      });
-    }
-    // The event itself started a week ago: only the contest's covered slot moved.
-    const underWay = () => postponedEvents(new Date('2026-04-25T20:00:00.000Z'));
-
-    it('reopens a live contest whose covered slot the feed moved later, until the slot\'s new start, though its event is under way', async () => {
-      const deps = liveContests([liveOnRoundTwo(slotStart)], {
-        games: [legacyMatch({ id: 'game-1', sportEventId: 'sport-event-1', roundNumber: 1, slot: ROUND_ONE, status: MatchStatus.COMPLETED, scheduledDate: new Date('2026-04-25T20:00:00.000Z') })],
-      });
-
-      await follow(deps, underWay());
-
-      expect(reopenedStarts(deps.contests.transitionStatuses)).toEqual([{ contestId: 'contest-1', startsAt: slotStart.toISOString() }]);
-    });
-
-    it('keeps live a contest whose covered slot has no new date yet, since nothing says when picks would close', async () => {
-      const deps = liveContests([liveOnRoundTwo(null)]);
-
-      await follow(deps, underWay());
-
-      expect(deps.matches.findBySportEvent).not.toHaveBeenCalled();
-      expect(deps.contests.transitionStatuses).not.toHaveBeenCalled();
-    });
-
-    it('keeps live a contest a game of whose covered slots is already under way', async () => {
-      const deps = liveContests([liveOnRoundTwo(slotStart, true)], {
-        games: [legacyMatch({ id: 'game-1', sportEventId: 'sport-event-1', roundNumber: 1, slot: ROUND_ONE, status: MatchStatus.IN_PROGRESS, scheduledDate: slotStart })],
-      });
-
-      await follow(deps, underWay());
-
-      expect(deps.contests.transitionStatuses).not.toHaveBeenCalled();
-    });
-  });
-});
-
-describe('EventLifecycleService — an event moved later names the contests its reopen tells (#2015)', () => {
+describe('EventLifecycleService — an event moved later reopens no contest (#3078)', () => {
   const previousStart = new Date('2026-05-02T20:00:00.000Z');
   const LIVE = buildContest({ ...STARTED_CONTEST, status: ContestStatus.ACTIVE });
 
@@ -1387,7 +1120,6 @@ describe('EventLifecycleService — an event moved later names the contests its 
     const notice = recordingSportEventChangedNotice();
     const deps = contestDeps();
     deps.contests.findBySportEvent = jest.fn().mockResolvedValue([LIVE]);
-    deps.matches = { findBySportEvent: jest.fn().mockResolvedValue([]) };
     const store = new InMemorySportEvents();
     clockAt = new Date('2026-05-02T21:00:00.000Z');
     const jobs = await lifecycleService(deps, store.sportEventRepo(), fakeLogger(), startedJobs(), undefined, notice)
@@ -1395,27 +1127,18 @@ describe('EventLifecycleService — an event moved later names the contests its 
     return { notice, deps, jobs };
   }
 
-  it('names a live contest whose cutoff the later start moves past now, leaves it out of "Event moved" and queues its reopen', async () => {
+  it('tells every contest of a later start, a live one too, and reads no contest to reopen, since a passed lock is frozen', async () => {
     const newStart = new Date('2026-05-09T20:00:00.000Z');
-    const { notice, jobs } = await rescheduled(newStart);
+    const { notice, deps } = await rescheduled(newStart);
 
-    expect(notice.sportEventChangedJobs).toHaveBeenLastCalledWith({ id: 'sport-event-1', startDate: newStart }, { kind: 'RESCHEDULED', previousStart }, { reopening: new Set(['contest-1']) });
-    expect(jobs.jobs).toContainEqual(expect.objectContaining({ type: BackgroundJobType.REOPEN_EVENT_CONTESTS, payload: { sportEventId: 'sport-event-1' } }));
+    expect(notice.sportEventChangedJobs).toHaveBeenLastCalledWith({ id: 'sport-event-1', startDate: newStart }, { kind: 'RESCHEDULED', previousStart });
+    expect(deps.contests.findBySportEvent).not.toHaveBeenCalled();
   });
 
-  it('still queues the reopen of a later start the feed moved so soon after members were told that no change email goes (#1735)', async () => {
-    const { notice, jobs } = await rescheduled(new Date('2026-05-09T20:00:00.000Z'), true);
+  it('holds back only the change email of a start the feed moved so soon after members were told (#1735)', async () => {
+    const { notice } = await rescheduled(new Date('2026-05-09T20:00:00.000Z'), true);
 
     expect(notice.sportEventChangedJobs).not.toHaveBeenCalled();
-    expect(jobs.jobs).toContainEqual(expect.objectContaining({ type: BackgroundJobType.REOPEN_EVENT_CONTESTS, payload: { sportEventId: 'sport-event-1' } }));
-  });
-
-  it('names no contest and queues no reopen for an earlier start, which cannot move a cutoff back', async () => {
-    const { notice, deps, jobs } = await rescheduled(new Date('2026-05-01T20:00:00.000Z'));
-
-    expect(notice.sportEventChangedJobs).toHaveBeenLastCalledWith(expect.anything(), expect.anything(), { reopening: new Set() });
-    expect(deps.contests.findBySportEvent).not.toHaveBeenCalled();
-    expect(jobs.jobs).not.toContainEqual(expect.objectContaining({ type: BackgroundJobType.REOPEN_EVENT_CONTESTS }));
   });
 });
 

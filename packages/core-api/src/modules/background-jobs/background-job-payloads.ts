@@ -84,7 +84,6 @@ export const BACKGROUND_JOB_PAYLOADS = {
   [BackgroundJobType.REFRESH_SEASON_PHASE_STATUS]: RefreshSeasonPhaseStatusJobPayloadSchema,
   [BackgroundJobType.CLOSE_LEAGUE_CHAMPIONSHIP_YEAR]: CloseLeagueChampionshipYearJobPayloadSchema,
   [BackgroundJobType.YEAR_IN_REVIEW_EMAILS]: YearInReviewEmailsJobPayloadSchema,
-  [BackgroundJobType.REOPEN_EVENT_CONTESTS]: EventContestsJobPayloadSchema,
   [BackgroundJobType.VOID_UNPLAYED_GAME_PICKS]: VoidUnplayedGamePicksJobPayloadSchema,
   [BackgroundJobType.SCORE_GAME_PLAYERS]: ScoreGamePlayersJobPayloadSchema,
   [BackgroundJobType.SYNC_EVENT_BOX_SCORES]: SyncEventBoxScoresJobPayloadSchema,
@@ -157,7 +156,6 @@ export const BACKGROUND_JOB_SCOPES: {
   [BackgroundJobType.CLOSE_LEAGUE_CHAMPIONSHIP_YEAR]: () => ({}),
   // A league's year in review spans its sports leagues too.
   [BackgroundJobType.YEAR_IN_REVIEW_EMAILS]: () => ({}),
-  [BackgroundJobType.REOPEN_EVENT_CONTESTS]: ({ sportEventId }) => ({ sportEventId }),
   [BackgroundJobType.VOID_UNPLAYED_GAME_PICKS]: ({ sportEventId }) => ({ sportEventId }),
   [BackgroundJobType.SCORE_GAME_PLAYERS]: ({ sportEventId }) => ({ sportEventId }),
   [BackgroundJobType.SYNC_EVENT_BOX_SCORES]: ({ sportLeagueId, sportEventId }) => ({ sportLeagueId, sportEventId }),

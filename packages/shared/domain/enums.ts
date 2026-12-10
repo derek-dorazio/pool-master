@@ -3177,7 +3177,6 @@ export const BackgroundJobType = {
   /** Sends one league's year in review once its championship year closes (#2666): queued by the close. */
   YEAR_IN_REVIEW_EMAILS: 'YEAR_IN_REVIEW_EMAILS',
   /** Takes one event's live contests back to OPEN when their cutoff moved back past now: a slot or the event rescheduled later (#2015). */
-  REOPEN_EVENT_CONTESTS: 'REOPEN_EVENT_CONTESTS',
   SCORE_GAME_PLAYERS: 'SCORE_GAME_PLAYERS',
   /** Reads one event's box scores from its provider for the Games a contest that picks players covers: queued by the sync tick (#2026). */
   SYNC_EVENT_BOX_SCORES: 'SYNC_EVENT_BOX_SCORES',

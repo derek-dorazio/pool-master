@@ -37,7 +37,6 @@ import {
   SportEventStatus,
   isDeclaredSportEventTransition,
   hasSportEventStarted,
-  isSportEventStatusFinished,
 } from '@poolmaster/shared/domain';
 import { ContestCutoffKind, contestCutoff, cutoffTiming, isSlotFieldDecided, slotWaitsForFeedingGames, type EventTiming } from '../contests/entry-window';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
@@ -119,7 +118,7 @@ export class EventLifecycleError extends Error {
 /**
  * The contest side of an event transition (#247): which contests start. Before #247 this was a
  * raw PrismaClient; contests are slice 3's cluster and now have ports. Each contest moves through
- * `ContestLifecycle`, whose handlers write its "Contest is live" or reopen email with the move
+ * `ContestLifecycle`, whose handlers write its "Contest is live" email with the move
  * (#1387, #1949).
  */
 export interface EventLifecycleContestDeps {
@@ -137,11 +136,6 @@ export interface EventLifecycleContestDeps {
 const STARTABLE: readonly ContestStatus[] = CONTEST_STATUSES_STARTABLE;
 /** The contests read at a cutoff (`CONTEST_STATUSES_AT_CUTOFF`): the lifecycle sweep finds events by the same list. */
 const AT_CUTOFF: readonly ContestStatus[] = CONTEST_STATUSES_AT_CUTOFF;
-/** A live contest is the only kind a later cutoff takes back to OPEN (#1792, #2015). */
-const REOPENABLE: readonly ContestStatus[] = [ContestStatus.ACTIVE];
-
-/** The live contests a later cutoff takes back to OPEN, by the start (epoch ms) each reopens to. */
-type ReopenPlan = ReadonlyMap<number, readonly string[]>;
 
 /** How soon a settle job that found a contest not live, and no go-live job for it, looks again (#2927). */
 const GO_LIVE_RECHECK_MS = 60 * 1000;
@@ -254,23 +248,18 @@ export class EventLifecycleService {
   /**
    * The follow-ups of an admin's edit that moves a released event's start from `previousStart`
    * to `sportEvent.startDate` (#1464), for the edit to write with the new start, and the wake to
-   * call once it has committed. A later start reopens each live contest whose cutoff it moves back
-   * past now (#2015): they are named in `reopeningContestIds`, and the REOPEN_EVENT_CONTESTS job the
-   * event queues reopens them. `membersToldRecently` holds back only the change email (#1735).
+   * call once it has committed. A live contest never reopens: its lock passed and is frozen (#3078).
+   * `membersToldRecently` holds back only the change email (#1735).
    */
   async sportEventRescheduledJobs(
     sportEvent: Pick<SportEvent, 'id' | 'startDate' | 'status'>,
     previousStart: Date,
     options: { membersToldRecently: boolean },
   ): Promise<JobsForWrite> {
-    const now = this.now();
-    // Only a later start can move a cutoff back past now.
-    const reopening = sportEvent.startDate > previousStart ? [...(await this.contestsToReopen(sportEvent, now)).values()].flat() : [];
     return this.domainEvents.collect({
       type: DomainEventType.SPORT_EVENT_RESCHEDULED,
       sportEvent: { id: sportEvent.id, startDate: sportEvent.startDate, status: sportEvent.status },
       previousStart,
-      reopeningContestIds: new Set(reopening),
       membersToldRecently: options.membersToldRecently,
     });
   }
@@ -434,89 +423,6 @@ export class EventLifecycleService {
     }
     // A sweep's pass over an event with nothing past its cutoff yet leaves no job row (#1865).
     return activated === 0 ? DISCARD_BACKGROUND_JOB : { changedCount: activated };
-  }
-
-  /**
-   * The REOPEN_EVENT_CONTESTS job (#2015): a slot or the event moved to a later start, so each
-   * live contest whose cutoff that moved back past now takes entries and pick changes again, back
-   * to OPEN (`contestsToReopen`). It reads the event again: one gone or finished reopens nothing.
-   * Once the new start passes, the lifecycle takes the contest live again as at any start; the
-   * "Contest is live" email is keyed by contest and event, so nobody is told twice.
-   */
-  async reopenEventContests(payload: EventContestsJobPayload): Promise<BackgroundJobOutcome> {
-    const now = this.now();
-    const sportEvent = await this.sportEvents.findById(payload.sportEventId);
-    if (!sportEvent || isSportEventStatusFinished(sportEvent.status)) {
-      this.logger?.info(
-        { action: 'events.reopenContests.skipped', data: { sportEventId: payload.sportEventId, status: sportEvent?.status ?? null } },
-        'Skipped reopening an event\'s contests because the event is gone or finished',
-      );
-      return { changedCount: 0 };
-    }
-    return { changedCount: await this.reopenContestsBeforeStart(await this.contestsToReopen(sportEvent, now), sportEvent) };
-  }
-
-  /**
-   * The live contests on the event whose cutoff moved back past now (#2015, #1792), by the start
-   * each reopens to: those whose first event is this one and whose window on it (`cutoffTiming`,
-   * the first covered Game, or the event's own timing) has a start again, still ahead. A squares
-   * contest closes at its Game, and a contest with a random draw has dealt its picks, so those stay
-   * live; so does a contest of a slot with no new date yet, whose picks the postponement voided, and
-   * a season contest whose later event has started. A covered Game already under way, or with a
-   * period score, means play began, so that contest stays live. One decision for the reopen and for the "Event moved" email that leaves those
-   * contests to the reopen's email (#1910). The games are read only when a contest qualifies.
-   */
-  private async contestsToReopen(sportEvent: Pick<SportEvent, 'id' | 'startDate' | 'status'>, now: Date): Promise<ReopenPlan> {
-    const dueByStart = new Map<number, string[]>();
-    const ahead = (await this.contestDeps.contests.findBySportEvent(sportEvent.id, REOPENABLE))
-      .filter((contest) => contest.drawnAt === undefined && contest.contestType !== ContestType.SQUARES
-        && (contest.coveredSlots.at(0)?.sportEventId ?? contest.sportEventIds.at(0)) === sportEvent.id)
-      .flatMap((contest) => {
-        // No rules are passed: squares, the one contest whose rules move its cutoff to a Game, is
-        // filtered out above, so every contest here closes at its first covered Game.
-        const window = cutoffTiming(contestCutoff(undefined, contest), sportEvent, []);
-        return window.startDate !== null && !hasSportEventStarted(window, now) ? [{ contest, startsAt: window.startDate }] : [];
-      });
-    if (ahead.length === 0) return dueByStart;
-    // A contest's later events: one already started keeps it live, and one still ahead may start before this one's new start.
-    const otherEventIds = [...new Set(ahead.flatMap(({ contest }) => contest.sportEventIds))].filter((id) => id !== sportEvent.id);
-    const others = otherEventIds.length === 0 ? [] : await this.sportEvents.findByIds(otherEventIds);
-    const startById = new Map(others.map((other) => [other.id, other.startDate]));
-    const started = new Set(others.filter((other) => hasSportEventStarted(other, now)).map((other) => other.id));
-    for (const { contest, startsAt } of ahead) {
-      if (contest.sportEventIds.some((id) => started.has(id))) continue;
-      // It closes again at the earliest of its events' starts, now ahead.
-      const closesAt = Math.min(startsAt.getTime(), ...contest.sportEventIds.flatMap((id) => startById.get(id)?.getTime() ?? []));
-      dueByStart.set(closesAt, [...(dueByStart.get(closesAt) ?? []), contest.id]);
-    }
-    return dueByStart;
-  }
-
-  /**
-   * Back to OPEN, the live contests whose cutoff moved back past now (#2015), as
-   * `contestsToReopen` decided: one guarded write per start they reopen to, as when contests go
-   * live. The start rides on the status change, so the reopen's email names when picks close again.
-   */
-  private async reopenContestsBeforeStart(dueByStart: ReopenPlan, sportEvent: SportEvent): Promise<number> {
-    let reopenedCount = 0;
-    for (const [startsAt, contestIds] of dueByStart) {
-      // One guarded write per start moment of the reopened contests, not per contest.
-      const reopened = await this.contestLifecycle.transitionAll(contestIds, {
-        from: REOPENABLE,
-        to: ContestStatus.OPEN,
-        startsAt: new Date(startsAt),
-        // Its handler tells the league "Picks are open again" (#1808, #1910).
-        sportEventId: sportEvent.id,
-      });
-      for (const contestId of reopened) {
-        this.logger?.info(
-          { action: 'events.contestReopened', data: { contestId, sportEventId: sportEvent.id, startsAt: new Date(startsAt).toISOString() } },
-          'Reopened a live contest for entries because its cutoff moved back past now',
-        );
-      }
-      reopenedCount += reopened.length;
-    }
-    return reopenedCount;
   }
 
   /**

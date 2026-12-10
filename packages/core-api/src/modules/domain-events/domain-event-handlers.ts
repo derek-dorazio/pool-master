@@ -43,8 +43,6 @@ import {
   timeMovedGamesGoLiveHandler,
   activatePeriodScoredContestsHandler,
   activateSlotContestsHandler,
-  reopenRescheduledEventContestsHandler,
-  reopenRescheduledSlotContestsHandler,
 } from '../events/event-contests-job-requests';
 import { syncGamesThenTierFieldHandler } from '../events/synced-field-follow-up-job';
 import { resolveMappedParticipantFindingsHandler } from '../ingestion/findings/mapped-participant-findings-job';
@@ -74,7 +72,7 @@ export const DOMAIN_EVENT_HANDLERS = {
     // A released event's first slot gets its player tier set (#2030).
     buildPlayerTierSetsOnReleaseHandler,
   ],
-  [DomainEventType.SPORT_EVENT_RESCHEDULED]: [tellLeaguesEventRescheduledHandler, reopenRescheduledEventContestsHandler, timeRescheduledEventGoLiveHandler],
+  [DomainEventType.SPORT_EVENT_RESCHEDULED]: [tellLeaguesEventRescheduledHandler, timeRescheduledEventGoLiveHandler],
   // A results write can finish a round or settle an event or week: its live contests hear their standings (#2849).
   [DomainEventType.SPORT_EVENT_RESULTS_CHANGED]: [rebuildChangedResultsLeaderboardsHandler, tellLiveStandingsOnResultsChangedHandler],
   // A games write also dates the event's slots from their Games (#2689) and refreshes their lock times (#3077),
@@ -115,9 +113,9 @@ export const DOMAIN_EVENT_HANDLERS = {
   // settle date, by the hourly year check (#2666), never on an event.
   [DomainEventType.SEASON_SLOT_STATUS_CHANGED]: [refreshEventStatusHandler, activateSlotContestsHandler, settleFinishedSlotContestsHandler, refreshSeasonCompetitionStatusHandler, rateLeagueOnSlotCompletedHandler, crownSlotCupsHandler],
   [DomainEventType.SEASON_COMPETITION_STATUS_CHANGED]: [refreshSeasonPhaseStatusHandler],
-  // A slot moved later reopens the live contests whose cutoff moved back past now (#2015); any
-  // change of a slot's dates rechecks its event's reminders and tiebreakers (#2689).
-  [DomainEventType.SEASON_SLOTS_RESCHEDULED]: [reopenRescheduledSlotContestsHandler, recheckRemindersOnSlotsRescheduledHandler, refreshRescheduledSlotTiebreakersHandler, timeRescheduledSlotsGoLiveHandler, refreshRescheduledSlotLocksHandler],
+  // A slot that moves reopens no contest: a passed lock stays (#3078). Any change of a slot's dates
+  // rechecks its event's reminders and tiebreakers (#2689) and its lock, while that lock is ahead.
+  [DomainEventType.SEASON_SLOTS_RESCHEDULED]: [recheckRemindersOnSlotsRescheduledHandler, refreshRescheduledSlotTiebreakersHandler, timeRescheduledSlotsGoLiveHandler, refreshRescheduledSlotLocksHandler],
   // A root admin's window moves the fallback lock of a slot locked by it (#3078).
   [DomainEventType.SEASON_SLOT_WINDOW_SET]: [refreshWindowSetLocksHandler],
   // An eventless, uncovered week the feed lists no game in is cancelled (26.4c): its competition follows.

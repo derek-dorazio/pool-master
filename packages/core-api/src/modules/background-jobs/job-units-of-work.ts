@@ -41,7 +41,6 @@ export const JOB_COMMITS_EACH_WRITE = {
   [BackgroundJobType.REFRESH_SEASON_PHASE_STATUS]: false,
   [BackgroundJobType.CLOSE_LEAGUE_CHAMPIONSHIP_YEAR]: false,
   [BackgroundJobType.YEAR_IN_REVIEW_EMAILS]: false,
-  [BackgroundJobType.REOPEN_EVENT_CONTESTS]: false,
   [BackgroundJobType.VOID_UNPLAYED_GAME_PICKS]: false,
   [BackgroundJobType.SCORE_GAME_PLAYERS]: false,
   [BackgroundJobType.RATE_LEAGUE_PLAYERS]: false,
