@@ -142,8 +142,6 @@ export interface SportEventFilters {
    * A switched-off league's season is still read by its sport league id for contests already made.
    */
   activeSportLeaguesOnly?: boolean;
-  /** Only events starting before this moment. */
-  startsBefore?: Date;
   /**
    * Only events with a slot still to start, by its status, whose start falls after `after` and by
    * `by` (#2049). The caller judges the next slot to start (`nextSlotToStart`) from the slots.
@@ -322,10 +320,16 @@ export interface SportEventRepository {
    * - by-season: the events of the named Season
    * - by-slot-definition: the events owning a Season slot of a named slot definition
    * - released-only: the events past DRAFT
-   * - start-window: the events starting before the given time
    * - slot-to-start: the events with a slot still to start within the given window
    */
   findAll(filters: SportEventFilters): Promise<SportEvent[]>;
+  /**
+   * The event's previous edition (#2975): the events on its slot definitions' Season slots in its
+   * sport league's previous Season (`previousSeasonIds`: the next lower championship year), never
+   * an event found by an earlier start. Empty when the league has no previous Season, or no event
+   * on those slots in it. Three reads.
+   */
+  findPreviousEditionIds(sportEventId: string): Promise<string[]>;
   /**
    * Creates the events in one insert, all or none, answering them in the order given (#1253).
    * An event's Season must be its own sport league's: the composite key refuses another's (#2010).

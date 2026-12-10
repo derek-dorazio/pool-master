@@ -6,7 +6,7 @@ import type {
   SportEventSlotTierDefinition,
   SportEventSlotTierRepository,
 } from '@poolmaster/shared/db';
-import type { SportEvent } from '@poolmaster/shared/domain';
+import { previousSeasonIds, type SportEvent } from '@poolmaster/shared/domain';
 import { expectDefined } from './expect-defined';
 import { linkTestSlot } from './test-slots';
 
@@ -39,4 +39,22 @@ export async function createRoundRows(
 /** One event slot's tiers (#2044). */
 export function createTierRows(tiers: SportEventSlotTierRepository, sportEventSlotId: string, definitions: readonly SportEventSlotTierDefinition[]): Promise<void> {
   return tiers.createMany(definitions.map((tier) => ({ sportEventSlotId, ...tier })));
+}
+
+/**
+ * The in-memory fakes' `findPreviousEditionIds`: the events in the league's previous Season (by
+ * championship year, over the Seasons the given events name) on any of the event's slot definitions,
+ * as the repository reads them from the Season slots.
+ */
+export function previousEditionIdsAmong(events: readonly SportEvent[], sportEventId: string): string[] {
+  const event = events.find((row) => row.id === sportEventId);
+  if (event === undefined) return [];
+  const league = events.filter((row) => row.sportLeagueId === event.sportLeagueId);
+  const seasons = [...new Map(league.map((row) => [row.sportLeagueSeasonId, { id: row.sportLeagueSeasonId, sportLeagueId: row.sportLeagueId, championshipYear: row.championshipYear }])).values()];
+  const previousSeasonId = previousSeasonIds(seasons).get(event.sportLeagueSeasonId);
+  const definitionIds = new Set(event.slotDefinitions.map((definition) => definition.id));
+  return league
+    .filter((row) => row.sportLeagueSeasonId === previousSeasonId && row.slotDefinitions.some((definition) => definitionIds.has(definition.id)))
+    .map((row) => row.id)
+    .sort();
 }
