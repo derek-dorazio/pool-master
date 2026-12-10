@@ -15,6 +15,8 @@ import { reg } from '../../support/provider-places';
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
 import { syncSlotsFor } from '../../support/sync-slots';
+import { createEventOnSlots } from '../../support/slotted-events';
+import { dateSyncedSlot } from '../../support/test-slots';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -32,8 +34,8 @@ async function weekEvents() {
   await prisma.sportLeagueCompetition.updateMany({ where: { sportLeagueId: league.id }, data: { eventGrouping: EventGrouping.EVENT_PER_SLOT } });
   const eventOn = async (name: string | null, week: number) => {
     const [seasonSlotId] = await syncSlotsFor(prisma, { sportLeagueId: league.id, sportLeagueProviderMappingId: mappingId, place: reg(week), seasonIds: [seasonId], weekNumber: week });
-    const event = await prisma.sportEvent.create({ data: { name, startDate: new Date('2027-09-10T00:20:00Z'), sportLeagueId: league.id, sportLeagueSeasonId: seasonId } });
-    await prisma.sportEventSlot.create({ data: { sportEventId: event.id, sportLeagueSeasonId: seasonId, sportLeagueSeasonCompetitionSlotId: seasonSlotId } });
+    await dateSyncedSlot(prisma, seasonSlotId, { startsAt: new Date('2027-09-10T00:20:00Z'), endsAt: new Date('2027-09-10T04:00:00Z') });
+    const event = await createEventOnSlots(prisma, { name, sportLeagueId: league.id, sportLeagueSeasonId: seasonId, seasonSlotIds: [seasonSlotId] });
     return { id: event.id, name };
   };
   return { league, week3: await eventOn(null, 3), showcase: await eventOn('Thanksgiving Showcase', 4) };

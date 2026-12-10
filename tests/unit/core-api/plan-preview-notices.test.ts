@@ -199,7 +199,7 @@ describe('PlanPreviewNotices', () => {
   });
 
   it('sends no reminder to a league already on Free or no longer active', async () => {
-    await world.leagues.update(league.id, { plan: LeaguePlan.FREE });
+    world.tables.leagues.patch(league.id, { plan: LeaguePlan.FREE });
     const inactive = world.addLeague({ plan: LeaguePlan.PREMIUM, planRenewsAt: ENDS_AT, isActive: false });
     world.addMember({ league: inactive, user: commissioner, role: LeagueRole.COMMISSIONER });
 
@@ -215,7 +215,7 @@ describe('PlanPreviewNotices', () => {
     await expect(service.remindLeague(league.id, new Date('2027-03-24T19:00:00.000Z'))).resolves.toBe(DISCARD_BACKGROUND_JOB);
     await expect(service.remindLeague(league.id, overnight('03-25'))).resolves.toMatchObject({ changedCount: 1 });
     await expect(service.remindLeague(league.id, overnight('03-25'))).resolves.toBe(DISCARD_BACKGROUND_JOB);
-    await world.leagues.update(league.id, { plan: LeaguePlan.FREE });
+    world.tables.leagues.patch(league.id, { plan: LeaguePlan.FREE });
     await expect(service.remindLeague(league.id, overnight('04-17'))).resolves.toBe(DISCARD_BACKGROUND_JOB);
 
     expect(reminders()).toHaveLength(1);

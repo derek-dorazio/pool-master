@@ -25,9 +25,9 @@ function createMembershipRepo(
   overrides: Partial<LeagueMembershipRepository> = {},
 ): LeagueMembershipRepository {
   return fakeLeagueMembershipRepo({
-    update: mockFn<LeagueMembershipRepository['update']>(async (id, updates) => ({
+    changeRole: mockFn<LeagueMembershipRepository['changeRole']>(async (id, role) => ({
       ...buildMembership({ id }),
-      ...updates,
+      role,
     })),
     ...overrides,
   });
@@ -75,10 +75,7 @@ describe('MemberService', () => {
       newRole: LeagueRole.COMMISSIONER,
     });
 
-    expect(membershipRepo.update).toHaveBeenCalledWith(
-      membership.id,
-      expect.objectContaining({ role: LeagueRole.COMMISSIONER }),
-    );
+    expect(membershipRepo.changeRole).toHaveBeenCalledWith(membership.id, LeagueRole.COMMISSIONER);
     expect(updatedMembership.role).toBe(LeagueRole.COMMISSIONER);
   });
 
@@ -174,20 +171,8 @@ describe('MemberService', () => {
         updatedAt: new Date(),
       }),
       findBySquad: jest.fn().mockResolvedValue([]),
-      update: jest.fn().mockResolvedValue(undefined),
     });
-    const squadRepo = createSquadRepo({
-      update: jest.fn().mockResolvedValue({
-        id: 'squad-1',
-        leagueId: 'league-1',
-        createdBy: 'user-1',
-        name: 'Solo Team',
-        iconKey: 'CAPTAIN_SMILE_FIELD',
-        isActive: false,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      }),
-    });
+    const squadRepo = createSquadRepo();
     const service = new MemberService(passThroughMembershipTransaction({
       leagueMemberships: membershipRepo,
       squads: squadRepo,
@@ -197,15 +182,9 @@ describe('MemberService', () => {
 
     await service.removeMember('league-1', 'user-1');
 
-    expect(membershipRepo.update).toHaveBeenCalledWith(
-      membership.id,
-      expect.objectContaining({ status: LeagueMembershipStatus.INACTIVE }),
-    );
-    expect(squadMembershipRepo.update).toHaveBeenCalledWith(
-      'squad-membership-1',
-      expect.objectContaining({ status: SquadMembershipStatus.INACTIVE }),
-    );
-    expect(squadRepo.update).toHaveBeenCalledWith('squad-1', { isActive: false });
+    expect(membershipRepo.inactivate).toHaveBeenCalledWith(membership.id);
+    expect(squadMembershipRepo.inactivate).toHaveBeenCalledWith('squad-membership-1');
+    expect(squadRepo.inactivate).toHaveBeenCalledWith('squad-1');
     // The league and squad memberships end; the account does not. A commissioner removing a
     // member must not be able to stop them signing in — that is the user's own call, or a root
     // admin's. `findByUser` was the last-league check that gated the old cascade. The account

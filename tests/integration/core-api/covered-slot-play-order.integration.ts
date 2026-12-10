@@ -12,6 +12,8 @@ import { eventRoundSlots, freshEventEdition } from '../../support/event-edition'
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
+import { dateSyncedSlot } from '../../support/test-slots';
+import { expectDefined } from '../../support/expect-defined';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -21,7 +23,7 @@ afterAll(async () => {
 
 const DAY = 24 * 60 * 60_000;
 
-/** A football playoff event over four test slots in play order (round of 16 to the final), with no rounds and no slot scheduled. */
+/** A football playoff event over four synced slots in play order (round of 16 to the final), with no rounds and no slot scheduled. */
 async function unscheduledPlayoff() {
   const prisma = getPrisma();
   const suffix = randomUUID().slice(0, 8);
@@ -31,9 +33,10 @@ async function unscheduledPlayoff() {
     data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: `Play Order League ${suffix}` },
   });
   const event = await prisma.sportEvent.create({
+    // poolmaster-allow-computed-write: an event whose slots the sync has not dated yet, the case the read orders; the event write dates an event from its slots
     data: { ...(await freshEventEdition(prisma, { sport: Sport.FOOTBALL, sportLeagueId: sportLeague.id })), name: `Play Order Playoffs ${suffix}`, startDate, status: SportEventStatus.SCHEDULED },
   });
-  const eventSlotIds = await eventRoundSlots(prisma, event.id, [{ slotKind: 'ROUND_OF_16' }, { slotKind: 'QUARTERFINAL' }, { slotKind: 'SEMIFINAL' }, { slotKind: 'FINAL' }]);
+  const eventSlotIds = await eventRoundSlots(prisma, event.id, [{ slotKind: 'ROUND_OF_16' }, { slotKind: 'QUARTERFINAL' }, { slotKind: 'SEMIFINAL' }, { slotKind: 'FINAL' }], { isTestData: false });
   return { event, eventSlotIds };
 }
 
@@ -58,7 +61,7 @@ describe('ContestRepository covered slots in play order', () => {
     const inPlay = await Promise.all(eventSlotIds.map(async (id) => (await prisma.sportEventSlot.findUniqueOrThrow({ where: { id }, select: { sportLeagueSeasonCompetitionSlotId: true } })).sportLeagueSeasonCompetitionSlotId));
     const definitionIds = await Promise.all(inPlay.map(async (id) => (await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id }, select: { sportLeagueCompetitionSlotId: true } })).sportLeagueCompetitionSlotId));
     // The final's date is known long before the sync schedules the earlier rounds.
-    await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: inPlay.at(-1) }, data: { startsAt: new Date(event.startDate.getTime() + 21 * DAY) } });
+    await dateSyncedSlot(prisma, expectDefined(inPlay.at(-1)), { startsAt: new Date(event.startDate.getTime() + 21 * DAY), endsAt: null });
     const contest = await survivorCovering(event, [...inPlay].reverse());
 
     const read = await new PrismaContestRepository(getAppPrisma()).findById(contest.id);

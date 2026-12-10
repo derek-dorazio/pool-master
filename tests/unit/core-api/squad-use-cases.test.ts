@@ -466,6 +466,37 @@ describe('Team use cases', () => {
       expect(create).toHaveBeenCalledTimes(1);
     });
 
+    /** A league member whose old seat on the owner's team reads INACTIVE. */
+    function formerCoOwner() {
+      const setup = leagueWithTwoTeams();
+      const former = setup.world.addUser();
+      setup.world.addMember({ league: setup.league, user: former, squadId: setup.ownerSquad.id });
+      const seat = expectDefined(setup.world.tables.squadMemberships.where((row) => row.userId === former.id)[0]);
+      setup.world.tables.squadMemberships.patch(seat.id, { status: SquadMembershipStatus.INACTIVE });
+      return { ...setup, former, seat };
+    }
+
+    it('answers the seat as it stands when another request reactivated the same owner between this add\'s read and its write', async () => {
+      const { world, league, owner, ownerSquad, service, former } = formerCoOwner();
+      const reactivate = world.squadMemberships.reactivate.bind(world.squadMemberships);
+      jest.spyOn(world.squadMemberships, 'reactivate').mockImplementationOnce(async (id, joinedAt) => {
+        await reactivate(id, joinedAt);
+        return null;
+      });
+
+      const membership = await service.addOwner(league.id, ownerSquad.id, ownerActor(owner.id, ownerSquad.id), former.id);
+
+      expect(membership.user.id).toBe(former.id);
+      expect(ownersOf(world, ownerSquad.id)).toEqual([owner.id, former.id].sort());
+    });
+
+    it('fails as a server error when a reactivation finds the seat neither inactive nor active', async () => {
+      const { world, league, owner, ownerSquad, service, former } = formerCoOwner();
+      jest.spyOn(world.squadMemberships, 'reactivate').mockResolvedValueOnce(null);
+
+      await expect(service.addOwner(league.id, ownerSquad.id, ownerActor(owner.id, ownerSquad.id), former.id)).rejects.toThrow('neither INACTIVE nor ACTIVE');
+    });
+
     it('lets any other failure of the owner write go on as it was', async () => {
       const { world, league, owner, ownerSquad, service } = leagueWithTwoTeams();
       const newcomer = world.addUser();
@@ -494,7 +525,7 @@ describe('Team use cases', () => {
       const { world, league, owner, ownerSquad, service } = leagueWithTwoTeams();
       const coOwner = world.addUser();
       world.addMember({ league, user: coOwner, squadId: ownerSquad.id });
-      jest.spyOn(world.squadMemberships, 'update').mockRejectedValue(new Error('database unavailable'));
+      jest.spyOn(world.squadMemberships, 'inactivate').mockRejectedValue(new Error('database unavailable'));
 
       await expect(service.removeOwner(league.id, ownerSquad.id, ownerActor(owner.id, ownerSquad.id), coOwner.id)).rejects.toThrow('database unavailable');
 

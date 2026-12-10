@@ -22,7 +22,7 @@ describe('LeagueEventEmailSettingsService', () => {
       findByLeagues: async () => new Map(),
       saveEventEmailSettings: async (leagueId, settings) => {
         saved.set(leagueId, [...settings.favoriteSportLeagueIds]);
-        await world.leagues.update(leagueId, { eventEmailDelivery: settings.eventEmailDelivery });
+        world.tables.leagues.patch(leagueId, { eventEmailDelivery: settings.eventEmailDelivery });
       },
     };
     const settings = new LeagueEventEmailSettingsService({

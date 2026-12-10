@@ -631,14 +631,40 @@ export class InMemoryContestWorld {
         [...this.configurations.values()].find((row) => row.contestId === contestId) ?? null,
       findByContests: async (contestIds) =>
         [...this.configurations.values()].filter((row) => contestIds.includes(row.contestId)),
-      update: async (id, updates) => {
+      editSettings: async (id, { contestName, ...edit }) => {
         const existing = this.configurations.get(id);
         if (!existing) throw new Error(`Record to update not found: configuration ${id}`);
-        const updated = { ...existing, ...updates };
+        const updated = { ...existing, ...edit };
         this.configurations.set(id, updated);
+        const contest = this.contests.get(existing.contestId);
+        if (contest && contestName !== undefined) this.contests.set(contest.id, { ...contest, name: contestName });
         return updated;
       },
     };
+  }
+
+  private patchMembership(id: string, change: Partial<LeagueMembership>): LeagueMembership {
+    const existing = this.memberships.get(id);
+    if (!existing) throw new Error(`Record to update not found: membership ${id}`);
+    const updated = { ...existing, ...change };
+    this.memberships.set(id, updated);
+    return updated;
+  }
+
+  private patchSquad(id: string, change: Partial<Squad>): Squad {
+    const existing = this.squads.get(id);
+    if (!existing) throw new Error(`Record to update not found: squad ${id}`);
+    const updated = { ...existing, ...change };
+    this.squads.set(id, updated);
+    return updated;
+  }
+
+  private patchSquadMembership(id: string, change: Partial<SquadMembership>): SquadMembership {
+    const existing = this.squadMemberships.get(id);
+    if (!existing) throw new Error(`Record to update not found: squad membership ${id}`);
+    const updated = { ...existing, ...change };
+    this.squadMemberships.set(id, updated);
+    return updated;
   }
 
   /**
@@ -821,13 +847,13 @@ export class InMemoryContestWorld {
         [...this.memberships.values()].find((row) =>
           row.leagueId === leagueId && row.userId === userId) ?? null,
       create: async (input) => this.addMember(input.leagueId, input.userId, input),
-      update: async (id, updates) => {
-        const existing = this.memberships.get(id);
-        if (!existing) throw new Error(`Record to update not found: membership ${id}`);
-        const updated = { ...existing, ...updates };
-        this.memberships.set(id, updated);
-        return updated;
-      },
+      changeRole: async (id, role) => this.patchMembership(id, { role }),
+      rejoinAsMember: async (id, joinedAt) => this.memberships.get(id)?.status === LeagueMembershipStatus.INACTIVE
+        ? this.patchMembership(id, { role: LeagueRole.MEMBER, status: LeagueMembershipStatus.ACTIVE, joinedAt })
+        : null,
+      inactivate: async (id) => this.memberships.get(id)?.status === LeagueMembershipStatus.ACTIVE
+        ? this.patchMembership(id, { status: LeagueMembershipStatus.INACTIVE })
+        : null,
     };
   }
 
@@ -861,13 +887,9 @@ export class InMemoryContestWorld {
         [...this.squads.values()].find((squad) =>
           squad.leagueId === leagueId && squad.name === name) ?? null,
       create: async (input) => this.addSquad(input.leagueId, input.name, input),
-      update: async (id, updates) => {
-        const existing = this.squads.get(id);
-        if (!existing) throw new Error(`Record to update not found: squad ${id}`);
-        const updated = { ...existing, ...updates };
-        this.squads.set(id, updated);
-        return updated;
-      },
+      editDetails: async (id, details) => this.patchSquad(id, details),
+      inactivate: async (id) => this.patchSquad(id, { isActive: false }),
+      activate: async (id) => this.patchSquad(id, { isActive: true }),
     };
   }
 
@@ -901,13 +923,15 @@ export class InMemoryContestWorld {
           : [];
       }),
       create: async (input) => this.addSquadMember(input.squadId, input.userId, input),
-      update: async (id, updates) => {
-        const existing = this.squadMemberships.get(id);
-        if (!existing) throw new Error(`Record to update not found: squad membership ${id}`);
-        const updated = { ...existing, ...updates };
-        this.squadMemberships.set(id, updated);
-        return updated;
-      },
+      reactivate: async (id, joinedAt) => this.squadMemberships.get(id)?.status === SquadMembershipStatus.INACTIVE
+        ? this.patchSquadMembership(id, { status: SquadMembershipStatus.ACTIVE, joinedAt })
+        : null,
+      reseat: async (id, squadId, joinedAt) => this.squadMemberships.get(id)?.status === SquadMembershipStatus.INACTIVE
+        ? this.patchSquadMembership(id, { squadId, status: SquadMembershipStatus.ACTIVE, joinedAt })
+        : null,
+      inactivate: async (id) => this.squadMemberships.get(id)?.status === SquadMembershipStatus.ACTIVE
+        ? this.patchSquadMembership(id, { status: SquadMembershipStatus.INACTIVE })
+        : null,
     };
   }
 

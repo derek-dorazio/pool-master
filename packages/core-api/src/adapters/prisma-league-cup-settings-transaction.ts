@@ -1,7 +1,7 @@
 import type { PrismaClient } from '@prisma/client';
 import type { LeagueCupSettingsRepositories, LeagueCupSettingsTransaction } from '@poolmaster/shared/db';
 import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
-import { updateLeagueRow } from './prisma-league-repository';
+import { replaceLeagueCupSettingsRow } from './prisma-league-repository';
 import { PrismaPointsProfileRepository } from './prisma-points-profile-repositories';
 
 /**
@@ -14,7 +14,7 @@ export class PrismaLeagueCupSettingsTransaction implements LeagueCupSettingsTran
 
   async run<T>(work: (repos: LeagueCupSettingsRepositories) => Promise<T>): Promise<T> {
     return forgettingReads(ReadMemoKey.league, () => this.prisma.$transaction(async (tx) => work({
-      leagues: { update: (id, updates) => updateLeagueRow(tx, id, updates) },
+      leagues: { replaceCupSettings: (id, settings) => replaceLeagueCupSettingsRow(tx, id, settings) },
       pointsProfiles: new PrismaPointsProfileRepository(tx),
     })));
   }

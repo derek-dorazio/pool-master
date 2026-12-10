@@ -4,7 +4,7 @@
  * in memory; the email service is the real one over an in-memory outbox, so the tests assert on
  * the emails recorded.
  */
-import { BackgroundJobStatus, BackgroundJobType, LeagueMembershipStatus, LeagueRole, type League, type User } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, LeagueRole, type League, type User } from '@poolmaster/shared/domain';
 import { EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
 import { MemberJoinedNotices } from '../../../packages/core-api/src/modules/notifications';
 import { memberJoinedNextDayJobHandler } from '../../../packages/core-api/src/modules/notifications/member-joined-job-handler';
@@ -76,7 +76,7 @@ describe('MemberJoinedNotices', () => {
   async function join(firstName: string, joinedAt: Date, options: { inLeague?: League; tell?: boolean } = {}) {
     const user = world.addUser({ firstName, lastName: 'Joiner' });
     const { membership } = world.addMember({ league: options.inLeague ?? league, user });
-    const joined = await world.memberships.update(membership.id, { joinedAt });
+    const joined = world.tables.memberships.patch(membership.id, { joinedAt });
     if (options.tell ?? true) await notices().service.tellJoined(joined);
     return { user, membership: joined };
   }
@@ -229,7 +229,7 @@ describe('MemberJoinedNotices', () => {
       const joined = await join(name, new Date(THURSDAY_MORNING.getTime() + index * MINUTE));
       joins.push(joined);
     }
-    await world.memberships.update(expectDefined(joins[2]).membership.id, { status: LeagueMembershipStatus.INACTIVE });
+    await world.memberships.inactivate(expectDefined(joins[2]).membership.id);
 
     await sweep(FRIDAY_OVERNIGHT);
 
@@ -324,7 +324,7 @@ describe('MemberJoinedNotices', () => {
 
     await expect(service.tellNextDay(league.id, '2026-10-22')).resolves.toMatchObject({ changedCount: 1 });
     await expect(service.tellNextDay(league.id, '2026-10-22')).resolves.toBe(DISCARD_BACKGROUND_JOB);
-    await world.leagues.update(league.id, { isActive: false });
+    await world.leagues.inactivate(league.id);
     await expect(service.tellNextDay(league.id, '2026-10-21')).resolves.toBe(DISCARD_BACKGROUND_JOB);
 
     expect(nextDayEmails()).toHaveLength(1);

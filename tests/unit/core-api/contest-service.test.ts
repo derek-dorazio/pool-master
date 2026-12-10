@@ -89,18 +89,6 @@ function createMockContestConfigurationRepo(
       rules: { contestType: SharedDomainEnums.ContestType.TIERED, picksPerTier: 1, countedScores: 1 },
       maxEntriesPerSquad: null, createdAt: new Date(), updatedAt: new Date(),
     }),
-    update: mockFn<ContestConfigurationRepository['update']>(async (id, updates) => ({
-      id,
-      templateId: 'template-1',
-      contestId: 'c-1',
-      contestType: SharedDomainEnums.ContestType.TIERED,
-      tiebreaker: null,
-      scoring: TEST_SCORING,
-      rules: { contestType: SharedDomainEnums.ContestType.TIERED, picksPerTier: 1, countedScores: 1 },
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      ...updates,
-    })),
     ...overrides,
   });
 }
@@ -110,7 +98,6 @@ function createMockMembershipRepo(
 ): LeagueMembershipRepository {
   return fakeLeagueMembershipRepo({
     create: jest.fn().mockResolvedValue(buildMembership()),
-    update: jest.fn().mockResolvedValue(buildMembership()),
     ...overrides,
   });
 }

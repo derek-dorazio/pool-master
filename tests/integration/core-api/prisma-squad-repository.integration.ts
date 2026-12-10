@@ -42,3 +42,17 @@ describe('PrismaSquadRepository.findByLeague', () => {
     expect(squads.map((squad) => squad.id)).toEqual([active.id, retired.id]);
   });
 });
+
+describe('PrismaSquadRepository named changes', () => {
+  it('inactivates and activates the squad named, leaving another squad alone', async () => {
+    const prisma = getPrisma();
+    const { league, commissioner } = await createLeague('Squad Switch');
+    const squad = await prisma.squad.create({ data: { leagueId: league.id, name: 'Switched Team', createdBy: commissioner.id } });
+    const other = await prisma.squad.create({ data: { leagueId: league.id, name: 'Untouched Team', createdBy: commissioner.id } });
+    const repo = new PrismaSquadRepository(getAppPrisma());
+
+    await expect(repo.inactivate(squad.id)).resolves.toMatchObject({ id: squad.id, isActive: false });
+    await expect(repo.activate(squad.id)).resolves.toMatchObject({ id: squad.id, isActive: true });
+    await expect(prisma.squad.findUniqueOrThrow({ where: { id: other.id } })).resolves.toMatchObject({ isActive: true });
+  });
+});

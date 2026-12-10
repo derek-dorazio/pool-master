@@ -9,12 +9,14 @@ import { randomUUID } from 'node:crypto';
 import { ContestType, ProviderCode, ScoringDefinition, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import { PrismaPlatformScoringProfileRepository } from '../../../packages/core-api/src/adapters';
 import { createEventPageService } from '../../../packages/core-api/src/modules/event-pages/wiring';
-import { freshEventEdition, keyedSlotDefinitionId, putEventInSlot } from '../../support/event-edition';
+import { freshEventEdition, keyedSlotDefinitionId, seasonSlotOfDefinition } from '../../support/event-edition';
 import { syncLeagueTo } from '../../support/league-sync';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
+import { createEventOnSlots } from '../../support/slotted-events';
+import { uniqueTestSlotLabel } from '../../support/test-slots';
 
 /** The URL segments this file's pages take, so they can be removed before their leagues. */
 const URL_SEGMENT_PREFIX = 'clutch-page';
@@ -66,12 +68,10 @@ async function page(sportLeagueId: string, options: { daysAhead: number; withTie
   const suffix = randomUUID().slice(0, 8);
   const startDate = new Date(Date.now() + options.daysAhead * DAY);
   const definitionId = await keyedSlotDefinitionId(prisma, sportLeagueId, `CLUTCH_PAGE_${suffix}`.toUpperCase(), { phase: 'POSTSEASON' });
-  const event = await prisma.sportEvent.create({
-    data: { ...(await freshEventEdition(prisma, { sport: Sport.FOOTBALL, sportLeagueId, championshipYear: startDate.getUTCFullYear() })), name: `Clutch Weekend ${suffix}`, startDate, status: SportEventStatus.SCHEDULED },
-  });
-  // A test slot's dates are its event's, as a root admin sets them: the page is dated by the slot (#2623).
-  const seasonSlotId = await putEventInSlot(prisma, event.id, definitionId);
-  await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: seasonSlotId }, data: { startsAt: startDate } });
+  const edition = await freshEventEdition(prisma, { sport: Sport.FOOTBALL, sportLeagueId, championshipYear: startDate.getUTCFullYear() });
+  // A test slot's dates are a root admin's: the page is dated by the slot (#2623), and its event by it.
+  const seasonSlotId = await seasonSlotOfDefinition(prisma, edition, definitionId, { isTestData: true, label: uniqueTestSlotLabel(), dates: { startsAt: startDate, endsAt: null } });
+  await createEventOnSlots(prisma, { ...edition, name: `Clutch Weekend ${suffix}`, status: SportEventStatus.SCHEDULED, seasonSlotIds: [seasonSlotId] });
   const row = await prisma.eventPage.create({
     data: { urlSegment: `${URL_SEGMENT_PREFIX}-${suffix}`, displayOrder: 1000, sportLeagueId, sportLeagueCompetitionSlotId: definitionId },
   });

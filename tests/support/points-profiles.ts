@@ -2,7 +2,7 @@
  * The platform points and championship profiles (#2035) as the migration seeds them, with the
  * same ids, and in-memory profile repositories a service test reads them from.
  */
-import type { ChampionshipProfileRepository, LeagueCupSettingsTransaction, LeagueRepository, PointsProfileRepository } from '@poolmaster/shared/db';
+import type { ChampionshipProfileRepository, LeagueCupSettingsTransaction, LeagueCupSettingsWriter, PointsProfileRepository } from '@poolmaster/shared/db';
 import {
   ChampionshipCounting,
   isPlatformPointsProfile,
@@ -144,7 +144,7 @@ export const CLOSED_ON_DEFAULTS = { platformPointsProfileId: STANDARD_PROFILE.id
  * given, for service tests that assert results rather than atomicity.
  */
 export function passThroughCupSettings(
-  leagues: Pick<LeagueRepository, 'update'>,
+  leagues: LeagueCupSettingsWriter,
   pointsProfiles: Pick<PointsProfileRepository, 'findOrCreateForLeague'>,
 ): LeagueCupSettingsTransaction {
   return { run: async (work) => work({ leagues, pointsProfiles }) };

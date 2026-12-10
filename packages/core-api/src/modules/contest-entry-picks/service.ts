@@ -143,6 +143,9 @@ export class ContestEntryPickService {
    *
    * Answers with the draw's time, the contest's `drawnAt` and every entry's submit time, so the
    * caller can show the dealt room without reading the contest and its entries again (#1196).
+   *
+   * Unguarded: under the contest's row lock, which every entry write takes, the draw submits every
+   * dealt entry, whatever its status.
    */
   async recordDraw(input: ContestDrawRecordInput): Promise<{ drawnAt: Date }> {
     const { contestId } = input;
@@ -272,6 +275,9 @@ async function readEventPicks(tx: Prisma.TransactionClient, entryId: string, spo
 /**
  * Writes the status `settle` chose, when it differs, with the move's follow-up `jobs` (#1969); a
  * SUBMITTED event is stamped `at`.
+ *
+ * Unguarded: the entry is locked (`locked`), and the status written is the one `settle` chose from
+ * the status read behind that lock.
  */
 async function settleStatus(
   tx: Prisma.TransactionClient,

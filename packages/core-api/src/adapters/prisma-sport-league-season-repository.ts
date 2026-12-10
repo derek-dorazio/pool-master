@@ -650,6 +650,10 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
     };
   }
 
+  /**
+   * Unguarded: the window's status comes with the window the feed or the root admin sets, and
+   * replaces the last one with it.
+   */
   async setSlotWindow(seasonSlotId: string, window: SlotWindow): Promise<void> {
     await this.prisma.sportLeagueSeasonCompetitionSlot.update({
       where: { id: seasonSlotId },
