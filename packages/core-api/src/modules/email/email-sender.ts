@@ -270,15 +270,15 @@ export class EmailSender {
 
   /**
    * Whether an outcome mark landed (#3021). A sender whose claim lapsed while it sent was overtaken
-   * by another claim, which owns the email's outcome now: its mark writes nothing, and this logs
-   * it rather than failing, so the newer claim's outcome stands.
+   * by another claim, which owns the email's outcome now, or the email was deleted meanwhile: its
+   * mark writes nothing, and this logs it rather than failing, so the newer claim's outcome stands.
    */
   private async marked(message: EmailMessage, outcome: EmailMessageStatus, mark: Promise<boolean>): Promise<boolean> {
     if (await mark) return true;
     this.options.logger?.warn({
       action: 'email.sender.claimLost',
       data: { ...logRefs(message), attempts: message.attempts, outcome },
-    }, 'Another sender claimed this email after this claim lapsed; its outcome is left to that sender');
+    }, 'This claim no longer holds the email (another sender claimed it after this claim lapsed, or it was deleted); its outcome was not written');
     return false;
   }
 
