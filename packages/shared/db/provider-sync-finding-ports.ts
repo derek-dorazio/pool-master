@@ -53,6 +53,13 @@ export interface ProviderSyncFindingOpenCount {
 }
 
 /** The sync findings table (#1999): one row per kind and subject. */
+/** A finding's subject by its event, the Provider row it is at, and that Provider's value (#3066). */
+export interface WaivedSubject {
+  sportEventId: string;
+  providerId: string;
+  providerValue: string;
+}
+
 export interface ProviderSyncFindingRepository {
   /**
    * Raises each finding in a fixed number of statements, however many: a new subject gets a row,
@@ -66,6 +73,12 @@ export interface ProviderSyncFindingRepository {
    * subjects a root admin set aside, which the sync then leaves as the admin left them. One read.
    */
   findWaivedValues(filter: { kind: ProviderSyncFindingKind; sportEventId: string; providerId: string; providerValues: readonly string[] }): Promise<Set<string>>;
+  /**
+   * Which of these subjects (an event, a Provider row and its value) hold a WAIVED finding of the
+   * kind (#3066): `findWaivedValues` for many events and Providers at once. One read, none for no
+   * subjects.
+   */
+  findWaivedSubjects(filter: { kind: ProviderSyncFindingKind; subjects: readonly WaivedSubject[] }): Promise<WaivedSubject[]>;
   /** How many OPEN findings of this severity a sport league has (#2032): one count. */
   countOpen(filter: { sportLeagueId: string; severity: ProviderSyncFindingSeverity }): Promise<number>;
   /**

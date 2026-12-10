@@ -313,7 +313,7 @@ export function createSportEventServices(
   /** What follows each results, field or game write (#1946): the app's one map, built in index.ts. */
   domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>,
   /** Where an event's bracket seat findings are raised (#2182): the app's one findings service. */
-  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent' | 'resolveLeagueValuesOfProvider' | 'holdGamePeriodsForRootAdmin' | 'holdGameKickoffForRootAdmin' | 'kickoffEnteredOfGame' | 'enteredKickoffValuesOfSource' | 'releaseEnteredKickoffsOfSource' | 'raiseOfSource' | 'raiseUnmappedParticipants' | 'resolveMovedSubjectsOfSource' | 'resolveOfEventValuesOfSource'>,
+  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent' | 'resolveLeagueValuesOfProvider' | 'holdGamePeriodsForRootAdmin' | 'holdGameKickoffForRootAdmin' | 'enteredKickoffsOf' | 'enteredKickoffValuesOfSource' | 'releaseEnteredKickoffsOfSource' | 'raiseOfSource' | 'raiseUnmappedParticipants' | 'resolveMovedSubjectsOfSource' | 'resolveOfEventValuesOfSource'>,
   /** EMAIL_CONFIG as it stands: how long a feed's next move of an event waits to tell members again (#1735). */
   readEmailConfig: () => Pick<EmailConfig, 'rescheduleNoticeGapHours'>,
   /**

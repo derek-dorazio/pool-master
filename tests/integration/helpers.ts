@@ -710,7 +710,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   });
   sharedProviderSettings = providerSettings;
   testApp.register(syncFindingsModule, { prefix: '/api/v1/ingestion/sync-findings', syncFindings: integrationSyncFindings(prisma, providerSettings) });
-  testApp.register(upcomingStartsModule, { prefix: '/api/v1/ingestion/upcoming-starts', upcomingStarts: new UpcomingStartsService({ reader: new PrismaUpcomingStartsReader(prisma) }) });
+  testApp.register(upcomingStartsModule, { prefix: '/api/v1/ingestion/upcoming-starts', upcomingStarts: new UpcomingStartsService({ reader: new PrismaUpcomingStartsReader(prisma), findings: integrationSyncFindings(prisma, providerSettings) }) });
   testApp.register(activityModule, { prefix: '/api/v1/activity', activity });
   testApp.register(customersModule, {
     prefix: '/api/v1/customers',

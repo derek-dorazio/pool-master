@@ -35,13 +35,13 @@ function entry({ isTest = false, gameOne = { scheduledDate: null, scheduledDateP
   const updateMatch = jest.fn(async () => match);
   const applySync = jest.fn(async (_sync: SportEventRoundMatchGameSync, _jobs?: readonly BackgroundJobRequest[]) => undefined);
   const holdGameKickoffForRootAdmin = jest.fn(async () => undefined);
-  const kickoffEnteredOfGame = jest.fn(async () => entered);
+  const enteredKickoffsOf = jest.fn(async (games: readonly { id: string }[]) => new Set(entered ? games.map((game) => game.id) : []));
   const kickoffEntry = new RootAdminKickoffEntry({
     sportEvents: { isTestEvent: async () => isTest, findById: async () => buildSportEvent({ id: EVENT_ID, sportLeagueId: 'league-1' }) },
     matches: { findBySportEvent: async () => bracket },
     bracket: { updateMatch },
     games: { findProviderIdsOfGame: async () => mappings, applySync },
-    findings: { holdGameKickoffForRootAdmin, kickoffEnteredOfGame },
+    findings: { holdGameKickoffForRootAdmin, enteredKickoffsOf },
     domainEvents: testDomainEvents(),
   });
   const gameOneId = expectDefined(gameNumbered(match, 1), 'game 1').id;

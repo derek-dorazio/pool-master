@@ -630,16 +630,18 @@ export class ProviderSyncFindingService {
   }
 
   /**
-   * Whether a root admin entered this Game's kickoff (#3066), by the Provider rows that map it:
-   * `enteredKickoffValuesOfSource`'s answer for one Game, a waived GAME_KICKOFF_MISSING at any of
-   * them. One statement per Provider mapping the Game (one in practice), none for an unmapped Game.
+   * Which of these Games have a kickoff a root admin entered (#3066), each by the Provider rows that
+   * map it: the one answer for a Game, a waived GAME_KICKOFF_MISSING at any of them. Answers the
+   * Games' ids. One statement however many Games, none for no mapped Game.
    */
-  async kickoffEnteredOfGame(input: { sportEventId: string; mappings: readonly { providerId: string; externalId: string }[] }): Promise<boolean> {
-    const entered = await Promise.all(input.mappings.map(({ providerId, externalId }) =>
-      // poolmaster-allow-query-in-loop: one per Provider mapping the Game, a provider or two at most
-      this.deps.repository.findWaivedValues({ kind: ProviderSyncFindingKind.GAME_KICKOFF_MISSING, sportEventId: input.sportEventId, providerId, providerValues: [externalId] })
-        .then((values) => values.has(externalId))));
-    return entered.includes(true);
+  async enteredKickoffsOf(games: readonly { id: string; sportEventId: string; mappings: readonly { providerId: string; externalId: string }[] }[]): Promise<Set<string>> {
+    const held = await this.deps.repository.findWaivedSubjects({
+      kind: ProviderSyncFindingKind.GAME_KICKOFF_MISSING,
+      subjects: games.flatMap((game) => game.mappings.map(({ providerId, externalId }) => ({ sportEventId: game.sportEventId, providerId, providerValue: externalId }))),
+    });
+    return new Set(games
+      .filter((game) => game.mappings.some((mapping) => held.some((subject) => subject.sportEventId === game.sportEventId && subject.providerId === mapping.providerId && subject.providerValue === mapping.externalId)))
+      .map((game) => game.id));
   }
 
   /**

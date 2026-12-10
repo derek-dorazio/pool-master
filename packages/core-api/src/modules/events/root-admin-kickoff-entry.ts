@@ -26,7 +26,7 @@ export interface RootAdminKickoffEntryDeps {
   bracket: Pick<SportEventBracketService, 'updateMatch'>;
   /** A later Game's kickoff is its own: the Game write the feed uses. */
   games: Pick<SportEventRoundMatchGameRepository, 'findProviderIdsOfGame' | 'applySync'>;
-  findings: Pick<ProviderSyncFindingService, 'holdGameKickoffForRootAdmin' | 'kickoffEnteredOfGame'>;
+  findings: Pick<ProviderSyncFindingService, 'holdGameKickoffForRootAdmin' | 'enteredKickoffsOf'>;
   domainEvents: Pick<DomainEvents, 'collect'>;
   logger?: FastifyBaseLogger;
 }
@@ -50,7 +50,7 @@ export class RootAdminKickoffEntry {
     if (match === undefined || game === undefined) throw new SportEventError(`Sport event ${sportEventId} has no Game ${gameId}.`, 'GAME_KICKOFF_GAME_NOT_FOUND', 404);
     const [event, mappings] = await Promise.all([this.deps.sportEvents.findById(sportEventId), this.deps.games.findProviderIdsOfGame(gameId)]);
     const stored = gameKickoffWithPrecisionOf(game, match);
-    if (stored?.precision === StartPrecision.DATE_TIME && !await this.deps.findings.kickoffEnteredOfGame({ sportEventId, mappings })) {
+    if (stored?.precision === StartPrecision.DATE_TIME && !(await this.deps.findings.enteredKickoffsOf([{ id: gameId, sportEventId, mappings }])).has(gameId)) {
       throw new SportEventError(`Game ${gameId}'s kickoff came from its feed with its time.`, 'GAME_KICKOFF_FED', 409);
     }
 

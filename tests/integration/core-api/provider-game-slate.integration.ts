@@ -6,7 +6,7 @@ import { PrismaSportEventParticipantRepository, PrismaSportEventRepository, Pris
 import { ProviderLeagueRefusedError, type ProviderScheduledGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import type { BracketMatchInput } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
-import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, getProviderRegistry, setupIntegrationTests, teardownIntegrationTests, integrationSportEventServices } from '../helpers';
+import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, getProviderRegistry, setupIntegrationTests, teardownIntegrationTests, integrationSportEventServices, integrationSyncFindings } from '../helpers';
 import { fakeSportDataProvider } from '../../support/fake-sport-data-provider';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { SYNCED_PROVIDER_ID, syncLeagueTo } from '../../support/league-sync';
@@ -22,6 +22,9 @@ import { post, reg } from '../../support/provider-places';
 import { expectDefined } from '../../support/expect-defined';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { dateOnly, timed } from '../../support/timed-starts';
+import { dateSyncedSlot } from '../../support/test-slots';
+import { PrismaUpcomingStartsReader } from '../../../packages/core-api/src/adapters/prisma-upcoming-starts-reader';
+import { UpcomingStartsService } from '../../../packages/core-api/src/modules/ingestion/upcoming-starts-service';
 
 // A synced league's game week takes its games from its provider (domain-model-concepts §1 *The sync owns events*, #1728), and a playoff
 // its bracket from its Season seats (#2182), against real Postgres: the draft's matches written
@@ -303,7 +306,7 @@ describe('Provider game slate (#1728)', () => {
     ]);
   });
 
-  it('keeps a root admin\'s kickoff for a game the feed sends as a day only, held by its waived GAME_KICKOFF_MISSING, until the feed\'s timed kickoff replaces it and resolves the finding; then refuses a new entry with 409 GAME_KICKOFF_FED, and one for a Game not in the event with 404', async () => {
+  it('keeps a root admin\'s kickoff for a game the feed sends as a day only, held by its waived GAME_KICKOFF_MISSING, until the feed\'s timed kickoff replaces it and resolves the finding; the Upcoming starts row showing it entered and then not; then refuses a new entry with 409 GAME_KICKOFF_FED, and one for a Game not in the event with 404', async () => {
     const { event, externalId, field, game } = await syncedWeek();
     const { providerGames } = integrationSportEventServices();
     const admin = await createTestUser({ isRootAdmin: true });
@@ -319,9 +322,18 @@ describe('Provider game slate (#1728)', () => {
     const notInEvent = await getApp().inject({ method: 'PUT', url: `/api/v1/events/${event.id}/games/${randomUUID()}/kickoff`, headers: admin.headers, payload: { kickoff: entered.toISOString() } });
     expect([notInEvent.statusCode, notInEvent.json<{ error: { code: string } }>().error.code]).toEqual([404, 'GAME_KICKOFF_GAME_NOT_FOUND']);
 
+    // Upcoming starts, read at an hour before the kickoff, as the root admin's screen reads it: an
+    // active league, its slot dated around the kickoff as its dating job leaves it.
+    await getPrisma().sportLeague.update({ where: { id: event.sportLeagueId }, data: { isActive: true } });
+    const { sportLeagueSeasonCompetitionSlotId } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
+    await dateSyncedSlot(getPrisma(), sportLeagueSeasonCompetitionSlotId, { startsAt: KICKOFF, endsAt: new Date(KICKOFF.getTime() + 4 * HOUR) });
+    const watch = new UpcomingStartsService({ reader: new PrismaUpcomingStartsReader(getAppPrisma()), findings: integrationSyncFindings(getAppPrisma()), now: () => new Date(KICKOFF.getTime() - HOUR) });
+    const gameOneRow = async () => (await watch.list()).slots.flatMap((slot) => slot.games).find((row) => row.id === gameOne.id);
+
     expect((await enter(entered)).statusCode).toBe(200);
     expect(await matchesOf(event.id)).toEqual([[1, field.Bears, field.Lions, entered.toISOString()]]);
     expect(await kickoffFinding()).toEqual([{ status: ProviderSyncFindingStatus.WAIVED, providerValue: 'g1' }]);
+    expect(await gameOneRow()).toMatchObject({ kickoffEntered: true, kickoff: entered });
 
     await sync([untimed]);
     expect(await matchesOf(event.id)).toEqual([[1, field.Bears, field.Lions, entered.toISOString()]]);
@@ -329,6 +341,7 @@ describe('Provider game slate (#1728)', () => {
     await sync([game('g1', 'Bears', 'Lions', 0)]);
     expect(await matchesOf(event.id)).toEqual([[1, field.Bears, field.Lions, KICKOFF.toISOString()]]);
     expect(await kickoffFinding()).toEqual([{ status: ProviderSyncFindingStatus.RESOLVED, providerValue: 'g1' }]);
+    expect(await gameOneRow()).toMatchObject({ kickoffEntered: false, kickoff: KICKOFF });
 
     const refused = await enter(entered);
     expect([refused.statusCode, refused.json<{ error: { code: string } }>().error.code]).toEqual([409, 'GAME_KICKOFF_FED']);

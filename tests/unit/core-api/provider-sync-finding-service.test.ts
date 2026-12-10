@@ -103,6 +103,8 @@ function inMemoryFindings(rows: ProviderSyncFinding[] = []) {
       raisedJobs.push([...jobs]);
       return raises.map((raise, index) => ({ id: `raised-${String(index)}`, kind: raise.kind, severity: raise.severity, sportLeagueId: raise.sportLeagueId }));
     },
+    findWaivedSubjects: async ({ kind, subjects }) => subjects.filter((subject) => rows.some((row) => row.kind === kind && row.status === ProviderSyncFindingStatus.WAIVED
+      && row.sportEvent?.id === subject.sportEventId && row.provider?.id === subject.providerId && row.providerValue === subject.providerValue)),
     findWaivedValues: async ({ kind, sportEventId, providerValues }) => new Set(rows
       .filter((row) => row.kind === kind && row.sportEvent?.id === sportEventId && row.status === ProviderSyncFindingStatus.WAIVED && row.providerValue !== null && providerValues.includes(row.providerValue))
       .map((row) => row.providerValue ?? '')),
@@ -460,10 +462,10 @@ describe('ProviderSyncFindingService holding a synced Game\'s periods for a root
       finding({ kind: ProviderSyncFindingKind.GAME_KICKOFF_MISSING, status: ProviderSyncFindingStatus.OPEN, providerValue: 'missing', sportEvent: event }),
       finding({ kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, status: ProviderSyncFindingStatus.WAIVED, providerValue: 'periods', sportEvent: event }),
     );
-    const entered = (externalId: string) => findings.kickoffEnteredOfGame({ sportEventId: 'event-1', mappings: [{ providerId: PROVIDER.id, externalId }] });
+    const gameAt = (externalId: string, sportEventId = 'event-1') => ({ id: `game-${externalId}-${sportEventId}`, sportEventId, mappings: [{ providerId: PROVIDER.id, externalId }] });
 
-    await expect(Promise.all(['entered', 'missing', 'periods'].map(entered))).resolves.toEqual([true, false, false]);
-    await expect(findings.kickoffEnteredOfGame({ sportEventId: 'event-1', mappings: [] })).resolves.toBe(false);
+    await expect(findings.enteredKickoffsOf([gameAt('entered'), gameAt('missing'), gameAt('periods'), gameAt('entered', 'event-2'), { id: 'unmapped', sportEventId: 'event-1', mappings: [] }]))
+      .resolves.toEqual(new Set(['game-entered-event-1']));
     await expect(findings.enteredKickoffValuesOfSource(providerSourceIdOf(PROVIDER.code), { sportEventId: 'event-1', providerValues: ['entered', 'missing', 'periods'] }))
       .resolves.toEqual(new Set(['entered']));
   });

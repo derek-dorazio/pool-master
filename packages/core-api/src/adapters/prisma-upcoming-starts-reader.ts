@@ -28,7 +28,7 @@ const GAME_SELECT = {
   scheduledDatePrecision: true,
   status: true,
   sportEventId: true,
-  providerMappings: { select: { sportLeagueProviderMappingId: true, externalId: true } },
+  providerMappings: { select: { sportLeagueProviderMappingId: true, externalId: true, sportLeagueProviderMapping: { select: { providerLeague: { select: { providerId: true } } } } } },
   match: {
     select: {
       matchNumber: true,
@@ -106,17 +106,7 @@ export class PrismaUpcomingStartsReader implements UpcomingStartsReader {
       orderBy: { id: 'asc' },
     });
     const events = slots.flatMap((slot) => (slot.eventSlot === null ? [] : [slot.eventSlot.sportEvent]));
-    const listedGames = slots.flatMap((slot) => slot.eventSlot?.games ?? []);
-    const [names, enteredKickoffs] = await Promise.all([
-      eventNamesOf(this.prisma, events),
-      // A kickoff a root admin entered is held by its Game's waived GAME_KICKOFF_MISSING (#3066), as
-      // `ProviderSyncFindingService.enteredKickoffValuesOfSource` reads it for the sync.
-      listedGames.length === 0 ? [] : this.prisma.providerSyncFinding.findMany({
-        where: { kind: ProviderSyncFindingKind.GAME_KICKOFF_MISSING, status: ProviderSyncFindingStatus.WAIVED, sportEventId: { in: [...new Set(listedGames.map((game) => game.sportEventId))] } },
-        select: { sportEventId: true, providerValue: true, sportLeague: { select: { selectedProviderMappingId: true } } },
-        orderBy: { id: 'asc' },
-      }),
-    ]);
+    const names = await eventNamesOf(this.prisma, events);
     const findingsOfSlot = groupBy(findings.flatMap((finding) => (finding.seasonSlotId === null ? [] : [{ key: finding.seasonSlotId, view: { id: finding.id, kind: finding.kind } }])));
 
     return slots.flatMap((slot): UpcomingStartSlotView[] => {
@@ -135,8 +125,8 @@ export class PrismaUpcomingStartsReader implements UpcomingStartsReader {
           openFindings: gameFindings
             .filter((finding) => finding.sportEventId === game.sportEventId && game.providerMappings.some((mapping) => mapping.sportLeagueProviderMappingId === finding.sportLeagueProviderMappingId && mapping.externalId === finding.externalId))
             .map((finding) => ({ id: finding.id, kind: finding.kind })),
-          kickoffEntered: enteredKickoffs.some((hold) => hold.sportEventId === game.sportEventId
-            && game.providerMappings.some((mapping) => mapping.sportLeagueProviderMappingId === hold.sportLeague.selectedProviderMappingId && mapping.externalId === hold.providerValue)),
+          sportEventId: game.sportEventId,
+          providerMappings: game.providerMappings.map((mapping) => ({ providerId: mapping.sportLeagueProviderMapping.providerLeague.providerId, externalId: mapping.externalId })),
         };
       }).sort(byStart((game) => game.kickoff));
       const openFindings = findingsOfSlot.get(slot.id) ?? [];

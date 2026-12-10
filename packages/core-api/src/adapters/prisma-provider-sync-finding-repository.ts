@@ -8,6 +8,7 @@ import type {
   ProviderSyncFindingLeagueValues,
   ProviderSyncFindingMovedSubject,
   ProviderSyncFindingRepository,
+  WaivedSubject,
 } from '@poolmaster/shared/db';
 import {
   ProviderSyncFindingStatus,
@@ -69,6 +70,22 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
       select: { providerValue: true },
     });
     return new Set(rows.flatMap((row) => (row.providerValue === null ? [] : [row.providerValue])));
+  }
+
+  async findWaivedSubjects({ kind, subjects }: { kind: ProviderSyncFindingKind; subjects: readonly WaivedSubject[] }): Promise<WaivedSubject[]> {
+    if (subjects.length === 0) return [];
+    const rows = await this.prisma.providerSyncFinding.findMany({
+      where: {
+        kind,
+        status: ProviderSyncFindingStatus.WAIVED,
+        sportEventId: { in: [...new Set(subjects.map((subject) => subject.sportEventId))] },
+        providerValue: { in: [...new Set(subjects.map((subject) => subject.providerValue))] },
+      },
+      select: { sportEventId: true, providerId: true, providerValue: true },
+      orderBy: { id: 'asc' },
+    });
+    // The read narrows by event and value; a subject is the three together.
+    return subjects.filter((subject) => rows.some((row) => row.sportEventId === subject.sportEventId && row.providerId === subject.providerId && row.providerValue === subject.providerValue));
   }
 
   async findOpenLeagueValues({ kind, sportLeagueId, providerId, providerValues }: { kind: ProviderSyncFindingKind; sportLeagueId: string; providerId: string; providerValues: readonly string[] }): Promise<Set<string>> {

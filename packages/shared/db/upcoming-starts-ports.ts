@@ -26,8 +26,9 @@ export interface UpcomingStartGameView {
   /** Its Match's sides in side order; a side's participant is null while its seat is not filled. */
   sides: ReadonlyArray<{ sideNumber: number; participantName: string | null }>;
   openFindings: readonly UpcomingStartFindingView[];
-  /** Whether a root admin entered its kickoff (#3066): its GAME_KICKOFF_MISSING is waived, holding the entry until the feed sends a timed one. */
-  kickoffEntered: boolean;
+  /** Its event, and the Provider rows that map it with its id at each: what a root admin's entered kickoff is held by (#3066). */
+  sportEventId: string;
+  providerMappings: ReadonlyArray<{ providerId: string; externalId: string }>;
 }
 
 /** A synced Season slot on Upcoming starts, with its Games that are on it. */

@@ -10,6 +10,7 @@ import {
   ContestStatus,
   ContestType,
   MatchStatus,
+  ProviderCode,
   ProviderSyncFindingKind,
   ProviderSyncFindingSeverity,
   ProviderSyncFindingStatus,
@@ -170,25 +171,34 @@ describe('PrismaUpcomingStartsReader.findUpcomingStarts: the slots and Games Upc
   });
 });
 
-describe('PrismaUpcomingStartsReader.findUpcomingStarts: kickoffs a root admin entered (#3066)', () => {
-  it('[entered] marks a Game whose GAME_KICKOFF_MISSING is waived as entered, and not one whose finding is resolved or held at another event', async () => {
+describe('GET /api/v1/ingestion/upcoming-starts: kickoffs a root admin entered (#3066)', () => {
+  it('marks a Game whose GAME_KICKOFF_MISSING is waived at the Provider that maps it as entered, offering a correction, and not one whose finding is resolved, names no Provider, or is held at another event', async () => {
+    const now = new Date();
     const sportLeagueId = await syncedLeague();
-    const event = await eventStarting(sportLeagueId, at(2 * HOUR));
-    const other = await eventStarting(sportLeagueId, at(3 * HOUR));
-    const holdOf = async (target: { id: string; sportEventSlotId: string }, externalId: string, status: ProviderSyncFindingStatus) => {
-      const game = await gameOf(target, at(2 * HOUR));
-      await mapGameAtProvider(getPrisma(), game, externalId);
-      const finding = await openFinding(sportLeagueId, ProviderSyncFindingKind.GAME_KICKOFF_MISSING, { sportEventId: event.id, providerValue: externalId });
-      if (status !== ProviderSyncFindingStatus.OPEN) await getPrisma().providerSyncFinding.update({ where: { id: finding.id }, data: { status } });
+    const event = await eventStarting(sportLeagueId, at(2 * HOUR, now));
+    const other = await eventStarting(sportLeagueId, at(3 * HOUR, now));
+    const prisma = getPrisma();
+    const balldontlie = (await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { id: true } })).id;
+    const holdOf = async (target: { id: string; sportEventSlotId: string }, externalId: string, hold: { status: ProviderSyncFindingStatus; providerId: string | null; sportEventId: string }) => {
+      const game = await gameOf(target, at(2 * HOUR, now));
+      await mapGameAtProvider(prisma, game, externalId);
+      const finding = await openFinding(sportLeagueId, ProviderSyncFindingKind.GAME_KICKOFF_MISSING, { sportEventId: hold.sportEventId, providerValue: externalId });
+      await prisma.providerSyncFinding.update({ where: { id: finding.id }, data: { status: hold.status, providerId: hold.providerId } });
       return game.id;
     };
-    const entered = await holdOf(event, 'bdl-entered', ProviderSyncFindingStatus.WAIVED);
-    const resolved = await holdOf(event, 'bdl-replaced', ProviderSyncFindingStatus.RESOLVED);
-    const elsewhere = await holdOf(other, 'bdl-elsewhere', ProviderSyncFindingStatus.WAIVED);
+    const { WAIVED, RESOLVED } = ProviderSyncFindingStatus;
+    const entered = await holdOf(event, 'bdl-entered', { status: WAIVED, providerId: balldontlie, sportEventId: event.id });
+    const resolved = await holdOf(event, 'bdl-replaced', { status: RESOLVED, providerId: balldontlie, sportEventId: event.id });
+    const atNoProvider = await holdOf(event, 'bdl-no-provider', { status: WAIVED, providerId: null, sportEventId: event.id });
+    const elsewhere = await holdOf(other, 'bdl-elsewhere', { status: WAIVED, providerId: balldontlie, sportEventId: event.id });
+    const rootAdmin = await createTestUser({ isRootAdmin: true });
 
-    const games = (await reader().findUpcomingStarts(WINDOW)).filter((slot) => slot.sportLeague.id === sportLeagueId).flatMap((slot) => slot.games);
+    const body = UpcomingStartsResponseSchema.parse((await get('/api/v1/ingestion/upcoming-starts', rootAdmin)).json());
 
-    expect(Object.fromEntries(games.map((game) => [game.id, game.kickoffEntered]))).toEqual({ [entered]: true, [resolved]: false, [elsewhere]: false });
+    const games = body.slots.filter((slot) => slot.sportLeague.id === sportLeagueId).flatMap((slot) => slot.games);
+    expect(Object.fromEntries(games.map((game) => [game.id, [game.kickoffEntered, game.actions.includes(StartWatchAction.ENTER_KICKOFF)]]))).toEqual({
+      [entered]: [true, true], [resolved]: [false, false], [atNoProvider]: [false, false], [elsewhere]: [false, false],
+    });
   });
 });
 
