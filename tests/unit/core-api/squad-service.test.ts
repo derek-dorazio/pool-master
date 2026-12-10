@@ -155,7 +155,7 @@ describe('SquadService', () => {
     });
     userFindById.mockResolvedValue(buildUser({ id: 'user-1', firstName: 'Derek', lastName: 'Dorazio' }));
 
-    const service = new SquadService(passThroughMembershipTransaction({
+    const service = new SquadService(passThroughMembershipTransaction({ now: () => new Date(),
       squads: squadRepo,
       squadMemberships: squadMembershipRepo,
       leagueMemberships: leagueMembershipRepo,
@@ -187,7 +187,7 @@ describe('SquadService', () => {
     const txMemberships = createSquadMembershipRepo({
       create: jest.fn().mockRejectedValue(new Error('owner insert hit the one-team-per-member key')),
     });
-    const service = new SquadService({
+    const service = new SquadService({ now: () => new Date(),
       squads: createSquadRepo({ create: outsideTransaction, findByLeagueAndName: jest.fn().mockResolvedValue(null) }),
       squadMemberships: createSquadMembershipRepo({
         findByLeagueAndUser: jest.fn().mockResolvedValue(null),
@@ -222,7 +222,7 @@ describe('SquadService', () => {
   });
 
   it('rejects creating a second active squad in the same league', async () => {
-    const service = new SquadService(passThroughMembershipTransaction({
+    const service = new SquadService(passThroughMembershipTransaction({ now: () => new Date(),
       squads: createSquadRepo(),
       squadMemberships: createSquadMembershipRepo({
         findByLeagueAndUser: jest.fn().mockResolvedValue({
@@ -279,7 +279,7 @@ describe('SquadService', () => {
       findByLeagueAndUser: jest.fn().mockResolvedValue(null),
     });
 
-    const service = new SquadService(passThroughMembershipTransaction({
+    const service = new SquadService(passThroughMembershipTransaction({ now: () => new Date(),
       squads: squadRepo,
       squadMemberships: squadMembershipRepo,
       leagueMemberships: leagueMembershipRepo,
@@ -328,7 +328,7 @@ describe('SquadService', () => {
     });
 
     function buildService(squadRepo: SquadRepository, squadMembershipRepo = createSquadMembershipRepo()) {
-      return new SquadService(passThroughMembershipTransaction({
+      return new SquadService(passThroughMembershipTransaction({ now: () => new Date(),
         squads: squadRepo,
         squadMemberships: squadMembershipRepo,
         leagueMemberships: createLeagueMembershipRepo({
@@ -468,7 +468,7 @@ describe('SquadService', () => {
     });
     userFindById.mockResolvedValue(buildUser({ id: 'user-1', firstName: 'Derek', lastName: 'Dorazio' }));
 
-    const service = new SquadService(passThroughMembershipTransaction({
+    const service = new SquadService(passThroughMembershipTransaction({ now: () => new Date(),
       squads: squadRepo,
       squadMemberships: squadMembershipRepo,
       leagueMemberships: leagueMembershipRepo,
@@ -565,7 +565,7 @@ describe('SquadService', () => {
         squadRepo,
         squadMembershipRepo,
         leagueMembershipRepo,
-        service: new SquadService(passThroughMembershipTransaction({
+        service: new SquadService(passThroughMembershipTransaction({ now: () => new Date(),
           squads: squadRepo,
           squadMemberships: squadMembershipRepo,
           leagueMemberships: leagueMembershipRepo,
@@ -661,7 +661,7 @@ describe('SquadService', () => {
       }),
     });
 
-    const service = new SquadService(passThroughMembershipTransaction({
+    const service = new SquadService(passThroughMembershipTransaction({ now: () => new Date(),
       squads: squadRepo,
       squadMemberships: squadMembershipRepo,
       leagueMemberships: leagueMembershipRepo,
@@ -705,7 +705,7 @@ describe('SquadService', () => {
       });
       userFindById.mockResolvedValue(buildUser({ id: 'user-1', firstName: 'Derek', lastName: 'Dorazio' }));
 
-      const service = new SquadService(passThroughMembershipTransaction({
+      const service = new SquadService(passThroughMembershipTransaction({ now: () => new Date(),
         squads: squadRepo,
         squadMemberships: squadMembershipRepo,
         leagueMemberships: leagueMembershipRepo,
@@ -750,7 +750,7 @@ describe('SquadService', () => {
       });
       userFindById.mockResolvedValue(buildUser({ id: 'user-1', firstName: 'Derek', lastName: 'Dorazio' }));
 
-      const service = new SquadService(passThroughMembershipTransaction({
+      const service = new SquadService(passThroughMembershipTransaction({ now: () => new Date(),
         squads: squadRepo,
         squadMemberships: squadMembershipRepo,
         leagueMemberships: leagueMembershipRepo,
@@ -780,7 +780,7 @@ describe('SquadService', () => {
         findByLeagueAndUser: jest.fn().mockResolvedValue({ ...baseMembership, role: 'COMMISSIONER' }),
       });
 
-      const service = new SquadService(passThroughMembershipTransaction({
+      const service = new SquadService(passThroughMembershipTransaction({ now: () => new Date(),
         squads: squadRepo,
         squadMemberships: squadMembershipRepo,
         leagueMemberships: leagueMembershipRepo,
@@ -811,7 +811,7 @@ describe('SquadService', () => {
         findByLeagueAndUser: jest.fn().mockResolvedValue({ ...baseMembership, role: 'COMMISSIONER' }),
       });
 
-      const service = new SquadService(passThroughMembershipTransaction({
+      const service = new SquadService(passThroughMembershipTransaction({ now: () => new Date(),
         squads: squadRepo,
         squadMemberships: squadMembershipRepo,
         leagueMemberships: leagueMembershipRepo,
@@ -934,7 +934,7 @@ describe('SquadService', () => {
         .mockResolvedValueOnce([])
         .mockResolvedValueOnce([]),
     });
-    const service = new SquadService(passThroughMembershipTransaction({
+    const service = new SquadService(passThroughMembershipTransaction({ now: () => new Date(),
       squads: squadRepo,
       squadMemberships: squadMembershipRepo,
       leagueMemberships: leagueMembershipRepo,

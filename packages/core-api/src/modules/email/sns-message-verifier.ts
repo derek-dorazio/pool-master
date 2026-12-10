@@ -6,6 +6,7 @@
  * https://docs.aws.amazon.com/sns/latest/dg/sns-verify-signature-of-message.html
  */
 
+import type { Clock } from '../../core/clock';
 import { createVerify } from 'node:crypto';
 import type { SnsMessage } from '@poolmaster/shared/dto';
 
@@ -50,17 +51,17 @@ export function isSnsUrl(url: string, pathSuffix?: string): boolean {
 export interface SnsMessageVerifierOptions {
   /** Fetches a signing certificate (PEM). The app's uses fetch; tests pass their own. */
   fetchCertificate?: (url: string) => Promise<string>;
-  now?: () => Date;
+  now: Clock;
 }
 
 export class SnsMessageVerifier {
   private readonly certificates = new Map<string, Promise<string>>();
   private readonly fetchCertificate: (url: string) => Promise<string>;
-  private readonly now: () => Date;
+  private readonly now: Clock;
 
-  constructor(options: SnsMessageVerifierOptions = {}) {
+  constructor(options: SnsMessageVerifierOptions) {
     this.fetchCertificate = options.fetchCertificate ?? fetchText;
-    this.now = options.now ?? (() => new Date());
+    this.now = options.now;
   }
 
   /**

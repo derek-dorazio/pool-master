@@ -5,6 +5,7 @@
  * Rows are written through the ports' own creates, so both targets are seeded by the same code.
  * Reads that span every league (plan sweeps, recent joiners) are asserted on this case's rows only.
  */
+import { leagueMembershipCache } from '../../../packages/core-api/src/core/wiring';
 import { randomUUID } from 'node:crypto';
 import type {
   LeagueInvitationRepository,
@@ -128,7 +129,7 @@ export function postgresLeaguePeople(): LeaguePeople {
   return {
     users: new PrismaUserRepository(prisma),
     leagues: new PrismaLeagueRepository(prisma),
-    memberships: new PrismaLeagueMembershipRepository(prisma),
+    memberships: new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache),
     squads: new PrismaSquadRepository(prisma),
     squadMemberships: new PrismaSquadMembershipRepository(prisma),
     leagueInvitations: new PrismaLeagueInvitationRepository(prisma),

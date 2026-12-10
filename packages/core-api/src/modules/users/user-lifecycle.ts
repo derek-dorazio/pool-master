@@ -78,11 +78,12 @@ export function hasUserDeleteDependencies(counts: UserDeleteDependencyCounts): b
 export async function revokeUserSessions(
   prisma: PrismaLike,
   userId: string,
+  now: Date,
   keepToken?: string | null,
 ): Promise<number> {
   const result = await prisma.refreshToken.updateMany({
     where: { userId, revokedAt: null, ...(keepToken ? { NOT: { tokenHash: hashRefreshToken(keepToken) } } : {}) },
-    data: { revokedAt: new Date() },
+    data: { revokedAt: now },
   });
   return result.count;
 }

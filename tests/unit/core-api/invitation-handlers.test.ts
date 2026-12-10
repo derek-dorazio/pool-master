@@ -36,7 +36,7 @@ function service(overrides: Partial<InvitationService> = {}) {
   return Object.assign(defaults, overrides);
 }
 const users = (found: boolean) => fakeUserRepo({ findById: () => Promise.resolve(found ? buildUser({ id: 'user-2' }) : null) });
-const handlersOver = (fake: ReturnType<typeof service>, found = true) => createInvitationHandlers(stubInstance(InvitationService, fake), users(found));
+const handlersOver = (fake: ReturnType<typeof service>, found = true) => createInvitationHandlers(stubInstance(InvitationService, fake), users(found), () => new Date());
 
 const requests = {
   sendInvitations: () => stubRequest({ params: { id: 'league-1' }, body: { emails: ['a@example.test'], message: ' Join ' }, authUser: commish }),

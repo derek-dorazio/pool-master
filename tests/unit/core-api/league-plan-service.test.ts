@@ -67,7 +67,7 @@ describe('LeaguePlanService', () => {
     const commissioner = { userId: world.addUser().id, isRootAdmin: false };
     const league = world.addLeague();
     // Someone else moves the league to Pro between this change's read and its write.
-    const service = new LeaguePlanService({
+    const service = new LeaguePlanService({ now: () => new Date(),
       leagues: {
         ...world.leagues,
         changePlan: async (leagueId, change) => {

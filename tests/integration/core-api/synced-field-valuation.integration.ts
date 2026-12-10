@@ -129,7 +129,7 @@ describe('Synced field valuation (#1822)', () => {
         domainEvents: testDomainEvents(),
         repository: new PrismaProviderSyncFindingRepository(getPrisma()),
         providers: { all: () => [{ ...provider, leagues: [] }] },
-        participants: new ParticipantService(new PrismaParticipantRepository(getPrisma()), new PrismaParticipantProviderMappingRepository(getPrisma()), testDomainEvents()),
+        participants: new ParticipantService(new PrismaParticipantRepository(getPrisma()), new PrismaParticipantProviderMappingRepository(getPrisma()), testDomainEvents(), () => new Date()),
         slotNamePatterns: new PrismaSlotNamePatternRepository(getPrisma()),
         now: () => new Date(),
       }),

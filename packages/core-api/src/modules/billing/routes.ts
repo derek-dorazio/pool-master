@@ -3,6 +3,7 @@
  * expansions (the #931 plan §4, §5). Commissioners read and expand; a root admin gives an
  * expansion free. Members never see prices, so nothing here is for them.
  */
+import { leagueMembershipCache } from '../../core/wiring';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type {
   BillingConfig,
@@ -50,7 +51,7 @@ export function billingModule(fastify: FastifyInstance, opts: BillingModuleOptio
   void fastify.register(schemaComponentsPlugin);
 
   const prisma = getAppPrisma(fastify);
-  const membershipRepo = new PrismaLeagueMembershipRepository(prisma);
+  const membershipRepo = new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache);
   const expansions = new ContestExpansionService({
     contests: new PrismaContestRepository(prisma),
     leagues: new PrismaLeagueRepository(prisma),

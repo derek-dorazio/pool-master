@@ -4,6 +4,8 @@
  * services that move a contest.
  */
 
+import { leagueMembershipCache } from '../../core/wiring';
+import { systemClock } from '../../core/clock';
 import type { PrismaClient } from '@prisma/client';
 import type { FastifyBaseLogger } from 'fastify';
 import type { EmailConfig } from '@poolmaster/shared/dto';
@@ -69,7 +71,7 @@ export function createEntryReminders(prisma: PrismaClient, options: {
     sportLeagues: new PrismaSportLeagueRepository(prisma),
     squares: new PrismaSquaresRepository(prisma),
     leagues: new PrismaLeagueRepository(prisma),
-    memberships: new PrismaLeagueMembershipRepository(prisma),
+    memberships: new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache),
     squadMemberships: new PrismaSquadMembershipRepository(prisma),
     users: new PrismaUserRepository(prisma),
     ...options,
@@ -83,7 +85,7 @@ export function createContestNotices(prisma: PrismaClient, options: {
   appBaseUrl: string;
   logger: FastifyBaseLogger;
 }): ContestNotices {
-  return new ContestNotices({
+  return new ContestNotices({ now: systemClock,
     contests: new PrismaContestRepository(prisma),
     configurations: new PrismaContestConfigurationRepository(prisma),
     sportEvents: new PrismaSportEventRepository(prisma),
@@ -92,7 +94,7 @@ export function createContestNotices(prisma: PrismaClient, options: {
     tiers: createSportEventTierService(prisma, options.logger),
     entries: new PrismaContestEntryRepository(prisma),
     leagues: new PrismaLeagueRepository(prisma),
-    memberships: new PrismaLeagueMembershipRepository(prisma),
+    memberships: new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache),
     squadMemberships: new PrismaSquadMembershipRepository(prisma),
     users: new PrismaUserRepository(prisma),
     ...options,
@@ -104,7 +106,7 @@ export function createContestEmailJobs(prisma: PrismaClient, options: {
   notices: Pick<ContestNotices, 'contestStarted' | 'contestSettled' | 'contestEventChanged' | 'contestReopened' | 'contestResultsCorrected'>;
   logger: FastifyBaseLogger;
 }): ContestEmailJobs {
-  return new ContestEmailJobs({
+  return new ContestEmailJobs({ now: systemClock,
     contests: new PrismaContestRepository(prisma),
     sportEvents: new PrismaSportEventRepository(prisma),
     finalStandings: {
@@ -134,7 +136,7 @@ export function createCommissionerNotices(prisma: PrismaClient, options: {
     leagues: new PrismaLeagueRepository(prisma),
     favorites: new PrismaLeagueFavoriteSportLeagueRepository(prisma),
     sportLeagues: new PrismaSportLeagueRepository(prisma),
-    memberships: new PrismaLeagueMembershipRepository(prisma),
+    memberships: new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache),
     users: new PrismaUserRepository(prisma),
     eventPages: createEventPageService(prisma, options.logger),
     standings: new PrismaContestEntryStandingRepository(prisma),
@@ -149,7 +151,7 @@ export function createContestExpandedNotices(prisma: PrismaClient, options: {
 }): ContestExpandedNotices {
   return new ContestExpandedNotices({
     leagues: new PrismaLeagueRepository(prisma),
-    memberships: new PrismaLeagueMembershipRepository(prisma),
+    memberships: new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache),
     users: new PrismaUserRepository(prisma),
     ...options,
   });
@@ -218,7 +220,7 @@ export function createLiveStandings(prisma: PrismaClient, options: {
     sportLeagues: new PrismaSportLeagueRepository(prisma),
     positions: new PrismaStandingsEmailPositionRepository(prisma),
     leagues: new PrismaLeagueRepository(prisma),
-    memberships: new PrismaLeagueMembershipRepository(prisma),
+    memberships: new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache),
     squadMemberships: new PrismaSquadMembershipRepository(prisma),
     users: new PrismaUserRepository(prisma),
     ...options,
@@ -234,7 +236,7 @@ export function createMemberJoinedNotices(prisma: PrismaClient, options: {
   logger: FastifyBaseLogger;
 }): MemberJoinedNotices {
   return new MemberJoinedNotices({
-    memberships: new PrismaLeagueMembershipRepository(prisma),
+    memberships: new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache),
     leagues: new PrismaLeagueRepository(prisma),
     squadMemberships: new PrismaSquadMembershipRepository(prisma),
     users: new PrismaUserRepository(prisma),
@@ -254,8 +256,8 @@ export function createPlanPreviewNotices(prisma: PrismaClient, options: {
   const leagues = new PrismaLeagueRepository(prisma);
   return new PlanPreviewNotices({
     leagues,
-    plans: new LeaguePlanService({ leagues, planEntitlements: options.planEntitlements, logger: options.logger }),
-    memberships: new PrismaLeagueMembershipRepository(prisma),
+    plans: new LeaguePlanService({ now: systemClock, leagues, planEntitlements: options.planEntitlements, logger: options.logger }),
+    memberships: new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache),
     users: new PrismaUserRepository(prisma),
     ...options,
   });

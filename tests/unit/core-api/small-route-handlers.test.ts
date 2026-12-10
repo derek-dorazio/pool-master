@@ -129,7 +129,7 @@ describe('league event email settings handler', () => {
   const handlersWith = (update: LeagueEventEmailSettingsService['update'], favoritesOf: LeagueEventEmailSettingsService['favoritesOf'] = () => Promise.resolve([])) => createLeagueEventEmailSettingsHandlers(
     stubInstance(LeagueEventEmailSettingsService, { update, favoritesOf }),
     platinumEntitlements(),
-    { countActivityFor: () => Promise.resolve({ memberCount: 3, activeContestCount: 1 }) },
+    { countActivityFor: () => Promise.resolve({ memberCount: 3, activeContestCount: 1 }) }, () => new Date(),
   );
   const handlerWith = (update: LeagueEventEmailSettingsService['update']) => handlersWith(update).updateLeagueEventEmailSettings;
   const request = () => stubRequest({ params: { id: 'league-1' }, body: {} });
@@ -169,7 +169,7 @@ describe('contest config template handlers', () => {
 
   it('keeps the public list by its filters, an omitted filter read as blank, and reads the service once per filter set', async () => {
     const listTemplates = jest.fn((..._args: unknown[]) => Promise.resolve([template]));
-    const handlers = createContestConfigTemplateHandlers(stubInstance(ContestConfigTemplateService, { listTemplates }), new ReadCache(60_000));
+    const handlers = createContestConfigTemplateHandlers(stubInstance(ContestConfigTemplateService, { listTemplates }), new ReadCache(60_000), () => new Date());
     const query = { sport: Sport.GOLF };
 
     const first = await callHandler(handlers.listTemplates, stubRequest({ query }));
@@ -183,7 +183,7 @@ describe('contest config template handlers', () => {
   it('clears the kept lists once an update lands, so the next list reads afresh', async () => {
     const listTemplates = jest.fn((..._args: unknown[]) => Promise.resolve([template]));
     const updateTemplate = jest.fn((..._args: unknown[]) => Promise.resolve(template));
-    const handlers = createContestConfigTemplateHandlers(stubInstance(ContestConfigTemplateService, { listTemplates, updateTemplate }), new ReadCache(60_000));
+    const handlers = createContestConfigTemplateHandlers(stubInstance(ContestConfigTemplateService, { listTemplates, updateTemplate }), new ReadCache(60_000), () => new Date());
     await callHandler(handlers.listTemplates, stubRequest({ query: {} }));
 
     const reply = await callHandler(handlers.updateTemplate, stubRequest({ params: { templateId: 't1' }, body: {} }));
@@ -194,7 +194,7 @@ describe('contest config template handlers', () => {
   });
 
   it('refuses a list query that asks none of the three questions with 400 CONTEST_CONFIG_TEMPLATE_LIST_QUERY_UNSUPPORTED', async () => {
-    const handlers = createContestConfigTemplateHandlers(stubInstance(ContestConfigTemplateService, { listTemplates: () => Promise.reject(new ContestConfigTemplateListQueryError()) }), new ReadCache(60_000));
+    const handlers = createContestConfigTemplateHandlers(stubInstance(ContestConfigTemplateService, { listTemplates: () => Promise.reject(new ContestConfigTemplateListQueryError()) }), new ReadCache(60_000), () => new Date());
 
     const reply = await callHandler(handlers.listTemplates, stubRequest({ query: {} }));
 
@@ -202,7 +202,7 @@ describe('contest config template handlers', () => {
   });
 
   it('passes an unexpected list failure on to the global error handler', async () => {
-    const handlers = createContestConfigTemplateHandlers(stubInstance(ContestConfigTemplateService, { listTemplates: () => Promise.reject(boom) }), new ReadCache(60_000));
+    const handlers = createContestConfigTemplateHandlers(stubInstance(ContestConfigTemplateService, { listTemplates: () => Promise.reject(boom) }), new ReadCache(60_000), () => new Date());
 
     await expect(callHandler(handlers.listTemplates, stubRequest({ query: { active: true } }))).rejects.toBe(boom);
   });
@@ -213,7 +213,7 @@ describe('contest config template handlers', () => {
     ['scoring settings of another definition with 422 CONTEST_CONFIG_TEMPLATE_SCORING_MISMATCH', new ContestConfigTemplateScoringMismatchError('KNOCKOUT_ROUND_POINTS', 'FINISH_POSITION_POINTS'), 422, 'CONTEST_CONFIG_TEMPLATE_SCORING_MISMATCH'],
     ['a ranked top N its league\'s poll cannot take with 422 PICK_EM_RANKED_TOP_N_UNAVAILABLE', new ContestConfigTemplateRankedTopNError(25), 422, 'PICK_EM_RANKED_TOP_N_UNAVAILABLE'],
   ])('answers an update of %s', async (_label, error, status, code) => {
-    const handlers = createContestConfigTemplateHandlers(stubInstance(ContestConfigTemplateService, { updateTemplate: () => Promise.reject(error) }), new ReadCache(60_000));
+    const handlers = createContestConfigTemplateHandlers(stubInstance(ContestConfigTemplateService, { updateTemplate: () => Promise.reject(error) }), new ReadCache(60_000), () => new Date());
 
     const reply = await callHandler(handlers.updateTemplate, stubRequest({ params: { templateId: 't1' }, body: {} }));
 
@@ -221,7 +221,7 @@ describe('contest config template handlers', () => {
   });
 
   it('passes an unexpected update failure on to the global error handler', async () => {
-    const handlers = createContestConfigTemplateHandlers(stubInstance(ContestConfigTemplateService, { updateTemplate: () => Promise.reject(boom) }), new ReadCache(60_000));
+    const handlers = createContestConfigTemplateHandlers(stubInstance(ContestConfigTemplateService, { updateTemplate: () => Promise.reject(boom) }), new ReadCache(60_000), () => new Date());
 
     await expect(callHandler(handlers.updateTemplate, stubRequest({ params: { templateId: 't1' }, body: {} }))).rejects.toBe(boom);
   });
@@ -230,7 +230,7 @@ describe('contest config template handlers', () => {
 describe('event page handler errors', () => {
   const handlersWith = (getPage: EventPageService['getPage']) => createEventPageHandlers(
     stubInstance(EventPageService, { getPage }),
-    { lists: new ReadCache<EventPageView[]>(60_000), pages: new ReadCache<EventPageView>(60_000) },
+    { lists: new ReadCache<EventPageView[]>(60_000), pages: new ReadCache<EventPageView>(60_000) }, () => new Date(),
   );
 
   it('answers an address with no page with 404 EVENT_PAGE_NOT_FOUND', async () => {

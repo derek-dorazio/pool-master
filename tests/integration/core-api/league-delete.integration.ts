@@ -4,6 +4,7 @@
  * memberships and teams. Every one of those writes picks its rows by the league, so another
  * league's rows must come through untouched. No mocks.
  */
+import { leagueMembershipCache } from '../../../packages/core-api/src/core/wiring';
 import { randomUUID } from 'node:crypto';
 import {
   PrismaChampionshipProfileRepository,
@@ -26,10 +27,10 @@ afterAll(async () => {
 });
 
 function leagueService(): LeagueService {
-  return new LeagueService({
+  return new LeagueService({ now: () => new Date(), membershipCache: leagueMembershipCache,
     leagues: new PrismaLeagueRepository(getAppPrisma()),
-    memberships: new PrismaLeagueMembershipRepository(getAppPrisma()),
-    joins: new PrismaLeagueJoinTransaction(getAppPrisma()),
+    memberships: new PrismaLeagueMembershipRepository(getAppPrisma(), leagueMembershipCache),
+    joins: new PrismaLeagueJoinTransaction(getAppPrisma(), leagueMembershipCache),
     users: new PrismaUserRepository(getAppPrisma()),
     pointsProfiles: new PrismaPointsProfileRepository(getAppPrisma()),
     championshipProfiles: new PrismaChampionshipProfileRepository(getAppPrisma()),

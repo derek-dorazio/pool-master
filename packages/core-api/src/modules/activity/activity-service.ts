@@ -9,6 +9,7 @@
  * beside the events the jobs are about; then the sport leagues, the jobs' own and their events'.
  */
 
+import type { Clock } from '../../core/clock';
 import type {
   BackgroundJobRepository,
   ProviderSyncRunRepository,
@@ -97,11 +98,11 @@ export class ActivityService {
     syncRuns: Pick<ProviderSyncRunRepository, 'findByBackgroundJobIds'>;
     sportEvents: Pick<SportEventRepository, 'findLinks'>;
     sportLeagues: Pick<SportLeagueRepository, 'findByIds'>;
-    now?: () => Date;
+    now: Clock;
   }) {}
 
   async list(filters: ActivityFilters): Promise<ActivityJob[]> {
-    const createdTo = filters.to ?? this.deps.now?.() ?? new Date();
+    const createdTo = filters.to ?? this.deps.now();
     const narrowed = filters.sportLeagueId !== undefined || filters.sportEventId !== undefined;
     const windowHours = narrowed ? FINISHED_BACKGROUND_JOBS_KEPT_DAYS * 24 : ACTIVITY_DEFAULT_WINDOW_HOURS;
     const createdFrom = filters.from ?? new Date(createdTo.getTime() - windowHours * HOUR_MS);

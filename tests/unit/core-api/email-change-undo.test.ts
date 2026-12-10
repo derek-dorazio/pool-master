@@ -74,7 +74,7 @@ describe('EMAIL_CHANGED email', () => {
 describe('undo link rate limit', () => {
   function undoService() {
     const undo = jest.fn(() => Promise.resolve());
-    const service = new EmailChangeUndoService({
+    const service = new EmailChangeUndoService({ now: () => new Date(),
       users: fakeUserRepo(),
       prisma: asPrismaClient({}),
       email: emailServiceOver({ providerName: 'smtp', send: () => Promise.resolve({ provider: 'smtp' }) }),
@@ -97,7 +97,7 @@ describe('undo link rate limit', () => {
 
   it('answers 429 and tries no link once an address has tried too many in a minute', async () => {
     const { service, undo } = undoService();
-    const handlers = createAuthHandlers(stubInstance(AuthService, {}), stubInstance(PasswordResetService, {}), service, new SignInRateLimit());
+    const handlers = createAuthHandlers(stubInstance(AuthService, {}), stubInstance(PasswordResetService, {}), service, new SignInRateLimit({ now: () => new Date() }));
 
     await handlers.undoEmailChange(request(), reply());
     await handlers.undoEmailChange(request(), reply());
@@ -122,7 +122,7 @@ describe('undo race for the old address', () => {
       },
       user: { update: jest.fn(() => Promise.reject(takenMeanwhile)) },
     };
-    const service = new EmailChangeUndoService({
+    const service = new EmailChangeUndoService({ now: () => new Date(),
       // Nobody holds the address when it is checked; another account takes it before the write.
       users: fakeUserRepo(),
       prisma: asPrismaClient({
@@ -178,7 +178,7 @@ describe('changing an account\'s email address', () => {
       return record(inputs.map((input) => emailRecord(templateKey, input.to.email, input.about, status)));
     }
     const logger = fakeLogger();
-    const service = new EmailChangeUndoService({
+    const service = new EmailChangeUndoService({ now: () => new Date(),
       users: fakeUserRepo(),
       prisma: asPrismaClient({}),
       emailChanges: { run: (work) => work(repos) },
@@ -244,7 +244,7 @@ describe('using an undo link', () => {
       refreshToken: { updateMany: jest.fn(async () => ({ count: 2 })) },
     };
     const logger = fakeLogger();
-    const service = new EmailChangeUndoService({
+    const service = new EmailChangeUndoService({ now: () => new Date(),
       users: fakeUserRepo({ findHolderOtherThan: jest.fn(async () => (options.holder ? buildUser({ id: 'someone-else' }) : null)) }),
       prisma: asPrismaClient({
         emailChangeUndoToken: { findFirst: jest.fn(async () => (options.found === undefined ? link : options.found)) },

@@ -532,11 +532,11 @@ function autoDraws(context: ReturnType<typeof setup>, now: () => Date, service: 
   const scheduler = runnableSweep((sweeps) => new SquaresAutoDrawScheduler({ sweeps,
     unitOfWork: passThroughUnitOfWork,
     squares: context.repos.squares,
-    jobs: new BackgroundJobQueue({ jobs: jobRows, currentStart: testCurrentJobStart }),
+    jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
     jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
     now,
   }));
-  const runner = new BackgroundJobRunner({ unitOfWork: passThroughUnitOfWork, jobs: jobRows, handlers: jobHandlers({ DRAW_SQUARES_BOARD: drawSquaresBoardJobHandler(service) }), logger: fakeLogger() });
+  const runner = new BackgroundJobRunner({ now: () => new Date(), unitOfWork: passThroughUnitOfWork, jobs: jobRows, handlers: jobHandlers({ DRAW_SQUARES_BOARD: drawSquaresBoardJobHandler(service) }), logger: fakeLogger() });
   const drawJobs = () => jobRows.rows.filter((row) => row.type === BackgroundJobType.DRAW_SQUARES_BOARD);
   return { scheduler, jobRows, drawJobs, runJobs: () => runner.drain() };
 }
@@ -850,7 +850,7 @@ describe('SquaresAutoDrawScheduler', () => {
       const scheduler = runnableSweep((sweeps) => new SquaresAutoDrawScheduler({ sweeps, now: () => new Date(),
         unitOfWork: passThroughUnitOfWork,
         squares: context.repos.squares,
-        jobs: new BackgroundJobQueue({ jobs: jobRows, currentStart: testCurrentJobStart }),
+        jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
         jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
       }));
 
@@ -876,7 +876,7 @@ describe('SquaresAutoDrawScheduler', () => {
     const scheduler = runnableSweep((sweeps) => new SquaresAutoDrawScheduler({ sweeps,
       unitOfWork: passThroughUnitOfWork,
       squares: context.repos.squares,
-      jobs: new BackgroundJobQueue({ jobs: jobRows, currentStart: testCurrentJobStart }),
+      jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
       jobLock: { runExclusive: async () => false },
       now: () => KICKOFF,
     }));
@@ -1038,7 +1038,7 @@ describe('ContestSettlementService settling a squares contest with its game', ()
     const standings = context.world.standingRepo();
     const standingReads = jest.spyOn(standings, 'findByContest');
     const recordContestFinishes = jest.fn<ChampionshipService['recordContestFinishes']>(async () => 0);
-    const jobs = new BackgroundJobQueue({ jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
+    const jobs = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
     const queued = jest.spyOn(jobs, 'queued');
     const settlement = new ContestSettlementService({ finalBoxScores: NO_FINAL_BOX_SCORE_WAIT,
       ...context.deps,

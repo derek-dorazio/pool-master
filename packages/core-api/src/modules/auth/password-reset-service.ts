@@ -12,6 +12,7 @@
  * failed) is only logged.
  */
 
+import type { Clock } from '../../core/clock';
 import bcrypt from 'bcryptjs';
 import { createHash, randomBytes } from 'node:crypto';
 import type { PrismaClient } from '@prisma/client';
@@ -59,20 +60,20 @@ export interface PasswordResetServiceDeps {
   email: EmailService;
   appBaseUrl: string;
   logger?: FastifyBaseLogger;
-  now?: () => Date;
+  now: Clock;
   requestsPerMinute?: number;
   confirmsPerMinute?: number;
 }
 
 /** Owns password recovery: the reset link, its token and setting the new password. */
 export class PasswordResetService {
-  private readonly now: () => Date;
+  private readonly now: Clock;
   private readonly requestLimiter: SlidingWindowRateLimiter;
   private readonly confirmLimiter: SlidingWindowRateLimiter;
   private readonly passwordChanged: PasswordChangedNotifier;
 
   constructor(private readonly deps: PasswordResetServiceDeps) {
-    this.now = deps.now ?? (() => new Date());
+    this.now = deps.now;
     this.passwordChanged = new PasswordChangedNotifier(
       deps.users,
       deps.email,
@@ -249,7 +250,7 @@ export class PasswordResetService {
       });
       await tx.user.update({ where: { id: claimedUserId }, data: { passwordHash } });
       await cancelOpenPasswordResetTokens(tx, claimedUserId, now);
-      await revokeUserSessions(tx, claimedUserId);
+      await revokeUserSessions(tx, claimedUserId, this.now());
       return claimedUserId;
     }));
 

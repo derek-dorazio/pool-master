@@ -32,7 +32,7 @@ function bearer(userId: string, isRootAdmin: boolean): Record<string, string> {
 
 async function buildApp(role: LeagueRole = LeagueRole.COMMISSIONER) {
   const jobs = inMemoryBackgroundJobs();
-  const queue = new BackgroundJobQueue({ jobs, currentStart: currentJobStart });
+  const queue = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: currentJobStart });
   const memberships = fakeLeagueMembershipRepo({
     findByLeagueAndUser: jest.fn((leagueId: string, userId: string) => Promise.resolve(buildMembership({ leagueId, userId, role }))),
   });

@@ -98,7 +98,7 @@ function reopenedStarts(transitionStatuses: ContestRepository['transitionStatuse
 
 /** A real job queue, whose `queued` (the wake after commit) is watched. */
 function startedJobs() {
-  const queue = new BackgroundJobQueue({ jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
+  const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
   jest.spyOn(queue, 'queued');
   return queue;
 }

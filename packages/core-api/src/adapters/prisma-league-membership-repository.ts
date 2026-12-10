@@ -7,7 +7,6 @@ import type { LeagueMembershipRepository, MembershipReadOptions } from '@poolmas
 import type { LeagueMembership } from '@poolmaster/shared/domain';
 import { LeagueMembershipStatus as MembershipStatus, LeagueRole } from '@poolmaster/shared/domain';
 import type { LeagueMembershipCache } from '../core/league-membership-cache';
-import { leagueMembershipCache } from '../core/wiring';
 import { forgettingReads, isRootClient, memoizedRead, ReadMemoKey } from '../core/request-read-memo';
 import { refusingTakenKeys, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
 
@@ -17,7 +16,7 @@ const LEAGUE_MEMBERSHIP_UNIQUE_KEYS: readonly UniqueIndexKey[] = [{ columns: ['l
 export class PrismaLeagueMembershipRepository implements LeagueMembershipRepository {
   constructor(
     private readonly prisma: PrismaClient | Prisma.TransactionClient,
-    private readonly cache: LeagueMembershipCache = leagueMembershipCache,
+    private readonly cache: LeagueMembershipCache,
   ) {}
 
   async findByLeague(leagueId: string): Promise<LeagueMembership[]> {

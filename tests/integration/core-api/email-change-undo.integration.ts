@@ -75,9 +75,9 @@ function build(options: { now?: () => Date; outboxFails?: boolean } = {}) {
   const mail = new RecordingMailDelivery();
   const outbox = options.outboxFails ? failingWrites(inMemoryEmailMessages()) : inMemoryEmailMessages();
   const email = emailServiceOver(mail, outbox);
-  const undo = new EmailChangeUndoService({ users, prisma, emailChanges: emailChangesInto(outbox), email, appBaseUrl: APP_BASE_URL, now: options.now });
-  const resets = new PasswordResetService({ users, prisma, email, appBaseUrl: APP_BASE_URL });
-  const userService = new UserService(users, prisma, new PasswordChangedNotifier(users, email, APP_BASE_URL), undo, resets);
+  const undo = new EmailChangeUndoService({ users, prisma, emailChanges: emailChangesInto(outbox), email, appBaseUrl: APP_BASE_URL, now: options.now ?? (() => new Date()) });
+  const resets = new PasswordResetService({ now: () => new Date(), users, prisma, email, appBaseUrl: APP_BASE_URL });
+  const userService = new UserService(users, prisma, new PasswordChangedNotifier(users, email, APP_BASE_URL), undo, resets, () => new Date());
   return { undo, userService, resets, mail, outbox };
 }
 
@@ -118,11 +118,11 @@ describe('the email-changed email (#903 A5)', () => {
 
   it('writes the notice to the old address in the outbox table in the same transaction as the change, about its undo link', async () => {
     const users = new PrismaUserRepository(getAppPrisma());
-    const undo = new EmailChangeUndoService({
+    const undo = new EmailChangeUndoService({ now: () => new Date(),
       users, prisma: getAppPrisma(), emailChanges: new PrismaEmailChangeTransaction(getAppPrisma()), email: emailServiceInto(), appBaseUrl: APP_BASE_URL,
     });
     const userService = new UserService(users, getAppPrisma(), new PasswordChangedNotifier(users, emailServiceInto(), APP_BASE_URL), undo,
-      new PasswordResetService({ users, prisma: getAppPrisma(), email: emailServiceInto(), appBaseUrl: APP_BASE_URL }));
+      new PasswordResetService({ now: () => new Date(), users, prisma: getAppPrisma(), email: emailServiceInto(), appBaseUrl: APP_BASE_URL }), () => new Date());
     const { user } = await createTestUser();
     const newEmail = freshEmail('new');
 

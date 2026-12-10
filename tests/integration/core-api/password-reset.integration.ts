@@ -74,8 +74,8 @@ function buildUserService(mail: MailDeliveryProvider): UserService {
     users,
     getAppPrisma(),
     new PasswordChangedNotifier(users, email, APP_BASE_URL),
-    new EmailChangeUndoService({ users, prisma: getAppPrisma(), emailChanges: new PrismaEmailChangeTransaction(getAppPrisma()), email, appBaseUrl: APP_BASE_URL }),
-    new PasswordResetService({ users, prisma: getAppPrisma(), email, appBaseUrl: APP_BASE_URL }),
+    new EmailChangeUndoService({ now: () => new Date(), users, prisma: getAppPrisma(), emailChanges: new PrismaEmailChangeTransaction(getAppPrisma()), email, appBaseUrl: APP_BASE_URL }),
+    new PasswordResetService({ now: () => new Date(), users, prisma: getAppPrisma(), email, appBaseUrl: APP_BASE_URL }), () => new Date(),
   );
 }
 
@@ -107,11 +107,11 @@ function buildService(options: { now?: () => Date } = {}) {
   const mail = new RecordingMailDelivery();
   const messages = new PrismaEmailMessageRepository(getAppPrisma());
   const readConfig = () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
-  const sender = new EmailSender({ messages, transport: mail, readConfig });
+  const sender = new EmailSender({ now: () => new Date(), messages, transport: mail, readConfig });
   const service = new DeliveringPasswordResetService({
     users: new PrismaUserRepository(getAppPrisma()),
     prisma: getAppPrisma(),
-    email: new EmailService({
+    email: new EmailService({ now: () => new Date(),
       messages,
       suppressions: new PrismaEmailSuppressionRepository(getAppPrisma()),
       optOuts: new PrismaEmailOptOutRepository(getAppPrisma()),
@@ -122,7 +122,7 @@ function buildService(options: { now?: () => Date } = {}) {
       senderAddress: 'noreply@integration.test',
     }),
     appBaseUrl: APP_BASE_URL,
-    now: options.now,
+    now: options.now ?? (() => new Date()),
   }, sender);
   return { service, mail };
 }

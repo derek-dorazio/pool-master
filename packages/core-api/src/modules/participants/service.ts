@@ -2,6 +2,7 @@
  * ParticipantService — participant CRUD and search.
  */
 
+import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
   ParticipantFeedId,
@@ -59,6 +60,7 @@ export class ParticipantService {
     private readonly providerMappingRepo: ParticipantProviderMappingRepository,
     /** What follows a mapping (#2069): the mapped feed id's unmapped participant finding resolves. */
     private readonly domainEvents: Pick<DomainEvents, 'collect'>,
+    private readonly now: Clock,
     private readonly logger?: FastifyBaseLogger,
   ) {}
 
@@ -270,7 +272,7 @@ export class ParticipantService {
       participantType: participant.participantType,
       providerId,
       externalId,
-      mappedAt: new Date(),
+      mappedAt: this.now(),
     }, followUps.jobs);
     if (!mapping) {
       this.logger?.warn(

@@ -14,6 +14,7 @@
  * `passwordHash` read the port deliberately never serves.
  */
 
+import type { Clock } from '../../core/clock';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { randomUUID } from 'node:crypto';
@@ -85,6 +86,7 @@ export class AuthService {
   constructor(
     private readonly users: UserRepository,
     private readonly prisma: PrismaClient,
+    private readonly now: Clock,
     private readonly logger?: FastifyBaseLogger,
   ) {
     // pool-master-rop.76.1 — single bootstrap source, throws if unset.
@@ -220,7 +222,7 @@ export class AuthService {
       include: { user: true },
     });
 
-    const now = new Date();
+    const now = this.now();
     if (stored?.rotatedAt && now.getTime() - stored.rotatedAt.getTime() > ROTATED_TOKEN_GRACE_MS) {
       // A token a refresh replaced has come back after the two-tab grace window: someone holds a
       // copy of it. Whoever refreshed first may be the thief, so the whole session ends (#1229).
@@ -302,7 +304,7 @@ export class AuthService {
     }, 'Revoking refresh token');
     const result = await this.prisma.refreshToken.updateMany({
       where: { tokenHash: hashRefreshToken(refreshTokenValue), revokedAt: null },
-      data: { revokedAt: new Date() },
+      data: { revokedAt: this.now() },
     });
     this.logger?.info({
       action: 'authService.logout.success',
@@ -348,7 +350,7 @@ export class AuthService {
     this.refuseSuspended(user, 'authService.startSession.suspended');
     const tokens = await this.issueTokens(user.id, user.email, user.isRootAdmin === true);
     try {
-      await this.users.recordSignIn(user.id, new Date());
+      await this.users.recordSignIn(user.id, this.now());
     } catch (error) {
       // Last sign-in is informational: a failed stamp is logged and the session still starts.
       this.logger?.warn({
@@ -382,7 +384,7 @@ export class AuthService {
         isRootAdmin,
       },
     }, 'Issuing auth tokens');
-    const now = Math.floor(Date.now() / 1000);
+    const now = Math.floor(this.now().getTime() / 1000);
 
     const accessToken = jwt.sign(
       { sub: userId, email, isRootAdmin, sid: sessionId, iat: now, exp: now + ACCESS_TOKEN_EXPIRY } satisfies jwt.JwtPayload,
@@ -390,7 +392,7 @@ export class AuthService {
     );
 
     const refreshTokenValue = randomUUID();
-    const expiresAt = new Date(Date.now() + REFRESH_TOKEN_EXPIRY_DAYS * 24 * 60 * 60 * 1000);
+    const expiresAt = new Date(this.now().getTime() + REFRESH_TOKEN_EXPIRY_DAYS * 24 * 60 * 60 * 1000);
 
     await db.refreshToken.create({
       data: {

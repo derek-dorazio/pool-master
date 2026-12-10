@@ -1,3 +1,4 @@
+import { leagueMembershipCache } from '../../../packages/core-api/src/core/wiring';
 import { expect } from '@jest/globals';
 import {
   ContestStatus,
@@ -35,7 +36,7 @@ function profileDeps(world: InMemoryLeagueWorld, pointsProfiles: InMemoryPointsP
 const NO_CONTEST_COUNTS = asPrismaClient({ contest: { groupBy: async () => [] } });
 
 function serviceFor(world: InMemoryLeagueWorld, extra: { prisma?: ReturnType<typeof asPrismaClient> } = {}) {
-  return new LeagueService({
+  return new LeagueService({ now: () => new Date(), membershipCache: leagueMembershipCache,
     leagues: world.leagues,
     memberships: world.memberships,
     joins: world.joins,
@@ -319,7 +320,7 @@ describe('LeagueService — championship settings', () => {
     const world = inMemoryLeagueWorld();
     const league = world.addLeague();
     const pointsProfiles = new InMemoryPointsProfiles(() => world.tables.leagues.rows.values());
-    const service = new LeagueService({ leagues: world.leagues, memberships: world.memberships, joins: world.joins, users: world.users, ...profileDeps(world, pointsProfiles), prisma: NO_CONTEST_COUNTS });
+    const service = new LeagueService({ now: () => new Date(), membershipCache: leagueMembershipCache, leagues: world.leagues, memberships: world.memberships, joins: world.joins, users: world.users, ...profileDeps(world, pointsProfiles), prisma: NO_CONTEST_COUNTS });
 
     await service.updateCupSettings(league.id, settings({ platformPointsProfileId: null, customPoints: [{ place: 1, points: 5 }] }), ALL_FEATURES);
     const own = world.tables.leagues.get(league.id)?.platformPointsProfileId;

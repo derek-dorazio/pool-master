@@ -102,7 +102,7 @@ function findingsService() {
     domainEvents: testDomainEvents(),
     repository: new PrismaProviderSyncFindingRepository(prisma),
     providers: { all: () => [{ ...provider, leagues: [] }] },
-    participants: new ParticipantService(new PrismaParticipantRepository(prisma), new PrismaParticipantProviderMappingRepository(prisma), testDomainEvents()),
+    participants: new ParticipantService(new PrismaParticipantRepository(prisma), new PrismaParticipantProviderMappingRepository(prisma), testDomainEvents(), () => new Date()),
     slotNamePatterns: new PrismaSlotNamePatternRepository(prisma),
     now: () => NOW,
   });

@@ -10,6 +10,7 @@
  * `selection-rules.ts`, the error codes in `selection-errors.ts` (#324).
  */
 
+import { leagueMembershipCache } from '../../core/wiring';
 import type { FastifyInstance } from 'fastify';
 // Registers the named components this module's routes $ref (#192).
 import '@poolmaster/shared/dto';
@@ -102,7 +103,7 @@ export function selectionsModule(fastify: FastifyInstance, opts: MailModuleOptio
   );
   // #291 — the selection room shows every entry's picks, so reading it needs membership of the
   // contest's league, as every other contest read does.
-  const membershipRepo = new PrismaLeagueMembershipRepository(prisma);
+  const membershipRepo = new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache);
   const contestRepo = new PrismaContestRepository(prisma);
   const requireContestLeagueMember = requireMemberOfLeague(membershipRepo, leagueOfContest(contestRepo));
   // Every write here is refused in an inactive league (#2692).

@@ -786,7 +786,9 @@ dependencies hand it.
 - **Services, caches and runners take `now` as a dependency**, never as an optional one with a
   fallback (`deps.now ?? …`). The composition root (`index.ts`, and the `wiring.ts` and
   `routes.ts` files that build a module's services) hands them `systemClock`; it passes the clock
-  in and never calls it.
+  in and never calls it. A route handler factory takes the clock the same way (`now: Clock`),
+  and a process-wide cache a root builds (the league membership cache in `core/wiring.ts`) is
+  passed into the adapters and services that use it, never imported by them.
 - **A job reads `now` once at its start and passes that moment down**, so every decision in one
   run uses the same moment. A helper or repository method that needs the time takes the moment
   as an argument: no parameter defaults to the wall clock (`now: Date = new Date()`), which is a
@@ -794,11 +796,13 @@ dependencies hand it.
 - **A write's own stamp** that is only "when this row was written" is the column's database
   default (`@default(now())`), not a clock read in the adapter.
 - **Tests set the moment** by injecting a clock, never by reaching the wall clock another way.
-- **Not a decision:** the log line's timestamp (`core/logger.ts`).
+- **Not a decision:** the log line's timestamp (`core/logger.ts`). A value that only has to be
+  unique (a fallback name suffix) is random, not the time.
 
-**Check:** ESLint `poolmaster/one-clock` refuses a no-argument `new Date()` or `Date.now()`
-anywhere in core-api but `core/clock.ts` (and the logger), a parameter defaulting to one, and
-`systemClock` named outside the composition root or called anywhere. `new Date(value)` builds a
+**Check:** ESLint `poolmaster/one-clock` refuses a no-argument `new Date()`, `Date()` or
+`Date.now` anywhere in core-api but `core/clock.ts` (and the logger), a parameter defaulting to
+one, and `systemClock` (by any import name) named outside the composition root or called
+anywhere. It covers all of `packages/core-api/src` with no baseline. `new Date(value)` builds a
 date and is not a clock read.
 
 ### DTOs and routes

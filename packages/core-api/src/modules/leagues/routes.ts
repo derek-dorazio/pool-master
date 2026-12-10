@@ -2,6 +2,8 @@
  * Leagues module — registers all league, invitation, and member management routes.
  */
 
+import { leagueMembershipCache } from '../../core/wiring';
+import { systemClock } from '../../core/clock';
 import type { FastifyInstance } from 'fastify';
 import { PlanFeature } from '@poolmaster/shared/domain';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
@@ -66,16 +68,16 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
   const leagueRepo = new PrismaLeagueRepository(prisma);
   // A write in an inactive league is refused (#2692), after the route's access gate.
   const writableLeague = requireWritableLeague(leagueRepo, leagueFromPath);
-  const membershipRepo = new PrismaLeagueMembershipRepository(prisma);
+  const membershipRepo = new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache);
   const invitationRepo = new PrismaLeagueInvitationRepository(prisma);
   const squadRepo = new PrismaSquadRepository(prisma);
   const squadMembershipRepo = new PrismaSquadMembershipRepository(prisma);
   const userRepo = new PrismaUserRepository(prisma);
-  const joins = new PrismaLeagueJoinTransaction(prisma);
+  const joins = new PrismaLeagueJoinTransaction(prisma, leagueMembershipCache);
   const email = opts.email;
   const appBaseUrl = readApplicationBaseUrl(process.env);
 
-  const leagueService = new LeagueService({
+  const leagueService = new LeagueService({ now: systemClock, membershipCache: leagueMembershipCache,
     leagues: leagueRepo,
     memberships: membershipRepo,
     joins,
@@ -86,7 +88,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
     prisma,
     logger: fastify.log,
   });
-  const invitationService = new InvitationService({
+  const invitationService = new InvitationService({ now: systemClock,
     invitations: invitationRepo,
     memberships: membershipRepo,
     leagues: leagueRepo,
@@ -102,28 +104,28 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
   });
   const memberService = new MemberService({
     leagueMemberships: membershipRepo,
-    membershipTransaction: new PrismaMembershipTransaction(prisma),
+    membershipTransaction: new PrismaMembershipTransaction(prisma, leagueMembershipCache),
     logger: fastify.log,
   });
   const memberDirectoryService = new MemberDirectoryService(membershipRepo, userRepo);
 
-  const leaguePlanService = new LeaguePlanService({ leagues: leagueRepo, planEntitlements: opts.planEntitlements, logger: fastify.log });
+  const leaguePlanService = new LeaguePlanService({ now: systemClock, leagues: leagueRepo, planEntitlements: opts.planEntitlements, logger: fastify.log });
   const league = createLeagueHandlers(
-    leagueService, squadRepo, squadMembershipRepo, userRepo, opts.planEntitlements, leaguePlanService,
+    leagueService, squadRepo, squadMembershipRepo, userRepo, opts.planEntitlements, leaguePlanService, systemClock,
   );
   const eventEmailSettings = createLeagueEventEmailSettingsHandlers(new LeagueEventEmailSettingsService({
     leagues: leagueRepo,
     favorites: new PrismaLeagueFavoriteSportLeagueRepository(prisma),
     sportLeagues: new PrismaSportLeagueRepository(prisma),
     logger: fastify.log,
-  }), opts.planEntitlements, leagueService);
-  const updateLeagueFeatureSwitches = createLeagueFeatureSwitchHandler(new LeagueFeatureSwitchService({
+  }), opts.planEntitlements, leagueService, systemClock);
+  const updateLeagueFeatureSwitches = createLeagueFeatureSwitchHandler(new LeagueFeatureSwitchService({ now: systemClock,
     leagues: leagueRepo,
     switches: new PrismaLeagueFeatureSwitchRepository(prisma),
     logger: fastify.log,
-  }), opts.planEntitlements, leagueService);
-  const invitation = createInvitationHandlers(invitationService, userRepo);
-  const setupGuide = createLeagueSetupGuideHandlers(new LeagueSetupGuideService({
+  }), opts.planEntitlements, leagueService, systemClock);
+  const invitation = createInvitationHandlers(invitationService, userRepo, systemClock);
+  const setupGuide = createLeagueSetupGuideHandlers(new LeagueSetupGuideService({ now: systemClock,
     guides: new PrismaLeagueSetupGuideRepository(prisma),
     logger: fastify.log,
   }));

@@ -78,7 +78,7 @@ function contestChanged(from: readonly ContestStatus[], to: ContestStatus, overr
 
 /** A real queue over the in-memory job table, whose wake is watched. */
 function watchedQueue() {
-  const queue = new BackgroundJobQueue({ jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
+  const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
   jest.spyOn(queue, 'queued');
   return queue;
 }
@@ -559,7 +559,7 @@ describe('The rating box score backfill handler (#2029)', () => {
   const written = (missingHistoryProviderCode: ProviderCode | null) => ({ type: DomainEventType.PLAYER_RATINGS_WRITTEN, sportLeagueId: 'league-1', unscoredGames: [], missingHistoryProviderCode, asOfSeasonSlotId: null, ratedAt: RATED_AT } as const);
 
   it('a rating run missing history in a provider-synced league queues one backfill of its league from that Provider, held to one waiting; one missing nothing queues none', async () => {
-    const queue = new BackgroundJobQueue({ jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart, providerIdOf: () => 'provider-row-1' });
+    const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart, providerIdOf: () => 'provider-row-1' });
 
     expect(backfillMissing.when?.(written(null))).toBe(false);
     expect(backfillMissing.when?.(written(ProviderCode.BALLDONTLIE))).toBe(true);
@@ -1237,7 +1237,7 @@ describe('recheckEventRemindersJobHandler', () => {
     const recheckReminders = mockFn<ContestRepository['recheckReminders']>(async () => undefined);
     const before = Date.now();
 
-    await recheckEventRemindersJobHandler({ recheckReminders })({ sportEventId: 'sport-event-1' });
+    await recheckEventRemindersJobHandler({ recheckReminders }, () => new Date())({ sportEventId: 'sport-event-1' });
 
     const at = instanceOf(recheckReminders.mock.calls[0]?.[1], Date);
     expect(at.getTime()).toBeGreaterThanOrEqual(before);
@@ -1283,7 +1283,7 @@ describe('recheck-all-reminders', () => {
     const recheckReminders = mockFn<ContestRepository['recheckReminders']>(async () => undefined);
     const before = Date.now();
 
-    await recheckAllRemindersJobHandler({ recheckReminders })();
+    await recheckAllRemindersJobHandler({ recheckReminders }, () => new Date())();
 
     const at = instanceOf(recheckReminders.mock.calls[0]?.[1], Date);
     expect(at.getTime()).toBeGreaterThanOrEqual(before);
@@ -1320,7 +1320,7 @@ describe('what follows a correction to a settled slot (#3060)', () => {
 
   it('queues one Re-settle for corrections while it waits, and a new one for a correction after it was claimed', async () => {
     const rows = inMemoryBackgroundJobs();
-    const { events } = domainEvents({ queue: new BackgroundJobQueue({ jobs: rows, currentStart: testCurrentJobStart }) });
+    const { events } = domainEvents({ queue: new BackgroundJobQueue({ now: () => new Date(), jobs: rows, currentStart: testCurrentJobStart }) });
     const write = async (correctedAt: Date) => {
       const followUps = await events.collectAll([corrected(correctedAt)]);
       await rows.enqueueAll(followUps.jobs);

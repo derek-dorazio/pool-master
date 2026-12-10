@@ -3,6 +3,7 @@
  * with its sync health, what needs attention, its current Season's span (#2003) and its next event. The reader gathers
  * every league's facts in a fixed number of grouped reads; everything here is computed from them.
  */
+import type { Clock } from '../../core/clock';
 import type {
   ProviderSyncFindingOpenCount,
   SportLeagueFailedSync,
@@ -25,10 +26,10 @@ import {
 } from '@poolmaster/shared/domain';
 
 export class SportLeagueOverviewService {
-  constructor(private readonly deps: { reader: SportLeagueOverviewReader; now?: () => Date }) {}
+  constructor(private readonly deps: { reader: SportLeagueOverviewReader; now: Clock }) {}
 
   async listOverviews(): Promise<SportLeagueOverview[]> {
-    const now = this.deps.now?.() ?? new Date();
+    const now = this.deps.now();
     return buildSportLeagueOverviews(await this.deps.reader.readFacts(now));
   }
 }

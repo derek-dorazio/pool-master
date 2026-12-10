@@ -95,7 +95,7 @@ describe('EntryReminders.queueDue', () => {
   });
 
   function reminders(config = EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' })): EntryReminders {
-    const email = new EmailService({
+    const email = new EmailService({ now: () => new Date(),
       messages: outbox,
       providerName: 'smtp',
       readConfig: () => config,
@@ -108,7 +108,7 @@ describe('EntryReminders.queueDue', () => {
     });
     return new EntryReminders({
       contests: world.contestRepo(),
-      jobs: new BackgroundJobQueue({ jobs: jobRows, currentStart: testCurrentJobStart }),
+      jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
       sportEvents: {
         findByIds: async (ids) => {
           reads.push(`events:${ids.join(',')}`);
@@ -168,7 +168,7 @@ describe('EntryReminders.queueDue', () => {
    */
   async function sweep(service: EntryReminders, now: Date): Promise<void> {
     await service.queueDue(now);
-    await new BackgroundJobRunner({
+    await new BackgroundJobRunner({ now: () => new Date(),
       unitOfWork: passThroughUnitOfWork,
       jobs: jobRows,
       handlers: jobHandlers({ CONTEST_ENTRY_REMINDERS: contestEntryRemindersJobHandler(service, () => now) }),

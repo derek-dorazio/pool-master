@@ -47,7 +47,7 @@ const handlersOver = (a = auth(), r = resets(), u = undos()) => createAuthHandle
   stubInstance(AuthService, a),
   stubInstance(PasswordResetService, r),
   stubInstance(EmailChangeUndoService, u),
-  new SignInRateLimit(),
+  new SignInRateLimit({ now: () => new Date() }),
 );
 const registration = { username: 'ada', email: 'Ada@Example.test', password: 'pw', firstName: 'Ada', lastName: 'L', timezone: 'UTC' };
 const sessionCookies = expect.arrayContaining([expect.stringContaining('poolmaster_refresh=r')]) as unknown;

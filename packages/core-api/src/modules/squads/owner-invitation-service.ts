@@ -1,3 +1,4 @@
+import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
   LeagueMembershipRepository,
@@ -72,6 +73,7 @@ interface ReplaceOwnerInput extends InviteOwnerInput {
 }
 
 export interface SquadOwnerInvitationServiceDeps extends MembershipRepositories {
+  now: Clock;
   users: UserRepository;
   leagues: Pick<LeagueRepository, 'findById'>;
   membershipTransaction: MembershipTransaction;
@@ -99,8 +101,10 @@ export class SquadOwnerInvitationService {
   private readonly memberJoined: Pick<MemberJoinedNotices, 'tellJoined'>;
   private readonly appBaseUrl: string;
   private readonly logger?: FastifyBaseLogger;
+  private readonly now: Clock;
 
   constructor(deps: SquadOwnerInvitationServiceDeps) {
+    this.now = deps.now;
     this.invitationRepo = deps.squadOwnerInvitations;
     this.membershipRepo = deps.leagueMemberships;
     this.squadRepo = deps.squads;
@@ -132,6 +136,7 @@ export class SquadOwnerInvitationService {
   }
 
   private async inviteOwnerOnce(input: InviteOwnerInput): Promise<TeamOwnerInvitationDto> {
+    const now = this.now();
     const normalizedEmail = normalizeInviteEmail(input.email);
     const actorUserId = input.actor.userId;
     await this.requireActiveLeague(input.leagueId);
@@ -168,10 +173,10 @@ export class SquadOwnerInvitationService {
         leagueId: input.leagueId,
         squadId: input.squadId,
         email: normalizedEmail,
-        ...freshInviteTerms(new Date()),
+        ...freshInviteTerms(now),
         invitedBy: actorUserId,
         ...(existingUser
-          ? { status: SharedSquadOwnerInvitationStatus.ACCEPTED, acceptedAt: new Date(), acceptedBy: existingUser.id }
+          ? { status: SharedSquadOwnerInvitationStatus.ACCEPTED, acceptedAt: now, acceptedBy: existingUser.id }
           : { status: SharedSquadOwnerInvitationStatus.PENDING }),
       });
       return { invitation, joined };
@@ -180,7 +185,7 @@ export class SquadOwnerInvitationService {
     await this.emailInvitee(invitation, squad, actorUserId, existingUser);
     if (joined) await this.memberJoined.tellJoined(joined);
     // The team as read above: the reply shows its name and icon, which nothing here changes.
-    return toInvitationDto(invitation, squad);
+    return toInvitationDto(invitation, squad, this.now());
   }
 
   /**
@@ -192,6 +197,7 @@ export class SquadOwnerInvitationService {
   }
 
   private async replaceOwnerOnce(input: ReplaceOwnerInput): Promise<TeamOwnerInvitationDto> {
+    const now = this.now();
     const normalizedEmail = normalizeInviteEmail(input.email);
     const actorUserId = input.actor.userId;
     await this.requireActiveLeague(input.leagueId);
@@ -254,7 +260,7 @@ export class SquadOwnerInvitationService {
         leagueId: input.leagueId,
         squadId: input.squadId,
         email: normalizedEmail,
-        ...freshInviteTerms(new Date()),
+        ...freshInviteTerms(now),
         status: SharedSquadOwnerInvitationStatus.PENDING,
         invitedBy: actorUserId,
         replacementForUserId: input.targetUserId,
@@ -281,7 +287,7 @@ export class SquadOwnerInvitationService {
       }
       const joined = await this.provisionOwnerOnSquad(repos, input.leagueId, input.squadId, existingUser.id);
       return {
-        invitation: await acceptJustCreated(repos.squadOwnerInvitations, created.id, existingUser.id),
+        invitation: await acceptJustCreated(repos.squadOwnerInvitations, created.id, existingUser.id, now),
         joined,
       };
     });
@@ -289,7 +295,7 @@ export class SquadOwnerInvitationService {
     await this.emailInvitee(invitation, squad, actorUserId, existingUser);
     if (joined) await this.memberJoined.tellJoined(joined);
     // The team as read above: the reply shows its name and icon, which nothing here changes.
-    return toInvitationDto(invitation, squad);
+    return toInvitationDto(invitation, squad, now);
   }
 
   /**
@@ -402,7 +408,7 @@ export class SquadOwnerInvitationService {
     return {
       inviteCode: invitation.inviteCode,
       // Where it stands as it is read, expiry included (#2411).
-      status: invitationStateOf(invitation, new Date()),
+      status: invitationStateOf(invitation, this.now()),
       league: {
         id: league.id,
         leagueCode: league.leagueCode,
@@ -457,7 +463,7 @@ export class SquadOwnerInvitationService {
       throw new SquadOwnerInvitationNotFoundError(`Co-owner invitation not found: ${inviteCode}`);
     }
     // A co-owner invitation is for one person, so it has no use count to run out of.
-    const refusal = acceptRefusalOf(invitation, new Date());
+    const refusal = acceptRefusalOf(invitation, this.now());
     if (refusal) {
       throw refusedInvitationError(refusal);
     }
@@ -493,6 +499,7 @@ export class SquadOwnerInvitationService {
   }
 
   private async acceptPending({ invitation, squad }: PendingOwnerInvitation, userId: string): Promise<TeamOwnerInvitationDto> {
+    const now = this.now();
     // An account already a member is refused inside the transaction, under the league's row lock
     // (`provisionOwnerOnSquad`), not read here first as well (#2926).
     // One transaction, so the user is seated on the team exactly when the invitation is accepted.
@@ -502,15 +509,15 @@ export class SquadOwnerInvitationService {
       // finds the invitation accepted, as an accept sent again afterwards does (#2926).
       await repos.leagueMemberships.lockLeague(invitation.leagueId);
       const current = await repos.squadOwnerInvitations.findById(invitation.id);
-      const refusal = current ? acceptRefusalOf(current, new Date()) : InvitationRefusal.REVOKED;
+      const refusal = current ? acceptRefusalOf(current, now) : InvitationRefusal.REVOKED;
       if (refusal) throw refusedInvitationError(refusal);
       const joined = await this.provisionOwnerOnSquad(repos, invitation.leagueId, invitation.squadId, userId);
       // Accepted only while still PENDING (#2981): a revoke takes no league lock, so one that
       // committed since the read above wins, and this accept rolls back with nobody seated.
-      const accepted = await repos.squadOwnerInvitations.acceptPending(invitation.id, { acceptedBy: userId, acceptedAt: new Date() });
+      const accepted = await repos.squadOwnerInvitations.acceptPending(invitation.id, { acceptedBy: userId, acceptedAt: now });
       if (!accepted) {
         const settled = await repos.squadOwnerInvitations.findById(invitation.id);
-        throw refusedInvitationError((settled && acceptRefusalOf(settled, new Date())) ?? InvitationRefusal.REVOKED);
+        throw refusedInvitationError((settled && acceptRefusalOf(settled, now)) ?? InvitationRefusal.REVOKED);
       }
       return { accepted, joined };
     }).catch((error: unknown) => {
@@ -524,7 +531,7 @@ export class SquadOwnerInvitationService {
     });
     await this.memberJoined.tellJoined(joined);
     // The team as read above: seating an owner leaves its name and icon as they were.
-    return toInvitationDto(accepted, squad);
+    return toInvitationDto(accepted, squad, this.now());
   }
 
   /** An inactive league is read-only, so it neither issues nor honours owner invitations. */
@@ -583,6 +590,7 @@ export class SquadOwnerInvitationService {
     squadId: string,
     userId: string,
   ): Promise<LeagueMembership> {
+    const now = this.now();
     const existingMembership = await repos.leagueMemberships.findByLeagueAndUser(leagueId, userId);
     if (existingMembership?.status === LeagueMembershipStatus.ACTIVE) {
       throw leagueMemberConflictError();
@@ -590,13 +598,13 @@ export class SquadOwnerInvitationService {
     // Only while still INACTIVE: one that is ACTIVE by the time of the write is a member already,
     // answered as the check above answers one.
     const membership = existingMembership
-      ? await repos.leagueMemberships.rejoinAsMember(existingMembership.id, new Date()) ?? alreadyMember()
+      ? await repos.leagueMemberships.rejoinAsMember(existingMembership.id, now) ?? alreadyMember()
       : await repos.leagueMemberships.create({
         leagueId,
         userId,
         role: LeagueRole.MEMBER,
         status: LeagueMembershipStatus.ACTIVE,
-        joinedAt: new Date(),
+        joinedAt: now,
       });
 
     const squadMembership = await repos.squadMemberships.findByLeagueAndUser(leagueId, userId);
@@ -609,14 +617,14 @@ export class SquadOwnerInvitationService {
       if (squadMembership.status === SquadMembershipStatus.ACTIVE) {
         return membership;
       }
-      if (!(await repos.squadMemberships.reseat(squadMembership.id, squadId, new Date()))) alreadyMember();
+      if (!(await repos.squadMemberships.reseat(squadMembership.id, squadId, now))) alreadyMember();
     } else {
       await repos.squadMemberships.create({
         squadId,
         leagueId,
         userId,
         status: SquadMembershipStatus.ACTIVE,
-        joinedAt: new Date(),
+        joinedAt: now,
       });
     }
     return membership;
@@ -631,13 +639,14 @@ export class SquadOwnerInvitationService {
       return [];
     }
     const squads = new Map((await this.squadRepo.findByLeague(leagueId, true)).map((squad) => [squad.id, squad]));
-    return invitations.map((invitation) => toInvitationDto(invitation, squads.get(invitation.squadId)));
+    const now = this.now();
+    return invitations.map((invitation) => toInvitationDto(invitation, squads.get(invitation.squadId), now));
   }
 
   private async mapInvitationDto(
     invitation: SquadOwnerInvitation,
   ): Promise<TeamOwnerInvitationDto> {
-    return toInvitationDto(invitation, (await this.squadRepo.findById(invitation.squadId)) ?? undefined);
+    return toInvitationDto(invitation, (await this.squadRepo.findById(invitation.squadId)) ?? undefined, this.now());
   }
 }
 
@@ -649,6 +658,7 @@ function leagueMemberConflictError(): SquadOwnerInvitationOperationError {
 function toInvitationDto(
   invitation: SquadOwnerInvitation,
   squad: Squad | undefined,
+  now: Date,
 ): TeamOwnerInvitationDto {
   // As in the preview: the invitation's team is a foreign key, so a missing one is a broken row.
   if (!squad) {
@@ -661,7 +671,7 @@ function toInvitationDto(
     email: invitation.email,
     inviteCode: invitation.inviteCode,
     // Where it stands as it is read, expiry included (#2411).
-    status: invitationStateOf(invitation, new Date()),
+    status: invitationStateOf(invitation, now),
     invitedBy: invitation.invitedBy,
     acceptedBy: invitation.acceptedBy ?? null,
     acceptedAt: invitation.acceptedAt?.toISOString() ?? null,
@@ -687,8 +697,9 @@ async function acceptJustCreated(
   invitations: SquadOwnerInvitationRepository,
   invitationId: string,
   acceptedBy: string,
+  acceptedAt: Date,
 ): Promise<SquadOwnerInvitation> {
-  const accepted = await invitations.acceptPending(invitationId, { acceptedBy, acceptedAt: new Date() });
+  const accepted = await invitations.acceptPending(invitationId, { acceptedBy, acceptedAt });
   if (!accepted) throw new Error(`Co-owner invitation ${invitationId} was written PENDING in this transaction but is no longer PENDING.`);
   return accepted;
 }

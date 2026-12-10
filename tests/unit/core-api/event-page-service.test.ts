@@ -111,7 +111,7 @@ function build(options: {
   };
   const asked: Array<{ sportEventId: string; setup: ContestOpeningSetup }> = [];
   const reads = { slots: 0, openings: 0, offering: 0, profiles: 0 };
-  const service = new EventPageService({
+  const service = new EventPageService({ now: () => new Date(),
     pages: repo,
     clutchCardOffering: {
       findOfferingLeagueIds: (ids) => {

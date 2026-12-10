@@ -1,3 +1,4 @@
+import type { Clock } from '../../core/clock';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type {
   AddSportLeagueSeasonProviderIdRequest,
@@ -59,6 +60,7 @@ export function buildSportLeagueHandlers(
   overviews: SportLeagueOverviewService,
   page: SportLeaguePageService,
   seasonAdmin: SeasonAdminService,
+  now: Clock,
 ) {
   const notFound = (reply: FastifyReply, sportLeagueId: string) => sendError(reply, 404, 'SPORT_LEAGUE_NOT_FOUND', `Sport league ${sportLeagueId} was not found.`);
   return {
@@ -150,7 +152,7 @@ export function buildSportLeagueHandlers(
 
     listSportLeagues: async (request: FastifyRequest<{ Querystring: SportLeagueListQuery }>): Promise<SportLeagueListResponse> => {
       const { sport } = request.query;
-      return lists.get(sport ?? '', new Date(), async () => {
+      return lists.get(sport ?? '', now(), async () => {
         const rows = await sportLeagues.listSportLeagues({ sport });
         return { sportLeagues: rows.map(mapSportLeagueToDto), sports: sportContestTypesOf(rows).map(mapSportContestTypesToDto) };
       });

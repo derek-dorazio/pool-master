@@ -4,6 +4,7 @@
  * (rules/testing-rules.md §2 *In-memory fakes*). Entries are made through the port's own create on
  * both targets. Reads that span every league (active leagues) are asserted on this case's rows.
  */
+import { leagueMembershipCache } from '../../../packages/core-api/src/core/wiring';
 import { randomUUID } from 'node:crypto';
 import type {
   ContestEntryPickRepository,
@@ -85,7 +86,7 @@ async function postgresWorld(): Promise<EntriesWorld> {
     picks: new PrismaContestEntryPickRepository(app),
     standings: new PrismaContestEntryStandingRepository(app),
     slotStandings: new PrismaContestEntrySlotStandingRepository(app),
-    memberships: new PrismaLeagueMembershipRepository(app),
+    memberships: new PrismaLeagueMembershipRepository(app, leagueMembershipCache),
     squadMemberships: new PrismaSquadMembershipRepository(app),
     leagues: new PrismaLeagueRepository(app),
     users: new PrismaUserRepository(app),

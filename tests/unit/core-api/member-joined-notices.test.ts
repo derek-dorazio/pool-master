@@ -51,7 +51,7 @@ describe('MemberJoinedNotices', () => {
       squadMemberships: world.squadMemberships,
       users: world.users,
       email: emailServiceInto(outbox),
-      jobs: new BackgroundJobQueue({ jobs: jobRows, currentStart: testCurrentJobStart }),
+      jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
       readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),
       appBaseUrl: 'https://app.example.test',
       logger,
@@ -62,7 +62,7 @@ describe('MemberJoinedNotices', () => {
      */
     const sweep = async (now: Date): Promise<void> => {
       await service.queueDue(now);
-      await new BackgroundJobRunner({
+      await new BackgroundJobRunner({ now: () => new Date(),
         unitOfWork: passThroughUnitOfWork,
         jobs: jobRows,
         handlers: jobHandlers({ LEAGUE_MEMBER_JOINED_EMAILS: memberJoinedNextDayJobHandler(service) }),

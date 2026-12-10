@@ -7,6 +7,7 @@ import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
 import '@poolmaster/shared/dto/sport-catalog.dto';
 import type { SportListResponse } from '@poolmaster/shared/dto/sport-catalog.dto';
+import { systemClock, type Clock } from '../../core/clock';
 import { getAppPrisma } from '../../core/prisma-context';
 import { readPublicReadCacheTtlMs } from '../../core/public-cache';
 import { ReadCache } from '../../core/read-cache';
@@ -27,7 +28,11 @@ export function sportsModule(fastify: FastifyInstance): void {
       operationId: 'listSports',
       response: { 200: schemaRef('SportListResponse') },
     },
-    handler: (): Promise<SportListResponse> =>
-      lists.get('', new Date(), async () => ({ sports: (await sports.findAll()).map(mapSportToDto) })),
+    handler: listSports(sports, lists, systemClock),
   });
+}
+
+/** The sports list, kept in `lists` for its TTL as of `now`. */
+function listSports(sports: PrismaSportRepository, lists: ReadCache<SportListResponse>, now: Clock): () => Promise<SportListResponse> {
+  return () => lists.get('', now(), async () => ({ sports: (await sports.findAll()).map(mapSportToDto) }));
 }

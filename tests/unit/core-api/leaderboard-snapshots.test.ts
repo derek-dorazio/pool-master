@@ -15,7 +15,7 @@ import { inMemoryBackgroundJobs, type InMemoryBackgroundJobs, testCurrentJobStar
 
 function setup() {
   const jobs = inMemoryBackgroundJobs();
-  const queue = new BackgroundJobQueue({ jobs, currentStart: testCurrentJobStart });
+  const queue = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart });
   const runner = { wake: jest.fn() };
   queue.wakes(runner);
   return { jobs, queue, runner, rebuilds: new JobLeaderboardRebuilds(queue) };

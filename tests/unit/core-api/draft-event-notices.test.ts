@@ -57,7 +57,7 @@ describe('DraftEventNotices', () => {
       users: {
         findActiveRootAdmins: async () => users().filter((user) => user.status === 'ACTIVE' && user.isRootAdmin === true),
       },
-      email: new EmailService({
+      email: new EmailService({ now: () => new Date(),
         messages: outbox,
         providerName: 'smtp',
         readConfig: () => config,
@@ -68,7 +68,7 @@ describe('DraftEventNotices', () => {
         unsubscribe: TEST_UNSUBSCRIBE,
         logger,
       }),
-      jobs: new BackgroundJobQueue({ jobs: jobRows, currentStart: testCurrentJobStart }),
+      jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
       appBaseUrl: 'https://app.example.test/',
       logger,
     };
@@ -76,7 +76,7 @@ describe('DraftEventNotices', () => {
 
   /** Runs every job queued, each at `now`, as the app's runner would. */
   async function runJobs(service: DraftEventNotices, now: Date): Promise<void> {
-    await new BackgroundJobRunner({
+    await new BackgroundJobRunner({ now: () => new Date(),
       unitOfWork: passThroughUnitOfWork,
       jobs: jobRows,
       handlers: jobHandlers({ SPORT_EVENT_STILL_DRAFT_EMAILS: sportEventStillDraftEmailsJobHandler(service, () => now) }),

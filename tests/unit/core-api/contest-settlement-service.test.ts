@@ -185,7 +185,7 @@ function world({
   });
 
   const coveringReads = mockFn<ContestRepository['findIdsCoveringSeasonSlot']>(async () => [...contests.keys()]);
-  const queue = new BackgroundJobQueue({ jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
+  const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
   const wakes = jest.spyOn(queue, 'queued');
   /** Each contest move and the jobs written with it. */
   const moves: Array<{ contestId: string; to: ContestStatus; endsAt?: Date | null; settledAt?: Date | null; jobs: readonly BackgroundJobRequest[] }> = [];
