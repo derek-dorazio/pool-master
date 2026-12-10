@@ -50,9 +50,10 @@ import { NO_SETTLE_JOBS } from '../../support/event-settlement';
 import { LeaderboardRebuildSubject, rebuildLeaderboardsJob } from '../../../packages/core-api/src/modules/contests/leaderboard-rebuild-job-requests';
 import { sportRowKeys } from '../../support/sport-rows';
 import { sportPlay } from '../../support/sport-play';
-import { oneEventSlotId } from '../../support/test-slots';
 import { newScoringConfigurationId, templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId, templateRulesConfigurationId } from '../../support/rules-configuration';
+import { createEventRounds, createSlottedEvent } from '../../support/slotted-events';
+import { createMatchRow } from '../../support/match-rows';
 
 // The contest-cluster ports (#247) against real Postgres: what each read returns and in what
 // order, what each write leaves behind, and that deleting a contest takes everything under it.
@@ -97,15 +98,7 @@ async function createLeagueAndEvent() {
     create: { sport: Sport.GOLF, ...sportRowKeys(Sport.GOLF) },
     update: {},
   });
-  const event = await prisma.sportEvent.create({
-    data: {
-      ...(await freshEventEdition(prisma)),
-      name: `Contest Repo Open ${suffix}`,
-      startDate: new Date('2026-06-04T12:00:00.000Z'),
-      endDate: new Date('2026-06-07T12:00:00.000Z'),
-      status: 'SCHEDULED',
-    },
-  });
+  const event = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: `Contest Repo Open ${suffix}`, status: 'SCHEDULED', slots: [{ startsAt: new Date('2026-06-04T12:00:00.000Z'), endsAt: new Date('2026-06-07T12:00:00.000Z') }] });
   const field = [];
   for (const name of ['Golfer One', 'Golfer Two', 'Golfer Three']) {
     const participant = await prisma.participant.create({
@@ -122,14 +115,7 @@ async function createLeagueAndEvent() {
 async function createLaterEvent(suffix: string, startDate = new Date('2026-07-16T12:00:00.000Z')) {
   const prisma = getPrisma();
   const sport = await prisma.sport.findUniqueOrThrow({ where: { sport: Sport.GOLF } });
-  const event = await prisma.sportEvent.create({
-    data: {
-      ...(await freshEventEdition(prisma)),
-      name: `Contest Repo Later Open ${suffix}`,
-      startDate,
-      status: 'SCHEDULED',
-    },
-  });
+  const event = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: `Contest Repo Later Open ${suffix}`, status: 'SCHEDULED', slots: [{ startsAt: startDate }] });
   const field = [];
   for (const name of ['Later One', 'Later Two']) {
     const participant = await prisma.participant.create({
@@ -427,6 +413,7 @@ describe('ContestRepository', () => {
     const { league, event, suffix } = await createLeagueAndEvent();
     const later = await createLaterEvent(suffix);
     // Both events are under way: a draft is read by its own slot's start and status, never its event's.
+    // poolmaster-allow-computed-write: an event state its slots disagree with, which the read must ignore
     await prisma.sportEvent.updateMany({ where: { id: { in: [event.id, later.event.id] } }, data: { status: 'IN_PROGRESS', startDate: new Date('2026-05-01T12:00:00.000Z') } });
     const due = await createContest(league.id, event.id, 'Due', ContestStatus.DRAFT);
     const started = await createContest(league.id, later.event.id, 'Started', ContestStatus.DRAFT);
@@ -511,13 +498,11 @@ describe('ContestRepository', () => {
       status: ContestStatus.DRAFT, contestType: ContestType.SQUARES,
       ...(squaresGameId !== undefined && { squaresGameId }),
     });
-    const round = await prisma.sportEventRound.create({ data: { sportEventId: eventId, sportEventSlotId: await oneEventSlotId(prisma, eventId), roundNumber: 1, scheduledDate: new Date('2026-06-04T12:00:00.000Z') } });
-    const game = await prisma.sportEventRoundMatch.create({
-      data: { sportEventId: eventId, sportEventRoundId: round.id, matchNumber: 1 },
-    });
-    const gameOne = await prisma.sportEventRoundMatchGame.create({
-      data: { sportEventId: eventId, sportEventRoundMatchId: game.id, sportEventSlotId: round.sportEventSlotId, gameNumber: 1 },
-    });
+    // The event's one round, and a game in it as the feed writes one (its Game 1 with it).
+    await createEventRounds(prisma, eventId, 1);
+    const round = await prisma.sportEventRound.findUniqueOrThrow({ where: { sportEventId_roundNumber: { sportEventId: eventId, roundNumber: 1 } } });
+    const game = await createMatchRow(prisma, { sportEventId: eventId, sportEventRoundId: round.id, sportEventSlotId: round.sportEventSlotId, matchNumber: 1, teams: [null, null], isNeutralSite: false });
+    const gameOne = await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: game.id, gameNumber: 1 } });
     return {
       bracket: await bracket('Full Bracket'),
       noGame: await squares('Squares With No Game'),
@@ -543,6 +528,7 @@ describe('ContestRepository', () => {
     const now = new Date('2026-06-01T12:00:00.000Z');
     await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status: 'IN_PROGRESS' } });
     const drafts = await createLateCutoffDrafts(league.id, event.id);
+    // poolmaster-allow-computed-write: a slot under way before its start date, a state the read must handle
     await getPrisma().sportLeagueSeasonCompetitionSlot.updateMany({ where: { eventSlot: { sportEventId: event.id } }, data: { status: 'IN_PROGRESS' } });
 
     const current = await repos().contests.findCurrentByLeague(league.id, now);
@@ -555,6 +541,7 @@ describe('ContestRepository', () => {
     const now = new Date('2026-06-05T12:00:00.000Z');
     await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status: 'IN_PROGRESS' } });
     const draft = await createContest(league.id, event.id, 'Draft On A Later Slot', ContestStatus.DRAFT);
+    // poolmaster-allow-computed-write: a covered slot still to start on an event under way, a state the read must handle
     await getPrisma().sportLeagueSeasonCompetitionSlot.updateMany({ where: { eventSlot: { sportEventId: event.id } }, data: { status: 'SCHEDULED', startsAt: new Date('2026-06-06T12:00:00.000Z') } });
 
     expect((await repos().contests.findCurrentByLeague(league.id, now)).map((contest) => contest.id)).toContain(draft.id);
@@ -564,17 +551,21 @@ describe('ContestRepository', () => {
   it('keeps a draft on an event under way whose covered slot is not scheduled yet or is cancelled, and leaves out one on a test slot, which stands on its event\'s start (#2013)', async () => {
     const { league, event } = await createLeagueAndEvent();
     const now = new Date('2026-06-05T12:00:00.000Z');
+    // poolmaster-allow-computed-write: the event's state the read checks each slot state against
     await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status: 'IN_PROGRESS', startDate: new Date('2026-06-04T12:00:00.000Z') } });
     const draft = await createContest(league.id, event.id, 'Draft On A Round To Come', ContestStatus.DRAFT);
     const slots = { eventSlot: { sportEventId: event.id } };
     const currentIds = async () => (await repos().contests.findCurrentByLeague(league.id, now)).map((contest) => contest.id);
 
+    // poolmaster-allow-computed-write: each slot state in turn, as the sync or a root admin leaves it, against one event
     await getPrisma().sportLeagueSeasonCompetitionSlot.updateMany({ where: slots, data: { status: 'SCHEDULED', startsAt: null, endsAt: null, isTestData: false, label: null } });
     expect(await currentIds()).toContain(draft.id);
 
+    // poolmaster-allow-computed-write: each slot state in turn against one event
     await getPrisma().sportLeagueSeasonCompetitionSlot.updateMany({ where: slots, data: { status: 'CANCELLED', startsAt: new Date('2026-06-04T12:00:00.000Z') } });
     expect(await currentIds()).toContain(draft.id);
 
+    // poolmaster-allow-computed-write: each slot state in turn against one event
     await getPrisma().sportLeagueSeasonCompetitionSlot.updateMany({ where: slots, data: { status: 'SCHEDULED', startsAt: null, isTestData: true, label: 'Test slot' } });
     expect(await currentIds()).not.toContain(draft.id);
   });
@@ -825,15 +816,7 @@ describe('ContestRepository', () => {
 async function createSecondTourEvent(fixtureTourId: string, suffix: string) {
   const prisma = getPrisma();
   const secondTour = await prisma.sportLeague.findFirstOrThrow({ where: { id: { not: fixtureTourId } } });
-  const event = await prisma.sportEvent.create({
-    data: {
-      sportLeagueId: secondTour.id,
-      sportLeagueSeasonId: await fixtureSeasonId(prisma, secondTour.id, 2026),
-      name: `Plan Cap Classic ${suffix}`,
-      startDate: new Date('2026-08-04T12:00:00.000Z'),
-      status: 'SCHEDULED',
-    },
-  });
+  const event = await createSlottedEvent(prisma, { sportLeagueId: secondTour.id, sportLeagueSeasonId: await fixtureSeasonId(prisma, secondTour.id, 2026), name: `Plan Cap Classic ${suffix}`, status: 'SCHEDULED', slots: [{ startsAt: new Date('2026-08-04T12:00:00.000Z') }] });
   const remove = async () => {
     // A contest's own configuration restricts its delete: it goes first. A race's winner may be the
     // contest on this event, so the cleanup cannot assume it holds none.
@@ -871,9 +854,7 @@ describe('ContestRepository.findSportLeagueIdsByYear (#947)', () => {
       await createContest(league.id, event.id, 'Fixture One');
       await createContest(league.id, event.id, 'Fixture Draft', ContestStatus.DRAFT);
       await createContest(league.id, second.event.id, 'Second Tour');
-      const lastYear = await getPrisma().sportEvent.create({
-        data: { ...(await freshEventEdition(getPrisma(), { championshipYear: 2025 })), name: `Last Year ${suffix}`, startDate: new Date('2025-06-04T12:00:00.000Z'), status: 'COMPLETED' },
-      });
+      const lastYear = await createSlottedEvent(getPrisma(), { ...(await freshEventEdition(getPrisma(), { championshipYear: 2025 })), name: `Last Year ${suffix}`, status: 'COMPLETED', slots: [{ startsAt: new Date('2025-06-04T12:00:00.000Z') }] });
       await createContestRow(getPrisma(), repos().contests, {
         leagueId: league.id, sportEventIds: [lastYear.id], name: 'Last Year',
         status: ContestStatus.COMPLETED, contestType: 'TIERED',

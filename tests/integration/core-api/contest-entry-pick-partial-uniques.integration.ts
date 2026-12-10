@@ -16,6 +16,7 @@ import { freshEventEdition } from '../../support/event-edition';
 import { participantLeagueId } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
 import { contestOnEvents, entrySlotsCreate } from '../../support/contest-rows';
+import { createSlottedEvent } from '../../support/slotted-events';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -82,14 +83,7 @@ async function seedContestFixture(): Promise<FixtureContext> {
     create: { sport: 'GOLF', ...sportRowKeys('GOLF') },
     update: {},
   });
-  const sportEvent = await prisma.sportEvent.create({
-    data: {
-      ...(await freshEventEdition(prisma)),
-      name: `Partial Uniques Event ${suffix}`,
-      startDate: new Date('2030-01-01T12:00:00.000Z'),
-      status: 'SCHEDULED',
-    },
-  });
+  const sportEvent = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: `Partial Uniques Event ${suffix}`, status: 'SCHEDULED', slots: [{ startsAt: new Date('2030-01-01T12:00:00.000Z') }] });
   const participantA = await prisma.participant.create({
     data: {
       sportLeagueId: await participantLeagueId(prisma, sport.id),

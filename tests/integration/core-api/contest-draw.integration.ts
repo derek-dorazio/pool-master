@@ -13,9 +13,11 @@ import {
   integrationBackgroundJobs,
   integrationSyncFindings,
   withBackgroundJobsFailing,
+  integrationEventLifecycle,
 } from '../helpers';
+import { moveEventStart } from '../../support/clock-passes';
 import { holdContestLocks, waitUntilBlockedBy } from '../contest-lock';
-import { BackgroundJobStatus, BackgroundJobType, ParticipantType, ContestType, ProviderSyncFindingKind } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, ParticipantType, ContestType, ProviderSyncFindingKind, SportEventStatus } from '@poolmaster/shared/domain';
 import {
   ContestDrawAlreadyRunError,
   ContestDrawEntriesChangedError,
@@ -40,6 +42,7 @@ import { testDomainEvents } from '../../support/domain-events';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { sweepstakesDrawReceiptsJobHandler } from '../../../packages/core-api/src/modules/selections/draw-receipts-job-handler';
 import { expectSecondRunWritesNothing } from '../run-twice';
+import { createSlottedEvent } from '../../support/slotted-events';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -85,14 +88,7 @@ async function seedRandomDrawContest(startDate = new Date('2030-01-01T12:00:00.0
     create: { sport: 'GOLF', ...sportRowKeys('GOLF') },
     update: {},
   });
-  const sportEvent = await prisma.sportEvent.create({
-    data: {
-      ...(await freshEventEdition(prisma)),
-      name: `Draw Event ${suffix}`,
-      startDate,
-      status: 'SCHEDULED',
-    },
-  });
+  const sportEvent = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: `Draw Event ${suffix}`, status: 'SCHEDULED', slots: [{ startsAt: startDate }] });
   const fieldIds: string[] = [];
   for (let index = 0; index < 4; index += 1) {
     const participant = await prisma.participant.create({
@@ -277,7 +273,9 @@ describe('a draw racing an entry write', () => {
     const [first] = fixture.entryIds;
     const firstEntry = await prisma.contestEntry.findUniqueOrThrow({ where: { id: first } });
 
+    // Another connection recording a draw, holding the contest's lock while it writes the draw's row.
     const holder = holdContestLocks(prisma, [fixture.contestId], (tx) => tx.contestDraw.create({
+      // poolmaster-allow-computed-write: stands in for a draw recorded on another connection; the race, not the draw's orders, is the subject
       data: { contestId: fixture.contestId, seed: 'held-seed', fieldOrder: [], entryOrder: [], drawnByUserId: fixture.userId },
     }));
     const holderPid = await holder.ready;
@@ -298,7 +296,9 @@ describe('a draw racing an entry write', () => {
     const fixture = await seedRandomDrawContest();
     const [first] = fixture.entryIds;
 
+    // Another connection recording a draw, holding the contest's lock while it writes the draw's row.
     const holder = holdContestLocks(prisma, [fixture.contestId], (tx) => tx.contestDraw.create({
+      // poolmaster-allow-computed-write: stands in for a draw recorded on another connection; the race, not the draw's orders, is the subject
       data: { contestId: fixture.contestId, seed: 'held-seed', fieldOrder: [], entryOrder: [], drawnByUserId: fixture.userId },
     }));
     const holderPid = await holder.ready;
@@ -490,19 +490,13 @@ describe('sweepstakes receipts, queued by the draw for the lifecycle sweep (#117
   it('queues the receipts of the event the draw dealt, listing its picks, when the sweep runs after that event started and the contest\'s next event is still to come', async () => {
     const prisma = getPrisma();
     const fixture = await seedOwnedDraw();
-    const later = await prisma.sportEvent.create({
-      data: {
-        ...(await freshEventEdition(prisma)),
-        name: 'Draw Later Event',
-        startDate: new Date('2031-01-01T12:00:00.000Z'),
-        status: 'SCHEDULED',
-      },
-    });
+    const later = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: 'Draw Later Event', status: 'SCHEDULED', slots: [{ startsAt: new Date('2031-01-01T12:00:00.000Z') }] });
     await coverEvents(prisma, fixture.contestId, [later.id]);
     const { selections, sweepReceipts } = wiring();
     await selections.runDraw({ contestId: fixture.contestId, actorUserId: fixture.userId });
     // The drawn event starts before the sweep runs.
-    await prisma.sportEvent.update({ where: { id: fixture.sportEventId }, data: { status: 'IN_PROGRESS', startDate: new Date(Date.now() - 60_000) } });
+    await moveEventStart(prisma, fixture.sportEventId, new Date(Date.now() - 60_000));
+    await integrationEventLifecycle().applySportEventStatusTransition({ sportEventId: fixture.sportEventId, toStatus: SportEventStatus.IN_PROGRESS, actor: { type: 'ROOT_ADMIN' } });
 
     await sweepReceipts();
 
