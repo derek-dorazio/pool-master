@@ -407,10 +407,7 @@ export class InvitationService {
           status: invitation.status,
         },
       }, 'Cannot resend a join link or a settled invitation');
-      throw new InvitationInvalidError(
-        'Only an outstanding email invitation can be resent.',
-        'LEAGUE_INVITATION_NOT_RESENDABLE',
-      );
+      throw notResendableError();
     }
     const [league, inviterName] = await Promise.all([
       this.deps.leagues.findById(leagueId),
@@ -420,7 +417,16 @@ export class InvitationService {
     if (!league) throw new LeagueNotFoundError(leagueId);
     this.requireActiveLeague(league, 'resend');
     const terms = freshInviteTerms(new Date());
-    const renewed = await this.deps.invitations.update(invitation.id, terms);
+    // Renewed only while still PENDING (#2981): an acceptance or revoke that committed since the
+    // read above wins, and this resend is refused as a resend of a settled invitation is.
+    const renewed = await this.deps.invitations.renewPending(invitation.id, terms);
+    if (!renewed) {
+      this.logger?.warn({
+        action: 'leagueInvitation.resend.settledMeanwhile',
+        data: { leagueId, invitationId },
+      }, 'Cannot resend an invitation accepted or cancelled since it was read');
+      throw notResendableError();
+    }
     const emailState = await this.queueLeagueInvitationEmail({
       invitationId: renewed.id,
       email: invitation.email,
@@ -460,14 +466,17 @@ export class InvitationService {
         action: 'leagueInvitation.revoke.notCancellable',
         data: { leagueId, invitationId: invitation.id, status: invitation.status },
       }, 'Cannot cancel an invitation that is already accepted or cancelled');
-      throw new InvitationInvalidError(
-        'Only an outstanding invitation can be cancelled.',
-        'LEAGUE_INVITATION_NOT_CANCELLABLE',
-      );
+      throw notCancellableError();
     }
-    await this.deps.invitations.update(invitation.id, {
-      status: InvitationStatus.REVOKED,
-    });
+    // Revoked only while still PENDING (#2981): an acceptance that committed since the read above
+    // wins, and this revoke is refused as a revoke of an accepted invitation is.
+    if (!(await this.deps.invitations.revokePending(invitation.id))) {
+      this.logger?.warn({
+        action: 'leagueInvitation.revoke.settledMeanwhile',
+        data: { leagueId, invitationId: invitation.id },
+      }, 'Cannot cancel an invitation accepted or cancelled since it was read');
+      throw notCancellableError();
+    }
     this.logger?.info({
       action: 'leagueInvitation.revoke.success',
       data: { leagueId, invitationId: invitation.id },
@@ -543,11 +552,17 @@ export class InvitationService {
       const acceptance = invitation.inviteType === InviteType.EMAIL ? { acceptedBy: userId, acceptedAt: new Date() } : null;
       const used = await repos.leagueInvitations.recordUse(invitation, acceptance);
       if (!used) {
+        // Another request settled it since the read above: a revoke, or the uses it had left
+        // taken (its last use also marks it ACCEPTED, which is still "used up" to this caller) (#2981).
+        const current = await repos.leagueInvitations.findById(invitation.id);
+        const settled = current?.status === InvitationStatus.REVOKED || !current
+          ? InvitationRefusal.REVOKED
+          : InvitationRefusal.EXHAUSTED;
         this.logger?.warn({
-          action: 'leagueInvitation.accept.exhausted',
-          data: { userId, invitationId: invitation.id },
-        }, 'Cannot accept invitation another join used up');
-        throw refusedInvitationError(InvitationRefusal.EXHAUSTED);
+          action: 'leagueInvitation.accept.settledMeanwhile',
+          data: { userId, invitationId: invitation.id, refusal: settled },
+        }, 'Cannot accept invitation another request settled');
+        throw refusedInvitationError(settled);
       }
       const membership = existingMembership
         ? await repos.leagueMemberships.update(existingMembership.id, {
@@ -744,6 +759,16 @@ export class InvitationInvalidError extends Error {
     this.name = 'InvitationInvalidError';
     this.code = code;
   }
+}
+
+/** Resend refused: the invitation is no longer an outstanding email invitation. */
+function notResendableError(): InvitationInvalidError {
+  return new InvitationInvalidError('Only an outstanding email invitation can be resent.', 'LEAGUE_INVITATION_NOT_RESENDABLE');
+}
+
+/** Cancel refused: the invitation is no longer outstanding. */
+function notCancellableError(): InvitationInvalidError {
+  return new InvitationInvalidError('Only an outstanding invitation can be cancelled.', 'LEAGUE_INVITATION_NOT_CANCELLABLE');
 }
 
 /** A refusal from the shared accept guard, as this module's error. */
