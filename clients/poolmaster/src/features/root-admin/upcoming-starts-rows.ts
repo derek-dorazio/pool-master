@@ -1,6 +1,6 @@
 import { eventNameLabel, slotLabel } from '@poolmaster/shared/display-strings';
 import { StartWatchState } from '@poolmaster/shared/domain';
-import type { DataGridRowTone } from '@/features/shared/ui';
+import type { DataGridRowTone, StatusBadgeProps } from '@/features/shared/ui';
 import type { UpcomingStartsResponse } from '@/lib/api';
 
 export type UpcomingStartSlot = UpcomingStartsResponse['slots'][number];
@@ -38,7 +38,7 @@ export const START_WATCH_ROW_TONES: Record<StartWatchState, DataGridRowTone | un
 };
 
 /** Each state's badge colour, matching its line's highlight. */
-export const START_WATCH_BADGE_TONES = {
+export const START_WATCH_BADGE_TONES: Record<StartWatchState, NonNullable<StatusBadgeProps['tone']>> = {
   [StartWatchState.START_MISSING]: 'danger',
   [StartWatchState.NOT_LIVE_AFTER_START]: 'danger',
   [StartWatchState.NOT_RELEASED]: 'warning',
@@ -48,7 +48,7 @@ export const START_WATCH_BADGE_TONES = {
   [StartWatchState.POSTPONED]: 'info',
   [StartWatchState.CANCELLED]: 'inactive',
   [StartWatchState.FINAL]: 'final',
-} as const satisfies Record<StartWatchState, string>;
+};
 
 /** The header chips, in order: the states counted above the grid. */
 export const START_WATCH_CHIP_STATES = [
