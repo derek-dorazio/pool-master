@@ -289,7 +289,7 @@ describe('ContestRepository', () => {
       await expect(nextReminderAtOf(draft.id)).resolves.toEqual(openedAt);
     });
 
-    it('sets one contest its next check, or clears it, leaving the other contests\' checks as they were', async () => {
+    it('[leaves-others] scheduleReminderCheck sets one contest its next check, or clears it, leaving the other contests\' checks as they were', async () => {
       const { league, event } = await createLeagueAndEvent();
       const contests = await Promise.all(['A', 'B', 'C'].map((name) => createContest(league.id, event.id, name, ContestStatus.OPEN)));
       const sweptAt = new Date('2026-06-01T12:00:00.000Z');
@@ -316,7 +316,7 @@ describe('ContestRepository', () => {
       await expect(nextReminderAtOf(contest.id)).resolves.toEqual(rechecked);
     });
 
-    it('[on-event] recheckReminders rechecks only the open and live contests on the event, leaving drafts, finished contests and other events alone', async () => {
+    it('[on-event] [leaves-others] recheckReminders rechecks only the open and live contests on the event, leaving drafts, finished contests and other events alone', async () => {
       const { league, event, suffix } = await createLeagueAndEvent();
       const other = await createLaterEvent(suffix);
       const open = await createContest(league.id, event.id, 'Open', ContestStatus.OPEN);
@@ -698,7 +698,7 @@ describe('ContestRepository', () => {
     await expect(getPrisma().backgroundJob.count()).resolves.toBe(0);
   });
 
-  it('deletes a DRAFT contest whose configuration carries a scoring rule and a prize definition, with everything under it', async () => {
+  it('[leaves-others] delete deletes a DRAFT contest whose configuration carries a scoring rule and a prize definition, with everything under it (deleteContestConfigurations), leaving another contest\'s configuration, entry and pick', async () => {
     // Before #247 the delete left the configuration's rules and prizes in place, so the
     // configuration's own delete failed on their foreign keys. #246's backfill gave every golf
     // configuration a rule, which made that every DRAFT golf contest.
@@ -729,8 +729,23 @@ describe('ContestRepository', () => {
       totalScore: -3,
     }]);
 
+    const neighbour = await createContest(league.id, event.id, 'Neighbour', ContestStatus.DRAFT);
+    const neighbourConfiguration = await prisma.contestConfiguration.create({
+      data: { scoringConfigurationId: await newScoringConfigurationId(prisma), rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 }), contestId: neighbour.id, templateId: await contestTemplateId(prisma, neighbour.id) },
+    });
+    const neighbourEntry = await prisma.contestEntry.create({ data: { contestId: neighbour.id, squadId: squads[1].id, entryNumber: 1, name: 'Neighbour' } });
+    await prisma.contestEntryPick.create({ data: { entryId: neighbourEntry.id, sportEventParticipantId: field[0].id } });
+
     await repos().contests.delete(contest.id);
 
+    await expect(repos().contests.findById(neighbour.id)).resolves.not.toBeNull();
+    await expect(Promise.all([
+      prisma.contestConfiguration.count({ where: { id: neighbourConfiguration.id } }),
+      prisma.contestScoringConfiguration.count({ where: { id: neighbourConfiguration.scoringConfigurationId } }),
+      prisma.contestRulesConfiguration.count({ where: { id: neighbourConfiguration.rulesConfigurationId } }),
+      prisma.contestEntry.count({ where: { contestId: neighbour.id } }),
+      prisma.contestEntryPick.count({ where: { entryId: neighbourEntry.id } }),
+    ])).resolves.toEqual([1, 1, 1, 1, 1]);
     await expect(repos().contests.findById(contest.id)).resolves.toBeNull();
     const remaining = await Promise.all([
       prisma.contestConfiguration.count({ where: { id: configuration.id } }),
@@ -771,18 +786,23 @@ describe('ContestRepository', () => {
     ].sort(([left], [right]) => left.localeCompare(right)));
   });
 
-  it('removes an event\'s slot from a contest with each entry\'s status and picks in it, keeping the other event\'s', async () => {
+  it('[leaves-others] replaceCoveredSlots removes an event\'s slot from a contest with each entry\'s status and picks in it, keeping the other event\'s, and leaves another contest on both events as it was', async () => {
     const prisma = getPrisma();
     const { league, squads, event, field, suffix } = await createLeagueAndEvent();
     const later = await createLaterEvent(suffix);
     const contest = await createContest(league.id, [event.id, later.event.id], 'Shrinking', ContestStatus.OPEN, ContestType.PICK_EM);
+    const neighbour = await createContest(league.id, [event.id, later.event.id], 'Neighbour', ContestStatus.OPEN, ContestType.PICK_EM);
     const entry = await createEntry(contest.id, squads[0].id, 1, 'Shrinker');
+    const neighbourEntry = await createEntry(neighbour.id, squads[0].id, 1, 'Neighbour');
     await prisma.contestEntryPick.createMany({
       data: [
         { entryId: entry.id, sportEventParticipantId: field[0].id },
         { entryId: entry.id, sportEventParticipantId: later.field[0].id },
+        { entryId: neighbourEntry.id, sportEventParticipantId: field[0].id },
+        { entryId: neighbourEntry.id, sportEventParticipantId: later.field[0].id },
       ],
     });
+    const neighbourBefore = await byEvent(expectDefined(await repos().entries.findByIdWithSquad(neighbourEntry.id)));
 
     await expect(repos().contests.replaceCoveredSlots(contest.id, (await coverageOfEvents(prisma, [later.event.id])).seasonSlotIds, [ContestStatus.OPEN])).resolves.toBe(true);
 
@@ -791,6 +811,9 @@ describe('ContestRepository', () => {
     expect(await byEvent(reread)).toEqual([[later.event.id, 'DRAFT']]);
     const picks = await repos().picks.findByEntriesWithParticipant([entry.id]);
     expect(picks.map((pick) => [pick.sportEventParticipantId, pick.sportEventId])).toEqual([[later.field[0].id, later.event.id]]);
+    expect((await repos().contests.findById(neighbour.id))?.sportEventIds).toEqual([event.id, later.event.id]);
+    await expect(byEvent(expectDefined(await repos().entries.findByIdWithSquad(neighbourEntry.id)))).resolves.toEqual(neighbourBefore);
+    expect(await prisma.contestEntryPick.count({ where: { entryId: neighbourEntry.id } })).toBe(2);
   });
 
   it('leaves the coverage, entries and picks of a contest no longer in an allowed status as they were, answering false', async () => {
@@ -1566,16 +1589,18 @@ describe('ContestEntryRepository', () => {
     ]);
   });
 
-  it('deletes one entry of an undrawn contest and leaves the contest\'s other entries', async () => {
-    const { league, squads, event } = await createLeagueAndEvent();
+  it('[leaves-others] PrismaContestEntryRepository.delete deletes one entry of an undrawn contest with its picks and leaves the contest\'s other entries and their picks', async () => {
+    const { league, squads, event, field } = await createLeagueAndEvent();
     const contest = await createContest(league.id, event.id, 'Entry Delete');
     const leaving = await createEntry(contest.id, squads[0].id, 1, 'Leaving');
     const staying = await createEntry(contest.id, squads[1].id, 1, 'Staying');
+    await getPrisma().contestEntryPick.createMany({ data: [leaving, staying].map((entry) => ({ entryId: entry.id, sportEventParticipantId: field[0].id })) });
 
     await expect(repos().entries.delete(leaving.id)).resolves.toEqual({ status: 'deleted' });
 
     expect((await repos().entries.findByContest(contest.id)).map((entry) => entry.id)).toEqual([staying.id]);
     await expect(getPrisma().contestEntrySlot.count({ where: { contestEntryId: leaving.id } })).resolves.toBe(0);
+    await expect(getPrisma().contestEntryPick.count({ where: { entryId: { in: [leaving.id, staying.id] } } })).resolves.toBe(1);
   });
 });
 

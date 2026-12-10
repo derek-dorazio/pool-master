@@ -442,15 +442,17 @@ describe('the hourly championship year check against Postgres (#2666)', () => {
     });
   });
 
-  it('settles a year once and never moves a settled year, which the check then no longer reads', async () => {
+  it('[leaves-others] PrismaChampionshipYearRepository.settle settles a year once and never moves a settled year, which the check then no longer reads, leaving another open year open', async () => {
     const repo = new PrismaChampionshipYearRepository(getAppPrisma());
     await footballYear(YEAR + 1);
+    await footballYear(YEAR + 2);
 
     await expect(repo.findOpenYears()).resolves.toContain(YEAR + 1);
     await expect(repo.settle(YEAR + 1, AFTER_SETTLE)).resolves.toBe(true);
     await expect(repo.settle(YEAR + 1, new Date('2088-03-01T00:00:00.000Z'))).resolves.toBe(false);
     expect(await getPrisma().championshipYear.findUniqueOrThrow({ where: { id: YEAR + 1 }, select: { status: true, settledAt: true } })).toEqual({ status: 'SETTLED', settledAt: AFTER_SETTLE });
     await expect(repo.findOpenYears()).resolves.not.toContain(YEAR + 1);
+    expect(await getPrisma().championshipYear.findUniqueOrThrow({ where: { id: YEAR + 2 }, select: { status: true, settledAt: true } })).toEqual({ status: 'OPEN', settledAt: null });
   });
 });
 
