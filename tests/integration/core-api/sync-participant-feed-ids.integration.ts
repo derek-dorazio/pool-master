@@ -66,7 +66,7 @@ async function fieldOf(overrides: Partial<ProviderParticipant> = {}) {
   return { golfer, detail, event, sportLeagueId: league.id, suffix };
 }
 
-const sync = (detail: SportEventDetail) => persistLinked(new IngestionPersistence(getAppPrisma(), testDomainEvents()), detail);
+const sync = (detail: SportEventDetail) => persistLinked(new IngestionPersistence(getAppPrisma(), testDomainEvents(), () => new Date()), detail);
 const mappingOf = (externalId: string, sportLeagueId: string) => getPrisma().participantProviderMapping.findUnique({
   where: { providerId_externalId_sportLeagueId_participantType: { providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId, sportLeagueId, participantType: 'INDIVIDUAL' } },
 });

@@ -87,7 +87,7 @@ describe('SyncOrchestrator request model', () => {
         eventId: 'golf-masters-2026',
         kinds: ['SCORES'],
       },
-    }), 'MANUAL_REQUIRES_ROOT_ADMIN_ACTOR');
+    }, { now: () => new Date() }), 'MANUAL_REQUIRES_ROOT_ADMIN_ACTOR');
 
     expectSyncRequestValidationErrorCode(() => normalizeSyncRequest({
       source: 'SCHEDULED',
@@ -99,7 +99,7 @@ describe('SyncOrchestrator request model', () => {
         eventId: 'golf-masters-2026',
         kinds: ['SCORES'],
       },
-    }), 'SCHEDULED_REQUIRES_SYSTEM_ACTOR');
+    }, { now: () => new Date() }), 'SCHEDULED_REQUIRES_SYSTEM_ACTOR');
   });
 
   it('accepts a webhook sync only from the webhook receiver, refusing one claimed by the scheduler or a root admin', () => {
@@ -111,11 +111,11 @@ describe('SyncOrchestrator request model', () => {
       kinds: ['SCORES' as const],
     };
 
-    expect(normalizeSyncRequest({ source: 'WEBHOOK', actor: { type: 'SYSTEM', name: 'webhook' }, scope: webhookScope }).source)
+    expect(normalizeSyncRequest({ source: 'WEBHOOK', actor: { type: 'SYSTEM', name: 'webhook' }, scope: webhookScope }, { now: () => new Date() }).source)
       .toBe('WEBHOOK');
-    expectSyncRequestValidationErrorCode(() => normalizeSyncRequest({ source: 'WEBHOOK', actor: schedulerActor, scope: webhookScope }),
+    expectSyncRequestValidationErrorCode(() => normalizeSyncRequest({ source: 'WEBHOOK', actor: schedulerActor, scope: webhookScope }, { now: () => new Date() }),
       'WEBHOOK_REQUIRES_WEBHOOK_ACTOR');
-    expectSyncRequestValidationErrorCode(() => normalizeSyncRequest({ source: 'WEBHOOK', actor: rootAdminActor, scope: webhookScope }),
+    expectSyncRequestValidationErrorCode(() => normalizeSyncRequest({ source: 'WEBHOOK', actor: rootAdminActor, scope: webhookScope }, { now: () => new Date() }),
       'WEBHOOK_REQUIRES_WEBHOOK_ACTOR');
   });
 
@@ -130,7 +130,7 @@ describe('SyncOrchestrator request model', () => {
         eventId: 'golf-open-championship-2026',
         kinds: [],
       },
-    }), 'EMPTY_KIND_LIST');
+    }, { now: () => new Date() }), 'EMPTY_KIND_LIST');
   });
 
   it.each(['EVENTS', 'EVENTPARTICIPANTS', 'EVENTLIVESCORES', 'EVENTSCHEDULE'])(
@@ -163,7 +163,7 @@ describe('SyncOrchestrator request model', () => {
         eventId: '   ',
         kinds: ['SCORES'],
       },
-    }), 'INVALID_EVENT_ID');
+    }, { now: () => new Date() }), 'INVALID_EVENT_ID');
   });
 });
 

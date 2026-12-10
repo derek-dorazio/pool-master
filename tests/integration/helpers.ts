@@ -254,7 +254,7 @@ export function integrationBackgroundJobs(prisma: PrismaClient = getAppPrisma())
   return {
     queue,
     // A job given up after its leases kept lapsing fails the sync runs it left in progress (#1828).
-    runWith(handlers, abandonedRuns = new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(prisma))) {
+    runWith(handlers, abandonedRuns = new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(prisma), () => new Date())) {
       // A real unit of work, as index.ts wires it: a handler that throws rolls its writes back.
       const runner = new BackgroundJobRunner({
         unitOfWork: new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK),
@@ -368,7 +368,7 @@ export async function integrationProviderSettings(prisma: PrismaClient, registry
  */
 /** The events sync's Season team writer (#2182, 10h.2c.3), as index.ts wires it. */
 export function integrationSeasonTeams(prisma: PrismaClient = getAppPrisma(), findings: ProviderSyncFindingService = integrationSyncFindings(prisma)): IngestionPersistence {
-  return new IngestionPersistence(prisma, testDomainEvents(), undefined, undefined, undefined, findings);
+  return new IngestionPersistence(prisma, testDomainEvents(), () => new Date(), undefined, undefined, undefined, findings);
 }
 
 export function integrationSyncFindings(
@@ -379,6 +379,7 @@ export function integrationSyncFindings(
 ): ProviderSyncFindingService {
   const jobs = new BackgroundJobQueue({ jobs: new PrismaBackgroundJobRepository(prisma), currentStart: testCurrentJobStart });
   return new ProviderSyncFindingService({
+    now: () => new Date(),
     ...(now !== undefined && { now }),
     repository: new PrismaProviderSyncFindingRepository(prisma),
     providers,
@@ -406,10 +407,11 @@ export function integrationEventSyncJobs(
   const prisma = options.prisma ?? getAppPrisma();
   const syncRuns = new PrismaProviderSyncRunRepository(prisma);
   return new EventSyncJobs({
+    now: () => new Date(),
     sportEvents: new PrismaSportEventRepository(prisma),
-    feeds: new EventFeedSync(registry, callbacks),
+    feeds: new EventFeedSync(registry, callbacks, () => new Date()),
     syncRuns,
-    syncRunLedger: new ProviderSyncRunLedger(syncRuns, undefined, options.findings),
+    syncRunLedger: new ProviderSyncRunLedger(syncRuns, () => new Date(), undefined, options.findings),
     registry,
     schedule: options.schedule ?? { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults(process.env)) },
   });
@@ -531,6 +533,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
     domainEvents,
   });
   const ingestionService = new IngestionService({
+    now: () => new Date(),
     registry: providerRegistry,
     sportEvents: new PrismaSportEventRepository(prisma),
     syncRuns: new PrismaProviderSyncRunRepository(prisma),
@@ -542,7 +545,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   });
   // A sport league's events sync (#1819), its Sync now and its job, as index.ts wires them.
   const providerSyncRuns = new PrismaProviderSyncRunRepository(prisma);
-  const providerSyncRunLedger = new ProviderSyncRunLedger(providerSyncRuns, undefined, integrationSyncFindings(prisma, providerSettings));
+  const providerSyncRunLedger = new ProviderSyncRunLedger(providerSyncRuns, () => new Date(), undefined, integrationSyncFindings(prisma, providerSettings));
   const leagueEventsSync = new LeagueEventsSync({
     now: () => new Date(),
     sportLeagues: new PrismaSportLeagueRepository(prisma),
@@ -699,6 +702,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
     leagueEventsSync,
     // A root admin's re-map onto another provider league (#2032), as index.ts wires it.
     providerRemap: new ProviderRemapService({
+      now: () => new Date(),
       remap: new PrismaProviderRemapRepository(prisma),
       sportLeagues: new PrismaSportLeagueRepository(prisma),
       schedule: new ProviderSeasonScheduleReader(prisma, providerRegistry),
@@ -710,7 +714,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   });
   sharedProviderSettings = providerSettings;
   testApp.register(syncFindingsModule, { prefix: '/api/v1/ingestion/sync-findings', syncFindings: integrationSyncFindings(prisma, providerSettings) });
-  testApp.register(upcomingStartsModule, { prefix: '/api/v1/ingestion/upcoming-starts', upcomingStarts: new UpcomingStartsService({ reader: new PrismaUpcomingStartsReader(prisma) }) });
+  testApp.register(upcomingStartsModule, { prefix: '/api/v1/ingestion/upcoming-starts', upcomingStarts: new UpcomingStartsService({ reader: new PrismaUpcomingStartsReader(prisma), now: () => new Date() }) });
   testApp.register(activityModule, { prefix: '/api/v1/activity', activity });
   testApp.register(customersModule, {
     prefix: '/api/v1/customers',
@@ -732,7 +736,9 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   // minute out, so a drain leaves them waiting, as a burst's coalescing needs.
   testApp.register(providerWebhooksModule, {
     prefix: '/api/v1/provider-webhooks',
+    now: () => new Date(),
     notifications: new ProviderNotificationService({
+      now: () => new Date(),
       sportEvents: new PrismaSportEventRepository(prisma),
       games: new PrismaSportEventRoundMatchGameRepository(prisma),
       sportLeagues: new PrismaSportLeagueRepository(prisma),

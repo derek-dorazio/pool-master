@@ -8,6 +8,7 @@
  * `ApiKeyAuth` scheme says (no "Bearer" prefix).
  */
 
+import type { Clock } from '../../../../core/clock';
 import { z } from 'zod';
 import { errorMessage } from '../../../../core/error-message';
 import type { ProviderPayloadRecorder } from '../provider-payload-recorder';
@@ -50,8 +51,8 @@ export interface BalldontlieClientOptions {
   payloads: ProviderPayloadRecorder;
   /** How long one attempt may take before it is abandoned (and, by the call policy, retried). */
   timeoutMs?: number;
-  /** Clock and wait, injectable so the pacing is testable without real time. */
-  now?: () => number;
+  /** The clock the pacing reads (#3082); the wait, injectable so the pacing is testable without real time. */
+  now: Clock;
   sleep?: (ms: number) => Promise<void>;
   /** Told how each call ends, for the Provider's rate-limit finding. */
   rateLimits?: ProviderRateLimitObserver;
@@ -122,7 +123,7 @@ export class BalldontlieClient {
       providerId: options.providerId,
       requestsPerMinute: () => options.connection().requestsPerMinute,
       maxTasks: options.maxTasks ?? 1,
-      ...(options.now && { now: options.now }),
+      now: options.now,
       ...(options.sleep && { sleep: options.sleep }),
       ...(options.rateLimits && { rateLimits: options.rateLimits }),
     });

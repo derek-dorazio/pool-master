@@ -220,7 +220,7 @@ describe('EventFeedSync', () => {
           },
         ],
       } });
-      const scheduler = new EventFeedSync(registry, mockCallbacks);
+      const scheduler = new EventFeedSync(registry, mockCallbacks, () => new Date());
 
       const [job] = await scheduler.runEventSync({
         sport: 'GOLF',
@@ -256,7 +256,7 @@ describe('EventFeedSync', () => {
 
     it('returns a COMPLETED job with no errors when the provider call succeeds', async () => {
       const registry = createMockRegistry(mockProvider);
-      const scheduler = new EventFeedSync(registry, mockCallbacks);
+      const scheduler = new EventFeedSync(registry, mockCallbacks, () => new Date());
 
       const job = await scheduler.pollLiveScores('GOLF', 'mock-provider', 'evt-1', 'sport-event-evt-1');
 
@@ -271,7 +271,7 @@ describe('EventFeedSync', () => {
         getLiveScores: jest.fn().mockRejectedValue(new Error('API timeout')),
       });
       const registry = createMockRegistry(provider);
-      const scheduler = new EventFeedSync(registry, mockCallbacks);
+      const scheduler = new EventFeedSync(registry, mockCallbacks, () => new Date());
 
       const job = await scheduler.pollLiveScores('GOLF', 'mock-provider', 'evt-1', 'sport-event-evt-1');
 
@@ -288,7 +288,7 @@ describe('EventFeedSync', () => {
       });
       const registry = createMockRegistry(provider);
       const logger = fakeLogger();
-      const scheduler = new EventFeedSync(registry, mockCallbacks, logger);
+      const scheduler = new EventFeedSync(registry, mockCallbacks, () => new Date(), logger);
 
       await scheduler.pollLiveScores('GOLF', 'mock-provider', 'evt-1', 'sport-event-evt-1');
 
@@ -318,7 +318,7 @@ describe('EventFeedSync', () => {
           consumeProviderPayloads: () => captured,
         }),
       });
-      const scheduler = new EventFeedSync(createMockRegistry(provider), mockCallbacks);
+      const scheduler = new EventFeedSync(createMockRegistry(provider), mockCallbacks, () => new Date());
 
       const [job] = await scheduler.runEventSync({
         sport: 'GOLF',
@@ -338,7 +338,7 @@ describe('EventFeedSync', () => {
     it('keeps each of two overlapping sync runs\' provider payload diagnostics to its own requests', async () => {
       const provider = new DeferredPayloadCaptureProvider();
       const registry = createMockRegistry(provider);
-      const scheduler = new EventFeedSync(registry, mockCallbacks);
+      const scheduler = new EventFeedSync(registry, mockCallbacks, () => new Date());
       const request: EventSyncRequest = {
         sport: 'GOLF',
         providerId: 'deferred-provider',
@@ -432,7 +432,7 @@ describe('EventFeedSync', () => {
           ],
         },
       });
-      const scheduler = new EventFeedSync(registry, mockCallbacks);
+      const scheduler = new EventFeedSync(registry, mockCallbacks, () => new Date());
 
       const job = await scheduler.pollLiveScores('GOLF', 'mock-provider', 'evt-1', 'sport-event-evt-1');
 
@@ -460,7 +460,7 @@ describe('EventFeedSync', () => {
         getLiveScores: jest.fn().mockResolvedValue(empty),
       });
       const registry = createMockRegistry(provider);
-      const scheduler = new EventFeedSync(registry, mockCallbacks);
+      const scheduler = new EventFeedSync(registry, mockCallbacks, () => new Date());
 
       const job = await scheduler.pollLiveScores('GOLF', 'mock-provider', 'evt-1', 'sport-event-evt-1');
 
@@ -471,7 +471,7 @@ describe('EventFeedSync', () => {
 
     it('returns FAILED job when no provider is registered', async () => {
       const registry = createMockRegistry(null);
-      const scheduler = new EventFeedSync(registry, mockCallbacks);
+      const scheduler = new EventFeedSync(registry, mockCallbacks, () => new Date());
 
       const job = await scheduler.pollLiveScores('GOLF', 'mock-provider', 'evt-1', 'sport-event-evt-1');
 
@@ -518,7 +518,7 @@ describe('EventFeedSync', () => {
         } satisfies LiveScoreResult),
       });
       const registry = createMockRegistry(provider);
-      const scheduler = new EventFeedSync(registry, mockCallbacks);
+      const scheduler = new EventFeedSync(registry, mockCallbacks, () => new Date());
 
       const jobs = await scheduler.runEventSync({
         sport: 'GOLF',
@@ -538,7 +538,7 @@ describe('EventFeedSync', () => {
         getEventDetails: jest.fn().mockResolvedValue(null),
       });
       const registry = createMockRegistry(provider);
-      const scheduler = new EventFeedSync(registry, mockCallbacks);
+      const scheduler = new EventFeedSync(registry, mockCallbacks, () => new Date());
 
       const jobs = await scheduler.runEventSync({
         sport: 'GOLF',
@@ -579,7 +579,7 @@ describe('EventFeedSync job outcomes', () => {
 
   it('fails a field sync with "No provider registered" when no provider serves the sport, without calling back', async () => {
     const callbacks = createMockCallbacks();
-    const scheduler = new EventFeedSync(createMockRegistry(null), callbacks);
+    const scheduler = new EventFeedSync(createMockRegistry(null), callbacks, () => new Date());
 
     const [job] = await scheduler.runEventSync({ sport: 'GOLF', providerId: 'mock-provider', eventId: 'evt-1', sportEventId: 'sport-event-evt-1', scope: null, kinds: ['FIELD'] });
 
@@ -589,7 +589,7 @@ describe('EventFeedSync job outcomes', () => {
 
   it('completes a field sync of an empty field with a NO_PROVIDER_PARTICIPANTS warning, so an admin sees why nothing loaded', async () => {
     const provider = fakeSportDataProvider({ getEventDetails: jest.fn().mockResolvedValue(detail([])) });
-    const scheduler = new EventFeedSync(createMockRegistry(provider), createMockCallbacks());
+    const scheduler = new EventFeedSync(createMockRegistry(provider), createMockCallbacks(), () => new Date());
 
     const [job] = await scheduler.runEventSync({ sport: 'GOLF', providerId: 'mock-provider', eventId: 'evt-1', sportEventId: 'sport-event-evt-1', scope: null, kinds: ['FIELD'] });
 
@@ -602,7 +602,7 @@ describe('EventFeedSync job outcomes', () => {
 
   it('records a non-Error thrown by a provider as the failed job\'s message', async () => {
     const provider = fakeSportDataProvider({ getLiveScores: jest.fn().mockRejectedValue('socket hang up') });
-    const scheduler = new EventFeedSync(createMockRegistry(provider), createMockCallbacks(), fakeLogger());
+    const scheduler = new EventFeedSync(createMockRegistry(provider), createMockCallbacks(), () => new Date(), fakeLogger());
 
     const job = await scheduler.pollLiveScores('GOLF', 'mock-provider', 'evt-1', 'sport-event-evt-1');
 
@@ -614,7 +614,7 @@ describe('EventFeedSync job outcomes', () => {
     [{ category: 'GOLF', externalEventId: 'evt-1', rounds: [] }, 0],
   ])('counts a golf live-score result\'s rounds as the records the job processed (%o)', async (result, expected) => {
     const provider = fakeSportDataProvider({ getLiveScores: jest.fn().mockResolvedValue(result) });
-    const scheduler = new EventFeedSync(createMockRegistry(provider), createMockCallbacks());
+    const scheduler = new EventFeedSync(createMockRegistry(provider), createMockCallbacks(), () => new Date());
 
     const job = await scheduler.pollLiveScores('GOLF', 'mock-provider', 'evt-1', 'sport-event-evt-1');
 
@@ -641,7 +641,7 @@ describe('EventFeedSync with two providers running', () => {
   it('polls each event\'s live scores from the provider it is linked to, and no other running provider', async () => {
     const { primary, secondary, registry } = twoGolfProviders();
     const callbacks = createMockCallbacks();
-    const scheduler = new EventFeedSync(registry, callbacks);
+    const scheduler = new EventFeedSync(registry, callbacks, () => new Date());
 
     const job = await scheduler.pollLiveScores('GOLF', 'balldontlie', '41', 'sport-event-41');
 
@@ -653,7 +653,7 @@ describe('EventFeedSync with two providers running', () => {
 
   it('fails the sync, calling no provider, when the linked provider is not running here', async () => {
     const { primary, secondary, registry } = twoGolfProviders();
-    const scheduler = new EventFeedSync(registry, createMockCallbacks());
+    const scheduler = new EventFeedSync(registry, createMockCallbacks(), () => new Date());
 
     const job = await scheduler.pollLiveScores('GOLF', 'sportradar', '41', 'sport-event-41');
 
@@ -672,7 +672,7 @@ describe('EventFeedSync with a provider that keeps its own payloads', () => {
       clearProviderPayloads,
       consumeProviderPayloads: () => kept,
     });
-    const scheduler = new EventFeedSync(createMockRegistry(provider), createMockCallbacks());
+    const scheduler = new EventFeedSync(createMockRegistry(provider), createMockCallbacks(), () => new Date());
 
     const [job] = await scheduler.runEventSync({ sport: 'GOLF', providerId: 'mock-provider', eventId: 'e1', sportEventId: 'sport-event-e1', scope: null, kinds: ['SCORES'] });
 

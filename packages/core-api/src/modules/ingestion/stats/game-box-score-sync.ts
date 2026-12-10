@@ -13,6 +13,7 @@
  */
 
 import type { GamePlayerStatRepository, SportLeagueRepository } from '@poolmaster/shared/db';
+import type { Clock } from '../../../core/clock';
 import { ProviderSyncFindingKind, ProviderSyncFindingSeverity, type ProviderSettings } from '@poolmaster/shared/domain';
 import { ProviderSeasonScheduleError, type ProviderSeasonScheduleReader } from '../../events/provider-season-schedule-reader';
 import type { ProviderPlayerGameStats } from '../core/provider-interface';
@@ -28,7 +29,7 @@ export interface GameBoxScoreSyncOptions {
   stats: GamePlayerStatRepository;
   findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseOfSource' | 'raiseUnmappedParticipants' | 'resolveOfLeagueOfSource' | 'resolveMovedSubjectsOfSource' | 'resolveOfEventValuesOfSource'>;
   domainEvents: GamePlayerStatWriterOptions['domainEvents'];
-  now?: () => Date;
+  now: Clock;
 }
 
 /** What a box score read did: nothing, for a plan without stats, or the writer's counts. */
@@ -68,7 +69,7 @@ export class GameBoxScoreSync {
     }
 
     // A Game final before the read began is read after its final (#2670).
-    const readStartedAt = this.options.now?.() ?? new Date();
+    const readStartedAt = this.options.now();
     const games = await this.options.stats.findStatGames({ sportLeagueId, providerCode: mapping.providerCode, sportEventRoundMatchGameIds });
     const providerGameIds = games.flatMap((game) => (game.providerGameId === null ? [] : [game.providerGameId]));
     let lines: ProviderPlayerGameStats[];

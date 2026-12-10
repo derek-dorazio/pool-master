@@ -8,6 +8,7 @@
  */
 
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { Clock } from '../../core/clock';
 import type { BalldontlieWebhookNotification } from '@poolmaster/shared/dto';
 import { ProviderCode } from '@poolmaster/shared/domain';
 // Registers ErrorEnvelope and SuccessResponse, which this module's responses $ref (#192).
@@ -29,7 +30,7 @@ export interface ProviderWebhooksModuleOptions {
   webhooks: Pick<ProviderWebhookSwitch, 'activeSecret'>;
   /** BALLDONTLIE's enabled leagues, which say which notifications are acted on. */
   providerSettings: Pick<ProviderSettingsStore, 'enabledLeagues'>;
-  now?: () => Date;
+  now: Clock;
 }
 
 /** A delivery is a small JSON object; anything larger is not one. */
@@ -56,7 +57,7 @@ export function providerWebhooksModule(fastify: FastifyInstance, opts: ProviderW
     }
   });
 
-  const now = opts.now ?? (() => new Date());
+  const { now } = opts;
 
   fastify.post<{ Body: BalldontlieWebhookNotification }>('/balldontlie', {
     bodyLimit: WEBHOOK_BODY_LIMIT_BYTES,

@@ -1,3 +1,4 @@
+import type { Clock } from '../../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type { ProviderSyncRunCreate, ProviderSyncRunRepository, ProviderSyncRunUpdate } from '@poolmaster/shared/db';
 import {
@@ -67,9 +68,9 @@ export class ProviderSyncRunLedger {
    */
   constructor(
     private readonly syncRuns: ProviderSyncRunRepository,
+    private readonly now: Clock,
     private readonly logger?: FastifyBaseLogger,
     private readonly findings?: Pick<ProviderSyncFindingService, 'checkEvent' | 'checkRunOutcome'>,
-    private readonly now: () => Date = () => new Date(),
   ) {}
 
   /**

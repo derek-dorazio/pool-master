@@ -97,7 +97,7 @@ edited on the root admin's Providers page: base URL, request rate, webhook switc
 poll minutes, and per league its webhook event set, `quietAfterMinutes`,
 `typicalGameMinutes`, `statCorrectionHours` (*Box scores* below) and whether it is read. Each environment's database holds its own values; the
 running tasks read the rows again every minute, so an edit needs no restart.
-`registerConfiguredProviders` (`ingestion/core/provider-bindings.ts`) registers each enabled row's
+`registerConfiguredProviders` (`ingestion/core/provider-wiring.ts`) registers each enabled row's
 adapter at startup, and reads only its enabled leagues. A sport league syncs from the provider
 league its selected `SportLeagueProviderMapping` names; the migration mapped the leagues it could
 match and selected the mapping of each league that was synced before. The running adapters are

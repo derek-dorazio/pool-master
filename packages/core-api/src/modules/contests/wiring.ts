@@ -128,7 +128,7 @@ export function createContestSettlementService(
     squares: new PrismaSquaresRepository(prisma),
     championship: createChampionshipService(prisma, logger),
     domainEvents: options.domainEvents,
-    finalBoxScores: new FinalBoxScoreWait({ stats: new PrismaGamePlayerStatRepository(prisma), jobs: options.jobs, findings: options.findings }),
+    finalBoxScores: new FinalBoxScoreWait({ now: systemClock, stats: new PrismaGamePlayerStatRepository(prisma), jobs: options.jobs, findings: options.findings }),
     logger,
   });
 }

@@ -4,7 +4,7 @@ import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../../packages/core-api/src/index';
 import { buildApp as buildMockContestFeedProvider } from '../../packages/mock-contest-feed-provider/src/app';
-import { buildProvidersFromRows } from '../../packages/core-api/src/modules/ingestion/core/provider-bindings';
+import { buildProvidersFromRows } from '../../packages/core-api/src/modules/ingestion/core/provider-wiring';
 import { MockContestFeedAdapter, servePinControls, type MockFeedEventState } from '../support/mock-contest-feed-provider';
 import {
   startMailInboxServer,

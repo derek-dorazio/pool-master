@@ -493,6 +493,7 @@ async function chainedBackfillOf(fixture: Awaited<ReturnType<typeof ratedLeague>
     });
   });
   const boxScores = new GameBoxScoreSync({
+    now: () => new Date(),
     sportLeagues: new PrismaSportLeagueRepository(getAppPrisma()),
     providers: { all: () => [balldontlieTestProvider({ hasPlayerStats: true })] },
     boxScoreSource: { listBoxScores: async (_sportLeagueId, providerGameIds) => lines(providerGameIds) },

@@ -39,6 +39,7 @@ function service(
   const runs = deps.syncRuns ?? syncRuns();
   const jobs = new BackgroundJobQueue({ jobs: runs.jobs, currentStart: testCurrentJobStart });
   return new IngestionService({
+    now: () => new Date(),
     sportEvents: fakeSportEventRepo(),
     sportLeagues: { findEventSynced: () => Promise.resolve([]) },
     providerSettings: { all: () => [] },

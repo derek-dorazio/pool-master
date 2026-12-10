@@ -112,6 +112,7 @@ function boxScoreSync(lines: () => ProviderPlayerGameStats[]) {
     resolveOfEventValuesOfSource: jest.fn(async (..._input: unknown[]) => 0),
   };
   const sync = new GameBoxScoreSync({
+    now: () => new Date(),
     sportLeagues: new PrismaSportLeagueRepository(prisma),
     providers: { all: () => [balldontlieTestProvider({ hasPlayerStats: true })] },
     boxScoreSource: { listBoxScores: async () => lines() },
@@ -369,6 +370,7 @@ describe('a provider plan with no player stats (#2686)', () => {
     const { league, games } = await footballWeek(1);
     let refused = true;
     const sync = new GameBoxScoreSync({
+      now: () => new Date(),
       sportLeagues: new PrismaSportLeagueRepository(getPrisma()),
       providers: { all: () => [balldontlieTestProvider({ hasPlayerStats: true })] },
       // The provider answers 401 for a plan without the league's stats, which the reader reports as a refusal.
@@ -868,6 +870,7 @@ describe('SYNC_EVENT_BOX_SCORES job', () => {
     const sync = new EventBoxScoreSync({
       sportLeagues: new PrismaSportLeagueRepository(appPrisma),
       boxScores: new GameBoxScoreSync({
+        now: () => new Date(),
         sportLeagues: new PrismaSportLeagueRepository(appPrisma),
         providers: { all: () => [balldontlieTestProvider({ hasPlayerStats: true })] },
         boxScoreSource: { listBoxScores: async () => lines() },
@@ -875,7 +878,7 @@ describe('SYNC_EVENT_BOX_SCORES job', () => {
         findings,
         domainEvents,
       }),
-      runLedger: new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(appPrisma), undefined, findings),
+      runLedger: new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(appPrisma), () => new Date(), undefined, findings),
     });
     const payload = { sportLeagueId: week.league.id, sportEventId, sportEventRoundMatchGameIds: gameIds };
     return { ...week, gameIds, run: () => sync.run(payload, { jobId: randomUUID(), attempt: 1, trigger: JobTrigger.SCHEDULE }) };

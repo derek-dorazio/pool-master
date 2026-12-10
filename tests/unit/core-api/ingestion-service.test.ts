@@ -43,6 +43,7 @@ describe('IngestionService manual sync submission', () => {
         }));
       const syncRuns = inMemorySyncRuns();
       const service = new IngestionService({
+        now: () => new Date(),
         ...ports({ syncRuns, sportEvents: fakeSportEventRepo({ findById, findFeedScope, findByProviderRefs: jest.fn().mockResolvedValue([]) }) }),
         registry,
         logger: fakeLogger(),

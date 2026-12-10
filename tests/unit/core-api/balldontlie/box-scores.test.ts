@@ -117,6 +117,7 @@ function setup(league: LeagueCase, route: FakeRoute = boxScoreRoute(league)): { 
   const originalFetch = global.fetch;
   global.fetch = api.fetch;
   const adapter = new BalldontlieAdapter({
+    now: () => new Date(),
     connection: () => ({ baseUrl: 'https://api.balldontlie.io', requestsPerMinute: 600 }),
     apiKey: API_KEY,
     leagues: BALLDONTLIE_TEST_LEAGUES,

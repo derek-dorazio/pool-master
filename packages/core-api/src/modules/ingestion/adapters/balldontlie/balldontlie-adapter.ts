@@ -29,6 +29,7 @@
  * daily synced event creation sweep (domain-model-concepts §1 *The sync owns events*); every other league's, by an admin.
  */
 
+import type { Clock } from '../../../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import { ProviderCode, type ProviderDateSpan, type ProviderEventScope, type ProviderPlace, type ProviderSeasonType, type ProviderLeagueSettings, type Sport } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate, LiveScoreResult } from '@poolmaster/shared/dto';
@@ -93,8 +94,8 @@ export interface BalldontlieAdapterOptions {
   leagues: readonly Pick<ProviderLeagueSettings, 'code' | 'sport' | 'name'>[];
   /** The most tasks that run background work at once, each taking an even share of the limit; 1 when unset. */
   maxTasks?: number;
-  /** For tests: the client's clock and wait. */
-  now?: () => number;
+  /** The clock the client paces by and the readers date their reads by (#3082); for tests, the wait. */
+  now: Clock;
   sleep?: (ms: number) => Promise<void>;
   /** Told how each call ends, for the Provider's rate-limit finding (league model 1c). */
   rateLimits?: ProviderRateLimitObserver;
@@ -260,7 +261,7 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
   readonly providerId = BALLDONTLIE_PROVIDER_ID;
   readonly providerCode = ProviderCode.BALLDONTLIE;
   readonly providerName = 'BALLDONTLIE';
-  private readonly payloads = new ProviderPayloadRecorder('balldontlie.request');
+  private readonly payloads: ProviderPayloadRecorder;
   private readonly client: BalldontlieClient;
   /** The Provider's enabled leagues the adapter has a reader for, in the rows' order. */
   private readonly leagues: readonly EnabledLeague[];
@@ -268,10 +269,11 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
   private readonly connection: () => BalldontlieConnection;
 
   constructor(options: BalldontlieAdapterOptions) {
+    this.payloads = new ProviderPayloadRecorder('balldontlie.request', options.now);
     this.client = new BalldontlieClient({ ...options, providerId: this.providerId, payloads: this.payloads });
     this.connection = options.connection;
     this.logger = options.logger;
-    const now = options.now ?? Date.now;
+    const now = () => options.now().getTime();
     // Each of the vendor's league codes with the reader for its endpoints: the vendor's own words,
     // as its endpoint paths are. Which leagues are read, their sport and their name are the
     // Provider's league rows (#1997): each reader is handed its row's sport (#2442).

@@ -3,6 +3,7 @@
  * holding an open start finding, with where each stands against its posted start and what a root
  * admin can do about it. The rules are the domain's (`start-watch.ts`); this only applies them.
  */
+import type { Clock } from '../../core/clock';
 import type { UpcomingStartFindingView, UpcomingStartGameView, UpcomingStartSlotView, UpcomingStartsReader } from '@poolmaster/shared/db';
 import {
   gameStartWatchActionsOf,
@@ -41,14 +42,14 @@ export interface UpcomingStarts {
 
 export interface UpcomingStartsServiceOptions {
   reader: UpcomingStartsReader;
-  now?: () => Date;
+  now: Clock;
 }
 
 export class UpcomingStartsService {
-  private readonly now: () => Date;
+  private readonly now: Clock;
 
   constructor(private readonly options: UpcomingStartsServiceOptions) {
-    this.now = options.now ?? (() => new Date());
+    this.now = options.now;
   }
 
   async list(): Promise<UpcomingStarts> {

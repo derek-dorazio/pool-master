@@ -196,7 +196,7 @@ import { ProviderRateLimitWatch } from './modules/ingestion/findings/provider-ra
 import { PrismaSlotNamePatternRepository } from './adapters/prisma-slot-name-pattern-repository';
 import { PrismaProviderSyncFindingRepository } from './adapters/prisma-provider-sync-finding-repository';
 import { ParticipantService } from './modules/participants/service';
-import { registerConfiguredProviders, type SportDataProviderFactory } from './modules/ingestion/core/provider-bindings';
+import { registerConfiguredProviders, type SportDataProviderFactory } from './modules/ingestion/core/provider-wiring';
 import { createContestService, createContestSettlementService } from './modules/contests/wiring';
 import { rebuildLeaderboardsJobHandler } from './modules/contests/leaderboard-rebuild-job-requests';
 import { settleContestJobHandler } from './modules/contests/settle-slot-job-requests';
@@ -309,6 +309,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   // The one list of problems the sync found (#1999); the sync raises them, Findings lists them.
   const syncFindingRepository = new PrismaProviderSyncFindingRepository(prisma);
   const syncFindings = new ProviderSyncFindingService({
+    now: systemClock,
     repository: syncFindingRepository,
     providers: providerSettings,
     participants: new ParticipantService(new PrismaParticipantRepository(prisma), new PrismaParticipantProviderMappingRepository(prisma), domainEvents, app.log),
@@ -337,6 +338,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   });
   // A Provider that keeps rate limiting raises a finding on each league it syncs (#2038).
   const providerRateLimits = new ProviderRateLimitWatch({
+    now: systemClock,
     findings: syncFindings,
     providers: providerSettings,
     syncedLeagues: () => new PrismaSportLeagueRepository(prisma).findEventSynced(),
@@ -400,7 +402,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   const memberJoined = createMemberJoinedNotices(prisma, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log });
   // Admin saves, and provider syncs that load an event's field, clear the public reads CloudFront keeps (#1181).
   const cdn = createCdnInvalidator(process.env, app.log, systemClock);
-  const ingestionPersistence = new IngestionPersistence(prisma, domainEvents, app.log, eventFieldCache, cdn, syncFindings);
+  const ingestionPersistence = new IngestionPersistence(prisma, domainEvents, systemClock, app.log, eventFieldCache, cdn, syncFindings);
   const jobLock = new PostgresJobLock(process.env.DATABASE_URL, app.log);
   const eventLifecycleScheduler = new EventLifecycleScheduler({
     now: systemClock,
@@ -540,6 +542,7 @@ export function buildApp(options: BuildAppOptions = {}) {
         sportEventId,
       }, 'Ingested live scores (typed LiveScoreResult)');
       return publishLiveScoreUpdate(result, { sportEventId }, {
+        now: systemClock,
         prisma,
         providerId,
         domainEvents,
@@ -551,7 +554,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     },
   };
 
-  const providerSyncRunLedger = new ProviderSyncRunLedger(providerSyncRuns, app.log, syncFindings);
+  const providerSyncRunLedger = new ProviderSyncRunLedger(providerSyncRuns, systemClock, app.log, syncFindings);
   // A synced draft event is released on its own once its ready checks pass, in its league's window (#1823).
   const sportEventAutoReleaseScheduler = new SportEventAutoReleaseScheduler({
     now: systemClock,
@@ -619,6 +622,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   });
   // Each synced league's roster for its current Season (#2025), queued by the sync tick.
   const leagueRosterSync = new LeagueRosterSync({
+    now: systemClock,
     sportLeagues: new PrismaSportLeagueRepository(prisma),
     seasons: new PrismaSportLeagueSeasonRepository(prisma),
     rosterSource: new ProviderSeasonScheduleReader(prisma, registry),
@@ -630,6 +634,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   });
   // A league's box score read for some of its Games: the BOX_SCORES sync's and the rating backfill's (#2026, #2029).
   const gameBoxScoreSync = new GameBoxScoreSync({
+    now: systemClock,
     sportLeagues: new PrismaSportLeagueRepository(prisma),
     providers: providerSettings,
     boxScoreSource: new ProviderSeasonScheduleReader(prisma, registry),
@@ -647,6 +652,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   const providerHasPlayerStats = (providerCode: ProviderCode) => providerSettings.byCode(providerCode)?.hasPlayerStats === true;
   // The one scheduler of provider syncs (#2009): each minute it queues the due syncs as jobs.
   const syncTick = new SyncTick({
+    now: systemClock,
     unitOfWork: jobUnitOfWork,
     sportLeagues: new PrismaSportLeagueRepository(prisma),
     dueWork: new PrismaSyncDueWorkReader(prisma),
@@ -665,6 +671,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   });
   // Each provider's clock-driven sync findings, one job per provider the tick queues (#2921).
   const providerFindingsCheck = new ProviderFindingsCheck({
+    now: systemClock,
     sportLeagues: new PrismaSportLeagueRepository(prisma),
     dueWork: new PrismaSyncDueWorkReader(prisma),
     registry,
@@ -677,8 +684,9 @@ export function buildApp(options: BuildAppOptions = {}) {
   });
   // An event's field and scores syncs, whoever queued them: the tick, a webhook or Sync now.
   const eventSyncJobs = new EventSyncJobs({
+    now: systemClock,
     sportEvents: new PrismaSportEventRepository(prisma),
-    feeds: new EventFeedSync(registry, ingestionCallbacks, app.log),
+    feeds: new EventFeedSync(registry, ingestionCallbacks, systemClock, app.log),
     syncRuns: providerSyncRuns,
     syncRunLedger: providerSyncRunLedger,
     registry,
@@ -686,6 +694,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     logger: app.log,
   });
   const ingestionService = new IngestionService({
+    now: systemClock,
     registry,
     sportEvents: new PrismaSportEventRepository(prisma),
     syncRuns: providerSyncRuns,
@@ -719,6 +728,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   });
   // A provider switch's re-map (#2032), queued by a root admin before the switch.
   const providerRemap = new ProviderRemapService({
+    now: systemClock,
     remap: new PrismaProviderRemapRepository(prisma),
     sportLeagues: new PrismaSportLeagueRepository(prisma),
     schedule: seasonSchedule,
@@ -884,7 +894,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     providerSettings: new ProviderSettingsService({ repository: providerSettingsRepository, store: providerSettings, webhooks: providerWebhooks, logger: app.log }),
   });
   app.register(syncFindingsModule, { prefix: '/api/v1/ingestion/sync-findings', syncFindings });
-  app.register(upcomingStartsModule, { prefix: '/api/v1/ingestion/upcoming-starts', upcomingStarts: new UpcomingStartsService({ reader: new PrismaUpcomingStartsReader(prisma) }) });
+  app.register(upcomingStartsModule, { prefix: '/api/v1/ingestion/upcoming-starts', upcomingStarts: new UpcomingStartsService({ reader: new PrismaUpcomingStartsReader(prisma), now: systemClock }) });
   app.register(activityModule, { prefix: '/api/v1/activity', activity });
   app.register(customersModule, {
     prefix: '/api/v1/customers',
@@ -893,7 +903,9 @@ export function buildApp(options: BuildAppOptions = {}) {
   app.register(clientLogsModule, { prefix: '/api/v1/client-logs' });
   app.register(providerWebhooksModule, {
     prefix: '/api/v1/provider-webhooks',
+    now: systemClock,
     notifications: new ProviderNotificationService({
+      now: systemClock,
       sportEvents: new PrismaSportEventRepository(prisma),
       games: new PrismaSportEventRoundMatchGameRepository(prisma),
       sportLeagues: new PrismaSportLeagueRepository(prisma),

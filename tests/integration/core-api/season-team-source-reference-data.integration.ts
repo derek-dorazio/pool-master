@@ -34,6 +34,7 @@ async function readsRegularSeasonGames(league: { code: string; sport: Sport; nam
   };
   try {
     const adapter = new BalldontlieAdapter({
+      now: () => new Date(),
       connection: () => ({ baseUrl: 'https://api.balldontlie.io', requestsPerMinute: 6000 }),
       apiKey: 'test-api-key',
       leagues: [league],
@@ -59,6 +60,7 @@ async function slateRequests(league: { code: string; sport: Sport; name: string 
   };
   try {
     const adapter = new BalldontlieAdapter({
+      now: () => new Date(),
       connection: () => ({ baseUrl: 'https://api.balldontlie.io', requestsPerMinute: 6000 }),
       apiKey: 'test-api-key',
       leagues: [league],

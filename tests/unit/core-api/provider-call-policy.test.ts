@@ -54,7 +54,7 @@ async function settle<T>(promise: Promise<T>): Promise<{ value?: T; error?: unkn
 }
 
 function policy(options: Partial<ProviderCallPolicyOptions> = {}) {
-  return new ProviderCallPolicy({ providerId: 'TEST_PROVIDER', requestsPerMinute: 6_000, maxTasks: 1, ...options });
+  return new ProviderCallPolicy({ providerId: 'TEST_PROVIDER', requestsPerMinute: 6_000, maxTasks: 1, now: () => new Date(), ...options });
 }
 
 describe('provider call policy (league model 1c)', () => {
@@ -69,7 +69,7 @@ describe('provider call policy (league model 1c)', () => {
     /** A clock that only moves when the policy waits, so pacing is read exactly. */
     function virtualClock() {
       let now = START;
-      return { now: () => now, sleep: (ms: number) => { now += ms; return Promise.resolve(); } };
+      return { now: () => new Date(now), ms: () => now, sleep: (ms: number) => { now += ms; return Promise.resolve(); } };
     }
 
     it('spaces one task\'s requests to the provider\'s whole limit when one task runs background work', async () => {
@@ -77,7 +77,7 @@ describe('provider call policy (league model 1c)', () => {
       const calls = policy({ requestsPerMinute: 60, maxTasks: 1, ...clock });
       const at: number[] = [];
 
-      for (let call = 0; call < 3; call += 1) await calls.execute(() => { at.push(clock.now()); return Promise.resolve('ok'); });
+      for (let call = 0; call < 3; call += 1) await calls.execute(() => { at.push(clock.ms()); return Promise.resolve('ok'); });
 
       expect(calls.intervalMs).toBe(1_000);
       expect(at.map((time) => time - START)).toEqual([0, 1_000, 2_000]);
@@ -88,8 +88,8 @@ describe('provider call policy (league model 1c)', () => {
       const calls = policy({ requestsPerMinute: 60, maxTasks: 3, ...clock });
       const at: number[] = [];
 
-      await calls.execute(() => { at.push(clock.now()); return Promise.resolve('ok'); });
-      await calls.execute(() => { at.push(clock.now()); return Promise.resolve('ok'); });
+      await calls.execute(() => { at.push(clock.ms()); return Promise.resolve('ok'); });
+      await calls.execute(() => { at.push(clock.ms()); return Promise.resolve('ok'); });
 
       expect(calls.intervalMs).toBe(3_000);
       expect(at[1] - at[0]).toBe(3_000);
@@ -101,11 +101,11 @@ describe('provider call policy (league model 1c)', () => {
       const calls = policy({ requestsPerMinute: () => limit, ...clock });
       const at: number[] = [];
 
-      await calls.execute(() => { at.push(clock.now()); return Promise.resolve('ok'); });
-      await calls.execute(() => { at.push(clock.now()); return Promise.resolve('ok'); });
+      await calls.execute(() => { at.push(clock.ms()); return Promise.resolve('ok'); });
+      await calls.execute(() => { at.push(clock.ms()); return Promise.resolve('ok'); });
       limit = 6;
-      await calls.execute(() => { at.push(clock.now()); return Promise.resolve('ok'); });
-      await calls.execute(() => { at.push(clock.now()); return Promise.resolve('ok'); });
+      await calls.execute(() => { at.push(clock.ms()); return Promise.resolve('ok'); });
+      await calls.execute(() => { at.push(clock.ms()); return Promise.resolve('ok'); });
 
       // The third's slot was reserved at the old pace; the gap after it is the new one.
       expect(at.map((time) => time - START)).toEqual([0, 1_000, 2_000, 12_000]);
@@ -124,7 +124,7 @@ describe('provider call policy (league model 1c)', () => {
 
     it('gives calls made together consecutive slots, so jobs sharing a task share its one pace', async () => {
       const waits: number[] = [];
-      const calls = policy({ requestsPerMinute: 60, now: () => START, sleep: (ms) => { waits.push(ms); return Promise.resolve(); } });
+      const calls = policy({ requestsPerMinute: 60, now: () => new Date(START), sleep: (ms) => { waits.push(ms); return Promise.resolve(); } });
 
       await Promise.all([1, 2, 3].map(() => calls.execute(() => Promise.resolve('ok'))));
 

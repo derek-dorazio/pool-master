@@ -57,7 +57,7 @@ function createLedgerStore() {
   };
 
   return {
-    ledger: new ProviderSyncRunLedger(syncRuns),
+    ledger: new ProviderSyncRunLedger(syncRuns, () => new Date()),
     rowFor(syncRun: ProviderSyncRun) {
       const row = rows.get(syncRun.id);
       if (!row) {

@@ -5,6 +5,7 @@
  * and event fields received from data providers.
  */
 
+import type { Clock } from '../../../core/clock';
 import { randomUUID } from 'node:crypto';
 import { PrismaCompetitionFieldSource, type PrismaSlotProviderMatchType, type Prisma, type PrismaClient } from '@prisma/client';
 import { CONFIRMED_GAMES_MATCH_TYPES, placesByConfirmedGames } from '../../../adapters/slot-placement';
@@ -57,6 +58,7 @@ export class IngestionPersistence {
   constructor(
     private readonly prisma: PrismaClient,
     private readonly domainEvents: Pick<DomainEvents, 'collect'>,
+    private readonly now: Clock,
     private readonly logger?: FastifyBaseLogger,
     private readonly fieldCache?: Pick<EventFieldCache, 'forget'>,
     private readonly cdn?: CdnInvalidator,
@@ -174,7 +176,7 @@ export class IngestionPersistence {
     const changedCount = updates.length;
     // Every mapped participant the feed listed was seen now (#1865), in one statement for the
     // whole field, written with the changed values.
-    const seenAt = new Date();
+    const seenAt = this.now();
     if (mappings.length > 0) {
       updates.push(this.prisma.participantProviderMapping.updateMany({
         where: { id: { in: mappings.map((mapping) => mapping.id) } },

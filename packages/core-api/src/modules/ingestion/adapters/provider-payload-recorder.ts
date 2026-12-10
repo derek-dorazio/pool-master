@@ -1,3 +1,4 @@
+import type { Clock } from '../../../core/clock';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type {
   ProviderPayloadCapture,
@@ -29,7 +30,7 @@ export class ProviderPayloadRecorder implements ProviderPayloadDiagnostics {
   private readonly storage = new AsyncLocalStorage<ProviderPayloadCaptureBuffer>();
 
   /** @param operation the label each capture carries, such as `balldontlie.request`. */
-  constructor(private readonly operation: string) {}
+  constructor(private readonly operation: string, private readonly now: Clock) {}
 
   clearProviderPayloads(): void {}
 
@@ -57,7 +58,7 @@ export class ProviderPayloadRecorder implements ProviderPayloadDiagnostics {
       return;
     }
 
-    const entry = { operation: this.operation, path, capturedAt: new Date().toISOString(), bytes };
+    const entry = { operation: this.operation, path, capturedAt: this.now().toISOString(), bytes };
     if (capture.keptBytes + bytes > providerPayloadCaptureBudgetBytes) {
       capture.entries.push({ ...entry, rawOmitted: true });
       return;

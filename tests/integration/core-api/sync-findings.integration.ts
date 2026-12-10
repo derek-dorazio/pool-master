@@ -593,7 +593,7 @@ describe('the rate-limit finding', () => {
       }),
       providers,
       syncedLeagues: async () => (await new PrismaSportLeagueRepository(getPrisma()).findEventSynced()).filter((each) => each.id === league.id),
-      now: () => clock,
+      now: () => new Date(clock),
     });
     const observer = watch.observerFor(ProviderCode.BALLDONTLIE);
     const findings = () => getPrisma().providerSyncFinding.findMany({ where: { sportLeagueId: league.id } });
@@ -856,7 +856,7 @@ describe('the failed sync finding (#2092)', () => {
       slotNamePatterns: new PrismaSlotNamePatternRepository(prisma),
       now: () => NOW,
     });
-    const ledger = new ProviderSyncRunLedger(syncRuns, undefined, findings);
+    const ledger = new ProviderSyncRunLedger(syncRuns, () => new Date(), undefined, findings);
     const submitted = (kind: 'FIELD' | 'SCORES') => syncRuns.create({
       providerCode: ProviderCode.BALLDONTLIE, kind, trigger: JobTrigger.SCHEDULE, sportLeagueId: league.id, sportEventId: event.id,
       backgroundJobId: null, status: ProviderSyncRunStatus.SUBMITTED, startedAt: null, completedAt: null, ...syncRunOutcome(),
@@ -899,7 +899,7 @@ describe('the failed sync finding (#2092)', () => {
     const event = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma, { sportLeagueId: league.id })), name: 'Abandoned Open', slots: [{ startsAt: NOW }] });
     const provider = await balldontlie();
     const syncRuns = new PrismaProviderSyncRunRepository(prisma);
-    const ledger = new ProviderSyncRunLedger(syncRuns, undefined, new ProviderSyncFindingService({
+    const ledger = new ProviderSyncRunLedger(syncRuns, () => new Date(), undefined, new ProviderSyncFindingService({
       jobs: testJobQueue(),
       domainEvents: testDomainEvents(),
       repository: new PrismaProviderSyncFindingRepository(prisma),
