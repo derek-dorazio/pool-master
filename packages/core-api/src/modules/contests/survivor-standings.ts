@@ -27,9 +27,10 @@ import {
   hasSportEventStarted,
   isSportEventStatusFinished,
   rankTallies,
+  openingRoundNumber,
 } from '@poolmaster/shared/domain';
 import { contestWeeksOf } from './contest-weeks';
-import { hasRoundMatchStarted, openingRoundNumber } from './entry-window';
+import { hasRoundMatchStarted } from './entry-window';
 import { survivorRun, type SurvivorRun, type SurvivorWeek } from '../scoring-families/head-to-head/survivor';
 import { weeklySeasonTeamPicks, type TeamPick } from '../scoring-families/head-to-head/game-picks';
 
@@ -126,7 +127,7 @@ export async function loadSurvivorWeeks(
     const opensEvent = eventGames.length === 0
       ? played.find((each) => each.event.id === event.id)?.slot === slot
       : games.some((match) => match.roundNumber === openingRound);
-    const roundNumber = games.length === 0 ? 1 : Math.min(...games.map((match) => match.roundNumber));
+    const roundNumber = openingRoundNumber(games);
     return {
       contestSeasonSlotId: slot.contestSeasonSlotId,
       event,

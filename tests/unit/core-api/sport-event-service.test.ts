@@ -1413,7 +1413,7 @@ describe('SportEventService — read, update, delete', () => {
     store.contestsByEvent.set(event.id, 2);
     store.addToField(event.id, 'participant-x');
 
-    const [summary] = await service.listEvents({ sportLeagueSeasonId: event.sportLeagueSeasonId }, { adminCounts: true });
+    const [summary] = await service.listEventsForAdmin({ sportLeagueSeasonId: event.sportLeagueSeasonId });
 
     expect(summary).toMatchObject({
       participantCount: 1,
@@ -1436,7 +1436,7 @@ describe('SportEventService — read, update, delete', () => {
       jest.spyOn(sportEvents, 'countContests'),
     ];
 
-    const [summary] = await service.listEvents({ sportLeagueSeasonId: event.sportLeagueSeasonId }, { adminCounts: false });
+    const [summary] = await service.listReleasedEvents({ sportLeagueSeasonId: event.sportLeagueSeasonId });
 
     expect(summary).toMatchObject({ participantCount: 1, tierCount: 0, adminCounts: null });
     for (const count of adminCounts) {
@@ -1450,10 +1450,7 @@ describe('SportEventService — read, update, delete', () => {
     const live = store.addEvent({ status: SportEventStatus.IN_PROGRESS });
     store.addEvent({ status: SportEventStatus.COMPLETED });
 
-    const listed = await service.listEvents(
-      { sport: Sport.GOLF, statuses: [SportEventStatus.SCHEDULED, SportEventStatus.IN_PROGRESS] },
-      { adminCounts: false },
-    );
+    const listed = await service.listReleasedEvents({ sport: Sport.GOLF, statuses: [SportEventStatus.SCHEDULED, SportEventStatus.IN_PROGRESS] });
 
     expect(listed.map(({ event }) => event.id).sort()).toEqual([scheduled.id, live.id].sort());
   });
@@ -1469,8 +1466,8 @@ describe('SportEventService — read, update, delete', () => {
     const switchedOff = store.addEvent({ status: SportEventStatus.SCHEDULED, sportLeagueId: off.id });
     const statuses = [SportEventStatus.DRAFT, SportEventStatus.SCHEDULED];
 
-    const forMember = await service.listEvents({ sport: Sport.GOLF, statuses }, { adminCounts: false });
-    const forRootAdmin = await service.listEvents({ sport: Sport.GOLF, statuses }, { adminCounts: true });
+    const forMember = await service.listReleasedEvents({ sport: Sport.GOLF, statuses });
+    const forRootAdmin = await service.listEventsForAdmin({ sport: Sport.GOLF, statuses });
 
     expect(forMember.map(({ event }) => event.id)).toEqual([offered.id]);
     expect(forRootAdmin.map(({ event }) => event.id).sort()).toEqual([offered.id, draft.id, switchedOff.id].sort());
@@ -1481,8 +1478,8 @@ describe('SportEventService — read, update, delete', () => {
     const released = store.addEvent({ status: SportEventStatus.SCHEDULED });
     const draft = store.addEvent({ status: SportEventStatus.DRAFT });
 
-    const forMember = await service.listEvents({ sportLeagueSeasonId: IN_MEMORY_SEASON_ID }, { adminCounts: false });
-    const forRootAdmin = await service.listEvents({ sportLeagueSeasonId: IN_MEMORY_SEASON_ID }, { adminCounts: true });
+    const forMember = await service.listReleasedEvents({ sportLeagueSeasonId: IN_MEMORY_SEASON_ID });
+    const forRootAdmin = await service.listEventsForAdmin({ sportLeagueSeasonId: IN_MEMORY_SEASON_ID });
 
     expect(forMember.map(({ event }) => event.id)).toEqual([released.id]);
     expect(forRootAdmin.map(({ event }) => event.id).sort()).toEqual([released.id, draft.id].sort());
@@ -1496,7 +1493,7 @@ describe('SportEventService — read, update, delete', () => {
     const done = store.addEvent({ status: SportEventStatus.COMPLETED, sportLeagueId: league.id });
     store.addEvent({ status: SportEventStatus.SCHEDULED });
 
-    const listed = await service.listEvents({ sportLeagueId: league.id }, { adminCounts: true });
+    const listed = await service.listEventsForAdmin({ sportLeagueId: league.id });
 
     expect(listed.map(({ event }) => event.id).sort()).toEqual([draft.id, done.id].sort());
   });
@@ -1527,7 +1524,17 @@ describe('SportEventService — read, update, delete', () => {
     const { store, service } = setup();
     store.addEvent();
 
-    await expect(service.listEvents(query, { adminCounts: true })).rejects.toMatchObject({ code: 'SPORT_EVENT_FILTER_REQUIRED', statusCode: 400 });
+    await expect(service.listEventsForAdmin(query)).rejects.toMatchObject({ code: 'SPORT_EVENT_FILTER_REQUIRED', statusCode: 400 });
+  });
+
+  it('refuses a member\'s list of one sport league with 400 SPORT_EVENT_FILTER_REQUIRED, reading no events: a league list is a root admin\'s', async () => {
+    const { store, service, sportEvents } = setup();
+    const league = store.addSportLeague(store.sports[0]?.id ?? 'sport-golf', 'Own Tour');
+    store.addEvent({ sportLeagueId: league.id, status: SportEventStatus.DRAFT });
+    const findBySportLeague = jest.spyOn(sportEvents, 'findBySportLeague');
+
+    await expect(service.listReleasedEvents({ sportLeagueId: league.id })).rejects.toMatchObject({ code: 'SPORT_EVENT_FILTER_REQUIRED', statusCode: 400 });
+    expect(findBySportLeague).not.toHaveBeenCalled();
   });
 
   it('updates an admin-managed event, clearing a field set to null', async () => {
