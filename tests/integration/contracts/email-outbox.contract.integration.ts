@@ -284,12 +284,15 @@ describeRepositoryContract<OutboxWorld>(
     });
 
     describe('EmailMessageRepository.deleteBatchCreatedBefore', () => {
-      it('[leaves-others] deletes the oldest emails created before the cutoff, up to the limit', async () => {
+      it('[leaves-others] deletes the emails created before the cutoff, up to the limit a batch, and keeps one created after it', async () => {
         const w = world();
         const oldest = await recorded(w.messages, queued(w));
+        await new Promise((resolve) => { setTimeout(resolve, 50); });
+        const cutoff = new Date();
         const newer = await recorded(w.messages, queued(w));
-        expect(await w.messages.deleteBatchCreatedBefore(new Date(Date.now() - 60 * MINUTE), 5)).toBe(0);
-        expect(await w.messages.deleteBatchCreatedBefore(new Date(Date.now() + MINUTE), 1)).toBe(1);
+        // Other files' emails in the shared table may be older still, so the batches run until none is left before the cutoff.
+        expect(await w.messages.deleteBatchCreatedBefore(cutoff, 1)).toBe(1);
+        while (await w.messages.deleteBatchCreatedBefore(cutoff, 100) > 0);
         expect(await w.messages.findById(oldest)).toBeUndefined();
         expect(await w.messages.findById(newer)).toBeDefined();
       });
