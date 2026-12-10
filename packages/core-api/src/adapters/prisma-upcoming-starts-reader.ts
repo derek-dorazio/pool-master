@@ -14,6 +14,7 @@ import {
   START_FINDING_KINDS,
 } from '@poolmaster/shared/domain';
 import { eventNameIn, eventNamesOf } from './event-names';
+import { gameKickoffWhere } from './prisma-game-kickoff';
 import { placesByConfirmedGames, placesByWindow } from './slot-placement';
 import { NOT_TEST_EVENT, SYNCED_LEAGUE } from './prisma-synced-event';
 
@@ -51,14 +52,6 @@ const SLOT_SELECT = {
   },
   contestSlots: { where: { contest: { status: { in: [...ACTIVE_LEAGUE_CONTEST_STATUSES] } } }, select: { contestId: true }, take: 1 },
 } as const satisfies Prisma.SportLeagueSeasonCompetitionSlotSelect;
-
-/** A Game whose kickoff, read as `gameKickoffOf` reads it (Game 1's is its Match's), is in [from, to]. */
-function kickoffInWhere(from: Date, to: Date): Prisma.SportEventRoundMatchGameWhereInput[] {
-  return [
-    { gameNumber: 1, match: { scheduledDate: { gte: from, lte: to } } },
-    { gameNumber: { gt: 1 }, scheduledDate: { gte: from, lte: to } },
-  ];
-}
 
 export class PrismaUpcomingStartsReader implements UpcomingStartsReader {
   constructor(private readonly prisma: PrismaClient) {}
@@ -101,7 +94,7 @@ export class PrismaUpcomingStartsReader implements UpcomingStartsReader {
           select: {
             sportEvent: { select: { id: true, name: true, status: true } },
             games: {
-              where: { movedToGameId: null, eventSlot: { sportEvent: SYNCED_EVENT }, OR: [...kickoffInWhere(input.from, input.to), ...findingGameWheres] },
+              where: { movedToGameId: null, eventSlot: { sportEvent: SYNCED_EVENT }, OR: [gameKickoffWhere({ gte: input.from, lte: input.to }), ...findingGameWheres] },
               select: GAME_SELECT,
               orderBy: { id: 'asc' },
             },
