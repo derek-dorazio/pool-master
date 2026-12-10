@@ -20,6 +20,12 @@
  * It fails on a forked query method whose `Cases:` list has fewer than two cases, and on a case no
  * test title names. There is no baseline: every forked method names its cases.
  *
+ * A write that picks rows by a filter (`updateMany`, `deleteMany`, `updateManyAndReturn`, or an
+ * `update`/`delete` whose `where` holds more than its unique key) can change a neighbour's rows
+ * when it misses one condition, and a test asserting only its own row passes. So such a method
+ * needs a repository test whose title path names it as above and carries `[leaves-others]`: it
+ * seeds a neighbouring row (another contest, league, event or status) and asserts it is unchanged.
+ *
  * Usage: `node scripts/check-query-cases.mjs` (`--list` to print each forked method and its cases).
  */
 import { readFileSync } from 'node:fs';
@@ -35,6 +41,13 @@ const FORKING_OPERATORS = new Set([
   ts.SyntaxKind.BarBarToken,
   ts.SyntaxKind.QuestionQuestionToken,
 ]);
+
+/** Writes that change every row their `where` matches. */
+const MANY_ROW_WRITES = new Set(['updateMany', 'deleteMany', 'updateManyAndReturn']);
+/** Writes of one row by a unique key, which pick by a filter when their `where` adds a condition. */
+const ONE_ROW_WRITES = new Set(['update', 'delete']);
+/** The tag a repository test of a filtered write carries in its title. */
+export const LEAVES_OTHERS = '[leaves-others]';
 
 /** The argument keys that choose rows or their order: a fork in one is a case of the query. */
 const SELECTING_KEYS = new Set(['where', 'orderBy', 'cursor', 'take', 'skip', 'distinct', 'by', 'having']);
@@ -101,6 +114,34 @@ export function argumentsFork(call) {
   });
 }
 
+/** The call's `where` object literal, or null when it has none or passes one built elsewhere. */
+function whereLiteral(call) {
+  const [argument] = call.arguments;
+  if (!argument || !ts.isObjectLiteralExpression(argument)) return null;
+  const property = argument.properties.find((item) => ts.isPropertyAssignment(item) && item.name.getText() === 'where');
+  return property && ts.isObjectLiteralExpression(property.initializer) ? property.initializer : null;
+}
+
+/**
+ * Whether a write call picks its rows by a filter, so a missing condition could change another
+ * row: every `updateMany`/`deleteMany`/`updateManyAndReturn` except one by a single plain `id`, and
+ * an `update`/`delete` whose `where` holds more than one key (a guard such as `status` beside the
+ * `id`). An `update`/`delete` by its unique key alone, or by a `where` built elsewhere, changes one
+ * row and is not one.
+ */
+export function picksRowsByFilter(call, operation) {
+  const where = whereLiteral(call);
+  if (MANY_ROW_WRITES.has(operation)) {
+    if (!where || where.properties.length !== 1) return true;
+    const [only] = where.properties;
+    const byOneId = (ts.isShorthandPropertyAssignment(only) && only.name.text === 'id')
+      || (ts.isPropertyAssignment(only) && only.name.getText() === 'id' && !ts.isObjectLiteralExpression(only.initializer));
+    return !byOneId;
+  }
+  if (ONE_ROW_WRITES.has(operation)) return where !== null && (where.properties.length > 1 || where.properties.some(ts.isSpreadAssignment));
+  return false;
+}
+
 /**
  * The cases a declaration's JSDoc lists: `[{ name, text }]` from a `Cases:` line followed by one
  * `- <name>: <what it selects>` line per case.
@@ -161,9 +202,10 @@ function where(declaration) {
 }
 
 /**
- * Every query method: `{ id, name, owners, forked, cases: [{ name, text }], documentedAt }`, `id`
- * being `<file>#<enclosing>` of its query calls, `owners` its class and port names, and the cases
- * read from its port declaration when it has one.
+ * Every query method: `{ id, name, owners, forked, filteredWrite, cases: [{ name, text }], documentedAt }`,
+ * `id` being `<file>#<enclosing>` of its query calls, `owners` its class and port names,
+ * `filteredWrite` whether one of its writes picks rows by a filter, and the cases read from its port
+ * declaration when it has one.
  */
 export function findQueryMethods(program = createProgram()) {
   const checker = program.getTypeChecker();
@@ -180,11 +222,13 @@ export function findQueryMethods(program = createProgram()) {
         name: methodName(site.owner),
         owners: ownerNames(site.owner, ports),
         forked: false,
+        filteredWrite: false,
         cases: casesOf(documented),
         documentedAt: where(documented),
       });
     }
     if (argumentsFork(site.call)) methods.get(id).forked = true;
+    if (picksRowsByFilter(site.call, site.operation)) methods.get(id).filteredWrite = true;
   }
   return [...methods.values()].sort((a, b) => a.id.localeCompare(b.id));
 }
@@ -236,12 +280,16 @@ export function namesOwnMethod(path, method) {
   });
 }
 
-/** Findings: `{ undocumented, invalid, untestedCases }`. */
+/** Findings: `{ undocumented, invalid, untestedCases, untestedWrites }`. */
 export function checkQueryCases({ methods, titlePaths }) {
   const undocumented = [];
   const invalid = [];
   const untestedCases = [];
+  const untestedWrites = [];
   for (const method of methods) {
+    if (method.filteredWrite && !titlePaths.some((path) => namesOwnMethod(path, method) && path.includes(LEAVES_OTHERS))) {
+      untestedWrites.push(`${method.id} (${method.documentedAt})`);
+    }
     for (const { name } of method.cases) {
       if (!CASE_NAME.test(name)) invalid.push(`${method.documentedAt} ${method.name}: case "${name}" is not a kebab-case name`);
       else if (!titlePaths.some((path) => namesOwnMethod(path, method) && path.includes(`[${name}]`))) {
@@ -250,7 +298,7 @@ export function checkQueryCases({ methods, titlePaths }) {
     }
     if (method.forked && method.cases.length < 2) undocumented.push(`${method.id} (${method.documentedAt})`);
   }
-  return { undocumented, invalid, untestedCases };
+  return { undocumented, invalid, untestedCases, untestedWrites };
 }
 
 function main(argv) {
@@ -259,10 +307,15 @@ function main(argv) {
     for (const method of methods.filter((m) => m.forked)) console.log(`${method.id}\t${method.cases.map((c) => c.name).join(',') || '(no cases)'}`);
     return 0;
   }
+  if (argv.includes('--list-writes')) {
+    for (const method of methods.filter((m) => m.filteredWrite)) console.log(method.id);
+    return 0;
+  }
   const titlePaths = readTestTitlePaths(walkFiles(['tests/integration'], { include: (path) => path.endsWith('.integration.ts') }));
   const result = checkQueryCases({ methods, titlePaths });
   const forked = methods.filter((m) => m.forked).length;
-  console.log(`Query cases: ${methods.length} query methods, ${forked} with forked arguments, each naming its cases.`);
+  const writes = methods.filter((m) => m.filteredWrite).length;
+  console.log(`Query cases: ${methods.length} query methods, ${forked} with forked arguments, each naming its cases; ${writes} writes that pick rows by a filter, each with a ${LEAVES_OTHERS} test.`);
   let failed = false;
   const report = (title, lines, advice) => {
     if (lines.length === 0) return;
@@ -282,6 +335,12 @@ function main(argv) {
     'Named cases no repository test names',
     result.untestedCases,
     'Add a repository integration test whose describe/it titles name "<Class or port>.<method>" and carry "[<case>]".',
+  );
+  report(
+    'Writes that pick rows by a filter with no [leaves-others] test',
+    result.untestedWrites,
+    `Add a repository integration test whose titles name "<Class or port>.<method>" and carry "${LEAVES_OTHERS}": it seeds a neighbouring row ` +
+      '(another contest, league, event or status) the write must not touch and asserts it is unchanged (rules/testing-rules.md §9C).',
   );
   return failed ? 1 : 0;
 }
