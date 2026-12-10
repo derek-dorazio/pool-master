@@ -351,7 +351,7 @@ describeRepositoryContract<PicksWorld>(
     });
 
     describe('ContestEntryRoundMatchPredictionRepository.voidOnMatches', () => {
-      it('voids the standing picks on the games of the named contests only, keeping a first void, and answers each pick voided now', async () => {
+      it('[leaves-others] voids the standing picks on the games of the named contests only, keeping a first void, and answers each pick voided now', async () => {
         const w = world();
         const week = await w.week(AT);
         const named = await w.entry([week.sportEventId]);
@@ -376,7 +376,7 @@ describeRepositoryContract<PicksWorld>(
     });
 
     describe('ContestEntryRoundMatchPredictionRepository.save', () => {
-      it('replaces the entry\'s pick on a game saved again, clears the games named and sets the week\'s status, leaving another entry\'s picks', async () => {
+      it('[leaves-others] replaces the entry\'s pick on a game saved again, clears the games named and sets the week\'s status, leaving another entry\'s picks', async () => {
         const w = world();
         const week = await w.week(AT);
         const entry = await w.entry([week.sportEventId]);

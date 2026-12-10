@@ -299,12 +299,14 @@ describeRepositoryContract<CupsWorld>(
     });
 
     describe('CupRepository.crown', () => {
-      it('crowns an open cup once, answering null the second time', async () => {
+      it('[leaves-others] crowns an open cup once, answering null the second time, and leaves another league\'s open cup open', async () => {
         const w = world();
         await w.contest({ startDate: '2026-04-09T12:00:00.000Z' });
         const cup = await w.cups.ensure(key(w));
+        const other = await w.cups.ensure(key(w, YEAR, w.otherLeagueId));
         expect((await w.cups.crown(cup.id, { crownedAt: new Date(), pointsProfileId: STANDARD_PROFILE.id, standings: [] }))?.status).toBe('CROWNED');
         expect(await w.cups.crown(cup.id, { crownedAt: new Date(), pointsProfileId: STANDARD_PROFILE.id, standings: [] })).toBeNull();
+        expect((await w.cups.findById(other.id))?.status).toBe('OPEN');
       });
     });
   },

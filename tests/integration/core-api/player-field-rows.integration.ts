@@ -171,12 +171,14 @@ describe('the player rows write', () => {
     await expect(playerRowsOf(event.id)).resolves.toEqual(teams[0].playerIds.map((participantId) => expect.objectContaining({ participantId })));
   });
 
-  it('moves a traded player\'s row to their new team\'s row and withdraws a dropped player\'s, writing nothing on a rerun', async () => {
+  it('[leaves-others] writePlayerFieldRows moves a traded player\'s row to their new team\'s row and withdraws a dropped player\'s, writing nothing on a rerun and leaving the other players\' rows', async () => {
     const prisma = getPrisma();
     const { sportLeagueId, positions } = await playerLeague();
     const { event, teams } = await eventWithRosters(sportLeagueId, positions);
     await write(event);
     const [traded, dropped] = teams[0].playerIds;
+    const bystanders = async () => (await playerRowsOf(event.id)).filter((row) => row.participantId !== traded && row.participantId !== dropped);
+    const bystandersBefore = await bystanders();
     await prisma.sportLeagueSeasonParticipantTeam.updateMany({ where: { participantId: traded }, data: { seasonTeamId: teams[1].seasonTeamId } });
     await prisma.sportLeagueSeasonParticipantTeam.deleteMany({ where: { participantId: dropped } });
 
@@ -186,6 +188,8 @@ describe('the player rows write', () => {
     const rows = new Map((await playerRowsOf(event.id)).map((row) => [row.participantId, row]));
     expect(rows.get(traded)).toEqual({ participantId: traded, teamSportEventParticipantId: teams[1].rowId, status: SportEventParticipantStatus.ACTIVE });
     expect(rows.get(dropped)).toEqual({ participantId: dropped, teamSportEventParticipantId: teams[0].rowId, status: SportEventParticipantStatus.WITHDRAWN });
+    expect(bystandersBefore).toHaveLength(2);
+    await expect(bystanders()).resolves.toEqual(bystandersBefore);
   });
 
   it('puts a withdrawn player back as active when a field team\'s roster lists them again', async () => {

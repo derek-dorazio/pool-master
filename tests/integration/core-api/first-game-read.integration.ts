@@ -44,6 +44,16 @@ describe('the Season store\'s competitions awaiting a first game', () => {
     expect((await seasons.findCompetitionsAwaitingFirstGame(league.id, mappingId ?? '')).map((each) => each.sportLeagueSeasonCompetitionId)).not.toContain(first.sportLeagueSeasonCompetitionId);
   });
 
+  it('[leaves-others] PrismaSportLeagueSeasonRepository.recordFirstGame writes its own competition\'s first game, leaving the other Season\'s competition awaiting one', async () => {
+    const { league, mappingId } = await weeklyLeague(getPrisma(), { weeks: 3, firstGameRead: false });
+    const seasons = new PrismaSportLeagueSeasonRepository(getAppPrisma());
+    const [mine, other] = await seasons.findCompetitionsAwaitingFirstGame(league.id, mappingId ?? '');
+
+    await expect(seasons.recordFirstGame(mine.sportLeagueSeasonCompetitionId, new Date('2026-01-06T00:30:00Z'))).resolves.toBe(true);
+
+    expect((await getPrisma().sportLeagueSeasonCompetition.findUniqueOrThrow({ where: { id: other.sportLeagueSeasonCompetitionId } })).firstGameAt).toBeNull();
+  });
+
   it('finds none for a competition whose first game is read, and reads in the same statements for 2 weeks as for 20', async () => {
     const read = await weeklyLeague(getPrisma(), { weeks: 3 });
     const small = await weeklyLeague(getPrisma(), { weeks: 3, firstGameRead: false });

@@ -425,7 +425,7 @@ describe('PrismaSportLeagueSeasonRepository Season slots', () => {
     await expect(repository.findCoverableSlots(s2026, [definitions.week])).resolves.toEqual([]);
   });
 
-  it('setSlotGames keeps only the slot\'s listed games, and a listed game leaves the slot that had it', async () => {
+  it('[leaves-others] setSlotGames keeps only the slot\'s listed games, and a listed game leaves the slot that had it, leaving another slot\'s games when it clears its own', async () => {
     const { league, mappingId, definitions, slotOf } = await seasonWithSlots();
     const repository = new PrismaSportLeagueSeasonRepository(getPrisma());
     const [week, playIn] = [slotOf(definitions.week), slotOf(definitions.playIn)];
@@ -440,6 +440,7 @@ describe('PrismaSportLeagueSeasonRepository Season slots', () => {
     await expect(gamesOf(playIn)).resolves.toEqual(['g-2', 'g-3']);
     await set(week, []);
     await expect(gamesOf(week)).resolves.toEqual([]);
+    await expect(gamesOf(playIn)).resolves.toEqual(['g-2', 'g-3']);
   });
 
   it('findSlotGameChoices reads the slot\'s provider Season id, whether it is placed by confirmed games, the Season\'s confirmed games and its teams\' names by feed id, and null for a slot that does not exist', async () => {

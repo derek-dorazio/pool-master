@@ -159,7 +159,7 @@ describeRepositoryContract<JobsWorld>(
     });
 
     describe('BackgroundJobRepository.claimDue', () => {
-      it('claims due queued jobs earliest first up to the limit, and one whose lease ended, never one queued for later or still leased', async () => {
+      it('[leaves-others] claims due queued jobs earliest first up to the limit, and one whose lease ended, never one queued for later or still leased', async () => {
         const { jobs, state } = world();
         const leased = await claimed(jobs, { runAt: minutesFromNow(-60) });
         await jobs.renewLease(leased, minutesFromNow(1));
@@ -251,7 +251,7 @@ describeRepositoryContract<JobsWorld>(
     });
 
     describe('BackgroundJobRepository.requeueFailed', () => {
-      it('requeues a failed job once with its attempts reset, answers NOT_FAILED for a job in another status and NOT_FOUND for no job', async () => {
+      it('[leaves-others] requeues a failed job once with its attempts reset, answers NOT_FAILED for a job in another status and NOT_FOUND for no job', async () => {
         const { jobs, state } = world();
         const failed = await claimed(jobs);
         await jobs.markFailed(failed, { error: 'bad', errorType: JobErrorType.BAD_DATA, completedAt: NOW });
@@ -262,12 +262,13 @@ describeRepositoryContract<JobsWorld>(
         expect(await state(failed.id)).toMatchObject({ status: BackgroundJobStatus.QUEUED, attempts: 0, runAt: minutesFromNow(1), completedAt: null });
         expect((await jobs.requeueFailed(failed.id, minutesFromNow(2))).outcome).toBe('NOT_FAILED');
         expect((await jobs.requeueFailed(waiting, NOW)).outcome).toBe('NOT_FAILED');
+        expect(await state(waiting)).toMatchObject({ status: BackgroundJobStatus.QUEUED, runAt: minutesFromNow(30) });
         expect((await jobs.requeueFailed(randomUUID(), NOW)).outcome).toBe('NOT_FOUND');
       });
     });
 
     describe('BackgroundJobRepository.deleteClaimed', () => {
-      it('deletes the job its running try claimed and nothing else, and refuses a stale claim', async () => {
+      it('[leaves-others] deletes the job its running try claimed and nothing else, and refuses a stale claim', async () => {
         const { jobs, state } = world();
         const stale = await claimed(jobs);
         const other = await claimed(jobs);
@@ -279,7 +280,7 @@ describeRepositoryContract<JobsWorld>(
     });
 
     describe('BackgroundJobRepository.deleteBatchCompletedBefore', () => {
-      it('deletes the earliest-completed jobs of the status before the cutoff up to the limit, and leaves later, other-status and unfinished jobs', async () => {
+      it('[leaves-others] deletes the earliest-completed jobs of the status before the cutoff up to the limit, and leaves later, other-status and unfinished jobs', async () => {
         const { jobs, state } = world();
         const finish = async (completedAt: Date, failed = false) => {
           const claim = await claimed(jobs);

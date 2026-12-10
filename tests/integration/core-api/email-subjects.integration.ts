@@ -190,7 +190,7 @@ async function subjectRows() {
 }
 
 describe('email subjects: every kind recorded once', () => {
-  it('records an email about each kind of subject, answers the same email again with the first, and records the same subject to another recipient as its own', async () => {
+  it('[leaves-others] records an email about each kind of subject (recordIn), answers the same email again with the first, keeping it, and records the same subject to another recipient as its own', async () => {
     const rows = await subjectRows();
     const { leagueId, contestId, sportEventId, entryId } = rows;
     const emails: Array<[EmailMessageRecord['templateKey'], EmailSubject, Partial<EmailMessageRecord>]> = [

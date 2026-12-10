@@ -52,7 +52,7 @@ describe('PrismaLeagueSetupGuideRepository.readFacts', () => {
 });
 
 describe('PrismaLeagueSetupGuideRepository.markSettingsReviewed', () => {
-  it('stamps the league\'s settings reviewed once and keeps the first stamp on a later call, leaving another league unstamped', async () => {
+  it('[leaves-others] stamps the league\'s settings reviewed once and keeps the first stamp on a later call, leaving another league unstamped', async () => {
     const { league } = await seedLeague();
     const other = await seedLeague();
 
@@ -65,7 +65,7 @@ describe('PrismaLeagueSetupGuideRepository.markSettingsReviewed', () => {
 });
 
 describe('PrismaLeagueSetupGuideRepository.markDismissed', () => {
-  it('stamps the guide dismissed once and keeps the first stamp on a later call, leaving another league undismissed', async () => {
+  it('[leaves-others] stamps the guide dismissed once and keeps the first stamp on a later call, leaving another league undismissed', async () => {
     const { league } = await seedLeague();
     const other = await seedLeague();
 

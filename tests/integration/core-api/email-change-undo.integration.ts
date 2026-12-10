@@ -177,6 +177,22 @@ describe('the email-changed email (#903 A5)', () => {
     expect(expectDefined(mail.to(user.email)[0]).text).toContain(`A Primetime Commissioner admin changed the email address for your account (${user.username}) to ${newEmail}`);
   });
 
+  it('[leaves-others] issueUndoToken: a change prunes the user\'s undo rows older than 30 days, keeping a newer one and another user\'s old one', async () => {
+    const { userService } = build();
+    const { user } = await createTestUser();
+    const { user: bystander } = await createTestUser();
+    const row = (userId: string, daysOld: number) => getPrisma().emailChangeUndoToken.create({
+      data: { userId, tokenHash: hashResetToken(randomUUID()), oldEmail: freshEmail('before'), createdAt: new Date(Date.now() - daysOld * DAY_MS), expiresAt: new Date(Date.now() - (daysOld - 7) * DAY_MS) },
+      select: { id: true },
+    });
+    const [old, recent, othersOld] = [await row(user.id, 31), await row(user.id, 29), await row(bystander.id, 31)];
+
+    await changeEmail(userService, user.id, freshEmail('taker'));
+
+    const kept = await getPrisma().emailChangeUndoToken.findMany({ where: { id: { in: [old.id, recent.id, othersOld.id] } }, select: { id: true } });
+    expect(kept.map((each) => each.id).sort()).toEqual([recent.id, othersOld.id].sort());
+  });
+
   it('sends nothing when a profile save keeps the same address', async () => {
     const { userService, mail } = build();
     const { user } = await createTestUser();
@@ -188,10 +204,16 @@ describe('the email-changed email (#903 A5)', () => {
 });
 
 describe('undoing an email change (#903 A5)', () => {
-  it('puts the old address back and signs out every session, and the link works only once', async () => {
+  it('[leaves-others] EmailChangeUndoService.undo puts the old address back and signs out every session, and the link works only once, leaving another user\'s undo link, session and password', async () => {
     const { userService, undo, mail } = build();
     const { user } = await createTestUser();
+    const { user: bystander } = await createTestUser({ password: 'Bystander-Pass1' });
     await changeEmail(userService, user.id, freshEmail('taker'));
+    await changeEmail(userService, bystander.id, freshEmail('other-taker'));
+    await getPrisma().refreshToken.create({
+      data: { tokenHash: hashRefreshToken(`undo-bystander-${randomUUID()}`), userId: bystander.id, expiresAt: new Date(Date.now() + DAY_MS) },
+    });
+    const bystanderBefore = await getPrisma().user.findUniqueOrThrow({ where: { id: bystander.id }, select: { email: true, passwordHash: true } });
     await getPrisma().refreshToken.create({
       data: { tokenHash: hashRefreshToken(`undo-it-${randomUUID()}`), userId: user.id, expiresAt: new Date(Date.now() + DAY_MS) },
     });
@@ -202,6 +224,9 @@ describe('undoing an email change (#903 A5)', () => {
     await expect(emailOf(user.id)).resolves.toBe(user.email);
     await expect(getPrisma().refreshToken.count({ where: { userId: user.id, revokedAt: null } })).resolves.toBe(0);
     await expect(undo.undo(token)).rejects.toMatchObject({ code: 'EMAIL_CHANGE_UNDO_LINK_INVALID', statusCode: 400 });
+    await expect(getPrisma().user.findUniqueOrThrow({ where: { id: bystander.id }, select: { email: true, passwordHash: true } })).resolves.toEqual(bystanderBefore);
+    await expect(getPrisma().emailChangeUndoToken.count({ where: { userId: bystander.id, usedAt: null, cancelledAt: null } })).resolves.toBe(1);
+    await expect(getPrisma().refreshToken.count({ where: { userId: bystander.id, revokedAt: null } })).resolves.toBe(1);
   });
 
   it('replaces the password with one nobody knows, so the password used to change the address no longer works, and a reset to the old address still goes out', async () => {

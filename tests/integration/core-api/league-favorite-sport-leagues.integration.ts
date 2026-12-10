@@ -64,17 +64,20 @@ describe('League favorite sport leagues (#2709)', () => {
     expect(favorites.size).toBe(0);
   });
 
-  it('saves a league\'s favorites as the set given, keeping one still listed, dropping one left out and adding a new one, with the delivery saved alongside', async () => {
+  it('[leaves-others] PrismaLeagueFavoriteSportLeagueRepository.saveEventEmailSettings saves a league\'s favorites as the set given, keeping one still listed, dropping one left out and adding a new one, with the delivery saved alongside, leaving another league\'s favorite of the dropped one', async () => {
     const prisma = getPrisma();
     const { league } = await seedLeagueWithTeams(0);
+    const { league: other } = await seedLeagueWithTeams(0);
     const [kept, dropped, added] = await Promise.all(['Kept', 'Dropped', 'Added'].map((name) =>
       insertTestSportLeague(prisma, { sport: Sport.GOLF, name: `${name} Tour ${randomUUID().slice(0, 8)}`, timeZone: 'UTC' })));
     await prisma.leagueFavoriteSportLeague.createMany({ data: [kept, dropped].map((sportLeague) => ({ leagueId: league.id, sportLeagueId: sportLeague.id })) });
+    await prisma.leagueFavoriteSportLeague.create({ data: { leagueId: other.id, sportLeagueId: dropped.id } });
     const repository = new PrismaLeagueFavoriteSportLeagueRepository(prisma);
 
     await repository.saveEventEmailSettings(league.id, { favoriteSportLeagueIds: [kept.id, added.id], eventEmailDelivery: EventEmailDelivery.WEEKLY_DIGEST });
 
     expect([...((await repository.findByLeagues([league.id])).get(league.id) ?? [])].sort()).toEqual([kept.id, added.id].sort());
+    expect([...((await repository.findByLeagues([other.id])).get(other.id) ?? [])]).toEqual([dropped.id]);
     expect((await prisma.league.findUniqueOrThrow({ where: { id: league.id }, select: { eventEmailDelivery: true } })).eventEmailDelivery).toBe(EventEmailDelivery.WEEKLY_DIGEST);
   });
 

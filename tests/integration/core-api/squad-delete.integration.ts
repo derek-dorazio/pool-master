@@ -231,7 +231,7 @@ describe('SquadService.deleteInactiveSquad', () => {
     });
   }
 
-  it('deletes the inactive team\'s picks, entries, owner invitations, ownership rows and the team itself, leaving another team\'s entry and pick', async () => {
+  it('[leaves-others] deletes the inactive team\'s picks, entries, owner invitations, ownership rows and the team itself, leaving another team\'s entry and pick', async () => {
     const prisma = getPrisma();
     const seeded = await seedLeagueWithContestHistory();
     await prisma.squad.update({ where: { id: seeded.ownerSquad.id }, data: { isActive: false } });

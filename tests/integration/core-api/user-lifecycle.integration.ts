@@ -14,6 +14,7 @@
 import { getAppPrisma, setupIntegrationTests, teardownIntegrationTests, getPrisma, createTestUser } from '../helpers';
 import {
   countUserDeleteDependencies,
+  cancelOpenPasswordResetTokens,
   deleteUserCascade,
   hasUserDeleteDependencies,
   revokeUserSessions,
@@ -40,9 +41,12 @@ afterAll(async () => {
 });
 
 describe('shared user delete cascade (#202)', () => {
-  it('clears every dependent row and the user in one transaction, keeping the invitations they sent', async () => {
+  it('[leaves-others] deleteUserCascade clears every dependent row and the user in one transaction, keeping the invitations they sent and another user\'s tokens', async () => {
     const prisma = getPrisma();
     const { user } = await createTestUser({ lastName: 'Cascade' });
+    const { user: bystander } = await createTestUser({ lastName: 'Bystander' });
+    await prisma.refreshToken.create({ data: { tokenHash: hashRefreshToken(`bystander-token-${bystander.id}`), userId: bystander.id, expiresAt: new Date(Date.now() + 60_000) } });
+    await prisma.passwordResetToken.create({ data: { tokenHash: `${bystander.id.replaceAll('-', '')}${'1'.repeat(32)}`, userId: bystander.id, expiresAt: new Date(Date.now() + 60_000) } });
 
     await prisma.refreshToken.create({
       data: {
@@ -84,6 +88,7 @@ describe('shared user delete cascade (#202)', () => {
     // The invitation they sent outlives them, naming no sender (#2406).
     await expect(prisma.leagueInvitation.findUnique({ where: { id: invitation.id }, select: { invitedBy: true } }))
       .resolves.toEqual({ invitedBy: null });
+    await expect(Promise.all([prisma.refreshToken.count({ where: { userId: bystander.id } }), prisma.passwordResetToken.count({ where: { userId: bystander.id } })])).resolves.toEqual([1, 1]);
   });
 
   it('waits for a refresh under way on the account before deleting its tokens, so the two cannot deadlock', async () => {
@@ -160,6 +165,25 @@ describe('shared user delete cascade (#202)', () => {
   });
 });
 
+describe('cancelOpenPasswordResetTokens', () => {
+  it('[leaves-others] cancels the user\'s open reset links at the time given, leaving a used one and another user\'s open link', async () => {
+    const prisma = getPrisma();
+    const { user } = await createTestUser({ lastName: 'Resets' });
+    const { user: bystander } = await createTestUser({ lastName: 'Bystander' });
+    const link = (userId: string, mark: string, usedAt: Date | null = null) => prisma.passwordResetToken.create({
+      data: { tokenHash: `${userId.replaceAll('-', '')}${mark.repeat(32)}`, userId, expiresAt: new Date(Date.now() + 60_000), usedAt },
+    });
+    const usedAt = new Date('2026-12-01T00:00:00.000Z');
+    const [open, used, others] = [await link(user.id, 'a'), await link(user.id, 'b', usedAt), await link(bystander.id, 'c')];
+    const now = new Date('2026-12-02T00:00:00.000Z');
+
+    await expect(cancelOpenPasswordResetTokens(getAppPrisma(), user.id, now)).resolves.toBe(1);
+
+    const rows = await prisma.passwordResetToken.findMany({ where: { id: { in: [open.id, used.id, others.id] } }, select: { id: true, usedAt: true, cancelledAt: true } });
+    expect(new Map(rows.map((row) => [row.id, [row.usedAt, row.cancelledAt]]))).toEqual(new Map([[open.id, [null, now]], [used.id, [usedAt, null]], [others.id, [null, null]]]));
+  });
+});
+
 describe('revokeUserSessions', () => {
   it('[every-session] revokeUserSessions revokes only live sessions and reports how many', async () => {
     const prisma = getPrisma();
@@ -187,7 +211,7 @@ describe('revokeUserSessions', () => {
     await expect(revokeUserSessions(getAppPrisma(), user.id)).resolves.toBe(0);
   });
 
-  it('[keep-one] revokes every live session but the one kept, leaving another user\'s session live', async () => {
+  it('[keep-one] [leaves-others] revokes every live session but the one kept, leaving another user\'s session live', async () => {
     const prisma = getPrisma();
     const { user } = await createTestUser({ lastName: 'Keeps' });
     const { user: bystander } = await createTestUser({ lastName: 'Bystander' });

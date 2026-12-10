@@ -70,7 +70,7 @@ describe('PrismaSquadOwnerInvitationRepository', () => {
     await expect(repo.findPendingByLeagueAndEmail(other.league.id, email)).resolves.toBeNull();
   });
 
-  it('revokes a pending invitation and leaves another alone, and answers null for one already accepted without changing it', async () => {
+  it('[leaves-others] revokes a pending invitation (PrismaSquadOwnerInvitationRepository.movePending) and leaves another alone, and answers null for one already accepted without changing it', async () => {
     const { league, commissioner, squad } = await seedSquad();
     const repo = new PrismaSquadOwnerInvitationRepository(getAppPrisma());
     const pending = await repo.create(invitationTo(league.id, squad.id, commissioner.id, 'revoke-me@integration.test'));

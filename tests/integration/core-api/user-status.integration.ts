@@ -58,9 +58,10 @@ async function liveRefreshTokens(userId: string): Promise<number> {
 }
 
 describe('a root admin suspends an account', () => {
-  it('revokes its sessions and refuses its refresh and its sign-in, the sign-in with 403 ACCOUNT_SUSPENDED', async () => {
+  it('[leaves-others] UserService.moveStatus revokes its sessions and refuses its refresh and its sign-in, the sign-in with 403 ACCOUNT_SUSPENDED, leaving another member active and signed in', async () => {
     const admin = await createTestUser({ isRootAdmin: true });
     const member = await signedInMember();
+    const bystander = await signedInMember();
 
     const suspended = await setStatus(admin.headers, member.user.id, 'SUSPENDED');
 
@@ -71,6 +72,8 @@ describe('a root admin suspends an account', () => {
     const signInAgain = await signIn(member.user.email);
     expect(refresh.statusCode).toBe(401);
     expect([signInAgain.statusCode, errorCode(signInAgain)]).toEqual([403, 'ACCOUNT_SUSPENDED']);
+    await expect(getPrisma().user.findUniqueOrThrow({ where: { id: bystander.user.id }, select: { status: true } })).resolves.toEqual({ status: 'ACTIVE' });
+    expect(await liveRefreshTokens(bystander.user.id)).toBe(1);
   });
 
   it('restores sign-in once the root admin sets the account back to Active', async () => {

@@ -6,6 +6,7 @@ import {
   setupIntegrationTests,
   teardownIntegrationTests,
 } from '../helpers';
+import { eventRows } from '../leaves-others';
 import { writeGolfRounds } from '../golf-rounds';
 import { PrismaGamePlayerStatRepository } from '../../../packages/core-api/src/adapters/prisma-game-player-stat-repository';
 import { LEAGUE_PLAY_BY_SCORING_FAMILY, type MatchFormat, ParticipantType, ProviderCode, Sport, eventDatesFromSlots } from '@poolmaster/shared/domain';
@@ -589,7 +590,7 @@ describe('PrismaGamePlayerStatRepository.findLeagueParticipantIds', () => {
 });
 
 describe('removing a test slot and an unused sport league', () => {
-  it('removes a test slot with its event and the test participants no other field holds, keeping a test participant on another field and a synced one', async () => {
+  it('[leaves-others] PrismaSportEventRepository.deleteTestSlot removes a test slot with its event (PrismaSportEventRepository.eventDeletes) and the test participants no other field holds, keeping a test participant on another field, a synced one and every row of the other event', async () => {
     const prisma = getPrisma();
     const event = await createEvent('test slot');
     const other = await createEvent('other field');
@@ -602,8 +603,10 @@ describe('removing a test slot and an unused sport league', () => {
       { sportEventId: event.id, participantId: synced.id },
       { sportEventId: other.id, participantId: alsoThere.id },
     ] });
+    const otherBefore = await eventRows(other.id);
 
     await expect(new PrismaSportEventRepository(getAppPrisma()).deleteTestSlot(slotId, event.id)).resolves.toBe(1);
+    expect(await eventRows(other.id)).toEqual(otherBefore);
 
     await expect(prisma.sportEvent.findUnique({ where: { id: event.id } })).resolves.toBeNull();
     await expect(prisma.sportLeagueSeasonCompetitionSlot.findUnique({ where: { id: slotId } })).resolves.toBeNull();
@@ -626,7 +629,7 @@ describe('removing a test slot and an unused sport league', () => {
     expect(slots).toEqual([{ id: syncedSlot }]);
   });
 
-  it('deletes a sport league nothing uses with its Seasons, keeps one a participant is in and counts that use, and answers null for no league', async () => {
+  it('[leaves-others] PrismaSportLeagueRepository.deleteUnlessUsed deletes a sport league nothing uses with its Seasons, keeps one a participant is in with its Season rows and counts that use, and answers null for no league', async () => {
     const sport = await golfSport();
     const unused = await insertTestSportLeague(getPrisma(), { sport: sport.sport, name: `Unused ${randomUUID()}`, championshipYear: 2026 });
     const used = await insertTestSportLeague(getPrisma(), { sport: sport.sport, name: `Used ${randomUUID()}`, championshipYear: 2026 });
@@ -634,7 +637,14 @@ describe('removing a test slot and an unused sport league', () => {
     const leagues = new PrismaSportLeagueRepository(getAppPrisma());
     const none = { sportEventCount: 0, contestTemplateCount: 0, eventPageCount: 0, cupCount: 0, participantCount: 0 };
 
+    const seasonRowsOf = async (sportLeagueId: string) => ({
+      slots: await getPrisma().sportLeagueSeasonCompetitionSlot.findMany({ where: { sportLeagueId }, orderBy: { id: 'asc' } }),
+      competitions: await getPrisma().sportLeagueSeasonCompetition.findMany({ where: { sportLeagueId }, orderBy: { id: 'asc' } }),
+      phases: await getPrisma().sportLeagueSeasonPhase.findMany({ where: { sportLeagueId }, orderBy: { id: 'asc' } }),
+    });
+    const usedBefore = await seasonRowsOf(used.id);
     await expect(leagues.deleteUnlessUsed(unused.id)).resolves.toEqual(none);
+    expect(await seasonRowsOf(used.id)).toEqual(usedBefore);
     await expect(leagues.deleteUnlessUsed(used.id)).resolves.toEqual({ ...none, participantCount: 1 });
     await expect(leagues.deleteUnlessUsed(randomUUID())).resolves.toBeNull();
 
@@ -743,13 +753,15 @@ describe('ParticipantRepository — search and matching', () => {
     await expect(participants.findById(created.id)).resolves.toEqual(updated);
   });
 
-  it('deletes a participant on no field with its provider identities, keeps one on a field and says how many rows hold it, and answers null for no participant', async () => {
+  it('[leaves-others] PrismaParticipantRepository.deleteUnlessOnAField deletes a participant on no field with its provider identities, keeps one on a field with its own and says how many rows hold it, and answers null for no participant', async () => {
     const sport = await golfSport();
     const participants = new PrismaParticipantRepository(getAppPrisma());
     const free = await createParticipant(sport.id, 'Free Golfer');
     await new PrismaParticipantProviderMappingRepository(getAppPrisma())
       .bind({ providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'INDIVIDUAL', externalId: 'feed-free', participantId: free.id, sportLeagueId: free.sportLeagueId, mappedAt: new Date('2026-05-01T00:00:00.000Z') });
     const fielded = await createParticipant(sport.id, 'Fielded Golfer');
+    await new PrismaParticipantProviderMappingRepository(getAppPrisma())
+      .bind({ providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'INDIVIDUAL', externalId: 'feed-fielded', participantId: fielded.id, sportLeagueId: fielded.sportLeagueId, mappedAt: new Date('2026-05-01T00:00:00.000Z') });
     const event = await createEvent('delete-participant');
     await getPrisma().sportEventParticipant.create({ data: { sportEventId: event.id, participantId: fielded.id } });
 
@@ -760,6 +772,7 @@ describe('ParticipantRepository — search and matching', () => {
     await expect(participants.findById(free.id)).resolves.toBeNull();
     await expect(getPrisma().participantProviderMapping.count({ where: { participantId: free.id } })).resolves.toBe(0);
     await expect(participants.findById(fielded.id)).resolves.toEqual(expect.objectContaining({ id: fielded.id }));
+    await expect(getPrisma().participantProviderMapping.count({ where: { participantId: fielded.id } })).resolves.toBe(1);
   });
 
   it('PrismaParticipantProviderMappingRepository.bind: binds a provider identity once per sport league: binding it again in the league moves it, binding it in another league adds a second, and a league lookup finds only its own', async () => {
@@ -816,6 +829,18 @@ describe('ParticipantRepository — search and matching', () => {
     await mappings.bind({ providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'INDIVIDUAL', externalId: 'feed-7', participantId: participant.id, sportLeagueId: participant.sportLeagueId, mappedAt: new Date('2026-05-01T00:00:00.000Z') });
 
     await expect(mappings.findByProviderExternalIds(ProviderCode.BALLDONTLIE, { sportEventId: randomUUID() }, [])).resolves.toEqual([]);
+  });
+});
+
+describe('PrismaSportEventRepository.transitionStatus', () => {
+  it('[leaves-others] makes its guarded move on the event named only, leaving another event in the same status', async () => {
+    const mine = await createEvent('transition mine', { status: 'SCHEDULED' });
+    const other = await createEvent('transition other', { status: 'SCHEDULED' });
+    const before = await eventRows(other.id);
+
+    await expect(new PrismaSportEventRepository(getAppPrisma()).transitionStatus(mine.id, { from: 'SCHEDULED', to: 'IN_PROGRESS' })).resolves.toMatchObject({ status: 'IN_PROGRESS' });
+
+    expect(await eventRows(other.id)).toEqual(before);
   });
 });
 

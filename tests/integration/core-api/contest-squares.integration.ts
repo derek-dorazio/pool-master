@@ -155,17 +155,18 @@ describe('PrismaSquaresRepository claiming and clearing', () => {
     expect(await squares.findSquares(fixture.contestId)).toHaveLength(2);
   });
 
-  it('clears a held box only for its holder, and answers empty for a box nobody holds', async () => {
+  it('[leaves-others] PrismaSquaresRepository.clear clears a held box only for its holder, and answers empty for a box nobody holds, leaving the holder\'s other box', async () => {
     const fixture = await seedSquaresContest();
     const squares = new PrismaSquaresRepository(getAppPrisma());
     const [holder, other] = fixture.entryIds;
     await squares.claim(claimOf(fixture, holder, 2, 2));
+    await squares.claim(claimOf(fixture, holder, 3, 3));
     const box = { contestId: fixture.contestId, rowIndex: 2, columnIndex: 2 };
 
     expect(await squares.clear({ ...box, contestEntryId: other })).toBe('empty');
     expect(await squares.clear({ ...box, contestEntryId: holder })).toBe('cleared');
     expect(await squares.clear({ ...box, contestEntryId: holder })).toBe('empty');
-    expect(await squares.findSquares(fixture.contestId)).toEqual([]);
+    expect(await squares.findSquares(fixture.contestId)).toEqual([expect.objectContaining({ contestEntryId: holder, rowIndex: 3, columnIndex: 3 })]);
   });
 
   it('refuses a box outside the 10x10 grid in the database', async () => {
@@ -185,7 +186,7 @@ describe('PrismaSquaresRepository claiming and clearing', () => {
 });
 
 describe('PrismaSquaresRepository recording the draw', () => {
-  it('writes the digits, submits every entry holding a box, leaving an entry without a box in draft, and answers the boxes as drawn', async () => {
+  it('[leaves-others] PrismaSquaresRepository.recordDraw writes the digits, submits every entry holding a box, leaving an entry without a box in draft, and answers the boxes as drawn', async () => {
     const prisma = getPrisma();
     const fixture = await seedSquaresContest();
     const squares = new PrismaSquaresRepository(getAppPrisma());
@@ -432,17 +433,20 @@ describe('a claim racing the draw', () => {
 });
 
 describe('PrismaSquaresRepository frozen winners', () => {
-  it('replaces the contest\'s winners and reads them by period, an unclaimed box with no entry', async () => {
+  it('[leaves-others] PrismaSquaresRepository.replaceWinners replaces the contest\'s winners and reads them by period, an unclaimed box with no entry, leaving another contest\'s winners', async () => {
     const fixture = await seedSquaresContest();
+    const other = await seedSquaresContest();
     const squares = new PrismaSquaresRepository(getAppPrisma());
     const [first, second] = fixture.entryIds;
     const winner = (periodNumber: number, contestEntryId: string | null) => ({
       contestId: fixture.contestId, periodNumber, isFinal: periodNumber === 4, rowIndex: 3, columnIndex: periodNumber, contestEntryId, settledAt: DRAWN_AT,
     });
     await squares.replaceWinners(fixture.contestId, [winner(2, first), winner(1, second)]);
+    await squares.replaceWinners(other.contestId, [{ ...winner(2, other.entryIds[0]), contestId: other.contestId }]);
     await squares.replaceWinners(fixture.contestId, [winner(4, null), winner(1, first)]);
 
     expect((await squares.findWinners(fixture.contestId)).map((each) => [each.periodNumber, each.isFinal, each.contestEntryId])).toEqual([[1, false, first], [4, true, null]]);
+    expect((await squares.findWinners(other.contestId)).map((each) => [each.periodNumber, each.contestEntryId])).toEqual([[2, other.entryIds[0]]]);
   });
 });
 

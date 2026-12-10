@@ -238,6 +238,7 @@ export type {
   ContestSquaresRepository,
 } from './squares-ports';
 export type {
+  EmailMessageClaim,
   EmailMessageRecord,
   EmailMessageRecordResult,
   EmailMessageRecordState,

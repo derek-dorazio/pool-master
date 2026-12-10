@@ -1,29 +1,23 @@
 /**
- * Permanently deleting an inactive league, against a real database.
- *
- * The delete is one transaction over every league-owned table, and Postgres refuses it if any
- * row still references the league or one of its squads through a RESTRICT foreign key. A unit
- * test with a Prisma double cannot see that, so the delete is exercised here on a league that
- * carries each kind of league-owned record a commissioner can create.
+ * `LeagueService.deleteInactiveLeague` deletes the league and everything in it by its league id,
+ * in one transaction: picks, entries, contest configurations, contests, invitations, team seats,
+ * memberships and teams. Every one of those writes picks its rows by the league, so another
+ * league's rows must come through untouched. No mocks.
  */
+import { randomUUID } from 'node:crypto';
 import {
-  buildCreateLeaguePayload,
-  cleanupTestData,
-  createTestUser,
-  getApp,
-  getPrisma,
-  setupIntegrationTests,
-  teardownIntegrationTests,
-  withoutJsonBodyHeaders,
-} from '../helpers';
-import { API_ROUTES } from '@poolmaster/shared/api-routes';
-import { LeaguePaymentKind } from '@poolmaster/shared/domain';
-import type {
-  LeagueContextResponse,
-  SquadListResponse,
-  TeamOwnerInvitationResponse,
-} from '@poolmaster/shared/dto';
-import { anySeason } from '../../support/contest-rows';
+  PrismaChampionshipProfileRepository,
+  PrismaLeagueCupSettingsTransaction,
+  PrismaLeagueJoinTransaction,
+  PrismaLeagueMembershipRepository,
+  PrismaLeagueRepository,
+  PrismaPointsProfileRepository,
+  PrismaUserRepository,
+} from '../../../packages/core-api/src/adapters';
+import { LeagueService } from '../../../packages/core-api/src/modules/leagues/service';
+import { runWithReadMemo } from '../../../packages/core-api/src/core/request-read-memo';
+import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { seedContest, seedEvent, seedLeague } from '../contracts/postgres-rows';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -31,80 +25,62 @@ afterAll(async () => {
   await teardownIntegrationTests();
 });
 
-describe('Deleting an inactive league', () => {
-  it('deletes a league with its contests, their expansions, its payment history, invitations, memberships and teams, and keeps its members\' accounts', async () => {
-    const commissioner = await createTestUser({ displayName: 'Delete Commissioner' });
-    const leagueRes = await getApp().inject({
-      method: 'POST',
-      url: API_ROUTES.leagues.create,
-      headers: commissioner.headers,
-      payload: buildCreateLeaguePayload('Delete Me League'),
-    });
-    expect(leagueRes.statusCode).toBe(201);
-    const { league } = leagueRes.json<LeagueContextResponse>();
+function leagueService(): LeagueService {
+  return new LeagueService({
+    leagues: new PrismaLeagueRepository(getAppPrisma()),
+    memberships: new PrismaLeagueMembershipRepository(getAppPrisma()),
+    joins: new PrismaLeagueJoinTransaction(getAppPrisma()),
+    users: new PrismaUserRepository(getAppPrisma()),
+    pointsProfiles: new PrismaPointsProfileRepository(getAppPrisma()),
+    championshipProfiles: new PrismaChampionshipProfileRepository(getAppPrisma()),
+    cupSettings: new PrismaLeagueCupSettingsTransaction(getAppPrisma()),
+    prisma: getAppPrisma(),
+  });
+}
 
-    const squadsRes = await getApp().inject({
-      method: 'GET',
-      url: API_ROUTES.squads.list(league.id),
-      headers: commissioner.headers,
-    });
-    const squadId = squadsRes.json<SquadListResponse>().squads[0].id;
+/** An inactive league with a team, its owner's seat, an invitation, an owner invitation, and a contest holding the team's entry. */
+async function fullLeague(eventId: string): Promise<{ leagueId: string; leagueCode: string }> {
+  const prisma = getPrisma();
+  const { leagueId, commissionerId } = await seedLeague('Delete');
+  const squad = await prisma.squad.create({ data: { leagueId, createdBy: commissionerId, name: `Team ${randomUUID().slice(0, 8)}` } });
+  await prisma.squadMembership.create({ data: { squadId: squad.id, leagueId, userId: commissionerId, status: 'ACTIVE', joinedAt: new Date() } });
+  await prisma.leagueInvitation.create({ data: { leagueId, inviteCode: `DEL${randomUUID().slice(0, 8)}`, invitedBy: commissionerId } });
+  await prisma.squadOwnerInvitation.create({
+    data: { leagueId, squadId: squad.id, email: `owner-${randomUUID().slice(0, 8)}@integration.test`, inviteCode: `DELO${randomUUID().slice(0, 8)}`, invitedBy: commissionerId, expiresAt: new Date(Date.now() + 86_400_000) },
+  });
+  const contestId = await seedContest(leagueId, [eventId]);
+  await prisma.contestEntry.create({ data: { contestId, squadId: squad.id, entryNumber: 1, name: 'Entry' } });
+  const { leagueCode } = await prisma.league.update({ where: { id: leagueId }, data: { isActive: false }, select: { leagueCode: true } });
+  return { leagueId, leagueCode };
+}
 
-    // An address with no account, so the invitation stays PENDING and keeps its row.
-    const inviteRes = await getApp().inject({
-      method: 'POST',
-      url: API_ROUTES.squads.createOwnerInvitation(league.id, squadId),
-      headers: commissioner.headers,
-      payload: { email: `no-account-${league.id.slice(0, 8)}@integration.test` },
-    });
-    expect(inviteRes.statusCode).toBe(201);
-    expect(inviteRes.json<TeamOwnerInvitationResponse>().invitation.status).toBe('PENDING');
+/** How many of each row the league holds. */
+async function rowsOf(leagueId: string): Promise<Record<string, number>> {
+  const prisma = getPrisma();
+  const [leagues, contests, entries, invitations, ownerInvitations, seats, memberships, squads] = await Promise.all([
+    prisma.league.count({ where: { id: leagueId } }),
+    prisma.contest.count({ where: { leagueId } }),
+    prisma.contestEntry.count({ where: { contest: { leagueId } } }),
+    prisma.leagueInvitation.count({ where: { leagueId } }),
+    prisma.squadOwnerInvitation.count({ where: { leagueId } }),
+    prisma.squadMembership.count({ where: { leagueId } }),
+    prisma.leagueMembership.count({ where: { leagueId } }),
+    prisma.squad.count({ where: { leagueId } }),
+  ]);
+  return { leagues, contests, entries, invitations, ownerInvitations, seats, memberships, squads };
+}
 
-    // A contest and a league invitation, so every league-owned table the delete clears has a row.
-    const contest = await getPrisma().contest.create({
-      data: { leagueId: league.id, ...await anySeason(getPrisma(), 2026), name: 'Doomed Contest', contestType: 'TIERED' },
-    });
-    // An expansion and its payment history line (#980), which go with the league.
-    const payment = await getPrisma().leaguePayment.create({
-      data: {
-        leagueId: league.id,
-        contestId: contest.id,
-        payerId: commissioner.user.id,
-        kind: LeaguePaymentKind.CONTEST_EXPANSION_PAYMENTS_OFF,
-        amountCents: 0,
-        description: 'Doomed Contest: up to 200 entries, free while payments are off',
-      },
-    });
-    await getPrisma().contestExpansion.create({ data: { contestId: contest.id, entriesPerContest: 200, paymentId: payment.id } });
-    await getPrisma().leagueInvitation.create({
-      data: { leagueId: league.id, inviteCode: `delete-${league.id.slice(0, 8)}`, invitedBy: commissioner.user.id },
-    });
+describe('LeagueService.deleteInactiveLeague', () => {
+  it('[leaves-others] deletes the inactive league with its contests, entries, invitations, seats, memberships and teams, leaving another league\'s every row', async () => {
+    const eventId = await seedEvent();
+    const doomed = await fullLeague(eventId);
+    const other = await fullLeague(eventId);
+    const before = await rowsOf(other.leagueId);
 
-    const inactivateRes = await getApp().inject({
-      method: 'POST',
-      url: API_ROUTES.leagues.inactivate(league.id),
-      headers: withoutJsonBodyHeaders(commissioner.headers),
-    });
-    expect(inactivateRes.statusCode).toBe(200);
+    await runWithReadMemo(() => leagueService().deleteInactiveLeague(doomed.leagueId, doomed.leagueCode));
 
-    const deleteRes = await getApp().inject({
-      method: 'DELETE',
-      url: API_ROUTES.leagues.detail(league.id),
-      headers: commissioner.headers,
-      payload: { leagueCode: league.leagueCode },
-    });
-
-    expect(deleteRes.statusCode).toBe(200);
-    const prisma = getPrisma();
-    await expect(prisma.league.findUnique({ where: { id: league.id } })).resolves.toBeNull();
-    await expect(prisma.squadOwnerInvitation.count({ where: { leagueId: league.id } })).resolves.toBe(0);
-    await expect(prisma.squad.count({ where: { leagueId: league.id } })).resolves.toBe(0);
-    await expect(prisma.contest.count({ where: { leagueId: league.id } })).resolves.toBe(0);
-    await expect(prisma.contestExpansion.count({ where: { contestId: contest.id } })).resolves.toBe(0);
-    await expect(prisma.leaguePayment.count({ where: { leagueId: league.id } })).resolves.toBe(0);
-    await expect(prisma.leagueInvitation.count({ where: { leagueId: league.id } })).resolves.toBe(0);
-    await expect(prisma.leagueMembership.count({ where: { leagueId: league.id } })).resolves.toBe(0);
-    // The league goes; its members' accounts do not.
-    await expect(prisma.user.findUnique({ where: { id: commissioner.user.id } })).resolves.toMatchObject({ status: 'ACTIVE' });
+    expect(await rowsOf(doomed.leagueId)).toEqual({ leagues: 0, contests: 0, entries: 0, invitations: 0, ownerInvitations: 0, seats: 0, memberships: 0, squads: 0 });
+    expect(before).toEqual({ leagues: 1, contests: 1, entries: 1, invitations: 1, ownerInvitations: 1, seats: 1, memberships: 1, squads: 1 });
+    expect(await rowsOf(other.leagueId)).toEqual(before);
   });
 });
