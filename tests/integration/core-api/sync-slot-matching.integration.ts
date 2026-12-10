@@ -84,7 +84,7 @@ const feedSlate = ({ name: _slateNamesNone, ...slate }: SlateEvent) => ({ ...sla
  * A football league synced from BALLDONTLIE's NFL, with its 2027 Season current, and a slot for
  * each place in `slots`: listed by a template unless `covered` is false.
  */
-const LOCK_BACKFILL = join(__dirname, '../../../packages/core-api/prisma/migrations/20271219009250_lock_times_backfill/migration.sql');
+const LOCK_BACKFILL = join(__dirname, '../../../packages/core-api/prisma/migrations/20271219009900_lock_times_backfill/migration.sql');
 
 /** The lock times backfill migration's one statement, run again over the rows a test writes. */
 async function runLockBackfill(): Promise<void> {
@@ -472,7 +472,7 @@ describe('The events sync matches games to Season slots by provider code (#2005)
     });
 
     it('the lock times migration gave every sports league a lock profile, early-start for golf, cycling and running, and the database refuses a lock time without its source', async () => {
-      const [{ finished_at: migratedAt }] = await getPrisma().$queryRawUnsafe<Array<{ finished_at: Date }>>(`SELECT "finished_at" FROM "_prisma_migrations" WHERE "migration_name" = '20271219009200_lock_times'`);
+      const [{ finished_at: migratedAt }] = await getPrisma().$queryRawUnsafe<Array<{ finished_at: Date }>>(`SELECT "finished_at" FROM "_prisma_migrations" WHERE "migration_name" = '20271219009800_lock_times'`);
       // The leagues the migration found: later ones are each test's own, given a profile by the test.
       const leagues = await getPrisma().sportLeague.findMany({ where: { createdAt: { lte: migratedAt } }, select: { sport: { select: { sport: true } }, platformLockProfile: { select: { code: true } } } });
       expect(leagues.length).toBeGreaterThan(0);

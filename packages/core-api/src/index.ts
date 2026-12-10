@@ -326,7 +326,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     logger: app.log,
   });
   // Lock times (#3077): when entries and picks on each slot and Game close.
-  const lockTimes = new LockTimeService({ seasons: new PrismaSportLeagueSeasonRepository(prisma), logger: app.log });
+  const lockTimes = new LockTimeService({ seasons: new PrismaSportLeagueSeasonRepository(prisma), logger: app.log, now: systemClock });
   const slotTiebreakers = new SlotTiebreakerService({
     slots: new PrismaSlotTiebreakerRepository(prisma),
     findings: syncFindings,

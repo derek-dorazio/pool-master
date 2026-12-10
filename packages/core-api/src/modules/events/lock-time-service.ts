@@ -11,12 +11,13 @@
 import type { EventLockGame, EventLockSlot, EventLocks, LockWrites, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
 import { earliestLock, lockTimeOf, LockSource, MatchStatus, nextLock, SeasonSlotStatus, type BackgroundJobOutcome, type LockTime } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
+import type { Clock } from '../../core/clock';
 
 interface LockTimeServiceDeps {
   seasons: Pick<SportLeagueSeasonRepository, 'findEventLocks' | 'writeLocks'>;
   logger?: Pick<FastifyBaseLogger, 'info'>;
-  /** The clock a lock is judged passed by. */
-  now?: () => Date;
+  /** The clock a lock is judged passed by (one clock, #3082). */
+  now: Clock;
 }
 
 export class LockTimeService {
@@ -26,7 +27,7 @@ export class LockTimeService {
   async refreshEventLocks(sportEventId: string): Promise<BackgroundJobOutcome> {
     const event = await this.deps.seasons.findEventLocks(sportEventId);
     if (event === null) return { changedCount: 0 };
-    const writes = locksToWrite(event, this.deps.now?.() ?? new Date());
+    const writes = locksToWrite(event, this.deps.now());
     await this.deps.seasons.writeLocks(writes);
     const changedCount = writes.slots.length + writes.games.length;
     if (changedCount > 0) {
