@@ -3,9 +3,7 @@ import {
   isQuietFor,
   isQuietWarningDue,
   isSyncDue,
-  MatchStatus,
   playUnderwaySince,
-  scoresDueSince,
   SYNC_TICK_MS,
 } from '@poolmaster/shared/domain';
 
@@ -63,35 +61,18 @@ describe('fieldWindowEventIds', () => {
   });
 });
 
-describe('which Games count as due, by when play got under way in them', () => {
-  const since = (game: { status: MatchStatus; scheduledDate: Date | null }) => playUnderwaySince([game], NOW);
-
-  it('counts a Game in progress, and a scheduled Game whose start has come', () => {
-    expect(since({ status: MatchStatus.IN_PROGRESS, scheduledDate: at(-minutes(90)) })).toEqual(at(-minutes(90)));
-    expect(since({ status: MatchStatus.SCHEDULED, scheduledDate: at(-minutes(1)) })).toEqual(at(-minutes(1)));
-  });
-
-  it('counts no Game yet to start, one with no start, or one scheduled past an overdue time ago', () => {
-    expect(since({ status: MatchStatus.SCHEDULED, scheduledDate: at(minutes(1)) })).toBeNull();
-    expect(since({ status: MatchStatus.SCHEDULED, scheduledDate: null })).toBeNull();
-    expect(since({ status: MatchStatus.SCHEDULED, scheduledDate: new Date(scoresDueSince(NOW).getTime() - 1) })).toBeNull();
-  });
-
-  it('counts no finished, cancelled or postponed Game', () => {
-    for (const status of [MatchStatus.COMPLETED, MatchStatus.CANCELLED, MatchStatus.POSTPONED]) {
-      expect(since({ status, scheduledDate: at(-minutes(1)) })).toBeNull();
-    }
-  });
-});
-
 describe('playUnderwaySince', () => {
-  it("is the earliest start of the event's due Games, and null when none has a start", () => {
+  it("is the earliest scheduled start among the event's Games in play, ignoring one with no start", () => {
     expect(playUnderwaySince([
-      { status: MatchStatus.IN_PROGRESS, scheduledDate: at(-minutes(90)) },
-      { status: MatchStatus.SCHEDULED, scheduledDate: at(-minutes(10)) },
-      { status: MatchStatus.SCHEDULED, scheduledDate: at(minutes(60)) },
-    ], NOW)).toEqual(at(-minutes(90)));
-    expect(playUnderwaySince([{ status: MatchStatus.IN_PROGRESS, scheduledDate: null }], NOW)).toBeNull();
+      { scheduledDate: at(-minutes(10)) },
+      { scheduledDate: null },
+      { scheduledDate: at(-minutes(90)) },
+    ])).toEqual(at(-minutes(90)));
+  });
+
+  it('is null when no Game in play has a scheduled start, or there is none', () => {
+    expect(playUnderwaySince([{ scheduledDate: null }])).toBeNull();
+    expect(playUnderwaySince([])).toBeNull();
   });
 });
 

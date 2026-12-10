@@ -346,7 +346,8 @@ describe('email sender', () => {
 
     await sender({ outbox, transport, time, config: { sendRatePerSecond: 5 } }).drain();
 
-    expect(sent[0]?.metadata.templateKey).toBe('PASSWORD_RESET');
+    // The first batch (five a second) holds it; a batch is sent together, in no set order.
+    expect(sent.slice(0, 5).map((email) => email.metadata.templateKey)).toContain('PASSWORD_RESET');
     expect(sent).toHaveLength(16);
   });
 

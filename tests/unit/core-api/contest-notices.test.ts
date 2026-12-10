@@ -246,8 +246,10 @@ describe('ContestNotices', () => {
 
       await notices().contestOpened(contest.id);
 
+      // Members come in name order, as the user read answers them.
+      const byName = [...members].sort((left, right) => left.user.lastName.localeCompare(right.user.lastName) || left.user.firstName.localeCompare(right.user.firstName));
       expect(recordMany.mock.calls.map(([rows]) => rows.map((row) => row.recipientUserId)))
-        .toEqual([members.map(({ user }) => user.id)]);
+        .toEqual([byName.map(({ user }) => user.id)]);
     });
 
     it('logs it and still finishes opening the contest when the league\'s emails cannot be queued', async () => {

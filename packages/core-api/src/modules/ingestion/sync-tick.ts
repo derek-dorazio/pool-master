@@ -8,7 +8,7 @@
  *   while that schedule is on.
  * - FIELD: the field of each event in its league's next slot (`fieldWindowEventIds`), judged by the
  *   slot's start, never by status, on the FIELD interval. It has no switch (#2086).
- * - SCORES: the scores of each linked event with a Game due or in play (`isGameScoresDue`), on the
+ * - SCORES: the scores of each linked event with a Game due or in play (`gameInPlayWhere`), on the
  *   SCORES interval while that schedule is on, or, for a provider that sends webhooks, at its
  *   safety-net pace (#1499). The tick warns when such an event in play has gone quiet.
  * - ROSTER (#2025): each active synced league with a roster, one whose provider mapping names the
@@ -321,7 +321,7 @@ export class SyncTick {
    * the log alarm counts (infrastructure/terraform).
    */
   private warnIfQuiet(event: LiveEventView, league: TickLeague, now: Date): void {
-    const since = playUnderwaySince(event.games, now);
+    const since = playUnderwaySince(event.games);
     if (since === null) return;
     if (!isQuietWarningDue({ playUnderwaySince: since, lastHeardAt: event.lastHeardAt, quietAfterMs: league.quietAfterMs, now, tickMs: SYNC_TICK_MS })) return;
     const heardFrom = Math.max(since.getTime(), event.lastHeardAt?.getTime() ?? 0);

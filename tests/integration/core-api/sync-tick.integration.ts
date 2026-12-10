@@ -6,7 +6,7 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import type { SyncedLeagueRef } from '@poolmaster/shared/db';
-import { BackgroundJobType, ContestStatus, ContestType, fieldWindowEventIds, JobTrigger, MatchStatus, OVERDUE_AFTER_MS, POSTPONED_NO_DATE_AFTER_MS, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SeasonSlotStatus, Sport, SyncSeasonState, syncSeasonStateOf } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestStatus, ContestType, fieldWindowEventIds, JobTrigger, MatchStatus, OVERDUE_AFTER_MS, POSTPONED_NO_DATE_AFTER_MS, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, scoresDueSince, SeasonSlotStatus, Sport, SyncSeasonState, syncSeasonStateOf } from '@poolmaster/shared/domain';
 import { PrismaBackgroundJobRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaSyncDueWorkReader } from '../../../packages/core-api/src/adapters/prisma-sync-due-work-reader';
 import { PrismaProviderSyncFindingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
@@ -156,7 +156,7 @@ describe('the slots each synced league plays next', () => {
 });
 
 describe('the synced events whose Games are due or in play', () => {
-  it('reads an event with a Game in play or one whose start has come, with each such Game, and none with only Games yet to start, finished, or long overdue', async () => {
+  it('reads an event with a Game in play or one whose start has come, with each such Game, and none with only Games yet to start, finished, postponed, cancelled or long overdue', async () => {
     const league = await syncedLeague();
     const live = await linkedEventStarting(league, at(-2 * HOUR));
     await gameOf(live, { status: MatchStatus.IN_PROGRESS, scheduledDate: at(-2 * HOUR) });
@@ -166,6 +166,11 @@ describe('the synced events whose Games are due or in play', () => {
     await gameOf(finished, { status: MatchStatus.COMPLETED, scheduledDate: at(-5 * HOUR) });
     const overdue = await linkedEventStarting(league, at(-30 * 24 * HOUR));
     await gameOf(overdue, { status: MatchStatus.SCHEDULED, scheduledDate: at(-30 * 24 * HOUR) });
+    // Started on time and then stopped: the reader is the only judge of in play, so these never reach the tick.
+    const postponed = await linkedEventStarting(league, at(-HOUR));
+    await gameOf(postponed, { status: MatchStatus.POSTPONED, scheduledDate: at(-HOUR) });
+    const cancelled = await linkedEventStarting(league, at(-HOUR));
+    await gameOf(cancelled, { status: MatchStatus.CANCELLED, scheduledDate: at(-HOUR) });
 
     const events = await new PrismaSyncDueWorkReader(getAppPrisma()).findLiveEvents({ leagues: [league], now: NOW });
 
@@ -173,13 +178,27 @@ describe('the synced events whose Games are due or in play', () => {
       sportEventId: live.id,
       sportLeagueId: league.sportLeagueId,
       games: expect.arrayContaining([
-        { status: MatchStatus.IN_PROGRESS, scheduledDate: at(-2 * HOUR), playedAsField: expect.any(Boolean) },
-        { status: MatchStatus.SCHEDULED, scheduledDate: at(-10 * 60_000), playedAsField: expect.any(Boolean) },
+        { scheduledDate: at(-2 * HOUR), playedAsField: expect.any(Boolean) },
+        { scheduledDate: at(-10 * 60_000), playedAsField: expect.any(Boolean) },
       ]),
       lastHeardAt: null,
       lastScoresChangedAt: null,
     }]);
     expect(events[0]?.games).toHaveLength(2);
+  });
+
+  it('reads a scheduled Game starting exactly at the overdue edge or exactly now, and not one starting a millisecond before the edge', async () => {
+    const league = await syncedLeague();
+    const atEdge = await linkedEventStarting(league, scoresDueSince(NOW));
+    await gameOf(atEdge, { status: MatchStatus.SCHEDULED, scheduledDate: scoresDueSince(NOW) });
+    const pastEdge = await linkedEventStarting(league, new Date(scoresDueSince(NOW).getTime() - 1));
+    await gameOf(pastEdge, { status: MatchStatus.SCHEDULED, scheduledDate: new Date(scoresDueSince(NOW).getTime() - 1) });
+    const startingNow = await linkedEventStarting(league, NOW);
+    await gameOf(startingNow, { status: MatchStatus.SCHEDULED, scheduledDate: NOW });
+
+    const events = await new PrismaSyncDueWorkReader(getAppPrisma()).findLiveEvents({ leagues: [league], now: NOW });
+
+    expect(new Set(events.map((event) => event.sportEventId))).toEqual(new Set([atEdge.id, startingNow.id]));
   });
 
   it('hears an event last when the provider last notified about any of its due Games, the latest of them', async () => {
