@@ -76,7 +76,7 @@ describe('PrismaUserRepository.findByIds', () => {
 });
 
 describe('PrismaUserRepository.moveStatus', () => {
-  it('moves the account from the status named to the new one, leaving another account alone', async () => {
+  it('[leaves-others] moves the account from the status named to the new one, leaving another account alone', async () => {
     const member = await createTestUser();
     const other = await createTestUser();
 
