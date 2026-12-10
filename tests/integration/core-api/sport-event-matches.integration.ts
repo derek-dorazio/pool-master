@@ -781,9 +781,8 @@ describe('sport_event_round_matches and match side database checks', () => {
   /** Inserts one match of the event directly, as only a defect in the service could. */
   async function insertMatch(event: { id: string }, values: Record<string, unknown> = {}) {
     const round = await getPrisma().sportEventRound.findFirstOrThrow({ where: { sportEventId: event.id, roundNumber: 1 } });
-    return getPrisma().sportEventRoundMatch.create({
-      data: { sportEventId: event.id, sportEventRoundId: round.id, matchNumber: 1, ...values },
-    });
+    // poolmaster-allow-computed-write: a row written straight to the table, for the database's checks under test
+    return getPrisma().sportEventRoundMatch.create({ data: { sportEventId: event.id, sportEventRoundId: round.id, matchNumber: 1, ...values } });
   }
 
   /** Inserts one side of a match directly. */
@@ -839,6 +838,7 @@ describe('sport_event_round_matches and match side database checks', () => {
     const { event } = await createBracketEvent();
     const match = await insertMatch(event);
 
+    // poolmaster-allow-computed-write: a link the database's check refuses
     await expect(getPrisma().sportEventRoundMatch.update({ where: { id: match.id }, data: { advancesToMatchId: match.id, advancesToSideNumber: 1 } }))
       .rejects.toThrow(/sport_event_round_matches_advances_elsewhere/);
   });
@@ -850,6 +850,7 @@ describe('sport_event_round_matches and match side database checks', () => {
     await expect(insertMatch(event, { loserAdvancesToSideNumber: 1 })).rejects.toThrow(/sport_event_round_matches_loser_advances_to_side_number_check/);
     await expect(insertMatch(event, { loserAdvancesToMatchId: thirdPlace.id })).rejects.toThrow(/sport_event_round_matches_loser_advances_to_side_number_check/);
     await expect(insertMatch(event, { loserAdvancesToMatchId: thirdPlace.id, loserAdvancesToSideNumber: 3 })).rejects.toThrow(/sport_event_round_matches_loser_advances_to_side_number_check/);
+    // poolmaster-allow-computed-write: a link the database's check refuses
     await expect(getPrisma().sportEventRoundMatch.update({ where: { id: thirdPlace.id }, data: { loserAdvancesToMatchId: thirdPlace.id, loserAdvancesToSideNumber: 1 } }))
       .rejects.toThrow(/sport_event_round_matches_loser_advances_elsewhere/);
   });

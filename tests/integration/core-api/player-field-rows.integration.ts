@@ -23,6 +23,7 @@ import { expectConstantQueries, expectSameStatementCount } from '../query-scalin
 import { seasonTeamIdOf } from '../../support/season-team';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId, testRules } from '../../support/rules-configuration';
+import { createSlottedEvent } from '../../support/slotted-events';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -56,9 +57,7 @@ async function playerLeague({ template = true, active = true }: { template?: boo
 /** A draft event of the league with `teams` field teams, each with `players` rostered players in the event's Season. */
 async function eventWithRosters(sportLeagueId: string, positions: { qb: string; wr: string }, { teams = 2, players = 2 } = {}) {
   const prisma = getPrisma();
-  const event = await prisma.sportEvent.create({
-    data: { ...(await freshEventEdition(prisma, { sportLeagueId, championshipYear: 2027 })), name: `Divisional ${randomUUID().slice(0, 8)}`, startDate: SEEN, status: SportEventStatus.DRAFT },
-  });
+  const event = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma, { sportLeagueId, championshipYear: 2027 })), name: `Divisional ${randomUUID().slice(0, 8)}`, status: SportEventStatus.DRAFT, slots: [{ startsAt: SEEN }] });
   const teamRows: Array<{ teamId: string; seasonTeamId: string; rowId: string; playerIds: string[] }> = [];
   for (let team = 0; team < teams; team += 1) {
     // poolmaster-allow-query-in-loop: fixture teams
@@ -111,9 +110,8 @@ describe('the player field rows migration', () => {
     const home = await eventWithRosters(sportLeagueId, positions, { teams: 1, players: 1 });
     const away = await eventWithRosters(sportLeagueId, positions, { teams: 1, players: 0 });
 
-    await expect(prisma.sportEventParticipant.create({
-      data: { sportEventId: home.event.id, participantId: home.teams[0].playerIds[0], teamSportEventParticipantId: away.teams[0].rowId },
-    })).rejects.toThrow(/sport_event_participants_team_row_fkey/);
+    // poolmaster-allow-computed-write: a player row naming another event's team row, which the database's key refuses
+    await expect(prisma.sportEventParticipant.create({ data: { sportEventId: home.event.id, participantId: home.teams[0].playerIds[0], teamSportEventParticipantId: away.teams[0].rowId } })).rejects.toThrow(/sport_event_participants_team_row_fkey/);
   });
 
   it('removes a team row\'s player rows with it', async () => {

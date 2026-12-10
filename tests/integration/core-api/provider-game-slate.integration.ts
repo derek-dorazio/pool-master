@@ -1,7 +1,7 @@
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { expect, jest } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { HomeAway, MatchSide, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, Sport, SportEventStatus, sideNumberOfMatchSide, type ProviderPlace } from '@poolmaster/shared/domain';
+import { HomeAway, MatchSide, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SlotWindowStatus, Sport, SportEventStatus, sideNumberOfMatchSide, type ProviderPlace } from '@poolmaster/shared/domain';
 import { PrismaSportEventParticipantRepository, PrismaSportEventRepository, PrismaSportEventRoundRepository } from '../../../packages/core-api/src/adapters';
 import { ProviderLeagueRefusedError, type ProviderScheduledGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import type { BracketMatchInput } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
@@ -14,12 +14,13 @@ import { sportRowKeys } from '../../support/sport-rows';
 import { eventRoundSlots, fixtureSeasonId } from '../../support/event-edition';
 import { sportPlay } from '../../support/sport-play';
 import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
-import { rowSideTeam } from '../../support/match-rows';
+import { rowSideTeam, testMatchResults } from '../../support/match-rows';
 import { SeasonSlotBracketSeatsResponseSchema } from '@poolmaster/shared/dto';
 import { get, okBody } from '../list-route-seeds';
 import { describeScalingDifference, expectConstantQueries, expectSameStatementCount, LARGE_SEED, measureQueryScaling, SMALL_SEED } from '../query-scaling';
 import { post, reg } from '../../support/provider-places';
 import { expectDefined } from '../../support/expect-defined';
+import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 
 // A synced league's game week takes its games from its provider (domain-model-concepts §1 *The sync owns events*, #1728), and a playoff
 // its bracket from its Season seats (#2182), against real Postgres: the draft's matches written
@@ -256,10 +257,11 @@ async function windowedTournament() {
       { sportLeagueId: sportLeague.id, sportLeagueCompetitionSlotId: seasonSlots[3].sportLeagueCompetitionSlotId, sportLeagueProviderMappingId, matchType: 'SEASON_PLACE' as const, providerSeasonType: 'POSTSEASON' as const, providerPlace: 2 },
     ],
   });
-  for (const [index, window] of WINDOWS.entries()) {
-    // poolmaster-allow-query-in-loop: a test fixture's three matchday windows
-    await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: seasonSlots[index].id }, data: { windowStartsAt: window.startsAt, windowEndsAt: window.endsAt, windowStatus: 'CONFIRMED' } });
-  }
+  // A root admin enters each matchday's window, tentative until the sync places a game in it.
+  const seasons = new PrismaSportLeagueSeasonRepository(getAppPrisma());
+  await Promise.all(WINDOWS.map((window, index) => seasons.setSlotWindow(seasonSlots[index].id, { startsAt: window.startsAt, endsAt: window.endsAt, status: SlotWindowStatus.TENTATIVE })));
+  // The windows confirmed, as the events sync confirms a window its provider's games fall in.
+  await new PrismaSportLeagueSeasonRepository(getAppPrisma()).recordSyncedSlots({ eventSlots: [], slotDates: [], confirmedWindows: WINDOWS.map((_, index) => seasonSlots[index].id) });
   const teams = ['Argentina', 'Brazil', 'France', 'Japan'].map((name) => `${externalId}-${name}`);
   const participants = await prisma.participant.createManyAndReturn({ data: teams.map((name) => ({ sportLeagueId: sportLeague.id, name, participantType: 'TEAM' as const })) });
   await prisma.participantProviderMapping.createMany({ data: participants.map((participant) => ({ participantId: participant.id, sportLeagueId: sportLeague.id, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM' as const, externalId: participant.name })) });
@@ -454,14 +456,9 @@ describe('Provider game slate (#1728)', () => {
     // Released, and the Wild Card played: the 2 and 4 seeds win at home, the 6 seed away.
     await prisma.sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.SCHEDULED } });
     for (const [matchNumber, winnerSide] of [[1, 'HOME'], [2, 'AWAY'], [3, 'HOME']] as const) {
-      // poolmaster-allow-query-in-loop: three test fixture results
-      const { id } = await prisma.sportEventRoundMatch.findFirstOrThrow({ where: { sportEventId: event.id, sportEventRound: { roundNumber: 1 }, matchNumber }, select: { id: true } });
-      await prisma.sportEventRoundMatch.update({ where: { id }, data: { status: 'COMPLETED' } });
-      // poolmaster-allow-query-in-loop: three test fixture results
-      await prisma.sportEventRoundMatchGame.updateMany({ where: { sportEventRoundMatchId: id }, data: { status: 'COMPLETED', completedAt: new Date() } });
       const winner = sideNumberOfMatchSide(winnerSide);
-      await prisma.sportEventRoundMatchSide.updateMany({ where: { sportEventRoundMatchId: id, sideNumber: winner }, data: { outcome: 'WON' } });
-      await prisma.sportEventRoundMatchSide.updateMany({ where: { sportEventRoundMatchId: id, sideNumber: { not: winner } }, data: { outcome: 'LOST' } });
+      // poolmaster-allow-query-in-loop: test fixture results
+      await testMatchResults(prisma).recordResult(event.id, { roundNumber: 1, matchNumber }, { winnerSideNumber: winner, sides: [1, 2].map((sideNumber) => ({ sideNumber, score: sideNumber === winner ? 1 : 0 })) });
     }
     const divisionalKickoff = new Date(KICKOFF.getTime() + WEEK);
     await expect(providerGames.afterFieldLoad({
@@ -536,14 +533,9 @@ describe('Provider game slate (#1728)', () => {
     ]);
     await prisma.sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.SCHEDULED } });
     for (const [matchNumber, winnerSide] of [[1, 'AWAY'], [2, 'HOME']] as const) {
-      // poolmaster-allow-query-in-loop: two test fixture results
-      const { id } = await prisma.sportEventRoundMatch.findFirstOrThrow({ where: { sportEventId: event.id, sportEventRound: { roundNumber: 1 }, matchNumber }, select: { id: true } });
-      await prisma.sportEventRoundMatch.update({ where: { id }, data: { status: 'COMPLETED' } });
       const winner = sideNumberOfMatchSide(winnerSide);
-      // poolmaster-allow-query-in-loop: two test fixture results
-      await prisma.sportEventRoundMatchSide.updateMany({ where: { sportEventRoundMatchId: id, sideNumber: winner }, data: { outcome: 'WON' } });
-      // poolmaster-allow-query-in-loop: two test fixture results
-      await prisma.sportEventRoundMatchSide.updateMany({ where: { sportEventRoundMatchId: id, sideNumber: { not: winner } }, data: { outcome: 'LOST' } });
+      // poolmaster-allow-query-in-loop: test fixture results
+      await testMatchResults(prisma).recordResult(event.id, { roundNumber: 1, matchNumber }, { winnerSideNumber: winner, sides: [1, 2].map((sideNumber) => ({ sideNumber, score: sideNumber === winner ? 1 : 0 })) });
     }
     const finalKickoff = new Date(KICKOFF.getTime() + 14 * 24 * HOUR);
     const game = (id: string, place: number, home: string, away: string, at: Date): ProviderScheduledGame => ({
