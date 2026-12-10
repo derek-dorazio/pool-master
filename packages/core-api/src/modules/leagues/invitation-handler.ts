@@ -79,8 +79,9 @@ export function createInvitationHandlers(
         skippedMemberCount: result.skippedMembers.length,
       },
     }, 'Sent league invitations');
+    const at = now();
     return reply.status(201).send({
-      sent: result.sent.map(({ invitation, emailState }) => mapLeagueInvitationToDto(invitation, emailState, now())),
+      sent: result.sent.map(({ invitation, emailState }) => mapLeagueInvitationToDto(invitation, emailState, at)),
       skippedMembers: result.skippedMembers,
       skippedDuplicates: result.skippedDuplicates,
     });
@@ -96,12 +97,13 @@ export function createInvitationHandlers(
       data: { leagueId: request.params.id, userId: request.authUser?.userId ?? null },
     }, 'Handling list league invitations request');
     const invitations = await invitationService.listOutstandingInvitations(request.params.id);
+    const at = now();
     logger.info({
       action: 'leagueInvitationRoute.list.success',
       data: { leagueId: request.params.id, invitationCount: invitations.length },
     }, 'Listed league invitations');
     return reply.send({
-      invitations: invitations.map(({ invitation, emailState }) => mapLeagueInvitationToDto(invitation, emailState, now())),
+      invitations: invitations.map(({ invitation, emailState }) => mapLeagueInvitationToDto(invitation, emailState, at)),
     });
   }
 

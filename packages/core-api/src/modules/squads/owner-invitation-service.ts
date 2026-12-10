@@ -136,6 +136,7 @@ export class SquadOwnerInvitationService {
   }
 
   private async inviteOwnerOnce(input: InviteOwnerInput): Promise<TeamOwnerInvitationDto> {
+    const now = this.now();
     const normalizedEmail = normalizeInviteEmail(input.email);
     const actorUserId = input.actor.userId;
     await this.requireActiveLeague(input.leagueId);
@@ -172,10 +173,10 @@ export class SquadOwnerInvitationService {
         leagueId: input.leagueId,
         squadId: input.squadId,
         email: normalizedEmail,
-        ...freshInviteTerms(this.now()),
+        ...freshInviteTerms(now),
         invitedBy: actorUserId,
         ...(existingUser
-          ? { status: SharedSquadOwnerInvitationStatus.ACCEPTED, acceptedAt: this.now(), acceptedBy: existingUser.id }
+          ? { status: SharedSquadOwnerInvitationStatus.ACCEPTED, acceptedAt: now, acceptedBy: existingUser.id }
           : { status: SharedSquadOwnerInvitationStatus.PENDING }),
       });
       return { invitation, joined };
@@ -196,6 +197,7 @@ export class SquadOwnerInvitationService {
   }
 
   private async replaceOwnerOnce(input: ReplaceOwnerInput): Promise<TeamOwnerInvitationDto> {
+    const now = this.now();
     const normalizedEmail = normalizeInviteEmail(input.email);
     const actorUserId = input.actor.userId;
     await this.requireActiveLeague(input.leagueId);
@@ -258,7 +260,7 @@ export class SquadOwnerInvitationService {
         leagueId: input.leagueId,
         squadId: input.squadId,
         email: normalizedEmail,
-        ...freshInviteTerms(this.now()),
+        ...freshInviteTerms(now),
         status: SharedSquadOwnerInvitationStatus.PENDING,
         invitedBy: actorUserId,
         replacementForUserId: input.targetUserId,
@@ -285,7 +287,7 @@ export class SquadOwnerInvitationService {
       }
       const joined = await this.provisionOwnerOnSquad(repos, input.leagueId, input.squadId, existingUser.id);
       return {
-        invitation: await acceptJustCreated(repos.squadOwnerInvitations, created.id, existingUser.id, this.now()),
+        invitation: await acceptJustCreated(repos.squadOwnerInvitations, created.id, existingUser.id, now),
         joined,
       };
     });
@@ -293,7 +295,7 @@ export class SquadOwnerInvitationService {
     await this.emailInvitee(invitation, squad, actorUserId, existingUser);
     if (joined) await this.memberJoined.tellJoined(joined);
     // The team as read above: the reply shows its name and icon, which nothing here changes.
-    return toInvitationDto(invitation, squad, this.now());
+    return toInvitationDto(invitation, squad, now);
   }
 
   /**
@@ -497,6 +499,7 @@ export class SquadOwnerInvitationService {
   }
 
   private async acceptPending({ invitation, squad }: PendingOwnerInvitation, userId: string): Promise<TeamOwnerInvitationDto> {
+    const now = this.now();
     // An account already a member is refused inside the transaction, under the league's row lock
     // (`provisionOwnerOnSquad`), not read here first as well (#2926).
     // One transaction, so the user is seated on the team exactly when the invitation is accepted.
@@ -506,15 +509,15 @@ export class SquadOwnerInvitationService {
       // finds the invitation accepted, as an accept sent again afterwards does (#2926).
       await repos.leagueMemberships.lockLeague(invitation.leagueId);
       const current = await repos.squadOwnerInvitations.findById(invitation.id);
-      const refusal = current ? acceptRefusalOf(current, this.now()) : InvitationRefusal.REVOKED;
+      const refusal = current ? acceptRefusalOf(current, now) : InvitationRefusal.REVOKED;
       if (refusal) throw refusedInvitationError(refusal);
       const joined = await this.provisionOwnerOnSquad(repos, invitation.leagueId, invitation.squadId, userId);
       // Accepted only while still PENDING (#2981): a revoke takes no league lock, so one that
       // committed since the read above wins, and this accept rolls back with nobody seated.
-      const accepted = await repos.squadOwnerInvitations.acceptPending(invitation.id, { acceptedBy: userId, acceptedAt: this.now() });
+      const accepted = await repos.squadOwnerInvitations.acceptPending(invitation.id, { acceptedBy: userId, acceptedAt: now });
       if (!accepted) {
         const settled = await repos.squadOwnerInvitations.findById(invitation.id);
-        throw refusedInvitationError((settled && acceptRefusalOf(settled, this.now())) ?? InvitationRefusal.REVOKED);
+        throw refusedInvitationError((settled && acceptRefusalOf(settled, now)) ?? InvitationRefusal.REVOKED);
       }
       return { accepted, joined };
     }).catch((error: unknown) => {
@@ -587,6 +590,7 @@ export class SquadOwnerInvitationService {
     squadId: string,
     userId: string,
   ): Promise<LeagueMembership> {
+    const now = this.now();
     const existingMembership = await repos.leagueMemberships.findByLeagueAndUser(leagueId, userId);
     if (existingMembership?.status === LeagueMembershipStatus.ACTIVE) {
       throw leagueMemberConflictError();
@@ -594,13 +598,13 @@ export class SquadOwnerInvitationService {
     // Only while still INACTIVE: one that is ACTIVE by the time of the write is a member already,
     // answered as the check above answers one.
     const membership = existingMembership
-      ? await repos.leagueMemberships.rejoinAsMember(existingMembership.id, this.now()) ?? alreadyMember()
+      ? await repos.leagueMemberships.rejoinAsMember(existingMembership.id, now) ?? alreadyMember()
       : await repos.leagueMemberships.create({
         leagueId,
         userId,
         role: LeagueRole.MEMBER,
         status: LeagueMembershipStatus.ACTIVE,
-        joinedAt: this.now(),
+        joinedAt: now,
       });
 
     const squadMembership = await repos.squadMemberships.findByLeagueAndUser(leagueId, userId);
@@ -613,14 +617,14 @@ export class SquadOwnerInvitationService {
       if (squadMembership.status === SquadMembershipStatus.ACTIVE) {
         return membership;
       }
-      if (!(await repos.squadMemberships.reseat(squadMembership.id, squadId, this.now()))) alreadyMember();
+      if (!(await repos.squadMemberships.reseat(squadMembership.id, squadId, now))) alreadyMember();
     } else {
       await repos.squadMemberships.create({
         squadId,
         leagueId,
         userId,
         status: SquadMembershipStatus.ACTIVE,
-        joinedAt: this.now(),
+        joinedAt: now,
       });
     }
     return membership;

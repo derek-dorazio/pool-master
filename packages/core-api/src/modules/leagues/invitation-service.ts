@@ -487,6 +487,7 @@ export class InvitationService {
 
   /** Accepts an invitation by code, creating or reactivating a MEMBER membership. */
   async acceptInvitation(inviteCode: string, userId: string): Promise<LeagueMembership> {
+    const now = this.deps.now();
     this.logger?.debug({
       action: 'leagueInvitation.accept.enter',
       data: { userId, inviteCodeLength: inviteCode.length },
@@ -503,7 +504,7 @@ export class InvitationService {
     const invitedEmail = invitation.inviteType === InviteType.EMAIL ? invitation.email ?? null : null;
     const refusal = acceptRefusalOf(
       { ...invitation, uses: { max: invitation.maxUses, current: invitation.currentUses } },
-      this.deps.now(),
+      now,
     ) ?? (invitedEmail === null
       ? null
       : inviteEmailRefusal(invitedEmail, (await this.deps.users.findById(userId))?.email));
@@ -551,7 +552,7 @@ export class InvitationService {
         );
       }
       // Only a one-person emailed invite records who accepted it; a shared link keeps no acceptor (#2411).
-      const acceptance = invitation.inviteType === InviteType.EMAIL ? { acceptedBy: userId, acceptedAt: this.deps.now() } : null;
+      const acceptance = invitation.inviteType === InviteType.EMAIL ? { acceptedBy: userId, acceptedAt: now } : null;
       const used = await repos.leagueInvitations.recordUse(invitation, acceptance);
       if (!used) {
         // Another request settled it since the read above: a revoke, or the uses it had left
@@ -567,16 +568,16 @@ export class InvitationService {
         throw refusedInvitationError(settled);
       }
       const membership = existingMembership
-        ? await repos.leagueMemberships.rejoinAsMember(existingMembership.id, this.deps.now()) ?? alreadyMemberError()
+        ? await repos.leagueMemberships.rejoinAsMember(existingMembership.id, now) ?? alreadyMemberError()
         : await repos.leagueMemberships.create({
             leagueId: invitation.leagueId,
             userId,
             role: LeagueRole.MEMBER,
             status: LeagueMembershipStatus.ACTIVE,
-            joinedAt: this.deps.now(),
+            joinedAt: now,
           });
       await ensureDefaultSquadForLeagueMember({
-        now: this.deps.now(),
+        now: now,
         leagueId: invitation.leagueId,
         userId,
         squadRepo: repos.squads,

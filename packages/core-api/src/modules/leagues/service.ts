@@ -146,6 +146,8 @@ export class LeagueService {
     // record of who runs the league (§12).
     // Read outside the transaction, so the request's read of the creator is shared (#2405).
     const creator = await this.deps.users.findById(input.createdBy);
+    // One moment for every row the create writes (rules/architecture-rules.md §5 *One clock*).
+    const now = this.deps.now();
     // One transaction (#2405): a creator whose team cannot be made leaves no league behind.
     const { league, membership } = await this.deps.joins.run(async (repos) => {
       const league = await repos.leagues.create({
@@ -162,10 +164,10 @@ export class LeagueService {
         userId: input.createdBy,
         role: LeagueRole.COMMISSIONER,
         status: LeagueMembershipStatus.ACTIVE,
-        joinedAt: this.deps.now(),
+        joinedAt: now,
       });
       await ensureDefaultSquadForLeagueMember({
-        now: this.deps.now(),
+        now,
         leagueId: league.id,
         userId: input.createdBy,
         squadRepo: repos.squads,
