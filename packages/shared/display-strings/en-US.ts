@@ -896,6 +896,7 @@ export const enUS = {
       LEAGUE_PLAN_PREVIEW_ENDING: 'Premium preview period ending',
       CONTEST_REOPENED: 'Event postponed, picks open again',
       CONTEST_RESULTS_CORRECTED: 'Results corrected',
+      SLOT_RESETTLED_AUTOMATICALLY: 'Slot re-settled automatically',
     },
     EmailAudience: {
       MEMBERS: 'Members',
@@ -1020,6 +1021,7 @@ export const enUS = {
       LEAGUE_MEMBERSHIP: 'League membership',
       LEAGUE_PLAN_RENEWAL: 'League plan renewal',
       EVENT_COUNTDOWN: 'Event countdown',
+      SLOT_RESETTLE: 'Slot Re-settle',
     },
     EmailSkipReason: {
       EMAIL_DISABLED: 'Email off',

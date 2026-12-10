@@ -678,6 +678,37 @@ export interface EventStillDraftEmailData {
   eventAdminUrl: string;
 }
 
+/** How an automatic Re-settle of a slot ended (#3060). */
+export type SlotResettleOutcome =
+  /** Every contest on the slot in an open year was settled again. */
+  | 'RESETTLED'
+  /** Some contests were never settled again within a day: their jobs failed. */
+  | 'CONTESTS_NOT_RESETTLED'
+  /** The slot's games stopped completing it and did not complete it again within a day. */
+  | 'SLOT_NOT_COMPLETE';
+
+/** One contest on the slot, and what the Re-settle did with it (#3060). */
+export interface SlotResettleContestLine {
+  contestName: string;
+  leagueName: string;
+  /** Settled again; standing because its league closed that year; or not settled again. */
+  state: 'RESETTLED' | 'YEAR_CLOSED' | 'NOT_RESETTLED';
+}
+
+/**
+ * G2 (#3060): a correction to a settled slot re-settled it by itself, for the root admins; or it
+ * could not, and the slot's findings stay open for them.
+ */
+export interface SlotResettledAutomaticallyEmailData {
+  firstName: string;
+  eventName: string;
+  slotName: string;
+  outcome: SlotResettleOutcome;
+  /** The contests covering the slot; empty when the slot's games never completed it again. */
+  contests: SlotResettleContestLine[];
+  eventAdminUrl: string;
+}
+
 export interface PasswordResetEmailData {
   firstName: string;
   username: string;
@@ -774,6 +805,7 @@ export interface SystemEmailTemplateDataByKey {
   EVENT_READY_FOR_CONTESTS: EventReadyForContestsEmailData;
   CONTEST_NOT_OPEN: ContestNotOpenEmailData;
   EVENT_STILL_DRAFT: EventStillDraftEmailData;
+  SLOT_RESETTLED_AUTOMATICALLY: SlotResettledAutomaticallyEmailData;
   PASSWORD_RESET: PasswordResetEmailData;
   PASSWORD_CHANGED: PasswordChangedEmailData;
   EMAIL_CHANGED: EmailChangedEmailData;
@@ -874,6 +906,7 @@ export interface EmailTemplateScopeByKey {
   EVENT_READY_FOR_CONTESTS: typeof EmailTemplateScope.LEAGUE;
   CONTEST_NOT_OPEN: typeof EmailTemplateScope.LEAGUE;
   EVENT_STILL_DRAFT: typeof EmailTemplateScope.PLATFORM;
+  SLOT_RESETTLED_AUTOMATICALLY: typeof EmailTemplateScope.PLATFORM;
   PASSWORD_RESET: typeof EmailTemplateScope.PLATFORM;
   PASSWORD_CHANGED: typeof EmailTemplateScope.PLATFORM;
   EMAIL_CHANGED: typeof EmailTemplateScope.PLATFORM;
@@ -1069,6 +1102,14 @@ export const EMAIL_TEMPLATES: EmailTemplateRegistry = {
     keepsContent: true,
     sendWithinMs: null,
     render: renderEventStillDraftEmail,
+  },
+  SLOT_RESETTLED_AUTOMATICALLY: {
+    category: EmailCategory.ROOT_ADMIN,
+    planFeature: null,
+    settingsSwitch: true,
+    keepsContent: true,
+    sendWithinMs: null,
+    render: renderSlotResettledAutomaticallyEmail,
   },
   PASSWORD_RESET: {
     category: EmailCategory.ACCOUNT,
@@ -2537,6 +2578,60 @@ function renderEventStillDraftEmail(
       '',
       intro,
       ...(data.stillNeeded.length > 0 ? ['', `${neededTitle}:`, ...data.stillNeeded.map((item) => `- ${item}`)] : [ready]),
+      '',
+      `Open event: ${data.eventAdminUrl}`,
+    ],
+  });
+}
+
+const CONTEST_STATE_WORDS: Readonly<Record<SlotResettleContestLine['state'], string>> = {
+  RESETTLED: 'settled again',
+  YEAR_CLOSED: 'its league closed that year, so its results stand',
+  NOT_RESETTLED: 'not settled again',
+};
+
+function renderSlotResettledAutomaticallyEmail(
+  data: SlotResettledAutomaticallyEmailData,
+  context: EmailRenderContext,
+): SystemEmailMessage {
+  const what = `${data.slotName} of ${data.eventName}`;
+  const { subject, title, intro } = {
+    RESETTLED: {
+      subject: `Re-settled automatically: ${what}`,
+      title: 'Slot re-settled automatically',
+      intro: `A result or a player's stats in ${what} changed after its contests settled, so the slot was settled again from the results stored now. The commissioners of any contest whose results changed were told.`,
+    },
+    CONTESTS_NOT_RESETTLED: {
+      subject: `Re-settle needs you: ${what}`,
+      title: 'Automatic Re-settle not finished',
+      intro: `A correction to ${what} started an automatic Re-settle, but some of its contests were not settled again within a day. Its findings stay open: re-settle the slot from them once the cause is fixed.`,
+    },
+    SLOT_NOT_COMPLETE: {
+      subject: `Re-settle needs you: ${what}`,
+      title: 'Automatic Re-settle waiting',
+      intro: `A correction to ${what} started an automatic Re-settle, but the slot's games have not completed it again for a day, so nothing was settled again. Its findings stay open.`,
+    },
+  }[data.outcome];
+  const contestsTitle = 'Contests on the slot';
+  const lineOf = (contest: SlotResettleContestLine) => `${contest.contestName} (${contest.leagueName}): ${CONTEST_STATE_WORDS[contest.state]}`;
+  return buildMessage(context, {
+    templateKey: 'SLOT_RESETTLED_AUTOMATICALLY',
+    subject,
+    preheader: intro,
+    title,
+    bodyBlocks: [
+      paragraph(`Hi ${escapeHtml(data.firstName)},`),
+      paragraph(escapeHtml(intro)),
+      ...(data.contests.length > 0
+        ? [sectionTitle(contestsTitle), `<ul style="margin:0 0 20px;padding-left:20px;font-size:16px;line-height:1.55;color:${EMAIL_THEME.ink};">${data.contests.map((contest) => `<li style="margin:0 0 8px;">${escapeHtml(lineOf(contest))}</li>`).join('')}</ul>`]
+        : []),
+      button('Open event', data.eventAdminUrl),
+    ].join(''),
+    textLines: [
+      `Hi ${data.firstName},`,
+      '',
+      intro,
+      ...(data.contests.length > 0 ? ['', `${contestsTitle}:`, ...data.contests.map((contest) => `- ${lineOf(contest)}`)] : []),
       '',
       `Open event: ${data.eventAdminUrl}`,
     ],

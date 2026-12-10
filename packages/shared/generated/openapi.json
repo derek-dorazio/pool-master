@@ -1024,7 +1024,8 @@
           "CONTEST_EXPANDED",
           "LEAGUE_PLAN_PREVIEW_ENDING",
           "CONTEST_REOPENED",
-          "CONTEST_RESULTS_CORRECTED"
+          "CONTEST_RESULTS_CORRECTED",
+          "SLOT_RESETTLED_AUTOMATICALLY"
         ],
         "description": "A system email template."
       },
@@ -1172,6 +1173,10 @@
                 "type": "boolean",
                 "description": "Whether this email is sent."
               },
+              "SLOT_RESETTLED_AUTOMATICALLY": {
+                "type": "boolean",
+                "description": "Whether this email is sent."
+              },
               "YEAR_IN_REVIEW": {
                 "type": "boolean",
                 "description": "Whether this email is sent."
@@ -1199,6 +1204,7 @@
               "LEAGUE_PLAN_PREVIEW_ENDING",
               "CONTEST_NOT_OPEN",
               "EVENT_STILL_DRAFT",
+              "SLOT_RESETTLED_AUTOMATICALLY",
               "YEAR_IN_REVIEW"
             ],
             "additionalProperties": false,
@@ -57400,7 +57406,8 @@
               "CONTEST_EXPANDED",
               "LEAGUE_PLAN_PREVIEW_ENDING",
               "CONTEST_REOPENED",
-              "CONTEST_RESULTS_CORRECTED"
+              "CONTEST_RESULTS_CORRECTED",
+              "SLOT_RESETTLED_AUTOMATICALLY"
             ],
             "description": "The system email, by its template key."
           },
@@ -57527,7 +57534,8 @@
                     "CONTEST_EXPANDED",
                     "LEAGUE_PLAN_PREVIEW_ENDING",
                     "CONTEST_REOPENED",
-                    "CONTEST_RESULTS_CORRECTED"
+                    "CONTEST_RESULTS_CORRECTED",
+                    "SLOT_RESETTLED_AUTOMATICALLY"
                   ],
                   "description": "The system email, by its template key."
                 },
@@ -57658,7 +57666,8 @@
               "CONTEST_EXPANDED",
               "LEAGUE_PLAN_PREVIEW_ENDING",
               "CONTEST_REOPENED",
-              "CONTEST_RESULTS_CORRECTED"
+              "CONTEST_RESULTS_CORRECTED",
+              "SLOT_RESETTLED_AUTOMATICALLY"
             ],
             "description": "The system email, by its template key."
           },
@@ -58695,6 +58704,10 @@
                         "type": "boolean",
                         "description": "Whether this email is sent."
                       },
+                      "SLOT_RESETTLED_AUTOMATICALLY": {
+                        "type": "boolean",
+                        "description": "Whether this email is sent."
+                      },
                       "YEAR_IN_REVIEW": {
                         "type": "boolean",
                         "description": "Whether this email is sent."
@@ -58722,6 +58735,7 @@
                       "LEAGUE_PLAN_PREVIEW_ENDING",
                       "CONTEST_NOT_OPEN",
                       "EVENT_STILL_DRAFT",
+                      "SLOT_RESETTLED_AUTOMATICALLY",
                       "YEAR_IN_REVIEW"
                     ],
                     "additionalProperties": false,
@@ -58885,6 +58899,10 @@
                         "type": "boolean",
                         "description": "Whether this email is sent."
                       },
+                      "SLOT_RESETTLED_AUTOMATICALLY": {
+                        "type": "boolean",
+                        "description": "Whether this email is sent."
+                      },
                       "YEAR_IN_REVIEW": {
                         "type": "boolean",
                         "description": "Whether this email is sent."
@@ -58912,6 +58930,7 @@
                       "LEAGUE_PLAN_PREVIEW_ENDING",
                       "CONTEST_NOT_OPEN",
                       "EVENT_STILL_DRAFT",
+                      "SLOT_RESETTLED_AUTOMATICALLY",
                       "YEAR_IN_REVIEW"
                     ],
                     "additionalProperties": false,
@@ -61191,6 +61210,10 @@
                               "type": "boolean",
                               "description": "Whether this email is sent."
                             },
+                            "SLOT_RESETTLED_AUTOMATICALLY": {
+                              "type": "boolean",
+                              "description": "Whether this email is sent."
+                            },
                             "YEAR_IN_REVIEW": {
                               "type": "boolean",
                               "description": "Whether this email is sent."
@@ -61218,6 +61241,7 @@
                             "LEAGUE_PLAN_PREVIEW_ENDING",
                             "CONTEST_NOT_OPEN",
                             "EVENT_STILL_DRAFT",
+                            "SLOT_RESETTLED_AUTOMATICALLY",
                             "YEAR_IN_REVIEW"
                           ],
                           "additionalProperties": false,
@@ -61381,6 +61405,10 @@
                               "type": "boolean",
                               "description": "Whether this email is sent."
                             },
+                            "SLOT_RESETTLED_AUTOMATICALLY": {
+                              "type": "boolean",
+                              "description": "Whether this email is sent."
+                            },
                             "YEAR_IN_REVIEW": {
                               "type": "boolean",
                               "description": "Whether this email is sent."
@@ -61408,6 +61436,7 @@
                             "LEAGUE_PLAN_PREVIEW_ENDING",
                             "CONTEST_NOT_OPEN",
                             "EVENT_STILL_DRAFT",
+                            "SLOT_RESETTLED_AUTOMATICALLY",
                             "YEAR_IN_REVIEW"
                           ],
                           "additionalProperties": false,
@@ -63269,6 +63298,10 @@
                         "type": "boolean",
                         "description": "Whether this email is sent."
                       },
+                      "SLOT_RESETTLED_AUTOMATICALLY": {
+                        "type": "boolean",
+                        "description": "Whether this email is sent."
+                      },
                       "YEAR_IN_REVIEW": {
                         "type": "boolean",
                         "description": "Whether this email is sent."
@@ -63296,6 +63329,7 @@
                       "LEAGUE_PLAN_PREVIEW_ENDING",
                       "CONTEST_NOT_OPEN",
                       "EVENT_STILL_DRAFT",
+                      "SLOT_RESETTLED_AUTOMATICALLY",
                       "YEAR_IN_REVIEW"
                     ],
                     "additionalProperties": false,
@@ -64876,6 +64910,10 @@
                         "type": "boolean",
                         "description": "Whether this email is sent."
                       },
+                      "SLOT_RESETTLED_AUTOMATICALLY": {
+                        "type": "boolean",
+                        "description": "Whether this email is sent."
+                      },
                       "YEAR_IN_REVIEW": {
                         "type": "boolean",
                         "description": "Whether this email is sent."
@@ -64903,6 +64941,7 @@
                       "LEAGUE_PLAN_PREVIEW_ENDING",
                       "CONTEST_NOT_OPEN",
                       "EVENT_STILL_DRAFT",
+                      "SLOT_RESETTLED_AUTOMATICALLY",
                       "YEAR_IN_REVIEW"
                     ],
                     "additionalProperties": false,
@@ -65065,6 +65104,10 @@
                         "type": "boolean",
                         "description": "Whether this email is sent."
                       },
+                      "SLOT_RESETTLED_AUTOMATICALLY": {
+                        "type": "boolean",
+                        "description": "Whether this email is sent."
+                      },
                       "YEAR_IN_REVIEW": {
                         "type": "boolean",
                         "description": "Whether this email is sent."
@@ -65092,6 +65135,7 @@
                       "LEAGUE_PLAN_PREVIEW_ENDING",
                       "CONTEST_NOT_OPEN",
                       "EVENT_STILL_DRAFT",
+                      "SLOT_RESETTLED_AUTOMATICALLY",
                       "YEAR_IN_REVIEW"
                     ],
                     "additionalProperties": false,
@@ -67316,6 +67360,10 @@
                               "type": "boolean",
                               "description": "Whether this email is sent."
                             },
+                            "SLOT_RESETTLED_AUTOMATICALLY": {
+                              "type": "boolean",
+                              "description": "Whether this email is sent."
+                            },
                             "YEAR_IN_REVIEW": {
                               "type": "boolean",
                               "description": "Whether this email is sent."
@@ -67343,6 +67391,7 @@
                             "LEAGUE_PLAN_PREVIEW_ENDING",
                             "CONTEST_NOT_OPEN",
                             "EVENT_STILL_DRAFT",
+                            "SLOT_RESETTLED_AUTOMATICALLY",
                             "YEAR_IN_REVIEW"
                           ],
                           "additionalProperties": false,
@@ -67505,6 +67554,10 @@
                               "type": "boolean",
                               "description": "Whether this email is sent."
                             },
+                            "SLOT_RESETTLED_AUTOMATICALLY": {
+                              "type": "boolean",
+                              "description": "Whether this email is sent."
+                            },
                             "YEAR_IN_REVIEW": {
                               "type": "boolean",
                               "description": "Whether this email is sent."
@@ -67532,6 +67585,7 @@
                             "LEAGUE_PLAN_PREVIEW_ENDING",
                             "CONTEST_NOT_OPEN",
                             "EVENT_STILL_DRAFT",
+                            "SLOT_RESETTLED_AUTOMATICALLY",
                             "YEAR_IN_REVIEW"
                           ],
                           "additionalProperties": false,
@@ -114435,7 +114489,8 @@
                 "CONTEST_EXPANDED",
                 "LEAGUE_PLAN_PREVIEW_ENDING",
                 "CONTEST_REOPENED",
-                "CONTEST_RESULTS_CORRECTED"
+                "CONTEST_RESULTS_CORRECTED",
+                "SLOT_RESETTLED_AUTOMATICALLY"
               ]
             },
             "in": "path",
@@ -114545,7 +114600,8 @@
                 "CONTEST_EXPANDED",
                 "LEAGUE_PLAN_PREVIEW_ENDING",
                 "CONTEST_REOPENED",
-                "CONTEST_RESULTS_CORRECTED"
+                "CONTEST_RESULTS_CORRECTED",
+                "SLOT_RESETTLED_AUTOMATICALLY"
               ]
             },
             "in": "path",

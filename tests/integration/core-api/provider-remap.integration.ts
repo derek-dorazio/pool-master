@@ -99,6 +99,7 @@ function findingsService() {
   const provider = balldontlieTestProvider();
   return new ProviderSyncFindingService({
     jobs: testJobQueue(),
+    domainEvents: testDomainEvents(),
     repository: new PrismaProviderSyncFindingRepository(prisma),
     providers: { all: () => [{ ...provider, leagues: [] }] },
     participants: new ParticipantService(new PrismaParticipantRepository(prisma), new PrismaParticipantProviderMappingRepository(prisma), testDomainEvents()),

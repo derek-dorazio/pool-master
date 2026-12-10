@@ -31,6 +31,7 @@ import {
   PrismaSquadMembershipRepository,
 } from '../../packages/core-api/src/adapters';
 import { PredictionService } from '../../packages/core-api/src/modules/selections/prediction-service';
+import { automaticResettlesDueNow } from '../support/automatic-resettle';
 import { expectDefined } from '../support/expect-defined';
 import { expect } from '@jest/globals';
 import { createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, integrationSyncFindings } from './helpers';
@@ -229,20 +230,18 @@ export async function seasonSettled() {
 }
 
 /**
- * The settled season with week 1's first game corrected and re-settled by a root admin, every job
- * run, the close job's first look, ten minutes on, included.
+ * Both weeks settled, then week 1's first game corrected so the away team won, and the slot
+ * re-settled by itself (#3060): its jobs run, the close job's first look made due now too.
  */
 export async function seasonResettled() {
   const season = await seasonSettled();
-  const week1Slot = expectDefined(season.contest.coveredSlots.find((slot) => slot.contestSeasonSlotId === season.week1.input.contestSeasonSlotId));
   const game = expectDefined((await new PrismaSportEventRoundMatchRepository(getAppPrisma()).findBySportEvent(season.event.id)).find((match) => match.id === season.week1.games[0]?.id));
   await matchResults().recordResult(season.event.id, matchPlaceOf(game), { winnerSideNumber: AWAY_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: 24 }, { sideNumber: HOME_SIDE, score: 20 }] });
   await drainBackgroundJobs();
-  const admin = await createTestUser({ displayName: 'Re-settle Twice Admin', isRootAdmin: true });
-  const res = await getApp().inject({ method: 'POST', url: `/api/v1/events/${season.event.id}/slots/${week1Slot.seasonSlotId}/resettle`, headers: admin.headers, payload: {} });
-  expect(res.statusCode).toBe(200);
+  await createTestUser({ displayName: 'Re-settle Twice Admin', isRootAdmin: true });
+  await automaticResettlesDueNow(getPrisma(), { sportEventId: season.event.id });
   await drainBackgroundJobs();
   await getPrisma().backgroundJob.updateMany({ where: { type: BackgroundJobType.CLOSE_RESETTLED_SLOT_FINDINGS, status: BackgroundJobStatus.QUEUED }, data: { runAt: new Date() } });
   await drainBackgroundJobs();
-  return season;
+  return { ...season, game };
 }

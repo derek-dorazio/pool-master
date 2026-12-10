@@ -1,4 +1,5 @@
 import type {
+  BackgroundJobRequest,
   ProviderSyncFinding,
   ProviderSyncFindingKind,
   ProviderSyncFindingOpened,
@@ -56,9 +57,10 @@ export interface ProviderSyncFindingRepository {
   /**
    * Raises each finding in a fixed number of statements, however many: a new subject gets a row,
    * OPEN; one seen before takes the new severity and name and counts the sighting. A RESOLVED one
-   * opens again; a WAIVED one stays waived. Returns the findings that are newly OPEN.
+   * opens again; a WAIVED one stays waived. `jobs`, the raise's follow-ups (#3060), are written in
+   * the same transaction. Returns the findings that are newly OPEN.
    */
-  raise(raises: readonly ProviderSyncFindingRaise[], seenAt: Date): Promise<ProviderSyncFindingOpened[]>;
+  raise(raises: readonly ProviderSyncFindingRaise[], seenAt: Date, jobs?: readonly BackgroundJobRequest[]): Promise<ProviderSyncFindingOpened[]>;
   /**
    * The provider values of an event's WAIVED findings of one kind, among those given (#2476): the
    * subjects a root admin set aside, which the sync then leaves as the admin left them. One read.

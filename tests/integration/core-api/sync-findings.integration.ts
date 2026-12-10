@@ -10,6 +10,7 @@ import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import {
+  BackgroundJobType,
   JobTrigger,
   ProviderCode,
   ProviderSyncFindingAction,
@@ -105,6 +106,21 @@ describe('the sync findings table', () => {
     const rows = await getPrisma().providerSyncFinding.findMany({ where: { sportLeagueId: league.id } });
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ seenCount: 2, severity: ProviderSyncFindingSeverity.ERROR, status: ProviderSyncFindingStatus.OPEN, firstSeenAt: NOW });
+  });
+
+  it('writes the follow-up jobs it is given in the raise\'s own transaction: both land, or, when the job fails after the finding is written, neither (#3060)', async () => {
+    const league = await golfLeague();
+    const provider = await balldontlie();
+    const job = (id: string) => testJobQueue().request(BackgroundJobType.REBUILD_LEADERBOARDS, { subject: 'CONTEST', id }, { dedupeKey: `raise-test:${id}` });
+    const jobsOf = (id: string) => getPrisma().backgroundJob.count({ where: { dedupeKey: `raise-test:${id}` } });
+
+    await repository().raise([unmapped(league.id, provider.id, 'g-1')], NOW, [job('kept')]);
+    // The finding is written first; its job, keyed to a Provider row that is not there, fails after it.
+    await expect(repository().raise([unmapped(league.id, provider.id, 'g-2')], NOW, [{ ...job('rolled-back'), providerId: randomUUID() }])).rejects.toThrow();
+
+    await expect(jobsOf('kept')).resolves.toBe(1);
+    await expect(jobsOf('rolled-back')).resolves.toBe(0);
+    await expect(getPrisma().providerSyncFinding.count({ where: { providerValue: 'g-2' } })).resolves.toBe(0);
   });
 
   it('stores why a finding was raised as its reason and count, writes a later raise\'s reason over it, and keeps it when a raise gives none', async () => {
@@ -508,6 +524,7 @@ describe('the startup webhook check', () => {
     const synced = await getPrisma().sportLeague.findMany({ where: { id: league.id }, select: { id: true } });
     const service = new ProviderSyncFindingService({
       jobs: testJobQueue(),
+      domainEvents: testDomainEvents(),
       repository: new PrismaProviderSyncFindingRepository(getPrisma()),
       providers: { all: () => [{ ...provider, leagues: [] }] },
       participants: new ParticipantService(new PrismaParticipantRepository(getPrisma()), new PrismaParticipantProviderMappingRepository(getPrisma()), testDomainEvents()),
@@ -535,6 +552,7 @@ describe('the startup webhook check, a league dropped from the synced set', () =
     const provider = await balldontlie();
     const service = new ProviderSyncFindingService({
       jobs: testJobQueue(),
+      domainEvents: testDomainEvents(),
       repository: new PrismaProviderSyncFindingRepository(getPrisma()),
       providers: { all: () => [{ ...provider, leagues: [] }] },
       participants: new ParticipantService(new PrismaParticipantRepository(getPrisma()), new PrismaParticipantProviderMappingRepository(getPrisma()), testDomainEvents()),
@@ -566,6 +584,7 @@ describe('the rate-limit finding', () => {
     const watch = new ProviderRateLimitWatch({
       findings: new ProviderSyncFindingService({
         jobs: testJobQueue(),
+        domainEvents: testDomainEvents(),
         repository: new PrismaProviderSyncFindingRepository(getPrisma()),
         providers,
         participants: new ParticipantService(new PrismaParticipantRepository(getPrisma()), new PrismaParticipantProviderMappingRepository(getPrisma()), testDomainEvents()),
@@ -830,6 +849,7 @@ describe('the failed sync finding (#2092)', () => {
     const syncRuns = new PrismaProviderSyncRunRepository(prisma);
     const findings = new ProviderSyncFindingService({
       jobs: testJobQueue(),
+      domainEvents: testDomainEvents(),
       repository: new PrismaProviderSyncFindingRepository(prisma),
       providers: { all: () => [{ ...provider, leagues: [] }] },
       participants: new ParticipantService(new PrismaParticipantRepository(prisma), new PrismaParticipantProviderMappingRepository(prisma), testDomainEvents()),
@@ -881,6 +901,7 @@ describe('the failed sync finding (#2092)', () => {
     const syncRuns = new PrismaProviderSyncRunRepository(prisma);
     const ledger = new ProviderSyncRunLedger(syncRuns, undefined, new ProviderSyncFindingService({
       jobs: testJobQueue(),
+      domainEvents: testDomainEvents(),
       repository: new PrismaProviderSyncFindingRepository(prisma),
       providers: { all: () => [{ ...provider, leagues: [] }] },
       participants: new ParticipantService(new PrismaParticipantRepository(prisma), new PrismaParticipantProviderMappingRepository(prisma), testDomainEvents()),

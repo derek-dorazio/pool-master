@@ -8,7 +8,7 @@ import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/b
  */
 import { expect } from '@jest/globals';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
-import { testJobQueue } from '../../support/domain-events';
+import { testDomainEvents, testJobQueue } from '../../support/domain-events';
 import { inMemoryBackgroundJobs, testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import type { ProviderSyncFindingRepository, SlotNamePatternChoices, SlotNamePatternRepository } from '@poolmaster/shared/db';
 import {
@@ -30,8 +30,10 @@ import {
   Sport,
   type Participant,
   type ProviderSyncFinding,
+  type BackgroundJobRequest,
   type ProviderSyncFindingRaise,
 } from '@poolmaster/shared/domain';
+import { ResettleOf } from '../../../packages/core-api/src/modules/events/slot-resettle-job-requests';
 import {
   ProviderSyncFindingService,
   type ProviderSyncFindingServiceDeps,
@@ -88,14 +90,17 @@ type ResolveQuestion = Extract<keyof ProviderSyncFindingRepository, `resolveOpen
 /** The findings table in memory: raise opens every finding it is given, as a new subject would. */
 function inMemoryFindings(rows: ProviderSyncFinding[] = []) {
   const raised: ProviderSyncFindingRaise[][] = [];
+  // The follow-up jobs each raise wrote with its findings (#3060).
+  const raisedJobs: BackgroundJobRequest[][] = [];
   // Each resolve recorded as `{ <question>: <its subject> }`, so a test says which question was asked.
   const resolved: Array<Partial<Record<ResolveQuestion, unknown>>> = [];
   const escalated: Array<{ question: unknown; severity: ProviderSyncFindingSeverity }> = [];
   const waived: Array<{ question: unknown; change: unknown }> = [];
   const resolve = (name: ResolveQuestion) => async (question: unknown) => { resolved.push({ [name]: question }); return 0; };
   const repository: ProviderSyncFindingRepository = {
-    raise: async (raises) => {
+    raise: async (raises, _seenAt, jobs = []) => {
       raised.push([...raises]);
+      raisedJobs.push([...jobs]);
       return raises.map((raise, index) => ({ id: `raised-${String(index)}`, kind: raise.kind, severity: raise.severity, sportLeagueId: raise.sportLeagueId }));
     },
     findWaivedValues: async ({ kind, sportEventId, providerValues }) => new Set(rows
@@ -138,7 +143,7 @@ function inMemoryFindings(rows: ProviderSyncFinding[] = []) {
     },
     deleteResolvedBatchBefore: async () => 0,
   };
-  return { repository, rows, raised, resolved, escalated, waived };
+  return { repository, rows, raised, raisedJobs, resolved, escalated, waived };
 }
 
 /** The PGA's NAME_PATTERN definitions through its mapping to BALLDONTLIE, and the patterns added (#2011). */
@@ -175,6 +180,7 @@ function service(overrides: Partial<ProviderSyncFindingServiceDeps> = {}) {
       },
     },
     jobs: testJobQueue(),
+    domainEvents: testDomainEvents(),
     slotNamePatterns: patterns.repository,
     now: () => NOW,
     logger,
@@ -610,6 +616,41 @@ describe('ProviderSyncFindingService for one Season slot (#2158)', () => {
     await findings.resolveOfSeasonSlots({ kind: ProviderSyncFindingKind.FINAL_BOX_SCORE_MISSING, seasonSlotIds: ['slot-1', 'slot-2'] });
 
     expect(table.resolved).toEqual([{ resolveOpenOfSeasonSlots: { kind: ProviderSyncFindingKind.FINAL_BOX_SCORE_MISSING, seasonSlotIds: ['slot-1', 'slot-2'] } }]);
+  });
+});
+
+/** A finding on a Season slot of the event, of `kind`. */
+function slotRaise(kind: ProviderSyncFindingKind, seasonSlotId: string): ProviderSyncFindingRaise {
+  return { kind, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: LEAGUE.id, sportEventId: 'event-1', providerId: null, providerValue: null, providerValueName: null, seasonSlotId };
+}
+
+describe('ProviderSyncFindingService raising a correction to a settled slot (#3060)', () => {
+  it('writes, with the findings, one automatic Re-settle of each corrected slot due a quiet window out, however many of its findings the batch raises', async () => {
+    const { findings, table } = service();
+
+    await findings.raise([
+      slotRaise(ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT, 'slot-1'),
+      slotRaise(ProviderSyncFindingKind.STATS_CHANGED_AFTER_SETTLEMENT, 'slot-1'),
+      slotRaise(ProviderSyncFindingKind.STATS_CHANGED_AFTER_SETTLEMENT, 'slot-2'),
+    ]);
+
+    // Due half an hour out: corrections in that window join it.
+    const due = new Date(NOW.getTime() + 30 * 60 * 1000);
+    expect(table.raisedJobs).toHaveLength(1);
+    expect(table.raisedJobs[0]?.map((job) => [job.type, job.payload, job.runAt, job.dedupeKey])).toEqual([
+      [BackgroundJobType.RESETTLE_SLOT_CONTESTS, { of: ResettleOf.CORRECTION, seasonSlotId: 'slot-1', sportEventId: 'event-1', requestedAt: due.toISOString(), askedAt: due.toISOString() }, due, 'RESETTLE_SLOT_CONTESTS:slot-1'],
+      [BackgroundJobType.RESETTLE_SLOT_CONTESTS, { of: ResettleOf.CORRECTION, seasonSlotId: 'slot-2', sportEventId: 'event-1', requestedAt: due.toISOString(), askedAt: due.toISOString() }, due, 'RESETTLE_SLOT_CONTESTS:slot-2'],
+    ]);
+  });
+
+  it('writes no Re-settle for a completed slot whose games stopped completing it, a finding raised again on every sync, nor for any other finding', async () => {
+    const { findings, table } = service();
+
+    await findings.raise([slotRaise(ProviderSyncFindingKind.SLOT_CHANGED_AFTER_COMPLETED, 'slot-1')]);
+    await findings.raise([slotRaise(ProviderSyncFindingKind.SLOT_CHANGED_AFTER_COMPLETED, 'slot-1')]);
+    await findings.raiseUnmappedParticipants({ sportLeagueId: LEAGUE.id, providerSourceId: providerSourceIdOf(PROVIDER.code), participants: [{ externalId: 'golfer-9', name: 'Avery Hart' }] });
+
+    expect(table.raisedJobs).toEqual([[], [], []]);
   });
 });
 

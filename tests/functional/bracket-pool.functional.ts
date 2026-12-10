@@ -11,7 +11,6 @@ import {
   getBracketLeaderboard,
   getContest,
   getContestLeaderboard,
-  getEvent,
   getEventBracket,
   getGamePicks,
   listEventParticipants,
@@ -20,7 +19,6 @@ import {
   proposeEventRoundMatchups,
   recordEventMatchResult,
   releaseEvent,
-  resettleEventSlot,
   saveGamePicks,
   setEventRoundMatchups,
   submitGamePicks,
@@ -56,6 +54,7 @@ import {
 } from './setup';
 import { entrySlotIdOf } from '../support/entry-slots';
 import { expectDefined } from '../support/expect-defined';
+import { automaticResettlesDueNow } from '../support/automatic-resettle';
 import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
 import { standardPricingFor } from './standard-pricing';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
@@ -479,14 +478,11 @@ describe('SDK Functional: a bracket pool (#721)', () => {
       [entries.cara, '3', 15],
     ]);
 
-    // --- Re-settled (18.B) -------------------------------------------------------------------------
-    // A root admin re-settles the event's slots: the corrected total applies, so Alice and Bob,
-    // level on points and both 10 away from 130, now share first.
-    const { slots } = expectDefined((await getEvent({ client: a, path: { eventId } })).data).event;
-    for (const slot of slots) {
-      const resettled = await resettleEventSlot({ client: a, path: { eventId, seasonSlotId: slot.id } });
-      expect([resettled.error, resettled.response?.status]).toEqual([undefined, 200]);
-    }
+    // --- Re-settled (18.B, #3060) ----------------------------------------------------------------
+    // The correction re-settles the final's slot by itself half an hour later, made due now here:
+    // the corrected total applies, so Alice and Bob, level on points and both 10 away from 130, now
+    // share first.
+    expect(await automaticResettlesDueNow(getFunctionalPrisma(), { sportEventId: eventId })).toBe(1);
     const places = async () => (await getFunctionalPrisma().contestEntryStanding.findMany({ where: { contestId }, orderBy: [{ position: 'asc' }, { contestEntryId: 'asc' }] }))
       .map((standing) => [standing.contestEntryId, standing.totalScore, standing.displayPosition]);
     const tied = [...[entries.alice, entries.bob].sort().map((entryId) => [entryId, 31, 'T1']), [entries.cara, 15, '3']];
