@@ -15,9 +15,10 @@ import { cleanupTestData, createTestUser, getPrisma, setupIntegrationTests, tear
 import { DAY, get, okBody } from '../list-route-seeds';
 import { expectConstantQueries } from '../query-scaling';
 import { participantLeagueId } from '../../support/participant-league';
-import { fixtureSeasonId, putEventInSlot, keyedSlotDefinitionId } from '../../support/event-edition';
-import { SYNCED_SLOT_KEY_PREFIX, oneEventSlotId } from '../../support/test-slots';
+import { fixtureSeasonId, keyedSlotDefinitionId, seasonSlotOfDefinition } from '../../support/event-edition';
+import { SYNCED_SLOT_KEY_PREFIX, uniqueTestSlotLabel } from '../../support/test-slots';
 import { createMatchRow } from '../../support/match-rows';
+import { createEventOnSlots } from '../../support/slotted-events';
 
 // No mocks.
 
@@ -71,16 +72,12 @@ async function seedPage(offers: number, displayOrder: number, first = 0) {
   // poolmaster-allow-position: the setups share one sport league, the NFL
   const { sportLeagueId } = kinds[0];
   const startDate = new Date(Date.now() + 30 * DAY);
-  const event = await prisma.sportEvent.create({
-    data: {
-      sportLeagueId,
-      sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeagueId, startDate.getUTCFullYear()),
-      name: `Scaling Weekend ${suffix}`,
-      startDate,
-      status: SportEventStatus.SCHEDULED,
-    },
-  });
-  const round = await prisma.sportEventRound.create({ data: { sportEventId: event.id, sportEventSlotId: await oneEventSlotId(prisma, event.id), roundNumber: 1, scheduledDate: startDate } });
+  const edition = { sportLeagueId, sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeagueId, startDate.getUTCFullYear()) };
+  // The page shows the next slot of a definition of its own, the event's (#2010, #2050).
+  const sportLeagueCompetitionSlotId = await keyedSlotDefinitionId(prisma, sportLeagueId, `${SYNCED_SLOT_KEY_PREFIX}SCALING_${suffix}`.toUpperCase(), { squaresEligible: true });
+  const seasonSlotId = await seasonSlotOfDefinition(prisma, edition, sportLeagueCompetitionSlotId, { isTestData: true, label: uniqueTestSlotLabel(), dates: { startsAt: startDate, endsAt: null } });
+  const event = await createEventOnSlots(prisma, { ...edition, name: `Scaling Weekend ${suffix}`, status: SportEventStatus.SCHEDULED, seasonSlotIds: [seasonSlotId], rounds: 1 });
+  const round = await prisma.sportEventRound.findUniqueOrThrow({ where: { sportEventId_roundNumber: { sportEventId: event.id, roundNumber: 1 } } });
   const team = async (side: string) => {
     const participant = await prisma.participant.create({
       data: { sportLeagueId: await participantLeagueId(prisma, football.id), name: `${side} ${suffix}`, participantType: 'TEAM' },
@@ -92,9 +89,6 @@ async function seedPage(offers: number, displayOrder: number, first = 0) {
     sportEventId: event.id, sportEventRoundId: round.id, sportEventSlotId: round.sportEventSlotId, matchNumber: 1,
     teams: [away.id, home.id], isNeutralSite: true, scheduledDate: startDate,
   });
-  // The page shows the next slot of a definition of its own, the event's (#2010, #2050).
-  const sportLeagueCompetitionSlotId = await keyedSlotDefinitionId(prisma, sportLeagueId, `${SYNCED_SLOT_KEY_PREFIX}SCALING_${suffix}`.toUpperCase(), { squaresEligible: true });
-  await putEventInSlot(prisma, event.id, sportLeagueCompetitionSlotId);
   const page = await prisma.eventPage.create({
     data: { urlSegment: `${URL_SEGMENT_PREFIX}-${suffix}`, displayOrder, sportLeagueId, sportLeagueCompetitionSlotId },
   });

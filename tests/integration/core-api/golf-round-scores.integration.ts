@@ -29,11 +29,13 @@ const publishLinked = async (result: Extract<LiveScoreResult, { category: 'GOLF'
 import { eventRebuildJob } from '../../support/recording-leaderboard-rebuilds';
 import { writeGolfRounds } from '../golf-rounds';
 import { sportRowKeys } from '../../support/sport-rows';
-import { linkTestSlot, setEventSlotPeriods } from '../../support/test-slots';
+import { setEventSlotPeriods } from '../../support/test-slots';
 import { oneEventSlotId } from '../../support/test-slots';
 import { expectDefined } from '../../support/expect-defined';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
+import { createSlottedEvent } from '../../support/slotted-events';
+import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 
 // The admin round-score surface against real Postgres. A golfer's round is their side result in
 // that round's FIELD Game (#2008), and their standing carries their event totals; these cases
@@ -46,31 +48,21 @@ afterAll(async () => {
 });
 beforeEach(() => cleanupTestData());
 
-async function createField(suffix: string) {
+async function createField(suffix: string, rounds = 1) {
   const prisma = getPrisma();
   await prisma.sport.upsert({
     where: { sport: Sport.GOLF },
     create: { sport: Sport.GOLF, ...sportRowKeys(Sport.GOLF) },
     update: {},
   });
-  const created = await prisma.sportEvent.create({
-    data: {
-      ...(await freshEventEdition(prisma)),
-      name: `Round Scores Open ${suffix}`,
-      startDate: new Date('2026-05-07T12:00:00.000Z'),
-      status: 'IN_PROGRESS',
-    },
-  });
   // The admin score correction writes only on a test event (#2074).
-  await linkTestSlot(prisma, created);
+  const created = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: `Round Scores Open ${suffix}`, status: 'IN_PROGRESS', slots: [{ startsAt: new Date('2026-05-07T12:00:00.000Z') }], isTestData: true, rounds });
   // A round of it is 18 holes, its slot's period count (#2047).
   await setEventSlotPeriods(prisma, created.id, { unit: PeriodUnit.HOLE, count: 18 });
   // The provider's id for the event, which a live-score sync names it by (#2004).
   const event = { ...created, externalId: `golf-round-scores-${created.id}` };
   await mapEventToProvider(prisma, event.id, { providerId: 'balldontlie', externalId: event.externalId });
-  const round1 = await prisma.sportEventRound.create({
-    data: { sportEventId: event.id, sportEventSlotId: await oneEventSlotId(prisma, event.id), roundNumber: 1, scheduledDate: new Date('2026-05-07T12:00:00.000Z') },
-  });
+  const round1 = await prisma.sportEventRound.findUniqueOrThrow({ where: { sportEventId_roundNumber: { sportEventId: event.id, roundNumber: 1 } } });
   const golfers = await Promise.all(['Rory McIlroy', 'Jordan Spieth'].map(async (name) => {
     const participant = await prisma.participant.create({
       data: { sportLeagueId: await fixtureTourId(prisma), name, participantType: 'INDIVIDUAL' },
@@ -108,9 +100,8 @@ describe('Golf round scores — admin correction surface', () => {
   it('reads every field golfer, with round scores and standing where they exist and nulls where they do not', async () => {
     const { event, round1, rory } = await createField('read');
     await writeGolfRounds(getPrisma(), event.id, [{ roundNumber: round1.roundNumber, scores: [{ sportEventParticipantId: rory.sep.id, strokes: 69, scoreToPar: -3 }] }]);
-    await getPrisma().sportEventParticipantStanding.create({
-      data: { sportEventParticipantId: rory.sep.id, status: 'COMPLETE', scoreToPar: -3, total: 69 },
-    });
+    // poolmaster-allow-computed-write: a standing at a set score is the read's input, not its subject
+    await getPrisma().sportEventParticipantStanding.create({ data: { sportEventParticipantId: rory.sep.id, status: 'COMPLETE', scoreToPar: -3, total: 69 } });
 
     // #236 — the per-round score read is the field read now: every field row with its
     // FIELD Game results (#2008) and its standing.
@@ -490,10 +481,7 @@ describe('Golf round scores — a live tick\'s leaderboard rebuild (#1466)', () 
 describe('Golf round scores — a tournament the feed calls off (18.A)', () => {
   it('cancels its rounds, played or not, so its slot is CANCELLED, and its contest completes with no standings', async () => {
     const prisma = getPrisma();
-    const { event } = await createField('called off');
-    await prisma.sportEventRound.create({
-      data: { sportEventId: event.id, sportEventSlotId: await oneEventSlotId(prisma, event.id), roundNumber: 2, scheduledDate: new Date('2026-05-08T12:00:00.000Z') },
-    });
+    const { event } = await createField('called off', 2);
     const league = await prisma.league.create({ data: { cupName: 'Test Cup', leagueCode: `GCO${event.id.slice(0, 6).toUpperCase()}`, name: `Called Off League ${event.id}` } });
     const contest = await prisma.contest.create({
       data: { leagueId: league.id, ...(await contestOnEvents(prisma, [event.id])), name: 'Called Off Pool', status: 'ACTIVE', contestType: 'TIERED' },
@@ -514,10 +502,7 @@ describe('Golf round scores — a tournament the feed calls off (18.A)', () => {
   });
   it('completes its slot on the round played when the feed calls it off after round 1, and its contest settles (#2384)', async () => {
     const prisma = getPrisma();
-    const { event, round1, rory, jordan } = await createField('called off part-played');
-    await prisma.sportEventRound.create({
-      data: { sportEventId: event.id, sportEventSlotId: await oneEventSlotId(prisma, event.id), roundNumber: 2, scheduledDate: new Date('2026-05-08T12:00:00.000Z') },
-    });
+    const { event, round1, rory, jordan } = await createField('called off part-played', 2);
     const league = await prisma.league.create({ data: { cupName: 'Test Cup', leagueCode: `GCP${event.id.slice(0, 6).toUpperCase()}`, name: `Part Played League ${event.id}` } });
     const contest = await prisma.contest.create({
       data: { leagueId: league.id, ...(await contestOnEvents(prisma, [event.id])), name: 'Part Played Pool', status: 'ACTIVE', contestType: 'TIERED' },
@@ -564,7 +549,7 @@ describe('Golf round scores — a round changed after its slot completed (18.B)'
   async function slotOf(eventId: string, status: SeasonSlotStatus) {
     const prisma = getPrisma();
     const { sportLeagueSeasonCompetitionSlotId } = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: eventId }, select: { sportLeagueSeasonCompetitionSlotId: true } });
-    await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: sportLeagueSeasonCompetitionSlotId }, data: { status } });
+    await setSlotStatusByHand(prisma, [sportLeagueSeasonCompetitionSlotId], status, (await createTestUser({ isRootAdmin: true })).user.id);
     return sportLeagueSeasonCompetitionSlotId;
   }
 
