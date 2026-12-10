@@ -20,7 +20,7 @@ afterAll(async () => {
   await teardownIntegrationTests();
 });
 
-const MIGRATION = join(__dirname, '../../../packages/core-api/prisma/migrations/20271219008800_slot_resettled_automatically_email/migration.sql');
+const MIGRATION = join(__dirname, '../../../packages/core-api/prisma/migrations/20271219009500_slot_resettled_automatically_email/migration.sql');
 
 /** The migration's one statement over background jobs, run again over the rows the test writes. */
 async function runJobRewrite(): Promise<void> {
