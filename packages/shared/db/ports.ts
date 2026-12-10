@@ -279,6 +279,7 @@ export interface LeagueRepository {
    * Cases:
    * - every-league: every league ending in the window, for the sweep
    * - given-leagues: only the given leagues ending in the window, for one league's job
+   * Due: a plan's renewal time comes within the window: the renewal reminder and renewal jobs act on it.
    */
   findPlansEndingBetween(after: Date, through: Date, leagueIds?: readonly string[]): Promise<League[]>;
 
@@ -339,6 +340,7 @@ export interface LeagueMembershipRepository {
   /**
    * Every league's active memberships that joined at or after `since`, in the order they joined:
    * the next day's "New member joined" email lists a busy day's joins (#903).
+   * Due: a since-window: the members who joined since the digest's last run.
    */
   findActiveJoinedSince(since: Date): Promise<LeagueMembership[]>;
   create(membership: Omit<LeagueMembership, 'id' | 'createdAt' | 'updatedAt'>): Promise<LeagueMembership>;
@@ -741,9 +743,13 @@ export interface ContestRepository {
    * `startsAfter` and still in one of `slotStatuses`, a test slot (which has no start of its own) by its event's start while the
    * event is in one of `eventStatuses`. The "contest not open" sweep reads them, never every
    * draft; a draft on a later slot of an event already under way is read by that slot.
+   * Due: a draft whose covered slot starts within the window: the draft-event notice tells its commissioner.
    */
   findDraftsStartingBy(query: { startsAfter: Date; startsBy: Date; createdBy: Date; slotStatuses: readonly SeasonSlotStatus[]; eventStatuses: readonly SportEventStatus[] }): Promise<Contest[]>;
-  /** The same drafts of one league (#2850): a league's commissioner notices job reads only its own. */
+  /**
+   * The same drafts of one league (#2850): a league's commissioner notices job reads only its own.
+   * Due: a draft whose covered slot starts within the window: the draft-event notice tells its commissioner.
+   */
   findLeagueDraftsStartingBy(leagueId: string, query: { startsAfter: Date; startsBy: Date; createdBy: Date; slotStatuses: readonly SeasonSlotStatus[]; eventStatuses: readonly SportEventStatus[] }): Promise<Contest[]>;
   /**
    * The ids of the open Sweepstakes (random draw) contests still undrawn, with an entry, that a
@@ -751,11 +757,13 @@ export interface ContestRepository {
    * `slotStatuses`, a test slot by its event's start while the event is in one of `eventStatuses`,
    * as `findDraftsStartingBy` reads them. The automatic draw sweep reads only these; its job works
    * out each contest's own cutoff again before it draws.
+   * Due: a sweepstakes whose covered slot starts by the time: the draw runs.
    */
   findSweepstakesDueForDraw(query: { startsBy: Date; slotStatuses: readonly SeasonSlotStatus[]; eventStatuses: readonly SportEventStatus[] }): Promise<string[]>;
   /**
    * The ids of the contests whose next reminder check has come (#1170), any status, oldest check
    * first: the entry reminder sweep reads only these, and queues one job per contest (#2848).
+   * Due: a contest's next reminder check has come: the reminder job runs it.
    */
   findReminderCheckIdsDue(now: Date): Promise<string[]>;
   /**
@@ -763,12 +771,14 @@ export interface ContestRepository {
    * reminder job reads. Null when the contest is gone, or its check is cleared or still ahead, as
    * when another try has already checked it. A contest no longer OPEN or ACTIVE is answered once,
    * so the job clears its check.
+   * Due: a contest's next reminder check has come: the reminder job runs it.
    */
   findReminderCheckDue(contestId: string, now: Date): Promise<Contest | null>;
   /**
    * Sets when one contest's reminders are next checked, or clears it with null (#1170), when its
    * check is still at or before `sweptAt`, the time its job read it: a recheck made while the job
    * ran is kept, so the next sweep looks with the new time.
+   * Due: a contest's next reminder check has come: the sweep that schedules the next one claims it.
    */
   scheduleReminderCheck(check: ReminderCheck, sweptAt: Date): Promise<void>;
   /**
@@ -832,6 +842,7 @@ export interface ContestRepository {
    * own start, a test slot by its event's), never by the event's start. Each goes as `delete`
    * takes one, with its configuration and rules, in a few set-based deletes under the drafts' row
    * locks, so a draft opened or given a later slot meanwhile is kept. Resolves to the drafts deleted.
+   * Due: retention: a draft whose last covered slot started before the cutoff can no longer open and is deleted.
    */
   deleteAbandonedDraftsBatch(lastSlotStartedBefore: Date, limit: number): Promise<DeletedDraftContest[]>;
 }

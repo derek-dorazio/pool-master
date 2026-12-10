@@ -4,7 +4,6 @@ import type {
   AddSportEventParticipantsResponse,
   AutoAssignSportEventPricesRequest,
   SportEventPricePreviewQuery,
-  SportEventSlotTierQuery,
   SportEventPricePreviewResponse,
   AutoAssignSportEventTiersRequest,
   CreateSportEventRequest,
@@ -288,10 +287,10 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       return fieldResponse(eventId, seasonSlotId);
     },
 
-    listEventSlotTiers: async (request: FastifyRequest<SlotParams & { Querystring: SportEventSlotTierQuery }>): Promise<SportEventTierListResponse> => {
+    listEventSlotTiers: async (request: FastifyRequest<SlotParams>): Promise<SportEventTierListResponse> => {
       const { eventId, seasonSlotId } = request.params;
       await requireEvent(eventId);
-      return { tiers: (await tiers.listTiers(eventId, { seasonSlotId, setKind: request.query.setKind })).map(mapSportEventTierToDto) };
+      return { tiers: (await tiers.listTiers(eventId, { seasonSlotId })).map(mapSportEventTierToDto) };
     },
 
     replaceEventSlotTiers: async (

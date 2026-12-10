@@ -762,7 +762,7 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
     await expectConstantQueries({
       route: 'GET /api/v1/leagues/{id}/contest-management/offerings',
       seed: (templates) => seedOfferings({ templates, events: 1 }),
-      call: ({ sportLeagueId, league, commissioner }) => get(`/api/v1/leagues/${league.id}/contest-management/offerings?sportLeagueId=${sportLeagueId}`, commissioner),
+      call: ({ league, commissioner }) => get(`/api/v1/leagues/${league.id}/contest-management/offerings`, commissioner),
       rowsShown: (response) => okBody(response, ContestOfferingListResponseSchema).offerings.length,
     });
   });
@@ -775,7 +775,7 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
         await getPrisma().leagueFavoriteSportLeague.create({ data: { leagueId: seeded.league.id, sportLeagueId: seeded.sportLeagueId } });
         return seeded;
       },
-      call: ({ sportLeagueId, league, commissioner }) => get(`/api/v1/leagues/${league.id}/contest-management/offerings?sportLeagueId=${sportLeagueId}`, commissioner),
+      call: ({ league, commissioner }) => get(`/api/v1/leagues/${league.id}/contest-management/offerings`, commissioner),
       rowsShown: (response) => okBody(response, ContestOfferingListResponseSchema).offerings.length,
     });
   });

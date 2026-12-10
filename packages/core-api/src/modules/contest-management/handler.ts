@@ -1,5 +1,5 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import type { UpdateContestConfigurationRequest, ListContestOfferingsQuery, GetContestOfferingAtSlotQuery, SetContestCoverageRequest } from '@poolmaster/shared/dto';
+import type { UpdateContestConfigurationRequest, GetContestOfferingAtSlotQuery, SetContestCoverageRequest } from '@poolmaster/shared/dto';
 import { toContestOfferingDto } from '../../mappers/contest-management.mapper';
 import { createRequestContextLogger } from '../../core/logger';
 import {
@@ -22,17 +22,16 @@ export function createContestManagementHandlers(
   };
 
   async function listOfferings(
-    request: FastifyRequest<{ Params: { id: string }; Querystring: ListContestOfferingsQuery }>,
+    request: FastifyRequest<{ Params: { id: string } }>,
     reply: FastifyReply,
   ): Promise<void> {
     const logger = createRequestContextLogger(request);
-    const { sportLeagueId } = request.query;
-    logger.debug({ leagueId: request.params.id, sportLeagueId }, 'contest management offerings route start');
+    logger.debug({ leagueId: request.params.id }, 'contest management offerings route start');
     const [{ offerings, events }, order] = await Promise.all([
-      contestManagementService.listOfferings({ ...(sportLeagueId !== undefined && { sportLeagueId }) }),
+      contestManagementService.listOfferings(),
       pickerOrder.read(request.params.id),
     ]);
-    logger.info({ leagueId: request.params.id, sportLeagueId, offeringCount: offerings.length, favoriteCount: order.favoriteSportLeagueIds.size }, 'contest management offerings route completed');
+    logger.info({ leagueId: request.params.id, offeringCount: offerings.length, favoriteCount: order.favoriteSportLeagueIds.size }, 'contest management offerings route completed');
     return reply.send({
       offerings: offerings.map(toContestOfferingDto),
       events: order.eventsInPickerOrder({ offerings, events }),

@@ -65,12 +65,16 @@ export interface SeasonSpanView {
 }
 
 export interface SyncDueWorkReader {
-  /** The leagues' Seasons that have not ended by `now`, in one read: what `syncSeasonStateOf` reads. */
+  /**
+   * The leagues' Seasons that have not ended by `now`, in one read: what `syncSeasonStateOf` reads.
+   * Due: a Season still running at `now`: the sync tick paces its league's syncs.
+   */
   findSeasonSpans(input: { leagues: readonly SyncedLeagueRef[]; now: Date }): Promise<SeasonSpanView[]>;
   /**
    * The slots each league plays next (`fieldWindowEventIds`): of the league's synced Season slots
    * starting after `now` with an event linked under its provider mapping, those with the earliest
    * start, each with that event. A test slot never is.
+   * Due: a slot still to start: the field sync pulls the next slots' fields.
    */
   findNextSlots(input: { leagues: readonly SyncedLeagueRef[]; now: Date }): Promise<FieldWindowSlot[]>;
   /**
@@ -87,12 +91,14 @@ export interface SyncDueWorkReader {
    * their linked events, still scheduled, in progress or postponed, not moved to another Game, and
    * scheduled to start before `overdueStartCutoff(now)`. In one read; the tick judges each by its
    * league's typical length, or by the postponed wait.
+   * Due: a game scheduled before `now` and not yet decided: the overdue-game sync pulls it.
    */
   findOverdueGames(input: { leagues: readonly SyncedLeagueRef[]; now: Date }): Promise<OverdueGameView[]>;
   findRosteredLeagueIds(input: { leagues: readonly SyncedLeagueRef[] }): Promise<Set<string>>;
   /**
    * The leagues' Season slots that a contest open or live covers, still scheduled or in progress,
    * ended before `now`, with no Game in them (#2383). A test slot never is. In one read.
+   * Due: a covered slot that ended with no games: the sync raises it.
    */
   findCoveredSlotsWithoutGames(input: { leagues: readonly SyncedLeagueRef[]; now: Date }): Promise<CoveredSlotWithoutGamesView[]>;
   /**

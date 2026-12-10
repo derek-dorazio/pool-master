@@ -432,11 +432,6 @@ const ContestOfferingDtoSchema = z.object({
 }).describe('A template plus the Season slots a contest made from it would cover now (#2020). Computed on each read, never stored.');
 export type ContestOfferingDto = z.infer<typeof ContestOfferingDtoSchema>;
 
-const ListContestOfferingsQuerySchema = z.object({
-  sportLeagueId: z.uuid().optional().describe('Only this sport league\'s offerings; omitted, every sport league\'s.'),
-}).describe('Narrows a league\'s offerings.');
-export type ListContestOfferingsQuery = z.infer<typeof ListContestOfferingsQuerySchema>;
-
 export const ContestOfferingListResponseSchema = z.object({
   offerings: z.array(ContestOfferingDtoSchema).describe('Every offering that can open now or later, soonest first, then in each league\'s template order.'),
   events: z.array(ContestOfferingEventDtoSchema).describe('Each event the offerings are made on, once, with its next slot still to start: the league\'s favorite sport leagues\' events first (#2722), then the rest, each group in the offerings\' order. Create contest lists events in this order.'),
@@ -459,7 +454,6 @@ registerSchema('UpdateContestConfigurationRequest', UpdateContestConfigurationRe
 registerSchema('ContestOfferingTeamDto', ContestOfferingTeamDtoSchema);
 registerSchema('ContestOfferingEventDto', ContestOfferingEventDtoSchema);
 registerSchema('ContestOfferingDto', ContestOfferingDtoSchema);
-registerSchema('ListContestOfferingsQuery', ListContestOfferingsQuerySchema);
 registerSchema('ContestOfferingListResponse', ContestOfferingListResponseSchema);
 registerSchema('GetContestOfferingAtSlotQuery', GetContestOfferingAtSlotQuerySchema);
 registerSchema('ContestOfferingAtSlotResponse', ContestOfferingAtSlotResponseSchema);

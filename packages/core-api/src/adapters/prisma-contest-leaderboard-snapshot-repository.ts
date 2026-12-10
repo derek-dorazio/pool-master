@@ -73,6 +73,7 @@ export class PrismaContestLeaderboardSnapshotRepository<Board> implements Contes
    * scores at least as new, and is kept. A row written under a newer format is never overwritten,
    * so a task still on older code during a deploy cannot replace it. One statement, answering the
    * row stored, or null when there is no older row.
+   * Due: a write stamp: a board computed from older results never overwrites one computed from newer.
    */
   private async overwriteOlder(write: ContestLeaderboardSnapshotWrite<Board>): Promise<ContestLeaderboardSnapshot<Board> | null> {
     const { contestId, contestSeasonSlotId, boardFormat, computedFrom, contestUpdatedAt, validUntil } = write;

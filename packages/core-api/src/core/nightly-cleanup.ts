@@ -27,6 +27,7 @@ export interface NightlyCleanupStep {
   /**
    * Deletes what the step's retention period no longer keeps as of `now`, or for the current-Season
    * recompute moves what the day changed; resolves to how many rows.
+   * Due: retention: refresh tokens expired before `now` are deleted.
    */
   purge(now: Date): Promise<number>;
 }
