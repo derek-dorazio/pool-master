@@ -2909,6 +2909,12 @@
       "key": "ScoresGame",
       "now": 0,
       "reason": "retired by #3006"
+    },
+    {
+      "file": "scripts/dead-exports.json",
+      "key": "own:packages/shared/dto/upcoming-starts.dto.ts",
+      "now": 1,
+      "reason": "#3065: a new DTO file; its UpcomingStartsResponseSchema is exported so the contract test can parse a live response (testing-rules §4), as every DTO file's response schema is"
     }
   ]
 }

@@ -54,6 +54,7 @@ are covered by the `sports/` row, not one row each.
 | Unplayed match statuses and voided picks | `match-status.ts` | `isMatchUnplayed`, `gamePickVoidReasonOf` |
 | A Game that is overdue | `game-overdue.ts` | `gameOverdueExpectedEnd` |
 | A start that is missing or late (slot with no start, Game with no kickoff, slot started with no games) | `start-watch.ts` | `slotStartDueAt`, `isNextGameToPlay`, `slotGamesNotPlacedHolds` |
+| Where a start on Upcoming starts stands, and what a root admin can do about it | `start-watch.ts` | `startWatchStateOf`, `slotStartWatchActionsOf`, `gameStartWatchActionsOf`, `startWatchWindowOf` |
 | A participant's current round | `latest-participant-round.ts` | `latestParticipantRound` |
 | An event's opening round (lowest round among its games); a later-starting bracket's first round | `opening-round.ts` | `openingRoundNumber`, `laterBracketFirstRound` |
 | Each round's progress | `round-progress.ts` | `roundProgressOf` |

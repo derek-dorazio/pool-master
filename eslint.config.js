@@ -546,6 +546,27 @@ export default tseslint.config(
     rules: { 'poolmaster/guarded-status-writes': 'error' },
   },
   {
+    // Backend source reads "now" one way: from the Clock its dependencies hand it; only the
+    // composition root (index.ts, the wiring.ts and routes.ts files that build a module's services)
+    // passes systemClock (#3082,
+    // rules/architecture-rules.md §5 *One clock*). No baseline: the module groups join as each
+    // moves to the injected clock, and the last part of #3082 lints all of core-api.
+    files: [
+      'packages/core-api/src/index.ts',
+      'packages/core-api/src/core/**/*.ts',
+      'packages/core-api/src/plugins/**/*.ts',
+      'packages/core-api/src/modules/client-logs/**/*.ts',
+    ],
+    // The log line's own timestamp (core/logger.ts) is not a decision.
+    ignores: ['packages/core-api/src/core/clock.ts', 'packages/core-api/src/core/logger.ts', '**/*.test.ts', '**/__tests__/**'],
+    plugins: { poolmaster },
+    rules: {
+      'poolmaster/one-clock': ['error', {
+        roots: ['packages/core-api/src/index.ts', 'wiring.ts', 'routes.ts'],
+      }],
+    },
+  },
+  {
     // Backend source: one database call per loop iteration is the N+1 / fan-out shape most of
     // the performance audit found (#1158, #1240). Seeds and scripts sit outside src/.
     files: ['packages/core-api/src/**/*.ts'],

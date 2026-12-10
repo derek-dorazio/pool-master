@@ -219,6 +219,7 @@ describe('email subjects: every kind recorded once', () => {
       ['LEAGUE_MEMBER_JOINED', { kind: EmailSubjectKind.LEAGUE_MEMBERSHIP, leagueMembershipId: rows.membershipId, joinedAt: rows.startDate }, { leagueId }],
       ['LEAGUE_PLAN_PREVIEW_ENDING', { kind: EmailSubjectKind.LEAGUE_PLAN_RENEWAL, leagueId, renewsAt: rows.startDate, reminderDays: 7 }, { leagueId }],
       ['EVENT_STILL_DRAFT', { kind: EmailSubjectKind.EVENT_COUNTDOWN, sportEventId, startsAt: rows.startDate, daysLeft: 2 }, {}],
+      ['SLOT_RESETTLED_AUTOMATICALLY', { kind: EmailSubjectKind.SLOT_RESETTLE, seasonSlotId: rows.seasonSlotId, requestedAt: rows.startDate }, {}],
     ];
     const to = (who: string) => `${who}-kinds-${RUN}@integration.test`;
     const all = (who: string) => emails.map(([templateKey, about, links]) => email(templateKey, about, to(who), links));

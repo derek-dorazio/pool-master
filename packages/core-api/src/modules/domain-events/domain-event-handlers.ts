@@ -61,6 +61,7 @@ import { scoreChangedGamePlayersHandler, scoreUnscoredRatingGamesHandler } from 
 import { backfillRatingBoxScoresHandler } from '../player-ratings/rating-box-score-backfill-job';
 import { buildPlayerTierSetsOnRatingsHandler, buildPlayerTierSetsOnReleaseHandler } from '../events/player-tier-sets-job';
 import { sendYearInReviewHandler } from '../history/year-review-job-requests';
+import { resettleCorrectedSlotHandler } from '../events/slot-resettle-job-requests';
 import { DomainEventType } from './domain-event';
 import type { DomainEventHandlerMap } from './domain-event-handler';
 
@@ -132,6 +133,8 @@ export const DOMAIN_EVENT_HANDLERS = {
   // Each contest a root admin's Re-settle settles again (18.B) rebuilds its boards and tells its
   // league's commissioners; a crowned cup that counts it stays as crowned and raises a finding (#2036).
   [DomainEventType.CONTEST_RESULTS_CORRECTED]: [rebuildCorrectedContestLeaderboardsHandler, tellCommissionersResultsCorrectedHandler, flagCrownedCupCorrectionHandler],
+  // A correction to a settled slot re-settles it by itself a quiet window later (#3060).
+  [DomainEventType.SETTLED_SLOT_CORRECTED]: [resettleCorrectedSlotHandler],
   // A root admin's new Season has its slate read at once (#1995).
   [DomainEventType.SPORT_LEAGUE_SEASON_CREATED]: [syncCreatedSeasonHandler],
   // New reminder hours have every open and live contest's next reminder worked out again (#1366).

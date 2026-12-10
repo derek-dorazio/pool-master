@@ -11,16 +11,22 @@
 
 import fp from 'fastify-plugin';
 import crypto from 'node:crypto';
+import type { Clock } from '../core/clock';
 import { cacheControlFor } from '../core/public-cache';
 
-export const etagPlugin = fp((app) => {
+export interface EtagPluginOptions {
+  /** The clock the Cache-Control lifetime is read against (#3082). */
+  readonly now: Clock;
+}
+
+export const etagPlugin = fp<EtagPluginOptions>((app, options) => {
   app.addHook('onSend', async (request, reply, payload) => {
     // Only for GET requests with JSON responses
     if (request.method !== 'GET') return payload;
     // A route that names its own version (the leaderboards, #1436) set the ETag and answered any
     // 304 itself, without serializing a body to hash.
     if (reply.hasHeader('ETag')) {
-      reply.header('Cache-Control', cacheControlFor(request, reply));
+      reply.header('Cache-Control', cacheControlFor(request, reply, options.now()));
       return payload;
     }
     if (!payload || typeof payload !== 'string') return payload;
@@ -30,7 +36,7 @@ export const etagPlugin = fp((app) => {
     const etag = `"${hash}"`;
 
     reply.header('ETag', etag);
-    reply.header('Cache-Control', cacheControlFor(request, reply));
+    reply.header('Cache-Control', cacheControlFor(request, reply, options.now()));
 
     // Check If-None-Match
     const ifNoneMatch = request.headers['if-none-match'];

@@ -70,7 +70,7 @@ async function appClosingAt(cutoffs: Array<() => Date>): Promise<{ app: FastifyI
     pages: new ReadCache<EventPageView>(60_000),
   });
   const app = buildTestFastify();
-  await app.register(etagPlugin);
+  await app.register(etagPlugin, { now: () => new Date() });
   await app.register((scope) => {
     scope.get('/', handlers.listEventPages);
     scope.get('/:sportUrlSegment/:sportLeagueUrlSegment/:urlSegment', handlers.getEventPage);

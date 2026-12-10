@@ -46,7 +46,6 @@
   "own:packages/core-api/src/core/error-handler.ts": 2,
   "own:packages/core-api/src/core/job-lock.ts": 1,
   "own:packages/core-api/src/core/job-start.ts": 1,
-  "own:packages/core-api/src/core/league-membership-cache.ts": 1,
   "own:packages/core-api/src/core/logger.ts": 1,
   "own:packages/core-api/src/core/nightly-cleanup.ts": 1,
   "own:packages/core-api/src/core/public-cache.ts": 3,
@@ -188,6 +187,7 @@
   "own:packages/shared/dto/sync-findings.dto.ts": 9,
   "own:packages/shared/dto/system-emails.dto.ts": 5,
   "own:packages/shared/dto/team-owner-invitations.dto.ts": 8,
+  "own:packages/shared/dto/upcoming-starts.dto.ts": 1,
   "own:packages/shared/dto/users.dto.ts": 4,
   "own:packages/shared/dto/version.dto.ts": 1
 }

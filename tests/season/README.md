@@ -36,11 +36,14 @@ It is not a pull request gate.
   as `world/nfl-world.ts`) holds the vendor's teams and games, which the test schedules and plays.
 - **A year of its own**: the run plays the championship year after every Season the reference data
   holds, so nothing else is in it and it can close.
-- **The Season's dates** are the one write past the API (`moveSeasonToNow`): the API takes only a
+- **The Season's dates** are the first of two writes past the API (`moveSeasonToNow`): the API takes only a
   Season later than the latest, and the sync places only games inside its Season's dates. The
   league's earlier Seasons end just before it, and the nightly current-Season recompute runs (while
   the server is stopped), so the run's Season is the league's current one: the events sync reads
   the league's team list only for that Season, and a team on a playoff bye is seated from it.
+- **A correction's Re-settle** is the second (`automaticResettleDueNow`): a correction re-settles
+  its slot by itself half an hour later (#3060), which a run on real time cannot wait, so the
+  harness makes that waiting job due now; the Re-settle itself is the app's.
 - **The hourly sweeps** (automatic release, the championship year check) run in the test process
   while the server is stopped (`SeasonRun.whileStopped`), through the same classes and job locks the
   app uses: the app keeps those locks for as long as it runs. The year check is given a later

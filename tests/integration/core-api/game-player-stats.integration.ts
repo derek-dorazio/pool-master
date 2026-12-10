@@ -180,7 +180,7 @@ describe('a Game\'s box score', () => {
     const scores = new PrismaGamePlayerScoreRepository(getAppPrisma());
     const row = (game: typeof mine, value: number) => ({ sportEventRoundMatchId: game.sportEventRoundMatchId, sportEventRoundMatchGameId: game.id, participantId: roster[0].id, platformScoringProfileId: profile.id, value });
     const at = new Date('2026-11-23T00:00:00Z');
-    await scores.replaceGameScores({ sportLeagueId: league.id, games: [{ sportEventRoundMatchGameId: other.id, platformScoringProfileIds: [profile.id] }], rows: [row(other, 4)] });
+    await scores.replaceGameScores({ sportLeagueId: league.id, games: [{ sportEventRoundMatchGameId: other.id, platformScoringProfileIds: [profile.id] }], rows: [row(other, 4)], scoredAt: new Date() });
     const scoreRowsOf = (gameId: string) => prisma.sportEventRoundMatchGamePlayerScore.findMany({ where: { sportEventRoundMatchGameId: gameId }, orderBy: { id: 'asc' } });
     const before = { scores: await scoreRowsOf(other.id), game: await prisma.sportEventRoundMatchGame.findUniqueOrThrow({ where: { id: other.id } }) };
 
@@ -802,7 +802,7 @@ describe('the player score reads and writes with nothing to do', () => {
     await expect(repository.findScoringGames([])).resolves.toEqual([]);
     await expect(repository.findScoringGames([unknownGameId])).resolves.toEqual([]);
     await expect(repository.findProfileWeights([])).resolves.toEqual(new Map());
-    await repository.replaceGameScores({ sportLeagueId: randomUUID(), games: [{ sportEventRoundMatchGameId: unknownGameId, platformScoringProfileIds: [] }], rows: [] });
+    await repository.replaceGameScores({ sportLeagueId: randomUUID(), games: [{ sportEventRoundMatchGameId: unknownGameId, platformScoringProfileIds: [] }], rows: [], scoredAt: new Date() });
 
     await expect(getPrisma().sportEventRoundMatchGamePlayerScore.count({ where: { sportEventRoundMatchGameId: unknownGameId } })).resolves.toBe(0);
   });
@@ -815,10 +815,10 @@ describe('the player score reads and writes with nothing to do', () => {
       sportEventRoundMatchId: games[0].sportEventRoundMatchId, sportEventRoundMatchGameId: games[0].id, participantId: roster[0].id, platformScoringProfileId, value,
     });
     // The other scoring's REDZONE row, which this write's delete (of HAT_TRICK only) does not see.
-    await expect(repository.replaceGameScores({ sportLeagueId: league.id, games: [{ sportEventRoundMatchGameId: games[0].id, platformScoringProfileIds: [redzone] }], rows: [row(redzone, 5)] })).resolves.toBe(true);
+    await expect(repository.replaceGameScores({ sportLeagueId: league.id, games: [{ sportEventRoundMatchGameId: games[0].id, platformScoringProfileIds: [redzone] }], rows: [row(redzone, 5)], scoredAt: new Date() })).resolves.toBe(true);
 
     await expect(repository.replaceGameScores({
-      sportLeagueId: league.id, games: [{ sportEventRoundMatchGameId: games[0].id, platformScoringProfileIds: [hatTrick] }], rows: [row(hatTrick, 1), row(redzone, 9)],
+      sportLeagueId: league.id, games: [{ sportEventRoundMatchGameId: games[0].id, platformScoringProfileIds: [hatTrick] }], rows: [row(hatTrick, 1), row(redzone, 9)], scoredAt: new Date(),
     })).resolves.toBe(false);
 
     expect((await scoreRows(league.id)).map((score) => [score.profile.code, score.value])).toEqual([['REDZONE', 5]]);
@@ -836,6 +836,7 @@ describe('the player score reads and writes with nothing to do', () => {
       sportLeagueId: league.id,
       games: [{ sportEventRoundMatchGameId: first.id, platformScoringProfileIds: [redzone, hatTrick] }, { sportEventRoundMatchGameId: second.id, platformScoringProfileIds: [redzone] }],
       rows: [row(first, redzone, 5), row(first, hatTrick, 1), row(second, redzone, 7)],
+      scoredAt: new Date(),
     });
 
     await expect(repository.findGameScores([{ sportEventRoundMatchGameId: first.id, platformScoringProfileIds: [redzone] }])).resolves.toEqual([row(first, redzone, 5)]);

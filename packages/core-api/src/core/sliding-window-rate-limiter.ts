@@ -1,3 +1,5 @@
+import type { Clock } from './clock';
+
 /**
  * Hits per key per sliding window, held in memory in this process.
  *
@@ -10,8 +12,8 @@ export class SlidingWindowRateLimiter {
 
   constructor(
     private readonly limit: number,
-    private readonly windowMs: number = 60_000,
-    private readonly now: () => number = () => Date.now(),
+    private readonly windowMs: number,
+    private readonly now: Clock,
   ) {}
 
   /**
@@ -19,7 +21,7 @@ export class SlidingWindowRateLimiter {
    * a caller over the limit gets back in as soon as the oldest hit leaves the window.
    */
   hit(key: string): { allowed: boolean; count: number } {
-    const now = this.now();
+    const now = this.now().getTime();
     const windowStart = now - this.windowMs;
     const recent = (this.windows.get(key) ?? []).filter((timestamp) => timestamp > windowStart);
 

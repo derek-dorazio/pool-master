@@ -140,7 +140,6 @@ export class PrismaParticipantRepository implements ParticipantRepository {
             participantType: participant.participantType,
             providerId: feedId.providerId,
             externalId: feedId.externalId,
-            mappedAt: new Date(),
           },
         });
         if (jobs.length > 0) await backgroundJobsInsert(tx, jobs);

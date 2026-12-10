@@ -27,6 +27,7 @@ import { PostgresJobLock } from './core/job-lock';
 import { lockedSweeps } from './core/locked-sweep';
 import { NightlyCleanupScheduler } from './core/nightly-cleanup';
 import { createCdnInvalidator } from './core/cdn-invalidator';
+import { systemClock } from './core/clock';
 import { countingQueries } from './core/request-query-usage';
 import { separateRelationLoads } from './core/relation-load-strategy';
 
@@ -151,6 +152,7 @@ import { ProviderFindingsCheck } from './modules/ingestion/findings/provider-fin
 import { EventSyncJobs } from './modules/ingestion/event-sync-jobs';
 import { submittedSyncRunIdsOf } from './modules/ingestion/event-sync-job-requests';
 import { PrismaSyncDueWorkReader } from './adapters/prisma-sync-due-work-reader';
+import { PrismaUpcomingStartsReader } from './adapters/prisma-upcoming-starts-reader';
 import { SeasonFirstGameRead } from './modules/events/season-first-game-read';
 import { LeagueEventsSync } from './modules/events/league-events-sync';
 import { LeagueRosterSync } from './modules/ingestion/roster/league-roster-sync';
@@ -170,6 +172,7 @@ import {
   createContestExpandedNotices,
   createContestNotices,
   createDraftEventNotices,
+  createSlotResettleNotices,
   createDueNotifications,
   createEntryReminders,
   createCommissionerNotices,
@@ -186,6 +189,8 @@ import { SyncFindingRetention } from './modules/ingestion/findings/sync-finding-
 import { CurrentSeasonRecompute } from './modules/sport-catalog/current-season-recompute';
 import { PrismaSportLeagueSeasonRepository } from './adapters/prisma-sport-league-season-repository';
 import { syncFindingsModule } from './modules/ingestion/findings/routes';
+import { upcomingStartsModule } from './modules/ingestion/upcoming-starts-routes';
+import { UpcomingStartsService } from './modules/ingestion/upcoming-starts-service';
 import { resolveMappedParticipantFindingsJobHandler } from './modules/ingestion/findings/mapped-participant-findings-job';
 import { ProviderRateLimitWatch } from './modules/ingestion/findings/provider-rate-limit-watch';
 import { PrismaSlotNamePatternRepository } from './adapters/prisma-slot-name-pattern-repository';
@@ -309,6 +314,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     participants: new ParticipantService(new PrismaParticipantRepository(prisma), new PrismaParticipantProviderMappingRepository(prisma), domainEvents, app.log),
     slotNamePatterns: new PrismaSlotNamePatternRepository(prisma),
     jobs: backgroundJobs,
+    domainEvents,
     logger: app.log,
   });
   // Each event slot's tiebreaker game (#2048): the rule's job and the Slots tab both write through it.
@@ -367,6 +373,8 @@ export function buildApp(options: BuildAppOptions = {}) {
     findings: syncFindings,
     domainEvents,
     jobs: backgroundJobs,
+    sportEvents: new PrismaSportEventRepository(prisma),
+    notices: createSlotResettleNotices(prisma, { email, appBaseUrl, logger: app.log }),
     logger: app.log,
   });
   // A league's championship year closes once nothing in it is unfinished (#2021), on the close jobs' handlers.
@@ -385,7 +393,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   const sportEventServices = createSportEventServices(prisma, app.log.child({ module: 'events.service' }), eventLifecycleService, domainEvents, syncFindings, () => appSettings.get(EMAIL_SETTINGS), providers, new ProviderSeasonScheduleReader(prisma, registry));
   const memberJoined = createMemberJoinedNotices(prisma, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log });
   // Admin saves, and provider syncs that load an event's field, clear the public reads CloudFront keeps (#1181).
-  const cdn = createCdnInvalidator(process.env, app.log);
+  const cdn = createCdnInvalidator(process.env, app.log, systemClock);
   const ingestionPersistence = new IngestionPersistence(prisma, domainEvents, app.log, eventFieldCache, cdn, syncFindings);
   const jobLock = new PostgresJobLock(process.env.DATABASE_URL, app.log);
   const eventLifecycleScheduler = new EventLifecycleScheduler({
@@ -456,6 +464,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     ],
     jobLock,
     logger: app.log,
+    now: systemClock,
   });
   const ingestionConfigService = new IngestionConfigService(appSettings, app.log);
   const platformSettingsService = new PlatformSettingsService({
@@ -485,7 +494,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   app.register(authGuard);
   app.register(healthPlugin);
   app.register(versionModule, { prefix: '/version', operationId: 'getRootVersion' });
-  app.register(etagPlugin);
+  app.register(etagPlugin, { now: systemClock });
   // Before every module, so it sees every root admin route (#1834).
   app.register(rootAdminRateLimitPlugin);
   app.register(requestLoggingContext);
@@ -751,14 +760,14 @@ export function buildApp(options: BuildAppOptions = {}) {
       FLAG_CROWNED_CUP_CORRECTION: (payload) => cupCrowning.flagCrownedCupCorrection(payload),
       REMAP_PROVIDER: (payload) => providerRemap.run(payload),
       DRAW_SQUARES_BOARD: drawSquaresBoardJobHandler(squaresAutoDraws, app.log.child({ module: 'squares.autoDraw' })),
-      CONTEST_ENTRY_REMINDERS: contestEntryRemindersJobHandler(entryReminders, () => new Date()),
+      CONTEST_ENTRY_REMINDERS: contestEntryRemindersJobHandler(entryReminders, systemClock),
       SWEEPSTAKES_DRAW_RECEIPTS: sweepstakesDrawReceiptsJobHandler(drawReceipts),
-      LEAGUE_PLAN_PREVIEW_ENDING_EMAILS: planPreviewEndingJobHandler(planPreviewNotices, () => new Date()),
+      LEAGUE_PLAN_PREVIEW_ENDING_EMAILS: planPreviewEndingJobHandler(planPreviewNotices, systemClock),
       LEAGUE_MEMBER_JOINED_EMAILS: memberJoinedNextDayJobHandler(memberJoined),
-      LEAGUE_COMMISSIONER_NOTICES: commissionerNoticesJobHandler(commissionerNotices, () => new Date()),
-      SPORT_EVENT_LIVE_STANDINGS: sportEventLiveStandingsJobHandler(liveStandings, () => new Date()),
-      CONTEST_LIVE_STANDINGS: contestLiveStandingsJobHandler(liveStandings, () => new Date()),
-      SPORT_EVENT_STILL_DRAFT_EMAILS: sportEventStillDraftEmailsJobHandler(draftEventNotices, () => new Date()),
+      LEAGUE_COMMISSIONER_NOTICES: commissionerNoticesJobHandler(commissionerNotices, systemClock),
+      SPORT_EVENT_LIVE_STANDINGS: sportEventLiveStandingsJobHandler(liveStandings, systemClock),
+      CONTEST_LIVE_STANDINGS: contestLiveStandingsJobHandler(liveStandings, systemClock),
+      SPORT_EVENT_STILL_DRAFT_EMAILS: sportEventStillDraftEmailsJobHandler(draftEventNotices, systemClock),
       DRAW_SWEEPSTAKES: drawSweepstakesJobHandler(sweepstakesAutoDraws, syncFindings, app.log.child({ module: 'sweepstakes.autoDraw' })),
       REOPEN_EVENT_CONTESTS: (payload) => eventLifecycleService.reopenEventContests(payload),
       SCORE_GAME_PLAYERS: async (payload) => {
@@ -862,6 +871,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     providerSettings: new ProviderSettingsService({ repository: providerSettingsRepository, store: providerSettings, webhooks: providerWebhooks, logger: app.log }),
   });
   app.register(syncFindingsModule, { prefix: '/api/v1/ingestion/sync-findings', syncFindings });
+  app.register(upcomingStartsModule, { prefix: '/api/v1/ingestion/upcoming-starts', upcomingStarts: new UpcomingStartsService({ reader: new PrismaUpcomingStartsReader(prisma) }) });
   app.register(activityModule, { prefix: '/api/v1/activity', activity });
   app.register(customersModule, {
     prefix: '/api/v1/customers',

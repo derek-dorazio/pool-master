@@ -25,7 +25,7 @@ import { ensureDefaultSquadForLeagueMember } from '../squads/default-squad';
 import { RESERVED_LEAGUE_CODES } from '../email';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
 import { forgetAllReads } from '../../core/request-read-memo';
-import { leagueMembershipCache } from '../../core/league-membership-cache';
+import { leagueMembershipCache } from '../../core/wiring';
 import { takenKeyOf, UniqueKey } from '../../core/unique-key-taken';
 
 /** A league's active member and active contest counts, as the league DTO carries them. */

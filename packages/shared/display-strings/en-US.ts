@@ -464,6 +464,25 @@ export const enUS = {
       SWEEPSTAKES_CANNOT_DRAW: 'Sweepstakes cannot be drawn',
       CONTEST_NOT_LIVE_AT_SETTLE: 'Contest not live at settlement',
     },
+    StartWatchState: {
+      START_MISSING: 'No start time',
+      NOT_LIVE_AFTER_START: 'Not live after start',
+      NOT_RELEASED: 'Not released',
+      STARTS_WITHIN_HOUR: 'Within the hour',
+      UPCOMING: 'Upcoming',
+      LIVE: 'Live',
+      POSTPONED: 'Postponed',
+      CANCELLED: 'Cancelled',
+      FINAL: 'Final',
+    },
+    StartWatchAction: {
+      SYNC_SCORES: 'Sync scores',
+      SYNC_SCHEDULE: 'Sync schedule',
+      SET_SLOT_WINDOW: 'Set window',
+      CONFIRM_SLOT_GAMES: 'Confirm games',
+      WAIVE_FINDING: 'Waive finding',
+      OPEN_EVENT: 'Open event',
+    },
     ProviderSyncFindingAction: {
       MAP_PARTICIPANT: 'Map participant',
       LINK_SLOT: 'Link to existing',
@@ -883,6 +902,7 @@ export const enUS = {
       LEAGUE_PLAN_PREVIEW_ENDING: 'Premium preview period ending',
       CONTEST_REOPENED: 'Event postponed, picks open again',
       CONTEST_RESULTS_CORRECTED: 'Results corrected',
+      SLOT_RESETTLED_AUTOMATICALLY: 'Slot re-settled automatically',
     },
     EmailAudience: {
       MEMBERS: 'Members',
@@ -1008,6 +1028,7 @@ export const enUS = {
       LEAGUE_MEMBERSHIP: 'League membership',
       LEAGUE_PLAN_RENEWAL: 'League plan renewal',
       EVENT_COUNTDOWN: 'Event countdown',
+      SLOT_RESETTLE: 'Slot Re-settle',
     },
     EmailSkipReason: {
       EMAIL_DISABLED: 'Email off',

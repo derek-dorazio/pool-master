@@ -51,24 +51,23 @@ export class SignInRateLimit {
 
   constructor(private readonly deps: SignInRateLimitDeps = {}) {
     const now = deps.now ?? (() => new Date());
-    const nowMs = () => now().getTime();
     this.signInsByAddress = new SlidingWindowRateLimiter(
       deps.signInsPerAddressPerMinute
         ?? readPerMinuteLimit('SIGN_IN_PER_ADDRESS_PER_MIN', DEFAULT_SIGN_INS_PER_ADDRESS_PER_MINUTE),
       MINUTE_MS,
-      nowMs,
+      now,
     );
     this.signInsByIdentifier = new SlidingWindowRateLimiter(
       deps.signInsPerIdentifierPerMinute
         ?? readPerMinuteLimit('SIGN_IN_PER_IDENTIFIER_PER_MIN', DEFAULT_SIGN_INS_PER_IDENTIFIER_PER_MINUTE),
       MINUTE_MS,
-      nowMs,
+      now,
     );
     this.signUpsByAddress = new SlidingWindowRateLimiter(
       deps.signUpsPerAddressPerMinute
         ?? readPerMinuteLimit('SIGN_UP_PER_ADDRESS_PER_MIN', DEFAULT_SIGN_UPS_PER_ADDRESS_PER_MINUTE),
       MINUTE_MS,
-      nowMs,
+      now,
     );
   }
 

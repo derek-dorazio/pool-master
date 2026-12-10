@@ -217,6 +217,7 @@ enum PrismaEmailTemplateKey {
   LEAGUE_PLAN_PREVIEW_ENDING
   CONTEST_REOPENED
   CONTEST_RESULTS_CORRECTED
+  SLOT_RESETTLED_AUTOMATICALLY
 }
 
 enum PrismaEmailMessageStatus {
@@ -323,6 +324,7 @@ enum PrismaEmailSubjectKind {
   LEAGUE_MEMBERSHIP
   LEAGUE_PLAN_RENEWAL
   EVENT_COUNTDOWN
+  SLOT_RESETTLE
 }
 
 enum PrismaEmailSkipReason {
@@ -1574,6 +1576,7 @@ model EmailMessage {
   subjectContestEvents           EmailSubjectContestEvent[]
   subjectContestEntriesLimits    EmailSubjectContestEntriesLimit[]
   subjectContestResettles        EmailSubjectContestResettle[]
+  subjectSlotResettles           EmailSubjectSlotResettle[]
   subjectEntries                 EmailSubjectEntry[]
   subjectEntrySubmissions        EmailSubjectEntrySubmission[]
   subjectContestRounds           EmailSubjectContestRound[]
@@ -1902,6 +1905,36 @@ model EmailSubjectContestResettle {
   @@index([contestId])
   @@index([backgroundJobId])
   @@map("email_subject_contest_resettles")
+}
+
+/// An email about a Season slot's Re-settle (#3060): the root admins told a correction re-settled
+/// the slot by itself, or that it could not.
+/// Definitive for: which slot and which Re-settle (when it was first asked for or due) an email to its recipient was about; the unique key says once.
+model EmailSubjectSlotResettle {
+  /// Source: FK (EmailMessage). Write: ONCE.
+  emailMessageId  String                 @id @map("email_message_id") @db.Uuid
+  /// Always SLOT_RESETTLE (a check holds it): with the template and the recipient, the email's own scoped key, which the
+  /// unique below hangs from, as SquadMembership.leagueId does.
+  /// Source: COPY (EmailMessage.subjectKind). Write: ONCE.
+  subjectKind     PrismaEmailSubjectKind @map("subject_kind")
+  /// Source: COPY (EmailMessage.templateKey). Write: ONCE.
+  templateKey     PrismaEmailTemplateKey @map("template_key")
+  /// Source: COPY (EmailMessage.recipientKey). Write: ONCE.
+  recipientKey    String                 @map("recipient_key") @db.VarChar(255)
+  /// The Season slot re-settled.
+  /// Source: FK (SportLeagueSeasonCompetitionSlot). Write: ONCE.
+  seasonSlotId    String                 @map("season_slot_id") @db.Uuid
+  /// When the Re-settle was asked for, or (a correction's) when it was due: one email per Re-settle,
+  /// whichever of its jobs tells it, however often a job runs again.
+  /// Source: COPY (the Re-settle job's payload). Write: ONCE.
+  requestedAt     DateTime               @map("requested_at") @db.Timestamptz
+
+  emailMessage  EmailMessage                     @relation(fields: [emailMessageId, subjectKind, templateKey, recipientKey], references: [id, subjectKind, templateKey, recipientKey], onDelete: Cascade, map: "email_subject_slot_resettles_email_message_fkey")
+  seasonSlot    SportLeagueSeasonCompetitionSlot @relation(fields: [seasonSlotId], references: [id], onDelete: Cascade)
+
+  @@unique([templateKey, recipientKey, seasonSlotId, requestedAt])
+  @@index([seasonSlotId])
+  @@map("email_subject_slot_resettles")
 }
 
 /// An email about an entry (#2418), such as its squares draw receipt.
@@ -6633,6 +6666,7 @@ model SportLeagueSeasonCompetitionSlot {
 
   /// The target of an event slot's composite key.
   emailSubjectTiebreakerGames EmailSubjectContestTiebreakerGame[]
+  emailSubjectSlotResettles   EmailSubjectSlotResettle[]
 
   @@unique([sportLeagueSeasonId, id], map: "sport_league_season_competition_slots_season_id_key")
   /// The target of a provider link's composite key, which keeps the link on the slot's own league.
@@ -6648,6 +6682,8 @@ model SportLeagueSeasonCompetitionSlot {
   @@index([sportLeagueSeasonId, sportLeagueSeasonCompetitionId], map: "sport_league_season_competition_slots_season_competition_idx")
   @@index([sportLeagueId, sportLeagueCompetitionSlotId], map: "sport_league_season_competition_slots_definition_idx")
   @@index([statusSetByUserId], map: "sport_league_season_competition_slots_status_set_by_idx")
+  /// Upcoming starts (#3065) reads the slots whose posted span meets its window, from their end.
+  @@index([endsAt], map: "sport_league_season_competition_slots_ends_at_idx")
   @@map("sport_league_season_competition_slots")
 }
 
