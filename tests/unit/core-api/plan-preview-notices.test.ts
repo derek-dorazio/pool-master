@@ -99,7 +99,7 @@ describe('PlanPreviewNotices', () => {
     ]);
   });
 
-  it('reads every ending league\'s told check once for the sweep, then reminds each league in a job of its own that reads only its own commissioners, none of its other members (#1336, #2852)', async () => {
+  it('reads every ending league\'s told check once for the sweep, then reminds each league in a job of its own that reads only its own told check and its own commissioners, none of its other members (#1336, #2852, #2967)', async () => {
     const leagues = [league];
     const commissioners = [commissioner];
     for (const [index, renewsAt] of [ENDS_AT, ENDS_AT, new Date(ENDS_AT.getTime() + 24 * HOUR)].entries()) {
@@ -111,6 +111,7 @@ describe('PlanPreviewNotices', () => {
       commissioners.push(owner);
     }
     const told = jest.spyOn(outbox, 'findLeaguesTold');
+    const toldOwn = jest.spyOn(outbox, 'findTold');
     const users = jest.spyOn(world.users, 'findActiveByLeagues');
     const { sweep, jobRows } = notices();
 
@@ -119,8 +120,9 @@ describe('PlanPreviewNotices', () => {
     expect(reminders()).toHaveLength(4);
     expect(jobRows.rows.filter((row) => row.type === BackgroundJobType.LEAGUE_PLAN_PREVIEW_ENDING_EMAILS).map((row) => row.payload))
       .toEqual(expect.arrayContaining(leagues.map((each) => ({ leagueId: each.id }))));
-    // The sweep's one told check for every league, then each league's job checks its own again.
-    expect(told).toHaveBeenCalledTimes(1 + leagues.length);
+    // The sweep's one told check for every league; each league's job asks after its own league only.
+    expect(told).toHaveBeenCalledTimes(1);
+    expect(toldOwn).toHaveBeenCalledTimes(leagues.length);
     // Each job's read answers again with the same leagues, to see whom it read.
     const readUsers = (await Promise.all(users.mock.calls.map((args) => world.users.findActiveByLeagues(...args)))).flat();
     expect(new Set(readUsers.map((user) => user.id))).toEqual(new Set(commissioners.map((user) => user.id)));

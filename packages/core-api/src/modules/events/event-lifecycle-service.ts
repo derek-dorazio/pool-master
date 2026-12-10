@@ -51,8 +51,11 @@ import { DISCARD_BACKGROUND_JOB, RunAgainLater, type BackgroundJobAnswer } from 
 export interface FinishedSportEventSettlement {
   /** The contests a finished slot settles (18.A): every one covering it still to complete, squares aside. */
   contestIdsToSettleOnSlot(seasonSlotId: string): Promise<string[]>;
-  /** The squares contests a decided Game settles (#711, #2019, #2691), by id; none once it is no longer decided. */
-  squaresContestIdsToSettleOnGame(sportEventRoundMatchGameId: string): Promise<string[]>;
+  /**
+   * The squares contests a decided Game settles (#711, #2019, #2691), by id, none once it is no
+   * longer decided; and whether the Game was cancelled (#2927).
+   */
+  squaresContestsToSettleOnGame(sportEventRoundMatchGameId: string): Promise<{ contestIds: string[]; gameCancelled: boolean }>;
   /** Settles one squares contest on its decided Game (#2691); answers whether it completed. */
   settleGameContest(input: { contestId: string; sportEventId: string; sportEventRoundMatchGameId: string; completedAt: Date }): Promise<boolean>;
 }
@@ -120,6 +123,8 @@ export interface EventLifecycleContestDeps {
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
   /** Where a draft field contest that can never open is raised (#2015). */
   findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent'>;
+  /** Where the go-live job queues itself again at the next contest's cutoff (#2927). */
+  goLiveJobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
 }
 
 /** A contest starts from OPEN; any other status is left where it is. */
@@ -271,8 +276,13 @@ export class EventLifecycleService {
    * (`waitForGoLive`), so it is told it went live (E1) before it is told it finished.
    */
   async settleFinishedGameContests(payload: SettleGameContestsJobPayload, now: Date = new Date()): Promise<BackgroundJobAnswer> {
-    const { notLive, goLivePending } = await this.contestsNotLive(payload.sportEventId, now, async () => (await this.contestDeps.contests.findSquaresOnGames([payload.sportEventRoundMatchGameId], { statuses: [ContestStatus.OPEN] })).map((contest) => contest.id));
-    const contestIds = (await this.settlement.contestSettlement.squaresContestIdsToSettleOnGame(payload.sportEventRoundMatchGameId)).filter((contestId) => !notLive.has(contestId));
+    const toSettle = await this.settlement.contestSettlement.squaresContestsToSettleOnGame(payload.sportEventRoundMatchGameId);
+    // A Game cancelled before its kickoff never takes its contests live: they settle as they stand,
+    // Final with no winners (#743), as a cancelled slot's do.
+    const { notLive, goLivePending } = toSettle.gameCancelled
+      ? { notLive: new Set<string>(), goLivePending: false }
+      : await this.contestsNotLive(payload.sportEventId, now, async () => (await this.contestDeps.contests.findSquaresOnGames([payload.sportEventRoundMatchGameId], { statuses: [ContestStatus.OPEN] })).map((contest) => contest.id));
+    const contestIds = toSettle.contestIds.filter((contestId) => !notLive.has(contestId));
     // poolmaster-allow-direct-job: a decided Game's job fans out one settle job per squares contest on it (#2691)
     const queued = await this.settlement.jobs.enqueueAll(contestIds.map((contestId) => settleGameContestJob(this.settlement.jobs, { ...payload, contestId })));
     this.logger?.info(
@@ -330,8 +340,8 @@ export class EventLifecycleService {
    * yet (a slot that went from scheduled to completed in one write queues both at once), or it ran
    * and could not take them live, or it was lost. Settling never takes a contest live, so the job
    * runs again for them: at once while the event's go-live job runs or is due (jobs run in order
-   * of their run time, so it runs after that job); otherwise it queues a go-live job and looks
-   * again in `GO_LIVE_RECHECK_MS`, so a go-live job that cannot move the contest is not run again
+   * of their run time, so it runs after that job); otherwise it raises CONTEST_NOT_LIVE_AT_SETTLE,
+   * queues a go-live job and looks again in `GO_LIVE_RECHECK_MS`, so a go-live job that cannot move the contest is not run again
    * and again. Past `GO_LIVE_WAIT_MS` from the finish it gives up and logs an error, since the
    * contests never went live. Answers undefined when nothing waits.
    */
@@ -350,10 +360,31 @@ export class EventLifecycleService {
       return undefined;
     }
     if (!goLivePending) {
+      // No go-live job is left, so it ran and could not take them live, or it was lost: a defect a root admin sees.
+      await this.raiseContestNotLiveAtSettle(sportEventId);
       // poolmaster-allow-direct-job: a settle job that finds its contests not live and no go-live job queues one and waits for it (#2927)
       await this.settlement.jobs.enqueueAll([activateEventContestsJob(this.settlement.jobs, sportEventId)]);
     }
     return new RunAgainLater(new Date(now.getTime() + (goLivePending ? 0 : GO_LIVE_RECHECK_MS)), `${notLive.size} contest(s) not live yet`);
+  }
+
+  /**
+   * One CONTEST_NOT_LIVE_AT_SETTLE error for the event (#2927): a settle job found contests it
+   * settles still OPEN with no go-live job left to take them live.
+   */
+  private async raiseContestNotLiveAtSettle(sportEventId: string): Promise<void> {
+    const sportEvent = await this.sportEvents.findById(sportEventId);
+    if (!sportEvent) return;
+    // The finding service logs the error once, when the finding opens.
+    await this.contestDeps.findings.raise([{
+      kind: ProviderSyncFindingKind.CONTEST_NOT_LIVE_AT_SETTLE,
+      severity: ProviderSyncFindingSeverity.ERROR,
+      sportLeagueId: sportEvent.sportLeagueId,
+      sportEventId,
+      providerId: null,
+      providerValue: null,
+      providerValueName: null,
+    }]);
   }
 
   /**
@@ -364,6 +395,9 @@ export class EventLifecycleService {
    * whether it has started. One already completed did start, so its contests still go live first,
    * as they would have inline. A retry finds the contests already live and moves none. A run that
    * moves nothing, or skips the event, leaves no job row (#1865): the sweep queues one per due event.
+   * It then queues itself again at the earliest cutoff still ahead of an OPEN contest on the event
+   * (#2927), so each contest goes live at its cutoff rather than at the sweep's next pass. Anything
+   * that sets or moves a cutoff queues it to run now, which works out that time again.
    */
   async activateEventContests(payload: EventContestsJobPayload, now: Date = new Date()): Promise<BackgroundJobAnswer> {
     const sportEvent = await this.sportEvents.findById(payload.sportEventId);
@@ -374,9 +408,13 @@ export class EventLifecycleService {
       );
       return DISCARD_BACKGROUND_JOB;
     }
+    const { activated, nextCutoff } = await this.goLive(sportEvent, now);
+    if (nextCutoff !== undefined) {
+      // poolmaster-allow-direct-job: the go-live job continues as one more, at the next contest's cutoff (#2927)
+      await this.contestDeps.goLiveJobs.enqueueAll([activateEventContestsJob(this.contestDeps.goLiveJobs, sportEvent.id, nextCutoff)]);
+    }
     // A sweep's pass over an event with nothing past its cutoff yet leaves no job row (#1865).
-    const changedCount = await this.activateContestsPastCutoff(sportEvent, now);
-    return changedCount === 0 ? DISCARD_BACKGROUND_JOB : { changedCount };
+    return activated === 0 ? DISCARD_BACKGROUND_JOB : { changedCount: activated };
   }
 
   /**
@@ -476,6 +514,20 @@ export class EventLifecycleService {
     now: Date = new Date(),
     knownGames?: readonly SportEventRoundMatch[],
   ): Promise<number> {
+    return (await this.goLive(sportEvent, now, knownGames)).activated;
+  }
+
+  /**
+   * `activateContestsPastCutoff`, answering also the earliest cutoff still ahead of an OPEN
+   * contest on the event (#2927): when the go-live job runs next. A contest whose window has no
+   * start yet (its slot not dated) has no time: its slot's start queues the job (#2013).
+   */
+  private async goLive(
+    sportEvent: SportEvent,
+    now: Date,
+    knownGames?: readonly SportEventRoundMatch[],
+  ): Promise<{ activated: number; nextCutoff?: Date }> {
+    let nextCutoff: number | undefined;
     const atCutoff = await this.contestDeps.contests.findBySportEvent(sportEvent.id, { statuses: AT_CUTOFF });
     const candidates = atCutoff.filter((contest) => STARTABLE.includes(contest.status));
     let games: readonly SportEventRoundMatch[] | undefined = knownGames;
@@ -498,6 +550,8 @@ export class EventLifecycleService {
         now,
       );
       if (!hasSportEventStarted(window, now)) {
+        const startsAt = window.startDate?.getTime();
+        if (startsAt !== undefined && startsAt > now.getTime()) nextCutoff = Math.min(nextCutoff ?? startsAt, startsAt);
         continue;
       }
       // A window that started with no start yet (its slot under way before the sync scheduled it) starts now.
@@ -530,7 +584,7 @@ export class EventLifecycleService {
       }
     }
     await this.checkFieldContestsThatCannotOpen(sportEvent, atCutoff.filter((contest) => contest.status === ContestStatus.DRAFT), now, games);
-    return activatedCount;
+    return { activated: activatedCount, ...(nextCutoff !== undefined && { nextCutoff: new Date(nextCutoff) }) };
   }
 
   /**

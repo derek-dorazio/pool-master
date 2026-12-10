@@ -88,7 +88,7 @@ describe('ContestLifecycle.transition, one contest', () => {
     await contestLifecycle.transition('contest-1', { from: [ContestStatus.ACTIVE], to: ContestStatus.OPEN, startsAt: STARTS_AT, sportEventId: 'sport-event-1' });
 
     expect(written[0]?.transition).not.toHaveProperty('sportEventId');
-    expect(written[0]?.jobTypes).toEqual([BackgroundJobType.CONTEST_REOPENED_EMAILS, BackgroundJobType.REBUILD_LEADERBOARDS]);
+    expect(written[0]?.jobTypes).toEqual([BackgroundJobType.CONTEST_REOPENED_EMAILS, BackgroundJobType.REBUILD_LEADERBOARDS, BackgroundJobType.ACTIVATE_EVENT_CONTESTS]);
   });
 });
 

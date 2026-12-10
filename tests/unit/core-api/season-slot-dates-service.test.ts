@@ -29,19 +29,19 @@ function serviceOver(slots: EventSlotKickoffs[]) {
 const jobTypesOf = (record: SyncedSlotsRecord | undefined) => (record?.jobs ?? []).map((job) => job.type).sort();
 
 describe('SeasonSlotDatesService.refreshFromGames', () => {
-  it('moves a slot to its Games\' earliest and latest kickoff when a kickoff moved later, with the reopen, reminder and tiebreaker jobs', async () => {
+  it('moves a slot to its Games\' earliest and latest kickoff when a kickoff moved later, with the reopen, reminder, tiebreaker and go-live timing jobs', async () => {
     const { service, written } = serviceOver([slot({ kickoffs: [at(20), null, at(23)] })]);
 
     await expect(service.refreshFromGames('event-week-14')).resolves.toEqual({ changedCount: 1 });
     expect(written.map((record) => record.slotDates)).toEqual([[{ seasonSlotId: 'slot-week-14', startsAt: at(20), endsAt: at(23) }]]);
-    expect(jobTypesOf(written[0])).toEqual([BackgroundJobType.RECHECK_EVENT_REMINDERS, BackgroundJobType.REFRESH_SLOT_TIEBREAKERS, BackgroundJobType.REOPEN_EVENT_CONTESTS].sort());
+    expect(jobTypesOf(written[0])).toEqual([BackgroundJobType.RECHECK_EVENT_REMINDERS, BackgroundJobType.REFRESH_SLOT_TIEBREAKERS, BackgroundJobType.REOPEN_EVENT_CONTESTS, BackgroundJobType.ACTIVATE_EVENT_CONTESTS].sort());
   });
 
-  it('moves a slot whose kickoff came earlier without reopening its contests, still rechecking reminders and tiebreakers', async () => {
+  it('moves a slot whose kickoff came earlier without reopening its contests, still rechecking reminders and tiebreakers and timing the go-live again', async () => {
     const { service, written } = serviceOver([slot({ kickoffs: [at(16), at(21)] })]);
 
     await expect(service.refreshFromGames('event-week-14')).resolves.toEqual({ changedCount: 1 });
-    expect(jobTypesOf(written[0])).toEqual([BackgroundJobType.RECHECK_EVENT_REMINDERS, BackgroundJobType.REFRESH_SLOT_TIEBREAKERS].sort());
+    expect(jobTypesOf(written[0])).toEqual([BackgroundJobType.RECHECK_EVENT_REMINDERS, BackgroundJobType.REFRESH_SLOT_TIEBREAKERS, BackgroundJobType.ACTIVATE_EVENT_CONTESTS].sort());
   });
 
   it('writes nothing when every slot already has its Games\' dates, has no kickoff yet, or is completed', async () => {

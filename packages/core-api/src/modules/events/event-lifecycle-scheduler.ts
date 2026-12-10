@@ -35,7 +35,7 @@ import type { SportEventRepository } from '@poolmaster/shared/db';
 import type { JobLock } from '../../core/job-lock';
 import { LockedSweep } from '../../core/locked-sweep';
 import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
-import { activateEventContestsJob, CONTEST_STATUSES_AT_CUTOFF } from './event-contests-job-requests';
+import { activateEventContestsJob, CONTEST_STATUSES_AT_CUTOFF, CONTEST_STATUSES_STARTABLE } from './event-contests-job-requests';
 
 const SWEEP_INTERVAL_MS = 5 * 60 * 1000;
 const SWEEP_LOCK_KEY = 'event-lifecycle-sweep';
@@ -85,7 +85,8 @@ export class EventLifecycleScheduler {
     // Nothing on an event is due before its start, so the read skips a scheduled event not yet
     // started; once it has, a contest goes live at its first covered Game, and a squares contest
     // at its game's kickoff, mid-event (#711): the job works out which.
-    const sportEventIds = await this.options.sportEvents.findIdsWithContestsAtCutoff(this.now(), CONTEST_STATUSES_AT_CUTOFF);
+    // A completed event is swept too while an OPEN contest covers it: its go-live job was lost (#2927).
+    const sportEventIds = await this.options.sportEvents.findIdsWithContestsAtCutoff(this.now(), CONTEST_STATUSES_AT_CUTOFF, CONTEST_STATUSES_STARTABLE);
     if (sportEventIds.length === 0) return;
     // poolmaster-allow-direct-job: the event lifecycle sweep's timer starts each event's go-live
     const queuedCount = await this.options.jobs.enqueueAll(sportEventIds.map((sportEventId) => activateEventContestsJob(this.options.jobs, sportEventId)));

@@ -477,6 +477,17 @@ export class InMemoryContestWorld {
     return cutoff.kind === ContestCutoffKind.FIRST_COVERED_GAME && events.some((event) => hasSportEventStarted(cutoffTiming(cutoff, event, [], now), now));
   }
 
+
+  /** The drafts `findDraftsStartingBy` reads, as the adapter reads them. */
+  private draftsStartingBy({ startsAfter, startsBy, createdBy, slotStatuses, eventStatuses }: Parameters<ContestRepository['findDraftsStartingBy']>[0]): Contest[] {
+    return [...this.contests.values()].filter((contest) =>
+      contest.status === ContestStatus.DRAFT && contest.createdAt <= createdBy
+      && contest.coveredSlots.some((slot) => {
+        if (!slot.isTestData) return slot.startsAt !== null && slot.startsAt > startsAfter && slot.startsAt <= startsBy && slotStatuses.includes(slot.status);
+        const event = this.sportEvents.get(slot.sportEventId ?? '');
+        return event !== undefined && event.startDate <= startsBy && eventStatuses.includes(event.status);
+      }));
+  }
   contestRepo(): ContestRepository {
     return {
       findById: async (id) => this.contests.get(id) ?? null,
@@ -526,13 +537,10 @@ export class InMemoryContestWorld {
         [...this.contests.values()].filter((contest) => contest.sportEventIds.some((sportEventId) => sportEventIds.includes(sportEventId))),
       findByStatuses: async (statuses) =>
         [...this.contests.values()].filter((contest) => statuses.includes(contest.status)),
-      findDraftsStartingBy: async ({ startsAfter, startsBy, createdBy, slotStatuses, eventStatuses }) => [...this.contests.values()].filter((contest) =>
-        contest.status === ContestStatus.DRAFT && contest.createdAt <= createdBy
-        && contest.coveredSlots.some((slot) => {
-          if (!slot.isTestData) return slot.startsAt !== null && slot.startsAt > startsAfter && slot.startsAt <= startsBy && slotStatuses.includes(slot.status);
-          const event = this.sportEvents.get(slot.sportEventId ?? '');
-          return event !== undefined && event.startDate <= startsBy && eventStatuses.includes(event.status);
-        })),
+      findLeagueContestsOnSportEvents: async (leagueId, sportEventIds) =>
+        [...this.contests.values()].filter((contest) => contest.leagueId === leagueId && contest.sportEventIds.some((sportEventId) => sportEventIds.includes(sportEventId))),
+      findDraftsStartingBy: async (query) => this.draftsStartingBy(query),
+      findLeagueDraftsStartingBy: async (leagueId, query) => this.draftsStartingBy(query).filter((contest) => contest.leagueId === leagueId),
       findSweepstakesDueForDraw: async ({ startsBy, slotStatuses, eventStatuses }) => [...this.contests.values()].filter((contest) =>
         contest.contestType === ContestType.RANDOM_DRAW && contest.status === ContestStatus.OPEN && contest.drawnAt === undefined
         && [...this.entries.values()].some((entry) => entry.contestId === contest.id)
