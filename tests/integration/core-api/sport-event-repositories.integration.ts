@@ -158,14 +158,6 @@ describe('SportEventRepository — writes', () => {
     expect(updated).toMatchObject({ name: 'Renamed Open', venue: undefined, endDate: undefined, roundCount: 0 });
   });
 
-  it('filters by a case-insensitive name substring', async () => {
-    const { events } = repos();
-    await createEvent('Harbour Classic');
-    await createEvent('Desert Open');
-
-    expect((await events.findAll({ q: 'harbour' })).map((row) => row.name)).toEqual(['Harbour Classic']);
-  });
-
   it("lists one Season's events through an index that leads on the Season, not by reading every event", async () => {
     const { events } = repos();
     const thisSeason = await createEvent('Season Open', 2031);
@@ -232,7 +224,7 @@ describe('SportEventRepository — writes', () => {
     expect(await events.findEmptyTierNumbers([slot.id, bareSlot.id])).toEqual(new Map([[slot.id, [2, 3]], [bareSlot.id, []]]));
   });
 
-  it('finds the events the lifecycle sweep queues a go-live job for: under way, or scheduled with its start passed, held or not, that an open or draft contest covers, in one statement with no unindexed scan', async () => {
+  it('finds the events the lifecycle sweep queues a go-live job for: under way, or scheduled with its start passed, held or not, that an open or draft contest covers, and completed ones an open contest still covers, in one statement with no unindexed scan', async () => {
     const { events } = repos();
     const now = new Date('2026-06-05T12:00:00.000Z');
     const contestOn = async (sportEventId: string, status: ContestStatus) => {
@@ -253,16 +245,19 @@ describe('SportEventRepository — writes', () => {
     const completed = await createEvent('Completed');
     await moveEventStatus(events, completed.id, SportEventStatus.COMPLETED);
     await contestOn(completed.id, ContestStatus.OPEN);
+    const completedDraft = await createEvent('Completed, Draft Only');
+    await moveEventStatus(events, completedDraft.id, SportEventStatus.COMPLETED);
+    await contestOn(completedDraft.id, ContestStatus.DRAFT);
     const allLive = await createEvent('Only Live Contests');
     await moveEventStatus(events, allLive.id, SportEventStatus.IN_PROGRESS);
     await contestOn(allLive.id, ContestStatus.ACTIVE);
     const uncovered = await createEvent('No Contest');
     await moveEventStatus(events, uncovered.id, SportEventStatus.IN_PROGRESS);
-    const created = new Set([inProgress.id, started.id, held.id, ahead.id, completed.id, allLive.id, uncovered.id]);
+    const created = new Set([inProgress.id, started.id, held.id, ahead.id, completed.id, completedDraft.id, allLive.id, uncovered.id]);
 
-    const { result, statements } = await recordStatements(() => events.findIdsWithContestsAtCutoff(now, [ContestStatus.OPEN, ContestStatus.DRAFT]));
+    const { result, statements } = await recordStatements(() => events.findIdsWithContestsAtCutoff(now, [ContestStatus.OPEN, ContestStatus.DRAFT], [ContestStatus.OPEN]));
 
-    expect(result.filter((id) => created.has(id)).sort((a, b) => a.localeCompare(b))).toEqual([inProgress.id, started.id, held.id].sort((a, b) => a.localeCompare(b)));
+    expect(result.filter((id) => created.has(id)).sort((a, b) => a.localeCompare(b))).toEqual([inProgress.id, started.id, held.id, completed.id].sort((a, b) => a.localeCompare(b)));
     expect(statements).toHaveLength(1);
     await expect(findUnindexedScans(getPrisma(), statements.map(({ sql }) => ({ sql, test: 'findIdsWithContestsAtCutoff' })))).resolves.toEqual([]);
   });
@@ -322,22 +317,6 @@ describe('SportEventRoundRepository — writes', () => {
 
     const [round] = await rounds.findBySportEvent(event.id);
     expect(round.scheduledDate).toEqual(new Date('2026-06-04T12:00:00.000Z'));
-  });
-
-  it('reads several events\' rounds at once, in round order, with an empty list for an event without rounds', async () => {
-    const { rounds } = repos();
-    const withRounds = await createEvent('With Rounds');
-    const without = await createEvent('Without Rounds');
-    await createRoundRows(getPrisma(), rounds, withRounds, [
-      { roundNumber: 2, scheduledDate: new Date('2026-06-05T12:00:00.000Z') },
-      { roundNumber: 1, scheduledDate: new Date('2026-06-04T12:00:00.000Z') },
-    ]);
-
-    const byEvent = await rounds.findBySportEvents([withRounds.id, without.id]);
-
-    expect(byEvent.get(withRounds.id)?.map((round) => round.roundNumber)).toEqual([1, 2]);
-    expect(byEvent.get(without.id)).toEqual([]);
-    expect(await rounds.findBySportEvents([])).toEqual(new Map());
   });
 });
 

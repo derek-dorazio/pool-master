@@ -37,6 +37,10 @@ import {
 import {
   activateDecidedGameContestsHandler,
   activateEventContestsHandler,
+  timeOpenedContestGoLiveHandler,
+  timeRescheduledSlotsGoLiveHandler,
+  timeRescheduledEventGoLiveHandler,
+  timeMovedGamesGoLiveHandler,
   activatePeriodScoredContestsHandler,
   activateSlotContestsHandler,
   reopenRescheduledEventContestsHandler,
@@ -67,7 +71,7 @@ export const DOMAIN_EVENT_HANDLERS = {
     // A released event's first slot gets its player tier set (#2030).
     buildPlayerTierSetsOnReleaseHandler,
   ],
-  [DomainEventType.SPORT_EVENT_RESCHEDULED]: [tellLeaguesEventRescheduledHandler, reopenRescheduledEventContestsHandler],
+  [DomainEventType.SPORT_EVENT_RESCHEDULED]: [tellLeaguesEventRescheduledHandler, reopenRescheduledEventContestsHandler, timeRescheduledEventGoLiveHandler],
   [DomainEventType.SPORT_EVENT_RESULTS_CHANGED]: [rebuildChangedResultsLeaderboardsHandler],
   // A games write also dates the event's slots from their Games (#2689): their dates are contests' cutoffs.
   [DomainEventType.SPORT_EVENT_GAMES_CHANGED]: [refreshSlotTiebreakersHandler, recheckRemindersOnGamesChangedHandler, refreshSeasonSlotDatesHandler],
@@ -87,13 +91,14 @@ export const DOMAIN_EVENT_HANDLERS = {
     tellLeagueContestSettledHandler,
     rebuildMovedContestLeaderboardsHandler,
     crownContestCupsHandler,
+    timeOpenedContestGoLiveHandler,
   ],
   [DomainEventType.SPORT_EVENT_FIELD_SYNCED]: [syncGamesThenTierFieldHandler],
   [DomainEventType.PARTICIPANT_PROVIDER_MAPPED]: [resolveMappedParticipantFindingsHandler],
   // Status bubbles up (#2013): a Match that moved refreshes its event's slots, and a slot that moved
   // its event; a result written in a FINAL slot moves its competition's champion (#2158).
   [DomainEventType.MATCH_STATUS_CHANGED]: [refreshSlotStatusHandler, refreshFinalChampionHandler],
-  [DomainEventType.GAMES_POSTPONED_OR_MOVED]: [voidUnplayedGamePicksHandler],
+  [DomainEventType.GAMES_POSTPONED_OR_MOVED]: [voidUnplayedGamePicksHandler, timeMovedGamesGoLiveHandler],
   // Each contest the void reached reopens its own weeks in a job of its own (#2916).
   [DomainEventType.GAME_PICKS_VOIDED]: [reopenVoidedEntryWeeksHandler],
   // The entries that guessed a replaced tiebreaker game are told; their guess stays (#2016).
@@ -107,7 +112,7 @@ export const DOMAIN_EVENT_HANDLERS = {
   [DomainEventType.SEASON_COMPETITION_STATUS_CHANGED]: [refreshSeasonPhaseStatusHandler],
   // A slot moved later reopens the live contests whose cutoff moved back past now (#2015); any
   // change of a slot's dates rechecks its event's reminders and tiebreakers (#2689).
-  [DomainEventType.SEASON_SLOTS_RESCHEDULED]: [reopenRescheduledSlotContestsHandler, recheckRemindersOnSlotsRescheduledHandler, refreshRescheduledSlotTiebreakersHandler],
+  [DomainEventType.SEASON_SLOTS_RESCHEDULED]: [reopenRescheduledSlotContestsHandler, recheckRemindersOnSlotsRescheduledHandler, refreshRescheduledSlotTiebreakersHandler, timeRescheduledSlotsGoLiveHandler],
   // An eventless, uncovered week the feed lists no game in is cancelled (26.4c): its competition follows.
   [DomainEventType.SEASON_SLOT_FOUND_UNPLAYED]: [refreshUnplayedSlotCompetitionHandler],
   [DomainEventType.SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON]: [catchUpEventStatusHandler],

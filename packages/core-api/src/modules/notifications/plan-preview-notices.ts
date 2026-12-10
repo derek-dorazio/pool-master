@@ -46,7 +46,8 @@ export interface PlanPreviewNoticeDeps extends LeagueMemberDeps {
   plans: Pick<LeaguePlanService, 'moveEndedToFree'>;
   /** The reminder says what Free allows. */
   planEntitlements: Pick<PlanEntitlementsService, 'forPlan'>;
-  email: Pick<EmailService, 'send' | 'leaguesToldAbout'>;
+  /** The sweep reads every due league told at once; a league's job asks after its own league only (#2967). */
+  email: Pick<EmailService, 'send' | 'toldAbout' | 'leaguesToldAbout'>;
   /** Reminders go at the overnight hour every scheduled league email uses. */
   readConfig: () => Pick<EmailConfig, 'weeklyDigestHour'>;
   appBaseUrl: string;
@@ -118,8 +119,9 @@ export class PlanPreviewNotices implements DueNotifications {
     if (league === undefined) return DISCARD_BACKGROUND_JOB;
     const reminder = reminderOf(league, today);
     if (reminder === null) return DISCARD_BACKGROUND_JOB;
-    const [told] = await this.deps.email.leaguesToldAbout('LEAGUE_PLAN_PREVIEW_ENDING', [{ kind: EmailSubjectKind.LEAGUE_PLAN_RENEWAL, renewsAt: league.planRenewsAt, reminderDays: reminder.days }]);
-    if (told.has(league.id)) return DISCARD_BACKGROUND_JOB;
+    // Only this league's own reminder, the subject its send records, never every league told (#2967).
+    const [told] = await this.deps.email.toldAbout('LEAGUE_PLAN_PREVIEW_ENDING', [{ kind: EmailSubjectKind.LEAGUE_PLAN_RENEWAL, leagueId: league.id, renewsAt: league.planRenewsAt, reminderDays: reminder.days }]);
+    if (told) return DISCARD_BACKGROUND_JOB;
     let commissioners: User[];
     try {
       commissioners = (await activeCommissionersByLeague(this.deps, [league.id])).get(league.id) ?? [];

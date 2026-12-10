@@ -51,17 +51,6 @@ async function eventIn(sportLeagueId: string, seasonId: string, synced: boolean)
 }
 
 describe('PrismaSportLeagueSeasonRepository', () => {
-  it('finds a Season by id with its span and championship year, and null for an id no Season has', async () => {
-    const { league, s2026 } = await seasonedLeague();
-    const repository = new PrismaSportLeagueSeasonRepository(getPrisma());
-
-    await expect(repository.findById(s2026)).resolves.toEqual({
-      id: s2026, sportLeagueId: league.id, name: '2026', championshipYear: 2026,
-      startsAt: new Date('2026-01-01T00:00:00.000Z'), endsAt: new Date('2026-12-31T23:59:59.999Z'),
-    });
-    await expect(repository.findById(randomUUID())).resolves.toBeNull();
-  });
-
   it('gives the sync every Season of the league earliest first, each with the provider id of the mapping asked for, and none for another mapping', async () => {
     const { league, mappingId, s2025, s2026, s2027 } = await seasonedLeague();
     const repository = new PrismaSportLeagueSeasonRepository(getPrisma());

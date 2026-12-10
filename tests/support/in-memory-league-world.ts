@@ -12,7 +12,7 @@
  *   - `memberships.findByLeagueAndUser` → any status (unique on league + user)
  *   - `leagues.findByUser` → leagues where the user holds an ACTIVE membership
  *   - `squads.findByLeague` → active squads unless `includeInactive`
- *   - `squadMemberships.findBySquad(s)` → ACTIVE rows unless `includeInactive`
+ *   - `squadMemberships.findBySquad(s)` → ACTIVE rows
  *   - `users.findActiveByLeague` → users with an ACTIVE membership, as the port documents
  *   - `leagueInvitations.findByEmail` / `ownerInvitations.findPendingByLeagueAndEmail` → PENDING
  *
@@ -353,10 +353,10 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
   };
 
   const squadMembershipRepo: SquadMembershipRepository = {
-    findBySquad: async (squadId, includeInactive = false) =>
-      squadMemberships.where((row) => row.squadId === squadId && (includeInactive || isActiveSquadMembership(row))),
-    findBySquads: async (squadIds, includeInactive = false) =>
-      squadMemberships.where((row) => squadIds.includes(row.squadId) && (includeInactive || isActiveSquadMembership(row))),
+    findBySquad: async (squadId) =>
+      squadMemberships.where((row) => row.squadId === squadId && isActiveSquadMembership(row)),
+    findBySquads: async (squadIds) =>
+      squadMemberships.where((row) => squadIds.includes(row.squadId) && isActiveSquadMembership(row)),
     findBySquadAndUser: async (squadId, userId) =>
       one(squadMemberships.where((row) => row.squadId === squadId && row.userId === userId)),
     findByLeagueAndUser: async (leagueId, userId) =>

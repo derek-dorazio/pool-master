@@ -35,7 +35,7 @@ beforeEach(() => cleanupTestData());
 function lifecycleCountingSettlements() {
   const settlement: FinishedSportEventSettlement = {
     contestIdsToSettleOnSlot: async () => [],
-    squaresContestIdsToSettleOnGame: async () => [],
+    squaresContestsToSettleOnGame: async () => ({ contestIds: [], gameCancelled: false }),
     settleGameContest: async () => false,
   };
   const { queue } = integrationBackgroundJobs();
@@ -45,6 +45,7 @@ function lifecycleCountingSettlements() {
       configurations: new PrismaContestConfigurationRepository(getAppPrisma()),
       matches: new PrismaSportEventRoundMatchRepository(getAppPrisma()),
       findings: integrationSyncFindings(),
+      goLiveJobs: queue,
     },
     new PrismaSportEventRepository(getAppPrisma()),
     testDomainEvents({ queue }),

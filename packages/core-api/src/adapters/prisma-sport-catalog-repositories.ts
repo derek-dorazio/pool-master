@@ -75,8 +75,7 @@ import type {
   SlotPricing,
   SlotTierSettings, CompetitionFormat, ContestStatus, ProviderCode
 } from '@poolmaster/shared/domain';
-import { ACTIVE_LEAGUE_CONTEST_STATUSES, eventNameOf, chooseTierSetSlot, chooseTierSetSlots, choosePlayerSetSlots, compareCoveredSlots, tierSetContestTypes, TierSetKind, compareMatchPlaces, compareSeasonSlots, isTestEvent, nextSlotToStart, providerCodeOfSourceId, providerSourceIdOf, requireProviderCodeOfSourceId, slotPeriodsOf, SeasonSlotStatus, slotTierLayoutOf, SportEventParticipantStatus, STARTED_SEASON_SLOT_STATUSES, seatsHoldingRelease, SportEventStatus, SlotKind, ValuationSource } from '@poolmaster/shared/domain';
-import { eventSearchWords } from '@poolmaster/shared/display-strings';
+import { ACTIVE_LEAGUE_CONTEST_STATUSES, eventNameOf, chooseTierSetSlot, chooseTierSetSlots, choosePlayerSetSlots, compareCoveredSlots, tierSetContestTypes, TierSetKind, compareMatchPlaces, compareSeasonSlots, isTestEvent, nextSlotToStart, providerCodeOfSourceId, providerSourceIdOf, requireProviderCodeOfSourceId, slotPeriodsOf, SeasonSlotStatus, slotTierLayoutOf, SportEventParticipantStatus, STARTED_SEASON_SLOT_STATUSES, seatsHoldingRelease, SportEventStatus, ValuationSource } from '@poolmaster/shared/domain';
 import { forgettingReads, memoizedRead, memoizedReadGroups, memoizedReadMany, ReadMemoKey, type ReadMemoPrefix } from '../core/request-read-memo';
 import { backgroundJobsInsert, insertBackgroundJobs } from './prisma-background-job-repository';
 import { TIER_PROFILE_INCLUDE, toPlatformTierProfile } from './prisma-profile-repositories';
@@ -441,7 +440,6 @@ export class PrismaSportEventRepository implements SportEventRepository {
   }
 
   async findAll(filters: SportEventFilters): Promise<SportEvent[]> {
-    const search = filters.q === undefined ? null : await this.eventSearch(filters.q);
     const rows = await this.prisma.sportEvent.findMany({
       where: {
         ...(filters.statuses !== undefined && { status: { in: [...filters.statuses] } }),
@@ -461,46 +459,14 @@ export class PrismaSportEventRepository implements SportEventRepository {
         ...(filters.slotDefinitionIds !== undefined && {
           slots: { some: { seasonSlot: { sportLeagueCompetitionSlotId: { in: [...filters.slotDefinitionIds] } } } },
         }),
-        ...(search !== null && { AND: search }),
         ...(filters.releasedOnly && { NOT: { status: SportEventStatus.DRAFT } }),
-        ...((filters.startsFrom !== undefined || filters.startsBefore !== undefined) && {
-          startDate: { gte: filters.startsFrom, lt: filters.startsBefore },
-        }),
+        ...(filters.startsBefore !== undefined && { startDate: { lt: filters.startsBefore } }),
         ...(filters.slotStillToStartWithin !== undefined && slotStillToStartWithin(filters.slotStillToStartWithin.after, filters.slotStillToStartWithin.by)),
       },
       include: SPORT_EVENT_INCLUDE,
       orderBy: [{ startDate: 'asc' }, { name: 'asc' }],
     });
     return rows.map(toSportEvent);
-  }
-
-  /**
-   * An event search's conditions (#2314), one per word (`eventSearchWords`), each met by the
-   * event's stored name or, for a week event, which stores none, by its league's name (a word) or
-   * its WEEK slot's number (a whole number), so "NFL Week 5" finds week 5 and not week 15. The leagues and week slots
-   * are read first, so the event read stays on its name, league and id indexes.
-   */
-  private async eventSearch(q: string): Promise<Prisma.SportEventWhereInput[]> {
-    const words = eventSearchWords(q);
-    const weekNumbers = [...new Set(words.flatMap((word) => (word.weekNumber === null ? [] : [word.weekNumber])))];
-    const weekSlots = weekNumbers.length === 0 ? [] : await this.prisma.sportLeagueSeasonCompetitionSlot.findMany({
-      where: { definition: { slotKind: SlotKind.WEEK, weekNumber: { in: weekNumbers } } },
-      select: { definition: { select: { weekNumber: true } }, eventSlot: { select: { sportEventId: true } } },
-    });
-    return Promise.all(words.map(async (word): Promise<Prisma.SportEventWhereInput> => {
-      // A number names a week, not a league.
-      // poolmaster-allow-query-in-loop: one read of the small sport_leagues table per word of a search someone typed, a handful at most
-      const leagueIds = word.weekNumber !== null ? [] : (await this.prisma.sportLeague.findMany({ where: { name: { contains: word.text, mode: 'insensitive' } }, select: { id: true } }))
-        .map((league) => league.id);
-      const weekEventIds = weekSlots.flatMap((slot) => (slot.definition.weekNumber === word.weekNumber && slot.eventSlot !== null ? [slot.eventSlot.sportEventId] : []));
-      return {
-        OR: [
-          { name: { contains: word.text, mode: 'insensitive' } },
-          ...(leagueIds.length === 0 ? [] : [{ name: null, sportLeagueId: { in: leagueIds } }]),
-          ...(weekEventIds.length === 0 ? [] : [{ id: { in: weekEventIds } }]),
-        ],
-      };
-    }));
   }
 
   async createMany(inputs: readonly SportEventCreate[]): Promise<SportEvent[]> {
@@ -954,15 +920,17 @@ export class PrismaSportEventRepository implements SportEventRepository {
     return rows.map((row) => toNotifiedEvent(row, query.providerId));
   }
 
-  async findIdsWithContestsAtCutoff(now: Date, contestStatuses: readonly ContestStatus[]): Promise<string[]> {
+  async findIdsWithContestsAtCutoff(now: Date, contestStatuses: readonly ContestStatus[], finishedEventContestStatuses: readonly ContestStatus[]): Promise<string[]> {
+    const coveredBy = (statuses: readonly ContestStatus[]) => ({ slots: { some: { seasonSlot: { contestSlots: { some: { contest: { status: { in: [...statuses] } } } } } } } });
     const rows = await this.prisma.sportEvent.findMany({
       where: {
         // Held events too (#2642): a hold stops only the event's own status, never its contests going live.
         OR: [
-          { status: SportEventStatus.IN_PROGRESS },
-          { status: SportEventStatus.SCHEDULED, startDate: { lte: now } },
+          { status: SportEventStatus.IN_PROGRESS, ...coveredBy(contestStatuses) },
+          { status: SportEventStatus.SCHEDULED, startDate: { lte: now }, ...coveredBy(contestStatuses) },
+          // A finished event whose contest never went live (#2927): its go-live job was lost.
+          { status: SportEventStatus.COMPLETED, ...coveredBy(finishedEventContestStatuses) },
         ],
-        slots: { some: { seasonSlot: { contestSlots: { some: { contest: { status: { in: [...contestStatuses] } } } } } } },
       },
       select: { id: true },
     });
@@ -1009,18 +977,6 @@ export class PrismaSportEventRoundRepository implements SportEventRoundRepositor
       orderBy: { roundNumber: 'asc' },
     });
     return rows.map(toSportEventRound);
-  }
-
-  async findBySportEvents(sportEventIds: readonly string[]): Promise<Map<string, SportEventRound[]>> {
-    const rounds = new Map<string, SportEventRound[]>(sportEventIds.map((id) => [id, []]));
-    if (sportEventIds.length === 0) return rounds;
-    const rows = await this.prisma.sportEventRound.findMany({
-      where: { sportEventId: { in: [...sportEventIds] } },
-      include: ROUND_SLOT_INCLUDE,
-      orderBy: { roundNumber: 'asc' },
-    });
-    for (const row of rows) rounds.get(row.sportEventId)?.push(toSportEventRound(row));
-    return rounds;
   }
 
   async createMany(rounds: readonly SportEventRoundCreate[]): Promise<void> {
