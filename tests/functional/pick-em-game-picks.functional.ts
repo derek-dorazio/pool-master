@@ -46,8 +46,7 @@ import { tierSetSlotPath } from './tier-set-slot';
 import { moveEventStart } from '../support/clock-passes';
 
 // A confidence pick'em week end to end over HTTP (#716). An admin builds a four-team basketball
-// event and releases it; its final, whose teams are still to be decided, is called off, so the
-// week is its two first-round games. A commissioner creates a CONFIDENCE pick'em contest on it
+// event of one round and releases it; the week is its two games. A commissioner creates a CONFIDENCE pick'em contest on it
 // and opens it (a ranked one is refused, since the league's feed sends no poll), and the
 // commissioner's team and a member's team enter.
 //
