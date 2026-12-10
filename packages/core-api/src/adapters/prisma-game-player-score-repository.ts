@@ -8,6 +8,7 @@ import { Prisma, type PrismaClient } from '@prisma/client';
 import type { CompositeTotal, GamePlayerScoreRepository, GamePlayerScoreRow, ScoringGame, ScoringProfileWeight } from '@poolmaster/shared/db';
 import { SeasonSlotStatus, type BackgroundJobRequest, type SportStat, UNFINISHED_CONTEST_STATUSES } from '@poolmaster/shared/domain';
 import { backgroundJobsInsert } from './prisma-background-job-repository';
+import { mayFailOnConstraint } from '../core/unit-of-work';
 
 /** A contest still running names its composite: it has not gone final. */
 const SCORING_CONTEST_STATUSES = UNFINISHED_CONTEST_STATUSES;
@@ -149,7 +150,7 @@ export class PrismaGamePlayerScoreRepository implements GamePlayerScoreRepositor
     const finalGameIds = input.finalBoxScoreGameIds ?? [];
     if (games.length === 0 && finalGameIds.length === 0) return true;
     try {
-      await this.prisma.$transaction([
+      await mayFailOnConstraint(() => this.prisma.$transaction([
         ...(games.length === 0 ? [] : [
           this.prisma.sportEventRoundMatchGamePlayerScore.deleteMany({
             where: { OR: games.map((game) => ({ sportEventRoundMatchGameId: game.sportEventRoundMatchGameId, platformScoringProfileId: { in: [...game.platformScoringProfileIds] } })) },
@@ -158,7 +159,7 @@ export class PrismaGamePlayerScoreRepository implements GamePlayerScoreRepositor
         ]),
         ...(finalGameIds.length === 0 ? [] : [this.markFinalBoxScores(finalGameIds, input.scoredAt ?? new Date())]),
         ...(input.jobs === undefined || input.jobs.length === 0 ? [] : [backgroundJobsInsert(this.prisma, input.jobs)]),
-      ]);
+      ]));
       return true;
     } catch (error) {
       // P2002: a scoring of the same Games alongside this one committed its rows after this delete read.

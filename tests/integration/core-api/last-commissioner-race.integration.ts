@@ -42,7 +42,7 @@ const setRole = (headers: Record<string, string>, leagueId: string, userId: stri
   getApp().inject({ method: 'PUT', url: `/api/v1/leagues/${leagueId}/members/${userId}/role`, headers, payload: { role } });
 
 describe('a league keeps an active commissioner', () => {
-  it('lets one of two commissioners demoting each other at the same moment through, and refuses the other with LEAGUE_LAST_COMMISSIONER_REQUIRED', async () => {
+  it('lets one of two commissioners demoting each other at the same moment through, and refuses the other as the last commissioner, or as no longer one when the first demotion committed before its permission check', async () => {
     const { leagueId, first, second } = await leagueOfTwoCommissioners();
 
     const answers = await Promise.all([
@@ -50,8 +50,14 @@ describe('a league keeps an active commissioner', () => {
       setRole(second.headers, leagueId, first.user.id, 'MEMBER'),
     ]);
 
-    expect(answers.map((answer) => answer.statusCode).sort((a, b) => a - b)).toEqual([200, 400]);
-    expect(answers.find((answer) => answer.statusCode === 400)?.json<ErrorEnvelope>().error.code).toBe('LEAGUE_LAST_COMMISSIONER_REQUIRED');
+    // The other request's permission check runs before its unit of work, so it may read the
+    // demotion the first one has just committed: it is then no commissioner, and is refused as such.
+    expect(answers.filter((answer) => answer.statusCode === 200)).toHaveLength(1);
+    const refusal = answers.find((answer) => answer.statusCode !== 200);
+    expect([
+      '400 LEAGUE_LAST_COMMISSIONER_REQUIRED',
+      '403 LEAGUE_PERMISSION_DENIED',
+    ]).toContain(`${String(refusal?.statusCode)} ${String(refusal?.json<ErrorEnvelope>().error.code)}`);
     await expect(getPrisma().leagueMembership.count({ where: { leagueId, role: 'COMMISSIONER', status: 'ACTIVE' } })).resolves.toBe(1);
   });
 

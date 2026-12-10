@@ -31,6 +31,7 @@ import { setProviderCatalog } from '../../packages/core-api/src/adapters/provide
 import { testDomainEvents } from '../support/domain-events';
 import { fakeLogger } from '../support/fake-logger';
 import { SEASON_DATABASE_URL } from './harness';
+import { passThroughUnitOfWork } from '../support/unit-of-work';
 
 /** Throws unless the sweep ran here and finished: LockedSweep logs a skip or a failure and returns. */
 function requireRan(logger: ReturnType<typeof fakeLogger>, label: string): void {
@@ -60,7 +61,7 @@ async function withSweepWiring<T>(work: (wiring: { prisma: PrismaClient; jobLock
 export async function runAutoReleaseSweep(): Promise<void> {
   await withSweepWiring(async ({ prisma, jobLock, jobs }) => {
     const logger = fakeLogger();
-    await new SportEventAutoReleaseScheduler({ sportEvents: new PrismaSportEventRepository(prisma), jobs, jobLock, logger }).runSweep();
+    await new SportEventAutoReleaseScheduler({ unitOfWork: passThroughUnitOfWork, sportEvents: new PrismaSportEventRepository(prisma), jobs, jobLock, logger }).runSweep();
     requireRan(logger, 'automatic release sweep');
   });
 }
@@ -85,7 +86,7 @@ export async function runChampionshipYearCheck(at: Date): Promise<void> {
     });
     const logger = fakeLogger();
     const years = new PrismaChampionshipYearRepository(prisma);
-    await new ChampionshipYearSettleScheduler({ years, jobs, jobLock, logger, now: () => at }).runCheck();
+    await new ChampionshipYearSettleScheduler({ unitOfWork: passThroughUnitOfWork, years, jobs, jobLock, logger, now: () => at }).runCheck();
     requireRan(logger, 'championship year check');
     const check = new ChampionshipYearCheck({ years, jobs, findings, logger, now: () => at });
     const queued = await prisma.backgroundJob.findMany({ where: { type: 'CHECK_CHAMPIONSHIP_YEAR', status: 'QUEUED' }, select: { payload: true } });

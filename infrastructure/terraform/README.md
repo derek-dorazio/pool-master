@@ -111,6 +111,13 @@ held on one connection for as long as the task runs. That makes 11 per task. A p
 `DATABASE_URL` that hands a session's queries to different server connections (pgbouncer in
 transaction mode) would break those locks, so the lock connection has to bypass it.
 
+Since #3005 every write route and job runs in one transaction (a unit of work), which holds one
+pooled connection from its first query to its commit: a write route for its whole handler (up to
+30 seconds), and a job for up to 120 seconds. A job's lease renewal takes a second connection
+while that one is held. At today's traffic 10 per task leaves room; if write routes or jobs start
+waiting on `pool_timeout`, look at long units of work first (`rules/architecture-rules.md` §5
+*What shares a transaction*), then at the pool size.
+
 `pool_timeout` is how long a query waits for a free connection before Prisma fails it with
 P2024. A query that hits it is a sign of a fan-out to fix, not a timeout to raise.
 

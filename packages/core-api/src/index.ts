@@ -12,6 +12,8 @@ import { authGuard } from './plugins/auth-guard';
 import { etagPlugin } from './plugins/etag-support';
 import { requestLoggingContext } from './plugins/request-logging-context';
 import { requestReadMemo } from './plugins/request-read-memo';
+import { unitOfWorkRoutes } from './plugins/unit-of-work';
+import { JOB_UNIT_OF_WORK, logUnitOfWorkFailuresTo, unitOfWorkClient } from './core/unit-of-work';
 import { requestJobStart } from './plugins/request-job-start';
 import { requestQueryUsage } from './plugins/request-query-usage';
 import { FASTIFY_AJV_OPTIONS } from './plugins/string-transforms';
@@ -115,6 +117,7 @@ import {
   PrismaSquaresRepository,
   PrismaCupRepository,
   PrismaContestLeaderboardSnapshotRepository,
+  PrismaUnitOfWork,
 } from './adapters';
 import { clientLogsModule } from './modules/client-logs/routes';
 import { versionModule } from './modules/version/routes';
@@ -237,7 +240,10 @@ export function buildApp(options: BuildAppOptions = {}) {
   });
   // Counts each request's queries against its budget (#1244), and loads each relation with its own
   // statement unless a read asks for one joined statement (#2544).
-  const prisma = countingQueries(separateRelationLoads(new PrismaClient()));
+  // Each write route and job runs in one unit of work, and a write outside one throws (#3005).
+  const prisma = unitOfWorkClient(countingQueries(separateRelationLoads(new PrismaClient())), 'refuse');
+  // Every sweep and job runs its writes in one unit of work (#3005).
+  const jobUnitOfWork = new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK);
   const isOpenApiExport = process.env.OPENAPI_EXPORT === 'true';
   // Whether this task serves requests, runs the background work, or both (#1186).
   const role = taskRolePlan(readTaskRole(process.env));
@@ -379,6 +385,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   const ingestionPersistence = new IngestionPersistence(prisma, domainEvents, app.log, eventFieldCache, cdn, syncFindings);
   const jobLock = new PostgresJobLock(process.env.DATABASE_URL, app.log);
   const eventLifecycleScheduler = new EventLifecycleScheduler({
+    unitOfWork: jobUnitOfWork,
     sportEvents: new PrismaSportEventRepository(prisma),
     jobs: backgroundJobs,
     jobLock,
@@ -387,6 +394,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   // A squares board nobody has drawn draws its numbers five minutes before kickoff (#1760), in a job of its own (#1773).
   const squaresAutoDraws = createSquaresService(prisma, app.log.child({ module: 'squares.autoDraw' }), { email, appBaseUrl });
   const squaresAutoDrawScheduler = new SquaresAutoDrawScheduler({
+    unitOfWork: jobUnitOfWork,
     squares: new PrismaSquaresRepository(prisma),
     jobs: backgroundJobs,
     jobLock,
@@ -395,6 +403,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   // A Sweepstakes nobody has drawn is dealt five minutes before its cutoff (#2700), in a job of its own.
   const sweepstakesAutoDraws = createSelectionService(prisma, app.log.child({ module: 'sweepstakes.autoDraw' }), { planEntitlements, domainEvents, email, appBaseUrl });
   const sweepstakesAutoDrawScheduler = new SweepstakesAutoDrawScheduler({
+    unitOfWork: jobUnitOfWork,
     contests: new PrismaContestRepository(prisma),
     jobs: backgroundJobs,
     jobLock,
@@ -424,7 +433,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     }),
     // A sweepstakes draw's receipts, queued by the draw for the sweep (#1171).
     { kind: DueNotificationKind.DRAW_RECEIPTS, notifications: drawReceipts },
-  ], { jobLock, logger: app.log });
+  ], { jobLock, logger: app.log, unitOfWork: jobUnitOfWork });
   const providerSyncRuns = new PrismaProviderSyncRunRepository(prisma);
   // #1175: tables that grow without end are trimmed to their retention periods once a night.
   const nightlyCleanupScheduler = new NightlyCleanupScheduler({
@@ -457,6 +466,9 @@ export function buildApp(options: BuildAppOptions = {}) {
   app.register(requestJobStart);
   app.register(requestQueryUsage);
   app.register(swaggerPlugin);
+  // Before every route, so each write route's handler runs in one unit of work (#3005).
+  logUnitOfWorkFailuresTo(app.log);
+  app.register(unitOfWorkRoutes);
   // Before every route, so each id in a route path is a UUID checked before the route runs (#2863).
   app.register(idPathParametersPlugin);
   // The shared DTO components, once on the root: each route module's own registration then adds
@@ -518,6 +530,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   const providerSyncRunLedger = new ProviderSyncRunLedger(providerSyncRuns, app.log, syncFindings);
   // A synced draft event is released on its own once its ready checks pass, in its league's window (#1823).
   const sportEventAutoReleaseScheduler = new SportEventAutoReleaseScheduler({
+    unitOfWork: jobUnitOfWork,
     sportEvents: new PrismaSportEventRepository(prisma),
     jobs: backgroundJobs,
     jobLock,
@@ -526,6 +539,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   // Each championship year settles once past its settle date (#2666): the hourly check queues one
   // check job per due year (#2922), which queues each league's year end and then settles the year.
   const championshipYearSettleScheduler = new ChampionshipYearSettleScheduler({
+    unitOfWork: jobUnitOfWork,
     years: new PrismaChampionshipYearRepository(prisma),
     jobs: backgroundJobs,
     jobLock,
@@ -603,6 +617,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   const providerHasPlayerStats = (providerCode: ProviderCode) => providerSettings.byCode(providerCode)?.hasPlayerStats === true;
   // The one scheduler of provider syncs (#2009): each minute it queues the due syncs as jobs.
   const syncTick = new SyncTick({
+    unitOfWork: jobUnitOfWork,
     sportLeagues: new PrismaSportLeagueRepository(prisma),
     dueWork: new PrismaSyncDueWorkReader(prisma),
     jobHistory: backgroundJobRepository,
@@ -682,6 +697,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   });
   const backgroundJobRunner = new BackgroundJobRunner({
     jobs: backgroundJobRepository,
+    unitOfWork: jobUnitOfWork,
     // A job given up after its leases kept lapsing fails the sync runs it left in progress (#1828).
     abandonedRuns: { failRunsOfJob: (job) => providerSyncRunLedger.failAbandonedRunsOfJob(job.id, submittedSyncRunIdsOf(job)) },
     handlers: {
@@ -900,10 +916,11 @@ export function buildApp(options: BuildAppOptions = {}) {
     // league it syncs (#1999); setting the secret resolves it on the next start.
     // Not essential to starting: a failure is logged, and the schedulers below still start.
     try {
-      await syncFindings.checkWebhookSecrets({
-        syncedLeagues: await new PrismaSportLeagueRepository(prisma).findEventSynced(),
+      const syncedLeagues = await new PrismaSportLeagueRepository(prisma).findEventSynced();
+      await jobUnitOfWork.run(() => syncFindings.checkWebhookSecrets({
+        syncedLeagues,
         isMissingSecret: (provider) => providerWebhooks.isFlagWithoutSecret(provider),
-      });
+      }));
     } catch (err) {
       app.log.error({ action: 'ingestion.syncFinding.webhookCheckFailed', err }, 'Checking provider webhook secrets for sync findings failed');
     }
