@@ -69,4 +69,30 @@ describe('PrismaSquadOwnerInvitationRepository', () => {
     await expect(repo.findPendingByLeagueAndEmail(league.id, 'only-elsewhere@integration.test')).resolves.toBeNull();
     await expect(repo.findPendingByLeagueAndEmail(other.league.id, email)).resolves.toBeNull();
   });
+
+  it('revokes a pending invitation and leaves another alone, and answers null for one already accepted without changing it', async () => {
+    const { league, commissioner, squad } = await seedSquad();
+    const repo = new PrismaSquadOwnerInvitationRepository(getAppPrisma());
+    const pending = await repo.create(invitationTo(league.id, squad.id, commissioner.id, 'revoke-me@integration.test'));
+    const untouched = await repo.create(invitationTo(league.id, squad.id, commissioner.id, 'leave-me@integration.test'));
+    const accepted = await repo.create(invitationTo(league.id, squad.id, commissioner.id, 'accepted@integration.test', SquadOwnerInvitationStatus.ACCEPTED));
+
+    await expect(repo.revokePending(pending.id)).resolves.toMatchObject({ id: pending.id, status: SquadOwnerInvitationStatus.REVOKED });
+    await expect(repo.findById(untouched.id)).resolves.toMatchObject({ status: SquadOwnerInvitationStatus.PENDING });
+    await expect(repo.revokePending(pending.id)).resolves.toBeNull();
+    await expect(repo.revokePending(accepted.id)).resolves.toBeNull();
+    await expect(repo.findById(accepted.id)).resolves.toMatchObject({ status: SquadOwnerInvitationStatus.ACCEPTED });
+  });
+
+  it('accepts a pending invitation recording who and when, and answers null for one already revoked without changing it', async () => {
+    const { league, commissioner, squad } = await seedSquad();
+    const repo = new PrismaSquadOwnerInvitationRepository(getAppPrisma());
+    const pending = await repo.create(invitationTo(league.id, squad.id, commissioner.id, 'accept-me@integration.test'));
+    const revoked = await repo.create(invitationTo(league.id, squad.id, commissioner.id, 'gone@integration.test', SquadOwnerInvitationStatus.REVOKED));
+    const acceptance = { acceptedBy: commissioner.id, acceptedAt: new Date('2026-12-01T00:00:00Z') };
+
+    await expect(repo.acceptPending(pending.id, acceptance)).resolves.toMatchObject({ id: pending.id, status: SquadOwnerInvitationStatus.ACCEPTED, ...acceptance });
+    await expect(repo.acceptPending(revoked.id, acceptance)).resolves.toBeNull();
+    await expect(repo.findById(revoked.id)).resolves.toMatchObject({ status: SquadOwnerInvitationStatus.REVOKED, acceptedBy: undefined });
+  });
 });

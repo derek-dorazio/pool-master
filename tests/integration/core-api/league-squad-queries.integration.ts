@@ -247,7 +247,7 @@ describe('PrismaMembershipTransaction', () => {
     await repos.leagueMemberships.update(seeded.membership.id, { status: LeagueMembershipStatus.INACTIVE });
     await repos.squadMemberships.update(seeded.squadMembership.id, { status: SquadMembershipStatus.INACTIVE });
     await repos.squads.update(seeded.squad.id, { isActive: false });
-    await repos.squadOwnerInvitations.update(seeded.invitation.id, { status: SquadOwnerInvitationStatus.REVOKED });
+    await repos.squadOwnerInvitations.revokePending(seeded.invitation.id);
   }
 
   async function stored(seeded: Awaited<ReturnType<typeof memberWithTeamAndInvitation>>) {
