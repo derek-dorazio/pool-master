@@ -161,6 +161,17 @@ describe('PrismaSportLeagueOverviewReader', () => {
     expect(facts.nextEventStarts.get(tour.id)).toEqual(late.startDate);
   });
 
+  it('reads no next start for a league whose only slot still to be played has no start yet', async () => {
+    const tour = await sportLeague('Unscheduled Tour');
+    const unscheduled = await event(tour.id, { championshipYear: 2027, startDate: days(20) });
+    // poolmaster-allow-computed-write: a slot's start is its first Game's, which the sync has not placed yet
+    await getPrisma().sportLeagueSeasonCompetitionSlot.updateMany({ where: { eventSlot: { sportEventId: unscheduled.id } }, data: { startsAt: null } });
+
+    const facts = await new PrismaSportLeagueOverviewReader(getAppPrisma()).readFacts(NOW);
+
+    expect(facts.nextEventStarts.has(tour.id)).toBe(false);
+  });
+
   it('reads no league as synced and no failed sync when no run names a sport league', async () => {
     await sportLeague('Quiet Tour');
 
