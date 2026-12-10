@@ -335,7 +335,7 @@ export class UserService {
         if (isActiveAccount(user)) {
           await requireRootAdminLeft(tx, user, 'This is the only root admin. Promote another root admin before deactivating the account.');
         }
-        // Behind the member's lock, as revokeSessions is, so a refresh in flight commits its new
+        // Behind the member's lock, so a refresh in flight commits its new
         // token first and is revoked with the rest (#1264). The status update would take the same
         // row lock; taking it first says so, and keeps the order if the update ever moves.
         await lockMemberRow(tx, user.id);
@@ -362,26 +362,6 @@ export class UserService {
       data: { userId: user.id, from: user.status, to: status, actorUserId: actor.userId },
     }, 'Changed user status');
     return updated;
-  }
-
-  /**
-   * Revoke every live session — `self` or `rootAdmin`. Self-logout-everywhere and
-   * `adminForceLogout` are one operation.
-   */
-  async revokeSessions(actor: UserWriteActor, targetUserId: string): Promise<number> {
-    const user = await this.requireWritableUser(actor, targetUserId);
-    // Behind the member's lock, so a refresh in flight commits its new token first and this
-    // revokes it too (#1264).
-    const revokedCount = await this.prisma.$transaction(async (tx) => {
-      await lockMemberRow(tx, user.id);
-      return revokeUserSessions(tx, user.id);
-    });
-
-    this.logger?.info({
-      action: 'userService.revokeSessions.success',
-      data: { userId: user.id, revokedCount },
-    }, 'Revoked user sessions');
-    return revokedCount;
   }
 
   /**

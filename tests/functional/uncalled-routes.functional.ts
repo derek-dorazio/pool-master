@@ -1,17 +1,14 @@
 import {
-  getIngestionSchedule,
-  importMembers,
   previewEventSlotPrices,
   previewGamePicks,
   previewRosterPicks,
   refreshEventParticipants,
-  resetIngestionSchedule,
 } from '@poolmaster/shared/generated/hey-api';
 import type { Client } from '@poolmaster/shared/generated/hey-api/client';
 import { ContestType, Sport, SportEventStatus } from '@poolmaster/shared/domain';
-import { GamePickPreviewResponseSchema, IngestionScheduleSchema, LeagueBulkOperationResponseSchema, RosterPickPreviewResponseSchema } from '@poolmaster/shared/dto';
+import { GamePickPreviewResponseSchema, RosterPickPreviewResponseSchema } from '@poolmaster/shared/dto';
 import { addRunSportLeague, buildLeagueWithCommissioner, buildRegisteredUser, createTestEvent, promoteToRootAdmin, type RegisteredUserContext } from './builders';
-import { cleanupFunctionalData, createFunctionalEmail, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma } from './setup';
+import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
@@ -23,8 +20,8 @@ import { tierSetSlotPath } from './tier-set-slot';
 import { standardPricingFor } from './standard-pricing';
 
 // Routes no API test called (#2687), each called once through the generated SDK with its answer
-// checked against its schema: a commissioner's member import and pick screen previews, a root
-// admin's field refresh, price preview and schedule reset.
+// checked against its schema: a commissioner's pick screen previews, a root admin's field refresh
+// and price preview.
 
 const RUN = `uncalled-routes-${Date.now()}`;
 const YEAR = 2099;
@@ -65,23 +62,6 @@ async function pricedRace(client: Client): Promise<string> {
   created.sportEventIds.add(eventId);
   return eventId;
 }
-
-describe('A commissioner\'s member import (#2687)', () => {
-  it('invites each new address once, counts a repeat as a duplicate and a malformed one as failed', async () => {
-    const { league, commissioner } = await buildLeagueWithCommissioner();
-    const email = createFunctionalEmail('imported');
-
-    const imported = await importMembers({
-      client: commissioner.client,
-      path: { id: league.id },
-      body: { rows: [{ email, firstName: 'Imported', lastName: 'Member' }, { email: email.toUpperCase() }, { email: 'not-an-address' }] },
-    });
-
-    expect(imported.response?.status).toBe(201);
-    expect(expectMatchesSchema(LeagueBulkOperationResponseSchema, imported.data)).toEqual({ total: 3, sent: 1, failed: [{ email: 'not-an-address', reason: 'Invalid email format' }], duplicates: [email] });
-    expect(await getFunctionalPrisma().leagueInvitation.count({ where: { leagueId: league.id, email } })).toBe(1);
-  });
-});
 
 describe('A commissioner\'s pick screen previews (#2687)', () => {
   it('previews a tiered setup on a released race: one group a tier, the trial pick marked, an incomplete lineup, and writes nothing', async () => {
@@ -167,15 +147,6 @@ describe('A root admin\'s event and schedule tools (#2687)', () => {
     const refreshed = await refreshEventParticipants({ client: admin.client, path: { eventId } });
 
     expectFunctionalError(refreshed, { status: 409, code: 'EVENT_NOT_LINKED' });
-  });
-
-  it('resets the ingestion schedule to its defaults and answers it as the schedule read does', async () => {
-    const admin = await rootAdmin();
-
-    const reset = await resetIngestionSchedule({ client: admin.client });
-    const read = await getIngestionSchedule({ client: admin.client });
-
-    expect(expectMatchesSchema(IngestionScheduleSchema, reset.data)).toEqual(expectMatchesSchema(IngestionScheduleSchema, read.data));
   });
 });
 

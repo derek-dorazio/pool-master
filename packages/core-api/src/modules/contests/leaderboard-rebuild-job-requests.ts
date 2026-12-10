@@ -134,10 +134,6 @@ export const rebuildScoredGamesLeaderboardsHandler: DomainEventHandler<typeof Do
 export class JobLeaderboardRebuilds implements LeaderboardRebuilds {
   constructor(private readonly jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>) {}
 
-  eventsChanged(sportEventIds: readonly string[]): Promise<void> {
-    return this.queue(LeaderboardRebuildSubject.EVENT, sportEventIds);
-  }
-
   contestsChanged(contestIds: readonly string[]): Promise<void> {
     return this.queue(LeaderboardRebuildSubject.CONTEST, contestIds);
   }

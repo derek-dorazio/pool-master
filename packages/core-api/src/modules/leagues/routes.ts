@@ -33,7 +33,6 @@ import { LeagueService } from './service';
 import { InvitationService } from './invitation-service';
 import { MemberService } from './member-service';
 import { MemberDirectoryService } from './member-directory-service';
-import { BulkService } from './bulk-service';
 import {
   existingLeagueFromPath,
   leagueFromPath,
@@ -51,7 +50,6 @@ import { createLeagueFeatureSwitchHandler } from './feature-switch-handler';
 import { LeagueFeatureSwitchService } from './feature-switch-service';
 import { createLeagueSetupGuideHandlers } from './setup-guide-handler';
 import { LeagueSetupGuideService } from './setup-guide-service';
-import { createBulkHandlers } from './bulk-handler';
 import { getAppPrisma } from '../../core/prisma-context';
 import { requireRootAdmin } from '../../core/root-admin-guard';
 import { readApplicationBaseUrl, type MailModuleOptions } from '../email';
@@ -108,11 +106,6 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
     logger: fastify.log,
   });
   const memberDirectoryService = new MemberDirectoryService(membershipRepo, userRepo);
-  const bulkService = new BulkService(
-    leagueRepo,
-    membershipRepo,
-    invitationRepo,
-  );
 
   const leaguePlanService = new LeaguePlanService({ leagues: leagueRepo, planEntitlements: opts.planEntitlements, logger: fastify.log });
   const league = createLeagueHandlers(
@@ -135,7 +128,6 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
     logger: fastify.log,
   }));
   const member = createMemberHandlers(memberService, memberDirectoryService, userRepo);
-  const bulk = createBulkHandlers(bulkService);
 
   // --- League CRUD ---
 
@@ -651,22 +643,4 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
    * #202 — the copy-season operation is gone. It copied prior contest definitions into a league to bootstrap
    * a new season, had no frontend caller, and the repo owner removed it from scope.
    */
-
-  fastify.post('/:id/members/import', {
-    schema: {
-      tags: ['Leagues'],
-      summary: 'Bulk-import members via CSV rows',
-      description:
-        'Imports member rows for the league and creates invitations or memberships according to the validated bulk payload. 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.',
-      operationId: 'importMembers',
-      body: schemaRef('ImportLeagueMembersRequest'),
-      response: {
-        201: schemaRef('LeagueBulkOperationResponse'),
-        400: schemaRef('ErrorEnvelope'),
-        403: schemaRef('ErrorEnvelope'),
-      },
-    },
-    preHandler: [requireCommissioner(membershipRepo), writableLeague],
-    handler: bulk.importMembers,
-  });
 }

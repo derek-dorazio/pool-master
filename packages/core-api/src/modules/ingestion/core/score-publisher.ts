@@ -33,7 +33,6 @@ import { countLiveScoreUpdates } from './live-score-count';
 
 import type { ProviderSyncFindingService } from '../findings/provider-sync-finding-service';
 import type { EventFieldCache } from '../../events/event-field-cache';
-import type { EventLifecycleService } from '../../events/event-lifecycle-service';
 
 export class LiveScoreValidationError extends Error {
   /** Activity's Error column (#1861). */
@@ -55,8 +54,6 @@ export interface LiveScorePublisherDeps {
   scoringFamilyForEvent: (event: ScoringFamilyEvent) => ScoringFamilyModule;
   /** The event fields this container read lately: an event's is forgotten once its scores are written (#1163). */
   fieldCache?: Pick<EventFieldCache, 'forget'>;
-  /** The app's event lifecycle, which a result passing a contest's cutoff puts it live through (#1954). */
-  contestActivation: Pick<EventLifecycleService, 'activateContestsPastCutoff'>;
   /** Where a feed participant no participant is mapped to is raised as a finding (#1999). */
   findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseUnmappedParticipants' | 'raiseOfSource' | 'waivedValuesOfSource' | 'resolveOfEventValuesOfSource'>;
   /** The clock a completed event's correction window is read against; the wall clock by default. */

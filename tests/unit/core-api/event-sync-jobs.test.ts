@@ -100,7 +100,7 @@ function setup(options: {
     sportEvents,
     syncRuns: runs,
     sportLeagues: { findEventSynced: () => Promise.resolve([]) },
-    providerSettings: { all: () => [], bySourceId: () => undefined },
+    providerSettings: { all: () => [] },
     webhooks: { isOn: () => false, isSecretSet: () => false },
     jobHistory: { countByScope: () => Promise.resolve([]) },
     syncRunLedger: ledger,

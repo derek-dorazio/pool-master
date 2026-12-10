@@ -13,7 +13,6 @@ import {
   listSportLeagues,
   listSportLeaguesUsed,
   releaseEvent,
-  resetSettingsGroup,
   updateLeaguePlan,
   updateSettingsGroup,
 } from '@poolmaster/shared/generated/hey-api';
@@ -183,7 +182,11 @@ describe('SDK Functional: plan caps (#947)', () => {
       // The Plan page counts open years only, so it no longer counts the closed one.
       expect(LeaguePlanUsageResponseSchema.parse(expectDefined((await getLeaguePlanUsage({ client: commissioner.client, path: { id: league.id } })).data)).years).toEqual([]);
     } finally {
-      await resetSettingsGroup({ client: a, path: { key: 'PLAN_CONFIG' } });
+      // Back to the defaults, as the run found them.
+      const current = expectDefined((await getSettingsGroup({ client: a, path: { key: 'PLAN_CONFIG' } })).data);
+      if (current.key === 'PLAN_CONFIG') {
+        await updateSettingsGroup({ client: a, path: { key: 'PLAN_CONFIG' }, body: { key: 'PLAN_CONFIG', value: current.defaults, expectedUpdatedAt: current.updatedAt } });
+      }
     }
   });
 

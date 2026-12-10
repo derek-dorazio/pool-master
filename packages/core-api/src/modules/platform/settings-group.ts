@@ -30,7 +30,7 @@ export interface SettingsGroup<T> {
    */
   onChange?(next: T, previous: T): void;
   /**
-   * What a root admin's save or reset of the group sets off (#1366): `events`, said when `changed`
+   * What a root admin's save of the group sets off (#1366): `events`, said when `changed`
    * finds the saved value differs from the one it replaces in a way they follow. Asked inside the
    * save's transaction, against the stored row the save replaces (the defaults when none was), so
    * a value another task saved since this task's last refresh is compared too.
@@ -39,7 +39,7 @@ export interface SettingsGroup<T> {
     readonly events: readonly DomainEvent[];
     changed(next: T, previous: T): boolean;
   };
-  /** The public reads built from this group, which a save or reset clears at the CDN (#1181). */
+  /** The public reads built from this group, which a save clears at the CDN (#1181). */
   readonly publicReads?: readonly PublicReadPath[];
 }
 

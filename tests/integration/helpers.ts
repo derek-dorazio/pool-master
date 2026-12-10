@@ -995,6 +995,22 @@ export function withoutJsonBodyHeaders(headers: Record<string, string>): Record<
 }
 
 /**
+ * Puts a settings group back to its defaults the way a root admin would: reads the group and
+ * saves its defaults over the version it read. Tests that change a group call it afterwards.
+ */
+export async function restoreSettingsDefaults(headers: Record<string, string>, key: string): Promise<void> {
+  const read = await getApp().inject({ method: 'GET', url: `/api/v1/platform/settings/${key}`, headers });
+  const group = read.json<{ defaults: unknown; updatedAt: string | null }>();
+  const saved = await getApp().inject({
+    method: 'PUT',
+    url: `/api/v1/platform/settings/${key}`,
+    headers,
+    payload: { key, value: group.defaults, expectedUpdatedAt: group.updatedAt },
+  });
+  if (saved.statusCode !== 200) throw new Error(`Restoring ${key} to its defaults answered ${String(saved.statusCode)}: ${saved.body}`);
+}
+
+/**
  * Build the canonical create-league payload used by integration tests.
  * This mirrors the active public create contract rather than older implicit defaults.
  */

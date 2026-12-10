@@ -53,7 +53,6 @@ export function createUserHandlers(
     disableUser,
     enableUser,
     setStatus,
-    revokeSessions,
     deleteUser,
     setRootAdmin,
   };
@@ -252,20 +251,6 @@ export function createUserHandlers(
     return run(request, reply, 'user.setStatus', async (actor) => {
       const user = await userService.setStatus(actor, subjectOf(actor, request.params.userId), request.body.status);
       return reply.send({ user: toUserDto(user) });
-    });
-  }
-
-  async function revokeSessions(
-    request: FastifyRequest<{ Params: { userId: string } }>,
-    reply: FastifyReply,
-  ) {
-    return run(request, reply, 'user.revokeSessions', async (actor) => {
-      const subjectId = subjectOf(actor, request.params.userId);
-      const revokedCount = await userService.revokeSessions(actor, subjectId);
-      if (subjectId === actor.userId) {
-        reply.header('Set-Cookie', createClearedSessionCookieHeaders());
-      }
-      return reply.send({ revokedCount });
     });
   }
 

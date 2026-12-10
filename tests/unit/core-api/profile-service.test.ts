@@ -83,15 +83,6 @@ describe('ProfileService — tier profiles', () => {
     ]);
   });
 
-  it('reads one profile with its league count, and answers an unknown one with 404 PLATFORM_TIER_PROFILE_NOT_FOUND', async () => {
-    const { service, uses } = tierService();
-    const { profile } = await service.create(SIX_OF_TEN);
-    uses.set(profile.id, 2);
-
-    await expect(service.get(profile.id)).resolves.toMatchObject({ profile: { name: '6 tiers of 10' }, sportLeagueCount: 2 });
-    await expect(service.get('profile-gone')).rejects.toMatchObject({ code: 'PLATFORM_TIER_PROFILE_NOT_FOUND', statusCode: 404 });
-  });
-
   it('refuses a capped last tier with no maximum, or a maximum on one that takes everyone left, with 422 PLATFORM_TIER_PROFILE_INVALID, creating nothing', async () => {
     const { service, rows } = tierService();
 
@@ -184,7 +175,7 @@ describe('ProfileService — pricing profiles', () => {
 
     await expect(service.create({ ...STANDARD, code: 'STANDARD_2' })).rejects.toMatchObject({ code: 'PLATFORM_PRICING_PROFILE_NAME_TAKEN', statusCode: 409 });
     await expect(service.create({ ...STANDARD, name: 'Standard 2' })).rejects.toMatchObject({ code: 'PLATFORM_PRICING_PROFILE_CODE_TAKEN', statusCode: 409 });
-    await expect(service.get('profile-gone')).rejects.toMatchObject({ code: 'PLATFORM_PRICING_PROFILE_NOT_FOUND', statusCode: 404 });
+    await expect(service.delete('profile-gone')).rejects.toMatchObject({ code: 'PLATFORM_PRICING_PROFILE_NOT_FOUND', statusCode: 404 });
     await expect(service.delete(profile.id)).rejects.toMatchObject({ code: 'PLATFORM_PRICING_PROFILE_IN_USE', statusCode: 409 });
   });
 

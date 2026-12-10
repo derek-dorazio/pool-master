@@ -60,7 +60,6 @@ export function inMemoryBackgroundJobs(now: () => Date = () => new Date()): InMe
   return {
     rows,
     claimLimits,
-    enqueue: (request) => Promise.resolve(enqueueOne(request)),
     enqueueAll: (requests) => Promise.resolve(requests.filter((request) => enqueueOne(request)).length),
     enqueueReturning: (request) => Promise.resolve({ ...enqueueReturningOne(request).job }),
     hasDueJob: ({ providerId, types, now: at }) => Promise.resolve(rows.some((row) => row.status === BackgroundJobStatus.QUEUED && row.runAt <= at && row.providerId === providerId && types.includes(row.type))),

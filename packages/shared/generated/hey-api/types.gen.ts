@@ -359,16 +359,6 @@ export type SetUserStatusRequest = {
 export type UserStatus = 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
 
 /**
- * Session-revocation response.
- */
-export type RevokeUserSessionsResponse = {
-    /**
-     * How many live sessions were revoked.
-     */
-    revokedCount: number;
-};
-
-/**
  * Authentication token bundle returned after login or registration.
  */
 export type AuthTokensDto = {
@@ -3711,55 +3701,6 @@ export type AcceptInvitationRequest = {
 };
 
 /**
- * Single CSV-style member import row.
- */
-export type CsvImportRow = {
-    /**
-     * Email address for the imported member row.
-     */
-    email: string;
-    /**
-     * Optional first name supplied in the import row.
-     */
-    firstName?: string;
-    /**
-     * Optional last name supplied in the import row.
-     */
-    lastName?: string;
-    /**
-     * Optional requested league role for the imported member.
-     */
-    role?: 'COMMISSIONER' | 'MEMBER';
-};
-
-/**
- * Commissioner request payload for importing league members.
- */
-export type ImportLeagueMembersRequest = {
-    /**
-     * Rows to import as league members.
-     */
-    rows: Array<{
-        /**
-         * Email address for the imported member row.
-         */
-        email: string;
-        /**
-         * Optional first name supplied in the import row.
-         */
-        firstName?: string;
-        /**
-         * Optional last name supplied in the import row.
-         */
-        lastName?: string;
-        /**
-         * Optional requested league role for the imported member.
-         */
-        role?: 'COMMISSIONER' | 'MEMBER';
-    }>;
-};
-
-/**
  * A league. Returned wherever a league is read — the selector, league home, and root-admin management rows are the same object.
  */
 export type LeagueDto = {
@@ -5053,37 +4994,6 @@ export type ResendLeagueInvitationResponse = {
          */
         updatedAt: string;
     };
-};
-
-/**
- * Result of a bulk CSV member import.
- */
-export type LeagueBulkOperationResponse = {
-    /**
-     * How many rows the import received.
-     */
-    total: number;
-    /**
-     * How many invitations the import created.
-     */
-    sent: number;
-    /**
-     * Rows that were not imported, with the reason for each.
-     */
-    failed: Array<{
-        /**
-         * Email address on the row that failed.
-         */
-        email: string;
-        /**
-         * Why the row was not imported.
-         */
-        reason: string;
-    }>;
-    /**
-     * Email addresses skipped because they already have an invitation to this league.
-     */
-    duplicates: Array<string>;
 };
 
 /**
@@ -25463,7 +25373,7 @@ export type SettingsGroup = {
         seasonLeadDays: number;
     };
     /**
-     * The value a reset would store.
+     * The value in use when none is stored.
      */
     defaults: {
         /**
@@ -25825,7 +25735,7 @@ export type SettingsGroup = {
         };
     };
     /**
-     * The value a reset would store.
+     * The value in use when none is stored.
      */
     defaults: {
         /**
@@ -26119,7 +26029,7 @@ export type SettingsGroup = {
         };
     };
     /**
-     * The value a reset would store.
+     * The value in use when none is stored.
      */
     defaults: {
         /**
@@ -26406,7 +26316,7 @@ export type SettingsGroup = {
         };
     };
     /**
-     * The value a reset would store.
+     * The value in use when none is stored.
      */
     defaults: {
         /**
@@ -26770,7 +26680,7 @@ export type SettingsGroupList = {
             seasonLeadDays: number;
         };
         /**
-         * The value a reset would store.
+         * The value in use when none is stored.
          */
         defaults: {
             /**
@@ -27132,7 +27042,7 @@ export type SettingsGroupList = {
             };
         };
         /**
-         * The value a reset would store.
+         * The value in use when none is stored.
          */
         defaults: {
             /**
@@ -27426,7 +27336,7 @@ export type SettingsGroupList = {
             };
         };
         /**
-         * The value a reset would store.
+         * The value in use when none is stored.
          */
         defaults: {
             /**
@@ -27713,7 +27623,7 @@ export type SettingsGroupList = {
             };
         };
         /**
-         * The value a reset would store.
+         * The value in use when none is stored.
          */
         defaults: {
             /**
@@ -32102,7 +32012,7 @@ export type ProviderSyncFindingDto = {
     /**
      * What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
      */
-    kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'FINAL_BOX_SCORE_MISSING' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'ROSTER_PLAYER_TEAMS_UNSTATED' | 'SEASON_TEAMS_UNSOURCED' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED' | 'EVENT_START_FLAPPING' | 'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST' | 'SWEEPSTAKES_CANNOT_DRAW' | 'CONTEST_NOT_LIVE_AT_SETTLE';
+    kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'FINAL_BOX_SCORE_MISSING' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'ROSTER_PLAYER_TEAMS_UNSTATED' | 'SEASON_TEAMS_UNSOURCED' | 'START_TIME_MISSING' | 'GAME_KICKOFF_MISSING' | 'SLOT_GAMES_NOT_PLACED_AT_START' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED' | 'EVENT_START_FLAPPING' | 'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST' | 'SWEEPSTAKES_CANNOT_DRAW' | 'CONTEST_NOT_LIVE_AT_SETTLE';
     /**
      * ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
      */
@@ -32347,7 +32257,7 @@ export type ProviderSyncFindingListResponse = {
         /**
          * What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
          */
-        kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'FINAL_BOX_SCORE_MISSING' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'ROSTER_PLAYER_TEAMS_UNSTATED' | 'SEASON_TEAMS_UNSOURCED' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED' | 'EVENT_START_FLAPPING' | 'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST' | 'SWEEPSTAKES_CANNOT_DRAW' | 'CONTEST_NOT_LIVE_AT_SETTLE';
+        kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'FINAL_BOX_SCORE_MISSING' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'ROSTER_PLAYER_TEAMS_UNSTATED' | 'SEASON_TEAMS_UNSOURCED' | 'START_TIME_MISSING' | 'GAME_KICKOFF_MISSING' | 'SLOT_GAMES_NOT_PLACED_AT_START' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED' | 'EVENT_START_FLAPPING' | 'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST' | 'SWEEPSTAKES_CANNOT_DRAW' | 'CONTEST_NOT_LIVE_AT_SETTLE';
         /**
          * ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
          */
@@ -32527,7 +32437,7 @@ export type ProviderSyncFindingResponse = {
         /**
          * What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
          */
-        kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'FINAL_BOX_SCORE_MISSING' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'ROSTER_PLAYER_TEAMS_UNSTATED' | 'SEASON_TEAMS_UNSOURCED' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED' | 'EVENT_START_FLAPPING' | 'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST' | 'SWEEPSTAKES_CANNOT_DRAW' | 'CONTEST_NOT_LIVE_AT_SETTLE';
+        kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'FINAL_BOX_SCORE_MISSING' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'ROSTER_PLAYER_TEAMS_UNSTATED' | 'SEASON_TEAMS_UNSOURCED' | 'START_TIME_MISSING' | 'GAME_KICKOFF_MISSING' | 'SLOT_GAMES_NOT_PLACED_AT_START' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED' | 'EVENT_START_FLAPPING' | 'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST' | 'SWEEPSTAKES_CANNOT_DRAW' | 'CONTEST_NOT_LIVE_AT_SETTLE';
         /**
          * ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
          */
@@ -32834,7 +32744,7 @@ export type SeasonSlotGamesDto = {
         /**
          * What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
          */
-        kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'FINAL_BOX_SCORE_MISSING' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'ROSTER_PLAYER_TEAMS_UNSTATED' | 'SEASON_TEAMS_UNSOURCED' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED' | 'EVENT_START_FLAPPING' | 'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST' | 'SWEEPSTAKES_CANNOT_DRAW' | 'CONTEST_NOT_LIVE_AT_SETTLE';
+        kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'FINAL_BOX_SCORE_MISSING' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'ROSTER_PLAYER_TEAMS_UNSTATED' | 'SEASON_TEAMS_UNSOURCED' | 'START_TIME_MISSING' | 'GAME_KICKOFF_MISSING' | 'SLOT_GAMES_NOT_PLACED_AT_START' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED' | 'EVENT_START_FLAPPING' | 'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST' | 'SWEEPSTAKES_CANNOT_DRAW' | 'CONTEST_NOT_LIVE_AT_SETTLE';
         /**
          * ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
          */
@@ -33069,7 +32979,7 @@ export type SeasonSlotGamesResponse = {
             /**
              * What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
              */
-            kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'FINAL_BOX_SCORE_MISSING' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'ROSTER_PLAYER_TEAMS_UNSTATED' | 'SEASON_TEAMS_UNSOURCED' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED' | 'EVENT_START_FLAPPING' | 'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST' | 'SWEEPSTAKES_CANNOT_DRAW' | 'CONTEST_NOT_LIVE_AT_SETTLE';
+            kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'FINAL_BOX_SCORE_MISSING' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'ROSTER_PLAYER_TEAMS_UNSTATED' | 'SEASON_TEAMS_UNSOURCED' | 'START_TIME_MISSING' | 'GAME_KICKOFF_MISSING' | 'SLOT_GAMES_NOT_PLACED_AT_START' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED' | 'EVENT_START_FLAPPING' | 'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST' | 'SWEEPSTAKES_CANNOT_DRAW' | 'CONTEST_NOT_LIVE_AT_SETTLE';
             /**
              * ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
              */
@@ -42719,48 +42629,6 @@ export type SetUserStatusResponses = {
 
 export type SetUserStatusResponse = SetUserStatusResponses[keyof SetUserStatusResponses];
 
-export type RevokeUserSessionsData = {
-    body?: never;
-    path: {
-        /**
-         * `me` for the authenticated caller, or a user id.
-         */
-        userId: string;
-    };
-    query?: never;
-    url: '/api/v1/users/{userId}/revoke-sessions';
-};
-
-export type RevokeUserSessionsErrors = {
-    /**
-     * Standard API error envelope.
-     */
-    400: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    401: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    403: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    404: ErrorEnvelope;
-};
-
-export type RevokeUserSessionsError = RevokeUserSessionsErrors[keyof RevokeUserSessionsErrors];
-
-export type RevokeUserSessionsResponses = {
-    /**
-     * Session-revocation response.
-     */
-    200: RevokeUserSessionsResponse;
-};
-
-export type RevokeUserSessionsResponse2 = RevokeUserSessionsResponses[keyof RevokeUserSessionsResponses];
-
 export type SetUserRootAdminData = {
     body: SetUserRootAdminRequest;
     path: {
@@ -43789,41 +43657,6 @@ export type LeaveLeagueResponses = {
 };
 
 export type LeaveLeagueResponse = LeaveLeagueResponses[keyof LeaveLeagueResponses];
-
-export type ImportMembersData = {
-    body: ImportLeagueMembersRequest;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/leagues/{id}/members/import';
-};
-
-export type ImportMembersErrors = {
-    /**
-     * Standard API error envelope.
-     */
-    400: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    401: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    403: ErrorEnvelope;
-};
-
-export type ImportMembersError = ImportMembersErrors[keyof ImportMembersErrors];
-
-export type ImportMembersResponses = {
-    /**
-     * Result of a bulk CSV member import.
-     */
-    201: LeagueBulkOperationResponse;
-};
-
-export type ImportMembersResponse = ImportMembersResponses[keyof ImportMembersResponses];
 
 export type ListLeaguePlansData = {
     body?: never;
@@ -49642,45 +49475,6 @@ export type DeletePlatformTierProfileResponses = {
 
 export type DeletePlatformTierProfileResponse = DeletePlatformTierProfileResponses[keyof DeletePlatformTierProfileResponses];
 
-export type GetPlatformTierProfileData = {
-    body?: never;
-    path: {
-        profileId: string;
-    };
-    query?: never;
-    url: '/api/v1/tier-profiles/{profileId}';
-};
-
-export type GetPlatformTierProfileErrors = {
-    /**
-     * Standard API error envelope.
-     */
-    401: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    403: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    404: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    429: ErrorEnvelope;
-};
-
-export type GetPlatformTierProfileError = GetPlatformTierProfileErrors[keyof GetPlatformTierProfileErrors];
-
-export type GetPlatformTierProfileResponses = {
-    /**
-     * One tier profile.
-     */
-    200: PlatformTierProfileResponse;
-};
-
-export type GetPlatformTierProfileResponse = GetPlatformTierProfileResponses[keyof GetPlatformTierProfileResponses];
-
 export type ListPlatformPricingProfilesData = {
     body?: never;
     path?: never;
@@ -49801,45 +49595,6 @@ export type DeletePlatformPricingProfileResponses = {
 };
 
 export type DeletePlatformPricingProfileResponse = DeletePlatformPricingProfileResponses[keyof DeletePlatformPricingProfileResponses];
-
-export type GetPlatformPricingProfileData = {
-    body?: never;
-    path: {
-        profileId: string;
-    };
-    query?: never;
-    url: '/api/v1/pricing-profiles/{profileId}';
-};
-
-export type GetPlatformPricingProfileErrors = {
-    /**
-     * Standard API error envelope.
-     */
-    401: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    403: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    404: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    429: ErrorEnvelope;
-};
-
-export type GetPlatformPricingProfileError = GetPlatformPricingProfileErrors[keyof GetPlatformPricingProfileErrors];
-
-export type GetPlatformPricingProfileResponses = {
-    /**
-     * One pricing profile.
-     */
-    200: PlatformPricingProfileResponse;
-};
-
-export type GetPlatformPricingProfileResponse = GetPlatformPricingProfileResponses[keyof GetPlatformPricingProfileResponses];
 
 export type ListPlatformScoringProfilesData = {
     body?: never;
@@ -50560,48 +50315,6 @@ export type UpdateSettingsGroupResponses = {
 
 export type UpdateSettingsGroupResponse = UpdateSettingsGroupResponses[keyof UpdateSettingsGroupResponses];
 
-export type ResetSettingsGroupData = {
-    body?: never;
-    path: {
-        /**
-         * The settings group key, e.g. EMAIL_CONFIG.
-         */
-        key: string;
-    };
-    query?: never;
-    url: '/api/v1/platform/settings/{key}/reset';
-};
-
-export type ResetSettingsGroupErrors = {
-    /**
-     * Standard API error envelope.
-     */
-    401: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    403: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    404: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    429: ErrorEnvelope;
-};
-
-export type ResetSettingsGroupError = ResetSettingsGroupErrors[keyof ResetSettingsGroupErrors];
-
-export type ResetSettingsGroupResponses = {
-    /**
-     * One settings group: its current value, its defaults, and who last changed it.
-     */
-    200: SettingsGroup;
-};
-
-export type ResetSettingsGroupResponse = ResetSettingsGroupResponses[keyof ResetSettingsGroupResponses];
-
 export type ListSettingsGroupHistoryData = {
     body?: never;
     path: {
@@ -50709,39 +50422,6 @@ export type UpdateIngestionScheduleResponses = {
 };
 
 export type UpdateIngestionScheduleResponse = UpdateIngestionScheduleResponses[keyof UpdateIngestionScheduleResponses];
-
-export type ResetIngestionScheduleData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/v1/platform/ingestion-schedule/reset';
-};
-
-export type ResetIngestionScheduleErrors = {
-    /**
-     * Standard API error envelope.
-     */
-    401: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    403: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    429: ErrorEnvelope;
-};
-
-export type ResetIngestionScheduleError = ResetIngestionScheduleErrors[keyof ResetIngestionScheduleErrors];
-
-export type ResetIngestionScheduleResponses = {
-    /**
-     * The ingestion schedule as the API answers it: per sync kind, its policy, whether it runs and whether it has a switch; and the Season lead.
-     */
-    200: IngestionSchedule;
-};
-
-export type ResetIngestionScheduleResponse = ResetIngestionScheduleResponses[keyof ResetIngestionScheduleResponses];
 
 export type SendTestEmailData = {
     body: EmailTestRequest;

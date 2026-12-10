@@ -14,6 +14,7 @@ import { fakeLogger } from '../../support/fake-logger';
 import { expectDefined } from '../../support/expect-defined';
 import { mockFn } from '../../support/mock-fn';
 import type { ContestRepository } from '@poolmaster/shared/db';
+import { runnableSweep } from '../../support/runnable-sweep';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 
 const NOW = new Date('2027-04-08T11:00:00.000Z');
@@ -24,13 +25,13 @@ function autoDraws(due: string[], drawWhenDue: (contestId: string) => Promise<Sw
   const findSweepstakesDueForDraw = jest.fn().mockResolvedValue(due);
   const raise = jest.fn().mockResolvedValue(undefined);
   const resolveOfEvent = jest.fn().mockResolvedValue(0);
-  const scheduler = new SweepstakesAutoDrawScheduler({
+  const scheduler = runnableSweep((sweeps) => new SweepstakesAutoDrawScheduler({ sweeps,
     unitOfWork: passThroughUnitOfWork,
     contests: { findSweepstakesDueForDraw },
     jobs: new BackgroundJobQueue({ jobs: jobRows, currentStart: testCurrentJobStart }),
     jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
     now: () => NOW,
-  });
+  }));
   const runner = new BackgroundJobRunner({
     unitOfWork: passThroughUnitOfWork,
     jobs: jobRows,
@@ -61,13 +62,13 @@ describe('SweepstakesAutoDrawScheduler', () => {
     try {
       const logger = fakeLogger();
       const findSweepstakesDueForDraw = jest.fn().mockResolvedValue([]);
-      const scheduler = new SweepstakesAutoDrawScheduler({
+      const scheduler = runnableSweep((sweeps) => new SweepstakesAutoDrawScheduler({ sweeps,
         unitOfWork: passThroughUnitOfWork,
         contests: { findSweepstakesDueForDraw },
         jobs: new BackgroundJobQueue({ jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart }),
         jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
         logger,
-      });
+      }));
 
       scheduler.start();
       scheduler.stop();
@@ -82,12 +83,12 @@ describe('SweepstakesAutoDrawScheduler', () => {
 
   it('reads the real clock when given none, asking five minutes ahead of now', async () => {
     const findSweepstakesDueForDraw = mockFn<ContestRepository['findSweepstakesDueForDraw']>(async () => []);
-    const scheduler = new SweepstakesAutoDrawScheduler({
+    const scheduler = runnableSweep((sweeps) => new SweepstakesAutoDrawScheduler({ sweeps,
       unitOfWork: passThroughUnitOfWork,
       contests: { findSweepstakesDueForDraw },
       jobs: new BackgroundJobQueue({ jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart }),
       jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
-    });
+    }));
     const before = Date.now();
 
     await scheduler.runSweep();

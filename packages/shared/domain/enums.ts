@@ -1794,6 +1794,30 @@ export const ProviderSyncFindingKind = {
    */
   SEASON_TEAMS_UNSOURCED: 'SEASON_TEAMS_UNSOURCED',
   /**
+   * A Season slot a contest open or live covers, not over, still has no posted start once its start
+   * is due (#3064, `slotStartDueAt`): at its window start, or a day after its contest's other covered
+   * slots all completed. Its picks cannot lock without one. WARNING, raised by the provider findings
+   * check on every run while it holds. Subject: league, Provider and the Season slot. It resolves
+   * once the slot has a posted start, or is completed or cancelled. No date is guessed.
+   */
+  START_TIME_MISSING: 'START_TIME_MISSING',
+  /**
+   * A synced Game a contest open or live covers has no kickoff (`gameKickoffOf`) while it is the
+   * next to play of its undecided Match and its slot starts within the watch horizon or has started
+   * (#3064). WARNING, raised by the provider findings check. Subject: league, its event, Provider and
+   * the provider's game id in providerValue. It resolves once the feed sends a kickoff, or the Game
+   * is played, cancelled or moved.
+   */
+  GAME_KICKOFF_MISSING: 'GAME_KICKOFF_MISSING',
+  /**
+   * A Season slot a contest open or live covers passed its posted start by the start grace with no
+   * Game placed in it (#3064): the events sync dated it from the provider's games, but none is
+   * placed, so picks locked with no game to play. WARNING, raised by the provider findings check.
+   * Subject: league, Provider and the Season slot. It resolves once a Game is placed, the start moves
+   * later, or the slot is over; SLOT_HAS_NO_GAMES takes over an overdue wait after the slot's end.
+   */
+  SLOT_GAMES_NOT_PLACED_AT_START: 'SLOT_GAMES_NOT_PLACED_AT_START',
+  /**
    * A final game whose periods the feed sends do not fit it (#2476): their count of periods of play
    * is not its slot's, or its periods do not add up to its final score. The game's score is
    * written; its periods are not, and any written while it was played are cleared, so a squares

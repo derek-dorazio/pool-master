@@ -54,6 +54,7 @@ import { newScoringConfigurationId, templateScoringConfigurationId } from '../..
 import { newRulesConfigurationId, templateRulesConfigurationId } from '../../support/rules-configuration';
 import { createEventRounds, createSlottedEvent } from '../../support/slotted-events';
 import { createMatchRow } from '../../support/match-rows';
+import { enqueueOne } from '../../support/enqueue-one';
 
 // The contest-cluster ports (#247) against real Postgres: what each read returns and in what
 // order, what each write leaves behind, and that deleting a contest takes everything under it.
@@ -2234,7 +2235,7 @@ describe('EventLifecycleService — starting an event\'s contests on the ports (
 
     // A retry of the job, after a try that queued the emails but was not marked done, finds
     // each one recorded and sends nothing twice.
-    await jobs.queue.enqueue(BackgroundJobType.CONTEST_STARTED_EMAILS, { contestId: open.id, sportEventId: event.id });
+    await enqueueOne(jobs.queue, BackgroundJobType.CONTEST_STARTED_EMAILS, { contestId: open.id, sportEventId: event.id });
     await runner.drain();
     await deliverQueuedEmail();
     expect(send).toHaveBeenCalledTimes(3);

@@ -22,11 +22,9 @@ import { createRoundRows, createSportEventRow } from '../../support/sport-event-
 import { cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, holdingBackgroundJobs, integrationBackgroundJobs, integrationEventLifecycle, integrationEventSyncJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { PrismaSlotStatusRepository } from '../../../packages/core-api/src/adapters/prisma-slot-status-repository';
 import { SlotStatusService } from '../../../packages/core-api/src/modules/events/slot-status-service';
-import { createEventLifecycleService } from '../../../packages/core-api/src/modules/events/wiring';
 import { recordStatements, statementCounts } from '../statement-log';
 import { expectJobQueuedAgainWritesNothing, expectSecondRunWritesNothing, SYNC_RUN_PER_TRY } from '../run-twice';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
-import { NO_SETTLE_JOBS } from '../../support/event-settlement';
 import { sportRowKeys } from '../../support/sport-rows';
 import { eventRoundSlots, feedScopeOf, mapEventToProvider, fixtureSeasonId, type TestRoundSlot } from '../../support/event-edition';
 import { sportPlay } from '../../support/sport-play';
@@ -42,6 +40,7 @@ import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/ev
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
+import { enqueueOneReturning } from '../../support/enqueue-one';
 
 // A provider's game scores written into a linked bracket against real Postgres (#1496): the
 // head-to-head family's GAME writer, through the admin's result path, with the teams' provider
@@ -228,8 +227,7 @@ async function publish(externalId: string, games: GameScoreUpdate[], scope?: { s
 
 /** A scores job queued by the system for the event, as the scores sweep queues one. */
 function queuedScoresJob(sportEventId: string) {
-  return new BackgroundJobQueue({ jobs: new PrismaBackgroundJobRepository(getAppPrisma()), currentStart: testCurrentJobStart })
-    .enqueueReturning(BackgroundJobType.SYNC_EVENT_SCORES, { of: EventSyncOf.OWN_RUN, sportEventId }, { start: { trigger: JobTrigger.SYSTEM } });
+  return enqueueOneReturning(new BackgroundJobQueue({ jobs: new PrismaBackgroundJobRepository(getAppPrisma()), currentStart: testCurrentJobStart }), BackgroundJobType.SYNC_EVENT_SCORES, { of: EventSyncOf.OWN_RUN, sportEventId }, { start: { trigger: JobTrigger.SYSTEM } });
 }
 
 /** A provider's live scores written as the app writes them, for the event a scores job is about. */
@@ -243,7 +241,6 @@ async function publishResult(result: LiveScoreResult, scope: { sportEventId: str
       prisma: getAppPrisma(),
       providerId: PROVIDER,
       domainEvents,
-      contestActivation: createEventLifecycleService(getAppPrisma(), { domainEvents, ...NO_SETTLE_JOBS, findings: integrationSyncFindings(), goLiveJobs: queue }),
       scoringFamilyForEvent: () => headToHeadScoringFamily,
       findings: integrationSyncFindings(),
     },

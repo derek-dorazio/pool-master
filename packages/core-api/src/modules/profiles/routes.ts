@@ -68,21 +68,6 @@ export function platformTierProfilesModule(fastify: FastifyInstance, opts: Platf
     }),
   });
 
-  fastify.get('/:profileId', {
-    schema: {
-      tags,
-      summary: 'Get a tier profile',
-      description: '404 PLATFORM_TIER_PROFILE_NOT_FOUND for an unknown profile. Root admin only.',
-      operationId: 'getPlatformTierProfile',
-      params: PROFILE_PARAMS,
-      response: { 200: schemaRef('PlatformTierProfileResponse'), ...errors(401, 403, 404) },
-    },
-    handler: async (request: FastifyRequest<ProfileParams>): Promise<PlatformTierProfileResponse> => {
-      const { profile, sportLeagueCount } = await platformTierProfiles.get(request.params.profileId);
-      return { platformTierProfile: toPlatformTierProfileDto(profile, sportLeagueCount) };
-    },
-  });
-
   fastify.post('/', {
     schema: {
       tags,
@@ -135,21 +120,6 @@ export function platformPricingProfilesModule(fastify: FastifyInstance, opts: Pl
     handler: async (): Promise<PlatformPricingProfileListResponse> => ({
       platformPricingProfiles: (await platformPricingProfiles.list()).map(({ profile, sportLeagueCount }) => toPlatformPricingProfileDto(profile, sportLeagueCount)),
     }),
-  });
-
-  fastify.get('/:profileId', {
-    schema: {
-      tags,
-      summary: 'Get a pricing profile',
-      description: '404 PLATFORM_PRICING_PROFILE_NOT_FOUND for an unknown profile. Root admin only.',
-      operationId: 'getPlatformPricingProfile',
-      params: PROFILE_PARAMS,
-      response: { 200: schemaRef('PlatformPricingProfileResponse'), ...errors(401, 403, 404) },
-    },
-    handler: async (request: FastifyRequest<ProfileParams>): Promise<PlatformPricingProfileResponse> => {
-      const { profile, sportLeagueCount } = await platformPricingProfiles.get(request.params.profileId);
-      return { platformPricingProfile: toPlatformPricingProfileDto(profile, sportLeagueCount) };
-    },
   });
 
   fastify.post('/', {

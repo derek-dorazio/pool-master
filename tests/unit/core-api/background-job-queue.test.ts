@@ -9,6 +9,7 @@ import {
 import { inMemoryBackgroundJobs, TEST_JOB_START, testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
 import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
+import { enqueueOne, enqueueOneReturning } from '../../support/enqueue-one';
 
 type SyncPayload = BackgroundJobPayload<typeof BackgroundJobType.SYNC_EVENT_FIELD>;
 
@@ -30,7 +31,7 @@ describe('background job queue (#1440)', () => {
   it('queues a job with a valid payload, due at once, and wakes the runner', async () => {
     const { jobs, queue, runner } = setup();
 
-    await expect(queue.enqueue(BackgroundJobType.SYNC_EVENT_FIELD, PAYLOAD)).resolves.toBe(true);
+    await expect(enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, PAYLOAD)).resolves.toBe(true);
 
     expect(jobs.rows).toEqual([expect.objectContaining({
       type: BackgroundJobType.SYNC_EVENT_FIELD,
@@ -45,7 +46,7 @@ describe('background job queue (#1440)', () => {
     const { jobs, queue, runner } = setup();
     const bad = { ...PAYLOAD, syncRunId: 'not-a-uuid' };
 
-    await expect(queue.enqueue(BackgroundJobType.SYNC_EVENT_FIELD, bad)).rejects.toBeInstanceOf(InvalidBackgroundJobPayloadError);
+    await expect(enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, bad)).rejects.toBeInstanceOf(InvalidBackgroundJobPayloadError);
     expect(() => queue.request(BackgroundJobType.SYNC_EVENT_FIELD, { ...PAYLOAD, sportEventId: '' }))
       .toThrow(/Invalid SYNC_EVENT_FIELD job payload/);
 
@@ -56,9 +57,9 @@ describe('background job queue (#1440)', () => {
   it('coalesces a second enqueue with the dedupe key a job waiting for its first try holds into that one job', async () => {
     const { jobs, queue } = setup();
 
-    await expect(queue.enqueue(BackgroundJobType.SYNC_EVENT_FIELD, PAYLOAD, { dedupeKey: 'sync:event-1' })).resolves.toBe(true);
-    await expect(queue.enqueue(BackgroundJobType.SYNC_EVENT_FIELD, PAYLOAD, { dedupeKey: 'sync:event-1' })).resolves.toBe(false);
-    await expect(queue.enqueue(BackgroundJobType.SYNC_EVENT_FIELD, PAYLOAD, { dedupeKey: 'sync:event-2' })).resolves.toBe(true);
+    await expect(enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, PAYLOAD, { dedupeKey: 'sync:event-1' })).resolves.toBe(true);
+    await expect(enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, PAYLOAD, { dedupeKey: 'sync:event-1' })).resolves.toBe(false);
+    await expect(enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, PAYLOAD, { dedupeKey: 'sync:event-2' })).resolves.toBe(true);
 
     expect(jobs.rows.map((row) => row.dedupeKey)).toEqual(['sync:event-1', 'sync:event-2']);
   });
@@ -119,8 +120,8 @@ describe('jobs a write carries (#1466)', () => {
   it('answers the job it queued, or the waiting job holding the same dedupe key, and wakes the runner either way (#1819)', async () => {
     const { jobs, queue, runner } = setup();
 
-    const first = await queue.enqueueReturning(BackgroundJobType.SYNC_EVENT_FIELD, PAYLOAD, { dedupeKey: 'one-sync' });
-    const second = await queue.enqueueReturning(BackgroundJobType.SYNC_EVENT_FIELD, PAYLOAD, { dedupeKey: 'one-sync' });
+    const first = await enqueueOneReturning(queue, BackgroundJobType.SYNC_EVENT_FIELD, PAYLOAD, { dedupeKey: 'one-sync' });
+    const second = await enqueueOneReturning(queue, BackgroundJobType.SYNC_EVENT_FIELD, PAYLOAD, { dedupeKey: 'one-sync' });
 
     expect(second.id).toBe(first.id);
     expect(first).toMatchObject({ type: BackgroundJobType.SYNC_EVENT_FIELD, status: BackgroundJobStatus.QUEUED, payload: PAYLOAD });
@@ -143,8 +144,8 @@ describe('jobs a write carries (#1466)', () => {
   it('answers a new job for each enqueue with no options, since without a dedupe key nothing coalesces', async () => {
     const { jobs, queue } = setup();
 
-    const first = await queue.enqueueReturning(BackgroundJobType.SYNC_EVENT_FIELD, PAYLOAD);
-    const second = await queue.enqueueReturning(BackgroundJobType.SYNC_EVENT_FIELD, PAYLOAD);
+    const first = await enqueueOneReturning(queue, BackgroundJobType.SYNC_EVENT_FIELD, PAYLOAD);
+    const second = await enqueueOneReturning(queue, BackgroundJobType.SYNC_EVENT_FIELD, PAYLOAD);
 
     expect(first).toMatchObject({ status: BackgroundJobStatus.QUEUED, payload: PAYLOAD });
     expect(second.id).not.toBe(first.id);
@@ -155,7 +156,7 @@ describe('jobs a write carries (#1466)', () => {
 describe('a root admin\'s retry of a failed job (#2432)', () => {
   it('queues a FAILED job again, due now with its tries reset, keeping its payload and last error, and wakes the runner once', async () => {
     const { jobs, queue, runner } = setup();
-    await queue.enqueue(BackgroundJobType.SYNC_EVENT_FIELD, PAYLOAD);
+    await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, PAYLOAD);
     runner.wake.mockClear();
     const [row] = jobs.rows;
     Object.assign(row, { status: BackgroundJobStatus.FAILED, attempts: 4, lastError: 'feed down', completedAt: new Date('2026-12-05T00:00:00Z') });
@@ -169,7 +170,7 @@ describe('a root admin\'s retry of a failed job (#2432)', () => {
 
   it('wakes nothing when the job is not FAILED or does not exist', async () => {
     const { jobs, queue, runner } = setup();
-    await queue.enqueue(BackgroundJobType.SYNC_EVENT_FIELD, PAYLOAD);
+    await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, PAYLOAD);
     runner.wake.mockClear();
 
     await expect(queue.requeueFailed(jobs.rows[0].id)).resolves.toEqual({ outcome: 'NOT_FAILED' });

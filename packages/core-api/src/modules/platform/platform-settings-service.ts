@@ -1,6 +1,6 @@
 /**
  * PlatformSettingsService — the root-admin operations on settings groups by key (#450): list,
- * read, save, reset, and recent history, each naming the admin behind the stored value.
+ * read, save, and recent history, each naming the admin behind the stored value.
  *
  * The values themselves are owned by `AppSettingsService`; this service resolves a key to its
  * registered group and attaches who changed it.
@@ -104,20 +104,6 @@ export class PlatformSettingsService {
       action: 'adminSettings.save.success',
       data: { key },
     }, 'Saved settings group');
-    return this.view(group, state);
-  }
-
-  async reset(key: string, rootAdminUserId: string): Promise<SettingsGroupView> {
-    const group = this.group(key);
-    this.deps.logger?.debug({
-      action: 'adminSettings.reset.start',
-      data: { key },
-    }, 'Resetting settings group');
-    const state = await this.deps.settings.reset(group, { changedById: rootAdminUserId, followUps: await this.followUpsOf(group) });
-    this.deps.logger?.info({
-      action: 'adminSettings.reset.success',
-      data: { key },
-    }, 'Reset settings group');
     return this.view(group, state);
   }
 

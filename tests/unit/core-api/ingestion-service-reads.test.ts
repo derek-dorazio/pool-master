@@ -1,7 +1,6 @@
 import { syncRunOutcome } from '../../support/sync-run-payload';
 import { SCHEDULED_SCORES_RUN } from '../../support/sync-run-fixtures';
 import { expect } from '@jest/globals';
-import { providerCodeOfSourceId } from '../../../packages/shared/domain/providers';
 import {
   IngestionService,
   ProviderSyncRunNotFoundError,
@@ -24,12 +23,9 @@ const OTHER_PROVIDER = 'OTHER_FEED' as ProviderCode;
 // The root-admin reads over ingestion (provider list, sync-run history)
 // and the manual sync submission's refusals.
 
-/** The provider settings store over these Provider rows: each adapter finds its row by its source id. */
+/** The provider settings store over these Provider rows. */
 function settingsOf(...rows: ProviderSettings[]): IngestionServiceDependencies['providerSettings'] {
-  return {
-    all: () => rows,
-    bySourceId: (sourceId) => rows.find((row) => row.code === providerCodeOfSourceId(sourceId)),
-  };
+  return { all: () => rows };
 }
 
 function syncRuns(overrides: Partial<ProviderSyncRunRepository> = {}): InMemorySyncRuns {
@@ -45,7 +41,7 @@ function service(
   return new IngestionService({
     sportEvents: fakeSportEventRepo(),
     sportLeagues: { findEventSynced: () => Promise.resolve([]) },
-    providerSettings: { all: () => [], bySourceId: () => undefined },
+    providerSettings: { all: () => [] },
     webhooks: { isOn: () => false, isSecretSet: () => false },
     jobHistory: { countByScope: () => Promise.resolve([]) },
     logger: fakeLogger(),

@@ -74,7 +74,6 @@ describe('PlatformSettingsService', () => {
     const { runtimeConfigs, service } = await buildService();
 
     await expect(service.get('NOT_A_GROUP')).rejects.toMatchObject({ statusCode: 404, code: 'SETTINGS_GROUP_NOT_FOUND' });
-    await expect(service.reset('NOT_A_GROUP', ADMIN.id)).rejects.toMatchObject({ statusCode: 404 });
     expect(runtimeConfigs.rows.size).toBe(0);
   });
 
@@ -106,7 +105,8 @@ describe('PlatformSettingsService', () => {
     await service.save('EMAIL_CONFIG', {
       key: 'EMAIL_CONFIG', value: { ...defaults, allowedRecipients: ['help@example.test'] }, expectedUpdatedAt: null,
     }, ADMIN.id);
-    await service.reset('EMAIL_CONFIG', '9a1f3c0e-0000-4000-8000-000000000000');
+    const firstSave = (await service.get('EMAIL_CONFIG')).state.updatedAt;
+    await service.save('EMAIL_CONFIG', { key: 'EMAIL_CONFIG', value: defaults, expectedUpdatedAt: firstSave }, '9a1f3c0e-0000-4000-8000-000000000000');
 
     const history = await service.history('EMAIL_CONFIG');
 
@@ -124,7 +124,8 @@ describe('PlatformSettingsService', () => {
     await service.save('EMAIL_CONFIG', {
       key: 'EMAIL_CONFIG', value: { ...defaults, allowedRecipients: ['b@example.test'] }, expectedUpdatedAt: firstSave,
     }, ADMIN.id);
-    await service.reset('EMAIL_CONFIG', '9a1f3c0e-0000-4000-8000-000000000000');
+    const secondSave = (await service.get('EMAIL_CONFIG')).state.updatedAt;
+    await service.save('EMAIL_CONFIG', { key: 'EMAIL_CONFIG', value: defaults, expectedUpdatedAt: secondSave }, '9a1f3c0e-0000-4000-8000-000000000000');
     findByIds.mockClear();
 
     const history = await service.history('EMAIL_CONFIG');

@@ -39,6 +39,7 @@ import { deleteTestSportLeagues } from '../../support/test-slots';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
 import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
+import { enqueueOne, enqueueOneReturning } from '../../support/enqueue-one';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(() => teardownIntegrationTests());
@@ -73,7 +74,7 @@ describe('background job table (#1440)', () => {
     const queue = new BackgroundJobQueue({ jobs, currentStart: testCurrentJobStart });
     const eventIds = Array.from({ length: 8 }, (_, index) => `two-runners-${String(index)}`);
     for (const eventId of eventIds) {
-      await queue.enqueue(BackgroundJobType.SYNC_EVENT_FIELD, syncPayload(eventId));
+      await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload(eventId));
     }
     const ran: string[] = [];
     const runner = () => new BackgroundJobRunner({
@@ -104,14 +105,14 @@ describe('background job table (#1440)', () => {
     expect(idle.result).toEqual([]);
     expect(idle.statements.map((statement) => statement.sql.trim().split(/\s+/)[0])).toEqual(['SELECT']);
 
-    await jobs.enqueue({ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('idle-then-due'), start: TEST_JOB_START });
+    await jobs.enqueueAll([{ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('idle-then-due'), start: TEST_JOB_START }]);
     const due = await jobs.claimDue({ now: soonAfterQueued(), limit: 2, leaseUntil: new Date(now.getTime() + 5 * MINUTE) });
     expect(due).toEqual([expect.objectContaining({ status: BackgroundJobStatus.RUNNING, attempts: 1 })]);
   });
 
   it('claims a running job again only once its lease has ended, counting one more attempt', async () => {
     const jobs = repository();
-    await jobs.enqueue({ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('lease'), start: TEST_JOB_START });
+    await jobs.enqueueAll([{ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('lease'), start: TEST_JOB_START }]);
     const now = soonAfterQueued();
     const [claimed] = await jobs.claimDue({ now, limit: 5, leaseUntil: new Date(now.getTime() + 5 * MINUTE) });
     expect(claimed).toMatchObject({ status: BackgroundJobStatus.RUNNING, attempts: 1 });
@@ -126,7 +127,7 @@ describe('background job table (#1440)', () => {
 
   it('writes no mark from a stale claim once the job was claimed again on a later attempt', async () => {
     const jobs = repository();
-    await jobs.enqueue({ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('stale'), start: TEST_JOB_START });
+    await jobs.enqueueAll([{ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('stale'), start: TEST_JOB_START }]);
     const now = soonAfterQueued();
     const [stale] = await jobs.claimDue({ now, limit: 1, leaseUntil: new Date(now.getTime() + 5 * MINUTE) });
     const [current] = await jobs.claimDue({ now: new Date(now.getTime() + 5 * MINUTE), limit: 1, leaseUntil: new Date(now.getTime() + 10 * MINUTE) });
@@ -141,7 +142,7 @@ describe('background job table (#1440)', () => {
 
   it('queues a deferred try again for its time with the attempt handed back, and a stale claim cannot defer it', async () => {
     const jobs = repository();
-    await jobs.enqueue({ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('deferred'), start: TEST_JOB_START });
+    await jobs.enqueueAll([{ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('deferred'), start: TEST_JOB_START }]);
     const now = soonAfterQueued();
     const [claimed] = await jobs.claimDue({ now, limit: 1, leaseUntil: new Date(now.getTime() + 5 * MINUTE) });
     const deferUntil = new Date(now.getTime() + 2 * MINUTE);
@@ -162,7 +163,7 @@ describe('background job table (#1440)', () => {
 
   it('queues a waiting try again for its time with the attempt handed back and an earlier error cleared, and a stale claim cannot make it wait', async () => {
     const jobs = repository();
-    await jobs.enqueue({ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('waiting'), start: TEST_JOB_START });
+    await jobs.enqueueAll([{ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('waiting'), start: TEST_JOB_START }]);
     const now = soonAfterQueued();
     const [first] = await jobs.claimDue({ now, limit: 1, leaseUntil: new Date(now.getTime() + 5 * MINUTE) });
     await jobs.markRetry(first, { runAt: now, error: 'provider timed out', errorType: JobErrorType.TIMEOUT });
@@ -179,12 +180,12 @@ describe('background job table (#1440)', () => {
   it('lets a new job with the same dedupe key queue while the first waits to be retried', async () => {
     const jobs = repository();
     const request = { type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('retry-key'), dedupeKey: 'SYNC_EVENT_FIELD:retry-key', start: TEST_JOB_START };
-    await jobs.enqueue(request);
+    await jobs.enqueueAll([request]);
     const now = soonAfterQueued();
     const [claimed] = await jobs.claimDue({ now, limit: 1, leaseUntil: new Date(now.getTime() + 5 * MINUTE) });
     await jobs.markRetry(claimed, { runAt: new Date(now.getTime() + MINUTE), error: 'provider timed out', errorType: JobErrorType.TIMEOUT });
 
-    await expect(jobs.enqueue(request)).resolves.toBe(true);
+    await expect(jobs.enqueueAll([request])).resolves.toBe(1);
     await expect(getPrisma().backgroundJob.count({ where: { status: BackgroundJobStatus.QUEUED } })).resolves.toBe(2);
   });
 
@@ -201,13 +202,13 @@ describe('background job table (#1440)', () => {
     const jobs = repository();
     const request = { type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('dedupe'), dedupeKey: 'SYNC_EVENT_FIELD:dedupe', start: TEST_JOB_START };
 
-    await expect(jobs.enqueue(request)).resolves.toBe(true);
-    await expect(jobs.enqueue(request)).resolves.toBe(false);
+    await expect(jobs.enqueueAll([request])).resolves.toBe(1);
+    await expect(jobs.enqueueAll([request])).resolves.toBe(0);
     await expect(getPrisma().backgroundJob.count()).resolves.toBe(1);
 
     const now = soonAfterQueued();
     await jobs.claimDue({ now, limit: 1, leaseUntil: new Date(now.getTime() + 5 * MINUTE) });
-    await expect(jobs.enqueue(request)).resolves.toBe(true);
+    await expect(jobs.enqueueAll([request])).resolves.toBe(1);
 
     const rows = await getPrisma().backgroundJob.findMany({ orderBy: { createdAt: 'asc' } });
     expect(rows.map((row) => [row.status, row.dedupeKey])).toEqual([
@@ -218,8 +219,8 @@ describe('background job table (#1440)', () => {
 
   it('records a retry as QUEUED at its new run time and a failure as FAILED, each keeping its error type and the error cut to its limit, with no changed count', async () => {
     const jobs = repository();
-    await jobs.enqueue({ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('retry'), start: TEST_JOB_START });
-    await jobs.enqueue({ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('fail'), start: TEST_JOB_START });
+    await jobs.enqueueAll([{ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('retry'), start: TEST_JOB_START }]);
+    await jobs.enqueueAll([{ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('fail'), start: TEST_JOB_START }]);
     const now = soonAfterQueued();
     const [retried, failed] = await jobs.claimDue({ now, limit: 2, leaseUntil: new Date(now.getTime() + 5 * MINUTE) });
     const longError = 'x'.repeat(BACKGROUND_JOB_ERROR_MAX_LENGTH + 50);
@@ -325,7 +326,7 @@ describe('background job table (#1440)', () => {
 
   it('deletes a discarded job only under its current claim, leaving it in place for a claim lost to a later attempt', async () => {
     const jobs = repository();
-    await jobs.enqueue({ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('lost-discard'), start: TEST_JOB_START });
+    await jobs.enqueueAll([{ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('lost-discard'), start: TEST_JOB_START }]);
     const now = soonAfterQueued();
     const [stale] = await jobs.claimDue({ now, limit: 1, leaseUntil: new Date(now.getTime() + 5 * MINUTE) });
     const [current] = await jobs.claimDue({ now: new Date(now.getTime() + 5 * MINUTE), limit: 1, leaseUntil: new Date(now.getTime() + 10 * MINUTE) });
@@ -368,7 +369,7 @@ describe('Activity reads and job results (#1819)', () => {
     const { sportLeague, event } = await leagueWithEvent();
     const queue = new BackgroundJobQueue({ jobs: repository(), currentStart: testCurrentJobStart });
 
-    await queue.enqueue(BackgroundJobType.SYNC_LEAGUE_EVENTS, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: sportLeague.id });
+    await enqueueOne(queue, BackgroundJobType.SYNC_LEAGUE_EVENTS, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: sportLeague.id });
     await queue.enqueueAll([queue.request(BackgroundJobType.SETTLE_SLOT_CONTESTS, { seasonSlotId: randomUUID(), sportEventId: event.id, settleAt: new Date().toISOString() })]);
 
     const rows = await getPrisma().backgroundJob.findMany({ orderBy: { createdAt: 'asc' } });
@@ -434,7 +435,7 @@ describe('Activity reads and job results (#1819)', () => {
           },
           async findUnique({ args, query }) {
             const found = await query(args);
-            if (found === null) await plain.enqueue(request);
+            if (found === null) await plain.enqueueAll([request]);
             return found;
           },
         },
@@ -448,14 +449,14 @@ describe('Activity reads and job results (#1819)', () => {
   it('queues a job to run at the time its request names, not now', async () => {
     const runAt = new Date(Date.now() + 60 * MINUTE);
 
-    await repository().enqueue({ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('later'), runAt, start: TEST_JOB_START });
+    await repository().enqueueAll([{ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('later'), runAt, start: TEST_JOB_START }]);
 
     await expect(getPrisma().backgroundJob.findFirstOrThrow()).resolves.toMatchObject({ runAt });
     await expect(repository().claimDue({ now: soonAfterQueued(), limit: 5, leaseUntil: new Date(Date.now() + MINUTE) })).resolves.toEqual([]);
   });
 
   it('deletes nothing and answers 0 when no finished job is older than the cutoff', async () => {
-    await repository().enqueue({ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('kept'), start: TEST_JOB_START });
+    await repository().enqueueAll([{ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('kept'), start: TEST_JOB_START }]);
 
     await expect(repository().deleteBatchCompletedBefore(BackgroundJobStatus.SUCCEEDED, new Date(), 100)).resolves.toBe(0);
     await expect(getPrisma().backgroundJob.count()).resolves.toBe(1);
@@ -463,7 +464,7 @@ describe('Activity reads and job results (#1819)', () => {
 
   it('keeps a succeeded job\'s changed count and reported result, with no error type', async () => {
     const jobs = repository();
-    await jobs.enqueue({ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('result'), start: TEST_JOB_START });
+    await jobs.enqueueAll([{ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('result'), start: TEST_JOB_START }]);
     const [claimed] = await jobs.claimDue({ now: soonAfterQueued(), limit: 1, leaseUntil: new Date(Date.now() + MINUTE) });
 
     await expect(jobs.markSucceeded(expectDefined(claimed), new Date(), { changedCount: 3, result: { created: 3 } })).resolves.toBe(true);
@@ -475,7 +476,7 @@ describe('Activity reads and job results (#1819)', () => {
   it('requeues only a FAILED job for a root admin\'s retry: due now, tries reset, lease and finish cleared, payload, trigger and last error kept; two retries at once requeue it once (#2432)', async () => {
     const jobs = repository();
     const payload = syncPayload('retried');
-    await jobs.enqueue({ type: BackgroundJobType.SYNC_EVENT_FIELD, payload, start: TEST_JOB_START });
+    await jobs.enqueueAll([{ type: BackgroundJobType.SYNC_EVENT_FIELD, payload, start: TEST_JOB_START }]);
     const now = soonAfterQueued();
     const [claimed] = await jobs.claimDue({ now, limit: 1, leaseUntil: new Date(now.getTime() + MINUTE) });
     await jobs.markFailed(expectDefined(claimed), { error: 'feed down', errorType: JobErrorType.PROVIDER_ERROR, completedAt: now });
@@ -493,7 +494,7 @@ describe('Activity reads and job results (#1819)', () => {
 
   it('clears an earlier try\'s error when a retried job succeeds, so Activity shows no stale message (#2432)', async () => {
     const jobs = repository();
-    await jobs.enqueue({ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('recovered'), start: TEST_JOB_START });
+    await jobs.enqueueAll([{ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('recovered'), start: TEST_JOB_START }]);
     const now = soonAfterQueued();
     const [first] = await jobs.claimDue({ now, limit: 1, leaseUntil: new Date(now.getTime() + MINUTE) });
     await jobs.markRetry(expectDefined(first), { runAt: now, error: 'provider timed out', errorType: JobErrorType.TIMEOUT });
@@ -517,14 +518,14 @@ describe('Activity reads and job results (#1819)', () => {
       await prisma.backgroundJob.update({ where: { id }, data: { createdAt, ...(finished ? { status: BackgroundJobStatus.SUCCEEDED, completedAt: createdAt } : {}) } });
       return { id };
     };
-    const settle = (sportEventId: string) => queue.enqueueReturning(BackgroundJobType.SETTLE_SLOT_CONTESTS, { seasonSlotId: randomUUID(), sportEventId, settleAt: new Date(now).toISOString() }, { start: TEST_JOB_START });
-    const syncLeague = (sportLeagueId: string) => queue.enqueueReturning(BackgroundJobType.SYNC_LEAGUE_EVENTS, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId }, { start: TEST_JOB_START });
+    const settle = (sportEventId: string) => enqueueOneReturning(queue, BackgroundJobType.SETTLE_SLOT_CONTESTS, { seasonSlotId: randomUUID(), sportEventId, settleAt: new Date(now).toISOString() }, { start: TEST_JOB_START });
+    const syncLeague = (sportLeagueId: string) => enqueueOneReturning(queue, BackgroundJobType.SYNC_LEAGUE_EVENTS, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId }, { start: TEST_JOB_START });
     const leagueSync = await queuedAt(syncLeague(sportLeague.id), at(1), true);
     const eventSettle = await queuedAt(settle(event.id), at(2));
     const oldEventSettle = await queuedAt(settle(event.id), at(48));
     await queuedAt(syncLeague(other.sportLeague.id), at(1));
     await queuedAt(settle(other.event.id), at(1));
-    await queuedAt(queue.enqueueReturning(BackgroundJobType.REBUILD_LEADERBOARDS, { subject: LeaderboardRebuildSubject.CONTEST, id: randomUUID() }, { start: TEST_JOB_START }), at(1));
+    await queuedAt(enqueueOneReturning(queue, BackgroundJobType.REBUILD_LEADERBOARDS, { subject: LeaderboardRebuildSubject.CONTEST, id: randomUUID() }, { start: TEST_JOB_START }), at(1));
     const window = { createdFrom: at(24), createdTo: at(0) };
     const ids = (found: Array<{ id: string }>) => found.map((job) => job.id);
 
@@ -543,7 +544,7 @@ describe('Activity reads and job results (#1819)', () => {
       update: {},
     });
     const empty = await prisma.sportLeague.create({ data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: `Activity Jobs Empty ${randomUUID().slice(0, 8)}` } });
-    const job = await new BackgroundJobQueue({ jobs: repository(), currentStart: testCurrentJobStart }).enqueueReturning(BackgroundJobType.SYNC_LEAGUE_EVENTS, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: empty.id }, { start: TEST_JOB_START });
+    const job = await enqueueOneReturning(new BackgroundJobQueue({ jobs: repository(), currentStart: testCurrentJobStart }), BackgroundJobType.SYNC_LEAGUE_EVENTS, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: empty.id }, { start: TEST_JOB_START });
 
     await expect(repository().findActivity({ sportLeagueId: empty.id, createdFrom: new Date(Date.now() - HOUR), createdTo: new Date(Date.now() + HOUR) }))
       .resolves.toEqual([expect.objectContaining({ id: job.id, sportLeagueId: empty.id })]);

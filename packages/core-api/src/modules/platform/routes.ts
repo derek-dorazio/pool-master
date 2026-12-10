@@ -35,7 +35,7 @@ import type { CdnInvalidator } from '../../core/cdn-invalidator';
 export interface PlatformModuleOptions {
   ingestionConfigService: IngestionConfigService;
   platformSettingsService: PlatformSettingsService;
-  /** Clears a group's public reads at the CDN once it is saved or reset (#1181). */
+  /** Clears a group's public reads at the CDN once it is saved (#1181). */
   cdn: CdnInvalidator;
 }
 
@@ -124,27 +124,6 @@ export function platformModule(fastify: FastifyInstance, opts: PlatformModuleOpt
     },
   });
 
-  fastify.post('/settings/:key/reset', {
-    schema: {
-      tags: ['Platform'],
-      summary: 'Reset a settings group to its defaults',
-      description: 'Stores the group\'s defaults as its value and records the change.',
-      operationId: 'resetSettingsGroup',
-      params: settingsKeyParams,
-      response: {
-        200: schemaRef('SettingsGroup'),
-        401: schemaRef('ErrorEnvelope'),
-        403: schemaRef('ErrorEnvelope'),
-        404: schemaRef('ErrorEnvelope'),
-      },
-    },
-    handler: async (request: FastifyRequest<{ Params: { key: string } }>) => {
-      const reset = await platformSettings.reset(request.params.key, requireAuthUser(request).userId);
-      opts.cdn.invalidate(reset.group.publicReads ?? []);
-      return toSettingsGroupDto(reset);
-    },
-  });
-
   fastify.get('/settings/:key/history', {
     schema: {
       tags: ['Platform'],
@@ -206,25 +185,6 @@ export function platformModule(fastify: FastifyInstance, opts: PlatformModuleOpt
     ) => {
       const rootAdminUserId = requireAuthUser(request).userId;
       return toIngestionScheduleDto(await ingestionConfig.updateConfig(request.body, rootAdminUserId));
-    },
-  });
-
-  fastify.post('/ingestion-schedule/reset', {
-    schema: {
-      tags: ['Platform'],
-      summary: 'Reset ingestion schedule to defaults',
-      description:
-        'Resets ingestion scheduling back to the platform defaults.',
-      operationId: 'resetIngestionSchedule',
-      response: {
-        200: schemaRef('IngestionSchedule'),
-        401: schemaRef('ErrorEnvelope'),
-        403: schemaRef('ErrorEnvelope'),
-      },
-    },
-    handler: async (request: FastifyRequest) => {
-      const rootAdminUserId = requireAuthUser(request).userId;
-      return toIngestionScheduleDto(await ingestionConfig.resetDefaults(rootAdminUserId));
     },
   });
 }

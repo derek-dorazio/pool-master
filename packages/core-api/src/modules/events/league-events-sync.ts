@@ -43,7 +43,7 @@ import {
 } from '@poolmaster/shared/domain';
 import { enumLabel } from '@poolmaster/shared/display-strings';
 import { errorMessage } from '../../core/error-message';
-import { SCHEDULE_START, SYSTEM_START } from '../../core/job-start';
+import { SYSTEM_START } from '../../core/job-start';
 import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
 import { PermanentBackgroundJobError, type BackgroundJobContext } from '../background-jobs/background-job-runner';
 import { ProviderSeasonScheduleError, type ProviderSeasonScheduleReader } from './provider-season-schedule-reader';
@@ -76,7 +76,7 @@ const UNPLACED_NAME_KIND: Record<ProviderSeasonImport['unplacedNames'][number]['
 };
 
 export interface LeagueEventsSyncOptions {
-  sportLeagues: Pick<SportLeagueRepository, 'findById' | 'findEventSynced'>;
+  sportLeagues: Pick<SportLeagueRepository, 'findById'>;
   seasons: Pick<SportLeagueSeasonRepository, 'findForSync'>;
   seasonSchedule: Pick<ProviderSeasonScheduleReader, 'listSeasonEvents' | 'listLeagueTeams' | 'listRegularSeasonGames'>;
   /** The first games its calendar-week competitions date their weeks from (#2142), read before its Seasons. */
@@ -145,16 +145,6 @@ export class LeagueEventsSync {
         ? { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: sportLeague.id }
         : { of: SyncLeagueEventsOf.SEASON, sportLeagueId: sportLeague.id, sportLeagueSeasonId: input.sportLeagueSeasonId }),
     }, { start: { trigger: JobTrigger.ADMIN, startedByUserId: input.requestedByUserId }, providerCode: sportLeague.selectedProviderMapping.providerCode }));
-  }
-
-  /** The schedule's pass: one job per active synced league, in one write; answers how many were queued. */
-  async queueScheduled(): Promise<number> {
-    const leagues = await this.options.sportLeagues.findEventSynced();
-    // poolmaster-allow-direct-job: the sync schedule's timer starts each league's sync
-    return this.options.jobs.enqueueAll(leagues.map((league) => syncLeagueEventsJob(this.options.jobs, {
-      of: SyncLeagueEventsOf.ALL_SEASONS,
-      sportLeagueId: league.id,
-    }, { start: SCHEDULE_START, ...(league.selectedProviderMapping !== null && { providerCode: league.selectedProviderMapping.providerCode }) })));
   }
 
   /** The SYNC_LEAGUE_EVENTS job. */

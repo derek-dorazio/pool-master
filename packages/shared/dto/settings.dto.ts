@@ -43,25 +43,25 @@ export const SettingsGroupSchema = z.discriminatedUnion('key', [
     key: z.literal('INGESTION_SCHEDULE_CONFIG'),
     ...groupFields,
     value: IngestionScheduleConfigSchema.describe('The value in use.'),
-    defaults: IngestionScheduleConfigSchema.describe('The value a reset would store.'),
+    defaults: IngestionScheduleConfigSchema.describe('The value in use when none is stored.'),
   }),
   z.object({
     key: z.literal('EMAIL_CONFIG'),
     ...groupFields,
     value: EmailConfigSchema.describe('The value in use.'),
-    defaults: EmailConfigSchema.describe('The value a reset would store.'),
+    defaults: EmailConfigSchema.describe('The value in use when none is stored.'),
   }),
   z.object({
     key: z.literal('PLAN_CONFIG'),
     ...groupFields,
     value: PlanConfigSchema.describe('The value in use.'),
-    defaults: PlanConfigSchema.describe('The value a reset would store.'),
+    defaults: PlanConfigSchema.describe('The value in use when none is stored.'),
   }),
   z.object({
     key: z.literal('BILLING_CONFIG'),
     ...groupFields,
     value: BillingConfigSchema.describe('The value in use.'),
-    defaults: BillingConfigSchema.describe('The value a reset would store.'),
+    defaults: BillingConfigSchema.describe('The value in use when none is stored.'),
   }),
 ]).describe('One settings group: its current value, its defaults, and who last changed it.');
 export type SettingsGroup = z.infer<typeof SettingsGroupSchema>;

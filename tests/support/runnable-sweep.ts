@@ -1,0 +1,21 @@
+/**
+ * Runs a scheduler's sweep in a test without waiting on its timer (#3081). A scheduler takes the
+ * factory that makes its sweep; this hands it the app's own (`lockedSweeps`, so the job lock and
+ * the overlap guard still apply), keeps the sweep it made, and adds `runSweep` to the scheduler
+ * for the test, since production code has no run method of its own.
+ */
+import { lockedSweeps, type Sweep, type SweepFactory } from '../../packages/core-api/src/core/locked-sweep';
+
+export function runnableSweep<Scheduler extends object>(make: (sweeps: SweepFactory) => Scheduler): Scheduler & { runSweep(): Promise<void> } {
+  let made: Sweep | undefined;
+  const scheduler = make((options, work) => {
+    made = lockedSweeps(options, work);
+    return made;
+  });
+  return Object.assign(scheduler, {
+    runSweep: () => {
+      if (made === undefined) throw new Error('The scheduler made no sweep');
+      return made.run();
+    },
+  });
+}
