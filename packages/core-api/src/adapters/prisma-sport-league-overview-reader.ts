@@ -1,7 +1,7 @@
 /**
  * Prisma adapter for the root admin's sport league overview (#1847, #1865): every sport league's facts
  * in a fixed number of grouped reads, however many leagues, events and runs there are. groupBy
- * cannot group through a relation, so event reads group by series and the series are folded into
+ * cannot group through a relation, so event counts group by Season and the Seasons are folded into
  * their sport league here.
  */
 import type { PrismaClient } from '@prisma/client';
@@ -10,7 +10,7 @@ import type {
   SportLeagueOverviewFacts,
   SportLeagueOverviewReader,
 } from '@poolmaster/shared/db';
-import { AutoReleaseCheckOutcome, ProviderSyncFindingKind, ProviderSyncFindingStatus, SportEventStatus } from '@poolmaster/shared/domain';
+import { AutoReleaseCheckOutcome, ProviderSyncFindingKind, ProviderSyncFindingStatus, SeasonSlotStatus, SportEventStatus } from '@poolmaster/shared/domain';
 import { SYNC_PROVIDER_SELECT, syncProviderIdOf, syncProviderNameOf } from './prisma-sync-provider';
 import { eventNameIn, eventNamesOf } from './event-names';
 
@@ -41,10 +41,20 @@ export class PrismaSportLeagueOverviewReader implements SportLeagueOverviewReade
         by: ['sportLeagueSeasonId'],
         _count: { _all: true },
       }),
-      this.prisma.sportEvent.groupBy({
-        by: ['sportLeagueSeasonId'],
-        where: { status: notCancelled, startDate: { gt: now } },
-        _min: { startDate: true },
+      // Each league's next start is its earliest Season slot still to be played (#2977), read from
+      // the slots, never an event's computed start: a synced slot by its status, so one running
+      // late is still next and one called off never is; a test slot, which the sync never moves,
+      // by its event, still to start.
+      this.prisma.sportLeagueSeasonCompetitionSlot.groupBy({
+        by: ['sportLeagueId'],
+        where: {
+          startsAt: { not: null },
+          OR: [
+            { isTestData: false, status: SeasonSlotStatus.SCHEDULED },
+            { isTestData: true, eventSlot: { sportEvent: { status: notCancelled, startDate: { gt: now } } } },
+          ],
+        },
+        _min: { startsAt: true },
       }),
       // Each league's OPEN sync findings by severity (#1999), on the (league, status, severity) index.
       // A failed sync whose run is kept is counted by the Sync chip instead (#2092).
@@ -81,7 +91,7 @@ export class PrismaSportLeagueOverviewReader implements SportLeagueOverviewReade
       currentSeasonSpans: new Map(leagues.flatMap((league) => (league.currentSeason === null
         ? []
         : [[league.id, { start: league.currentSeason.startsAt, end: league.currentSeason.endsAt }] as const]))),
-      nextEventStarts: earliestByLeague(nextGroups, leagueOfSeason),
+      nextEventStarts: new Map(nextGroups.flatMap((group) => (group._min.startsAt === null ? [] : [[group.sportLeagueId, group._min.startsAt] as const]))),
       openFindings: findingGroups.map((group) => ({ sportLeagueId: group.sportLeagueId, severity: group.severity, count: group._count._all })),
     };
   }
@@ -126,20 +136,5 @@ function eventCounts(groups: readonly { sportLeagueSeasonId: string; _count: { _
     counts.set(sportLeagueId, (counts.get(sportLeagueId) ?? 0) + group._count._all);
   }
   return counts;
-}
-
-function earliestByLeague(
-  groups: readonly { sportLeagueSeasonId: string; _min: { startDate: Date | null } }[],
-  leagueOfSeason: LeagueOfSeason,
-): Map<string, Date> {
-  const earliest = new Map<string, Date>();
-  for (const group of groups) {
-    const startDate = group._min.startDate;
-    if (startDate === null) continue;
-    const sportLeagueId = leagueOfSeason(group.sportLeagueSeasonId);
-    const known = earliest.get(sportLeagueId);
-    if (known === undefined || startDate < known) earliest.set(sportLeagueId, startDate);
-  }
-  return earliest;
 }
 

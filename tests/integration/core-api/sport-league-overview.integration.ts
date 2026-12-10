@@ -5,7 +5,7 @@ import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { AutoReleaseCheckOutcome, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncKind, ReleaseCheckKey, Sport } from '@poolmaster/shared/domain';
+import { AutoReleaseCheckOutcome, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncKind, ReleaseCheckKey, SeasonSlotStatus, Sport } from '@poolmaster/shared/domain';
 import { PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaSportLeagueOverviewReader } from '../../../packages/core-api/src/adapters/prisma-sport-league-overview-reader';
 import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
@@ -16,6 +16,7 @@ import { syncLeagueTo } from '../../support/league-sync';
 import { sportRowKeys } from '../../support/sport-rows';
 import { fixtureSeasonId } from '../../support/event-edition';
 import { sportPlay } from '../../support/sport-play';
+import { linkTestSlot } from '../../support/test-slots';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -52,12 +53,20 @@ async function sportLeague(name: string, { synced = false }: { synced?: boolean 
   return league;
 }
 
+/**
+ * An event of the league with its one synced Season slot, starting with it, as the sync leaves one:
+ * the slot is decided or called off with its event, else still to be played.
+ */
 async function event(sportLeagueId: string, { championshipYear, ...input }: { championshipYear: number; startDate: Date; endDate?: Date; status?: 'DRAFT' | 'SCHEDULED' | 'COMPLETED' | 'CANCELLED' }) {
   const prisma = getPrisma();
   const sportLeagueSeasonId = await fixtureSeasonId(prisma, sportLeagueId, championshipYear);
-  return prisma.sportEvent.create({
+  const created = await prisma.sportEvent.create({
     data: { sportLeagueId: sportLeagueId, sportLeagueSeasonId, name: `Event ${randomUUID().slice(0, 8)}`, ...input },
   });
+  const slotId = await linkTestSlot(prisma, created, false);
+  const slotStatus = { COMPLETED: SeasonSlotStatus.COMPLETED, CANCELLED: SeasonSlotStatus.CANCELLED }[input.status ?? 'SCHEDULED'] ?? SeasonSlotStatus.SCHEDULED;
+  await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: slotId }, data: { status: slotStatus } });
+  return created;
 }
 
 describe('PrismaSportLeagueOverviewReader', () => {
@@ -138,6 +147,17 @@ describe('PrismaSportLeagueOverviewReader', () => {
     expect(facts.nextEventStarts.get(tour.id)).toEqual(earliest.startDate);
     expect(statements).toHaveLength(STATEMENTS);
     await expect(findUnindexedScans(getPrisma(), statements.map(({ sql }) => ({ sql, test: 'PrismaSportLeagueOverviewReader.readFacts' })))).resolves.toEqual([]);
+  });
+
+  it('reads a league\'s next start from its slots still to be played: one whose start passed an hour ago is next, not a later one (#2977)', async () => {
+    const tour = await sportLeague('Late Tour');
+    const late = await event(tour.id, { championshipYear: 2027, startDate: new Date(NOW.getTime() - 60 * 60 * 1000) });
+    await event(tour.id, { championshipYear: 2027, startDate: days(8) });
+    await event(tour.id, { championshipYear: 2027, startDate: days(-3), status: 'COMPLETED' });
+
+    const facts = await new PrismaSportLeagueOverviewReader(getAppPrisma()).readFacts(NOW);
+
+    expect(facts.nextEventStarts.get(tour.id)).toEqual(late.startDate);
   });
 
   it('reads no league as synced and no failed sync when no run names a sport league', async () => {

@@ -130,6 +130,18 @@ describe('the slots each synced league plays next', () => {
     expect(slots.map((slot) => slot.sportEventId)).toEqual(expect.not.arrayContaining([started.id, later.id, testSlotEvent.id]));
   });
 
+  it('skips a cancelled slot starting sooner and names the events of the next slot still to be played (#2977)', async () => {
+    const league = await syncedLeague();
+    const prisma = getPrisma();
+    const cancelled = await linkedEventStarting(league, at(2 * HOUR));
+    await prisma.sportLeagueSeasonCompetitionSlot.updateMany({ where: { eventSlot: { sportEventId: cancelled.id } }, data: { status: SeasonSlotStatus.CANCELLED } });
+    const next = await linkedEventStarting(league, at(24 * HOUR));
+
+    const slots = await new PrismaSyncDueWorkReader(getAppPrisma()).findNextSlots({ leagues: [league], now: NOW });
+
+    expect(slots.map((slot) => slot.sportEventId)).toEqual([next.id]);
+  });
+
   it('reads no slot of a league the tick did not name', async () => {
     const league = await syncedLeague();
     const other = await syncedLeague();
