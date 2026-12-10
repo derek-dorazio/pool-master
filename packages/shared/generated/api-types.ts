@@ -22341,6 +22341,8 @@ export interface components {
             status: "DRAFT" | "SUBMITTED";
             /** Format: date-time */
             submittedAt: string | null;
+            /** @description A bracket that starts after the event's opening round (a second-chance bracket, #721): its first round, whose first game closes the picks; that round's games are in `games`. Null for a bracket that starts with the event, whose picks close at the event's start, and in a pick'em or survivor pool (#3076). A client words the close from this and works out no round of its own. */
+            picksCloseInRound: number | null;
             /** @description Whether the caller is on the entry's team, and so sees every pick on it. */
             ownEntry: boolean;
             /** @description Whether the caller can submit the event now: their own draft entry, every game picked with valid confidence values and the tiebreaker given, before the first game starts. */

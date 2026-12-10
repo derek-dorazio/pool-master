@@ -72,6 +72,7 @@ import {
   type SeasonSlotPoll,
   MatchStatus,
   openingRoundNumber,
+  laterBracketFirstRound,
 } from '@poolmaster/shared/domain';
 import { slotLabel } from '@poolmaster/shared/display-strings';
 import type {
@@ -237,6 +238,12 @@ export interface GamePicksView {
   submittedAt: Date | null;
   /** When the entry's picks for the event close as a whole: its first covered Game's start; null while that slot is not scheduled yet (#2013). */
   picksCloseAt: Date | null;
+  /**
+   * A bracket that starts after the event's opening round (a second-chance bracket, #721): its
+   * first round, whose first game closes the picks. Null for a bracket that starts with the event,
+   * whose picks close at the event's start, and in the other pools (#3076).
+   */
+  picksCloseInRound: number | null;
   ownEntry: boolean;
   canSubmit: boolean;
   /** Whether the caller can still change the entry's picks for the week (#2633). */
@@ -1295,6 +1302,7 @@ export class PredictionService {
       status,
       submittedAt: entry.slots.find((slot) => slot.contestSeasonSlotId === context.entrySlotId)?.submittedAt ?? null,
       picksCloseAt: window.startDate,
+      picksCloseInRound: context.contestType === ContestType.BRACKET ? laterBracketFirstRound(games, openingRound) : null,
       ownEntry,
       canSubmit,
       missedWeek,
