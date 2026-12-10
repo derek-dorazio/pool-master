@@ -4,13 +4,16 @@
  * *In-memory fakes*).
  */
 import { randomUUID } from 'node:crypto';
-import type { ChampionshipRepository } from '@poolmaster/shared/db';
+import type { ChampionshipRepository, LeagueChampionshipYearRepository } from '@poolmaster/shared/db';
 import { ContestStatus, ContestType, type ContestSquadFinish } from '@poolmaster/shared/domain';
 import { PrismaChampionshipRepository } from '../../../packages/core-api/src/adapters/prisma-championship-repository';
+import { PrismaLeagueChampionshipYearRepository } from '../../../packages/core-api/src/adapters/prisma-league-championship-year-repository';
 import { anySeason, contestTemplateId } from '../../support/contest-rows';
 import { buildTrophyContest, InMemoryChampionship } from '../../support/in-memory-championship';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
+import { CLOSED_ON_DEFAULTS } from '../../support/points-profiles';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
+import { ensureChampionshipYears } from '../../support/championship-years';
 import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { describeRepositoryContract } from '../repository-contract';
 import { seedLeague } from './postgres-rows';
@@ -30,7 +33,10 @@ interface ChampionshipWorld {
   championship: ChampionshipRepository;
   leagueId: string;
   otherLeagueId: string;
+  closedYears: Pick<LeagueChampionshipYearRepository, 'findClosedYears'>;
   contest(seed: ContestSeed): Promise<string>;
+  /** Closes the league's year (the other league's when asked), with each squad's place as [squadId, position, points]. */
+  closeYear(championshipYear: number, standings: ReadonlyArray<readonly [string, number, number]>, inOtherLeague?: boolean): Promise<void>;
   squad(): Promise<string>;
   entry(contestId: string, squadId: string): Promise<void>;
 }
@@ -53,8 +59,21 @@ async function postgresWorld(): Promise<ChampionshipWorld> {
   const { leagueId: otherLeagueId } = await seedLeague('Championship Contract Other');
   return {
     championship: new PrismaChampionshipRepository(getAppPrisma()),
+    closedYears: new PrismaLeagueChampionshipYearRepository(getAppPrisma()),
     leagueId,
     otherLeagueId,
+    closeYear: async (championshipYear, standings, inOtherLeague = false) => {
+      await ensureChampionshipYears(prisma, [championshipYear]);
+      await prisma.leagueChampionshipYear.create({
+        data: {
+          leagueId: inOtherLeague ? otherLeagueId : leagueId,
+          championshipYear,
+          closedAt: new Date(Date.UTC(championshipYear + 1, 0, 1)),
+          ...CLOSED_ON_DEFAULTS,
+          standings: { create: standings.map(([squadId, position, points]) => ({ squadId, position, displayPosition: String(position), points })) },
+        },
+      });
+    },
     contest: async (seed) => {
       const contest = await prisma.contest.create({
         data: {
@@ -92,10 +111,18 @@ function inMemoryWorld(): ChampionshipWorld {
   const championship = new InMemoryChampionship();
   const leagueId = randomUUID();
   const otherLeagueId = randomUUID();
+  championship.closedYearsLeagueId = leagueId;
   return {
     championship,
+    closedYears: championship,
     leagueId,
     otherLeagueId,
+    // The fake holds one league's closed years: another league's close is never read back.
+    closeYear: async (championshipYear, standings, inOtherLeague = false) => {
+      if (inOtherLeague) return;
+      championship.closedYears.add(championshipYear);
+      championship.closedYearStandings.set(championshipYear, standings.map(([squadId, position, points]) => ({ squadId, position, displayPosition: String(position), points })));
+    },
     contest: async (seed) => {
       const id = randomUUID();
       const league = seed.inOtherLeague ? otherLeagueId : leagueId;
@@ -134,6 +161,20 @@ describeRepositoryContract<ChampionshipWorld>(
         expect((await w.championship.findByLeague(w.leagueId)).map((row) => [row.contestId, row.squadId, row.place])).toEqual([
           [masters, birdies, 1],
           [open, eagles, 1],
+        ]);
+      });
+    });
+
+    describe('LeagueChampionshipYearRepository.findClosedYears', () => {
+      it('answers the league\'s closed years latest first, each with its places best first, leaving out another league\'s', async () => {
+        const w = world();
+        const [eagles, birdies] = [await w.squad(), await w.squad()];
+        await w.closeYear(2024, []);
+        await w.closeYear(2026, [[eagles, 2, 40], [birdies, 1, 55]]);
+        await w.closeYear(2025, [], true);
+        expect((await w.closedYears.findClosedYears(w.leagueId)).map((row) => [row.championshipYear, row.closedAt, row.standings.map((place) => [place.squadId, place.position, place.points])])).toEqual([
+          [2026, new Date(Date.UTC(2027, 0, 1)), [[birdies, 1, 55], [eagles, 2, 40]]],
+          [2024, new Date(Date.UTC(2025, 0, 1)), []],
         ]);
       });
     });

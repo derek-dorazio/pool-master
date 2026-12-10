@@ -5,11 +5,11 @@
  * Its reads pass the same contract cases as the Prisma adapter (contracts/championship.contract.integration):
  * a contest row a test adds is COMPLETED unless it says otherwise, and only completed ones are read.
  */
-import type { ChampionshipRepository, ClosedChampionshipYear, FinalContest, FinalContestFilter, TrophyContest } from '@poolmaster/shared/db';
+import type { ChampionshipRepository, ClosedChampionshipYear, FinalContest, FinalContestFilter, LeagueChampionshipYearRepository, TrophyContest } from '@poolmaster/shared/db';
 import { ContestStatus, ContestType, TemplateCoverageMode, type ContestSquadFinish, type SettledContestSquadFinish } from '@poolmaster/shared/domain';
 import { ALL_CONTESTS_PROFILE, STANDARD_PROFILE } from './points-profiles';
 
-export class InMemoryChampionship implements ChampionshipRepository {
+export class InMemoryChampionship implements ChampionshipRepository, Pick<LeagueChampionshipYearRepository, 'findClosedYears'> {
   readonly finishes: SettledContestSquadFinish[] = [];
   /**
    * When each contest settled, as `Contest.settledAt` holds it: a finish reads its contest's. A
@@ -19,7 +19,9 @@ export class InMemoryChampionship implements ChampionshipRepository {
   private lastSettledAt = new Date('2026-01-01T00:00:00.000Z');
   /** Open and live counted contests, by championship year. */
   readonly unfinishedContests = new Map<number, number>();
-  /** The league's closed championship years (#2021), each closed at the start of the next calendar year. */
+  /** The league whose closed years the fake holds: the service tests' one league unless a test names another. */
+  closedYearsLeagueId = 'league-1';
+  /** That league's closed championship years (#2021), each closed at the start of the next calendar year. */
   readonly closedYears = new Set<number>();
   /** The profiles a closed year froze (#2035), by year; a year not listed froze Standard and All contests. */
   readonly closedYearProfiles = new Map<number, { platformPointsProfileId: string; platformChampionshipProfileId: string }>();
@@ -62,14 +64,16 @@ export class InMemoryChampionship implements ChampionshipRepository {
     return this.finishes.filter((finish) => finish.leagueId === leagueId && finish.squadId === squadId).map((finish) => finish.place);
   }
 
-  /** The closed years, as the closed-years port answers: a test's fake holds one league's. */
-  async findClosedYears(): Promise<ClosedChampionshipYear[]> {
+  /** The league's closed years, latest first, as the closed-years port answers; none for another league. */
+  async findClosedYears(leagueId: string): Promise<ClosedChampionshipYear[]> {
+    if (leagueId !== this.closedYearsLeagueId) return [];
     return [...this.closedYears].sort((left, right) => right - left)
       .map((championshipYear) => ({
         championshipYear,
         closedAt: new Date(Date.UTC(championshipYear + 1, 0, 1)),
         ...(this.closedYearProfiles.get(championshipYear) ?? { platformPointsProfileId: STANDARD_PROFILE.id, platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id }),
-        standings: this.closedYearStandings.get(championshipYear) ?? [],
+        standings: [...(this.closedYearStandings.get(championshipYear) ?? [])]
+          .sort((left, right) => left.position - right.position || left.squadId.localeCompare(right.squadId)),
       }));
   }
 
