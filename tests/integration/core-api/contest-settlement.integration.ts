@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Sport, type Contest, type ContestScoring } from '@poolmaster/shared/domain';
+import { SeasonSlotStatus, Sport, type Contest, type ContestScoring } from '@poolmaster/shared/domain';
 import { createContestSettlementService } from '../../../packages/core-api/src/modules/contests/wiring';
 import type { ContestSettlementService, ContestSettlementSummary } from '../../../packages/core-api/src/modules/contests/contest-settlement-service';
 import { integrationSettlementWiring,
@@ -25,10 +25,11 @@ import type { ContestFinalStandings } from '../../../packages/core-api/src/modul
 import { participantLeagueId } from '../../support/participant-league';
 import { testDomainEvents } from '../../support/domain-events';
 import { sportRowKeys } from '../../support/sport-rows';
-import { oneEventSlotId } from '../../support/test-slots';
 import { contestOnEvents, contestTemplateId, entrySlotsCreate, standingSlotOfEventRow } from '../../support/contest-rows';
 import { CORRECT_PICK_SCORING, TEST_SCORING, newScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
+import { createEventRounds, createSlottedEvent } from '../../support/slotted-events';
+import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 
 /** When the fixtures' events end, and their contests settle. */
 const EVENT_END = new Date('2026-05-31T22:00:00.000Z');
@@ -111,15 +112,7 @@ describe('pool-master-eux.6: schedule-driven Golf contest settlement', () => {
         },
       }),
     ]);
-    const event = await prisma.sportEvent.create({
-      data: {
-        ...(await freshEventEdition(prisma)),
-        name: `Golf Settlement Invitational ${suffix}`,
-        startDate: new Date('2026-05-28T12:00:00.000Z'),
-        endDate: new Date('2026-05-31T22:00:00.000Z'),
-        status: 'COMPLETED',
-      },
-    });
+    const event = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: `Golf Settlement Invitational ${suffix}`, status: 'COMPLETED', slots: [{ startsAt: new Date('2026-05-28T12:00:00.000Z'), endsAt: new Date('2026-05-31T22:00:00.000Z') }] });
     const participants = await Promise.all([
       createSettlementParticipant({
         sportId: sport.id,
@@ -248,10 +241,8 @@ describe('pool-master-eux.6: schedule-driven Golf contest settlement', () => {
     // #246 — the freeze. A late provider correction (Winner A's -7 becomes +10, which would
     // drop the winner's best-2 total to +1 and tie it with the runner-up) followed by the event
     // being settled again must not rewrite a COMPLETED contest's result.
-    await prisma.sportEventParticipantStanding.updateMany({
-      where: { sportEventParticipantId: participants[0].id },
-      data: { scoreToPar: 10 },
-    });
+    // poolmaster-allow-computed-write: a golfer's standing is settlement's input here; the stroke-play writer that works it out has its own tests
+    await prisma.sportEventParticipantStanding.updateMany({ where: { sportEventParticipantId: participants[0].id }, data: { scoreToPar: 10 } });
     const second = await settleEventEach(service, event.id);
 
     // The COMPLETED contest is not settled again; the two it could not score are tried again, and fail again.
@@ -305,15 +296,7 @@ describe('golf contest settlement — which contests settle', () => {
     const league = await prisma.league.create({
       data: { cupName: 'Test Cup', leagueCode: `GSD${suffix.toUpperCase()}`, name: `Golf Settlement Draft League ${suffix}` },
     });
-    const event = await prisma.sportEvent.create({
-      data: {
-        ...(await freshEventEdition(prisma)),
-        name: `Golf Settlement Draft Open ${suffix}`,
-        startDate: new Date('2026-05-28T12:00:00.000Z'),
-        endDate: new Date('2026-05-31T22:00:00.000Z'),
-        status: 'COMPLETED',
-      },
-    });
+    const event = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: `Golf Settlement Draft Open ${suffix}`, status: 'COMPLETED', slots: [{ startsAt: new Date('2026-05-28T12:00:00.000Z'), endsAt: new Date('2026-05-31T22:00:00.000Z') }] });
     await createSettlementParticipant({ sportId: sport.id, sportEventId: event.id, name: `Golfer ${suffix}`, scoreToPar: -3, strokes: 285 });
     return { league, event, suffix };
   }
@@ -406,9 +389,7 @@ describe('settling a finished slot — query scaling (18.A)', () => {
     const sport = await prisma.sport.upsert({ where: { sport: Sport.GOLF }, create: { sport: Sport.GOLF, ...sportRowKeys(Sport.GOLF) }, update: {} });
     const league = await prisma.league.create({ data: { cupName: 'Test Cup', leagueCode: `GQS${suffix.toUpperCase()}`, name: `Golf Scaling League ${suffix}` } });
     const owner = await createTestUser({ displayName: `Golf Scaling ${suffix}` });
-    const event = await prisma.sportEvent.create({
-      data: { ...(await freshEventEdition(prisma)), name: `Golf Scaling Open ${suffix}`, startDate: new Date('2026-05-28T12:00:00.000Z'), endDate: EVENT_END, status: 'COMPLETED' },
-    });
+    const event = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: `Golf Scaling Open ${suffix}`, status: 'COMPLETED', slots: [{ startsAt: new Date('2026-05-28T12:00:00.000Z'), endsAt: EVENT_END }] });
     const golfers = await Promise.all([-4, -1, 2].map((scoreToPar, index) =>
       createSettlementParticipant({ sportId: sport.id, sportEventId: event.id, name: `Scaling Golfer ${index} ${suffix}`, scoreToPar, strokes: 288 + scoreToPar })));
     const contestIds: string[] = [];
@@ -429,7 +410,7 @@ describe('settling a finished slot — query scaling (18.A)', () => {
     }
     const [seasonSlot] = await prisma.sportEventSlot.findMany({ where: { sportEventId: event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
     const seasonSlotId = expectDefined(seasonSlot).sportLeagueSeasonCompetitionSlotId;
-    await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: seasonSlotId }, data: { status: 'COMPLETED' } });
+    await setSlotStatusByHand(prisma, [seasonSlotId], SeasonSlotStatus.COMPLETED, (await createTestUser({ isRootAdmin: true })).user.id);
     return { event, seasonSlotId, contestIds };
   }
 
@@ -475,19 +456,8 @@ describe('golf contest settlement — unplayed rounds score 80 strokes', () => {
     const squad = await prisma.squad.create({
       data: { leagueId: league.id, createdBy: owner.user.id, name: `Unplayed ${suffix}` },
     });
-    const event = await prisma.sportEvent.create({
-      data: {
-        ...(await freshEventEdition(prisma)),
-        name: `Golf Unplayed Classic ${suffix}`,
-        startDate: new Date('2026-05-28T12:00:00.000Z'),
-        endDate: new Date('2026-05-31T22:00:00.000Z'),
-        status: 'COMPLETED',
-      },
-    });
-    const sportEventSlotId = await oneEventSlotId(prisma, event.id);
-    await Promise.all([1, 2, 3, 4].map((roundNumber) => prisma.sportEventRound.create({
-      data: { sportEventId: event.id, sportEventSlotId, roundNumber, scheduledDate: new Date(Date.UTC(2026, 4, 27 + roundNumber, 12)) },
-    })));
+    const event = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: `Golf Unplayed Classic ${suffix}`, status: 'COMPLETED', slots: [{ startsAt: new Date('2026-05-28T12:00:00.000Z'), endsAt: new Date('2026-05-31T22:00:00.000Z') }] });
+    await createEventRounds(prisma, event.id, 4);
     // The leader played all four rounds at 70 on par 72, so every round's par is derivable.
     const leader = await createSettlementParticipant({ sportId: sport.id, sportEventId: event.id, name: `Leader ${suffix}`, scoreToPar: -8, strokes: 280 });
     const cut = await createSettlementParticipant({
@@ -585,13 +555,8 @@ async function createSettlementParticipant(input: {
     },
   });
   await prisma.sportEventParticipantStanding.create({
-    data: {
-      sportEventParticipantId: sportEventParticipant.id,
-      status: input.status ?? 'COMPLETE',
-      asOf: new Date('2026-05-31T22:00:00.000Z'),
-      scoreToPar: input.scoreToPar,
-      total: input.strokes,
-    },
+    // poolmaster-allow-computed-write: a golfer's standing is settlement's input here; the stroke-play writer that works it out has its own tests
+    data: { sportEventParticipantId: sportEventParticipant.id, status: input.status ?? 'COMPLETE', asOf: new Date('2026-05-31T22:00:00.000Z'), scoreToPar: input.scoreToPar, total: input.strokes },
   });
   return sportEventParticipant;
 }

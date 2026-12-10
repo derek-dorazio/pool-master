@@ -11,7 +11,7 @@ import { freshEventEdition } from '../support/event-edition';
 import { createMatchRow } from '../support/match-rows';
 import { participantLeagueId } from '../support/participant-league';
 import { sportRowKeys } from '../support/sport-rows';
-import { oneEventSlotId } from '../support/test-slots';
+import { createSlottedEvent } from '../support/slotted-events';
 import { getPrisma } from './helpers';
 
 /** The fixture event's start, which its game kicks off at. */
@@ -45,23 +45,14 @@ export async function seedSquaresContest(): Promise<SquaresFixture> {
     create: { sport: 'FOOTBALL', ...sportRowKeys('FOOTBALL') },
     update: {},
   });
-  const sportEvent = await prisma.sportEvent.create({
-    data: {
-      ...(await freshEventEdition(prisma, { sport: Sport.FOOTBALL })),
-      name: `Squares Event ${suffix}`,
-      startDate: SQUARES_KICKOFF,
-      status: 'SCHEDULED',
-    },
-  });
+  const sportEvent = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma, { sport: Sport.FOOTBALL })), name: `Squares Event ${suffix}`, status: 'SCHEDULED', slots: [{ startsAt: SQUARES_KICKOFF }], rounds: 1 });
   const [home, away] = await Promise.all(['Home', 'Away'].map(async (side) => {
     const participant = await prisma.participant.create({
       data: { sportLeagueId: await participantLeagueId(prisma, sport.id), name: `Squares ${side} ${suffix}`, participantType: ParticipantType.TEAM  },
     });
     return prisma.sportEventParticipant.create({ data: { sportEventId: sportEvent.id, participantId: participant.id } });
   }));
-  const round = await prisma.sportEventRound.create({
-    data: { sportEventId: sportEvent.id, sportEventSlotId: await oneEventSlotId(prisma, sportEvent.id), roundNumber: 1, scheduledDate: sportEvent.startDate },
-  });
+  const round = await prisma.sportEventRound.findUniqueOrThrow({ where: { sportEventId_roundNumber: { sportEventId: sportEvent.id, roundNumber: 1 } } });
   const game = await createMatchRow(prisma, {
     sportEventId: sportEvent.id, sportEventRoundId: round.id, sportEventSlotId: round.sportEventSlotId, matchNumber: 1, isNeutralSite: true,
     teams: [away.id, home.id],

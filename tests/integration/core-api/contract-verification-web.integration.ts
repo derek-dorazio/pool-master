@@ -54,11 +54,11 @@ import { freshEventEdition, fixtureSeasonId } from '../../support/event-edition'
 import { participantLeagueId, participantLeagueIdForSport } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
 import { makeSlotTiebreaker } from '../../support/slot-tiebreaker-rows';
-import { oneEventSlotId } from '../../support/test-slots';
 import { createMatchRow } from '../../support/match-rows';
 import { contestTemplateId, coverEvents, entrySlotIdsOfRow, entrySlotOfEventRow, placeEventForTemplate, seasonYearOf } from '../../support/contest-rows';
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId, templateRulesConfigurationId } from '../../support/rules-configuration';
+import { createSlottedEvent } from '../../support/slotted-events';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -298,7 +298,6 @@ describe('Contract verification (web)', () => {
 
   it('event list route matches SportEventListResponseSchema, with the loaded field and readiness, on the happy path', async () => {
     const prisma = getPrisma();
-    const eventId = randomUUID();
     const participantId = randomUUID();
     const viewer = await createTestUser({ displayName: 'Contract Events Viewer' });
     const eventTiming = buildContestEligibleEventTiming();
@@ -308,15 +307,11 @@ describe('Contract verification (web)', () => {
       update: {},
       create: { sport: Sport.GOLF, ...sportRowKeys(Sport.GOLF) },
     });
-    await prisma.sportEvent.create({
-      data: {
-        ...(await freshEventEdition(prisma)),
-        id: eventId,
-        name: 'Contract Events Major',
-        startDate: eventTiming.startDate,
-        endDate: new Date(eventTiming.startDate.getTime() + 3 * 24 * 60 * 60 * 1000),
-        status: 'SCHEDULED',
-      },
+    const { id: eventId } = await createSlottedEvent(prisma, {
+      ...(await freshEventEdition(prisma)),
+      name: 'Contract Events Major',
+      status: 'SCHEDULED',
+      slots: [{ startsAt: eventTiming.startDate, endsAt: new Date(eventTiming.startDate.getTime() + 3 * 24 * 60 * 60 * 1000) }],
     });
     await prisma.participant.create({
       data: {
@@ -399,20 +394,15 @@ describe('Contract verification (web)', () => {
 
   it('event list route keeps shallow imported events pending until field detail is hydrated', async () => {
     const prisma = getPrisma();
-    const eventId = randomUUID();
     const viewer = await createTestUser({ displayName: 'Contract Shallow Events Viewer' });
     const eventTiming = buildContestEligibleEventTiming();
 
-    await prisma.sportEvent.create({
-      data: {
-        // On the PGA TOUR, whose seeded templates say which formats it offers (#2020).
-        ...(await freshEventEdition(prisma, { onPgaTour: true })),
-        id: eventId,
-        name: 'Contract Shallow Event',
-        startDate: eventTiming.startDate,
-        endDate: new Date(eventTiming.startDate.getTime() + 3 * 24 * 60 * 60 * 1000),
-        status: 'SCHEDULED',
-      },
+    const { id: eventId } = await createSlottedEvent(prisma, {
+      // On the PGA TOUR, whose seeded templates say which formats it offers (#2020).
+      ...(await freshEventEdition(prisma, { onPgaTour: true })),
+      name: 'Contract Shallow Event',
+      status: 'SCHEDULED',
+      slots: [{ startsAt: eventTiming.startDate, endsAt: new Date(eventTiming.startDate.getTime() + 3 * 24 * 60 * 60 * 1000) }],
     });
 
     try {
@@ -578,16 +568,7 @@ describe('Contract verification (web)', () => {
 
     // On the PGA TOUR, whose own seeded setups the contest is created from (#1825).
     const pgaTour = await getPrisma().sportLeague.findFirstOrThrow({ where: { name: 'PGA TOUR', sport: { sport: Sport.GOLF } } });
-    const sportEvent = await getPrisma().sportEvent.create({
-      data: {
-        sportLeagueId: pgaTour.id,
-        sportLeagueSeasonId: await fixtureSeasonId(getPrisma(), pgaTour.id, eventTiming.startDate.getUTCFullYear()),
-        name: 'Contract Event',
-        startDate: eventTiming.startDate,
-        endDate: new Date(eventTiming.startDate.getTime() + 3 * 24 * 60 * 60 * 1000),
-        status: 'SCHEDULED',
-      },
-    });
+    const sportEvent = await createSlottedEvent(getPrisma(), { sportLeagueId: pgaTour.id, sportLeagueSeasonId: await fixtureSeasonId(getPrisma(), pgaTour.id, eventTiming.startDate.getUTCFullYear()), name: 'Contract Event', status: 'SCHEDULED', slots: [{ startsAt: eventTiming.startDate, endsAt: new Date(eventTiming.startDate.getTime() + 3 * 24 * 60 * 60 * 1000) }] });
     await getPrisma().sportEventParticipant.create({
       data: {
         sportEventId: sportEvent.id,
@@ -855,14 +836,7 @@ describe('Contract verification (web)', () => {
       headers: withoutJsonBodyHeaders(owner.headers),
     });
     // A selection room is always one event's (#713), so the contest covers one.
-    const event = await getPrisma().sportEvent.create({
-      data: {
-        ...edition,
-        name: 'Contract Room Event',
-        startDate: new Date('2099-04-20T12:00:00.000Z'),
-        status: 'SCHEDULED',
-      },
-    });
+    const event = await createSlottedEvent(getPrisma(), { ...edition, name: 'Contract Room Event', status: 'SCHEDULED', slots: [{ startsAt: new Date('2099-04-20T12:00:00.000Z') }] });
     await coverEvents(getPrisma(), contestId, [event.id]);
 
     const stateRes = await getApp().inject({
@@ -918,14 +892,7 @@ describe('Contract verification (web)', () => {
       create: { sport: Sport.GOLF, ...sportRowKeys(Sport.GOLF) },
       update: {},
     });
-    const event = await prisma.sportEvent.create({
-      data: {
-        ...edition,
-        name: 'Contract Draw Event',
-        startDate: new Date('2099-04-20T12:00:00.000Z'),
-        status: 'SCHEDULED',
-      },
-    });
+    const event = await createSlottedEvent(prisma, { ...edition, name: 'Contract Draw Event', status: 'SCHEDULED', slots: [{ startsAt: new Date('2099-04-20T12:00:00.000Z') }] });
     const golfer = await prisma.participant.create({
       data: { sportLeagueId: await participantLeagueId(prisma, sport.id), name: 'Contract Draw Golfer', participantType: 'INDIVIDUAL'  },
     });
@@ -989,15 +956,8 @@ describe('Contract verification (web)', () => {
       create: { sport: Sport.BASKETBALL, ...sportRowKeys(Sport.BASKETBALL) },
       update: {},
     });
-    const event = await prisma.sportEvent.create({
-      data: {
-        ...edition,
-        name: 'Contract Pickem Event',
-        startDate: new Date('2099-03-19T16:00:00.000Z'),
-        status: 'SCHEDULED',
-      },
-    });
-    const round = await prisma.sportEventRound.create({ data: { sportEventId: event.id, sportEventSlotId: await oneEventSlotId(prisma, event.id), roundNumber: 1, scheduledDate: event.startDate } });
+    const event = await createSlottedEvent(prisma, { ...edition, name: 'Contract Pickem Event', status: 'SCHEDULED', slots: [{ startsAt: new Date('2099-03-19T16:00:00.000Z') }], rounds: 1 });
+    const round = await prisma.sportEventRound.findUniqueOrThrow({ where: { sportEventId_roundNumber: { sportEventId: event.id, roundNumber: 1 } } });
     const [home, away] = await Promise.all(['Contract Home', 'Contract Away'].map(async (name) => {
       const team = await prisma.participant.create({ data: { sportLeagueId: await participantLeagueId(prisma, sport.id), name, participantType: 'TEAM'  } });
       return prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: team.id } });

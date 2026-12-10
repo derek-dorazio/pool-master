@@ -214,9 +214,8 @@ describe('PrismaSquaresRepository recording the draw', () => {
 
   it('refuses digits that are not 0 to 9 once each in the database', async () => {
     const fixture = await seedSquaresContest();
-    await expect(getPrisma().contestSquaresDraw.create({
-      data: { contestId: fixture.contestId, seed: 'bad', rowDigits: [0, 0, 1, 2, 3, 4, 5, 6, 7, 8], columnDigits: IN_ORDER },
-    })).rejects.toThrow(/contest_squares_draws_digits_check/);
+    // poolmaster-allow-computed-write: the database check's refusal of digits the draw never makes
+    await expect(getPrisma().contestSquaresDraw.create({ data: { contestId: fixture.contestId, seed: 'bad', rowDigits: [0, 0, 1, 2, 3, 4, 5, 6, 7, 8], columnDigits: IN_ORDER } })).rejects.toThrow(/contest_squares_draws_digits_check/);
   });
 
   it('refuses claiming and clearing once the digits are drawn', async () => {
@@ -393,9 +392,8 @@ describe('a claim racing the draw', () => {
     const prisma = getPrisma();
     const fixture = await seedSquaresContest();
 
-    const holder = holdContestLocks(prisma, [fixture.contestId], (tx) => tx.contestSquaresDraw.create({
-      data: { contestId: fixture.contestId, seed: 'held-seed', rowDigits: IN_ORDER, columnDigits: IN_ORDER, drawnByUserId: fixture.userId },
-    }));
+    // poolmaster-allow-computed-write: a stand-in for the draw on another connection, holding the contest lock
+    const holder = holdContestLocks(prisma, [fixture.contestId], (tx) => tx.contestSquaresDraw.create({ data: { contestId: fixture.contestId, seed: 'held-seed', rowDigits: IN_ORDER, columnDigits: IN_ORDER, drawnByUserId: fixture.userId } }));
     const holderPid = await holder.ready;
     const claimed = new PrismaSquaresRepository(getAppPrisma()).claim(claimOf(fixture, fixture.entryIds[0], 0, 0));
     await waitUntilBlockedBy(prisma, holderPid).finally(() => holder.release());

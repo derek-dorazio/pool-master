@@ -24,6 +24,7 @@ import { participantLeagueId } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
 import { contestOnEvents } from '../../support/contest-rows';
 import { contestRebuildJob } from '../../support/recording-leaderboard-rebuilds';
+import { createSlottedEvent } from '../../support/slotted-events';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -86,14 +87,7 @@ async function seedFixture(): Promise<FormatFixture> {
     create: { sport: 'GOLF', ...sportRowKeys('GOLF') },
     update: {},
   });
-  const sportEvent = await prisma.sportEvent.create({
-    data: {
-      ...(await freshEventEdition(prisma)),
-      name: `Invariant Event ${suffix}`,
-      startDate: new Date('2030-01-01T12:00:00.000Z'),
-      status: 'SCHEDULED',
-    },
-  });
+  const sportEvent = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: `Invariant Event ${suffix}`, status: 'SCHEDULED', slots: [{ startsAt: new Date('2030-01-01T12:00:00.000Z') }] });
   const fieldIds: [string, string] = ['', ''];
   for (const [index, name] of (['One', 'Two'] as const).entries()) {
     const participant = await prisma.participant.create({
@@ -252,6 +246,7 @@ describe('ContestEntryPickService.changeEntryPick', () => {
     // The holder adds the first golfer under the entry's lock, as a concurrent pick change would.
     const holder = holdEntryLock(prisma, fixture.entryId, async (tx) => {
       await tx.contestEntryPick.create({
+        // poolmaster-allow-computed-write: stands in for a concurrent pick change on another connection; the lock wait, not the pick's place, is the subject
         data: { entryId: fixture.entryId, sportEventParticipantId: fixture.fieldIds[0], lineupSlot: 1 },
       });
     });
