@@ -29,6 +29,7 @@ import {
   teardownIntegrationTests,
   withoutJsonBodyHeaders,
 } from '../helpers';
+import { createSlottedEvent } from '../../support/slotted-events';
 
 type TestUser = Awaited<ReturnType<typeof createTestUser>>;
 
@@ -44,9 +45,7 @@ beforeAll(async () => {
   const prisma = getPrisma();
   const suffix = randomUUID().slice(0, 8).toUpperCase();
   const league = await prisma.league.create({ data: { cupName: 'Test Cup', leagueCode: `SYSEM${suffix}`, name: `System Email League ${suffix}` } });
-  const event = await prisma.sportEvent.create({
-    data: { ...(await freshEventEdition(prisma)), name: `System Email Open ${suffix}`, startDate: new Date('2026-06-04T12:00:00.000Z'), status: 'SCHEDULED' },
-  });
+  const event = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: `System Email Open ${suffix}`, status: 'SCHEDULED', slots: [{ startsAt: new Date('2026-06-04T12:00:00.000Z') }] });
   const contest = await prisma.contest.create({
     data: { leagueId: league.id, ...(await contestOnEvents(prisma, [event.id])), name: `System Email Contest ${suffix}`, status: 'OPEN', contestType: 'TIERED' },
   });
@@ -84,27 +83,34 @@ function seededAbout(templateKey: SeededTemplateKey): EmailSubject {
 async function seedSent(
   templateKey: SeededTemplateKey,
   sentAt: Date,
-  options: { status?: EmailMessageStatus; cleared?: boolean; recipientEmail?: string; label?: string } = {},
+  options: { status?: EmailMessageStatus; cleared?: boolean; recipientEmail?: string; label?: string; bodies?: { textBody: string; htmlBody: string } } = {},
 ): Promise<string> {
   const label = options.label ?? randomUUID();
   const skipped = options.status === EmailMessageStatus.SKIPPED;
   const cleared = skipped || options.cleared === true;
-  const { message } = await new PrismaEmailMessageRepository(getAppPrisma()).record({
+  const email = {
     templateKey,
     about: seededAbout(templateKey),
     leagueId: seeded.leagueId,
     recipientEmail: options.recipientEmail ?? `member-${label}@integration.test`,
     fromName: 'Office League',
     fromAddress: 'office24@integration.test',
-    status: 'SKIPPED',
-    skipReason: 'EMAIL_DISABLED',
-  });
+  };
+  // Recorded with its rendered content as the email service queues it (none once cleared), due long
+  // after the test so no sender claims it; then left as the sender leaves it.
+  const { message } = await new PrismaEmailMessageRepository(getAppPrisma()).record(cleared
+    ? { ...email, status: EmailMessageStatus.SKIPPED, skipReason: EmailSkipReason.EMAIL_DISABLED }
+    : {
+      ...email,
+      status: EmailMessageStatus.QUEUED,
+      subject: `Subject ${label}`,
+      textBody: options.bodies?.textBody ?? `Text ${label}`,
+      htmlBody: options.bodies?.htmlBody ?? `<html><body><p>HTML ${label}</p></body></html>`,
+      dueAt: ahead(365 * 24 * 60),
+    });
   const row = await getPrisma().emailMessage.update({
     where: { id: message.id },
     data: {
-      subject: cleared ? null : `Subject ${label}`,
-      textBody: cleared ? null : `Text ${label}`,
-      htmlBody: cleared ? null : `<html><body><p>HTML ${label}</p></body></html>`,
       status: options.status ?? EmailMessageStatus.SENT,
       skipReason: skipped ? EmailSkipReason.EMAIL_DISABLED : null,
       attempts: skipped ? 0 : 1,
@@ -253,13 +259,8 @@ describe('POST send me a system email\'s latest send', () => {
     const token = `member-token-${randomUUID()}`;
     const unsubscribe = `https://qa.example.com/email/unsubscribe?token=${token}`;
     const sentAt = ahead(40);
-    const id = await seedSent('CONTEST_STARTED_SUMMARY', sentAt);
-    await getPrisma().emailMessage.update({
-      where: { id },
-      data: {
-        htmlBody: `<html><body><a href="${unsubscribe}">Stop these emails</a></body></html>`,
-        textBody: `Stop these emails: ${unsubscribe}`,
-      },
+    await seedSent('CONTEST_STARTED_SUMMARY', sentAt, {
+      bodies: { htmlBody: `<html><body><a href="${unsubscribe}">Stop these emails</a></body></html>`, textBody: `Stop these emails: ${unsubscribe}` },
     });
     const before = emailOf(await listEmails(), 'CONTEST_STARTED_SUMMARY');
 

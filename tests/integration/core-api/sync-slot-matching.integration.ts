@@ -18,7 +18,7 @@ import { nameSlotDefinitionFor, syncSlotsFor, type TestSlotWindow } from '../../
 import { post, reg, vendor } from '../../support/provider-places';
 import { expectDefined } from '../../support/expect-defined';
 import { recordStatements, statementCounts } from '../statement-log';
-import { JobTrigger, ProviderSyncKind, slotDatesFromKickoffs, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { JobTrigger, ProviderSyncKind, SlotWindowStatus, slotDatesFromKickoffs, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import { SeasonSlotGamesResponseSchema } from '@poolmaster/shared/dto';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, SportDataProvider, SportEvent, SportEventDetail } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
@@ -36,6 +36,9 @@ import { SyncEventGamesAndTiersJobPayloadSchema } from '../../../packages/core-a
 import { SyncedFieldValuationService } from '../../../packages/core-api/src/modules/events/synced-field-valuation';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
 import { expectSecondRunWritesNothing, FINDING_SEEN_AGAIN, LAST_LISTED, SYNC_RUN_PER_TRY } from '../run-twice';
+import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
+import { SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
+import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 
 // The events sync matching a provider's games to Season slots by the code the provider names their
 // place by (league model slice 8, #2005), against real Postgres. The provider's slate is the one
@@ -120,7 +123,7 @@ function buildSync(slate: { events: SlateEvent[] } | Pick<ProviderSeasonSchedule
 }
 
 const runSync = (sync: LeagueEventsSync, sportLeagueId: string) =>
-  sync.run({ sportLeagueId }, { jobId: randomUUID(), attempt: 1, renewLease: async () => true, trigger: JobTrigger.SCHEDULE });
+  sync.run({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId }, { jobId: randomUUID(), attempt: 1, renewLease: async () => true, trigger: JobTrigger.SCHEDULE });
 
 /**
  * A football league whose regular season makes an event per week (#2182), with a WEEK slot for each
@@ -289,7 +292,7 @@ describe('The events sync matches games to Season slots by provider code (#2005)
 
     it('keeps a COMPLETED slot\'s dates and a test slot\'s, whatever their Games\' kickoffs', async () => {
       const completed = await weekWithGame('2027-10-07T00:15:00Z');
-      await getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: completed.slotId }, data: { status: SeasonSlotStatus.COMPLETED } });
+      await setSlotStatusByHand(getPrisma(), [completed.slotId], SeasonSlotStatus.COMPLETED, (await createTestUser({ isRootAdmin: true })).user.id);
       await getPrisma().sportEventRoundMatch.update({ where: { id: completed.match.id }, data: { scheduledDate: new Date('2027-10-08T00:15:00Z') } });
       const test = await weekWithGame('2027-10-07T00:15:00Z');
       await getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: test.slotId }, data: { isTestData: true, label: 'Test week' } });
@@ -318,7 +321,7 @@ describe('The events sync matches games to Season slots by provider code (#2005)
     const week = (end: string) => slateEvent('nfl-2027-week-5', 'NFL Week 5', [play(reg(5), '2027-10-07T00:15:00Z', end)]);
     await runSync(buildSync({ events: [week('2027-10-12T00:15:00Z')] }), league.id);
     const slotId = slotIdOf(reg(5));
-    await getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: slotId }, data: { status: SeasonSlotStatus.COMPLETED } });
+    await setSlotStatusByHand(getPrisma(), [expectDefined(slotId)], SeasonSlotStatus.COMPLETED, (await createTestUser({ isRootAdmin: true })).user.id);
     const { sportEventId } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportLeagueSeasonCompetitionSlotId: slotId }, select: { sportEventId: true } });
     const sync = buildSync({ events: [week('2027-12-02T01:15:00Z')] });
 
@@ -341,7 +344,8 @@ describe('The events sync matches games to Season slots by provider code (#2005)
       const slate = { events: [seasonSlateEvent('2027', codes.map((code, index) => play(code, `${day(index)}T00:20:00Z`, `${day(index)}T04:00:00Z`)))] };
       const sync = buildSync(slate);
       await runSync(sync, league.id);
-      await getPrisma().sportLeagueSeasonCompetitionSlot.updateMany({ where: { sportLeagueId: league.id }, data: { status: SeasonSlotStatus.COMPLETED } });
+      const slots = await getPrisma().sportLeagueSeasonCompetitionSlot.findMany({ where: { sportLeagueId: league.id }, select: { id: true } });
+      await setSlotStatusByHand(getPrisma(), slots.map((slot) => slot.id), SeasonSlotStatus.COMPLETED, (await createTestUser({ isRootAdmin: true })).user.id);
       slate.events = [seasonSlateEvent('2027', codes.map((code, index) => play(code, `${day(index)}T00:20:00Z`, '2027-12-02T04:00:00Z')))];
       return recordStatements(() => runSync(sync, league.id));
     };
@@ -715,7 +719,10 @@ describe('The events sync places games with no code by their Season slot\'s date
     expect((await findingsOf(league.id)).map((finding) => [finding.seasonSlotId, finding.kind, finding.severity, finding.status]).sort(bySlotId))
       .toEqual([...slotIds.values()].map((seasonSlotId) => [seasonSlotId, ProviderSyncFindingKind.SLOT_DATES_NEEDED, ProviderSyncFindingSeverity.WARNING, ProviderSyncFindingStatus.OPEN]).sort(bySlotId));
 
-    await prisma.sportLeagueSeasonCompetitionSlot.updateMany({ where: { id: { in: [...slotIds.values()] } }, data: { windowStartsAt: new Date('2027-12-18T10:00:00Z'), windowEndsAt: new Date('2027-12-20T12:00:00Z'), windowStatus: 'CONFIRMED' } });
+    // A root admin enters each slot's window, and the sync confirms it once it places a game there.
+    const seasons = new PrismaSportLeagueSeasonRepository(prisma);
+    await Promise.all([...slotIds.values()].map((seasonSlotId) => seasons.setSlotWindow(seasonSlotId, { startsAt: new Date('2027-12-18T10:00:00Z'), endsAt: new Date('2027-12-20T12:00:00Z'), status: SlotWindowStatus.TENTATIVE })));
+    await seasons.recordSyncedSlots({ eventSlots: [], slotDates: [], confirmedWindows: [...slotIds.values()] });
     await runSync(sync, league.id);
 
     expect((await findingsOf(league.id)).map((finding) => [finding.kind, finding.status])).toEqual([
@@ -1412,9 +1419,11 @@ describe('The events sync places a series playoffs\' games by the bracket match 
     // The first round's winners advance into the second round's match, as the results sync does.
     const event = await prisma.sportEvent.findFirstOrThrow({ where: { sportLeagueId: league.sportLeagueId }, select: { id: true } });
     const round = await prisma.sportEventRound.findFirstOrThrow({ where: { sportEventId: event.id, eventSlot: { sportLeagueSeasonCompetitionSlotId: secondRoundId } }, select: { id: true } });
+    // poolmaster-allow-computed-write: the fixture's first round links to no later match, so no result advances into this one; it holds the winners as the results sync would
     const match = await prisma.sportEventRoundMatch.create({ data: { sportEventId: event.id, sportEventRoundId: round.id, matchNumber: 1 } });
     for (const [index, externalId] of ['1', '2'].entries()) {
       const row = await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: league.participantOf.get(externalId) ?? '' } });
+      // poolmaster-allow-computed-write: a winner's seat in the hand-made match above
       await prisma.sportEventRoundMatchSide.create({ data: { sportEventId: event.id, sportEventRoundMatchId: match.id, sideNumber: index + 1, sportEventParticipantId: row.id } });
     }
     await runSync(sync, league.sportLeagueId);
@@ -1756,7 +1765,7 @@ describe('the sync jobs run twice over the same feed', () => {
       const { league } = await weekLeague([reg(5), reg(6)]);
       const sync = buildSync({ events: [weekFive(), slateEvent('nfl-2027-week-6', 'NFL Week 6', [play(reg(6), '2027-10-14T00:15:00Z', '2027-10-19T00:15:00Z')])] });
       const jobId = randomUUID();
-      const run = (attempt: number) => sync.run({ sportLeagueId: league.id }, { jobId, attempt, renewLease: async () => true, trigger: JobTrigger.SCHEDULE });
+      const run = (attempt: number) => sync.run({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: league.id }, { jobId, attempt, renewLease: async () => true, trigger: JobTrigger.SCHEDULE });
 
       await run(1);
       expect((await eventsWithSlots(league.id)).map((event) => event.startDate)).toEqual([new Date('2027-10-07T00:15:00Z'), new Date('2027-10-14T00:15:00Z')]);
@@ -1775,7 +1784,7 @@ describe('the sync jobs run twice over the same feed', () => {
         onLiveScores: () => Promise.reject(new Error('a field job reads no live scores')),
       }, { findings: integrationSyncFindings(getAppPrisma()) });
       const jobId = randomUUID();
-      const run = (attempt: number) => jobs.run(ProviderSyncKind.FIELD, { sportEventId }, { jobId, attempt, trigger: JobTrigger.SCHEDULE });
+      const run = (attempt: number) => jobs.run(ProviderSyncKind.FIELD, { of: EventSyncOf.OWN_RUN, sportEventId }, { jobId, attempt, trigger: JobTrigger.SCHEDULE });
 
       await run(1);
       await expect(getPrisma().sportEventParticipant.count({ where: { sportEventId } })).resolves.toBe(4);

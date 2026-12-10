@@ -1,0 +1,496 @@
+/**
+ * The entries' contract: the entry, pick and standings reads of the in-memory contest world, and
+ * the league people reads it implements too, the same cases against their Prisma adapters
+ * (rules/testing-rules.md §2 *In-memory fakes*). Entries are made through the port's own create on
+ * both targets. Reads that span every league (active leagues) are asserted on this case's rows.
+ */
+import { randomUUID } from 'node:crypto';
+import type {
+  ContestEntryPickRepository,
+  ContestEntryRepository,
+  ContestEntrySlotStandingRepository,
+  ContestEntryStandingRepository,
+  ContestEntryStandingWrite,
+  LeagueMembershipRepository,
+  LeagueRepository,
+  SquadMembershipRepository,
+  UserRepository,
+} from '@poolmaster/shared/db';
+import {
+  ContestEntryStatus,
+  ContestStatus,
+  ContestType,
+  LeagueMembershipStatus,
+  LeagueRole,
+  SquadMembershipStatus,
+  entrySlotIdsOf,
+  type Contest,
+} from '@poolmaster/shared/domain';
+import {
+  PrismaContestEntryPickRepository,
+  PrismaContestEntryRepository,
+  PrismaContestEntrySlotStandingRepository,
+  PrismaContestEntryStandingRepository,
+  PrismaContestRepository,
+  PrismaLeagueMembershipRepository,
+  PrismaLeagueRepository,
+  PrismaSquadMembershipRepository,
+  PrismaUserRepository,
+} from '../../../packages/core-api/src/adapters';
+import { expectDefined } from '../../support/expect-defined';
+import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
+import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { describeRepositoryContract } from '../repository-contract';
+import { seedContest, seedEvent } from './postgres-rows';
+
+interface EntriesWorld {
+  entries: ContestEntryRepository;
+  picks: Pick<ContestEntryPickRepository, 'findByEntriesWithParticipant'>;
+  standings: ContestEntryStandingRepository;
+  slotStandings: ContestEntrySlotStandingRepository;
+  memberships: Pick<LeagueMembershipRepository, 'findByLeagues' | 'findByLeagueAndUser'>;
+  squadMemberships: Pick<SquadMembershipRepository, 'findBySquads' | 'findByLeagueAndUser'>;
+  leagues: Pick<LeagueRepository, 'findActive'>;
+  users: Pick<UserRepository, 'findByIds' | 'findActiveByLeagues'>;
+  league(options?: { isActive?: boolean }): Promise<string>;
+  user(name?: { firstName: string; lastName: string }): Promise<string>;
+  member(leagueId: string, userId: string, options?: { status?: LeagueMembershipStatus; role?: LeagueRole; joinedAt?: Date }): Promise<string>;
+  squad(leagueId: string, name?: string): Promise<string>;
+  seat(squadId: string, leagueId: string, userId: string, options?: { status?: SquadMembershipStatus; joinedAt?: Date }): Promise<string>;
+  /** A contest on two events of its own, each its own slot. */
+  contest(leagueId: string): Promise<{ contest: Contest; eventIds: [string, string] }>;
+  submit(entryId: string, contestSeasonSlotId: string): Promise<void>;
+  /** A pick of a new field row of the event. */
+  pick(entryId: string, sportEventId: string): Promise<string>;
+}
+
+beforeAll(() => setupIntegrationTests());
+afterAll(async () => {
+  await cleanupTestData();
+  await teardownIntegrationTests();
+});
+
+const NO_LIMITS = { entriesPerContest: () => null, entriesPerSquad: null };
+const JOINED = new Date('2026-09-01T00:00:00.000Z');
+const day = (n: number) => new Date(JOINED.getTime() + n * 24 * 60 * 60 * 1000);
+const tick = () => new Promise((resolve) => { setTimeout(resolve, 5); });
+const tag = () => randomUUID().slice(0, 8);
+
+async function postgresWorld(): Promise<EntriesWorld> {
+  const prisma = getPrisma();
+  const app = getAppPrisma();
+  const contests = new PrismaContestRepository(app);
+  return {
+    entries: new PrismaContestEntryRepository(app),
+    picks: new PrismaContestEntryPickRepository(app),
+    standings: new PrismaContestEntryStandingRepository(app),
+    slotStandings: new PrismaContestEntrySlotStandingRepository(app),
+    memberships: new PrismaLeagueMembershipRepository(app),
+    squadMemberships: new PrismaSquadMembershipRepository(app),
+    leagues: new PrismaLeagueRepository(app),
+    users: new PrismaUserRepository(app),
+    league: async ({ isActive = true } = {}) => {
+      await tick();
+      const suffix = tag().toUpperCase();
+      return (await prisma.league.create({ data: { cupName: 'Contract Cup', leagueCode: `CEN${suffix}`, name: `Contract Entries ${suffix}`, isActive } })).id;
+    },
+    user: async (name) => {
+      const made = await createTestUser({ displayName: `Contract ${tag()}` });
+      if (name) await prisma.user.update({ where: { id: made.user.id }, data: name });
+      return made.user.id;
+    },
+    member: async (leagueId, userId, { status = LeagueMembershipStatus.ACTIVE, role = LeagueRole.MEMBER, joinedAt = JOINED } = {}) =>
+      (await prisma.leagueMembership.create({ data: { leagueId, userId, status, role, joinedAt } })).id,
+    squad: async (leagueId, name = `Squad ${tag()}`) => {
+      const owner = (await createTestUser({ displayName: `Owner ${tag()}` })).user.id;
+      return (await prisma.squad.create({ data: { leagueId, createdBy: owner, name } })).id;
+    },
+    seat: async (squadId, leagueId, userId, { status = SquadMembershipStatus.ACTIVE, joinedAt = JOINED } = {}) =>
+      (await prisma.squadMembership.create({ data: { squadId, leagueId, userId, status, joinedAt } })).id,
+    contest: async (leagueId) => {
+      const first = await seedEvent({ startDate: day(400) });
+      const second = await seedEvent({ startDate: day(407) });
+      const contestId = await seedContest(leagueId, [first, second], { contestType: ContestType.PICK_EM, status: ContestStatus.OPEN });
+      return { contest: expectDefined(await contests.findById(contestId) ?? undefined), eventIds: [first, second] };
+    },
+    submit: async (entryId, contestSeasonSlotId) => {
+      await prisma.contestEntrySlot.update({ where: { contestEntryId_contestSeasonSlotId: { contestEntryId: entryId, contestSeasonSlotId } }, data: { status: ContestEntryStatus.SUBMITTED, submittedAt: JOINED } });
+    },
+    pick: async (entryId, sportEventId) => {
+      const event = await prisma.sportEvent.findUniqueOrThrow({ where: { id: sportEventId }, select: { sportLeagueSeason: { select: { sportLeagueId: true } } } });
+      const participant = await prisma.participant.create({ data: { sportLeagueId: event.sportLeagueSeason.sportLeagueId, name: `Contract Golfer ${tag()}`, participantType: 'INDIVIDUAL' } });
+      const fieldRow = await prisma.sportEventParticipant.create({ data: { sportEventId, participantId: participant.id } });
+      await tick();
+      return (await prisma.contestEntryPick.create({ data: { entryId, sportEventParticipantId: fieldRow.id } })).id;
+    },
+  };
+}
+
+function inMemoryWorld(): EntriesWorld {
+  const world = new InMemoryContestWorld();
+  return {
+    entries: world.entryRepo(),
+    picks: world.pickRepo(),
+    standings: world.standingRepo(),
+    slotStandings: world.slotStandingRepo(),
+    memberships: world.membershipRepo(),
+    squadMemberships: world.squadMembershipRepo(),
+    leagues: world.leagueRepo(),
+    users: world.userRepo(),
+    league: async ({ isActive = true } = {}) => world.addLeague({ isActive }).id,
+    user: async (name) => world.addUser({ email: `contract-${tag()}@integration.test`, ...name }).id,
+    member: async (leagueId, userId, { status = LeagueMembershipStatus.ACTIVE, role = LeagueRole.MEMBER, joinedAt = JOINED } = {}) =>
+      world.addMember(leagueId, userId, { status, role, joinedAt }).id,
+    squad: async (leagueId, name = `Squad ${tag()}`) => world.addSquad(leagueId, name).id,
+    seat: async (squadId, leagueId, userId, { status = SquadMembershipStatus.ACTIVE, joinedAt = JOINED } = {}) =>
+      world.addSquadMember(squadId, userId, { leagueId, status, joinedAt }).id,
+    contest: async (leagueId) => {
+      const first = world.addSportEvent({ startDate: day(400) });
+      const second = world.addSportEvent({ startDate: day(407) });
+      return { contest: world.addContest(leagueId, { sportEventIds: [first.id, second.id], contestType: ContestType.PICK_EM }), eventIds: [first.id, second.id] };
+    },
+    submit: async (entryId, contestSeasonSlotId) => {
+      world.setEntrySlotStatus(entryId, contestSeasonSlotId, ContestEntryStatus.SUBMITTED, JOINED);
+    },
+    pick: async (entryId, sportEventId) => world.addPick(entryId, `field-${randomUUID()}`, sportEventId).id,
+  };
+}
+
+async function enter(w: EntriesWorld, contest: Contest, squadId: string): Promise<string> {
+  const result = await w.entries.create({ contestId: contest.id, squadId, nameOf: (n) => `Entry ${String(n)}`, contestSeasonSlotIds: entrySlotIdsOf(contest) }, NO_LIMITS);
+  if (result.status !== 'created') throw new Error(`seed: entry refused (${result.status})`);
+  await tick();
+  return result.entry.id;
+}
+
+function standing(contestId: string, contestEntryId: string, position: number | null): ContestEntryStandingWrite {
+  return { contestId, contestEntryId, position, displayPosition: position === null ? null : String(position), scoredPickCount: 0, asOf: null, settledAt: JOINED, totalScore: null };
+}
+
+const ids = (rows: ReadonlyArray<{ id: string }>) => rows.map((row) => row.id);
+const byText = (left: string, right: string) => (left < right ? -1 : left > right ? 1 : 0);
+const among = (answered: readonly string[], mine: readonly string[]) => answered.filter((id) => mine.includes(id));
+
+describeRepositoryContract<EntriesWorld>(
+  'Entries',
+  { postgres: postgresWorld, inMemory: inMemoryWorld },
+  (world) => {
+    describe('ContestEntryRepository.create', () => {
+      it('numbers a team\'s entries in a contest from 1, a row on each slot it is given, and refuses one over the team\'s limit', async () => {
+        const w = world();
+        const league = await w.league();
+        const { contest } = await w.contest(league);
+        const squad = await w.squad(league);
+        const first = await w.entries.create({ contestId: contest.id, squadId: squad, nameOf: (n) => `Entry ${String(n)}`, contestSeasonSlotIds: entrySlotIdsOf(contest) }, NO_LIMITS);
+        const second = await w.entries.create({ contestId: contest.id, squadId: squad, nameOf: (n) => `Entry ${String(n)}`, contestSeasonSlotIds: entrySlotIdsOf(contest) }, NO_LIMITS);
+        expect(first.status === 'created' && [first.entry.entryNumber, first.entry.name, first.entry.slots.map((slot) => slot.status)]).toEqual([1, 'Entry 1', entrySlotIdsOf(contest).map(() => ContestEntryStatus.DRAFT)]);
+        expect(second.status === 'created' && second.entry.entryNumber).toBe(2);
+        expect(await w.entries.create({ contestId: contest.id, squadId: squad, nameOf: () => 'Third', contestSeasonSlotIds: [] }, { entriesPerContest: () => null, entriesPerSquad: 2 }))
+          .toEqual({ status: 'squadLimitReached', entriesPerSquad: 2 });
+      });
+    });
+
+    describe('ContestEntryRepository.findByContest', () => {
+      it('answers the contest\'s entries oldest first, with their team\'s name, not another contest\'s', async () => {
+        const w = world();
+        const league = await w.league();
+        const { contest } = await w.contest(league);
+        const { contest: other } = await w.contest(league);
+        const squad = await w.squad(league, 'Birdies');
+        const first = await enter(w, contest, squad);
+        const second = await enter(w, contest, await w.squad(league));
+        await enter(w, other, squad);
+        const rows = await w.entries.findByContest(contest.id);
+        expect(ids(rows)).toEqual([first, second]);
+        expect(rows[0]?.squadName).toBe('Birdies');
+      });
+    });
+
+    describe('ContestEntryRepository.findByContestWithSquad', () => {
+      it('answers the contest\'s entries by entry number, and only those submitted on a slot when asked', async () => {
+        const w = world();
+        const league = await w.league();
+        const { contest } = await w.contest(league);
+        const squad = await w.squad(league);
+        const firstOfOne = await enter(w, contest, squad);
+        const secondOfOne = await enter(w, contest, squad);
+        const firstOfTwo = await enter(w, contest, await w.squad(league));
+        const [slot, otherSlot] = entrySlotIdsOf(contest);
+        await w.submit(secondOfOne, expectDefined(slot));
+        await w.submit(firstOfTwo, expectDefined(otherSlot));
+        expect(ids(await w.entries.findByContestWithSquad(contest.id))).toEqual([firstOfOne, firstOfTwo, secondOfOne]);
+        expect(ids(await w.entries.findByContestWithSquad(contest.id, { submittedFor: slot }))).toEqual([secondOfOne]);
+      });
+    });
+
+    describe('ContestEntryRepository.findByContestsWithSquad', () => {
+      it('answers the contests\' entries contest by contest in id order, each by entry number', async () => {
+        const w = world();
+        const league = await w.league();
+        const { contest: one } = await w.contest(league);
+        const { contest: two } = await w.contest(league);
+        const squad = await w.squad(league);
+        const oneFirst = await enter(w, one, squad);
+        const twoFirst = await enter(w, two, squad);
+        const oneSecond = await enter(w, one, squad);
+        await enter(w, (await w.contest(league)).contest, squad);
+        const byContest = new Map([[one.id, [oneFirst, oneSecond]], [two.id, [twoFirst]]]);
+        expect(ids(await w.entries.findByContestsWithSquad([one.id, two.id]))).toEqual([one.id, two.id].sort(byText).flatMap((id) => byContest.get(id) ?? []));
+      });
+    });
+
+    describe('ContestEntryRepository.findByContestAndSquad', () => {
+      it('answers the team\'s entries in the contest by entry number, not another team\'s', async () => {
+        const w = world();
+        const league = await w.league();
+        const { contest } = await w.contest(league);
+        const squad = await w.squad(league);
+        const first = await enter(w, contest, squad);
+        await enter(w, contest, await w.squad(league));
+        const second = await enter(w, contest, squad);
+        expect(ids(await w.entries.findByContestAndSquad(contest.id, squad))).toEqual([first, second]);
+      });
+    });
+
+    describe('ContestEntryRepository.findIdsByContestAndSquad', () => {
+      it('answers the ids of the team\'s entries in the contest by entry number', async () => {
+        const w = world();
+        const league = await w.league();
+        const { contest } = await w.contest(league);
+        const squad = await w.squad(league);
+        const first = await enter(w, contest, squad);
+        await enter(w, contest, await w.squad(league));
+        const second = await enter(w, contest, squad);
+        expect(await w.entries.findIdsByContestAndSquad(contest.id, squad)).toEqual([first, second]);
+      });
+    });
+
+    describe('ContestEntryRepository.findBySquadAndContests', () => {
+      it('answers the team\'s entries in the contests named, contest by contest in id order, each by entry number', async () => {
+        const w = world();
+        const league = await w.league();
+        const { contest: one } = await w.contest(league);
+        const { contest: two } = await w.contest(league);
+        const squad = await w.squad(league);
+        const oneFirst = await enter(w, one, squad);
+        const twoFirst = await enter(w, two, squad);
+        const oneSecond = await enter(w, one, squad);
+        await enter(w, one, await w.squad(league));
+        await enter(w, (await w.contest(league)).contest, squad);
+        const byContest = new Map([[one.id, [oneFirst, oneSecond]], [two.id, [twoFirst]]]);
+        expect(ids(await w.entries.findBySquadAndContests(squad, [one.id, two.id]))).toEqual([one.id, two.id].sort(byText).flatMap((id) => byContest.get(id) ?? []));
+      });
+    });
+
+    describe('ContestEntryRepository.countForContest', () => {
+      it('counts every entry, the entries submitted on any slot and the teams with one', async () => {
+        const w = world();
+        const league = await w.league();
+        const { contest } = await w.contest(league);
+        const squad = await w.squad(league);
+        const [slot] = entrySlotIdsOf(contest);
+        const submitted = [await enter(w, contest, squad), await enter(w, contest, squad)];
+        await enter(w, contest, await w.squad(league));
+        for (const entry of submitted) await w.submit(entry, expectDefined(slot));
+        const { contest: other } = await w.contest(league);
+        await w.submit(await enter(w, other, squad), expectDefined(entrySlotIdsOf(other)[0]));
+        expect(await w.entries.countForContest(contest.id)).toEqual({ allEntryCount: 3, submittedEntryCount: 2, enteredSquadCount: 1 });
+      });
+    });
+
+    describe('ContestEntryRepository.countSubmittedByContests', () => {
+      it('counts each named contest\'s entries submitted on any slot, zero for one with none', async () => {
+        const w = world();
+        const league = await w.league();
+        const { contest: busy } = await w.contest(league);
+        const { contest: quiet } = await w.contest(league);
+        const squad = await w.squad(league);
+        const [, lastSlot] = entrySlotIdsOf(busy);
+        await w.submit(await enter(w, busy, squad), expectDefined(lastSlot));
+        await enter(w, busy, squad);
+        await enter(w, quiet, squad);
+        const counts = await w.entries.countSubmittedByContests([busy.id, quiet.id]);
+        expect([counts.get(busy.id), counts.get(quiet.id)]).toEqual([1, 0]);
+      });
+    });
+
+    describe('ContestEntryPickRepository.findByEntriesWithParticipant', () => {
+      it('answers the entries\' picks in the order picked, narrowed to one event when asked', async () => {
+        const w = world();
+        const league = await w.league();
+        const { contest, eventIds: [first, second] } = await w.contest(league);
+        const squad = await w.squad(league);
+        const entry = await enter(w, contest, squad);
+        const other = await enter(w, contest, squad);
+        const picked = [await w.pick(entry, first), await w.pick(other, second), await w.pick(entry, second)];
+        await w.pick(await enter(w, contest, squad), first);
+        expect(ids(await w.picks.findByEntriesWithParticipant([entry, other]))).toEqual(picked);
+        expect(ids(await w.picks.findByEntriesWithParticipant([entry, other], { sportEventId: second }))).toEqual([picked[1], picked[2]]);
+        expect(await w.picks.findByEntriesWithParticipant([])).toEqual([]);
+      });
+    });
+
+    describe('ContestEntryStandingRepository.findByContest', () => {
+      it('answers the contest\'s standings best first, an unplaced entry last', async () => {
+        const w = world();
+        const league = await w.league();
+        const { contest } = await w.contest(league);
+        const { contest: other } = await w.contest(league);
+        const squad = await w.squad(league);
+        const [first, second, unplaced] = [await enter(w, contest, squad), await enter(w, contest, squad), await enter(w, contest, squad)];
+        await w.standings.upsertMany(contest.id, [standing(contest.id, unplaced, null), standing(contest.id, second, 2), standing(contest.id, first, 1)]);
+        await w.standings.upsertMany(other.id, [standing(other.id, await enter(w, other, squad), 1)]);
+        expect((await w.standings.findByContest(contest.id)).map((row) => row.contestEntryId)).toEqual([first, second, unplaced]);
+      });
+    });
+
+    describe('ContestEntryStandingRepository.findWinnersByContests', () => {
+      it('answers each named contest\'s first-placed entries by contest, then entry number', async () => {
+        const w = world();
+        const league = await w.league();
+        const { contest: one } = await w.contest(league);
+        const { contest: two } = await w.contest(league);
+        const squad = await w.squad(league);
+        const [oneA, oneB, oneC] = [await enter(w, one, squad), await enter(w, one, squad), await enter(w, one, squad)];
+        const twoA = await enter(w, two, squad);
+        await w.standings.upsertMany(one.id, [standing(one.id, oneB, 1), standing(one.id, oneA, 1), standing(one.id, oneC, 3)]);
+        await w.standings.upsertMany(two.id, [standing(two.id, twoA, 1)]);
+        const winners = new Map([[one.id, ['Entry 1', 'Entry 2']], [two.id, ['Entry 1']]]);
+        expect((await w.standings.findWinnersByContests([one.id, two.id])).map((row) => [row.contestId, row.entryName]))
+          .toEqual([one.id, two.id].sort(byText).flatMap((id) => (winners.get(id) ?? []).map((name) => [id, name])));
+      });
+    });
+
+    describe('ContestEntrySlotStandingRepository.findByContest', () => {
+      it('answers the contest\'s slot standings slot by slot in id order, each best first', async () => {
+        const w = world();
+        const league = await w.league();
+        const { contest } = await w.contest(league);
+        const squad = await w.squad(league);
+        const [a, b] = [await enter(w, contest, squad), await enter(w, contest, squad)];
+        const slots = [...entrySlotIdsOf(contest)].sort(byText);
+        const rows = slots.flatMap((slotId) => [{ ...standing(contest.id, a, 2), contestSeasonSlotId: slotId }, { ...standing(contest.id, b, 1), contestSeasonSlotId: slotId }]);
+        await w.slotStandings.upsertMany(contest.id, [...rows].reverse(), []);
+        expect((await w.slotStandings.findByContest(contest.id)).map((row) => [row.contestSeasonSlotId, row.contestEntryId]))
+          .toEqual(slots.flatMap((slotId) => [[slotId, b], [slotId, a]]));
+      });
+    });
+
+    describe('ContestEntrySlotStandingRepository.findByContests', () => {
+      it('answers the named contests\' slot standings contest by contest in id order, not another contest\'s', async () => {
+        const w = world();
+        const league = await w.league();
+        const contests = [(await w.contest(league)).contest, (await w.contest(league)).contest, (await w.contest(league)).contest];
+        const squad = await w.squad(league);
+        for (const contest of contests) {
+          const entry = await enter(w, contest, squad);
+          await w.slotStandings.upsertMany(contest.id, [{ ...standing(contest.id, entry, 1), contestSeasonSlotId: expectDefined(entrySlotIdsOf(contest)[0]) }], []);
+        }
+        const [one, two] = contests;
+        expect((await w.slotStandings.findByContests([expectDefined(one).id, expectDefined(two).id])).map((row) => row.contestId))
+          .toEqual([expectDefined(one).id, expectDefined(two).id].sort(byText));
+      });
+    });
+
+    describe('ContestEntrySlotStandingRepository.findSlotsSettled', () => {
+      it('answers which of the named contest slots have standings, matching each slot with its own contest', async () => {
+        const w = world();
+        const league = await w.league();
+        const { contest } = await w.contest(league);
+        const { contest: other } = await w.contest(league);
+        const squad = await w.squad(league);
+        const [settled, open] = entrySlotIdsOf(contest);
+        const [otherSettled] = entrySlotIdsOf(other);
+        await w.slotStandings.upsertMany(contest.id, [{ ...standing(contest.id, await enter(w, contest, squad), 1), contestSeasonSlotId: expectDefined(settled) }], []);
+        await w.slotStandings.upsertMany(other.id, [{ ...standing(other.id, await enter(w, other, squad), 1), contestSeasonSlotId: expectDefined(otherSettled) }], []);
+        const answered = await w.slotStandings.findSlotsSettled([{ contestId: contest.id, contestSeasonSlotId: expectDefined(settled) }, { contestId: contest.id, contestSeasonSlotId: expectDefined(open) }]);
+        expect([...answered]).toEqual([settled]);
+      });
+    });
+
+    describe('LeagueMembershipRepository.findByLeagues', () => {
+      it('answers the leagues\' active memberships by join date, narrowed to the roles named', async () => {
+        const w = world();
+        const one = await w.league();
+        const two = await w.league();
+        const boss = await w.member(two, await w.user(), { joinedAt: day(1), role: LeagueRole.COMMISSIONER });
+        const member = await w.member(one, await w.user(), { joinedAt: day(2) });
+        await w.member(one, await w.user(), { status: LeagueMembershipStatus.INACTIVE });
+        await w.member(await w.league(), await w.user());
+        expect(ids(await w.memberships.findByLeagues([one, two]))).toEqual([boss, member]);
+        expect(ids(await w.memberships.findByLeagues([one, two], [LeagueRole.COMMISSIONER]))).toEqual([boss]);
+      });
+    });
+
+    describe('LeagueMembershipRepository.findByLeagueAndUser', () => {
+      it('answers the user\'s membership of that league whatever its status, and null in another league', async () => {
+        const w = world();
+        const league = await w.league();
+        const user = await w.user();
+        const removed = await w.member(league, user, { status: LeagueMembershipStatus.INACTIVE });
+        expect((await w.memberships.findByLeagueAndUser(league, user))?.id).toBe(removed);
+        expect(await w.memberships.findByLeagueAndUser(await w.league(), user)).toBeNull();
+      });
+    });
+
+    describe('SquadMembershipRepository.findBySquads', () => {
+      it('answers the squads\' active seats by join date, not a left seat or another squad\'s', async () => {
+        const w = world();
+        const league = await w.league();
+        const [one, two] = [await w.squad(league), await w.squad(league)];
+        const later = await w.seat(one, league, await w.user(), { joinedAt: day(2) });
+        const first = await w.seat(two, league, await w.user(), { joinedAt: day(1) });
+        await w.seat(one, league, await w.user(), { status: SquadMembershipStatus.INACTIVE });
+        await w.seat(await w.squad(league), league, await w.user());
+        expect(ids(await w.squadMemberships.findBySquads([one, two]))).toEqual([first, later]);
+      });
+    });
+
+    describe('SquadMembershipRepository.findByLeagueAndUser', () => {
+      it('answers the user\'s seat in that league, and null in another league', async () => {
+        const w = world();
+        const league = await w.league();
+        const user = await w.user();
+        const seat = await w.seat(await w.squad(league), league, user);
+        expect((await w.squadMemberships.findByLeagueAndUser(league, user))?.id).toBe(seat);
+        expect(await w.squadMemberships.findByLeagueAndUser(await w.league(), user)).toBeNull();
+      });
+    });
+
+    describe('LeagueRepository.findActive', () => {
+      it('answers the active leagues oldest first, not an inactive one', async () => {
+        const w = world();
+        const first = await w.league();
+        const closed = await w.league({ isActive: false });
+        const second = await w.league();
+        expect(among(ids(await w.leagues.findActive()), [first, closed, second])).toEqual([first, second]);
+      });
+    });
+
+    describe('UserRepository.findByIds', () => {
+      it('answers the users named, leaving out an id with no user', async () => {
+        const w = world();
+        const [ann, bob] = [await w.user(), await w.user()];
+        await w.user();
+        expect(ids(await w.users.findByIds([ann, bob, randomUUID()])).sort(byText)).toEqual([ann, bob].sort(byText));
+      });
+    });
+
+    describe('UserRepository.findActiveByLeagues', () => {
+      it('answers each active member of the leagues once, by last then first name, narrowed to the roles named', async () => {
+        const w = world();
+        const one = await w.league();
+        const two = await w.league();
+        const zed = await w.user({ firstName: 'Ann', lastName: 'Zed' });
+        const amy = await w.user({ firstName: 'Amy', lastName: 'Able' });
+        const removed = await w.user();
+        await w.member(one, zed, { role: LeagueRole.COMMISSIONER });
+        await w.member(two, zed);
+        await w.member(two, amy);
+        await w.member(one, removed, { status: LeagueMembershipStatus.INACTIVE });
+        expect(ids(await w.users.findActiveByLeagues([one, two]))).toEqual([amy, zed]);
+        expect(ids(await w.users.findActiveByLeagues([one, two], [LeagueRole.COMMISSIONER]))).toEqual([zed]);
+      });
+    });
+  },
+);

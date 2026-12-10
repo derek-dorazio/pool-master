@@ -257,7 +257,7 @@ export interface SportEventRoundMatchGameRepository {
   recordProviderNotification(gameIds: readonly string[], receivedAt: Date): Promise<void>;
   /**
    * Records when a provider's notification about each of these events themselves arrived (#2008),
-   * on each event's Games in play then (`isGameScoresDue`): a golf tournament's current round. An
+   * on each event's Games in play then (`gameInPlayWhere`): a golf tournament's current round. An
    * event with no Game in play, such as a round whose first score has not come, records nothing.
    * Due: a Game in play at `receivedAt` (its start come, not overdue): the notification is recorded on it.
    */

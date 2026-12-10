@@ -29,6 +29,8 @@ import { contestOnEvents, contestTemplateId, entrySlotsCreate } from '../../supp
 import { finishSlotsAndSettle } from '../finish-slots';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
+import { createSlottedEvent } from '../../support/slotted-events';
+import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 
 // The finish-position extension (#622) against real Postgres: what the admin's finishing order
 // leaves in the tables, that it is all or none, the constraints the table holds on its own, and a
@@ -53,15 +55,7 @@ async function seedRace(status: 'SCHEDULED' | 'COMPLETED' = 'COMPLETED') {
     create: { sport: Sport.HORSE_RACING, ...sportRowKeys(Sport.HORSE_RACING) },
     update: {},
   });
-  const event = await prisma.sportEvent.create({
-    data: {
-      ...(await freshEventEdition(prisma, { sport: Sport.HORSE_RACING })),
-      name: `Harbour Stakes ${suffix}`,
-      startDate: new Date('2026-05-02T22:00:00.000Z'),
-      endDate: new Date('2026-05-02T22:05:00.000Z'),
-      status,
-    },
-  });
+  const event = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma, { sport: Sport.HORSE_RACING })), name: `Harbour Stakes ${suffix}`, status, slots: [{ startsAt: new Date('2026-05-02T22:00:00.000Z'), endsAt: new Date('2026-05-02T22:05:00.000Z') }] });
   await createRoundRows(prisma, new PrismaSportEventRoundRepository(getAppPrisma()), event, [{ roundNumber: 1, scheduledDate: event.startDate }]);
   const field = [];
   for (const [index, name] of RUNNERS.entries()) {
@@ -227,7 +221,9 @@ describe('FieldGameRepository — the race as a FIELD match', () => {
     const repo = raceRepository();
     await repo.applyOrder(event.id, { sides: [write(arrow.id, 1)], isOfficial: false, at: AT, standings: [] });
     const game = await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventId: event.id }, select: { id: true, sportEventRoundMatchId: true } });
+    // poolmaster-allow-computed-write: an unfilled side, a state the reader must skip
     const open = await prisma.sportEventRoundMatchSide.create({ data: { sportEventId: event.id, sportEventRoundMatchId: game.sportEventRoundMatchId, sideNumber: 8, sportEventParticipantId: null } });
+    // poolmaster-allow-computed-write: a side whose runner has no result, a state the reader must skip
     const unplaced = await prisma.sportEventRoundMatchSide.create({ data: { sportEventId: event.id, sportEventRoundMatchId: game.sportEventRoundMatchId, sideNumber: 9, sportEventParticipantId: bolt.id } });
     await prisma.sportEventRoundMatchGameSideResult.createMany({
       data: [
@@ -417,7 +413,7 @@ describe('horse racing — a finishing order changed after its slot completed (1
   async function slotOf(eventId: string, status: SeasonSlotStatus) {
     const prisma = getPrisma();
     const { sportLeagueSeasonCompetitionSlotId } = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: eventId }, select: { sportLeagueSeasonCompetitionSlotId: true } });
-    await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: sportLeagueSeasonCompetitionSlotId }, data: { status } });
+    await setSlotStatusByHand(prisma, [sportLeagueSeasonCompetitionSlotId], status, (await createTestUser({ isRootAdmin: true })).user.id);
     return sportLeagueSeasonCompetitionSlotId;
   }
 

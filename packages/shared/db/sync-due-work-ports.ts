@@ -4,7 +4,7 @@
  * Games there are.
  */
 
-import type { FieldWindowSlot, ProviderCode, ScoresGame } from '../domain';
+import type { FieldWindowSlot, OverdueGameFacts, ProviderCode } from '../domain';
 
 /** A synced league as the tick reads it: its id and the provider mapping its events are linked under. */
 export interface SyncedLeagueRef {
@@ -34,8 +34,8 @@ export interface BoxScoreGameView {
 export interface LiveEventView {
   sportEventId: string;
   sportLeagueId: string;
-  /** Its due and in-play Games: their status, start, and whether each is played as a FIELD (a golf round, a race). */
-  games: ReadonlyArray<ScoresGame & { playedAsField: boolean }>;
+  /** Its Games in play (`gameInPlayWhere`): each one's scheduled start, and whether it is played as a FIELD (a golf round, a race). */
+  games: ReadonlyArray<{ scheduledDate: Date | null; playedAsField: boolean }>;
   /** The latest webhook notification about the event or any of its Games; null before the first. */
   lastHeardAt: Date | null;
   /** When a completed scores sync of the event last changed something (#2094); null before the first. */
@@ -43,7 +43,7 @@ export interface LiveEventView {
 }
 
 /** A Game that may be overdue (`gameOverdueExpectedEnd`): its event, its league, and each provider's id for it. */
-export interface OverdueGameView extends ScoresGame {
+export interface OverdueGameView extends OverdueGameFacts {
   sportEventId: string;
   sportLeagueId: string;
   /** The Game's ids, one per provider that maps it. */
@@ -80,7 +80,7 @@ export interface SyncDueWorkReader {
    */
   findNextSlots(input: { leagues: readonly SyncedLeagueRef[]; now: Date }): Promise<FieldWindowSlot[]>;
   /**
-   * The leagues' linked events with a Game whose scores are due at `now` (`isGameScoresDue`), each
+   * The leagues' linked events with a Game in play at `now` (`gameInPlayWhere`), each
    * with those Games and when its scores last changed, in two reads.
    * Due: a Game in play at `now` (its start come, not overdue): the tick syncs its scores.
    */

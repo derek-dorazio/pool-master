@@ -82,13 +82,16 @@ export class InMemorySquares {
         if (game.status === MatchStatus.COMPLETED || game.status === MatchStatus.CANCELLED) return false;
         if (game.sideResults.some((side) => side.periodScores.some((period) => period.kind === PeriodKind.REGULAR && period.periodNumber === 1))) return false;
         if (game.status === MatchStatus.IN_PROGRESS || this.boxesOf(contest.id).length === 100) return true;
-        // A game with no kickoff of its own goes by its slot's start, as Postgres reads it (#2985); the
-        // world's slot with no start of its own starts with its event, as its covered slots say.
+        // As `gameKickoffWhere`: Game 1 kicks off with its match, a later Game by its own date; a Game
+        // with neither goes by its slot's start, as Postgres reads it (#2985), a world slot with no
+        // start of its own starting with its event, as its covered slots say.
         const slot = this.world.seasonSlots.get(match.slot.seasonSlotId);
-        const kickoff = game.scheduledDate ?? slot?.startsAt ?? (slot ? this.world.sportEvents.get(slot.sportEventId)?.startDate : undefined);
+        const kickoff = (game.gameNumber === 1 ? match.scheduledDate : game.scheduledDate)
+          ?? slot?.startsAt ?? (slot ? this.world.sportEvents.get(slot.sportEventId)?.startDate : undefined);
         if (kickoff === undefined || kickoff > kickoffBy) return false;
-        // A postponed game counts only while its kickoff is ahead (#2701).
-        return game.status === MatchStatus.SCHEDULED || kickoff > now;
+        // A postponed game (the only other status left) counts only while its kickoff is ahead (#2701).
+        if (game.status === MatchStatus.SCHEDULED) return true;
+        return kickoff > now;
       })
       .map((contest) => contest.id);
   }

@@ -16,6 +16,7 @@ import { post, reg } from '../../support/provider-places';
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
 import { syncSlotsFor } from '../../support/sync-slots';
+import { createSlottedEvent } from '../../support/slotted-events';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -52,7 +53,7 @@ describe('the week event names migration', () => {
     const { sportLeagueCompetitionSlotId } = await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: namedWeek }, select: { sportLeagueCompetitionSlotId: true } });
     await prisma.sportLeagueCompetitionSlot.update({ where: { id: sportLeagueCompetitionSlotId }, data: { name: 'Kickoff Week' } });
     const eventOn = async (name: string, seasonSlotId: string) => {
-      const event = await prisma.sportEvent.create({ data: { name, startDate: new Date('2027-09-10T00:20:00Z'), sportLeagueId: league.id, sportLeagueSeasonId: seasonId } });
+      const event = await createSlottedEvent(prisma, { name, sportLeagueId: league.id, sportLeagueSeasonId: seasonId, slots: [{ startsAt: new Date('2027-09-10T00:20:00Z') }] });
       await prisma.sportEventSlot.create({ data: { sportEventId: event.id, sportLeagueSeasonId: seasonId, sportLeagueSeasonCompetitionSlotId: seasonSlotId } });
       return event.id;
     };

@@ -18,6 +18,7 @@ import { holdTransaction, waitUntilBlockedBy } from '../contest-lock';
 import { syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { expectSameStatementCount } from '../query-scaling';
+import { putBackCurrentSeasons } from '../../support/current-season';
 
 // A root admin adds a league's next Season (#1995): the entered facts are written as given, every
 // definition is copied in one write, a slot the selected provider places by name is left to the
@@ -57,7 +58,8 @@ async function seededLeague(prisma: PrismaClient, name: string) {
     id: league.id,
     async restore(addedSeasonId: string | undefined) {
       if (addedSeasonId !== undefined) await removeSeason(prisma, addedSeasonId);
-      await prisma.sportLeague.update({ where: { id: league.id }, data: { selectedProviderMappingId: null, currentSeasonId: league.currentSeasonId } });
+      await prisma.sportLeague.update({ where: { id: league.id }, data: { selectedProviderMappingId: null } });
+      await putBackCurrentSeasons(prisma, new Map([[league.id, league.currentSeasonId]]));
     },
   };
 }

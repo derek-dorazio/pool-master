@@ -11,7 +11,7 @@ import { DAY, okBody, seedEventWithField, seedFootballWeek, seedLeagueWithTeams,
 import { expectSameStatementCount } from '../query-scaling';
 import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
 import { rowSideTeam } from '../../support/match-rows';
-import { tierSetSlot } from '../../support/event-tier-sets';
+import { tierSetSlot, valueByHand } from '../../support/event-tier-sets';
 import { priceTierSetIn, standardPricingIn } from '../../support/budget-pricing';
 
 // No mocks.
@@ -40,10 +40,7 @@ async function pricedGolfEvent(golfers: number) {
   const prisma = getPrisma();
   const tierSet = await tierSetSlot(prisma, event.id);
   await priceTierSetIn(prisma, tierSet.id, await standardPricingIn(prisma));
-  await Promise.all(field.map((row, index) => prisma.sportEventSlotParticipantValuation.update({
-    where: { sportEventSlotId_sportEventParticipantId: { sportEventSlotId: tierSet.id, sportEventParticipantId: row.id } },
-    data: { price: 12_000 - index * 100 },
-  })));
+  await valueByHand(prisma, tierSet, field.map((row, index) => ({ sportEventParticipantId: row.id, price: 12_000 - index * 100 })));
   return { event, field };
 }
 

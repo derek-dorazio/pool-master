@@ -53,6 +53,7 @@ export type JobGameIsPortGame = Holds<SameGame<z.infer<typeof ProviderScheduledG
   games: Array<Omit<ProviderScheduledGameId, 'startsAt'> & { startsAt?: string }>;
 }>>;
 
+// poolmaster-allow-job-payload-shape: the games field waits on the owner's decision on this job's write-up and #3005 (from #3014); the change that settles it removes this line
 export const SyncEventGamesAndTiersJobPayloadSchema = z.object({
   sportEventId: z.string().min(1),
   /** The provider and its event id the field came from, which the games are matched by. */
