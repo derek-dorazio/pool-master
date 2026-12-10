@@ -98,7 +98,6 @@ are covered by the `sports/` row, not one row each.
 | A contest the league has running (Open or Live), or not yet final | `enums.ts` | `ACTIVE_LEAGUE_CONTEST_STATUSES`, `UNFINISHED_CONTEST_STATUSES`; slot and event sets `NOT_OVER_SEASON_SLOT_STATUSES` (`slot-status.ts`); a decided Match `DECIDED_MATCH_STATUSES` (`match-status.ts`) |
 | The product's name | `brand.ts` | `PRODUCT_NAME` |
 | Root admin page shapes (Customers, Sports, League page) | `customers.ts`, `sport-league-overview.ts`, `sport-league-page.ts` | |
-| Participant catalog search | `platform-search.ts` | `isPlatformSearchTerm` |
 | A person's name (first and last, else username, else email) | `person-name.ts` | `formatPersonName`; the API sends it as `name`, and the web app never formats one |
 | Where a league or team-owner invitation stands (pending, accepted, expired, revoked) | `invitation-state.ts` | `invitationStateOf`; expiry is never stored, and the web app shows the API's answer |
 
