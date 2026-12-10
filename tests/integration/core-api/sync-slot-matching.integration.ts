@@ -1,5 +1,7 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { BackgroundJobType, EventGrouping, ProviderCode, ProviderEventIdKind, providerSourceIdOf, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SeasonSlotStatus, Sport, SportEventStatus, ProviderSeasonType, samePlace, seasonPlace, SlotProviderMatchType, type ProviderPlace } from '@poolmaster/shared/domain';
 import { PrismaProviderSyncRunRepository, PrismaSportEventRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
@@ -82,6 +84,14 @@ const feedSlate = ({ name: _slateNamesNone, ...slate }: SlateEvent) => ({ ...sla
  * A football league synced from BALLDONTLIE's NFL, with its 2027 Season current, and a slot for
  * each place in `slots`: listed by a template unless `covered` is false.
  */
+const LOCK_BACKFILL = join(__dirname, '../../../packages/core-api/prisma/migrations/20271219009250_lock_times_backfill/migration.sql');
+
+/** The lock times backfill migration's one statement, run again over the rows a test writes. */
+async function runLockBackfill(): Promise<void> {
+  const statement = readFileSync(LOCK_BACKFILL, 'utf8').split('\n').filter((line) => !line.startsWith('--')).join('\n').trim().replace(/;$/, '');
+  await getPrisma().$executeRawUnsafe(statement);
+}
+
 async function footballLeague(slots: ReadonlyArray<{ place: ProviderPlace; covered?: boolean; competitionCode?: string; weekNumber?: number }>) {
   const prisma = getPrisma();
   const sport = await prisma.sport.upsert({
@@ -396,6 +406,82 @@ describe('The events sync matches games to Season slots by provider code (#2005)
       });
       expect(statements.length).toBe(7);
       await expect(seasons.findEventLocks(randomUUID())).resolves.toBeNull();
+    });
+
+    it('[late-data] locks a series slot at its earliest Game still to be played: each Game follows its own kickoff, and a Game cancelled before its lock hands the slot to the next one', async () => {
+      const { slotId, sportEventId, match, gameId } = await weekWithGame('2027-10-07T00:15:00Z');
+      const eventSlot = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportLeagueSeasonCompetitionSlotId: slotId }, select: { id: true } });
+      const game2 = await getPrisma().sportEventRoundMatchGame.create({
+        data: { sportEventId, sportEventRoundMatchId: match.id, sportEventSlotId: eventSlot.id, gameNumber: 2, scheduledDate: new Date('2027-10-09T00:15:00Z') },
+        select: { id: true },
+      });
+      const gameLock = (id: string) => getPrisma().sportEventRoundMatchGame.findUniqueOrThrow({ where: { id }, select: { locksAt: true, lockSource: true } });
+
+      await lockTimes(BEFORE).refreshEventLocks(sportEventId);
+      const game1Lock = { locksAt: new Date('2027-10-07T00:10:00Z'), lockSource: LockSource.START_TIME };
+      expect(await locksOf(slotId, gameId)).toEqual({ slot: game1Lock, game: game1Lock });
+      expect(await gameLock(game2.id)).toEqual({ locksAt: new Date('2027-10-09T00:10:00Z'), lockSource: LockSource.START_TIME });
+
+      await getPrisma().sportEventRoundMatchGame.update({ where: { id: gameId }, data: { status: MatchStatus.CANCELLED } });
+      await getPrisma().sportEventRoundMatchGame.update({ where: { id: game2.id }, data: { scheduledDate: new Date('2027-10-08T00:15:00Z') } });
+      await lockTimes(BEFORE).refreshEventLocks(sportEventId);
+
+      const game2Lock = { locksAt: new Date('2027-10-08T00:10:00Z'), lockSource: LockSource.START_TIME };
+      expect(await locksOf(slotId, gameId)).toEqual({ slot: game2Lock, game: game1Lock });
+      expect(await gameLock(game2.id)).toEqual(game2Lock);
+    });
+
+    it('locks a slot with no start yet by its sports league\'s profile in the league\'s own time zone (an early-start league\'s Thursday window locks at midnight Eastern going into it), then by the start once the feed sends one', async () => {
+      const { slotId, sportEventId, match, gameId } = await weekWithGame('2027-10-07T00:15:00Z');
+      const sportLeagueId = (await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: sportEventId }, select: { sportLeagueId: true } })).sportLeagueId;
+      const earlyStart = await getPrisma().platformLockProfile.findUniqueOrThrow({ where: { code: 'EARLY_START' }, select: { id: true } });
+      await getPrisma().sportLeague.update({ where: { id: sportLeagueId }, data: { timeZone: 'America/New_York', platformLockProfileId: earlyStart.id } });
+      // poolmaster-allow-computed-write: stands in for a whole-field slot the feed has dated only by its window, with no start yet; the test is about the lock, not the slot dating
+      await getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: slotId }, data: { startsAt: null, endsAt: null, windowStartsAt: new Date('2027-10-07T11:00:00Z'), windowEndsAt: new Date('2027-10-11T00:00:00Z'), windowStatus: SlotWindowStatus.CONFIRMED } });
+      await getPrisma().sportEventRoundMatch.update({ where: { id: match.id }, data: { scheduledDate: null } });
+
+      await lockTimes(BEFORE).refreshEventLocks(sportEventId);
+      expect(await locksOf(slotId, gameId)).toEqual({
+        slot: { locksAt: new Date('2027-10-07T04:00:00Z'), lockSource: LockSource.WINDOW },
+        game: { locksAt: null, lockSource: null },
+      });
+
+      await getPrisma().sportEventRoundMatch.update({ where: { id: match.id }, data: { scheduledDate: new Date('2027-10-07T11:45:00Z') } });
+      await lockTimes(BEFORE).refreshEventLocks(sportEventId);
+      const timed = { locksAt: new Date('2027-10-07T11:40:00Z'), lockSource: LockSource.START_TIME };
+      expect(await locksOf(slotId, gameId)).toEqual({ slot: timed, game: timed });
+    });
+
+    it('[run-twice] the lock times backfill migration queues one lock refresh for an event with a slot still to finish, none for an event whose slots have all finished, and a second run queues nothing', async () => {
+      const open = await weekWithGame('2027-10-07T00:15:00Z');
+      const finished = await weekWithGame('2027-10-14T00:15:00Z');
+      await setSlotStatusByHand(getPrisma(), [finished.slotId], SeasonSlotStatus.COMPLETED, (await createTestUser({ isRootAdmin: true })).user.id);
+      const events = [open.sportEventId, finished.sportEventId];
+      await getPrisma().backgroundJob.deleteMany({ where: { type: BackgroundJobType.REFRESH_EVENT_LOCKS, sportEventId: { in: events } } });
+      const queued = async () => (await getPrisma().backgroundJob.findMany({
+        where: { type: BackgroundJobType.REFRESH_EVENT_LOCKS, sportEventId: { in: events } },
+        select: { sportEventId: true, payload: true, dedupeKey: true, trigger: true },
+      }));
+
+      await runLockBackfill();
+      const once = await queued();
+      expect(once).toEqual([{ sportEventId: open.sportEventId, payload: { sportEventId: open.sportEventId }, dedupeKey: `REFRESH_EVENT_LOCKS:${open.sportEventId}`, trigger: JobTrigger.SYSTEM }]);
+
+      await runLockBackfill();
+      await expect(queued()).resolves.toEqual(once);
+    });
+
+    it('the lock times migration gave every sports league a lock profile, early-start for golf, cycling and running, and the database refuses a lock time without its source', async () => {
+      const [{ finished_at: migratedAt }] = await getPrisma().$queryRawUnsafe<Array<{ finished_at: Date }>>(`SELECT "finished_at" FROM "_prisma_migrations" WHERE "migration_name" = '20271219009200_lock_times'`);
+      // The leagues the migration found: later ones are each test's own, given a profile by the test.
+      const leagues = await getPrisma().sportLeague.findMany({ where: { createdAt: { lte: migratedAt } }, select: { sport: { select: { sport: true } }, platformLockProfile: { select: { code: true } } } });
+      expect(leagues.length).toBeGreaterThan(0);
+      for (const league of leagues) {
+        const early = ([Sport.GOLF, Sport.CYCLING, Sport.RUNNING] as Sport[]).includes(league.sport.sport);
+        expect({ sport: league.sport.sport, code: league.platformLockProfile.code }).toEqual({ sport: league.sport.sport, code: early ? 'EARLY_START' : 'STANDARD' });
+      }
+      const { slotId } = await weekWithGame('2027-10-07T00:15:00Z');
+      await expect(getPrisma().$executeRawUnsafe(`UPDATE "sport_league_season_competition_slots" SET "locks_at" = now() WHERE "id" = '${slotId}'`)).rejects.toThrow();
     });
   });
 

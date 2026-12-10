@@ -76,7 +76,8 @@ export const DOMAIN_EVENT_HANDLERS = {
   [DomainEventType.SPORT_EVENT_RESCHEDULED]: [tellLeaguesEventRescheduledHandler, reopenRescheduledEventContestsHandler, timeRescheduledEventGoLiveHandler],
   // A results write can finish a round or settle an event or week: its live contests hear their standings (#2849).
   [DomainEventType.SPORT_EVENT_RESULTS_CHANGED]: [rebuildChangedResultsLeaderboardsHandler, tellLiveStandingsOnResultsChangedHandler],
-  // A games write also dates the event's slots from their Games (#2689): their dates are contests' cutoffs.
+  // A games write also dates the event's slots from their Games (#2689) and refreshes their lock times (#3077),
+  // which become contests' cutoffs in #3078 in place of the slot dates.
   [DomainEventType.SPORT_EVENT_GAMES_CHANGED]: [refreshSlotTiebreakersHandler, recheckRemindersOnGamesChangedHandler, refreshSeasonSlotDatesHandler, refreshGamesChangedLocksHandler],
   // A game decided was played, so its event's contests past their cutoff go live (#2914).
   [DomainEventType.GAME_DECIDED]: [rebuildDecidedGameLeaderboardsHandler, refreshDecidedGameSlotTiebreakersHandler, recheckRemindersOnGameDecidedHandler, activateDecidedGameContestsHandler, tellLiveStandingsOnGameDecidedHandler],
