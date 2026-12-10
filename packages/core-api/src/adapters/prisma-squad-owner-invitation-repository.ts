@@ -72,10 +72,10 @@ export class PrismaSquadOwnerInvitationRepository
         inviteCode: invitation.inviteCode,
         status: invitation.status,
         invitedBy: invitation.invitedBy,
-        expiresAt: invitation.expiresAt,
-        acceptedAt: invitation.acceptedAt,
-        acceptedBy: invitation.acceptedBy,
-        replacementForUserId: invitation.replacementForUserId,
+        expiresAt: invitation.expiresAt ?? null,
+        acceptedAt: invitation.acceptedAt ?? null,
+        acceptedBy: invitation.acceptedBy ?? null,
+        replacementForUserId: invitation.replacementForUserId ?? null,
       },
     }));
     return mapToInvitation(row);

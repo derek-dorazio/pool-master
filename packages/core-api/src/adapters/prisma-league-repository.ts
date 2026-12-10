@@ -18,7 +18,7 @@ export class PrismaLeagueRepository implements LeagueRepository {
   /** Remembered for the request (#1176): the gates, the handler and the services all ask for it. */
   async findById(id: string): Promise<League | null> {
     return memoizedRead(this.prisma, `${ReadMemoKey.league}${id}`, async () => {
-      const row = await this.prisma.league.findFirst({
+      const row = await this.prisma.league.findUnique({
         where: { id },
       });
       return row ? mapToLeague(row) : null;
@@ -32,7 +32,7 @@ export class PrismaLeagueRepository implements LeagueRepository {
   }
 
   async findByCode(code: string): Promise<League | null> {
-    const row = await this.prisma.league.findFirst({
+    const row = await this.prisma.league.findUnique({
       where: { leagueCode: code },
     });
     return row ? mapToLeague(row) : null;
@@ -247,7 +247,7 @@ export async function createLeagueRow(client: PrismaClient | Prisma.TransactionC
     data: {
       leagueCode: league.leagueCode,
       name: league.name,
-      description: league.description,
+      description: league.description ?? null,
       isActive: league.isActive,
       iconKey: league.iconKey,
       cupName: league.cupName,

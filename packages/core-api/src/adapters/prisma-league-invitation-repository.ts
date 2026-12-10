@@ -147,15 +147,15 @@ function mapToInvitation(row: PrismaLeagueInvitation): LeagueInvitation {
 function toCreateData(invitation: Omit<LeagueInvitation, 'id' | 'createdAt' | 'updatedAt'>) {
   return {
     leagueId: invitation.leagueId,
-    email: invitation.email,
+    email: invitation.email ?? null,
     inviteCode: invitation.inviteCode,
     inviteType: invitation.inviteType,
     status: invitation.status,
     maxUses: invitation.maxUses,
     currentUses: invitation.currentUses,
     invitedBy: invitation.invitedBy,
-    expiresAt: invitation.expiresAt,
-    acceptedAt: invitation.acceptedAt,
-    acceptedBy: invitation.acceptedBy,
+    expiresAt: invitation.expiresAt ?? null,
+    acceptedAt: invitation.acceptedAt ?? null,
+    acceptedBy: invitation.acceptedBy ?? null,
   };
 }

@@ -230,7 +230,7 @@ export class PasswordResetService {
     const now = this.now();
     // A cheap look before the costly hash, so dead links do not pay for bcrypt. The conditional
     // claim below is still what guards the race.
-    const live = await this.deps.prisma.passwordResetToken.findFirst({
+    const live = await this.deps.prisma.passwordResetToken.findUnique({
       where: { tokenHash, usedAt: null, cancelledAt: null, expiresAt: { gt: now } },
       select: { id: true },
     });

@@ -42,11 +42,11 @@ function build(options: { seasons?: NextSeasonFactsSeason[]; selectedProviderMap
   const idWrites: SeasonProviderIdAdd[] = [];
   const repo = {
     findNextSeasonFacts: jest.fn(async () => (options.found === false ? null : facts)),
-    findCurrentSeasonFacts: jest.fn(async () => [{
+    findCurrentSeasonFactsOfLeague: jest.fn(async () => ({
       sportLeagueId: LEAGUE_ID,
       currentSeasonId: options.currentSeasonId === undefined ? seasons[0]?.id ?? null : options.currentSeasonId,
       seasons: seasons.map((each) => ({ id: each.id, startsAt: each.startsAt, endsAt: each.endsAt, hasSyncedEvent: true })),
-    }]),
+    })),
     createNextSeason: jest.fn(async (input: NextSeasonCreate, jobs: readonly unknown[]) => {
       writes.push({ input, jobs });
       return options.outcome ?? 'CREATED';
@@ -56,7 +56,7 @@ function build(options: { seasons?: NextSeasonFactsSeason[]; selectedProviderMap
       idWrites.push(input);
       return options.idOutcome ?? { outcome: 'ADDED', sportLeagueSeasonProviderMappingId: 'season-mapping-9' };
     }),
-  } satisfies Pick<SportLeagueSeasonRepository, 'findNextSeasonFacts' | 'findCurrentSeasonFacts' | 'createNextSeason' | 'findSeasonProviderIdFacts' | 'addSeasonProviderId'>;
+  } satisfies Pick<SportLeagueSeasonRepository, 'findNextSeasonFacts' | 'findCurrentSeasonFactsOfLeague' | 'createNextSeason' | 'findSeasonProviderIdFacts' | 'addSeasonProviderId'>;
   const queued = jest.fn();
   const job = new BackgroundJobQueue({ jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart }).request(BackgroundJobType.SYNC_LEAGUE_EVENTS, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: '00000000-0000-4000-8000-000000000001' });
   const domainEvents = { collect: mockFn<DomainEvents['collect']>(async () => ({ jobs: [job], queued })) };

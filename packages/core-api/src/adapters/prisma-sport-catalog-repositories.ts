@@ -369,7 +369,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
     if (code === undefined) return null;
     // The event's league's selected provider mapping, when it is this provider's (#2338): the
     // event's Season's id there and its slots' places, never an id held on the event.
-    const event = await this.prisma.sportEvent.findFirst({
+    const event = await this.prisma.sportEvent.findUnique({
       // Only an event whose league this provider syncs has a feed scope at it.
       where: { id: sportEventId, sportLeagueSeason: { sportLeague: { selectedProviderMapping: { is: { providerLeague: { provider: { code } } } } } } },
       select: {
@@ -921,7 +921,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
       where: {
         ...sportEventSportWhere(query.sport),
         providerMappings: { some: { provider: { code: providerCode }, externalId: query.externalId } },
-        ...notifiedStatusWhere(query.startedBy),
+        ...(query.startedBy === undefined ? LIVE_EVENTS : liveOrDueToStart(query.startedBy)),
       },
       select: notifiedEventSelect(providerCode),
     });
@@ -938,7 +938,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
         ...sportEventSportWhere(query.sport),
         id: { in: [...query.sportEventIds] },
         ...eventSyncedByProvider(providerCode),
-        ...notifiedStatusWhere(query.startedBy),
+        ...(query.startedBy === undefined ? LIVE_EVENTS : liveOrDueToStart(query.startedBy)),
       },
       select: notifiedEventSelect(providerCode),
     });
@@ -1298,7 +1298,7 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
 
   async findFieldRow(event: FieldReadEvent, sportEventParticipantId: string): Promise<SportEventParticipantView | null> {
     const fieldMatchIds = await readFieldMatchIds(this.prisma, fieldPlayingEventIds([event]));
-    const row = await this.prisma.sportEventParticipant.findFirst({
+    const row = await this.prisma.sportEventParticipant.findUnique({
       where: { id: sportEventParticipantId, sportEventId: event.sportEventId, ...FIELD_ROWS },
       include: fieldRowInclude(fieldMatchIds),
     });
@@ -1909,20 +1909,21 @@ function toValuation(row: Prisma.SportEventSlotParticipantValuationGetPayload<ob
   };
 }
 
+/** Notified events in play: `IN_PROGRESS` ones, as the scheduled live-score sweep reads them (live-only). */
+const LIVE_EVENTS = { status: SportEventStatus.IN_PROGRESS } as const satisfies Prisma.SportEventWhereInput;
+
 /**
- * Which notified events are in play: `IN_PROGRESS` ones, as the scheduled live-score sweep reads
- * them, and for a start notification also `SCHEDULED` auto-lifecycle ones with a slot started by
- * `startedBy` (#1499, by the one slot rule, never the event's computed start), which the lifecycle sweep has yet to move. The two notified-event reads' cases.
+ * For a start notification, also `SCHEDULED` auto-lifecycle events with a slot started by
+ * `startedBy` (#1499, by the one slot rule, never the event's computed start), which the
+ * lifecycle sweep has yet to move (due-to-start).
  */
-function notifiedStatusWhere(startedBy: Date | undefined): Prisma.SportEventWhereInput {
-  return startedBy === undefined
-    ? { status: SportEventStatus.IN_PROGRESS }
-    : {
-        OR: [
-          { status: SportEventStatus.IN_PROGRESS },
-          { status: SportEventStatus.SCHEDULED, autoLifecycleEnabled: true, slots: { some: { seasonSlot: anySeasonSlotStartedWhere(startedBy) } } },
-        ],
-      };
+function liveOrDueToStart(startedBy: Date): Prisma.SportEventWhereInput {
+  return {
+    OR: [
+      LIVE_EVENTS,
+      { status: SportEventStatus.SCHEDULED, autoLifecycleEnabled: true, slots: { some: { seasonSlot: anySeasonSlotStartedWhere(startedBy) } } },
+    ],
+  };
 }
 
 function notifiedEventSelect(providerCode: ProviderCode) {

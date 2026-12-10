@@ -255,11 +255,14 @@ function sideTeamUpdates(db: Db, sportEventRoundMatchId: string, sides: readonly
   }));
 }
 
-/** A side that does not hold this team (null: a side that holds one), so a write of the same team changes nothing. */
+/**
+ * A side that does not hold this team, so a write of the same team changes nothing and keeps its
+ * time: one shape for a team and for none (SQL `IS DISTINCT FROM`, the empty side listed apart
+ * because `NOT (team = x)` leaves an empty side out). Clearing an empty side matches it, and writes
+ * the nothing it already holds.
+ */
 function otherTeamThan(sportEventParticipantId: string | null): Prisma.SportEventRoundMatchSideWhereInput {
-  return sportEventParticipantId === null
-    ? { sportEventParticipantId: { not: null } }
-    : { OR: [{ sportEventParticipantId: null }, { sportEventParticipantId: { not: sportEventParticipantId } }] };
+  return { OR: [{ sportEventParticipantId: null }, { NOT: { sportEventParticipantId } }] };
 }
 
 /** One Game's side scores to write. */
@@ -393,21 +396,17 @@ export function toSportEventRoundMatch(
 }
 
 /**
- * The league mappings a game id is read at (#2678), narrowed to `scope`: each league's selected
- * mapping of the provider, the one its syncs and webhooks write. A league can map two provider
+ * The league mappings a game id is read at (#2678): each league's selected mapping of the
+ * provider, the one its syncs and webhooks write. A league can map two provider
  * leagues of one provider (a same-provider switch copies its ids), so its other mapping's stale
  * ids are never read. A league that selects no mapping (one not synced yet) has at most one
  * mapping of a provider, which stands in.
  */
-function leagueMappingsOf(providerCode: ProviderCode, scope?: GameIdScope): Prisma.SportLeagueProviderMappingWhereInput {
-  const selected = {
+function leagueMappingsOf(providerCode: ProviderCode) {
+  return {
     providerLeague: { provider: { code: providerCode } },
     OR: [{ selectedBy: { isNot: null } }, { sportLeague: { selectedProviderMappingId: null } }],
   } satisfies Prisma.SportLeagueProviderMappingWhereInput;
-  if (scope === undefined) return selected;
-  return 'sportEventId' in scope
-    ? { ...selected, sportLeague: { sportEvents: { some: { id: scope.sportEventId } } } }
-    : { ...selected, providerLeague: { provider: { code: providerCode }, code: scope.providerLeagueCode } };
 }
 
 /** What a Game is read with: its id at its own league's selected mapping of the provider. */
@@ -452,7 +451,10 @@ export class PrismaSportEventRoundMatchGameRepository implements SportEventRound
 
   async findByProviderExternalIds(providerCode: ProviderCode, scope: GameIdScope, externalIds: readonly string[]): Promise<ProviderMappedGame[]> {
     if (externalIds.length === 0) return [];
-    const inScope = leagueMappingsOf(providerCode, scope);
+    const selected = leagueMappingsOf(providerCode);
+    const inScope: Prisma.SportLeagueProviderMappingWhereInput = 'sportEventId' in scope
+      ? { ...selected, sportLeague: { sportEvents: { some: { id: scope.sportEventId } } } }
+      : { ...selected, providerLeague: { provider: { code: providerCode }, code: scope.providerLeagueCode } };
     const rows = await this.prisma.sportEventRoundMatchGame.findMany({
       where: { providerMappings: { some: { sportLeagueProviderMapping: inScope, externalId: { in: [...externalIds] } } } },
       include: { ...GAME_SIDE_RESULTS_INCLUDE, providerMappings: { where: { sportLeagueProviderMapping: inScope }, select: { externalId: true } } },

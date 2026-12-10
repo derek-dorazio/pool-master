@@ -331,7 +331,7 @@ describe('identity cluster repositories (#202)', () => {
   });
 
   describe('LeagueRepository.findByUser — the scoped league read (A2)', () => {
-    it('returns only leagues the user is a member of', async () => {
+    it('[every-league] returns only leagues the user is a member of', async () => {
       const prisma = getPrisma();
       const repo = new PrismaLeagueRepository(getAppPrisma());
       const member = await createTestUser({ lastName: 'LeagueMember' });
@@ -600,7 +600,7 @@ describe('identity cluster repositories (#202)', () => {
             invitedBy: user.id,
             inviteType,
             status,
-            expiresAt,
+            expiresAt: expiresAt ?? null,
             createdAt: new Date(Date.UTC(2026, 0, day)),
           },
         });

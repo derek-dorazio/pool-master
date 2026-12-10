@@ -26,6 +26,7 @@ import noPanelCorner from './no-panel-corner.mjs';
 import noRawModal from './no-raw-modal.mjs';
 import noDisabledTests from './no-disabled-tests.mjs';
 import noDuplicateExtractErrorMessage from './no-duplicate-extract-error-message.mjs';
+import noFindFirstByUniqueKey from './no-find-first-by-unique-key.mjs';
 import noEnvFallbacks from './no-env-fallbacks.mjs';
 import noWidenedEnumFields from './no-widened-enum-fields.mjs';
 import noParallelApiTypes from './no-parallel-api-types.mjs';
@@ -68,6 +69,7 @@ export default {
     'no-disabled-tests': noDisabledTests,
     'no-hand-written-query-states': noHandWrittenQueryStates,
     'no-duplicate-extract-error-message': noDuplicateExtractErrorMessage,
+    'no-find-first-by-unique-key': noFindFirstByUniqueKey,
     'no-env-fallbacks': noEnvFallbacks,
     'no-inline-display-format': noInlineDisplayFormat,
     'no-inline-query-keys': noInlineQueryKeys,

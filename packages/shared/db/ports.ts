@@ -667,6 +667,10 @@ export interface ParticipantProviderMappingRepository {
    * of the event being synced, or every league of a sport. The provider is named by its Provider
    * code, as a sync knows it from the adapter (#2040). Only the league's own competitors, of its
    * participant type: a team league's rostered players are left out (#2025).
+   * Cases:
+   * - of-league: the mappings in one sport league
+   * - of-event: the mappings in the league of the event being synced
+   * - of-sport: the mappings in every league of a sport
    */
   findByProviderExternalIds(providerCode: ProviderCode, scope: ProviderMappingScope, externalIds: readonly string[]): Promise<ParticipantProviderMapping[]>;
   /** Every mapping a provider has for the participants of one sport league, in one read. Never paged. */
@@ -744,20 +748,20 @@ export interface ContestRepository {
   findSportLeagueIdsByYear(leagueId: string, championshipYear: number): Promise<string[]>;
   /** The same for every championship year the league has a contest in, by year. */
   findSportLeagueIdsOfEveryYear(leagueId: string): Promise<ReadonlyMap<number, string[]>>;
-  /** The event's contests, oldest first, optionally narrowed to or away from some statuses. */
-  findBySportEvent(sportEventId: string, filter?: ContestStatusFilter): Promise<Contest[]>;
+  /** The event's contests in any of these statuses, oldest first. */
+  findBySportEvent(sportEventId: string, statuses: readonly Contest['status'][]): Promise<Contest[]>;
   /**
-   * The squares contests played on any of these Games (#2019), oldest first, optionally narrowed
-   * to or away from some statuses, in one read however many Games: a decided Game's settle job and
-   * a score correction's check read them.
+   * The squares contests in any of these statuses played on any of these Games (#2019), oldest
+   * first, in one read however many Games: a decided Game's settle job and a score correction's
+   * check read them.
    */
-  findSquaresOnGames(gameIds: readonly string[], filter?: ContestStatusFilter): Promise<Contest[]>;
+  findSquaresOnGames(gameIds: readonly string[], statuses: readonly Contest['status'][]): Promise<Contest[]>;
   /**
-   * The ids of the contests covering one Season slot (18.A), oldest first, optionally narrowed to
-   * or away from some statuses: a finished slot's settle job fans out over them, in two reads (the
-   * slot's Season, then its contests) however many cover it. None for a slot that does not exist.
+   * The ids of the contests in any of these statuses covering one Season slot (18.A), oldest
+   * first: a finished slot's settle job fans out over them, in two reads (the slot's Season, then
+   * its contests) however many cover it. None for a slot that does not exist.
    */
-  findIdsCoveringSeasonSlot(seasonSlotId: string, filter?: ContestStatusFilter): Promise<string[]>;
+  findIdsCoveringSeasonSlot(seasonSlotId: string, statuses: readonly Contest['status'][]): Promise<string[]>;
   /** The contests on any of the events, each once, oldest first (#1255). */
   findBySportEvents(sportEventIds: readonly string[]): Promise<Contest[]>;
   /**
@@ -873,11 +877,6 @@ export interface ContestRepository {
    * Due: retention: a draft whose last covered slot started before the cutoff can no longer open and is deleted.
    */
   deleteAbandonedDraftsBatch(lastSlotStartedBefore: Date, limit: number): Promise<DeletedDraftContest[]>;
-}
-
-export interface ContestStatusFilter {
-  statuses?: readonly Contest['status'][];
-  excludeStatuses?: readonly Contest['status'][];
 }
 
 /** When the entry reminder sweep next looks at a contest (#1170); null when no reminder is left. */

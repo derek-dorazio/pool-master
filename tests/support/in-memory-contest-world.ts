@@ -500,16 +500,13 @@ export class InMemoryContestWorld {
       findOpenByLeague: unexercised('ContestRepository.findOpenByLeague'),
       findSportLeagueIdsByYear: unexercised('ContestRepository.findSportLeagueIdsByYear'),
       findSportLeagueIdsOfEveryYear: unexercised('ContestRepository.findSportLeagueIdsOfEveryYear'),
-      findBySportEvent: async (sportEventId, filter) =>
+      findBySportEvent: async (sportEventId, statuses) =>
         [...this.contests.values()].filter((contest) =>
-          contest.sportEventIds.includes(sportEventId)
-          && (!filter?.statuses || filter.statuses.includes(contest.status))
-          && (!filter?.excludeStatuses || !filter.excludeStatuses.includes(contest.status))).sort(oldestFirst),
-      findSquaresOnGames: async (gameIds, filter) =>
+          contest.sportEventIds.includes(sportEventId) && statuses.includes(contest.status)).sort(oldestFirst),
+      findSquaresOnGames: async (gameIds, statuses) =>
         [...this.contests.values()].filter((contest) =>
           contest.squaresGame !== undefined && gameIds.includes(contest.squaresGame.sportEventRoundMatchGameId)
-          && (!filter?.statuses || filter.statuses.includes(contest.status))
-          && (!filter?.excludeStatuses || !filter.excludeStatuses.includes(contest.status))).sort(oldestFirst),
+          && statuses.includes(contest.status)).sort(oldestFirst),
       findIdsCoveringSeasonSlot: unexercised('ContestRepository.findIdsCoveringSeasonSlot'),
       findBySportEvents: async (sportEventIds) =>
         [...this.contests.values()].filter((contest) => contest.sportEventIds.some((sportEventId) => sportEventIds.includes(sportEventId))).sort(oldestFirst),

@@ -9,7 +9,7 @@
       "exceptions": {
         "packages/core-api/src/adapters/prisma-provider-remap-repository.ts": {
           "reason": "A provider switch's re-map (#2032): the reads of the team, event, player and Season mappings at the target provider (their ?? null arms) need mapping rows whose providerId is a second Provider row, and Provider.code has one value, so Postgres can hold none. #2814's tests run every query, the writes and the cross-provider slot-game read; the unit tests cover the rest (merged floor met). Raise branches to 80 with #2517, once a second vendor's row exists.",
-          "branches": 56
+          "branches": 57
         },
         "packages/core-api/src/adapters/prisma-sport-league-overview-reader.ts": {
           "reason": "The overview reader's last uncovered branches guard rows the database's check constraints forbid (a SYNC_FAILED finding with no sync kind, a HELD draft with no check time, an event whose Season was not read), so Postgres cannot hold them; the unit tests cover them (merged floor met). It sat at the floor only through the run summary's empty-string branch, which #2095 dropped. A league with no dated slot still to be played is covered since #2977.",
