@@ -68,19 +68,24 @@ export class PrismaLeagueInvitationRepository implements LeagueInvitationReposit
     });
   }
 
-  async update(id: string, updates: Partial<LeagueInvitation>): Promise<LeagueInvitation> {
-    const row = await this.prisma.leagueInvitation.update({
-      where: { id },
-      data: {
-        ...(updates.status !== undefined && { status: updates.status }),
-        ...(updates.inviteCode !== undefined && { inviteCode: updates.inviteCode }),
-        ...(updates.expiresAt !== undefined && { expiresAt: updates.expiresAt }),
-        ...(updates.currentUses !== undefined && { currentUses: updates.currentUses }),
-        ...(updates.acceptedAt !== undefined && { acceptedAt: updates.acceptedAt }),
-        ...(updates.acceptedBy !== undefined && { acceptedBy: updates.acceptedBy }),
-      },
+  async revokePending(id: string): Promise<LeagueInvitation | null> {
+    return this.movePending(id, { status: SharedInvitationStatus.REVOKED });
+  }
+
+  async renewPending(id: string, terms: { inviteCode: string; expiresAt: Date }): Promise<LeagueInvitation | null> {
+    return this.movePending(id, { inviteCode: terms.inviteCode, expiresAt: terms.expiresAt });
+  }
+
+  /**
+   * One write that applies only while the invitation is still PENDING (#2981): a request that read
+   * it PENDING before another committed its acceptance or revoke matches no row, so it answers null.
+   */
+  private async movePending(id: string, data: Prisma.LeagueInvitationUpdateManyMutationInput): Promise<LeagueInvitation | null> {
+    const rows = await this.prisma.leagueInvitation.updateManyAndReturn({
+      where: { id, status: SharedInvitationStatus.PENDING },
+      data,
     });
-    return mapToInvitation(row);
+    return rows.length > 0 ? mapToInvitation(rows[0]) : null;
   }
 
   async recordUse(

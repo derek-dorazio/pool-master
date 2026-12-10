@@ -355,6 +355,24 @@ describe('SquadOwnerInvitationService — co-owner emails', () => {
     expect(sent(setup).map((email) => [email.templateKey, email.userId])).toEqual([['SQUAD_OWNER_ADDED', pat.id]]);
   });
 
+  it('fails the replacement of an owner by an existing account, seating no one, when the invitation it just wrote pending is no longer pending', async () => {
+    const setup = leagueWithTwoTeams();
+    const coOwner = setup.world.addUser({ firstName: 'Cody', lastName: 'CoOwner' });
+    setup.world.addMember({ league: setup.league, user: coOwner, squadId: setup.ownerSquad.id });
+    const pat = setup.world.addUser({ email: 'pat@example.com' });
+    jest.spyOn(setup.world.ownerInvitations, 'acceptPending').mockResolvedValueOnce(null);
+
+    await expect(setup.service.replaceOwner({
+      leagueId: setup.league.id,
+      squadId: setup.ownerSquad.id,
+      actor: commissionerActor(setup.commissioner.id),
+      targetUserId: coOwner.id,
+      email: 'pat@example.com',
+    })).rejects.toThrow(/written PENDING in this transaction but is no longer PENDING/);
+    expect(setup.world.membershipOf(setup.league.id, pat.id)).toBeNull();
+    expect(sent(setup)).toEqual([]);
+  });
+
   it('invites the replacement of a squad\'s only owner to own it, not co-own it, without mentioning other owners', async () => {
     const setup = leagueWithTwoTeams();
 
@@ -649,6 +667,17 @@ describe('SquadOwnerInvitationService — listing and revoking', () => {
       .rejects.toMatchObject({ code: 'SQUAD_OWNER_INVITATION_NOT_PENDING' });
   });
 
+  it('refuses a revoke whose read saw the invitation pending after an accept committed with SQUAD_OWNER_INVITATION_NOT_PENDING, leaving it accepted', async () => {
+    const setup = leagueWithTwoTeams();
+    const invitation = seedOwnerInvitation(setup, { status: SquadOwnerInvitationStatus.ACCEPTED });
+    jest.spyOn(setup.world.ownerInvitations, 'findById')
+      .mockResolvedValueOnce({ ...invitation, status: SquadOwnerInvitationStatus.PENDING });
+
+    await expect(setup.service.revokeInvitation(setup.league.id, invitation.id))
+      .rejects.toMatchObject({ code: 'SQUAD_OWNER_INVITATION_NOT_PENDING' });
+    expect(setup.world.tables.ownerInvitations.get(invitation.id)?.status).toBe(SquadOwnerInvitationStatus.ACCEPTED);
+  });
+
   it('treats another league\'s invitation as not found, leaving it pending', async () => {
     const setup = leagueWithTwoTeams();
     const commissionerTeamInvite = seedOwnerInvitation(setup, { squadId: setup.commissionerSquad.id });
@@ -743,7 +772,7 @@ describe('SquadOwnerInvitationService — preview, registration and acceptance',
     const setup = leagueWithTwoTeams();
     const invitation = seedOwnerInvitation(setup);
     const newcomer = setup.world.addUser({ email: 'newcomer@example.com' });
-    jest.spyOn(setup.world.ownerInvitations, 'update').mockRejectedValue(new Error('database unavailable'));
+    jest.spyOn(setup.world.ownerInvitations, 'acceptPending').mockRejectedValue(new Error('database unavailable'));
 
     await expect(setup.service.acceptInvitation(invitation.inviteCode, newcomer.id))
       .rejects.toThrow('database unavailable');
@@ -789,6 +818,21 @@ describe('SquadOwnerInvitationService — preview, registration and acceptance',
 
     await expect(setup.service.acceptInvitation(invitation.inviteCode, newcomer.id))
       .rejects.toMatchObject({ code, statusCode: 400 });
+    expect(setup.world.membershipOf(setup.league.id, newcomer.id)).toBeNull();
+    expect(ownersOf(setup.world, setup.ownerSquad.id)).toEqual([setup.owner.id]);
+  });
+
+  it('refuses an accept with SQUAD_OWNER_INVITATION_REVOKED, seating no one, when a revoke committed after its read behind the league lock', async () => {
+    const setup = leagueWithTwoTeams();
+    const invitation = seedOwnerInvitation(setup);
+    const newcomer = setup.world.addUser({ email: 'newcomer@example.com' });
+    jest.spyOn(setup.world.ownerInvitations, 'acceptPending').mockImplementationOnce(async (id) => {
+      setup.world.tables.ownerInvitations.patch(id, { status: SquadOwnerInvitationStatus.REVOKED });
+      return null;
+    });
+
+    await expect(setup.service.acceptInvitation(invitation.inviteCode, newcomer.id))
+      .rejects.toMatchObject({ code: 'SQUAD_OWNER_INVITATION_REVOKED', statusCode: 400 });
     expect(setup.world.membershipOf(setup.league.id, newcomer.id)).toBeNull();
     expect(ownersOf(setup.world, setup.ownerSquad.id)).toEqual([setup.owner.id]);
   });

@@ -5,7 +5,7 @@ import { StrokePlayResultService } from '../../../packages/core-api/src/modules/
 import { eventStoresGolfRoundScores } from '../../../packages/core-api/src/modules/scoring-families/golf-round-scores';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';
 import { fakeLogger } from '../../support/fake-logger';
-import { eventRebuildJob } from '../../support/recording-leaderboard-rebuilds';
+import { eventRebuildJob, eventLiveStandingsJob } from '../../support/recording-leaderboard-rebuilds';
 import { RecordingDomainEvents } from '../../support/recording-domain-events';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { finalChampionRefreshJob, slotStatusRefreshJob } from '../../support/slot-tiebreaker-jobs';
@@ -707,7 +707,7 @@ describe('StrokePlayResultService — leaderboard rebuild (#1466)', () => {
     await service.applyRoundScores(event.id, 1, [{ participantId: anaEntry.participantId, ...row() }]);
 
     // The round's Game moved, so its slot's status is refreshed with it (#2013).
-    expect(store.backgroundJobs).toEqual([eventRebuildJob(event.id), slotStatusRefreshJob(event.id), finalChampionRefreshJob(event.id)]);
+    expect(store.backgroundJobs).toEqual([eventRebuildJob(event.id), eventLiveStandingsJob(event.id), slotStatusRefreshJob(event.id), finalChampionRefreshJob(event.id)]);
     expect(domainEvents.changedSportEventIds).toEqual([event.id]);
   });
 

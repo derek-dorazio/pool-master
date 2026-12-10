@@ -28361,10 +28361,6 @@
             "description": "Only events of this Season (SportLeagueSeasonDto).",
             "type": "string",
             "format": "uuid"
-          },
-          "q": {
-            "description": "Case-insensitive substring of the event name.",
-            "type": "string"
           }
         },
         "additionalProperties": false,
@@ -95436,6 +95432,8 @@
               "LEAGUE_PLAN_PREVIEW_ENDING_EMAILS",
               "LEAGUE_MEMBER_JOINED_EMAILS",
               "LEAGUE_COMMISSIONER_NOTICES",
+              "SPORT_EVENT_LIVE_STANDINGS",
+              "CONTEST_LIVE_STANDINGS",
               "DRAW_SWEEPSTAKES",
               "CHECK_PROVIDER_FINDINGS",
               "REOPEN_VOIDED_ENTRY_WEEKS"
@@ -95814,6 +95812,8 @@
                     "LEAGUE_PLAN_PREVIEW_ENDING_EMAILS",
                     "LEAGUE_MEMBER_JOINED_EMAILS",
                     "LEAGUE_COMMISSIONER_NOTICES",
+                    "SPORT_EVENT_LIVE_STANDINGS",
+                    "CONTEST_LIVE_STANDINGS",
                     "DRAW_SWEEPSTAKES",
                     "CHECK_PROVIDER_FINDINGS",
                     "REOPEN_VOIDED_ENTRY_WEEKS"
@@ -96151,6 +96151,8 @@
                   "LEAGUE_PLAN_PREVIEW_ENDING_EMAILS",
                   "LEAGUE_MEMBER_JOINED_EMAILS",
                   "LEAGUE_COMMISSIONER_NOTICES",
+                  "SPORT_EVENT_LIVE_STANDINGS",
+                  "CONTEST_LIVE_STANDINGS",
                   "DRAW_SWEEPSTAKES",
                   "CHECK_PROVIDER_FINDINGS",
                   "REOPEN_VOIDED_ENTRY_WEEKS"
@@ -105587,15 +105589,6 @@
             "name": "sportLeagueSeasonId",
             "required": false,
             "description": "Only events of this Season (SportLeagueSeasonDto)."
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "query",
-            "name": "q",
-            "required": false,
-            "description": "Case-insensitive substring of the event name."
           }
         ],
         "responses": {

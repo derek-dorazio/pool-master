@@ -1,8 +1,10 @@
 /**
  * Abandoned-draft retention (#1195): a draft contest that was never opened can never open once
- * its events have started, and members never saw it (#1161 hides it from the contest list). The
- * nightly cleanup deletes each one whose last event started more than ABANDONED_DRAFT_KEPT_DAYS
- * ago, with its configuration and rules. A draft with no events is kept: it has no date to age by.
+ * the slots it covers have started, and members never saw it (#1161 hides it from the contest
+ * list). The nightly cleanup deletes each one whose last covered Season slot started more than
+ * ABANDONED_DRAFT_KEPT_DAYS ago, with its configuration and rules: its own slots, never its
+ * event's start, so a draft on a later slot of a season-long event is kept (#2976). A draft with
+ * no covered slot is kept: it has no date to age by.
  * No email goes out, since the draft was never shown to anyone but its commissioners.
  */
 
@@ -10,7 +12,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { ContestRepository } from '@poolmaster/shared/db';
 import { deleteInBatches, type NightlyCleanupStep } from '../../core/nightly-cleanup';
 
-/** How long after its last event started an unopened draft is kept. */
+/** How long after its last covered slot started an unopened draft is kept. */
 export const ABANDONED_DRAFT_KEPT_DAYS = 90;
 const DAY_MS = 24 * 60 * 60_000;
 

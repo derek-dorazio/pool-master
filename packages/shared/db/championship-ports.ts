@@ -77,8 +77,6 @@ export interface ChampionshipRepository {
   findByLeagueYear(leagueId: string, championshipYear: number, settledSince?: Date): Promise<SettledContestSquadFinish[]>;
   /** The places of every finish the squad has in the league, counted or not (#2022: its all-time medals). */
   findSquadPlaces(leagueId: string, squadId: string): Promise<number[]>;
-  /** Whether the league has a counted finish in the year: every finish counts (#2023). */
-  hasCountedFinish(leagueId: string, year: number): Promise<boolean>;
   /**
    * The league's contests that count in a sports league cup (#2035: a championship on Cup contests
    * counts only these), of one championship year or, with null, every year. The one answer to

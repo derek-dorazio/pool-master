@@ -40,16 +40,34 @@ describe('PrismaLeagueInvitationRepository', () => {
     await expect(repo.findByCode(created.inviteCode)).resolves.toEqual(created);
   });
 
-  it('changes only the fields an update names on the one invitation, leaving another alone', async () => {
-    const { league, commissioner } = await createLeague('Invite Edits');
+  it('revokes a pending invitation and leaves another alone, and answers null for one already accepted or revoked without changing it', async () => {
+    const { league, commissioner } = await createLeague('Invite Revokes');
     const repo = new PrismaLeagueInvitationRepository(getAppPrisma());
     const edited = await repo.create(linkInvitation(league.id, commissioner.id, 5));
     const untouched = await repo.create(linkInvitation(league.id, commissioner.id, 5));
+    const used = await repo.create(linkInvitation(league.id, commissioner.id, 1));
+    await repo.recordUse(used, null);
 
-    const revoked = await repo.update(edited.id, { status: InvitationStatus.REVOKED });
+    const revoked = await repo.revokePending(edited.id);
 
     expect(revoked).toMatchObject({ id: edited.id, status: InvitationStatus.REVOKED, inviteCode: edited.inviteCode, maxUses: 5, currentUses: 0 });
     await expect(repo.findById(untouched.id)).resolves.toMatchObject({ status: InvitationStatus.PENDING });
+    await expect(repo.revokePending(edited.id)).resolves.toBeNull();
+    await expect(repo.revokePending(used.id)).resolves.toBeNull();
+    await expect(repo.findById(used.id)).resolves.toMatchObject({ status: InvitationStatus.ACCEPTED });
+  });
+
+  it('renews a pending invitation\'s code and expiry only, and answers null for one no longer pending without changing it', async () => {
+    const { league, commissioner } = await createLeague('Invite Renews');
+    const repo = new PrismaLeagueInvitationRepository(getAppPrisma());
+    const pending = await repo.create(linkInvitation(league.id, commissioner.id, 5));
+    const revoked = await repo.create(linkInvitation(league.id, commissioner.id, 5));
+    await repo.revokePending(revoked.id);
+    const terms = { inviteCode: `RENEW${league.id.slice(0, 7)}`, expiresAt: new Date('2030-01-01T00:00:00.000Z') };
+
+    await expect(repo.renewPending(pending.id, terms)).resolves.toMatchObject({ id: pending.id, status: InvitationStatus.PENDING, maxUses: 5, ...terms });
+    await expect(repo.renewPending(revoked.id, { ...terms, inviteCode: `RENEX${league.id.slice(0, 7)}` })).resolves.toBeNull();
+    await expect(repo.findById(revoked.id)).resolves.toMatchObject({ status: InvitationStatus.REVOKED, inviteCode: revoked.inviteCode });
   });
 
   it('counts a use given a stale copy of the invitation by reading the row again, and refuses one once the reread shows it used up', async () => {

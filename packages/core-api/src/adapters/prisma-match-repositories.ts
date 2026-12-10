@@ -57,11 +57,6 @@ type Db = Prisma.TransactionClient | PrismaClient;
 export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatchRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
-  async findById(id: string): Promise<SportEventRoundMatch | null> {
-    const row = await this.prisma.sportEventRoundMatch.findUnique({ where: { id }, include: MATCH_INCLUDE });
-    return row ? toSportEventRoundMatch(row) : null;
-  }
-
   async findByGameId(gameId: string): Promise<SportEventRoundMatch | null> {
     const row = await this.prisma.sportEventRoundMatch.findFirst({ where: { games: { some: { id: gameId } } }, include: MATCH_INCLUDE });
     return row ? toSportEventRoundMatch(row) : null;

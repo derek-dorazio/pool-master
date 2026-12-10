@@ -58,10 +58,6 @@ export class InMemoryChampionship implements ChampionshipRepository {
     return this.finishes.filter((finish) => finish.leagueId === leagueId && finish.squadId === squadId).map((finish) => finish.place);
   }
 
-  async hasCountedFinish(leagueId: string, year: number): Promise<boolean> {
-    return this.finishes.some((finish) => finish.leagueId === leagueId && finish.championshipYear === year);
-  }
-
   /** The closed years, as the closed-years port answers: a test's fake holds one league's. */
   async findClosedYears(): Promise<ClosedChampionshipYear[]> {
     return [...this.closedYears].sort((left, right) => right - left)

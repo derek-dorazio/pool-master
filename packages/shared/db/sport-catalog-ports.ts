@@ -135,8 +135,6 @@ export interface SportEventFilters {
   sportLeagueSeasonId?: string;
   /** Only events that own a Season slot of one of these slot definitions (#2010). */
   slotDefinitionIds?: readonly string[];
-  /** Case-insensitive substring of the event name. */
-  q?: string;
   /** Leave out DRAFT events: what a non-admin may see (#431). */
   releasedOnly?: boolean;
   /**
@@ -144,10 +142,6 @@ export interface SportEventFilters {
    * A switched-off league's season is still read by its sport league id for contests already made.
    */
   activeSportLeaguesOnly?: boolean;
-  /** Only events starting at or after this moment. */
-  startsFrom?: Date;
-  /** Only events starting before this moment. */
-  startsBefore?: Date;
   /**
    * Only events with a slot still to start, by its status, whose start falls after `after` and by
    * `by` (#2049). The caller judges the next slot to start (`nextSlotToStart`) from the slots.
@@ -325,12 +319,17 @@ export interface SportEventRepository {
    * - active-leagues-only: the events of sport leagues switched on
    * - by-season: the events of the named Season
    * - by-slot-definition: the events owning a Season slot of a named slot definition
-   * - search: the events whose name, league or week number the search's words match
    * - released-only: the events past DRAFT
-   * - start-window: the events starting from and before the given times
    * - slot-to-start: the events with a slot still to start within the given window
    */
   findAll(filters: SportEventFilters): Promise<SportEvent[]>;
+  /**
+   * The event's previous edition (#2975): the events on its slot definitions' Season slots in its
+   * sport league's previous Season (`previousSeasonIds`: the next lower championship year), never
+   * an event found by an earlier start. Empty when the league has no previous Season, or no event
+   * on those slots in it. Three reads.
+   */
+  findPreviousEditionIds(sportEventId: string): Promise<string[]>;
   /**
    * Creates the events in one insert, all or none, answering them in the order given (#1253).
    * An event's Season must be its own sport league's: the composite key refuses another's (#2010).
@@ -460,8 +459,6 @@ export type SportEventRoundCreate = SportEventRoundSchedule & { sportEventId: st
 export interface SportEventRoundRepository {
   /** Ordered by round number. */
   findBySportEvent(sportEventId: string): Promise<SportEventRound[]>;
-  /** Each asked-about event's rounds, ordered by round number (an empty list where none). */
-  findBySportEvents(sportEventIds: readonly string[]): Promise<Map<string, SportEventRound[]>>;
   /** Creates the given rounds, of one event or several, in one insert (#1253). */
   createMany(rounds: readonly SportEventRoundCreate[]): Promise<void>;
   /** Reschedules existing rounds, all or none. `scheduledEndAt` left undefined is kept. */
@@ -1062,7 +1059,6 @@ export interface CoverableSeasonSlotRow {
 }
 
 export interface SportLeagueSeasonRepository {
-  findById(id: string): Promise<SportLeagueSeason | null>;
   /**
    * The league's Seasons, each with its id at the given provider mapping (null where the Season
    * has none), in date order. One read.

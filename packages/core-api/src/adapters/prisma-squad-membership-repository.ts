@@ -17,24 +17,18 @@ const SQUAD_MEMBERSHIP_UNIQUE_KEYS: readonly UniqueIndexKey[] = [
 export class PrismaSquadMembershipRepository implements SquadMembershipRepository {
   constructor(private readonly prisma: PrismaClient | Prisma.TransactionClient) {}
 
-  async findBySquad(squadId: string, includeInactive = false): Promise<SquadMembership[]> {
+  async findBySquad(squadId: string): Promise<SquadMembership[]> {
     const rows = await this.prisma.squadMembership.findMany({
-      where: {
-        squadId,
-        ...(includeInactive ? {} : { status: SharedSquadMembershipStatus.ACTIVE }),
-      },
+      where: { squadId, status: SharedSquadMembershipStatus.ACTIVE },
       orderBy: { joinedAt: 'asc' },
     });
     return rows.map(mapToSquadMembership);
   }
 
-  async findBySquads(squadIds: readonly string[], includeInactive = false): Promise<SquadMembership[]> {
+  async findBySquads(squadIds: readonly string[]): Promise<SquadMembership[]> {
     if (squadIds.length === 0) return [];
     const rows = await this.prisma.squadMembership.findMany({
-      where: {
-        squadId: { in: [...squadIds] },
-        ...(includeInactive ? {} : { status: SharedSquadMembershipStatus.ACTIVE }),
-      },
+      where: { squadId: { in: [...squadIds] }, status: SharedSquadMembershipStatus.ACTIVE },
       orderBy: [{ joinedAt: 'asc' }, { id: 'asc' }],
     });
     return rows.map(mapToSquadMembership);

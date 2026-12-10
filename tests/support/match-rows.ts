@@ -4,7 +4,7 @@ import { PrismaSportEventRoundMatchRepository } from '../../packages/core-api/sr
 import { PrismaSportEventRepository } from '../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
 import { MatchResultService } from '../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
 import { NO_JOBS_FOR_WRITE } from '../../packages/core-api/src/modules/background-jobs';
-import type { MatchResultWrite } from '@poolmaster/shared/db';
+import type { MatchResultWrite, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
 import { HomeAway, MatchEnding, MatchSideOutcome, MatchStatus, PeriodKind, gameNumbered, type ProviderCode } from '@poolmaster/shared/domain';
 import { mapGameAtProvider } from './game-provider-mappings';
 import type { SportEventRoundMatch } from '@poolmaster/shared/domain';
@@ -152,4 +152,14 @@ export function singleGameResult(match: Pick<SportEventRoundMatch, 'id' | 'games
     })),
     gameOne: { gameId: gameOne.id, scores: scores.map((score, index) => ({ sideNumber: index + 1, score, shootoutScore: null })) },
   };
+}
+
+/**
+ * One head-to-head match as its event's read answers it, found by id: the repository reads matches
+ * by event, never one by id, so a test that holds a match id reads its event's matches.
+ */
+export async function readMatchById(prisma: PrismaClient, matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>, id: string): Promise<SportEventRoundMatch | null> {
+  const row = await prisma.sportEventRoundMatch.findUnique({ where: { id }, select: { sportEventId: true } });
+  if (row === null) return null;
+  return (await matches.findBySportEvent(row.sportEventId)).find((match) => match.id === id) ?? null;
 }

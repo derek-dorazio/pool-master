@@ -14,7 +14,7 @@
   "tests/integration/core-api/contest-field-wait.integration.ts": 5,
   "tests/integration/core-api/contest-leaderboard-reads.integration.ts": 28,
   "tests/integration/core-api/contest-management.integration.ts": 9,
-  "tests/integration/core-api/contest-repositories.integration.ts": 21,
+  "tests/integration/core-api/contest-repositories.integration.ts": 20,
   "tests/integration/core-api/contest-route-query-scaling.integration.ts": 14,
   "tests/integration/core-api/contest-settlement.integration.ts": 16,
   "tests/integration/core-api/contest-sport-event-reader.integration.ts": 3,

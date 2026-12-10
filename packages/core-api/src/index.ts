@@ -167,6 +167,7 @@ import {
   createDueNotifications,
   createEntryReminders,
   createCommissionerNotices,
+  createLiveStandings,
   createMemberJoinedNotices,
   createPlanPreviewNotices,
   DueNotificationKind,
@@ -194,6 +195,7 @@ import { memberJoinedNextDayJobHandler } from './modules/notifications/member-jo
 import { commissionerNoticesJobHandler } from './modules/notifications/commissioner-notices-job-handler';
 import { recheckAllRemindersJobHandler, recheckEventRemindersJobHandler } from './modules/notifications/recheck-reminders-job';
 import { contestEntryRemindersJobHandler } from './modules/notifications/entry-reminders-job-handler';
+import { contestLiveStandingsJobHandler, sportEventLiveStandingsJobHandler } from './modules/notifications/live-standings-job-handler';
 import { scoringFamilyForEvent } from './modules/scoring-families';
 import {
   EMAIL_SETTINGS,
@@ -406,6 +408,8 @@ export function buildApp(options: BuildAppOptions = {}) {
   const planPreviewNotices = createPlanPreviewNotices(prisma, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, planEntitlements });
   // Each league's commissioner notices are a job the commissioner notices sweep queues (#2850).
   const commissionerNotices = createCommissionerNotices(prisma, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log });
+  // Live standings have no sweep: a results write queues its event's job, which queues each live contest's (#2849).
+  const liveStandings = createLiveStandings(prisma, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, planEntitlements });
   const dueNotificationsSchedulers = staggeredDueNotificationsSchedulers([
     ...createDueNotifications(prisma, {
       email,
@@ -727,6 +731,8 @@ export function buildApp(options: BuildAppOptions = {}) {
       LEAGUE_PLAN_PREVIEW_ENDING_EMAILS: planPreviewEndingJobHandler(planPreviewNotices, () => new Date()),
       LEAGUE_MEMBER_JOINED_EMAILS: memberJoinedNextDayJobHandler(memberJoined),
       LEAGUE_COMMISSIONER_NOTICES: commissionerNoticesJobHandler(commissionerNotices, () => new Date()),
+      SPORT_EVENT_LIVE_STANDINGS: sportEventLiveStandingsJobHandler(liveStandings, () => new Date()),
+      CONTEST_LIVE_STANDINGS: contestLiveStandingsJobHandler(liveStandings, () => new Date()),
       DRAW_SWEEPSTAKES: drawSweepstakesJobHandler(sweepstakesAutoDraws, syncFindings, app.log.child({ module: 'sweepstakes.autoDraw' })),
       REOPEN_EVENT_CONTESTS: (payload) => eventLifecycleService.reopenEventContests(payload),
       SCORE_GAME_PLAYERS: async (payload) => {
