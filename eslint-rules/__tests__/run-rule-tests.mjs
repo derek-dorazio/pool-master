@@ -560,6 +560,11 @@ ruleTester.run('one-clock', oneClock, {
       options: [{ roots: ['packages/core-api/src/index.ts', '/wiring.ts'] }],
     },
     { code: "import type { Clock } from '../../core/clock';", filename: '/r/packages/core-api/src/modules/a/service.ts', options: [{ roots: ['/wiring.ts'] }] },
+    {
+      code: "import * as clock from '../../core/clock';\nconst service = new Service({ now: clock.systemClock });",
+      filename: '/r/packages/core-api/src/modules/a/wiring.ts',
+      options: [{ roots: ['/wiring.ts'] }],
+    },
   ],
   invalid: [
     { code: 'const now = new Date();', filename: '/r/packages/core-api/src/modules/a/service.ts', errors: [{ messageId: 'inlineClock' }] },
@@ -587,6 +592,35 @@ ruleTester.run('one-clock', oneClock, {
     // A root passes the clock in; it does not read it.
     {
       code: "import { systemClock } from '../../core/clock';\nreply.send({ at: systemClock() });",
+      filename: '/r/packages/core-api/src/modules/a/routes.ts',
+      options: [{ roots: ['routes.ts'] }],
+      errors: [{ messageId: 'inlineClock' }],
+    },
+    // Date() without new is the current time as a string, whatever its arguments.
+    { code: 'const stamp = Date();', filename: '/r/packages/core-api/src/modules/a/service.ts', errors: [{ messageId: 'inlineClock' }] },
+    { code: 'const stamp = Date(row.startsAt);', filename: '/r/packages/core-api/src/modules/a/service.ts', errors: [{ messageId: 'inlineClock' }] },
+    // An aliased import is still systemClock: outside a root, and called in one.
+    {
+      code: "import { systemClock as wallClock } from '../../core/clock';\nconst now = deps.now ?? wallClock;",
+      filename: '/r/packages/core-api/src/modules/a/service.ts',
+      options: [{ roots: ['/wiring.ts'] }],
+      errors: [{ messageId: 'systemClockOutsideRoot' }],
+    },
+    {
+      code: "import { systemClock as wallClock } from '../../core/clock';\nreply.send({ at: wallClock() });",
+      filename: '/r/packages/core-api/src/modules/a/routes.ts',
+      options: [{ roots: ['routes.ts'] }],
+      errors: [{ messageId: 'inlineClock' }],
+    },
+    // A namespace import reaches the same value.
+    {
+      code: "import * as clock from '../../core/clock';\nconst now = deps.now ?? clock.systemClock;",
+      filename: '/r/packages/core-api/src/modules/a/service.ts',
+      options: [{ roots: ['/wiring.ts'] }],
+      errors: [{ messageId: 'systemClockOutsideRoot' }],
+    },
+    {
+      code: "import * as clock from '../../core/clock';\nreply.send({ at: clock.systemClock() });",
       filename: '/r/packages/core-api/src/modules/a/routes.ts',
       options: [{ roots: ['routes.ts'] }],
       errors: [{ messageId: 'inlineClock' }],

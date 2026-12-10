@@ -10,6 +10,10 @@
  *   `deps.now ?? systemClock`; and `systemClock()` called anywhere, since a root passes the clock
  *   in and never reads it.
  *
+ * `Date()` without `new` returns the current time as a string whatever its arguments, so it is
+ * always a clock read. `systemClock` is followed through an aliased import
+ * (`import { systemClock as wallClock }`) and a namespace import (`clock.systemClock`).
+ *
  * `new Date(value)` builds a date from a value and is not a clock read.
  */
 /** `Date.now`, called or passed on as a clock (`options.now ?? Date.now`). */
@@ -52,20 +56,37 @@ export default {
     const filename = context.filename.replaceAll('\\', '/');
     const inRoot = roots.some((suffix) => filename.endsWith(suffix));
     const report = (node) => context.report({ node, messageId: isDefaultValue(node) ? 'defaultClock' : 'inlineClock' });
+    /** Local names bound to `systemClock` by an import, aliased or not. */
+    const systemClockNames = new Set(['systemClock']);
+    /** Local names of namespace imports, whose `.systemClock` is the same value. */
+    const namespaceNames = new Set();
+    const isCalled = (node) => node.parent.type === 'CallExpression' && node.parent.callee === node;
+    const isNamespaceSystemClock = (node) => !node.computed
+      && node.object.type === 'Identifier' && namespaceNames.has(node.object.name)
+      && node.property.type === 'Identifier' && node.property.name === 'systemClock';
     return {
       NewExpression(node) {
         if (node.callee.type === 'Identifier' && node.callee.name === 'Date' && node.arguments.length === 0) report(node);
       },
       MemberExpression(node) {
-        if (isDateNow(node)) report(node.parent.type === 'CallExpression' && node.parent.callee === node ? node.parent : node);
+        if (isDateNow(node)) report(isCalled(node) ? node.parent : node);
+        else if (isNamespaceSystemClock(node)) {
+          if (isCalled(node)) report(node.parent);
+          else if (!inRoot) context.report({ node, messageId: 'systemClockOutsideRoot' });
+        }
       },
       CallExpression(node) {
-        if (node.callee.type === 'Identifier' && node.callee.name === 'systemClock') report(node);
+        if (node.callee.type !== 'Identifier') return;
+        if (node.callee.name === 'Date' || systemClockNames.has(node.callee.name)) report(node);
       },
       ImportSpecifier(node) {
-        if (inRoot) return;
         const imported = node.imported.type === 'Identifier' ? node.imported.name : node.imported.value;
-        if (imported === 'systemClock') context.report({ node, messageId: 'systemClockOutsideRoot' });
+        if (imported !== 'systemClock') return;
+        systemClockNames.add(node.local.name);
+        if (!inRoot) context.report({ node, messageId: 'systemClockOutsideRoot' });
+      },
+      ImportNamespaceSpecifier(node) {
+        namespaceNames.add(node.local.name);
       },
     };
   },
