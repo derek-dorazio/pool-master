@@ -8,7 +8,7 @@ import type { Prisma } from '@prisma/client';
 import { SeasonSlotStatus, SportEventStatus } from '@poolmaster/shared/domain';
 
 /** A slot started by `now`: not cancelled, its posted start at or before `now`. */
-export function seasonSlotStartedWhere(now: Date): Prisma.SportLeagueSeasonCompetitionSlotWhereInput {
+function seasonSlotStartedWhere(now: Date): Prisma.SportLeagueSeasonCompetitionSlotWhereInput {
   return { status: { not: SeasonSlotStatus.CANCELLED }, startsAt: { lte: now } };
 }
 
