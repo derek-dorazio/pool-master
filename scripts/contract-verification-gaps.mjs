@@ -26,7 +26,6 @@ export const CONTRACT_VERIFICATION_GAPS = [
   { schema: 'ContestEntryDeletionResponseSchema', endpoints: 'DELETE /api/v1/contests/:contestId/entries/:entryId' },
 
   // --- Users ---
-  { schema: 'RevokeUserSessionsResponseSchema', endpoints: 'POST /api/v1/users/:userId/revoke-sessions' },
 
   // --- Events, participants and sport leagues (root admin) ---
   { schema: 'GolfRoundScorePreviewResponseSchema', endpoints: 'POST /api/v1/events/:eventId/rounds/:roundNumber/golf-scores/preview' },

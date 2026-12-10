@@ -25,6 +25,7 @@ import { testDomainEvents } from '../../support/domain-events';
 import { NO_SETTLE_JOBS } from '../../support/event-settlement';
 import { createEventLifecycleService, createSportEventServices } from '../../../packages/core-api/src/modules/events/wiring';
 import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
+import { runnableSweep } from '../../support/runnable-sweep';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 
 // A synced sport league's events created by the sync tick (domain-model-concepts §1 *The sync owns events*, #1725, #2009) against real
@@ -116,7 +117,7 @@ function buildScheduler(feed: { shiftDays: number; name?: string; dropped?: bool
     // And it checks the provider's findings, which are not this test's either (#2921).
     CHECK_PROVIDER_FINDINGS: () => Promise.resolve(DISCARD_BACKGROUND_JOB),
   });
-  const tick = new SyncTick({
+  const tick = runnableSweep((sweeps) => new SyncTick({ sweeps,
     unitOfWork: passThroughUnitOfWork,
     sportLeagues: new PrismaSportLeagueRepository(prisma),
     dueWork: new PrismaSyncDueWorkReader(prisma),
@@ -134,7 +135,7 @@ function buildScheduler(feed: { shiftDays: number; name?: string; dropped?: bool
     // A tick a day after the last, so each league's events sync is due again even off season,
     // whose default interval is the longest (these leagues' Seasons have not started).
     now: () => new Date(Date.now() + 24 * 60 * 60 * 1000),
-  });
+  }));
   /** One tick, and the jobs it queued run to the end. */
   const scheduler = {
     async runSweep(): Promise<void> {

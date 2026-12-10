@@ -33,7 +33,6 @@ import {
   getPrisma,
   setupIntegrationTests,
   teardownIntegrationTests,
-  withoutJsonBodyHeaders,
 } from '../helpers';
 
 /** Resolves once some backend in the test database is waiting on a lock another one holds. */
@@ -283,18 +282,21 @@ describe('settings routes (contract verification)', () => {
     await expect(getPrisma().backgroundJob.count({ where: { type: 'RECHECK_ALL_REMINDERS' } })).resolves.toBe(0);
   });
 
-  it('queues a reminder recheck when a reset puts changed entry reminder hours back to their defaults', async () => {
+  it('queues a reminder recheck when a save puts changed entry reminder hours back to their defaults', async () => {
     const rootAdmin = await createTestUser({ displayName: 'Reminder Hours Reset Admin', isRootAdmin: true });
-    await getPrisma().platformRuntimeConfig.create({
+    const stored = await getPrisma().platformRuntimeConfig.create({
       data: { configKey: 'EMAIL_CONFIG', configJson: { entryReminderHours: [72] } },
     });
-    await getApp().inject({ method: 'GET', url: '/api/v1/platform/settings', headers: rootAdmin.headers });
+    const group = (await getApp().inject({ method: 'GET', url: '/api/v1/platform/settings/EMAIL_CONFIG', headers: rootAdmin.headers })).json<SettingsGroup>();
 
-    const reset = await getApp().inject({
-      method: 'POST', url: '/api/v1/platform/settings/EMAIL_CONFIG/reset', headers: withoutJsonBodyHeaders(rootAdmin.headers),
+    const saved = await getApp().inject({
+      method: 'PUT',
+      url: '/api/v1/platform/settings/EMAIL_CONFIG',
+      headers: rootAdmin.headers,
+      payload: { key: 'EMAIL_CONFIG', value: group.defaults, expectedUpdatedAt: stored.updatedAt.toISOString() },
     });
 
-    expect(reset.statusCode).toBe(200);
+    expect(saved.statusCode).toBe(200);
     await expect(getPrisma().backgroundJob.count({ where: { type: 'RECHECK_ALL_REMINDERS' } })).resolves.toBe(1);
   });
 
@@ -315,9 +317,7 @@ describe('settings routes (contract verification)', () => {
         expectedUpdatedAt: null,
       },
     });
-    const unknown = await getApp().inject({
-      method: 'POST', url: '/api/v1/platform/settings/NOT_A_GROUP/reset', headers: withoutJsonBodyHeaders(rootAdmin.headers),
-    });
+    const unknown = await getApp().inject({ method: 'GET', url: '/api/v1/platform/settings/NOT_A_GROUP', headers: rootAdmin.headers });
 
     expect(invalid.statusCode).toBe(400);
     expect(ErrorEnvelopeSchema.safeParse(invalid.json()).success).toBe(true);
@@ -400,19 +400,5 @@ describe('settings routes (contract verification)', () => {
     expect(Object.values(task.get(BILLING_SETTINGS).planPrices)).toEqual(Array(4).fill({ yearlyCents: 0, monthlyCents: 0 }));
     const stored = await getPrisma().platformRuntimeConfig.findUnique({ where: { configKey: BILLING_SETTINGS.key } });
     expect(stored?.configJson).toEqual(oldRow);
-  });
-
-  it('resets a group to its defaults, stored and recorded like any other save', async () => {
-    const rootAdmin = await createTestUser({ displayName: 'Settings Reset Admin', isRootAdmin: true });
-
-    const reset = await getApp().inject({
-      method: 'POST', url: '/api/v1/platform/settings/INGESTION_SCHEDULE_CONFIG/reset', headers: withoutJsonBodyHeaders(rootAdmin.headers),
-    });
-
-    expect(reset.statusCode).toBe(200);
-    expect(SettingsGroupSchema.safeParse(reset.json()).success).toBe(true);
-    expect(reset.json<SettingsGroup>()).toEqual(expect.objectContaining({ source: 'stored' }));
-    expect(reset.json<SettingsGroup>().value).toEqual(reset.json<SettingsGroup>().defaults);
-    expect(await getPrisma().platformRuntimeConfigHistory.count()).toBe(1);
   });
 });

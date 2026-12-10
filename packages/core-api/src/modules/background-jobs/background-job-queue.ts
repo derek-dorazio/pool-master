@@ -4,7 +4,7 @@
  *
  * A job whose cause is written elsewhere is queued in that write's transaction: the caller builds
  * the job with `request`, hands it to the adapter writing the cause, and calls `queued` once the
- * transaction has committed. A job with no other write uses `enqueue`.
+ * transaction has committed. Jobs with no other write go through `enqueueAll`.
  */
 
 import type { BackgroundJobRepository, BackgroundJobRequeue } from '@poolmaster/shared/db';
@@ -61,7 +61,7 @@ export class BackgroundJobQueue {
   private runner?: { wake(): void };
 
   constructor(private readonly options: {
-    jobs: Pick<BackgroundJobRepository, 'enqueue' | 'enqueueAll' | 'enqueueReturning' | 'requeueFailed' | 'hasActiveJob'>;
+    jobs: Pick<BackgroundJobRepository, 'enqueueAll' | 'enqueueReturning' | 'requeueFailed' | 'hasActiveJob'>;
     /** What started the work in progress, for a job queued without its own `start` (#1861). */
     currentStart: () => JobStart;
     /**
@@ -102,30 +102,10 @@ export class BackgroundJobQueue {
     };
   }
 
-  /** Queues one job on its own and wakes the runner; resolves to whether it was written. */
-  async enqueue<T extends BackgroundJobType>(
-    type: T,
-    payload: BackgroundJobPayload<T>,
-    options: BackgroundJobOptions = {},
-  ): Promise<boolean> {
-    const written = await this.options.jobs.enqueue(this.request(type, payload, options));
-    this.queued();
-    return written;
-  }
-
   /**
-   * Queues one job on its own, wakes the runner, and answers the job (#1819): the one written, or
-   * the job waiting for its first try that already holds its dedupe key.
+   * Queues one job built with `request`, wakes the runner, and answers the job (#1819): the one
+   * written, or the job waiting for its first try that already holds its dedupe key.
    */
-  async enqueueReturning<T extends BackgroundJobType>(
-    type: T,
-    payload: BackgroundJobPayload<T>,
-    options: BackgroundJobOptions = {},
-  ): Promise<BackgroundJob> {
-    return this.enqueueRequestReturning(this.request(type, payload, options));
-  }
-
-  /** `enqueueReturning` for a job already built with `request`. */
   async enqueueRequestReturning(request: BackgroundJobRequest): Promise<BackgroundJob> {
     const job = await this.options.jobs.enqueueReturning(request);
     this.queued();

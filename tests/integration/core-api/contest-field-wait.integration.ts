@@ -135,8 +135,8 @@ describe('the lifecycle\'s finding for a field contest that can never open, agai
     const sportEvent = await new PrismaSportEventRepository(getAppPrisma()).findById(event.id);
     if (sportEvent === null) throw new Error('The event was not read back.');
 
-    await integrationEventLifecycle().activateContestsPastCutoff(sportEvent);
-    await integrationEventLifecycle().activateContestsPastCutoff(sportEvent);
+    await integrationEventLifecycle().activateEventContests({ sportEventId: sportEvent.id });
+    await integrationEventLifecycle().activateEventContests({ sportEventId: sportEvent.id });
 
     expect(await findingsOf(event.id)).toEqual([{ severity: 'WARNING', status: 'OPEN' }]);
   });
@@ -145,10 +145,10 @@ describe('the lifecycle\'s finding for a field contest that can never open, agai
     const { event, decideFinal } = await draftAtFinal(ContestType.TIERED);
     const sportEvent = await new PrismaSportEventRepository(getAppPrisma()).findById(event.id);
     if (sportEvent === null) throw new Error('The event was not read back.');
-    await integrationEventLifecycle().activateContestsPastCutoff(sportEvent);
+    await integrationEventLifecycle().activateEventContests({ sportEventId: sportEvent.id });
 
     await decideFinal();
-    await integrationEventLifecycle().activateContestsPastCutoff(sportEvent);
+    await integrationEventLifecycle().activateEventContests({ sportEventId: sportEvent.id });
 
     expect(await findingsOf(event.id)).toEqual([{ severity: 'WARNING', status: 'RESOLVED' }]);
   });
@@ -158,7 +158,7 @@ describe('the lifecycle\'s finding for a field contest that can never open, agai
     const sportEvent = await new PrismaSportEventRepository(getAppPrisma()).findById(event.id);
     if (sportEvent === null) throw new Error('The event was not read back.');
 
-    await integrationEventLifecycle().activateContestsPastCutoff(sportEvent);
+    await integrationEventLifecycle().activateEventContests({ sportEventId: sportEvent.id });
 
     expect(await findingsOf(event.id)).toEqual([]);
   });

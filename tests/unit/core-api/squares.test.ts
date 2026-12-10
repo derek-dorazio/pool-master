@@ -48,6 +48,7 @@ import { InMemoryGamePicks } from '../../support/in-memory-game-picks';
 import { InMemorySquares } from '../../support/in-memory-squares';
 import { testDomainEvents } from '../../support/domain-events';
 import { DrawSquaresBoardJobPayloadSchema } from '../../../packages/core-api/src/modules/selections/squares-draw-job';
+import { runnableSweep } from '../../support/runnable-sweep';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 
 const HOUR = 60 * 60 * 1000;
@@ -527,13 +528,13 @@ describe('SquaresService drawing the numbers', () => {
  */
 function autoDraws(context: ReturnType<typeof setup>, now: () => Date, service: Pick<SquaresService, 'drawWhenDue'> = context.service) {
   const jobRows = inMemoryBackgroundJobs();
-  const scheduler = new SquaresAutoDrawScheduler({
+  const scheduler = runnableSweep((sweeps) => new SquaresAutoDrawScheduler({ sweeps,
     unitOfWork: passThroughUnitOfWork,
     squares: context.repos.squares,
     jobs: new BackgroundJobQueue({ jobs: jobRows, currentStart: testCurrentJobStart }),
     jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
     now,
-  });
+  }));
   const runner = new BackgroundJobRunner({ unitOfWork: passThroughUnitOfWork, jobs: jobRows, handlers: jobHandlers({ DRAW_SQUARES_BOARD: drawSquaresBoardJobHandler(service) }), logger: fakeLogger() });
   const drawJobs = () => jobRows.rows.filter((row) => row.type === BackgroundJobType.DRAW_SQUARES_BOARD);
   return { scheduler, jobRows, drawJobs, runJobs: () => runner.drain() };
@@ -845,12 +846,12 @@ describe('SquaresAutoDrawScheduler', () => {
       context.setNow(KICKOFF);
       const reads = jest.spyOn(context.repos.squares, 'findDueForAutoDraw');
       const jobRows = inMemoryBackgroundJobs();
-      const scheduler = new SquaresAutoDrawScheduler({
+      const scheduler = runnableSweep((sweeps) => new SquaresAutoDrawScheduler({ sweeps,
         unitOfWork: passThroughUnitOfWork,
         squares: context.repos.squares,
         jobs: new BackgroundJobQueue({ jobs: jobRows, currentStart: testCurrentJobStart }),
         jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
-      });
+      }));
 
       scheduler.start();
       await jest.advanceTimersByTimeAsync(60 * 1000);
@@ -871,13 +872,13 @@ describe('SquaresAutoDrawScheduler', () => {
     const context = setup();
     context.setNow(KICKOFF);
     const jobRows = inMemoryBackgroundJobs();
-    const scheduler = new SquaresAutoDrawScheduler({
+    const scheduler = runnableSweep((sweeps) => new SquaresAutoDrawScheduler({ sweeps,
       unitOfWork: passThroughUnitOfWork,
       squares: context.repos.squares,
       jobs: new BackgroundJobQueue({ jobs: jobRows, currentStart: testCurrentJobStart }),
       jobLock: { runExclusive: async () => false },
       now: () => KICKOFF,
-    });
+    }));
 
     await scheduler.runSweep();
 

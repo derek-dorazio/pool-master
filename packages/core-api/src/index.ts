@@ -24,6 +24,7 @@ import { readListenPort, readTrustProxy } from './core/config';
 import { currentJobStart } from './core/job-start';
 import { readTaskRole, taskRolePlan } from './core/task-role';
 import { PostgresJobLock } from './core/job-lock';
+import { lockedSweeps } from './core/locked-sweep';
 import { NightlyCleanupScheduler } from './core/nightly-cleanup';
 import { createCdnInvalidator } from './core/cdn-invalidator';
 import { countingQueries } from './core/request-query-usage';
@@ -389,6 +390,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     sportEvents: new PrismaSportEventRepository(prisma),
     jobs: backgroundJobs,
     jobLock,
+    sweeps: lockedSweeps,
     logger: app.log,
   });
   // A squares board nobody has drawn draws its numbers five minutes before kickoff (#1760), in a job of its own (#1773).
@@ -398,6 +400,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     squares: new PrismaSquaresRepository(prisma),
     jobs: backgroundJobs,
     jobLock,
+    sweeps: lockedSweeps,
     logger: app.log,
   });
   // A Sweepstakes nobody has drawn is dealt five minutes before its cutoff (#2700), in a job of its own.
@@ -407,6 +410,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     contests: new PrismaContestRepository(prisma),
     jobs: backgroundJobs,
     jobLock,
+    sweeps: lockedSweeps,
     logger: app.log,
   });
   // The emails that come due on the clock (#845), each kind on a timer and lock of its own so a
@@ -433,7 +437,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     }),
     // A sweepstakes draw's receipts, queued by the draw for the sweep (#1171).
     { kind: DueNotificationKind.DRAW_RECEIPTS, notifications: drawReceipts },
-  ], { jobLock, logger: app.log, unitOfWork: jobUnitOfWork });
+  ], { jobLock, sweeps: lockedSweeps, logger: app.log, unitOfWork: jobUnitOfWork });
   const providerSyncRuns = new PrismaProviderSyncRunRepository(prisma);
   // #1175: tables that grow without end are trimmed to their retention periods once a night.
   const nightlyCleanupScheduler = new NightlyCleanupScheduler({
@@ -518,7 +522,6 @@ export function buildApp(options: BuildAppOptions = {}) {
         prisma,
         providerId,
         domainEvents,
-        contestActivation: eventLifecycleService,
         findings: syncFindings,
         logger: app.log,
         scoringFamilyForEvent,
@@ -534,6 +537,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     sportEvents: new PrismaSportEventRepository(prisma),
     jobs: backgroundJobs,
     jobLock,
+    sweeps: lockedSweeps,
     logger: app.log,
   });
   // Each championship year settles once past its settle date (#2666): the hourly check queues one
@@ -543,6 +547,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     years: new PrismaChampionshipYearRepository(prisma),
     jobs: backgroundJobs,
     jobLock,
+    sweeps: lockedSweeps,
     logger: app.log,
   });
   const championshipYearCheck = new ChampionshipYearCheck({
@@ -630,6 +635,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     statCorrectionHours: providerLeagueStatCorrectionHours(providerSettings),
     providerHasPlayerStats,
     jobLock,
+    sweeps: lockedSweeps,
     logger: app.log,
   });
   // Each provider's clock-driven sync findings, one job per provider the tick queues (#2921).
@@ -971,6 +977,8 @@ export function buildApp(options: BuildAppOptions = {}) {
     nightlyCleanupScheduler.stop();
     // Stops claiming and lets the jobs in flight finish briefly; a lapsed lease re-runs the rest.
     await backgroundJobRunner.stop();
+    // The rate-limit findings already queued are written before the database connection closes.
+    await providerRateLimits.settled();
     // Closing the lock connection releases this task's job locks for another task to take.
     await jobLock.close();
     await prisma.$disconnect();

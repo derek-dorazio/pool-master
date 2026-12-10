@@ -44,6 +44,7 @@ import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { sweepstakesDrawReceiptsJobHandler } from '../../../packages/core-api/src/modules/selections/draw-receipts-job-handler';
 import { expectSecondRunWritesNothing } from '../run-twice';
 import { createSlottedEvent } from '../../support/slotted-events';
+import { runnableSweep } from '../../support/runnable-sweep';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 
 beforeAll(() => setupIntegrationTests());
@@ -575,12 +576,12 @@ describe('the automatic Sweepstakes draw at cutoff (#2700)', () => {
     });
     return fixture;
   }
-  const sweep = () => new SweepstakesAutoDrawScheduler({
+  const sweep = () => runnableSweep((sweeps) => new SweepstakesAutoDrawScheduler({ sweeps,
     unitOfWork: passThroughUnitOfWork,
     contests: new PrismaContestRepository(getAppPrisma()),
     jobs: integrationBackgroundJobs().queue,
     jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
-  });
+  }));
   const drawJobsOf = async (contestIds: readonly string[]) => (await getPrisma().backgroundJob.findMany({
     where: { type: BackgroundJobType.DRAW_SWEEPSTAKES },
     select: { status: true, payload: true },

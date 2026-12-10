@@ -13,6 +13,7 @@ import { fakeLeagueMembershipRepo } from '../../support/repo-fakes';
 import { inMemoryBackgroundJobs } from '../../support/in-memory-background-jobs';
 import { buildTestFastify } from '../../support/test-fastify';
 import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
+import { enqueueOne } from '../../support/enqueue-one';
 
 const JWT_SECRET = 'poolmaster-dev-secret-change-in-production';
 process.env.JWT_SECRET = JWT_SECRET;
@@ -36,7 +37,7 @@ async function buildApp(role: LeagueRole = LeagueRole.COMMISSIONER) {
     findByLeagueAndUser: jest.fn((leagueId: string, userId: string) => Promise.resolve(buildMembership({ leagueId, userId, role }))),
   });
   const queueOne = async () => {
-    await queue.enqueue(BackgroundJobType.SYNC_EVENT_FIELD, { of: EventSyncOf.OWN_RUN, sportEventId: '00000000-0000-4000-8000-000000000001' });
+    await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, { of: EventSyncOf.OWN_RUN, sportEventId: '00000000-0000-4000-8000-000000000001' });
     return { queued: true };
   };
   const app = buildTestFastify();

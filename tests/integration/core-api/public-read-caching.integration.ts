@@ -23,7 +23,6 @@ import {
   getPrisma,
   setupIntegrationTests,
   teardownIntegrationTests,
-  withoutJsonBodyHeaders,
 } from '../helpers';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { deleteTestSportLeagues, testSlotId } from '../../support/test-slots';
@@ -165,15 +164,6 @@ describe('admin saves clear the public reads they change (#1181)', () => {
     getCdnInvalidations().reset();
 
     expect((await save(await read('PLAN_CONFIG'))).statusCode).toBe(200);
-    expect(getCdnInvalidations().paths()).toEqual([PublicReadPath.PLANS]);
-  });
-
-  it('resetting the plan settings clears the Plans page at the CDN', async () => {
-    const admin = await createTestUser({ displayName: 'Cache Reset Admin', isRootAdmin: true });
-
-    const response = await getApp().inject({ method: 'POST', url: '/api/v1/platform/settings/PLAN_CONFIG/reset', headers: withoutJsonBodyHeaders(admin.headers) });
-
-    expect(response.statusCode).toBe(200);
     expect(getCdnInvalidations().paths()).toEqual([PublicReadPath.PLANS]);
   });
 

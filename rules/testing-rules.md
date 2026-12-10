@@ -1478,6 +1478,15 @@ case's producers. A value the check cannot narrow to literals (a row's provider 
 passed on, an object it did not write out) counts as sending every value. Delete a dead case with
 the branch of the job that runs it and its tests, or narrow the enum.
 
+The same holds for whole methods: every public method of a core-api class is called by production
+code, through the class, through a port or base class it implements or extends, or through a port
+it fits without naming one. A method only tests call (a `runSweep` "so tests need not wait on the
+timer", a single-job `enqueue` beside the `enqueueAll` the app uses) is a test-only path in
+production source (§1B). `npm run rules:check:query-callers` fails each at zero, with no baseline
+and no allow comment: delete the method and its tests, or drive the test through the production
+path (a scheduler takes its sweep as a dependency the test runs). A test helper that wraps the
+production path (`tests/support/enqueue-one.ts`) is fine; it lives in test code.
+
 **Forks that ask different questions are different methods.** When the cases of a method are not
 refinements of one question (a different lookup key, a different caller's set of rows), split it
 into named methods, each with fewer cases: `architecture-rules.md` §5 *One function per question*.

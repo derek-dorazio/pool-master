@@ -15,19 +15,21 @@ import {
 } from '../../../packages/core-api/src/modules/notifications';
 import { fakeLogger } from '../../support/fake-logger';
 import { heldElsewhere, heldHere } from '../../support/job-locks';
+import { runnableSweep } from '../../support/runnable-sweep';
+import { lockedSweeps } from '../../../packages/core-api/src/core/locked-sweep';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 
 const SWEPT_AT = new Date('2026-06-01T13:00:00.000Z');
 
 function scheduler(notifications: DueNotifications, options: { kind?: DueNotificationKind; jobLock?: ReturnType<typeof heldHere> } = {}) {
-  return new DueNotificationsScheduler({
+  return runnableSweep((sweeps) => new DueNotificationsScheduler({ sweeps,
     unitOfWork: passThroughUnitOfWork,
     kind: options.kind ?? DueNotificationKind.ENTRY_REMINDERS,
     notifications,
     jobLock: options.jobLock ?? heldHere(),
     logger: fakeLogger(),
     now: () => SWEPT_AT,
-  });
+  }));
 }
 
 describe('DueNotificationsScheduler', () => {
@@ -85,7 +87,7 @@ describe('DueNotificationsScheduler', () => {
 
     it('sweeps at the time on the clock when given no clock of its own, every five minutes once started', async () => {
       const notifications = { queueDue: jest.fn(async () => undefined) };
-      const due = new DueNotificationsScheduler({ unitOfWork: passThroughUnitOfWork, kind: DueNotificationKind.ENTRY_REMINDERS, notifications, jobLock: heldHere() });
+      const due = runnableSweep((sweeps) => new DueNotificationsScheduler({ sweeps, unitOfWork: passThroughUnitOfWork, kind: DueNotificationKind.ENTRY_REMINDERS, notifications, jobLock: heldHere() }));
 
       due.start();
       await jest.advanceTimersByTimeAsync(5 * 60 * 1000);
@@ -99,7 +101,7 @@ describe('DueNotificationsScheduler', () => {
     it('spreads the kinds\' sweeps thirty seconds apart, all after the lifecycle sweep\'s tick, then each every interval', async () => {
       const kinds = [DueNotificationKind.ENTRY_REMINDERS, DueNotificationKind.DRAW_RECEIPTS, DueNotificationKind.COMMISSIONER_NOTICES]
         .map((kind) => ({ kind, notifications: { queueDue: jest.fn(async () => undefined) } }));
-      const schedulers = staggeredDueNotificationsSchedulers(kinds, { unitOfWork: passThroughUnitOfWork, jobLock: heldHere() });
+      const schedulers = staggeredDueNotificationsSchedulers(kinds, { unitOfWork: passThroughUnitOfWork, jobLock: heldHere(), sweeps: lockedSweeps });
       const swept = () => kinds.map(({ notifications }) => notifications.queueDue.mock.calls.length);
 
       schedulers.forEach((due) => due.start());

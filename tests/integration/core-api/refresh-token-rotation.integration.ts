@@ -241,22 +241,6 @@ describe('refresh-token reuse racing a rotation (#1264)', () => {
     expect(live).toBe(0);
   });
 
-  it('signs out everywhere including the token a refresh still in flight is inserting, so a stolen session cannot outlive the sign-out', async () => {
-    const service = buildAuthService();
-    const { user } = await createTestUser();
-    const session = await service.issueSessionForUser(user.id);
-    const rotation = holdRotationInFlight(user.id, session.sessionId, session.refreshToken);
-    const holderPid = await rotation.ready;
-
-    const signOut = buildUserService().revokeSessions({ userId: user.id, isRootAdmin: false }, user.id);
-    await waitUntilBlockedBy(getPrisma(), holderPid);
-    await rotation.release();
-
-    await signOut;
-    const live = await getPrisma().refreshToken.count({ where: { userId: user.id, revokedAt: null } });
-    expect(live).toBe(0);
-  });
-
   it('suspends an account including the token a refresh still in flight is inserting, so the suspended person keeps no live session', async () => {
     const service = buildAuthService();
     const { user } = await createTestUser();

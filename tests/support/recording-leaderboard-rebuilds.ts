@@ -27,13 +27,7 @@ function rebuildJob(subject: 'EVENT' | 'CONTEST', id: string): BackgroundJobRequ
  * the direct calls.
  */
 export class RecordingLeaderboardRebuilds implements LeaderboardRebuilds {
-  readonly sportEventIds: string[] = [];
   readonly contestIds: string[] = [];
-
-  async eventsChanged(sportEventIds: readonly string[]): Promise<void> {
-    this.sportEventIds.push(...sportEventIds);
-  }
-
 
   async contestsChanged(contestIds: readonly string[]): Promise<void> {
     this.contestIds.push(...contestIds);
