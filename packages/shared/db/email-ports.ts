@@ -96,6 +96,9 @@ export interface SentEmailContent {
   sentAt: Date;
 }
 
+/** The claim a send was tried under: the email and the attempt `claimDue` gave it (#3021). */
+export type EmailMessageClaim = Pick<EmailMessage, 'id' | 'attempts'>;
+
 export interface EmailMessageRepository {
   /**
    * Which of `sportEventIds` had a contest told it moved at or after `since`, in one read (#1735):
@@ -130,16 +133,22 @@ export interface EmailMessageRepository {
     claimUntil: Date;
     firstTemplateKeys: readonly EmailTemplateKey[];
   }): Promise<EmailMessage[]>;
+  /*
+   * Each outcome mark is fenced to the claim that tried the send (#3021): it writes only while the
+   * email is still SENDING on that claim's attempt, and resolves to whether it did. A sender whose
+   * claim lapsed was overtaken by another claim, so its late mark writes nothing over the newer
+   * claim's outcome (a late retry would put a SENT email back in the queue and send it twice).
+   */
   /** SENT. `clearContent` also clears the subject and bodies at once (an email carrying a secret). */
-  markSent(id: string, sent: { providerMessageId?: string; sentAt: Date; clearContent: boolean }): Promise<void>;
+  markSent(claim: EmailMessageClaim, sent: { providerMessageId?: string; sentAt: Date; clearContent: boolean }): Promise<boolean>;
   /** Back to QUEUED, due at `nextAttemptAt`, keeping the error of the try that failed. */
-  markRetry(id: string, retry: { nextAttemptAt: Date; error: string }): Promise<void>;
+  markRetry(claim: EmailMessageClaim, retry: { nextAttemptAt: Date; error: string }): Promise<boolean>;
   /** Back to QUEUED, due at `nextAttemptAt`, with the try not counted: the transport was busy. */
-  markThrottled(id: string, nextAttemptAt: Date): Promise<void>;
+  markThrottled(claim: EmailMessageClaim, nextAttemptAt: Date): Promise<boolean>;
   /** SKIPPED for good, with its content cleared: EMAIL_CONFIG switched it off after it was queued. */
-  markSkipped(id: string, skipReason: EmailSkipReason): Promise<void>;
+  markSkipped(claim: EmailMessageClaim, skipReason: EmailSkipReason): Promise<boolean>;
   /** FAILED for good. `clearContent` as for `markSent`. */
-  markFailed(id: string, failed: { error: string; clearContent: boolean }): Promise<void>;
+  markFailed(claim: EmailMessageClaim, failed: { error: string; clearContent: boolean }): Promise<boolean>;
   /**
    * Records what SES reported about a sent email, found by its SES message id: DELIVERED from
    * SENT; BOUNCED or COMPLAINED from SENT or DELIVERED (a bounce or a complaint can follow a

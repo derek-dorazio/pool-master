@@ -24,7 +24,7 @@ async function sentEmail(outbox: InMemoryEmailMessages, to = 'member@gmail.com')
     htmlBody: '<p>Join</p>',
     dueAt: new Date(),
   });
-  await outbox.markSent(message.id, { providerMessageId: SES_ID, sentAt: new Date(), clearContent: false });
+  await outbox.markSent(outbox.claim(message.id), { providerMessageId: SES_ID, sentAt: new Date(), clearContent: false });
   return message.id;
 }
 

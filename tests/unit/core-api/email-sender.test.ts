@@ -368,6 +368,50 @@ describe('email sender', () => {
     expect(outbox.rows[0]).toMatchObject({ status: 'SENT', attempts: 2 });
   });
 
+  it('leaves an email another sender claimed and sent meanwhile as SENT when this sender\'s slow try fails, logging the lost claim instead of a retry', async () => {
+    const time = clock();
+    const outbox = inMemoryEmailMessages(time.now);
+    await outbox.record(queued(1));
+    const logger = fakeLogger();
+    // The transport is slow: by the time it fails, this claim lapsed and another sender claimed the email and sent it.
+    const transport: MailDeliveryProvider = {
+      providerName: 'ses',
+      send: async () => {
+        time.advance(5 * MINUTE);
+        const [overtaken] = await outbox.claimDue({ now: time.now(), limit: 10, claimUntil: new Date(time.now().getTime() + 5 * MINUTE), firstTemplateKeys: [] });
+        await outbox.markSent(overtaken, { providerMessageId: 'ses-other', sentAt: time.now(), clearContent: false });
+        throw new MailDeliveryError('SES email submission failed', 'ses', new Error('Connection reset'));
+      },
+    };
+
+    await sender({ outbox, transport, time, logger }).drain();
+
+    expect(outbox.rows[0]).toMatchObject({ status: 'SENT', providerMessageId: 'ses-other', attempts: 2, nextAttemptAt: undefined });
+    expect(logger.warn).toHaveBeenCalledWith(expect.objectContaining({ action: 'email.sender.claimLost' }), expect.any(String));
+    expect(logger.warn).not.toHaveBeenCalledWith(expect.objectContaining({ action: 'email.sender.retry' }), expect.any(String));
+  });
+
+  it('logs the lost claim rather than "sent" when another sender took the email over while this one sent it', async () => {
+    const time = clock();
+    const outbox = inMemoryEmailMessages(time.now);
+    await outbox.record(queued(1));
+    const logger = fakeLogger();
+    const transport: MailDeliveryProvider = {
+      providerName: 'ses',
+      send: async () => {
+        time.advance(5 * MINUTE);
+        await outbox.claimDue({ now: time.now(), limit: 10, claimUntil: new Date(time.now().getTime() + 5 * MINUTE), firstTemplateKeys: [] });
+        return { provider: 'ses', messageId: 'ses-slow' };
+      },
+    };
+
+    await sender({ outbox, transport, time, logger }).drain();
+
+    expect(outbox.rows[0]).toMatchObject({ status: 'SENDING', attempts: 2 });
+    expect(logger.warn).toHaveBeenCalledWith(expect.objectContaining({ action: 'email.sender.claimLost' }), expect.any(String));
+    expect(logger.info).not.toHaveBeenCalledWith(expect.objectContaining({ action: 'email.sender.sent' }), expect.any(String));
+  });
+
   it('gives up on an email whose claims keep lapsing rather than sending it again and again', async () => {
     const time = clock();
     const outbox = inMemoryEmailMessages(time.now);
