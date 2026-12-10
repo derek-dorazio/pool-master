@@ -247,7 +247,7 @@ async function seedRateLimitedJobs() {
     data: [
       {
         type: 'SYNC_LEAGUE_EVENTS' as const, trigger: 'SYSTEM' as const, payload: { sportLeagueId: sportLeague.id },
-        // poolmaster-allow-computed-write: a failed, rate-limited job, a state the admin read counts; no queue write leaves a job failed
+        // poolmaster-allow-computed-write: a failed, rate-limited job, a state the admin read counts; the runner's markFailed is not under test here (#3042 moves it)
         sportLeagueId: sportLeague.id, status: 'FAILED' as const, errorType: 'RATE_LIMITED' as const, completedAt: new Date(),
       },
       ...events.map((event) => ({
