@@ -169,11 +169,14 @@ export interface ContestCreateSportEventReader {
    * coverage counts every round's.
    */
   countGames(sportEventId: string, coverage: ContestRoundCoverage | null): Promise<number>;
+  /** How many of those games still have a team to be decided, in every covered round. */
+  countUndecidedGames(sportEventId: string, coverage: ContestRoundCoverage | null): Promise<number>;
   /**
-   * How many of those games still have a team to be decided: in every covered round, or with
-   * `openingRoundOnly` in the first of them, as a playoff survivor pool needs (#785).
+   * How many games of the event's opening round, whatever a contest covers, still have a team to
+   * be decided, cancelled games left out: a playoff survivor pool needs only its first round's
+   * teams known, the later rounds' come from the results (#785).
    */
-  countUndecidedGames(sportEventId: string, coverage: ContestRoundCoverage | null, options?: { openingRoundOnly: boolean }): Promise<number>;
+  countUndecidedOpeningRoundGames(sportEventId: string): Promise<number>;
   /** How many of those games have no spread yet (#720). */
   countGamesWithoutSpread(sportEventId: string, coverage: ContestRoundCoverage | null): Promise<number>;
   /** Why the event's games cannot be filled in as a bracket, or null when they can (#721). */
@@ -1267,7 +1270,7 @@ export class ContestManagementService {
         // The event's opening round, whatever the contest covers: a playoff whose first covered
         // round waits on its play-in (the NCAA tournament's First Four) is still picked round by round.
         await this.assertEventHasGames(each.id, null);
-        await this.assertEventGamesDecided(each.id, null, { openingRoundOnly: true });
+        await this.assertOpeningRoundGamesDecided(each.id);
       }
       return {
         rules: storedContestRules(rules),
@@ -1379,8 +1382,16 @@ export class ContestManagementService {
   }
 
   /** A pick names one of a game's two teams, so a week with a team still to be decided could never be submitted. */
-  private async assertEventGamesDecided(sportEventId: string, coverage: ContestRoundCoverage | null, options?: { openingRoundOnly: boolean }): Promise<void> {
-    const undecided = await this.sportEventReader.countUndecidedGames(sportEventId, coverage, options);
+  private async assertEventGamesDecided(sportEventId: string, coverage: ContestRoundCoverage | null): Promise<void> {
+    this.refuseUndecidedGames(sportEventId, await this.sportEventReader.countUndecidedGames(sportEventId, coverage));
+  }
+
+  /** A survivor playoff's opening round is picked first, so both teams of each of its games must be known (#785). */
+  private async assertOpeningRoundGamesDecided(sportEventId: string): Promise<void> {
+    this.refuseUndecidedGames(sportEventId, await this.sportEventReader.countUndecidedOpeningRoundGames(sportEventId));
+  }
+
+  private refuseUndecidedGames(sportEventId: string, undecided: number): void {
     if (undecided === 0) {
       return;
     }

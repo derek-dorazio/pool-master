@@ -268,7 +268,7 @@ describe('Player tier sets (#2030)', () => {
     await createPlayerTierSetService(getAppPrisma(), integrationSettlementWiring()).buildDue(playoff.league.id, null);
     const services = integrationSportEventServices(getAppPrisma());
 
-    const summary = await services.sportEvents.requireSummary(playoff.event.id, { adminCounts: false });
+    const summary = await services.sportEvents.requireReleasedSummary(playoff.event.id);
     const playerSets = summary.tierSets.filter((set) => set.setKind === TierSetKind.PLAYER);
     const playerTiers = await services.tiers.listTiers(playoff.event.id, { seasonSlotId: playoff.semifinalSeasonSlotId, setKind: TierSetKind.PLAYER });
     const teamTiers = await services.tiers.listTiers(playoff.event.id, { seasonSlotId: playoff.semifinalSeasonSlotId });

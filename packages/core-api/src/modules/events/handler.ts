@@ -131,6 +131,12 @@ export interface EventHandlerDeps {
 export function createEventHandlers({ services, ingestion, eventOverviews, slotTiebreakers, slotStatuses, slotGames, slotWindows, slotResettles }: EventHandlerDeps) {
   const { sportEvents, rounds, field, tiers, strokePlayResults, raceResults, matchResults, periodEntries, bracket, contests } = services;
 
+  /** The event a read names: a draft is a 404 to anyone but a root admin (#431). */
+  async function requireVisibleEvent(request: FastifyRequest<EventParams>): Promise<void> {
+    if (isRootAdmin(request)) await sportEvents.requireEvent(request.params.eventId);
+    else await sportEvents.requireReleasedEvent(request.params.eventId);
+  }
+
   /** An admin action's answer: the event with the root admin's counts. */
   async function eventResponse(eventId: string): Promise<SportEventResponse> {
     return { event: mapSportEventToDto(await sportEvents.requireAdminSummary(eventId)) };
@@ -173,8 +179,9 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
 
     getEvent: async (request: FastifyRequest<EventParams>): Promise<SportEventResponse> => {
       // As in listEvents: a draft is a 404 to anyone but a root admin, whose read alone counts readiness.
-      const rootAdmin = isRootAdmin(request);
-      const summary = await sportEvents.requireSummary(request.params.eventId, { releasedOnly: !rootAdmin, adminCounts: rootAdmin });
+      const summary = isRootAdmin(request)
+        ? await sportEvents.requireAdminSummaryWithReleaseChecks(request.params.eventId)
+        : await sportEvents.requireReleasedSummary(request.params.eventId);
       return { event: mapSportEventToDto(summary) };
     },
 
@@ -390,13 +397,13 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
 
     getEventBracket: async (request: FastifyRequest<EventParams>): Promise<SportEventBracketResponse> => {
       // As in getEvent: a draft's bracket is a 404 to anyone but a root admin.
-      await sportEvents.requireEvent(request.params.eventId, { releasedOnly: !isRootAdmin(request) });
+      await requireVisibleEvent(request);
       return { matches: (await bracket.listBracket(request.params.eventId)).map(mapSportEventRoundMatchToDto) };
     },
 
     listEventSquaresGames: async (request: FastifyRequest<EventParams>): Promise<SquaresGameChoicesResponse> => {
       // As in getEventBracket: a draft's games are a 404 to anyone but a root admin.
-      await sportEvents.requireEvent(request.params.eventId, { releasedOnly: !isRootAdmin(request) });
+      await requireVisibleEvent(request);
       const choices = await bracket.listSquaresGameChoices(request.params.eventId);
       return {
         games: choices.map(({ game, match }) => ({

@@ -30,6 +30,11 @@ import type { ContestCreateSportEventReader, ContestCreateSportEventState } from
  * slot's set's (#2044). Composed
  * from the slice-2 ports (#247) — it was a raw Prisma read inlined here.
  */
+/** A game with a team still to be decided. */
+function isUndecided(match: SportEventRoundMatch): boolean {
+  return match.sides.some((side) => side.sportEventParticipantId === null);
+}
+
 export function createContestSportEventReader({ sportEvents, field, tiers, valuations, playerSets, matches, rounds, seats }: {
   sportEvents: SportEventRepository;
   field: SportEventParticipantRepository;
@@ -109,11 +114,11 @@ export function createContestSportEventReader({ sportEvents, field, tiers, valua
         activeEntryIds.has(valuation.sportEventParticipantId) && valuation.price !== null ? [valuation.price] : []);
     },
     countGames: async (sportEventId, coverage) => (await coveredGames(sportEventId, coverage)).length,
-    countUndecidedGames: async (sportEventId, coverage, options) => {
-      const games = await coveredGames(sportEventId, coverage);
+    countUndecidedGames: async (sportEventId, coverage) => (await coveredGames(sportEventId, coverage)).filter(isUndecided).length,
+    countUndecidedOpeningRoundGames: async (sportEventId) => {
+      const games = await coveredGames(sportEventId, null);
       const openingRound = Math.min(...games.map((match) => match.roundNumber));
-      return games.filter((match) => (options?.openingRoundOnly !== true || match.roundNumber === openingRound)
-        && match.sides.some((side) => side.sportEventParticipantId === null)).length;
+      return games.filter((match) => match.roundNumber === openingRound && isUndecided(match)).length;
     },
     countGamesWithoutSpread: async (sportEventId, coverage) =>
       (await coveredGames(sportEventId, coverage)).filter((match) => matchSpread(match) === null).length,
