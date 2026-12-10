@@ -273,6 +273,7 @@ enum PrismaBackgroundJobType {
   DRAW_SQUARES_BOARD
   RECHECK_ALL_REMINDERS
   REFRESH_SEASON_SLOT_DATES
+  REFRESH_EVENT_LOCKS
   SETTLE_GAME_CONTEST
   DRAW_SWEEPSTAKES
   CONTEST_ENTRY_REMINDERS
@@ -2517,6 +2518,11 @@ model SportLeague {
   /// until an admin prices it with other values. Every league names one.
   /// Source: FK (PlatformPricingProfile; MIGRATION | ADMIN, league settings). Write: UPDATED.
   platformPricingProfileId    String                 @map("platform_pricing_profile_id") @db.Uuid
+  /// The lock profile the lock times of its slots and Games are worked out by (#3077, epic #3074):
+  /// how long before a timed start entries close, and when a start with no time, or a date window,
+  /// locks. Every league names one; set by the migration that seeds the league.
+  /// Source: FK (PlatformLockProfile; MIGRATION | ADMIN, league settings #3080). Write: UPDATED.
+  platformLockProfileId       String                 @map("platform_lock_profile_id") @db.Uuid
   /// The composite its players' Games are scored by (#2027, plan §5): a platform scoring profile
   /// of weights per stat. Null: the league scores no composite (no player stats in its sport).
   /// Set by the migration that seeds the league; a root admin may pick another.
@@ -2570,6 +2576,7 @@ model SportLeague {
   platformTierProfile         PlatformTierProfile          @relation("SportLeagueTierProfile", fields: [platformTierProfileId], references: [id], onDelete: Restrict)
   playerPlatformTierProfile   PlatformTierProfile?         @relation("SportLeaguePlayerTierProfile", fields: [playerPlatformTierProfileId], references: [id], onDelete: Restrict)
   platformPricingProfile      PlatformPricingProfile       @relation(fields: [platformPricingProfileId], references: [id], onDelete: Restrict)
+  platformLockProfile         PlatformLockProfile          @relation(fields: [platformLockProfileId], references: [id], onDelete: Restrict)
   platformScoringProfile      PlatformScoringProfile?      @relation(fields: [platformScoringProfileId], references: [id], onDelete: Restrict)
   platformRatingProfile       PlatformRatingProfile?       @relation(fields: [platformRatingProfileId], references: [id], onDelete: Restrict)
   participants                Participant[]
@@ -2603,6 +2610,7 @@ model SportLeague {
   @@index([platformPricingProfileId])
   @@index([platformScoringProfileId])
   @@index([platformRatingProfileId])
+  @@index([platformLockProfileId])
   @@index([playerPlatformTierProfileId])
   @@map("sport_leagues")
 }
@@ -2853,6 +2861,40 @@ model PlatformChampionshipProfile {
   closedYears LeagueChampionshipYear[]
 
   @@map("platform_championship_profiles")
+}
+
+/// How a sport league's lock times are worked out (#3077, epic #3074): the moment entries and picks
+/// close, which Poolmaster owns apart from the feed's start. Platform-level rows seeded by migration;
+/// each sport league names one, so leagues with different weekly rhythms lock differently.
+/// Definitive for: the rule a sport league's lock times follow (a lock profile).
+model PlatformLockProfile {
+  id                  String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// The profile's key: migrations, test data and display strings find it by this, never by a
+  /// name. Upper case letters, digits and underscores.
+  /// Source: MIGRATION. Write: ONCE.
+  code                String   @unique @db.VarChar(50)
+  /// Plain English for agents and root admins: what the profile is and why. Not translated and not
+  /// shown to commissioners or members.
+  /// Source: MIGRATION. Write: ONCE.
+  description         String   @db.VarChar(500)
+  /// How many minutes before a start fed with its time of day entries close (5).
+  /// Source: MIGRATION. Write: UPDATED.
+  leadMinutes         Int      @map("lead_minutes")
+  /// For a start fed as a day only, or a slot dated only by its window: how many days before that
+  /// day the lock falls (0 = the same day).
+  /// Source: MIGRATION. Write: UPDATED.
+  fallbackDaysBefore  Int      @map("fallback_days_before")
+  /// And at what time of day, in minutes after midnight in the sport league's own time zone
+  /// (`SportLeague.timeZone`, never an office league's): 0 locks a Thursday golf event at the
+  /// midnight going into Thursday.
+  /// Source: MIGRATION. Write: UPDATED.
+  fallbackMinuteOfDay Int      @map("fallback_minute_of_day")
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  sportLeagues SportLeague[]
+
+  @@map("platform_lock_profiles")
 }
 
 /// A platform rating profile (#2028, plan §5): the numbers of a player's rating, which player tiers
@@ -5024,6 +5066,16 @@ model SportEventRoundMatchGame {
   gameNumber                 Int               @map("game_number")
   /// Source: FEED (the game's scheduled start) | ADMIN (test events). Write: SYNCED.
   scheduledDate              DateTime?         @map("scheduled_date") @db.Timestamptz
+  /// When picks on this Game close (#3077, epic #3074): Poolmaster's lock, apart from the feed's
+  /// kickoff. Worked out from the kickoff (`gameKickoffOf`) by the sport league's lock profile and
+  /// moved with it until it passes; from then on never rewritten, so a Game postponed or moved
+  /// after its lock stays locked. A kickoff that goes missing keeps the last lock. Null while the
+  /// Game has no kickoff and never had one, and on a cancelled or moved Game that never had one.
+  /// Source: COMPUTED (`LockTimeService` from the kickoff and the league's lock profile) | ADMIN (#3080). Write: UPDATED.
+  locksAt                    DateTime?         @map("locks_at") @db.Timestamptz
+  /// Where `locksAt` came from; set exactly when it is (database check).
+  /// Source: COMPUTED (`LockTimeService`) | ADMIN (#3080). Write: UPDATED.
+  lockSource                 PrismaLockSource? @map("lock_source")
   /// Neither side plays at home (#2047): a Super Bowl, a tournament game. Its side results then
   /// say NONE for home or away.
   /// Source: COPY (SportLeagueCompetitionSlot.isNeutralSite) | ADMIN (match edit, applied to every Game of the match). Write: UPDATED.
@@ -5899,6 +5951,14 @@ enum PrismaProviderSeasonType {
   WHOLE_SEASON
 }
 
+/// Where a slot's or Game's lock time came from (#3077); see `LockSource` in the shared domain.
+enum PrismaLockSource {
+  WINDOW
+  START_DATE
+  START_TIME
+  ADMIN
+}
+
 /// Whether a Season slot's date window is the schedule's published dates or a best guess while
 /// the shape is known but the games are not (#2012). Mirrors the domain `SlotWindowStatus`.
 enum PrismaSlotWindowStatus {
@@ -6536,6 +6596,17 @@ model SportLeagueSeasonCompetitionSlot {
   startsAt                       DateTime?               @map("starts_at") @db.Timestamptz
   /// Source: COMPUTED (`SeasonSlotDatesService` from its placed Games' kickoffs, or the events sync from the provider's games while it has none) | ADMIN (a test slot's dates). Write: SYNCED.
   endsAt                         DateTime?               @map("ends_at") @db.Timestamptz
+  /// When entries and picks on the slot close (#3077, epic #3074): Poolmaster's lock, apart from
+  /// the feed's start, the same for every contest covering it. The earliest lock of its Games that
+  /// are not cancelled or moved; with none, worked out from its posted start or else its date
+  /// window by the sport league's lock profile. Moves with them until it passes; from then on never
+  /// rewritten, so a slot postponed after its lock stays locked. Never cleared once set. Null only
+  /// while the slot has no Game lock, no start and no window.
+  /// Source: COMPUTED (`LockTimeService` from its Games' locks, its start or its window, and the league's lock profile) | ADMIN (#3080). Write: UPDATED.
+  locksAt                        DateTime?               @map("locks_at") @db.Timestamptz
+  /// Where `locksAt` came from; set exactly when it is (database check).
+  /// Source: COMPUTED (`LockTimeService`) | ADMIN (#3080). Write: UPDATED.
+  lockSource                     PrismaLockSource?       @map("lock_source")
   /// The dates a DATE_WINDOW slot's games are placed by (#2012): the schedule's own published dates
   /// for this Season, set by migration or by a root admin from the published schedule (#2149), kept
   /// apart from the dates derived from the placed games.

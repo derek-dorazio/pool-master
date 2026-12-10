@@ -76,6 +76,18 @@ export function slotDatesRefreshJob(sportEventId: string): BackgroundJobRequest 
   };
 }
 
+/** The job a write of an event's games carries to work out its slots' and Games' lock times again (#3077). */
+export function eventLocksRefreshJob(sportEventId: string): BackgroundJobRequest {
+  return {
+    type: BackgroundJobType.REFRESH_EVENT_LOCKS,
+    payload: { sportEventId },
+    sportEventId,
+    runAt: undefined,
+    start: TEST_JOB_START,
+    dedupeKey: `${BackgroundJobType.REFRESH_EVENT_LOCKS}:${sportEventId}`,
+  };
+}
+
 /** The job a decided game or a scored period carries to take its event's contests past their cutoff live (#2914). */
 export function eventContestsActivationJob(sportEventId: string): BackgroundJobRequest {
   return {

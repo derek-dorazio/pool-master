@@ -1,0 +1,101 @@
+/**
+ * Lock times (#3077, epic #3074): the one rule for when entries and picks close, apart from the
+ * feed's start. `lockTimeOf` works a lock out of a start; `nextLock` says whether a stored lock
+ * moves; `isLocked` is what every reader asks.
+ */
+import { expect } from '@jest/globals';
+import { earliestLock, isLocked, LockSource, lockTimeOf, nextLock, type LockProfile, type LockTime } from '@poolmaster/shared/domain';
+
+const STANDARD: LockProfile = { leadMinutes: 5, fallbackDaysBefore: 0, fallbackMinuteOfDay: 12 * 60 };
+const EARLY_START: LockProfile = { leadMinutes: 5, fallbackDaysBefore: 0, fallbackMinuteOfDay: 0 };
+const NEW_YORK = 'America/New_York';
+
+const at = (iso: string) => new Date(iso);
+const timed = (iso: string): LockTime => ({ locksAt: at(iso), lockSource: LockSource.START_TIME });
+const window = (iso: string): LockTime => ({ locksAt: at(iso), lockSource: LockSource.WINDOW });
+const admin = (iso: string): LockTime => ({ locksAt: at(iso), lockSource: LockSource.ADMIN });
+
+describe('lockTimeOf', () => {
+  it('locks a timed start the profile\'s lead before it: an 8:15 PM ET kickoff locks at 8:10 PM ET', () => {
+    expect(lockTimeOf({ kind: LockSource.START_TIME, startsAt: at('2027-10-08T00:15:00Z') }, STANDARD, NEW_YORK))
+      .toEqual(timed('2027-10-08T00:10:00Z'));
+  });
+
+  it('locks a slot dated only by its window at noon in the sport league\'s zone on the window\'s first day, not noon UTC', () => {
+    expect(lockTimeOf({ kind: LockSource.WINDOW, windowStartsAt: at('2027-12-19T05:00:00Z') }, STANDARD, NEW_YORK))
+      .toEqual(window('2027-12-19T17:00:00Z'));
+  });
+
+  it('locks an early-start league\'s window at the midnight going into its first day in the league\'s zone (a Thursday golf event locks Wednesday at midnight)', () => {
+    expect(lockTimeOf({ kind: LockSource.WINDOW, windowStartsAt: at('2027-04-08T12:00:00Z') }, EARLY_START, NEW_YORK))
+      .toEqual(window('2027-04-08T04:00:00Z'));
+  });
+
+  it('reads the window\'s first day on the league\'s calendar, so a window starting late evening ET locks on that ET day', () => {
+    expect(lockTimeOf({ kind: LockSource.WINDOW, windowStartsAt: at('2027-12-20T02:00:00Z') }, STANDARD, NEW_YORK))
+      .toEqual(window('2027-12-19T17:00:00Z'));
+  });
+
+  it('counts the fallback days back on the league\'s calendar and keeps noon local on a daylight saving day', () => {
+    // 2027-03-14 is the spring-forward day in New York: noon there is 16:00 UTC.
+    expect(lockTimeOf({ kind: LockSource.WINDOW, windowStartsAt: at('2027-03-15T16:00:00Z') }, { ...STANDARD, fallbackDaysBefore: 1 }, NEW_YORK))
+      .toEqual(window('2027-03-14T16:00:00Z'));
+  });
+});
+
+describe('isLocked', () => {
+  it('is locked at and after the lock, and not before it', () => {
+    expect(isLocked({ locksAt: at('2027-10-08T00:10:00Z') }, at('2027-10-08T00:09:59Z'))).toBe(false);
+    expect(isLocked({ locksAt: at('2027-10-08T00:10:00Z') }, at('2027-10-08T00:10:00Z'))).toBe(true);
+  });
+
+  it('is never locked with no lock yet', () => {
+    expect(isLocked({ locksAt: null }, at('2099-01-01T00:00:00Z'))).toBe(false);
+  });
+});
+
+describe('nextLock', () => {
+  const now = at('2027-10-07T12:00:00Z');
+
+  it('sets a first lock from the start', () => {
+    expect(nextLock(null, timed('2027-10-08T00:10:00Z'), now)).toEqual(timed('2027-10-08T00:10:00Z'));
+  });
+
+  it('follows a start moved earlier while the lock is still ahead', () => {
+    expect(nextLock(timed('2027-10-08T00:10:00Z'), timed('2027-10-07T20:55:00Z'), now)).toEqual(timed('2027-10-07T20:55:00Z'));
+  });
+
+  it('follows a start moved later while the lock is still ahead, giving members the extra time', () => {
+    expect(nextLock(timed('2027-10-08T00:10:00Z'), timed('2027-10-09T00:10:00Z'), now)).toEqual(timed('2027-10-09T00:10:00Z'));
+  });
+
+  it('[late-data] never rewrites a lock that has passed, so a game postponed or moved after its lock stays locked', () => {
+    expect(nextLock(timed('2027-10-07T11:55:00Z'), timed('2027-10-10T00:10:00Z'), now)).toBeNull();
+    expect(nextLock(timed('2027-10-07T12:00:00Z'), timed('2027-10-06T00:10:00Z'), now)).toBeNull();
+  });
+
+  it('[late-data] keeps the last lock when the start goes missing, so a lock is never cleared', () => {
+    expect(nextLock(timed('2027-10-08T00:10:00Z'), null, now)).toBeNull();
+  });
+
+  it('never replaces a timed lock with a window\'s fallback, and replaces a window\'s fallback with a timed lock', () => {
+    expect(nextLock(timed('2027-10-08T00:10:00Z'), window('2027-10-07T16:00:00Z'), now)).toBeNull();
+    expect(nextLock(window('2027-10-07T16:00:00Z'), timed('2027-10-08T00:10:00Z'), now)).toEqual(timed('2027-10-08T00:10:00Z'));
+  });
+
+  it('keeps a root admin\'s lock against a later start, and lets an earlier start win so nobody picks after it', () => {
+    expect(nextLock(admin('2027-10-07T16:00:00Z'), timed('2027-10-08T00:10:00Z'), now)).toBeNull();
+    expect(nextLock(admin('2027-10-08T00:10:00Z'), timed('2027-10-07T20:55:00Z'), now)).toEqual(timed('2027-10-07T20:55:00Z'));
+  });
+
+  it('writes nothing when the lock is already the start\'s', () => {
+    expect(nextLock(timed('2027-10-08T00:10:00Z'), timed('2027-10-08T00:10:00Z'), now)).toBeNull();
+  });
+});
+
+describe('earliestLock', () => {
+  it('takes the earliest of a slot\'s Game locks, with its source, and none from none', () => {
+    expect(earliestLock([timed('2027-10-08T00:10:00Z'), admin('2027-10-07T23:00:00Z'), timed('2027-10-10T17:00:00Z')])).toEqual(admin('2027-10-07T23:00:00Z'));
+    expect(earliestLock([])).toBeNull();
+  });
+});

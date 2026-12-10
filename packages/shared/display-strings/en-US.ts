@@ -117,6 +117,12 @@ export const enUS = {
       TENTATIVE: 'Tentative',
       CONFIRMED: 'Confirmed',
     },
+    LockSource: {
+      WINDOW: 'From the window',
+      START_DATE: 'From the start date',
+      START_TIME: 'From the start time',
+      ADMIN: 'Set by an admin',
+    },
     SlotProviderMatchType: {
       PROVIDER_CODE: 'Provider code',
       SEASON_PLACE: 'Season place',
@@ -943,6 +949,7 @@ export const enUS = {
       RESOLVE_MAPPED_PARTICIPANT_FINDINGS: 'Mapped participant findings',
       REFRESH_SLOT_TIEBREAKERS: 'Tiebreaker games',
       REFRESH_SEASON_SLOT_DATES: 'Slot dates',
+      REFRESH_EVENT_LOCKS: 'Lock times',
       RECHECK_EVENT_REMINDERS: 'Entry reminders',
       RECHECK_ALL_REMINDERS: 'All entry reminders',
       SYNC_LEAGUE_ROSTER: 'Roster',

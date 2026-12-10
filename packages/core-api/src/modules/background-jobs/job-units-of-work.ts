@@ -32,6 +32,7 @@ export const JOB_COMMITS_EACH_WRITE = {
   [BackgroundJobType.RESOLVE_MAPPED_PARTICIPANT_FINDINGS]: false,
   [BackgroundJobType.REFRESH_SLOT_TIEBREAKERS]: false,
   [BackgroundJobType.REFRESH_SEASON_SLOT_DATES]: false,
+  [BackgroundJobType.REFRESH_EVENT_LOCKS]: false,
   [BackgroundJobType.RECHECK_EVENT_REMINDERS]: false,
   [BackgroundJobType.RECHECK_ALL_REMINDERS]: false,
   [BackgroundJobType.REFRESH_SLOT_STATUS]: false,

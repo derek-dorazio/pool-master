@@ -51,6 +51,7 @@ import { contestManagementModule } from './modules/contest-management/routes';
 import { contestConfigTemplatesModule } from './modules/contest-config-templates/routes';
 import { eventsModule } from './modules/events/routes';
 import { SeasonSlotDatesService } from './modules/events/season-slot-dates-service';
+import { LockTimeService } from './modules/events/lock-time-service';
 import { SlotTiebreakerService } from './modules/events/slot-tiebreaker-service';
 import { PrismaSlotTiebreakerRepository } from './adapters/prisma-slot-tiebreaker-repository';
 import { SlotStatusService } from './modules/events/slot-status-service';
@@ -325,6 +326,8 @@ export function buildApp(options: BuildAppOptions = {}) {
     domainEvents,
     logger: app.log,
   });
+  // Lock times (#3077): when entries and picks on each slot and Game close.
+  const lockTimes = new LockTimeService({ seasons: new PrismaSportLeagueSeasonRepository(prisma), logger: app.log, now: systemClock });
   const slotTiebreakers = new SlotTiebreakerService({
     now: systemClock,
     slots: new PrismaSlotTiebreakerRepository(prisma),
@@ -751,6 +754,7 @@ export function buildApp(options: BuildAppOptions = {}) {
       RESOLVE_MAPPED_PARTICIPANT_FINDINGS: resolveMappedParticipantFindingsJobHandler(syncFindings),
       REFRESH_SLOT_TIEBREAKERS: (payload) => slotTiebreakers.refresh(payload.sportEventId),
       REFRESH_SEASON_SLOT_DATES: (payload) => seasonSlotDates.refreshFromGames(payload.sportEventId),
+      REFRESH_EVENT_LOCKS: (payload) => lockTimes.refreshEventLocks(payload.sportEventId),
       RECHECK_EVENT_REMINDERS: recheckEventRemindersJobHandler(new PrismaContestRepository(prisma)),
       RECHECK_ALL_REMINDERS: recheckAllRemindersJobHandler(new PrismaContestRepository(prisma)),
       VOID_UNPLAYED_GAME_PICKS: voidUnplayedGamePicksJobHandler(gamePickVoids),
