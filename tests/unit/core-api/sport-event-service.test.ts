@@ -1508,7 +1508,7 @@ describe('SportEventService — read, update, delete', () => {
     const countTiers = jest.spyOn(sportEvents, 'countTiers');
 
     await expect(service.requireEvent(draft.id)).resolves.toMatchObject({ id: draft.id });
-    await expect(service.requireEvent(draft.id, { releasedOnly: true })).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
+    await expect(service.requireReleasedEvent(draft.id)).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
     await expect(service.requireEvent('missing')).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
     expect(countParticipants).not.toHaveBeenCalled();
     expect(countTiers).not.toHaveBeenCalled();

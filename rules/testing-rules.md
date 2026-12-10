@@ -1460,6 +1460,14 @@ optional value counts as sending everything, so the check is a floor: a review s
 each input such a call carries. Delete a dead input with its branch and its tests; never keep one
 for a test's convenience (a test builds its rows instead).
 
+The same holds for background jobs: each case of a job payload (each value of its typed
+discriminator, `of`, and of any sub-object's) and each value of an enum field it carries is queued
+by core-api source, in an object literal TypeScript types as that payload. `npm run
+rules:check:job-cases` (`scripts/check-job-cases.mjs`) fails the rest at zero; `--list` shows each
+case's producers. A value the check cannot narrow to literals (a row's provider code, a payload
+passed on, an object it did not write out) counts as sending every value. Delete a dead case with
+the branch of the job that runs it and its tests, or narrow the enum.
+
 **Forks that ask different questions are different methods.** When the cases of a method are not
 refinements of one question (a different lookup key, a different caller's set of rows), split it
 into named methods, each with fewer cases: `architecture-rules.md` §5 *One function per question*.

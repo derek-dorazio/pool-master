@@ -23,6 +23,11 @@ import { BatchedRead, batchedByIds, batchedByKey, withReads } from '../../core/b
 import type { ContestOpeningReader } from './contest-opening';
 import type { ContestCreateSportEventReader, ContestCreateSportEventState } from './service';
 
+/** A game with a team still to be decided. */
+function isUndecided(match: SportEventRoundMatch): boolean {
+  return match.sides.some((side) => side.sportEventParticipantId === null);
+}
+
 /**
  * What contest creation and opening need to know about the event: its status and start time,
  * its release and field-lock timing, its sport league (for a league's own template), whether it plays matches, how much of its field has
@@ -109,11 +114,11 @@ export function createContestSportEventReader({ sportEvents, field, tiers, valua
         activeEntryIds.has(valuation.sportEventParticipantId) && valuation.price !== null ? [valuation.price] : []);
     },
     countGames: async (sportEventId, coverage) => (await coveredGames(sportEventId, coverage)).length,
-    countUndecidedGames: async (sportEventId, coverage, options) => {
-      const games = await coveredGames(sportEventId, coverage);
+    countUndecidedGames: async (sportEventId, coverage) => (await coveredGames(sportEventId, coverage)).filter(isUndecided).length,
+    countUndecidedOpeningRoundGames: async (sportEventId) => {
+      const games = await coveredGames(sportEventId, null);
       const openingRound = Math.min(...games.map((match) => match.roundNumber));
-      return games.filter((match) => (options?.openingRoundOnly !== true || match.roundNumber === openingRound)
-        && match.sides.some((side) => side.sportEventParticipantId === null)).length;
+      return games.filter((match) => match.roundNumber === openingRound && isUndecided(match)).length;
     },
     countGamesWithoutSpread: async (sportEventId, coverage) =>
       (await coveredGames(sportEventId, coverage)).filter((match) => matchSpread(match) === null).length,
