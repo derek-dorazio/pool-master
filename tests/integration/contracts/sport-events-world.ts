@@ -180,6 +180,7 @@ export async function postgresSportEvents(): Promise<SportEventsWorld> {
     season: (sportLeagueId, championshipYear) => fixtureSeasonId(prisma, sportLeagueId, championshipYear),
     event: async (league, { name, startsAt, status, testEvent = false, seasonId = league.seasonId, slotStatus, laterSlotsAt = [] }) => {
       const slotId = await testSlotIdIn(prisma, league.id, seasonId, startsAt, null, testEvent);
+      // poolmaster-allow-computed-write: the slot's status is the contract case's given; the slot status service that moves it is not what the contract tests
       if (slotStatus !== undefined) await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: slotId }, data: { status: slotStatus } });
       const laterIds = [];
       for (const later of laterSlotsAt) laterIds.push(await testSlotIdIn(prisma, league.id, seasonId, later, null, false));

@@ -65,6 +65,7 @@ async function postgresWorld(): Promise<ContestsWorld> {
       const event = await prisma.sportEvent.findUniqueOrThrow({ where: { id }, select: { sportLeagueSeasonId: true, sportLeagueSeason: { select: { sportLeagueId: true } } } });
       const slotId = await linkTestSlot(prisma, { id, sportLeagueSeasonId: event.sportLeagueSeasonId, startDate }, false);
       await dateSyncedSlot(prisma, slotId, { startsAt: startDate, endsAt: null });
+      // poolmaster-allow-computed-write: the slot's status is the contract case's given; the slot status service that moves it is not what the contract tests
       if (slotStatus !== undefined) await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: slotId }, data: { status: slotStatus } });
       return { id, sportLeagueSeasonId: event.sportLeagueSeasonId, sportLeagueId: event.sportLeagueSeason.sportLeagueId };
     },

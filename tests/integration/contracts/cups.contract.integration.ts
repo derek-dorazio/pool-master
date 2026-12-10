@@ -92,6 +92,7 @@ async function postgresWorld(): Promise<CupsWorld> {
     squad: async () => (await prisma.squad.create({ data: { leagueId, name: `Cup Squad ${randomUUID().slice(0, 8)}`, createdBy: commissionerId }, select: { id: true } })).id,
     finish: async (contestId, squadId, place) => {
       const contest = await prisma.contest.findUniqueOrThrow({ where: { id: contestId }, select: { leagueId: true, championshipYear: true } });
+      // poolmaster-allow-computed-write: a team's finish is the contract case's given; the settlement that ranks it is not what the contract tests
       await prisma.contestSquadFinish.create({ data: { ...contest, contestId, squadId, place, tiedCount: 1, rankedEntryCount: 4 } });
     },
   };
