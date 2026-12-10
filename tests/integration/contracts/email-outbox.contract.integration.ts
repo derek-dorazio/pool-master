@@ -170,12 +170,12 @@ describeRepositoryContract<OutboxWorld>(
     });
 
     describe('EmailMessageRepository.claimDue', () => {
-      it('claims due emails with first templates ahead, then earliest due, up to the limit, answered in the order recorded, and passes over one due later', async () => {
+      it('[leaves-others] claims due emails with first templates ahead, then earliest due, up to the limit, answered in the order recorded, and leaves one due later queued', async () => {
         const { messages } = world();
         const early = await recorded(messages, queued(world(), { dueAt: minutesAfterDue(-30) }));
         const late = await recorded(messages, queued(world(), { dueAt: minutesAfterDue(-10) }));
         const first = await recorded(messages, queued(world(), { templateKey: 'EMAIL_TEST', about: NO_EMAIL_SUBJECT, leagueId: undefined, dueAt: minutesAfterDue(-5) }));
-        await recorded(messages, queued(world(), { dueAt: minutesAfterDue(30) }));
+        const notDue = await recorded(messages, queued(world(), { dueAt: minutesAfterDue(30) }));
 
         const claims = await messages.claimDue({ now: DUE, limit: 2, claimUntil: minutesAfterDue(5), firstTemplateKeys: ['EMAIL_TEST'] });
         expect(claims.map((message) => [message.id, message.status, message.attempts])).toEqual([
@@ -183,6 +183,7 @@ describeRepositoryContract<OutboxWorld>(
           [first, EmailMessageStatus.SENDING, 1],
         ]);
         expect((await messages.claimDue({ now: DUE, limit: 5, claimUntil: minutesAfterDue(5), firstTemplateKeys: [] })).map((message) => message.id)).toEqual([late]);
+        expect(await messages.findById(notDue)).toMatchObject({ status: EmailMessageStatus.QUEUED, attempts: 0 });
       });
 
       it('claims again an email whose claim lapsed, and not one still held', async () => {
@@ -244,7 +245,7 @@ describeRepositoryContract<OutboxWorld>(
     });
 
     describe('EmailMessageRepository.recordDeliveryOutcome', () => {
-      it('moves the sent email of the SES id forward, never backwards, and answers nothing for an id never sent', async () => {
+      it('[leaves-others] moves the sent email of the SES id forward, never backwards, and answers nothing for an id never sent', async () => {
         const w = world();
         const id = await claimed(w);
         const other = await claimed(w);
@@ -270,10 +271,20 @@ describeRepositoryContract<OutboxWorld>(
         expect(await w.messages.clearContentCreatedBetween(from, new Date(Date.now() + MINUTE))).toBe(1);
         expect((await w.messages.findById(id))?.subject).toBeUndefined();
       });
+
+      it('[leaves-others] keeps the content of an email created before the window opens', async () => {
+        const w = world();
+        const before = await recorded(w.messages, queued(w));
+        await new Promise((resolve) => { setTimeout(resolve, 50); });
+        const from = new Date();
+        const inside = await recorded(w.messages, queued(w));
+        expect(await w.messages.clearContentCreatedBetween(from, new Date(Date.now() + MINUTE))).toBe(1);
+        expect([(await w.messages.findById(before))?.subject, (await w.messages.findById(inside))?.subject]).toEqual(['Your year', undefined]);
+      });
     });
 
     describe('EmailMessageRepository.deleteBatchCreatedBefore', () => {
-      it('deletes the oldest emails created before the cutoff, up to the limit', async () => {
+      it('[leaves-others] deletes the oldest emails created before the cutoff, up to the limit', async () => {
         const w = world();
         const oldest = await recorded(w.messages, queued(w));
         const newer = await recorded(w.messages, queued(w));

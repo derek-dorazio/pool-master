@@ -179,3 +179,21 @@ describe('insertBackgroundJobs', () => {
     await expect(insertBackgroundJobs(getAppPrisma(), [])).resolves.toBe(0);
   });
 });
+
+describe('PrismaBackgroundJobRepository.markClaimed', () => {
+  it('[leaves-others] settles only the job its own try claimed, leaving another running job and a stale try of it as they were', async () => {
+    const running = async () => {
+      const row = await job({ scope: 'none', createdAt: at(3) });
+      return getPrisma().backgroundJob.update({ where: { id: row.id }, data: { status: BackgroundJobStatus.RUNNING, attempts: 1, leaseUntil: at(-1) } });
+    };
+    const mine = await running();
+    const other = await running();
+
+    expect(await repository().markSucceeded({ id: mine.id, attempts: 1 }, at(0), { changedCount: 0 })).toBe(true);
+    expect(await repository().markSucceeded({ id: other.id, attempts: 2 }, at(0), { changedCount: 0 })).toBe(false);
+
+    const rows = await getPrisma().backgroundJob.findMany({ where: { id: { in: [mine.id, other.id] } }, select: { id: true, status: true, completedAt: true, leaseUntil: true } });
+    expect(rows.find((row) => row.id === mine.id)).toMatchObject({ status: BackgroundJobStatus.SUCCEEDED, completedAt: at(0), leaseUntil: null });
+    expect(rows.find((row) => row.id === other.id)).toMatchObject({ status: BackgroundJobStatus.RUNNING, completedAt: null, leaseUntil: at(-1) });
+  });
+});

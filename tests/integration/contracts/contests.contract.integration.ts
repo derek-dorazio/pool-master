@@ -260,7 +260,7 @@ describeRepositoryContract<ContestsWorld>(
     });
 
     describe('ContestRepository.deleteAbandonedDraftsBatch', () => {
-      it('deletes, in id order up to the limit, the drafts whose every slot started before the cutoff, answering each one', async () => {
+      it('[leaves-others] deletes, in id order up to the limit, the drafts whose every slot started before the cutoff, answering each one', async () => {
         const w = world();
         const league = await w.league();
         const old = await w.event({ startDate: new Date('2001-01-01T00:00:00.000Z') });

@@ -150,7 +150,7 @@ describeRepositoryContract<ChampionshipWorld>(
   { postgres: postgresWorld, inMemory: inMemoryWorld },
   (world) => {
     describe('ChampionshipRepository.replaceContestFinishes', () => {
-      it('replaces the contest\'s own finishes and leaves another contest\'s', async () => {
+      it('[leaves-others] replaces the contest\'s own finishes and leaves another contest\'s', async () => {
         const w = world();
         const masters = await w.contest({ championshipYear: 2026, settledAt: at('2026-04-15') });
         const open = await w.contest({ championshipYear: 2026, settledAt: at('2026-06-20') });

@@ -152,7 +152,7 @@ describeRepositoryContract<SportEventsWorld>(
     });
 
     describe('SportEventParticipantRepository.updateMany', () => {
-      it('writes each row\'s change and manual price and tier move, leaving a row not named as it was', async () => {
+      it('[leaves-others] writes each row\'s change and manual price and tier move (rewriteValuations), leaving a row not named as it was', async () => {
         const w = world();
         const league = await w.sportLeague();
         const { event, rowOf } = await fieldOf(w, league, ['Amy', 'Bob', 'Cat']);
@@ -186,7 +186,7 @@ describeRepositoryContract<SportEventsWorld>(
     });
 
     describe('SportEventParticipantRepository.delete', () => {
-      it('deletes the field row with its valuations, leaving the event\'s other rows and theirs', async () => {
+      it('[leaves-others] deletes the field row with its valuations, leaving the event\'s other rows and theirs', async () => {
         const w = world();
         const league = await w.sportLeague();
         const { event, rowOf } = await fieldOf(w, league, ['Amy', 'Bob']);
@@ -199,7 +199,7 @@ describeRepositoryContract<SportEventsWorld>(
     });
 
     describe('SportEventParticipantRepository.deleteMany', () => {
-      it('deletes the field rows named with their valuations, leaving one not named', async () => {
+      it('[leaves-others] deletes the field rows named with their valuations, leaving one not named', async () => {
         const w = world();
         const league = await w.sportLeague();
         const { event, rowOf } = await fieldOf(w, league, ['Amy', 'Bob', 'Cat']);
@@ -289,6 +289,21 @@ describeRepositoryContract<SportEventsWorld>(
           { tier: before.get('T1'), order: null },
           { tier: before.get('T1'), order: 1 },
         ]);
+      });
+
+      it('[leaves-others] replaces only its own slot\'s tiers, leaving another event\'s tiers and the rows placed in them', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const mine = await fieldOf(w, league, ['Amy']);
+        const other = await fieldOf(w, league, ['Bob'], 12);
+        const slot = await setSlotOf(w, mine.event);
+        const otherSlot = await setSlotOf(w, other.event);
+        await tiersIn(w, slot.id, 2);
+        const otherTiers = await tiersIn(w, otherSlot.id, 2);
+        await w.valuations.assignTiers(otherSlot, [tierPlace(other.rowOf('Bob'), otherTiers.get('T2') ?? '', 1)]);
+        await w.tiers.replace(slot.id, [{ tierKey: 'NEW', tierNumber: 1 }]);
+        expect((await w.tiers.findBySlot(otherSlot.id, TierSetKind.FIELD)).map((tier) => [tier.tierKey, tier.tierNumber, tier.id])).toEqual([['T1', 1, otherTiers.get('T1')], ['T2', 2, otherTiers.get('T2')]]);
+        expect((await w.valuations.findBySlot(otherSlot.id, TierSetKind.FIELD)).map((row) => [row.sportEventParticipantId, row.sportEventSlotTierId, row.tierOrderIndex])).toEqual([[other.rowOf('Bob'), otherTiers.get('T2'), 1]]);
       });
 
       it('leaves a removed tier\'s rows in no tier and with no tier source when no tier is named', async () => {

@@ -188,7 +188,7 @@ describeRepositoryContract<SportEventsWorld>(
     });
 
     describe('SportEventRoundMatchRepository.update', () => {
-      it('writes the match\'s date, team, spread, neutral site and Game 1 sides\' places, leaving another match', async () => {
+      it('[leaves-others] writes the match\'s date, team, spread, neutral site and Game 1 sides\' places, leaving another match', async () => {
         const w = world();
         const league = await w.sportLeague({ sport: Sport.FOOTBALL });
         const { event, rowOf } = await h2hEvent(w, league, ['A', 'B', 'C', 'D']);
@@ -324,7 +324,7 @@ describeRepositoryContract<SportEventsWorld>(
     });
 
     describe('SportEventRoundMatchGameRepository.recordEventNotification', () => {
-      it('stamps the events\' Games in play, as gameInPlayWhere picks them: under way, or scheduled with a kickoff passed within the scores-due wait', async () => {
+      it('[leaves-others] stamps the events\' Games in play, as gameInPlayWhere picks them: under way, or scheduled with a kickoff passed within the scores-due wait', async () => {
         const w = world();
         const league = await w.sportLeague({ sport: Sport.FOOTBALL });
         const { event, rowOf } = await h2hEvent(w, league, ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'], { rounds: 1 });
@@ -463,7 +463,7 @@ describeRepositoryContract<SportEventsWorld>(
     });
 
     describe('SportLeagueSeasonRepository.recordSyncedSlots', () => {
-      it('gives an event the slots it now plays, leaving a slot another event holds, and writes slots\' new dates', async () => {
+      it('[leaves-others] gives an event the slots it now plays, leaving a slot another event holds, and writes slots\' new dates', async () => {
         const w = world();
         const league = await w.sportLeague();
         const event = await w.event(league, { startsAt: at(7) });
