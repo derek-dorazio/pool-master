@@ -1,0 +1,243 @@
+/**
+ * The squares boards' contract: the same cases against PrismaSquaresRepository and the in-memory
+ * fake the squares service tests use (rules/testing-rules.md §2 *In-memory fakes*).
+ */
+import { randomUUID } from 'node:crypto';
+import type { ContestSquaresRepository } from '@poolmaster/shared/db';
+import { ContestStatus, ContestType, MatchStatus, Sport } from '@poolmaster/shared/domain';
+import { PrismaSquaresRepository } from '../../../packages/core-api/src/adapters';
+import { expectDefined } from '../../support/expect-defined';
+import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
+import { InMemoryGamePicks } from '../../support/in-memory-game-picks';
+import { InMemorySquares } from '../../support/in-memory-squares';
+import { squaresGameOf } from '../../support/match-sides';
+import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { describeRepositoryContract } from '../repository-contract';
+import { seedSquaresContest, SQUARES_KICKOFF } from '../squares-fixture';
+
+const HOUR = 60 * 60 * 1000;
+const KICKOFF = SQUARES_KICKOFF;
+/** The sweep's own time, an hour before kickoff. */
+const EARLIER = new Date(KICKOFF.getTime() - HOUR);
+const DRAWN_AT = new Date('2030-02-01T12:00:00.000Z');
+const IN_ORDER = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+
+interface Board {
+  contestId: string;
+  entryIds: [string, string];
+  userId: string;
+  sportEventId: string;
+}
+
+interface SquaresWorld {
+  squares: ContestSquaresRepository;
+  /** A new open squares board on its own game, kicking off at KICKOFF. */
+  board(): Promise<Board>;
+  /** Sets the status of the board's game. */
+  setGameStatus(board: Board, status: MatchStatus): Promise<void>;
+  /** Moves the board's match (and so its Game 1) to a kickoff of its own. */
+  moveMatch(board: Board, kickoff: Date): Promise<void>;
+  setContestStatus(board: Board, status: ContestStatus): Promise<void>;
+}
+
+beforeAll(() => setupIntegrationTests());
+afterAll(async () => {
+  await cleanupTestData();
+  await teardownIntegrationTests();
+});
+
+async function postgresWorld(): Promise<SquaresWorld> {
+  const prisma = getPrisma();
+  const games = new Map<string, string>();
+  return {
+    squares: new PrismaSquaresRepository(getAppPrisma()),
+    board: async () => {
+      const fixture = await seedSquaresContest();
+      games.set(fixture.contestId, fixture.gameId);
+      return { contestId: fixture.contestId, entryIds: fixture.entryIds, userId: fixture.userId, sportEventId: fixture.sportEventId };
+    },
+    setGameStatus: async (board, status) => {
+      await prisma.sportEventRoundMatchGame.updateMany({
+        where: { sportEventRoundMatchId: expectDefined(games.get(board.contestId)) },
+        data: { status, ...(status === MatchStatus.COMPLETED && { completedAt: KICKOFF }) },
+      });
+    },
+    moveMatch: async (board, kickoff) => {
+      await prisma.sportEventRoundMatch.update({ where: { id: expectDefined(games.get(board.contestId)) }, data: { scheduledDate: kickoff } });
+    },
+    setContestStatus: async (board, status) => {
+      await prisma.contest.update({ where: { id: board.contestId }, data: { status } });
+    },
+  };
+}
+
+function inMemoryWorld(): SquaresWorld {
+  const world = new InMemoryContestWorld();
+  const games = new InMemoryGamePicks(world);
+  const squares = new InMemorySquares(world, DRAWN_AT, games);
+  const matchOf = new Map<string, string>();
+  let matchNumber = 0;
+  const putMatch = (board: Board, change: (match: ReturnType<InMemoryGamePicks['addGame']>) => ReturnType<InMemoryGamePicks['addGame']>) => {
+    const match = expectDefined(games.matches.get(expectDefined(matchOf.get(board.contestId))));
+    games.putMatches([change(match)]);
+  };
+  return {
+    squares: squares.repo(),
+    board: async () => {
+      const league = world.addLeague();
+      const event = world.addSportEvent({ name: `Squares Event ${randomUUID().slice(0, 6)}`, startDate: KICKOFF, sport: Sport.FOOTBALL });
+      matchNumber += 1;
+      // Game 1 of its match, with no kickoff of its own: its event's start is its kickoff.
+      const match = games.addGame(event.id, matchNumber, null);
+      const contest = world.addContest(league.id, {
+        status: ContestStatus.OPEN,
+        contestType: ContestType.SQUARES,
+        sportEventIds: [event.id],
+        squaresGame: squaresGameOf(match.id),
+      });
+      matchOf.set(contest.id, match.id);
+      return { contestId: contest.id, entryIds: [randomUUID(), randomUUID()], userId: randomUUID(), sportEventId: event.id };
+    },
+    setGameStatus: async (board, status) => {
+      putMatch(board, (match) => ({ ...match, status, games: match.games.map((game) => ({ ...game, status })) }));
+    },
+    moveMatch: async (board, kickoff) => {
+      putMatch(board, (match) => ({ ...match, scheduledDate: kickoff }));
+    },
+    setContestStatus: async (board, status) => {
+      const contest = expectDefined(world.contests.get(board.contestId));
+      world.contests.set(board.contestId, { ...contest, status });
+    },
+  };
+}
+
+const claimOf = (board: Board, entry: 0 | 1, rowIndex: number, columnIndex: number, maxSquaresPerEntry = 10) => ({
+  contestId: board.contestId, contestEntryId: board.entryIds[entry], rowIndex, columnIndex, claimedByUserId: board.userId, maxSquaresPerEntry,
+});
+
+const drawOf = (board: Board) => ({
+  contestId: board.contestId, seed: 'contract-seed', rowDigits: IN_ORDER, columnDigits: [...IN_ORDER].reverse(),
+  drawnByUserId: board.userId, sportEventId: board.sportEventId, drawnAt: DRAWN_AT,
+});
+
+const placed = (boxes: ReadonlyArray<{ contestEntryId: string; rowIndex: number; columnIndex: number }>) => boxes.map((box) => [box.contestEntryId, box.rowIndex, box.columnIndex]);
+
+describeRepositoryContract<SquaresWorld>(
+  'ContestSquaresRepository',
+  { postgres: postgresWorld, inMemory: inMemoryWorld },
+  (world) => {
+    describe('ContestSquaresRepository.findSquares', () => {
+      it('answers the contest\'s claimed boxes by row then column, none of another contest', async () => {
+        const w = world();
+        const [mine, other] = [await w.board(), await w.board()];
+        await w.squares.claim(claimOf(mine, 0, 3, 1));
+        await w.squares.claim(claimOf(mine, 1, 0, 7));
+        await w.squares.claim(claimOf(mine, 0, 0, 2));
+        await w.squares.claim(claimOf(other, 0, 5, 5));
+        expect(placed(await w.squares.findSquares(mine.contestId))).toEqual([
+          [mine.entryIds[0], 0, 2],
+          [mine.entryIds[1], 0, 7],
+          [mine.entryIds[0], 3, 1],
+        ]);
+      });
+    });
+
+    describe('ContestSquaresRepository.claim', () => {
+      it('claims an empty box, refuses a taken one and one past the entry\'s limit, and lets the same box be claimed on another contest', async () => {
+        const w = world();
+        const [mine, other] = [await w.board(), await w.board()];
+        expect(await w.squares.claim(claimOf(mine, 0, 1, 1, 2))).toBe('claimed');
+        expect(await w.squares.claim(claimOf(mine, 1, 1, 1, 2))).toBe('taken');
+        expect(await w.squares.claim(claimOf(mine, 0, 1, 2, 2))).toBe('claimed');
+        expect(await w.squares.claim(claimOf(mine, 0, 1, 3, 2))).toBe('limitReached');
+        expect(await w.squares.claim(claimOf(mine, 1, 1, 3, 2))).toBe('claimed');
+        expect(await w.squares.claim(claimOf(other, 0, 1, 1, 2))).toBe('claimed');
+      });
+
+      it('refuses any claim once the contest\'s digits are drawn', async () => {
+        const w = world();
+        const board = await w.board();
+        await w.squares.recordDraw(drawOf(board));
+        expect(await w.squares.claim(claimOf(board, 0, 4, 4))).toBe('drawn');
+      });
+    });
+
+    describe('ContestSquaresRepository.recordDraw', () => {
+      it('records the digits once, answering the contest\'s boxes as drawn, and alreadyDrawn the second time', async () => {
+        const w = world();
+        const [board, other] = [await w.board(), await w.board()];
+        await w.squares.claim(claimOf(board, 1, 2, 2));
+        await w.squares.claim(claimOf(board, 0, 0, 9));
+        await w.squares.claim(claimOf(other, 0, 0, 0));
+        const drawn = await w.squares.recordDraw(drawOf(board));
+        expect(drawn === 'alreadyDrawn' ? drawn : placed(drawn)).toEqual([[board.entryIds[0], 0, 9], [board.entryIds[1], 2, 2]]);
+        expect(await w.squares.recordDraw(drawOf(board))).toBe('alreadyDrawn');
+        expect(await w.squares.claim(claimOf(other, 0, 1, 1))).toBe('claimed');
+      });
+    });
+
+    describe('ContestSquaresRepository.findDueForAutoDraw', () => {
+      it('finds an undrawn open board once its event\'s start is reached, its game having no kickoff of its own', async () => {
+        const w = world();
+        const board = await w.board();
+        expect(await w.squares.findDueForAutoDraw(EARLIER, new Date(KICKOFF.getTime() - 1))).not.toContain(board.contestId);
+        expect(await w.squares.findDueForAutoDraw(EARLIER, KICKOFF)).toContain(board.contestId);
+      });
+
+      it('follows a moved match\'s kickoff over its event\'s start, Game 1 kicking off with its match', async () => {
+        const w = world();
+        const board = await w.board();
+        const moved = new Date(KICKOFF.getTime() + 2 * HOUR);
+        await w.moveMatch(board, moved);
+        expect(await w.squares.findDueForAutoDraw(EARLIER, KICKOFF)).not.toContain(board.contestId);
+        expect(await w.squares.findDueForAutoDraw(EARLIER, moved)).toContain(board.contestId);
+      });
+
+      it('finds a board whose game is under way before its kickoff, and none whose game is over or cancelled', async () => {
+        const w = world();
+        const [underWay, over, cancelled] = [await w.board(), await w.board(), await w.board()];
+        await w.setGameStatus(underWay, MatchStatus.IN_PROGRESS);
+        await w.setGameStatus(over, MatchStatus.COMPLETED);
+        await w.setGameStatus(cancelled, MatchStatus.CANCELLED);
+        const due = await w.squares.findDueForAutoDraw(EARLIER, new Date(EARLIER.getTime() + 1));
+        expect(due).toContain(underWay.contestId);
+        expect(await w.squares.findDueForAutoDraw(EARLIER, KICKOFF)).not.toContain(over.contestId);
+        expect(await w.squares.findDueForAutoDraw(EARLIER, KICKOFF)).not.toContain(cancelled.contestId);
+      });
+
+      it('finds a postponed game\'s board only while its kickoff is still ahead', async () => {
+        const w = world();
+        const board = await w.board();
+        await w.setGameStatus(board, MatchStatus.POSTPONED);
+        expect(await w.squares.findDueForAutoDraw(EARLIER, KICKOFF)).toContain(board.contestId);
+        expect(await w.squares.findDueForAutoDraw(KICKOFF, new Date(KICKOFF.getTime() + HOUR))).not.toContain(board.contestId);
+      });
+
+      it('finds no board that is drawn already, a draft, or completed', async () => {
+        const w = world();
+        const [drawn, draft, done] = [await w.board(), await w.board(), await w.board()];
+        await w.squares.recordDraw(drawOf(drawn));
+        await w.setContestStatus(draft, ContestStatus.DRAFT);
+        await w.setContestStatus(done, ContestStatus.COMPLETED);
+        const due = await w.squares.findDueForAutoDraw(EARLIER, KICKOFF);
+        expect(due).not.toContain(drawn.contestId);
+        expect(due).not.toContain(draft.contestId);
+        expect(due).not.toContain(done.contestId);
+      });
+
+      it('finds a full board before its kickoff', async () => {
+        const w = world();
+        const [full, partly] = [await w.board(), await w.board()];
+        for (let row = 0; row < 10; row += 1) {
+          for (let column = 0; column < 10; column += 1) {
+            await w.squares.claim(claimOf(full, ((row + column) % 2) as 0 | 1, row, column, 100));
+            if (row === 0) await w.squares.claim(claimOf(partly, 0, row, column, 100));
+          }
+        }
+        const due = await w.squares.findDueForAutoDraw(EARLIER, new Date(EARLIER.getTime() + 1));
+        expect(due).toContain(full.contestId);
+        expect(due).not.toContain(partly.contestId);
+      });
+    });
+  },
+);
