@@ -142,7 +142,7 @@ export interface CommissionerNoticeDeps extends LeagueMemberDeps {
   eventPages: Pick<EventPageService, 'pagesByEvent'>;
   /** Last year's contests' winners. */
   standings: Pick<ContestEntryStandingRepository, 'findWinnersByContests'>;
-  email: Pick<EmailService, 'send' | 'toldAbout' | 'leaguesToldAbout'>;
+  email: Pick<EmailService, 'sendMany' | 'toldAbout' | 'leaguesToldAbout'>;
   /** Where the sweep queues each league's notices (#2850). */
   jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
   appBaseUrl: string;
@@ -512,15 +512,16 @@ export class CommissionerNotices implements DueNotifications {
         const thisWeek = listed.filter((listedEvent) => listedEvent.startsAt.getTime() < nextWeekFrom);
         const nextWeek = listed.filter((listedEvent) => listedEvent.startsAt.getTime() >= nextWeekFrom);
         const contestsUrl = buildLeagueAdminContestsUrl(this.deps.appBaseUrl, league.leagueCode);
-        for (const user of await run.commissioners.of(league.id)) {
-          await this.deps.email.send('EVENT_WEEKLY_DIGEST', {
-            to: emailRecipientOf(user),
-            about: { kind: EmailSubjectKind.LEAGUE_DAY, leagueId: league.id, day: emailDay(monday) },
-            league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
-            data: { userName: formatPersonName(user), leagueName: league.name, thisWeek, nextWeek, contestsUrl },
-          });
-          sent.push(league.id);
-        }
+        const users = await run.commissioners.of(league.id);
+        // Every commissioner's email in one write (#3003): all are recorded or none is, so a failure
+        // never leaves the notice told to some and the rest lost to the told check.
+        await this.deps.email.sendMany('EVENT_WEEKLY_DIGEST', users.map((user) => ({
+          to: emailRecipientOf(user),
+          about: { kind: EmailSubjectKind.LEAGUE_DAY, leagueId: league.id, day: emailDay(monday) },
+          league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
+          data: { userName: formatPersonName(user), leagueName: league.name, thisWeek, nextWeek, contestsUrl },
+        })));
+        sent.push(...users.map(() => league.id));
       } catch (error) {
         this.deps.logger?.error({
           action: 'email.weeklyDigest.failed',
@@ -561,22 +562,22 @@ export class CommissionerNotices implements DueNotifications {
     const howItWorksUrl = eventPageUrl ?? buildLeagueContestTypesUrl(this.deps.appBaseUrl, league.leagueCode);
     const setups = set.setups.map(({ template }) => this.setupTile(template, howItWorksUrl));
     const users = await commissioners.of(league.id);
-    for (const user of users) {
-      await this.deps.email.send('EVENT_COMING_UP', {
-        to: emailRecipientOf(user),
-        about: { kind: EmailSubjectKind.LEAGUE_SLOT_SET, leagueId: league.id, seasonSlotIds: set.seasonSlotIds },
-        league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
-        data: {
-          userName: formatPersonName(user),
-          leagueName: league.name,
-          event,
-          released,
-          setups,
-          lastYear,
-          contestsUrl,
-        },
-      });
-    }
+    // Every commissioner's email in one write (#3003): all are recorded or none is, so a failure
+    // never leaves the notice told to some and the rest lost to the told check.
+    await this.deps.email.sendMany('EVENT_COMING_UP', users.map((user) => ({
+      to: emailRecipientOf(user),
+      about: { kind: EmailSubjectKind.LEAGUE_SLOT_SET, leagueId: league.id, seasonSlotIds: set.seasonSlotIds },
+      league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
+      data: {
+        userName: formatPersonName(user),
+        leagueName: league.name,
+        event,
+        released,
+        setups,
+        lastYear,
+        contestsUrl,
+      },
+    })));
     return users.length;
   }
 
@@ -645,24 +646,24 @@ export class CommissionerNotices implements DueNotifications {
     ));
     const contestTypesUrl = buildLeagueContestTypesUrl(this.deps.appBaseUrl, league.leagueCode);
     const users = await commissioners.of(league.id);
-    for (const user of users) {
-      await this.deps.email.send('EVENT_READY_FOR_CONTESTS', {
-        to: emailRecipientOf(user),
-        about: { kind: EmailSubjectKind.LEAGUE_SLOT_SET, leagueId: league.id, seasonSlotIds: set.seasonSlotIds },
-        league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
-        data: {
-          userName: formatPersonName(user),
-          leagueName: league.name,
-          event,
-          // The field's size in the commissioner's locale (#1962).
-          field: fieldSize > 0 ? formatParticipantCount(fieldSize, sportVocabulary(sportDefinition, user.locale).participant, user.locale) : null,
-          setups,
-          lastYear,
-          eventPageUrl,
-          contestTypesUrl,
-        },
-      });
-    }
+    // Every commissioner's email in one write (#3003): all are recorded or none is, so a failure
+    // never leaves the notice told to some and the rest lost to the told check.
+    await this.deps.email.sendMany('EVENT_READY_FOR_CONTESTS', users.map((user) => ({
+      to: emailRecipientOf(user),
+      about: { kind: EmailSubjectKind.LEAGUE_SLOT_SET, leagueId: league.id, seasonSlotIds: set.seasonSlotIds },
+      league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
+      data: {
+        userName: formatPersonName(user),
+        leagueName: league.name,
+        event,
+        // The field's size in the commissioner's locale (#1962).
+        field: fieldSize > 0 ? formatParticipantCount(fieldSize, sportVocabulary(sportDefinition, user.locale).participant, user.locale) : null,
+        setups,
+        lastYear,
+        eventPageUrl,
+        contestTypesUrl,
+      },
+    })));
     return users.length;
   }
 
@@ -749,20 +750,20 @@ export class CommissionerNotices implements DueNotifications {
   ): Promise<number> {
     const contestAdminUrl = buildContestAdminUrl(this.deps.appBaseUrl, league.leagueCode, contest.id);
     const users = await commissioners.of(league.id);
-    for (const user of users) {
-      await this.deps.email.send('CONTEST_NOT_OPEN', {
-        to: emailRecipientOf(user),
-        about: { kind: EmailSubjectKind.CONTEST, contestId: contest.id },
-        league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
-        data: {
-          userName: formatPersonName(user),
-          leagueName: league.name,
-          contestName: contest.name,
-          closesAt,
-          contestAdminUrl,
-        },
-      });
-    }
+    // Every commissioner's email in one write (#3003): all are recorded or none is, so a failure
+    // never leaves the notice told to some and the rest lost to the told check.
+    await this.deps.email.sendMany('CONTEST_NOT_OPEN', users.map((user) => ({
+      to: emailRecipientOf(user),
+      about: { kind: EmailSubjectKind.CONTEST, contestId: contest.id },
+      league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
+      data: {
+        userName: formatPersonName(user),
+        leagueName: league.name,
+        contestName: contest.name,
+        closesAt,
+        contestAdminUrl,
+      },
+    })));
     return users.length;
   }
 }
