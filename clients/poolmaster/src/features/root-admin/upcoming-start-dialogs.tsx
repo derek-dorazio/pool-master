@@ -26,6 +26,13 @@ import { useSportLeagueQuery } from './use-sport-league-overviews';
 import { useChangeSyncFindingStatus } from './use-sync-findings';
 import { useEnterGameKickoff } from './use-upcoming-starts';
 
+/** A dialog shown while its line asks for it: any request to shut it closes it. */
+function closeOnShut(onClose: () => void) {
+  return (open: boolean) => {
+    if (!open) onClose();
+  };
+}
+
 /**
  * Enter kickoff (#3066) for a Game the feed sent no kickoff for, or its day only: typed in the
  * viewer's time zone, and held until the feed sends a kickoff with its time, which replaces it.
@@ -51,7 +58,7 @@ export function EnterKickoffDialog({ eventId, game, name, onClose }: { eventId: 
       onConfirm={() => {
         if (kickoff !== undefined) mutation.mutate({ eventId, gameId: game.id, kickoff });
       }}
-      onOpenChange={(open) => (open ? undefined : onClose())}
+      onOpenChange={closeOnShut(onClose)}
       open
       pendingLabel="Entering..."
       testId={testId}
@@ -82,11 +89,11 @@ export function WaiveStartFindingDialog({ row, onClose }: { row: UpcomingStartRo
     <ConfirmDialog
       confirmLabel={enumLabel('ProviderSyncFindingAction', ProviderSyncFindingAction.WAIVE)}
       error={mutation.isError ? extractErrorMessage(mutation.error, { fallback: 'We could not waive the finding.' }) : null}
-      isConfirmDisabled={findingId === '' || note.trim() === ''}
+      isConfirmDisabled={note.trim() === ''}
       isPending={mutation.isPending}
       onCancel={onClose}
       onConfirm={() => mutation.mutate({ action: ProviderSyncFindingAction.WAIVE, waiveNote: note })}
-      onOpenChange={(open) => (open ? undefined : onClose())}
+      onOpenChange={closeOnShut(onClose)}
       open
       pendingLabel="Waiving..."
       testId={testId}

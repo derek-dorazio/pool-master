@@ -22,6 +22,7 @@ const mocks = vi.hoisted(() => ({
   changeProviderSyncFindingStatus: vi.fn(),
   listSportLeagueSeasons: vi.fn(),
   getSportLeague: vi.fn(),
+  getSeasonSlotGames: vi.fn(),
 }));
 
 bindApiMocks(mocks);
@@ -117,6 +118,9 @@ beforeEach(() => {
   mocks.syncLeagueEvents.mockResolvedValue({ data: { job: { id: 'job-1' } } });
   mocks.enterGameKickoff.mockResolvedValue({ data: { matches: [] } });
   mocks.listSportLeagueSeasons.mockResolvedValue({ data: { seasons: [BOWL_SEASON] } });
+  mocks.getSeasonSlotGames.mockResolvedValue({
+    data: { slot: { seasonSlotId: 'slot-bowl', confirmable: true, editable: true, windowStartsAt: null, windowEndsAt: null, games: [], findings: [] } },
+  });
   mocks.getSportLeague.mockResolvedValue({ data: { sportLeague: sportLeagueFixture({ id: 'nfl', timeZone: 'America/New_York' }) } });
 });
 
@@ -268,6 +272,89 @@ describe('RootAdminUpcomingStartsPage', () => {
     await chooseAction('slot-bowl', 'Open event ›');
 
     expect(await screen.findByTestId('location')).toHaveTextContent('/manage/sports/football/events/event-1');
+  });
+
+  it('opens the slot\'s feed games from Confirm games, and reads the watch again once it closes', async () => {
+    renderPage();
+
+    await screen.findByTestId('root-admin-upcoming-start-slot-bowl');
+    await chooseAction('slot-bowl', 'Confirm games');
+
+    expect(await screen.findByTestId('root-admin-season-slot-games-dialog')).toBeInTheDocument();
+    expect(mocks.getSeasonSlotGames).toHaveBeenCalledWith(expect.objectContaining({ path: { seasonSlotId: 'slot-bowl' } }));
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByTestId('root-admin-season-slot-games-dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(mocks.listUpcomingStarts.mock.calls.length).toBeGreaterThan(1));
+  });
+
+  it('says so when the slot is not among its league\'s Seasons', async () => {
+    mocks.listSportLeagueSeasons.mockResolvedValue({ data: { seasons: [] } });
+    renderPage();
+
+    await screen.findByTestId('root-admin-upcoming-start-slot-bowl');
+    await chooseAction('slot-bowl', 'Set window');
+
+    expect(await screen.findByTestId('root-admin-upcoming-start-slot-missing')).toBeInTheDocument();
+  });
+
+  it('says so when the league\'s Seasons cannot be read', async () => {
+    mocks.listSportLeagueSeasons.mockResolvedValue({ error: { error: { code: 'EVENT_NOT_FOUND', message: 'nope' } } });
+    renderPage();
+
+    await screen.findByTestId('root-admin-upcoming-start-slot-bowl');
+    await chooseAction('slot-bowl', 'Set window');
+
+    expect(await screen.findByText('Event not found.')).toBeInTheDocument();
+  });
+
+  it('says so when the slot\'s league cannot be read for its time zone', async () => {
+    mocks.getSportLeague.mockResolvedValue({ error: { error: { code: 'EVENT_NOT_FOUND', message: 'nope' } } });
+    mocks.listSportLeagueSeasons.mockResolvedValue({ error: { error: { code: 'EVENT_NOT_FOUND', message: 'nope' } } });
+    renderPage();
+
+    await screen.findByTestId('root-admin-upcoming-start-slot-bowl');
+    await chooseAction('slot-bowl', 'Set window');
+
+    expect(await screen.findByText('Event not found.')).toBeInTheDocument();
+    expect(screen.queryByTestId('root-admin-season-slot-dialog')).not.toBeInTheDocument();
+  });
+
+  it('asks which finding to waive when the line holds more than one, and keeps the dialog open with the reason when refused', async () => {
+    mocks.listUpcomingStarts.mockResolvedValue({
+      data: { ...STARTS, slots: [{ ...BOWL, openFindings: [{ id: 'finding-a', kind: 'START_TIME_MISSING' }, { id: 'finding-b', kind: 'SLOT_GAMES_NOT_PLACED_AT_START' }] }] },
+    });
+    mocks.changeProviderSyncFindingStatus.mockResolvedValue({ error: { error: { code: 'EVENT_NOT_FOUND', message: 'nope' } } });
+    renderPage();
+
+    await screen.findByTestId('root-admin-upcoming-start-slot-bowl');
+    await chooseAction('slot-bowl', 'Waive finding');
+    const dialog = await screen.findByTestId('root-admin-upcoming-start-waive');
+    await userEvent.selectOptions(within(dialog).getByTestId('root-admin-upcoming-start-waive-finding'), 'finding-b');
+    await userEvent.type(within(dialog).getByTestId('root-admin-upcoming-start-waive-note'), 'Bowl moved');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Waive' }));
+
+    await waitFor(() => expect(mocks.changeProviderSyncFindingStatus).toHaveBeenCalledWith(expect.objectContaining({ path: { findingId: 'finding-b' } })));
+    expect(await screen.findByText('Event not found.')).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByTestId('root-admin-upcoming-start-waive')).not.toBeInTheDocument());
+  });
+
+  it('cannot enter an empty kickoff, and closes on Cancel or Escape without writing', async () => {
+    renderPage();
+
+    await screen.findByTestId('root-admin-upcoming-start-game-day');
+    await chooseAction('game-day', 'Enter kickoff');
+    const dialog = await screen.findByTestId('root-admin-upcoming-start-kickoff');
+    await userEvent.clear(within(dialog).getByTestId('root-admin-upcoming-start-kickoff-value'));
+    expect(within(dialog).getByRole('button', { name: 'Enter kickoff' })).toBeDisabled();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByTestId('root-admin-upcoming-start-kickoff')).not.toBeInTheDocument());
+
+    await chooseAction('game-day', 'Enter kickoff');
+    await screen.findByTestId('root-admin-upcoming-start-kickoff');
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByTestId('root-admin-upcoming-start-kickoff')).not.toBeInTheDocument());
+    expect(mocks.enterGameKickoff).not.toHaveBeenCalled();
   });
 
   it('reads the watch again every minute', async () => {
