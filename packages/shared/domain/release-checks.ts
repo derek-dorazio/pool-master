@@ -91,12 +91,6 @@ export const ReleaseAttemptOutcome = {
 } as const;
 export type ReleaseAttemptOutcome = (typeof ReleaseAttemptOutcome)[keyof typeof ReleaseAttemptOutcome];
 
-/** What started a release attempt. Only the hourly sweep queues one today; a root admin's button releases at once. */
-export const ReleaseAttemptTrigger = {
-  SCHEDULE: 'SCHEDULE',
-} as const;
-export type ReleaseAttemptTrigger = (typeof ReleaseAttemptTrigger)[keyof typeof ReleaseAttemptTrigger];
-
 /** Why a release attempt was skipped. */
 export const ReleaseAttemptSkipReason = {
   NOT_DRAFT: 'NOT_DRAFT',

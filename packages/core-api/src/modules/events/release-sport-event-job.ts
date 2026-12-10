@@ -11,7 +11,6 @@ import {
   JobErrorType,
   ReleaseAttemptOutcome,
   type BackgroundJobOutcome,
-  ReleaseAttemptTrigger,
   type BackgroundJobRequest,
   type ReleaseAttemptResult,
 } from '@poolmaster/shared/domain';
@@ -22,7 +21,6 @@ import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../background-
 
 export const ReleaseSportEventJobPayloadSchema = z.object({
   sportEventId: z.string().min(1),
-  trigger: z.enum(ReleaseAttemptTrigger),
 });
 export type ReleaseSportEventJobPayload = z.infer<typeof ReleaseSportEventJobPayloadSchema>;
 
@@ -32,7 +30,7 @@ export type ReleaseSportEventJobPayload = z.infer<typeof ReleaseSportEventJobPay
  * more.
  */
 export function releaseSportEventJob(jobs: Pick<BackgroundJobQueue, 'request'>, sportEventId: string): BackgroundJobRequest {
-  return jobs.request(BackgroundJobType.RELEASE_SPORT_EVENT, { sportEventId, trigger: ReleaseAttemptTrigger.SCHEDULE }, {
+  return jobs.request(BackgroundJobType.RELEASE_SPORT_EVENT, { sportEventId }, {
     dedupeKey: `${BackgroundJobType.RELEASE_SPORT_EVENT}:${sportEventId}`,
   });
 }
