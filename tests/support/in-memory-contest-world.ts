@@ -506,7 +506,7 @@ export class InMemoryContestWorld {
         [...this.contests.values()].filter((contest) =>
           contest.squaresGame !== undefined && gameIds.includes(contest.squaresGame.sportEventRoundMatchGameId)
           && (!filter?.statuses || filter.statuses.includes(contest.status))
-          && (!filter?.excludeStatuses || !filter.excludeStatuses.includes(contest.status))),
+          && (!filter?.excludeStatuses || !filter.excludeStatuses.includes(contest.status))).sort(oldestFirst),
       findIdsCoveringSeasonSlot: unexercised('ContestRepository.findIdsCoveringSeasonSlot'),
       findBySportEvents: async (sportEventIds) =>
         [...this.contests.values()].filter((contest) => contest.sportEventIds.some((sportEventId) => sportEventIds.includes(sportEventId))).sort(oldestFirst),

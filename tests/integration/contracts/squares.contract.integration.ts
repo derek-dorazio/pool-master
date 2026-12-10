@@ -3,9 +3,9 @@
  * fake the squares service tests use (rules/testing-rules.md §2 *In-memory fakes*).
  */
 import { randomUUID } from 'node:crypto';
-import type { ContestSquaresRepository } from '@poolmaster/shared/db';
+import type { ContestRepository, ContestSquaresRepository } from '@poolmaster/shared/db';
 import { ContestStatus, ContestType, MatchStatus, Sport } from '@poolmaster/shared/domain';
-import { PrismaSquaresRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaContestRepository, PrismaSquaresRepository } from '../../../packages/core-api/src/adapters';
 import { expectDefined } from '../../support/expect-defined';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { InMemoryGamePicks } from '../../support/in-memory-game-picks';
@@ -27,10 +27,13 @@ interface Board {
   entryIds: [string, string];
   userId: string;
   sportEventId: string;
+  /** The game the board is drawn for. */
+  gameId: string;
 }
 
 interface SquaresWorld {
   squares: ContestSquaresRepository;
+  contests: Pick<ContestRepository, 'findSquaresOnGames'>;
   /** A new open squares board on its own game, kicking off at KICKOFF. */
   board(): Promise<Board>;
   /** Sets the status of the board's game. */
@@ -51,10 +54,11 @@ async function postgresWorld(): Promise<SquaresWorld> {
   const games = new Map<string, string>();
   return {
     squares: new PrismaSquaresRepository(getAppPrisma()),
+    contests: new PrismaContestRepository(getAppPrisma()),
     board: async () => {
       const fixture = await seedSquaresContest();
       games.set(fixture.contestId, fixture.gameId);
-      return { contestId: fixture.contestId, entryIds: fixture.entryIds, userId: fixture.userId, sportEventId: fixture.sportEventId };
+      return { contestId: fixture.contestId, entryIds: fixture.entryIds, userId: fixture.userId, sportEventId: fixture.sportEventId, gameId: fixture.gameOneId };
     },
     setGameStatus: async (board, status) => {
       await prisma.sportEventRoundMatchGame.updateMany({
@@ -83,6 +87,7 @@ function inMemoryWorld(): SquaresWorld {
   };
   return {
     squares: squares.repo(),
+    contests: world.contestRepo(),
     board: async () => {
       const league = world.addLeague();
       const event = world.addSportEvent({ name: `Squares Event ${randomUUID().slice(0, 6)}`, startDate: KICKOFF, sport: Sport.FOOTBALL });
@@ -94,9 +99,11 @@ function inMemoryWorld(): SquaresWorld {
         contestType: ContestType.SQUARES,
         sportEventIds: [event.id],
         squaresGame: squaresGameOf(match.id),
+        // Made in order, as the database stamps each row's createdAt.
+        createdAt: new Date(Date.now() - 60_000 + matchNumber),
       });
       matchOf.set(contest.id, match.id);
-      return { contestId: contest.id, entryIds: [randomUUID(), randomUUID()], userId: randomUUID(), sportEventId: event.id };
+      return { contestId: contest.id, entryIds: [randomUUID(), randomUUID()], userId: randomUUID(), sportEventId: event.id, gameId: squaresGameOf(match.id).sportEventRoundMatchGameId };
     },
     setGameStatus: async (board, status) => {
       putMatch(board, (match) => ({ ...match, status, games: match.games.map((game) => ({ ...game, status })) }));
@@ -126,6 +133,23 @@ describeRepositoryContract<SquaresWorld>(
   'ContestSquaresRepository',
   { postgres: postgresWorld, inMemory: inMemoryWorld },
   (world) => {
+    describe('ContestRepository.findSquaresOnGames', () => {
+      it('answers the squares contests drawn for the games oldest first, narrowed by status, not a board on another game', async () => {
+        const w = world();
+        const first = await w.board();
+        const second = await w.board();
+        const other = await w.board();
+        await w.setContestStatus(second, ContestStatus.COMPLETED);
+        const contestIds = async (filter?: Parameters<typeof w.contests.findSquaresOnGames>[1]) =>
+          (await w.contests.findSquaresOnGames([first.gameId, second.gameId], filter)).map((contest) => contest.id);
+        expect(await contestIds()).toEqual([first.contestId, second.contestId]);
+        expect(await contestIds({ excludeStatuses: [ContestStatus.COMPLETED] })).toEqual([first.contestId]);
+        expect(await contestIds({ statuses: [ContestStatus.COMPLETED] })).toEqual([second.contestId]);
+        expect(await w.contests.findSquaresOnGames([])).toEqual([]);
+        expect((await w.contests.findSquaresOnGames([other.gameId])).map((contest) => contest.id)).toEqual([other.contestId]);
+      });
+    });
+
     describe('ContestSquaresRepository.findSquares', () => {
       it('answers the contest\'s claimed boxes by row then column, none of another contest', async () => {
         const w = world();
