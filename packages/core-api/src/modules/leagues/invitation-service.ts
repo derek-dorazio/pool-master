@@ -552,17 +552,17 @@ export class InvitationService {
       const acceptance = invitation.inviteType === InviteType.EMAIL ? { acceptedBy: userId, acceptedAt: new Date() } : null;
       const used = await repos.leagueInvitations.recordUse(invitation, acceptance);
       if (!used) {
-        // Another request settled it since the read above: answered as that request left it,
-        // revoked or used up (#2981).
+        // Another request settled it since the read above: a revoke, or the uses it had left
+        // taken (its last use also marks it ACCEPTED, which is still "used up" to this caller) (#2981).
         const current = await repos.leagueInvitations.findById(invitation.id);
-        const settled = current
-          ? acceptRefusalOf({ ...current, uses: { max: current.maxUses, current: current.currentUses } }, new Date())
-          : InvitationRefusal.REVOKED;
+        const settled = current?.status === InvitationStatus.REVOKED || !current
+          ? InvitationRefusal.REVOKED
+          : InvitationRefusal.EXHAUSTED;
         this.logger?.warn({
           action: 'leagueInvitation.accept.settledMeanwhile',
-          data: { userId, invitationId: invitation.id, refusal: settled ?? InvitationRefusal.EXHAUSTED },
+          data: { userId, invitationId: invitation.id, refusal: settled },
         }, 'Cannot accept invitation another request settled');
-        throw refusedInvitationError(settled ?? InvitationRefusal.EXHAUSTED);
+        throw refusedInvitationError(settled);
       }
       const membership = existingMembership
         ? await repos.leagueMemberships.update(existingMembership.id, {
