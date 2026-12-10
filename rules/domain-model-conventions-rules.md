@@ -1075,9 +1075,10 @@ A query reads that fact; it never works it out by comparing a time, however clos
   status. The one exception is a test-data branch (an object that also says `isTestData: true`),
   whose events have no slots of their own.
 - `npm run rules:check:due-reads` (`scripts/check-due-reads.mjs`) fails a time comparison in a
-  query's `where` (followed through locals and same-file helpers) with no `Due:` line, and any
-  event-date comparison outside a test-data branch, at zero; `--list` prints every due read. A
-  where passed in from another file hides its comparisons from it, and a review holds those.
+  query's `where` (followed through locals and through helper functions, in the same file or
+  imported) with no `Due:` line, and any event-date comparison outside a test-data branch, at
+  zero; `--list` prints every due read. A where that reaches the query as a parameter hides its
+  comparisons from it, and a review holds those.
 
 ### Feed fit: right source or none, and a mismatch is raised, not bridged
 

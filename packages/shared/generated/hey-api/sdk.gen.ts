@@ -318,7 +318,7 @@ export const getVersion = <ThrowOnError extends boolean = false>(options?: Optio
 /**
  * List leagues
  *
- * Returns the leagues the caller belongs to, together with the caller's own memberships once as an array. It powers the welcome page, header selector and My Leagues overview. The leagues list is the one inherently multi-league surface, so it is the one place the viewer's relationship travels as a set rather than per row (access rule A8). `search` and `isActive` narrow it; nothing pages it.
+ * Returns the leagues the caller belongs to, together with the caller's own memberships once as an array. It powers the welcome page, header selector and My Leagues overview. The leagues list is the one inherently multi-league surface, so it is the one place the viewer's relationship travels as a set rather than per row (access rule A8). Nothing narrows or pages it.
  *
  * A root admin reads every league through `listCustomerLeagues`.
  */

@@ -8,7 +8,7 @@
  * come so a job can act. Two failures, at zero (there is no baseline):
  *
  *   - **A time comparison outside a due read.** A query's `where` (followed through locals and
- *     same-file helper functions) compares a date with `lt`, `lte`, `gt` or `gte`, and neither the
+ *     helper functions, in the same file or imported) compares a date with `lt`, `lte`, `gt` or `gte`, and neither the
  *     method nor the port member it implements has a `Due:` line in its JSDoc naming what the read
  *     moves (`Due: picks lock at the slot's start`).
  *   - **An event's computed dates in a where.** `SportEvent.startDate` and `endDate` summarize the
@@ -49,19 +49,27 @@ function propertyKey(property) {
   return null;
 }
 
-/** The function declared in this file whose name a call's callee names, or null. */
-function sameFileFunction(call) {
+/** A function-like declaration's body owner: a function declaration, or a variable holding an arrow or function expression. */
+function functionOf(declaration) {
+  if (!declaration) return null;
+  if (ts.isFunctionDeclaration(declaration)) return declaration;
+  if (ts.isVariableDeclaration(declaration) && declaration.initializer && (ts.isArrowFunction(declaration.initializer) || ts.isFunctionExpression(declaration.initializer))) return declaration.initializer;
+  return null;
+}
+
+/**
+ * The function a call's callee names, or null: one declared in this file, or one imported from
+ * another (resolved through the import), so a `where` a shared helper builds is read too.
+ */
+function calledFunction(checker, call) {
   if (!ts.isIdentifier(call.expression)) return null;
-  const name = call.expression.text;
-  let found = null;
-  const visit = (node) => {
-    if (found) return;
-    if (ts.isFunctionDeclaration(node) && node.name?.text === name) found = node;
-    else if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.name.text === name && node.initializer && ts.isArrowFunction(node.initializer)) found = node.initializer;
-    else ts.forEachChild(node, visit);
-  };
-  visit(call.getSourceFile());
-  return found;
+  let symbol = checker.getSymbolAtLocation(call.expression);
+  if (symbol && symbol.flags & ts.SymbolFlags.Alias) symbol = checker.getAliasedSymbol(symbol);
+  for (const declaration of symbol?.getDeclarations() ?? []) {
+    const found = functionOf(declaration);
+    if (found) return found;
+  }
+  return null;
 }
 
 /** The initializer of a local of the function around `identifier`, or null. */
@@ -81,7 +89,7 @@ function localInitializer(identifier) {
 
 /**
  * The comparisons in a where expression: `[{ node, key, column, eventDate, testBranch }]`, following
- * locals and same-file helpers. `column` is the key the comparison object is the value of;
+ * locals and helpers, in this file or imported. `column` is the key the comparison object is the value of;
  * `eventDate` marks a `startDate`/`endDate` of a sport event (the query's own model, or a relation
  * named for events); `testBranch` an object that also says `isTestData: true`.
  */
@@ -97,7 +105,7 @@ export function comparisonsIn(checker, expression, { eventModel }) {
       return;
     }
     if (ts.isCallExpression(node)) {
-      const helper = sameFileFunction(node);
+      const helper = calledFunction(checker, node);
       if (helper && !followed.has(helper)) {
         followed.add(helper);
         const body = helper.body;

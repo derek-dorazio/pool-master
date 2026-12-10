@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import ts from 'typescript';
 
-import { checkRepositoryInputs, checkRouteParameters, inputsSent, isProductionFile, optionalInputs, readRouteQueryParameters } from './check-query-callers.mjs';
+import { checkRepositoryInputs, checkRouteParameters, inputsSent, isProductionFile, optionalInputs, queryKeysOfSource, readRouteQueryParameters } from './check-query-callers.mjs';
 
 function programOf(code) {
   const fileName = '/virtual/x.ts';
@@ -106,5 +106,35 @@ describe('route query parameters', () => {
     const routes = readRouteQueryParameters(document);
     assert.deepEqual(checkRouteParameters(routes, { sent: new Map([['listEvents', new Set(['seasonId'])]]), writtenUrls: new Set(['status']) }), []);
     assert.deepEqual(checkRouteParameters(routes, { sent: new Map([['listEvents', new Set(['*'])]]), writtenUrls: new Set() }), []);
+  });
+});
+
+describe('queryKeysOfSource', () => {
+  const routes = [
+    { operationId: 'listLeagues', method: 'GET', path: '/api/v1/leagues/', parameters: ['search'] },
+    { operationId: 'listParticipants', method: 'GET', path: '/api/v1/participants/', parameters: ['q', 'sportLeagueId'] },
+  ];
+  const sentBy = (text, options) => Object.fromEntries([...queryKeysOfSource('x.ts', text, routes, options)].map(([id, keys]) => [id, [...keys].sort()]));
+
+  it('counts an SDK call with no options as sending no parameter', () => {
+    assert.deepEqual(sentBy("import { listLeagues } from '@/lib/api'; listLeagues();"), { listLeagues: [] });
+  });
+
+  it('counts only a call of the function imported from the SDK, not a same-named method', () => {
+    assert.deepEqual(sentBy("const page = { listParticipants(id) {} }; page.listParticipants(id);"), {});
+    assert.deepEqual(sentBy("import { listParticipants as list } from '@poolmaster/shared/generated/hey-api'; list({ client, query: { sportLeagueId } });"), { listParticipants: ['sportLeagueId'] });
+  });
+
+  it('collects the keys of both arms of a conditional spread in a query', () => {
+    assert.deepEqual(sentBy("import { listParticipants } from '@/lib/api'; listParticipants({ query: { sportLeagueId, ...(term ? { q: term } : {}) } });"), { listParticipants: ['q', 'sportLeagueId'] });
+  });
+
+  it('answers any for a query that is not a literal', () => {
+    assert.deepEqual(sentBy("import { listLeagues } from '@/lib/api'; listLeagues({ query });"), { listLeagues: ['*'] });
+  });
+
+  it('reads an operational script\'s GET by path with params', () => {
+    assert.deepEqual(sentBy("api.get('/api/v1/participants', { headers, params: { q: prefix } });", { operational: true }), { listParticipants: ['q'] });
+    assert.deepEqual(sentBy("api.get('/api/v1/participants', { headers, params: { q: prefix } });"), {});
   });
 });

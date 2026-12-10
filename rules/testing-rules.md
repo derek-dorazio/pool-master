@@ -1418,8 +1418,10 @@ selector and a test alive for no one, and the next writer reads it as a question
 each optional input of a forked query method's port (an optional parameter, an optional field of
 an object parameter, or a field only some arms of a union parameter have) is sent by at least one
 call outside tests (core-api source or a repo script), and each query parameter of a route is sent
-by at least one production client: a generated-SDK call in the web app, a repo script or core-api
-source, or a URL the API writes itself (an email's link). `npm run rules:check:query-callers`
+by at least one production client: a call of a generated-SDK function (imported from the SDK) in
+the web app, a repo script or core-api source, an operational script that calls the deployed API by
+path (the QA residue sweep), or a URL the API writes itself (an email's link). An SDK call with no
+options sends no parameter. `npm run rules:check:query-callers`
 (`scripts/check-query-callers.mjs`) fails the rest at zero; `--list` shows each input's production
 callers. A call that passes an object it did not write out, spreads one in, or passes on its own
 optional value counts as sending everything, so the check is a floor: a review still asks who sends

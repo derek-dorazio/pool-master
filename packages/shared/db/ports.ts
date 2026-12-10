@@ -142,12 +142,6 @@ export interface UserRepository {
 // --- League ---
 
 /** Filters that narrow a member's own league list. */
-export interface LeagueSearchFilters {
-  /** Case-insensitive substring matched against the league name. */
-  search?: string;
-  isActive?: boolean;
-}
-
 /**
  * What a league update may change. The league code is its web address and never changes after
  * creation (the create dialog says so), so it is left out, as are the identity and timestamps.
@@ -232,11 +226,8 @@ export interface LeagueRepository {
    * application code: `membershipRepo.findByUser` followed by a `findById` per membership,
    * which is N+1 and had to log and skip memberships whose league had vanished. One query
    * cannot produce that orphan case, because the join only returns rows that exist.
-   *
-   * `filters` narrow it in SQL (#1182), so a member's search never reads all their leagues to
-   * keep a few.
    */
-  findByUser(userId: string, filters?: LeagueSearchFilters): Promise<League[]>;
+  findByUser(userId: string): Promise<League[]>;
 
   /**
    * The points table starts STANDARD, the plan PREMIUM renewing six months from now and event

@@ -144,9 +144,8 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
       tags: ['Leagues'],
       summary: 'List leagues',
       description:
-        'Returns the leagues the caller belongs to, together with the caller\'s own memberships once as an array. It powers the welcome page, header selector and My Leagues overview. The leagues list is the one inherently multi-league surface, so it is the one place the viewer\'s relationship travels as a set rather than per row (access rule A8). `search` and `isActive` narrow it; nothing pages it.\n\nA root admin reads every league through `listCustomerLeagues`.',
+        'Returns the leagues the caller belongs to, together with the caller\'s own memberships once as an array. It powers the welcome page, header selector and My Leagues overview. The leagues list is the one inherently multi-league surface, so it is the one place the viewer\'s relationship travels as a set rather than per row (access rule A8). Nothing narrows or pages it.\n\nA root admin reads every league through `listCustomerLeagues`.',
       operationId: 'listLeagues',
-      querystring: schemaRef('LeagueListQuery'),
       response: {
         200: schemaRef('LeagueListResponse'),
         400: schemaRef('ErrorEnvelope'),

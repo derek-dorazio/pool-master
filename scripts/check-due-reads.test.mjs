@@ -4,20 +4,23 @@ import ts from 'typescript';
 
 import { checkDueReads, comparisonsIn, dueLineOf } from './check-due-reads.mjs';
 
-/** A one-file program with the standard library, so `Date` resolves. */
-function programOf(code) {
+/** A program of `/virtual/x.ts` (and any other virtual files) with the standard library, so `Date` resolves. */
+function programOf(code, others = {}) {
   const fileName = '/virtual/x.ts';
-  const options = { target: ts.ScriptTarget.ES2022, strict: true, noEmit: true };
+  const files = { [fileName]: code, ...Object.fromEntries(Object.entries(others).map(([name, text]) => [`/virtual/${name}`, text])) };
+  const options = { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, strict: true, noEmit: true };
   const host = ts.createCompilerHost(options);
   const getSourceFile = host.getSourceFile.bind(host);
-  host.getSourceFile = (name, version) => (name === fileName ? ts.createSourceFile(fileName, code, version, true) : getSourceFile(name, version));
-  host.fileExists = ((exists) => (name) => name === fileName || exists(name))(host.fileExists.bind(host));
-  const program = ts.createProgram([fileName], options, host);
+  host.getSourceFile = (name, version) => (name in files ? ts.createSourceFile(name, files[name], version, true) : getSourceFile(name, version));
+  host.fileExists = ((exists) => (name) => name in files || exists(name))(host.fileExists.bind(host));
+  host.readFile = ((read) => (name) => files[name] ?? read(name))(host.readFile.bind(host));
+  host.directoryExists = ((exists) => (name) => name === '/virtual' || (exists ? exists(name) : false))(host.directoryExists?.bind(host));
+  const program = ts.createProgram(Object.keys(files), options, host);
   return { checker: program.getTypeChecker(), source: program.getSourceFile(fileName) };
 }
 
-function firstWhere(code) {
-  const { checker, source } = programOf(code);
+function firstWhere(code, others) {
+  const { checker, source } = programOf(code, others);
   let where = null;
   const visit = (node) => {
     if (!where && ts.isPropertyAssignment(node) && node.name.getText() === 'where') where = node.initializer;
@@ -64,6 +67,14 @@ describe('comparisonsIn', () => {
   it('follows a where built in a same-file helper', () => {
     const { checker, where } = firstWhere(`${DB} function dueWhere(now: Date) { return { sendAt: { lt: now } }; } function f(now: Date) { return db.x.findMany({ where: dueWhere(now) }); }`);
     assert.deepEqual(comparisonsIn(checker, where, { eventModel: false }).map((each) => each.column), ['sendAt']);
+  });
+
+  it('follows a where built in a helper imported from another file', () => {
+    const { checker, where } = firstWhere(
+      `${DB} import { inPlayWhere } from './in-play'; function f(now: Date) { return db.x.findMany({ where: inPlayWhere(now) }); }`,
+      { 'in-play.ts': 'export function inPlayWhere(now: Date) { return { scheduledDate: { lte: now } }; }' },
+    );
+    assert.deepEqual(comparisonsIn(checker, where, { eventModel: false }).map((each) => `${each.column}.${each.key}`), ['scheduledDate.lte']);
   });
 
   it('marks an event start compared under an event relation as an event date', () => {

@@ -494,7 +494,7 @@ export interface paths {
         };
         /**
          * List leagues
-         * @description Returns the leagues the caller belongs to, together with the caller's own memberships once as an array. It powers the welcome page, header selector and My Leagues overview. The leagues list is the one inherently multi-league surface, so it is the one place the viewer's relationship travels as a set rather than per row (access rule A8). `search` and `isActive` narrow it; nothing pages it.
+         * @description Returns the leagues the caller belongs to, together with the caller's own memberships once as an array. It powers the welcome page, header selector and My Leagues overview. The leagues list is the one inherently multi-league surface, so it is the one place the viewer's relationship travels as a set rather than per row (access rule A8). Nothing narrows or pages it.
          *
          *     A root admin reads every league through `listCustomerLeagues`.
          */
@@ -7093,13 +7093,6 @@ export interface components {
                  */
                 role?: "COMMISSIONER" | "MEMBER";
             }[];
-        };
-        /** @description League-list query. Narrows the result; it never pages it. */
-        LeagueListQuery: {
-            /** @description Case-insensitive substring matched against the league name. A filter, never a slice — see §16. */
-            search?: string;
-            /** @description Optional active/inactive filter. Omitted returns both. */
-            isActive?: boolean;
         };
         /** @description A league. Returned wherever a league is read — the selector, league home, and root-admin management rows are the same object. */
         LeagueDto: {
@@ -36224,12 +36217,7 @@ export interface operations {
     };
     listLeagues: {
         parameters: {
-            query?: {
-                /** @description Case-insensitive substring matched against the league name. A filter, never a slice — see §16. */
-                search?: string;
-                /** @description Optional active/inactive filter. Omitted returns both. */
-                isActive?: boolean;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;

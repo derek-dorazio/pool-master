@@ -3756,20 +3756,6 @@ export type ImportLeagueMembersRequest = {
 };
 
 /**
- * League-list query. Narrows the result; it never pages it.
- */
-export type LeagueListQuery = {
-    /**
-     * Case-insensitive substring matched against the league name. A filter, never a slice — see §16.
-     */
-    search?: string;
-    /**
-     * Optional active/inactive filter. Omitted returns both.
-     */
-    isActive?: boolean;
-};
-
-/**
  * A league. Returned wherever a league is read — the selector, league home, and root-admin management rows are the same object.
  */
 export type LeagueDto = {
@@ -42804,16 +42790,7 @@ export type GetVersionResponse = GetVersionResponses[keyof GetVersionResponses];
 export type ListLeaguesData = {
     body?: never;
     path?: never;
-    query?: {
-        /**
-         * Case-insensitive substring matched against the league name. A filter, never a slice — see §16.
-         */
-        search?: string;
-        /**
-         * Optional active/inactive filter. Omitted returns both.
-         */
-        isActive?: boolean;
-    };
+    query?: never;
     url: '/api/v1/leagues/';
 };
 

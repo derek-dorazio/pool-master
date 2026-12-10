@@ -10,7 +10,6 @@ import type {
   LeagueJoinTransaction,
   LeagueMembershipRepository,
   LeagueRepository,
-  LeagueSearchFilters,
   PointsProfileRepository,
   UserRepository,
 } from '@poolmaster/shared/db';
@@ -78,10 +77,9 @@ export interface LeagueListRow {
   activeContestCount: number;
 }
 
-/** What `listLeagues` reads: the caller's own leagues, optionally narrowed. */
+/** What `listLeagues` reads: the caller's own leagues. */
 export interface LeagueListQuery {
   userId: string;
-  filters?: LeagueSearchFilters;
 }
 
 /**
@@ -198,18 +196,11 @@ export class LeagueService {
    * root admin reads every league through `CustomerService.listLeagues` (#1896).
    */
   async listLeagues(options: LeagueListQuery): Promise<LeagueListRow[]> {
-    const { userId, filters } = options;
-    this.logger?.debug({
-      action: 'league.list.enter',
-      data: {
-        userId,
-        hasSearch: Boolean(filters?.search),
-        isActive: filters?.isActive ?? null,
-      },
-    }, 'Listing leagues');
+    const { userId } = options;
+    this.logger?.debug({ action: 'league.list.enter', data: { userId } }, 'Listing leagues');
 
     const [leagues, viewerMemberships] = await Promise.all([
-      this.deps.leagues.findByUser(userId, filters),
+      this.deps.leagues.findByUser(userId),
       this.deps.memberships.findByUser(userId),
     ]);
 

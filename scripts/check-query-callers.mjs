@@ -13,10 +13,14 @@
  *     in, may send any input, so it counts as sending all of them; so does a value passed through
  *     from the caller's own optional parameter (a pass-through answers to that caller's callers).
  *   - **Route query parameters.** Each query parameter of a route in the OpenAPI document is sent by
- *     at least one production client call: a generated-SDK call (`<operationId>({ query: { ... } })`)
- *     in the web app's source, a repo script or core-api source, or a URL the API itself writes
- *     (`?<name>=` in core-api source, such as an email's unsubscribe link). A `query` that is not an
- *     object literal, or spreads one in, counts as sending every parameter.
+ *     at least one production client call: a call of a generated-SDK function, imported from the
+ *     SDK (`<operationId>({ query: { ... } })`), in the web app's source, a repo script or core-api
+ *     source; a `GET` by path with `params` in an operational script (the QA residue sweep); or a
+ *     URL the API itself writes (`?<name>=` in core-api source, such as an email's unsubscribe
+ *     link). A call with no options sends nothing; each arm of a conditional spread in a `query`
+ *     counts; a `query` that is not an object literal, or spreads one in that is not, counts as
+ *     sending every parameter. Known floor: a `?<name>=` the API writes exempts that name on every
+ *     route, not only the one its URL names.
  *
  * Usage: `node scripts/check-query-callers.mjs` (`--list` prints each input with its production
  * callers).
@@ -247,51 +251,142 @@ export function readRouteQueryParameters(document) {
   return routes;
 }
 
-/** The `query` object of an SDK call's options, its keys, or `'any'` when it is not a literal. */
-function queryKeys(options) {
-  if (!options || !ts.isObjectLiteralExpression(options)) return 'any';
+/** The keys an object literal names, or `'any'` when a spread in it is not a literal (each arm of a conditional spread counts). */
+function literalKeys(object) {
+  const keys = new Set();
+  for (const entry of object.properties) {
+    if (ts.isSpreadAssignment(entry)) {
+      const arms = spreadArms(entry.expression);
+      if (arms === 'any') return 'any';
+      for (const arm of arms) {
+        const armKeys = literalKeys(arm);
+        if (armKeys === 'any') return 'any';
+        for (const key of armKeys) keys.add(key);
+      }
+      continue;
+    }
+    if (ts.isPropertyAssignment(entry) && isUndefinedLiteral(entry.initializer)) continue;
+    const name = entry.name && (ts.isIdentifier(entry.name) || ts.isStringLiteral(entry.name)) ? entry.name.text : entry.name?.getText();
+    if (name) keys.add(name);
+  }
+  return keys;
+}
+
+/** The object literals a spread may add: each arm of `c ? {...} : {...}` or `c && {...}`, or `'any'`. */
+function spreadArms(expression) {
+  let node = expression;
+  while (ts.isParenthesizedExpression(node)) node = node.expression;
+  if (ts.isObjectLiteralExpression(node)) return [node];
+  if (ts.isConditionalExpression(node)) {
+    const whenTrue = spreadArms(node.whenTrue);
+    const whenFalse = spreadArms(node.whenFalse);
+    return whenTrue === 'any' || whenFalse === 'any' ? 'any' : [...whenTrue, ...whenFalse];
+  }
+  if (ts.isBinaryExpression(node) && (node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken || node.operatorToken.kind === ts.SyntaxKind.BarBarToken || node.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken)) {
+    return spreadArms(node.right);
+  }
+  if (node.kind === ts.SyntaxKind.FalseKeyword || node.kind === ts.SyntaxKind.NullKeyword || isUndefinedLiteral(node)) return [];
+  return 'any';
+}
+
+/**
+ * The query keys an SDK call's options send: none when it passes no options or no `query`, the
+ * keys of a literal `query` (both arms of a conditional spread in it), or `'any'` when the options
+ * or the `query` are not literals.
+ */
+export function queryKeys(options) {
+  if (!options || isUndefinedLiteral(options)) return new Set();
+  if (!ts.isObjectLiteralExpression(options)) return 'any';
   for (const property of options.properties) {
     if (ts.isSpreadAssignment(property)) return 'any';
     const key = property.name && ts.isIdentifier(property.name) ? property.name.text : property.name?.getText();
     if (key !== 'query') continue;
     if (ts.isShorthandPropertyAssignment(property)) return 'any';
     const value = property.initializer;
+    if (isUndefinedLiteral(value)) return new Set();
     if (!ts.isObjectLiteralExpression(value)) return 'any';
-    const keys = new Set();
-    for (const entry of value.properties) {
-      if (ts.isSpreadAssignment(entry)) return 'any';
-      if (ts.isPropertyAssignment(entry) && isUndefinedLiteral(entry.initializer)) continue;
-      const name = entry.name && (ts.isIdentifier(entry.name) || ts.isStringLiteral(entry.name)) ? entry.name.text : entry.name?.getText();
-      if (name) keys.add(name);
-    }
-    return keys;
+    return literalKeys(value);
   }
   return new Set();
 }
 
-/** The query keys each operation's production SDK calls send, and the `?name=` keys of URLs the API writes. */
-export function readClientQueryKeys(files, operationIds) {
-  const sent = new Map([...operationIds].map((id) => [id, new Set()]));
+/** Where the generated SDK is imported from: the shared package's hey-api client, or the web app's `@/lib/api`. */
+const SDK_MODULE = /^(@\/lib\/api|@poolmaster\/shared\/generated\/hey-api(\/index|\/sdk\.gen)?)$/;
+
+/** Each local name a file imports an SDK function under, by its operationId. */
+function sdkImports(source, operationIds) {
+  const names = new Map();
+  for (const statement of source.statements) {
+    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier) || !SDK_MODULE.test(statement.moduleSpecifier.text)) continue;
+    const bindings = statement.importClause?.namedBindings;
+    if (!bindings || !ts.isNamedImports(bindings)) continue;
+    for (const element of bindings.elements) {
+      const imported = (element.propertyName ?? element.name).text;
+      if (operationIds.has(imported)) names.set(element.name.text, imported);
+    }
+  }
+  return names;
+}
+
+/**
+ * Operational scripts: they run against a deployed API on a schedule (the QA residue sweep), so
+ * they are production callers though they live beside the browser tests and call the API by path.
+ */
+const OPERATIONAL_SCRIPTS = ['clients/poolmaster/e2e/sweep-qa-residue.ts', 'clients/poolmaster/e2e/helpers/residue-sweep.ts'];
+
+/** A route path as a pattern a literal URL path matches: `/api/v1/participants/{id}` matches `/api/v1/participants/abc`. */
+function pathPattern(path) {
+  return new RegExp(`^${path.replace(/\/$/, '').replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{[^}]+\}/g, '[^/]+')}/?$`);
+}
+
+/** The query keys one file's calls send, by operationId: SDK calls, and for an operational script `api.get('<path>', { params })`. */
+export function queryKeysOfSource(fileName, text, routes, { operational = false } = {}) {
+  const operationIds = new Set(routes.map((route) => route.operationId));
+  const sent = new Map();
+  const add = (operationId, keys) => {
+    const set = sent.get(operationId) ?? new Set();
+    if (keys === 'any') set.add('*');
+    else for (const key of keys) set.add(key);
+    sent.set(operationId, set);
+  };
+  const source = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true, fileName.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  const imports = sdkImports(source, operationIds);
+  const gets = operational ? routes.filter((route) => route.method === 'GET').map((route) => ({ route, pattern: pathPattern(route.path) })) : [];
+  const visit = (node) => {
+    if (ts.isCallExpression(node)) {
+      if (ts.isIdentifier(node.expression) && imports.has(node.expression.text)) add(imports.get(node.expression.text), queryKeys(node.arguments[0]));
+      const [url, options] = node.arguments;
+      if (gets.length > 0 && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'get' && url && ts.isStringLiteralLike(url)) {
+        const match = gets.find(({ pattern }) => pattern.test(url.text));
+        if (match) {
+          const params = options && ts.isObjectLiteralExpression(options)
+            ? options.properties.find((property) => ts.isPropertyAssignment(property) && property.name.getText() === 'params')
+            : undefined;
+          add(match.route.operationId, !params ? new Set() : ts.isObjectLiteralExpression(params.initializer) ? literalKeys(params.initializer) : 'any');
+        }
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return sent;
+}
+
+/** The query keys each operation's production calls send, and the `?name=` keys of URLs the API writes. */
+export function readClientQueryKeys(files, routes) {
+  const sent = new Map(routes.map((route) => [route.operationId, new Set()]));
   const writtenUrls = new Set();
-  for (const file of files) {
+  const operationIds = routes.map((route) => route.operationId);
+  for (const file of [...files, ...OPERATIONAL_SCRIPTS]) {
     const text = readFileSync(join(repoRoot, file), 'utf8');
     if (file.startsWith('packages/core-api/src/')) {
       for (const match of text.matchAll(/[?&]([A-Za-z][A-Za-z0-9]*)=/g)) writtenUrls.add(match[1]);
     }
-    if (![...operationIds].some((id) => text.includes(id))) continue;
-    const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
-    const visit = (node) => {
-      if (ts.isCallExpression(node)) {
-        const callee = ts.isIdentifier(node.expression) ? node.expression.text : ts.isPropertyAccessExpression(node.expression) ? node.expression.name.text : null;
-        if (callee && sent.has(callee)) {
-          const keys = queryKeys(node.arguments[0]);
-          if (keys === 'any') sent.get(callee).add('*');
-          else for (const key of keys) sent.get(callee).add(key);
-        }
-      }
-      ts.forEachChild(node, visit);
-    };
-    visit(source);
+    const operational = OPERATIONAL_SCRIPTS.includes(file);
+    if (!operational && !operationIds.some((id) => text.includes(id))) continue;
+    for (const [operationId, keys] of queryKeysOfSource(file, text, routes, { operational })) {
+      for (const key of keys) sent.get(operationId)?.add(key);
+    }
   }
   return { sent, writtenUrls };
 }
@@ -321,7 +416,7 @@ function main(argv) {
   const entries = readRepositoryInputs();
   const document = JSON.parse(readFileSync(join(repoRoot, 'packages/shared/generated/openapi.json'), 'utf8'));
   const routes = readRouteQueryParameters(document);
-  const clients = readClientQueryKeys(productionClientFiles(), new Set(routes.map((route) => route.operationId)));
+  const clients = readClientQueryKeys(productionClientFiles(), routes);
   if (argv.includes('--list')) {
     for (const entry of entries) for (const input of entry.inputs) console.log(`${entry.method}\t${input.name}\t${input.production.length} production\t${input.tests} test`);
     for (const route of routes) console.log(`${route.operationId}\t${route.parameters.join(',')}\tsent: ${[...(clients.sent.get(route.operationId) ?? [])].join(',') || '(none)'}`);

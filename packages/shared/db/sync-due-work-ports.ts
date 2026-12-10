@@ -67,7 +67,8 @@ export interface SeasonSpanView {
 export interface SyncDueWorkReader {
   /**
    * The leagues' Seasons that have not ended by `now`, in one read: what `syncSeasonStateOf` reads.
-   * Due: a Season still running at `now`: the sync tick paces its league's syncs.
+   * Due: a Season not ended by `now`, a running or future one: the tick paces its league's syncs by its distance to the
+   * Season (the current Season is the `currentSeasonId` pointer's, never this read's).
    */
   findSeasonSpans(input: { leagues: readonly SyncedLeagueRef[]; now: Date }): Promise<SeasonSpanView[]>;
   /**
@@ -80,6 +81,7 @@ export interface SyncDueWorkReader {
   /**
    * The leagues' linked events with a Game whose scores are due at `now` (`isGameScoresDue`), each
    * with those Games and when its scores last changed, in two reads.
+   * Due: a Game in play at `now` (its start come, not overdue): the tick syncs its scores.
    */
   findLiveEvents(input: { leagues: readonly SyncedLeagueRef[]; now: Date }): Promise<LiveEventView[]>;
   /**
@@ -111,6 +113,7 @@ export interface SyncDueWorkReader {
    * offering a contest picking players, each Game in play (`gameInPlayWhere`) or completed in a
    * slot such a contest covers while it is open or live, or settled at or after its league's
    * `correctionsSince`, so a final box score and its late corrections are read. In one read.
+   * Due: a Game in play at `now`, or settled since `correctionsSince`: the tick reads its box score.
    */
   findBoxScoreGames(input: { leagues: readonly BoxScoreLeagueRef[]; now: Date }): Promise<BoxScoreGameView[]>;
 }

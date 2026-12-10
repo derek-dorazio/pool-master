@@ -26,3 +26,13 @@ export function seasonSlotStartedWays(at: Date): Prisma.SportLeagueSeasonCompeti
 export function seasonSlotStartedBy(at: Date): Prisma.SportLeagueSeasonCompetitionSlotWhereInput {
   return { OR: seasonSlotStartedWays(at) };
 }
+
+/**
+ * An event slot whose start matches `start` (#2985): a synced slot by its own start (its first
+ * game's), a test slot by its event's, since no sync schedules a test slot. Never the event's
+ * computed start, which on an event of many slots is its first slot's. A Game with no kickoff of
+ * its own goes by this.
+ */
+export function eventSlotStartsWhere(start: Prisma.DateTimeFilter): Prisma.SportEventSlotWhereInput {
+  return { seasonSlot: { OR: [{ isTestData: false, startsAt: start }, { isTestData: true, eventSlot: { sportEvent: { startDate: start } } }] } };
+}
