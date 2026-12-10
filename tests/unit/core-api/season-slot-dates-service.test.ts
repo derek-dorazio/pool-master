@@ -14,7 +14,7 @@ function slot(overrides: Partial<EventSlotKickoffs> = {}): EventSlotKickoffs {
   return { seasonSlotId: 'slot-week-14', startsAt: at(18), endsAt: at(21), status: SeasonSlotStatus.SCHEDULED, kickoffs: [at(18), at(21)], ...overrides };
 }
 
-function serviceOver(slots: EventSlotKickoffs[]) {
+function serviceOver(slots: EventSlotKickoffs[], now = at(0)) {
   const written: SyncedSlotsRecord[] = [];
   const service = new SeasonSlotDatesService({
     seasons: {
@@ -22,6 +22,7 @@ function serviceOver(slots: EventSlotKickoffs[]) {
       recordSyncedSlots: async (record) => { written.push(record); },
     },
     domainEvents: testDomainEvents(),
+    now: () => now,
   });
   return { service, written };
 }
@@ -35,6 +36,14 @@ describe('SeasonSlotDatesService.refreshFromGames', () => {
     await expect(service.refreshFromGames('event-week-14')).resolves.toEqual({ changedCount: 1 });
     expect(written.map((record) => record.slotDates)).toEqual([[{ seasonSlotId: 'slot-week-14', startsAt: at(20), endsAt: at(23) }]]);
     expect(jobTypesOf(written[0])).toEqual([BackgroundJobType.RECHECK_EVENT_REMINDERS, BackgroundJobType.REFRESH_SLOT_TIEBREAKERS, BackgroundJobType.REOPEN_EVENT_CONTESTS, BackgroundJobType.ACTIVATE_EVENT_CONTESTS].sort());
+  });
+
+  it('keeps a slot\'s posted start once it has passed when its earliest kickoff moves later, moving only its end and reopening nothing', async () => {
+    const { service, written } = serviceOver([slot({ kickoffs: [at(20), at(23)] })], at(19));
+
+    await expect(service.refreshFromGames('event-week-14')).resolves.toEqual({ changedCount: 1 });
+    expect(written.map((record) => record.slotDates)).toEqual([[{ seasonSlotId: 'slot-week-14', startsAt: at(18), endsAt: at(23) }]]);
+    expect(jobTypesOf(written[0])).not.toContain(BackgroundJobType.REOPEN_EVENT_CONTESTS);
   });
 
   it('moves a slot whose kickoff came earlier without reopening its contests, still rechecking reminders and tiebreakers and timing the go-live again', async () => {

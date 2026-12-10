@@ -157,11 +157,11 @@ describe('offeringsOf', () => {
     });
   });
 
-  it('offers a from-slot template from each listed slot not started, covering the rest of its competition, labelled first week to last', () => {
+  it('offers a from-slot template from each listed slot whose posted start has not passed, covering the rest of its competition, labelled first week to last', () => {
     const survivor = template('survivor', ContestType.SURVIVOR, TemplateCoverageMode.FROM_SLOT, [WEEK_1, WEEK_2, WEEK_3]);
     const offerings = offeringsOf([survivor], [
-      seasonSlot(WEEK_1, 'event-1', { status: SeasonSlotStatus.IN_PROGRESS }),
-      seasonSlot(WEEK_2, 'event-2'),
+      seasonSlot(WEEK_1, 'event-1', { startsAt: new Date(NOW.getTime() - 60_000) }),
+      seasonSlot(WEEK_2, 'event-2', { startsAt: new Date(NOW.getTime() + 7 * 86_400_000) }),
       seasonSlot(WEEK_3, 'event-3'),
     ], eventsOf(event('event-1', 0), event('event-2', 7), event('event-3', 14)), NO_TEAMS, NOW);
 
@@ -169,6 +169,16 @@ describe('offeringsOf', () => {
       ['slot-week-2', ['slot-week-2', 'slot-week-3'], 'Weeks 2–3'],
       ['slot-week-3', ['slot-week-3'], 'Week 3'],
     ]);
+  });
+
+  it('still offers a from-slot template from a slot the feed already calls in progress while its posted start is ahead, and not from one the feed still calls scheduled once its posted start has passed', () => {
+    const survivor = template('survivor', ContestType.SURVIVOR, TemplateCoverageMode.FROM_SLOT, [WEEK_1, WEEK_2]);
+    const offerings = offeringsOf([survivor], [
+      seasonSlot(WEEK_1, 'event-1', { status: SeasonSlotStatus.SCHEDULED, startsAt: new Date(NOW.getTime() - 1) }),
+      seasonSlot(WEEK_2, 'event-2', { status: SeasonSlotStatus.IN_PROGRESS, startsAt: new Date(NOW.getTime() + 86_400_000) }),
+    ], eventsOf(event('event-1', 0), event('event-2', 1)), NO_TEAMS, NOW);
+
+    expect(offerings.map((offering) => offering.startingSlotId)).toEqual(['slot-week-2']);
   });
 
   it('offers an all-listed template once per event, covering every listed slot of it', () => {

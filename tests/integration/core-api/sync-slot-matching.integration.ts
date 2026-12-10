@@ -220,9 +220,10 @@ describe('The events sync matches games to Season slots by provider code (#2005)
       where: { sportEventId, type: { in: ['REOPEN_EVENT_CONTESTS', 'RECHECK_EVENT_REMINDERS', 'REFRESH_SLOT_TIEBREAKERS'] } },
       select: { type: true },
     })).map((job) => job.type).sort();
-    const slotDates = () => {
+    /** The job, on a clock before every kickoff here unless a test says otherwise. */
+    const slotDates = (now = new Date('2027-10-01T00:00:00Z')) => {
       const prisma = getAppPrisma();
-      return new SeasonSlotDatesService({ seasons: new PrismaSportLeagueSeasonRepository(prisma), domainEvents: testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue }) });
+      return new SeasonSlotDatesService({ seasons: new PrismaSportLeagueSeasonRepository(prisma), domainEvents: testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue }), now: () => now });
     };
 
     it('[late-data] moves the dated slot, and so its cutoff, to its Games\' kickoff when a game sync moves a kickoff later, with a reopen, a reminder recheck and a tiebreaker refresh, and moves nothing run again', async () => {
@@ -234,6 +235,18 @@ describe('The events sync matches games to Season slots by provider code (#2005)
 
       expect(await datesOf(slotId)).toEqual([new Date('2027-10-07T03:30:00Z'), new Date('2027-10-07T03:30:00Z')]);
       expect(await jobsOf(sportEventId)).toEqual(['RECHECK_EVENT_REMINDERS', 'REFRESH_SLOT_TIEBREAKERS', 'REOPEN_EVENT_CONTESTS']);
+    });
+
+    it('[late-data] keeps a slot started once its posted start has passed when a game sync then moves its earliest kickoff later: the start stays, the end moves, and nothing reopens', async () => {
+      const { slotId, sportEventId, match } = await weekWithGame('2027-10-07T00:15:00Z');
+      const afterKickoff = slotDates(new Date('2027-10-07T01:00:00Z'));
+      await afterKickoff.refreshFromGames(sportEventId);
+      await getPrisma().sportEventRoundMatch.update({ where: { id: match.id }, data: { scheduledDate: new Date('2027-10-07T03:30:00Z') } });
+
+      await expect(afterKickoff.refreshFromGames(sportEventId)).resolves.toEqual({ changedCount: 1 });
+
+      expect(await datesOf(slotId)).toEqual([new Date('2027-10-07T00:15:00Z'), new Date('2027-10-07T03:30:00Z')]);
+      expect(await jobsOf(sportEventId)).not.toContain('REOPEN_EVENT_CONTESTS');
     });
 
     it('[run-twice] rechecks reminders but reopens nothing when a Game\'s kickoff moves earlier, and a second run moves nothing and queues nothing', async () => {
