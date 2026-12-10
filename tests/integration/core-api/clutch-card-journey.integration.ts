@@ -354,7 +354,7 @@ describe('a Clutch Card through the API (#2030)', () => {
     const finalRound = await prisma.sportEventRound.findUniqueOrThrow({ where: { sportEventId_roundNumber: { sportEventId: playoff.event.id, roundNumber: 2 } } });
     const finalMatch = await createMatchRow(prisma, {
       sportEventId: playoff.event.id, sportEventRoundId: finalRound.id, sportEventSlotId: playoff.finalSlotId, matchNumber: 1,
-      teams: [playoff.teamRowOf(0), playoff.teamRowOf(2)], isNeutralSite: true, scheduledDate: playoff.kickoff, result: { scores: [27, 20], winnerSideNumber: 1 },
+      teams: [playoff.teamRowOf(0), playoff.teamRowOf(2)], isNeutralSite: true, scheduledDate: finalRound.scheduledDate, result: { scores: [27, 20], winnerSideNumber: 1 },
     });
     const finalGame = await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: finalMatch.id }, select: { id: true } });
 
