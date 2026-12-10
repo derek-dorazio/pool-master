@@ -47,7 +47,7 @@ export interface PlanPreviewNoticeDeps extends LeagueMemberDeps {
   /** The reminder says what Free allows. */
   planEntitlements: Pick<PlanEntitlementsService, 'forPlan'>;
   /** The sweep reads every due league told at once; a league's job asks after its own league only (#2967). */
-  email: Pick<EmailService, 'send' | 'toldAbout' | 'leaguesToldAbout'>;
+  email: Pick<EmailService, 'sendMany' | 'toldAbout' | 'leaguesToldAbout'>;
   /** Reminders go at the overnight hour every scheduled league email uses. */
   readConfig: () => Pick<EmailConfig, 'weeklyDigestHour'>;
   appBaseUrl: string;
@@ -139,21 +139,21 @@ export class PlanPreviewNotices implements DueNotifications {
   private async send(league: League, daysLeft: number, days: PlanPreviewReminderDays, commissioners: readonly User[]): Promise<void> {
     const free = this.deps.planEntitlements.forPlan(LeaguePlan.FREE).caps;
     const planUrl = buildLeaguePlanUrl(this.deps.appBaseUrl, league.leagueCode);
-    for (const user of commissioners) {
-      await this.deps.email.send('LEAGUE_PLAN_PREVIEW_ENDING', {
-        to: emailRecipientOf(user),
-        about: { kind: EmailSubjectKind.LEAGUE_PLAN_RENEWAL, leagueId: league.id, renewsAt: league.planRenewsAt, reminderDays: days },
-        league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
-        data: {
-          userName: formatPersonName(user),
-          leagueName: league.name,
-          daysLeft,
-          endsAt: league.planRenewsAt,
-          freeEntriesPerContest: free[PlanCap.ENTRIES_PER_CONTEST],
-          freeSportsLeaguesPerYear: free[PlanCap.SPORTS_LEAGUES_PER_YEAR],
-          planUrl,
-        },
-      });
-    }
+    // Every commissioner's email in one write (#3003): all are recorded or none is, so a failure
+    // never leaves the reminder told to some and the rest lost to the told check.
+    await this.deps.email.sendMany('LEAGUE_PLAN_PREVIEW_ENDING', commissioners.map((user) => ({
+      to: emailRecipientOf(user),
+      about: { kind: EmailSubjectKind.LEAGUE_PLAN_RENEWAL, leagueId: league.id, renewsAt: league.planRenewsAt, reminderDays: days },
+      league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
+      data: {
+        userName: formatPersonName(user),
+        leagueName: league.name,
+        daysLeft,
+        endsAt: league.planRenewsAt,
+        freeEntriesPerContest: free[PlanCap.ENTRIES_PER_CONTEST],
+        freeSportsLeaguesPerYear: free[PlanCap.SPORTS_LEAGUES_PER_YEAR],
+        planUrl,
+      },
+    })));
   }
 }
