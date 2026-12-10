@@ -200,8 +200,8 @@ export class InMemorySportEvents {
    */
   coveredAtProvider = new Map<string, CoveredProviderEvent[]>();
   /**
-   * The events a contest at its cutoff covers, as a test sets them (#2913): contest coverage is
-   * Postgres's, tested in the repository test.
+   * The events the cutoff read answers, as a test sets them (#2913): which events are under way or
+   * past their start with a contest at its cutoff is Postgres's, tested in the repository test.
    */
   coveredAtCutoff = new Set<string>();
 
@@ -641,7 +641,7 @@ export class InMemorySportEvents {
   participantRepo(): ParticipantRepository {
     return {
       findById: unexercised('ParticipantRepository.findById'),
-      findByIds: async (ids) => this.participants.filter((row) => ids.includes(row.id)),
+      findByIds: async (ids) => this.participants.filter((row) => ids.includes(row.id)).sort((left, right) => compareText(left.name, right.name)),
       search: async () => [...this.participants],
       findBySportLeague: unexercised('ParticipantRepository.findBySportLeague'),
       updateRankings: async () => undefined,
@@ -674,8 +674,10 @@ export class InMemorySportEvents {
       bind: async (mapping) => {
         const provider = Object.values(TEST_PROVIDER_ROWS).find((candidate) => candidate.id === mapping.providerId);
         if (!provider) return null;
-        this.mappings = this.mappings.filter((row) => !(row.providerId === mapping.providerId && row.externalId === mapping.externalId
-          && row.sportLeagueId === mapping.sportLeagueId && row.participantType === mapping.participantType));
+        // One row per provider, feed id, league and type, as the adapter's upsert keeps it: a rebind moves it.
+        const existing = this.mappings.find((row) => row.providerId === mapping.providerId && row.externalId === mapping.externalId
+          && row.sportLeagueId === mapping.sportLeagueId && row.participantType === mapping.participantType);
+        if (existing) return Object.assign(existing, { participantId: mapping.participantId, mappedAt: mapping.mappedAt, updatedAt: new Date() });
         const row = stamp({ id: this.id('mapping'), ...mapping, providerName: provider.name });
         this.mappings.push(row);
         return row;
@@ -713,11 +715,12 @@ export class InMemorySportEvents {
       // A member reads released events only; a sport's, only of leagues switched on (an event's league
       // the store never made, addEvent's default, counts as on).
       findBySportInStatuses: async (sport, statuses, audience) => this.events.filter((row) => row.sport === sport && statuses.includes(row.status)
-        && (!audience.forMember || (row.status !== SportEventStatus.DRAFT && !this.sportLeagues.some((league) => league.id === row.sportLeagueId && !league.isActive)))),
+        && (!audience.forMember || (row.status !== SportEventStatus.DRAFT && !this.sportLeagues.some((league) => league.id === row.sportLeagueId && !league.isActive))))
+        .sort(byStartThenName),
       findBySeason: async (sportLeagueSeasonId, audience) => this.events.filter((row) => row.sportLeagueSeasonId === sportLeagueSeasonId
-        && (!audience.forMember || row.status !== SportEventStatus.DRAFT)),
+        && (!audience.forMember || row.status !== SportEventStatus.DRAFT)).sort(byStartThenName),
       findBySportLeague: async (sportLeagueId, statuses) => this.events.filter((row) => row.sportLeagueId === sportLeagueId
-        && (statuses === undefined || statuses.includes(row.status))),
+        && (statuses === undefined || statuses.includes(row.status))).sort(byStartThenName),
       // No event here has Season slot starts: the due read is the repository's, tested on Postgres.
       findDraftsWithSlotStartingWithin: async () => [],
       findPreviousEditionIds: async (id) => previousEditionIdsAmong(this.events, id),
@@ -818,7 +821,7 @@ export class InMemorySportEvents {
         formatScored: event.format === null ? null : (this.scoredFormatsByLeague.get(event.sportLeagueId) ?? []).includes(event.format),
       }),
       // An event is a candidate by its next slot to start (#2049), as the adapter narrows it.
-      findAutoReleaseCandidates: async (now, horizon) => this.events.flatMap((row) => {
+      findAutoReleaseCandidates: async (now, horizon) => [...this.events].sort((left, right) => compareText(left.id, right.id)).flatMap((row) => {
         const league = this.sportLeagues.find((candidate) => candidate.id === row.sportLeagueId);
         const slots = this.slotsByEvent.get(row.id) ?? [];
         const nextSlotStart = nextSlotToStart(slots, row, now);
@@ -836,10 +839,8 @@ export class InMemorySportEvents {
         else this.autoReleaseChecks.set(sportEventId, check);
       },
       findAutoReleaseCheck: async (sportEventId) => this.autoReleaseChecks.get(sportEventId) ?? null,
-      findIdsWithContestsAtCutoff: async (now) => this.events
-        .filter((row) => this.coveredAtCutoff.has(row.id))
-        .filter((row) => row.status === 'IN_PROGRESS' || row.status === 'COMPLETED' || (row.status === 'SCHEDULED' && row.startDate <= now))
-        .map((row) => row.id),
+      // Scripted: which events are at a contest's cutoff is the adapter's query, tested on Postgres.
+      findIdsWithContestsAtCutoff: async () => [...this.coveredAtCutoff],
     };
   }
 
@@ -1021,9 +1022,11 @@ export class InMemorySportEvents {
     };
   }
 
-  /** A league the store doesn't hold (an event's placeholder league) names the default profiles. */
+  /** The placeholder league an event is on by default names the default profiles. */
   private profileOf<T extends { id: string }>(profiles: T[], sportLeagueId: string, key: 'platformTierProfileId' | 'platformPricingProfileId'): T | null {
     const league = this.sportLeagues.find((row) => row.id === sportLeagueId);
+    // Any other league does not exist, and names none, as the adapter answers.
+    if (!league && sportLeagueId !== UNPLACED_SPORT_LEAGUE_ID) return null;
     const profileId = league ? league[key] : { platformTierProfileId: IN_MEMORY_PLATFORM_TIER_PROFILE_ID, platformPricingProfileId: IN_MEMORY_PLATFORM_PRICING_PROFILE_ID }[key];
     const profile = profiles.find((row) => row.id === profileId);
     return profile ? { ...profile } : null;
@@ -1377,4 +1380,14 @@ export class InMemorySportEvents {
       },
     };
   }
+}
+
+/** Text in code-point order, as Postgres compares the ids and the C-collated names these reads order by. */
+function compareText(left: string, right: string): number {
+  return left < right ? -1 : left > right ? 1 : 0;
+}
+
+/** The event lists' one order, as the adapter reads them: start date, then name. */
+function byStartThenName(left: SportEvent, right: SportEvent): number {
+  return left.startDate.getTime() - right.startDate.getTime() || compareText(left.name ?? '', right.name ?? '');
 }
