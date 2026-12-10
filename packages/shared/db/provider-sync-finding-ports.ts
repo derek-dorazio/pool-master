@@ -99,9 +99,9 @@ export interface ProviderSyncFindingRepository {
    * - except-leagues: every league's but those of `exceptSportLeagueIds` (#2070): the leagues the Provider still syncs
    */
   resolveOpenOfProvider(question: OpenOfKind & { providerId: string; exceptSportLeagueIds?: readonly string[] }, resolvedAt: Date): Promise<number>;
-  /** A Provider's findings in every league but those about one of `exceptProviderValues` (#2013): the Games that still hold one. */
+  /** A Provider's findings in every league but those about one of `exceptProviderValues` (#2013): the Games that still hold one. A finding naming no subject always stays open (#2997). */
   resolveOpenOfProviderExceptValues(question: OpenOfKind & { providerId: string; exceptProviderValues: readonly string[] }, resolvedAt: Date): Promise<number>;
-  /** A Provider's findings in every league but those naming one of `exceptSeasonSlotIds` (#2383): the slots that still hold one. */
+  /** A Provider's findings in every league but those naming one of `exceptSeasonSlotIds` (#2383): the slots that still hold one. A finding naming no subject always stays open (#2997). */
   resolveOpenOfProviderExceptSlots(question: OpenOfKind & { providerId: string; exceptSeasonSlotIds: readonly string[] }, resolvedAt: Date): Promise<number>;
   /**
    * The findings naming any of these Season slots, whatever league or Provider they name.
@@ -135,11 +135,11 @@ export interface ProviderSyncFindingRepository {
   resolveOpenOfLeagueAtProvider(question: OfLeagueAtProvider & { lastSeenBefore?: Date }, resolvedAt: Date): Promise<number>;
   /** A league's findings against a Provider about one of these provider values, on any event or none (#2069, #2433). */
   resolveOpenOfLeagueValues(question: OfLeagueAtProvider & { providerValues: readonly string[] }, resolvedAt: Date): Promise<number>;
-  /** A league's findings against a Provider but those about one of `exceptProviderValues`, on any event or none: the players a roster sync still finds. */
+  /** A league's findings against a Provider but those about one of `exceptProviderValues`, on any event or none: the players a roster sync still finds. A finding naming no subject always stays open (#2997). */
   resolveOpenOfLeagueExceptValues(question: OfLeagueAtProvider & { exceptProviderValues: readonly string[] }, resolvedAt: Date): Promise<number>;
   /** A league's findings about no event against a Provider, about one of these provider values (#2092, #2621). */
   resolveOpenOfLeagueWithoutEventValues(question: OfLeagueAtProvider & { providerValues: readonly string[] }, resolvedAt: Date): Promise<number>;
-  /** A league's findings about no event against a Provider, but those about one of `exceptProviderValues` (10h.3a): the values a check still finds. */
+  /** A league's findings about no event against a Provider, but those about one of `exceptProviderValues` (10h.3a): the values a check still finds. A finding naming no subject always stays open (#2997). */
   resolveOpenOfLeagueWithoutEventExceptValues(question: OfLeagueAtProvider & { exceptProviderValues: readonly string[] }, resolvedAt: Date): Promise<number>;
   /** A league's findings against a Provider naming one of these Season slots (#2909): the slots a check now passes. */
   resolveOpenOfLeagueSlots(question: OfLeagueAtProvider & { seasonSlotIds: readonly string[] }, resolvedAt: Date): Promise<number>;
@@ -150,7 +150,7 @@ export interface ProviderSyncFindingRepository {
    * finding (#2997).
    */
   resolveOpenOfSeasonValueExceptSlots(question: OfLeagueAtProvider & { providerValue: string; exceptSeasonSlotIds: readonly string[] }, resolvedAt: Date): Promise<number>;
-  /** A league's findings against a Provider about an event of this Season, but those about one of `exceptProviderValues` (#2431): the events still unlisted. */
+  /** A league's findings against a Provider about an event of this Season, but those about one of `exceptProviderValues` (#2431): the events still unlisted. A finding naming no subject always stays open (#2997). */
   resolveOpenOfSeasonEventsExceptValues(question: OfLeagueAtProvider & { sportLeagueSeasonId: string; exceptProviderValues: readonly string[] }, resolvedAt: Date): Promise<number>;
   /**
    * A league's findings against a Provider about one of the subjects' events and provider values
