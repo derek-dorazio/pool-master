@@ -26,6 +26,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
+import type { Clock } from '../../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type { RosterRowWrite, SportLeagueRepository, SportLeagueRosterRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
 import {
@@ -60,7 +61,7 @@ export interface LeagueRosterSyncOptions {
   runLedger: Pick<ProviderSyncRunLedger, 'failInterruptedRunsOfJob' | 'startRunOfJob' | 'completeRun' | 'failRun'>;
   domainEvents: Pick<DomainEvents, 'collect'>;
   logger?: FastifyBaseLogger;
-  now?: () => Date;
+  now: Clock;
 }
 
 /** What one roster sync wrote, as its run's stats and the job's result keep them. */
@@ -87,10 +88,10 @@ export interface RosterSyncCounts {
 
 /** Runs a sport league's roster sync job from its selected provider. */
 export class LeagueRosterSync {
-  private readonly now: () => Date;
+  private readonly now: Clock;
 
   constructor(private readonly options: LeagueRosterSyncOptions) {
-    this.now = options.now ?? (() => new Date());
+    this.now = options.now;
   }
 
   /** The SYNC_LEAGUE_ROSTER job. */

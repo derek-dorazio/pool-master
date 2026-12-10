@@ -174,7 +174,7 @@ describe('EventFeedSync', () => {
       });
       registry.register(provider);
 
-      const feeds = new EventFeedSync(registry, callbacks);
+      const feeds = new EventFeedSync(registry, callbacks, () => new Date());
       const job = await feeds.pollLiveScores('GOLF', 'mock-provider', 'evt-1', 'sport-event-evt-1');
 
       expect(job.status).toBe('COMPLETED');

@@ -105,7 +105,7 @@
   "own:packages/core-api/src/modules/ingestion/adapters/balldontlie/wnba-contract.ts": 3,
   "own:packages/core-api/src/modules/ingestion/adapters/balldontlie/wnba-mapping.ts": 3,
   "own:packages/core-api/src/modules/ingestion/adapters/provider-payload-recorder.ts": 1,
-  "own:packages/core-api/src/modules/ingestion/core/provider-bindings.ts": 1,
+  "own:packages/core-api/src/modules/ingestion/core/provider-wiring.ts": 1,
   "own:packages/core-api/src/modules/ingestion/core/provider-call-policy.ts": 6,
   "own:packages/core-api/src/modules/ingestion/core/score-publisher.ts": 1,
   "own:packages/core-api/src/modules/ingestion/core/sync-orchestrator.ts": 1,

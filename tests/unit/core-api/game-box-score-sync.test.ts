@@ -45,6 +45,7 @@ function harness(options: { hasPlayerStats?: boolean; source?: (sportLeagueId: s
     findLeagueParticipantIds: () => Promise.reject(new Error('The feed sync does not check a test box score')),
   };
   const sync = new GameBoxScoreSync({
+    now: () => new Date(),
     sportLeagues: { findById: () => Promise.resolve(league) },
     providers: { all: () => [balldontlieTestProvider({ hasPlayerStats: options.hasPlayerStats ?? true })] },
     // The jobs a change queues are the writer's own test's subject.

@@ -17,6 +17,7 @@ const fetchCalls = jest.fn<typeof fetch>(() => Promise.reject(new Error('the ada
 
 function adapter(): BalldontlieAdapter {
   return new BalldontlieAdapter({
+    now: () => new Date(),
     connection: () => ({ baseUrl: 'https://api.balldontlie.io', requestsPerMinute: 600 }),
     apiKey: 'test-api-key',
     leagues: BALLDONTLIE_TEST_LEAGUES,

@@ -60,7 +60,7 @@ function setup(routes: Record<string, FakeRoute> = defaultRoutes): { adapter: Ba
     connection: () => ({ baseUrl: 'https://api.balldontlie.io', requestsPerMinute: 600 }),
     apiKey: API_KEY,
     leagues: BALLDONTLIE_TEST_LEAGUES,
-    now: () => now,
+    now: () => new Date(now),
     sleep: (ms) => { now += ms; return Promise.resolve(); },
   });
   return {
@@ -111,7 +111,7 @@ describe('BalldontlieAdapter (NFL)', () => {
       const harness = setup();
       restore = harness.restore;
       jest.spyOn(Date, 'now').mockReturnValue(Date.UTC(2027, 1, 1));
-      const adapter = new BalldontlieAdapter({ connection: () => ({ baseUrl: 'https://api.balldontlie.io', requestsPerMinute: 600 }), apiKey: API_KEY, leagues: BALLDONTLIE_TEST_LEAGUES });
+      const adapter = new BalldontlieAdapter({ now: () => new Date(), connection: () => ({ baseUrl: 'https://api.balldontlie.io', requestsPerMinute: 600 }), apiKey: API_KEY, leagues: BALLDONTLIE_TEST_LEAGUES });
 
       await adapter.getUpcomingEvents(Sport.FOOTBALL, undefined, { providerLeagueCode: 'nfl', seasonTypes: mappedSeasonTypes('nfl'), providerSeasonId: '2026' });
 

@@ -1,4 +1,5 @@
 import type { FastifyBaseLogger } from 'fastify';
+import type { Clock } from '../../../core/clock';
 import type { ProviderRemapRepository, RemapGameMappingWrite, RemapPlayer, RemapProviderMapping } from '@poolmaster/shared/db';
 import { JobTrigger, ProviderSyncFindingKind, ProviderSyncFindingReason, ProviderSyncFindingSeverity, type BackgroundJob, type ProviderSyncFindingRaise, type SportLeague } from '@poolmaster/shared/domain';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
@@ -18,7 +19,7 @@ export interface ProviderRemapServiceDeps {
   findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveLeagueKindOfProviderNotSeenSince'>;
   jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueRequestReturning'>;
   logger?: FastifyBaseLogger;
-  now?: () => Date;
+  now: Clock;
 }
 
 class ProviderRemapError extends Error {
@@ -77,7 +78,7 @@ export class ProviderRemapService {
   }
 
   async run(payload: RemapProviderJobPayload): Promise<ProviderRemapResult> {
-    const runStartedAt = this.deps.now?.() ?? new Date();
+    const runStartedAt = this.deps.now();
     const league = await this.deps.sportLeagues.findById(payload.sportLeagueId);
     const fromId = league?.selectedProviderMapping?.id ?? null;
     const to = await this.deps.remap.findMapping(payload.sportLeagueId, payload.sportLeagueProviderMappingId);

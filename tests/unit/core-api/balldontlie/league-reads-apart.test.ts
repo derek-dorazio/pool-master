@@ -46,7 +46,7 @@ function setup(routes: Record<string, FakeRoute>, logger?: FastifyBaseLogger, le
     connection: () => ({ baseUrl: 'https://api.balldontlie.io', requestsPerMinute: 600 }),
     apiKey: API_KEY,
     leagues: enabled === undefined ? BALLDONTLIE_TEST_LEAGUES : BALLDONTLIE_TEST_LEAGUES.filter((row) => enabled.includes(row.code)),
-    now: () => now,
+    now: () => new Date(now),
     sleep: (ms) => { now += ms; return Promise.resolve(); },
     ...(logger && { logger }),
   });

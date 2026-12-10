@@ -8,6 +8,7 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
+import type { Clock } from '../../core/clock';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
 import type {
   BackgroundJobRepository,
@@ -157,7 +158,7 @@ export interface IngestionServiceDependencies {
   webhooks: Pick<ProviderWebhookSwitch, 'isOn' | 'isSecretSet'>;
   /** Background jobs that hit a provider's rate limit, counted per provider on the provider list. */
   jobHistory: Pick<BackgroundJobRepository, 'countByScope'>;
-  now?: () => Date;
+  now: Clock;
   syncOrchestrator?: Pick<SyncOrchestrator, 'normalizeRequest'>;
   syncRunLedger?: ProviderSyncRunLedger;
   /** Queues the job that runs a manual event sync's submitted runs (#1441). */
@@ -177,7 +178,7 @@ export class IngestionService {
   private readonly providerSettings: Pick<ProviderSettingsStore, 'all'>;
   private readonly webhooks: Pick<ProviderWebhookSwitch, 'isOn' | 'isSecretSet'>;
   private readonly jobHistory: Pick<BackgroundJobRepository, 'countByScope'>;
-  private readonly now: () => Date;
+  private readonly now: Clock;
   private readonly syncOrchestrator: Pick<SyncOrchestrator, 'normalizeRequest'>;
   private readonly syncRunLedger: ProviderSyncRunLedger;
   private readonly jobs: Pick<BackgroundJobQueue, 'request' | 'queued'>;
@@ -191,11 +192,11 @@ export class IngestionService {
     this.providerSettings = deps.providerSettings;
     this.webhooks = deps.webhooks;
     this.jobHistory = deps.jobHistory;
-    this.now = deps.now ?? (() => new Date());
+    this.now = deps.now;
     this.jobs = deps.jobs;
     this.logger = deps.logger;
-    this.syncOrchestrator = deps.syncOrchestrator ?? new SyncOrchestrator();
-    this.syncRunLedger = deps.syncRunLedger ?? new ProviderSyncRunLedger(deps.syncRuns, deps.logger);
+    this.syncOrchestrator = deps.syncOrchestrator ?? new SyncOrchestrator({ now: deps.now });
+    this.syncRunLedger = deps.syncRunLedger ?? new ProviderSyncRunLedger(deps.syncRuns, deps.now, deps.logger);
   }
 
   // -------------------------------------------------------------------------

@@ -2915,6 +2915,12 @@
       "key": "own:packages/shared/dto/upcoming-starts.dto.ts",
       "now": 1,
       "reason": "#3065: a new DTO file; its UpcomingStartsResponseSchema is exported so the contract test can parse a live response (testing-rules §4), as every DTO file's response schema is"
+    },
+    {
+      "file": "scripts/dead-exports.json",
+      "key": "own:packages/core-api/src/modules/ingestion/core/provider-wiring.ts",
+      "now": 1,
+      "reason": "#3082: provider-bindings.ts renamed to provider-wiring.ts so it is a composition root; same export count as before the rename"
     }
   ]
 }

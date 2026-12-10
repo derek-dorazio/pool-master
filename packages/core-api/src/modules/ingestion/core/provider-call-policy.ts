@@ -33,6 +33,7 @@ import {
   type IBackoffFactory,
   type IRetryBackoffContext,
 } from 'cockatiel';
+import type { Clock } from '../../../core/clock';
 import { JobErrorType } from '@poolmaster/shared/domain';
 import type { ClassifiedJobError, DeferredJobError } from '../../background-jobs/job-error-type';
 
@@ -90,8 +91,8 @@ export interface ProviderCallPolicyOptions {
   requestsPerMinute: number | (() => number);
   /** The most tasks that run background work at once (config), each taking an even share. */
   maxTasks: number;
-  /** Clock and wait for the pacing, injectable so it is testable without real time. */
-  now?: () => number;
+  /** The clock the pacing and the breaker's deferrals read (#3082); the wait, injectable so it is testable without real time. */
+  now: Clock;
   sleep?: (ms: number) => Promise<void>;
   /** Told of each call that ended rate limited and each that was answered, for the rate-limit finding. */
   rateLimits?: ProviderRateLimitObserver;
@@ -167,17 +168,19 @@ export class ProviderCallPolicy {
     this.requestsPerMinute = typeof requestsPerMinute === 'function' ? requestsPerMinute : () => requestsPerMinute;
     // A bad limit is refused at construction, not at the first request.
     this.intervalOf(this.requestsPerMinute());
-    this.now = options.now ?? Date.now;
+    this.now = () => options.now().getTime();
     this.sleep = options.sleep ?? ((ms) => new Promise((resolve) => { setTimeout(resolve, ms); }));
 
     const breaker = circuitBreaker(handleWhen(isRateLimited), {
       halfOpenAfter: PROVIDER_BREAKER_OPEN_MS,
       breaker: new ConsecutiveBreaker(PROVIDER_BREAKER_CONSECUTIVE_429S),
     });
-    // The real clock, not the injected `now`: cockatiel decides when the circuit half-opens from
-    // Date.now(), so the time a refused job is deferred to must be read from the same clock. The
-    // injected clock paces requests only.
-    breaker.onBreak(() => { this.openedAt = Date.now(); });
+    // cockatiel decides when the circuit half-opens from the real wall clock (Date.now()), not
+    // from the injected clock. The app wires the injected clock to the wall clock, so in production
+    // the deferral read here matches the moment the breaker half-opens. A test that injects a fake
+    // clock gets deferrals on its fake time while the breaker still reopens on real time: such a
+    // test must not expect the two to line up.
+    breaker.onBreak(() => { this.openedAt = this.now(); });
     const retries = retry(handleWhen(isWorthRetrying), {
       maxAttempts: PROVIDER_CALL_MAX_RETRIES,
       backoff: retryAfterBackoff(exponentialBackoff()),
@@ -223,11 +226,11 @@ export class ProviderCallPolicy {
     }
     if (!isRateLimited(error)) return null;
     if (waitsTooLong(error)) {
-      return new ProviderRateLimitedError(providerId, new Date(Date.now() + (error.retryAfterMs ?? 0)), 'a 429 asked for a longer wait than one call makes', { cause: error });
+      return new ProviderRateLimitedError(providerId, new Date(this.now() + (error.retryAfterMs ?? 0)), 'a 429 asked for a longer wait than one call makes', { cause: error });
     }
     return new ProviderRateLimitedError(
       providerId,
-      new Date(Date.now() + (error.retryAfterMs ?? PROVIDER_BREAKER_OPEN_MS)),
+      new Date(this.now() + (error.retryAfterMs ?? PROVIDER_BREAKER_OPEN_MS)),
       'still 429 after every retry',
       { cause: error },
     );

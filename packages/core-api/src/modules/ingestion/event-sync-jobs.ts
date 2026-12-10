@@ -11,6 +11,7 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
+import type { Clock } from '../../core/clock';
 import type { ProviderSyncRunRepository, SportEventRepository } from '@poolmaster/shared/db';
 import {
   eventFeedRef,
@@ -40,7 +41,7 @@ export interface EventSyncJobsDependencies {
   /** The ingestion schedule: a webhook's or the tick's scores job runs only while live scores are on. */
   schedule: { getConfig(): Promise<IngestionScheduleConfig> };
   syncOrchestrator?: Pick<SyncOrchestrator, 'normalizeRequest'>;
-  now?: () => Date;
+  now: Clock;
   logger?: FastifyBaseLogger;
 }
 
@@ -49,10 +50,10 @@ const NOTHING_CHANGED: BackgroundJobOutcome = { changedCount: 0 };
 /** The handlers of the event field and scores sync jobs; every trigger queues these same jobs. */
 export class EventSyncJobs {
   private readonly syncOrchestrator: Pick<SyncOrchestrator, 'normalizeRequest'>;
-  private readonly now: () => Date;
+  private readonly now: Clock;
 
   constructor(private readonly deps: EventSyncJobsDependencies) {
-    this.now = deps.now ?? (() => new Date());
+    this.now = deps.now;
     this.syncOrchestrator = deps.syncOrchestrator ?? new SyncOrchestrator({ now: this.now });
   }
 

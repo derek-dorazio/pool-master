@@ -18,6 +18,7 @@
  */
 
 import { PrismaCompetitionFieldSource, type PrismaClient } from '@prisma/client';
+import type { Clock } from '../../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import {
   LiveScoreResultSchema,
@@ -57,7 +58,7 @@ export interface LiveScorePublisherDeps {
   /** Where a feed participant no participant is mapped to is raised as a finding (#1999). */
   findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseUnmappedParticipants' | 'raiseOfSource' | 'waivedValuesOfSource' | 'resolveOfEventValuesOfSource'>;
   /** The clock a completed event's correction window is read against; the wall clock by default. */
-  now?: () => Date;
+  now: Clock;
 }
 
 export interface LiveScorePersistenceResult {
@@ -152,7 +153,7 @@ export async function publishLiveScoreUpdate(
   // feed's first score starts it (#2013); in progress; and completed within its provider's
   // correction window (#2640), where the writers store a correction and raise it on a settled slot.
   // A draft is not released.
-  if (!eventTakesScores(scoresWindowOf(sportEvent), deps.now?.() ?? new Date())) {
+  if (!eventTakesScores(scoresWindowOf(sportEvent), deps.now())) {
     deps.logger?.warn(
       {
         action: 'liveScore.publish.eventNotInProgress',

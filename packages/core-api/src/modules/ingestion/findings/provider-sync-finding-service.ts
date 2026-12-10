@@ -5,6 +5,7 @@
  * a CloudWatch metric filter counts and alarms on (`infrastructure/terraform/monitoring.tf`).
  */
 import type { FastifyBaseLogger } from 'fastify';
+import type { Clock } from '../../../core/clock';
 import type { ProviderSyncFindingRepository, SlotNamePatternChoice, SlotNamePatternChoices, SlotNamePatternRepository } from '@poolmaster/shared/db';
 import {
   PROVIDER_SYNC_FINDING_STATUS_ACTIONS,
@@ -69,7 +70,7 @@ export interface ProviderSyncFindingServiceDeps {
   jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
   /** A correction to a settled slot's follow-ups (#3060), written with its finding. */
   domainEvents: Pick<DomainEvents, 'collectAll'>;
-  now?: () => Date;
+  now: Clock;
   logger?: FastifyBaseLogger;
 }
 
@@ -117,7 +118,7 @@ export class ProviderSyncFindingService {
   constructor(private readonly deps: ProviderSyncFindingServiceDeps) {}
 
   private now(): Date {
-    return this.deps.now?.() ?? new Date();
+    return this.deps.now();
   }
 
   /**
