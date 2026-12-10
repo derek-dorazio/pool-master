@@ -2574,6 +2574,7 @@ model SportLeague {
   @@index([platformPricingProfileId])
   @@index([platformScoringProfileId])
   @@index([platformRatingProfileId])
+  @@index([platformLockProfileId])
   @@index([playerPlatformTierProfileId])
   @@map("sport_leagues")
 }
