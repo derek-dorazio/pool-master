@@ -902,7 +902,7 @@ describe('The events sync places games with no code by their Season slot\'s date
 
     // A root admin enters each slot's window, and the sync confirms it once it places a game there.
     const seasons = new PrismaSportLeagueSeasonRepository(prisma);
-    await Promise.all([...slotIds.values()].map((seasonSlotId) => seasons.setSlotWindow(seasonSlotId, { startsAt: new Date('2027-12-18T10:00:00Z'), endsAt: new Date('2027-12-20T12:00:00Z'), status: SlotWindowStatus.TENTATIVE })));
+    await Promise.all([...slotIds.values()].map((seasonSlotId) => seasons.setSlotWindow(seasonSlotId, { startsAt: new Date('2027-12-18T10:00:00Z'), endsAt: new Date('2027-12-20T12:00:00Z'), status: SlotWindowStatus.TENTATIVE }, [])));
     await seasons.recordSyncedSlots({ eventSlots: [], slotDates: [], confirmedWindows: [...slotIds.values()] });
     await runSync(sync, league.id);
 

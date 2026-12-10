@@ -1224,9 +1224,10 @@ export interface SportLeagueSeasonRepository {
   findSlotWindowTarget(seasonSlotId: string): Promise<SeasonSlotWindowTarget | null>;
   /**
    * A root admin's date window for a Season slot (#2149): its three columns written together, as the
-   * database check holds them. The next events sync places by it; nothing runs on the write.
+   * database check holds them, with the jobs that follow (`SEASON_SLOT_WINDOW_SET`'s lock refresh,
+   * #3078) in the same transaction. The next events sync places by it.
    */
-  setSlotWindow(seasonSlotId: string, window: SlotWindow): Promise<void>;
+  setSlotWindow(seasonSlotId: string, window: SlotWindow, jobs: readonly BackgroundJobRequest[]): Promise<void>;
 }
 
 /**
@@ -1275,6 +1276,8 @@ export interface SeasonSlotWindowTarget {
   /** Whether the league's selected provider mapping places the slot by date window. */
   placedByWindow: boolean;
   status: SeasonSlotStatus;
+  /** The event playing the slot, whose locks the window can move; null while no event plays it. */
+  sportEventId: string | null;
   /**
    * The windows set on the other slots of the same Season competition that the mapping places by
    * window: the sync places a game in the first window holding it, so these must not overlap.

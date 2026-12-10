@@ -259,7 +259,7 @@ async function windowedTournament() {
   });
   // A root admin enters each matchday's window, tentative until the sync places a game in it.
   const seasons = new PrismaSportLeagueSeasonRepository(getAppPrisma());
-  await Promise.all(WINDOWS.map((window, index) => seasons.setSlotWindow(seasonSlots[index].id, { startsAt: window.startsAt, endsAt: window.endsAt, status: SlotWindowStatus.TENTATIVE })));
+  await Promise.all(WINDOWS.map((window, index) => seasons.setSlotWindow(seasonSlots[index].id, { startsAt: window.startsAt, endsAt: window.endsAt, status: SlotWindowStatus.TENTATIVE }, [])));
   // The windows confirmed, as the events sync confirms a window its provider's games fall in.
   await new PrismaSportLeagueSeasonRepository(getAppPrisma()).recordSyncedSlots({ eventSlots: [], slotDates: [], confirmedWindows: WINDOWS.map((_, index) => seasonSlots[index].id) });
   const teams = ['Argentina', 'Brazil', 'France', 'Japan'].map((name) => `${externalId}-${name}`);

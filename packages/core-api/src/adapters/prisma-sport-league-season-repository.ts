@@ -634,6 +634,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
       where: { id: seasonSlotId },
       select: {
         status: true,
+        eventSlot: { select: { sportEventId: true } },
         season: { select: { sportLeague: { select: { selectedProviderMappingId: true } } } },
         definition: { select: { providerMappings: windowMappings } },
         // The windows already set on its competition's other slots, which the new one must not overlap.
@@ -649,6 +650,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
       seasonSlotId,
       placedByWindow: placedByWindowUnder(selected, slot.definition.providerMappings),
       status: slot.status,
+      sportEventId: slot.eventSlot?.sportEventId ?? null,
       otherWindows: windowsPlacedUnder(selected, slot.seasonCompetition.slots),
     };
   }
@@ -657,12 +659,15 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
    * Unguarded: the window's status comes with the window the feed or the root admin sets, and
    * replaces the last one with it.
    */
-  async setSlotWindow(seasonSlotId: string, window: SlotWindow): Promise<void> {
-    await this.prisma.sportLeagueSeasonCompetitionSlot.update({
-      where: { id: seasonSlotId },
-      data: { windowStartsAt: window.startsAt, windowEndsAt: window.endsAt, windowStatus: window.status },
-      select: { id: true },
-    });
+  async setSlotWindow(seasonSlotId: string, window: SlotWindow, jobs: readonly BackgroundJobRequest[]): Promise<void> {
+    await this.prisma.$transaction([
+      this.prisma.sportLeagueSeasonCompetitionSlot.update({
+        where: { id: seasonSlotId },
+        data: { windowStartsAt: window.startsAt, windowEndsAt: window.endsAt, windowStatus: window.status },
+        select: { id: true },
+      }),
+      ...(jobs.length === 0 ? [] : [backgroundJobsInsert(this.prisma, jobs)]),
+    ]);
   }
 
   async findEventSlotKickoffs(sportEventId: string): Promise<EventSlotKickoffs[]> {

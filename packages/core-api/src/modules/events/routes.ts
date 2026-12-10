@@ -120,6 +120,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     }),
     slotWindows: new SeasonSlotWindowService({
       seasons: new PrismaSportLeagueSeasonRepository(prisma),
+      domainEvents: opts.domainEvents,
       logger: fastify.log.child({ module: 'events.slot-window' }),
     }),
   });

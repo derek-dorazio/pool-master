@@ -1,7 +1,8 @@
 import { expect } from '@jest/globals';
 import type { SeasonSlotWindowTarget } from '@poolmaster/shared/db';
-import { SeasonSlotStatus, SlotWindowStatus, type SlotWindow } from '@poolmaster/shared/domain';
+import { BackgroundJobType, SeasonSlotStatus, SlotWindowStatus, type BackgroundJobRequest, type SlotWindow } from '@poolmaster/shared/domain';
 import { SeasonSlotWindowService } from '../../../packages/core-api/src/modules/events/season-slot-window-service';
+import { testDomainEvents } from '../../support/domain-events';
 
 // A root admin's date window on a Season slot, with the slot as a test fake: what is refused, and
 // what is written.
@@ -9,20 +10,23 @@ import { SeasonSlotWindowService } from '../../../packages/core-api/src/modules/
 const WINDOW: SlotWindow = { startsAt: new Date('2027-12-18T10:00:00Z'), endsAt: new Date('2027-12-21T12:00:00Z'), status: SlotWindowStatus.CONFIRMED };
 
 const targetOf = (overrides: Partial<SeasonSlotWindowTarget> = {}): SeasonSlotWindowTarget => ({
-  seasonSlotId: 'first-round', placedByWindow: true, status: SeasonSlotStatus.SCHEDULED, otherWindows: [], ...overrides,
+  seasonSlotId: 'first-round', placedByWindow: true, status: SeasonSlotStatus.SCHEDULED, sportEventId: null, otherWindows: [], ...overrides,
 });
 
 function serviceOver(target: SeasonSlotWindowTarget | null) {
   const writes: Array<[string, SlotWindow]> = [];
+  const jobs: BackgroundJobRequest[][] = [];
   const service = new SeasonSlotWindowService({
     seasons: {
       findSlotWindowTarget: async () => target,
-      setSlotWindow: async (seasonSlotId, window) => {
+      setSlotWindow: async (seasonSlotId, window, written) => {
         writes.push([seasonSlotId, window]);
+        jobs.push([...written]);
       },
     },
+    domainEvents: testDomainEvents(),
   });
-  return { service, writes };
+  return { service, writes, jobs };
 }
 
 describe('SeasonSlotWindowService', () => {
@@ -31,6 +35,16 @@ describe('SeasonSlotWindowService', () => {
 
     await expect(service.setWindow('first-round', WINDOW, 'admin')).resolves.toEqual(WINDOW);
     expect(writes).toEqual([['first-round', WINDOW]]);
+  });
+
+  it('writes a lock refresh of the slot\'s event with the window, since a slot with no Game lock or start locks by its window, and none for a slot no event plays yet', async () => {
+    const played = serviceOver(targetOf({ sportEventId: 'cfp-2027' }));
+    await played.service.setWindow('first-round', WINDOW, 'admin');
+    expect(played.jobs).toEqual([[expect.objectContaining({ type: BackgroundJobType.REFRESH_EVENT_LOCKS, payload: { sportEventId: 'cfp-2027' }, dedupeKey: 'REFRESH_EVENT_LOCKS:cfp-2027' })]]);
+
+    const unplayed = serviceOver(targetOf());
+    await unplayed.service.setWindow('first-round', WINDOW, 'admin');
+    expect(unplayed.jobs).toEqual([[]]);
   });
 
   it('refuses a window on a slot its provider does not place by date window with 409 and writes nothing', async () => {

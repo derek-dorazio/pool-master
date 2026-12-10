@@ -33,3 +33,27 @@ export const refreshRescheduledSlotLocksHandler: DomainEventHandler<typeof Domai
   queues: [BackgroundJobType.REFRESH_EVENT_LOCKS],
   jobs: (event, context) => event.events.flatMap((rescheduled) => refreshLocks(rescheduled.sportEventId, context)),
 };
+
+/** A postponement or a move out of the event takes the Game's lock off its slot's earliest Game lock. */
+export const refreshPostponedOrMovedLocksHandler: DomainEventHandler<typeof DomainEventType.GAMES_POSTPONED_OR_MOVED> = {
+  key: 'refresh-postponed-or-moved-locks',
+  queues: [BackgroundJobType.REFRESH_EVENT_LOCKS],
+  jobs: (event, context) => refreshLocks(event.sportEventId, context),
+};
+
+/**
+ * A live status write to CANCELLED raises only this event (#3078): the slot's lock must stop counting
+ * the cancelled Game. Any other status move finds nothing to change, as the job writes only moved locks.
+ */
+export const refreshStatusChangedLocksHandler: DomainEventHandler<typeof DomainEventType.MATCH_STATUS_CHANGED> = {
+  key: 'refresh-status-changed-locks',
+  queues: [BackgroundJobType.REFRESH_EVENT_LOCKS],
+  jobs: (event, context) => refreshLocks(event.sportEventId, context),
+};
+
+/** A root admin's new window moves the fallback lock of a slot with no Game lock or start. */
+export const refreshWindowSetLocksHandler: DomainEventHandler<typeof DomainEventType.SEASON_SLOT_WINDOW_SET> = {
+  key: 'refresh-window-set-locks',
+  queues: [BackgroundJobType.REFRESH_EVENT_LOCKS],
+  jobs: (event, context) => (event.sportEventId === null ? [] : refreshLocks(event.sportEventId, context)),
+};

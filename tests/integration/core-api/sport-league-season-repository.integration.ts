@@ -205,7 +205,7 @@ describe('PrismaSportLeaguePageReader.readSeasons', () => {
       await expect(repository.findSlotWindowTarget(randomUUID())).resolves.toBeNull();
 
       const window = { startsAt: new Date('2027-12-18T10:00:00Z'), endsAt: new Date('2027-12-21T12:00:00Z'), status: 'CONFIRMED' as const };
-      await repository.setSlotWindow(windowed.id, window);
+      await repository.setSlotWindow(windowed.id, window, []);
 
       await expect(prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: windowed.id }, select: { windowStartsAt: true, windowEndsAt: true, windowStatus: true } }))
         .resolves.toEqual({ windowStartsAt: window.startsAt, windowEndsAt: window.endsAt, windowStatus: 'CONFIRMED' });
