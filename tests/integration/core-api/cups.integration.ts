@@ -102,7 +102,7 @@ describe('PrismaCupRepository (#841)', () => {
 
     await findings.raise([waiting(first.id), waiting(second.id)], seenAt);
     await findings.raise([waiting(first.id)], seenAt);
-    await findings.resolveOpen({ kind: ProviderSyncFindingKind.CUP_WAITING_ON_CONTEST, cupId: second.id }, seenAt);
+    await findings.resolveOpenOfCup({ kind: ProviderSyncFindingKind.CUP_WAITING_ON_CONTEST, cupId: second.id }, seenAt);
 
     const rows = await prisma.providerSyncFinding.findMany({ where: { cupId: { in: [first.id, second.id] } }, select: { id: true, cupId: true, seenCount: true, status: true } });
     expect(rows.map(({ cupId, seenCount, status }) => ({ cupId, seenCount, status })).sort((a, b) => (a.seenCount - b.seenCount))).toEqual([

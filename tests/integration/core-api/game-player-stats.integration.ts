@@ -106,7 +106,7 @@ function boxScoreSync(lines: () => ProviderPlayerGameStats[]) {
     raise: jest.fn(async (..._input: unknown[]) => undefined),
     raiseOfSource: jest.fn(async (..._input: unknown[]) => undefined),
     raiseUnmappedParticipants: jest.fn(async (..._input: unknown[]) => undefined),
-    resolveOfSource: jest.fn(async (..._input: unknown[]) => 0),
+    resolveOfLeagueOfSource: jest.fn(async (..._input: unknown[]) => 0),
     resolveMovedSubjectsOfSource: jest.fn(async (..._input: unknown[]) => 0),
     resolveOfEventValuesOfSource: jest.fn(async (..._input: unknown[]) => 0),
   };

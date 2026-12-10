@@ -74,6 +74,22 @@ function created(name: string): ProviderSeasonImport['created'][number] {
 
 type ListSeasonEvents = jest.Mock<Promise<Array<ReturnType<typeof providerEvent>>>, [string, string]>;
 
+/** The source resolves a sync asked, each as its question, source and subject, in the order asked (#2979). */
+const SOURCE_RESOLVES = [
+  'resolveOfLeagueOfSource', 'resolveOfLeagueOfSourceNotSeenSince', 'resolveValuesOfSource', 'resolveValuesWithoutEventOfSource',
+  'resolveSlotsOfSource', 'resolveSeasonValueOfSourceExceptSlots', 'resolveSeasonEventsOfSourceExceptValues',
+] as const;
+type SourceResolve = typeof SOURCE_RESOLVES[number];
+
+type SourceResolveSubject = { kind: ProviderSyncFindingKind; sportLeagueId: string };
+
+function sourceResolvesOf(findings: Record<SourceResolve, { mock: { calls: ReadonlyArray<readonly [string, SourceResolveSubject]>; invocationCallOrder: readonly number[] } }>): Array<[SourceResolve, string, SourceResolveSubject]> {
+  return SOURCE_RESOLVES
+    .flatMap((question) => findings[question].mock.calls.map((call, index) => ({ question, call, order: findings[question].mock.invocationCallOrder[index] })))
+    .sort((one, other) => one.order - other.order)
+    .map(({ question, call }) => [question, call[0], call[1]]);
+}
+
 function build(options: {
   leagues: SportLeague[];
   /** Each league's Seasons, by league id; omitted, `seasonsOf()` for every league. */
@@ -138,7 +154,13 @@ function build(options: {
   const findings = {
     raise: mockFn<ProviderSyncFindingService['raise']>(async () => undefined),
     raiseOfSource: mockFn<ProviderSyncFindingService['raiseOfSource']>(async () => undefined),
-    resolveOfSource: mockFn<ProviderSyncFindingService['resolveOfSource']>(async () => 0),
+    resolveOfLeagueOfSource: mockFn<ProviderSyncFindingService['resolveOfLeagueOfSource']>(async () => 0),
+    resolveOfLeagueOfSourceNotSeenSince: mockFn<ProviderSyncFindingService['resolveOfLeagueOfSourceNotSeenSince']>(async () => 0),
+    resolveValuesOfSource: mockFn<ProviderSyncFindingService['resolveValuesOfSource']>(async () => 0),
+    resolveValuesWithoutEventOfSource: mockFn<ProviderSyncFindingService['resolveValuesWithoutEventOfSource']>(async () => 0),
+    resolveSlotsOfSource: mockFn<ProviderSyncFindingService['resolveSlotsOfSource']>(async () => 0),
+    resolveSeasonValueOfSourceExceptSlots: mockFn<ProviderSyncFindingService['resolveSeasonValueOfSourceExceptSlots']>(async () => 0),
+    resolveSeasonEventsOfSourceExceptValues: mockFn<ProviderSyncFindingService['resolveSeasonEventsOfSourceExceptValues']>(async () => 0),
     escalateOfSource: mockFn<ProviderSyncFindingService['escalateOfSource']>(async () => 0),
     checkRunOutcome: mockFn<ProviderSyncFindingService['checkRunOutcome']>(async () => undefined),
   };
@@ -166,7 +188,7 @@ function build(options: {
     sleep: () => Promise.resolve(),
   });
   if (options.wakes !== false) queue.wakes(runner);
-  return { sync, runner, jobs, syncRuns, seasonSchedule, seasonTeams, sportEvents, findings, logger, slotStatuses };
+  return { sync, runner, jobs, syncRuns, seasonSchedule, seasonTeams, sportEvents, findings, sourceResolves: () => sourceResolvesOf(findings), logger, slotStatuses };
 }
 
 /** A lease renewal for a try that still holds its claim. */
@@ -467,7 +489,7 @@ describe('LeagueEventsSync', () => {
         const [[, currentScope]] = seasonTeams.persistSeasonTeams.mock.calls;
         expect([...currentScope.playing].sort()).toEqual(['14', '2']);
         expect(unsourced(findings)).toEqual([]);
-        expect(findings.resolveOfSource).toHaveBeenCalledWith(nba.selectedProviderMapping?.providerId ?? '', { kind: ProviderSyncFindingKind.SEASON_TEAMS_UNSOURCED, sportLeagueId: nba.id, providerValues: ['2026'] });
+        expect(findings.resolveValuesOfSource).toHaveBeenCalledWith(nba.selectedProviderMapping?.providerId ?? '', { kind: ProviderSyncFindingKind.SEASON_TEAMS_UNSOURCED, sportLeagueId: nba.id, providerValues: ['2026'] });
       });
 
       it('reads no regular season again once the started Season has team rows, so the slow whole-season read runs once per Season', async () => {
@@ -679,7 +701,7 @@ describe('LeagueEventsSync', () => {
         unplacedNames: [],
         eventNames: new Map(), slateEvents: new Map(), changedAfterCompleted: [], unscoredFormats: [], unnamedSlots: [],
       }));
-      const { sync, findings } = build({ leagues: [pga], seasons, importProviderSeason });
+      const { sync, findings, sourceResolves } = build({ leagues: [pga], seasons, importProviderSeason });
 
       await sync.run({ sportLeagueId: pga.id, sportLeagueSeasonId: own.current.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
 
@@ -701,20 +723,21 @@ describe('LeagueEventsSync', () => {
         providerValue: '2026',
         providerValueName: 'Bowls, More bowls',
       }]);
-      expect(findings.resolveOfSource.mock.calls.some(([, filter]) => filter.kind === ProviderSyncFindingKind.GAMES_UNPLACED)).toBe(false);
+      expect(sourceResolves().some(([, , subject]) => subject.kind === ProviderSyncFindingKind.GAMES_UNPLACED)).toBe(false);
     });
 
     it('resolves a Season\'s GAMES_UNPLACED once a run places every game of it, as a tournament\'s second run does once its event has the field its group games are placed by (#2241)', async () => {
       const seasons = new Map<string, SyncableSportLeagueSeason[]>();
       const pga = syncedLeague(seasons);
-      const { sync, findings } = build({ leagues: [pga], seasons });
+      const { sync, findings, sourceResolves } = build({ leagues: [pga], seasons });
 
       await sync.run({ sportLeagueId: pga.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
 
-      const unplacedResolves = findings.resolveOfSource.mock.calls.filter(([, filter]) => filter.kind === ProviderSyncFindingKind.GAMES_UNPLACED);
+      const unplacedResolves = sourceResolves().filter(([, , subject]) => subject.kind === ProviderSyncFindingKind.GAMES_UNPLACED);
       expect(unplacedResolves.length).toBeGreaterThan(0);
-      expect(unplacedResolves.every(([source, filter]) => source === 'balldontlie' && filter.sportLeagueId === pga.id
-        && filter.providerValues?.length === 1)).toBe(true);
+      expect(unplacedResolves).toEqual(unplacedResolves.map(() => [
+        'resolveValuesOfSource', 'balldontlie', { kind: ProviderSyncFindingKind.GAMES_UNPLACED, sportLeagueId: pga.id, providerValues: [expect.any(String)] },
+      ]));
       expect(findings.raiseOfSource.mock.calls.flatMap(([, raises]) => raises).some((raise) => raise.kind === ProviderSyncFindingKind.GAMES_UNPLACED)).toBe(false);
     });
 
@@ -726,9 +749,9 @@ describe('LeagueEventsSync', () => {
       await sync.run({ sportLeagueId: pga.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
 
       const resolve = { kind: ProviderSyncFindingKind.SLOT_OUTSIDE_SEASON, sportLeagueId: pga.id, lastSeenBefore: NOW };
-      expect(findings.resolveOfSource).toHaveBeenCalledWith('balldontlie', resolve);
-      const resolveCall = findings.resolveOfSource.mock.calls.findIndex(([, filter]) => filter.kind === ProviderSyncFindingKind.SLOT_OUTSIDE_SEASON);
-      expect(Math.max(...findings.raiseOfSource.mock.invocationCallOrder)).toBeLessThan(findings.resolveOfSource.mock.invocationCallOrder[resolveCall]);
+      expect(findings.resolveOfLeagueOfSourceNotSeenSince).toHaveBeenCalledWith('balldontlie', resolve);
+      const resolveCall = findings.resolveOfLeagueOfSourceNotSeenSince.mock.calls.findIndex(([, subject]) => subject.kind === ProviderSyncFindingKind.SLOT_OUTSIDE_SEASON);
+      expect(Math.max(...findings.raiseOfSource.mock.invocationCallOrder)).toBeLessThan(findings.resolveOfLeagueOfSourceNotSeenSince.mock.invocationCallOrder[resolveCall]);
     });
 
     it('raises EVENT_START_FLAPPING for an event the feed moved again so soon after members were told that no email went, and a full run resolves those it did not raise again (#1735)', async () => {
@@ -754,7 +777,7 @@ describe('LeagueEventsSync', () => {
         providerValue: 'flapping',
         providerValueName: null,
       }]);
-      expect(findings.resolveOfSource).toHaveBeenCalledWith('balldontlie', { kind: ProviderSyncFindingKind.EVENT_START_FLAPPING, sportLeagueId: pga.id, lastSeenBefore: NOW });
+      expect(findings.resolveOfLeagueOfSourceNotSeenSince).toHaveBeenCalledWith('balldontlie', { kind: ProviderSyncFindingKind.EVENT_START_FLAPPING, sportLeagueId: pga.id, lastSeenBefore: NOW });
     });
 
     it('resolves no SLOT_OUTSIDE_SEASON finding after a run of one named Season, which another Season may still hold', async () => {
@@ -765,7 +788,7 @@ describe('LeagueEventsSync', () => {
 
       await sync.run({ sportLeagueId: pga.id, sportLeagueSeasonId: own.current.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
 
-      expect(findings.resolveOfSource).not.toHaveBeenCalledWith('balldontlie', expect.objectContaining({ kind: ProviderSyncFindingKind.SLOT_OUTSIDE_SEASON }));
+      expect(findings.resolveOfLeagueOfSourceNotSeenSince).not.toHaveBeenCalledWith('balldontlie', expect.objectContaining({ kind: ProviderSyncFindingKind.SLOT_OUTSIDE_SEASON }));
     });
 
     it('resolves no SLOT_OUTSIDE_SEASON finding after a failed run, which may not have read every place', async () => {
@@ -777,7 +800,7 @@ describe('LeagueEventsSync', () => {
 
       await expect(sync.run({ sportLeagueId: pga.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE })).rejects.toThrow('The provider answered 500');
 
-      expect(findings.resolveOfSource).not.toHaveBeenCalledWith('balldontlie', expect.objectContaining({ kind: ProviderSyncFindingKind.SLOT_OUTSIDE_SEASON }));
+      expect(findings.resolveOfLeagueOfSourceNotSeenSince).not.toHaveBeenCalledWith('balldontlie', expect.objectContaining({ kind: ProviderSyncFindingKind.SLOT_OUTSIDE_SEASON }));
     });
 
     it('raises one INFO SLOT_NAME_UNMATCHED finding for a tournament name no pattern matched and an ERROR SLOT_NAME_AMBIGUOUS or SLOT_SEASON_COMPETITION_MISSING for a name that matched more than one slot or a slot its Season has no phase for, each by its normalized name', async () => {
@@ -827,7 +850,7 @@ describe('LeagueEventsSync', () => {
       expect(findings.raiseOfSource).toHaveBeenCalledWith('balldontlie', [
         { kind: ProviderSyncFindingKind.EVENT_ROUNDS_UNLISTED, severity: ProviderSyncFindingSeverity.INFO, sportLeagueId: pga.id, sportEventId: null, providerValue: 'open', providerValueName: 'The Open' },
       ]);
-      expect(findings.resolveOfSource).toHaveBeenCalledWith('balldontlie', { kind: ProviderSyncFindingKind.EVENT_ROUNDS_UNLISTED, sportLeagueId: pga.id, providerValues: ['masters'] });
+      expect(findings.resolveValuesOfSource).toHaveBeenCalledWith('balldontlie', { kind: ProviderSyncFindingKind.EVENT_ROUNDS_UNLISTED, sportLeagueId: pga.id, providerValues: ['masters'] });
     });
 
     it('raises a root-admin WARNING EVENT_NAME_MISSING for each Season slot a slate reached that no name could make an event of, under the slot and the slate id, and resolves the Season\'s others but those still unnamed', async () => {
@@ -847,7 +870,7 @@ describe('LeagueEventsSync', () => {
       expect(findings.raiseOfSource).toHaveBeenCalledWith('balldontlie', [
         { kind: ProviderSyncFindingKind.EVENT_NAME_MISSING, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: nba.id, sportEventId: null, providerValue: own.current.providerSeasonId, providerValueName: null, seasonSlotId: unnamedSlot },
       ]);
-      expect(findings.resolveOfSource).toHaveBeenCalledWith('balldontlie', { kind: ProviderSyncFindingKind.EVENT_NAME_MISSING, sportLeagueId: nba.id, providerValues: [expectDefined(own.current.providerSeasonId)], exceptSeasonSlotIds: [unnamedSlot] });
+      expect(findings.resolveSeasonValueOfSourceExceptSlots).toHaveBeenCalledWith('balldontlie', { kind: ProviderSyncFindingKind.EVENT_NAME_MISSING, sportLeagueId: nba.id, providerValue: expectDefined(own.current.providerSeasonId), exceptSeasonSlotIds: [unnamedSlot] });
     });
 
     it('raises no EVENT_NAME_MISSING when every slot reached is named, and resolves every one the Season still has open', async () => {
@@ -859,7 +882,7 @@ describe('LeagueEventsSync', () => {
       await sync.run({ sportLeagueId: nba.id, sportLeagueSeasonId: own.current.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
 
       expect(findings.raiseOfSource).not.toHaveBeenCalledWith('balldontlie', expect.arrayContaining([expect.objectContaining({ kind: ProviderSyncFindingKind.EVENT_NAME_MISSING })]));
-      expect(findings.resolveOfSource).toHaveBeenCalledWith('balldontlie', { kind: ProviderSyncFindingKind.EVENT_NAME_MISSING, sportLeagueId: nba.id, providerValues: [expectDefined(own.current.providerSeasonId)], exceptSeasonSlotIds: [] });
+      expect(findings.resolveSeasonValueOfSourceExceptSlots).toHaveBeenCalledWith('balldontlie', { kind: ProviderSyncFindingKind.EVENT_NAME_MISSING, sportLeagueId: nba.id, providerValue: expectDefined(own.current.providerSeasonId), exceptSeasonSlotIds: [] });
     });
 
     it('raises EVENT_FORMAT_NOT_SCORED for each event of a format its provider does not score, INFO for one left unmade and ERROR for one already made, and resolves the other events of the Season\'s slate in one statement (#2430)', async () => {
@@ -882,21 +905,20 @@ describe('LeagueEventsSync', () => {
         { kind: ProviderSyncFindingKind.EVENT_FORMAT_NOT_SCORED, severity: ProviderSyncFindingSeverity.INFO, sportLeagueId: pga.id, sportEventId: null, providerValue: 'zurich', providerValueName: 'Zurich Classic: Team stroke play' },
         { kind: ProviderSyncFindingKind.EVENT_FORMAT_NOT_SCORED, severity: ProviderSyncFindingSeverity.ERROR, sportLeagueId: pga.id, sportEventId: null, providerValue: 'made', providerValueName: 'Made Classic: Unnamed or unknown format' },
       ]);
-      expect(findings.resolveOfSource).toHaveBeenCalledWith('balldontlie', { kind: ProviderSyncFindingKind.EVENT_FORMAT_NOT_SCORED, sportLeagueId: pga.id, providerValues: ['masters'] });
+      expect(findings.resolveValuesOfSource).toHaveBeenCalledWith('balldontlie', { kind: ProviderSyncFindingKind.EVENT_FORMAT_NOT_SCORED, sportLeagueId: pga.id, providerValues: ['masters'] });
     });
 
     it('leaves another Season\'s EVENT_FORMAT_NOT_SCORED open when a Season\'s slate names no unscored format, and a full run resolves those it did not raise again: a tournament the feed no longer sends (#2683)', async () => {
       const seasons = new Map<string, SyncableSportLeagueSeason[]>();
       const pga = syncedLeague(seasons);
-      const { sync, findings } = build({ leagues: [pga], seasons });
+      const { sync, findings, sourceResolves } = build({ leagues: [pga], seasons });
 
       await sync.run({ sportLeagueId: pga.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
 
-      const formatResolves = findings.resolveOfSource.mock.calls.map(([, filter]) => filter).filter((filter) => filter.kind === ProviderSyncFindingKind.EVENT_FORMAT_NOT_SCORED);
+      const formatResolves = sourceResolves().filter(([, , subject]) => subject.kind === ProviderSyncFindingKind.EVENT_FORMAT_NOT_SCORED);
       // Each Season resolves only its own slate's events; none resolves the league's every other.
-      expect(formatResolves.filter((filter) => !('providerValues' in filter) && !('lastSeenBefore' in filter))).toEqual([]);
-      expect(formatResolves.filter((filter) => 'exceptProviderValues' in filter)).toEqual([]);
-      expect(findings.resolveOfSource).toHaveBeenCalledWith('balldontlie', { kind: ProviderSyncFindingKind.EVENT_FORMAT_NOT_SCORED, sportLeagueId: pga.id, lastSeenBefore: NOW });
+      expect(formatResolves.map(([question]) => question).filter((question) => question !== 'resolveValuesOfSource' && question !== 'resolveOfLeagueOfSourceNotSeenSince')).toEqual([]);
+      expect(findings.resolveOfLeagueOfSourceNotSeenSince).toHaveBeenCalledWith('balldontlie', { kind: ProviderSyncFindingKind.EVENT_FORMAT_NOT_SCORED, sportLeagueId: pga.id, lastSeenBefore: NOW });
     });
 
     it('raises a root-admin ERROR COVERED_EVENT_UNLISTED for each covered event the feed no longer lists before it starts, none for one already started, and resolves the Season\'s others but those still unlisted (#2431)', async () => {
@@ -914,8 +936,8 @@ describe('LeagueEventsSync', () => {
       expect(findings.raiseOfSource).toHaveBeenCalledWith('balldontlie', [
         { kind: ProviderSyncFindingKind.COVERED_EVENT_UNLISTED, severity: ProviderSyncFindingSeverity.ERROR, sportLeagueId: pga.id, sportEventId: zurich.sportEventId, providerValue: 'zurich', providerValueName: null },
       ]);
-      expect(findings.resolveOfSource).toHaveBeenCalledWith('balldontlie', { kind: ProviderSyncFindingKind.COVERED_EVENT_UNLISTED, sportLeagueId: pga.id, sportEventId: null, providerValues: [expectDefined(own.current.providerSeasonId)] });
-      expect(findings.resolveOfSource).toHaveBeenCalledWith('balldontlie', { kind: ProviderSyncFindingKind.COVERED_EVENT_UNLISTED, sportLeagueId: pga.id, sportLeagueSeasonId: own.current.id, exceptProviderValues: ['zurich', 'under-way'] });
+      expect(findings.resolveValuesWithoutEventOfSource).toHaveBeenCalledWith('balldontlie', { kind: ProviderSyncFindingKind.COVERED_EVENT_UNLISTED, sportLeagueId: pga.id, providerValues: [expectDefined(own.current.providerSeasonId)] });
+      expect(findings.resolveSeasonEventsOfSourceExceptValues).toHaveBeenCalledWith('balldontlie', { kind: ProviderSyncFindingKind.COVERED_EVENT_UNLISTED, sportLeagueId: pga.id, sportLeagueSeasonId: own.current.id, exceptProviderValues: ['zurich', 'under-way'] });
     });
 
     it('raises one Season-level COVERED_EVENT_UNLISTED, not one per event, when the feed lists no event at all for the Season, and keeps the Season\'s event findings open (#2431)', async () => {
@@ -930,8 +952,8 @@ describe('LeagueEventsSync', () => {
 
       const raised = findings.raiseOfSource.mock.calls.flatMap(([, found]) => found).filter((found) => found.kind === ProviderSyncFindingKind.COVERED_EVENT_UNLISTED);
       expect(raised).toEqual([{ kind: ProviderSyncFindingKind.COVERED_EVENT_UNLISTED, severity: ProviderSyncFindingSeverity.ERROR, sportLeagueId: pga.id, sportEventId: null, providerValue: own.current.providerSeasonId, providerValueName: null }]);
-      expect(findings.resolveOfSource).not.toHaveBeenCalledWith('balldontlie', expect.objectContaining({ kind: ProviderSyncFindingKind.COVERED_EVENT_UNLISTED, sportEventId: null }));
-      expect(findings.resolveOfSource).toHaveBeenCalledWith('balldontlie', { kind: ProviderSyncFindingKind.COVERED_EVENT_UNLISTED, sportLeagueId: pga.id, sportLeagueSeasonId: own.current.id, exceptProviderValues: ['masters', 'open'] });
+      expect(findings.resolveValuesWithoutEventOfSource).not.toHaveBeenCalledWith('balldontlie', expect.objectContaining({ kind: ProviderSyncFindingKind.COVERED_EVENT_UNLISTED }));
+      expect(findings.resolveSeasonEventsOfSourceExceptValues).toHaveBeenCalledWith('balldontlie', { kind: ProviderSyncFindingKind.COVERED_EVENT_UNLISTED, sportLeagueId: pga.id, sportLeagueSeasonId: own.current.id, exceptProviderValues: ['masters', 'open'] });
     });
 
     it('raises no COVERED_EVENT_UNLISTED when the feed still lists every covered event, and resolves all of the Season\'s (#2431)', async () => {
@@ -943,8 +965,8 @@ describe('LeagueEventsSync', () => {
       await sync.run({ sportLeagueId: pga.id, sportLeagueSeasonId: own.current.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
 
       expect(findings.raiseOfSource).not.toHaveBeenCalledWith('balldontlie', expect.arrayContaining([expect.objectContaining({ kind: ProviderSyncFindingKind.COVERED_EVENT_UNLISTED })]));
-      expect(findings.resolveOfSource).toHaveBeenCalledWith('balldontlie', { kind: ProviderSyncFindingKind.COVERED_EVENT_UNLISTED, sportLeagueId: pga.id, sportLeagueSeasonId: own.current.id, exceptProviderValues: [] });
-      expect(findings.resolveOfSource).toHaveBeenCalledWith('balldontlie', { kind: ProviderSyncFindingKind.COVERED_EVENT_UNLISTED, sportLeagueId: pga.id, sportEventId: null, providerValues: [expectDefined(own.current.providerSeasonId)] });
+      expect(findings.resolveSeasonEventsOfSourceExceptValues).toHaveBeenCalledWith('balldontlie', { kind: ProviderSyncFindingKind.COVERED_EVENT_UNLISTED, sportLeagueId: pga.id, sportLeagueSeasonId: own.current.id, exceptProviderValues: [] });
+      expect(findings.resolveValuesWithoutEventOfSource).toHaveBeenCalledWith('balldontlie', { kind: ProviderSyncFindingKind.COVERED_EVENT_UNLISTED, sportLeagueId: pga.id, providerValues: [expectDefined(own.current.providerSeasonId)] });
     });
 
     it('resolves every open EVENT_FORMAT_NOT_SCORED of the Season\'s slate once the feed sends no format at all, raising none (#2430)', async () => {
@@ -956,7 +978,7 @@ describe('LeagueEventsSync', () => {
       await sync.run({ sportLeagueId: pga.id, sportLeagueSeasonId: own.current.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
 
       expect(findings.raiseOfSource).not.toHaveBeenCalledWith('balldontlie', expect.arrayContaining([expect.objectContaining({ kind: ProviderSyncFindingKind.EVENT_FORMAT_NOT_SCORED })]));
-      expect(findings.resolveOfSource).toHaveBeenCalledWith('balldontlie', { kind: ProviderSyncFindingKind.EVENT_FORMAT_NOT_SCORED, sportLeagueId: pga.id, providerValues: expect.any(Array) });
+      expect(findings.resolveValuesOfSource).toHaveBeenCalledWith('balldontlie', { kind: ProviderSyncFindingKind.EVENT_FORMAT_NOT_SCORED, sportLeagueId: pga.id, providerValues: expect.any(Array) });
     });
 
     it('resolves EVENT_ROUNDS_UNLISTED only for an event made or already linked, and turns an event\'s that started while it waited into a WARNING, never resolving it', async () => {
@@ -978,7 +1000,7 @@ describe('LeagueEventsSync', () => {
 
       await sync.run({ sportLeagueId: pga.id, sportLeagueSeasonId: own.current.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
 
-      expect(findings.resolveOfSource).toHaveBeenCalledWith('balldontlie', { kind: ProviderSyncFindingKind.EVENT_ROUNDS_UNLISTED, sportLeagueId: pga.id, providerValues: ['masters', 'open'] });
+      expect(findings.resolveValuesOfSource).toHaveBeenCalledWith('balldontlie', { kind: ProviderSyncFindingKind.EVENT_ROUNDS_UNLISTED, sportLeagueId: pga.id, providerValues: ['masters', 'open'] });
       expect(findings.escalateOfSource).toHaveBeenCalledWith('balldontlie', {
         kind: ProviderSyncFindingKind.EVENT_ROUNDS_UNLISTED, sportLeagueId: pga.id, providerValues: ['players'], severity: ProviderSyncFindingSeverity.WARNING,
       });
@@ -1017,10 +1039,10 @@ describe('LeagueEventsSync', () => {
       const importProviderSeason = jest.fn(async (): Promise<ProviderSeasonImport> => ({
         created: [], skipped: [], unmatched: [], placed: [], unplaced: [], conflicted: [], slotsNeedingDates: null, slotsWithoutConferenceTeams: null, [field]: await checked(), unplacedNames: [], eventNames: new Map(), slateEvents: new Map(), changedAfterCompleted: [], unscoredFormats: [], unnamedSlots: [],
       }));
-      const { sync, findings } = build({ leagues: [pga], seasons, importProviderSeason });
+      const { sync, findings, sourceResolves } = build({ leagues: [pga], seasons, importProviderSeason });
       const runOnce = () => sync.run({ sportLeagueId: pga.id, sportLeagueSeasonId: own.current.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
       const raisedOfKind = () => findings.raiseOfSource.mock.calls.filter(([, raises]) => raises.some((raise) => raise.kind === kind));
-      const resolvedOfKind = () => findings.resolveOfSource.mock.calls.filter(([, filter]) => filter.kind === kind);
+      const resolvedOfKind = () => sourceResolves().filter(([, , subject]) => subject.kind === kind);
 
       checked.mockResolvedValueOnce([{ seasonSlotId: 'round-of-16', failing: true }, { seasonSlotId: 'final', failing: true }, { seasonSlotId: 'semifinal', failing: false }]);
       await runOnce();
@@ -1028,12 +1050,12 @@ describe('LeagueEventsSync', () => {
         kind, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: pga.id, sportEventId: null, seasonSlotId, providerValue: null, providerValueName: null,
       }))]]);
       expect(resolvedOfKind()).toEqual([
-        ['balldontlie', { kind, sportLeagueId: pga.id, seasonSlotIds: ['semifinal'] }],
-        ['balldontlie', { kind, sportLeagueId: pga.id, providerValues: ['2026'] }],
+        ['resolveSlotsOfSource', 'balldontlie', { kind, sportLeagueId: pga.id, seasonSlotIds: ['semifinal'] }],
+        ['resolveValuesOfSource', 'balldontlie', { kind, sportLeagueId: pga.id, providerValues: ['2026'] }],
       ]);
 
       findings.raiseOfSource.mockClear();
-      findings.resolveOfSource.mockClear();
+      for (const question of SOURCE_RESOLVES) findings[question].mockClear();
       checked.mockResolvedValueOnce(null);
       await runOnce();
       expect(raisedOfKind()).toEqual([]);
@@ -1048,7 +1070,7 @@ describe('LeagueEventsSync', () => {
       await sync.run({ sportLeagueId: pga.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
 
       expect(findings.raiseOfSource).not.toHaveBeenCalled();
-      expect(findings.resolveOfSource).toHaveBeenCalledWith('balldontlie', { kind: ProviderSyncFindingKind.SEASON_MISSING, sportLeagueId: pga.id });
+      expect(findings.resolveOfLeagueOfSource).toHaveBeenCalledWith('balldontlie', { kind: ProviderSyncFindingKind.SEASON_MISSING, sportLeagueId: pga.id });
     });
 
     it('records one COMPLETED EVENTS run linked to its job, with each Season\'s events it created, updated and skipped, and reports the counts as its result', async () => {
@@ -1158,7 +1180,7 @@ describe('LeagueEventsSync', () => {
       const pga = syncedLeague(seasons);
       const listSeasonEvents = jest.fn<ReturnType<ListSeasonEvents>, Parameters<ListSeasonEvents>>()
         .mockRejectedValue(new ProviderSeasonScheduleError('BALLDONTLIE reads no enabled league with the code "xfl" for this sport.', 'PROVIDER_LEAGUE_UNKNOWN', 422));
-      const { sync, runner, jobs, syncRuns, findings } = build({ leagues: [pga], seasons, listSeasonEvents });
+      const { sync, runner, jobs, syncRuns, findings, sourceResolves } = build({ leagues: [pga], seasons, listSeasonEvents });
 
       await sync.queueScheduled();
       await runner.drain();
@@ -1172,7 +1194,7 @@ describe('LeagueEventsSync', () => {
         providerValueName: 'PGA TOUR',
       }]);
       // Only the check of the league's own Seasons, which a failed read does not touch, resolves anything.
-      expect(findings.resolveOfSource.mock.calls.map(([, filter]) => filter.kind)).toEqual([ProviderSyncFindingKind.SEASON_MISSING]);
+      expect(sourceResolves().map(([, , subject]) => subject.kind)).toEqual([ProviderSyncFindingKind.SEASON_MISSING]);
       expect(jobs.rows[0]).toMatchObject({ status: BackgroundJobStatus.FAILED, attempts: 1, lastError: expect.stringContaining('PROVIDER_LEAGUE_UNKNOWN') });
       expect(syncRuns.rows[0]).toMatchObject({ status: ProviderSyncRunStatus.FAILED });
     });
@@ -1186,7 +1208,7 @@ describe('LeagueEventsSync', () => {
       await runner.drain();
 
       expect(syncRuns.rows[0]).toMatchObject({ status: ProviderSyncRunStatus.COMPLETED });
-      expect(findings.resolveOfSource).toHaveBeenCalledWith('balldontlie', { kind: ProviderSyncFindingKind.PROVIDER_LEAGUE_UNKNOWN, sportLeagueId: pga.id });
+      expect(findings.resolveOfLeagueOfSource).toHaveBeenCalledWith('balldontlie', { kind: ProviderSyncFindingKind.PROVIDER_LEAGUE_UNKNOWN, sportLeagueId: pga.id });
     });
 
     it('raises no PROVIDER_LEAGUE_UNKNOWN finding when the provider refuses the league it does read', async () => {
