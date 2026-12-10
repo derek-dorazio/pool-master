@@ -25,7 +25,6 @@ import {
   JobTrigger,
   SportEventStatus,
   type ProviderHealthStatus,
-  type ProviderSyncRunStatus,
   type JobStart,
   type Sport,
   type ProviderSyncRun,
@@ -77,21 +76,6 @@ export interface ProviderManualSyncSubmissionResult {
   submittedAt: Date;
   syncRuns: ProviderSyncRun[];
 }
-
-export interface SyncRunListFilters {
-  providerId?: string;
-  sport?: Sport;
-  status?: ProviderSyncRunStatus;
-  from?: Date;
-  to?: Date;
-}
-
-/**
- * The window a sync-run list covers when the caller names no start. Six hours is the longest
- * interval that recurs for every upcoming event (the field sync), so a healthy system always
- * has a run inside it; during a live tournament it holds roughly ninety.
- */
-export const DEFAULT_SYNC_RUN_WINDOW_HOURS = 6;
 
 // ---------------------------------------------------------------------------
 // Errors
@@ -294,19 +278,6 @@ export class IngestionService {
       }
     }
     return counts;
-  }
-
-  /** Runs submitted inside the window; `from` defaults to DEFAULT_SYNC_RUN_WINDOW_HOURS before `to`, and `to` to now. */
-  async listSyncRuns(filters: SyncRunListFilters = {}): Promise<ProviderSyncRun[]> {
-    const createdTo = filters.to ?? new Date();
-    const createdFrom = filters.from ?? new Date(createdTo.getTime() - DEFAULT_SYNC_RUN_WINDOW_HOURS * 3_600_000);
-    return this.syncRuns.findAll({
-      providerId: filters.providerId,
-      sport: filters.sport,
-      status: filters.status,
-      createdFrom,
-      createdTo,
-    });
   }
 
   /** One run with its detailed diagnostics, which the list leaves out (#1174). */

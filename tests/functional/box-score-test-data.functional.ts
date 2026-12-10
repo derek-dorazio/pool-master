@@ -11,6 +11,7 @@ import { expectDefined } from '../support/expect-defined';
 import { withCurrentSeason } from '../support/event-edition';
 import { EVERY_GAME_PLAYED, oneEventOf } from '../support/sport-test-seed';
 import { deleteRunParticipants } from './season-seats';
+import { putBackCurrentSeasons } from '../support/current-season';
 
 // Every test data file that carries box scores (#2031) loads them, whatever its league: chosen by
 // the property (a file whose contents name BOX_SCORES), not by name, so each league that gains
@@ -68,7 +69,7 @@ afterAll(async () => {
     await db.sportEvent.deleteMany({ where: { id: { in: eventIds } } });
   }
   await deleteRunParticipants(db, runParticipantIds, { unfieldedOnly: true });
-  for (const [id, currentSeasonId] of originalSeasons) await db.sportLeague.update({ where: { id }, data: { currentSeasonId } });
+  await putBackCurrentSeasons(db, originalSeasons);
   await disconnectFunctionalPrisma();
 });
 

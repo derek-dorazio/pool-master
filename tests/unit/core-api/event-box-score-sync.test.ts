@@ -44,7 +44,6 @@ function harness(options: { league?: SportLeague | null; result?: () => Promise<
       .map((row) => ({ ...row, status: statusById.get(row.id) ?? row.status }))),
     failInterrupted: () => Promise.resolve([]),
     createWithJob: unused,
-    findAll: unused,
     findById: unused,
     findManyByIds: unused,
     clearDetailsBatchSubmittedBefore: unused,

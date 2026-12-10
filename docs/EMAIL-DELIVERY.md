@@ -789,6 +789,8 @@ every active root admin is told once a day, from the app rather than a league: w
 what it still needs before release (the release refusal's own list: field, tiers, prices, a
 bracket), or that it only needs releasing, with a link to its Manage page. Its subject
 (event, start, whole days left; per person) sends one a day and stops once it is released or starts.
+The sweep only finds the drafts due and queues one `SPORT_EVENT_STILL_DRAFT_EMAILS` job per draft
+(#2917); the job reads the event again before it tells anyone (`docs/BACKGROUND-JOBS.md`).
 
 **Premium preview period ending** (`LEAGUE_PLAN_PREVIEW_ENDING`, #986, category Account, which
 can't be turned off, and no plan feature) reminds a league's commissioners that its gifted

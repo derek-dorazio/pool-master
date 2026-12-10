@@ -9,7 +9,6 @@ import {
   submitEventSync,
   setUserRootAdmin,
   listContestConfigTemplates,
-  listProviderSyncRuns,
   resetUserPassword,
   getUser,
   updateContestConfigTemplate,
@@ -67,8 +66,9 @@ describe('SDK Functional: Root Admin', () => {
       code: 'ROOT_ADMIN_ACCESS_REQUIRED',
     });
 
-    const providerResponse = await listProviderSyncRuns({
+    const providerResponse = await getProviderSyncRun({
       client: user.client,
+      path: { syncRunId: randomUUID() },
     });
 
     expectFunctionalError(providerResponse, {
@@ -336,28 +336,13 @@ describe('SDK Functional: Root Admin', () => {
       ],
     });
 
-    const response = await listProviderSyncRuns({
-      client: user.client,
-      query: {
-        providerId,
-        sport: 'GOLF',
-        status: 'COMPLETED',
-        from: new Date(submittedAt.getTime() - 1).toISOString(),
-        to: new Date(submittedAt.getTime() + 1).toISOString(),
-      },
-    });
-
-    expect(response.data?.syncRuns).toHaveLength(1);
-    expect(response.data?.syncRuns[0]).toMatchObject({ providerId, providerName: 'BALLDONTLIE' });
-    expect(response.data?.syncRuns[0]).toMatchObject({ outcomeCode: null, errorMessage: null, changedCount: 2, errorCount: 0 });
-    expect(response.data?.syncRuns[0]).not.toHaveProperty('details');
-
-    // Opening the run reads its detailed diagnostics, which the list leaves out (#1174).
+    // Opening the run reads its outcome and its detailed diagnostics (#1174).
     const runResponse = await getProviderSyncRun({
       client: user.client,
       path: { syncRunId: completedRunId },
     });
     expect(runResponse.response?.status).toBe(200);
+    expect(runResponse.data).toMatchObject({ providerId, providerName: 'BALLDONTLIE', outcomeCode: null, errorMessage: null, changedCount: 2, errorCount: 0 });
     expect(runResponse.data?.details?.jobPayload).toMatchObject({ recordsProcessed: 2 });
     // Runs linked to no event are not the shared cleanup's, so this test's go here.
     await getFunctionalPrisma().providerSyncRun.deleteMany({ where: { providerId, createdAt: submittedAt } });

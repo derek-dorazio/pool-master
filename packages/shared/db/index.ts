@@ -96,7 +96,6 @@ export type {
   PlatformRuntimeConfigSave,
   PlatformRuntimeConfigSaveResult,
   ProviderSyncRunCreate,
-  ProviderSyncRunFilters,
   ProviderSyncRunRepository,
   ProviderSyncRunUpdate,
 } from './platform-ports';

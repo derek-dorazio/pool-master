@@ -49,8 +49,6 @@ export const ActivityJobDtoSchema = z.object({
 export type ActivityJobDto = z.infer<typeof ActivityJobDtoSchema>;
 
 export const ActivityListQuerySchema = z.object({
-  kind: BackgroundJobKindSchema.optional(),
-  status: BackgroundJobStatusSchema.optional(),
   sportLeagueId: z.uuid().optional().describe('The league\'s own jobs and the jobs on any of its events.'),
   sportEventId: z.uuid().optional(),
   from: DateTimeSchema.optional().describe('Earliest queue time to include. Defaults to 24 hours before `to`, or with a sportLeagueId or sportEventId, to 30 days before it: every job kept.'),

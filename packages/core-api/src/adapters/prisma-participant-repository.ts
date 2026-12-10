@@ -24,7 +24,6 @@ export class PrismaParticipantRepository implements ParticipantRepository {
   async search(query: string, filters: ParticipantSearchFilters): Promise<Participant[]> {
     const where: Prisma.ParticipantWhereInput = {
       ...(filters.sportLeagueId && { sportLeagueId: filters.sportLeagueId }),
-      ...(filters.status && { status: filters.status }),
     };
     if (!query.trim()) {
       const rows = await this.prisma.participant.findMany({ where, orderBy: { name: 'asc' } });
