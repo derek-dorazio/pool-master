@@ -127,7 +127,7 @@ describe('PrismaProviderSyncFindingRepository.resolveOpenOfEventAtProviderExcept
     expect(statuses).toEqual({ gone: RESOLVED, 'still-found': OPEN, 'no-value': OPEN, 'no-provider': OPEN });
   });
 
-  it('resolves every open finding of the kind on the event at the Provider, one naming no value too, when no value is still found', async () => {
+  it('resolves every open finding of the kind on the event at the Provider naming a value, and keeps one naming no value open, when no value is still found', async () => {
     const league = await golfLeague();
     const provider = await providerId();
     const event = await eventIn(league);
@@ -138,8 +138,8 @@ describe('PrismaProviderSyncFindingRepository.resolveOpenOfEventAtProviderExcept
       labelled('no-value', at),
     ], () => repository().resolveOpenOfEventAtProviderExceptValues({ kind: KIND, ...at, exceptProviderValues: [] }, LATER));
 
-    expect(changed).toBe(2);
-    expect(statuses).toEqual({ gone: RESOLVED, 'no-value': RESOLVED });
+    expect(changed).toBe(1);
+    expect(statuses).toEqual({ gone: RESOLVED, 'no-value': OPEN });
   });
 });
 
@@ -482,5 +482,90 @@ describe('PrismaProviderSyncFindingRepository.resolveOpenBelowError', () => {
 
     expect(changed).toBe(2);
     expect(statuses).toEqual({ warning: RESOLVED, info: RESOLVED, error: OPEN, 'no-provider': OPEN, 'other-league': OPEN });
+  });
+});
+
+/**
+ * #2997: an "every subject but these" question never resolves a finding that names no subject,
+ * whether its list of subjects still found is empty or not. Missing data never closes a finding
+ * by itself; an admin dismisses it.
+ */
+describe('The "every subject but these" questions keep a finding naming no subject open', () => {
+  type MissingSubjectCase = {
+    /** The finding naming a subject, which resolves, and the one naming none, which stays open. */
+    rows: (named: string) => Promise<{ named: ProviderSyncFindingRaise; missing: ProviderSyncFindingRaise }>;
+    /** Asks the question, with `stillFound` as its subjects still found. */
+    act: (stillFound: readonly string[]) => Promise<number>;
+  };
+  let context: { league: string; provider: string; event: Awaited<ReturnType<typeof eventIn>> };
+  beforeEach(async () => {
+    const league = await golfLeague();
+    context = { league, provider: await providerId(), event: await eventIn(league) };
+  });
+  const atEvent = () => ({ sportLeagueId: context.league, sportEventId: context.event.id, providerId: context.provider });
+  const atLeague = () => ({ sportLeagueId: context.league, providerId: context.provider });
+  const valueRows = (subject: () => Partial<ProviderSyncFindingRaise> & { sportLeagueId: string }) => async (named: string) => ({
+    named: labelled('named', { ...subject(), providerValue: named }),
+    missing: labelled('missing', subject()),
+  });
+  const slotRows = (subject: () => Partial<ProviderSyncFindingRaise> & { sportLeagueId: string }) => async () => ({
+    named: labelled('named', { ...subject(), seasonSlotId: await linkTestSlot(getPrisma(), context.event) }),
+    missing: labelled('missing', subject()),
+  });
+  const slotKind = ProviderSyncFindingKind.SLOT_HAS_NO_GAMES;
+
+  const cases: Record<string, MissingSubjectCase> = {
+    resolveOpenOfEventAtProviderExceptValues: {
+      rows: valueRows(atEvent),
+      act: (stillFound) => repository().resolveOpenOfEventAtProviderExceptValues({ kind: KIND, ...atEvent(), exceptProviderValues: stillFound }, LATER),
+    },
+    resolveOpenOfProviderExceptValues: {
+      rows: valueRows(atLeague),
+      act: (stillFound) => repository().resolveOpenOfProviderExceptValues({ kind: KIND, providerId: context.provider, exceptProviderValues: stillFound }, LATER),
+    },
+    resolveOpenOfProviderExceptSlots: {
+      rows: slotRows(() => ({ ...atLeague(), kind: slotKind })),
+      act: (stillFound) => repository().resolveOpenOfProviderExceptSlots({ kind: slotKind, providerId: context.provider, exceptSeasonSlotIds: stillFound }, LATER),
+    },
+    resolveOpenOfLeagueExceptParticipants: {
+      rows: async () => {
+        const participant = await getPrisma().participant.create({ data: { sportLeagueId: context.league, name: 'Named Team', participantType: 'TEAM' }, select: { id: true } });
+        return { named: labelled('named', { sportLeagueId: context.league, participantId: participant.id }), missing: labelled('missing', { sportLeagueId: context.league }) };
+      },
+      act: (stillFound) => repository().resolveOpenOfLeagueExceptParticipants({ kind: KIND, sportLeagueId: context.league, exceptParticipantIds: stillFound }, LATER),
+    },
+    resolveOpenOfLeagueExceptValues: {
+      rows: valueRows(atLeague),
+      act: (stillFound) => repository().resolveOpenOfLeagueExceptValues({ kind: KIND, ...atLeague(), exceptProviderValues: stillFound }, LATER),
+    },
+    resolveOpenOfLeagueWithoutEventExceptValues: {
+      rows: valueRows(atLeague),
+      act: (stillFound) => repository().resolveOpenOfLeagueWithoutEventExceptValues({ kind: KIND, ...atLeague(), exceptProviderValues: stillFound }, LATER),
+    },
+    resolveOpenOfSeasonValueExceptSlots: {
+      rows: slotRows(() => ({ ...atLeague(), providerValue: 'season-value' })),
+      act: (stillFound) => repository().resolveOpenOfSeasonValueExceptSlots({ kind: KIND, ...atLeague(), providerValue: 'season-value', exceptSeasonSlotIds: stillFound }, LATER),
+    },
+    resolveOpenOfSeasonEventsExceptValues: {
+      rows: valueRows(atEvent),
+      act: (stillFound) => repository().resolveOpenOfSeasonEventsExceptValues(
+        { kind: KIND, ...atLeague(), sportLeagueSeasonId: context.event.sportLeagueSeasonId, exceptProviderValues: stillFound }, LATER),
+    },
+  };
+
+  describe.each(Object.entries(cases))('PrismaProviderSyncFindingRepository.%s', (_question, { rows, act }) => {
+    it('keeps the finding naming no subject open when no subject is still found, and resolves the one naming a subject', async () => {
+      const { named, missing } = await rows('gone-value');
+      const { changed, statuses } = await statusesAfter([named, missing], () => act([]));
+      expect(changed).toBe(1);
+      expect(statuses).toEqual({ named: RESOLVED, missing: OPEN });
+    });
+
+    it('keeps the finding naming no subject open while another subject is still found, and resolves the one naming a subject', async () => {
+      const { named, missing } = await rows('gone-value');
+      const { changed, statuses } = await statusesAfter([named, missing], () => act([randomUUID()]));
+      expect(changed).toBe(1);
+      expect(statuses).toEqual({ named: RESOLVED, missing: OPEN });
+    });
   });
 });
