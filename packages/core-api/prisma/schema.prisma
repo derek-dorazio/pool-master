@@ -1901,17 +1901,20 @@ model EmailSubjectContestResettle {
   /// The contest, the same as its email's own contest.
   /// Source: FK (Contest). Write: ONCE.
   contestId       String                 @map("contest_id") @db.Uuid
-  /// The re-settle job.
-  /// Source: FK (BackgroundJob). Write: ONCE.
-  backgroundJobId String                 @map("background_job_id") @db.Uuid
+  /// The Season slot re-settled (#3060): its commissioners hear of the slot's corrections once a day.
+  /// Source: FK (SportLeagueSeasonCompetitionSlot). Write: ONCE.
+  seasonSlotId    String                 @map("season_slot_id") @db.Uuid
+  /// The US Eastern day it was told on, the cap's day (#3060).
+  /// Source: SYSTEM (the send's day). Write: ONCE.
+  day             DateTime               @map("day") @db.Date
 
-  emailMessage  EmailMessage  @relation(fields: [emailMessageId, subjectKind, templateKey, recipientKey], references: [id, subjectKind, templateKey, recipientKey], onDelete: Cascade, map: "email_subject_contest_resettles_email_message_fkey")
-  contest       Contest       @relation(fields: [contestId], references: [id], onDelete: Cascade)
-  backgroundJob BackgroundJob @relation(fields: [backgroundJobId], references: [id], onDelete: Cascade)
+  emailMessage EmailMessage                     @relation(fields: [emailMessageId, subjectKind, templateKey, recipientKey], references: [id, subjectKind, templateKey, recipientKey], onDelete: Cascade, map: "email_subject_contest_resettles_email_message_fkey")
+  contest      Contest                          @relation(fields: [contestId], references: [id], onDelete: Cascade)
+  seasonSlot   SportLeagueSeasonCompetitionSlot @relation(fields: [seasonSlotId], references: [id], onDelete: Cascade)
 
-  @@unique([templateKey, recipientKey, contestId, backgroundJobId])
+  @@unique([templateKey, recipientKey, contestId, seasonSlotId, day])
   @@index([contestId])
-  @@index([backgroundJobId])
+  @@index([seasonSlotId])
   @@map("email_subject_contest_resettles")
 }
 
@@ -6683,6 +6686,7 @@ model SportLeagueSeasonCompetitionSlot {
   /// The target of an event slot's composite key.
   emailSubjectTiebreakerGames EmailSubjectContestTiebreakerGame[]
   emailSubjectSlotResettles   EmailSubjectSlotResettle[]
+  emailSubjectResettles       EmailSubjectContestResettle[]
 
   @@unique([sportLeagueSeasonId, id], map: "sport_league_season_competition_slots_season_id_key")
   /// The target of a provider link's composite key, which keeps the link on the slot's own league.
@@ -7253,8 +7257,6 @@ model BackgroundJob {
 
   startedBy User?     @relation("BackgroundJobStartedBy", fields: [startedByUserId], references: [id], onDelete: SetNull)
   provider  Provider? @relation(fields: [providerId], references: [id], onDelete: Restrict)
-
-  emailSubjectResettles EmailSubjectContestResettle[]
 
   @@index([status, runAt])
   @@index([status, leaseUntil])
