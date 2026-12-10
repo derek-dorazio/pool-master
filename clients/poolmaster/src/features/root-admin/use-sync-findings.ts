@@ -18,8 +18,8 @@ import { throwApiError } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
 
-/** What a change to a finding refreshes: the findings, and the Sports page's counts of them. */
-const FINDING_CHANGE_INVALIDATES = [QueryKeys.rootAdmin.syncFindings, QueryKeys.rootAdmin.manageSport.overviews] as const;
+/** What a change to a finding refreshes: the findings, the Sports page's counts of them, and Upcoming starts, which lists the start findings. */
+const FINDING_CHANGE_INVALIDATES = [QueryKeys.rootAdmin.syncFindings, QueryKeys.rootAdmin.manageSport.overviews, QueryKeys.rootAdmin.upcomingStarts] as const;
 
 /** Every sync finding kept (#1999), read whole and filtered in the grid. */
 export function useSyncFindingsQuery() {

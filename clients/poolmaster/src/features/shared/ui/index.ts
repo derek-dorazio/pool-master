@@ -20,7 +20,7 @@ export { ChoiceChips, type ChoiceChip, type ClearableChoiceChip } from "./choice
 export { ChoiceList, type ChoiceListItem } from "./choice-list";
 export { cn, PHONE_TAP_TARGET } from "./class-names";
 export { ConfirmDialog, type ConfirmationInput, type ConfirmDialogProps } from "./confirm-dialog";
-export { DataGrid, type DataGridDetailRow, type DataGridViews } from "./data-grid";
+export { DataGrid, type DataGridDetailRow, type DataGridRowTone, type DataGridViews } from "./data-grid";
 export {
   isSpanToNow,
   type DataGridColumnOptions,

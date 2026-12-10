@@ -1,0 +1,292 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { dateTimeLocalValueToIso, DEFAULT_DISPLAY_PREFERENCES, Toaster } from '@/features/shared/ui';
+import type { SportLeagueSeasonDto, UpcomingStartsResponse } from '@/lib/api';
+import { bindApiMocks } from '@/test/msw-api';
+import { RootAdminUpcomingStartsPage } from './root-admin-upcoming-starts-page';
+import { sportLeagueFixture } from './sport-test-fixtures';
+import { upcomingGame, upcomingSlot } from './test/upcoming-starts-fixtures';
+
+// /manage/sports/upcoming-starts (#3067): every synced slot and Game starting soon, each slot
+// with its Games under it, the red lines pinned first, counts above the grid, and each line's
+// ⋯ offering exactly the actions the API lists, each wired to its route or dialog.
+
+const mocks = vi.hoisted(() => ({
+  listUpcomingStarts: vi.fn(),
+  submitEventSync: vi.fn(),
+  syncLeagueEvents: vi.fn(),
+  enterGameKickoff: vi.fn(),
+  changeProviderSyncFindingStatus: vi.fn(),
+  listSportLeagueSeasons: vi.fn(),
+  getSportLeague: vi.fn(),
+}));
+
+bindApiMocks(mocks);
+
+/** A slot whose Game is still scheduled 52 minutes after kickoff: the alarm. */
+const LATE_GAME = upcomingGame({
+  id: 'game-late', watchState: 'NOT_LIVE_AFTER_START', minutesToStart: -52,
+  openFindings: [{ id: 'finding-late', kind: 'GAME_NOT_STARTED_AT_KICKOFF' }], actions: ['SYNC_SCORES', 'WAIVE_FINDING'],
+});
+const LIVE_GAME = upcomingGame({ id: 'game-live', watchState: 'LIVE', status: 'IN_PROGRESS', minutesToStart: -52 });
+const LATE_SLOT = upcomingSlot({
+  seasonSlotId: 'slot-late', sportLeague: { id: 'nba', name: 'NBA', sport: 'BASKETBALL', sportUrlSegment: 'basketball' },
+  name: 'Dec 10 slate', status: 'IN_PROGRESS', watchState: 'LIVE', minutesToStart: -52, actions: ['SYNC_SCORES', 'OPEN_EVENT'],
+  event: { id: 'event-nba', name: 'NBA 2026-27', weekName: null, status: 'IN_PROGRESS' }, games: [LATE_GAME, LIVE_GAME],
+});
+/** A Game the feed sent its day for, no time. */
+const DAY_ONLY = upcomingGame({
+  id: 'game-day', kickoff: '2026-12-11T00:00:00.000Z', kickoffPrecision: 'DATE', watchState: 'START_MISSING',
+  openFindings: [{ id: 'finding-day', kind: 'GAME_KICKOFF_MISSING' }], actions: ['SYNC_SCHEDULE', 'ENTER_KICKOFF', 'WAIVE_FINDING', 'OPEN_EVENT'],
+});
+/** A Game with a kickoff a root admin entered. */
+const ENTERED = upcomingGame({ id: 'game-entered', kickoffEntered: true, actions: ['SYNC_SCHEDULE', 'ENTER_KICKOFF', 'OPEN_EVENT'] });
+const SOON_SLOT = upcomingSlot({ seasonSlotId: 'slot-soon', watchState: 'STARTS_WITHIN_HOUR', minutesToStart: 39 });
+const BOWL = upcomingSlot({
+  seasonSlotId: 'slot-bowl', name: 'Gator Bowl', slotKind: 'FINAL', weekNumber: null, startsAt: null, minutesToStart: null,
+  watchState: 'START_MISSING', openFindings: [{ id: 'finding-bowl', kind: 'START_TIME_MISSING' }],
+  actions: ['SYNC_SCHEDULE', 'SET_SLOT_WINDOW', 'CONFIRM_SLOT_GAMES', 'WAIVE_FINDING', 'OPEN_EVENT'],
+  games: [DAY_ONLY, ENTERED],
+});
+const FINAL_SLOT = upcomingSlot({ seasonSlotId: 'slot-final', watchState: 'FINAL', status: 'COMPLETED', covered: false, minutesToStart: -300 });
+
+const STARTS: UpcomingStartsResponse = {
+  asOf: '2026-12-11T00:52:00.000Z',
+  window: { from: '2026-12-10T12:52:00.000Z', to: '2026-12-13T00:52:00.000Z' },
+  slots: [SOON_SLOT, LATE_SLOT, FINAL_SLOT, BOWL],
+};
+
+const BOWL_SEASON: SportLeagueSeasonDto = {
+  id: 's2027', name: '2026-27', championshipYear: 2027, startsAt: '2026-08-01T00:00:00.000Z', endsAt: '2027-01-31T00:00:00.000Z',
+  isCurrent: true, providerMappings: [], slotsNeedingDates: 1,
+  phases: [{
+    id: 'p-post', phase: 'POSTSEASON', isSynced: true, status: 'IN_PROGRESS', competitions: [{
+      id: 'sc-bowls', sportLeagueCompetitionId: 'c-bowls', code: 'BOWLS', orderIndex: 1, status: 'IN_PROGRESS', championParticipantId: null, championName: null, slotsNeedingDates: 1,
+      slots: [{
+        id: 'slot-bowl', slotDefinitionId: 'def-gator', key: 'GATOR', slotKind: 'FINAL', weekNumber: null, name: 'Gator Bowl',
+        startsAt: null, endsAt: null, status: 'SCHEDULED', statusSetAt: null, allowedStatusMoves: [],
+        seriesFormat: 'SINGLE_GAME', seriesGames: 1, pairing: 'FIXED', isTestData: false, label: null,
+        window: { startsAt: '2026-12-26T00:00:00.000Z', endsAt: '2026-12-28T00:00:00.000Z', status: 'TENTATIVE' },
+        sportEventId: 'event-1', takesTestEvent: false, placedByWindow: true, placedByConfirmedGames: false, needsDates: true, bracketSeatCount: 0,
+      }],
+    }],
+  }],
+};
+
+function LocationProbe() {
+  const location = useLocation();
+  return <div data-testid="location">{location.pathname}</div>;
+}
+
+function renderPage() {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={['/manage/sports/upcoming-starts']}>
+        <Routes>
+          <Route element={<RootAdminUpcomingStartsPage />} path="/manage/sports/upcoming-starts" />
+          <Route element={<LocationProbe />} path="/manage/sports/:sport/events/:eventId" />
+        </Routes>
+        <Toaster />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+const row = (id: string) => screen.getByTestId(`root-admin-upcoming-start-${id}`);
+
+async function chooseAction(id: string, name: string) {
+  await userEvent.click(within(row(id)).getByRole('button', { name: /^Actions for / }));
+  await userEvent.click(await screen.findByRole('menuitem', { name }));
+}
+
+async function menuItems(id: string): Promise<string[]> {
+  await userEvent.click(within(row(id)).getByRole('button', { name: /^Actions for / }));
+  const items = (await screen.findAllByRole('menuitem')).map((item) => item.textContent.trim());
+  await userEvent.keyboard('{Escape}');
+  return items;
+}
+
+beforeEach(() => {
+  for (const mock of Object.values(mocks)) mock.mockReset();
+  mocks.listUpcomingStarts.mockResolvedValue({ data: STARTS });
+  mocks.submitEventSync.mockResolvedValue({ data: { syncRuns: [] } });
+  mocks.syncLeagueEvents.mockResolvedValue({ data: { job: { id: 'job-1' } } });
+  mocks.enterGameKickoff.mockResolvedValue({ data: { matches: [] } });
+  mocks.listSportLeagueSeasons.mockResolvedValue({ data: { seasons: [BOWL_SEASON] } });
+  mocks.getSportLeague.mockResolvedValue({ data: { sportLeague: sportLeagueFixture({ id: 'nfl', timeZone: 'America/New_York' }) } });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('RootAdminUpcomingStartsPage', () => {
+  it('pins the slots holding a red line to the top with their Games under them, then the rest in the API order', async () => {
+    renderPage();
+
+    await screen.findByTestId('root-admin-upcoming-start-slot-late');
+    const order = within(screen.getByTestId('root-admin-upcoming-starts-table')).getAllByRole('row')
+      .map((tableRow) => tableRow.getAttribute('data-row-id')).filter((id) => id !== null);
+    expect(order).toEqual(['slot-late', 'game-late', 'game-live', 'slot-bowl', 'game-day', 'game-entered', 'slot-soon', 'slot-final']);
+  });
+
+  it('highlights each line by its watch state: red for the alarms, amber within the hour, green live, grey final', async () => {
+    renderPage();
+
+    await screen.findByTestId('root-admin-upcoming-start-game-late');
+    expect(row('game-late')).toHaveAttribute('data-row-tone', 'danger');
+    expect(row('game-late')).toHaveTextContent('Not live after start');
+    expect(row('game-late')).toHaveTextContent('started 52 min ago');
+    expect(row('slot-bowl')).toHaveAttribute('data-row-tone', 'danger');
+    expect(row('slot-bowl')).toHaveTextContent('No start time');
+    expect(row('slot-soon')).toHaveAttribute('data-row-tone', 'warning');
+    expect(row('slot-soon')).toHaveTextContent('in 39 min');
+    expect(row('game-live')).toHaveAttribute('data-row-tone', 'active');
+    expect(row('slot-final')).toHaveAttribute('data-row-tone', 'muted');
+    expect(row('slot-final')).toHaveTextContent('No');
+  });
+
+  it('names each line by event and slot or by its sides, and marks a day-only kickoff and an entered one', async () => {
+    renderPage();
+
+    await screen.findByTestId('root-admin-upcoming-start-slot-late');
+    expect(row('slot-late')).toHaveTextContent('NBA 2026-27 · Dec 10 slate');
+    expect(row('game-late')).toHaveTextContent('Falcons v Buccaneers');
+    expect(row('game-late')).toHaveTextContent('Game not started at kickoff');
+    expect(screen.getByTestId('upcoming-start-game-day-date-only')).toHaveTextContent('Date only');
+    expect(screen.getByTestId('upcoming-start-game-entered-entered')).toHaveTextContent('Entered');
+    expect(screen.queryByTestId('upcoming-start-game-late-entered')).not.toBeInTheDocument();
+  });
+
+  it('counts the lines in each alarm, within the hour and live above the grid', async () => {
+    renderPage();
+
+    expect(await screen.findByTestId('root-admin-upcoming-starts-chip-NOT_LIVE_AFTER_START')).toHaveTextContent('1 not live after start');
+    expect(screen.getByTestId('root-admin-upcoming-starts-chip-START_MISSING')).toHaveTextContent('2 no start time');
+    expect(screen.getByTestId('root-admin-upcoming-starts-chip-STARTS_WITHIN_HOUR')).toHaveTextContent('1 within the hour');
+    expect(screen.getByTestId('root-admin-upcoming-starts-chip-LIVE')).toHaveTextContent('2 live');
+  });
+
+  it('offers on each line exactly the actions the API lists for it, in its order, and none on a line with none', async () => {
+    renderPage();
+
+    await screen.findByTestId('root-admin-upcoming-start-slot-bowl');
+    expect(await menuItems('slot-bowl')).toEqual(['Sync schedule', 'Set window', 'Confirm games', 'Waive finding', 'Open event ›']);
+    expect(await menuItems('game-late')).toEqual(['Sync scores', 'Waive finding']);
+    expect(await menuItems('game-day')).toEqual(['Sync schedule', 'Enter kickoff', 'Waive finding', 'Open event ›']);
+    expect(within(row('game-live')).queryByRole('button', { name: /^Actions for / })).not.toBeInTheDocument();
+  });
+
+  it('queues the event\'s live scores sync from Sync scores, and the league\'s events sync from Sync schedule', async () => {
+    renderPage();
+
+    await screen.findByTestId('root-admin-upcoming-start-game-late');
+    await chooseAction('game-late', 'Sync scores');
+    await waitFor(() => expect(mocks.submitEventSync).toHaveBeenCalledWith(expect.objectContaining({ path: { eventId: 'event-nba' }, body: { kinds: ['SCORES'] } })));
+    expect(await screen.findByText('Live scores sync queued')).toBeInTheDocument();
+
+    await chooseAction('slot-bowl', 'Sync schedule');
+    await waitFor(() => expect(mocks.syncLeagueEvents).toHaveBeenCalledWith(expect.objectContaining({ path: { sportLeagueId: 'nfl' } })));
+    expect(await screen.findByText('Event list sync queued')).toBeInTheDocument();
+  });
+
+  it('says so when a sync is refused', async () => {
+    mocks.submitEventSync.mockResolvedValue({ error: { error: { code: 'EVENT_NOT_FOUND', message: 'Event not found' } } });
+    renderPage();
+
+    await screen.findByTestId('root-admin-upcoming-start-game-late');
+    await chooseAction('game-late', 'Sync scores');
+    expect(await screen.findByText('Event not found.')).toBeInTheDocument();
+  });
+
+  it('enters a kickoff for a day-only Game in the viewer\'s zone, then reads the watch again', async () => {
+    renderPage();
+
+    await screen.findByTestId('root-admin-upcoming-start-game-day');
+    await chooseAction('game-day', 'Enter kickoff');
+    const box = await screen.findByTestId('root-admin-upcoming-start-kickoff-value');
+    await userEvent.clear(box);
+    await userEvent.type(box, '2026-12-11T19:30');
+    await userEvent.click(within(screen.getByTestId('root-admin-upcoming-start-kickoff')).getByRole('button', { name: 'Enter kickoff' }));
+
+    await waitFor(() => expect(mocks.enterGameKickoff).toHaveBeenCalledWith(expect.objectContaining({
+      path: { eventId: 'event-1', gameId: 'game-day' },
+      body: { kickoff: dateTimeLocalValueToIso('2026-12-11T19:30', DEFAULT_DISPLAY_PREFERENCES.timeZone) },
+    })));
+    expect(await screen.findByText('Kickoff entered: Falcons v Buccaneers')).toBeInTheDocument();
+    await waitFor(() => expect(mocks.listUpcomingStarts).toHaveBeenCalledTimes(2));
+  });
+
+  it('keeps the kickoff dialog open with the API\'s reason when the feed already sends a timed kickoff', async () => {
+    mocks.enterGameKickoff.mockResolvedValue({ error: { error: { code: 'GAME_KICKOFF_FED', message: 'Kickoff is fed' } } });
+    renderPage();
+
+    await screen.findByTestId('root-admin-upcoming-start-game-entered');
+    await chooseAction('game-entered', 'Enter kickoff');
+    await userEvent.click(within(await screen.findByTestId('root-admin-upcoming-start-kickoff')).getByRole('button', { name: 'Enter kickoff' }));
+
+    expect(await screen.findByText('The feed already sends this game\'s kickoff with its time.')).toBeInTheDocument();
+    expect(screen.getByTestId('root-admin-upcoming-start-kickoff')).toBeInTheDocument();
+  });
+
+  it('waives the line\'s start finding only with a note saying why', async () => {
+    mocks.changeProviderSyncFindingStatus.mockResolvedValue({ data: { finding: { id: 'finding-late', kind: 'GAME_NOT_STARTED_AT_KICKOFF', status: 'WAIVED' } } });
+    renderPage();
+
+    await screen.findByTestId('root-admin-upcoming-start-game-late');
+    await chooseAction('game-late', 'Waive finding');
+    const dialog = await screen.findByTestId('root-admin-upcoming-start-waive');
+    const waive = within(dialog).getByRole('button', { name: 'Waive' });
+    expect(waive).toBeDisabled();
+    await userEvent.type(within(dialog).getByTestId('root-admin-upcoming-start-waive-note'), 'Feed is slow tonight');
+    await userEvent.click(waive);
+
+    await waitFor(() => expect(mocks.changeProviderSyncFindingStatus).toHaveBeenCalledWith(expect.objectContaining({
+      path: { findingId: 'finding-late' }, body: { action: 'WAIVE', waiveNote: 'Feed is slow tonight' },
+    })));
+  });
+
+  it('opens the slot\'s own dialog from Set window, read from its league\'s Seasons in the league\'s time zone', async () => {
+    renderPage();
+
+    await screen.findByTestId('root-admin-upcoming-start-slot-bowl');
+    await chooseAction('slot-bowl', 'Set window');
+
+    const dialog = await screen.findByTestId('root-admin-season-slot-dialog');
+    expect(within(dialog).getByTestId('root-admin-season-slot-dialog-window')).toHaveTextContent('Tentative');
+    expect(mocks.listSportLeagueSeasons).toHaveBeenCalledWith(expect.objectContaining({ path: { sportLeagueId: 'nfl' } }));
+  });
+
+  it('opens the event\'s page from Open event', async () => {
+    renderPage();
+
+    await screen.findByTestId('root-admin-upcoming-start-slot-bowl');
+    await chooseAction('slot-bowl', 'Open event ›');
+
+    expect(await screen.findByTestId('location')).toHaveTextContent('/manage/sports/football/events/event-1');
+  });
+
+  it('reads the watch again every minute', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    renderPage();
+
+    await screen.findByTestId('root-admin-upcoming-start-slot-late');
+    expect(mocks.listUpcomingStarts).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+    await waitFor(() => expect(mocks.listUpcomingStarts).toHaveBeenCalledTimes(2));
+  });
+
+  it('says so when nothing is on the watch', async () => {
+    mocks.listUpcomingStarts.mockResolvedValue({ data: { ...STARTS, slots: [] } });
+    renderPage();
+
+    expect(await screen.findByText('Nothing synced starts in the next two days, and no start finding is open.')).toBeInTheDocument();
+    expect(screen.getByTestId('root-admin-upcoming-starts-chip-NOT_LIVE_AFTER_START')).toHaveTextContent('0 not live after start');
+  });
+});
