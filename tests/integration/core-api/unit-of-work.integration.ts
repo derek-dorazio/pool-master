@@ -100,6 +100,44 @@ describe('unit of work for routes', () => {
     await app.close();
   });
 
+  it('sends a reply the handler sent itself only after its writes commit, so the row is there when the answer arrives', async () => {
+    const email = addressOf('sent');
+    let seenWhenSent: boolean | undefined;
+    const app = await appWithRoutes((routes) => {
+      routes.post('/sends', async (_request, reply) => {
+        await suppress(refusing, email);
+        return reply.code(201).send({ ok: true });
+      });
+      routes.addHook('onSend', async (_request, _reply, payload) => {
+        seenWhenSent = await suppressed(email);
+        return payload;
+      });
+    });
+
+    const response = await app.inject({ method: 'POST', url: '/sends' });
+
+    expect(response.statusCode).toBe(201);
+    expect(seenWhenSent).toBe(true);
+    await app.close();
+  });
+
+  it('never sends a reply the handler sent before it threw, answering the error and writing nothing', async () => {
+    const email = addressOf('sent-then-fails');
+    const app = await appWithRoutes((routes) => {
+      routes.post('/sends-then-fails', async (_request, reply) => {
+        await suppress(refusing, email);
+        void reply.code(201).send({ ok: true });
+        throw new Error('fails after sending');
+      });
+    });
+
+    const response = await app.inject({ method: 'POST', url: '/sends-then-fails' });
+
+    expect(response.statusCode).toBe(500);
+    expect(await suppressed(email)).toBe(false);
+    await app.close();
+  });
+
   it('runs a GET with no transaction and a PUT, PATCH and DELETE inside one', async () => {
     const seen: Record<string, boolean> = {};
     const app = await appWithRoutes((routes) => {

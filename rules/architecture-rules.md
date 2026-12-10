@@ -716,8 +716,8 @@ when it answers and roll back together when it throws, so no failure leaves half
   and forgets a key again at its commit; the membership cache counts a write as under way until
   its unit of work ends.
 
-A route answers when its handler returns, after the commit: a handler that calls `reply.send()`
-itself answers before it. Return the body instead.
+A write route answers after its commit: a body the handler returns, or one it hands to
+`reply.send()`, waits for the commit and is never sent when the unit of work rolls back.
 
 ### DTOs and routes
 

@@ -34,7 +34,26 @@ async function unitOfWorkPlugin(fastify: FastifyInstance): Promise<void> {
       // A route may answer a read method too: that request still runs with none.
       const answer = (): unknown => handler.call(this, request, reply);
       if (READ_METHODS.has(request.method)) return answer();
-      return unitOfWork(fastify.prisma, () => Promise.resolve(answer()), ROUTE_UNIT_OF_WORK);
+      // A handler that sends its own reply (`reply.code(201).send(body)`) is held to the commit
+      // too: what it sent goes out once the writes have committed, and not at all on a rollback.
+      // A reply is a thenable that settles once it is sent, which a held reply never is before the
+      // commit: while held, it settles at once, so a handler returning `reply` returns.
+      let held: { payload: unknown } | undefined;
+      reply.send = (payload?: unknown) => {
+        held = { payload };
+        return reply;
+      };
+      reply.then = (fulfilled) => { fulfilled(); };
+      let returned: unknown;
+      try {
+        returned = await unitOfWork(fastify.prisma, () => Promise.resolve(answer()), ROUTE_UNIT_OF_WORK);
+      } finally {
+        // Dropping the overrides puts the Reply's own methods back.
+        Reflect.deleteProperty(reply, 'send');
+        Reflect.deleteProperty(reply, 'then');
+      }
+      if (held === undefined) return returned;
+      return reply.send(held.payload);
     };
   });
 }
