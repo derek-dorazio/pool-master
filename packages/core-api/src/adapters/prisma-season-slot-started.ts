@@ -12,6 +12,11 @@ export function seasonSlotStartedWhere(now: Date): Prisma.SportLeagueSeasonCompe
   return { status: { not: SeasonSlotStatus.CANCELLED }, startsAt: { lte: now } };
 }
 
+/** A slot not started by `now`, with a posted start ahead: not cancelled, its posted start after `now`. */
+export function seasonSlotNotStartedWhere(now: Date): Prisma.SportLeagueSeasonCompetitionSlotWhereInput {
+  return { status: { not: SeasonSlotStatus.CANCELLED }, startsAt: { gt: now } };
+}
+
 /** A slot not started at `after` that starts by `by`: not cancelled, its posted start after `after` and at or before `by`. */
 export function seasonSlotStartingWithinWhere(after: Date, by: Date): Prisma.SportLeagueSeasonCompetitionSlotWhereInput {
   return { status: { not: SeasonSlotStatus.CANCELLED }, startsAt: { gt: after, lte: by } };
