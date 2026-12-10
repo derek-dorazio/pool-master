@@ -1,4 +1,5 @@
 import { Prisma } from '@prisma/client';
+import { mayFailOnConstraint } from './unit-of-work';
 
 /**
  * The unique keys a create can lose to a create of the same row sent at the same moment (#2869).
@@ -60,7 +61,7 @@ function refusedIndexOf(error: unknown, indexes: readonly UniqueIndexKey[]): Uni
  */
 export async function refusingTakenKeys<T>(indexes: readonly UniqueIndexKey[], write: () => Promise<T>): Promise<T> {
   try {
-    return await write();
+    return await mayFailOnConstraint(write);
   } catch (error) {
     const refused = refusedIndexOf(error, indexes);
     if (refused) throw new UniqueKeyTakenError(refused.key);

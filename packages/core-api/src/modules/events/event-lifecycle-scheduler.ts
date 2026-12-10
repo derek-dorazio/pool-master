@@ -31,7 +31,7 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
-import type { SportEventRepository } from '@poolmaster/shared/db';
+import type { SportEventRepository, UnitOfWork } from '@poolmaster/shared/db';
 import type { JobLock } from '../../core/job-lock';
 import type { Sweep, SweepFactory } from '../../core/locked-sweep';
 import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
@@ -47,6 +47,8 @@ export interface EventLifecycleSchedulerOptions {
   /** Makes its sweep: `lockedSweeps` in the app. */
   sweeps: SweepFactory;
   jobLock: JobLock;
+  /** Each run of the sweep is one unit of work (#3005). */
+  unitOfWork: UnitOfWork;
   logger?: FastifyBaseLogger;
   now?: () => Date;
 }
@@ -60,6 +62,7 @@ export class EventLifecycleScheduler {
     this.lockedSweep = options.sweeps({
       lockKey: SWEEP_LOCK_KEY,
       jobLock: options.jobLock,
+      unitOfWork: options.unitOfWork,
       intervalMs: SWEEP_INTERVAL_MS,
       label: 'event lifecycle sweep',
       logger: options.logger,

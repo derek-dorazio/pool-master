@@ -26,6 +26,7 @@ import { NO_SETTLE_JOBS } from '../../support/event-settlement';
 import { createEventLifecycleService, createSportEventServices } from '../../../packages/core-api/src/modules/events/wiring';
 import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { runnableSweep } from '../../support/runnable-sweep';
+import { passThroughUnitOfWork } from '../../support/unit-of-work';
 
 // A synced sport league's events created by the sync tick (domain-model-concepts §1 *The sync owns events*, #1725, #2009) against real
 // Postgres: the tick queues one events sync job per synced league (#1819), the job runner runs
@@ -117,6 +118,7 @@ function buildScheduler(feed: { shiftDays: number; name?: string; dropped?: bool
     CHECK_PROVIDER_FINDINGS: () => Promise.resolve(DISCARD_BACKGROUND_JOB),
   });
   const tick = runnableSweep((sweeps) => new SyncTick({ sweeps,
+    unitOfWork: passThroughUnitOfWork,
     sportLeagues: new PrismaSportLeagueRepository(prisma),
     dueWork: new PrismaSyncDueWorkReader(prisma),
     jobHistory: new PrismaBackgroundJobRepository(prisma),

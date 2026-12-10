@@ -16,6 +16,7 @@ import { callsLogging, fakeLogger } from '../../support/fake-logger';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
 import { inMemoryBackgroundJobs, testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { heldElsewhere, heldHere } from '../../support/job-locks';
+import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 import { runnableSweep } from '../../support/runnable-sweep';
 
@@ -96,6 +97,7 @@ function tickOf(options: {
   const sportLeagues = { findEventSynced: jest.fn(async () => options.leagues) };
   const logger = fakeLogger();
   const tick = runnableSweep((sweeps) => new SyncTick({ sweeps,
+    unitOfWork: passThroughUnitOfWork,
     sportLeagues,
     dueWork,
     jobHistory: jobs,

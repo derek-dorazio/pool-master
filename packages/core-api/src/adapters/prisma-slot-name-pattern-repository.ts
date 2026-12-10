@@ -5,6 +5,7 @@
  */
 import { Prisma, PrismaSlotProviderMatchType, type PrismaClient } from '@prisma/client';
 import type { SlotNamePatternChoices, SlotNamePatternRepository } from '@poolmaster/shared/db';
+import { mayFailOnConstraint } from '../core/unit-of-work';
 
 export class PrismaSlotNamePatternRepository implements SlotNamePatternRepository {
   constructor(private readonly prisma: PrismaClient) {}
@@ -37,7 +38,7 @@ export class PrismaSlotNamePatternRepository implements SlotNamePatternRepositor
 
   async addPattern(input: { sportLeagueId: string; sportLeagueProviderMappingId: string; slotDefinitionId: string; pattern: string }): Promise<'ADDED' | 'TAKEN'> {
     try {
-      await this.prisma.sportLeagueCompetitionSlotProviderMapping.create({
+      await mayFailOnConstraint(() => this.prisma.sportLeagueCompetitionSlotProviderMapping.create({
         data: {
           sportLeagueId: input.sportLeagueId,
           sportLeagueCompetitionSlotId: input.slotDefinitionId,
@@ -46,7 +47,7 @@ export class PrismaSlotNamePatternRepository implements SlotNamePatternRepositor
           providerValue: input.pattern,
         },
         select: { id: true },
-      });
+      }));
       return 'ADDED';
     } catch (error) {
       // The mappings' unique key on provider mapping, match type and value.

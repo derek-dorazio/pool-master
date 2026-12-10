@@ -18,7 +18,7 @@ import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { createEventOnSlots } from '../../support/slotted-events';
 import { uniqueTestSlotLabel } from '../../support/test-slots';
 
-/** The URL segments this file's pages take, so they can be removed before their leagues. */
+/** The URL segments this file's pages take, and their templates' keys, so they can be removed before their leagues. */
 const URL_SEGMENT_PREFIX = 'clutch-page';
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -42,8 +42,10 @@ beforeEach(async () => {
   await cleanupTestData();
 });
 
-function removePages() {
-  return getPrisma().eventPage.deleteMany({ where: { urlSegment: { startsWith: URL_SEGMENT_PREFIX } } });
+/** Removes this file's pages and then their templates, so the cleanup can remove the leagues they were of. */
+async function removePages() {
+  await getPrisma().eventPage.deleteMany({ where: { urlSegment: { startsWith: URL_SEGMENT_PREFIX } } });
+  await getPrisma().contestConfigTemplate.deleteMany({ where: { templateKey: { startsWith: URL_SEGMENT_PREFIX } } });
 }
 
 /** A football league of the test's own, synced to the NFL feed, naming REDZONE and the stars' tier profile when it offers the Clutch Card. */

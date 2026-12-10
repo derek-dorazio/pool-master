@@ -93,6 +93,7 @@ import {
   ACTIVE_LEAGUE_CONTEST_STATUSES,
   scoreRankOf,
   squadHasEntryRoom,
+  openingRoundNumber,
 } from '@poolmaster/shared/domain';
 import {
   CONTEST_EVENT_NOT_IN_CONTEST,
@@ -168,7 +169,6 @@ import {
   contestCutoff,
   contestWindowReadsGames,
   cutoffTiming,
-  openingRoundNumber,
   type ContestCutoff,
   type EventTiming,
   isContestPickingOver,
@@ -191,6 +191,12 @@ import {
   type EmailService,
 } from '../email';
 import { errorMessage } from '../../core/error-message';
+import { storeFromRead } from '../../core/unit-of-work';
+
+/** Why a leaderboard GET may write: it stores the stale board it computed again. */
+const STALE_BOARD_STORE = 'a leaderboard read stores the stale board it computed again from committed rows';
+/** Why a read may queue jobs: it asks for the stale stored boards it found to be rebuilt. */
+const STALE_BOARD_REBUILDS = 'a read queues the rebuild of the stale stored boards it found';
 /** Who is reading contests, for what they may see: DRAFT contests are commissioner-only (#117). */
 export interface ContestViewer {
   userId: string;
@@ -787,7 +793,7 @@ export class ContestService {
   private async rebuildStaleStoredBoards(boards: readonly LiveBoard[]): Promise<void> {
     const stale = boards.flatMap((board) => (board.staleStored ? [board.contestId] : []));
     // poolmaster-allow-direct-job: a read that found stale stored boards asks for them, no write behind it (#1788)
-    if (stale.length > 0) await this.deps.leaderboardRebuilds.contestsChanged(stale);
+    if (stale.length > 0) await storeFromRead(STALE_BOARD_REBUILDS, () => this.deps.leaderboardRebuilds.contestsChanged(stale));
   }
 
   /**
@@ -938,8 +944,10 @@ export class ContestService {
         validUntil,
         board,
       };
-      // A newer board stored meanwhile answers instead of this one.
-      return (await this.deps.leaderboardSnapshots.save(write))
+      // A newer board stored meanwhile answers instead of this one. The one write a GET makes
+      // (#3005's named exception): the board is derived from rows already committed, and a GET
+      // that finds it stale stores it so the viewers polling it share it.
+      return (await storeFromRead(STALE_BOARD_STORE, () => this.deps.leaderboardSnapshots.save(write)))
         ?? (await this.deps.leaderboardSnapshots.find({ contestId: contest.id, contestSeasonSlotId: shownSlot }))
         ?? { ...write, version: 1 };
     })();
@@ -1582,8 +1590,13 @@ export class ContestService {
     const now = this.now();
     const configuration = await this.deps.configurations.findByContest(contestId);
     const season = await loadSurvivorSeason(this.deps, contest, now, survivorLivesOf(configuration?.rules));
-    const openingRoundOf = new Map<string, number>();
-    for (const { event, roundNumber } of season.weeks) openingRoundOf.set(event.id, Math.min(openingRoundOf.get(event.id) ?? roundNumber, roundNumber));
+    const weeksOf = new Map<string, (typeof season.weeks)[number][]>();
+    for (const week of season.weeks) {
+      const weeks = weeksOf.get(week.event.id);
+      if (weeks) weeks.push(week);
+      else weeksOf.set(week.event.id, [week]);
+    }
+    const openingRoundOf = new Map([...weeksOf].map(([eventId, weeks]) => [eventId, openingRoundNumber(weeks)]));
     const gameById = new Map(season.weeks.flatMap(({ event, games }) => games.map((game) => [game.id, { event, game }] as const)));
     const isRevealed = (sportEventRoundMatchId: string) => {
       const found = gameById.get(sportEventRoundMatchId);

@@ -16,6 +16,7 @@ import { inMemoryEmailMessages, inMemoryEmailOptOuts, inMemoryEmailSuppressions,
 import { TEST_UNSUBSCRIBE, TEST_PLAN_ENTITLEMENTS } from '../../support/email-service';
 import { failFirstOutboxWrite } from '../../support/outbox-failures';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
+import { passThroughUnitOfWork } from '../../support/unit-of-work';
 
 const NOW = new Date('2026-04-02T12:00:00.000Z');
 const HOUR = 60 * 60 * 1000;
@@ -76,6 +77,7 @@ describe('DraftEventNotices', () => {
   /** Runs every job queued, each at `now`, as the app's runner would. */
   async function runJobs(service: DraftEventNotices, now: Date): Promise<void> {
     await new BackgroundJobRunner({
+      unitOfWork: passThroughUnitOfWork,
       jobs: jobRows,
       handlers: jobHandlers({ SPORT_EVENT_STILL_DRAFT_EMAILS: sportEventStillDraftEmailsJobHandler(service, () => now) }),
       logger: fakeLogger(),

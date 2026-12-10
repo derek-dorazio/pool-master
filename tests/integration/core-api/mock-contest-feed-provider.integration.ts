@@ -54,6 +54,7 @@ import { golfRoundsOf } from '../../support/live-score-rounds';
 import { contestOnEvents, contestTemplateId, entrySlotsCreate } from '../../support/contest-rows';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
+import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { dateSyncedSlot } from '../../support/test-slots';
 import { runnableSweep } from '../../support/runnable-sweep';
 
@@ -742,6 +743,7 @@ describe('mock contest feed provider event-first verification', () => {
       CHECK_PROVIDER_FINDINGS: () => Promise.resolve(DISCARD_BACKGROUND_JOB),
     });
     const syncTick = runnableSweep((sweeps) => new SyncTick({ sweeps,
+      unitOfWork: passThroughUnitOfWork,
       sportLeagues: new PrismaSportLeagueRepository(getAppPrisma()),
       dueWork,
       jobHistory: new PrismaBackgroundJobRepository(getAppPrisma()),

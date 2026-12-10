@@ -713,11 +713,13 @@ export class InMemorySportEvents {
       },
       // A member reads released events only; a sport's, only of leagues switched on (an event's league
       // the store never made, addEvent's default, counts as on).
-      findBySportInStatuses: async (sport, statuses, audience) => this.events.filter((row) => row.sport === sport && statuses.includes(row.status)
-        && (!audience.forMember || (row.status !== SportEventStatus.DRAFT && !this.sportLeagues.some((league) => league.id === row.sportLeagueId && !league.isActive))))
+      findBySportInStatuses: async (sport, statuses) => this.events.filter((row) => row.sport === sport && statuses.includes(row.status)).sort(byStartThenName),
+      findReleasedBySportInStatuses: async (sport, statuses) => this.events.filter((row) => row.sport === sport && statuses.includes(row.status)
+        && row.status !== SportEventStatus.DRAFT && !this.sportLeagues.some((league) => league.id === row.sportLeagueId && !league.isActive))
         .sort(byStartThenName),
-      findBySeason: async (sportLeagueSeasonId, audience) => this.events.filter((row) => row.sportLeagueSeasonId === sportLeagueSeasonId
-        && (!audience.forMember || row.status !== SportEventStatus.DRAFT)).sort(byStartThenName),
+      findBySeason: async (sportLeagueSeasonId) => this.events.filter((row) => row.sportLeagueSeasonId === sportLeagueSeasonId).sort(byStartThenName),
+      findReleasedBySeason: async (sportLeagueSeasonId) => this.events.filter((row) => row.sportLeagueSeasonId === sportLeagueSeasonId
+        && row.status !== SportEventStatus.DRAFT).sort(byStartThenName),
       findBySportLeague: async (sportLeagueId, statuses) => this.events.filter((row) => row.sportLeagueId === sportLeagueId
         && (statuses === undefined || statuses.includes(row.status))).sort(byStartThenName),
       // No event here has Season slot starts: the due read is the repository's, tested on Postgres.

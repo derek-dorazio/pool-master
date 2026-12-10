@@ -16,6 +16,7 @@ import {
 import { callsLogging, fakeLogger, loggedEntries } from '../../support/fake-logger';
 import { ProviderRateLimitedError } from '../../../packages/core-api/src/modules/ingestion/core/provider-call-policy';
 import { inMemoryBackgroundJobs, jobHandlers, TEST_JOB_START, type InMemoryBackgroundJobs, testCurrentJobStart } from '../../support/in-memory-background-jobs';
+import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 import { enqueueOne } from '../../support/enqueue-one';
 
@@ -53,6 +54,7 @@ function setup(options: {
   const handlers: BackgroundJobHandlers = jobHandlers({ SYNC_EVENT_FIELD: handler });
   const failRunsOfJob = jest.fn(options.failRunsOfJob ?? (() => Promise.resolve(1)));
   const runner = new BackgroundJobRunner({
+    unitOfWork: passThroughUnitOfWork,
     jobs,
     handlers,
     abandonedRuns: { failRunsOfJob },

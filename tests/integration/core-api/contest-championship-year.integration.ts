@@ -27,6 +27,7 @@ import { CLOSED_ON_DEFAULTS, STANDARD_PROFILE, TOP_TEN_PROFILE } from '../../sup
 import { FINDING_SEEN_AGAIN, expectJobQueuedAgainWritesNothing, expectSecondRunWritesNothing } from '../run-twice';
 import { createSlottedEvent } from '../../support/slotted-events';
 import { runnableSweep } from '../../support/runnable-sweep';
+import { passThroughUnitOfWork } from '../../support/unit-of-work';
 
 beforeAll(async () => {
   await setupIntegrationTests();
@@ -278,6 +279,7 @@ describe('the hourly championship year check against Postgres (#2666)', () => {
   });
   // The hourly check, as if run at `now`: it only queues each due year's check job.
   const sweep = (now: Date) => runnableSweep((sweeps) => new ChampionshipYearSettleScheduler({ sweeps,
+    unitOfWork: passThroughUnitOfWork,
     years: new PrismaChampionshipYearRepository(getAppPrisma()),
     jobs: integrationBackgroundJobs(getAppPrisma()).queue,
     jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },

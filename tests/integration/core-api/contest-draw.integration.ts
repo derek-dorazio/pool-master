@@ -3,6 +3,7 @@
  * row, every dealt pick and every entry's submission, and the guards that keep a contest from
  * being dealt twice or half dealt.
  */
+import { whileTableRefuses } from '../refused-writes';
 import { randomUUID } from 'node:crypto';
 import {
   cleanupTestData,
@@ -44,6 +45,7 @@ import { sweepstakesDrawReceiptsJobHandler } from '../../../packages/core-api/sr
 import { expectSecondRunWritesNothing } from '../run-twice';
 import { createSlottedEvent } from '../../support/slotted-events';
 import { runnableSweep } from '../../support/runnable-sweep';
+import { passThroughUnitOfWork } from '../../support/unit-of-work';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -465,6 +467,18 @@ describe('sweepstakes receipts, queued by the draw for the lifecycle sweep (#117
     expect(await receiptsOf(fixture.contestId)).toHaveLength(fixture.ownerIds.length);
   });
 
+  it('counts a failed receipts try that the job\'s rollback undoes, so the sweep\'s retries still stop at the most tries a draw is given', async () => {
+    const fixture = await seedOwnedDraw();
+    const { selections, sweepReceipts } = wiring();
+    await selections.runDraw({ contestId: fixture.contestId, actorUserId: fixture.userId });
+
+    await whileTableRefuses(getPrisma(), 'email_messages', 'INSERT', () => sweepReceipts());
+
+    expect(await receiptsOf(fixture.contestId)).toEqual([]);
+    await expect(new PrismaContestRepository(getAppPrisma()).findDrawReceiptsPendingOf(fixture.contestId))
+      .resolves.toMatchObject({ contestId: fixture.contestId, failedAttempts: 1 });
+  });
+
   it('queues one receipts job per draw owing them in the same statements however many are owed, and none more while they wait', async () => {
     const [first, second] = await Promise.all([seedOwnedDraw(), seedOwnedDraw()]);
     const { selections, drawReceipts } = wiring();
@@ -563,6 +577,7 @@ describe('the automatic Sweepstakes draw at cutoff (#2700)', () => {
     return fixture;
   }
   const sweep = () => runnableSweep((sweeps) => new SweepstakesAutoDrawScheduler({ sweeps,
+    unitOfWork: passThroughUnitOfWork,
     contests: new PrismaContestRepository(getAppPrisma()),
     jobs: integrationBackgroundJobs().queue,
     jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },

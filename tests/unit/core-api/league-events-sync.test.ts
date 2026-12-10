@@ -37,6 +37,7 @@ import { type ProviderSyncFindingService } from '../../../packages/core-api/src/
 import { expectDefined } from '../../support/expect-defined';
 import { SyncLeagueEventsOf, syncLeagueEventsJob } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
 import { SCHEDULE_START } from '../../../packages/core-api/src/core/job-start';
+import { passThroughUnitOfWork } from '../../support/unit-of-work';
 
 // A sport league's events sync (#1819, #2003): what its job does with the provider's events for
 // each Season it reads, the run it records, how a failure ends it, and the two triggers (the
@@ -184,6 +185,7 @@ function build(options: {
     ...(options.ownClock ? {} : { now: () => now }),
   });
   const runner = new BackgroundJobRunner({
+    unitOfWork: passThroughUnitOfWork,
     jobs,
     handlers: jobHandlers({ SYNC_LEAGUE_EVENTS: (payload, context) => sync.run(payload, context) }),
     now: () => NOW,

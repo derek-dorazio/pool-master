@@ -25,6 +25,8 @@ export function emailTestModule(fastify: FastifyInstance, opts: EmailTestModuleO
   restrictToRootAdmin(fastify);
 
   fastify.post('/test', {
+    // Queues the email in its own unit of work, then waits for the sender's first try (#3005).
+    config: { unitOfWork: 'own' },
     schema: {
       tags: ['Platform'],
       summary: 'Send a test email',

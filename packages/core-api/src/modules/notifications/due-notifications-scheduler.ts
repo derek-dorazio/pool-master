@@ -11,6 +11,7 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
+import type { UnitOfWork } from '@poolmaster/shared/db';
 import type { JobLock } from '../../core/job-lock';
 import type { Sweep, SweepFactory } from '../../core/locked-sweep';
 
@@ -56,6 +57,8 @@ export interface DueNotificationsSchedulerOptions extends NamedDueNotifications 
   /** Makes its sweep: `lockedSweeps` in the app. */
   sweeps: SweepFactory;
   jobLock: JobLock;
+  /** Each run of the sweep is one unit of work (#3005). */
+  unitOfWork: UnitOfWork;
   logger?: FastifyBaseLogger;
   now?: () => Date;
   intervalMs?: number;
@@ -72,6 +75,7 @@ export class DueNotificationsScheduler {
     this.sweep = options.sweeps({
       lockKey: dueNotificationsLockKey(options.kind),
       jobLock: options.jobLock,
+      unitOfWork: options.unitOfWork,
       intervalMs,
       firstRunAfterMs: options.firstSweepAfterMs,
       label: `${options.kind} notifications sweep`,
@@ -95,7 +99,7 @@ export class DueNotificationsScheduler {
  */
 export function staggeredDueNotificationsSchedulers(
   kinds: readonly NamedDueNotifications[],
-  options: { jobLock: JobLock; sweeps: SweepFactory; logger?: FastifyBaseLogger },
+  options: { jobLock: JobLock; sweeps: SweepFactory; unitOfWork: UnitOfWork; logger?: FastifyBaseLogger },
 ): DueNotificationsScheduler[] {
   return kinds.map((due, index) => new DueNotificationsScheduler({
     ...due,

@@ -10,6 +10,7 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
+import type { UnitOfWork } from '@poolmaster/shared/db';
 import { errorMessage } from './error-message';
 import type { JobLock } from './job-lock';
 import { runWithJobStart, SCHEDULE_START } from './job-start';
@@ -20,6 +21,8 @@ export interface LockedSweepOptions {
   /** The job lock that keeps the sweep to one server task; it also names the sweep in the logs. */
   lockKey: string;
   jobLock: JobLock;
+  /** Each run is one unit of work (#3005): what it writes commits together, or not at all. */
+  unitOfWork: UnitOfWork;
   /**
    * How often the sweep runs once started: a fixed interval, or a read of it made after each run,
    * so a setting an admin changes takes effect from the next run without a restart (#1871). A read
@@ -95,14 +98,14 @@ class LockedSweep implements Sweep {
 
   /** One run, when this task holds the lock and its last run here has ended. */
   async run(): Promise<void> {
-    const { lockKey, jobLock, label, logger } = this.options;
+    const { lockKey, jobLock, unitOfWork, label, logger } = this.options;
     if (this.running) {
       logger?.warn({ action: 'lockedSweep.overlap', data: { lockKey } }, `Skipped the ${label} because the previous one is still running`);
       return;
     }
     this.running = true;
     try {
-      const ran = await jobLock.runExclusive(lockKey, () => runWithJobStart(SCHEDULE_START, () => runWithReadMemo(this.work)));
+      const ran = await jobLock.runExclusive(lockKey, () => runWithJobStart(SCHEDULE_START, () => runWithReadMemo(() => unitOfWork.run(this.work))));
       if (!ran) {
         logger?.debug({ action: 'lockedSweep.heldElsewhere', data: { lockKey } }, `Skipped the ${label} because another server task runs it`);
       }

@@ -47,6 +47,7 @@ import { newScoringConfigurationId, newScoringConfigurationIds } from '../../sup
 import { moveEventStatus } from '../../support/sport-event-status';
 import { newRulesConfigurationId, testRules } from '../../support/rules-configuration';
 import { runnableSweep } from '../../support/runnable-sweep';
+import { passThroughUnitOfWork } from '../../support/unit-of-work';
 
 // The event-core write ports and the FIELD Game port (#236, #2008) against real Postgres:
 // what each write leaves in the tables, that "all or none" is all or none, and that
@@ -165,7 +166,7 @@ describe('SportEventRepository — writes', () => {
     const thisSeason = await createEvent('Season Open', 2031);
     await createEvent('Last Season Open', 2030);
 
-    const { result, statements } = await recordStatements(() => events.findBySeason(thisSeason.sportLeagueSeasonId, { forMember: false }));
+    const { result, statements } = await recordStatements(() => events.findBySeason(thisSeason.sportLeagueSeasonId));
 
     expect(result.map((row) => row.id)).toEqual([thisSeason.id]);
     expect(statements.map((statement) => statementShape(statement.sql)).join('\n'))
@@ -907,6 +908,7 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
     return {
       jobs,
       scheduler: runnableSweep((sweeps) => new SportEventAutoReleaseScheduler({ sweeps,
+        unitOfWork: passThroughUnitOfWork,
         sportEvents: repos().events,
         jobs: new BackgroundJobQueue({ jobs, currentStart: testCurrentJobStart }),
         jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },

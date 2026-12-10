@@ -42,6 +42,7 @@ import { syncRunOutcome } from '../../support/sync-run-payload';
 import { reg } from '../../support/provider-places';
 import { asPrismaClient } from '../../support/prisma-double';
 import { buildSportEvent } from '../../factories';
+import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 
 const EVENT_ID = '0b6f3d2a-4c1e-4a8b-9d27-5e3f1c8a6b40';
@@ -107,6 +108,7 @@ function setup(options: {
     logger: fakeLogger(),
   });
   const runner = new BackgroundJobRunner({
+    unitOfWork: passThroughUnitOfWork,
     jobs: runs.jobs,
     handlers: jobHandlers({
       SYNC_EVENT_FIELD: (payload, context) => eventSyncJobs.run(ProviderSyncKind.FIELD, payload, context),
