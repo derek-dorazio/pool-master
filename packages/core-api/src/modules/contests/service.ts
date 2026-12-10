@@ -195,6 +195,8 @@ import { storeFromRead } from '../../core/unit-of-work';
 
 /** Why a leaderboard GET may write: it stores the stale board it computed again. */
 const STALE_BOARD_STORE = 'a leaderboard read stores the stale board it computed again from committed rows';
+/** Why a read may queue jobs: it asks for the stale stored boards it found to be rebuilt. */
+const STALE_BOARD_REBUILDS = 'a read queues the rebuild of the stale stored boards it found';
 /** Who is reading contests, for what they may see: DRAFT contests are commissioner-only (#117). */
 export interface ContestViewer {
   userId: string;
@@ -791,7 +793,7 @@ export class ContestService {
   private async rebuildStaleStoredBoards(boards: readonly LiveBoard[]): Promise<void> {
     const stale = boards.flatMap((board) => (board.staleStored ? [board.contestId] : []));
     // poolmaster-allow-direct-job: a read that found stale stored boards asks for them, no write behind it (#1788)
-    if (stale.length > 0) await this.deps.leaderboardRebuilds.contestsChanged(stale);
+    if (stale.length > 0) await storeFromRead(STALE_BOARD_REBUILDS, () => this.deps.leaderboardRebuilds.contestsChanged(stale));
   }
 
   /**

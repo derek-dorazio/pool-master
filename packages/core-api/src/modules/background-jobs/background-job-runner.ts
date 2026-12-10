@@ -19,7 +19,7 @@ import { runWithJobStart, SYSTEM_START } from '../../core/job-start';
 import { jobDeferredUntilOf, jobErrorTypeOf } from './job-error-type';
 import { outsideRequest } from '../../core/request-scope';
 import { afterCommit, writesCommitOneByOne } from '../../core/unit-of-work';
-import { JOBS_COMMITTING_EACH_WRITE } from './job-units-of-work';
+import { COMMITS_EACH_WRITE_REASON, JOB_COMMITS_EACH_WRITE } from './job-units-of-work';
 import { BACKGROUND_JOB_PAYLOADS, type BackgroundJobPayload } from './background-job-payloads';
 import { DISCARD_BACKGROUND_JOB, RunAgainLater, type BackgroundJobAnswer } from './background-job-outcome';
 
@@ -290,9 +290,8 @@ export class BackgroundJobRunner {
         renewLease: () => this.options.unitOfWork.runApart(() => this.options.jobs.renewLease(job, new Date(this.now().getTime() + BACKGROUND_JOB_LEASE_MS))),
         trigger: job.trigger,
       }));
-      const eachWrite = JOBS_COMMITTING_EACH_WRITE[job.type];
       let outcome: BackgroundJobAnswer;
-      if (eachWrite === undefined) {
+      if (!JOB_COMMITS_EACH_WRITE[job.type]) {
         // The handler's writes and its outcome commit together: a try that lost its claim keeps
         // nothing, and a handler that throws leaves nothing behind.
         const kept = await this.options.unitOfWork.run(async () => {
@@ -309,7 +308,7 @@ export class BackgroundJobRunner {
         }
         outcome = kept;
       } else {
-        outcome = await writesCommitOneByOne(eachWrite, run);
+        outcome = await writesCommitOneByOne(COMMITS_EACH_WRITE_REASON, run);
         if (!await this.options.unitOfWork.run(() => this.recordOutcome(job, outcome))) {
           this.lostClaim(job);
           return;

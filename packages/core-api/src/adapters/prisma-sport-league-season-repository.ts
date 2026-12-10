@@ -35,6 +35,7 @@ import { calendarWeekOf, PLACE_MATCH_TYPES, placeOfMappingRow, SLOT_PROVIDER_PLA
 import { backgroundJobsInsert } from './prisma-background-job-repository';
 import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
 import { CONFIRMED_GAMES_MATCH_TYPES, placedByWindowUnder, placesByConfirmedGames, placesByWindow, WINDOW_PLACED_MATCH_TYPES, windowsPlacedUnder } from './slot-placement';
+import { mayFailOnConstraint } from '../core/unit-of-work';
 
 const SEASON_SELECT = { id: true, sportLeagueId: true, name: true, championshipYear: true, startsAt: true, endsAt: true } as const;
 const SLOT_WITH_EVENT_SELECT = {
@@ -190,7 +191,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
   async createNextSeason(input: NextSeasonCreate, jobs: readonly BackgroundJobRequest[]): Promise<NextSeasonCreateOutcome> {
     const { id: sportLeagueSeasonId, sportLeagueId, sportLeagueProviderMappingId } = input;
     try {
-      await this.prisma.$transaction(async (tx) => {
+      await mayFailOnConstraint(() => this.prisma.$transaction(async (tx) => {
         // The year the Season counts for gets its ChampionshipYear row with the first Season that
         // names it (#2666); a year another league's Season named already keeps its row.
         await tx.championshipYear.createMany({ data: [{ id: input.championshipYear }], skipDuplicates: true });
@@ -230,7 +231,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
           await tx.sportLeague.update({ where: { id: sportLeagueId }, data: { currentSeasonId: input.currentSeasonId }, select: { id: true } });
         }
         if (jobs.length > 0) await backgroundJobsInsert(tx, jobs);
-      });
+      }));
     } catch (error) {
       // A Season written meanwhile with the same championship year or provider id: the checks
       // before the write found neither, so another admin's write won.
@@ -263,7 +264,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
 
   async addSeasonProviderId(input: SeasonProviderIdAdd): Promise<SeasonProviderIdAddOutcome> {
     try {
-      const row = await this.prisma.sportLeagueSeasonProviderMapping.create({ data: { ...input }, select: { id: true } });
+      const row = await mayFailOnConstraint(() => this.prisma.sportLeagueSeasonProviderMapping.create({ data: { ...input }, select: { id: true } }));
       return { outcome: 'ADDED', sportLeagueSeasonProviderMappingId: row.id };
     } catch (error) {
       // An id written meanwhile for the Season there, or the same id for another Season: the checks
@@ -358,7 +359,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
     if (competition === null) return { outcome: 'COMPETITION_NOT_IN_SEASON' };
     let row: SeasonSlotRow;
     try {
-      row = await this.prisma.$transaction(async (tx) => {
+      row = await mayFailOnConstraint(() => this.prisma.$transaction(async (tx) => {
         const created = await tx.sportLeagueSeasonCompetitionSlot.create({
           data: {
             ...seasonSlotFromDefinition(definition, { sportLeagueId: input.sportLeagueId, sportLeagueSeasonId: input.sportLeagueSeasonId, sportLeagueSeasonCompetitionId: competition.id }),
@@ -371,7 +372,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
         });
         await copyBracketSeats(tx, input.sportLeagueId, input.sportLeagueSeasonId, [{ id: created.id, sportLeagueCompetitionSlotId: input.slotDefinitionId, sportLeagueSeasonCompetitionId: competition.id, isTestData: true }]);
         return created;
-      });
+      }));
     } catch (error) {
       // The Season's unique key on its definition and label.
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') return { outcome: 'LABEL_TAKEN' };

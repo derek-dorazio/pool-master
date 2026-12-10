@@ -64,7 +64,7 @@ export const ROUTE_UNIT_OF_WORK: UnitOfWorkLimits = { timeoutMs: 30_000, maxWait
 export const JOB_UNIT_OF_WORK: UnitOfWorkLimits = { timeoutMs: 120_000, maxWaitMs: 10_000 };
 
 /** A write made with no unit of work open: a GET that writes, or work that forgot to open one. */
-export class WriteOutsideUnitOfWorkError extends Error {
+class WriteOutsideUnitOfWorkError extends Error {
   constructor(what: string) {
     super(`${what} was called outside a unit of work. Writes run only inside a write route, a job, or unitOfWork(): see rules/architecture-rules.md §5.`);
     this.name = 'WriteOutsideUnitOfWorkError';
@@ -125,6 +125,29 @@ export function writesCommitOneByOne<T>(reason: string, work: () => T): T {
  */
 export function storeFromRead<T>(reason: string, work: () => T): T {
   return scope.getStore() ? work() : writesCommitOneByOne(reason, work);
+}
+
+/**
+ * Runs a write that may fail on a constraint the caller answers (a unique key taken, a row still
+ * named), so that inside a unit of work its failure undoes only itself: Postgres aborts a whole
+ * transaction on a failed statement, and the caller's next query would fail with it. Outside a
+ * unit of work it just runs. Its failure still throws for the caller to answer.
+ */
+export async function mayFailOnConstraint<T>(work: () => Promise<T>): Promise<T> {
+  const open = scope.getStore();
+  if (!open) return work();
+  // poolmaster-allow-raw-sql: a savepoint, which Prisma's interactive transactions cannot open
+  await open.tx.$executeRaw`SAVEPOINT may_fail_on_constraint`;
+  try {
+    const result = await work();
+    // poolmaster-allow-raw-sql: releases the savepoint above
+    await open.tx.$executeRaw`RELEASE SAVEPOINT may_fail_on_constraint`;
+    return result;
+  } catch (error) {
+    // poolmaster-allow-raw-sql: undoes only the failed write, keeping the transaction usable
+    await open.tx.$executeRaw`ROLLBACK TO SAVEPOINT may_fail_on_constraint`;
+    throw error;
+  }
 }
 
 /** Runs `work` with no unit of work open, for detached work a request starts but does not wait for. */

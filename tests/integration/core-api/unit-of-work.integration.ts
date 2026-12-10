@@ -21,7 +21,6 @@ import {
   outsideUnitOfWork,
   unitOfWork,
   unitOfWorkClient,
-  WriteOutsideUnitOfWorkError,
 } from '../../../packages/core-api/src/core/unit-of-work';
 import { unitOfWorkRoutes } from '../../../packages/core-api/src/plugins/unit-of-work';
 import { ReadCache } from '../../../packages/core-api/src/core/read-cache';
@@ -140,7 +139,7 @@ describe('unit of work for routes', () => {
     const response = await app.inject({ method: 'GET', url: '/writes' });
 
     expect(response.statusCode).toBe(500);
-    expect(refused).toBeInstanceOf(WriteOutsideUnitOfWorkError);
+    expect(refused).toMatchObject({ name: 'WriteOutsideUnitOfWorkError' });
     expect(await suppressed(email)).toBe(false);
     await app.close();
   });
@@ -190,7 +189,7 @@ describe('unit of work helpers', () => {
   });
 
   it('refuses a write with no unit of work open', () => {
-    expect(() => suppress(refusing, addressOf('outside'))).toThrow(WriteOutsideUnitOfWorkError);
+    expect(() => suppress(refusing, addressOf('outside'))).toThrow(/prisma\.emailSuppression\.create was called outside a unit of work/);
   });
 
   it('keeps no read made inside a unit of work and forgets a key again at the commit', async () => {

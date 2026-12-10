@@ -15,6 +15,7 @@ import { ContestEntryStatus, MatchStatus, ContestType, PeriodKind, SQUARES_GRID_
 import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
 import { lockContestRow } from './contest-row-lock';
 import { gameKickoffWhere } from './prisma-game-kickoff';
+import { mayFailOnConstraint } from '../core/unit-of-work';
 
 export class PrismaSquaresRepository implements ContestSquaresRepository {
   constructor(private readonly prisma: PrismaClient) {}
@@ -25,7 +26,7 @@ export class PrismaSquaresRepository implements ContestSquaresRepository {
 
   async claim(claim: ContestEntrySquareClaim): Promise<ContestEntrySquareClaimResult> {
     try {
-      return await this.prisma.$transaction(async (tx) => {
+      return await mayFailOnConstraint(() => this.prisma.$transaction(async (tx) => {
         await lockContestRow(tx, claim.contestId);
         if (await tx.contestSquaresDraw.count({ where: { contestId: claim.contestId } }) > 0) return 'drawn';
         const held = await tx.contestEntrySquare.count({ where: { contestEntryId: claim.contestEntryId } });
@@ -40,7 +41,7 @@ export class PrismaSquaresRepository implements ContestSquaresRepository {
           },
         });
         return 'claimed';
-      });
+      }));
     } catch (error) {
       // The unique key on (contest, row, column) is what settles two claims of one box.
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') return 'taken';
@@ -77,7 +78,7 @@ export class PrismaSquaresRepository implements ContestSquaresRepository {
   async recordDraw(draw: ContestSquaresDrawWrite): Promise<ContestEntrySquare[] | 'alreadyDrawn'> {
     try {
       // The contest's read carries its draw time, so the request's remembered contests are forgotten.
-      return await forgettingReads(ReadMemoKey.contest, () => this.prisma.$transaction(async (tx) => {
+      return await mayFailOnConstraint(() => forgettingReads(ReadMemoKey.contest, () => this.prisma.$transaction(async (tx) => {
         await lockContestRow(tx, draw.contestId);
         await tx.contestSquaresDraw.create({
           data: {
@@ -97,7 +98,7 @@ export class PrismaSquaresRepository implements ContestSquaresRepository {
           data: { status: ContestEntryStatus.SUBMITTED, submittedAt: draw.drawnAt },
         });
         return boxes;
-      }));
+      })));
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') return 'alreadyDrawn';
       throw error;
