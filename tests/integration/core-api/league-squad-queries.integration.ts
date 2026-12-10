@@ -1,3 +1,4 @@
+import { leagueMembershipCache } from '../../../packages/core-api/src/core/wiring';
 import { randomUUID } from 'node:crypto';
 import type { MembershipRepositories } from '@poolmaster/shared/db';
 import {
@@ -62,10 +63,10 @@ async function createLeague(label: string) {
 }
 
 function leagueService() {
-  return new LeagueService({
+  return new LeagueService({ now: () => new Date(), membershipCache: leagueMembershipCache,
     leagues: new PrismaLeagueRepository(getAppPrisma()),
-    memberships: new PrismaLeagueMembershipRepository(getAppPrisma()),
-    joins: new PrismaLeagueJoinTransaction(getAppPrisma()),
+    memberships: new PrismaLeagueMembershipRepository(getAppPrisma(), leagueMembershipCache),
+    joins: new PrismaLeagueJoinTransaction(getAppPrisma(), leagueMembershipCache),
     users: new PrismaUserRepository(getAppPrisma()),
     pointsProfiles: new PrismaPointsProfileRepository(getAppPrisma()),
     championshipProfiles: new PrismaChampionshipProfileRepository(getAppPrisma()),
@@ -75,15 +76,15 @@ function leagueService() {
 }
 
 function ownerInvitationService() {
-  return new SquadOwnerInvitationService({
+  return new SquadOwnerInvitationService({ now: () => new Date(),
     squadOwnerInvitations: new PrismaSquadOwnerInvitationRepository(getAppPrisma()),
-    leagueMemberships: new PrismaLeagueMembershipRepository(getAppPrisma()),
+    leagueMemberships: new PrismaLeagueMembershipRepository(getAppPrisma(), leagueMembershipCache),
     squads: new PrismaSquadRepository(getAppPrisma()),
     squadMemberships: new PrismaSquadMembershipRepository(getAppPrisma()),
     users: new PrismaUserRepository(getAppPrisma()),
     leagues: new PrismaLeagueRepository(getAppPrisma()),
     memberJoined: { tellJoined: async () => undefined },
-    membershipTransaction: new PrismaMembershipTransaction(getAppPrisma()),
+    membershipTransaction: new PrismaMembershipTransaction(getAppPrisma(), leagueMembershipCache),
     email: emailServiceInto(),
     appBaseUrl: 'https://app.example.test',
   });
@@ -263,7 +264,7 @@ describe('PrismaMembershipTransaction', () => {
   it('commits writes to all four membership tables when the work resolves', async () => {
     const seeded = await memberWithTeamAndInvitation();
 
-    await new PrismaMembershipTransaction(getAppPrisma()).run((repos) => endEverything(repos, seeded));
+    await new PrismaMembershipTransaction(getAppPrisma(), leagueMembershipCache).run((repos) => endEverything(repos, seeded));
 
     expect(await stored(seeded)).toEqual({
       membership: LeagueMembershipStatus.INACTIVE,
@@ -276,7 +277,7 @@ describe('PrismaMembershipTransaction', () => {
   it('rolls back every write in all four tables when the work throws after making them', async () => {
     const seeded = await memberWithTeamAndInvitation();
 
-    await expect(new PrismaMembershipTransaction(getAppPrisma()).run(async (repos) => {
+    await expect(new PrismaMembershipTransaction(getAppPrisma(), leagueMembershipCache).run(async (repos) => {
       await endEverything(repos, seeded);
       throw new Error('fails after the last write');
     })).rejects.toThrow('fails after the last write');

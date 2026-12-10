@@ -4,6 +4,7 @@
  * port and its implementation.
  */
 
+import { leagueMembershipCache } from '../../core/wiring';
 import { systemClock } from '../../core/clock';
 import type { DomainEvents } from '../domain-events';
 import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
@@ -47,7 +48,7 @@ export function createSelectionService(
     contests: new PrismaContestRepository(prisma),
     configurations: new PrismaContestConfigurationRepository(prisma),
     entries: new PrismaContestEntryRepository(prisma),
-    memberships: new PrismaLeagueMembershipRepository(prisma),
+    memberships: new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache),
     squadMemberships: new PrismaSquadMembershipRepository(prisma),
     field: new PrismaSportEventParticipantRepository(prisma),
     participants: new PrismaParticipantRepository(prisma),
@@ -113,7 +114,7 @@ export function createSquaresService(
     contests: new PrismaContestRepository(prisma),
     configurations: new PrismaContestConfigurationRepository(prisma),
     entries: new PrismaContestEntryRepository(prisma),
-    memberships: new PrismaLeagueMembershipRepository(prisma),
+    memberships: new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache),
     squadMemberships: new PrismaSquadMembershipRepository(prisma),
     sportEvents: new PrismaSportEventRepository(prisma),
     matches: new PrismaSportEventRoundMatchRepository(prisma),

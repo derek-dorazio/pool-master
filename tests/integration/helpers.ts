@@ -250,13 +250,13 @@ export function integrationBackgroundJobs(prisma: PrismaClient = getAppPrisma())
   runWith(handlers: Partial<BackgroundJobHandlers>, abandonedRuns?: Pick<ProviderSyncRunLedger, 'failAbandonedRunsOfJob'>): BackgroundJobRunner;
 } {
   const repository = new PrismaBackgroundJobRepository(prisma);
-  const queue = new BackgroundJobQueue({ jobs: repository, currentStart: testCurrentJobStart });
+  const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: repository, currentStart: testCurrentJobStart });
   return {
     queue,
     // A job given up after its leases kept lapsing fails the sync runs it left in progress (#1828).
     runWith(handlers, abandonedRuns = new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(prisma), () => new Date())) {
       // A real unit of work, as index.ts wires it: a handler that throws rolls its writes back.
-      const runner = new BackgroundJobRunner({
+      const runner = new BackgroundJobRunner({ now: () => new Date(),
         unitOfWork: new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK),
         jobs: repository,
         handlers: jobHandlers(handlers),
@@ -377,13 +377,13 @@ export function integrationSyncFindings(
   /** The clock a test's sync runs on, so a resolve by the run's start compares like with like. */
   now?: () => Date,
 ): ProviderSyncFindingService {
-  const jobs = new BackgroundJobQueue({ jobs: new PrismaBackgroundJobRepository(prisma), currentStart: testCurrentJobStart });
+  const jobs = new BackgroundJobQueue({ now: () => new Date(), jobs: new PrismaBackgroundJobRepository(prisma), currentStart: testCurrentJobStart });
   return new ProviderSyncFindingService({
     now: () => new Date(),
     ...(now !== undefined && { now }),
     repository: new PrismaProviderSyncFindingRepository(prisma),
     providers,
-    participants: new ParticipantService(new PrismaParticipantRepository(prisma), new PrismaParticipantProviderMappingRepository(prisma), testDomainEvents()),
+    participants: new ParticipantService(new PrismaParticipantRepository(prisma), new PrismaParticipantProviderMappingRepository(prisma), testDomainEvents(), () => new Date()),
     slotNamePatterns: new PrismaSlotNamePatternRepository(prisma),
     jobs,
     domainEvents: testDomainEvents({ queue: jobs }),
@@ -557,7 +557,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
       schedule: new ProviderSeasonScheduleReader(prisma, providerRegistry),
       findings: integrationSyncFindings(prisma, providerSettings),
     }),
-    ratingWindow: new PlayerRatingService({ ratings: new PrismaPlayerRatingRepository(prisma), domainEvents, findings: integrationSyncFindings(prisma, providerSettings) }),
+    ratingWindow: new PlayerRatingService({ now: () => new Date(), ratings: new PrismaPlayerRatingRepository(prisma), domainEvents, findings: integrationSyncFindings(prisma, providerSettings) }),
     slotStatuses: integrationSlotStatuses(prisma),
     sportEvents: appSportEvents,
     findings: integrationSyncFindings(prisma, providerSettings),
@@ -593,7 +593,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   // Season competition and phase status (#2158), as index.ts wires it.
   const seasonCompetitionStatuses = integrationSeasonCompetitionStatuses(prisma, { domainEvents });
   // Players' composite Game scores, written as a box score write queues them (#2027), as index.ts wires it.
-  const gamePlayerScores = new GamePlayerScoreService({ scores: new PrismaGamePlayerScoreRepository(prisma), stats: new PrismaGamePlayerStatRepository(prisma), domainEvents });
+  const gamePlayerScores = new GamePlayerScoreService({ now: () => new Date(), scores: new PrismaGamePlayerScoreRepository(prisma), stats: new PrismaGamePlayerStatRepository(prisma), domainEvents });
   // Live standings (#2849): a results write's event job queues each live contest's check, as index.ts wires it.
   const liveStandings = createLiveStandings(prisma, { email, jobs: backgroundJobs.queue, readConfig: () => settings.get(EMAIL_SETTINGS), appBaseUrl: readApplicationBaseUrl(process.env), logger: testApp.log, planEntitlements });
   const runner = backgroundJobs.runWith({
@@ -633,7 +633,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
 
   // Route modules
   // Every suite signs in and signs up from one address; the limits' refusals have their own tests.
-  const signInRateLimit = new SignInRateLimit({ signInsPerAddressPerMinute: 1_000_000, signInsPerIdentifierPerMinute: 1_000_000, signUpsPerAddressPerMinute: 1_000_000 });
+  const signInRateLimit = new SignInRateLimit({ now: () => new Date(), signInsPerAddressPerMinute: 1_000_000, signInsPerIdentifierPerMinute: 1_000_000, signUpsPerAddressPerMinute: 1_000_000 });
   testApp.register(authModule, { prefix: '/api/v1/auth', email, signInRateLimit });
   testApp.register(leaguesModule, { prefix: '/api/v1/leagues', email, planEntitlements, memberJoined });
   testApp.register(plansModule, {
@@ -688,7 +688,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   testApp.register(selectionsModule, { prefix: '/api/v1/selections', email, planEntitlements, domainEvents });
   testApp.register(pickPreviewModule, { prefix: '/api/v1/leagues/:id/pick-preview', planEntitlements, domainEvents });
   testApp.register(platformModule, { prefix: '/api/v1/platform', ingestionConfigService, platformSettingsService, cdn });
-  const activity = new ActivityService({
+  const activity = new ActivityService({ now: () => new Date(),
     jobs: new PrismaBackgroundJobRepository(prisma),
     retries: backgroundJobs.queue,
     syncRuns: providerSyncRuns,
@@ -718,12 +718,12 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   testApp.register(activityModule, { prefix: '/api/v1/activity', activity });
   testApp.register(customersModule, {
     prefix: '/api/v1/customers',
-    customers: new CustomerService({ reader: new PrismaCustomerReader(prisma) }),
+    customers: new CustomerService({ now: () => new Date(), reader: new PrismaCustomerReader(prisma) }),
   });
   testApp.register(emailEventsModule, {
     prefix: '/api/v1/email',
     deliveryEvents: outbox.deliveryEvents,
-    verifier: new SnsMessageVerifier({ fetchCertificate: integrationSns.fetchCertificate }),
+    verifier: new SnsMessageVerifier({ now: () => new Date(), fetchCertificate: integrationSns.fetchCertificate }),
     topicArn: TEST_TOPIC_ARN,
     confirmSubscription: (subscribeUrl) => {
       confirmedSnsSubscriptions.push(subscribeUrl);

@@ -3,6 +3,7 @@
  * and standalone contest routes under /api/v1/contests.
  */
 
+import { leagueMembershipCache } from '../../core/wiring';
 import type { FastifyInstance } from 'fastify';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
@@ -41,7 +42,7 @@ export function contestsModule(fastify: FastifyInstance, opts: MailModuleOptions
   void fastify.register(schemaComponentsPlugin);
 
   const prisma = getAppPrisma(fastify);
-  const membershipRepo = new PrismaLeagueMembershipRepository(prisma);
+  const membershipRepo = new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache);
   // Every write here is refused in an inactive league (#2692).
   const writableLeague = requireWritableLeague(new PrismaLeagueRepository(prisma), leagueFromPath);
   const contestService = createContestService(prisma, fastify.log, {
@@ -186,7 +187,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: MailModuleOpt
   void fastify.register(schemaComponentsPlugin);
 
   const prisma = getAppPrisma(fastify);
-  const membershipRepo = new PrismaLeagueMembershipRepository(prisma);
+  const membershipRepo = new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache);
   const contestService = createContestService(prisma, fastify.log, {
     planEntitlements: opts.planEntitlements,
     email: opts.email,

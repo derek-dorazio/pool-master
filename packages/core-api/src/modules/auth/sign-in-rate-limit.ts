@@ -19,6 +19,7 @@
  * process.
  */
 
+import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import { readPerMinuteLimit, SlidingWindowRateLimiter } from '../../core/sliding-window-rate-limiter';
 import { AuthError, normalizeIdentifier } from './auth-service';
@@ -37,7 +38,7 @@ export interface SignInRateLimitModuleOptions {
 
 export interface SignInRateLimitDeps {
   logger?: FastifyBaseLogger;
-  now?: () => Date;
+  now: Clock;
   signInsPerAddressPerMinute?: number;
   signInsPerIdentifierPerMinute?: number;
   signUpsPerAddressPerMinute?: number;
@@ -49,8 +50,8 @@ export class SignInRateLimit {
   private readonly signInsByIdentifier: SlidingWindowRateLimiter;
   private readonly signUpsByAddress: SlidingWindowRateLimiter;
 
-  constructor(private readonly deps: SignInRateLimitDeps = {}) {
-    const now = deps.now ?? (() => new Date());
+  constructor(private readonly deps: SignInRateLimitDeps) {
+    const now = deps.now;
     this.signInsByAddress = new SlidingWindowRateLimiter(
       deps.signInsPerAddressPerMinute
         ?? readPerMinuteLimit('SIGN_IN_PER_ADDRESS_PER_MIN', DEFAULT_SIGN_INS_PER_ADDRESS_PER_MINUTE),

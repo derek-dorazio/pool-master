@@ -367,8 +367,8 @@ describe('unit of work for a job that lost its claim', () => {
     const sportEventId = randomUUID();
     const logger = fakeLogger();
     const jobs = new PrismaBackgroundJobRepository(refusing);
-    const queue = new BackgroundJobQueue({ jobs, currentStart: testCurrentJobStart });
-    const runner = new BackgroundJobRunner({
+    const queue = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart });
+    const runner = new BackgroundJobRunner({ now: () => new Date(),
       unitOfWork: new PrismaUnitOfWork(refusing, JOB_UNIT_OF_WORK),
       jobs,
       logger,

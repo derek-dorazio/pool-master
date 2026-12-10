@@ -58,7 +58,7 @@ function build(options: { seasons?: NextSeasonFactsSeason[]; selectedProviderMap
     }),
   } satisfies Pick<SportLeagueSeasonRepository, 'findNextSeasonFacts' | 'findCurrentSeasonFactsOfLeague' | 'createNextSeason' | 'findSeasonProviderIdFacts' | 'addSeasonProviderId'>;
   const queued = jest.fn();
-  const job = new BackgroundJobQueue({ jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart }).request(BackgroundJobType.SYNC_LEAGUE_EVENTS, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: '00000000-0000-4000-8000-000000000001' });
+  const job = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart }).request(BackgroundJobType.SYNC_LEAGUE_EVENTS, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: '00000000-0000-4000-8000-000000000001' });
   const domainEvents = { collect: mockFn<DomainEvents['collect']>(async () => ({ jobs: [job], queued })) };
   const logger = fakeLogger();
   const service = new SeasonAdminService({

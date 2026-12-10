@@ -8,6 +8,7 @@
  * plan's end (`/leagues/:id/plan`, `/leagues/:id/plan-renewal/extend`), a user's name, role and
  * account actions (`/users/:userId/...`).
  */
+import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type { CustomerLeagueCommissioner, CustomerLeagueFacts, CustomerReader } from '@poolmaster/shared/db';
 import type { CustomerCommissioner, CustomerLeague, CustomerUser } from '@poolmaster/shared/domain';
@@ -18,13 +19,13 @@ export class CustomerService {
   constructor(private readonly deps: {
     reader: CustomerReader;
     logger?: FastifyBaseLogger;
-    now?: () => Date;
+    now: Clock;
   }) {}
 
   /** Every league, by name, each with its commissioners, counts and when its gifted plan ends. */
   async listLeagues(): Promise<CustomerLeague[]> {
     const facts = await this.deps.reader.readLeagueFacts();
-    const leagues = customerLeagues(facts, this.deps.now?.() ?? new Date());
+    const leagues = customerLeagues(facts, this.deps.now());
     this.deps.logger?.info({ action: 'customers.leagues.success', data: { leagueCount: leagues.length } }, 'Listed every league for Customers');
     return leagues;
   }

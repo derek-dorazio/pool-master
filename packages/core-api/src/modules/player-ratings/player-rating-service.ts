@@ -24,6 +24,7 @@
  * The reads are a fixed set however many teams, players and Games the league has.
  */
 
+import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type { PlayerRatingRepository, RatingGameScores, RatingPlayerSide, RatingRosterRow, RatingWeekSlot, RatingWindowGame, RatingWrite } from '@poolmaster/shared/db';
 import {
@@ -41,7 +42,7 @@ export interface PlayerRatingServiceDeps {
   /** The ratings write's follow-ups: Games unscored under the composite are scored. */
   domainEvents: Pick<DomainEvents, 'collect'>;
   findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfLeague'>;
-  now?: () => Date;
+  now: Clock;
   logger?: FastifyBaseLogger;
 }
 
@@ -215,7 +216,7 @@ export class PlayerRatingService {
   }
 
   private now(): Date {
-    return this.deps.now?.() ?? new Date();
+    return this.deps.now();
   }
 }
 

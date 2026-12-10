@@ -2,6 +2,7 @@
  * InvitationService — email invitations, invite links, and invitation acceptance.
  */
 
+import type { Clock } from '../../core/clock';
 import type {
   ContestRepository,
   EmailMessageState,
@@ -112,6 +113,7 @@ const DEFAULT_INVITER_NAME = 'League commissioner';
  * constructor, where a dependency added mid-list silently shifted every argument after it.
  */
 export interface InvitationServiceDeps {
+  now: Clock;
   invitations: LeagueInvitationRepository;
   memberships: LeagueMembershipRepository;
   leagues: LeagueRepository;
@@ -196,7 +198,7 @@ export class InvitationService {
         toInvite.add(email);
       }
     }
-    const now = new Date();
+    const now = this.deps.now();
     const addresses = [...toInvite];
     const invitations = addresses.map((email): Omit<LeagueInvitation, 'createdAt' | 'updatedAt'> => ({
       id: randomUUID(),
@@ -329,7 +331,7 @@ export class InvitationService {
     if (league) {
       this.requireActiveLeague(league, 'generateLink');
     }
-    const expiresAt = input.expiresInDays ? daysAfter(new Date(), input.expiresInDays) : undefined;
+    const expiresAt = input.expiresInDays ? daysAfter(this.deps.now(), input.expiresInDays) : undefined;
     const invitation = await this.deps.invitations.create({
       leagueId: input.leagueId,
       inviteCode: newInviteCode(),
@@ -416,7 +418,7 @@ export class InvitationService {
     // The commissioner guard has found the league already; its name and code are the email's sender.
     if (!league) throw new LeagueNotFoundError(leagueId);
     this.requireActiveLeague(league, 'resend');
-    const terms = freshInviteTerms(new Date());
+    const terms = freshInviteTerms(this.deps.now());
     // Renewed only while still PENDING (#2981): an acceptance or revoke that committed since the
     // read above wins, and this resend is refused as a resend of a settled invitation is.
     const renewed = await this.deps.invitations.renewPending(invitation.id, terms);
@@ -501,7 +503,7 @@ export class InvitationService {
     const invitedEmail = invitation.inviteType === InviteType.EMAIL ? invitation.email ?? null : null;
     const refusal = acceptRefusalOf(
       { ...invitation, uses: { max: invitation.maxUses, current: invitation.currentUses } },
-      new Date(),
+      this.deps.now(),
     ) ?? (invitedEmail === null
       ? null
       : inviteEmailRefusal(invitedEmail, (await this.deps.users.findById(userId))?.email));
@@ -549,7 +551,7 @@ export class InvitationService {
         );
       }
       // Only a one-person emailed invite records who accepted it; a shared link keeps no acceptor (#2411).
-      const acceptance = invitation.inviteType === InviteType.EMAIL ? { acceptedBy: userId, acceptedAt: new Date() } : null;
+      const acceptance = invitation.inviteType === InviteType.EMAIL ? { acceptedBy: userId, acceptedAt: this.deps.now() } : null;
       const used = await repos.leagueInvitations.recordUse(invitation, acceptance);
       if (!used) {
         // Another request settled it since the read above: a revoke, or the uses it had left
@@ -565,15 +567,16 @@ export class InvitationService {
         throw refusedInvitationError(settled);
       }
       const membership = existingMembership
-        ? await repos.leagueMemberships.rejoinAsMember(existingMembership.id, new Date()) ?? alreadyMemberError()
+        ? await repos.leagueMemberships.rejoinAsMember(existingMembership.id, this.deps.now()) ?? alreadyMemberError()
         : await repos.leagueMemberships.create({
             leagueId: invitation.leagueId,
             userId,
             role: LeagueRole.MEMBER,
             status: LeagueMembershipStatus.ACTIVE,
-            joinedAt: new Date(),
+            joinedAt: this.deps.now(),
           });
       await ensureDefaultSquadForLeagueMember({
+        now: this.deps.now(),
         leagueId: invitation.leagueId,
         userId,
         squadRepo: repos.squads,
@@ -717,7 +720,7 @@ export class InvitationService {
 
     const preview = {
       inviteCode: invitation.inviteCode,
-      status: invitationStateOf(invitation, new Date()),
+      status: invitationStateOf(invitation, this.deps.now()),
       league: {
         id: league.id,
         leagueCode: league.leagueCode,

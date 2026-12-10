@@ -92,6 +92,7 @@ function buildService(overrides: {
   polls?: { findPollRankCountOfProviderLeague?: jest.Mock; findUnfinishedRankedContests?: jest.Mock };
 } = {}) {
   const deps = {
+    now: () => new Date(),
     sports: fakeSportRepo({ findBySport: jest.fn().mockResolvedValue(GOLF), findAll: jest.fn().mockResolvedValue([GOLF, BASKETBALL]), ...overrides.sports }),
     sportLeagues: fakeSportLeagueRepo({
       findById: jest.fn().mockResolvedValue(sportLeague()),

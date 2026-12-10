@@ -97,7 +97,7 @@ function serviceFor(user: User | null, extra: Parameters<typeof fakeUserRepo>[0]
   const { prisma, tx } = createPrismaMock(null, activeRootAdminIds);
   const emailChanged = quietEmailChanged();
   const resetLinks = recordingResetLinks();
-  return { users, prisma, tx, emailChanged, service: new UserService(users, asPrismaClient(prisma), quietNotifier(), emailChanged, resetLinks), resetLinks };
+  return { users, prisma, tx, emailChanged, service: new UserService(users, asPrismaClient(prisma), quietNotifier(), emailChanged, resetLinks, () => new Date()), resetLinks };
 }
 
 beforeEach(() => {
@@ -293,7 +293,7 @@ describe('passwords', () => {
     // A6 separates the two by SUBJECT: changing your own requires the current password,
     // resetting another's does not. They are two operations, and this is the self one.
     const users = fakeUserRepo({ findById: jest.fn().mockResolvedValue(buildUser()) });
-    const service = new UserService(users, asPrismaClient(createPrismaMock('hash').prisma), quietNotifier(), quietEmailChanged(), recordingResetLinks());
+    const service = new UserService(users, asPrismaClient(createPrismaMock('hash').prisma), quietNotifier(), quietEmailChanged(), recordingResetLinks(), () => new Date());
 
     await expect(service.changeOwnPassword(rootAdmin, 'user-1', {
       currentPassword: 'CurrentPass123!',
@@ -306,21 +306,21 @@ describe('passwords', () => {
     const users = fakeUserRepo({ findById: jest.fn().mockResolvedValue(buildUser()) });
     const hashed = await bcrypt.hash('CurrentPass123!', 10);
 
-    await expect(new UserService(users, asPrismaClient(createPrismaMock(hashed).prisma), quietNotifier(), quietEmailChanged(), recordingResetLinks())
+    await expect(new UserService(users, asPrismaClient(createPrismaMock(hashed).prisma), quietNotifier(), quietEmailChanged(), recordingResetLinks(), () => new Date())
       .changeOwnPassword(self, 'user-1', {
         currentPassword: 'WrongPass123!',
         newPassword: 'NewPass456!',
         confirmNewPassword: 'NewPass456!',
       })).rejects.toMatchObject({ code: 'INVALID_CURRENT_PASSWORD', statusCode: 400 });
 
-    await expect(new UserService(users, asPrismaClient(createPrismaMock(hashed).prisma), quietNotifier(), quietEmailChanged(), recordingResetLinks())
+    await expect(new UserService(users, asPrismaClient(createPrismaMock(hashed).prisma), quietNotifier(), quietEmailChanged(), recordingResetLinks(), () => new Date())
       .changeOwnPassword(self, 'user-1', {
         currentPassword: 'CurrentPass123!',
         newPassword: 'NewPass456!',
         confirmNewPassword: 'Different789!',
       })).rejects.toMatchObject({ code: 'PASSWORD_CONFIRMATION_MISMATCH', statusCode: 400 });
 
-    await expect(new UserService(users, asPrismaClient(createPrismaMock(null).prisma), quietNotifier(), quietEmailChanged(), recordingResetLinks())
+    await expect(new UserService(users, asPrismaClient(createPrismaMock(null).prisma), quietNotifier(), quietEmailChanged(), recordingResetLinks(), () => new Date())
       .changeOwnPassword(self, 'user-1', {
         currentPassword: 'AnyPass123!',
         newPassword: 'NewPass456!',

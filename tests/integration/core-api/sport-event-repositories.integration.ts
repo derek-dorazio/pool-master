@@ -917,7 +917,7 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
       scheduler: runnableSweep((sweeps) => new SportEventAutoReleaseScheduler({ sweeps,
         unitOfWork: passThroughUnitOfWork,
         sportEvents: repos().events,
-        jobs: new BackgroundJobQueue({ jobs, currentStart: testCurrentJobStart }),
+        jobs: new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart }),
         jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
         now: () => NOW,
       })),

@@ -6,6 +6,7 @@
  * of, or whose sends no longer keep their content, has none (404 SYSTEM_EMAIL_NOT_SENT). A root
  * admin's copy is never a send here: not counted, not the last send, not previewed.
  */
+import type { Clock } from '../../core/clock';
 import type { ApiErrorCode, EmailConfig } from '@poolmaster/shared/dto';
 import type { EmailMessageRepository, SentEmailContent, UserRepository } from '@poolmaster/shared/db';
 import {
@@ -67,15 +68,15 @@ export interface SystemEmailAdminServiceOptions {
   email: Pick<EmailService, 'sendCopy'>;
   planEntitlements: Pick<PlanEntitlementsService, 'featureStartsAt'>;
   readConfig: () => EmailConfig;
-  now?: () => Date;
+  now: Clock;
 }
 
 /** Reads the root admin's Notifications page and sends an admin a copy of a recent email. */
 export class SystemEmailAdminService {
-  private readonly now: () => Date;
+  private readonly now: Clock;
 
   constructor(private readonly options: SystemEmailAdminServiceOptions) {
-    this.now = options.now ?? (() => new Date());
+    this.now = options.now;
   }
 
   /** Every system email, in EmailTemplateKey order, with its sends of the last 30 days. */

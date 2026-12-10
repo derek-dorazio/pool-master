@@ -1,3 +1,4 @@
+import { leagueMembershipCache } from '../../core/wiring';
 import type { FastifyInstance } from 'fastify';
 // Registers the named components this module's routes $ref (#192).
 import '@poolmaster/shared/dto';
@@ -21,7 +22,7 @@ export function contestManagementModule(
   void fastify.register(schemaComponentsPlugin);
 
   const prisma = getAppPrisma(fastify);
-  const membershipRepo = new PrismaLeagueMembershipRepository(prisma);
+  const membershipRepo = new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache);
   // Every write here is refused in an inactive league (#2692): the service checks the contest it loads (`assertLeagueWritable`), at no extra query.
   const contestManagementService = createContestManagementService(prisma, fastify.log, opts.planEntitlements, {
     domainEvents: opts.domainEvents,

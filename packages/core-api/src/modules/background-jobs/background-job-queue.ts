@@ -7,6 +7,7 @@
  * transaction has committed. Jobs with no other write go through `enqueueAll`.
  */
 
+import type { Clock } from '../../core/clock';
 import type { BackgroundJobRepository, BackgroundJobRequeue } from '@poolmaster/shared/db';
 import type { BackgroundJob, BackgroundJobRequest, BackgroundJobType, JobStart, ProviderCode } from '@poolmaster/shared/domain';
 import { BACKGROUND_JOB_PAYLOADS, BACKGROUND_JOB_SCOPES, type BackgroundJobPayload } from './background-job-payloads';
@@ -64,6 +65,7 @@ export class BackgroundJobQueue {
     jobs: Pick<BackgroundJobRepository, 'enqueueAll' | 'enqueueReturning' | 'requeueFailed' | 'hasActiveJob'>;
     /** What started the work in progress, for a job queued without its own `start` (#1861). */
     currentStart: () => JobStart;
+    now: Clock;
     /**
      * The Provider row of a code (#2040), read from the provider settings the task holds, so a sync
      * job is keyed to its Provider without a read; omitted, no job names a Provider.
@@ -130,7 +132,7 @@ export class BackgroundJobQueue {
    * it runs at once rather than at the next poll. Wakes nothing when the job was not requeued.
    */
   async requeueFailed(jobId: string): Promise<BackgroundJobRequeue> {
-    const requeue = await this.options.jobs.requeueFailed(jobId, new Date());
+    const requeue = await this.options.jobs.requeueFailed(jobId, this.options.now());
     if (requeue.outcome === 'REQUEUED') this.queued();
     return requeue;
   }

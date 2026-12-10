@@ -112,7 +112,7 @@ describe('CustomerService', () => {
   });
 
   it('judges the preview against the current time when no clock is given', async () => {
-    const leagues = await new CustomerService({ reader: reader() }).listLeagues();
+    const leagues = await new CustomerService({ now: () => new Date(), reader: reader() }).listLeagues();
 
     // The fixture's preview ends 2027-03-01, after any day this suite runs before then, and before any after.
     expect(leagues[0]?.giftEndsAt).toEqual(Date.now() < Date.parse('2027-03-01T00:00:00.000Z') ? new Date('2027-03-01T00:00:00.000Z') : null);
@@ -120,7 +120,7 @@ describe('CustomerService', () => {
 
   it('lists every user as the reader found them', async () => {
     const logger = fakeLogger();
-    const users = await new CustomerService({ reader: reader(), logger }).listUsers();
+    const users = await new CustomerService({ now: () => new Date(), reader: reader(), logger }).listUsers();
 
     expect(users).toEqual([user]);
     expect(logger.info).toHaveBeenCalledWith(expect.objectContaining({ action: 'customers.users.success', data: { userCount: 1 } }), expect.any(String));

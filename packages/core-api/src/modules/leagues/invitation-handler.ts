@@ -2,6 +2,7 @@
  * Invitation route handlers — email invites, invite links, and acceptance.
  */
 
+import type { Clock } from '../../core/clock';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { InvitationService, SendInvitationsResult } from './invitation-service';
 import {
@@ -20,6 +21,7 @@ import {
 export function createInvitationHandlers(
   invitationService: InvitationService,
   userRepo: UserRepository,
+  now: Clock,
 ) {
   return {
     getInvitationPreview,
@@ -78,7 +80,7 @@ export function createInvitationHandlers(
       },
     }, 'Sent league invitations');
     return reply.status(201).send({
-      sent: result.sent.map(({ invitation, emailState }) => mapLeagueInvitationToDto(invitation, emailState)),
+      sent: result.sent.map(({ invitation, emailState }) => mapLeagueInvitationToDto(invitation, emailState, now())),
       skippedMembers: result.skippedMembers,
       skippedDuplicates: result.skippedDuplicates,
     });
@@ -99,7 +101,7 @@ export function createInvitationHandlers(
       data: { leagueId: request.params.id, invitationCount: invitations.length },
     }, 'Listed league invitations');
     return reply.send({
-      invitations: invitations.map(({ invitation, emailState }) => mapLeagueInvitationToDto(invitation, emailState)),
+      invitations: invitations.map(({ invitation, emailState }) => mapLeagueInvitationToDto(invitation, emailState, now())),
     });
   }
 
@@ -123,7 +125,7 @@ export function createInvitationHandlers(
         action: 'leagueInvitationRoute.resend.success',
         data: { leagueId: request.params.id, invitationId: invitation.id },
       }, 'Resent league invitation');
-      return reply.send({ invitation: mapLeagueInvitationToDto(invitation, emailState) });
+      return reply.send({ invitation: mapLeagueInvitationToDto(invitation, emailState, now()) });
     } catch (err) {
       if (err instanceof InvitationNotFoundError) {
         logger.warn({
@@ -187,7 +189,7 @@ export function createInvitationHandlers(
         maxUses: invitation.maxUses,
       },
     }, 'Generated league invite link');
-    return reply.status(201).send({ invitation: mapLeagueInvitationToDto(invitation, null) });
+    return reply.status(201).send({ invitation: mapLeagueInvitationToDto(invitation, null, now()) });
   }
 
   async function revokeInviteLink(

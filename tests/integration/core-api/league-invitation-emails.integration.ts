@@ -3,6 +3,7 @@
  * transaction against real Postgres: when the outbox write fails, neither is kept, so the same
  * paste again invites and emails everyone instead of skipping them as pending.
  */
+import { leagueMembershipCache } from '../../../packages/core-api/src/core/wiring';
 import type { InvitationEmailTransaction } from '@poolmaster/shared/db';
 import { LeagueIconKey, LeaguePlan } from '@poolmaster/shared/domain';
 import {
@@ -53,11 +54,11 @@ function failingOutbox(transaction: InvitationEmailTransaction): InvitationEmail
 
 function invitationService(invitationEmails: InvitationEmailTransaction): InvitationService {
   const prisma = getAppPrisma();
-  return new InvitationService({
+  return new InvitationService({ now: () => new Date(),
     invitations: new PrismaLeagueInvitationRepository(prisma),
-    memberships: new PrismaLeagueMembershipRepository(prisma),
+    memberships: new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache),
     leagues: new PrismaLeagueRepository(prisma),
-    joins: new PrismaLeagueJoinTransaction(prisma),
+    joins: new PrismaLeagueJoinTransaction(prisma, leagueMembershipCache),
     users: new PrismaUserRepository(prisma),
     contests: { findOpenByLeague: async () => [] },
     memberJoined: { tellJoined: async () => undefined },

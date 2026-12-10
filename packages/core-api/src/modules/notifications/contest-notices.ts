@@ -14,6 +14,7 @@
  * job to retry; D1 is built in the request, and logs its own.
  */
 
+import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type { ContestEntryRepository, ContestRepository, LeagueRepository, SquadMembershipRepository } from '@poolmaster/shared/db';
 import {
@@ -81,7 +82,7 @@ export interface ContestNoticeDeps extends ContestSummaryDeps, LeagueMemberDeps 
   appBaseUrl: string;
   logger?: FastifyBaseLogger;
   /** The clock that says whether an event's picks are still open; the real one by default. */
-  now?: () => Date;
+  now: Clock;
 }
 
 /** The contest-opened seam ContestManagementService calls. */
@@ -159,7 +160,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
     if (!contest) return;
     const [league, summary] = await Promise.all([
       this.deps.leagues.findById(contest.leagueId),
-      summarizeContest(this.deps, contest, this.deps.now?.() ?? new Date()),
+      summarizeContest(this.deps, contest, this.deps.now()),
     ]);
     if (!league || !summary) {
       this.skipped('email.contestOpened.skipped', contest, 'Skipped the new contest email because its league, rules or events are gone');
@@ -194,7 +195,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
     const shared = shareSummaryReads(this.deps, [sportEvent]);
     const [league, summary, entries] = await Promise.all([
       this.deps.leagues.findById(contest.leagueId),
-      summarizeContest(shared, contest, this.deps.now?.() ?? new Date()),
+      summarizeContest(shared, contest, this.deps.now()),
       this.deps.entries.findByContest(contest.id),
     ]);
     if (!league || !summary) {
@@ -383,7 +384,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
       case ContestEventChangeKind.CANCELLED:
       case ContestEventChangeKind.RESCHEDULED: {
         const entrants = await this.entrantsOf(contest);
-        const now = this.deps.now?.() ?? new Date();
+        const now = this.deps.now();
         return {
           change: change.kind === ContestEventChangeKind.CANCELLED
             ? { kind: change.kind }

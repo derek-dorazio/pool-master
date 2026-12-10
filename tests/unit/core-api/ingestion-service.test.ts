@@ -21,7 +21,7 @@ function ports(overrides: Partial<Omit<IngestionPorts, 'syncRuns'>> & { syncRuns
   const syncRuns = overrides.syncRuns ?? inMemorySyncRuns();
   return {
     sportEvents: fakeSportEventRepo(),
-    jobs: new BackgroundJobQueue({ jobs: syncRuns.jobs, currentStart: testCurrentJobStart }),
+    jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: syncRuns.jobs, currentStart: testCurrentJobStart }),
     sportLeagues: { findEventSynced: () => Promise.resolve([]) },
     providerSettings: { all: () => [] },
     webhooks: { isOn: () => false, isSecretSet: () => false },

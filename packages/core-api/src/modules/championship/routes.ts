@@ -2,6 +2,7 @@
  * Championship module (#863) — a league's championship across every sport, under
  * /api/v1/leagues/:id/championship. Members of the league read it (root admins bypass).
  */
+import { leagueMembershipCache } from '../../core/wiring';
 import type { FastifyInstance } from 'fastify';
 import { PlanFeature } from '@poolmaster/shared/domain';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
@@ -31,7 +32,7 @@ export function championshipModule(fastify: FastifyInstance, opts: YearGatedModu
   void fastify.register(schemaComponentsPlugin);
 
   const prisma = getAppPrisma(fastify);
-  const membersOnly = requireMemberOfLeague(new PrismaLeagueMembershipRepository(prisma), leagueFromPath);
+  const membersOnly = requireMemberOfLeague(new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache), leagueFromPath);
   const handlers = createChampionshipHandlers(createChampionshipService(prisma, fastify.log), createChampionshipCalendarService(prisma, fastify.log));
 
   fastify.get('/', {

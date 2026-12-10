@@ -21,7 +21,7 @@ const PAYLOAD: SyncPayload = {
 
 function setup() {
   const jobs = inMemoryBackgroundJobs();
-  const queue = new BackgroundJobQueue({ jobs, currentStart: testCurrentJobStart });
+  const queue = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart });
   const runner = { wake: jest.fn() };
   queue.wakes(runner);
   return { jobs, queue, runner };
@@ -131,8 +131,8 @@ describe('jobs a write carries (#1466)', () => {
   it('keys a job to the Provider row of the code the caller names, and to none when that code has no row (#2040)', () => {
     const jobs = inMemoryBackgroundJobs();
     const sportLeagueId = '00000000-0000-4000-8000-0000000000a1';
-    const keyed = new BackgroundJobQueue({ jobs, currentStart: testCurrentJobStart, providerIdOf: () => 'provider-row-1' });
-    const unknown = new BackgroundJobQueue({ jobs, currentStart: testCurrentJobStart, providerIdOf: () => undefined });
+    const keyed = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart, providerIdOf: () => 'provider-row-1' });
+    const unknown = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart, providerIdOf: () => undefined });
 
     const keyedRequest = keyed.request(BackgroundJobType.SYNC_LEAGUE_EVENTS, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId }, { providerCode: ProviderCode.BALLDONTLIE });
     const unknownRequest = unknown.request(BackgroundJobType.SYNC_LEAGUE_EVENTS, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId }, { providerCode: ProviderCode.BALLDONTLIE });

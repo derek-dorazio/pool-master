@@ -17,6 +17,7 @@
  *
  * The constraint spans inactive squads, so both checks do too.
  */
+import { randomUUID } from 'node:crypto';
 import type { SquadRepository } from '@poolmaster/shared/db';
 import { formatPersonName } from '@poolmaster/shared/domain';
 import { squadNameTakenError } from './errors';
@@ -78,5 +79,5 @@ export async function resolveAvailableDefaultSquadName(
 
   // Exhausting 50 identically-named members in one league is not a case worth a
   // deterministic name for; fall back to something guaranteed free.
-  return `${base} ${Date.now()}`;
+  return `${base} ${randomUUID().slice(0, 8)}`;
 }

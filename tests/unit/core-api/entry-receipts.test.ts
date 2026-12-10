@@ -117,7 +117,7 @@ describe('EntryReceipts', () => {
     users: world.userRepo(),
   }): EntryReceipts {
     const config = EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
-    const email = new EmailService({
+    const email = new EmailService({ now: () => new Date(),
       messages: outbox,
       providerName: 'smtp',
       readConfig: () => config,

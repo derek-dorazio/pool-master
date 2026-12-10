@@ -10,6 +10,7 @@
  * key keeps a second sweep, or a second task, from sending an email twice.
  */
 
+import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type { UnitOfWork } from '@poolmaster/shared/db';
 import type { JobLock } from '../../core/job-lock';
@@ -60,7 +61,7 @@ export interface DueNotificationsSchedulerOptions extends NamedDueNotifications 
   /** Each run of the sweep is one unit of work (#3005). */
   unitOfWork: UnitOfWork;
   logger?: FastifyBaseLogger;
-  now?: () => Date;
+  now: Clock;
   intervalMs?: number;
   /** How long after `start` the kind first sweeps; a full interval unless staggered. */
   firstSweepAfterMs?: number;
@@ -70,7 +71,7 @@ export class DueNotificationsScheduler {
   private readonly sweep: Sweep;
 
   constructor(options: DueNotificationsSchedulerOptions) {
-    const now = options.now ?? (() => new Date());
+    const now = options.now;
     const intervalMs = options.intervalMs ?? DUE_NOTIFICATIONS_SWEEP_INTERVAL_MS;
     this.sweep = options.sweeps({
       lockKey: dueNotificationsLockKey(options.kind),
@@ -99,7 +100,7 @@ export class DueNotificationsScheduler {
  */
 export function staggeredDueNotificationsSchedulers(
   kinds: readonly NamedDueNotifications[],
-  options: { jobLock: JobLock; sweeps: SweepFactory; unitOfWork: UnitOfWork; logger?: FastifyBaseLogger },
+  options: { jobLock: JobLock; sweeps: SweepFactory; unitOfWork: UnitOfWork; now: Clock; logger?: FastifyBaseLogger },
 ): DueNotificationsScheduler[] {
   return kinds.map((due, index) => new DueNotificationsScheduler({
     ...due,

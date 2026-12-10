@@ -10,7 +10,7 @@ import { inMemoryBackgroundJobs, testCurrentJobStart } from './in-memory-backgro
 
 /** A job queue over the in-memory job table, for a service that queues a job of its own. */
 export function testJobQueue(): BackgroundJobQueue {
-  return new BackgroundJobQueue({ jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
+  return new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
 }
 
 /** Nobody told of a postponed or moved event. */
@@ -18,7 +18,7 @@ export const NOBODY_TOLD: DomainEventHandlerContext['sportEventChanged'] = { spo
 
 export function testDomainEvents(deps: Partial<DomainEventsDeps> = {}): DomainEvents {
   return new DomainEvents({
-    queue: deps.queue ?? new BackgroundJobQueue({ jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart }),
+    queue: deps.queue ?? new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart }),
     sportEventChanged: deps.sportEventChanged ?? NOBODY_TOLD,
   });
 }

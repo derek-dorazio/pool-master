@@ -18,6 +18,7 @@
  * in `user-lifecycle.ts` — plus the one column `UserRepository` deliberately never serves,
  * `passwordHash`.
  */
+import type { Clock } from '../../core/clock';
 import type { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import type { FastifyBaseLogger } from 'fastify';
@@ -86,6 +87,7 @@ export class UserService {
     private readonly passwordChanged: PasswordChangedNotifier,
     private readonly emailChanged: Pick<EmailChangeUndoService, 'changeEmail'>,
     private readonly resetLinks: Pick<PasswordResetService, 'sendResetLink'>,
+    private readonly now: Clock,
     private readonly logger?: FastifyBaseLogger,
   ) {}
 
@@ -123,7 +125,7 @@ export class UserService {
         user,
         updates: profile,
         changedBy: actor.userId === user.id ? EmailChangedBy.ACCOUNT_OWNER : EmailChangedBy.ROOT_ADMIN,
-        changedAt: new Date(),
+        changedAt: this.now(),
       });
     this.logger?.info({
       action: 'userService.updateProfile.success',
@@ -216,13 +218,13 @@ export class UserService {
     }
 
     const passwordHash = await bcrypt.hash(request.newPassword, BCRYPT_ROUNDS);
-    const changedAt = new Date();
+    const changedAt = this.now();
 
     await forgettingReads(ReadMemoKey.user, () => this.prisma.$transaction(async (tx) => {
       await tx.user.update({ where: { id: targetUserId }, data: { passwordHash } });
 
       // Every other session ends; the caller's own stays signed in.
-      await revokeUserSessions(tx, targetUserId, request.currentRefreshToken);
+      await revokeUserSessions(tx, targetUserId, this.now(), request.currentRefreshToken);
       // A reset link sent before the change must not undo it (#847).
       await cancelOpenPasswordResetTokens(tx, targetUserId, changedAt);
     }));
@@ -341,7 +343,7 @@ export class UserService {
         await lockMemberRow(tx, user.id);
         const { count } = await tx.user.updateMany({ where: { id: user.id, status: user.status }, data: { status } });
         if (count === 0) return null;
-        await revokeUserSessions(tx, user.id, keepRefreshToken);
+        await revokeUserSessions(tx, user.id, this.now(), keepRefreshToken);
         return user.id;
       }))).then((movedId) => (movedId === null ? null : this.requireUser(movedId)));
 
@@ -457,7 +459,7 @@ export class UserService {
       await tx.user.update({ where: { id: user.id }, data: { isRootAdmin: nextValue } });
       if (!nextValue) {
         // Demotion revokes sessions so the removed authority cannot be used until re-login.
-        await revokeUserSessions(tx, user.id);
+        await revokeUserSessions(tx, user.id, this.now());
       }
     })));
 

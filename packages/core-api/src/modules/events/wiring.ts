@@ -415,7 +415,7 @@ export function buildSportLeagueService(
   /** The provider leagues a sport league's event sync may name (domain-model-concepts §1 *The sync owns events*, #1997). */
   providers: SportDataProviderLookup,
 ): SportLeagueService {
-  return new SportLeagueService({
+  return new SportLeagueService({ now: systemClock,
     sports: new PrismaSportRepository(prisma),
     sportLeagues: new PrismaSportLeagueRepository(prisma),
     sportEvents: new PrismaSportEventRepository(prisma),

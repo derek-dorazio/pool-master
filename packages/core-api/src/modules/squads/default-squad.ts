@@ -6,6 +6,8 @@ import { resolveAvailableDefaultSquadName } from './squad-name';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
 
 interface EnsureDefaultSquadForLeagueMemberInput {
+  /** The moment of the write, from the caller's clock. */
+  now: Date;
   leagueId: string;
   userId: string;
   squadRepo: SquadRepository;
@@ -70,7 +72,7 @@ export async function ensureDefaultSquadForLeagueMember(
       await input.squadRepo.activate(existingSquad.id);
     }
 
-    await reseated(input.squadMembershipRepo.reactivate(existingMembership.id, new Date()), existingMembership.id);
+    await reseated(input.squadMembershipRepo.reactivate(existingMembership.id, input.now), existingMembership.id);
 
     const reloadedSquad = await input.squadRepo.findById(existingSquad.id);
     if (!reloadedSquad) {
@@ -104,7 +106,7 @@ export async function ensureDefaultSquadForLeagueMember(
   });
 
   if (existingMembership) {
-    await reseated(input.squadMembershipRepo.reseat(existingMembership.id, createdSquad.id, new Date()), existingMembership.id);
+    await reseated(input.squadMembershipRepo.reseat(existingMembership.id, createdSquad.id, input.now), existingMembership.id);
     input.logger?.info({
       action: 'squad.ensureDefault.reassignedHistoricalMembership',
       data: { leagueId: input.leagueId, userId: input.userId, squadId: createdSquad.id },
@@ -117,7 +119,7 @@ export async function ensureDefaultSquadForLeagueMember(
     leagueId: input.leagueId,
     userId: input.userId,
     status: SquadMembershipStatus.ACTIVE,
-    joinedAt: new Date(),
+    joinedAt: input.now,
   });
 
   input.logger?.info({

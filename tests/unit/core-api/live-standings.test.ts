@@ -271,7 +271,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
   }
 
   function liveStandings(config: ReturnType<typeof EMAIL_SETTINGS.defaults>): LiveStandings {
-    const email = new EmailService({
+    const email = new EmailService({ now: () => new Date(),
       messages: outbox,
       providerName: 'smtp',
       readConfig: () => config,
@@ -348,7 +348,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
       squadMemberships: world.squadMembershipRepo(),
       users: world.userRepo(),
       email,
-      jobs: new BackgroundJobQueue({ jobs: jobRows, currentStart: testCurrentJobStart }),
+      jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
       readConfig: () => config,
       appBaseUrl: 'https://app.example.test/',
       logger,
@@ -1473,7 +1473,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
       now: () => now,
     }).drain();
     // The round's last score write queued its event's job (`tellLiveStandingsOnResultsChangedHandler`).
-    const queue = new BackgroundJobQueue({ jobs: jobRows, currentStart: testCurrentJobStart });
+    const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart });
     await queue.enqueueAll([queue.request(BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS, { sportEventId: masters.id }, { runAt: now })]);
 
     await run();
@@ -1503,7 +1503,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
       logger: fakeLogger(),
       now: () => now,
     }).drain();
-    const queue = new BackgroundJobQueue({ jobs: jobRows, currentStart: testCurrentJobStart });
+    const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart });
     await queue.enqueueAll([queue.request(BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS, { sportEventId: masters.id }, { runAt: now })]);
     await run();
 

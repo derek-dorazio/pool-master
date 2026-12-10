@@ -2,6 +2,7 @@
  * Participants module — registers participant search and CRUD routes.
  */
 
+import { systemClock } from '../../core/clock';
 import type { FastifyInstance } from 'fastify';
 // Registers ErrorEnvelope, which this module's error responses $ref (#192).
 import '@poolmaster/shared/dto/errors.dto';
@@ -31,7 +32,7 @@ export function participantsModule(fastify: FastifyInstance, opts: DomainEventsM
     participantRepo,
     providerMappingRepo,
     opts.domainEvents,
-    fastify.log.child({ module: 'participants.service' }),
+    systemClock, fastify.log.child({ module: 'participants.service' }),
   );
 
   const handler = createParticipantHandlers(participantService);

@@ -211,7 +211,7 @@ describe('SportLeagueOverviewService', () => {
   it('reads as of the current time when given no clock', async () => {
     const readFacts = jest.fn(async (_now: Date) => facts());
 
-    await new SportLeagueOverviewService({ reader: { readFacts } }).listOverviews();
+    await new SportLeagueOverviewService({ now: () => new Date(), reader: { readFacts } }).listOverviews();
 
     expect(readFacts.mock.calls[0]?.[0]).toBeInstanceOf(Date);
   });

@@ -4,6 +4,7 @@
  * the second create meets the first one's row directly, against real Postgres; the routes' answers
  * are in double-submit-creates.integration.ts.
  */
+import { leagueMembershipCache } from '../../../packages/core-api/src/core/wiring';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import {
@@ -53,7 +54,7 @@ async function league() {
   const { leagueCode } = buildCreateLeaguePayload('Taken Key League');
   const created = await leagues.create({ leagueCode, name: 'Taken Key League', isActive: true, iconKey: LeagueIconKey.TROPHY, cupName: 'Taken Key Cup' });
   const commissioner = await createTestUser({ displayName: 'Taken Commissioner' });
-  await new PrismaLeagueMembershipRepository(getPrisma()).create({ leagueId: created.id, userId: commissioner.user.id, role: LeagueRole.COMMISSIONER, status: LeagueMembershipStatus.ACTIVE, joinedAt: new Date() });
+  await new PrismaLeagueMembershipRepository(getPrisma(), leagueMembershipCache).create({ leagueId: created.id, userId: commissioner.user.id, role: LeagueRole.COMMISSIONER, status: LeagueMembershipStatus.ACTIVE, joinedAt: new Date() });
   return { leagues, league: created, commissioner };
 }
 
@@ -83,7 +84,7 @@ describe('a repository create that meets a held unique key', () => {
 
   it('PrismaLeagueMembershipRepository names LEAGUE_MEMBERSHIP for a person already in the league', async () => {
     const { league: held, commissioner } = await league();
-    const memberships = new PrismaLeagueMembershipRepository(getPrisma());
+    const memberships = new PrismaLeagueMembershipRepository(getPrisma(), leagueMembershipCache);
 
     await expect(keyLostBy(() => memberships.create({ leagueId: held.id, userId: commissioner.user.id, role: LeagueRole.MEMBER, status: LeagueMembershipStatus.ACTIVE, joinedAt: new Date() })))
       .resolves.toBe(UniqueKey.LEAGUE_MEMBERSHIP);

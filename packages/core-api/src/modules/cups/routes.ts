@@ -2,6 +2,7 @@
  * Cups module (#841, #2036) — a league's cups, under /api/v1/leagues/:id/cups. Members of the
  * league read them (root admins bypass); cups crown on their own, by job, so no route crowns one.
  */
+import { leagueMembershipCache } from '../../core/wiring';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { PlanFeature } from '@poolmaster/shared/domain';
 import type { ListCupsQuery } from '@poolmaster/shared/dto';
@@ -23,7 +24,7 @@ export function cupsModule(fastify: FastifyInstance, opts: YearGatedModuleOption
   void fastify.register(schemaComponentsPlugin);
 
   const prisma = getAppPrisma(fastify);
-  const membershipRepo = new PrismaLeagueMembershipRepository(prisma);
+  const membershipRepo = new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache);
   const membersOnly = requireMemberOfLeague(membershipRepo, leagueFromPath);
   const cups = new PrismaCupRepository(prisma);
   // A cup read by id is a read of its Season's year: a closed one needs PAST_YEARS (#961). A cup

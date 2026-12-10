@@ -365,7 +365,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
   app.setErrorHandler(globalErrorHandler);
   await app.register(authGuard);
   await app.register(rootAdminRateLimitPlugin);
-  const activity = new ActivityService({
+  const activity = new ActivityService({ now: () => new Date(),
     jobs: new PrismaBackgroundJobRepository(prisma),
     retries: backgroundJobs.queue,
     syncRuns: new PrismaProviderSyncRunRepository(prisma),

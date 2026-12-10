@@ -145,8 +145,8 @@ function serviceReadingBefore(heldUserId: string, meanwhile: () => Promise<unkno
     users,
     getAppPrisma(),
     new PasswordChangedNotifier(users, email, appBaseUrl),
-    new EmailChangeUndoService({ users, prisma: getAppPrisma(), emailChanges: new PrismaEmailChangeTransaction(getAppPrisma()), email, appBaseUrl }),
-    new PasswordResetService({ users, prisma: getAppPrisma(), email, appBaseUrl }),
+    new EmailChangeUndoService({ now: () => new Date(), users, prisma: getAppPrisma(), emailChanges: new PrismaEmailChangeTransaction(getAppPrisma()), email, appBaseUrl }),
+    new PasswordResetService({ now: () => new Date(), users, prisma: getAppPrisma(), email, appBaseUrl }), () => new Date(),
   );
 }
 

@@ -37,7 +37,7 @@ function service(
   deps: Partial<Omit<IngestionServiceDependencies, 'syncRuns'>> & Pick<IngestionServiceDependencies, 'registry'> & { syncRuns?: InMemorySyncRuns },
 ) {
   const runs = deps.syncRuns ?? syncRuns();
-  const jobs = new BackgroundJobQueue({ jobs: runs.jobs, currentStart: testCurrentJobStart });
+  const jobs = new BackgroundJobQueue({ now: () => new Date(), jobs: runs.jobs, currentStart: testCurrentJobStart });
   return new IngestionService({
     now: () => new Date(),
     sportEvents: fakeSportEventRepo(),

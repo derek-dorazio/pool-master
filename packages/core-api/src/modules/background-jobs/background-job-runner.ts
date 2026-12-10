@@ -11,6 +11,7 @@
  * given up FAILED, and when its type records sync runs, the runs it left unfinished fail with it (#1828).
  */
 
+import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type { BackgroundJobRepository, UnitOfWork } from '@poolmaster/shared/db';
 import { BACKGROUND_JOB_RECORDS_SYNC_RUNS, JobErrorType, type BackgroundJob, type BackgroundJobType, type JobTrigger } from '@poolmaster/shared/domain';
@@ -98,7 +99,7 @@ export interface BackgroundJobRunnerOptions {
   pollMs?: number;
   concurrency?: number;
   logger?: FastifyBaseLogger;
-  now?: () => Date;
+  now: Clock;
   sleep?: (ms: number) => Promise<void>;
 }
 
@@ -144,12 +145,12 @@ export class BackgroundJobRunner {
   /** Counts asks to claim (wakes, polls, finished jobs), so a claim can tell one came meanwhile. */
   private claimAsks = 0;
   private stopping = false;
-  private readonly now: () => Date;
+  private readonly now: Clock;
   private readonly sleep: (ms: number) => Promise<void>;
   private readonly concurrency: number;
 
   constructor(private readonly options: BackgroundJobRunnerOptions) {
-    this.now = options.now ?? (() => new Date());
+    this.now = options.now;
     this.sleep = options.sleep ?? ((ms) => new Promise((resolve) => { setTimeout(resolve, ms).unref(); }));
     this.concurrency = options.concurrency ?? BACKGROUND_JOB_CONCURRENCY;
   }

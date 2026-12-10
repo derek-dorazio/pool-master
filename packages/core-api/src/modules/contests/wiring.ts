@@ -2,6 +2,7 @@
  * The constructions of the contest services (#247), so each route module and the lifecycle
  * wiring build them one way, from ports.
  */
+import { leagueMembershipCache } from '../../core/wiring';
 import { systemClock } from '../../core/clock';
 import { FinalBoxScoreWait, type FinalBoxScoreWaitDeps } from '../ingestion/stats/final-box-score-wait';
 import { PrismaGamePlayerStatRepository } from '../../adapters/prisma-game-player-stat-repository';
@@ -83,7 +84,7 @@ export function createContestService(
     contests: new PrismaContestRepository(prisma),
     standings: new PrismaContestEntryStandingRepository(prisma),
     slotStandings: new PrismaContestEntrySlotStandingRepository(prisma),
-    memberships: new PrismaLeagueMembershipRepository(prisma),
+    memberships: new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache),
     squads: new PrismaSquadRepository(prisma),
     squadMemberships: new PrismaSquadMembershipRepository(prisma),
     leagues: new PrismaLeagueRepository(prisma),
@@ -102,7 +103,7 @@ export function createContestService(
     leaderboardSnapshotMaxAgeMs,
     // Stale stored boards that my entries or a cup's projection computed are rebuilt by a job
     // (#1788), which the runner on any task claims on its next poll.
-    leaderboardRebuilds: new JobLeaderboardRebuilds(new BackgroundJobQueue({ jobs: new PrismaBackgroundJobRepository(prisma), currentStart: currentJobStart })),
+    leaderboardRebuilds: new JobLeaderboardRebuilds(new BackgroundJobQueue({ now: systemClock, jobs: new PrismaBackgroundJobRepository(prisma), currentStart: currentJobStart })),
   });
 }
 

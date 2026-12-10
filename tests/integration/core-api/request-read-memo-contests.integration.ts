@@ -1,3 +1,4 @@
+import { leagueMembershipCache } from '../../../packages/core-api/src/core/wiring';
 import { randomUUID } from 'node:crypto';
 import {
 
@@ -182,7 +183,7 @@ describe('request read memo over contests, teams and events (#1200)', () => {
     });
 
     const after = await runWithReadMemo(async () => {
-      await new PrismaMembershipTransaction(getAppPrisma()).run(async (txRepos) => {
+      await new PrismaMembershipTransaction(getAppPrisma(), leagueMembershipCache).run(async (txRepos) => {
         await txRepos.squadMemberships.inactivate(membership.id);
         // Outside the transaction, so it sees the row as it was before the write.
         await squadMemberships.findByLeagueAndUser(league.id, user.id);

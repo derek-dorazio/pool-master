@@ -1,3 +1,5 @@
+import { leagueMembershipCache } from '../../core/wiring';
+import { systemClock } from '../../core/clock';
 import type { FastifyInstance } from 'fastify';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
@@ -41,11 +43,11 @@ export function squadsModule(fastify: FastifyInstance, opts: MailModuleOptions &
   const squadRepo = new PrismaSquadRepository(prisma);
   const squadMembershipRepo = new PrismaSquadMembershipRepository(prisma);
   const squadOwnerInvitationRepo = new PrismaSquadOwnerInvitationRepository(prisma);
-  const leagueMembershipRepo = new PrismaLeagueMembershipRepository(prisma);
+  const leagueMembershipRepo = new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache);
   const userRepo = new PrismaUserRepository(prisma);
   const leagueRepo = new PrismaLeagueRepository(prisma);
-  const membershipTransaction = new PrismaMembershipTransaction(prisma);
-  const service = new SquadService({
+  const membershipTransaction = new PrismaMembershipTransaction(prisma, leagueMembershipCache);
+  const service = new SquadService({ now: systemClock,
     squads: squadRepo,
     squadMemberships: squadMembershipRepo,
     leagueMemberships: leagueMembershipRepo,
@@ -55,7 +57,7 @@ export function squadsModule(fastify: FastifyInstance, opts: MailModuleOptions &
     logger: fastify.log,
   });
   const handler = createSquadHandlers(service);
-  const ownerInvitationService = new SquadOwnerInvitationService({
+  const ownerInvitationService = new SquadOwnerInvitationService({ now: systemClock,
     squadOwnerInvitations: squadOwnerInvitationRepo,
     leagueMemberships: leagueMembershipRepo,
     squads: squadRepo,
