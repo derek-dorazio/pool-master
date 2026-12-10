@@ -562,7 +562,7 @@ each test type says how to write it.
 |---|---|---|---|---|---|
 | Unit | Logic test (`tests/unit`; §1B, §7) | How a service, calculator, mapper or job handler reacts to every case of data its dependencies can return: every branch of business logic, against port doubles and typed builders. Gates, for all test code: no `as unknown as`, `as never`, or `as T` on an `unknown` or `any` value (`poolmaster/no-test-double-cast`), no hand-set computed column (`rules:check:computed-test-writes`) | Queries, ORM mapping, or what a repository returns for given rows | adds or changes any logic | every push, no DB |
 | Unit | Domain event handler test and the pinned handler map (§8) | This event in, these job requests out; the map changes only on purpose | The work the jobs do | adds or changes a follow-up | every push, no DB |
-| Repository integration | Postgres test per case (`tests/integration/core-api`; *The unit/repository boundary* below, §6, §9C) | Each case a repository method serves (its port doc's `Cases:` list) against Postgres: each filter, join, order, aggregate and write, and the mapping between Prisma rows and domain types. Gates: every query call runs in one (`check-query-call-sites`), every listed case is named by one (`rules:check:query-cases`) | Business decisions made on the results | adds or changes a repository method or its query | CI shards, real DB |
+| Repository integration | Postgres test per case (`tests/integration/core-api`; *The unit/repository boundary* below, §6, §9C) | Each case a repository method serves (its port doc's `Cases:` list) against Postgres: each filter, join, order, aggregate and write, and the mapping between Prisma rows and domain types. Gates: every query call runs in one (`check-query-call-sites`), every listed case is named by one, and every write that picks rows by a filter has a `[leaves-others]` test (`rules:check:query-cases`) | Business decisions made on the results | adds or changes a repository method or its query | CI shards, real DB |
 | Repository integration | Migration test (`model-change-rules.md` *Migration Rules For Backend Model Cleanup*) | The migration applies to a database holding the rows the old model allowed, and leaves them right | Code that reads the new shape | adds a migration that moves rows from one shape to another | CI shards, real DB |
 | Route integration | Route test (`app.inject`; §6, §10) | A route's auth, validation, typed refusals and league scoping, against stored rows. Gate: every refusal code and finding kind is asserted by a route or FAPI test (`rules:check:untested-rules`). The route table test (`tests/integration/core-api/route-table.integration.ts`) runs every route in the generated API: another league's id is refused with a typed 403 or 404, every write to an inactive league is refused, a caller with no session gets 401 and one without the role a route's gate asks for gets 403, each writing nothing, a malformed id in a route path answers 400 before the route runs, and every create sent twice at once writes what one send writes, never answering 500; a new route is in it automatically, and only an entry with its reason in `tests/integration/route-table-exceptions.ts` leaves it out. An entry for an open defect names its ticket and keeps the route in the check, which must still fail, so the fix fails the suite until the entry is deleted | Every branch of the logic behind it (unit) | adds or changes a route | CI shards, real DB |
 | Route integration | Query scaling test (§9B) | A read holding an array costs the same statements at 2 rows and 20 | What the rows say | adds or changes a GET whose response holds an array | CI shards, real DB |
@@ -1440,6 +1440,20 @@ follows a `where` into the locals and same-file helpers that build it, and fails
 would hide a case: a fork inside a where-builder helper, a selecting value whose type includes
 `undefined`, and more than two optional selectors (`architecture-rules.md` §5 *One function per
 question*). A `where` passed in from another file is still read as given; review holds that.
+
+**A filtered write leaves other rows alone.** A write that picks its rows by a filter (an
+`updateMany`, `deleteMany` or `updateManyAndReturn` whose `where` is more than one plain `{ id }`,
+and an `update` or `delete` guarded by more than its key, such as `{ id, status }`) changes every
+row the filter matches, so a filter one term too wide moves another contest's, league's or user's
+rows with no error. Each method holding one (or the free function, when it sits outside a class)
+has a repository test whose title path carries `[leaves-others]` and names the method as a case
+test does above. The test seeds a neighbouring row the write must not touch (another contest,
+league, event, user or status, whichever the filter tells apart), runs the write, and asserts the
+neighbour unchanged, not only that the target moved. A private method is named with its class
+(`PrismaLeagueMembershipRepository.movedFrom`). `tests/integration/leaves-others.ts` snapshots an
+event's rows for a write that reaches across them. `npm run rules:check:query-cases` fails such a
+write no `[leaves-others]` test names (`node scripts/check-query-cases.mjs --list-writes` lists
+them), with no baseline. An `upsert` is never counted: its `where` is a unique key.
 
 **Every case has a production caller.** A case only a test sends is dead: it keeps a branch, a
 selector and a test alive for no one, and the next writer reads it as a question the app asks. So

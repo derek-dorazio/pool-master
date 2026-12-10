@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import ts from 'typescript';
 
-import { analyzeArguments, argumentsFork, casesOf, checkQueryCases, MAX_OPTIONAL_SELECTORS, namesMethod, namesOwnMethod } from './check-query-cases.mjs';
+import { analyzeArguments, argumentsFork, casesOf, checkQueryCases, MAX_OPTIONAL_SELECTORS, namesMethod, namesOwnMethod, picksRowsByFilter } from './check-query-cases.mjs';
 
 function firstQueryCall(code) {
   const source = ts.createSourceFile('x.ts', code, ts.ScriptTarget.Latest, true);
@@ -163,6 +163,67 @@ describe('checkQueryCases with owners', () => {
   it('passes when each case is proved under its own repository\'s describe', () => {
     const result = checkQueryCases({ methods: [method], titlePaths: ['PrismaLeagueRepository.find > [a]', 'LeagueRepository.find > [b]'] });
     assert.deepEqual(result.untestedCases, []);
+  });
+});
+
+describe('picksRowsByFilter', () => {
+  const firstWrite = (code) => {
+    const source = ts.createSourceFile('x.ts', code, ts.ScriptTarget.Latest, true);
+    let found = null;
+    const visit = (node) => {
+      if (!found && ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) found = { call: node, operation: node.expression.name.text };
+      else ts.forEachChild(node, visit);
+    };
+    visit(source);
+    return picksRowsByFilter(found.call, found.operation);
+  };
+
+  it('counts an updateMany by a league as a filtered write', () => {
+    assert.equal(firstWrite('db.x.updateMany({ where: { leagueId: a }, data: {} })'), true);
+  });
+
+  it('counts a deleteMany by ids as a filtered write, and one by a where built elsewhere', () => {
+    assert.equal(firstWrite('db.x.deleteMany({ where: { id: { in: ids } } })'), true);
+    assert.equal(firstWrite('db.x.deleteMany({ where })'), true);
+  });
+
+  it('leaves out an updateMany of one row by its plain id', () => {
+    assert.equal(firstWrite('db.x.updateMany({ where: { id }, data: {} })'), false);
+  });
+
+  it('counts an update guarded by a status beside its id, and leaves out one by its unique key alone', () => {
+    assert.equal(firstWrite('db.x.update({ where: { id, status: "PENDING" }, data: {} })'), true);
+    assert.equal(firstWrite('db.x.update({ where: { leagueId_code: { leagueId, code } }, data: {} })'), false);
+  });
+
+  it('counts a write whose where spreads a built where, on its own or beside an id', () => {
+    assert.equal(firstWrite('db.x.updateMany({ where: { ...openWhere(a) }, data: {} })'), true);
+    assert.equal(firstWrite('db.x.update({ where: { id, ...guard }, data: {} })'), true);
+    assert.equal(firstWrite('db.x.delete({ where: { ...byKey } })'), true);
+  });
+
+  it('leaves out reads and upserts', () => {
+    assert.equal(firstWrite('db.x.findMany({ where: { leagueId } })'), false);
+    assert.equal(firstWrite('db.x.upsert({ where: { id }, create: {}, update: {} })'), false);
+  });
+});
+
+describe('checkQueryCases leaves-others tests', () => {
+  const write = { id: 'a.ts#R.close', name: 'close', owners: ['PrismaR', 'R'], forked: false, filteredWrite: true, cases: [], documentedAt: 'p.ts:1' };
+
+  it('fails a filtered write no [leaves-others] test names', () => {
+    const result = checkQueryCases({ methods: [write], titlePaths: ['R.close > closes the league\'s rows'] });
+    assert.deepEqual(result.untestedWrites, ['a.ts#R.close (p.ts:1)']);
+  });
+
+  it('fails a [leaves-others] test of another repository\'s same-named method', () => {
+    const result = checkQueryCases({ methods: [write], titlePaths: ['Other.close > [leaves-others] keeps another league\'s rows'] });
+    assert.equal(result.untestedWrites.length, 1);
+  });
+
+  it('passes a filtered write whose own [leaves-others] test names it', () => {
+    const result = checkQueryCases({ methods: [write], titlePaths: ['PrismaR.close > [leaves-others] keeps another league\'s rows'] });
+    assert.deepEqual(result.untestedWrites, []);
   });
 });
 

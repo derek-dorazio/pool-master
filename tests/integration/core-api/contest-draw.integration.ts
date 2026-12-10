@@ -171,9 +171,10 @@ describe('ContestEntryPickService.recordDraw', () => {
     expect(contest?.drawnAt).toEqual(stored.drawnAt);
   });
 
-  it('answers with the stored draw time, which is also every entry\'s submit time, so the room can show the draw without reading it back (#1196)', async () => {
+  it('[leaves-others] ContestEntryPickService.recordDraw answers with the stored draw time, which is also every entry\'s submit time, so the room can show the draw without reading it back (#1196), leaving another contest\'s entries unsubmitted', async () => {
     const prisma = getPrisma();
     const fixture = await seedRandomDrawContest();
+    const other = await seedRandomDrawContest();
 
     const { drawnAt } = await new ContestEntryPickService(getAppPrisma()).recordDraw(drawOf(fixture));
 
@@ -181,6 +182,9 @@ describe('ContestEntryPickService.recordDraw', () => {
     expect(drawnAt).toEqual(stored.drawnAt);
     const entries = await prisma.contestEntrySlot.findMany({ where: { contestId: fixture.contestId } });
     expect(entries.map((entry) => entry.submittedAt)).toEqual([drawnAt, drawnAt]);
+    const others = await prisma.contestEntrySlot.findMany({ where: { contestId: other.contestId }, select: { status: true, submittedAt: true } });
+    expect(others).toHaveLength(2);
+    expect(others.every((entry) => entry.submittedAt === null && entry.status !== 'SUBMITTED')).toBe(true);
   });
 
   it('refuses a second draw of the same contest and writes nothing more', async () => {
@@ -369,12 +373,14 @@ describe('sweepstakes receipts, queued by the draw for the lifecycle sweep (#117
     });
   }
 
-  it('marks a recorded draw as owing its receipts for the event it dealt, listed as pending until cleared', async () => {
+  it('[leaves-others] PrismaContestRepository.clearDrawReceiptsPending: a recorded draw owes its receipts for the event it dealt, listed as pending until cleared, while another drawn contest still owes its own', async () => {
     const fixture = await seedRandomDrawContest();
     const undrawn = await seedRandomDrawContest();
+    const otherDrawn = await seedRandomDrawContest();
     const contests = new PrismaContestRepository(getAppPrisma());
 
     await new ContestEntryPickService(getAppPrisma()).recordDraw(drawOf(fixture));
+    await new ContestEntryPickService(getAppPrisma()).recordDraw(drawOf(otherDrawn));
 
     const pendingIds = await contests.findDrawReceiptsPendingIds();
     expect(pendingIds).toContain(fixture.contestId);
@@ -387,12 +393,15 @@ describe('sweepstakes receipts, queued by the draw for the lifecycle sweep (#117
     expect(await contests.findDrawReceiptsPendingIds()).not.toContain(fixture.contestId);
     await expect(contests.findDrawReceiptsPendingOf(fixture.contestId)).resolves.toBeNull();
     expect((await getPrisma().contestDraw.findUniqueOrThrow({ where: { contestId: fixture.contestId } })).receiptsPendingContestSeasonSlotId).toBeNull();
+    await expect(contests.findDrawReceiptsPendingOf(otherDrawn.contestId)).resolves.toEqual({ contestId: otherDrawn.contestId, sportEventId: otherDrawn.sportEventId, failedAttempts: 0 });
   });
 
-  it('counts each failed try on a draw still owing its receipts and lists the count with it, while a cleared draw counts no more', async () => {
+  it('[leaves-others] PrismaContestRepository.recordDrawReceiptsFailed counts each failed try on a draw still owing its receipts and lists the count with it, while a cleared draw counts no more and another contest\'s draw counts none', async () => {
     const fixture = await seedRandomDrawContest();
+    const other = await seedRandomDrawContest();
     const contests = new PrismaContestRepository(getAppPrisma());
     await new ContestEntryPickService(getAppPrisma()).recordDraw(drawOf(fixture));
+    await new ContestEntryPickService(getAppPrisma()).recordDraw(drawOf(other));
 
     await contests.recordDrawReceiptsFailed([fixture.contestId]);
     await contests.recordDrawReceiptsFailed([fixture.contestId]);
@@ -403,6 +412,7 @@ describe('sweepstakes receipts, queued by the draw for the lifecycle sweep (#117
     await contests.recordDrawReceiptsFailed([fixture.contestId]);
 
     expect((await getPrisma().contestDraw.findUniqueOrThrow({ where: { contestId: fixture.contestId } })).receiptsFailedAttempts).toBe(2);
+    await expect(contests.findDrawReceiptsPendingOf(other.contestId)).resolves.toEqual({ contestId: other.contestId, sportEventId: other.sportEventId, failedAttempts: 0 });
   });
 
   it('refuses the commissioner\'s draw with 409 CONTEST_DRAW_ENTRIES_CHANGED when an entry joins while it is dealing, dealing nothing and leaving the contest to draw again', async () => {

@@ -376,6 +376,29 @@ describeRepositoryContract<EntriesWorld>(
       });
     });
 
+    describe('ContestEntrySlotStandingRepository.upsertMany', () => {
+      it('[leaves-others] rewrites only the slots it is given, dropping an entry left out of one, and leaves the contest\'s other slot and another contest\'s standings as they were', async () => {
+        const w = world();
+        const league = await w.league();
+        const { contest } = await w.contest(league);
+        const { contest: other } = await w.contest(league);
+        const squad = await w.squad(league);
+        const [a, b] = [await enter(w, contest, squad), await enter(w, contest, squad)];
+        const otherEntry = await enter(w, other, squad);
+        const [rewritten, kept] = entrySlotIdsOf(contest).map((id) => expectDefined(id));
+        const otherSlot = expectDefined(entrySlotIdsOf(other)[0]);
+        const at = (slotId: string, entryId: string, position: number, contestId = contest.id) => ({ ...standing(contestId, entryId, position), contestSeasonSlotId: slotId });
+        await w.slotStandings.upsertMany(contest.id, [at(rewritten, a, 1), at(rewritten, b, 2), at(kept, a, 2), at(kept, b, 1)], []);
+        await w.slotStandings.upsertMany(other.id, [at(otherSlot, otherEntry, 1, other.id)], []);
+
+        await w.slotStandings.upsertMany(contest.id, [at(rewritten, b, 1)], []);
+
+        const line = (slotId: string, entryId: string, position: number | null) => `${slotId} ${entryId} ${position}`;
+        expect((await w.slotStandings.findByContests([contest.id, other.id])).map((row) => line(row.contestSeasonSlotId, row.contestEntryId, row.position)).sort(byText))
+          .toEqual([line(rewritten, b, 1), line(kept, b, 1), line(kept, a, 2), line(otherSlot, otherEntry, 1)].sort(byText));
+      });
+    });
+
     describe('ContestEntrySlotStandingRepository.findByContests', () => {
       it('answers the named contests\' slot standings contest by contest in id order, not another contest\'s', async () => {
         const w = world();

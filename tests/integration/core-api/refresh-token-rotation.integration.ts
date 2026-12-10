@@ -100,14 +100,16 @@ describe('refresh-token storage (#1230)', () => {
     expect(stored).toEqual(expect.arrayContaining([sha256(session.refreshToken), sha256(next.refreshToken)]));
   });
 
-  it('signs out by the token the client holds, revoking its stored hash', async () => {
+  it('[leaves-others] AuthService.logout signs out by the token the client holds, revoking its stored hash, and leaves the user\'s other session signed in', async () => {
     const service = buildAuthService();
     const { user } = await createTestUser();
     const session = await service.issueSessionForUser(user.id);
+    const otherDevice = await service.issueSessionForUser(user.id);
 
     await service.logout(session.refreshToken);
 
     await expect(service.refresh(session.refreshToken)).rejects.toMatchObject({ code: 'INVALID_REFRESH_TOKEN' });
+    await expect(service.refresh(otherDevice.refreshToken)).resolves.toMatchObject({ sessionId: otherDevice.sessionId });
   });
 
   // The hash migration rewrote existing rows with Postgres's sha256, so sessions signed in
@@ -158,7 +160,7 @@ describe('refresh-token reuse (#1229)', () => {
     expect(live).toBe(0);
   });
 
-  it('ends only the session the reused token belongs to, so the same member stays signed in on their other devices', async () => {
+  it('[leaves-others] AuthService.refresh ends only the session the reused token belongs to, so the same member stays signed in on their other devices', async () => {
     const service = buildAuthService();
     const { user } = await createTestUser();
     const phone = await service.issueSessionForUser(user.id);

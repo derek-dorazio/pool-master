@@ -25,7 +25,7 @@ afterAll(async () => {
 });
 
 describe('PrismaSportLeagueRosterRepository.applyRoster', () => {
-  it('moves a traded player\'s Season row to the new team and position and marks the listed players seen, leaving another player\'s row on its team', async () => {
+  it('[leaves-others] moves a traded player\'s Season row to the new team and position and marks the listed players seen, leaving another player\'s row on its team', async () => {
     const prisma = getPrisma();
     const sport = await prisma.sport.findUniqueOrThrow({ where: { sport: Sport.BASKETBALL }, select: { id: true } });
     const league = await prisma.sportLeague.create({

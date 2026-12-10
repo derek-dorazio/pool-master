@@ -65,7 +65,7 @@ describe('ProviderSyncRunRepository run names', () => {
 });
 
 describe('ProviderSyncRunRepository.failInterrupted', () => {
-  it('fails the named runs still submitted or in progress as interrupted, and leaves a finished one and an unnamed one as they were', async () => {
+  it('[leaves-others] fails the named runs still submitted or in progress as interrupted, and leaves a finished one and an unnamed one as they were', async () => {
     const repo = new PrismaProviderSyncRunRepository(getAppPrisma());
     const run = async (status: ProviderSyncRunStatus) => (await repo.create({
       ...SCHEDULED_SCORES_RUN, sportLeagueId: await fixtureTourId(getPrisma(), Sport.GOLF), providerCode: ProviderCode.BALLDONTLIE,

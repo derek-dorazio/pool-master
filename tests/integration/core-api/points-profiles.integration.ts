@@ -64,7 +64,7 @@ describe('points profiles (#2035)', () => {
     expect(platform.map((profile) => profile.id)).not.toContain(own.id);
   });
 
-  it('removes a league\'s own profile nothing names, keeps one a league or closed year names with how many do, and never removes a platform one', async () => {
+  it('[leaves-others] PrismaPointsProfileRepository.deleteUnlessUsed removes a league\'s own profile nothing names, keeps one a league or closed year names with how many do, and never removes a platform one', async () => {
     const repo = new PrismaPointsProfileRepository(getAppPrisma());
     const league = await seedLeague();
     const unused = await repo.findOrCreateForLeague(league.id, placesOf([5]));

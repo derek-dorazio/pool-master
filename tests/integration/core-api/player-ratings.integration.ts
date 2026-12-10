@@ -206,6 +206,24 @@ describe('rating a league\'s players', () => {
     expect(await ratingsOf(league.id)).toEqual(first);
   });
 
+  it('[leaves-others] PrismaPlayerRatingRepository.writeRatings rates its own league\'s players, leaving another league\'s rated players as they were', async () => {
+    const mine = await ratedLeague({ teams: 2, playersPerTeam: 1, weeks: 2 });
+    const other = await ratedLeague({ teams: 2, playersPerTeam: 1, weeks: 2 });
+    for (const week of [1, 2]) {
+      // poolmaster-allow-query-in-loop: fixture box scores
+      await mine.boxScore(week, () => 7);
+      // poolmaster-allow-query-in-loop: fixture box scores
+      await other.boxScore(week, () => 3);
+    }
+    await service().rateLeague(other.league.id);
+    const before = await ratingsOf(other.league.id);
+
+    await service().rateLeague(mine.league.id);
+
+    expect((await ratingsOf(mine.league.id)).map((row) => row.rating)).toEqual([expect.any(Number), expect.any(Number)]);
+    expect(await ratingsOf(other.league.id)).toEqual(before);
+  });
+
   it('counts a completed Game with no box score as 0 and raises one WARNING for its team, naming the team as its participant and no feed value; a run after the box score arrives resolves it', async () => {
     const { league, teams, boxScore } = await ratedLeague({ teams: 2, playersPerTeam: 1, weeks: 2 });
     await boxScore(1, () => 12);

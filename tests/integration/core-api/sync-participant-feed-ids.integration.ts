@@ -86,13 +86,15 @@ describe('a field sync records when it last saw each participant in the feed (#1
     expect(second?.getTime()).toBeGreaterThan(first?.getTime() ?? Infinity);
   });
 
-  it('leaves a mapping the feed did not list as last seen when it was', async () => {
+  it('[leaves-others] IngestionPersistence.persistParticipants leaves a mapping the feed did not list as last seen when it was, on the sync that creates the listed one and on the next that stamps it again', async () => {
     const prisma = getPrisma();
     const { golfer, detail, sportLeagueId } = await fieldOf();
     const absent = await prisma.participant.create({ data: { sportLeagueId, name: `${golfer.name} absent`, participantType: 'INDIVIDUAL' } });
     const seenLongAgo = new Date('2026-01-01T00:00:00.000Z');
     await prisma.participantProviderMapping.create({ data: { participantId: absent.id, sportLeagueId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'INDIVIDUAL', externalId: `absent-${golfer.externalId}`, lastSeenAt: seenLongAgo } });
 
+    await sync(detail);
+    await expect(mappingOf(`absent-${golfer.externalId}`, sportLeagueId)).resolves.toMatchObject({ lastSeenAt: seenLongAgo });
     await sync(detail);
 
     await expect(mappingOf(`absent-${golfer.externalId}`, sportLeagueId)).resolves.toMatchObject({ lastSeenAt: seenLongAgo });

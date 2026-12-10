@@ -187,7 +187,7 @@ describe('the sync findings table', () => {
     await expect(repository().findOpenOfLeagueValues([])).resolves.toEqual([]);
   });
 
-  it('resolves one event\'s open finding of a kind, leaving the same kind on another event open', async () => {
+  it('[leaves-others] PrismaProviderSyncFindingRepository.resolveOpenOfEventAtProvider resolves one event\'s open finding of a kind, leaving the same kind on another event open', async () => {
     const prisma = getPrisma();
     const provider = await balldontlie();
     // One edition per event: a series has one event a year.
@@ -232,7 +232,7 @@ describe('the sync findings table', () => {
     ]);
   });
 
-  it('closes a player\'s not-in-Game findings naming another team than the one raised now, an unmapped one included, and keeps the one naming that team and another player\'s open', async () => {
+  it('[leaves-others] PrismaProviderSyncFindingRepository.resolveOpenMovedSubjects closes a player\'s not-in-Game findings naming another team than the one raised now, an unmapped one included, and keeps the one naming that team and another player\'s open', async () => {
     const prisma = getPrisma();
     const provider = await balldontlie();
     const { id: sportEventId, sportLeagueId } = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: 'Box Score Week', slots: [{ startsAt: NOW }] });
@@ -271,7 +271,7 @@ describe('the sync findings table', () => {
     await expect(repository().resolveOpenMovedSubjects({ kind: ProviderSyncFindingKind.BOX_SCORE_PLAYER_NOT_IN_GAME, sportLeagueId, providerId: provider.id, subjects: [] }, NOW)).resolves.toBe(0);
   });
 
-  it('turns only the league\'s open findings about the values given to a new severity, counting the sighting, and leaves a resolved one resolved and a new subject unraised', async () => {
+  it('[leaves-others] PrismaProviderSyncFindingRepository.escalateOpenOfLeagueValues turns only the league\'s open findings about the values given to a new severity, counting the sighting, and leaves a resolved one resolved and a new subject unraised', async () => {
     const prisma = getPrisma();
     const provider = await balldontlie();
     const { sportLeagueId } = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: 'Edition', slots: [{ startsAt: NOW }] });
@@ -323,7 +323,7 @@ describe('the sync findings table', () => {
     expect(rows).toHaveLength(2);
   });
 
-  it('keeps one unnamed-event finding per Season slot of a slate, and resolves the slate\'s others but the slots still unnamed (#2442)', async () => {
+  it('[leaves-others] PrismaProviderSyncFindingRepository.resolveOpenOfSeasonValueExceptSlots keeps one unnamed-event finding per Season slot of a slate, and resolves the slate\'s others but the slots still unnamed (#2442)', async () => {
     const prisma = getPrisma();
     const provider = await balldontlie();
     const edition = await freshEventEdition(prisma);
@@ -368,7 +368,7 @@ describe('the sync findings table', () => {
     expect(found?.participant).toEqual({ id: kept.id, name: 'Kept Team' });
   });
 
-  it('resolves the OPEN findings of the kind of any of several sport leagues in one statement, leaving another league\'s and another kind\'s open', async () => {
+  it('[leaves-others] PrismaProviderSyncFindingRepository.resolveOpenOfLeagues resolves the OPEN findings of the kind of any of several sport leagues in one statement, leaving another league\'s and another kind\'s open', async () => {
     const prisma = getPrisma();
     const [first, second, other] = [await golfLeague(), await golfLeague(), await golfLeague()];
     const waiting = (sportLeagueId: string, kind: ProviderSyncFindingKind = ProviderSyncFindingKind.CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST): ProviderSyncFindingRaise => ({
@@ -410,7 +410,7 @@ describe('the sync findings table', () => {
       .rejects.toThrow(/provider_sync_findings_waive_note_required/);
   });
 
-  it('the nightly cleanup deletes findings resolved over 90 days ago, and keeps newer resolved, open and waived ones however old', async () => {
+  it('[leaves-others] PrismaProviderSyncFindingRepository.deleteResolvedBatchBefore: the nightly cleanup deletes findings resolved over 90 days ago, and keeps newer resolved, open and waived ones however old', async () => {
     const league = await golfLeague();
     const provider = await balldontlie();
     const old = new Date(NOW.getTime() - 91 * DAY_MS);

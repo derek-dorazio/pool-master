@@ -16,6 +16,7 @@ import {
   PrismaEmailSuppressionRepository,
 } from '../../../packages/core-api/src/adapters';
 import { recordStatements, statementShape } from '../statement-log';
+import { expectDefined } from '../../support/expect-defined';
 import {
   buildCreateLeaguePayload,
   cleanupTestData,
@@ -328,11 +329,16 @@ describe('email outbox: a sender whose claim lapsed', () => {
       .resolves.toMatchObject({ status: 'SENDING', attempts: 2, lastError: null, skipReason: null });
   });
 
-  it('answers true for a mark under the claim that holds the email', async () => {
-    await repository().record(queued());
-    const [claim] = await repository().claimDue({ now: DUE, limit: 10, claimUntil: new Date(DUE.getTime() + 5 * MINUTE), firstTemplateKeys: [] });
+  it('[leaves-others] answers true for a mark under the claim that holds the email (PrismaEmailMessageRepository.markClaimed), leaving another email claimed on the same attempt SENDING', async () => {
+    const { message: mine } = await repository().record(queued());
+    const { message: other } = await repository().record(queued());
+    const claims = await repository().claimDue({ now: DUE, limit: 10, claimUntil: new Date(DUE.getTime() + 5 * MINUTE), firstTemplateKeys: [] });
+    const claim = claims.find((each) => each.id === mine.id);
 
-    await expect(repository().markSent(claim, { sentAt: DUE, clearContent: false })).resolves.toBe(true);
+    await expect(repository().markSent(expectDefined(claim), { sentAt: DUE, clearContent: false })).resolves.toBe(true);
+
+    await expect(getPrisma().emailMessage.findUniqueOrThrow({ where: { id: mine.id } })).resolves.toMatchObject({ status: 'SENT' });
+    await expect(getPrisma().emailMessage.findUniqueOrThrow({ where: { id: other.id } })).resolves.toMatchObject({ status: 'SENDING', attempts: 1, sentAt: null });
   });
 });
 

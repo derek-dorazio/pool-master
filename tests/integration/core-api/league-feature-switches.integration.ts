@@ -83,7 +83,7 @@ describe('League championship and cups switches (#2667)', () => {
 });
 
 describe('PrismaLeagueFeatureSwitchRepository.save', () => {
-  it('writes both switches on the one league and its guide step time once, a later save keeping the first time and another league untouched', async () => {
+  it('[leaves-others] writes both switches on the one league and its guide step time once, a later save keeping the first time and another league untouched', async () => {
     const prisma = getPrisma();
     const [{ league }, other] = await Promise.all([seedLeagueWithTeams(0), seedLeagueWithTeams(0)]);
     const repo = new PrismaLeagueFeatureSwitchRepository(getPrisma());

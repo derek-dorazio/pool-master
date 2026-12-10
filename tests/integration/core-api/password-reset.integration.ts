@@ -233,31 +233,39 @@ describe('password reset request (#847)', () => {
     await expect(getPrisma().passwordResetToken.count({ where: { userId: user.id } })).resolves.toBe(3);
   });
 
-  it('deletes the account\'s reset rows older than 30 days on its next request', async () => {
+  it('[leaves-others] PasswordResetService.sendResetLink deletes the account\'s reset rows older than 30 days on its next request, leaving another account\'s old rows', async () => {
     const { service } = buildService();
     const { user } = await createTestUser();
-    const old = await getPrisma().passwordResetToken.create({
+    const { user: bystander } = await createTestUser();
+    const oldRow = (userId: string) => getPrisma().passwordResetToken.create({
       data: {
-        userId: user.id,
+        userId,
         tokenHash: hashResetToken(randomUUID()),
         expiresAt: new Date(Date.now() - 31 * 24 * 60 * MINUTE_MS),
         createdAt: new Date(Date.now() - 31 * 24 * 60 * MINUTE_MS),
       },
     });
+    const old = await oldRow(user.id);
+    const othersOld = await oldRow(bystander.id);
 
     await service.requestReset(user.email);
 
     await expect(getPrisma().passwordResetToken.findUnique({ where: { id: old.id } })).resolves.toBeNull();
+    await expect(getPrisma().passwordResetToken.findUnique({ where: { id: othersOld.id } })).resolves.toEqual(othersOld);
   });
 });
 
 describe('password reset confirm (#847)', () => {
-  it('sets the new password, uses the link and signs out every session', async () => {
+  it('[leaves-others] PasswordResetService.confirmReset sets the new password, uses the link and signs out every session, leaving another account\'s open link and session', async () => {
     const { service, mail } = buildService();
     const { user } = await createTestUser({ password: 'OldPass-1234' });
+    const { user: bystander } = await createTestUser();
     const refreshToken = await issueRefreshToken(user.id);
+    const bystanderSession = await issueRefreshToken(bystander.id);
     await service.requestReset(user.email);
+    await service.requestReset(bystander.email);
     const token = tokenFrom(expectDefined(mail.to(user.email)[0]));
+    const bystanderLinks = await getPrisma().passwordResetToken.findMany({ where: { userId: bystander.id } });
 
     await service.confirmReset(token, 'NewPass-1234', 'NewPass-1234');
 
@@ -270,6 +278,9 @@ describe('password reset confirm (#847)', () => {
       where: { tokenHash: hashResetToken(token) },
     });
     expect(link.usedAt).not.toBeNull();
+    await expect(getPrisma().passwordResetToken.findMany({ where: { userId: bystander.id } })).resolves.toEqual(bystanderLinks);
+    expect(bystanderLinks.map((row) => [row.usedAt, row.cancelledAt])).toEqual([[null, null]]);
+    expect((await getPrisma().refreshToken.findUniqueOrThrow({ where: { tokenHash: hashRefreshToken(bystanderSession) } })).revokedAt).toBeNull();
   });
 
   it('refuses a link the second time it is used', async () => {
