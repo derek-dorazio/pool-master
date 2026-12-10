@@ -16,7 +16,8 @@
  * no longer complete it, and gives up after a day. That job queues
  * one RESETTLE_CONTEST per contest and one CLOSE_RESETTLED_SLOT_FINDINGS. Each contest job settles
  * its contest again and records `Contest.resettledAt` with CONTEST_RESULTS_CORRECTED's jobs (the
- * boards' rebuild and the commissioners' "Results corrected" email, sent once per contest job),
+ * boards' rebuild and the commissioners' "Results corrected" email, sent at most once per contest,
+ * slot and US Eastern day, #3060),
  * those only when the settlement froze or rewrote something for the contest. The
  * close job looks every 10 minutes until every contest has been re-settled since the request, then
  * resolves the slot's findings last seen before it; past a day it gives up and leaves them open,
