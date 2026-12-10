@@ -6,6 +6,7 @@ import { Prisma, type PrismaClient } from '@prisma/client';
 import type { ParticipantProviderMappingRepository, ProviderMappingScope } from '@poolmaster/shared/db';
 import { ParticipantType, type BackgroundJobRequest, type ParticipantProviderMapping, type ProviderCode } from '@poolmaster/shared/domain';
 import { backgroundJobsInsert } from './prisma-background-job-repository';
+import { mayFailOnConstraint } from '../core/unit-of-work';
 
 /** The Provider's name, read with each mapping, which the API returns beside its id. */
 const WITH_PROVIDER_NAME = { provider: { select: { name: true } } } as const;
@@ -85,7 +86,7 @@ export class PrismaParticipantProviderMappingRepository implements ParticipantPr
         update: binding,
         include: WITH_PROVIDER_NAME,
       });
-      const row = jobs.length === 0 ? await upsert : (await this.prisma.$transaction([upsert, backgroundJobsInsert(this.prisma, jobs)]))[0];
+      const row = await mayFailOnConstraint(async () => (jobs.length === 0 ? await upsert : (await this.prisma.$transaction([upsert, backgroundJobsInsert(this.prisma, jobs)]))[0]));
       return mapToMapping(row);
     } catch (error) {
       // P2003: the provider id names no Provider row (the participant was read by the caller).

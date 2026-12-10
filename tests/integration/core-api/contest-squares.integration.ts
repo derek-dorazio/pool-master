@@ -23,6 +23,7 @@ import {
 } from '../../../packages/core-api/src/adapters';
 import { recordStatements } from '../statement-log';
 import { PrismaContestResettleRepository } from '../../../packages/core-api/src/adapters/prisma-contest-resettle-repository';
+import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { entrySlotIdsOfRow } from '../../support/contest-rows';
 import { seedSquaresContest, type SquaresFixture } from '../squares-fixture';
 
@@ -453,6 +454,7 @@ describe('PrismaSquaresRepository frozen winners', () => {
 describe('the automatic draw sweep queues one job per due board', () => {
   const KICKOFF = new Date('2030-02-03T23:30:00.000Z');
   const sweepAt = () => new SquaresAutoDrawScheduler({
+    unitOfWork: passThroughUnitOfWork,
     squares: new PrismaSquaresRepository(getAppPrisma()),
     jobs: integrationBackgroundJobs().queue,
     jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },

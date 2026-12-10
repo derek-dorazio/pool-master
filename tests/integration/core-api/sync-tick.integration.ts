@@ -39,6 +39,7 @@ import { playerPickTemplate } from '../../support/player-pick-template';
 import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { ensureChampionshipYears } from '../../support/championship-years';
 import { mapGameAtProvider } from '../../support/game-provider-mappings';
+import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { dateSyncedSlot, undateSyncedSlot } from '../../support/test-slots';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 
@@ -361,6 +362,7 @@ describe('one sync tick', () => {
   function tick() {
     const jobs = new PrismaBackgroundJobRepository(getAppPrisma());
     return new SyncTick({
+      unitOfWork: passThroughUnitOfWork,
       sportLeagues: new PrismaSportLeagueRepository(getAppPrisma()),
       dueWork: new PrismaSyncDueWorkReader(getAppPrisma()),
       jobHistory: jobs,
@@ -521,6 +523,7 @@ describe('the Games that may be overdue (#2013)', () => {
     });
     const jobs = new PrismaBackgroundJobRepository(getAppPrisma());
     const syncTick = new SyncTick({
+      unitOfWork: passThroughUnitOfWork,
       sportLeagues: new PrismaSportLeagueRepository(getAppPrisma()),
       dueWork: new PrismaSyncDueWorkReader(getAppPrisma()),
       jobHistory: jobs,

@@ -32,7 +32,7 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
-import type { BackgroundJobRepository, LiveEventView, SportLeagueRepository, SyncDueWorkReader } from '@poolmaster/shared/db';
+import type { BackgroundJobRepository, LiveEventView, SportLeagueRepository, SyncDueWorkReader, UnitOfWork } from '@poolmaster/shared/db';
 import {
   BackgroundJobType,
   fieldWindowEventIds,
@@ -110,6 +110,8 @@ export interface SyncTickOptions {
   /** Whether a provider's plan includes player stats: its Provider row's `hasPlayerStats`, read each tick (#2026). */
   providerHasPlayerStats: (providerCode: ProviderCode) => boolean;
   jobLock: JobLock;
+  /** Each run of the sweep is one unit of work (#3005). */
+  unitOfWork: UnitOfWork;
   now?: () => Date;
   logger?: FastifyBaseLogger;
 }
@@ -143,6 +145,7 @@ export class SyncTick {
     this.sweep = new LockedSweep({
       lockKey: LOCK_KEY,
       jobLock: options.jobLock,
+      unitOfWork: options.unitOfWork,
       intervalMs: SYNC_TICK_MS,
       label: 'sync tick',
       logger: options.logger,
