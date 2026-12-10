@@ -1,6 +1,7 @@
 import type { PrismaClient } from '@prisma/client';
 import { chooseSlotTiebreakerGame } from '@poolmaster/shared/domain';
 import { PrismaSlotTiebreakerRepository } from '../../packages/core-api/src/adapters/prisma-slot-tiebreaker-repository';
+import { timedPrecisionOf } from '../support/timed-starts';
 
 /**
  * Makes a match written straight to the database its slot's tiebreaker game (#2048), by the rule,
@@ -19,7 +20,7 @@ export async function makeSlotTiebreaker(prisma: PrismaClient, sportEventRoundMa
       sportEventRoundMatchId,
       sportEventSlotId: match.sportEventRound.sportEventSlotId,
       gameNumber: 1,
-      scheduledDate: match.scheduledDate,
+      scheduledDate: match.scheduledDate, scheduledDatePrecision: timedPrecisionOf(match.scheduledDate),
     },
     select: { id: true },
   })).id;

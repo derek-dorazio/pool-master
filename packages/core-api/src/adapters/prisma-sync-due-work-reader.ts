@@ -5,9 +5,10 @@
  */
 
 import type { Prisma, PrismaClient } from '@prisma/client';
-import type { BoxScoreGameView, BoxScoreLeagueRef, CoveredSlotWithoutGamesView, CoveredSlotWithoutStartView, LiveEventView, OverdueGameView, SeasonSpanView, SyncDueWorkReader, SyncedLeagueRef, UndatedGameView } from '@poolmaster/shared/db';
-import { ContestStatus, MatchFormat, MatchStatus, overdueStartCutoff, PLAYER_PICK_CONTEST_TYPES, ProviderSyncKind, ProviderSyncRunStatus, type FieldWindowSlot, ACTIVE_LEAGUE_CONTEST_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES } from '@poolmaster/shared/domain';
+import type { BoxScoreGameView, BoxScoreLeagueRef, CoveredSlotWithoutGamesView, CoveredSlotWithoutStartView, GameNotStartedView, LiveEventView, OverdueGameView, SeasonSpanView, SyncDueWorkReader, SyncedLeagueRef, UndatedGameView } from '@poolmaster/shared/db';
+import { ContestStatus, gameKickoffWithPrecisionOf, MatchFormat, MatchStatus, overdueStartCutoff, StartPrecision, PLAYER_PICK_CONTEST_TYPES, ProviderSyncKind, ProviderSyncRunStatus, type FieldWindowSlot, ACTIVE_LEAGUE_CONTEST_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES } from '@poolmaster/shared/domain';
 import { gameInPlayWhere } from './prisma-game-in-play';
+import { gameKickoffTimeMissingWhere, gameKickoffWhere } from './prisma-game-kickoff';
 import { COVERED_SLOT_ORDER, COVERED_SLOT_PLAY_ORDER_SELECT, inPlayOrder } from './prisma-contest-repository';
 import { NOT_TEST_EVENT, eventOfSyncedLeagues } from './prisma-synced-event';
 import { seasonSlotNotStartedWhere } from './prisma-season-slot-started';
@@ -140,11 +141,8 @@ export class PrismaSyncDueWorkReader implements SyncDueWorkReader {
       where: {
         status: MatchStatus.SCHEDULED,
         movedToGameId: null,
-        // No kickoff, read as `gameKickoffOf` reads it: Game 1's is its Match's.
-        OR: [
-          { gameNumber: 1, match: { scheduledDate: null } },
-          { gameNumber: { gt: 1 }, scheduledDate: null },
-        ],
+        // No kickoff time, read as `gameKickoffOf` reads it: Game 1's is its Match's.
+        ...gameKickoffTimeMissingWhere(),
         match: { status: { notIn: [MatchStatus.COMPLETED, MatchStatus.CANCELLED] } },
         eventSlot: {
           sportEvent: syncedEventOf(input.leagues),
@@ -165,6 +163,36 @@ export class PrismaSyncDueWorkReader implements SyncDueWorkReader {
       sportLeagueId: game.eventSlot.sportEvent.sportLeagueId,
       gameNumber: game.gameNumber,
       match: { status: game.match.status, games: game.match.games },
+      providerGameIds: game.providerMappings.map((mapping) => ({ providerCode: mapping.sportLeagueProviderMapping.providerLeague.provider.code, externalId: mapping.externalId })),
+    }));
+  }
+
+  async findGamesPastKickoff(input: { leagues: readonly SyncedLeagueRef[]; from: Date; to: Date }): Promise<GameNotStartedView[]> {
+    if (input.leagues.length === 0) return [];
+    const games = await this.prisma.sportEventRoundMatchGame.findMany({
+      where: {
+        status: MatchStatus.SCHEDULED,
+        movedToGameId: null,
+        ...gameKickoffWhere({ gte: input.from, lte: input.to }, StartPrecision.DATE_TIME),
+        eventSlot: { sportEvent: syncedEventOf(input.leagues) },
+      },
+      select: {
+        sportEventId: true,
+        gameNumber: true,
+        status: true,
+        scheduledDate: true,
+        scheduledDatePrecision: true,
+        match: { select: { scheduledDate: true, scheduledDatePrecision: true } },
+        eventSlot: { select: { sportEvent: { select: { sportLeagueId: true } } } },
+        providerMappings: { select: { externalId: true, sportLeagueProviderMapping: { select: { providerLeague: { select: { provider: { select: { code: true } } } } } } }, orderBy: { sportLeagueProviderMappingId: 'asc' } },
+      },
+      orderBy: [{ sportEventId: 'asc' }, { id: 'asc' }],
+    });
+    return games.map((game) => ({
+      sportEventId: game.sportEventId,
+      sportLeagueId: game.eventSlot.sportEvent.sportLeagueId,
+      status: game.status,
+      kickoff: gameKickoffWithPrecisionOf(game, game.match),
       providerGameIds: game.providerMappings.map((mapping) => ({ providerCode: mapping.sportLeagueProviderMapping.providerLeague.provider.code, externalId: mapping.externalId })),
     }));
   }

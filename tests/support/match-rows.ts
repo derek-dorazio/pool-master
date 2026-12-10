@@ -7,6 +7,7 @@ import { NO_JOBS_FOR_WRITE } from '../../packages/core-api/src/modules/backgroun
 import type { MatchResultWrite, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
 import { HomeAway, MatchEnding, MatchSideOutcome, MatchStatus, PeriodKind, gameNumbered, type ProviderCode } from '@poolmaster/shared/domain';
 import { mapGameAtProvider } from './game-provider-mappings';
+import { timedPrecisionOf } from './timed-starts';
 import type { SportEventRoundMatch } from '@poolmaster/shared/domain';
 
 // Matches written straight to the database (#2046), for seeds below the repositories: each with
@@ -80,6 +81,7 @@ export async function createMatchRow(prisma: PrismaClient, input: MatchRowCreate
     sides: teams.map((sportEventParticipantId, index) => ({ sideNumber: index + 1, sportEventParticipantId, homeAway: homeAwayOf(index + 1) })),
     isNeutralSite,
     scheduledDate,
+    scheduledDatePrecision: timedPrecisionOf(scheduledDate),
     advancesToMatchId: null,
     advancesToSideNumber: null,
     loserAdvancesToMatchId: null,

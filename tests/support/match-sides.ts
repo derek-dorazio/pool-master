@@ -6,6 +6,7 @@
  * those fields, so an assertion on a service can name home and away; `withHomeAway` changes some
  * of those fields on a built match. The API answers on sides (#2184): `sideOfDto` reads a DTO.
  */
+import { timedPrecisionOf } from './timed-starts';
 import {
   gameNumbered,
   HomeAway,
@@ -106,6 +107,7 @@ export function legacyMatch(row: LegacyMatchRow): SportEventRoundMatch {
     createdAt: T0,
     updatedAt: T0,
     ...match,
+    scheduledDatePrecision: match.scheduledDatePrecision ?? timedPrecisionOf(match.scheduledDate ?? null),
   };
   const outcomeOf = (side: MatchSide): MatchSideOutcome => {
     if (winnerSide !== null) return winnerSide === side ? MatchSideOutcome.WON : MatchSideOutcome.LOST;
@@ -123,7 +125,7 @@ export function legacyMatch(row: LegacyMatchRow): SportEventRoundMatch {
   };
 }
 
-type MatchBase = Pick<SportEventRoundMatch, 'id' | 'sportEventId' | 'roundNumber' | 'slot' | 'scheduledDate' | 'status'> & { isNeutralSite: boolean; completedAt: Date | null };
+type MatchBase = Pick<SportEventRoundMatch, 'id' | 'sportEventId' | 'roundNumber' | 'slot' | 'scheduledDate' | 'scheduledDatePrecision' | 'status'> & { isNeutralSite: boolean; completedAt: Date | null };
 
 function gamesOf(
   match: MatchBase,
@@ -141,6 +143,7 @@ function gamesOf(
     sportEventSlotId: `event-slot-${String(match.roundNumber)}`,
     gameNumber,
     scheduledDate: gameNumber === 1 ? match.scheduledDate : null,
+    scheduledDatePrecision: gameNumber === 1 ? match.scheduledDatePrecision : null,
     isNeutralSite: match.isNeutralSite,
     status,
     completedAt,

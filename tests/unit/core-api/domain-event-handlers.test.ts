@@ -1,4 +1,4 @@
-import { BackgroundJobType, ContestEntryStatus, ContestStatus, isDeclaredSportEventTransition, ProviderCode, SeasonCompetitionStatus, SeasonSlotStatus, SportEventStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestEntryStatus, ContestStatus, isDeclaredSportEventTransition, ProviderCode, SeasonCompetitionStatus, SeasonSlotStatus, SportEventStatus, StartPrecision, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import { BACKGROUND_JOB_PAYLOADS, BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import {
   DOMAIN_EVENT_HANDLERS,
@@ -36,6 +36,7 @@ import { instanceOf } from '../../support/narrow';
 import { mockFn } from '../../support/mock-fn';
 import type { ContestRepository } from '@poolmaster/shared/db';
 import { SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
+import { timed } from '../../support/timed-starts';
 
 const START = new Date('2026-05-02T20:00:00.000Z');
 const SETTLE_AT = new Date('2026-05-04T23:00:00.000Z');
@@ -280,7 +281,7 @@ describe('SPORT_EVENT_FIELD_SYNCED handlers', () => {
     sportEvent: { id: 'sport-event-1', status },
     providerId: 'balldontlie',
     externalId: 'week-2',
-    games: [{ games: [{ providerGameId: 'g1', gameNumber: 1 }], homeTeamExternalId: 'bears', awayTeamExternalId: 'lions', scheduledAt: KICKOFF }],
+    games: [{ games: [{ providerGameId: 'g1', gameNumber: 1 }], homeTeamExternalId: 'bears', awayTeamExternalId: 'lions', scheduledAt: timed(KICKOFF) }],
   });
 
   it('queues one job per event that syncs the provider\'s games, then tiers and prices the field, with the games as their kickoffs\' instants', async () => {
@@ -291,7 +292,7 @@ describe('SPORT_EVENT_FIELD_SYNCED handlers', () => {
         sportEventId: 'sport-event-1',
         providerId: 'balldontlie',
         externalId: 'week-2',
-        games: [{ games: [{ providerGameId: 'g1', gameNumber: 1 }], homeTeamExternalId: 'bears', awayTeamExternalId: 'lions', scheduledAt: KICKOFF.toISOString() }],
+        games: [{ games: [{ providerGameId: 'g1', gameNumber: 1 }], homeTeamExternalId: 'bears', awayTeamExternalId: 'lions', scheduledAt: { at: KICKOFF.toISOString(), precision: StartPrecision.DATE_TIME } }],
       },
       sportEventId: 'sport-event-1',
       runAt: undefined,
@@ -319,7 +320,7 @@ describe('SPORT_EVENT_FIELD_SYNCED handlers', () => {
   it('keeps each game\'s slot code through the job\'s payload as the runner reads it, so a coded game is still placed by its code when the job runs', async () => {
     const synced: SportEventFieldSynced = {
       ...fieldSynced(SportEventStatus.DRAFT),
-      games: [{ games: [{ providerGameId: 'g1', gameNumber: 1 }], slotPlace: reg(2), homeTeamExternalId: 'bears', awayTeamExternalId: 'lions', scheduledAt: KICKOFF }],
+      games: [{ games: [{ providerGameId: 'g1', gameNumber: 1 }], slotPlace: reg(2), homeTeamExternalId: 'bears', awayTeamExternalId: 'lions', scheduledAt: timed(KICKOFF) }],
     };
 
     const [job] = await follow.jobs(synced, { queue: watchedQueue(), sportEventChanged: NOBODY_TOLD });

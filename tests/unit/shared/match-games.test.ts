@@ -15,6 +15,7 @@ function game(gameNumber: number, overrides: Partial<SportEventRoundMatchGame> =
     sportEventSlotId: 'slot',
     gameNumber,
     scheduledDate: null,
+    scheduledDatePrecision: null,
     isNeutralSite: false,
     status: MatchStatus.SCHEDULED,
     completedAt: null,

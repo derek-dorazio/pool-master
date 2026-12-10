@@ -34,6 +34,7 @@ import {
 import { recordStatements } from '../statement-log';
 import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
+import { timed } from '../../support/timed-starts';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -201,7 +202,7 @@ describe('the events sync\'s rating-window events', () => {
       // poolmaster-allow-query-in-loop: a test fixture's teams
       await getPrisma().sportEventParticipant.create({ data: { sportEventId, participantId: team.id } });
     }
-    const slate: ProviderScheduledGame[] = games.map((game) => ({ games: [{ providerGameId: game.providerGameId, gameNumber: 1 }], homeTeamExternalId: game.teams[0], awayTeamExternalId: game.teams[1], scheduledAt: game.startsAt }));
+    const slate: ProviderScheduledGame[] = games.map((game) => ({ games: [{ providerGameId: game.providerGameId, gameNumber: 1 }], homeTeamExternalId: game.teams[0], awayTeamExternalId: game.teams[1], scheduledAt: timed(game.startsAt) }));
     const { providerGames } = integrationSportEventServices(getAppPrisma());
 
     await expect(providerGames.syncGames({ sportEventId, providerId: providerSourceIdOf(ProviderCode.BALLDONTLIE), externalId: '2026', games: slate }))

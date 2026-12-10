@@ -10,7 +10,7 @@
  * result with Zod and persists it through the event's scoring family.
  */
 
-import type { CompetitionFormat, ProviderCode, ProviderDateSpan, ProviderEventIdKind, ProviderEventScope, ProviderPlace, ProviderSeasonType, SportEventParticipantStatus, ProviderSlotPlay, ProviderSession, Sport, SportStat } from '@poolmaster/shared/domain';
+import type { CompetitionFormat, ProviderCode, ProviderDateSpan, ProviderEventIdKind, ProviderEventScope, ProviderPlace, ProviderSeasonType, SportEventParticipantStatus, ProviderSlotPlay, ProviderSession, Sport, SportStat, StartWithPrecision } from '@poolmaster/shared/domain';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import { JobErrorType } from '@poolmaster/shared/domain';
 
@@ -367,7 +367,8 @@ export interface ProviderScheduledGame {
   slotPlace?: ProviderPlace;
   homeTeamExternalId: string;
   awayTeamExternalId: string;
-  scheduledAt: Date | null;
+  /** Game 1's kickoff and how precise the feed sent it (#3068): a day only, or a time of day. Null when it sent none. */
+  scheduledAt: StartWithPrecision | null;
 }
 
 /** A provider's id for one game of a match, with the game's number in it. */
@@ -378,9 +379,10 @@ export interface ProviderScheduledGameId {
   /**
    * A series' later game's own scheduled start, as the feed lists it (#2773): the Game's kickoff.
    * Absent for Game 1, whose start is its match's (`ProviderScheduledGame.scheduledAt`, the one
-   * source of Game 1's kickoff), and for a later game the feed lists with no start.
+   * source of Game 1's kickoff), and for a later game the feed lists with no start. Carries how
+   * precise the feed sent it (#3068).
    */
-  startsAt?: Date;
+  startsAt?: StartWithPrecision;
 }
 
 /** Which games' box scores a caller of `getBoxScores` wants (#2026). */

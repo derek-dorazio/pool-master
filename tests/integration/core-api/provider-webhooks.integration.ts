@@ -12,6 +12,7 @@ import { sportRowKeys } from '../../support/sport-rows';
 import { mapEventToProvider, fixtureSeasonId } from '../../support/event-edition';
 import { sportPlay } from '../../support/sport-play';
 import { mapGameAtProvider } from '../../support/game-provider-mappings';
+import { timedPrecisionOf } from '../../support/timed-starts';
 
 // BALLDONTLIE's webhook notifications reach POST /api/v1/provider-webhooks/balldontlie (#1498),
 // signed with the endpoint secret. A verified notification about a game queues one live-score sync,
@@ -158,7 +159,7 @@ describe('BALLDONTLIE webhook receiver', () => {
       return prisma.sportEventRoundMatchGame.create({
         data: {
           sportEventId: tournament.id, sportEventRoundMatchId: match.id, sportEventSlotId: round.sportEventSlotId, gameNumber: 1,
-          scheduledDate: round.scheduledDate, status: round.roundNumber === 1 ? 'COMPLETED' : 'IN_PROGRESS',
+          scheduledDate: round.scheduledDate, scheduledDatePrecision: timedPrecisionOf(round.scheduledDate), status: round.roundNumber === 1 ? 'COMPLETED' : 'IN_PROGRESS',
         },
       });
     }));

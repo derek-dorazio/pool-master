@@ -23,7 +23,7 @@ export function weekEventDetail(input: {
   participants: ProviderParticipant[];
   games: ProviderScheduledGame[];
 }): SportEventDetail | null {
-  const times = input.games.flatMap((game) => (game.scheduledAt === null ? [] : [game.scheduledAt.getTime()]));
+  const times = input.games.flatMap((game) => (game.scheduledAt === null ? [] : [game.scheduledAt.at.getTime()]));
   if (times.length === 0) return null;
   return {
     externalId: input.providerSeasonId,

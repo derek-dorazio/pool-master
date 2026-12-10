@@ -16,6 +16,7 @@ import { type PlayoffGame, type PlayoffTeam } from './series-playoffs';
 import type { PlayoffsSource, SeriesLeaguePaths } from './series-playoffs-reader';
 import { teamConference } from './team-conference';
 import { POSTSEASON_FLAG_REQUEST } from './provider-slot-places';
+import { StartPrecision } from '@poolmaster/shared/domain';
 
 /** A field the document leaves optional but without which a row cannot be placed or scored. */
 function required<Value>(value: Value | undefined, path: string, row: string, field: string): Value {
@@ -41,11 +42,12 @@ export function toNhlPlayoffTeam(team: NhlTeam, path: string): PlayoffTeam {
  * up to a day before the real start. That errs on the safe side (picks lock early, never late) and
  * is not this fix coming undone; the next sync after the league sets the time moves it.
  */
-function nhlGameStart(game: NhlGame, path: string, row: string): number {
+function nhlGameStart(game: NhlGame, path: string, row: string): Pick<PlayoffGame, 'start' | 'startPrecision'> {
   const time = game.start_time_utc;
-  if (time === null || time === undefined) return Date.parse(required(game.game_date, path, row, 'game_date'));
+  // `game_date` alone is a day the league has not timed yet (#3068).
+  if (time === null || time === undefined) return { start: Date.parse(required(game.game_date, path, row, 'game_date')), startPrecision: StartPrecision.DATE };
   if (!nhlStartInstantSchema.safeParse(time).success) throw new BalldontlieContractError(path, [`${row} has a start_time_utc that is no instant: ${time}`]);
-  return Date.parse(time);
+  return { start: Date.parse(time), startPrecision: StartPrecision.DATE_TIME };
 }
 
 export function toNhlPlayoffGame(game: NhlGame, path: string): PlayoffGame {
@@ -54,7 +56,7 @@ export function toNhlPlayoffGame(game: NhlGame, path: string): PlayoffGame {
     id: required(game.id, path, row, 'id'),
     season: required(game.season, path, row, 'season'),
     postseason: required(game.postseason, path, row, 'postseason'),
-    start: nhlGameStart(game, path, row),
+    ...nhlGameStart(game, path, row),
     home: toNhlPlayoffTeam(required(game.home_team, path, row, 'home_team'), path),
     away: toNhlPlayoffTeam(required(game.away_team, path, row, 'away_team'), path),
     state: game.status_state,
