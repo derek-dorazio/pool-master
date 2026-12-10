@@ -6,7 +6,7 @@
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { JobTrigger, ParticipantType, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, Sport } from '@poolmaster/shared/domain';
+import { JobTrigger, ParticipantType, eventDatesFromSlots, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, Sport } from '@poolmaster/shared/domain';
 import { PrismaParticipantProviderMappingRepository } from '../../../packages/core-api/src/adapters/prisma-participant-provider-mapping-repository';
 import { PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
 import { PrismaSportLeagueRosterRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-roster-repository';
@@ -18,6 +18,7 @@ import { fixtureSeasonId } from '../../support/event-edition';
 import { inMemorySyncRuns } from '../../support/in-memory-sync-runs';
 import { syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
 import { insertTestSportLeague } from '../../support/test-sport-league';
+import { expectDefined } from '../../support/expect-defined';
 import { cleanupTestData, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 
@@ -292,12 +293,13 @@ describe('the roster sync', () => {
   });
 
   it('keeps a rostered player out of the league\'s team lookups when the provider numbers them as it numbers a team', async () => {
-    const { league, chiefs } = await rosteredLeague();
+    const { league, seasonId, chiefs } = await rosteredLeague();
     const { run } = rosterSync(() => [{ externalId: '17', name: 'Player Seventeen', teamExternalId: '17', teamName: 'Kansas City Chiefs', positionCode: 'QB' }]);
     await run(league.id);
+    const event = await getPrisma().sportEvent.create({ data: { sportLeagueId: league.id, sportLeagueSeasonId: seasonId, name: 'Week 1', ...expectDefined(eventDatesFromSlots([{ startsAt: new Date('2026-09-10T00:00:00.000Z'), endsAt: null }])) } });
 
     const mappings = await new PrismaParticipantProviderMappingRepository(getPrisma())
-      .findByProviderExternalIds(ProviderCode.BALLDONTLIE, { sportLeagueId: league.id }, ['17']);
+      .findByProviderExternalIds(ProviderCode.BALLDONTLIE, { sportEventId: event.id }, ['17']);
 
     expect(mappings.map((mapping) => mapping.participantId)).toEqual([chiefs.id]);
   });

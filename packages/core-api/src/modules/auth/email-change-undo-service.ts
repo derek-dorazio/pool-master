@@ -155,6 +155,7 @@ export class EmailChangeUndoService {
    * the links from later changes and the open reset links, and signs the account out everywhere,
    * in one transaction. Unknown, used, cancelled and expired links are one answer,
    * `EMAIL_CHANGE_UNDO_LINK_INVALID`.
+   * Due: a link's expiry has not come; and the links issued at or after this one, which it cancels.
    */
   async undo(token: string): Promise<void> {
     const tokenHash = hashResetToken(token);

@@ -73,6 +73,7 @@ export interface ChampionshipRepository {
    * Cases:
    * - whole-year: every finish of the year
    * - settled-since: only those whose contest settled at or after the moment
+   * Due: a since-window: League Home's recent finals, the finishes settled in the last few days.
    */
   findByLeagueYear(leagueId: string, championshipYear: number, settledSince?: Date): Promise<SettledContestSquadFinish[]>;
   /** The places of every finish the squad has in the league, counted or not (#2022: its all-time medals). */
@@ -94,6 +95,7 @@ export interface ChampionshipRepository {
    * - one-year: the year's completed contests however late they went final
    * - finished-since: the year's contests that went final at or after the moment
    * - named-contests: the named contests that are completed
+   * Due: a since-window: League Home's recent finals, the contests ended or settled in the last few days.
    */
   findFinalContests(leagueId: string, filter: FinalContestFilter): Promise<FinalContest[]>;
   /** How many entries each contest named has (#2022), keyed by contest id; a contest with none is left out. */

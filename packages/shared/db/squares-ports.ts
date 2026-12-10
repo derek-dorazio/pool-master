@@ -53,6 +53,7 @@ export interface ContestSquaresRepository {
    * its first period not scored (#1773). A postponed game counts only while its kickoff is after
    * `now`: one whose kickoff has passed waits for its new date (#2701). The draw itself checks all
    * of it again when it runs.
+   * Due: a squares board whose game kicks off by the time: the auto-draw draws it.
    */
   findDueForAutoDraw(now: Date, kickoffBy: Date): Promise<string[]>;
   /** The contest's frozen winners, by period. */

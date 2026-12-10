@@ -8,7 +8,7 @@ import { periodBody, resultBody } from '../../support/match-requests';
 import { sportPlay } from '../../support/sport-play';
 import { expect } from '@jest/globals';
 import type { SportEventPlayerFieldRow } from '@poolmaster/shared/db';
-import { ContestStatus, RoundStatus, type SportEventContest, ContestType, PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, SlotWindowStatus, Sport, SportEventStatus, SportEventParticipantStatus, type SportEvent, type SportEventOverview, MatchSide, TierSetKind } from '@poolmaster/shared/domain';
+import { ContestStatus, RoundStatus, type SportEventContest, ContestType, PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, SlotWindowStatus, Sport, SportEventStatus, SportEventParticipantStatus, type SportEvent, type SportEventOverview, MatchSide } from '@poolmaster/shared/domain';
 import { createEventHandlers } from '../../../packages/core-api/src/modules/events/handler';
 import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
 import type { SportEventServices } from '../../../packages/core-api/src/modules/events/wiring';
@@ -467,11 +467,11 @@ describe('rounds, field and tiers', () => {
     expect(removed.statusCode).toBe(204);
   });
 
-  it('reads and writes the set of the slot a slot route names, its player set when the tier read asks for one (#2054), answering each write with the field valued in that slot (#2044)', async () => {
+  it('reads and writes the set of the slot a slot route names, its FIELD set, answering each write with the field valued in that slot (#2044)', async () => {
     const { services, handlers } = fakes();
     const slotParams = { eventId: EVENT_ID, seasonSlotId: 'season-slot-r32' };
 
-    expect((await callHandler(handlers.listEventSlotTiers, stubRequest({ params: slotParams, query: { setKind: TierSetKind.PLAYER } }))).body).toEqual({ tiers: [] });
+    expect((await callHandler(handlers.listEventSlotTiers, stubRequest({ params: slotParams }))).body).toEqual({ tiers: [] });
     expect((await callHandler(handlers.replaceEventSlotTiers, stubRequest({ params: slotParams, body: { tiers: [] } }))).body).toEqual({ tiers: [] });
     for (const [handler, body] of [
       [handlers.listEventSlotParticipants, undefined],
@@ -481,7 +481,6 @@ describe('rounds, field and tiers', () => {
     ] as const) {
       expect((await callHandler(handler, stubRequest({ params: slotParams, body }))).body).toMatchObject({ participants: [{ id: 'sep-1' }] });
     }
-    expect(services.tiers.listTiers).toHaveBeenCalledWith(EVENT_ID, { seasonSlotId: 'season-slot-r32', setKind: TierSetKind.PLAYER });
     expect(services.tiers.listTiers).toHaveBeenCalledWith(EVENT_ID, { seasonSlotId: 'season-slot-r32' });
     expect(services.tiers.replaceTiers).toHaveBeenCalledWith({ sportEventId: EVENT_ID, seasonSlotId: 'season-slot-r32', tiers: [] });
     expect(services.tiers.autoAssignTiers).toHaveBeenCalledWith({ sportEventId: EVENT_ID, seasonSlotId: 'season-slot-r32', tierSize: 3 });

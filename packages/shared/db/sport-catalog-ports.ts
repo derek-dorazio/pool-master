@@ -316,7 +316,7 @@ export interface SportEventRepository {
    * DRAFT events with a Season slot still to start (by its status) after `after` and by `by`
    * (#2049), by start date then name. The caller judges the next slot to start
    * (`nextSlotToStart`) from the slots.
-   * A due read: a slot's start inside the window is what makes a draft due a warning.
+   * Due: a draft event whose slot starts within the window: the draft-event notice tells the root admin.
    */
   findDraftsWithSlotStartingWithin(after: Date, by: Date): Promise<SportEvent[]>;
   /**
@@ -397,6 +397,7 @@ export interface SportEventRepository {
    * The automatic release sweep's candidates (#1823): DRAFT events with a slot starting after
    * `now` and by `horizon` (#2049), each with its next slot's start, of an active sport league whose event sync names a provider and whose automatic
    * release is on, each with what the sweep needs to judge its own window.
+   * Due: an event whose first slot starts within the release horizon: auto-release releases it.
    */
   findAutoReleaseCandidates(now: Date, horizon: Date): Promise<SportEventAutoReleaseCandidate[]>;
   /**
@@ -421,6 +422,7 @@ export interface SportEventRepository {
    * Cases:
    * - live-only: an `IN_PROGRESS` event only, as the scheduled live-score sweep reads them
    * - due-to-start: with `startedBy`, also a `SCHEDULED` auto-lifecycle event that starts by then
+   * Due: an event in play, or a scheduled one starting by the notification's time: the live-score sweep pulls its scores.
    */
   findNotifiedEventsByProviderId(query: ProviderIdNotifiedEventQuery): Promise<ProviderNotifiedEvent[]>;
   /**
@@ -430,6 +432,7 @@ export interface SportEventRepository {
    * Cases:
    * - live-only: `IN_PROGRESS` events only
    * - due-to-start: with `startedBy`, also `SCHEDULED` auto-lifecycle events that start by then
+   * Due: an event in play, or a scheduled one starting by the notification's time: the live-score sweep pulls its scores.
    */
   findNotifiedEventsOfGames(query: GameNotifiedEventQuery): Promise<ProviderNotifiedEvent[]>;
   /**
@@ -439,6 +442,7 @@ export interface SportEventRepository {
    * `finishedEventContestStatuses` still covers, which missed going live (#2927). Held events too,
    * since a hold stops only the event's own status (#2642). Ids only, unordered: the job reads each
    * event again.
+   * Due: an event whose contests' cutoff has come: the go-live job takes them live.
    */
   findIdsWithContestsAtCutoff(now: Date, contestStatuses: readonly ContestStatus[], finishedEventContestStatuses: readonly ContestStatus[]): Promise<string[]>;
 }
@@ -784,7 +788,10 @@ export interface SportLeagueOverviewFacts {
 }
 
 export interface SportLeagueOverviewReader {
-  /** Every sport league's facts, as of `now`. */
+  /**
+   * Every sport league's facts, as of `now`.
+   * Due: the next start of each league's Season, for its overview.
+   */
   readFacts(now: Date): Promise<SportLeagueOverviewFacts>;
 }
 

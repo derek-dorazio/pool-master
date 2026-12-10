@@ -318,7 +318,7 @@ export const getVersion = <ThrowOnError extends boolean = false>(options?: Optio
 /**
  * List leagues
  *
- * Returns the leagues the caller belongs to, together with the caller's own memberships once as an array. It powers the welcome page, header selector and My Leagues overview. The leagues list is the one inherently multi-league surface, so it is the one place the viewer's relationship travels as a set rather than per row (access rule A8). `search` and `isActive` narrow it; nothing pages it.
+ * Returns the leagues the caller belongs to, together with the caller's own memberships once as an array. It powers the welcome page, header selector and My Leagues overview. The leagues list is the one inherently multi-league surface, so it is the one place the viewer's relationship travels as a set rather than per row (access rule A8). Nothing narrows or pages it.
  *
  * A root admin reads every league through `listCustomerLeagues`.
  */
@@ -1024,7 +1024,7 @@ export const getLeaguePlanUsage = <ThrowOnError extends boolean = false>(options
 /**
  * List what a contest can be made of now
  *
- * Every active template, of one sport league or all, with the Season slots of its league's current Season a contest made from it would cover now (#2020): its label, suggested name, dates, the teams seated in its slots' games, whether it can open now, and its default scoring; and each of their events once, with the name of its next slot still to start, for its card: the league's favorite sport leagues' events first (#2722). And every sport in the order Create contest lists its chips, the league's favorites' sports first. Create contest sends an offering's templateId, contestType, sportEventId and startingSlotId, and starts from its suggested name. An offering that can no longer open is left out. Commissioner only. Seven reads, however many templates, slots, events and favorites: the five of the offerings, the league's favorites and the sports.
+ * Every active template of every sport league, with the Season slots of its league's current Season a contest made from it would cover now (#2020): its label, suggested name, dates, the teams seated in its slots' games, whether it can open now, and its default scoring; and each of their events once, with the name of its next slot still to start, for its card: the league's favorite sport leagues' events first (#2722). And every sport in the order Create contest lists its chips, the league's favorites' sports first. Create contest sends an offering's templateId, contestType, sportEventId and startingSlotId, and starts from its suggested name. An offering that can no longer open is left out. Commissioner only. Seven reads, however many templates, slots, events and favorites: the five of the offerings, the league's favorites and the sports.
  */
 export const listContestOfferings = <ThrowOnError extends boolean = false>(options: Options<ListContestOfferingsData, ThrowOnError>): RequestResult<ListContestOfferingsResponses, ListContestOfferingsErrors, ThrowOnError> => (options.client ?? client).get<ListContestOfferingsResponses, ListContestOfferingsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

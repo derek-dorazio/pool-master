@@ -47,11 +47,18 @@ export interface BackgroundJobRepository {
    * running ones whose lease ended (their task stopped mid-run). Each becomes RUNNING with one
    * more attempt, started at `now` (#1861), leased until `leaseUntil`, and loses its dedupe key for good (a retry has none). Rows another task holds
    * are passed over, so two tasks never claim one job.
+   * Due: a queued job's run time, or a running job's lease end, has come: the runner claims it.
    */
   claimDue(claim: { now: Date; limit: number; leaseUntil: Date }): Promise<BackgroundJob[]>;
-  /** Whether a queued job of one of these types, reading this Provider, is due by `now` (#2029): one read. */
+  /**
+   * Whether a queued job of one of these types, reading this Provider, is due by `now` (#2029): one read.
+   * Due: a queued job's run time has come: the sync tick holds a provider's pull while one is due.
+   */
   hasDueJob(input: { providerId: string; types: readonly BackgroundJobType[]; now: Date }): Promise<boolean>;
-  /** Whether a job of `type` about this event runs, or is queued due by `now` (#2927): one read. */
+  /**
+   * Whether a job of `type` about this event runs, or is queued due by `now` (#2927): one read.
+   * Due: a queued job's run time has come: a sweep queues no second job while one runs or is due.
+   */
   hasActiveJob(input: { type: BackgroundJobType; sportEventId: string; now: Date }): Promise<boolean>;
   /*
    * Each mark is fenced to the claim that ran the try: it writes only while the job is still
@@ -99,6 +106,7 @@ export interface BackgroundJobRepository {
   /**
    * Deletes up to `limit` jobs in `status` (SUCCEEDED or FAILED) completed before `cutoff`;
    * returns how many. One batch per call.
+   * Due: retention: a finished job completed before the kept window is deleted.
    */
   deleteBatchCompletedBefore(
     status: typeof BackgroundJobStatus.SUCCEEDED | typeof BackgroundJobStatus.FAILED,
@@ -114,12 +122,14 @@ export interface BackgroundJobRepository {
    * - by-event: only the event's own jobs
    * - by-league: the league's own jobs and its events' jobs, not another league's
    * - league-without-events: a league with no events, by its own jobs alone
+   * Due: the window the root admin's Activity grid asks for, by when each job was created.
    */
   findActivity(filter: BackgroundJobActivityFilter): Promise<BackgroundJob[]>;
   /**
    * The jobs whose latest try hit `errorType` since `since` (#1881), counted per scope in one
    * grouped read: those that ended FAILED on it (by completion time), and those waiting to retry
    * after it (by when that try started). A job that later succeeded no longer counts.
+   * Due: the window the failure alert counts over, since the caller's time.
    */
   countByScope(filter: { errorType: JobErrorType; since: Date }): Promise<BackgroundJobScopeCount[]>;
   /**
@@ -128,6 +138,7 @@ export interface BackgroundJobRepository {
    * later (a follow-up queued for the future) is not counted, so it never holds back the schedule.
    * A subject with no such job kept is left out. The sync tick paces each sync by it, so no server
    * task remembers it.
+   * Due: a job due by the tick's time: the sync tick paces each sync by its latest.
    */
   findLatestRunAt(filter: { type: BackgroundJobType; by: 'sportLeagueId' | 'sportEventId'; ids: readonly string[]; dueBy: Date }): Promise<Map<string, Date>>;
 }

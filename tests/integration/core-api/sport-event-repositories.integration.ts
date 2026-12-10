@@ -262,6 +262,20 @@ describe('SportEventRepository — writes', () => {
     expect(statements).toHaveLength(1);
     await expect(findUnindexedScans(getPrisma(), statements.map(({ sql }) => ({ sql, test: 'findIdsWithContestsAtCutoff' })))).resolves.toEqual([]);
   });
+  it('finds a scheduled event for its go-live job by its covered slots, not its computed start: not while its slot starts later', async () => {
+    const { events } = repos();
+    const now = new Date('2026-06-05T12:00:00.000Z');
+    const slotOfEventWhere = (sportEventId: string) => ({ eventSlot: { sportEventId } });
+    // Its computed start has passed, but its one slot (a game moved later) has not started.
+    const startLater = await createEvent('Computed Start Passed, Slot Ahead');
+    await createContestFixture(startLater.id);
+    // poolmaster-allow-computed-write: the slot's start, later than the event's, is the case under test; its games are not
+    await getPrisma().sportLeagueSeasonCompetitionSlot.updateMany({ where: slotOfEventWhere(startLater.id), data: { startsAt: new Date('2026-06-08T12:00:00.000Z') } });
+
+    const found = await events.findIdsWithContestsAtCutoff(now, [ContestStatus.OPEN, ContestStatus.DRAFT], [ContestStatus.OPEN]);
+
+    expect(found).not.toContain(startLater.id);
+  });
 });
 
 describe('SportEventRoundRepository — writes', () => {
@@ -823,7 +837,7 @@ describe('FIELD Game repository (#2008)', () => {
 });
 
 describe('Participant and provider-mapping repositories — additions', () => {
-  it('[of-sport] PrismaParticipantProviderMappingRepository.findByProviderExternalIds: finds participants by ids, and provider mappings by participants and by a provider\'s identifiers within a sport league or a sport, none in another sport', async () => {
+  it('PrismaParticipantRepository.findByIds and PrismaParticipantProviderMappingRepository.findByParticipant: finds participants by ids, leaving out an unknown id, and provider mappings by participant', async () => {
     const { participants, mappings } = repos();
     const [ana] = await createParticipants(['Ana']);
     await getPrisma().participantProviderMapping.create({
@@ -832,16 +846,9 @@ describe('Participant and provider-mapping repositories — additions', () => {
 
     await expect(participants.findByIds([ana.id, randomUUID()])).resolves.toEqual([expect.objectContaining({ id: ana.id })]);
     await expect(mappings.findByParticipant(ana.id)).resolves.toEqual([expect.objectContaining({ externalId: 'pg-1' })]);
-    await expect(mappings.findByProviderExternalIds(ProviderCode.BALLDONTLIE, { sportLeagueId: ana.sportLeagueId }, ['pg-1', 'pg-2'])).resolves.toEqual([
-      expect.objectContaining({ participantId: ana.id }),
-    ]);
-    await expect(mappings.findByProviderExternalIds(ProviderCode.BALLDONTLIE, { sport: Sport.GOLF }, ['pg-1'])).resolves.toEqual([
-      expect.objectContaining({ participantId: ana.id }),
-    ]);
-    await expect(mappings.findByProviderExternalIds(ProviderCode.BALLDONTLIE, { sport: Sport.TENNIS }, ['pg-1'])).resolves.toEqual([]);
   });
 
-  it('[of-event] PrismaParticipantProviderMappingRepository.findByProviderExternalIds: finds a provider\'s identifier in the league of the event asked about, leaving out the same identifier in another league', async () => {
+  it('PrismaParticipantProviderMappingRepository.findByProviderExternalIds: finds a provider\'s identifier in the league of the event asked about, leaving out the same identifier in another league', async () => {
     const { mappings } = repos();
     const event = await createEvent('Mapped Open');
     const { sportLeagueId } = await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: event.id }, select: { sportLeagueId: true } });

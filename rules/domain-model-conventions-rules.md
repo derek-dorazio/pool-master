@@ -1056,6 +1056,31 @@ never works one out from other data, however reliable the inference looks.
   league whose `playoff_seeds` is `SENT` (NFL, WNBA `playoff_seed`), or keyed in or pasted
   through the `set-bracket-seeds` skill. No sync writes a seat.
 
+### The model, not the clock, says what happened
+
+Whether something started, finished, is current or came before is a fact the model holds: a
+status, a Season slot's `startsAt` and status, a Season's `championshipYear`, a current pointer.
+A query reads that fact; it never works it out by comparing a time, however close the time looks.
+
+- **Smell:** "last year's winner" found by an event's start date; an event treated as started
+  because `SportEvent.startDate` has passed; "the current Season" taken as the one whose dates
+  cover today.
+- **Due reads are the one place a query compares a time.** A due read finds the rows whose time
+  has come so a job can act on them (reminders to send, picks to lock, a sync to run), or bounds
+  a window the read is defined by (a rate window, a since-cursor, a retention cut-off). Its port
+  member (or the method, with no port) says so in a `Due:` line in its JSDoc, naming what the read
+  moves or bounds: `Due: picks lock at the slot's posted start`.
+- **`SportEvent.startDate` and `endDate` are computed** from the event's Season slots, so no
+  `where` compares them, a due read included: read the covered Season slots' `startsAt` and
+  status. The one exception is a test-data branch (an object that also says `isTestData: true`,
+  or requires it through a relation filter, such as `slots: { some: { seasonSlot: { isTestData:
+  true } } }`), whose slots no sync schedules.
+- `npm run rules:check:due-reads` (`scripts/check-due-reads.mjs`) fails a time comparison in a
+  query's `where` (followed through locals and through helper functions, in the same file or
+  imported) with no `Due:` line, and any event-date comparison outside a test-data branch, at
+  zero; `--list` prints every due read. A where that reaches the query as a parameter hides its
+  comparisons from it, and a review holds those.
+
 ### Feed fit: right source or none, and a mismatch is raised, not bridged
 
 A provider's feed is shaped for the provider, not for PoolMaster. When the two do not fit, the

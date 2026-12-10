@@ -100,6 +100,7 @@ export interface EmailMessageRepository {
   /**
    * Which of `sportEventIds` had a contest told it moved at or after `since`, in one read (#1735):
    * queued, sent or skipped alike, since each was the told change.
+   * Due: a since-window: the events a move email already went out for since the caller's time, so it is not sent twice.
    */
   findEventsToldOfMoveSince(query: { sportEventIds: readonly string[]; since: Date }): Promise<Set<string>>;
   /**
@@ -154,11 +155,13 @@ export interface EmailMessageRepository {
    * Clears the subject and bodies of emails created at or after `from` and before `before`;
    * returns how many. The window keeps each sweep on the `created_at` index: an open-ended
    * cutoff re-reads every email cleared before, and the planner scans the whole table for it.
+   * Due: retention: sent emails' content created in the window is cleared.
    */
   clearContentCreatedBetween(from: Date, before: Date): Promise<number>;
   /**
    * Deletes up to `limit` emails created before `cutoff`; returns how many. One batch, so a
    * caller deleting many rows never holds one long-running delete.
+   * Due: retention: emails created before the cutoff are deleted.
    */
   deleteBatchCreatedBefore(cutoff: Date, limit: number): Promise<number>;
   /**
@@ -177,11 +180,13 @@ export interface EmailMessageRepository {
    * that still keeps its content, in two grouped reads however many emails there are. A key
    * nothing was sent of is absent. Sent means the transport accepted it, whatever SES said after.
    * A root admin's copy (`adminCopyOfEmailMessageId`) is not a send.
+   * Due: a since-window: the sends the email report counts.
    */
   summarizeSentSince(since: Date): Promise<EmailSendSummary[]>;
   /**
    * The newest email of `templateKey` sent at or after `since` that still keeps its subject and
    * bodies (#1870), or undefined. Never a root admin's copy.
+   * Due: a since-window: the latest send of a template the preview reads.
    */
   findLatestSentWithContent(templateKey: EmailTemplateKey, since: Date): Promise<SentEmailContent | undefined>;
   /** Where each invitation's latest email of `templateKey` stands, by invitation id. */

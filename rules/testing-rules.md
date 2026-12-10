@@ -1431,6 +1431,21 @@ would hide a case: a fork inside a where-builder helper, a selecting value whose
 `undefined`, and more than two optional selectors (`architecture-rules.md` §5 *One function per
 question*). A `where` passed in from another file is still read as given; review holds that.
 
+**Every case has a production caller.** A case only a test sends is dead: it keeps a branch, a
+selector and a test alive for no one, and the next writer reads it as a question the app asks. So
+each optional input of a forked query method's port (an optional parameter, an optional field of
+an object parameter, or a field only some arms of a union parameter have) is sent by at least one
+call outside tests (core-api source or a repo script), and each query parameter of a route is sent
+by at least one production client: a call of a generated-SDK function (imported from the SDK) in
+the web app, a repo script or core-api source, an operational script that calls the deployed API by
+path (the QA residue sweep), or a URL the API writes itself (an email's link). An SDK call with no
+options sends no parameter. `npm run rules:check:query-callers`
+(`scripts/check-query-callers.mjs`) fails the rest at zero; `--list` shows each input's production
+callers. A call that passes an object it did not write out, spreads one in, or passes on its own
+optional value counts as sending everything, so the check is a floor: a review still asks who sends
+each input such a call carries. Delete a dead input with its branch and its tests; never keep one
+for a test's convenience (a test builds its rows instead).
+
 **Forks that ask different questions are different methods.** When the cases of a method are not
 refinements of one question (a different lookup key, a different caller's set of rows), split it
 into named methods, each with fewer cases: `architecture-rules.md` §5 *One function per question*.

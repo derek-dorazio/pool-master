@@ -346,24 +346,6 @@ export const LeagueContextResponseSchema = z.object({
 export type LeagueContextResponse = z.infer<typeof LeagueContextResponseSchema>;
 
 /**
- * The league-list query: the caller's own leagues (access rule A2), narrowed. A root admin
- * reads every league through Customers (`listCustomerLeagues`), not here (#1896).
- */
-export const LeagueListQuerySchema = z.object({
-  search: z
-    .string()
-    .trim()
-    .min(1)
-    .optional()
-    .describe('Case-insensitive substring matched against the league name. A filter, never a slice — see §16.'),
-  isActive: z
-    .boolean()
-    .optional()
-    .describe('Optional active/inactive filter. Omitted returns both.'),
-}).describe('League-list query. Narrows the result; it never pages it.');
-export type LeagueListQuery = z.infer<typeof LeagueListQuerySchema>;
-
-/**
  * The leagues list — the one inherently multi-league surface, and so the one exception A8
  * allows. The viewer's relationship differs per league, and the selector must show which of
  * your leagues you run, so the relationship travels as a SET: one `LeagueMembership[]`
@@ -456,7 +438,6 @@ registerSchema('ChangeLeagueMemberRoleRequest', ChangeLeagueMemberRoleRequestSch
 registerSchema('AcceptInvitationRequest', AcceptInvitationRequestSchema);
 registerSchema('CsvImportRow', CsvImportRowSchema);
 registerSchema('ImportLeagueMembersRequest', ImportLeagueMembersRequestSchema);
-registerSchema('LeagueListQuery', LeagueListQuerySchema);
 registerSchema('LeagueDto', LeagueDtoSchema);
 registerSchema('LeagueMembershipDto', LeagueMembershipDtoSchema);
 registerSchema('EmailMessageStatus', EmailMessageStatusSchema);

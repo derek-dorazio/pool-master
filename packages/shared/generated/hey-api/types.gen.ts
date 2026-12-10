@@ -3756,20 +3756,6 @@ export type ImportLeagueMembersRequest = {
 };
 
 /**
- * League-list query. Narrows the result; it never pages it.
- */
-export type LeagueListQuery = {
-    /**
-     * Case-insensitive substring matched against the league name. A filter, never a slice — see §16.
-     */
-    search?: string;
-    /**
-     * Optional active/inactive filter. Omitted returns both.
-     */
-    isActive?: boolean;
-};
-
-/**
  * A league. Returned wherever a league is read — the selector, league home, and root-admin management rows are the same object.
  */
 export type LeagueDto = {
@@ -11820,7 +11806,7 @@ export type SportEventTierSetDto = {
      */
     seasonSlotId: string;
     /**
-     * Which set of the slot this is (#2054): FIELD, the teams or individuals a tiered or budget contest picks from, or PLAYER, the players a Clutch Card picks one a tier from. A slot may hold one of each. The slot tier read takes it as its setKind query.
+     * Which set of the slot this is (#2054): FIELD, the teams or individuals a tiered or budget contest picks from, or PLAYER, the players a Clutch Card picks one a tier from. A slot may hold one of each. The slot tier read lists the FIELD set.
      */
     setKind: 'FIELD' | 'PLAYER';
     /**
@@ -12146,7 +12132,7 @@ export type SportEventDto = {
          */
         seasonSlotId: string;
         /**
-         * Which set of the slot this is (#2054): FIELD, the teams or individuals a tiered or budget contest picks from, or PLAYER, the players a Clutch Card picks one a tier from. A slot may hold one of each. The slot tier read takes it as its setKind query.
+         * Which set of the slot this is (#2054): FIELD, the teams or individuals a tiered or budget contest picks from, or PLAYER, the players a Clutch Card picks one a tier from. A slot may hold one of each. The slot tier read lists the FIELD set.
          */
         setKind: 'FIELD' | 'PLAYER';
         /**
@@ -12827,7 +12813,7 @@ export type SportEventListResponse = {
              */
             seasonSlotId: string;
             /**
-             * Which set of the slot this is (#2054): FIELD, the teams or individuals a tiered or budget contest picks from, or PLAYER, the players a Clutch Card picks one a tier from. A slot may hold one of each. The slot tier read takes it as its setKind query.
+             * Which set of the slot this is (#2054): FIELD, the teams or individuals a tiered or budget contest picks from, or PLAYER, the players a Clutch Card picks one a tier from. A slot may hold one of each. The slot tier read lists the FIELD set.
              */
             setKind: 'FIELD' | 'PLAYER';
             /**
@@ -13487,7 +13473,7 @@ export type SportEventResponse = {
              */
             seasonSlotId: string;
             /**
-             * Which set of the slot this is (#2054): FIELD, the teams or individuals a tiered or budget contest picks from, or PLAYER, the players a Clutch Card picks one a tier from. A slot may hold one of each. The slot tier read takes it as its setKind query.
+             * Which set of the slot this is (#2054): FIELD, the teams or individuals a tiered or budget contest picks from, or PLAYER, the players a Clutch Card picks one a tier from. A slot may hold one of each. The slot tier read lists the FIELD set.
              */
             setKind: 'FIELD' | 'PLAYER';
             /**
@@ -14434,16 +14420,6 @@ export type SportEventPricePreviewQuery = {
      * How fast prices fall from the top: 1 is a straight line; higher keeps the top few expensive and drops the middle of the field towards the floor.
      */
     steepness: number;
-};
-
-/**
- * Which set of a slot a tier read takes (#2054).
- */
-export type SportEventSlotTierQuery = {
-    /**
-     * Which of the slot's sets to read (#2054): FIELD (the default), its team or individual set, or PLAYER, the players a Clutch Card picks from. A slot holding no set of that kind reads no tiers.
-     */
-    setKind?: 'FIELD' | 'PLAYER';
 };
 
 /**
@@ -16979,16 +16955,6 @@ export type ContestOfferingDto = {
          */
         name: string;
     }>;
-};
-
-/**
- * Narrows a league's offerings.
- */
-export type ListContestOfferingsQuery = {
-    /**
-     * Only this sport league's offerings; omitted, every sport league's.
-     */
-    sportLeagueId?: string;
 };
 
 /**
@@ -42820,16 +42786,7 @@ export type GetVersionResponse = GetVersionResponses[keyof GetVersionResponses];
 export type ListLeaguesData = {
     body?: never;
     path?: never;
-    query?: {
-        /**
-         * Case-insensitive substring matched against the league name. A filter, never a slice — see §16.
-         */
-        search?: string;
-        /**
-         * Optional active/inactive filter. Omitted returns both.
-         */
-        isActive?: boolean;
-    };
+    query?: never;
     url: '/api/v1/leagues/';
 };
 
@@ -44876,12 +44833,7 @@ export type ListContestOfferingsData = {
     path: {
         id: string;
     };
-    query?: {
-        /**
-         * Only this sport league's offerings; omitted, every sport league's.
-         */
-        sportLeagueId?: string;
-    };
+    query?: never;
     url: '/api/v1/leagues/{id}/contest-management/offerings';
 };
 
@@ -46937,12 +46889,7 @@ export type ListEventSlotTiersData = {
         eventId: string;
         seasonSlotId: string;
     };
-    query?: {
-        /**
-         * Which of the slot's sets to read (#2054): FIELD (the default), its team or individual set, or PLAYER, the players a Clutch Card picks from. A slot holding no set of that kind reads no tiers.
-         */
-        setKind?: 'FIELD' | 'PLAYER';
-    };
+    query?: never;
     url: '/api/v1/events/{eventId}/slots/{seasonSlotId}/tiers';
 };
 
