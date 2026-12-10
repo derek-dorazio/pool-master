@@ -641,7 +641,7 @@ describe('PredictionService.voidUnplayedGamePicks — a game postponed or moved 
     await service.voidUnplayedGamePicks(sportEvent.id);
     await service.voidUnplayedGamePicks(sportEvent.id);
 
-    expect(context.week.writtenJobs.slice(beforeVoid)).toEqual([eventRebuildJob(sportEvent.id), reopenVoidedWeeksJob(sportEvent.id, input.contestId)]);
+    expect(context.week.writtenJobs.slice(beforeVoid)).toEqual([eventRebuildJob(sportEvent.id), eventLiveStandingsJob(sportEvent.id), reopenVoidedWeeksJob(sportEvent.id, input.contestId)]);
     expect(context.wakes.mock.calls.length - wakesBeforeVoid).toBe(1);
   });
 
@@ -667,6 +667,15 @@ const reopenVoidedWeeksJob = (sportEventId: string, contestId: string) => ({
   type: BackgroundJobType.REOPEN_VOIDED_ENTRY_WEEKS,
   payload: { sportEventId, contestId },
   dedupeKey: `${BackgroundJobType.REOPEN_VOIDED_ENTRY_WEEKS}:${sportEventId}:${contestId}`,
+  sportEventId,
+  runAt: undefined,
+  start: TEST_JOB_START,
+});
+
+const eventLiveStandingsJob = (sportEventId: string) => ({
+  type: BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS,
+  payload: { sportEventId },
+  dedupeKey: `${BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS}:${sportEventId}`,
   sportEventId,
   runAt: undefined,
   start: TEST_JOB_START,

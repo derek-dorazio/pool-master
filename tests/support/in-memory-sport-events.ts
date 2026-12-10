@@ -9,6 +9,7 @@
  */
 
 import { movedToSlotsOf } from './moved-to-slots';
+import { previousEditionIdsAmong } from './sport-event-rows';
 import type {
   CoveredProviderEvent,
   ParticipantProviderMappingRepository,
@@ -767,8 +768,8 @@ export class InMemorySportEvents {
         && (!filters.releasedOnly || row.status !== 'DRAFT')
         // An event's league the store never made (addEvent's default) counts as on.
         && (!filters.activeSportLeaguesOnly || !this.sportLeagues.some((league) => league.id === row.sportLeagueId && !league.isActive))
-        && (filters.startsBefore === undefined || row.startDate < filters.startsBefore)
       )),
+      findPreviousEditionIds: async (id) => previousEditionIdsAmong(this.events, id),
       createMany: async (inputs: readonly SportEventCreate[]) => {
         // A Season slot belongs to at most one event: its unique key, raised the same way.
         const taken = new Set([...this.slotsByEvent.values()].flat().map((slot) => slot.id));

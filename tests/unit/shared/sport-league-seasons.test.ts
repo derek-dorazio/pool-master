@@ -11,6 +11,7 @@ import {
   testEventSlotRefusal,
   LeaguePhase,
   orderSportLeagueSeasons,
+  previousSeasonIds,
   SeasonCompetitionStatus,
   SeasonSlotStatus,
   seasonsToSync,
@@ -378,5 +379,18 @@ describe('syncSeasonStateOf', () => {
 
   it('keeps the end of a Season where it is: the lead moves only the start', () => {
     expect(syncSeasonStateOf([season('2026-09-01', '2027-02-15')], day('2027-02-16'), 14)).toBe(SyncSeasonState.OFFSEASON);
+  });
+});
+
+describe('previousSeasonIds', () => {
+  it("maps each Season to its league's Season with the next lower championship year, whatever order they come in, and leaves out each league's first", () => {
+    const seasons = [
+      { id: 'pga-2026', sportLeagueId: 'pga', championshipYear: 2026 },
+      { id: 'nfl-2025', sportLeagueId: 'nfl', championshipYear: 2025 },
+      { id: 'pga-2024', sportLeagueId: 'pga', championshipYear: 2024 },
+      { id: 'nfl-2026', sportLeagueId: 'nfl', championshipYear: 2026 },
+    ];
+
+    expect(previousSeasonIds(seasons)).toEqual(new Map([['pga-2026', 'pga-2024'], ['nfl-2026', 'nfl-2025']]));
   });
 });

@@ -83,6 +83,7 @@ import { fieldReads } from './field-reads';
 import { InMemoryLeaderboardSnapshots } from './in-memory-leaderboard-snapshots';
 import { sportRowKeys } from './sport-rows';
 import { entrySlotOfEventInFixture } from './contest-rows';
+import { previousEditionIdsAmong } from './sport-event-rows';
 
 /** The status an event's slots stand at when it is seeded at a status: what bubbling would have left them at. */
 const SEASON_SLOT_STATUS_OF_EVENT: Record<SportEventStatus, SeasonSlotStatus> = {
@@ -535,8 +536,6 @@ export class InMemoryContestWorld {
           && (!filter?.excludeStatuses || !filter.excludeStatuses.includes(contest.status))).map((contest) => contest.id),
       findBySportEvents: async (sportEventIds) =>
         [...this.contests.values()].filter((contest) => contest.sportEventIds.some((sportEventId) => sportEventIds.includes(sportEventId))),
-      findByStatuses: async (statuses) =>
-        [...this.contests.values()].filter((contest) => statuses.includes(contest.status)),
       findLeagueContestsOnSportEvents: async (leagueId, sportEventIds) =>
         [...this.contests.values()].filter((contest) => contest.leagueId === leagueId && contest.sportEventIds.some((sportEventId) => sportEventIds.includes(sportEventId))),
       findDraftsStartingBy: async (query) => this.draftsStartingBy(query),
@@ -611,14 +610,12 @@ export class InMemoryContestWorld {
       delete: async (id) => {
         this.contests.delete(id);
       },
-      deleteAbandonedDraftsBatch: async (lastEventStartedBefore, limit) => {
+      // A draft ages by its covered slots' own starts, never its events' (#2976); this world's slots are synced.
+      deleteAbandonedDraftsBatch: async (lastSlotStartedBefore, limit) => {
         const abandoned = [...this.contests.values()]
-          .filter((contest) => {
-            const events = contest.sportEventIds.flatMap((id) => this.sportEvents.get(id) ?? []);
-            return contest.status === ContestStatus.DRAFT
-              && events.length > 0
-              && events.every((event) => event.startDate < lastEventStartedBefore);
-          })
+          .filter((contest) => contest.status === ContestStatus.DRAFT
+            && contest.coveredSlots.length > 0
+            && contest.coveredSlots.every((slot) => slot.startsAt !== null && new Date(slot.startsAt) < lastSlotStartedBefore))
           .sort((left, right) => left.id.localeCompare(right.id))
           .slice(0, limit);
         for (const contest of abandoned) this.contests.delete(contest.id);
@@ -957,9 +954,9 @@ export class InMemoryContestWorld {
           && (filters.sportLeagueId === undefined || event.sportLeagueId === filters.sportLeagueId)
           && (filters.sportLeagueSeasonId === undefined || event.sportLeagueSeasonId === filters.sportLeagueSeasonId)
           && (filters.slotDefinitionIds === undefined || event.slotDefinitions.some((definition) => filters.slotDefinitionIds?.includes(definition.id) === true))
-          && (filters.startsBefore === undefined || event.startDate < filters.startsBefore)
           && (filters.slotStillToStartWithin === undefined || this.hasSlotStillToStartWithin(event.id, filters.slotStillToStartWithin)))
         .sort((a, b) => a.startDate.getTime() - b.startDate.getTime()),
+      findPreviousEditionIds: async (id) => previousEditionIdsAmong([...this.sportEvents.values()], id),
       findSlots: async (ids) => new Map(ids.map((id) => [id, this.seasonSlotsOf(id)])),
       countParticipants: async (ids) =>
         new Map(ids.map((id) => [id, this.fieldSizes.get(id) ?? 0])),

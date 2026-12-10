@@ -588,6 +588,8 @@ describe('Settling a squares contest with its game (#1355, #1460)', () => {
       { type: 'RECHECK_EVENT_REMINDERS', payload: { sportEventId: eventId } },
       // A moved Match can be its competition's FINAL, so the champion follows its result (#2158).
       { type: 'REFRESH_SEASON_COMPETITION_STATUS', payload: { of: 'EVENT_FINALS', sportEventId: eventId } },
+      // A decided game tells its event's live contests their standings, in a job, not in the request (#2849).
+      { type: 'SPORT_EVENT_LIVE_STANDINGS', payload: { sportEventId: eventId } },
     ]);
 
     const { statements: jobStatements } = await recordStatements(() => drainBackgroundJobs());

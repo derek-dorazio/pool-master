@@ -95,10 +95,6 @@ function createMockInvitationRepo(
       createdAt: new Date(),
       updatedAt: new Date(),
     }))),
-    update: mockFn<LeagueInvitationRepository['update']>(async (id, updates) => ({
-      ...buildInvitation({ id }),
-      ...updates,
-    })),
     ...overrides,
   });
 }
@@ -545,10 +541,10 @@ describe('InvitationService', () => {
       await deliverQueuedEmail();
 
       expect(emailState?.status).toBe('QUEUED');
-      const update = jest.mocked(invitationRepo.update).mock.calls[0][1];
+      const update = jest.mocked(invitationRepo.renewPending).mock.calls[0][1];
       expect(update.inviteCode).toBeDefined();
       expect(update.inviteCode).not.toBe('oldcode');
-      const expiryDays = ((update.expiresAt as Date).getTime() - before) / (24 * 60 * 60 * 1000);
+      const expiryDays = (update.expiresAt.getTime() - before) / (24 * 60 * 60 * 1000);
       expect(expiryDays).toBeGreaterThan(6.9);
       expect(expiryDays).toBeLessThan(7.1);
       expect(renewed.inviteCode).toBe(update.inviteCode);
@@ -566,8 +562,8 @@ describe('InvitationService', () => {
 
       await service.resendEmailInvitation('league-1', 'invite-1', 'owner-1');
 
-      const update = jest.mocked(invitationRepo.update).mock.calls[0][1];
-      expect((update.expiresAt as Date).getTime()).toBeGreaterThan(Date.now());
+      const update = jest.mocked(invitationRepo.renewPending).mock.calls[0][1];
+      expect(update.expiresAt.getTime()).toBeGreaterThan(Date.now());
       expect(update).not.toHaveProperty('status');
     });
 
@@ -579,7 +575,7 @@ describe('InvitationService', () => {
       await expect(service.resendEmailInvitation('league-1', 'link-1', 'owner-1')).rejects.toMatchObject({
         code: 'LEAGUE_INVITATION_NOT_RESENDABLE',
       });
-      expect(invitationRepo.update).not.toHaveBeenCalled();
+      expect(invitationRepo.renewPending).not.toHaveBeenCalled();
     });
 
     it.each([InvitationStatus.ACCEPTED, InvitationStatus.REVOKED])(
@@ -590,9 +586,24 @@ describe('InvitationService', () => {
         await expect(service.resendEmailInvitation('league-1', 'invite-1', 'owner-1')).rejects.toBeInstanceOf(
           InvitationInvalidError,
         );
-        expect(invitationRepo.update).not.toHaveBeenCalled();
+        expect(invitationRepo.renewPending).not.toHaveBeenCalled();
       },
     );
+
+    it('refuses a resend with LEAGUE_INVITATION_NOT_RESENDABLE and queues no email when the invitation was settled after it was read', async () => {
+      const mailDelivery = {
+        providerName: 'smtp' as const,
+        send: mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail-1' })),
+      };
+      const { invitationRepo, service } = createResendService(buildInvitation({ id: 'invite-1' }), mailDelivery);
+      jest.mocked(invitationRepo.renewPending).mockResolvedValue(null);
+
+      await expect(service.resendEmailInvitation('league-1', 'invite-1', 'owner-1')).rejects.toMatchObject({
+        code: 'LEAGUE_INVITATION_NOT_RESENDABLE',
+      });
+      await deliverQueuedEmail();
+      expect(mailDelivery.send).not.toHaveBeenCalled();
+    });
 
     it('reports an invitation from another league as not found', async () => {
       const { service } = createResendService(buildInvitation({ id: 'invite-1', leagueId: 'other-league' }));
@@ -632,9 +643,7 @@ describe('InvitationService', () => {
         memberJoined: NOBODY_TOLD,
       }));
       await service.revokeInviteLink('league-1', 'abc123');
-      expect(invitationRepo.update).toHaveBeenCalledWith(invitation.id, {
-        status: InvitationStatus.REVOKED,
-      });
+      expect(invitationRepo.revokePending).toHaveBeenCalledWith(invitation.id);
     });
 
     it.each([InvitationStatus.ACCEPTED, InvitationStatus.REVOKED])(
@@ -655,9 +664,28 @@ describe('InvitationService', () => {
         await expect(service.revokeInviteLink('league-1', 'abc123')).rejects.toMatchObject({
           code: 'LEAGUE_INVITATION_NOT_CANCELLABLE',
         });
-        expect(invitationRepo.update).not.toHaveBeenCalled();
+        expect(invitationRepo.revokePending).not.toHaveBeenCalled();
       },
     );
+
+    it('refuses a revoke with LEAGUE_INVITATION_NOT_CANCELLABLE when the invitation was accepted after it was read', async () => {
+      const invitationRepo = createMockInvitationRepo({
+        findByCode: jest.fn().mockResolvedValue(buildInvitation({ leagueId: 'league-1', inviteCode: 'abc123' })),
+        revokePending: jest.fn().mockResolvedValue(null),
+      });
+      const service = new InvitationService(invitationDeps({
+        invitations: invitationRepo,
+        memberships: createMockMembershipRepo(),
+        leagues: createMockLeagueRepo(),
+        users: fakeUserRepo(),
+        contests: NO_CONTESTS,
+        memberJoined: NOBODY_TOLD,
+      }));
+
+      await expect(service.revokeInviteLink('league-1', 'abc123')).rejects.toMatchObject({
+        code: 'LEAGUE_INVITATION_NOT_CANCELLABLE',
+      });
+    });
 
     it('throws InvitationNotFoundError for unknown code', async () => {
       const service = new InvitationService(invitationDeps({
@@ -721,7 +749,32 @@ describe('InvitationService', () => {
       expect(squadRepo.create).toHaveBeenCalledTimes(1);
       expect(squadMembershipRepo.create).toHaveBeenCalledTimes(1);
       expect(membershipRepo.create).toHaveBeenNthCalledWith(1, expect.objectContaining({ role: LeagueRole.MEMBER, userId: 'new-user' }));
-      expect(invitationRepo.update).toHaveBeenCalled();
+      expect(invitationRepo.recordUse).toHaveBeenCalled();
+    });
+
+    it.each([
+      ['revoked', { status: InvitationStatus.REVOKED }, 'LEAGUE_INVITATION_REVOKED'],
+      ['used up', { status: InvitationStatus.PENDING, maxUses: 2, currentUses: 2 }, 'LEAGUE_INVITATION_EXHAUSTED'],
+      ['deleted', null, 'LEAGUE_INVITATION_REVOKED'],
+    ] as const)('refuses an accept whose invitation was %s after it was read with %s, and seats no one', async (_settled, current, code) => {
+      const invitation = buildInvitation({ leagueId: 'league-1', inviteCode: 'valid-code', expiresAt: new Date('2099-01-01') });
+      const invitationRepo = createMockInvitationRepo({
+        findByCode: jest.fn().mockResolvedValue(invitation),
+        findById: jest.fn().mockResolvedValue(current === null ? null : { ...invitation, ...current }),
+        recordUse: jest.fn().mockResolvedValue(null),
+      });
+      const membershipRepo = createMockMembershipRepo();
+      const service = new InvitationService(invitationDeps({
+        invitations: invitationRepo,
+        memberships: membershipRepo,
+        leagues: createMockLeagueRepo(),
+        users: createProvisioningUsers(),
+        contests: NO_CONTESTS,
+        memberJoined: NOBODY_TOLD,
+      }));
+
+      await expect(service.acceptInvitation('valid-code', 'new-user')).rejects.toMatchObject({ code });
+      expect(membershipRepo.create).not.toHaveBeenCalled();
     });
 
     it('pool-master-d9x sends join success email after membership acceptance', async () => {
@@ -1051,7 +1104,8 @@ describe('InvitationService', () => {
 
       await service.acceptInvitation('code', 'user-1');
 
-      expect(invitationRepo.update).toHaveBeenCalledWith(invitation.id, {
+      expect(invitationRepo.recordUse).toHaveBeenCalledWith(invitation, { acceptedAt: expect.any(Date), acceptedBy: 'user-1' });
+      await expect(jest.mocked(invitationRepo.recordUse).mock.results[0].value).resolves.toMatchObject({
         currentUses: 1,
         acceptedAt: expect.any(Date),
         acceptedBy: 'user-1',
