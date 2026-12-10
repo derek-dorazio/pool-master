@@ -12,6 +12,16 @@ export function managesLeague(
   viewer: { isRootAdmin: boolean },
   membership: Pick<LeagueMembership, 'status' | 'role'> | null | undefined,
 ): boolean {
-  if (viewer.isRootAdmin) return true;
+  return viewer.isRootAdmin || isActiveCommissioner(membership);
+}
+
+/**
+ * Whether the membership is an active commissioner's (#2962): the viewer's own seat, with no
+ * root-admin bypass. It answers what is a commissioner's own rather than what they may do: the
+ * setup guide (#2705) and the league selector's Commissioner label.
+ */
+export function isActiveCommissioner(
+  membership: Pick<LeagueMembership, 'status' | 'role'> | null | undefined,
+): boolean {
   return membership?.status === LeagueMembershipStatus.ACTIVE && membership.role === LeagueRole.COMMISSIONER;
 }
