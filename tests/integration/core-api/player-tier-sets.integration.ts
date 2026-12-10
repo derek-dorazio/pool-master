@@ -9,17 +9,18 @@ import { randomUUID } from 'node:crypto';
 import { BackgroundJobType, ContestType, ParticipantType, SeasonSlotStatus, Sport, SportEventStatus, TierSetKind, ValuationSource } from '@poolmaster/shared/domain';
 import { PrismaPlayerTierSetRepository, PrismaSportEventParticipantRepository, PrismaSportEventSlotParticipantValuationRepository, PrismaSportEventSlotTierRepository } from '../../../packages/core-api/src/adapters';
 import { createPlayerTierSetService, createSportEventTierService } from '../../../packages/core-api/src/modules/events/wiring';
-import { freshEventEdition, eventRoundSlots } from '../../support/event-edition';
+import { freshEventEdition, createEventOnRoundSlots } from '../../support/event-edition';
 import { createMatchRow } from '../../support/match-rows';
 import { playerPickTemplate } from '../../support/player-pick-template';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { expectSameStatementCount } from '../query-scaling';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationEventLifecycle, integrationSettlementWiring, integrationSportEventServices, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, integrationEventLifecycle, integrationSettlementWiring, integrationSportEventServices, setupIntegrationTests, teardownIntegrationTests, createTestUser } from '../helpers';
 import { mapSportEventToDto } from '../../../packages/core-api/src/mappers/sport-events.mapper';
 import { PrismaSportLeaguePageReader } from '../../../packages/core-api/src/adapters/prisma-sport-league-page-reader';
 import { BuildPlayerTierSetsJobPayloadSchema, buildPlayerTierSetsJobHandler } from '../../../packages/core-api/src/modules/events/player-tier-sets-job';
 import { DISCARD_BACKGROUND_JOB, RunAgainLater } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { expectSecondRunWritesNothing } from '../run-twice';
+import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -45,15 +46,17 @@ async function clutchPlayoff(input: { teams: number; playersPerTeam: number; onB
   const stars = await prisma.platformTierProfile.findUniqueOrThrow({ where: { code: 'CLUTCH_CARD_STARS' }, select: { id: true } });
   await prisma.sportLeague.update({ where: { id: league.id }, data: { playerPlatformTierProfileId: stars.id } });
   const edition = await freshEventEdition(prisma, { sport: Sport.FOOTBALL, sportLeagueId: league.id, championshipYear: YEAR });
-  const event = await prisma.sportEvent.create({ data: { ...edition, name: `Playoffs ${randomUUID().slice(0, 8)}`, startDate: KICKOFF, status: SportEventStatus.SCHEDULED } });
-  const [semifinalSlotId, finalSlotId] = await eventRoundSlots(prisma, event.id, [{ slotKind: 'SEMIFINAL' }, { slotKind: 'FINAL', isNeutralSite: true }], { isTestData: !input.synced });
+  const { event, eventSlotIds: [semifinalSlotId, finalSlotId] } = await createEventOnRoundSlots(prisma, { ...edition, name: `Playoffs ${randomUUID().slice(0, 8)}`, status: SportEventStatus.SCHEDULED }, [
+    { slotKind: 'SEMIFINAL', startsAt: KICKOFF },
+    { slotKind: 'FINAL', isNeutralSite: true, startsAt: new Date(KICKOFF.getTime() + 7 * 24 * 60 * 60 * 1000) },
+  ], { isTestData: !input.synced });
   const eventSlots = await prisma.sportEventSlot.findMany({ where: { sportEventId: event.id }, select: { id: true, sportLeagueSeasonCompetitionSlotId: true, seasonSlot: { select: { sportLeagueCompetitionSlotId: true } } } });
   const templateId = await playerPickTemplate(prisma, league.id);
   await prisma.contestConfigTemplateSlot.createMany({
     data: eventSlots.map((slot) => ({ sportLeagueId: league.id, templateId, sportLeagueCompetitionSlotId: slot.seasonSlot.sportLeagueCompetitionSlotId })),
   });
   const seasonSlotOf = (eventSlotId: string | undefined) => eventSlots.find((slot) => slot.id === eventSlotId)?.sportLeagueSeasonCompetitionSlotId ?? '';
-  const semifinalRound = await prisma.sportEventRound.create({ data: { sportEventId: event.id, sportEventSlotId: semifinalSlotId, roundNumber: 1, scheduledDate: KICKOFF } });
+  const semifinalRound = await prisma.sportEventRound.findUniqueOrThrow({ where: { sportEventId_roundNumber: { sportEventId: event.id, roundNumber: 1 } } });
 
   const teamCount = input.teams + (input.onBye ? 1 : 0);
   const teams = await prisma.participant.createManyAndReturn({
@@ -95,7 +98,7 @@ async function clutchPlayoff(input: { teams: number; playersPerTeam: number; onB
         teams: [teamRowOf(pair * 2), teamRowOf(pair * 2 + 1)], isNeutralSite: false, scheduledDate: KICKOFF, result: { scores: [24, 17], winnerSideNumber: 1 },
       });
     }
-    await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: seasonSlotOf(semifinalSlotId) }, data: { status: SeasonSlotStatus.COMPLETED } });
+    await setSlotStatusByHand(prisma, [seasonSlotOf(semifinalSlotId)], SeasonSlotStatus.COMPLETED, (await createTestUser({ isRootAdmin: true })).user.id);
   };
   /** The players of the teams knocked out in the semifinals: those of team 2k+1. */
   const losers = new Set(Array.from({ length: input.teams / 2 }, (_, pair) => teamRowOf(pair * 2 + 1)));
@@ -181,6 +184,7 @@ describe('Player tier sets (#2030)', () => {
     const service = createPlayerTierSetService(getAppPrisma(), integrationSettlementWiring());
     await service.buildDue(playoff.league.id, null);
     const before = await playerSetOf(playoff.semifinalSlotId);
+    // poolmaster-allow-computed-write: a ratings rebuild's new ratings, to show the built set keeps its players
     await getPrisma().sportLeagueSeasonParticipantTeam.updateMany({ where: { sportLeagueId: playoff.league.id }, data: { rating: 5 } });
 
     expect(await service.buildDue(playoff.league.id, null)).toMatchObject({ sportEventSlotIds: [] });

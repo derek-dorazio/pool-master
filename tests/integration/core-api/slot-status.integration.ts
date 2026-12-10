@@ -23,6 +23,7 @@ import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integ
 import { ErrorEnvelopeSchema, SportEventResponseSchema } from '@poolmaster/shared/dto';
 import { recordStatements, statementCounts } from '../statement-log';
 import { expectSecondRunWritesNothing } from '../run-twice';
+import { decideMatches, cancelMatches } from '../../support/match-rows';
 
 // Status bubbling (#2013) against real Postgres: Matches move their Season slot, and slots move
 // their event through the event lifecycle, each a guarded write carrying the next refresh. No mocks.
@@ -91,6 +92,11 @@ async function moveMatches(sportEventId: string, statuses: readonly MatchStatusW
   await new PrismaSportEventRoundMatchRepository(getAppPrisma()).applyStatuses(statuses, statusChanged.jobs);
 }
 
+/** Moves Matches as the feed's live statuses do, without the follow-up jobs: these tests refresh by hand. */
+async function setMatches(statuses: readonly MatchStatusWrite[]) {
+  await new PrismaSportEventRoundMatchRepository(getAppPrisma()).applyStatuses(statuses, []);
+}
+
 const seasonSlotStatus = async (id: string) => (await getPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id }, select: { status: true } })).status;
 const eventStatus = async (id: string) => (await getPrisma().sportEvent.findUniqueOrThrow({ where: { id }, select: { status: true } })).status;
 const queuedTypes = async (sportEventId: string) => (await getPrisma().backgroundJob.findMany({ where: { sportEventId, status: 'QUEUED' }, select: { type: true } })).map((job) => job.type).sort();
@@ -113,8 +119,8 @@ describe('status bubbling from Matches to the Season slot to the event (#2013)',
 
   it('completes the slot once every game is decided, then completes the event, and a refresh with nothing moved writes nothing', async () => {
     const { event, matchIds, seasonSlotId } = await week(2);
-    await getPrisma().sportEventRoundMatch.updateMany({ where: { id: { in: matchIds } }, data: { status: MatchStatus.COMPLETED } });
-    await getPrisma().sportEventRoundMatch.update({ where: { id: expectDefined(matchIds[1], 'match') }, data: { status: MatchStatus.CANCELLED } });
+    await decideMatches(getAppPrisma(), [expectDefined(matchIds[0], 'match')]);
+    await cancelMatches(getAppPrisma(), [expectDefined(matchIds[1], 'match')]);
 
     await service().refreshSlots(event.id);
     expect(await seasonSlotStatus(seasonSlotId)).toBe(SeasonSlotStatus.COMPLETED);
@@ -133,7 +139,7 @@ describe('status bubbling from Matches to the Season slot to the event (#2013)',
       // poolmaster-allow-query-in-loop: one fixture week per kind of slot
       const { event, matchIds, seasonSlotId } = await week(1);
       await getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: seasonSlotId }, data: { isTestData, label: isTestData ? uniqueTestSlotLabel() : null } });
-      await getPrisma().sportEventRoundMatch.updateMany({ where: { id: { in: matchIds } }, data: { status: MatchStatus.COMPLETED } });
+      await decideMatches(getAppPrisma(), matchIds);
 
       await service().refreshSlots(event.id);
 
@@ -144,7 +150,7 @@ describe('status bubbling from Matches to the Season slot to the event (#2013)',
 
   it('keeps a completed slot COMPLETED when a late feed change moves one of its games back, and raises one open late-change finding for the event however often it is refreshed', async () => {
     const { event, matchIds, seasonSlotId } = await week(2);
-    await getPrisma().sportEventRoundMatch.updateMany({ where: { id: { in: matchIds } }, data: { status: MatchStatus.COMPLETED } });
+    await decideMatches(getAppPrisma(), matchIds);
     await service().refreshSlots(event.id);
     expect(await seasonSlotStatus(seasonSlotId)).toBe(SeasonSlotStatus.COMPLETED);
     const lateChangeFindings = () => getPrisma().providerSyncFinding.findMany({
@@ -153,7 +159,11 @@ describe('status bubbling from Matches to the Season slot to the event (#2013)',
     });
     expect(await lateChangeFindings()).toEqual([]);
 
-    await getPrisma().sportEventRoundMatch.update({ where: { id: expectDefined(matchIds[0], 'match') }, data: { status: MatchStatus.IN_PROGRESS } });
+    await getPrisma().sportEventRoundMatch.update({
+      where: { id: expectDefined(matchIds[0], 'match') },
+      // poolmaster-allow-computed-write: a decided game moved back by a late feed change; the feed's status write leaves a result standing, so the slot's read is given the state by hand
+      data: { status: MatchStatus.IN_PROGRESS },
+    });
     await expect(service().refreshSlots(event.id)).resolves.toEqual({ changedCount: 0 });
     await service().refreshSlots(event.id);
 
@@ -227,8 +237,8 @@ describe('a root admin setting a slot\'s status (#2013)', () => {
   it('completes a slot whose game the feed postponed, keeping who set it, and answers the event completed with it in the same request', async () => {
     const admin = await createTestUser({ displayName: 'Slot Status Admin', isRootAdmin: true });
     const { event, matchIds, seasonSlotId } = await week(2);
-    await getPrisma().sportEventRoundMatch.update({ where: { id: expectDefined(matchIds[0], 'match') }, data: { status: MatchStatus.COMPLETED } });
-    await getPrisma().sportEventRoundMatch.update({ where: { id: expectDefined(matchIds[1], 'match') }, data: { status: MatchStatus.POSTPONED } });
+    await decideMatches(getAppPrisma(), [expectDefined(matchIds[0], 'match')]);
+    await setMatches([{ id: expectDefined(matchIds[1], 'match'), status: MatchStatus.POSTPONED }]);
     await service().refreshSlots(event.id);
     await service().refreshEvent(event.id);
     expect(await eventStatus(event.id)).toBe(SportEventStatus.IN_PROGRESS);
@@ -250,7 +260,7 @@ describe('a root admin setting a slot\'s status (#2013)', () => {
     expect(await eventStatus(event.id)).toBe(SportEventStatus.IN_PROGRESS);
     expect((await statusSet(seasonSlotId)).statusSetByUserId).toBe(admin.user.id);
 
-    await getPrisma().sportEventRoundMatch.updateMany({ where: { id: { in: matchIds } }, data: { status: MatchStatus.COMPLETED } });
+    await decideMatches(getAppPrisma(), matchIds);
     await service().refreshSlots(event.id);
 
     expect(await statusSet(seasonSlotId)).toEqual({ status: SeasonSlotStatus.COMPLETED, statusSetAt: null, statusSetByUserId: null });

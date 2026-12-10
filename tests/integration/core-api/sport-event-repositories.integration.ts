@@ -299,9 +299,8 @@ describe('SportEventRoundRepository — writes', () => {
     const { id: othersEventSlotId } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: other.id }, select: { id: true } });
 
     await expect(rounds.createMany([{ sportEventId: event.id, seasonSlotId: othersSlotId, roundNumber: 1, scheduledDate: event.startDate }])).rejects.toThrow();
-    await expect(getPrisma().sportEventRound.create({
-      data: { sportEventId: event.id, sportEventSlotId: othersEventSlotId, roundNumber: 1, scheduledDate: event.startDate },
-    })).rejects.toThrow();
+    // poolmaster-allow-computed-write: a round in another event's slot, which the database's key refuses
+    await expect(getPrisma().sportEventRound.create({ data: { sportEventId: event.id, sportEventSlotId: othersEventSlotId, roundNumber: 1, scheduledDate: event.startDate } })).rejects.toThrow();
     await expect(rounds.findBySportEvent(event.id)).resolves.toEqual([]);
   });
 
@@ -921,6 +920,7 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
   /** Gives an event one more slot the sync keeps, starting `daysAhead` days from now, with this status. */
   async function addSlot(event: { id: string; sportLeagueId: string; sportLeagueSeasonId: string }, daysAhead: number, status: SeasonSlotStatus = SeasonSlotStatus.SCHEDULED) {
     const slotId = await testSlotIdIn(getPrisma(), event.sportLeagueId, event.sportLeagueSeasonId, new Date(NOW.getTime() + daysAhead * DAY_MS), null, false);
+    // poolmaster-allow-computed-write: each slot status the read must handle, set as the test asks
     await getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: slotId }, data: { status } });
     await getPrisma().sportEventSlot.create({ data: { sportEventId: event.id, sportLeagueSeasonId: event.sportLeagueSeasonId, sportLeagueSeasonCompetitionSlotId: slotId } });
   }

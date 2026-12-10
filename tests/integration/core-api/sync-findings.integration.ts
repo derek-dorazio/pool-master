@@ -47,7 +47,8 @@ import { nameSlotDefinitionFor } from '../../support/sync-slots';
 import { sportRowKeys } from '../../support/sport-rows';
 import { sportPlay } from '../../support/sport-play';
 import { fixtureSeasonId, freshEventEdition } from '../../support/event-edition';
-import { linkTestSlot } from '../../support/test-slots';
+import { oneEventSlotId, testSlotIdIn } from '../../support/test-slots';
+import { createSlottedEvent, createEventOnSlots } from '../../support/slotted-events';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -189,10 +190,7 @@ describe('the sync findings table', () => {
     const prisma = getPrisma();
     const provider = await balldontlie();
     // One edition per event: a series has one event a year.
-    const event = async (name: string) => prisma.sportEvent.create({
-      data: { ...(await freshEventEdition(prisma)), name, startDate: NOW },
-      select: { id: true, sportLeagueId: true },
-    });
+    const event = async (name: string) => createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name, slots: [{ startsAt: NOW }] });
     const [week1, week2] = [await event('Week 1'), await event('Week 2')];
     const { sportLeagueId } = week1;
     const noField = (sportEventId: string): ProviderSyncFindingRaise => ({
@@ -214,10 +212,7 @@ describe('the sync findings table', () => {
     const prisma = getPrisma();
     const provider = await balldontlie();
     const league = await golfLeague();
-    const event = async (championshipYear: number, name: string) => prisma.sportEvent.create({
-      data: { ...(await freshEventEdition(prisma, { championshipYear, sportLeagueId: league.id })), name, startDate: NOW },
-      select: { id: true },
-    });
+    const event = async (championshipYear: number, name: string) => createSlottedEvent(prisma, { ...(await freshEventEdition(prisma, { championshipYear, sportLeagueId: league.id })), name, slots: [{ startsAt: NOW }] });
     const [dropped, back, nextYear] = [await event(2027, 'Dropped Open'), await event(2027, 'Back Open'), await event(2028, 'Next Open')];
     const unlisted = (sportEventId: string, providerValue: string): ProviderSyncFindingRaise => ({
       kind: ProviderSyncFindingKind.COVERED_EVENT_UNLISTED, severity: ProviderSyncFindingSeverity.ERROR, sportLeagueId: league.id, sportEventId, providerId: provider.id, providerValue, providerValueName: null,
@@ -239,10 +234,7 @@ describe('the sync findings table', () => {
   it('closes a player\'s not-in-Game findings naming another team than the one raised now, an unmapped one included, and keeps the one naming that team and another player\'s open', async () => {
     const prisma = getPrisma();
     const provider = await balldontlie();
-    const { id: sportEventId, sportLeagueId } = await prisma.sportEvent.create({
-      data: { ...(await freshEventEdition(prisma)), name: 'Box Score Week', startDate: NOW },
-      select: { id: true, sportLeagueId: true },
-    });
+    const { id: sportEventId, sportLeagueId } = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: 'Box Score Week', slots: [{ startsAt: NOW }] });
     const [chiefs, ravens] = await Promise.all(['Chiefs', 'Ravens'].map((name) => prisma.participant.create({ data: { sportLeagueId, name, participantType: 'TEAM' }, select: { id: true } })));
     const notInGame = (player: string, participantId: string | null): ProviderSyncFindingRaise => ({
       kind: ProviderSyncFindingKind.BOX_SCORE_PLAYER_NOT_IN_GAME, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId, sportEventId,
@@ -281,7 +273,7 @@ describe('the sync findings table', () => {
   it('turns only the league\'s open findings about the values given to a new severity, counting the sighting, and leaves a resolved one resolved and a new subject unraised', async () => {
     const prisma = getPrisma();
     const provider = await balldontlie();
-    const { sportLeagueId } = await prisma.sportEvent.create({ data: { ...(await freshEventEdition(prisma)), name: 'Edition', startDate: NOW }, select: { sportLeagueId: true } });
+    const { sportLeagueId } = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: 'Edition', slots: [{ startsAt: NOW }] });
     const unlisted = (providerValue: string): ProviderSyncFindingRaise => ({
       kind: ProviderSyncFindingKind.EVENT_ROUNDS_UNLISTED, severity: ProviderSyncFindingSeverity.INFO, sportLeagueId, sportEventId: null, providerId: provider.id, providerValue, providerValueName: providerValue,
     });
@@ -310,8 +302,9 @@ describe('the sync findings table', () => {
 
   it('keeps two slot findings on two slots of one event as two rows, each resolved on its own, and one row per slot when raised again', async () => {
     const prisma = getPrisma();
-    const event = await prisma.sportEvent.create({ data: { ...(await freshEventEdition(prisma)), name: 'Two Slots', startDate: NOW }, select: { id: true, sportLeagueId: true, sportLeagueSeasonId: true, startDate: true } });
-    const [first, second] = [await linkTestSlot(prisma, event), await linkTestSlot(prisma, event)];
+    const edition = await freshEventEdition(prisma);
+    const [first, second] = [await testSlotIdIn(prisma, edition.sportLeagueId, edition.sportLeagueSeasonId, NOW), await testSlotIdIn(prisma, edition.sportLeagueId, edition.sportLeagueSeasonId, NOW)];
+    const event = await createEventOnSlots(prisma, { ...edition, name: 'Two Slots', seasonSlotIds: [first, second] });
     const changed = (seasonSlotId: string): ProviderSyncFindingRaise => ({
       kind: ProviderSyncFindingKind.SLOT_CHANGED_AFTER_COMPLETED, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: event.sportLeagueId, sportEventId: event.id,
       providerId: null, providerValue: null, providerValueName: null, seasonSlotId,
@@ -332,8 +325,9 @@ describe('the sync findings table', () => {
   it('keeps one unnamed-event finding per Season slot of a slate, and resolves the slate\'s others but the slots still unnamed (#2442)', async () => {
     const prisma = getPrisma();
     const provider = await balldontlie();
-    const event = await prisma.sportEvent.create({ data: { ...(await freshEventEdition(prisma)), name: 'Slot Holder', startDate: NOW }, select: { id: true, sportLeagueId: true, sportLeagueSeasonId: true, startDate: true } });
-    const [stillUnnamed, namedNow] = [await linkTestSlot(prisma, event), await linkTestSlot(prisma, event)];
+    const edition = await freshEventEdition(prisma);
+    const [stillUnnamed, namedNow] = [await testSlotIdIn(prisma, edition.sportLeagueId, edition.sportLeagueSeasonId, NOW), await testSlotIdIn(prisma, edition.sportLeagueId, edition.sportLeagueSeasonId, NOW)];
+    const event = await createEventOnSlots(prisma, { ...edition, name: 'Slot Holder', seasonSlotIds: [stillUnnamed, namedNow] });
     const unnamed = (seasonSlotId: string): ProviderSyncFindingRaise => ({
       kind: ProviderSyncFindingKind.EVENT_NAME_MISSING, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: event.sportLeagueId, sportEventId: null,
       providerId: provider.id, providerValue: '2026', providerValueName: null, seasonSlotId,
@@ -398,8 +392,8 @@ describe('the sync findings table', () => {
     const prisma = getPrisma();
     const [own, other] = [await golfLeague(), await golfLeague()];
     const team = await prisma.participant.create({ data: { sportLeagueId: other.id, name: 'Other League Team', participantType: 'TEAM' }, select: { id: true } });
-    const event = await prisma.sportEvent.create({ data: { ...(await freshEventEdition(prisma)), name: 'Other League Slot', startDate: NOW }, select: { id: true, sportLeagueId: true, sportLeagueSeasonId: true, startDate: true } });
-    const slot = await linkTestSlot(prisma, event);
+    const event = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: 'Other League Slot', slots: [{ startsAt: NOW }], isTestData: true });
+    const slot = await oneEventSlotId(prisma, event.id);
     const data = { severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: own.id, firstSeenAt: NOW, lastSeenAt: NOW, statusChangedAt: NOW };
 
     await expect(prisma.providerSyncFinding.create({ data: { ...data, kind: ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING, participantId: team.id } })).rejects.toThrow(/provider_sync_findings_participant_id_fkey/);
@@ -794,7 +788,7 @@ describe('the failed sync finding (#2092)', () => {
     const prisma = getPrisma();
     const rootAdmin = await createTestUser({ isRootAdmin: true });
     const league = await golfLeague();
-    const event = await prisma.sportEvent.create({ data: { ...(await freshEventEdition(prisma, { sportLeagueId: league.id })), name: 'Failing Open', startDate: NOW }, select: { id: true } });
+    const event = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma, { sportLeagueId: league.id })), name: 'Failing Open', slots: [{ startsAt: NOW }] });
     const provider = await balldontlie();
     const syncRuns = new PrismaProviderSyncRunRepository(prisma);
     const findings = new ProviderSyncFindingService({
@@ -845,7 +839,7 @@ describe('the failed sync finding (#2092)', () => {
   it('fails as interrupted the run a job left in progress when the runner gives up on the job after its leases kept lapsing, opening its SYNC_FAILED finding, which a later completed run resolves (#1828)', async () => {
     const prisma = getPrisma();
     const league = await golfLeague();
-    const event = await prisma.sportEvent.create({ data: { ...(await freshEventEdition(prisma, { sportLeagueId: league.id })), name: 'Abandoned Open', startDate: NOW }, select: { id: true } });
+    const event = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma, { sportLeagueId: league.id })), name: 'Abandoned Open', slots: [{ startsAt: NOW }] });
     const provider = await balldontlie();
     const syncRuns = new PrismaProviderSyncRunRepository(prisma);
     const ledger = new ProviderSyncRunLedger(syncRuns, undefined, new ProviderSyncFindingService({

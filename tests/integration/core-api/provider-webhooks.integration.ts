@@ -71,9 +71,8 @@ async function linkedEvent(input: {
   if (input.gameId !== undefined) {
     await createRoundRows(getPrisma(), new PrismaSportEventRoundRepository(getAppPrisma()), event, [{ roundNumber: 1, scheduledDate: event.startDate }]);
     const round = await prisma.sportEventRound.findFirstOrThrow({ where: { sportEventId: event.id } });
-    const match = await prisma.sportEventRoundMatch.create({
-      data: { sportEventId: event.id, sportEventRoundId: round.id, matchNumber: 1 },
-    });
+    // poolmaster-allow-computed-write: the round's FIELD match, the game the webhook names; no field result is loaded to make it
+    const match = await prisma.sportEventRoundMatch.create({ data: { sportEventId: event.id, sportEventRoundId: round.id, matchNumber: 1 } });
     const game = await prisma.sportEventRoundMatchGame.create({
       data: { sportEventId: event.id, sportEventRoundMatchId: match.id, sportEventSlotId: round.sportEventSlotId, gameNumber: 1 },
     });
@@ -154,6 +153,7 @@ describe('BALLDONTLIE webhook receiver', () => {
     ]);
     const rounds = await prisma.sportEventRound.findMany({ where: { sportEventId: tournament.id }, orderBy: { roundNumber: 'asc' } });
     const [played, current] = await Promise.all(rounds.map(async (round) => {
+      // poolmaster-allow-computed-write: each round's FIELD match, the games the read names; no field result is loaded to make them
       const match = await prisma.sportEventRoundMatch.create({ data: { sportEventId: tournament.id, sportEventRoundId: round.id, matchNumber: 1 } });
       return prisma.sportEventRoundMatchGame.create({
         data: {

@@ -8,7 +8,6 @@
  */
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { randomUUID } from 'crypto';
-import type { Prisma } from '@prisma/client';
 import {
   ProviderCode,
   ProviderSyncFindingKind,
@@ -58,6 +57,7 @@ import {
   cleanupTestData,
   createTestUser,
   getApp,
+  getAppPrisma,
   getPrisma,
   getProviderRegistry,
   setupIntegrationTests,
@@ -70,10 +70,11 @@ import { SYNCED_PROVIDER_ID, syncLeagueTo, syncSeasonsTo } from '../../support/l
 import { nameSlotDefinitionFor } from '../../support/sync-slots';
 import { participantLeagueId } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
-import { eventRoundSlots, fixtureSeasonId, mapEventToProvider, withCurrentSeason } from '../../support/event-edition';
+import { fixtureSeasonId, mapEventToProvider, withCurrentSeason, createEventOnRoundSlots } from '../../support/event-edition';
 import { sportPlay } from '../../support/sport-play';
 import { insertTestSportLeague } from '../../support/test-sport-league';
-import { oneEventSlotId } from '../../support/test-slots';
+import { createSlottedEvent, createEventRounds } from '../../support/slotted-events';
+import { PrismaSportEventRepository } from '../../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
 
 // No mocks. The providers below are the test's own catalogs, registered on the shared app.
 
@@ -205,12 +206,7 @@ async function seedLeagueActivity(jobs: number) {
   const sportLeague = await prisma.sportLeague.create({ data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: `Activity Tour ${suffix}` } });
   for (let index = 0; index < jobs; index += 1) {
     const onLeague = index % 2 === 0;
-    const event = onLeague ? null : await prisma.sportEvent.create({
-      data: {
-        sportLeagueId: sportLeague.id, sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeague.id, 2026 + index), name: `Activity Open ${suffix} ${String(index)}`,
-        startDate: new Date(Date.now() + 7 * DAY),
-      },
-    });
+    const event = onLeague ? null : await createSlottedEvent(prisma, { sportLeagueId: sportLeague.id, sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeague.id, 2026 + index), name: `Activity Open ${suffix} ${String(index)}`, slots: [{ startsAt: new Date(Date.now() + 7 * DAY) }] });
     const job = await prisma.backgroundJob.create({
       data: event === null
         ? { type: 'SYNC_LEAGUE_EVENTS', trigger: 'ADMIN', startedByUserId: (await createTestUser()).user.id, payload: { sportLeagueId: sportLeague.id }, sportLeagueId: sportLeague.id, status: 'SUCCEEDED', completedAt: new Date(), result: { created: index } }
@@ -240,12 +236,9 @@ async function seedRateLimitedJobs() {
     data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: `Limited Tour ${suffix}` },
   });
   await syncLeagueTo(prisma, sportLeague.id, 'pga');
-  const events = await Promise.all([provider, tennisProvider].map(async (owner) => prisma.sportEvent.create({
-    data: {
-      sportLeagueId: sportLeague.id, sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeague.id, 2026), name: `Limited ${owner.providerName} ${suffix}`,
-      startDate: new Date(Date.now() + 7 * DAY),
-    },
-  })));
+  // One after the other: the first makes the league's slot definition the second reuses.
+  const limitedEvent = async (owner: { providerName: string }) => createSlottedEvent(prisma, { sportLeagueId: sportLeague.id, sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeague.id, 2026), name: `Limited ${owner.providerName} ${suffix}`, slots: [{ startsAt: new Date(Date.now() + 7 * DAY) }] });
+  const events = [await limitedEvent(provider), await limitedEvent(tennisProvider)];
   // An event's job is its league's sync provider's, whether or not the event holds its own id there
   // (a Season slate's event holds none, #2338): both events' jobs are BALLDONTLIE's. The tennis
   // provider syncs no league, so it counts none.
@@ -254,6 +247,7 @@ async function seedRateLimitedJobs() {
     data: [
       {
         type: 'SYNC_LEAGUE_EVENTS' as const, trigger: 'SYSTEM' as const, payload: { sportLeagueId: sportLeague.id },
+        // poolmaster-allow-computed-write: a failed, rate-limited job, a state the admin read counts; no queue write leaves a job failed
         sportLeagueId: sportLeague.id, status: 'FAILED' as const, errorType: 'RATE_LIMITED' as const, completedAt: new Date(),
       },
       ...events.map((event) => ({
@@ -296,10 +290,7 @@ async function seedSyncFindings(findings: number) {
   const providerRow = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE } });
   for (let index = 0; index < findings; index += 1) {
     const sportLeague = await prisma.sportLeague.create({ data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: `Findings Tour ${suffix} ${String(index)}` } });
-    const event = await prisma.sportEvent.create({
-      data: { sportLeagueId: sportLeague.id, sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeague.id, 2026), name: `Findings Open ${suffix} ${String(index)}`,
-        startDate: new Date(Date.now() + 7 * DAY) },
-    });
+    const event = await createSlottedEvent(prisma, { sportLeagueId: sportLeague.id, sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeague.id, 2026), name: `Findings Open ${suffix} ${String(index)}`, slots: [{ startsAt: new Date(Date.now() + 7 * DAY) }] });
     const changer = await createTestUser({ isRootAdmin: true });
     await prisma.providerSyncFinding.create({
       data: {
@@ -352,14 +343,9 @@ async function seedSportLeagueOverviews(leagues: number) {
     await syncLeagueTo(prisma, sportLeague.id, 'pga');
     // Its current Season gives the row its season (#2003).
     await withCurrentSeason(prisma, sportLeague.id, 2026);
-    const event = async (key: string, eventYear: number, extra: Pick<Prisma.SportEventUncheckedCreateInput, 'status' | 'autoReleaseCheckedAt' | 'autoReleaseOutcome' | 'autoReleaseFailedChecks'> = {}) => prisma.sportEvent.create({
-      data: {
-        sportLeagueId: sportLeague.id, sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeague.id, eventYear), name: `${name} ${key}`,
-        startDate: new Date(Date.now() + 7 * DAY), ...extra,
-      },
-    });
+    const event = async (key: string, eventYear: number, status?: 'DRAFT') => createSlottedEvent(prisma, { sportLeagueId: sportLeague.id, sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeague.id, eventYear), name: `${name} ${key}`, status, slots: [{ startsAt: new Date(Date.now() + 7 * DAY) }] });
     const upcoming = await event('upcoming', 2026);
-    await prisma.sportEventRound.create({ data: { sportEventId: upcoming.id, sportEventSlotId: await oneEventSlotId(prisma, upcoming.id), roundNumber: 1, scheduledDate: upcoming.startDate } });
+    await createEventRounds(prisma, upcoming.id, 1);
     // A Game whose result is overdue, which the Findings chip counts (#2013).
     await prisma.providerSyncFinding.create({
       data: {
@@ -367,9 +353,9 @@ async function seedSportLeagueOverviews(leagues: number) {
         providerValue: randomUUID(), firstSeenAt: new Date(), lastSeenAt: new Date(), statusChangedAt: new Date(),
       },
     });
-    await event('held', 2027, {
-      status: 'DRAFT', autoReleaseCheckedAt: new Date(), autoReleaseOutcome: 'HELD', autoReleaseFailedChecks: ['TIERS_ASSIGNED'],
-    });
+    // Held by the auto-release check, which records why.
+    const held = await event('held', 2027, 'DRAFT');
+    await new PrismaSportEventRepository(getAppPrisma()).recordAutoReleaseCheck(held.id, { checkedAt: new Date(), outcome: 'HELD', failedChecks: ['TIERS_ASSIGNED'] });
     const failed = await prisma.providerSyncRun.create({
       data: { kind: 'EVENTS', trigger: 'SCHEDULE', providerId: BALLDONTLIE_TEST_PROVIDER_ID, sportLeagueId: sportLeague.id, status: ProviderSyncRunStatus.FAILED, outcomeCode: 'INTERRUPTED', errorCount: 1 },
     });
@@ -432,14 +418,10 @@ async function seedLeagueEventOverviews(events: number) {
   for (let index = 0; index < events; index += 1) {
     const inPlay = index % 2 === 0;
     const startDate = new Date(Date.now() + (inPlay ? -3 : 3) * DAY);
-    const event = await prisma.sportEvent.create({
-      data: {
-        sportLeagueId: sportLeague.id, sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeague.id, 2026), name: `League Page Open ${suffix} ${String(index)}`, status: inPlay ? 'IN_PROGRESS' : 'DRAFT',
-        startDate,
-        ...(!inPlay && { autoReleaseCheckedAt: new Date(), autoReleaseOutcome: 'HELD', autoReleaseFailedChecks: ['TIERS_ASSIGNED'] }),
-      },
-    });
-    const round = await prisma.sportEventRound.create({ data: { sportEventId: event.id, sportEventSlotId: await oneEventSlotId(prisma, event.id), roundNumber: 1, scheduledDate: startDate } });
+    const event = await createSlottedEvent(prisma, { sportLeagueId: sportLeague.id, sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeague.id, 2026), name: `League Page Open ${suffix} ${String(index)}`, status: inPlay ? 'IN_PROGRESS' : 'DRAFT', slots: [{ startsAt: startDate }] });
+    if (!inPlay) await new PrismaSportEventRepository(getAppPrisma()).recordAutoReleaseCheck(event.id, { checkedAt: new Date(), outcome: 'HELD', failedChecks: ['TIERS_ASSIGNED'] });
+    const [round] = await createEventRounds(prisma, event.id, 1);
+    // poolmaster-allow-computed-write: the round's FIELD match; no field result is loaded to make it
     await prisma.sportEventRoundMatch.create({ data: { sportEventId: event.id, sportEventRoundId: round.id, matchNumber: 1, scheduledDate: startDate } });
     const golfer = await prisma.participant.create({ data: { sportLeagueId: sportLeague.id, name: `League Page Golfer ${suffix} ${String(index)}`, participantType: 'INDIVIDUAL' } });
     await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: golfer.id } });
@@ -548,8 +530,7 @@ async function seedSeasonSeedGroups(groups: number) {
   const prisma = getPrisma();
   const { id: sportLeagueId } = await insertTestSportLeague(prisma, { sport: Sport.BASKETBALL, name: `Region League ${randomUUID().slice(0, 8)}` });
   const sportLeagueSeasonId = await fixtureSeasonId(prisma, sportLeagueId, 2026);
-  const event = await prisma.sportEvent.create({ data: { sportLeagueId, sportLeagueSeasonId, name: 'Region Playoffs', startDate: new Date('2026-03-19T16:00:00.000Z'), status: 'DRAFT' }, select: { id: true } });
-  await eventRoundSlots(prisma, event.id, [{ slotKind: 'ROUND_OF_64' }], { isTestData: false });
+  const { event } = await createEventOnRoundSlots(prisma, { sportLeagueId, sportLeagueSeasonId, name: 'Region Playoffs', status: 'DRAFT' }, [{ slotKind: 'ROUND_OF_64', startsAt: new Date('2026-03-19T16:00:00.000Z') }], { isTestData: false });
   const slot = await prisma.sportLeagueSeasonCompetitionSlot.findFirstOrThrow({
     where: { eventSlot: { sportEventId: event.id } },
     select: { id: true, sportLeagueSeasonCompetitionId: true, definition: { select: { sportLeagueCompetitionId: true } } },
@@ -908,10 +889,11 @@ describe('fixed-length root admin lists cost the same statements every time', ()
         expect(providers.map((summary) => [summary.providerId, summary.rateLimitedJobsLast24h])).toEqual([[provider.providerId, 3], [tennisProvider.providerId, 0]]);
         return providers.length;
       },
-      // The events' links read each event's provider ids, Season, league and its sync provider's
-      // mapping: one read each for all of them (#2004); the provider league and provider come from
-      // the rows the task holds (#2063). Its events are counted through the leagues it syncs, with no read of its row (#2614).
-      statements: 11,
+      // The events' links read each event's provider ids, its slots and whether each is a test slot,
+      // Season, league and its sync provider's mapping: one read each for all of them (#2004); the
+      // provider league and provider come from the rows the task holds (#2063). Its events are
+      // counted through the leagues it syncs, with no read of its row (#2614).
+      statements: 12,
     });
   });
 });
