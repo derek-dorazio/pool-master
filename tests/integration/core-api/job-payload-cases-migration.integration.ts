@@ -21,7 +21,7 @@ afterAll(async () => {
   await teardownIntegrationTests();
 });
 
-const MIGRATION = join(__dirname, '../../../packages/core-api/prisma/migrations/20271219008500_job_payload_cases/migration.sql');
+const MIGRATION = join(__dirname, '../../../packages/core-api/prisma/migrations/20271219008700_job_payload_cases/migration.sql');
 
 /** The migration's statements, run again over the rows a test writes. */
 async function runMigration(): Promise<void> {
