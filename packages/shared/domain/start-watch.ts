@@ -8,6 +8,9 @@
  *   Match (`isNextGameToPlay`), in a slot starting within the watch horizon or already started.
  * - SLOT_GAMES_NOT_PLACED_AT_START: a covered slot whose posted start passed the start grace with no
  *   Game placed in it, until SLOT_HAS_NO_GAMES takes over after its end (`slotGamesNotPlacedHolds`).
+ * - GAME_NOT_STARTED_AT_KICKOFF (#3068): a synced Game still SCHEDULED past the start grace after a
+ *   kickoff the feed sent with its time, until GAME_OVERDUE takes over (`gameNotStartedAtKickoffHolds`).
+ *   A kickoff sent as a day only is missing its time (GAME_KICKOFF_MISSING), and never late.
  */
 import { explicitOrderValues } from './enum-order';
 import {
@@ -17,9 +20,11 @@ import {
   SportEventStatus,
   StartWatchAction,
   StartWatchActionOrder,
+  StartPrecision,
   StartWatchState,
 } from './enums';
-import { OVERDUE_AFTER_MS } from './game-overdue';
+import { gameOverdueExpectedEnd, OVERDUE_AFTER_MS } from './game-overdue';
+import type { StartWithPrecision } from './slot-matching';
 
 const MINUTE_MS = 60 * 1000;
 const HOUR_MS = 60 * MINUTE_MS;
@@ -117,17 +122,52 @@ export function startWatchWindowOf(now: Date): { from: Date; to: Date } {
   return { from: new Date(now.getTime() - START_WATCH_LOOKBACK_MS), to: startWatchHorizonEnd(now) };
 }
 
-/** The finding kinds that say a start is missing or late, which a row of Upcoming starts shows (#3064). */
+/**
+ * The kickoffs the check reads for GAME_NOT_STARTED_AT_KICKOFF at `now` (#3068): from the watch's
+ * 12 hours ago, past which a Game still scheduled is GAME_OVERDUE's to watch, to the start grace ago.
+ */
+export function gameNotStartedWindowOf(now: Date): { from: Date; to: Date } {
+  return { from: new Date(now.getTime() - START_WATCH_LOOKBACK_MS), to: new Date(now.getTime() - START_GRACE_MS) };
+}
+
+/** A synced Game as the not-started rule reads it: the feed's status and its kickoff (`gameKickoffWithPrecisionOf`). */
+export interface GameNotStartedFacts {
+  status: MatchStatus;
+  kickoff: StartWithPrecision | null;
+}
+
+/**
+ * Whether a Game holds GAME_NOT_STARTED_AT_KICKOFF at `now` (#3068): still SCHEDULED at least the
+ * start grace after a kickoff the feed sent with its time, and not yet overdue by its league's
+ * typical length (`gameOverdueExpectedEnd`; a league with none is never overdue). A day-only
+ * kickoff never holds it: its time is missing, not late. It stops holding once the feed moves the
+ * status or the kickoff later, or GAME_OVERDUE takes over.
+ */
+export function gameNotStartedAtKickoffHolds(game: GameNotStartedFacts, typicalGameMinutes: number | undefined, now: Date): boolean {
+  if (game.status !== MatchStatus.SCHEDULED || game.kickoff?.precision !== StartPrecision.DATE_TIME) return false;
+  if (now.getTime() - game.kickoff.at.getTime() < START_GRACE_MS) return false;
+  if (typicalGameMinutes === undefined) return true;
+  return gameOverdueExpectedEnd({ status: game.status, scheduledDate: game.kickoff.at }, typicalGameMinutes, now) === null;
+}
+
+/** The finding kinds that say a start is missing or late, which a row of Upcoming starts shows (#3064, #3068). */
 export const START_FINDING_KINDS: readonly ProviderSyncFindingKind[] = [
   ProviderSyncFindingKind.START_TIME_MISSING,
   ProviderSyncFindingKind.GAME_KICKOFF_MISSING,
   ProviderSyncFindingKind.SLOT_GAMES_NOT_PLACED_AT_START,
+  ProviderSyncFindingKind.GAME_NOT_STARTED_AT_KICKOFF,
 ];
 
 /** A slot's or Game's start as Upcoming starts judges it. */
 export interface StartWatchFacts {
   /** The posted start: a slot's `startsAt`, a Game's `gameKickoffOf`; null when there is none. */
   start: Date | null;
+  /**
+   * How precise the start is: a Game's as the feed sent it (#3068); null with no start. A slot keeps
+   * no precision yet (#3097), so its reader passes DATE_TIME for any posted start, even one copied
+   * from a date-only Game.
+   */
+  startPrecision: StartPrecision | null;
   /** The feed's status of the Game, or the slot's status. */
   status: MatchStatus | SeasonSlotStatus;
   /** Its event's status; null for a slot no event plays yet. */
@@ -137,7 +177,7 @@ export interface StartWatchFacts {
 /**
  * Where a row of Upcoming starts stands at `now` (#3065), the one rule the screen shows. The feed's
  * status decides once it has moved (LIVE, POSTPONED, CANCELLED, FINAL). A row still scheduled with
- * no posted start is START_MISSING; one whose event is not released (or not made yet) is
+ * no posted start, or a day with no time (#3068), is START_MISSING; one whose event is not released (or not made yet) is
  * NOT_RELEASED; one whose start passed the start grace is NOT_LIVE_AFTER_START, the finding's grace,
  * so the screen and the findings agree; otherwise it is within the hour or UPCOMING.
  */
@@ -149,7 +189,7 @@ export function startWatchStateOf(row: StartWatchFacts, now: Date): StartWatchSt
     case MatchStatus.IN_PROGRESS: return StartWatchState.LIVE;
     case MatchStatus.SCHEDULED: break;
   }
-  if (row.start === null) return StartWatchState.START_MISSING;
+  if (row.start === null || row.startPrecision !== StartPrecision.DATE_TIME) return StartWatchState.START_MISSING;
   if (row.eventStatus === null || row.eventStatus === SportEventStatus.DRAFT) return StartWatchState.NOT_RELEASED;
   const untilStart = row.start.getTime() - now.getTime();
   if (-untilStart >= START_GRACE_MS) return StartWatchState.NOT_LIVE_AFTER_START;

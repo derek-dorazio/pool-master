@@ -13,7 +13,7 @@
  * Team ids are the provider's own (`participantFeedId`, #2040), mapped per sport league.
  */
 
-import { ProviderEventIdKind, ProviderSeasonType, seasonPlace, type Sport } from '@poolmaster/shared/domain';
+import { ProviderEventIdKind, ProviderSeasonType, seasonPlace, type Sport, StartPrecision } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, ProviderScheduledGame, SportEvent } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
@@ -75,7 +75,7 @@ export function toNcaafScheduledGames(games: readonly NcaafGame[], path: string)
       games: [{ providerGameId: providerGameIdOf(game, path), gameNumber: 1 }],
       homeTeamExternalId,
       awayTeamExternalId,
-      scheduledAt: new Date(required(game.date, path, gameName(game), 'date')),
+      scheduledAt: { at: new Date(required(game.date, path, gameName(game), 'date')), precision: StartPrecision.DATE_TIME },
     };
   });
 }

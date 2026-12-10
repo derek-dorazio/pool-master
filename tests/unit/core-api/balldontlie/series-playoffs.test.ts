@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
-import { ProviderEventIdKind, ProviderGameState, Sport } from '@poolmaster/shared/domain';
+import { ProviderEventIdKind, ProviderGameState, Sport, StartPrecision } from '@poolmaster/shared/domain';
 import { CompetitionStatusState } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/competition-status';
 import {
   toPlayoffsEvent,
@@ -10,6 +10,7 @@ import {
   type PlayoffTeam,
 } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/series-playoffs';
 import { playIn } from '../../../support/provider-places';
+import { timed } from '../../../support/timed-starts';
 
 // The league-neutral half of a series playoffs (#1496, #1545), on a made-up four-team league
 // whose bracket fits in a few games.
@@ -18,7 +19,7 @@ const team = (id: number): PlayoffTeam => ({ id, name: `Team ${String(id)}`, abb
 
 let nextId = 1;
 function game(day: number, home: number, away: number, homeScore: number | null, awayScore: number | null, state: CompetitionStatusState = CompetitionStatusState.FINAL, season = 2025): PlayoffGame {
-  return { id: nextId++, season, postseason: true, start: Date.UTC(2026, 3, day), home: team(home), away: team(away), state, homeScore, awayScore };
+  return { id: nextId++, season, postseason: true, start: Date.UTC(2026, 3, day), startPrecision: StartPrecision.DATE_TIME, home: team(home), away: team(away), state, homeScore, awayScore };
 }
 
 /** Semifinals 1 v 4 and 2 v 3, each won 2-0 by the home side, then the final 1 v 2. */
@@ -86,7 +87,7 @@ describe('a play-in the feed sends apart from the series', () => {
       slotPlace: playIn(),
       homeTeamExternalId: String(each.home.id),
       awayTeamExternalId: String(each.away.id),
-      scheduledAt: new Date(each.start),
+      scheduledAt: timed(new Date(each.start)),
     })));
   });
 

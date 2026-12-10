@@ -5,12 +5,15 @@
 
 import { expect } from '@jest/globals';
 import {
+  gameNotStartedAtKickoffHolds,
+  gameNotStartedWindowOf,
   gameStartWatchActionsOf,
   MatchStatus,
   ProviderSyncFindingKind,
   SeasonSlotStatus,
   slotStartWatchActionsOf,
   SportEventStatus,
+  StartPrecision,
   StartWatchAction,
   StartWatchState,
   startWatchStateOf,
@@ -31,27 +34,64 @@ describe('startWatchStateOf', () => {
     [MatchStatus.POSTPONED, StartWatchState.POSTPONED],
     [MatchStatus.IN_PROGRESS, StartWatchState.LIVE],
   ])('follows the feed once it has moved: %s is %s, even with no posted start', (status, state) => {
-    expect(startWatchStateOf({ start: null, status, eventStatus: released }, NOW)).toBe(state);
+    expect(startWatchStateOf({ start: null, startPrecision: null, status, eventStatus: released }, NOW)).toBe(state);
   });
 
   it('is START_MISSING for a row still scheduled with no posted start, released or not', () => {
-    expect(startWatchStateOf({ start: null, status: SeasonSlotStatus.SCHEDULED, eventStatus: released }, NOW)).toBe(StartWatchState.START_MISSING);
-    expect(startWatchStateOf({ start: null, status: MatchStatus.SCHEDULED, eventStatus: SportEventStatus.DRAFT }, NOW)).toBe(StartWatchState.START_MISSING);
+    expect(startWatchStateOf({ start: null, startPrecision: null, status: SeasonSlotStatus.SCHEDULED, eventStatus: released }, NOW)).toBe(StartWatchState.START_MISSING);
+    expect(startWatchStateOf({ start: null, startPrecision: null, status: MatchStatus.SCHEDULED, eventStatus: SportEventStatus.DRAFT }, NOW)).toBe(StartWatchState.START_MISSING);
+  });
+
+  it('is START_MISSING for a Game the feed sent a day with no time, even after that day began, since its time is missing, not late', () => {
+    expect(startWatchStateOf({ start: at(-2 * HOUR_MS), startPrecision: StartPrecision.DATE, status: MatchStatus.SCHEDULED, eventStatus: released }, NOW)).toBe(StartWatchState.START_MISSING);
+    expect(startWatchStateOf({ start: at(5 * HOUR_MS), startPrecision: StartPrecision.DATE, status: MatchStatus.SCHEDULED, eventStatus: released }, NOW)).toBe(StartWatchState.START_MISSING);
   });
 
   it('is NOT_RELEASED for a dated row whose event is still a draft, or that no event plays yet, even after its start', () => {
-    expect(startWatchStateOf({ start: at(30 * HOUR_MS), status: MatchStatus.SCHEDULED, eventStatus: SportEventStatus.DRAFT }, NOW)).toBe(StartWatchState.NOT_RELEASED);
-    expect(startWatchStateOf({ start: at(-2 * HOUR_MS), status: SeasonSlotStatus.SCHEDULED, eventStatus: null }, NOW)).toBe(StartWatchState.NOT_RELEASED);
+    expect(startWatchStateOf({ start: at(30 * HOUR_MS), startPrecision: StartPrecision.DATE_TIME, status: MatchStatus.SCHEDULED, eventStatus: SportEventStatus.DRAFT }, NOW)).toBe(StartWatchState.NOT_RELEASED);
+    expect(startWatchStateOf({ start: at(-2 * HOUR_MS), startPrecision: StartPrecision.DATE_TIME, status: SeasonSlotStatus.SCHEDULED, eventStatus: null }, NOW)).toBe(StartWatchState.NOT_RELEASED);
   });
 
   it('is NOT_LIVE_AFTER_START once the start grace of 30 minutes has passed with the feed still scheduled, and not a minute before', () => {
-    expect(startWatchStateOf({ start: at(-30 * MINUTE_MS), status: MatchStatus.SCHEDULED, eventStatus: released }, NOW)).toBe(StartWatchState.NOT_LIVE_AFTER_START);
-    expect(startWatchStateOf({ start: at(-29 * MINUTE_MS), status: MatchStatus.SCHEDULED, eventStatus: released }, NOW)).toBe(StartWatchState.STARTS_WITHIN_HOUR);
+    expect(startWatchStateOf({ start: at(-30 * MINUTE_MS), startPrecision: StartPrecision.DATE_TIME, status: MatchStatus.SCHEDULED, eventStatus: released }, NOW)).toBe(StartWatchState.NOT_LIVE_AFTER_START);
+    expect(startWatchStateOf({ start: at(-29 * MINUTE_MS), startPrecision: StartPrecision.DATE_TIME, status: MatchStatus.SCHEDULED, eventStatus: released }, NOW)).toBe(StartWatchState.STARTS_WITHIN_HOUR);
   });
 
   it('is STARTS_WITHIN_HOUR up to an hour ahead and UPCOMING beyond it', () => {
-    expect(startWatchStateOf({ start: at(HOUR_MS), status: SeasonSlotStatus.SCHEDULED, eventStatus: released }, NOW)).toBe(StartWatchState.STARTS_WITHIN_HOUR);
-    expect(startWatchStateOf({ start: at(HOUR_MS + MINUTE_MS), status: SeasonSlotStatus.SCHEDULED, eventStatus: released }, NOW)).toBe(StartWatchState.UPCOMING);
+    expect(startWatchStateOf({ start: at(HOUR_MS), startPrecision: StartPrecision.DATE_TIME, status: SeasonSlotStatus.SCHEDULED, eventStatus: released }, NOW)).toBe(StartWatchState.STARTS_WITHIN_HOUR);
+    expect(startWatchStateOf({ start: at(HOUR_MS + MINUTE_MS), startPrecision: StartPrecision.DATE_TIME, status: SeasonSlotStatus.SCHEDULED, eventStatus: released }, NOW)).toBe(StartWatchState.UPCOMING);
+  });
+});
+
+describe('gameNotStartedAtKickoffHolds', () => {
+  const TYPICAL_GAME_MINUTES = 180;
+  const timedAt = (offsetMs: number) => ({ at: at(offsetMs), precision: StartPrecision.DATE_TIME });
+
+  it('holds for a Game still scheduled 31 minutes after a kickoff the feed sent with its time, and not at 29', () => {
+    expect(gameNotStartedAtKickoffHolds({ status: MatchStatus.SCHEDULED, kickoff: timedAt(-31 * MINUTE_MS) }, TYPICAL_GAME_MINUTES, NOW)).toBe(true);
+    expect(gameNotStartedAtKickoffHolds({ status: MatchStatus.SCHEDULED, kickoff: timedAt(-29 * MINUTE_MS) }, TYPICAL_GAME_MINUTES, NOW)).toBe(false);
+  });
+
+  it('never holds for a day-only kickoff, whose time is missing rather than late, nor for a Game with no kickoff', () => {
+    expect(gameNotStartedAtKickoffHolds({ status: MatchStatus.SCHEDULED, kickoff: { at: at(-5 * HOUR_MS), precision: StartPrecision.DATE } }, TYPICAL_GAME_MINUTES, NOW)).toBe(false);
+    expect(gameNotStartedAtKickoffHolds({ status: MatchStatus.SCHEDULED, kickoff: null }, TYPICAL_GAME_MINUTES, NOW)).toBe(false);
+  });
+
+  it.each([MatchStatus.IN_PROGRESS, MatchStatus.COMPLETED, MatchStatus.POSTPONED, MatchStatus.CANCELLED])('stops holding once the feed moves the status to %s', (status) => {
+    expect(gameNotStartedAtKickoffHolds({ status, kickoff: timedAt(-HOUR_MS) }, TYPICAL_GAME_MINUTES, NOW)).toBe(false);
+  });
+
+  it('hands over to GAME_OVERDUE once the Game is overdue by its league\'s typical length, and holds on for a league with none', () => {
+    // Overdue more than 4 hours after its expected end: 3 hours of play, so past 7 hours after kickoff.
+    expect(gameNotStartedAtKickoffHolds({ status: MatchStatus.SCHEDULED, kickoff: timedAt(-7 * HOUR_MS + MINUTE_MS) }, TYPICAL_GAME_MINUTES, NOW)).toBe(true);
+    expect(gameNotStartedAtKickoffHolds({ status: MatchStatus.SCHEDULED, kickoff: timedAt(-7 * HOUR_MS - MINUTE_MS) }, TYPICAL_GAME_MINUTES, NOW)).toBe(false);
+    expect(gameNotStartedAtKickoffHolds({ status: MatchStatus.SCHEDULED, kickoff: timedAt(-7 * HOUR_MS - MINUTE_MS) }, undefined, NOW)).toBe(true);
+  });
+});
+
+describe('gameNotStartedWindowOf', () => {
+  it('reads kickoffs from 12 hours ago up to the 30-minute start grace ago', () => {
+    expect(gameNotStartedWindowOf(NOW)).toEqual({ from: at(-12 * HOUR_MS), to: at(-30 * MINUTE_MS) });
   });
 });
 

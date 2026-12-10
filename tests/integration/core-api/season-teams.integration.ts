@@ -30,6 +30,7 @@ import { nbaGameListSchema } from '../../../packages/core-api/src/modules/ingest
 import { seasonTeamIdsOfGames } from '../../../packages/core-api/src/modules/ingestion/persistence/season-teams';
 import { readBalldontlieFixture, readRecordedResponse } from '../../support/balldontlie-vendor-spec';
 import { participantsOfRecording } from '../../support/recorded-league-participants';
+import { timed } from '../../support/timed-starts';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -116,7 +117,7 @@ function feedTeam(externalId: string, conference?: string, division?: string): P
 
 /** A game of a field sync's detail between two feed ids: a team gets its Season row only from a game (#2907). */
 function gameBetween(home: string, away: string): NonNullable<SportEventDetail['games']>[number] {
-  return { games: [{ providerGameId: `${home}-${away}`, gameNumber: 1 }], homeTeamExternalId: home, awayTeamExternalId: away, scheduledAt: new Date('2026-10-04T17:00:00.000Z') };
+  return { games: [{ providerGameId: `${home}-${away}`, gameNumber: 1 }], homeTeamExternalId: home, awayTeamExternalId: away, scheduledAt: timed(new Date('2026-10-04T17:00:00.000Z')) };
 }
 
 const rowsOf = (sportLeagueSeasonId: string) => getPrisma().sportLeagueSeasonTeam.findMany({

@@ -8,6 +8,7 @@ import { ProviderLeagueRefusedError, ProviderLeagueUnknownError } from '../../..
 import { feedScope } from '../../../support/balldontlie-feed-scope';
 import { BALLDONTLIE_TEST_LEAGUES } from '../../../support/balldontlie-provider-rows';
 import { mappedSeasonTypes } from '../../../support/provider-places';
+import { timed } from '../../../support/timed-starts';
 
 /**
  * The adapter's WNBA playoffs reads against a fake BALLDONTLIE that checks every request it
@@ -138,11 +139,11 @@ describe('BalldontlieAdapter (WNBA playoffs)', () => {
           games: [
             { providerGameId: '4252021', gameNumber: 1 },
             // Each later game carries its own start, its Game's kickoff (#2773); Game 1's is the series'.
-            { providerGameId: '4252022', gameNumber: 2, startsAt: new Date('2025-10-05T23:30:00.000Z') },
-            { providerGameId: '4252023', gameNumber: 3, startsAt: new Date('2025-10-07T23:30:00.000Z') },
-            { providerGameId: '4252024', gameNumber: 4, startsAt: new Date('2025-10-09T23:30:00.000Z') },
+            { providerGameId: '4252022', gameNumber: 2, startsAt: timed(new Date('2025-10-05T23:30:00.000Z')) },
+            { providerGameId: '4252023', gameNumber: 3, startsAt: timed(new Date('2025-10-07T23:30:00.000Z')) },
+            { providerGameId: '4252024', gameNumber: 4, startsAt: timed(new Date('2025-10-09T23:30:00.000Z')) },
           ],
-          homeTeamExternalId: team(7), awayTeamExternalId: team(10), scheduledAt: new Date('2025-10-03T23:30:00.000Z'),
+          homeTeamExternalId: team(7), awayTeamExternalId: team(10), scheduledAt: timed(new Date('2025-10-03T23:30:00.000Z')),
         },
       ]);
     });

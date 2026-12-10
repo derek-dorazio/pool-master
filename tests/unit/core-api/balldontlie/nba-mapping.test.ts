@@ -1,3 +1,4 @@
+import { StartPrecision } from '@poolmaster/shared/domain';
 import { CompetitionStatusState } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/competition-status';
 import { nbaGameListSchema, nbaTeamListSchema } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/nba-contract';
 import { toNbaPlayoffGame, toNbaPlayoffTeam, toNbaPlayoffTeams } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/nba-mapping';
@@ -42,6 +43,11 @@ describe('NBA playoffs normalizers', () => {
 
   it('refuses a game that does not say whether it is a playoff game, rather than guessing', () => {
     expect(() => toNbaPlayoffGame({ ...GAME, postseason: undefined }, BALLDONTLIE_PATHS.nba.games)).toThrow('game 18444001 has no postseason');
+  });
+
+  it('starts a game at its tip-off with its time (DATE_TIME), and one the league has not timed yet on its day, marked a day only (DATE) so its time reads as missing', () => {
+    expect(toNbaPlayoffGame(GAME, BALLDONTLIE_PATHS.nba.games)).toMatchObject({ start: Date.parse('2025-06-06T00:30:00Z'), startPrecision: StartPrecision.DATE_TIME });
+    expect(toNbaPlayoffGame({ ...GAME, datetime: null }, BALLDONTLIE_PATHS.nba.games)).toMatchObject({ start: Date.parse('2025-06-05'), startPrecision: StartPrecision.DATE });
   });
 
   it('reads a game with no score yet as having none, not 0-0', () => {

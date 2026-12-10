@@ -12,7 +12,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { Clock } from '../../core/clock';
-import { MatchStatus } from '@poolmaster/shared/domain';
+import { MatchStatus, StartPrecision } from '@poolmaster/shared/domain';
 import type { SportEventRoundMatchGameRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
 import type { TestSeriesGameRequest, TestSeriesGameResponse } from '@poolmaster/shared/dto';
 import { combineJobsForWrite } from '../background-jobs/background-job-queue';
@@ -59,7 +59,7 @@ export class TestSeriesGameService {
     // A new Game plays in its match's slot, at its match's site, as the Game before it, as the feed's do.
     const gameId = stored?.id ?? randomUUID();
     const created = stored === undefined && before !== undefined
-      ? [{ id: gameId, sportEventId, sportEventRoundMatchId: match.id, sportEventSlotId: before.sportEventSlotId, gameNumber, isNeutralSite: before.isNeutralSite, scheduledDate }]
+      ? [{ id: gameId, sportEventId, sportEventRoundMatchId: match.id, sportEventSlotId: before.sportEventSlotId, gameNumber, isNeutralSite: before.isNeutralSite, scheduledDate, scheduledDatePrecision: StartPrecision.DATE_TIME }]
       : [];
     // A Game is decided when it first completes, or when a completed Game's scores change, as a
     // fed one is: sending the same final again (a loader re-run) settles nothing twice.

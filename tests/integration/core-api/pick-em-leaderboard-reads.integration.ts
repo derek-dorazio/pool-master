@@ -13,6 +13,7 @@ import {
   SeasonSlotStatus,
   sideParticipantId,
   entrySlotIdsOf,
+  StartPrecision,
 } from '@poolmaster/shared/domain';
 import type { SportEventRoundMatch } from '@poolmaster/shared/domain';
 import {
@@ -120,7 +121,7 @@ async function createWeek(label: string, startDate: Date, status: SportEventStat
       { sideNumber: HOME_SIDE, sportEventParticipantId: rowOf((matchNumber - 1) * 2).id, homeAway: HomeAway.HOME },
     ],
     isNeutralSite: false,
-    scheduledDate: new Date(startDate.getTime() + (matchNumber - 1) * HOUR),
+    scheduledDate: new Date(startDate.getTime() + (matchNumber - 1) * HOUR), scheduledDatePrecision: StartPrecision.DATE_TIME,
     advancesToMatchId: null,
     advancesToSideNumber: null,
     loserAdvancesToMatchId: null,

@@ -25,8 +25,11 @@
  *   no game to play show at once.
  * - START_TIME_MISSING (#3064): a covered slot with no posted start once its start is due
  *   (`slotStartDueAt`): at its window start, or a day after its contest's other slots completed.
- * - GAME_KICKOFF_MISSING (#3064): a covered Game with no kickoff that is the next to play of its
- *   Match (`isNextGameToPlay`), in a slot starting within the watch horizon or already started.
+ * - GAME_KICKOFF_MISSING (#3064): a covered Game with no kickoff, or a day with no time (#3068),
+ *   that is the next to play of its Match (`isNextGameToPlay`), in a slot starting within the
+ *   watch horizon or already started.
+ * - GAME_NOT_STARTED_AT_KICKOFF (#3068): a synced Game still scheduled the start grace after a
+ *   kickoff the feed sent with its time, until GAME_OVERDUE takes over (`gameNotStartedAtKickoffHolds`).
  *
  * The job names the provider by its code; findings are raised under the feed's id its leagues'
  * mappings carry.
@@ -41,8 +44,10 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
-import type { CoveredSlotWithoutGamesView, CoveredSlotWithoutStartView, LiveEventView, OverdueGameView, SportLeagueRepository, SyncDueWorkReader, UndatedGameView } from '@poolmaster/shared/db';
+import type { CoveredSlotWithoutGamesView, CoveredSlotWithoutStartView, GameNotStartedView, LiveEventView, OverdueGameView, SportLeagueRepository, SyncDueWorkReader, UndatedGameView } from '@poolmaster/shared/db';
 import {
+  gameNotStartedAtKickoffHolds,
+  gameNotStartedWindowOf,
   gameOverdueExpectedEnd,
   gamePostponedWaitStart,
   isNextGameToPlay,
@@ -68,7 +73,7 @@ import type { ProviderSyncFindingService, SlotFindingKind } from './provider-syn
 
 export interface ProviderFindingsCheckOptions {
   sportLeagues: Pick<SportLeagueRepository, 'findEventSynced'>;
-  dueWork: Pick<SyncDueWorkReader, 'findLiveEvents' | 'findOverdueGames' | 'findCoveredSlotsWithoutGames' | 'findCoveredSlotsWithoutStart' | 'findUndatedCoveredGames' | 'findPlayerPickLeagueIds'>;
+  dueWork: Pick<SyncDueWorkReader, 'findLiveEvents' | 'findOverdueGames' | 'findCoveredSlotsWithoutGames' | 'findCoveredSlotsWithoutStart' | 'findUndatedCoveredGames' | 'findGamesPastKickoff' | 'findPlayerPickLeagueIds'>;
   registry: Pick<ProviderRegistry, 'all'>;
   schedule: { getConfig(): Promise<IngestionScheduleConfig> };
   /** A provider league's (`providerLeagues.id`) quiet window: its Provider row's `quietAfterMinutes`. Zero says never. */
@@ -156,6 +161,7 @@ export class ProviderFindingsCheck {
       { providerId, action: 'ingestion.syncFinding.slotsWithoutGamesFailed', message: 'Could not raise or resolve the covered slots with no Games', check: () => this.checkSlotsWithoutGames(providerId, leagues, now) },
       { providerId, action: 'ingestion.syncFinding.slotsWithoutStartFailed', message: 'Could not raise or resolve the covered slots with no start time', check: () => this.checkSlotsWithoutStart(providerId, leagues, now) },
       { providerId, action: 'ingestion.syncFinding.gamesWithoutKickoffFailed', message: 'Could not raise or resolve the covered Games with no start time', check: () => this.checkGamesWithoutKickoff(providerId, leagues, now) },
+      { providerId, action: 'ingestion.syncFinding.gamesNotStartedFailed', message: 'Could not raise or resolve the Games not started at kickoff', check: () => this.checkGamesNotStarted(providerId, leagues, now) },
     ];
     if (config.SCORES.enabled) {
       checks.push({ providerId, action: 'ingestion.syncFinding.quietLiveScoresFailed', message: 'Could not raise No live scores for the quiet events in play', check: () => this.raiseQuietLiveScores(providerId, leagues, now) });
@@ -291,6 +297,27 @@ export class ProviderFindingsCheck {
     return { opened, resolved };
   }
 
+  /**
+   * The synced Games still scheduled past a kickoff the feed sent with its time (#3068), each
+   * judged by its own league's typical length so GAME_OVERDUE takes over, named by its id at the
+   * league's provider; one it does not map is skipped. The provider's others resolve: the feed
+   * moved the status or the kickoff, or GAME_OVERDUE holds it now.
+   */
+  private async checkGamesNotStarted(providerId: string, leagues: readonly CheckedLeague[], now: Date): Promise<CheckCounts> {
+    const games = await this.options.dueWork.findGamesPastKickoff({ leagues, ...gameNotStartedWindowOf(now) });
+    const { heldGameIds, raises } = gamesNotStartedOf(leagues, games, now);
+    const opened = await this.raise(providerId, raises.map((raise) => ({
+      kind: ProviderSyncFindingKind.GAME_NOT_STARTED_AT_KICKOFF,
+      severity: ProviderSyncFindingSeverity.WARNING,
+      sportLeagueId: raise.sportLeagueId,
+      sportEventId: raise.sportEventId,
+      providerValue: raise.providerValue,
+      providerValueName: null,
+    })));
+    const resolved = await this.options.findings.resolveGameFindingsNoLongerHeld(ProviderSyncFindingKind.GAME_NOT_STARTED_AT_KICKOFF, providerId, heldGameIds);
+    return { opened, resolved };
+  }
+
   /** Raises slot findings, each a WARNING naming its Season slot. */
   private async raiseSlotFindings(providerId: string, raises: ReadonlyArray<{ kind: SlotFindingKind; slot: { sportLeagueId: string; seasonSlotId: string } }>): Promise<number> {
     return this.raise(providerId, raises.map(({ kind, slot }) => ({
@@ -392,4 +419,16 @@ function latestOf(left: Date | null, right: Date | null): Date | null {
   if (left === null) return right;
   if (right === null) return left;
   return left > right ? left : right;
+}
+
+/** The provider's Games not started at kickoff (to keep open, and to raise: the grace is in the rule), by the Game's id at the provider. */
+function gamesNotStartedOf(leagues: readonly CheckedLeague[], games: readonly GameNotStartedView[], now: Date) {
+  const leaguesById = new Map(leagues.map((league) => [league.sportLeagueId, league]));
+  const raises = games.flatMap((game) => {
+    const league = leaguesById.get(game.sportLeagueId);
+    const externalId = game.providerGameIds.find((id) => id.providerCode === league?.providerCode)?.externalId;
+    if (league === undefined || externalId === undefined || !gameNotStartedAtKickoffHolds(game, league.typicalGameMinutes, now)) return [];
+    return [{ sportLeagueId: game.sportLeagueId, sportEventId: game.sportEventId, providerValue: externalId }];
+  });
+  return { heldGameIds: raises.map((raise) => raise.providerValue), raises };
 }

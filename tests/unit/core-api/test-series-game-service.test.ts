@@ -4,7 +4,7 @@
  * are the integration suite's.
  */
 import type { SportEventRoundMatchGameSync } from '@poolmaster/shared/db';
-import { HomeAway, MatchStatus, SlotKind, type SportEventRoundMatch } from '@poolmaster/shared/domain';
+import { HomeAway, MatchStatus, SlotKind, StartPrecision, type SportEventRoundMatch } from '@poolmaster/shared/domain';
 import type { TestSeriesGameRequest } from '@poolmaster/shared/dto';
 import { DomainEventType, type DomainEvent } from '../../../packages/core-api/src/modules/domain-events';
 import { TestSeriesGameService } from '../../../packages/core-api/src/modules/events/test-series-game-service';
@@ -60,7 +60,7 @@ describe('TestSeriesGameService.write', () => {
     expect(sync.providerCode).toBeNull();
     expect([sync.mapped, sync.moved, sync.periods]).toEqual([[], [], []]);
     expect(sync.created).toEqual([{
-      id: response.sportEventRoundMatchGameId, sportEventId: 'event-1', sportEventRoundMatchId: 'match-1', sportEventSlotId: gameOne.sportEventSlotId, gameNumber: 2, isNeutralSite: gameOne.isNeutralSite, scheduledDate: new Date(gameTwo.scheduledAt),
+      id: response.sportEventRoundMatchGameId, sportEventId: 'event-1', sportEventRoundMatchId: 'match-1', sportEventSlotId: gameOne.sportEventSlotId, gameNumber: 2, isNeutralSite: gameOne.isNeutralSite, scheduledDate: new Date(gameTwo.scheduledAt), scheduledDatePrecision: StartPrecision.DATE_TIME,
     }]);
     expect(sync.scores).toEqual([{
       id: response.sportEventRoundMatchGameId, sportEventRoundMatchId: 'match-1', status: MatchStatus.COMPLETED, completedAt: new Date(gameTwo.completedAt ?? ''),

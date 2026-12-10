@@ -5,7 +5,7 @@
  * (#1545). The games and teams endpoints name no paid tier in the vendor's document.
  */
 
-import { ProviderSeasonType } from '@poolmaster/shared/domain';
+import { ProviderSeasonType, StartPrecision } from '@poolmaster/shared/domain';
 import { BalldontlieContractError, type BalldontlieClient } from './balldontlie-client';
 import {
   NBA_PLAY_IN_SEASON_TYPE,
@@ -59,6 +59,8 @@ export function toNbaPlayoffGame(game: NbaGame, path: string): PlayoffGame {
     season: required(game.season, path, row, 'season'),
     postseason: required(game.postseason, path, row, 'postseason'),
     start: Date.parse(start),
+    // `datetime` is the tip-off; `date` alone is a day the league has not timed yet (#3068).
+    startPrecision: game.datetime ? StartPrecision.DATE_TIME : StartPrecision.DATE,
     home: toNbaPlayoffTeam(required(game.home_team, path, row, 'home_team'), path),
     away: toNbaPlayoffTeam(required(game.visitor_team, path, row, 'visitor_team'), path),
     state: game.status_state,

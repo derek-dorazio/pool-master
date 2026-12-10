@@ -12,6 +12,7 @@ import {
 } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaaf-mapping';
 import { readBalldontlieFixture, readRecordedResponse } from '../../../support/balldontlie-vendor-spec';
 import { BALLDONTLIE_PATHS } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-endpoints';
+import { timed } from '../../../support/timed-starts';
 
 const gamesIn = (file: string): NcaafGame[] => ncaafGameListSchema.parse(readBalldontlieFixture('ncaaf', file)).data;
 const season2025 = gamesIn('games-2025-season.json');
@@ -40,7 +41,7 @@ describe('a college football season as one provider event', () => {
       games: [{ providerGameId: String(first.id), gameNumber: 1 }],
       homeTeamExternalId: String(first.home_team?.id),
       awayTeamExternalId: String(first.visitor_team?.id),
-      scheduledAt: new Date(first.date as string),
+      scheduledAt: timed(new Date(first.date as string)),
     }]);
   });
 

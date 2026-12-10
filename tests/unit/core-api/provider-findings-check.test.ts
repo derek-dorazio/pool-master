@@ -5,8 +5,8 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import type { CoveredSlotWithoutGamesView, CoveredSlotWithoutStartView, LiveEventView, OverdueGameView, SyncDueWorkReader, UndatedGameView } from '@poolmaster/shared/db';
-import { MatchStatus, OVERDUE_AFTER_MS, POSTPONED_NO_DATE_AFTER_MS, ProviderCode, SeasonSlotStatus, START_GRACE_MS, ProviderSyncFindingKind, ProviderSyncFindingSeverity, type SportLeague } from '@poolmaster/shared/domain';
+import type { CoveredSlotWithoutGamesView, CoveredSlotWithoutStartView, GameNotStartedView, LiveEventView, OverdueGameView, SyncDueWorkReader, UndatedGameView } from '@poolmaster/shared/db';
+import { MatchStatus, OVERDUE_AFTER_MS, POSTPONED_NO_DATE_AFTER_MS, ProviderCode, SeasonSlotStatus, START_GRACE_MS, StartPrecision, ProviderSyncFindingKind, ProviderSyncFindingSeverity, type SportLeague } from '@poolmaster/shared/domain';
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
 import { ProviderFindingsCheck } from '../../../packages/core-api/src/modules/ingestion/findings/provider-findings-check';
@@ -72,6 +72,8 @@ function checkOf(options: {
   slotsWithoutStart?: CoveredSlotWithoutStartView[];
   /** The covered Games with no kickoff: by default none. */
   undatedGames?: UndatedGameView[];
+  /** The Games past a timed kickoff still scheduled: by default none. */
+  pastKickoff?: GameNotStartedView[];
   /** The leagues offering a contest that picks players: by default none. */
   playerPick?: string[];
   /** The provider codes whose plans have no player stats: by default none. */
@@ -85,12 +87,13 @@ function checkOf(options: {
     resolveSlotFindingsNoLongerHeld: jest.fn(async (_kind: SlotFindingKind, _providerSourceId: string, _heldSeasonSlotIds: readonly string[]) => 0),
   };
   let now = NOW;
-  const dueWork: Pick<SyncDueWorkReader, 'findLiveEvents' | 'findOverdueGames' | 'findCoveredSlotsWithoutGames' | 'findCoveredSlotsWithoutStart' | 'findUndatedCoveredGames' | 'findPlayerPickLeagueIds'> = {
+  const dueWork: Pick<SyncDueWorkReader, 'findLiveEvents' | 'findOverdueGames' | 'findCoveredSlotsWithoutGames' | 'findCoveredSlotsWithoutStart' | 'findUndatedCoveredGames' | 'findGamesPastKickoff' | 'findPlayerPickLeagueIds'> = {
     findLiveEvents: jest.fn(async () => options.live ?? []),
     findOverdueGames: jest.fn(async () => options.overdue ?? []),
     findCoveredSlotsWithoutGames: jest.fn(async () => options.slotsWithoutGames ?? []),
     findCoveredSlotsWithoutStart: jest.fn(async () => options.slotsWithoutStart ?? []),
     findUndatedCoveredGames: jest.fn(async () => options.undatedGames ?? []),
+    findGamesPastKickoff: jest.fn(async () => options.pastKickoff ?? []),
     findPlayerPickLeagueIds: jest.fn(async () => new Set(options.playerPick ?? [])),
   };
   const logger = fakeLogger();
@@ -285,9 +288,10 @@ describe('ProviderFindingsCheck', () => {
         expect.objectContaining({ kind: 'GAME_OVERDUE', providerValue: 'still-late' }),
         expect.objectContaining({ kind: 'GAME_OVERDUE', providerValue: 'also-late' }),
       ]);
-      expect(findings.resolveGameFindingsNoLongerHeld).toHaveBeenCalledTimes(3);
+      expect(findings.resolveGameFindingsNoLongerHeld).toHaveBeenCalledTimes(4);
       expect(findings.resolveGameFindingsNoLongerHeld).toHaveBeenCalledWith('GAME_OVERDUE', nfl.selectedProviderMapping?.providerId, ['still-late', 'also-late']);
       expect(findings.resolveGameFindingsNoLongerHeld).toHaveBeenCalledWith('GAME_POSTPONED_NO_DATE', nfl.selectedProviderMapping?.providerId, []);
+      expect(findings.resolveGameFindingsNoLongerHeld).toHaveBeenCalledWith('GAME_NOT_STARTED_AT_KICKOFF', nfl.selectedProviderMapping?.providerId, []);
     });
 
     it('raises GAME_POSTPONED_NO_DATE, not GAME_OVERDUE, for a Game the feed postponed that still has no new date a whole postponed wait after its start', async () => {
@@ -399,7 +403,7 @@ describe('ProviderFindingsCheck', () => {
 
       await expect(run()).rejects.toBeInstanceOf(PermanentBackgroundJobError);
 
-      expect(findings.resolveGameFindingsNoLongerHeld).toHaveBeenCalledTimes(3);
+      expect(findings.resolveGameFindingsNoLongerHeld).toHaveBeenCalledTimes(4);
       expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ action: 'ingestion.syncFinding.slotsWithoutGamesFailed' }), expect.any(String));
     });
   });
@@ -520,6 +524,51 @@ describe('ProviderFindingsCheck', () => {
 
       expect(findings.raiseOfSourceCounted).not.toHaveBeenCalled();
       expect(findings.resolveGameFindingsNoLongerHeld).toHaveBeenCalledWith('GAME_KICKOFF_MISSING', nhl.selectedProviderMapping?.providerId, []);
+    });
+  });
+
+  describe('the Game not started at kickoff finding (#3068)', () => {
+    const offSchedule = { ...SCHEDULE, EVENTS: { ...SCHEDULE.EVENTS, enabled: false }, SCORES: { ...SCHEDULE.SCORES, enabled: false } };
+    const pastKickoff = (sportLeagueId: string, externalId: string, kickoffOffsetMs: number, precision: StartPrecision = StartPrecision.DATE_TIME): GameNotStartedView => ({
+      sportEventId: 'week-5',
+      sportLeagueId,
+      status: MatchStatus.SCHEDULED,
+      kickoff: { at: at(kickoffOffsetMs), precision },
+      providerGameIds: [{ providerCode: ProviderCode.BALLDONTLIE, externalId }],
+    });
+
+    it('reads the kickoffs from 12 hours ago to the start grace ago, and raises one WARNING under the provider\'s game id for a Game still scheduled 31 minutes after its kickoff', async () => {
+      const nfl = league();
+      const { run, findings, dueWork } = checkOf({ leagues: [nfl], schedule: offSchedule, pastKickoff: [pastKickoff(nfl.id, 'game-1', -minutes(31))] });
+
+      await run();
+
+      expect(dueWork.findGamesPastKickoff).toHaveBeenCalledWith({ leagues: [expect.objectContaining({ sportLeagueId: nfl.id })], from: at(-minutes(12 * 60)), to: at(-START_GRACE_MS) });
+      expect(findings.raiseOfSourceCounted).toHaveBeenCalledWith(nfl.selectedProviderMapping?.providerId, [{
+        kind: 'GAME_NOT_STARTED_AT_KICKOFF', severity: 'WARNING', sportLeagueId: nfl.id, sportEventId: 'week-5', providerValue: 'game-1', providerValueName: null,
+      }]);
+      expect(findings.resolveGameFindingsNoLongerHeld).toHaveBeenCalledWith('GAME_NOT_STARTED_AT_KICKOFF', nfl.selectedProviderMapping?.providerId, ['game-1']);
+    });
+
+    it('raises nothing for a day-only kickoff, whose time is missing rather than late, and resolves the provider\'s others', async () => {
+      const nfl = league();
+      const { run, findings } = checkOf({ leagues: [nfl], schedule: offSchedule, pastKickoff: [pastKickoff(nfl.id, 'game-1', -minutes(5 * 60), StartPrecision.DATE)] });
+
+      await run();
+
+      expect(findings.raiseOfSourceCounted).not.toHaveBeenCalledWith(expect.anything(), [expect.objectContaining({ kind: 'GAME_NOT_STARTED_AT_KICKOFF' })]);
+      expect(findings.resolveGameFindingsNoLongerHeld).toHaveBeenCalledWith('GAME_NOT_STARTED_AT_KICKOFF', nfl.selectedProviderMapping?.providerId, []);
+    });
+
+    it('hands a Game over to GAME_OVERDUE once it is overdue by its league\'s typical length, resolving its not-started finding, and skips a Game the provider has no id for', async () => {
+      const nfl = league();
+      const overdue = pastKickoff(nfl.id, 'game-1', -minutes(TYPICAL_GAME_MINUTES) - OVERDUE_AFTER_MS - minutes(1));
+      const unmapped = { ...pastKickoff(nfl.id, 'x', -minutes(31)), providerGameIds: [] };
+      const { run, findings } = checkOf({ leagues: [nfl], schedule: offSchedule, pastKickoff: [overdue, unmapped] });
+
+      await run();
+
+      expect(findings.resolveGameFindingsNoLongerHeld).toHaveBeenCalledWith('GAME_NOT_STARTED_AT_KICKOFF', nfl.selectedProviderMapping?.providerId, []);
     });
   });
 

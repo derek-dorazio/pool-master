@@ -2,6 +2,7 @@ import { expect } from '@jest/globals';
 import { ProviderEventIdKind, Sport } from '../../../../packages/shared/domain';
 import { weekEventDetail } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/week-event-detail';
 import type { ProviderScheduledGame } from '../../../../packages/core-api/src/modules/ingestion/core/provider-interface';
+import { timed } from '../../../support/timed-starts';
 
 // A rating window's week event as the feed reads it (#2030, 26.4d): its dates span the starts of
 // the week's games that have one, and a week with no dated game has nothing to read.
@@ -10,7 +11,7 @@ const MONDAY = new Date('2025-10-20T23:00:00Z');
 const FRIDAY = new Date('2025-10-24T23:30:00Z');
 
 function game(providerGameId: string, scheduledAt: Date | null): ProviderScheduledGame {
-  return { games: [{ providerGameId, gameNumber: 1 }], homeTeamExternalId: '1', awayTeamExternalId: '2', scheduledAt };
+  return { games: [{ providerGameId, gameNumber: 1 }], homeTeamExternalId: '1', awayTeamExternalId: '2', scheduledAt: scheduledAt === null ? null : timed(scheduledAt) };
 }
 
 describe('weekEventDetail', () => {

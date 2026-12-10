@@ -599,6 +599,22 @@ export const PeriodKindOrder = explicitOrder<PeriodKind>({
 });
 
 /**
+ * How precise a fed start is (#3068): DATE, a whole day the feed has not set the time of yet
+ * (stored at 00:00 UTC), or DATE_TIME, a time of day. The adapter mapping knows which field it read.
+ * A DATE kickoff is a kickoff missing its time (GAME_KICKOFF_MISSING), and never late.
+ */
+export const StartPrecision = {
+  DATE: 'DATE',
+  DATE_TIME: 'DATE_TIME',
+} as const;
+export type StartPrecision = (typeof StartPrecision)[keyof typeof StartPrecision];
+/** The coarser first. */
+export const StartPrecisionOrder = explicitOrder<StartPrecision>({
+  [StartPrecision.DATE]: 0,
+  [StartPrecision.DATE_TIME]: 1,
+});
+
+/**
  * How a match with a result ended (#704 slice 1), in any sport that plays matches. PLAYED: to its
  * end. RETIREMENT: the loser stopped part way, often ahead. WALKOVER: the loser never started.
  * DEFAULT: the loser was disqualified. The winner wins in full every way: scorers read only
@@ -1825,11 +1841,12 @@ export const ProviderSyncFindingKind = {
    */
   START_TIME_MISSING: 'START_TIME_MISSING',
   /**
-   * A synced Game a contest open or live covers has no kickoff (`gameKickoffOf`) while it is the
-   * next to play of its undecided Match and its slot starts within the watch horizon or has started
-   * (#3064). WARNING, raised by the provider findings check. Subject: league, its event, Provider and
-   * the provider's game id in providerValue. It resolves once the feed sends a kickoff, or the Game
-   * is played, cancelled or moved.
+   * A synced Game a contest open or live covers has no kickoff (`gameKickoffOf`), or one the feed
+   * sent as a day only (DATE precision, #3068: its time is missing), while it is the next to play of
+   * its undecided Match and its slot starts within the watch horizon or has started (#3064). WARNING,
+   * raised by the provider findings check. Subject: league, its event, Provider and the provider's
+   * game id in providerValue. It resolves once the feed sends a kickoff with its time, or the Game is
+   * played, cancelled or moved.
    */
   GAME_KICKOFF_MISSING: 'GAME_KICKOFF_MISSING',
   /**
@@ -1840,6 +1857,14 @@ export const ProviderSyncFindingKind = {
    * later, or the slot is over; SLOT_HAS_NO_GAMES takes over an overdue wait after the slot's end.
    */
   SLOT_GAMES_NOT_PLACED_AT_START: 'SLOT_GAMES_NOT_PLACED_AT_START',
+  /**
+   * A synced Game, not moved, still SCHEDULED more than the start grace (30 minutes) after a kickoff
+   * the feed sent with its time of day (#3068): the feed has not seen it start. WARNING, raised by the
+   * provider findings check. Subject: league, its event, Provider and the provider's game id in
+   * providerValue. It resolves once the feed moves its status or its kickoff later, or GAME_OVERDUE
+   * takes over, so one problem holds one finding.
+   */
+  GAME_NOT_STARTED_AT_KICKOFF: 'GAME_NOT_STARTED_AT_KICKOFF',
   /**
    * A final game whose periods the feed sends do not fit it (#2476): their count of periods of play
    * is not its slot's, or its periods do not add up to its final score. The game's score is

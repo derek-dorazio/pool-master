@@ -4,7 +4,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { ContestRepository, ContestSquaresRepository } from '@poolmaster/shared/db';
-import { ContestStatus, ContestType, MatchStatus, Sport } from '@poolmaster/shared/domain';
+import { ContestStatus, ContestType, MatchStatus, Sport, StartPrecision } from '@poolmaster/shared/domain';
 import { PrismaContestRepository, PrismaSquaresRepository } from '../../../packages/core-api/src/adapters';
 import { expectDefined } from '../../support/expect-defined';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
@@ -67,7 +67,7 @@ async function postgresWorld(): Promise<SquaresWorld> {
       });
     },
     moveMatch: async (board, kickoff) => {
-      await prisma.sportEventRoundMatch.update({ where: { id: expectDefined(games.get(board.contestId)) }, data: { scheduledDate: kickoff } });
+      await prisma.sportEventRoundMatch.update({ where: { id: expectDefined(games.get(board.contestId)) }, data: { scheduledDate: kickoff, scheduledDatePrecision: StartPrecision.DATE_TIME } });
     },
     setContestStatus: async (board, status) => {
       await prisma.contest.update({ where: { id: board.contestId }, data: { status } });

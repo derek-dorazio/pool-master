@@ -74,8 +74,9 @@ export interface ProviderSyncFindingServiceDeps {
   logger?: FastifyBaseLogger;
 }
 
-/** The findings the sync tick raises on a Game and resolves once the Game no longer holds them (#2013). */
-export type GameFindingKind = typeof ProviderSyncFindingKind.GAME_OVERDUE | typeof ProviderSyncFindingKind.GAME_POSTPONED_NO_DATE | typeof ProviderSyncFindingKind.GAME_KICKOFF_MISSING;
+/** The findings the sync tick raises on a Game and resolves once the Game no longer holds them (#2013, #3064, #3068). */
+export type GameFindingKind = typeof ProviderSyncFindingKind.GAME_OVERDUE | typeof ProviderSyncFindingKind.GAME_POSTPONED_NO_DATE | typeof ProviderSyncFindingKind.GAME_KICKOFF_MISSING
+  | typeof ProviderSyncFindingKind.GAME_NOT_STARTED_AT_KICKOFF;
 
 /** The findings the provider findings check holds on a Season slot it reads (#2383, #3064). */
 export type SlotFindingKind = typeof ProviderSyncFindingKind.SLOT_HAS_NO_GAMES | typeof ProviderSyncFindingKind.SLOT_GAMES_NOT_PLACED_AT_START | typeof ProviderSyncFindingKind.START_TIME_MISSING;
