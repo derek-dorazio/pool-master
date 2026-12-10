@@ -15,21 +15,16 @@ import {
 import { BackgroundJobStatus, BackgroundJobType, ContestStatus } from '@poolmaster/shared/domain';
 import { SquaresAutoDrawScheduler } from '../../../packages/core-api/src/modules/selections/squares-auto-draw-scheduler';
 import { holdContestLocks, waitUntilBlockedBy } from '../contest-lock';
-import { ParticipantType, Sport } from '@poolmaster/shared/domain';
 import {
   PrismaContestEntryRepository,
   PrismaContestRepository,
   PrismaSportEventRoundMatchRepository,
   PrismaSquaresRepository,
 } from '../../../packages/core-api/src/adapters';
-import { freshEventEdition } from '../../support/event-edition';
 import { recordStatements } from '../statement-log';
-import { participantLeagueId } from '../../support/participant-league';
-import { sportRowKeys } from '../../support/sport-rows';
-import { createMatchRow } from '../../support/match-rows';
 import { PrismaContestResettleRepository } from '../../../packages/core-api/src/adapters/prisma-contest-resettle-repository';
-import { contestOnEvents, entrySlotIdsOfRow, entrySlotsCreate } from '../../support/contest-rows';
-import { createSlottedEvent } from '../../support/slotted-events';
+import { entrySlotIdsOfRow } from '../../support/contest-rows';
+import { seedSquaresContest, type SquaresFixture } from '../squares-fixture';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -45,65 +40,6 @@ function expectSlot<T>(row: T | null): T {
 
 const IN_ORDER = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 const DRAWN_AT = new Date('2030-02-01T12:00:00.000Z');
-
-interface SquaresFixture {
-  contestId: string;
-  sportEventId: string;
-  gameId: string;
-  /** The match's Game 1, the contest's Game. */
-  gameOneId: string;
-  userId: string;
-  entryIds: [string, string];
-}
-
-async function seedSquaresContest(): Promise<SquaresFixture> {
-  const prisma = getPrisma();
-  const suffix = randomUUID().slice(0, 8);
-
-  const user = await prisma.user.create({
-    data: { email: `squares-${suffix}@integration.test`, username: `squares-${suffix}`, firstName: 'Squares', lastName: 'Commissioner', status: 'ACTIVE' },
-  });
-  const league = await prisma.league.create({
-    data: { cupName: 'Test Cup', leagueCode: `SQR${suffix.toUpperCase()}`, name: `Squares League ${suffix}`, iconKey: 'TROPHY' },
-  });
-  const squads = await Promise.all([1, 2].map((number) => prisma.squad.create({
-    data: { leagueId: league.id, name: `Squares Squad ${number} ${suffix}`, createdBy: user.id },
-  })));
-  const sport = await prisma.sport.upsert({
-    where: { sport: 'FOOTBALL' },
-    create: { sport: 'FOOTBALL', ...sportRowKeys('FOOTBALL') },
-    update: {},
-  });
-  const sportEvent = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma, { sport: Sport.FOOTBALL })), name: `Squares Event ${suffix}`, status: 'SCHEDULED', slots: [{ startsAt: new Date('2030-02-03T23:30:00.000Z') }], rounds: 1 });
-  const [home, away] = await Promise.all(['Home', 'Away'].map(async (side) => {
-    const participant = await prisma.participant.create({
-      data: { sportLeagueId: await participantLeagueId(prisma, sport.id), name: `Squares ${side} ${suffix}`, participantType: ParticipantType.TEAM  },
-    });
-    return prisma.sportEventParticipant.create({ data: { sportEventId: sportEvent.id, participantId: participant.id } });
-  }));
-  const round = await prisma.sportEventRound.findUniqueOrThrow({ where: { sportEventId_roundNumber: { sportEventId: sportEvent.id, roundNumber: 1 } } });
-  const game = await createMatchRow(prisma, {
-    sportEventId: sportEvent.id, sportEventRoundId: round.id, sportEventSlotId: round.sportEventSlotId, matchNumber: 1, isNeutralSite: true,
-    teams: [away.id, home.id],
-  });
-  const gameOne = await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: game.id, gameNumber: 1 } });
-  const contest = await prisma.contest.create({
-    data: {
-      leagueId: league.id,
-      ...(await contestOnEvents(prisma, [sportEvent.id])),
-      squaresGame: { create: { sportEventRoundMatchGameId: gameOne.id } },
-      name: `Squares Contest ${suffix}`,
-      status: 'OPEN',
-      contestType: 'SQUARES',
-    },
-  });
-  const slots = await entrySlotsCreate(prisma, contest.id);
-  const entries = await Promise.all(squads.map((squad, index) => prisma.contestEntry.create({
-    data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: `Squares Entry ${index} ${suffix}`, slots },
-  })));
-  const [first, second] = entries.map((entry) => entry.id);
-  return { contestId: contest.id, sportEventId: sportEvent.id, gameId: game.id, gameOneId: gameOne.id, userId: user.id, entryIds: [first, second] as [string, string] };
-}
 
 const claimOf = (fixture: SquaresFixture, entryId: string, rowIndex: number, columnIndex: number, maxSquaresPerEntry = 10) => ({
   contestId: fixture.contestId, contestEntryId: entryId, rowIndex, columnIndex, claimedByUserId: fixture.userId, maxSquaresPerEntry,

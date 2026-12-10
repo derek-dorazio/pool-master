@@ -29,7 +29,6 @@ import {
   ContestStatus,
   isAtPlace,
   MatchSide,
-  MatchStatus,
   PickEmMode,
   PickOutcome,
   ContestType,
@@ -121,12 +120,12 @@ type Side = 'home' | 'away';
 
 /**
  * A released week: an eight-team event on `sportLeagueId` whose first-round games 1 to 4 kick off
- * at `kickoffs` (game 4 last), its later rounds called off so the week is those four games.
+ * at `kickoffs` (game 4 last): the week is those four games, with no later round loaded.
  */
 async function releasedWeek(a: Client, sportLeagueId: string, teamIds: readonly string[], name: string, kickoffs: readonly [string, string, string, string]) {
   const event = await createTestEvent({
     client: a,
-    body: { sportLeagueId: sportLeagueId, championshipYear: 2099, name: `${name} ${RUN}`, startDate: kickoffs[0], rounds: 3, autoLifecycleEnabled: false },
+    body: { sportLeagueId: sportLeagueId, championshipYear: 2099, name: `${name} ${RUN}`, startDate: kickoffs[0], rounds: 1, autoLifecycleEnabled: false },
   });
   const eventId = expectDefined(event.data, JSON.stringify(event.error)).event.id;
   created.sportEventIds.add(eventId);
@@ -142,8 +141,8 @@ async function releasedWeek(a: Client, sportLeagueId: string, teamIds: readonly 
   const field = expectDefined((await listEventParticipants({ client: a, path: { eventId } })).data).participants;
   const rowOf = (team: string) => expectDefined(field.find((row) => row.participant.name === `${team} ${RUN}`), team).id;
 
-  // Round 1's games 1-4: Duke-Vermont, Houston-Texas, Purdue-Akron, Baylor-Colgate; round 2's games 1 and 2, then round 3's final.
-  // The week's picks are on round 1's games, so the helpers below name a game by its number in round 1.
+  // Round 1's games 1-4: Duke-Vermont, Houston-Texas, Purdue-Akron, Baylor-Colgate. The helpers
+  // below name a game by its number in round 1.
   const firstRound = [0, 1, 2, 3].map((index) => (bracketMatch({
     matchNumber: index + 1,
     roundNumber: 1,
@@ -151,29 +150,18 @@ async function releasedWeek(a: Client, sportLeagueId: string, teamIds: readonly 
     awaySportEventParticipantId: rowOf(expectDefined(TEAMS[index * 2 + 1])),
     isNeutralSite: true,
     scheduledDate: kickoffs[index] ?? null,
-    advancesTo: { roundNumber: 2, matchNumber: 1 + Math.floor(index / 2), side: index % 2 === 0 ? MatchSide.HOME : MatchSide.AWAY },
+    advancesTo: null,
   })));
   const loaded = await loadEventBracket({
     client: a,
     path: { eventId },
     body: {
-      matches: [
-        ...firstRound,
-        bracketMatch({ matchNumber: 1, roundNumber: 2, homeSportEventParticipantId: null, awaySportEventParticipantId: null, isNeutralSite: true, scheduledDate: null, advancesTo: { roundNumber: 3, matchNumber: 1, side: MatchSide.HOME } }),
-        bracketMatch({ matchNumber: 2, roundNumber: 2, homeSportEventParticipantId: null, awaySportEventParticipantId: null, isNeutralSite: true, scheduledDate: null, advancesTo: { roundNumber: 3, matchNumber: 1, side: MatchSide.AWAY } }),
-        bracketMatch({ matchNumber: 1, roundNumber: 3, homeSportEventParticipantId: null, awaySportEventParticipantId: null, isNeutralSite: true, scheduledDate: null, advancesTo: null }),
-      ],
+      matches: firstRound,
     },
   });
   expect([loaded.error, loaded.response?.status]).toEqual([undefined, 200]);
   const released = await releaseEvent({ client: a, path: { eventId } });
   expect([released.error, released.data?.event.status]).toEqual([undefined, 'SCHEDULED']);
-  // The later rounds are called off, so they are not among the week's games.
-  await getFunctionalPrisma().sportEventRoundMatch.updateMany({
-    where: { sportEventId: eventId, sportEventRound: { roundNumber: { gt: 1 } } },
-    // poolmaster-allow-computed-write: no production path cancels a bracket game; the fixture loads games its week does not have (#2995)
-    data: { status: MatchStatus.CANCELLED },
-  });
 
   const bracket = expectMatchesSchema(SportEventBracketResponseSchema, (await getEventBracket({ client: a, path: { eventId } })).data).matches;
   const game = (matchNumber: number) => expectDefined(bracket.find((match) => isAtPlace(match, { roundNumber: 1, matchNumber })), `game ${matchNumber}`);
