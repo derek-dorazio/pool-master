@@ -60,7 +60,7 @@ const later = (when: Date, hours: number) => new Date(when.getTime() + hours * H
  */
 async function settleGame(settlement: ContestSettlementService, sportEventId: string, sportEventRoundMatchGameId: string, { completedAt }: { completedAt: Date }): Promise<number> {
   let completed = 0;
-  for (const contestId of await settlement.squaresContestIdsToSettleOnGame(sportEventRoundMatchGameId)) {
+  for (const contestId of (await settlement.squaresContestsToSettleOnGame(sportEventRoundMatchGameId)).contestIds) {
     if (await settlement.settleGameContest({ contestId, sportEventId, sportEventRoundMatchGameId, completedAt })) completed += 1;
   }
   return completed;

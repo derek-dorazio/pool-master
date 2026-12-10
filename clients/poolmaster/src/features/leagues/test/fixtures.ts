@@ -296,11 +296,11 @@ export function listLeaguesData(
   leagues: LeagueDto[],
   memberships: LeagueMembershipDto[] = [],
 ): LeagueListResponse {
-  return { leagues, memberships };
+  return { leagues, memberships, commissionerLeagueIds: memberships.filter(isActiveCommissionerMembership).map((membership) => membership.leagueId) };
 }
 
-/** The server's answer for a viewer who is not a root admin: an active commissioner manages. */
-function managedBy(membership: LeagueMembershipDto | null): boolean {
+/** The server's answer for an active commissioner membership, as a fixture default. */
+function isActiveCommissionerMembership(membership: LeagueMembershipDto | null): boolean {
   return membership?.status === LeagueMembershipStatus.ACTIVE && membership.role === LeagueRole.COMMISSIONER;
 }
 
@@ -317,6 +317,8 @@ export function getLeagueByCodeData(
     activeTeamCount?: number;
     /** Defaults to what the server answers for the membership: an active commissioner manages. */
     managesLeague?: boolean;
+    /** Defaults to what the server answers: an active commissioner membership sees the guide. */
+    seesSetupGuide?: boolean;
   } = {},
 ): LeagueContextResponse {
   const squadMembership = context.squadMembership ?? null;
@@ -325,7 +327,8 @@ export function getLeagueByCodeData(
     league,
     membership,
     squadMembership,
-    managesLeague: context.managesLeague ?? managedBy(membership),
+    managesLeague: context.managesLeague ?? isActiveCommissionerMembership(membership),
+    seesSetupGuide: context.seesSetupGuide ?? isActiveCommissionerMembership(membership),
     squadName: squadMembership ? context.squadName ?? 'My Team' : null,
     activeTeamCount: context.activeTeamCount ?? 0,
   };
@@ -345,7 +348,8 @@ export function createLeagueData(
     league,
     membership,
     squadMembership: null,
-    managesLeague: managedBy(membership),
+    managesLeague: isActiveCommissionerMembership(membership),
+    seesSetupGuide: isActiveCommissionerMembership(membership),
     squadName: null,
     activeTeamCount: 0,
   };

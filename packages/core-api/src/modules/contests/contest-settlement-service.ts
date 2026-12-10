@@ -393,16 +393,17 @@ export class ContestSettlementService {
    * thousands of boards never run in one job. They settle with their Game, not with its slot or
    * event, which may run on for days or weeks. Two reads, however many contests. The job runs after
    * the write that decided the Game, and the result may have been cleared since: a Game no longer
-   * decided settles nothing, and its next result queues a job of its own.
+   * decided settles nothing, and its next result queues a job of its own. Says too whether the Game
+   * was cancelled: its contests never go live, so the job waits on no go-live for them (#2927).
    */
-  async squaresContestIdsToSettleOnGame(sportEventRoundMatchGameId: string): Promise<string[]> {
+  async squaresContestsToSettleOnGame(sportEventRoundMatchGameId: string): Promise<{ contestIds: string[]; gameCancelled: boolean }> {
     const played = await this.squaresGameOf(sportEventRoundMatchGameId);
     if (played === null || !isMatchDecided(played.game.status)) {
       this.logger.info({ sportEventRoundMatchGameId, status: played?.game.status ?? null }, 'Skipped settling a Game\'s squares contests because the Game is no longer decided');
-      return [];
+      return { contestIds: [], gameCancelled: false };
     }
     const contests = await this.deps.contests.findSquaresOnGames([sportEventRoundMatchGameId], { excludeStatuses: NOT_SETTLED });
-    return contests.map((contest) => contest.id);
+    return { contestIds: contests.map((contest) => contest.id), gameCancelled: played.game.status === MatchStatus.CANCELLED };
   }
 
   /**
