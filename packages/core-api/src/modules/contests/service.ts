@@ -1591,8 +1591,13 @@ export class ContestService {
     const now = this.now();
     const configuration = await this.deps.configurations.findByContest(contestId);
     const season = await loadSurvivorSeason(this.deps, contest, now, survivorLivesOf(configuration?.rules));
-    const eventIds = new Set(season.weeks.map(({ event }) => event.id));
-    const openingRoundOf = new Map([...eventIds].map((eventId) => [eventId, openingRoundNumber(season.weeks.filter(({ event }) => event.id === eventId))]));
+    const weeksOf = new Map<string, (typeof season.weeks)[number][]>();
+    for (const week of season.weeks) {
+      const weeks = weeksOf.get(week.event.id);
+      if (weeks) weeks.push(week);
+      else weeksOf.set(week.event.id, [week]);
+    }
+    const openingRoundOf = new Map([...weeksOf].map(([eventId, weeks]) => [eventId, openingRoundNumber(weeks)]));
     const gameById = new Map(season.weeks.flatMap(({ event, games }) => games.map((game) => [game.id, { event, game }] as const)));
     const isRevealed = (sportEventRoundMatchId: string) => {
       const found = gameById.get(sportEventRoundMatchId);

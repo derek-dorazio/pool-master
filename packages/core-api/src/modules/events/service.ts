@@ -152,11 +152,6 @@ export interface SportEventListRequest {
   sportLeagueSeasonId?: string;
 }
 
-/**
- * Whether the reader is a root admin (#1198): only a root admin's read counts the admin numbers,
- * and in an event list it also decides what the reader may see, a member's list holding only
- * released events (#431) and, for a sport, only those of sport leagues switched on (#1812).
- */
 /** A test event (#2004): made by hand on a free test slot of its league's current Season. */
 export interface CreateSportEventInput {
   /** The test slots it covers, in one Season; their Season and league are the event's, and their dates the event's. */
