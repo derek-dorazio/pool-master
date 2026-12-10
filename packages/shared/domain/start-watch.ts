@@ -162,7 +162,11 @@ export const START_FINDING_KINDS: readonly ProviderSyncFindingKind[] = [
 export interface StartWatchFacts {
   /** The posted start: a slot's `startsAt`, a Game's `gameKickoffOf`; null when there is none. */
   start: Date | null;
-  /** How precise the start is: a slot's is always DATE_TIME; a Game's as the feed sent it (#3068); null with no start. */
+  /**
+   * How precise the start is: a Game's as the feed sent it (#3068); null with no start. A slot keeps
+   * no precision yet (#3097), so its reader passes DATE_TIME for any posted start, even one copied
+   * from a date-only Game.
+   */
   startPrecision: StartPrecision | null;
   /** The feed's status of the Game, or the slot's status. */
   status: MatchStatus | SeasonSlotStatus;

@@ -35,7 +35,7 @@ import {
   samePlace,
   type ProviderDateSpan,
   type ProviderPlace,
-  StartPrecision,
+  type StartPrecision,
   type StartWithPrecision,
 } from '@poolmaster/shared/domain';
 import { DomainEventType } from '../domain-events/domain-event';
@@ -66,9 +66,12 @@ interface RoundSpan {
   roundNumber: number;
 }
 
+/** A provider game as the event's match, with its fed start as one value: a time, or a day only (#3068). */
+type SlateMatch = BracketMatchInput & { scheduledAt: StartWithPrecision | null };
+
 /** The provider's games as the event's matches, and the rounds every one of whose games the feed itself placed (#2241). */
 interface Slate {
-  matches: BracketMatchInput[];
+  matches: SlateMatch[];
   /**
    * The rounds whose games were each placed by the feed, by a place it names or by the window its
    * start falls in, never by a confirmed slot, a calendar week or a stored pair: a round with no
@@ -489,7 +492,7 @@ export class ProviderGameSlateService {
   private async updateMatches(
     event: SportEvent,
     stored: readonly SportEventRoundMatch[],
-    slate: readonly BracketMatchInput[],
+    slate: readonly SlateMatch[],
     placed: readonly MatchPlace[],
   ): Promise<ProviderGameSlateOutcome> {
     // A game is its round's match of its two teams: a pair can meet in two rounds (a group game, then
@@ -504,7 +507,7 @@ export class ProviderGameSlateService {
         unmatched.push(pairKey(game));
         continue;
       }
-      const fedKickoff = game.scheduledDate === null ? null : { at: game.scheduledDate, precision: game.scheduledDatePrecision ?? StartPrecision.DATE_TIME };
+      const fedKickoff = game.scheduledAt;
       const movesKickoff = isMatchUnplayed(match.status) && fedKickoff !== null && !sameStart(match, fedKickoff);
       const gameOne = gameNumbered(match, 1);
       const homeAway = match.sides.map(({ sideNumber, sportEventParticipantId }) => ({
@@ -601,6 +604,7 @@ function slateOf(
         isNeutralSite: neutralRounds.has(roundNumber),
         scheduledDate: game.scheduledAt?.at ?? null,
         scheduledDatePrecision: game.scheduledAt?.precision ?? null,
+        scheduledAt: game.scheduledAt ?? null,
         advancesTo: null,
       };
     });
