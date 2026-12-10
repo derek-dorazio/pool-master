@@ -1,7 +1,7 @@
 /**
  * An in-memory EmailMessageRepository (#844), for service and sender tests that assert what the
- * outbox holds rather than which repository calls were made. The Prisma adapter behind the same
- * port is tested against Postgres in email-outbox.integration.
+ * outbox holds rather than which repository calls were made. These fakes pass the same contract
+ * cases as their Prisma adapters (contracts/email-outbox.contract.integration).
  */
 
 import type {
@@ -124,7 +124,8 @@ export function inMemoryEmailMessages(now: () => Date = () => new Date()): InMem
       for (const row of due) {
         update(row.id, { status: EmailMessageStatus.SENDING, attempts: row.attempts + 1, nextAttemptAt: claimUntil });
       }
-      return Promise.resolve(due.map((row) => ({ ...row })));
+      // Answered in the order recorded, as the adapter reads the claimed rows back.
+      return Promise.resolve(rows.filter((row) => due.includes(row)).map((row) => ({ ...row })));
     },
     markSent(id, sent) {
       update(id, {

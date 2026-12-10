@@ -597,8 +597,20 @@ change is about.
 
 **In-memory fakes** (`tests/support/in-memory-*.ts`) are port doubles that store rows so a
 service test can read back what it wrote. They are unit-layer doubles like any other: they prove
-nothing about a query. Keep a fake's own filtering to what its port's contract documents, and
-when a repository method's query changes, its repository integration test changes with it.
+nothing about a query. But a fake that picks or orders rows re-implements its adapter's query, and
+a service test passes on the fake's version of it, which is how code-scan finding A1 shipped. So
+**every port method of a fake that picks or orders rows runs in a contract suite against its
+Postgres adapter**: one file per fake in `tests/integration/contracts/` calls
+`describeRepositoryContract` (`tests/integration/repository-contract.ts`), which runs each case,
+with the same expectations, against the adapter over Postgres and against the fake. A case seeds
+through the world each target builds (Prisma rows for Postgres, the fake's own helpers for the
+fake) and never asks which target it is on; its titles name the method as `<Port>.<method>`, as
+§9C names cases. When a case fails on the fake, the fake is fixed to match the adapter, or, where
+it cannot be made to match, its filtering is deleted and the service tests script their answers
+with a typed double. A unit test that leaned on the fake's difference is wrong too, and changes
+with it. `scripts/check-fake-contracts.mjs` reads each fake's port methods whose body (or a helper
+of its file it calls) filters, finds, tests or sorts rows, and fails one no contract suite of that
+fake names. It has no baseline.
 
 ### Each slice names its layers
 

@@ -90,6 +90,7 @@
     "rules:check:duplicates": "node scripts/check-duplicates.mjs",
     "rules:check:plan-references": "node scripts/check-plan-references.mjs --warn-only",
     "rules:check:query-cases": "node scripts/check-query-cases.mjs",
+    "rules:check:fake-contracts": "node scripts/check-fake-contracts.mjs",
     "rules:check:job-repeat-tests": "node scripts/check-job-repeat-tests.mjs",
     "rules:check:computed-test-writes": "node scripts/check-computed-test-writes.mjs",
     "rules:check:untested-rules": "node scripts/check-untested-rules.mjs",

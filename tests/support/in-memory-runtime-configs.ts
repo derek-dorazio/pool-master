@@ -1,7 +1,7 @@
 /**
  * An in-memory PlatformRuntimeConfigRepository (#450), for service tests that assert what the
- * settings service leaves stored rather than which repository calls it made. The Prisma adapter
- * behind the same port is tested against Postgres in platform-settings.integration.
+ * settings service leaves stored rather than which repository calls it made. Its reads pass the
+ * same contract cases as the Prisma adapter (contracts/runtime-configs.contract.integration).
  *
  * `updatedAt` advances by one millisecond per save, so two saves never share a concurrency token.
  */
@@ -55,7 +55,8 @@ export function inMemoryRuntimeConfigs(): InMemoryRuntimeConfigs {
         failRead = false;
         throw new Error('connection reset');
       }
-      return [...rows.values()].map((row) => structuredClone(row));
+      // In key order, as the adapter reads them.
+      return [...rows.values()].sort((a, b) => a.configKey.localeCompare(b.configKey)).map((row) => structuredClone(row));
     },
     save: async (input: PlatformRuntimeConfigSave): Promise<PlatformRuntimeConfigSaveResult> => {
       const current = rows.get(input.configKey) ?? null;

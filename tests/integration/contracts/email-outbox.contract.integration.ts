@@ -1,0 +1,400 @@
+/**
+ * The email outbox's contract, with its suppression and opt-out lists: the same cases against the
+ * Prisma adapters and the in-memory fakes the sender and notice tests use (rules/testing-rules.md
+ * §2 *In-memory fakes*).
+ */
+import { randomUUID } from 'node:crypto';
+import type { EmailMessageRecord, EmailMessageRepository, EmailOptOutRepository, EmailSuppressionRepository } from '@poolmaster/shared/db';
+import { EmailMessageStatus, EmailSubjectKind, NO_EMAIL_SUBJECT, OptionalEmailCategory, type EmailSubject } from '@poolmaster/shared/domain';
+import {
+  PrismaEmailMessageRepository,
+  PrismaEmailOptOutRepository,
+  PrismaEmailSuppressionRepository,
+} from '../../../packages/core-api/src/adapters';
+import { inMemoryEmailMessages, inMemoryEmailOptOuts, inMemoryEmailSuppressions } from '../../support/in-memory-email-messages';
+import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { describeRepositoryContract } from '../repository-contract';
+import { seedContest, seedEvent, seedLeague } from './postgres-rows';
+
+const RUN = randomUUID().slice(0, 8);
+const MINUTE = 60_000;
+/** Emails here are due in 2000, so a claim by then sees only this file's rows. */
+const DUE = new Date('2000-01-01T00:00:00.000Z');
+const minutesAfterDue = (minutes: number) => new Date(DUE.getTime() + minutes * MINUTE);
+
+/** The rows an email names, which Postgres holds as real rows and the fake takes as any ids. */
+interface Named {
+  leagueId: string;
+  otherLeagueId: string;
+  contestId: string;
+  sportEventId: string;
+  otherSportEventId: string;
+  userIds: [string, string];
+}
+
+interface OutboxWorld extends Named {
+  messages: EmailMessageRepository;
+  suppressions: EmailSuppressionRepository;
+  optOuts: EmailOptOutRepository;
+}
+
+let postgresRows: Named | null = null;
+
+beforeAll(() => setupIntegrationTests());
+afterEach(() => getPrisma().emailMessage.deleteMany({ where: { recipientEmail: { startsWith: `contract-${RUN}-` } } }));
+afterAll(async () => {
+  await getPrisma().emailSuppression.deleteMany({ where: { email: { startsWith: `contract-${RUN}-` } } });
+  await cleanupTestData();
+  await teardownIntegrationTests();
+});
+
+let recipientCount = 0;
+/** A new recipient each call, so two records are two emails unless a case names the same one. */
+function recipient(): string {
+  recipientCount += 1;
+  return `contract-${RUN}-${String(recipientCount)}@integration.test`;
+}
+
+type QueuedRecord = Extract<EmailMessageRecord, { status: 'QUEUED' }>;
+
+function queued(world: Named, overrides: Partial<QueuedRecord> = {}): QueuedRecord {
+  return {
+    templateKey: 'YEAR_IN_REVIEW',
+    recipientEmail: recipient(),
+    about: { kind: EmailSubjectKind.LEAGUE_YEAR, leagueId: world.leagueId, championshipYear: 2026 },
+    leagueId: world.leagueId,
+    fromName: 'Contract League',
+    fromAddress: 'contract@integration.test',
+    status: EmailMessageStatus.QUEUED,
+    subject: 'Your year',
+    textBody: 'Text',
+    htmlBody: '<p>Text</p>',
+    dueAt: DUE,
+    ...overrides,
+  };
+}
+
+function move(world: Named, sportEventId: string, startsAt: Date): EmailMessageRecord {
+  const about: EmailSubject = { kind: EmailSubjectKind.CONTEST_EVENT_RESCHEDULED, contestId: world.contestId, sportEventId, previousStart: DUE, startsAt };
+  return queued(world, { templateKey: 'CONTEST_EVENT_CHANGED', about, contestId: world.contestId });
+}
+
+/** Records an email and answers its id. */
+async function recorded(messages: EmailMessageRepository, input: EmailMessageRecord): Promise<string> {
+  return (await messages.record(input)).message.id;
+}
+
+/** Records an email due at DUE and claims it, so a sender's mark applies to it. */
+async function claimed(world: OutboxWorld, input: EmailMessageRecord = queued(world)): Promise<string> {
+  const id = await recorded(world.messages, input);
+  await world.messages.claimDue({ now: DUE, limit: 50, claimUntil: minutesAfterDue(5), firstTemplateKeys: [] });
+  return id;
+}
+
+async function postgresNamed(): Promise<Named> {
+  if (postgresRows) return postgresRows;
+  const { leagueId } = await seedLeague('Outbox Contract');
+  const { leagueId: otherLeagueId } = await seedLeague('Outbox Contract Other');
+  const sportEventId = await seedEvent();
+  const otherSportEventId = await seedEvent();
+  const contestId = await seedContest(leagueId, [sportEventId]);
+  const first = await createTestUser({ displayName: `Outbox Contract A ${RUN}` });
+  const second = await createTestUser({ displayName: `Outbox Contract B ${RUN}` });
+  postgresRows = { leagueId, otherLeagueId, contestId, sportEventId, otherSportEventId, userIds: [first.user.id, second.user.id] };
+  return postgresRows;
+}
+
+describeRepositoryContract<OutboxWorld>(
+  'EmailMessageRepository',
+  {
+    postgres: async () => {
+      const prisma = getAppPrisma();
+      return {
+        ...(await postgresNamed()),
+        messages: new PrismaEmailMessageRepository(prisma),
+        suppressions: new PrismaEmailSuppressionRepository(prisma),
+        optOuts: new PrismaEmailOptOutRepository(prisma),
+      };
+    },
+    inMemory: () => ({
+      leagueId: randomUUID(),
+      otherLeagueId: randomUUID(),
+      contestId: randomUUID(),
+      sportEventId: randomUUID(),
+      otherSportEventId: randomUUID(),
+      userIds: [randomUUID(), randomUUID()],
+      messages: inMemoryEmailMessages(),
+      suppressions: inMemoryEmailSuppressions(),
+      optOuts: inMemoryEmailOptOuts(),
+    }),
+  },
+  (world) => {
+    describe('EmailMessageRepository.findById', () => {
+      it('answers the recorded email by its id, and nothing for an id never recorded', async () => {
+        const { messages } = world();
+        const id = await recorded(messages, queued(world()));
+        await recorded(messages, queued(world()));
+        expect((await messages.findById(id))?.id).toBe(id);
+        expect(await messages.findById(randomUUID())).toBeUndefined();
+      });
+    });
+
+    describe('EmailMessageRepository.record', () => {
+      it('records the same template, recipient and subject once, but another subject or recipient as a new email', async () => {
+        const { messages } = world();
+        const email = queued(world());
+        const first = await messages.record(email);
+        expect(await messages.record({ ...email, subject: 'Something else' })).toEqual({ message: first.message, created: false });
+        expect((await messages.record({ ...email, about: { kind: EmailSubjectKind.LEAGUE_YEAR, leagueId: world().leagueId, championshipYear: 2027 } })).created).toBe(true);
+        expect((await messages.record({ ...email, recipientEmail: recipient() })).created).toBe(true);
+      });
+
+      it('never refuses an email about nothing as a repeat', async () => {
+        const { messages } = world();
+        const email = queued(world(), { templateKey: 'EMAIL_TEST', about: NO_EMAIL_SUBJECT, leagueId: undefined });
+        expect((await messages.record(email)).created).toBe(true);
+        expect((await messages.record(email)).created).toBe(true);
+      });
+    });
+
+    describe('EmailMessageRepository.recordMany', () => {
+      it('writes each new email once, answering a repeat in the batch or already recorded as not created', async () => {
+        const { messages } = world();
+        const held = queued(world());
+        await messages.record(held);
+        const fresh = queued(world());
+        const states = await messages.recordMany([held, fresh, fresh]);
+        expect(states.map((state) => state.created)).toEqual([false, true, false]);
+        expect(states[1]?.id).toBe(states[2]?.id);
+      });
+    });
+
+    describe('EmailMessageRepository.claimDue', () => {
+      it('claims due emails with first templates ahead, then earliest due, up to the limit, answered in the order recorded, and passes over one due later', async () => {
+        const { messages } = world();
+        const early = await recorded(messages, queued(world(), { dueAt: minutesAfterDue(-30) }));
+        const late = await recorded(messages, queued(world(), { dueAt: minutesAfterDue(-10) }));
+        const first = await recorded(messages, queued(world(), { templateKey: 'EMAIL_TEST', about: NO_EMAIL_SUBJECT, leagueId: undefined, dueAt: minutesAfterDue(-5) }));
+        await recorded(messages, queued(world(), { dueAt: minutesAfterDue(30) }));
+
+        const claims = await messages.claimDue({ now: DUE, limit: 2, claimUntil: minutesAfterDue(5), firstTemplateKeys: ['EMAIL_TEST'] });
+        expect(claims.map((message) => [message.id, message.status, message.attempts])).toEqual([
+          [early, EmailMessageStatus.SENDING, 1],
+          [first, EmailMessageStatus.SENDING, 1],
+        ]);
+        expect((await messages.claimDue({ now: DUE, limit: 5, claimUntil: minutesAfterDue(5), firstTemplateKeys: [] })).map((message) => message.id)).toEqual([late]);
+      });
+
+      it('claims again an email whose claim lapsed, and not one still held', async () => {
+        const { messages } = world();
+        const id = await claimed(world());
+        expect(await messages.claimDue({ now: minutesAfterDue(4), limit: 5, claimUntil: minutesAfterDue(10), firstTemplateKeys: [] })).toEqual([]);
+        expect((await messages.claimDue({ now: minutesAfterDue(5), limit: 5, claimUntil: minutesAfterDue(10), firstTemplateKeys: [] })).map((message) => [message.id, message.attempts])).toEqual([[id, 2]]);
+      });
+    });
+
+    describe('EmailMessageRepository.markSent', () => {
+      it('marks the email sent, clearing its content when asked, and leaves another email as it was', async () => {
+        const w = world();
+        const id = await claimed(w);
+        const other = await claimed(w);
+        await w.messages.markSent(id, { providerMessageId: `ses-${randomUUID()}`, sentAt: DUE, clearContent: true });
+        expect(await w.messages.findById(id)).toMatchObject({ status: EmailMessageStatus.SENT, sentAt: DUE, subject: undefined, htmlBody: undefined });
+        expect(await w.messages.findById(other)).toMatchObject({ status: EmailMessageStatus.SENDING, subject: 'Your year' });
+      });
+    });
+
+    describe('EmailMessageRepository.markRetry', () => {
+      it('puts the email back in the queue at its next try with the error', async () => {
+        const w = world();
+        const id = await claimed(w);
+        await w.messages.markRetry(id, { nextAttemptAt: minutesAfterDue(20), error: 'busy' });
+        expect(await w.messages.findById(id)).toMatchObject({ status: EmailMessageStatus.QUEUED, nextAttemptAt: minutesAfterDue(20), lastError: 'busy', attempts: 1 });
+      });
+    });
+
+    describe('EmailMessageRepository.markThrottled', () => {
+      it('puts the email back in the queue with the try not counted', async () => {
+        const w = world();
+        const id = await claimed(w);
+        await w.messages.markThrottled(id, minutesAfterDue(20));
+        expect(await w.messages.findById(id)).toMatchObject({ status: EmailMessageStatus.QUEUED, nextAttemptAt: minutesAfterDue(20), attempts: 0 });
+      });
+    });
+
+    describe('EmailMessageRepository.markSkipped', () => {
+      it('skips the email for good with its content cleared', async () => {
+        const w = world();
+        const id = await claimed(w);
+        await w.messages.markSkipped(id, 'EMAIL_DISABLED');
+        expect(await w.messages.findById(id)).toMatchObject({ status: EmailMessageStatus.SKIPPED, skipReason: 'EMAIL_DISABLED', subject: undefined, nextAttemptAt: undefined });
+      });
+    });
+
+    describe('EmailMessageRepository.markFailed', () => {
+      it('fails the email for good with its error, keeping its content unless asked to clear it', async () => {
+        const w = world();
+        const kept = await claimed(w);
+        const cleared = await claimed(w);
+        await w.messages.markFailed(kept, { error: 'rejected', clearContent: false });
+        await w.messages.markFailed(cleared, { error: 'rejected', clearContent: true });
+        expect(await w.messages.findById(kept)).toMatchObject({ status: EmailMessageStatus.FAILED, lastError: 'rejected', subject: 'Your year' });
+        expect(await w.messages.findById(cleared)).toMatchObject({ status: EmailMessageStatus.FAILED, subject: undefined });
+      });
+    });
+
+    describe('EmailMessageRepository.recordDeliveryOutcome', () => {
+      it('moves the sent email of the SES id forward, never backwards, and answers nothing for an id never sent', async () => {
+        const w = world();
+        const id = await claimed(w);
+        const other = await claimed(w);
+        const providerMessageId = `ses-${randomUUID()}`;
+        await w.messages.markSent(id, { providerMessageId, sentAt: DUE, clearContent: false });
+        await w.messages.markSent(other, { providerMessageId: `ses-${randomUUID()}`, sentAt: DUE, clearContent: false });
+
+        expect((await w.messages.recordDeliveryOutcome(providerMessageId, { status: EmailMessageStatus.BOUNCED }))?.id).toBe(id);
+        await w.messages.recordDeliveryOutcome(providerMessageId, { status: EmailMessageStatus.DELIVERED });
+        expect((await w.messages.findById(id))?.status).toBe(EmailMessageStatus.BOUNCED);
+        expect((await w.messages.findById(other))?.status).toBe(EmailMessageStatus.SENT);
+        expect(await w.messages.recordDeliveryOutcome(`ses-${randomUUID()}`, { status: EmailMessageStatus.DELIVERED })).toBeUndefined();
+      });
+    });
+
+    describe('EmailMessageRepository.clearContentCreatedBetween', () => {
+      it('clears the content of emails created in the window, and of none when the window closes before them', async () => {
+        const w = world();
+        const from = new Date(Date.now() - MINUTE);
+        const id = await recorded(w.messages, queued(w));
+        expect(await w.messages.clearContentCreatedBetween(new Date(from.getTime() - 60 * MINUTE), from)).toBe(0);
+        expect((await w.messages.findById(id))?.subject).toBe('Your year');
+        expect(await w.messages.clearContentCreatedBetween(from, new Date(Date.now() + MINUTE))).toBe(1);
+        expect((await w.messages.findById(id))?.subject).toBeUndefined();
+      });
+    });
+
+    describe('EmailMessageRepository.deleteBatchCreatedBefore', () => {
+      it('deletes the oldest emails created before the cutoff, up to the limit', async () => {
+        const w = world();
+        const oldest = await recorded(w.messages, queued(w));
+        const newer = await recorded(w.messages, queued(w));
+        expect(await w.messages.deleteBatchCreatedBefore(new Date(Date.now() - 60 * MINUTE), 5)).toBe(0);
+        expect(await w.messages.deleteBatchCreatedBefore(new Date(Date.now() + MINUTE), 1)).toBe(1);
+        expect(await w.messages.findById(oldest)).toBeUndefined();
+        expect(await w.messages.findById(newer)).toBeDefined();
+      });
+    });
+
+    describe('EmailMessageRepository.findEventsToldOfMoveSince', () => {
+      it('answers the asked events told of a move since the time, not one never told or told before it', async () => {
+        const w = world();
+        const before = new Date(Date.now() - MINUTE);
+        await recorded(w.messages, move(w, w.sportEventId, minutesAfterDue(60)));
+        const asked = { sportEventIds: [w.sportEventId, w.otherSportEventId] };
+        expect([...await w.messages.findEventsToldOfMoveSince({ ...asked, since: before })]).toEqual([w.sportEventId]);
+        expect([...await w.messages.findEventsToldOfMoveSince({ ...asked, since: new Date(Date.now() + MINUTE) })]).toEqual([]);
+        expect([...await w.messages.findEventsToldOfMoveSince({ sportEventIds: [w.otherSportEventId], since: before })]).toEqual([]);
+      });
+    });
+
+    describe('EmailMessageRepository.findLastToldStarts', () => {
+      it('answers the start each asked event was last told it moved to, leaving out an event never told', async () => {
+        const w = world();
+        await recorded(w.messages, move(w, w.sportEventId, minutesAfterDue(60)));
+        await recorded(w.messages, move(w, w.sportEventId, minutesAfterDue(120)));
+        expect(await w.messages.findLastToldStarts([w.sportEventId, w.otherSportEventId])).toEqual(new Map([[w.sportEventId, minutesAfterDue(120)]]));
+      });
+    });
+
+    describe('EmailMessageRepository.findTold', () => {
+      it('answers, in the order asked, whether an email of the template is recorded about each subject, of another template not counting', async () => {
+        const w = world();
+        const day = (date: string): EmailSubject => ({ kind: EmailSubjectKind.LEAGUE_DAY, leagueId: w.leagueId, day: new Date(`${date}T00:00:00.000Z`) });
+        await recorded(w.messages, queued(w, { templateKey: 'EVENT_WEEKLY_DIGEST', about: day('2031-03-03') }));
+        await recorded(w.messages, queued(w, { templateKey: 'LEAGUE_MEMBER_JOINED', about: day('2031-03-10') }));
+        expect(await w.messages.findTold({ templateKey: 'EVENT_WEEKLY_DIGEST', abouts: [day('2031-03-10'), day('2031-03-03')] })).toEqual([false, true]);
+      });
+    });
+
+    describe('EmailMessageRepository.findLeaguesTold', () => {
+      it('answers the leagues an email of the template was recorded from about each subject, empty for one never told', async () => {
+        const w = world();
+        await recorded(w.messages, queued(w));
+        await recorded(w.messages, queued(w, { about: { kind: EmailSubjectKind.LEAGUE_YEAR, leagueId: w.otherLeagueId, championshipYear: 2026 }, leagueId: w.otherLeagueId }));
+        const told = await w.messages.findLeaguesTold({
+          templateKey: 'YEAR_IN_REVIEW',
+          abouts: [{ kind: EmailSubjectKind.LEAGUE_YEAR, championshipYear: 2026 }, { kind: EmailSubjectKind.LEAGUE_YEAR, championshipYear: 2025 }],
+        });
+        expect(told.map((leagues) => [...leagues].sort())).toEqual([[w.leagueId, w.otherLeagueId].sort(), []]);
+      });
+    });
+
+    describe('EmailMessageRepository.findLatestSentWithContent', () => {
+      it('answers the newest sent email of the template that still keeps its content', async () => {
+        const w = world();
+        const kept = await claimed(w);
+        const cleared = await claimed(w);
+        const other = await claimed(w, queued(w, { templateKey: 'EMAIL_TEST', about: NO_EMAIL_SUBJECT, leagueId: undefined }));
+        await w.messages.markSent(kept, { sentAt: minutesAfterDue(1), clearContent: false });
+        await w.messages.markSent(cleared, { sentAt: minutesAfterDue(2), clearContent: true });
+        await w.messages.markSent(other, { sentAt: minutesAfterDue(3), clearContent: false });
+        expect((await w.messages.findLatestSentWithContent('YEAR_IN_REVIEW', DUE))?.id).toBe(kept);
+        expect(await w.messages.findLatestSentWithContent('YEAR_IN_REVIEW', minutesAfterDue(2))).toBeUndefined();
+      });
+    });
+
+    describe('EmailSuppressionRepository.suppress', () => {
+      it('adds the address lower-cased once, the first reason standing', async () => {
+        const { suppressions } = world();
+        const address = recipient();
+        await suppressions.suppress({ email: address.toUpperCase(), suppressionReason: 'BOUNCE' });
+        await suppressions.suppress({ email: address, suppressionReason: 'COMPLAINT' });
+        expect(await suppressions.findByEmail(address)).toMatchObject({ email: address, suppressionReason: 'BOUNCE' });
+      });
+    });
+
+    describe('EmailSuppressionRepository.findByEmail', () => {
+      it('finds the suppression whatever the asked address\'s case, and nothing for an address not suppressed', async () => {
+        const { suppressions } = world();
+        const address = recipient();
+        await suppressions.suppress({ email: address, suppressionReason: 'BOUNCE' });
+        expect((await suppressions.findByEmail(address.toUpperCase()))?.email).toBe(address);
+        expect(await suppressions.findByEmail(recipient())).toBeUndefined();
+      });
+    });
+
+    describe('EmailSuppressionRepository.findSuppressedEmails', () => {
+      it('answers which asked addresses are suppressed, lower-cased', async () => {
+        const { suppressions } = world();
+        const suppressed = recipient();
+        const clear = recipient();
+        await suppressions.suppress({ email: suppressed, suppressionReason: 'COMPLAINT' });
+        expect(await suppressions.findSuppressedEmails([suppressed.toUpperCase(), clear])).toEqual(new Set([suppressed]));
+      });
+    });
+
+    describe('EmailOptOutRepository.findByUser', () => {
+      it('answers the categories the user turned off, not another user\'s or one turned back on', async () => {
+        const { optOuts, userIds: [user, other] } = world();
+        await optOuts.setOptedOut(user, OptionalEmailCategory.CONTEST_UPDATES, true);
+        await optOuts.setOptedOut(user, OptionalEmailCategory.RESULTS, true);
+        await optOuts.setOptedOut(user, OptionalEmailCategory.RESULTS, false);
+        await optOuts.setOptedOut(other, OptionalEmailCategory.RESULTS, true);
+        expect(await optOuts.findByUser(user)).toEqual([OptionalEmailCategory.CONTEST_UPDATES]);
+        await optOuts.setOptedOut(user, OptionalEmailCategory.CONTEST_UPDATES, false);
+        await optOuts.setOptedOut(other, OptionalEmailCategory.RESULTS, false);
+      });
+    });
+
+    describe('EmailOptOutRepository.findOptedOutUsers', () => {
+      it('answers which asked users turned the category off', async () => {
+        const { optOuts, userIds: [user, other] } = world();
+        await optOuts.setOptedOut(user, OptionalEmailCategory.CONTEST_UPDATES, true);
+        await optOuts.setOptedOut(other, OptionalEmailCategory.RESULTS, true);
+        expect(await optOuts.findOptedOutUsers([user, other], OptionalEmailCategory.CONTEST_UPDATES)).toEqual(new Set([user]));
+        await optOuts.setOptedOut(user, OptionalEmailCategory.CONTEST_UPDATES, false);
+        await optOuts.setOptedOut(other, OptionalEmailCategory.RESULTS, false);
+      });
+    });
+
+  },
+);

@@ -1,7 +1,7 @@
 /**
  * An in-memory BackgroundJobRepository (#1439), for runner and queue tests that assert what the
- * job table holds rather than which repository calls were made. The Prisma adapter behind the
- * same port is tested against Postgres in background-jobs.integration.
+ * job table holds rather than which repository calls were made. Its reads and fenced writes pass
+ * the same contract cases as the Prisma adapter (contracts/background-jobs.contract.integration).
  */
 
 import type { BackgroundJobClaim, BackgroundJobRepository } from '@poolmaster/shared/db';
@@ -114,6 +114,8 @@ export function inMemoryBackgroundJobs(now: () => Date = () => new Date()): InMe
     deleteBatchCompletedBefore: (status, cutoff, limit) => {
       const batch = rows
         .filter((row) => row.status === status && row.completedAt !== undefined && row.completedAt < cutoff)
+        // Earliest completed first, as the adapter's batch read orders them.
+        .sort((a, b) => (a.completedAt?.getTime() ?? 0) - (b.completedAt?.getTime() ?? 0))
         .slice(0, limit);
       for (const row of batch) rows.splice(rows.indexOf(row), 1);
       return Promise.resolve(batch.length);
