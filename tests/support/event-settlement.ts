@@ -28,4 +28,9 @@ export const NO_SETTLE_JOBS: EventSettlementDeps = {
       throw new Error('This test runs no settle job, but a settle job looked for the go-live job: pass the job queue it watches');
     },
   },
+  slots: {
+    findBySportEvent: async () => {
+      throw new Error('This test runs no settle job, but a settle job read the slot\'s status: pass the slots it watches');
+    },
+  },
 };

@@ -108,7 +108,7 @@ describe('BALLDONTLIE webhook receiver', () => {
     expect(response.statusCode).toBe(200);
     expectMatchesSchema(SuccessResponseSchema, response.json());
     const syncs = await queuedSyncs();
-    const payload = { sportEventId: week.id };
+    const payload = { of: 'OWN_RUN', sportEventId: week.id };
     expect(syncs).toEqual([
       expect.objectContaining({ payload, dedupeKey: syncKey(week.id), trigger: 'WEBHOOK', startedByUserId: null }),
       expect.objectContaining({ payload, dedupeKey: reconcileKey(week.id), trigger: 'WEBHOOK', startedByUserId: null }),
@@ -140,7 +140,7 @@ describe('BALLDONTLIE webhook receiver', () => {
     expect((await post(signedBalldontlieDelivery(PAYLOADS.pgaRoundStarted))).statusCode).toBe(200);
 
     expect(await queuedSyncs()).toEqual([expect.objectContaining({
-      payload: { sportEventId: tournament.id },
+      payload: { of: 'OWN_RUN', sportEventId: tournament.id },
     })]);
   });
 
@@ -170,7 +170,7 @@ describe('BALLDONTLIE webhook receiver', () => {
       .map((game) => [game.id, game.lastProviderNotificationAt]));
     expect(notified.get(current.id)?.getTime()).toBeGreaterThanOrEqual(before - 1000);
     expect(notified.get(played.id)).toBeNull();
-    expect(await queuedSyncs()).toEqual([expect.objectContaining({ payload: { sportEventId: tournament.id } })]);
+    expect(await queuedSyncs()).toEqual([expect.objectContaining({ payload: { of: 'OWN_RUN', sportEventId: tournament.id } })]);
   });
 
   it('accepts a delivery with non-ASCII text, signed over its bytes, whose header also carries a retiring secret\'s signature', async () => {

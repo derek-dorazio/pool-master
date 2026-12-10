@@ -852,7 +852,7 @@ describe('the failed sync finding (#2092)', () => {
     }));
     // A field sync job every try of which stopped mid-run, its last try's run still IN_PROGRESS: the next claim gives up on it.
     const job = await prisma.backgroundJob.create({
-      data: { type: 'SYNC_EVENT_FIELD', trigger: JobTrigger.SCHEDULE, payload: { sportEventId: event.id }, attempts: BACKGROUND_JOB_MAX_ATTEMPTS, runAt: new Date(Date.now() - 60_000) },
+      data: { type: 'SYNC_EVENT_FIELD', trigger: JobTrigger.SCHEDULE, payload: { of: 'OWN_RUN', sportEventId: event.id }, attempts: BACKGROUND_JOB_MAX_ATTEMPTS, runAt: new Date(Date.now() - 60_000) },
     });
     const run = (backgroundJobId: string | null, status: typeof ProviderSyncRunStatus.IN_PROGRESS | typeof ProviderSyncRunStatus.SUBMITTED, kind: 'FIELD' | 'SCORES' = 'FIELD') => syncRuns.create({
       providerCode: ProviderCode.BALLDONTLIE, kind, trigger: JobTrigger.SCHEDULE, sportLeagueId: league.id, sportEventId: event.id,
@@ -862,7 +862,7 @@ describe('the failed sync finding (#2092)', () => {
     // A Sync now's job of the same event, every lease on which lapsed before a try started its run: the run names no job yet, only the job's payload names it.
     const neverStarted = await run(null, ProviderSyncRunStatus.SUBMITTED, 'SCORES');
     const syncNowJob = await prisma.backgroundJob.create({
-      data: { type: 'SYNC_EVENT_SCORES', trigger: JobTrigger.SYSTEM, payload: { sportEventId: event.id, syncRunId: neverStarted.id }, attempts: BACKGROUND_JOB_MAX_ATTEMPTS, runAt: new Date(Date.now() - 60_000) },
+      data: { type: 'SYNC_EVENT_SCORES', trigger: JobTrigger.SYSTEM, payload: { of: 'SUBMITTED_RUN', sportEventId: event.id, syncRunId: neverStarted.id }, attempts: BACKGROUND_JOB_MAX_ATTEMPTS, runAt: new Date(Date.now() - 60_000) },
     });
     const failedFindings = () => prisma.providerSyncFinding.findMany({
       where: { sportLeagueId: league.id, kind: ProviderSyncFindingKind.SYNC_FAILED },
