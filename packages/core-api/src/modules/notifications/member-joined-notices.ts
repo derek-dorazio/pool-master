@@ -51,7 +51,7 @@ export interface MemberJoinedNoticeDeps extends LeagueMemberDeps {
   leagues: Pick<LeagueRepository, 'findById'>;
   /** Each joiner's squad, by name. */
   squadMemberships: Pick<SquadMembershipRepository, 'findByLeagueUsersWithSquadName'>;
-  email: Pick<EmailService, 'send' | 'toldAbout' | 'leaguesToldAbout'>;
+  email: Pick<EmailService, 'sendMany' | 'toldAbout' | 'leaguesToldAbout'>;
   /** Where the sweep queues each league's next day email (#2851). */
   jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
   /** The next day's email goes at the overnight hour every scheduled league email uses. */
@@ -236,20 +236,20 @@ export class MemberJoinedNotices implements DueNotifications {
       squadName: squadNames.get(`${league.id}:${join.userId}`) ?? null,
     }));
     const membersUrl = buildLeagueMembersAdminUrl(this.deps.appBaseUrl, league.leagueCode);
-    for (const { user } of members.filter(({ role }) => role === LeagueRole.COMMISSIONER)) {
-      await this.deps.email.send('LEAGUE_MEMBER_JOINED', {
-        to: emailRecipientOf(user),
-        about,
-        league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
-        data: {
-          userName: formatPersonName(user),
-          leagueName: league.name,
-          timing,
-          joined,
-          memberCount,
-          membersUrl,
-        },
-      });
-    }
+    // Every commissioner's email in one write (#3003): all are recorded or none is, so a failure
+    // never leaves the notice told to some and the rest lost to the told check.
+    await this.deps.email.sendMany('LEAGUE_MEMBER_JOINED', members.filter(({ role }) => role === LeagueRole.COMMISSIONER).map(({ user }) => ({
+      to: emailRecipientOf(user),
+      about,
+      league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
+      data: {
+        userName: formatPersonName(user),
+        leagueName: league.name,
+        timing,
+        joined,
+        memberCount,
+        membersUrl,
+      },
+    })));
   }
 }

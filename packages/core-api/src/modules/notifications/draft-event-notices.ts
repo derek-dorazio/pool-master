@@ -38,7 +38,7 @@ export interface DraftEventNoticeDeps {
   /** What each draft event still needs before it can be released. */
   releaseReadiness: Pick<SportEventService, 'releaseBlockersOf'>;
   users: Pick<UserRepository, 'findActiveRootAdmins'>;
-  email: Pick<EmailService, 'send' | 'toldAbout'>;
+  email: Pick<EmailService, 'sendMany' | 'toldAbout'>;
   /** Where the sweep queues each draft's warning (#2917). */
   jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
   appBaseUrl: string;
@@ -70,9 +70,9 @@ export class DraftEventNotices implements DueNotifications {
    * One draft's warning, the SPORT_EVENT_STILL_DRAFT_EMAILS job (#2917): reads the event again
    * and, while it is still a draft whose next slot starts within the window, tells every active
    * root admin what it still needs. An event released, with no slot ahead in the window, or told
-   * already today, leaves no row. A root admin whose email cannot be queued does not stop the
-   * others; the job then throws the first error, logged, and its handler fails it for good. The next
-   * sweep queues the next try.
+   * already today, leaves no row. The admins' emails are written in one write, so a failure
+   * records none of them: the job throws it, logged, and its handler fails it for good, and the
+   * next sweep's try tells every admin (#3003).
    */
   async noticeEvent(sportEventId: string, now: Date): Promise<BackgroundJobAnswer> {
     try {
@@ -87,30 +87,21 @@ export class DraftEventNotices implements DueNotifications {
       if (told) return DISCARD_BACKGROUND_JOB;
       const stillNeeded = await this.deps.releaseReadiness.releaseBlockersOf(sportEventId);
       const eventAdminUrl = buildSportEventAdminUrl(this.deps.appBaseUrl, draft.sportEvent);
-      // Every root admin is tried; the count is of the emails actually queued.
-      let sent = 0;
-      let failure: { error: unknown } | null = null;
-      for (const user of rootAdmins) {
-        try {
-          await this.deps.email.send('EVENT_STILL_DRAFT', {
-            to: emailRecipientOf(user),
-            about,
-            data: {
-              firstName: user.firstName || user.username,
-              eventName: eventNameLabel(draft.sportEvent),
-              startsAt: draft.nextStart,
-              daysLeft,
-              stillNeeded,
-              eventAdminUrl,
-            },
-          });
-          sent += 1;
-        } catch (error) {
-          failure ??= { error };
-        }
-      }
-      if (failure !== null) throw failure.error;
-      return { changedCount: sent };
+      // Every root admin's email in one write (#3003): either all are recorded or none is, so a
+      // failure never leaves the warning told to some admins and the rest lost to the told check.
+      const states = await this.deps.email.sendMany('EVENT_STILL_DRAFT', rootAdmins.map((user) => ({
+        to: emailRecipientOf(user),
+        about,
+        data: {
+          firstName: user.firstName || user.username,
+          eventName: eventNameLabel(draft.sportEvent),
+          startsAt: draft.nextStart,
+          daysLeft,
+          stillNeeded,
+          eventAdminUrl,
+        },
+      })));
+      return { changedCount: states.filter((state) => state.created).length };
     } catch (error) {
       this.deps.logger?.error({
         action: 'email.eventStillDraft.failed',

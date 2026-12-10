@@ -42,14 +42,14 @@ import type { EmailMessageRepository } from './email-ports';
  * `passwordHash` is absent by design — it is a secret, set through `create`'s separate
  * `credentials` parameter and rotated by the password operations, never by a general update.
  * `email` and `username` are here because they are ordinary profile fields; uniqueness is
- * the caller's check, via `findHolderOtherThan`.
+ * the caller's check, via `findHolderOtherThan`. `status` is absent too: it moves only through
+ * `UserRepository.moveStatus`, guarded on the status it moves from (#3020).
  */
 export interface UserUpdate {
   email?: string;
   username?: string;
   firstName?: string;
   lastName?: string;
-  status?: UserStatus;
   isRootAdmin?: boolean;
   /** `null` clears it. */
   timezone?: string | null;
@@ -131,6 +131,12 @@ export interface UserRepository {
    * surface offers.
    */
   update(id: string, updates: UserUpdate): Promise<User>;
+
+  /**
+   * Moves the account from `from` to `to` in one write that matches only while it still has
+   * status `from` (#3020): the user as moved, or null when another request moved it first.
+   */
+  moveStatus(id: string, from: UserStatus, to: UserStatus): Promise<User | null>;
 
   /**
    * Stamps when the user last started a session (#1882): signing in, signing up, or a session

@@ -10,12 +10,19 @@ import type { AuthResponse, ErrorEnvelope, UserResponse } from '@poolmaster/shar
 import {
   cleanupTestData,
   createTestUser,
+  getAppPrisma,
   getApp,
   getPrisma,
   setupIntegrationTests,
   teardownIntegrationTests,
   withoutJsonBodyHeaders,
 } from '../helpers';
+import { PrismaEmailChangeTransaction, PrismaUserRepository } from '../../../packages/core-api/src/adapters';
+import { UserService } from '../../../packages/core-api/src/modules/users/user-service';
+import { PasswordChangedNotifier } from '../../../packages/core-api/src/modules/auth/password-changed-notifier';
+import { PasswordResetService } from '../../../packages/core-api/src/modules/auth/password-reset-service';
+import { EmailChangeUndoService } from '../../../packages/core-api/src/modules/auth/email-change-undo-service';
+import { emailServiceInto } from '../../support/email-service';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -110,5 +117,57 @@ describe('what a member may do with their own status', () => {
 
     expect(response.statusCode).toBe(200);
     expect(response.json<AuthResponse>().user.status).toBe('INACTIVE');
+  });
+});
+
+/**
+ * A `UserService` whose read of `heldUserId` hands back the row as it was, after `meanwhile` has
+ * committed: the member's request read the account, then another request changed it.
+ */
+function serviceReadingBefore(heldUserId: string, meanwhile: () => Promise<unknown>): UserService {
+  const users = new PrismaUserRepository(getAppPrisma());
+  const findById = users.findById.bind(users);
+  let held = false;
+  users.findById = async (id) => {
+    const row = await findById(id);
+    if (id === heldUserId && !held) {
+      held = true;
+      await meanwhile();
+    }
+    return row;
+  };
+  const email = emailServiceInto();
+  const appBaseUrl = 'https://app.example.test';
+  return new UserService(
+    users,
+    getAppPrisma(),
+    new PasswordChangedNotifier(users, email, appBaseUrl),
+    new EmailChangeUndoService({ users, prisma: getAppPrisma(), emailChanges: new PrismaEmailChangeTransaction(getAppPrisma()), email, appBaseUrl }),
+    new PasswordResetService({ users, prisma: getAppPrisma(), email, appBaseUrl }),
+  );
+}
+
+describe('a member\'s own move that read the account before a root admin suspended it', () => {
+  it('leaves the suspension standing and refuses the member\'s coming back with 409 ACCOUNT_STATUS_CHANGED', async () => {
+    const admin = await createTestUser({ isRootAdmin: true });
+    const member = await createTestUser();
+    await getPrisma().user.update({ where: { id: member.user.id }, data: { status: 'INACTIVE' } });
+    const service = serviceReadingBefore(member.user.id, () => setStatus(admin.headers, member.user.id, 'SUSPENDED'));
+
+    await expect(service.enableUser({ userId: member.user.id, isRootAdmin: false }, member.user.id))
+      .rejects.toMatchObject({ code: 'ACCOUNT_STATUS_CHANGED', statusCode: 409 });
+
+    expect((await getPrisma().user.findUniqueOrThrow({ where: { id: member.user.id } })).status).toBe('SUSPENDED');
+  });
+
+  it('leaves the suspension standing and refuses the member\'s leaving with 409 ACCOUNT_STATUS_CHANGED', async () => {
+    const admin = await createTestUser({ isRootAdmin: true });
+    const member = await createTestUser();
+    const service = serviceReadingBefore(member.user.id, () => setStatus(admin.headers, member.user.id, 'SUSPENDED'));
+
+    await expect(service.disableUser({ userId: member.user.id, isRootAdmin: false }, member.user.id))
+      .rejects.toMatchObject({ code: 'ACCOUNT_STATUS_CHANGED', statusCode: 409 });
+
+    expect((await getPrisma().user.findUniqueOrThrow({ where: { id: member.user.id } })).status).toBe('SUSPENDED');
   });
 });

@@ -219,6 +219,9 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
     update: async () => {
       throw new Error('in-memory league world does not model user updates');
     },
+    moveStatus: async () => {
+      throw new Error('in-memory league world does not model user status moves');
+    },
     recordSignIn: async () => {
       throw new Error('in-memory league world does not model sign-ins');
     },

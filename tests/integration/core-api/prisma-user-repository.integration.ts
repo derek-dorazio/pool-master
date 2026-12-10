@@ -74,3 +74,24 @@ describe('PrismaUserRepository.findByIds', () => {
     await expect(users.findByIds([])).resolves.toEqual([]);
   });
 });
+
+describe('PrismaUserRepository.moveStatus', () => {
+  it('moves the account from the status named to the new one, leaving another account alone', async () => {
+    const member = await createTestUser();
+    const other = await createTestUser();
+
+    const moved = await new PrismaUserRepository(getAppPrisma()).moveStatus(member.user.id, UserStatus.ACTIVE, UserStatus.SUSPENDED);
+
+    expect(moved).toMatchObject({ id: member.user.id, status: UserStatus.SUSPENDED });
+    await expect(getPrisma().user.findUniqueOrThrow({ where: { id: other.user.id } })).resolves.toMatchObject({ status: UserStatus.ACTIVE });
+  });
+
+  it('answers null and leaves the account alone when it no longer has the status the move starts from', async () => {
+    const member = await createTestUser();
+    await getPrisma().user.update({ where: { id: member.user.id }, data: { status: UserStatus.SUSPENDED } });
+
+    await expect(new PrismaUserRepository(getAppPrisma()).moveStatus(member.user.id, UserStatus.INACTIVE, UserStatus.ACTIVE)).resolves.toBeNull();
+
+    await expect(getPrisma().user.findUniqueOrThrow({ where: { id: member.user.id } })).resolves.toMatchObject({ status: UserStatus.SUSPENDED });
+  });
+});
