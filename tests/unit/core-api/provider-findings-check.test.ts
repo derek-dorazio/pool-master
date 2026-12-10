@@ -49,7 +49,7 @@ function liveEvent(sportLeagueId: string, overrides: Partial<LiveEventView> = {}
   return {
     sportEventId: randomUUID(),
     sportLeagueId,
-    games: [{ status: MatchStatus.IN_PROGRESS, scheduledDate: at(-minutes(30)), playedAsField: false }],
+    games: [{ scheduledDate: at(-minutes(30)), playedAsField: false }],
     lastHeardAt: null,
     lastScoresChangedAt: null,
     ...overrides,
@@ -115,7 +115,7 @@ describe('ProviderFindingsCheck', () => {
 
     it('raises nothing for an event in play whose scores have been quiet for less than its league\'s window, as between scoring plays', async () => {
       const nfl = league();
-      const live = liveEvent(nfl.id, { games: [{ status: MatchStatus.IN_PROGRESS, scheduledDate: at(-minutes(45)), playedAsField: false }], lastScoresChangedAt: at(-minutes(10)) });
+      const live = liveEvent(nfl.id, { games: [{ scheduledDate: at(-minutes(45)), playedAsField: false }], lastScoresChangedAt: at(-minutes(10)) });
       const { run, findings } = checkOf({ leagues: [nfl], live: [live], schedule: scoresOnly });
 
       await run();
@@ -125,7 +125,7 @@ describe('ProviderFindingsCheck', () => {
 
     it('raises a WARNING on the event under its provider once its scores have been quiet past its league\'s window, and again on each later run while they stay quiet, so a run that comes late still raises it', async () => {
       const nfl = league();
-      const live = liveEvent(nfl.id, { games: [{ status: MatchStatus.IN_PROGRESS, scheduledDate: at(-minutes(45)), playedAsField: false }], lastScoresChangedAt: at(-minutes(23)) });
+      const live = liveEvent(nfl.id, { games: [{ scheduledDate: at(-minutes(45)), playedAsField: false }], lastScoresChangedAt: at(-minutes(23)) });
       const { run, findings, advance } = checkOf({ leagues: [nfl], live: [live], schedule: scoresOnly });
 
       await run();
@@ -140,7 +140,7 @@ describe('ProviderFindingsCheck', () => {
 
     it('logs the failure and fails the job for good when raising No live scores fails, so the next tick queues it afresh', async () => {
       const nfl = league();
-      const live = liveEvent(nfl.id, { games: [{ status: MatchStatus.IN_PROGRESS, scheduledDate: at(-minutes(45)), playedAsField: false }], lastScoresChangedAt: at(-minutes(20)) });
+      const live = liveEvent(nfl.id, { games: [{ scheduledDate: at(-minutes(45)), playedAsField: false }], lastScoresChangedAt: at(-minutes(20)) });
       const { run, findings, logger } = checkOf({ leagues: [nfl], live: [live], schedule: scoresOnly });
       findings.raiseOfSourceCounted.mockRejectedValueOnce(new Error('findings write failed'));
 
@@ -151,8 +151,8 @@ describe('ProviderFindingsCheck', () => {
 
     it('counts quiet from when play got under way when the scores never changed, and from a later notification when there was one', async () => {
       const nfl = league();
-      const neverChanged = liveEvent(nfl.id, { games: [{ status: MatchStatus.IN_PROGRESS, scheduledDate: at(-minutes(20)), playedAsField: false }] });
-      const heardLately = liveEvent(nfl.id, { games: [{ status: MatchStatus.IN_PROGRESS, scheduledDate: at(-minutes(60)), playedAsField: false }], lastHeardAt: at(-minutes(5)) });
+      const neverChanged = liveEvent(nfl.id, { games: [{ scheduledDate: at(-minutes(20)), playedAsField: false }] });
+      const heardLately = liveEvent(nfl.id, { games: [{ scheduledDate: at(-minutes(60)), playedAsField: false }], lastHeardAt: at(-minutes(5)) });
       const { run, findings } = checkOf({ leagues: [nfl], live: [neverChanged, heardLately], schedule: scoresOnly });
 
       await run();
@@ -162,7 +162,7 @@ describe('ProviderFindingsCheck', () => {
 
     it('takes each provider league\'s own window: a golf round quiet for an hour raises nothing', async () => {
       const pga = league({ selectedProviderMapping: buildProviderMapping({ id: randomUUID(), providerLeagueId: PGA_PROVIDER_LEAGUE, providerLeagueCode: 'pga' }) });
-      const round = liveEvent(pga.id, { games: [{ status: MatchStatus.IN_PROGRESS, scheduledDate: at(-minutes(60)), playedAsField: true }] });
+      const round = liveEvent(pga.id, { games: [{ scheduledDate: at(-minutes(60)), playedAsField: true }] });
       const { run, findings } = checkOf({ leagues: [pga], live: [round], schedule: scoresOnly });
 
       await run();
@@ -172,8 +172,8 @@ describe('ProviderFindingsCheck', () => {
 
     it('raises nothing for an event with no Game under way yet, nor while live score syncs are off', async () => {
       const nfl = league();
-      const notStarted = liveEvent(nfl.id, { games: [{ status: MatchStatus.IN_PROGRESS, scheduledDate: null, playedAsField: false }] });
-      const quiet = liveEvent(nfl.id, { games: [{ status: MatchStatus.IN_PROGRESS, scheduledDate: at(-minutes(20)), playedAsField: false }] });
+      const notStarted = liveEvent(nfl.id, { games: [{ scheduledDate: null, playedAsField: false }] });
+      const quiet = liveEvent(nfl.id, { games: [{ scheduledDate: at(-minutes(20)), playedAsField: false }] });
       const started = checkOf({ leagues: [nfl], live: [notStarted], schedule: scoresOnly });
       const off = checkOf({ leagues: [nfl], live: [quiet], schedule: { ...scoresOnly, SCORES: { ...SCHEDULE.SCORES, enabled: false } } });
 

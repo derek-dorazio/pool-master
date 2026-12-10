@@ -142,7 +142,6 @@ export class PrismaSyncDueWorkReader implements SyncDueWorkReader {
       where: { ...gameInPlayWhere(input.now), eventSlot: { sportEvent: syncedEventOf(input.leagues) } },
       select: {
         sportEventId: true,
-        status: true,
         scheduledDate: true,
         lastProviderNotificationAt: true,
         eventSlot: {
@@ -164,7 +163,7 @@ export class PrismaSyncDueWorkReader implements SyncDueWorkReader {
         lastHeardAt: null,
         lastScoresChangedAt: null,
       };
-      event.games.push({ status: game.status, scheduledDate: game.scheduledDate, playedAsField: seasonSlot.definition.matchFormat === MatchFormat.FIELD });
+      event.games.push({ scheduledDate: game.scheduledDate, playedAsField: seasonSlot.definition.matchFormat === MatchFormat.FIELD });
       event.lastHeardAt = latest([event.lastHeardAt, game.lastProviderNotificationAt]);
       events.set(game.sportEventId, event);
     }

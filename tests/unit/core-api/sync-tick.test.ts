@@ -6,7 +6,7 @@
 
 import { randomUUID } from 'node:crypto';
 import type { BoxScoreGameView, LiveEventView, SeasonSpanView, SyncDueWorkReader } from '@poolmaster/shared/db';
-import { BackgroundJobType, JobTrigger, MatchStatus, ProviderCode, ProviderSyncKind, type FieldWindowSlot, type SportLeague } from '@poolmaster/shared/domain';
+import { BackgroundJobType, JobTrigger, ProviderCode, ProviderSyncKind, type FieldWindowSlot, type SportLeague } from '@poolmaster/shared/domain';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs/background-job-queue';
 import { SyncTick, type NotifiedProviderCadence } from '../../../packages/core-api/src/modules/ingestion/sync-tick';
 import { eventSyncJob, EventSyncWait } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
@@ -52,7 +52,7 @@ function liveEvent(sportLeagueId: string, overrides: Partial<LiveEventView> = {}
   return {
     sportEventId: randomUUID(),
     sportLeagueId,
-    games: [{ status: MatchStatus.IN_PROGRESS, scheduledDate: at(-minutes(30)), playedAsField: false }],
+    games: [{ scheduledDate: at(-minutes(30)), playedAsField: false }],
     lastHeardAt: null,
     lastScoresChangedAt: null,
     ...overrides,
@@ -456,7 +456,7 @@ describe('SyncTick', () => {
 
     it('syncs a notified event played as a FIELD (a golf round) every 2 minutes', async () => {
       const pga = league({ selectedProviderMapping: buildProviderMapping({ id: randomUUID(), providerLeagueId: PGA_PROVIDER_LEAGUE, providerLeagueCode: 'pga' }) });
-      const round = liveEvent(pga.id, { games: [{ status: MatchStatus.IN_PROGRESS, scheduledDate: at(-minutes(30)), playedAsField: true }] });
+      const round = liveEvent(pga.id, { games: [{ scheduledDate: at(-minutes(30)), playedAsField: true }] });
       const { tick, queued, advance, finishAll } = tickOf({ leagues: [pga], live: [round], schedule: scoresOnly, cadence: cadence() });
       await tick.tick();
       finishAll();
@@ -469,7 +469,7 @@ describe('SyncTick', () => {
 
     it("keeps the SCORES interval for a league subscribed to no webhook events, and never warns it quiet, though its provider's other leagues are notified", async () => {
       const f1 = league({ selectedProviderMapping: buildProviderMapping({ id: randomUUID(), providerLeagueId: SCHEDULE_ONLY_PROVIDER_LEAGUE, providerLeagueCode: 'f1' }) });
-      const race = liveEvent(f1.id, { games: [{ status: MatchStatus.IN_PROGRESS, scheduledDate: at(-minutes(30)), playedAsField: true }] });
+      const race = liveEvent(f1.id, { games: [{ scheduledDate: at(-minutes(30)), playedAsField: true }] });
       const { tick, queued, advance, finishAll, logger } = tickOf({ leagues: [f1], live: [race], schedule: scoresOnly, cadence: cadence() });
       await tick.tick();
       finishAll();
@@ -485,7 +485,7 @@ describe('SyncTick', () => {
 
     it('warns once per quiet window about a notified event in play with no notification for its league\'s window', async () => {
       const nfl = league();
-      const quiet = liveEvent(nfl.id, { games: [{ status: MatchStatus.IN_PROGRESS, scheduledDate: at(-minutes(20)), playedAsField: false }] });
+      const quiet = liveEvent(nfl.id, { games: [{ scheduledDate: at(-minutes(20)), playedAsField: false }] });
       const { tick, logger, advance } = tickOf({ leagues: [nfl], live: [quiet], schedule: scoresOnly, cadence: cadence() });
       const warnings = (): unknown[][] => callsLogging(logger.warn, 'ingestion.providerNotifications.quiet');
 
@@ -498,7 +498,7 @@ describe('SyncTick', () => {
 
     it('takes each league\'s own quiet window, and never warns about an event whose provider sends no notifications', async () => {
       const pga = league({ selectedProviderMapping: buildProviderMapping({ id: randomUUID(), providerLeagueId: PGA_PROVIDER_LEAGUE, providerLeagueCode: 'pga' }) });
-      const round = liveEvent(pga.id, { games: [{ status: MatchStatus.IN_PROGRESS, scheduledDate: at(-minutes(20)), playedAsField: true }] });
+      const round = liveEvent(pga.id, { games: [{ scheduledDate: at(-minutes(20)), playedAsField: true }] });
       const notified = tickOf({ leagues: [pga], live: [round], schedule: scoresOnly, cadence: cadence() });
       const unnotified = tickOf({ leagues: [league()], live: [liveEvent(randomUUID())], schedule: scoresOnly });
 

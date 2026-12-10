@@ -1,0 +1,462 @@
+/**
+ * The event fields' contract: the field rows, tier sets and valuations of the in-memory sport events
+ * store, and the event reads that count them, the same cases against their Prisma adapters
+ * (rules/testing-rules.md §2 *In-memory fakes*). A set is a team (FIELD) set, the only kind the
+ * store keeps.
+ */
+import { randomUUID } from 'node:crypto';
+import { SportEventParticipantStatus, TierSetKind, TierSpread, ValuationSource, type SlotPricing, type SportEventTierSlot } from '@poolmaster/shared/domain';
+import { InMemorySportEvents } from '../../support/in-memory-sport-events';
+import { setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { describeRepositoryContract } from '../repository-contract';
+import { afterSportEventsWorlds, at, byText, ids, inMemorySportEvents, postgresSportEvents, type SeededLeague, type SportEventsWorld } from './sport-events-world';
+
+beforeAll(() => setupIntegrationTests());
+afterAll(async () => {
+  await afterSportEventsWorlds();
+  await teardownIntegrationTests();
+});
+
+/** The event's slots as its tier sets read them. */
+async function tierSlotsOf(w: SportEventsWorld, sportEventId: string): Promise<SportEventTierSlot[]> {
+  return (await w.tiers.findTierSlots([sportEventId])).get(sportEventId) ?? [];
+}
+
+/** The event's tier-set slot. */
+async function setSlotOf(w: SportEventsWorld, sportEventId: string): Promise<SportEventTierSlot> {
+  const slot = (await tierSlotsOf(w, sportEventId)).find((each) => each.isTierSetSlot);
+  if (!slot) throw new Error(`Sport event ${sportEventId} has no tier-set slot`);
+  return slot;
+}
+
+/** The event's set's tiers T1..Tn, by their ids by key. */
+async function tiersIn(w: SportEventsWorld, slotId: string, count: number): Promise<Map<string, string>> {
+  await w.tiers.createMany(Array.from({ length: count }, (_, index) => ({ sportEventSlotId: slotId, tierKey: `T${String(index + 1)}`, tierNumber: index + 1 })));
+  return new Map((await w.tiers.findBySlot(slotId, TierSetKind.FIELD)).map((tier) => [tier.tierKey, tier.id]));
+}
+
+/** An event with a field of the named participants, in the order named. Answers its id and each row's id by name. */
+async function fieldOf(w: SportEventsWorld, league: SeededLeague, names: ReadonlyArray<string | { name: string; seedNumber?: number; status?: SportEventParticipantStatus }>, startsInDays = 5) {
+  const event = await w.event(league, { startsAt: at(startsInDays) });
+  const rows = new Map<string, string>();
+  for (const each of names) {
+    const { name, ...seed } = typeof each === 'string' ? { name: each } : each;
+    rows.set(name, await w.enter(event, await w.participant(league.id, name), seed));
+  }
+  const rowOf = (name: string) => rows.get(name) ?? '';
+  return { event, rowOf };
+}
+
+/** The pricing the league's pricing profile gives, as a price build records it on a slot. */
+async function leaguePricing(w: SportEventsWorld, league: SeededLeague): Promise<SlotPricing> {
+  const profileId = (await w.sportLeagues.findById(league.id))?.platformPricingProfileId ?? '';
+  const profile = await w.pricingProfiles.findById(profileId);
+  if (!profile) throw new Error('The league names no pricing profile');
+  const { salaryCap, unit, topSharePercent, floorSharePercent, steepness } = profile;
+  return { platformPricingProfileId: profile.id, salaryCap, unit, topSharePercent, floorSharePercent, steepness };
+}
+
+const tierPlace = (sportEventParticipantId: string, sportEventSlotTierId: string | null, tierOrderIndex: number, source: ValuationSource = ValuationSource.MANUAL) => ({ sportEventParticipantId, sportEventSlotTierId, tierOrderIndex, source });
+
+describeRepositoryContract<SportEventsWorld>(
+  'Sport event fields',
+  { postgres: postgresSportEvents, inMemory: () => inMemorySportEvents(new InMemorySportEvents()) },
+  (world) => {
+    describe('SportEventParticipantRepository.findById', () => {
+      it('answers the field row by its id, and null for an id no row has', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const { rowOf } = await fieldOf(w, league, [{ name: 'Amy', seedNumber: 3 }]);
+        expect((await w.field.findById(rowOf('Amy')))?.seedNumber).toBe(3);
+        expect(await w.field.findById(randomUUID())).toBeNull();
+      });
+    });
+
+    describe('SportEventParticipantRepository.findBySportEvent', () => {
+      it('answers the event\'s field by seed, rows with no seed last by name, not another event\'s', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const { event, rowOf } = await fieldOf(w, league, ['Zed', { name: 'Seed Two', seedNumber: 2 }, 'Amy', { name: 'Seed One', seedNumber: 1 }]);
+        await fieldOf(w, league, ['Elsewhere'], 12);
+        expect(ids(await w.field.findBySportEvent(event))).toEqual(['Seed One', 'Seed Two', 'Amy', 'Zed'].map(rowOf));
+      });
+    });
+
+    describe('SportEventParticipantRepository.findBySportEvents', () => {
+      it('answers each event\'s field in event id order, each by seed then name', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const first = await fieldOf(w, league, ['Zed', 'Amy']);
+        const second = await fieldOf(w, league, ['Bob', { name: 'Cat', seedNumber: 1 }], 12);
+        await fieldOf(w, league, ['Elsewhere'], 19);
+        const [lower, higher] = [first, second].sort((left, right) => byText(left.event, right.event));
+        const expected = [...(lower === first ? ['Amy', 'Zed'].map(first.rowOf) : ['Cat', 'Bob'].map(second.rowOf)), ...(higher === first ? ['Amy', 'Zed'].map(first.rowOf) : ['Cat', 'Bob'].map(second.rowOf))];
+        expect(ids(await w.field.findBySportEvents([second.event, first.event]))).toEqual(expected);
+        expect(await w.field.findBySportEvents([])).toEqual([]);
+      });
+    });
+
+    describe('SportEventParticipantRepository.findFieldForEvent', () => {
+      it('answers the event\'s field rows by seed then name, each with its participant, its valuation in the tier-set slot and whether it plays for the league', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const other = await w.sportLeague();
+        const event = await w.event(league, { startsAt: at(5) });
+        const amy = await w.enter(event, await w.participant(league.id, 'Amy'));
+        const guest = await w.enter(event, await w.participant(other.id, 'Guest'), { seedNumber: 1 });
+        await fieldOf(w, league, ['Elsewhere'], 12);
+        const slot = await setSlotOf(w, event);
+        await w.valuations.assignSlotPrices({ slot, pricing: await leaguePricing(w, league), assignments: [{ sportEventParticipantId: amy, price: 9_000, source: ValuationSource.MANUAL }] });
+        const rows = await w.field.findFieldForEvent({ sportEventId: event, sportLeagueId: league.id, playsField: true });
+        expect(rows.map((row) => ({ id: row.entry.id, name: row.participant.name, price: row.valuation?.price ?? null, affiliated: row.affiliatedWithSportLeague }))).toEqual([
+          { id: guest, name: 'Guest', price: null, affiliated: false },
+          { id: amy, name: 'Amy', price: 9_000, affiliated: true },
+        ]);
+      });
+
+      it('reads the valuation in the Season slot named instead of the tier-set slot', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const event = await w.event(league, { startsAt: at(5), laterSlotsAt: [at(12)] });
+        const amy = await w.enter(event, await w.participant(league.id, 'Amy'));
+        const [first, later] = await tierSlotsOf(w, event);
+        const pricing = await leaguePricing(w, league);
+        await w.valuations.assignSlotPrices({ slot: first, pricing, assignments: [{ sportEventParticipantId: amy, price: 5_000, source: ValuationSource.MANUAL }] });
+        await w.valuations.assignSlotPrices({ slot: later, pricing, assignments: [{ sportEventParticipantId: amy, price: 7_000, source: ValuationSource.MANUAL }] });
+        const [row] = await w.field.findFieldForEvent({ sportEventId: event, sportLeagueId: league.id, playsField: true }, later.seasonSlotId);
+        expect(row.valuation?.price).toBe(7_000);
+      });
+    });
+
+    describe('SportEventParticipantRepository.findFieldsForEvents', () => {
+      it('answers the events\' field rows event by event in the order asked, each by seed then name', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const first = await fieldOf(w, league, ['Zed', 'Amy']);
+        const second = await fieldOf(w, league, ['Bob'], 12);
+        await fieldOf(w, league, ['Elsewhere'], 19);
+        const rows = await w.field.findFieldsForEvents([{ sportEventId: second.event, sportLeagueId: league.id, playsField: true }, { sportEventId: first.event, sportLeagueId: league.id, playsField: true }]);
+        expect(rows.map((row) => row.entry.id)).toEqual([second.rowOf('Bob'), first.rowOf('Amy'), first.rowOf('Zed')]);
+      });
+    });
+
+    describe('SportEventParticipantRepository.findFieldRow', () => {
+      it('answers the event\'s field row by its id, and null for another event\'s row', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const mine = await fieldOf(w, league, ['Amy']);
+        const theirs = await fieldOf(w, league, ['Bob'], 12);
+        expect((await w.field.findFieldRow({ sportEventId: mine.event, sportLeagueId: league.id, playsField: true }, mine.rowOf('Amy')))?.participant.name).toBe('Amy');
+        expect(await w.field.findFieldRow({ sportEventId: mine.event, sportLeagueId: league.id, playsField: true }, theirs.rowOf('Bob'))).toBeNull();
+      });
+    });
+
+    describe('SportEventParticipantRepository.updateMany', () => {
+      it('writes each row\'s change and manual price and tier move, leaving a row not named as it was', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const { event, rowOf } = await fieldOf(w, league, ['Amy', 'Bob', 'Cat']);
+        const slot = await setSlotOf(w, event);
+        const tiers = await tiersIn(w, slot.id, 2);
+        await w.field.updateMany([
+          { id: rowOf('Amy'), updates: { seedNumber: 4, status: SportEventParticipantStatus.WITHDRAWN }, valuation: { slot, price: 6_000 } },
+          { id: rowOf('Bob'), updates: { seedNumber: 4 }, valuation: { slot, tier: { sportEventSlotTierId: tiers.get('T2') ?? '', tierOrderIndex: 1 } } },
+        ]);
+        const byId = new Map((await w.field.findBySportEvent(event)).map((row) => [row.id, row]));
+        expect([rowOf('Amy'), rowOf('Bob'), rowOf('Cat')].map((id) => ({ seed: byId.get(id)?.seedNumber, status: byId.get(id)?.status }))).toEqual([
+          { seed: 4, status: SportEventParticipantStatus.WITHDRAWN },
+          { seed: 4, status: SportEventParticipantStatus.ACTIVE },
+          { seed: undefined, status: SportEventParticipantStatus.ACTIVE },
+        ]);
+        const valuations = await w.valuations.findBySlot(slot.id, TierSetKind.FIELD);
+        expect(valuations.map((row) => ({ row: row.sportEventParticipantId, price: row.price, priceSource: row.priceAssignedSource, tier: row.sportEventSlotTierId, tierSource: row.tierAssignedSource })).sort((left, right) => byText(left.row, right.row)))
+          .toEqual([
+            { row: rowOf('Amy'), price: 6_000, priceSource: ValuationSource.MANUAL, tier: null, tierSource: null },
+            { row: rowOf('Bob'), price: null, priceSource: null, tier: tiers.get('T2'), tierSource: ValuationSource.MANUAL },
+          ].sort((left, right) => byText(left.row, right.row)));
+      });
+
+      it('writes nothing when a row named does not exist', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const { event, rowOf } = await fieldOf(w, league, ['Amy']);
+        await expect(w.field.updateMany([{ id: rowOf('Amy'), updates: { seedNumber: 9 } }, { id: randomUUID(), updates: { seedNumber: 9 } }])).rejects.toThrow();
+        expect((await w.field.findBySportEvent(event)).map((row) => row.seedNumber)).toEqual([undefined]);
+      });
+    });
+
+    describe('SportEventParticipantRepository.delete', () => {
+      it('deletes the field row with its valuations, leaving the event\'s other rows and theirs', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const { event, rowOf } = await fieldOf(w, league, ['Amy', 'Bob']);
+        const slot = await setSlotOf(w, event);
+        await w.valuations.assignSlotPrices({ slot, pricing: await leaguePricing(w, league), assignments: [rowOf('Amy'), rowOf('Bob')].map((id) => ({ sportEventParticipantId: id, price: 5_000, source: ValuationSource.MANUAL })) });
+        await w.field.delete(rowOf('Amy'));
+        expect(ids(await w.field.findBySportEvent(event))).toEqual([rowOf('Bob')]);
+        expect((await w.valuations.findBySlot(slot.id, TierSetKind.FIELD)).map((row) => row.sportEventParticipantId)).toEqual([rowOf('Bob')]);
+      });
+    });
+
+    describe('SportEventParticipantRepository.deleteMany', () => {
+      it('deletes the field rows named with their valuations, leaving one not named', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const { event, rowOf } = await fieldOf(w, league, ['Amy', 'Bob', 'Cat']);
+        const slot = await setSlotOf(w, event);
+        await w.valuations.assignSlotPrices({ slot, pricing: await leaguePricing(w, league), assignments: ['Amy', 'Bob', 'Cat'].map((name) => ({ sportEventParticipantId: rowOf(name), price: 5_000, source: ValuationSource.MANUAL })) });
+        await w.field.deleteMany([rowOf('Amy'), rowOf('Cat')]);
+        expect(ids(await w.field.findBySportEvent(event))).toEqual([rowOf('Bob')]);
+        expect((await w.valuations.findBySlot(slot.id, TierSetKind.FIELD)).map((row) => row.sportEventParticipantId)).toEqual([rowOf('Bob')]);
+      });
+    });
+
+    describe('SportEventParticipantRepository.findPicked', () => {
+      it('answers the field rows named that an entry picked, leaving out an unpicked one', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const { rowOf } = await fieldOf(w, league, ['Amy', 'Bob']);
+        await w.pick(rowOf('Amy'));
+        expect(await w.field.findPicked([rowOf('Amy'), rowOf('Bob')])).toEqual([rowOf('Amy')]);
+        expect(await w.field.findPicked([])).toEqual([]);
+      });
+    });
+
+    describe('SportEventSlotTierRepository.findTierSlots', () => {
+      it('answers each event\'s slots in play order, the first its tier-set slot, and none for an event covering no slot', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const event = await w.event(league, { startsAt: at(5), laterSlotsAt: [at(12)] });
+        const slots = await w.tiers.findTierSlots([event, randomUUID()]);
+        const [first, later] = slots.get(event) ?? [];
+        expect([first.isTierSetSlot, later.isTierSetSlot, first.tierLayout, first.pricing]).toEqual([true, false, null, null]);
+        expect([...slots.values()].map((list) => list.length)).toEqual([2, 0]);
+      });
+
+      it('answers a slot\'s set with the layout and pricing it was built with', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const event = await w.event(league, { startsAt: at(5) });
+        const slot = await setSlotOf(w, event);
+        const platformTierProfileId = (await w.sportLeagues.findById(league.id))?.platformTierProfileId ?? '';
+        const pricing = await leaguePricing(w, league);
+        await w.valuations.assignSlotTiers({ slot, tierSettings: { platformTierProfileId, tierSize: 4, spread: TierSpread.FIXED_SIZE }, assignments: [] });
+        await w.valuations.assignSlotPrices({ slot, pricing, assignments: [] });
+        const built = await setSlotOf(w, event);
+        expect({ profile: built.tierLayout === null ? null : platformTierProfileId, pricing: built.pricing }).toEqual({ profile: platformTierProfileId, pricing });
+      });
+    });
+
+    describe('SportEventSlotTierRepository.findBySlot', () => {
+      it('answers the slot\'s tiers by number, not another slot\'s', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const slot = await setSlotOf(w, await w.event(league, { startsAt: at(5) }));
+        const other = await setSlotOf(w, await w.event(league, { startsAt: at(12) }));
+        await w.tiers.createMany([{ sportEventSlotId: slot.id, tierKey: 'B', tierNumber: 2 }, { sportEventSlotId: slot.id, tierKey: 'A', tierNumber: 1 }, { sportEventSlotId: other.id, tierKey: 'A', tierNumber: 1 }]);
+        expect((await w.tiers.findBySlot(slot.id, TierSetKind.FIELD)).map((tier) => tier.tierKey)).toEqual(['A', 'B']);
+      });
+    });
+
+    describe('SportEventSlotTierRepository.findBySlots', () => {
+      it('answers the slots\' tiers slot by slot in the order asked, each by number, not a slot not asked about', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const first = await setSlotOf(w, await w.event(league, { startsAt: at(5) }));
+        const second = await setSlotOf(w, await w.event(league, { startsAt: at(12) }));
+        const third = await setSlotOf(w, await w.event(league, { startsAt: at(19) }));
+        for (const slot of [first, second, third]) await w.tiers.createMany([{ sportEventSlotId: slot.id, tierKey: 'T2', tierNumber: 2 }, { sportEventSlotId: slot.id, tierKey: 'T1', tierNumber: 1 }]);
+        const names = new Map([[first.id, 'first'], [second.id, 'second'], [third.id, 'third']]);
+        expect((await w.tiers.findBySlots([second.id, first.id], TierSetKind.FIELD)).map((tier) => `${names.get(tier.sportEventSlotId) ?? ''} ${tier.tierKey}`))
+          .toEqual(['second T1', 'second T2', 'first T1', 'first T2']);
+      });
+    });
+
+    describe('SportEventSlotTierRepository.replace', () => {
+      it('keeps a tier by its key, renumbers, adds and removes tiers, and moves a removed tier\'s rows to the tier named', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const { event, rowOf } = await fieldOf(w, league, ['Amy', 'Bob']);
+        const slot = await setSlotOf(w, event);
+        const before = await tiersIn(w, slot.id, 3);
+        await w.valuations.assignTiers(slot, [tierPlace(rowOf('Amy'), before.get('T3') ?? '', 1), tierPlace(rowOf('Bob'), before.get('T1') ?? '', 1)]);
+        await w.tiers.replace(slot.id, [{ tierKey: 'T1', tierNumber: 2 }, { tierKey: 'NEW', tierNumber: 1 }], 'T1');
+        const after = await w.tiers.findBySlot(slot.id, TierSetKind.FIELD);
+        expect(after.map((tier) => [tier.tierKey, tier.tierNumber])).toEqual([['NEW', 1], ['T1', 2]]);
+        expect(after.find((tier) => tier.tierKey === 'T1')?.id).toBe(before.get('T1'));
+        const placed = new Map((await w.valuations.findBySlot(slot.id, TierSetKind.FIELD)).map((row) => [row.sportEventParticipantId, row]));
+        expect([rowOf('Amy'), rowOf('Bob')].map((id) => ({ tier: placed.get(id)?.sportEventSlotTierId, order: placed.get(id)?.tierOrderIndex }))).toEqual([
+          { tier: before.get('T1'), order: null },
+          { tier: before.get('T1'), order: 1 },
+        ]);
+      });
+
+      it('leaves a removed tier\'s rows in no tier and with no tier source when no tier is named', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const { event, rowOf } = await fieldOf(w, league, ['Amy']);
+        const slot = await setSlotOf(w, event);
+        const before = await tiersIn(w, slot.id, 2);
+        await w.valuations.assignTiers(slot, [tierPlace(rowOf('Amy'), before.get('T2') ?? '', 1, ValuationSource.AUTO_ODDS)]);
+        await w.tiers.replace(slot.id, [{ tierKey: 'T1', tierNumber: 1 }]);
+        const [row] = await w.valuations.findBySlot(slot.id, TierSetKind.FIELD);
+        expect({ tier: row.sportEventSlotTierId, order: row.tierOrderIndex, source: row.tierAssignedSource }).toEqual({ tier: null, order: null, source: null });
+      });
+    });
+
+    describe('SportEventSlotTierRepository.countValuations', () => {
+      it('counts the rows placed in each tier of the slots asked about, leaving out an empty tier and another slot', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const { event, rowOf } = await fieldOf(w, league, ['Amy', 'Bob', 'Cat']);
+        const other = await fieldOf(w, league, ['Elsewhere'], 12);
+        const slot = await setSlotOf(w, event);
+        const otherSlot = await setSlotOf(w, other.event);
+        const tiers = await tiersIn(w, slot.id, 3);
+        const otherTiers = await tiersIn(w, otherSlot.id, 1);
+        await w.valuations.assignTiers(slot, [tierPlace(rowOf('Amy'), tiers.get('T1') ?? '', 1), tierPlace(rowOf('Bob'), tiers.get('T1') ?? '', 2), tierPlace(rowOf('Cat'), tiers.get('T2') ?? '', 1)]);
+        await w.valuations.assignTiers(otherSlot, [tierPlace(other.rowOf('Elsewhere'), otherTiers.get('T1') ?? '', 1)]);
+        const counts = await w.tiers.countValuations([slot.id], [TierSetKind.FIELD]);
+        expect(counts.map(({ sportEventSlotTierId, count, setKind }) => ({ sportEventSlotTierId, count, setKind })).sort((left, right) => byText(left.sportEventSlotTierId, right.sportEventSlotTierId)))
+          .toEqual([{ sportEventSlotTierId: tiers.get('T1'), count: 2, setKind: TierSetKind.FIELD }, { sportEventSlotTierId: tiers.get('T2'), count: 1, setKind: TierSetKind.FIELD }].sort((left, right) => byText(left.sportEventSlotTierId ?? '', right.sportEventSlotTierId ?? '')));
+      });
+    });
+
+    describe('SportEventSlotParticipantValuationRepository.findBySlot', () => {
+      it('answers the slot\'s valuations by tier number then order in the tier, rows in no tier last, not another slot\'s', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const { event, rowOf } = await fieldOf(w, league, ['Amy', 'Bob', 'Cat', 'Dan']);
+        const other = await fieldOf(w, league, ['Elsewhere'], 12);
+        const slot = await setSlotOf(w, event);
+        const otherSlot = await setSlotOf(w, other.event);
+        const tiers = await tiersIn(w, slot.id, 2);
+        await w.valuations.assignTiers(slot, [
+          tierPlace(rowOf('Amy'), null, 9, ValuationSource.AUTO_ODDS),
+          tierPlace(rowOf('Bob'), tiers.get('T2') ?? '', 1),
+          tierPlace(rowOf('Cat'), tiers.get('T1') ?? '', 2),
+          tierPlace(rowOf('Dan'), tiers.get('T1') ?? '', 1),
+        ]);
+        await w.valuations.assignTiers(otherSlot, [tierPlace(other.rowOf('Elsewhere'), null, 1, ValuationSource.AUTO_ODDS)]);
+        expect((await w.valuations.findBySlot(slot.id, TierSetKind.FIELD)).map((row) => row.sportEventParticipantId)).toEqual(['Dan', 'Cat', 'Bob', 'Amy'].map(rowOf));
+      });
+    });
+
+    describe('SportEventSlotParticipantValuationRepository.findBySlots', () => {
+      it('answers the valuations of every slot named, not a slot not named', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const fields = [await fieldOf(w, league, ['Amy']), await fieldOf(w, league, ['Bob'], 12), await fieldOf(w, league, ['Cat'], 19)];
+        const slots = [];
+        for (const [index, { event, rowOf }] of fields.entries()) {
+          const slot = await setSlotOf(w, event);
+          slots.push(slot);
+          await w.valuations.assignTiers(slot, [tierPlace(rowOf(['Amy', 'Bob', 'Cat'][index]), null, 1, ValuationSource.AUTO_ODDS)]);
+        }
+        const found = await w.valuations.findBySlots([slots[0].id, slots[1].id], TierSetKind.FIELD);
+        expect(found.map((row) => row.sportEventParticipantId).sort(byText)).toEqual([fields[0].rowOf('Amy'), fields[1].rowOf('Bob')].sort(byText));
+      });
+    });
+
+    describe('SportEventSlotParticipantValuationRepository.assignTiers', () => {
+      it('places the rows named in the slot\'s tiers and keeps their prices', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const { event, rowOf } = await fieldOf(w, league, ['Amy', 'Bob']);
+        const slot = await setSlotOf(w, event);
+        const tiers = await tiersIn(w, slot.id, 1);
+        await w.valuations.assignSlotPrices({ slot, pricing: await leaguePricing(w, league), assignments: [{ sportEventParticipantId: rowOf('Amy'), price: 8_000, source: ValuationSource.MANUAL }] });
+        await w.valuations.assignTiers(slot, [tierPlace(rowOf('Amy'), tiers.get('T1') ?? '', 1, ValuationSource.AUTO_ODDS)]);
+        const rows = await w.valuations.findBySlot(slot.id, TierSetKind.FIELD);
+        expect(rows.map((row) => ({ row: row.sportEventParticipantId, tier: row.sportEventSlotTierId, order: row.tierOrderIndex, source: row.tierAssignedSource, price: row.price })))
+          .toEqual([{ row: rowOf('Amy'), tier: tiers.get('T1'), order: 1, source: ValuationSource.AUTO_ODDS, price: 8_000 }]);
+      });
+    });
+
+    describe('SportEventSlotParticipantValuationRepository.assignSlotTiers', () => {
+      it('places the rows and records the profile and size the slot was tiered with, touching another slot\'s set not at all', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const { event, rowOf } = await fieldOf(w, league, ['Amy']);
+        const other = await w.event(league, { startsAt: at(12) });
+        const slot = await setSlotOf(w, event);
+        const tiers = await tiersIn(w, slot.id, 1);
+        const platformTierProfileId = (await w.sportLeagues.findById(league.id))?.platformTierProfileId ?? '';
+        await w.valuations.assignSlotTiers({ slot, tierSettings: { platformTierProfileId, tierSize: 3, spread: TierSpread.FIXED_SIZE }, assignments: [tierPlace(rowOf('Amy'), tiers.get('T1') ?? '', 1, ValuationSource.AUTO_ODDS)] });
+        expect((await w.valuations.findBySlot(slot.id, TierSetKind.FIELD)).map((row) => row.sportEventSlotTierId)).toEqual([tiers.get('T1')]);
+        expect((await setSlotOf(w, event)).tierLayout).not.toBeNull();
+        expect((await setSlotOf(w, other)).tierLayout).toBeNull();
+      });
+    });
+
+    describe('SportEventSlotParticipantValuationRepository.assignSlotPrices', () => {
+      it('prices the rows named, keeps their tiers, and records the pricing on the slot', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const { event, rowOf } = await fieldOf(w, league, ['Amy', 'Bob']);
+        const slot = await setSlotOf(w, event);
+        const tiers = await tiersIn(w, slot.id, 1);
+        const pricing = await leaguePricing(w, league);
+        await w.valuations.assignTiers(slot, [tierPlace(rowOf('Amy'), tiers.get('T1') ?? '', 1)]);
+        await w.valuations.assignSlotPrices({ slot, pricing, assignments: [{ sportEventParticipantId: rowOf('Amy'), price: 7_500, source: ValuationSource.AUTO_ODDS }] });
+        const rows = await w.valuations.findBySlot(slot.id, TierSetKind.FIELD);
+        expect(rows.map((row) => ({ row: row.sportEventParticipantId, tier: row.sportEventSlotTierId, price: row.price, source: row.priceAssignedSource })))
+          .toEqual([{ row: rowOf('Amy'), tier: tiers.get('T1'), price: 7_500, source: ValuationSource.AUTO_ODDS }]);
+        expect((await setSlotOf(w, event)).pricing).toEqual(pricing);
+      });
+    });
+
+    describe('SportEventRepository.countUntieredActiveParticipants', () => {
+      it('counts each slot\'s active field rows in no tier, not a withdrawn row nor one placed beyond a capped last tier', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const { event, rowOf } = await fieldOf(w, league, ['Tiered', 'Untiered', 'Beyond', { name: 'Withdrawn', status: SportEventParticipantStatus.WITHDRAWN }]);
+        const empty = await fieldOf(w, league, [], 12);
+        const slot = await setSlotOf(w, event);
+        const emptySlot = await setSlotOf(w, empty.event);
+        const tiers = await tiersIn(w, slot.id, 1);
+        await w.valuations.assignTiers(slot, [tierPlace(rowOf('Tiered'), tiers.get('T1') ?? '', 1), tierPlace(rowOf('Beyond'), null, 2, ValuationSource.AUTO_ODDS)]);
+        expect(await w.events.countUntieredActiveParticipants([slot, emptySlot])).toEqual(new Map([[slot.id, 1], [emptySlot.id, 0]]));
+      });
+    });
+
+    describe('SportEventRepository.countUnpricedActiveParticipants', () => {
+      it('counts each slot\'s active field rows with no price, not a withdrawn row', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const { event, rowOf } = await fieldOf(w, league, ['Priced', 'Unpriced', 'Tiered Only', { name: 'Withdrawn', status: SportEventParticipantStatus.WITHDRAWN }]);
+        const slot = await setSlotOf(w, event);
+        const tiers = await tiersIn(w, slot.id, 1);
+        await w.valuations.assignSlotPrices({ slot, pricing: await leaguePricing(w, league), assignments: [{ sportEventParticipantId: rowOf('Priced'), price: 6_000, source: ValuationSource.MANUAL }] });
+        await w.valuations.assignTiers(slot, [tierPlace(rowOf('Tiered Only'), tiers.get('T1') ?? '', 1)]);
+        expect(await w.events.countUnpricedActiveParticipants([slot])).toEqual(new Map([[slot.id, 2]]));
+      });
+    });
+
+    describe('SportEventRepository.countTiers', () => {
+      it('counts each slot\'s tiers by set kind, 0 for a slot with none', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const slot = await setSlotOf(w, await w.event(league, { startsAt: at(5) }));
+        const bare = await setSlotOf(w, await w.event(league, { startsAt: at(12) }));
+        await tiersIn(w, slot.id, 3);
+        const counts = await w.events.countTiers([slot.id, bare.id], [TierSetKind.FIELD]);
+        expect(counts.get(TierSetKind.FIELD)).toEqual(new Map([[slot.id, 3], [bare.id, 0]]));
+      });
+    });
+
+    describe('SportEventRepository.findEmptyTierNumbers', () => {
+      it('answers the numbers of each slot\'s tiers no active row is in, in order, a tier holding only a withdrawn row among them', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const { event, rowOf } = await fieldOf(w, league, ['Amy', { name: 'Withdrawn', status: SportEventParticipantStatus.WITHDRAWN }]);
+        const slot = await setSlotOf(w, event);
+        const bare = await setSlotOf(w, await w.event(league, { startsAt: at(12) }));
+        const tiers = await tiersIn(w, slot.id, 4);
+        await w.valuations.assignTiers(slot, [tierPlace(rowOf('Amy'), tiers.get('T2') ?? '', 1), tierPlace(rowOf('Withdrawn'), tiers.get('T3') ?? '', 1)]);
+        expect(await w.events.findEmptyTierNumbers([slot.id, bare.id])).toEqual(new Map([[slot.id, [1, 3, 4]], [bare.id, []]]));
+      });
+    });
+  },
+);
+

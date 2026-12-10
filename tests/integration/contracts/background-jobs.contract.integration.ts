@@ -1,0 +1,304 @@
+/**
+ * The background job table's contract: the same cases against PrismaBackgroundJobRepository and
+ * the in-memory fake the runner and queue tests use (rules/testing-rules.md §2 *In-memory fakes*).
+ */
+import { randomUUID } from 'node:crypto';
+import type { BackgroundJobRepository } from '@poolmaster/shared/db';
+import { BackgroundJobStatus, BackgroundJobType, JobErrorType, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { PrismaBackgroundJobRepository } from '../../../packages/core-api/src/adapters/prisma-background-job-repository';
+import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
+import { expectDefined } from '../../support/expect-defined';
+import { inMemoryBackgroundJobs, TEST_JOB_START } from '../../support/in-memory-background-jobs';
+import { getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { describeRepositoryContract } from '../repository-contract';
+
+beforeAll(() => setupIntegrationTests());
+afterAll(() => teardownIntegrationTests());
+
+const MINUTE = 60_000;
+/** The cases' clock: every time is set explicitly, so neither the database's clock nor the fake's decides. */
+const NOW = new Date('2031-03-01T12:00:00.000Z');
+const minutesFromNow = (minutes: number) => new Date(NOW.getTime() + minutes * MINUTE);
+
+interface JobState {
+  status: string;
+  attempts: number;
+  runAt: Date;
+  lastError: string | null;
+  errorType: string | null;
+  completedAt: Date | null;
+}
+
+interface JobsWorld {
+  jobs: BackgroundJobRepository;
+  /** The stored job's state, or null when it is gone: read beside the port, never through it. */
+  state(id: string): Promise<JobState | null>;
+}
+
+function request(overrides: Partial<BackgroundJobRequest> = {}): BackgroundJobRequest {
+  return {
+    type: BackgroundJobType.SYNC_EVENT_FIELD,
+    payload: { sportEventId: randomUUID() },
+    runAt: minutesFromNow(-5),
+    start: TEST_JOB_START,
+    ...overrides,
+  };
+}
+
+/** Queues one job and answers its id. */
+async function queued(jobs: BackgroundJobRepository, overrides: Partial<BackgroundJobRequest> = {}): Promise<string> {
+  return (await jobs.enqueueReturning(request(overrides))).id;
+}
+
+/** Queues one job due now and claims it: the claim a mark is fenced to. */
+async function claimed(jobs: BackgroundJobRepository, overrides: Partial<BackgroundJobRequest> = {}) {
+  await queued(jobs, overrides);
+  const [claim] = await jobs.claimDue({ now: NOW, limit: 1, leaseUntil: minutesFromNow(10) });
+  return expectDefined(claim);
+}
+
+describeRepositoryContract<JobsWorld>(
+  'BackgroundJobRepository',
+  {
+    postgres: async () => {
+      await getPrisma().backgroundJob.deleteMany();
+      return {
+        jobs: new PrismaBackgroundJobRepository(getAppPrisma()),
+        state: async (id) => getPrisma().backgroundJob.findUnique({
+          where: { id },
+          select: { status: true, attempts: true, runAt: true, lastError: true, errorType: true, completedAt: true },
+        }),
+      };
+    },
+    inMemory: () => {
+      const jobs = inMemoryBackgroundJobs(() => NOW);
+      return {
+        jobs,
+        state: async (id) => {
+          const row = jobs.rows.find((candidate) => candidate.id === id);
+          return row ? {
+            status: row.status,
+            attempts: row.attempts,
+            runAt: row.runAt,
+            lastError: row.lastError ?? null,
+            errorType: row.errorType ?? null,
+            completedAt: row.completedAt ?? null,
+          } : null;
+        },
+      };
+    },
+  },
+  (world) => {
+    describe('BackgroundJobRepository.enqueue', () => {
+      it('writes no second job while one waiting for its first try holds the dedupe key, and writes one once that job is claimed', async () => {
+        const { jobs } = world();
+        expect(await jobs.enqueue(request({ dedupeKey: 'contract-enqueue' }))).toBe(true);
+        expect(await jobs.enqueue(request({ dedupeKey: 'contract-enqueue' }))).toBe(false);
+        await jobs.claimDue({ now: NOW, limit: 5, leaseUntil: minutesFromNow(10) });
+        expect(await jobs.enqueue(request({ dedupeKey: 'contract-enqueue' }))).toBe(true);
+      });
+    });
+
+    describe('BackgroundJobRepository.enqueueAll', () => {
+      it('counts only the jobs it wrote, leaving out one whose dedupe key a waiting job holds', async () => {
+        const { jobs } = world();
+        await jobs.enqueue(request({ dedupeKey: 'contract-all-held' }));
+        expect(await jobs.enqueueAll([request({ dedupeKey: 'contract-all-held' }), request({ dedupeKey: 'contract-all-free' }), request()])).toBe(2);
+      });
+    });
+
+    describe('BackgroundJobRepository.enqueueReturning', () => {
+      it('answers the waiting job that holds the dedupe key instead of writing another', async () => {
+        const { jobs } = world();
+        const first = await jobs.enqueueReturning(request({ dedupeKey: 'contract-returning' }));
+        const second = await jobs.enqueueReturning(request({ dedupeKey: 'contract-returning' }));
+        expect(second.id).toBe(first.id);
+      });
+    });
+
+    describe('BackgroundJobRepository.hasDueJob', () => {
+      it('finds a queued job of one of the types reading the provider once it is due, and not one due later, of another type or reading no provider', async () => {
+        const { jobs } = world();
+        await queued(jobs, { type: BackgroundJobType.SYNC_EVENT_FIELD, runAt: minutesFromNow(30), providerId: BALLDONTLIE_TEST_PROVIDER_ID });
+        await queued(jobs, { type: BackgroundJobType.SYNC_LEAGUE_EVENTS, payload: { sportLeagueId: randomUUID() }, providerId: BALLDONTLIE_TEST_PROVIDER_ID });
+        await queued(jobs, { type: BackgroundJobType.SYNC_EVENT_FIELD });
+        const ask = (at: Date) => jobs.hasDueJob({ providerId: BALLDONTLIE_TEST_PROVIDER_ID, types: [BackgroundJobType.SYNC_EVENT_FIELD], now: at });
+        expect(await ask(NOW)).toBe(false);
+        expect(await ask(minutesFromNow(30))).toBe(true);
+      });
+
+      it('does not count a running job of the type, only a queued one', async () => {
+        const { jobs } = world();
+        await claimed(jobs, { providerId: BALLDONTLIE_TEST_PROVIDER_ID });
+        expect(await jobs.hasDueJob({ providerId: BALLDONTLIE_TEST_PROVIDER_ID, types: [BackgroundJobType.SYNC_EVENT_FIELD], now: NOW })).toBe(false);
+      });
+    });
+
+    describe('BackgroundJobRepository.hasActiveJob', () => {
+      it('finds the event\'s running job and its queued one once due, not another event\'s, another type\'s or one queued for later', async () => {
+        const { jobs } = world();
+        const running = randomUUID();
+        const later = randomUUID();
+        await claimed(jobs, { sportEventId: running });
+        await queued(jobs, { sportEventId: later, runAt: minutesFromNow(30) });
+        await queued(jobs, { sportEventId: randomUUID() });
+        await queued(jobs, { sportEventId: later, type: BackgroundJobType.SYNC_LEAGUE_EVENTS, payload: {} });
+        const ask = (sportEventId: string, at: Date = NOW) => jobs.hasActiveJob({ type: BackgroundJobType.SYNC_EVENT_FIELD, sportEventId, now: at });
+        expect(await ask(running)).toBe(true);
+        expect(await ask(later)).toBe(false);
+        expect(await ask(later, minutesFromNow(30))).toBe(true);
+      });
+
+      it('does not count the event\'s finished job', async () => {
+        const { jobs } = world();
+        const sportEventId = randomUUID();
+        const claim = await claimed(jobs, { sportEventId });
+        await jobs.markSucceeded(claim, NOW, { changedCount: 0 });
+        expect(await jobs.hasActiveJob({ type: BackgroundJobType.SYNC_EVENT_FIELD, sportEventId, now: NOW })).toBe(false);
+      });
+    });
+
+    describe('BackgroundJobRepository.claimDue', () => {
+      it('claims due queued jobs earliest first up to the limit, and one whose lease ended, never one queued for later or still leased', async () => {
+        const { jobs, state } = world();
+        const leased = await claimed(jobs, { runAt: minutesFromNow(-60) });
+        await jobs.renewLease(leased, minutesFromNow(1));
+        const second = await queued(jobs, { runAt: minutesFromNow(-10) });
+        const first = await queued(jobs, { runAt: minutesFromNow(-20) });
+        const later = await queued(jobs, { runAt: minutesFromNow(30) });
+        const third = await queued(jobs, { runAt: minutesFromNow(-1) });
+
+        const claims = await jobs.claimDue({ now: NOW, limit: 2, leaseUntil: minutesFromNow(10) });
+        expect(claims.map((job) => job.id)).toEqual([first, second]);
+        expect(claims.map((job) => [job.status, job.attempts])).toEqual([[BackgroundJobStatus.RUNNING, 1], [BackgroundJobStatus.RUNNING, 1]]);
+        expect((await jobs.claimDue({ now: NOW, limit: 5, leaseUntil: minutesFromNow(10) })).map((job) => job.id)).toEqual([third]);
+        expect((await state(later))?.status).toBe(BackgroundJobStatus.QUEUED);
+        expect((await jobs.claimDue({ now: minutesFromNow(2), limit: 5, leaseUntil: minutesFromNow(10) })).map((job) => [job.id, job.attempts])).toEqual([[leased.id, 2]]);
+      });
+    });
+
+    describe('BackgroundJobRepository.markSucceeded', () => {
+      it('writes only on the claim of the try that runs: a late mark of an older attempt changes nothing', async () => {
+        const { jobs, state } = world();
+        const stale = await claimed(jobs);
+        const [current] = await jobs.claimDue({ now: minutesFromNow(11), limit: 1, leaseUntil: minutesFromNow(20) });
+        expect(await jobs.markSucceeded(stale, NOW, { changedCount: 1 })).toBe(false);
+        expect((await state(stale.id))?.status).toBe(BackgroundJobStatus.RUNNING);
+        expect(await jobs.markSucceeded(expectDefined(current), NOW, { changedCount: 1 })).toBe(true);
+        expect(await state(stale.id)).toMatchObject({ status: BackgroundJobStatus.SUCCEEDED, completedAt: NOW });
+      });
+
+      it('leaves another running job alone', async () => {
+        const { jobs, state } = world();
+        const mine = await claimed(jobs);
+        const other = await claimed(jobs);
+        await jobs.markSucceeded(mine, NOW, { changedCount: 1 });
+        expect((await state(other.id))?.status).toBe(BackgroundJobStatus.RUNNING);
+      });
+    });
+
+    describe('BackgroundJobRepository.renewLease', () => {
+      it('holds the claim of the running try, and refuses one whose attempt was claimed again', async () => {
+        const { jobs } = world();
+        const stale = await claimed(jobs);
+        const [current] = await jobs.claimDue({ now: minutesFromNow(11), limit: 1, leaseUntil: minutesFromNow(20) });
+        expect(await jobs.renewLease(stale, minutesFromNow(30))).toBe(false);
+        expect(await jobs.renewLease(expectDefined(current), minutesFromNow(30))).toBe(true);
+        expect(await jobs.claimDue({ now: minutesFromNow(25), limit: 5, leaseUntil: minutesFromNow(40) })).toEqual([]);
+      });
+    });
+
+    describe('BackgroundJobRepository.markRetry', () => {
+      it('puts the running try back in the queue at its run time with its error, and refuses a finished job', async () => {
+        const { jobs, state } = world();
+        const claim = await claimed(jobs);
+        expect(await jobs.markRetry(claim, { runAt: minutesFromNow(5), error: 'boom', errorType: JobErrorType.TIMEOUT })).toBe(true);
+        expect(await state(claim.id)).toMatchObject({ status: BackgroundJobStatus.QUEUED, attempts: 1, runAt: minutesFromNow(5), lastError: 'boom', errorType: JobErrorType.TIMEOUT });
+        expect(await jobs.markRetry(claim, { runAt: minutesFromNow(6), error: 'again', errorType: JobErrorType.TIMEOUT })).toBe(false);
+      });
+    });
+
+    describe('BackgroundJobRepository.markDeferred', () => {
+      it('hands the attempt back with the try\'s error, and refuses a stale claim', async () => {
+        const { jobs, state } = world();
+        const claim = await claimed(jobs);
+        expect(await jobs.markDeferred(claim, { runAt: minutesFromNow(5), error: 'rate limited', errorType: JobErrorType.RATE_LIMITED })).toBe(true);
+        expect(await state(claim.id)).toMatchObject({ status: BackgroundJobStatus.QUEUED, attempts: 0, lastError: 'rate limited', errorType: JobErrorType.RATE_LIMITED });
+        expect(await jobs.markDeferred(claim, { runAt: minutesFromNow(5), error: 'x', errorType: JobErrorType.RATE_LIMITED })).toBe(false);
+      });
+    });
+
+    describe('BackgroundJobRepository.markWaiting', () => {
+      it('hands the attempt back with no error, and refuses a stale claim', async () => {
+        const { jobs, state } = world();
+        const claim = await claimed(jobs);
+        await jobs.markRetry(claim, { runAt: NOW, error: 'first', errorType: JobErrorType.TIMEOUT });
+        const [again] = await jobs.claimDue({ now: NOW, limit: 1, leaseUntil: minutesFromNow(10) });
+        expect(await jobs.markWaiting(expectDefined(again), { runAt: minutesFromNow(5) })).toBe(true);
+        expect(await state(claim.id)).toMatchObject({ status: BackgroundJobStatus.QUEUED, attempts: 1, lastError: null, errorType: null });
+        expect(await jobs.markWaiting(expectDefined(again), { runAt: minutesFromNow(5) })).toBe(false);
+      });
+    });
+
+    describe('BackgroundJobRepository.markFailed', () => {
+      it('fails the running try for good, and refuses a stale claim', async () => {
+        const { jobs, state } = world();
+        const claim = await claimed(jobs);
+        expect(await jobs.markFailed(claim, { error: 'bad', errorType: JobErrorType.BAD_DATA, completedAt: NOW })).toBe(true);
+        expect(await state(claim.id)).toMatchObject({ status: BackgroundJobStatus.FAILED, lastError: 'bad', errorType: JobErrorType.BAD_DATA, completedAt: NOW });
+        expect(await jobs.markFailed(claim, { error: 'bad', errorType: JobErrorType.BAD_DATA, completedAt: NOW })).toBe(false);
+      });
+    });
+
+    describe('BackgroundJobRepository.requeueFailed', () => {
+      it('requeues a failed job once with its attempts reset, answers NOT_FAILED for a job in another status and NOT_FOUND for no job', async () => {
+        const { jobs, state } = world();
+        const failed = await claimed(jobs);
+        await jobs.markFailed(failed, { error: 'bad', errorType: JobErrorType.BAD_DATA, completedAt: NOW });
+        const waiting = await queued(jobs, { runAt: minutesFromNow(30) });
+
+        const requeue = await jobs.requeueFailed(failed.id, minutesFromNow(1));
+        expect(requeue.outcome).toBe('REQUEUED');
+        expect(await state(failed.id)).toMatchObject({ status: BackgroundJobStatus.QUEUED, attempts: 0, runAt: minutesFromNow(1), completedAt: null });
+        expect((await jobs.requeueFailed(failed.id, minutesFromNow(2))).outcome).toBe('NOT_FAILED');
+        expect((await jobs.requeueFailed(waiting, NOW)).outcome).toBe('NOT_FAILED');
+        expect((await jobs.requeueFailed(randomUUID(), NOW)).outcome).toBe('NOT_FOUND');
+      });
+    });
+
+    describe('BackgroundJobRepository.deleteClaimed', () => {
+      it('deletes the job its running try claimed and nothing else, and refuses a stale claim', async () => {
+        const { jobs, state } = world();
+        const stale = await claimed(jobs);
+        const other = await claimed(jobs);
+        expect(await jobs.deleteClaimed({ id: stale.id, attempts: stale.attempts + 1 })).toBe(false);
+        expect(await jobs.deleteClaimed(stale)).toBe(true);
+        expect(await state(stale.id)).toBeNull();
+        expect(await state(other.id)).not.toBeNull();
+      });
+    });
+
+    describe('BackgroundJobRepository.deleteBatchCompletedBefore', () => {
+      it('deletes the earliest-completed jobs of the status before the cutoff up to the limit, and leaves later, other-status and unfinished jobs', async () => {
+        const { jobs, state } = world();
+        const finish = async (completedAt: Date, failed = false) => {
+          const claim = await claimed(jobs);
+          if (failed) await jobs.markFailed(claim, { error: 'x', errorType: JobErrorType.OTHER, completedAt });
+          else await jobs.markSucceeded(claim, completedAt, { changedCount: 0 });
+          return claim.id;
+        };
+        const newer = await finish(minutesFromNow(-100));
+        const oldest = await finish(minutesFromNow(-300));
+        const afterCutoff = await finish(minutesFromNow(-10));
+        const failed = await finish(minutesFromNow(-400), true);
+        const older = await finish(minutesFromNow(-200));
+        const waiting = await queued(jobs, { runAt: minutesFromNow(30) });
+
+        expect(await jobs.deleteBatchCompletedBefore(BackgroundJobStatus.SUCCEEDED, minutesFromNow(-50), 2)).toBe(2);
+        expect(await state(oldest)).toBeNull();
+        expect(await state(older)).toBeNull();
+        for (const kept of [newer, afterCutoff, failed, waiting]) expect(await state(kept)).not.toBeNull();
+      });
+    });
+  },
+);

@@ -134,7 +134,8 @@ export class InMemoryCups implements CupRepository {
 
   async findChampionshipYears(leagueId: string): Promise<number[]> {
     const years = this.contests
-      .filter((contest) => contest.leagueId === leagueId && contest.status !== ContestStatus.DRAFT)
+      .filter((contest) => contest.leagueId === leagueId && contest.status !== ContestStatus.DRAFT
+        && this.cups.some((cup) => cup.leagueId === leagueId && cup.sportLeagueId === contest.sportLeagueId && cup.championshipYear === contest.championshipYear))
       .map((contest) => contest.championshipYear);
     return [...new Set(years)].sort((left, right) => right - left);
   }
@@ -167,7 +168,9 @@ export class InMemoryCups implements CupRepository {
   }
 
   async findStandings(cupIds: readonly string[]): Promise<CupStanding[]> {
-    return this.standings.filter((standing) => cupIds.includes(standing.cupId));
+    return this.standings
+      .filter((standing) => cupIds.includes(standing.cupId))
+      .sort((left, right) => compareIds(left.cupId, right.cupId) || left.position - right.position || compareIds(left.squadId, right.squadId));
   }
 
   async crown(
@@ -190,4 +193,9 @@ export class InMemoryCups implements CupRepository {
 function sameKey(left: CupKey, right: CupKey): boolean {
   return left.leagueId === right.leagueId && left.championshipYear === right.championshipYear && left.sportLeagueId === right.sportLeagueId
     && left.cupDefinitionId === right.cupDefinitionId;
+}
+
+/** Postgres orders uuids bytewise, which for lower-case hex text is plain character order. */
+function compareIds(left: string, right: string): number {
+  return left < right ? -1 : left > right ? 1 : 0;
 }

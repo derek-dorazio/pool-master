@@ -23,7 +23,7 @@ import { fakeLogger } from '../../support/fake-logger';
 import { heldElsewhere, heldHere } from '../../support/job-locks';
 import type { JobLock } from '../../../packages/core-api/src/core/job-lock';
 
-/** An in-memory store holding the given events, each one a contest at its cutoff covers unless `uncovered`. */
+/** An in-memory store holding the given events, each one the cutoff read answers unless `uncovered`, in the order given. */
 function sweepOver(events: Array<Partial<SportEvent> & { uncovered?: boolean }>, options: { now: Date; jobLock?: JobLock } = { now: new Date('2026-06-02T13:00:00.000Z') }) {
   const store = new InMemorySportEvents();
   for (const { uncovered, ...event } of events) {
@@ -46,11 +46,11 @@ function sweepOver(events: Array<Partial<SportEvent> & { uncovered?: boolean }>,
 }
 
 describe('EventLifecycleScheduler.runSweep queues one go-live job per event with a contest at its cutoff (#2913)', () => {
-  it('queues a job for an event under way and one scheduled with its start passed, none for one still to start, and moves no event', async () => {
+  it('queues a job for each event the cutoff read answers, none for one it leaves out, and moves no event', async () => {
     const sweep = sweepOver([
       { id: 'evt-live', status: 'IN_PROGRESS', startDate: new Date('2026-06-01T00:00:00.000Z') },
       { id: 'evt-due', status: 'SCHEDULED', startDate: new Date('2026-06-02T00:00:00.000Z') },
-      { id: 'evt-ahead', status: 'SCHEDULED', startDate: new Date('2026-06-09T00:00:00.000Z') },
+      { id: 'evt-ahead', status: 'SCHEDULED', startDate: new Date('2026-06-09T00:00:00.000Z'), uncovered: true },
     ]);
 
     await sweep.scheduler.runSweep();
@@ -68,7 +68,7 @@ describe('EventLifecycleScheduler.runSweep queues one go-live job per event with
     expect(sweep.goLiveJobs()).toEqual([{ sportEventId: 'evt-live' }]);
   });
 
-  it('queues no job for an event under way that no contest at its cutoff covers', async () => {
+  it('queues no job for an event the cutoff read leaves out, under way as it is', async () => {
     const sweep = sweepOver([{ id: 'evt-live', status: 'IN_PROGRESS', startDate: new Date('2026-06-01T00:00:00.000Z'), uncovered: true }]);
 
     await sweep.scheduler.runSweep();

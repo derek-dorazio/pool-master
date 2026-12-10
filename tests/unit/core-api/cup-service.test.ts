@@ -226,10 +226,11 @@ describe('CupService (#841)', () => {
   });
 
   it('lists the seasons the league has a cup to show in, newest first, leaving out one with only a draft', async () => {
-    const { service, contest } = build();
+    const { service, contest, ensure } = build();
     contest('masters', []);
     contest('last-season', [], { championshipYear: 2025 });
     contest('next-season', [], { championshipYear: 2027, status: ContestStatus.DRAFT });
+    for (const championshipYear of [2025, 2026, 2027]) await ensure({ ...KEY, championshipYear });
 
     await expect(service.listChampionshipYears(LEAGUE)).resolves.toEqual([2026, 2025]);
   });
