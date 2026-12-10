@@ -360,6 +360,15 @@ provider loops, the email sender), and prod runs more than one task. So that a j
   harm (each carries ids the other does not, and running twice changes nothing), the line before
   the request says why: `// No dedupe: <reason>`. `poolmaster/job-request-dedupe-key` (ESLint)
   refuses a request with neither.
+- **A job payload holds only ids, the moment of the change and who asked** (#3014): the ids of
+  its subject, the time the change happened (`settleAt`, `ratedAt`) and the person or run that
+  asked. It holds no feed data and no fact a row already holds: the job reads those as it runs.
+  No field is optional: a job that answers more than one question names its case with a typed
+  `of` (`z.discriminatedUnion('of', ...)`, as `CROWN_DUE_CUPS` does), each case with its own
+  required fields. `poolmaster/job-payload-shape` (ESLint) refuses an optional, nullable,
+  defaulted or partial field (or `z.null()` in a union), a `z.boolean()`, a list of anything but
+  ids and an open value in any `<Name>JobPayloadSchema` and the same-file sub-schemas it names. A payload changed in shape has a migration that rewrites the rows
+  already written.
 - **Every job records what started it** (`JobTrigger`, #1861), from the entry point under way:
   a root admin route (`requireRootAdmin`) is ADMIN and a commissioner gate COMMISSIONER, each
   with the person; a `LockedSweep` or the ingestion scheduler SCHEDULE; a job's handler SYSTEM

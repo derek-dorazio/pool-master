@@ -150,12 +150,16 @@ async function bracketEvent(sportLeague: { sportLeagueId: string; sportLeagueSea
 /** Writes a Match's result as the feed states it: `winnerSide` WON, the other LOST; null leaves both pending. */
 async function decide(matchId: string, winnerSide: 1 | 2 | null) {
   const prisma = getPrisma();
+  // poolmaster-allow-computed-write: outcomes are the competition status rule's input, set and taken back in the orders the test walks
   await prisma.sportEventRoundMatchSide.updateMany({ where: { sportEventRoundMatchId: matchId }, data: { outcome: MatchSideOutcome.PENDING } });
   if (winnerSide === null) return;
+  // poolmaster-allow-computed-write: outcomes are the competition status rule's input
   await prisma.sportEventRoundMatchSide.updateMany({ where: { sportEventRoundMatchId: matchId, sideNumber: winnerSide }, data: { outcome: MatchSideOutcome.WON } });
+  // poolmaster-allow-computed-write: outcomes are the competition status rule's input
   await prisma.sportEventRoundMatchSide.updateMany({ where: { sportEventRoundMatchId: matchId, sideNumber: winnerSide === 1 ? 2 : 1 }, data: { outcome: MatchSideOutcome.LOST } });
 }
 
+// poolmaster-allow-computed-write: slot statuses are the rule's input, moved back and forth in orders an admin's moves cannot make
 const setSlot = (id: string, status: SeasonSlotStatus) => getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id }, data: { status } });
 const competitionRow = (id: string) => getPrisma().sportLeagueSeasonCompetition.findUniqueOrThrow({ where: { id }, select: { status: true, championParticipantId: true } });
 const phaseStatus = async (id: string) => (await getPrisma().sportLeagueSeasonPhase.findUniqueOrThrow({ where: { id }, select: { status: true } })).status;
@@ -282,6 +286,7 @@ describe('the Season competition status reads and writes (#2158)', () => {
     await expect(repository().findCompetition(fixture.playoffs)).resolves.toMatchObject({ finalSlots: [{ seasonSlotId: unplaced, sportEventId: null, matches: [] }] });
 
     const { event, matches } = await bracketEvent(fixture, [unplaced]);
+    // poolmaster-allow-computed-write: a final with an empty side, a state the rule must read
     await getPrisma().sportEventRoundMatchSide.updateMany({ where: { sportEventRoundMatchId: expectDefined(matches[0], 'final').id, sideNumber: 2 }, data: { sportEventParticipantId: null } });
 
     const read = await repository().findCompetition(fixture.playoffs);

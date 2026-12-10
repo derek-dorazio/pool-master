@@ -48,9 +48,9 @@ import type { BackgroundJobQueue } from '../background-jobs/background-job-queue
 import { PermanentBackgroundJobError, type BackgroundJobContext } from '../background-jobs/background-job-runner';
 import { ProviderSeasonScheduleError, type ProviderSeasonScheduleReader } from './provider-season-schedule-reader';
 import { SportEventError } from './errors';
-import { syncLeagueEventsJob, type SyncLeagueEventsJobPayload } from './league-events-sync-job';
+import { SyncLeagueEventsOf, syncLeagueEventsJob, type SyncLeagueEventsJobPayload } from './league-events-sync-job';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
-import { eventSyncJob } from '../ingestion/event-sync-job-requests';
+import { eventSyncJob, EventSyncOf } from '../ingestion/event-sync-job-requests';
 import type { IngestionPersistence } from '../ingestion/persistence/ingestion-persistence';
 import type { ProviderSyncRunLedger } from '../ingestion/persistence/provider-sync-run-ledger';
 import type { ProviderParticipant } from '../ingestion/core/provider-interface';
@@ -141,8 +141,9 @@ export class LeagueEventsSync {
     }
     // poolmaster-allow-direct-job: a root admin's Sync now starts the league's sync
     return this.options.jobs.enqueueRequestReturning(syncLeagueEventsJob(this.options.jobs, {
-      sportLeagueId: sportLeague.id,
-      ...(input.sportLeagueSeasonId !== undefined && { sportLeagueSeasonId: input.sportLeagueSeasonId }),
+      ...(input.sportLeagueSeasonId === undefined
+        ? { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: sportLeague.id }
+        : { of: SyncLeagueEventsOf.SEASON, sportLeagueId: sportLeague.id, sportLeagueSeasonId: input.sportLeagueSeasonId }),
     }, { start: { trigger: JobTrigger.ADMIN, startedByUserId: input.requestedByUserId }, providerCode: sportLeague.selectedProviderMapping.providerCode }));
   }
 
@@ -151,6 +152,7 @@ export class LeagueEventsSync {
     const leagues = await this.options.sportLeagues.findEventSynced();
     // poolmaster-allow-direct-job: the sync schedule's timer starts each league's sync
     return this.options.jobs.enqueueAll(leagues.map((league) => syncLeagueEventsJob(this.options.jobs, {
+      of: SyncLeagueEventsOf.ALL_SEASONS,
       sportLeagueId: league.id,
     }, { start: SCHEDULE_START, ...(league.selectedProviderMapping !== null && { providerCode: league.selectedProviderMapping.providerCode }) })));
   }
@@ -164,7 +166,7 @@ export class LeagueEventsSync {
     const selected = sportLeague.selectedProviderMapping;
     if (selected === null) throw new PermanentBackgroundJobError(`No provider syncs ${sportLeague.name}'s events any more`);
     const leagueSeasons = await this.options.seasons.findForSync(sportLeague.id, selected.id);
-    const seasons = this.seasonsToRead(sportLeague, leagueSeasons, payload.sportLeagueSeasonId);
+    const seasons = this.seasonsToRead(sportLeague, leagueSeasons, payload.of === SyncLeagueEventsOf.SEASON ? payload.sportLeagueSeasonId : undefined);
     await this.checkSeasonMissing(sportLeague, selected.providerId, leagueSeasons);
 
     // A try whose job another task has claimed stops before it records a run of its own.
@@ -232,7 +234,7 @@ export class LeagueEventsSync {
     // A completed run of every Season it syncs raised again each place still outside its Season
     // (#2537): the rest resolve, those about a past Season it no longer reads too. A run of one named
     // Season resolves none, since another Season may still hold the place.
-    if (payload.sportLeagueSeasonId === undefined) {
+    if (payload.of === SyncLeagueEventsOf.ALL_SEASONS) {
       await this.options.findings.resolveOfLeagueOfSourceNotSeenSince(providerId, { kind: ProviderSyncFindingKind.SLOT_OUTSIDE_SEASON, sportLeagueId: sportLeague.id, lastSeenBefore: startedAt });
       // Each event whose start this run did not move again within the gap stops flapping (#1735).
       await this.options.findings.resolveOfLeagueOfSourceNotSeenSince(providerId, { kind: ProviderSyncFindingKind.EVENT_START_FLAPPING, sportLeagueId: sportLeague.id, lastSeenBefore: startedAt });
@@ -485,7 +487,7 @@ export class LeagueEventsSync {
     const jobs = ratingWeeks.flatMap((week) => (week.event === null ? [] : [eventSyncJob(
       this.options.jobs,
       week.event.hasGames ? ProviderSyncKind.SCORES : ProviderSyncKind.FIELD,
-      { sportEventId: week.event.sportEventId },
+      { of: EventSyncOf.OWN_RUN, sportEventId: week.event.sportEventId },
       { start: SYSTEM_START, providerCode },
     )]));
     if (jobs.length === 0) return;

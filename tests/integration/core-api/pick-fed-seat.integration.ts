@@ -1,7 +1,7 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { ContestStatus, ContestType, PredictionVoidReason, entrySlotIdsOf } from '@poolmaster/shared/domain';
-import { PrismaContestEntryRepository, PrismaContestEntryRoundMatchPredictionRepository, PrismaContestRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaContestEntryRepository, PrismaContestEntryRoundMatchPredictionRepository, PrismaContestRepository, PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters';
 import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationSportEventServices, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { createContestRow, fixtureTemplateId } from '../../support/contest-rows';
 import { templateRulesConfigurationId } from '../../support/rules-configuration';
@@ -9,6 +9,9 @@ import { templateScoringConfigurationId } from '../../support/scoring-configurat
 import { expectDefined } from '../../support/expect-defined';
 import { SYNCED_PROVIDER_ID } from '../../support/league-sync';
 import { KICKOFF, playInPlayoff, toSeat } from '../play-in-playoff';
+import { moveEventStart } from '../../support/clock-passes';
+import { dateSyncedSlot } from '../../support/test-slots';
+import { rescheduleEventRounds } from '../../support/slotted-events';
 
 // A bracket pick of a play-in-fed side names the seat, never a play-in team (10h.2f.2), against
 // real Postgres: the table holds a team or a seat, exactly one; a seat pick is saved and read back
@@ -100,11 +103,18 @@ describe('a bracket pick of a play-in-fed seat (10h.2f.2)', () => {
     const prisma = getPrisma();
     // The bracket is still ahead, and play-in 1's winner already holds the 4 seat's side.
     const ahead = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-    await prisma.sportEvent.update({ where: { id: fixture.event.id }, data: { startDate: ahead, status: 'SCHEDULED' } });
-    await prisma.sportEventRound.updateMany({ where: { sportEventId: fixture.event.id }, data: { scheduledDate: ahead } });
+    // The fixture's slots are not dated yet: the sync dates each to the bracket's kickoff, and the event moves with them.
+    const slots = await prisma.sportEventSlot.findMany({ where: { sportEventId: fixture.event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
+    for (const slot of slots) {
+      await dateSyncedSlot(prisma, slot.sportLeagueSeasonCompetitionSlotId, { startsAt: ahead, endsAt: new Date(ahead.getTime() + 3 * 60 * 60 * 1000) });
+    }
+    await moveEventStart(prisma, fixture.event.id, ahead);
+    await prisma.sportEvent.update({ where: { id: fixture.event.id }, data: { status: 'SCHEDULED' } });
+    await rescheduleEventRounds(prisma, fixture.event.id, (await prisma.sportEventRound.findMany({ where: { sportEventId: fixture.event.id }, select: { id: true } })).map(() => ahead));
     await prisma.sportEventRoundMatch.updateMany({ where: { sportEventId: fixture.event.id }, data: { scheduledDate: ahead } });
     await prisma.sportEventRoundMatchGame.updateMany({ where: { sportEventId: fixture.event.id }, data: { scheduledDate: ahead } });
-    await prisma.sportEventRoundMatchSide.update({ where: { id: fedSideId }, data: { sportEventParticipantId: fixture.playInTeams[0].rowId } });
+    const fedSide = await prisma.sportEventRoundMatchSide.findUniqueOrThrow({ where: { id: fedSideId }, select: { sportEventRoundMatchId: true, sideNumber: true } });
+    await new PrismaSportEventRoundMatchRepository(prisma).placeSides([{ id: fedSide.sportEventRoundMatchId, sides: [{ sideNumber: fedSide.sideNumber, sportEventParticipantId: fixture.playInTeams[0].rowId }] }]);
     await prisma.leagueMembership.create({ data: { leagueId, userId: owner.user.id } });
     await prisma.squadMembership.create({ data: { leagueId, squadId, userId: owner.user.id } });
     // Every contest is made with its configuration (#2014): the seeded bracket contest type's.

@@ -15,9 +15,9 @@ import { freshEventEdition } from '../../support/event-edition';
 import { createMatchRow } from '../../support/match-rows';
 import { playerPickTemplate } from '../../support/player-pick-template';
 import { insertTestSportLeague } from '../../support/test-sport-league';
-import { linkTestSlot } from '../../support/test-slots';
 import { cleanupTestData, createTestUser, getApp, getPrisma, holdingBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, type TestUserResult } from '../helpers';
 import { expectSameStatementCount } from '../query-scaling';
+import { createSlottedEvent } from '../../support/slotted-events';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -35,9 +35,9 @@ async function decidedGame({ players = 2, testEvent = true }: { players?: number
   const prisma = getPrisma();
   const league = await insertTestSportLeague(prisma, { sport: Sport.FOOTBALL, name: `Test Box ${randomUUID().slice(0, 8)}` });
   const edition = await freshEventEdition(prisma, { sport: Sport.FOOTBALL, sportLeagueId: league.id, championshipYear: 2026 });
-  const event = await prisma.sportEvent.create({ data: { ...edition, name: `AFC Championship ${randomUUID().slice(0, 8)}`, startDate: new Date('2026-01-25T20:00:00Z'), status: 'SCHEDULED' } });
-  const sportEventSlotId = await linkTestSlot(prisma, event, testEvent).then(() => prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { id: true } })).then((slot) => slot.id);
-  const round = await prisma.sportEventRound.create({ data: { sportEventId: event.id, sportEventSlotId, roundNumber: 1, scheduledDate: event.startDate } });
+  const event = await createSlottedEvent(prisma, { ...edition, name: `AFC Championship ${randomUUID().slice(0, 8)}`, status: 'SCHEDULED', slots: [{ startsAt: new Date('2026-01-25T20:00:00Z') }], isTestData: testEvent, rounds: 1 });
+  const round = await prisma.sportEventRound.findUniqueOrThrow({ where: { sportEventId_roundNumber: { sportEventId: event.id, roundNumber: 1 } } });
+  const { sportEventSlotId } = round;
   const [patriots, broncos] = await prisma.participant.createManyAndReturn({
     data: ['Patriots', 'Broncos'].map((name) => ({ sportLeagueId: league.id, name, participantType: ParticipantType.TEAM })),
   });

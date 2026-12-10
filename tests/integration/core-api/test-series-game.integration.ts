@@ -12,8 +12,8 @@ import { ErrorEnvelopeSchema, type TestSeriesGameRequest, type TestSeriesGameRes
 import { freshEventEdition } from '../../support/event-edition';
 import { createMatchRow } from '../../support/match-rows';
 import { insertTestSportLeague } from '../../support/test-sport-league';
-import { linkTestSlot } from '../../support/test-slots';
 import { cleanupTestData, createTestUser, getApp, getPrisma, holdingBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, type TestUserResult } from '../helpers';
+import { createSlottedEvent } from '../../support/slotted-events';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -31,14 +31,14 @@ async function series({ seriesGames = 7, testEvent = true }: { seriesGames?: num
   const prisma = getPrisma();
   const league = await insertTestSportLeague(prisma, { sport: Sport.HOCKEY, name: `Test Series ${randomUUID().slice(0, 8)}` });
   const edition = await freshEventEdition(prisma, { sport: Sport.HOCKEY, sportLeagueId: league.id, championshipYear: 2026 });
-  const event = await prisma.sportEvent.create({ data: { ...edition, name: `Eastern Conference Final ${randomUUID().slice(0, 8)}`, startDate: new Date('2026-05-21T23:00:00Z'), status: 'SCHEDULED' } });
-  const seasonSlotId = await linkTestSlot(prisma, event, testEvent);
+  const event = await createSlottedEvent(prisma, { ...edition, name: `Eastern Conference Final ${randomUUID().slice(0, 8)}`, status: 'SCHEDULED', slots: [{ startsAt: new Date('2026-05-21T23:00:00Z') }], isTestData: testEvent, rounds: 1 });
+  const { sportLeagueSeasonCompetitionSlotId: seasonSlotId } = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
   await prisma.sportLeagueSeasonCompetitionSlot.update({
     where: { id: seasonSlotId },
     data: seriesGames === 1 ? { seriesFormat: SeriesFormat.SINGLE_GAME, seriesGames } : { seriesFormat: SeriesFormat.BEST_OF, seriesGames },
   });
   const sportEventSlotId = (await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { id: true } })).id;
-  const round = await prisma.sportEventRound.create({ data: { sportEventId: event.id, sportEventSlotId, roundNumber: 1, scheduledDate: event.startDate } });
+  const round = await prisma.sportEventRound.findUniqueOrThrow({ where: { sportEventId_roundNumber: { sportEventId: event.id, roundNumber: 1 } } });
   const teams = await prisma.participant.createManyAndReturn({
     data: ['Hurricanes', 'Canadiens'].map((name) => ({ sportLeagueId: league.id, name, participantType: ParticipantType.TEAM })),
   });

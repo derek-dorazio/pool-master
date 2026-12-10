@@ -30,7 +30,7 @@ import { ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncKind,
 import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
 import type { ProviderSyncFindingService } from './findings/provider-sync-finding-service';
 import { WEBHOOK_START } from '../../core/job-start';
-import { eventSyncJob, EventSyncWait } from './event-sync-job-requests';
+import { eventSyncJob, EventSyncOf, EventSyncWait } from './event-sync-job-requests';
 
 /** Where in play a notification falls: play starting, under way, or ended. */
 export type ProviderNotificationPhase = 'START' | 'PROGRESS' | 'END';
@@ -101,7 +101,7 @@ export class ProviderNotificationService {
     const scoresJob = (event: ProviderNotifiedEvent, runAt: Date, wait: EventSyncWait) => eventSyncJob(
       this.deps.jobs,
       ProviderSyncKind.SCORES,
-      { sportEventId: event.sportEventId },
+      { of: EventSyncOf.OWN_RUN, sportEventId: event.sportEventId },
       { runAt, wait, start: WEBHOOK_START, providerCode: requireProviderCodeOfSourceId(event.providerId) },
     );
     const syncs = events.map((event) => scoresJob(event, after(this.coalesceMs), EventSyncWait.SYNC));
