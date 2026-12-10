@@ -25,18 +25,24 @@ export async function moveEventStart(prisma: PrismaClient, sportEventId: string,
   if (before === null) throw new Error(`Sport event ${sportEventId} has no dated slot to move.`);
   const shift = startsAt.getTime() - before.startDate.getTime();
   const moved = (date: Date | null) => (date === null ? null : new Date(date.getTime() + shift));
-  // The clock cannot pass a slot's start in a test, so the slots' dates move to it, as the events sync records a rescheduled kickoff.
+  // The clock cannot pass a slot's start in a test, so the slots' dates move to it, as the events
+  // sync records a rescheduled kickoff; a slot whose end is still open keeps it open.
+  // An undated slot has nothing to move.
+  const slotDates = slots.flatMap((slot) => (slot.startsAt === null ? [] : [{ seasonSlotId: slot.id, startsAt: new Date(slot.startsAt.getTime() + shift), endsAt: moved(slot.endsAt) }]));
   await new PrismaSportLeagueSeasonRepository(prisma).recordSyncedSlots({
-    eventSlots: [],
-    slotDates: slots.map((slot) => {
-      const startsAt = moved(slot.startsAt);
-      if (startsAt === null) throw new Error(`Season slot ${slot.id} has no start to move.`);
-      // The sync dates a slot from its games' kickoffs, so one with an open end is one game's, ending at its kickoff.
-      return { seasonSlotId: slot.id, startsAt, endsAt: moved(slot.endsAt) ?? startsAt };
-    }),
-    confirmedWindows: [],
+    eventSlots: [], confirmedWindows: [],
+    slotDates: slotDates.flatMap(({ endsAt, ...dates }) => (endsAt === null ? [] : [{ ...dates, endsAt }])),
   });
-  const after = eventDatesFromSlots(slots.map((slot) => ({ startsAt: moved(slot.startsAt), endsAt: moved(slot.endsAt) ?? moved(slot.startsAt) })));
+  const openEnded = slotDates.filter((dates) => dates.endsAt === null);
+  for (const dates of openEnded) {
+    // poolmaster-allow-query-in-loop: the event's handful of slots
+    await prisma.sportLeagueSeasonCompetitionSlot.update({
+      where: { id: dates.seasonSlotId },
+      // poolmaster-allow-computed-write: a start with its end still open; the sync's write dates both ends from its games' kickoffs, and tests read the open end
+      data: { startsAt: dates.startsAt },
+    });
+  }
+  const after = eventDatesFromSlots(slots.map((slot) => ({ startsAt: moved(slot.startsAt), endsAt: moved(slot.endsAt) })));
   if (after === null) throw new Error(`Sport event ${sportEventId} lost its slots' dates.`);
   await new PrismaSportEventRepository(prisma).update(sportEventId, { startDate: after.startDate, endDate: after.endDate });
   return after;
