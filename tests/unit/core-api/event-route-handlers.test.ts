@@ -130,9 +130,11 @@ function fakes() {
   const services = {
     sportEvents: {
       listEvents: fn([summary]),
-      requireSummary: fn(summary),
+      requireReleasedSummary: fn(summary),
+      requireAdminSummaryWithReleaseChecks: fn(adminSummary),
       requireAdminSummary: fn(adminSummary),
       requireEvent: fn(sportEvent()),
+      requireReleasedEvent: fn(sportEvent()),
       requireTestEvent: fn(undefined),
       createEvent: fn(adminSummary),
       updateEvent: fn(adminSummary),
@@ -258,13 +260,13 @@ describe('event reads: drafts and admin counts are a root admin\'s', () => {
     const event = await callHandler(handlers.getEvent, stubRequest({ params, authUser: member }));
     await callHandler(handlers.getEvent, stubRequest({ params, authUser: admin }));
     const bracket = await callHandler(handlers.getEventBracket, stubRequest({ params }));
+    await callHandler(handlers.getEventBracket, stubRequest({ params, authUser: admin }));
 
     expect(event.body).toMatchObject({ event: { id: EVENT_ID } });
-    expect(services.sportEvents.requireSummary.mock.calls).toEqual([
-      [EVENT_ID, { releasedOnly: true, adminCounts: false }],
-      [EVENT_ID, { releasedOnly: false, adminCounts: true }],
-    ]);
-    expect(services.sportEvents.requireEvent).toHaveBeenCalledWith(EVENT_ID, { releasedOnly: true });
+    expect(services.sportEvents.requireReleasedSummary.mock.calls).toEqual([[EVENT_ID]]);
+    expect(services.sportEvents.requireAdminSummaryWithReleaseChecks.mock.calls).toEqual([[EVENT_ID]]);
+    expect(services.sportEvents.requireReleasedEvent.mock.calls).toEqual([[EVENT_ID]]);
+    expect(services.sportEvents.requireEvent.mock.calls).toEqual([[EVENT_ID]]);
     expect(bracket.body).toEqual({ matches: [] });
   });
 });
