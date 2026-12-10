@@ -922,7 +922,9 @@ describe('SportEvent core repositories', () => {
       const elsewhere = await createEvent('unsynced live', { status: 'IN_PROGRESS', ...(await inSeason(unsynced.id, 2026)) });
       const scheduled = await createEvent('due', { status: 'SCHEDULED', ...(await inSeason(synced.id, 2026)) });
       const manual = await createEvent('manual', { status: 'SCHEDULED', autoLifecycleEnabled: false, ...(await inSeason(synced.id, 2026)) });
-      return { sport: sport.sport, slate, scheduled, sportEventIds: [slate.id, testEvent.id, elsewhere.id, scheduled.id, manual.id] };
+      // A scheduled event is due by its Season slots' starts, so each has a slot the sync keeps.
+      const [scheduledSlotId] = await Promise.all([scheduled, manual].map((event) => linkTestSlot(getPrisma(), event, false)));
+      return { sport: sport.sport, slate, scheduled, scheduledSlotId, sportEventIds: [slate.id, testEvent.id, elsewhere.id, scheduled.id, manual.id] };
     }
 
     it('[live-only] finds a game notification\'s in-progress events the provider syncs, a slate event with no event mapping included, but not a scheduled one, a test event or an event of a league it does not sync', async () => {
@@ -939,6 +941,22 @@ describe('SportEvent core repositories', () => {
         .findNotifiedEventsOfGames({ providerId: 'balldontlie', sport, sportEventIds, startedBy: scheduled.startDate });
 
       expect(found.map((each) => each.sportEventId).sort()).toEqual([slate.id, scheduled.id].sort());
+    });
+
+    it('[due-to-start] goes by the scheduled event\'s Season slots, so an event whose computed start has passed is not due while its slot starts later, nor once that slot is cancelled', async () => {
+      const { sport, slate, scheduled, scheduledSlotId, sportEventIds } = await gameNotifiedEvents();
+      const events = new PrismaSportEventRepository(getAppPrisma());
+      const later = new Date(scheduled.startDate.getTime() + 7 * 24 * 60 * 60 * 1000);
+      // poolmaster-allow-computed-write: the slot's start, later than the event's, is the case under test; its games are not
+      await getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: scheduledSlotId }, data: { startsAt: later } });
+
+      const startedBy = async (at: Date) => (await events.findNotifiedEventsOfGames({ providerId: 'balldontlie', sport, sportEventIds, startedBy: at })).map((each) => each.sportEventId).sort();
+
+      expect(await startedBy(scheduled.startDate)).toEqual([slate.id]);
+      expect(await startedBy(later)).toEqual([slate.id, scheduled.id].sort());
+      // poolmaster-allow-computed-write: a cancelled slot is the case under test; its games are not
+      await getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: scheduledSlotId }, data: { status: 'CANCELLED' } });
+      expect(await startedBy(later)).toEqual([slate.id]);
     });
 
     it('finds no event for a notification naming no events', async () => {
@@ -960,6 +978,7 @@ describe('SportEvent core repositories', () => {
       const upcoming = await createEvent('upcoming', { status: 'SCHEDULED', ...(await inSeason(synced.id, 2026)) });
       const upcomingId = `catalog-tournament-${upcoming.id}`;
       await mapEventToProvider(getPrisma(), upcoming.id, { providerId: 'balldontlie', externalId: upcomingId });
+      await linkTestSlot(getPrisma(), upcoming, false);
       return { sport: sport.sport, tournament, externalId, upcoming, upcomingId };
     }
 

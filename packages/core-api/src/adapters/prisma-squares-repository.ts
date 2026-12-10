@@ -16,6 +16,15 @@ import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
 import { lockContestRow } from './contest-row-lock';
 import { gameKickoffWhere } from './prisma-game-kickoff';
 
+/**
+ * A Game with no kickoff of its own goes by its slot's start (#2985): a synced slot's own start (its
+ * first game's), a test slot's event's, since no sync schedules a test slot. Never the event's
+ * computed start, which on an event of many slots is its first slot's.
+ */
+function slotStartWhere(start: Prisma.DateTimeFilter): Prisma.SportEventSlotWhereInput {
+  return { seasonSlot: { OR: [{ isTestData: false, startsAt: start }, { isTestData: true, eventSlot: { sportEvent: { startDate: start } } }] } };
+}
+
 export class PrismaSquaresRepository implements ContestSquaresRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
@@ -123,13 +132,13 @@ export class PrismaSquaresRepository implements ContestSquaresRepository {
               ...drawOpenGame,
               OR: [
                 { status: MatchStatus.IN_PROGRESS },
-                // By the Game's kickoff (`gameKickoffWhere`: Game 1's is its match's), else its event's start.
+                // By the Game's kickoff (`gameKickoffWhere`: Game 1's is its match's), else its slot's start.
                 { status: MatchStatus.SCHEDULED, AND: [gameKickoffWhere({ lte: kickoffBy })] },
-                { status: MatchStatus.SCHEDULED, AND: [gameKickoffWhere(null)], eventSlot: { sportEvent: { startDate: { lte: kickoffBy } } } },
+                { status: MatchStatus.SCHEDULED, AND: [gameKickoffWhere(null)], eventSlot: slotStartWhere({ lte: kickoffBy }) },
                 // A postponed game (#1791) draws before its new kickoff as a scheduled one does, but
                 // one whose kickoff has passed waits for its new date (`gameWindow`, #2701).
                 { status: MatchStatus.POSTPONED, AND: [gameKickoffWhere({ gt: now, lte: kickoffBy })] },
-                { status: MatchStatus.POSTPONED, AND: [gameKickoffWhere(null)], eventSlot: { sportEvent: { startDate: { gt: now, lte: kickoffBy } } } },
+                { status: MatchStatus.POSTPONED, AND: [gameKickoffWhere(null)], eventSlot: slotStartWhere({ gt: now, lte: kickoffBy }) },
               ],
             },
           },

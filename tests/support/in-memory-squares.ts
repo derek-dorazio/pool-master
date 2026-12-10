@@ -68,7 +68,7 @@ export class InMemorySquares {
     };
   }
 
-  /** As the Prisma read: open or live squares contests with no digits whose game is under way or kicks off by `kickoffBy` (a postponed game only while its kickoff is after `now`), or whose board is full, while the draw is open (game not over or cancelled, first period not scored). */
+  /** As the Prisma read: open or live squares contests with no digits whose game is under way or kicks off (else its slot starts) by `kickoffBy` (a postponed game only while its kickoff is after `now`), or whose board is full, while the draw is open (game not over or cancelled, first period not scored). */
   private findDueForAutoDraw(now: Date, kickoffBy: Date): string[] {
     return [...this.world.contests.values()]
       .filter((contest) => contest.contestType === ContestType.SQUARES
@@ -82,7 +82,10 @@ export class InMemorySquares {
         if (game.status === MatchStatus.COMPLETED || game.status === MatchStatus.CANCELLED) return false;
         if (game.sideResults.some((side) => side.periodScores.some((period) => period.kind === PeriodKind.REGULAR && period.periodNumber === 1))) return false;
         if (game.status === MatchStatus.IN_PROGRESS || this.boxesOf(contest.id).length === 100) return true;
-        const kickoff = game.scheduledDate ?? this.world.sportEvents.get(match.sportEventId)?.startDate;
+        // A game with no kickoff of its own goes by its slot's start, as Postgres reads it (#2985); the
+        // world's slot with no start of its own starts with its event, as its covered slots say.
+        const slot = this.world.seasonSlots.get(match.slot.seasonSlotId);
+        const kickoff = game.scheduledDate ?? slot?.startsAt ?? (slot ? this.world.sportEvents.get(slot.sportEventId)?.startDate : undefined);
         if (kickoff === undefined || kickoff > kickoffBy) return false;
         // A postponed game counts only while its kickoff is ahead (#2701).
         return game.status === MatchStatus.SCHEDULED || kickoff > now;

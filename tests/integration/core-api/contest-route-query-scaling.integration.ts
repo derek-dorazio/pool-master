@@ -761,7 +761,9 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
   it("GET a league's offerings, for a league with no favorites: the same statements for 2 templates as for 20 (#2020, #2722)", async () => {
     await expectConstantQueries({
       route: 'GET /api/v1/leagues/{id}/contest-management/offerings',
-      seed: (templates) => seedOfferings({ templates, events: 1 }),
+      // Offerings are every sport league's, so each run also reads the earlier seeds' events: two
+      // events a seed keeps both runs on the many-events reads.
+      seed: (templates) => seedOfferings({ templates, events: 2 }),
       call: ({ league, commissioner }) => get(`/api/v1/leagues/${league.id}/contest-management/offerings`, commissioner),
       rowsShown: (response) => okBody(response, ContestOfferingListResponseSchema).offerings.length,
     });

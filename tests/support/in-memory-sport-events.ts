@@ -45,7 +45,7 @@ import type {
 } from '@poolmaster/shared/db';
 import { TEST_PROVIDER_ROWS } from './balldontlie-provider-rows';
 import type { SportEventBracketServiceDeps } from '../../packages/core-api/src/modules/events/sport-event-bracket-service';
-import { type CompetitionFormat, chooseTierSetSlot, chooseTierSetSlots, EventGrouping, eventNameOf, compareMatchPlaces, compareSeasonSlots, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, type CalendarWeek, findSportRow, isTestEvent, providerSourceIdOf, requireProviderCodeOfSourceId, scoresDueSince, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, isMatchUnplayed, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, TierSetKind, type TierSetTemplateListing } from '@poolmaster/shared/domain';
+import { type CompetitionFormat, chooseTierSetSlot, hasSeasonSlotStarted, chooseTierSetSlots, EventGrouping, eventNameOf, compareMatchPlaces, compareSeasonSlots, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, type CalendarWeek, findSportRow, isTestEvent, providerSourceIdOf, requireProviderCodeOfSourceId, scoresDueSince, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, isMatchUnplayed, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, TierSetKind, type TierSetTemplateListing } from '@poolmaster/shared/domain';
 import { sportEventSlots, sportPlay } from './sport-play';
 import type {
   AutoReleaseCheck,
@@ -489,12 +489,17 @@ export class InMemorySportEvents {
       .find((mapping) => providerSourceIdOf(mapping.providerCode) === providerId)?.externalId;
   }
 
+  /** Whether a slot of the event has started by `at`, by the one rule, as Postgres reads it: never the event's computed start. */
+  private hasSlotStartedBy(row: SportEvent, at: Date): boolean {
+    return (this.slotsByEvent.get(row.id) ?? []).some((slot) => hasSeasonSlotStarted(slot, row, at));
+  }
+
   /** The events a notification is about that `about` picks: in play, or with `startedBy` also due to start by then. */
   private notifiedEvents(query: { providerId: string; sport: Sport; startedBy?: Date }, about: (row: SportEvent) => boolean) {
     return this.events
       .filter((row) => row.sport === query.sport
         && (row.status === 'IN_PROGRESS' || (query.startedBy !== undefined && row.status === 'SCHEDULED'
-          && row.autoLifecycleEnabled && row.startDate <= query.startedBy))
+          && row.autoLifecycleEnabled && this.hasSlotStartedBy(row, query.startedBy)))
         && about(row))
       .map((row) => ({
         sportEventId: row.id,
@@ -894,7 +899,7 @@ export class InMemorySportEvents {
       findAutoReleaseCheck: async (sportEventId) => this.autoReleaseChecks.get(sportEventId) ?? null,
       findIdsWithContestsAtCutoff: async (now) => this.events
         .filter((row) => this.coveredAtCutoff.has(row.id))
-        .filter((row) => row.status === 'IN_PROGRESS' || row.status === 'COMPLETED' || (row.status === 'SCHEDULED' && row.startDate <= now))
+        .filter((row) => row.status === 'IN_PROGRESS' || row.status === 'COMPLETED' || (row.status === 'SCHEDULED' && this.hasSlotStartedBy(row, now)))
         .map((row) => row.id),
     };
   }

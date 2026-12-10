@@ -5,7 +5,7 @@
  *
  * Coverage:
  *   - The sweep reads its events from the port with its clock and the contest statuses the job
- *     reads at a cutoff. Which events the port answers (under way or past their start, held or
+ *     reads at a cutoff. Which events the port answers (under way or with a slot started, held or
  *     not, covered by such a contest) is its contract, asserted against Postgres in
  *     sport-event-repositories.integration.ts.
  *   - No event moves on the clock: every event plays Season slots, and it starts and completes
@@ -23,11 +23,16 @@ import { fakeLogger } from '../../support/fake-logger';
 import { heldElsewhere, heldHere } from '../../support/job-locks';
 import type { JobLock } from '../../../packages/core-api/src/core/job-lock';
 
-/** An in-memory store holding the given events, each one a contest at its cutoff covers unless `uncovered`. */
+/**
+ * An in-memory store holding the given events, each on one Season slot the sync keeps, starting
+ * with the event (a scheduled event is due by its slot's start, never its own computed start), and
+ * each one a contest at its cutoff covers unless `uncovered`.
+ */
 function sweepOver(events: Array<Partial<SportEvent> & { uncovered?: boolean }>, options: { now: Date; jobLock?: JobLock } = { now: new Date('2026-06-02T13:00:00.000Z') }) {
   const store = new InMemorySportEvents();
   for (const { uncovered, ...event } of events) {
     store.addEvent(event);
+    if (event.id) store.eventSlotOf(event.id);
     if (!uncovered && event.id) store.coveredAtCutoff.add(event.id);
   }
   const jobRows = inMemoryBackgroundJobs();
@@ -46,7 +51,7 @@ function sweepOver(events: Array<Partial<SportEvent> & { uncovered?: boolean }>,
 }
 
 describe('EventLifecycleScheduler.runSweep queues one go-live job per event with a contest at its cutoff (#2913)', () => {
-  it('queues a job for an event under way and one scheduled with its start passed, none for one still to start, and moves no event', async () => {
+  it('queues a job for an event under way and one scheduled whose slot has started, none for one whose slot is still to start, and moves no event', async () => {
     const sweep = sweepOver([
       { id: 'evt-live', status: 'IN_PROGRESS', startDate: new Date('2026-06-01T00:00:00.000Z') },
       { id: 'evt-due', status: 'SCHEDULED', startDate: new Date('2026-06-02T00:00:00.000Z') },

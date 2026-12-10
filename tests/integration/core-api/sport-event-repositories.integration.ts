@@ -261,6 +261,26 @@ describe('SportEventRepository — writes', () => {
     expect(statements).toHaveLength(1);
     await expect(findUnindexedScans(getPrisma(), statements.map(({ sql }) => ({ sql, test: 'findIdsWithContestsAtCutoff' })))).resolves.toEqual([]);
   });
+  it('finds a scheduled event for its go-live job by its covered slots, not its computed start: not while its slot starts later, and as soon as its slot is under way early', async () => {
+    const { events } = repos();
+    const now = new Date('2026-06-05T12:00:00.000Z');
+    const slotOfEventWhere = (sportEventId: string) => ({ eventSlot: { sportEventId } });
+    // Its computed start has passed, but its one slot (a game moved later) has not started.
+    const startLater = await createEvent('Computed Start Passed, Slot Ahead');
+    await createContestFixture(startLater.id);
+    // poolmaster-allow-computed-write: the slot's start, later than the event's, is the case under test; its games are not
+    await getPrisma().sportLeagueSeasonCompetitionSlot.updateMany({ where: slotOfEventWhere(startLater.id), data: { startsAt: new Date('2026-06-08T12:00:00.000Z') } });
+    // Its start is ahead, but the feed saw its slot's first game start early.
+    const early = await createEvent('Slot Under Way Early', undefined, new Date('2026-06-11T12:00:00.000Z'));
+    await createContestFixture(early.id);
+    // poolmaster-allow-computed-write: a slot the feed saw start early is the case under test; its games are not
+    await getPrisma().sportLeagueSeasonCompetitionSlot.updateMany({ where: slotOfEventWhere(early.id), data: { status: SeasonSlotStatus.IN_PROGRESS } });
+
+    const found = await events.findIdsWithContestsAtCutoff(now, [ContestStatus.OPEN, ContestStatus.DRAFT], [ContestStatus.OPEN]);
+
+    expect(found).not.toContain(startLater.id);
+    expect(found).toContain(early.id);
+  });
 });
 
 describe('SportEventRoundRepository — writes', () => {

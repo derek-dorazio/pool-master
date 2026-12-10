@@ -86,6 +86,7 @@ import { catalogProviderLeague } from './provider-catalog';
 import { SPORT_EVENT_SPORT_SELECT, SPORT_LEAGUE_SPORT_SELECT, sportEventSportWhere, sportOfEvent, sportUrlSegmentOfEvent } from './sport-of';
 import { readFieldMatchIds } from './field-match-read';
 import { eventSyncedByProvider } from './prisma-synced-event';
+import { seasonSlotStartedBy } from './season-slot-started';
 import { COVERS_TEST_SLOT, ROUND_EVENT_SLOT_SELECT, SEASON_SLOT_SELECT, toRoundSlot, toSeasonSlot } from './season-slot-select';
 import { SLOT_PLACE_SELECT, slotPlaceOf } from './slot-place-select';
 import { eventNameIn, eventNamesOf } from './event-names';
@@ -948,7 +949,8 @@ export class PrismaSportEventRepository implements SportEventRepository {
         // Held events too (#2642): a hold stops only the event's own status, never its contests going live.
         OR: [
           { status: SportEventStatus.IN_PROGRESS, ...coveredBy(contestStatuses) },
-          { status: SportEventStatus.SCHEDULED, startDate: { lte: now }, ...coveredBy(contestStatuses) },
+          // Scheduled, with a slot started by the one rule: the event's computed start is never read (#2985).
+          { status: SportEventStatus.SCHEDULED, AND: [{ slots: { some: { seasonSlot: seasonSlotStartedBy(now) } } }], ...coveredBy(contestStatuses) },
           // A finished event whose contest never went live (#2927): its go-live job was lost.
           { status: SportEventStatus.COMPLETED, ...coveredBy(finishedEventContestStatuses) },
         ],
@@ -1906,8 +1908,8 @@ function toValuation(row: Prisma.SportEventSlotParticipantValuationGetPayload<ob
 
 /**
  * Which notified events are in play: `IN_PROGRESS` ones, as the scheduled live-score sweep reads
- * them, and for a start notification also `SCHEDULED` auto-lifecycle ones that start by `startedBy`
- * (#1499), which the lifecycle sweep has yet to move. The two notified-event reads' cases.
+ * them, and for a start notification also `SCHEDULED` auto-lifecycle ones with a slot started by
+ * `startedBy` (#1499, by the one slot rule, never the event's computed start), which the lifecycle sweep has yet to move. The two notified-event reads' cases.
  */
 function notifiedStatusWhere(startedBy: Date | undefined): Prisma.SportEventWhereInput {
   return startedBy === undefined
@@ -1915,7 +1917,7 @@ function notifiedStatusWhere(startedBy: Date | undefined): Prisma.SportEventWher
     : {
         OR: [
           { status: SportEventStatus.IN_PROGRESS },
-          { status: SportEventStatus.SCHEDULED, autoLifecycleEnabled: true, startDate: { lte: startedBy } },
+          { status: SportEventStatus.SCHEDULED, autoLifecycleEnabled: true, slots: { some: { seasonSlot: seasonSlotStartedBy(startedBy) } } },
         ],
       };
 }
