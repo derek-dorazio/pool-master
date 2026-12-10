@@ -5,6 +5,7 @@
  * (#2004).
  */
 import { Prisma, PrismaParticipantType, PrismaSlotProviderMatchType, PrismaSlotWindowStatus, type PrismaClient } from '@prisma/client';
+import { notLockedWhere } from './prisma-lock';
 import type {
   CoverableSeasonSlotRow,
   CurrentSeasonSlot,
@@ -735,7 +736,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
   async writeLocks(input: LockWrites): Promise<void> {
     if (input.slots.length === 0 && input.games.length === 0) return;
     // A lock that has passed is never rewritten, whoever asks (#3077).
-    const notPassed = { OR: [{ locksAt: null }, { locksAt: { gt: input.now } }] };
+    const notPassed = notLockedWhere(input.now);
     await this.prisma.$transaction([
       // poolmaster-allow-query-in-loop: one update per slot whose lock moved, each to its own time; only the slots of one event whose start changed
       ...input.slots.map((slot) => this.prisma.sportLeagueSeasonCompetitionSlot.updateMany({

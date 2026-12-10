@@ -1703,12 +1703,6 @@ describe('ContestManagementService', () => {
       code: 'CONTEST_FIRST_GAME_STARTED',
       message: 'Selected sporting event has already started, so contests can no longer be created on it.',
     },
-    {
-      name: 'refuses with CONTEST_FIRST_GAME_STARTED for an event in progress, whatever its start time',
-      event: { status: SportEventStatus.IN_PROGRESS },
-      code: 'CONTEST_FIRST_GAME_STARTED',
-      message: 'Selected sporting event has already started, so contests can no longer be created on it.',
-    },
   ])('createContest $name, creating nothing', async ({ event, code, message }) => {
     const contestCoreRepo = createContestRepo();
     const service = new ContestManagementService({
@@ -1742,6 +1736,41 @@ describe('ContestManagementService', () => {
       },
     )).rejects.toMatchObject({ code, message });
     expect(contestCoreRepo.create).not.toHaveBeenCalled();
+  });
+
+  it('creates a contest on an event the feed already calls in progress while its covered slot\'s lock is still ahead, as the feed\'s status never locks (#3078)', async () => {
+    const contestCoreRepo = createContestRepo();
+    const service = new ContestManagementService({
+      domainEvents: testDomainEvents(),
+      clutchCardOffering: offeringLeagues(),
+      polls: pollRankCounts(),
+      contests: contestCoreRepo,
+      configTemplates: createContestConfigTemplateRepo(),
+      configurations: createContestConfigurationRepo(),
+      tiers: createSportEventTierServiceStub(),
+      seasons: coverableSeasons(),
+      sportEventReader: createSportEventReader({ status: SportEventStatus.IN_PROGRESS, participantCount: 72 }),
+      cups: createCupKeeper(),
+      planEntitlements: platinumEntitlements(),
+      championshipYears: noClosedYears,
+    });
+
+    await expect(service.createContest(
+      { leagueId: 'league-1' },
+      {
+        templateId: templateIdFor('TIERED'),
+        name: 'Unavailable Event Contest',
+        sportEventIds: ['11111111-1111-1111-1111-111111111111'],
+        contestType: 'TIERED',
+        configuration: {
+          maxEntriesPerSquad: 3,
+          contestType: ContestType.TIERED,
+          picksPerTier: 1,
+          countedScores: 4,
+        },
+      },
+    )).resolves.toBeDefined();
+    expect(contestCoreRepo.create).toHaveBeenCalledTimes(1);
   });
 
   describe('createContest follows the one opening rule (#1932)', () => {
@@ -1804,7 +1833,7 @@ describe('ContestManagementService', () => {
       ['refuses it with CONTEST_FIRST_GAME_STARTED once its own slot has started', SeasonSlotStatus.IN_PROGRESS, PAST, 'CONTEST_FIRST_GAME_STARTED'],
     ] as const)('on an event under way, judges by the slot the contest covers, not the event, and agrees with contestOpening: %s (#2639)', async (_name, slotStatus, slotStart, expected) => {
       const EVENT_ID = '11111111-1111-1111-1111-111111111111';
-      const coveredSlot = { id: `season-slot-${EVENT_SLOT_DEFINITION_ID}`, status: slotStatus, startsAt: slotStart, isTestData: false };
+      const coveredSlot = { id: `season-slot-${EVENT_SLOT_DEFINITION_ID}`, status: slotStatus, locksAt: slotStart };
       const reader = createSportEventReader({ status: SportEventStatus.IN_PROGRESS, startDate: PAST, participantCount: 72 });
       reader.findSlots.mockResolvedValue(new Map([[EVENT_ID, [coveredSlot]]]));
       const seasons = coverableSeasons({ status: slotStatus, startsAt: slotStart });
@@ -3256,7 +3285,8 @@ describe('ContestManagementService — a bracket on a knockout already under way
       configTemplates: createContestConfigTemplateRepo(),
       configurations: configurationRepo,
       tiers: createSportEventTierServiceStub(),
-      seasons: coverableSeasons(),
+      // The covered slot, locked at the event's start (#3078).
+      seasons: coverableSeasons({ status: SeasonSlotStatus.SCHEDULED, startsAt: event.startDate }),
       sportEventReader: createContestSportEventReader({
         sportEvents: store.sportEventRepo(),
         field: store.fieldRepo(),
@@ -3532,10 +3562,10 @@ describe('ContestManagementService squares rules (#711)', () => {
     expect(contestCoreRepo.create).not.toHaveBeenCalled();
   });
 
-  it('refuses a squares contest whose game has kicked off with CONTEST_SQUARES_GAME_STARTED, though its event started long before', async () => {
+  it('refuses a squares contest whose Game\'s lock has passed with CONTEST_SQUARES_GAME_STARTED, though its event started long before', async () => {
     const { contestCoreRepo, reader, service } = squaresService(MatchStatus.SCHEDULED);
     const live = legacyMatch({ id: 'match-1', roundNumber: 4, status: MatchStatus.IN_PROGRESS });
-    const liveMatch = { ...live, games: live.games.map((game) => ({ ...game, id: GAME_ID })) };
+    const liveMatch = { ...live, games: live.games.map((game) => ({ ...game, id: GAME_ID, locksAt: new Date(CONTEST_MANAGEMENT_TEST_NOW.getTime() - 60_000) })) };
     reader.findCutoffTiming.mockImplementation(async (sportEvent: Parameters<ContestCreateSportEventReader['findCutoffTiming']>[0], cutoff: Parameters<ContestCreateSportEventReader['findCutoffTiming']>[1]) =>
       cutoffTiming(cutoff, sportEvent, [liveMatch]));
 
@@ -3722,15 +3752,17 @@ describe('createContestSportEventReader field, game and price reads', () => {
 
   it('counts the games without a spread, leaving out a cancelled one, and lists the squares Game choices', async () => {
     const games = [
-      legacyMatch({ id: 'g1', status: MatchStatus.SCHEDULED, roundNumber: 1, homeSpread: null }),
-      legacyMatch({ id: 'g2', status: MatchStatus.SCHEDULED, roundNumber: 2, homeSpread: -3.5 }),
-      legacyMatch({ id: 'g3', status: MatchStatus.CANCELLED, roundNumber: 1, homeSpread: null }),
+      legacyMatch({ id: 'g1', status: MatchStatus.SCHEDULED, roundNumber: 1, homeSpread: null, scheduledDate: new Date('2026-01-03T00:00:00.000Z') }),
+      legacyMatch({ id: 'g2', status: MatchStatus.SCHEDULED, roundNumber: 2, homeSpread: -3.5, scheduledDate: new Date('2026-01-03T00:00:00.000Z') }),
+      legacyMatch({ id: 'g3', status: MatchStatus.CANCELLED, roundNumber: 1, homeSpread: null, scheduledDate: new Date('2026-01-03T00:00:00.000Z') }),
+      // A later round's game with no lock yet: no grid can be played on it (#3078).
+      legacyMatch({ id: 'g4', status: MatchStatus.SCHEDULED, roundNumber: 3, homeSpread: -1.5 }),
     ];
     const reader = readerOver({ games });
     const everyRound = { slotDefinitionIds: games.map((game) => game.slot.slotDefinitionId) };
 
     await expect(reader.countGamesWithoutSpread(EVENT, everyRound)).resolves.toBe(1);
-    // None of the three has a kickoff yet, so the open two are offered by round.
+    // The open two locked at one moment are offered by round; the one with no lock is not.
     await expect(reader.findSquaresGameChoices(EVENT, new Date('2026-01-01T00:00:00.000Z')).then((choices) => choices.map(({ game }) => game.id))).resolves.toEqual(['g1-g1', 'g2-g1']);
   });
 });
@@ -3928,7 +3960,7 @@ describe('createBatchedContestOpeningReader', () => {
       status,
       scheduledDate,
       slot: { ...match.slot, squaresEligible },
-      games: match.games.map((game) => ({ ...game, id: `${id}-g1`, sportEventRoundMatchId: id, status, scheduledDate })),
+      games: match.games.map((game) => ({ ...game, id: `${id}-g1`, sportEventRoundMatchId: id, status, scheduledDate, locksAt: scheduledDate })),
     });
   }
 

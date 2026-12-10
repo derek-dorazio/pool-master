@@ -861,16 +861,17 @@ describe('PredictionService — after the week\'s first kickoff', () => {
     expect((await context.service.getGamePicks(context.input)).tiebreakerValue).toBe(47);
   });
 
-  it('reopens the tiebreaker once the slot\'s tiebreaker game is replaced by one still to start, keeping the guess, and locks it again at the new game\'s kickoff', async () => {
+  it('reopens the tiebreaker once the slot\'s tiebreaker game is replaced by one still to start, keeping the guess, and locks it again at the new game\'s lock', async () => {
     const context = await kickedOff();
     context.setNow(at(51));
     await expectRefused(context.service.saveGamePicks({ ...context.input, picks: [], tiebreakerValue: 30 }), 'CONTEST_ENTRY_LOCKED', 409);
 
-    // Sunday's game is moved out of the week, and the rule replaces it with Monday's, now dated.
+    // Sunday's game is moved out of the week, and the rule replaces it with Monday's, locking at its kickoff.
     const { monday } = context.games;
+    const dated = (match: SportEventRoundMatch) => ({ ...match, scheduledDate: at(80), games: match.games.map((game) => ({ ...game, locksAt: at(80) })) });
     context.week.putMatches([...context.week.matches.values()]
       .filter((match) => match.sportEventId === monday.sportEventId)
-      .map((match) => ({ ...match, ...(match.id === monday.id && { scheduledDate: at(80) }), slot: { ...match.slot, tiebreakerMatchId: monday.id } })));
+      .map((match) => ({ ...(match.id === monday.id ? dated(match) : match), slot: { ...match.slot, tiebreakerMatchId: monday.id } })));
 
     expect(await context.service.getGamePicks(context.input)).toMatchObject({ tiebreakerMatchId: monday.id, tiebreakerValue: 41 });
     await expect(context.service.saveGamePicks({ ...context.input, picks: [], tiebreakerValue: 30 })).resolves.toMatchObject({ tiebreakerValue: 30 });

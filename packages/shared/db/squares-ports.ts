@@ -48,14 +48,12 @@ export interface ContestSquaresRepository {
   recordDraw(draw: ContestSquaresDrawWrite): Promise<ContestEntrySquare[] | 'alreadyDrawn'>;
   /**
    * The squares contests the automatic draw looks at (#1760): open or live, with no digits, whose
-   * game is under way or kicks off (its own time, else its event's start) by `kickoffBy`, or
-   * whose every box is claimed, while the draw is still open: the game not over or cancelled and
-   * its first period not scored (#1773). A postponed game counts only while its kickoff is after
-   * `now`: one whose kickoff has passed waits for its new date (#2701). The draw itself checks all
-   * of it again when it runs.
-   * Due: a squares board whose game kicks off by the time: the auto-draw draws it.
+   * Game's stored lock has passed by `now` (#3078), or whose every box is claimed, while the draw
+   * is still open: the game not over or cancelled and its first period not scored (#1773). The
+   * draw itself checks all of it again when it runs.
+   * Due: a squares board whose Game's lock has passed: the auto-draw draws it.
    */
-  findDueForAutoDraw(now: Date, kickoffBy: Date): Promise<string[]>;
+  findDueForAutoDraw(now: Date): Promise<string[]>;
   /** The contest's frozen winners, by period. */
   findWinners(contestId: string): Promise<ContestSquaresWinner[]>;
   /** Replaces the contest's frozen winners: settlement's one write. */

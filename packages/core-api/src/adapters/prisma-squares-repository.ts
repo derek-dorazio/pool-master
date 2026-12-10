@@ -11,12 +11,11 @@ import type {
   ContestSquaresDrawWrite,
   ContestSquaresRepository,
 } from '@poolmaster/shared/db';
-import { ContestEntryStatus, MatchStatus, ContestType, PeriodKind, SQUARES_GRID_SIZE, type ContestEntrySquare, type ContestSquaresDraw, type ContestSquaresWinner, ACTIVE_LEAGUE_CONTEST_STATUSES, DECIDED_MATCH_STATUSES } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ContestType, PeriodKind, SQUARES_GRID_SIZE, type ContestEntrySquare, type ContestSquaresDraw, type ContestSquaresWinner, ACTIVE_LEAGUE_CONTEST_STATUSES, DECIDED_MATCH_STATUSES } from '@poolmaster/shared/domain';
 import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
 import { lockContestRow } from './contest-row-lock';
-import { gameKickoffWhere } from './prisma-game-kickoff';
+import { lockedWhere } from './prisma-lock';
 import { mayFailOnConstraint } from '../core/unit-of-work';
-import { eventSlotStartsWhere } from './prisma-season-slot-started';
 
 export class PrismaSquaresRepository implements ContestSquaresRepository {
   constructor(private readonly prisma: PrismaClient) {}
@@ -106,7 +105,7 @@ export class PrismaSquaresRepository implements ContestSquaresRepository {
     }
   }
 
-  async findDueForAutoDraw(now: Date, kickoffBy: Date): Promise<string[]> {
+  async findDueForAutoDraw(now: Date): Promise<string[]> {
     // The draw is still open (#1773), as `isDrawOpen` in the squares service has it: the game is not
     // over or cancelled, and its first period is not scored. A closed board is not due, so the sweep
     // queues no job for it every minute.
@@ -120,27 +119,9 @@ export class PrismaSquaresRepository implements ContestSquaresRepository {
       squaresDraw: { is: null },
       squaresGame: { is: { game: drawOpenGame } },
     } satisfies Prisma.ContestWhereInput;
-    const [kickoffDue, full] = await Promise.all([this.prisma.contest.findMany({
-      where: {
-        ...undrawn,
-        squaresGame: {
-          is: {
-            game: {
-              ...drawOpenGame,
-              OR: [
-                { status: MatchStatus.IN_PROGRESS },
-                // By the Game's kickoff (`gameKickoffWhere`: Game 1's is its match's), else its slot's start.
-                { status: MatchStatus.SCHEDULED, AND: [gameKickoffWhere({ lte: kickoffBy })] },
-                { status: MatchStatus.SCHEDULED, AND: [gameKickoffWhere(null)], eventSlot: eventSlotStartsWhere({ lte: kickoffBy }) },
-                // A postponed game (#1791) draws before its new kickoff as a scheduled one does, but
-                // one whose kickoff has passed waits for its new date (`gameWindow`, #2701).
-                { status: MatchStatus.POSTPONED, AND: [gameKickoffWhere({ gt: now, lte: kickoffBy })] },
-                { status: MatchStatus.POSTPONED, AND: [gameKickoffWhere(null)], eventSlot: eventSlotStartsWhere({ gt: now, lte: kickoffBy }) },
-              ],
-            },
-          },
-        },
-      },
+    const [lockDue, full] = await Promise.all([this.prisma.contest.findMany({
+      // The numbers draw at the Game's stored lock (#3078), never its kickoff or its feed status.
+      where: { ...undrawn, squaresGame: { is: { game: { ...drawOpenGame, ...lockedWhere(now) } } } },
       select: { id: true },
     }),
     // A full board whose draw at the claim that filled it failed (#1760).
@@ -149,7 +130,7 @@ export class PrismaSquaresRepository implements ContestSquaresRepository {
       where: { contest: undrawn },
       having: { contestId: { _count: { equals: SQUARES_GRID_SIZE * SQUARES_GRID_SIZE } } },
     })]);
-    return [...new Set([...kickoffDue.map((row) => row.id), ...full.map((row) => row.contestId)])].sort();
+    return [...new Set([...lockDue.map((row) => row.id), ...full.map((row) => row.contestId)])].sort();
   }
 
   async findWinners(contestId: string): Promise<ContestSquaresWinner[]> {
