@@ -1432,4 +1432,3 @@ export class PredictionService {
     });
   }
 }
-

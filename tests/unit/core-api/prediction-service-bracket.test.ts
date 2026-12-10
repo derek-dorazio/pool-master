@@ -62,6 +62,8 @@ function setup(options: {
   seats?: (bracket: readonly SportEventRoundMatch[]) => EventBracketSeats;
   /** Another event's seats, answered for any event but this one: the other tournament of the same league. */
   otherEventSeats?: EventBracketSeats;
+  /** The contest covers this round on, as a second-chance bracket starting after the first round does. */
+  coversFromRound?: number;
 } = {}) {
   const world = new InMemoryContestWorld();
   const games = new InMemoryGamePicks(world);
@@ -82,6 +84,7 @@ function setup(options: {
     status: ContestStatus.OPEN,
     contestType: ContestType.BRACKET,
     sportEventIds: [sportEvent.id],
+    ...(options.coversFromRound === undefined ? {} : { coveredSeasonSlotIds: seasonSlotsFromRound(world, sportEvent.id, bracket, options.coversFromRound) }),
   });
   world.addConfiguration(contest.id, {
     rules: { contestType: ContestType.BRACKET },
@@ -136,6 +139,13 @@ function setup(options: {
       games.putMatches(withResults([...games.matches.values()], results));
     },
   };
+}
+
+/** The event's Season slots whose rounds are `fromRound` or later. */
+function seasonSlotsFromRound(world: InMemoryContestWorld, sportEventId: string, bracket: readonly SportEventRoundMatch[], fromRound: number): string[] {
+  const laterDefinitions = new Set(bracket.filter((match) => match.roundNumber >= fromRound).map((match) => match.slot.slotDefinitionId));
+  return world.coverageOfEvents([sportEventId]).coveredSeasonSlotIds
+    .filter((seasonSlotId) => laterDefinitions.has(expectDefined(world.seasonSlots.get(seasonSlotId)).slotDefinitionId));
 }
 
 async function expectRefused(promise: Promise<unknown>, code: string, statusCode: number): Promise<SelectionError> {
@@ -254,6 +264,21 @@ describe('PredictionService on a bracket — filling it in', () => {
     expect(predicted(view, 7)).toEqual(['AFC-1', 'AFC-7']);
     expect(predicted(view, 8)).toEqual(['AFC-3', 'AFC-5']);
     expect(predicted(view, 10)).toEqual(['NFC-2', 'NFC-3']);
+  });
+});
+
+describe('PredictionService on a bracket — the round its picks close in', () => {
+  it('names no later round for a bracket covering the whole event: its picks close at the event\'s start', async () => {
+    const context = setup();
+    const view = await context.service.getGamePicks(context.input);
+    expect(view.picksCloseInRound).toBeNull();
+  });
+
+  it('names the round a second-chance bracket starts in, which its picks close at, when it leaves the event\'s first round out', async () => {
+    const context = setup({ coversFromRound: 2 });
+    const view = await context.service.getGamePicks(context.input);
+    expect([...new Set(view.games.map((game) => game.match.roundNumber))]).toEqual([2, 3]);
+    expect(view.picksCloseInRound).toBe(2);
   });
 });
 
