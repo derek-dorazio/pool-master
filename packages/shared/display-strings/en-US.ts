@@ -1159,6 +1159,7 @@ export const enUS = {
     ACCOUNT_DELETE_REQUIRES_INACTIVE: 'Account must be inactive before it can be permanently deleted.',
     ACCOUNT_EMAIL_TAKEN: 'Email is already in use.',
     ACCOUNT_LAST_ROOT_ADMIN: 'Cannot remove the last remaining root admin.',
+    ACCOUNT_STATUS_CHANGED: 'This account\'s status changed meanwhile. Refresh to see where it is now.',
     ACCOUNT_SUSPENDED: 'This account is suspended.',
     ACCOUNT_USERNAME_TAKEN: 'Username is already in use.',
     ACTIVITY_WINDOW_INVALID: 'Choose a valid date range.',
