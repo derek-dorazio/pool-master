@@ -137,6 +137,7 @@ describe('play-in links (10h.2f.2)', () => {
     expect((await bracketOf(fixture.event.id)).slice(0, 2).map((match) => match.to)).toEqual(['2#2/2', '2#1/2']);
 
     const first = await getPrisma().sportEventRoundMatch.findFirstOrThrow({ where: { sportEventId: fixture.event.id, matchNumber: 1, sportEventRound: { roundNumber: 1 } }, select: { id: true } });
+    // poolmaster-allow-computed-write: a decided play-in, the state the refusal guards; the fixture's games carry no result
     await getPrisma().sportEventRoundMatch.update({ where: { id: first.id }, data: { status: MatchStatus.COMPLETED } });
     await expect(seats.setPlayInLinks(fixture.playIn.id, [toSeat(1, fixture.seedSeat[4]), toSeat(2, fixture.seedSeat[3])], 'root-admin'))
       .rejects.toMatchObject({ code: 'PLAY_IN_DECIDED', statusCode: 422 });

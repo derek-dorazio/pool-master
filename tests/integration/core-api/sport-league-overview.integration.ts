@@ -17,6 +17,7 @@ import { sportRowKeys } from '../../support/sport-rows';
 import { fixtureSeasonId } from '../../support/event-edition';
 import { sportPlay } from '../../support/sport-play';
 import { linkTestSlot } from '../../support/test-slots';
+import { makeSeasonCurrent } from '../../support/current-season';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -75,7 +76,7 @@ describe('PrismaSportLeagueOverviewReader', () => {
     const prisma = getPrisma();
     const tour = await sportLeague('Overview Tour', { synced: true });
     const other = await sportLeague('No Season Tour');
-    await getPrisma().sportLeague.update({ where: { id: tour.id }, data: { currentSeasonId: await fixtureSeasonId(prisma, tour.id, 2027) } });
+    await makeSeasonCurrent(prisma, tour.id, await fixtureSeasonId(prisma, tour.id, 2027));
     const currentSeason = await prisma.sportLeagueSeason.findFirstOrThrow({ where: { sportLeagueId: tour.id, championshipYear: 2027 } });
     await event(tour.id, { championshipYear: 2026, startDate: days(-200), endDate: days(-196), status: 'COMPLETED' });
     await event(tour.id, { championshipYear: 2027, startDate: days(-20), endDate: days(-17), status: 'COMPLETED' });

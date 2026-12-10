@@ -35,6 +35,7 @@ import {
 } from '../helpers';
 import { expectJobQueuedAgainWritesNothing } from '../run-twice';
 import { ErrorEnvelopeSchema } from '@poolmaster/shared/dto';
+import { createEventRounds } from '../../support/slotted-events';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const errorCode = (response: { json: () => unknown }) => ErrorEnvelopeSchema.parse(response.json()).error.code;
@@ -114,8 +115,7 @@ async function draftIn(league: League, daysAhead: number, { ready, testEvent = f
  */
 async function setUp(league: League, event: { id: string; startDate: Date; seasonSlotId: string }, { tierCount }: { tierCount: number }) {
   const prisma = getPrisma();
-  const slot = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { id: true } });
-  await prisma.sportEventRound.create({ data: { sportEventId: event.id, sportEventSlotId: slot.id, roundNumber: 1, scheduledDate: event.startDate } });
+  await createEventRounds(prisma, event.id, 1);
   const golfer = await prisma.participant.create({ data: { sportLeagueId: league.id, name: `Golfer ${randomUUID().slice(0, 8)}`, participantType: ParticipantType.INDIVIDUAL }, select: { id: true } });
   await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: golfer.id, ranking: 1 } });
   const admin = await createTestUser({ isRootAdmin: true });

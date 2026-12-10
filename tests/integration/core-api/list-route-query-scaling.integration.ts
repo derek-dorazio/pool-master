@@ -6,16 +6,8 @@
  * real route. `rules/testing-rules.md` §9B *Query Scaling Tests* says when a route needs one.
  */
 import { randomUUID } from 'crypto';
-import { ContestStatus, RecordType, ContestType, Sport, SportEventStatus } from '@poolmaster/shared/domain';
-import {
-  cleanupTestData,
-  createTestUser,
-  getAppPrisma,
-  getPrisma,
-  setupIntegrationTests,
-  teardownIntegrationTests,
-  ensureSeasonCupDefinition,
-} from '../helpers';
+import { ContestStatus, RecordType, ContestType, Sport, SportEventStatus, SeasonSlotStatus } from '@poolmaster/shared/domain';
+import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, ensureSeasonCupDefinition } from '../helpers';
 import {
   ChampionshipProfilesResponseSchema,
   ChampionshipResponseSchema,
@@ -43,13 +35,16 @@ import { get, okBody, seedEventWithField, seedFootballWeek, seedLeagueWithTeams 
 import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { contestOnEvents, createContestRow } from '../../support/contest-rows';
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
-import { fixtureSeasonId, freshEventEdition, putEventInSlot, keyedSlotDefinitionId } from '../../support/event-edition';
-import { SYNCED_SLOT_KEY_PREFIX } from '../../support/test-slots';
+import { fixtureSeasonId, freshEventEdition, keyedSlotDefinitionId, seasonSlotOfDefinition } from '../../support/event-edition';
+import { SYNCED_SLOT_KEY_PREFIX, uniqueTestSlotLabel } from '../../support/test-slots';
 import { expectDefined } from '../../support/expect-defined';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportRowKeys } from '../../support/sport-rows';
 import { sportPlay } from '../../support/sport-play';
 import { templateRulesConfigurationId } from '../../support/rules-configuration';
+import { createSlottedEvent } from '../../support/slotted-events';
+import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
+import { createEventOnSlots } from '../../support/slotted-events';
 
 // No mocks.
 
@@ -107,12 +102,13 @@ async function seedLeagueWithLiveTwoSlotContests(contests: number) {
   const seeded = await seedLeagueWithTeams(1);
   const contestRows = new PrismaContestRepository(getAppPrisma());
   const prisma = getPrisma();
+  const rootAdminId = (await createTestUser({ isRootAdmin: true })).user.id;
   for (let index = 0; index < contests; index += 1) {
     // Its event still reads IN_PROGRESS: progress counts the slot's own status, not the event's.
     const { event: done } = await seedFootballWeek({ games: 1, startDate: new Date(Date.now() - 2 * HOUR), status: SportEventStatus.IN_PROGRESS, played: 1 });
     const { event: playing } = await seedFootballWeek({ games: 1, startDate: new Date(Date.now() - HOUR), status: SportEventStatus.IN_PROGRESS });
     const doneSlot = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: done.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
-    await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: doneSlot.sportLeagueSeasonCompetitionSlotId }, data: { status: 'COMPLETED' } });
+    await setSlotStatusByHand(prisma, [doneSlot.sportLeagueSeasonCompetitionSlotId], SeasonSlotStatus.COMPLETED, rootAdminId);
     await createContestRow(prisma, contestRows, {
       leagueId: seeded.league.id,
       sportEventIds: [done.id, playing.id],
@@ -158,19 +154,18 @@ async function seedTrophyRoom({ years, contestsPerYear, cupPerContest = false, r
         ? await prisma.sportLeague.create({ data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(Sport.GOLF), sportId: (await prisma.sport.findUniqueOrThrow({ where: { sport: Sport.GOLF } })).id, name: `Scaling Tour ${seeded.suffix} ${String(year)} ${String(index)}` } })
         : undefined;
       const edition = await freshEventEdition(prisma, { championshipYear: year, sportLeagueId: recurringSlot?.sportLeagueId ?? ownTour?.id });
-      const event = await prisma.sportEvent.create({
-        data: {
-          ...edition,
-          name: `Scaling Final ${seeded.suffix} ${String(year)} ${String(index)}`,
-          startDate: new Date(`${String(year)}-06-11T12:00:00.000Z`),
-        },
-      });
+      const name = `Scaling Final ${seeded.suffix} ${String(year)} ${String(index)}`;
+      const startsAt = new Date(`${String(year)}-06-11T12:00:00.000Z`);
+      let event: { id: string };
       if (recurring) {
         const slot = recurringSlot ?? { sportLeagueId: edition.sportLeagueId, definitionId: await keyedSlotDefinitionId(prisma, edition.sportLeagueId, `${SYNCED_SLOT_KEY_PREFIX}SCALING_${seeded.suffix}_${String(index)}`.toUpperCase()) };
         // A trophy is kept for a slot that awards one (#2024), as a tournament's does.
         if (recurringSlot === undefined) await prisma.sportLeagueCompetitionSlot.update({ where: { id: slot.definitionId }, data: { awardsTrophy: true } });
         slotByIndex.set(index, slot);
-        await putEventInSlot(prisma, event.id, slot.definitionId);
+        const seasonSlotId = await seasonSlotOfDefinition(prisma, edition, slot.definitionId, { isTestData: true, label: uniqueTestSlotLabel(), dates: { startsAt, endsAt: null } });
+        event = await createEventOnSlots(prisma, { ...edition, name, seasonSlotIds: [seasonSlotId] });
+      } else {
+        event = await createSlottedEvent(prisma, { ...edition, name, slots: [{ startsAt }] });
       }
       const contest = await prisma.contest.create({
         data: {
@@ -196,16 +191,11 @@ async function seedTrophyRoom({ years, contestsPerYear, cupPerContest = false, r
       }
       for (const [position, squad] of seeded.squads.entries()) {
         const entry = await prisma.contestEntry.create({ data: { contestId: contest.id, squadId: squad.id, name: squad.name } });
-        await prisma.contestEntryStanding.create({
-          data: { contestId: contest.id, contestEntryId: entry.id, position: position + 1, scoredPickCount: 4, settledAt: endsAt },
-        });
+        // poolmaster-allow-computed-write: settled places are the list read's input, not its subject
+        await prisma.contestEntryStanding.create({ data: { contestId: contest.id, contestEntryId: entry.id, position: position + 1, scoredPickCount: 4, settledAt: endsAt } });
         if (squares) continue;
-        await prisma.contestSquadFinish.create({
-          data: {
-            leagueId: seeded.league.id, championshipYear: year, squadId: squad.id, contestId: contest.id, place: position + 1, tiedCount: 1,
-            rankedEntryCount: seeded.squads.length,
-          },
-        });
+        // poolmaster-allow-computed-write: settled finishes are the list read's input, not its subject
+        await prisma.contestSquadFinish.create({ data: { leagueId: seeded.league.id, championshipYear: year, squadId: squad.id, contestId: contest.id, place: position + 1, tiedCount: 1, rankedEntryCount: seeded.squads.length } });
       }
       if (cupPerContest || index === 0) {
         const { sportLeagueId } = edition;
@@ -234,19 +224,10 @@ async function seedSportLeagueWithSeasons(years: number) {
     const year = LAST_SEEDED_YEAR - offset;
     const sportLeagueSeasonId = await fixtureSeasonId(prisma, sportLeague.id, year);
     const champion = await prisma.participant.create({ data: { sportLeagueId: sportLeague.id, name: `Champion ${suffix} ${String(year)}`, participantType: 'INDIVIDUAL' } });
-    await prisma.sportLeagueSeasonCompetition.update({
-      where: { id: await seasonCompetitionFor(prisma, { sportLeagueId: sportLeague.id, sportLeagueSeasonId, competition }) },
-      data: { status: 'COMPLETED', championParticipantId: champion.id },
-    });
-    await prisma.sportEvent.create({
-      data: {
-        sportLeagueId: sportLeague.id,
-        sportLeagueSeasonId,
-        name: `Scaling Seasons Open ${suffix} ${String(year)}`,
-        startDate: new Date(`${String(year)}-06-11T12:00:00.000Z`),
-        status: 'COMPLETED',
-      },
-    });
+    const seasonCompetitionId = await seasonCompetitionFor(prisma, { sportLeagueId: sportLeague.id, sportLeagueSeasonId, competition });
+    // poolmaster-allow-computed-write: a decided competition and its champion are the Seasons read's input, not its subject
+    await prisma.sportLeagueSeasonCompetition.update({ where: { id: seasonCompetitionId }, data: { status: 'COMPLETED', championParticipantId: champion.id } });
+    await createSlottedEvent(prisma, { sportLeagueId: sportLeague.id, sportLeagueSeasonId, name: `Scaling Seasons Open ${suffix} ${String(year)}`, status: 'COMPLETED', slots: [{ startsAt: new Date(`${String(year)}-06-11T12:00:00.000Z`) }] });
   }
   return sportLeague;
 }
