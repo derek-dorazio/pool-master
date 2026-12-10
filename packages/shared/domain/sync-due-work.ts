@@ -5,7 +5,6 @@
  * never an event's status, which slice 14 writes from its Games.
  */
 
-import { type MatchStatus } from './enums';
 import { overdueStartCutoff } from './game-overdue';
 
 /** How often the sync tick runs: every due sync waits at most this long to be queued. */
@@ -48,12 +47,6 @@ export function fieldWindowEventIds(slots: readonly FieldWindowSlot[], now: Date
     .filter((slot) => nextStart.get(slot.sportLeagueId) === slot.startsAt.getTime())
     .map((slot) => slot.sportEventId);
   return [...new Set(eventIds)];
-}
-
-/** A Game as the overdue check reads it: its status and its scheduled start. */
-export interface ScoresGame {
-  status: MatchStatus;
-  scheduledDate: Date | null;
 }
 
 /**

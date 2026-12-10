@@ -4,7 +4,7 @@
  * Games there are.
  */
 
-import type { FieldWindowSlot, ProviderCode, ScoresGame } from '../domain';
+import type { FieldWindowSlot, OverdueGameFacts, ProviderCode } from '../domain';
 
 /** A synced league as the tick reads it: its id and the provider mapping its events are linked under. */
 export interface SyncedLeagueRef {
@@ -43,7 +43,7 @@ export interface LiveEventView {
 }
 
 /** A Game that may be overdue (`gameOverdueExpectedEnd`): its event, its league, and each provider's id for it. */
-export interface OverdueGameView extends ScoresGame {
+export interface OverdueGameView extends OverdueGameFacts {
   sportEventId: string;
   sportLeagueId: string;
   /** The Game's ids, one per provider that maps it. */

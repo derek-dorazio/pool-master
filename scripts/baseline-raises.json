@@ -2897,6 +2897,12 @@
       "key": "isGameScoresDue",
       "now": 0,
       "reason": "retired by #3006"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ScoresGame",
+      "now": 0,
+      "reason": "retired by #3006"
     }
   ]
 }
