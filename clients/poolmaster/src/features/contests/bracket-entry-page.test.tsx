@@ -407,8 +407,8 @@ describe('Bracket contest entry page › a second-chance bracket', () => {
     expect(screen.getByTestId('bracket-game-6-1-open-home')).toHaveTextContent('Final Four winner');
   });
 
-  it('says the bracket is open, and its picks lock, until the starting round\'s first game rather than the opening tip-off', async () => {
-    primeMocks({ gamePicks: gamePicksFixture({ games: secondChanceBracketGames() }) });
+  it('says the bracket is open, and its picks lock, until the first game of the round the API names rather than the opening tip-off', async () => {
+    primeMocks({ gamePicks: gamePicksFixture({ games: secondChanceBracketGames(), picksCloseInRound: 4 }) });
     renderBracketEntry();
 
     await screen.findByTestId('bracket-board');
@@ -419,7 +419,7 @@ describe('Bracket contest entry page › a second-chance bracket', () => {
   });
 
   it('keeps another member\'s second-chance bracket hidden until the starting round\'s first game', async () => {
-    primeMocks({ gamePicks: gamePicksFixture({ entryId: 'entry-2', ownEntry: false, games: secondChanceBracketGames(), points: null, maxPossiblePoints: null }) });
+    primeMocks({ gamePicks: gamePicksFixture({ entryId: 'entry-2', ownEntry: false, games: secondChanceBracketGames(), picksCloseInRound: 4, points: null, maxPossiblePoints: null }) });
     renderBracketEntry('entry-2');
 
     expect(await screen.findByTestId('bracket-picks-hidden'))

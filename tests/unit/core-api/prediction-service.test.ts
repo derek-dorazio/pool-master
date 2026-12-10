@@ -494,6 +494,13 @@ describe('PredictionService.submitGamePicks — submitting the week', () => {
   });
 });
 
+describe('PredictionService.getGamePicks — the round picks close in', () => {
+  it('names no close round for a pick\'em week: only a bracket that starts after its event\'s first round closes in a later round', async () => {
+    const context = setup();
+    expect((await context.service.getGamePicks(context.input)).picksCloseInRound).toBeNull();
+  });
+});
+
 describe('PredictionService — a submitted week before the first kickoff', () => {
   it('logs a return to draft once the write that makes it has committed, and not for a write that fails', async () => {
     const context = setup();

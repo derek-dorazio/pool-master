@@ -13,12 +13,12 @@ describe('bracket layout from a later starting round', () => {
     expect(rounds[0]?.regions.map((region) => region.seedGroupName)).toEqual(['East', 'West']);
   });
 
-  it('closes a second-chance bracket at its first round\'s first game, and a full bracket at the event\'s start', () => {
-    expect(describeBracketClose(buildBracketRounds(secondChanceBracketGames()), 'opening tip-off'))
+  it('closes a bracket at the first game of the round the API names, and at the event\'s start when it names none', () => {
+    expect(describeBracketClose(buildBracketRounds(secondChanceBracketGames()), 4, 'opening tip-off'))
       .toBe('the first game of the Elite Eight');
-    expect(describeBracketClose(buildBracketRounds(emptyBracketGames()), 'opening tip-off'))
+    expect(describeBracketClose(buildBracketRounds(emptyBracketGames()), null, 'opening tip-off'))
       .toBe('the opening tip-off');
-    expect(describeBracketClose([], 'opening tip-off')).toBe('the opening tip-off');
+    expect(describeBracketClose([], null, 'opening tip-off')).toBe('the opening tip-off');
   });
 
   it('has a second-chance bracket\'s first round wait on no earlier round, and its later rounds wait on the round before', () => {
