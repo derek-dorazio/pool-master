@@ -143,7 +143,7 @@ export function sportLeagueOverviewColumns({
     columnHelper.accessor('nextEventStartsAt', {
       header: 'Next event',
       meta: {
-        info: 'Start date of the next event that has not started. Blank when none, such as while a season-long event is live.',
+        info: 'Start of the next round, week or game of the league still to come, a cancelled one never. Blank when none is scheduled.',
         type: { kind: 'date', direction: 'future' },
       },
     }),

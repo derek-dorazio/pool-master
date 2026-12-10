@@ -2116,7 +2116,7 @@ export interface paths {
         };
         /**
          * List sport events
-         * @description The sport-event catalog, narrowed by sport, statuses, sport league, Season and name and never paged. At least one of `sport`, `sportLeagueId` and `sportLeagueSeasonId` is required, so the list never reads every event: 400 SPORT_EVENT_FILTER_REQUIRED otherwise. A root admin browses the whole catalog. Any other signed-in user, for contest setup, may list only events in the statuses that can still take a contest (SCHEDULED, IN_PROGRESS) or one Season's (`sportLeagueSeasonId`): 403 ROOT_ADMIN_ACCESS_REQUIRED otherwise (#1348). Each event carries its loaded field size, contest-setup readiness and tier count; a root admin's list also carries each event's adminCounts. DRAFT events (not yet released for contests) are listed for a root admin only.
+         * @description One list of sport events, never paged: one Season's (`sportLeagueSeasonId`), one sport league's across its Seasons (`sportLeagueId`), or a sport's events in some statuses (`sport` with `status`). Exactly one is named, so the list never reads every event: 400 SPORT_EVENT_FILTER_REQUIRED otherwise. A root admin may read any of the three. Any other signed-in user, for contest setup, may list only one Season's events or a sport's in the statuses that can still take a contest (SCHEDULED, IN_PROGRESS), only of sport leagues switched on: 403 ROOT_ADMIN_ACCESS_REQUIRED otherwise (#1348). Each event carries its loaded field size, contest-setup readiness and tier count; a root admin's list also carries each event's adminCounts. DRAFT events (not yet released for contests) are listed for a root admin only.
          */
         get: operations["listEvents"];
         put?: never;
@@ -10623,7 +10623,7 @@ export interface components {
             } | null;
             /**
              * Format: date-time
-             * @description The start of its next event that has not started, cancelled ones aside. Null when none, as while a season-long event is under way.
+             * @description The start of its next Season slot still to come: scheduled, not cancelled, its posted start still ahead. Null when none.
              */
             nextEventStartsAt: string | null;
             /** @description Its events, past and upcoming, cancelled ones included. */
@@ -10755,7 +10755,7 @@ export interface components {
                 } | null;
                 /**
                  * Format: date-time
-                 * @description The start of its next event that has not started, cancelled ones aside. Null when none, as while a season-long event is under way.
+                 * @description The start of its next Season slot still to come: scheduled, not cancelled, its posted start still ahead. Null when none.
                  */
                 nextEventStartsAt: string | null;
                 /** @description Its events, past and upcoming, cancelled ones included. */
@@ -14137,23 +14137,23 @@ export interface components {
              */
             updatedAt: string;
         };
-        /** @description Filters for the sport-event list. At least one of sport, sportLeagueId and sportLeagueSeasonId is required. */
+        /** @description Which events to list: exactly one of a Season, a sport league, or a sport with statuses; 400 SPORT_EVENT_FILTER_REQUIRED otherwise. */
         SportEventListQuery: {
             /**
-             * @description Only events of this sport.
+             * @description A sport's events in the `status` statuses (both required together): what contest setup chooses from.
              * @enum {string}
              */
             sport?: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS";
-            /** @description Only events in one of these lifecycle statuses: repeat the parameter for several. Contest setup asks for the statuses an event can still take a contest in. */
+            /** @description With `sport` only: events in one of these lifecycle statuses; repeat the parameter for several. Contest setup asks for the statuses an event can still take a contest in. */
             status?: ("DRAFT" | "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED")[];
             /**
              * Format: uuid
-             * @description Only events of this sport league.
+             * @description One sport league's events, every Season (root admin only).
              */
             sportLeagueId?: string;
             /**
              * Format: uuid
-             * @description Only events of this Season (SportLeagueSeasonDto).
+             * @description One Season's events (SportLeagueSeasonDto).
              */
             sportLeagueSeasonId?: string;
         };
@@ -41222,13 +41222,13 @@ export interface operations {
     listEvents: {
         parameters: {
             query?: {
-                /** @description Only events of this sport. */
+                /** @description A sport's events in the `status` statuses (both required together): what contest setup chooses from. */
                 sport?: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS";
-                /** @description Only events in one of these lifecycle statuses: repeat the parameter for several. Contest setup asks for the statuses an event can still take a contest in. */
+                /** @description With `sport` only: events in one of these lifecycle statuses; repeat the parameter for several. Contest setup asks for the statuses an event can still take a contest in. */
                 status?: ("DRAFT" | "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED")[];
-                /** @description Only events of this sport league. */
+                /** @description One sport league's events, every Season (root admin only). */
                 sportLeagueId?: string;
-                /** @description Only events of this Season (SportLeagueSeasonDto). */
+                /** @description One Season's events (SportLeagueSeasonDto). */
                 sportLeagueSeasonId?: string;
             };
             header?: never;

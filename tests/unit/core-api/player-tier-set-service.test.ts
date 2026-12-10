@@ -99,7 +99,7 @@ function serviceOver(setup: Setup = {}) {
   const deps: PlayerTierSetServiceDeps = {
     sportLeagues: { findById: async () => (setup.league === 'missing' ? null : buildSportLeague({ id: 'league-1', playerPlatformTierProfileId: setup.profileId === undefined ? PROFILE.id : setup.profileId })) },
     platformTierProfiles: { findById: async (id) => (id === PROFILE.id ? { ...PROFILE, sources: setup.sources ?? PROFILE.sources } : null) },
-    sportEvents: { findAll: async () => [EVENT] },
+    sportEvents: { findBySportLeague: async () => [EVENT] },
     tiers: { findTierSlots: async () => new Map([[EVENT.id, setup.slots ?? [slot('wild-card', SeasonSlotStatus.SCHEDULED)]]]) },
     playerSets: {
       findBuiltSlotIds: async () => new Set(setup.built ?? []),

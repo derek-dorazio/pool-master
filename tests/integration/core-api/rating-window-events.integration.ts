@@ -141,7 +141,7 @@ describe('the events sync\'s rating-window events', () => {
     const events = new PrismaSportEventRepository(getAppPrisma());
 
     const candidates = await events.findAutoReleaseCandidates(NOW, new Date(NOW.getTime() + 30 * DAY));
-    const drafts = await events.findAll({ statuses: [SportEventStatus.DRAFT], slotStillToStartWithin: { after: NOW, by: new Date(NOW.getTime() + 14 * DAY) } });
+    const drafts = await events.findDraftsWithSlotStartingWithin(NOW, new Date(NOW.getTime() + 14 * DAY));
 
     expect(made).not.toBeNull();
     expect(candidates.map((candidate) => candidate.id)).not.toContain(made?.id);

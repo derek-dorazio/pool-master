@@ -1,10 +1,9 @@
 import { PrismaSlotTiebreakerRepository } from '../../../packages/core-api/src/adapters/prisma-slot-tiebreaker-repository';
 import { SlotTiebreakerService } from '../../../packages/core-api/src/modules/events/slot-tiebreaker-service';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
-import { deleteTestSportLeagues, linkTestSlot, testSlotDefinitionId, testSlotId } from '../../support/test-slots';
+import { deleteTestSportLeagues, testSlotDefinitionId, testSlotId } from '../../support/test-slots';
 import { syncSlotsFor } from '../../support/sync-slots';
 import { vendor } from '../../support/provider-places';
-import { createRoundRows } from '../../support/sport-event-rows';
 import { testDomainEvents } from '../../support/domain-events';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
@@ -81,7 +80,6 @@ import {
   PrismaBackgroundJobRepository,
   PrismaProviderSyncRunRepository,
   PrismaSportEventRepository,
-  PrismaSportEventRoundRepository,
   PrismaSportLeagueRepository,
 } from '../../../packages/core-api/src/adapters';
 import { LeagueEventsSync } from '../../../packages/core-api/src/modules/events/league-events-sync';
@@ -129,6 +127,7 @@ import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId, testRules } from '../../support/rules-configuration';
 import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { buildTestFastify } from '../../support/test-fastify';
+import { createSlottedEvent, type EventSlotDates } from '../../support/slotted-events';
 
 // The shared package exports the participant response schema but not its inferred type.
 type ParticipantResponse = z.infer<typeof ParticipantResponseSchema>;
@@ -306,14 +305,16 @@ class TourSlateContractProvider extends OperationalContractProvider {
  * own id.
  */
 /** An event its league's provider syncs, in play by default so it can run both sync kinds (#2238). */
-async function syncedEvent(externalId: string, status: SportEventStatus = SportEventStatus.IN_PROGRESS) {
+async function syncedEvent(
+  externalId: string,
+  status: SportEventStatus = SportEventStatus.IN_PROGRESS,
+  slot: EventSlotDates = { startsAt: new Date('2026-04-10T15:00:00.000Z') },
+) {
   const prisma = getPrisma();
   const sport = await prisma.sport.findUniqueOrThrow({ where: { sport: Sport.GOLF } });
   const tour = await prisma.sportLeague.create({ data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(Sport.GOLF), sportId: sport.id, name: `Contract Sync Tour ${randomUUID()}` } });
   await syncLeagueTo(prisma, tour.id, 'pga');
-  const event = await prisma.sportEvent.create({
-    data: { ...(await freshEventEdition(prisma, { sportLeagueId: tour.id })), name: `Contract Sync ${externalId}`, status, startDate: new Date('2026-04-10T15:00:00.000Z') },
-  });
+  const event = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma, { sportLeagueId: tour.id })), name: `Contract Sync ${externalId}`, status, slots: [slot] });
   await mapEventToProvider(prisma, event.id, { providerId: 'balldontlie', externalId });
   return event;
 }
@@ -465,6 +466,9 @@ describe('Contract verification (root admin)', () => {
     const rootAdmin = await createTestUser({ displayName: 'Root Admin Filter Required', isRootAdmin: true });
     const refusals: Array<{ url: string; code: string }> = [
       { url: '/api/v1/events', code: 'SPORT_EVENT_FILTER_REQUIRED' },
+      // #2983 — exactly one list: a sport needs its statuses, and two lists are never mixed.
+      { url: '/api/v1/events?sport=GOLF', code: 'SPORT_EVENT_FILTER_REQUIRED' },
+      { url: `/api/v1/events?sportLeagueId=${randomUUID()}&sportLeagueSeasonId=${randomUUID()}`, code: 'SPORT_EVENT_FILTER_REQUIRED' },
       { url: '/api/v1/participants', code: 'SEARCH_TERM_REQUIRED' },
       { url: '/api/v1/participants?q=ab', code: 'SEARCH_TERM_REQUIRED' },
     ];
@@ -486,7 +490,7 @@ describe('Contract verification (root admin)', () => {
       `/api/v1/participants?sportLeagueId=${sportLeagueId}`,
       '/api/v1/participants?q=scheffler',
       `/api/v1/participants/${randomUUID()}/provider-mappings`,
-      '/api/v1/events?sport=GOLF',
+      '/api/v1/events?sport=GOLF&status=DRAFT',
       '/api/v1/events?sport=GOLF&status=SCHEDULED&status=COMPLETED',
       `/api/v1/events?sportLeagueId=${sportLeagueId}`,
     ];
@@ -826,17 +830,7 @@ describe('Contract verification (root admin)', () => {
       isRootAdmin: true,
     });
 
-    const contractEvent = await getPrisma().sportEvent.create({
-      data: {
-        ...(await freshEventEdition(getPrisma())),
-        name: 'Contract Masters',
-        venue: 'Contract National',
-        location: 'Augusta, GA',
-        startDate: new Date('2026-04-10T15:00:00.000Z'),
-        endDate: new Date('2026-04-14T21:00:00.000Z'),
-        status: 'SCHEDULED',
-      },
-    });
+    const contractEvent = await createSlottedEvent(getPrisma(), { ...(await freshEventEdition(getPrisma())), name: 'Contract Masters', venue: 'Contract National', location: 'Augusta, GA', status: 'SCHEDULED', slots: [{ startsAt: new Date('2026-04-10T15:00:00.000Z'), endsAt: new Date('2026-04-14T21:00:00.000Z') }] });
     await mapEventToProvider(getPrisma(), contractEvent.id, { providerId: 'balldontlie', externalId: 'event-1' });
 
     await getPrisma().providerSyncRun.upsert({
@@ -1100,9 +1094,7 @@ describe('Contract verification (root admin)', () => {
         headers: withoutJsonBodyHeaders(rootAdmin.headers),
         payload: { kinds: ['SCORES'] },
       });
-      const testEvent = await getPrisma().sportEvent.create({
-        data: { ...(await freshEventEdition(getPrisma())), name: 'Contract Test Event', startDate: new Date('2026-04-10T15:00:00.000Z') },
-      });
+      const testEvent = await createSlottedEvent(getPrisma(), { ...(await freshEventEdition(getPrisma())), name: 'Contract Test Event', slots: [{ startsAt: new Date('2026-04-10T15:00:00.000Z') }] });
       const missingEventRes = await syncOf(randomUUID());
       const unlinkedEventRes = await syncOf(testEvent.id);
       expect([missingEventRes.statusCode, unlinkedEventRes.statusCode]).toEqual([404, 409]);
@@ -1117,8 +1109,9 @@ describe('Contract verification (root admin)', () => {
 
       // A completed event's field sync past its league's correction window (#2357): refused,
       // queuing nothing, since it would write today's Season facts into an old event.
-      const oldEvent = await syncedEvent('contract-old-event', SportEventStatus.COMPLETED);
-      await getPrisma().sportEvent.update({ where: { id: oldEvent.id }, data: { endDate: new Date('2025-01-05T00:00:00.000Z') } });
+      const oldEvent = await syncedEvent('contract-old-event', SportEventStatus.COMPLETED, {
+        startsAt: new Date('2025-01-02T15:00:00.000Z'), endsAt: new Date('2025-01-05T00:00:00.000Z'),
+      });
       const oldFieldRes = await app.inject({
         method: 'POST',
         url: `/api/v1/ingestion/events/${oldEvent.id}/sync`,
@@ -1850,20 +1843,9 @@ describe('Contract verification (root admin)', () => {
     // A result row names its runner by id (#2114); a name no runner has stands for one not in the field.
     const participantIdByName = new Map<string, string>();
     const createEvent = async (sport: 'HORSE_RACING' | 'GOLF', sportId: string, names: string[], { testEvent = true } = {}) => {
-      const event = await prisma.sportEvent.create({
-        data: {
-          ...(await freshEventEdition(prisma, { sport })),
-          name: `Race Contract ${sport} ${stamp}`,
-          startDate: new Date('2026-05-02T22:00:00.000Z'),
-          status: 'SCHEDULED',
-        },
-      });
-      // The admin result routes write only on a test event (#2074).
-      if (testEvent) {
-        await linkTestSlot(prisma, event);
-        // A race is a FIELD match in the event's first round (#2008).
-        await createRoundRows(prisma, new PrismaSportEventRoundRepository(getAppPrisma()), event, [{ roundNumber: 1, scheduledDate: event.startDate }]);
-      }
+      const event = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma, { sport })), name: `Race Contract ${sport} ${stamp}`, status: 'SCHEDULED', slots: [{ startsAt: new Date('2026-05-02T22:00:00.000Z') }],
+        // The admin result routes write only on a test event (#2074); a race is a FIELD match in the event's first round (#2008).
+        isTestData: testEvent, rounds: testEvent ? 1 : 0 });
       for (const name of names) {
         const participant = await prisma.participant.create({ data: { sportLeagueId: await participantLeagueId(prisma, sportId), name: `${name} ${stamp}`, participantType: 'INDIVIDUAL' } });
         participantIdByName.set(name, participant.id);
