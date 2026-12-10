@@ -11,7 +11,7 @@ import {
   getSentMail,
   setupIntegrationTests,
   teardownIntegrationTests,
-  withoutJsonBodyHeaders,
+  restoreSettingsDefaults,
 } from '../helpers';
 
 type TestUser = Awaited<ReturnType<typeof createTestUser>>;
@@ -23,12 +23,7 @@ beforeAll(async () => {
   rootAdmin = await createTestUser({ firstName: 'Testing', lastName: 'Admin', isRootAdmin: true });
 });
 afterEach(async () => {
-  const reset = await getApp().inject({
-    method: 'POST',
-    url: '/api/v1/platform/settings/EMAIL_CONFIG/reset',
-    headers: withoutJsonBodyHeaders(rootAdmin.headers),
-  });
-  expect(reset.statusCode).toBe(200);
+  await restoreSettingsDefaults(rootAdmin.headers, 'EMAIL_CONFIG');
 });
 afterAll(async () => {
   await cleanupTestData();
