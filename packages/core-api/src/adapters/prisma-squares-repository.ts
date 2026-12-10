@@ -127,10 +127,10 @@ export class PrismaSquaresRepository implements ContestSquaresRepository {
             game: {
               ...drawOpenGame,
               OR: [
-                { status: MatchStatus.IN_PROGRESS },
-                // By the Game's kickoff (`gameKickoffWhere`: Game 1's is its match's), else its slot's start.
-                { status: MatchStatus.SCHEDULED, AND: [gameKickoffWhere({ lte: kickoffBy })] },
-                { status: MatchStatus.SCHEDULED, AND: [gameKickoffWhere(null)], eventSlot: eventSlotStartsWhere({ lte: kickoffBy }) },
+                // By the Game's posted kickoff (`gameKickoffWhere`: Game 1's is its match's), else its
+                // slot's start, whatever the feed's status says (`hasGameStarted`, #3058).
+                { status: { not: MatchStatus.POSTPONED }, AND: [gameKickoffWhere({ lte: kickoffBy })] },
+                { status: { not: MatchStatus.POSTPONED }, AND: [gameKickoffWhere(null)], eventSlot: eventSlotStartsWhere({ lte: kickoffBy }) },
                 // A postponed game (#1791) draws before its new kickoff as a scheduled one does, but
                 // one whose kickoff has passed waits for its new date (`gameWindow`, #2701).
                 { status: MatchStatus.POSTPONED, AND: [gameKickoffWhere({ gt: now, lte: kickoffBy })] },

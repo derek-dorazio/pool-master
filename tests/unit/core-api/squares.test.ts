@@ -653,6 +653,30 @@ describe('SquaresService drawing the numbers automatically', () => {
     await expect(context.service.drawWhenDue(context.contest.id)).resolves.toBe('drawn');
   });
 
+  it('keeps claims open and draws nothing early while the feed calls the game under way before its posted kickoff, then draws five minutes before that kickoff (#3058)', async () => {
+    const context = setup();
+    context.updateGame({ status: MatchStatus.IN_PROGRESS });
+    const hourBefore = new Date(KICKOFF.getTime() - 60 * 60 * 1000);
+    context.setNow(hourBefore);
+
+    await expect(context.service.drawWhenDue(context.contest.id)).resolves.toBe('notDue');
+    await expect(context.repos.squares.findDueForAutoDraw(hourBefore, new Date(hourBefore.getTime() + 5 * 60 * 1000))).resolves.toEqual([]);
+    await context.service.claim(context.contest.id, 0, 0, context.alice.id, context.actor('Alice'));
+    expect((await context.service.getBoard(context.contest.id, context.actor('Alice'))).claimsOpen).toBe(true);
+
+    context.setNow(new Date(KICKOFF.getTime() - 5 * 60 * 1000));
+    await expect(context.service.drawWhenDue(context.contest.id)).resolves.toBe('drawn');
+  });
+
+  it('takes no claim on a cancelled game, before its posted kickoff too (#3058)', async () => {
+    const context = setup();
+    context.updateGame({ status: MatchStatus.CANCELLED });
+    context.setNow(new Date(KICKOFF.getTime() - 60 * 60 * 1000));
+
+    await expectRefused(context.service.claim(context.contest.id, 0, 0, context.alice.id, context.actor('Alice')), 'SQUARES_CLAIMING_CLOSED', 409);
+    expect((await context.service.getBoard(context.contest.id, context.actor('Alice'))).claimsOpen).toBe(false);
+  });
+
   it('holds claims open and draws nothing on a game postponed past its kickoff with no new date, then draws five minutes before the new kickoff once one is sent', async () => {
     const context = setup();
     context.updateGame({ status: MatchStatus.POSTPONED });
@@ -880,7 +904,7 @@ describe('SquaresAutoDrawScheduler', () => {
     expect(jobRows.rows).toEqual([]);
   });
 
-  it('asks only for released boards not yet drawn whose game kicks off by the given time or is under way', async () => {
+  it('asks only for released boards not yet drawn whose game kicks off by the given time, a game the feed calls under way early by its posted kickoff too (#3058)', async () => {
     const context = setup();
     const drawn = addSquaresContest(context, KICKOFF, 2);
     context.squares.draws.set(drawn.id, { contestId: drawn.id, seed: 'seed', rowDigits: IN_ORDER, columnDigits: IN_ORDER, drawnByUserId: null, drawnAt: T0 });
@@ -890,12 +914,13 @@ describe('SquaresAutoDrawScheduler', () => {
     const underWayGame = expectDefined([...context.games.matches.values()].find((game) => game.matchNumber === 4));
     context.games.putMatches([withHomeAway(underWayGame, { status: MatchStatus.IN_PROGRESS })]);
 
-    await expect(context.repos.squares.findDueForAutoDraw(T0, new Date(KICKOFF.getTime() - 1))).resolves.toEqual([underWay.id]);
+    await expect(context.repos.squares.findDueForAutoDraw(T0, new Date(KICKOFF.getTime() - 1))).resolves.toEqual([]);
     const full = addSquaresContest(context, later(KICKOFF, 24), 5);
     for (let cell = 0; cell < 100; cell += 1) context.squares.addBox(full.id, context.alice.id, Math.floor(cell / 10), cell % 10);
-    await expect(context.repos.squares.findDueForAutoDraw(T0, new Date(KICKOFF.getTime() - 1))).resolves.toEqual([underWay.id, full.id]);
+    await expect(context.repos.squares.findDueForAutoDraw(T0, new Date(KICKOFF.getTime() - 1))).resolves.toEqual([full.id]);
     for (let cell = 0; cell < 100; cell += 1) context.squares.boxes.delete(`${full.id}:${Math.floor(cell / 10)}:${cell % 10}`);
-    await expect(context.repos.squares.findDueForAutoDraw(T0, KICKOFF)).resolves.toEqual([context.contest.id, underWay.id]);
+    await expect(context.repos.squares.findDueForAutoDraw(T0, KICKOFF)).resolves.toEqual([context.contest.id]);
+    await expect(context.repos.squares.findDueForAutoDraw(T0, later(KICKOFF, 5))).resolves.toEqual([context.contest.id, underWay.id]);
   });
 });
 

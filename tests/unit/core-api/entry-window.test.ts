@@ -150,18 +150,28 @@ describe('a game\'s kickoff, in the event\'s opening round', () => {
     expect(hasMatchStarted(game(null), weekAhead, NOW)).toBe(false);
   });
 
-  it.each([MatchStatus.IN_PROGRESS, MatchStatus.COMPLETED, MatchStatus.CANCELLED])(
-    'starts a game whose status has moved on to %s before its scheduled time',
+  it.each([MatchStatus.IN_PROGRESS, MatchStatus.COMPLETED])(
+    'does not start a game the feed calls %s before its posted kickoff: the kickoff alone starts it (#3058)',
     (status) => {
-      expect(hasMatchStarted(game(5, status), weekAhead, NOW)).toBe(true);
+      expect(hasMatchStarted(game(5, status), weekAhead, NOW)).toBe(false);
+      expect(hasMatchStarted(game(5, status), weekAhead, new Date(NOW.getTime() + 5 * HOUR))).toBe(true);
     },
   );
+
+  it('starts a game the feed still calls SCHEDULED once its posted kickoff has passed (#3058)', () => {
+    expect(hasMatchStarted(game(-1, MatchStatus.SCHEDULED), weekAhead, NOW)).toBe(true);
+  });
+
+  it('never starts a cancelled game, before or after its posted kickoff (#3058)', () => {
+    expect(hasMatchStarted(game(5, MatchStatus.CANCELLED), weekAhead, NOW)).toBe(false);
+    expect(hasMatchStarted(game(-2, MatchStatus.CANCELLED), weekUnderway, NOW)).toBe(false);
+  });
 });
 
 describe('hasRoundMatchStarted — a game picked round by round', () => {
-  it('starts an untimed game of a later round only when it moves on, not at its event\'s start (#785)', () => {
+  it('does not start an untimed game of a later round at its event\'s start, nor when the feed calls it under way: it has no posted kickoff yet (#785, #3058)', () => {
     expect(hasRoundMatchStarted(game(null, MatchStatus.SCHEDULED, 2), weekUnderway, 1, NOW)).toBe(false);
-    expect(hasRoundMatchStarted(game(null, MatchStatus.IN_PROGRESS, 2), weekUnderway, 1, NOW)).toBe(true);
+    expect(hasRoundMatchStarted(game(null, MatchStatus.IN_PROGRESS, 2), weekUnderway, 1, NOW)).toBe(false);
   });
 
   it('starts a timed later-round game at its time, and an untimed opening-round game at its event\'s start', () => {
@@ -197,8 +207,13 @@ describe('areMatchPicksOpen — changing one game\'s pick', () => {
     expect(areMatchPicksOpen(PickWindow.UNTIL_MATCH_START, open, weekAhead, game(null), 1, NOW)).toBe(true);
   });
 
-  it('locks a game whose status moved on before its scheduled kickoff', () => {
-    expect(areMatchPicksOpen(PickWindow.UNTIL_MATCH_START, open, weekAhead, game(50, MatchStatus.IN_PROGRESS), 1, NOW)).toBe(false);
+  it('keeps a game\'s pick open while the feed calls it under way before its posted kickoff, and locks it at that kickoff (#3058)', () => {
+    expect(areMatchPicksOpen(PickWindow.UNTIL_MATCH_START, open, weekAhead, game(50, MatchStatus.IN_PROGRESS), 1, NOW)).toBe(true);
+    expect(areMatchPicksOpen(PickWindow.UNTIL_MATCH_START, open, weekAhead, game(50, MatchStatus.IN_PROGRESS), 1, new Date(NOW.getTime() + 50 * HOUR))).toBe(false);
+  });
+
+  it('takes no pick on a cancelled game, though it never starts (#3058)', () => {
+    expect(areMatchPicksOpen(PickWindow.UNTIL_MATCH_START, active, weekUnderway, game(26, MatchStatus.CANCELLED), 1, NOW)).toBe(false);
   });
 
   it('keeps a postponed game\'s pick open until its new kickoff while the week is under way, then locks it', () => {
@@ -414,15 +429,27 @@ describe('cutoffTiming — a squares contest closes at its one game\'s kickoff (
     expect(hasMatchStarted(game('super-bowl', -2, MatchStatus.POSTPONED), playoffs, NOW)).toBe(true);
   });
 
-  it.each([MatchStatus.IN_PROGRESS, MatchStatus.CANCELLED])('is started once the game is %s, though its kickoff time has not passed', (status) => {
-    expect(cutoffTiming(SUPER_BOWL, playoffs, [game('super-bowl', 6, status)], NOW).status).toBe(SportEventStatus.IN_PROGRESS);
+  it('is not started while the feed calls the game under way before its posted kickoff, and starts at that kickoff (#3058)', () => {
+    const timing = cutoffTiming(SUPER_BOWL, playoffs, [game('super-bowl', 6, MatchStatus.IN_PROGRESS)], NOW);
+
+    expect(timing).toEqual({ status: SportEventStatus.SCHEDULED, startDate: new Date(NOW.getTime() + 6 * HOUR) });
+    expect(hasSportEventStarted(timing, NOW)).toBe(false);
+    expect(hasSportEventStarted(timing, new Date(NOW.getTime() + 6 * HOUR))).toBe(true);
   });
 
-  it('is started once a quarter\'s score is in, though the game is still SCHEDULED and its kickoff time has not passed', () => {
+  it('gives a cancelled game\'s squares window no start, so it never starts, before or after its posted kickoff (#3058)', () => {
+    for (const offset of [6, -2]) {
+      const timing = cutoffTiming(SUPER_BOWL, playoffs, [game('super-bowl', offset, MatchStatus.CANCELLED)], NOW);
+      expect(timing).toEqual({ status: SportEventStatus.SCHEDULED, startDate: null });
+      expect(hasSportEventStarted(timing, NOW)).toBe(false);
+    }
+  });
+
+  it('is not started by a quarter\'s score entered before the posted kickoff (#3058)', () => {
     const scored = withHomeAway(game('super-bowl', 6), { periodScores: [{ periodNumber: 1, homeScore: 7, awayScore: 0 }] });
 
-    expect(cutoffTiming(SUPER_BOWL, playoffs, [scored], NOW).status).toBe(SportEventStatus.IN_PROGRESS);
-    expect(hasMatchStarted(scored, playoffs, NOW)).toBe(true);
+    expect(hasSportEventStarted(cutoffTiming(SUPER_BOWL, playoffs, [scored], NOW), NOW)).toBe(false);
+    expect(hasMatchStarted(scored, playoffs, NOW)).toBe(false);
   });
 
   it('closes a squares contest on a later round\'s Game 1 at its match\'s kickoff, though the Game holds no time of its own and the event began days before (#2923)', () => {

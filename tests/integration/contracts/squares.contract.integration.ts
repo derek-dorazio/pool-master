@@ -218,14 +218,14 @@ describeRepositoryContract<SquaresWorld>(
         expect(await w.squares.findDueForAutoDraw(EARLIER, moved)).toContain(board.contestId);
       });
 
-      it('finds a board whose game is under way before its kickoff, and none whose game is over or cancelled', async () => {
+      it('finds a board whose game the feed calls under way only by its posted kickoff, and none whose game is over or cancelled (#3058)', async () => {
         const w = world();
         const [underWay, over, cancelled] = [await w.board(), await w.board(), await w.board()];
         await w.setGameStatus(underWay, MatchStatus.IN_PROGRESS);
         await w.setGameStatus(over, MatchStatus.COMPLETED);
         await w.setGameStatus(cancelled, MatchStatus.CANCELLED);
-        const due = await w.squares.findDueForAutoDraw(EARLIER, new Date(EARLIER.getTime() + 1));
-        expect(due).toContain(underWay.contestId);
+        expect(await w.squares.findDueForAutoDraw(EARLIER, new Date(KICKOFF.getTime() - 1))).not.toContain(underWay.contestId);
+        expect(await w.squares.findDueForAutoDraw(EARLIER, KICKOFF)).toContain(underWay.contestId);
         expect(await w.squares.findDueForAutoDraw(EARLIER, KICKOFF)).not.toContain(over.contestId);
         expect(await w.squares.findDueForAutoDraw(EARLIER, KICKOFF)).not.toContain(cancelled.contestId);
       });

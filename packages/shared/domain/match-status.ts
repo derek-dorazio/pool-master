@@ -13,6 +13,19 @@ export function isMatchUnplayed(status: MatchStatus): boolean {
   return UNPLAYED_MATCH_STATUSES.includes(status);
 }
 
+/**
+ * The one rule for whether a game has started (#3058, Derek 12-10, the slot rule `hasSeasonSlotStarted`
+ * at game level): picks lock at the posted kickoff. A game has started once, not cancelled, its posted
+ * kickoff has passed, however late the feed is; the feed's status and any period score never decide
+ * it, so a game the feed calls under way early has not started until its kickoff. A cancelled game
+ * never starts, and one with no kickoff yet has not. The caller gives the kickoff it reads (a Game's
+ * own, `gameKickoffOf`, else its event's start). The squares auto-draw read restates it in Prisma.
+ */
+export function hasGameStarted(game: { status: MatchStatus; kickoff: Date | null }, now: Date): boolean {
+  if (game.status === MatchStatus.CANCELLED || game.kickoff === null) return false;
+  return game.kickoff.getTime() <= now.getTime();
+}
+
 /** Statuses of a Match that will not be played further: its result is in, or it was cancelled. */
 export const DECIDED_MATCH_STATUSES: readonly MatchStatus[] = [MatchStatus.COMPLETED, MatchStatus.CANCELLED];
 

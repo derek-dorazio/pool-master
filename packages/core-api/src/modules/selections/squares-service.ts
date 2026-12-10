@@ -461,6 +461,8 @@ export class SquaresService {
     return context.contest.status === ContestStatus.OPEN
       && !isLeagueReadOnly({ isActive: context.contest.leagueIsActive })
       && context.draw === null
+      // A cancelled game never starts (#3058), and takes no claim either.
+      && context.game.status !== MatchStatus.CANCELLED
       // A postponed game waiting for its new date keeps claims open (#2701).
       && !hasSportEventStarted(gameWindow(context.game, context.match, context.sportEvent, now), now);
   }

@@ -19,7 +19,7 @@
  * change an entry, or the deal would no longer be the one every entry was given.
  */
 import type { Contest, ContestCoveredSlot, ContestRules, ContestSquaresGame, SportEventRoundMatch, SportEventRoundMatchGame, SportEventSlotDefinition } from '@poolmaster/shared/domain';
-import { ContestStatus, gameKickoffOf, isMatchUnplayed, MatchFormat, MatchStatus, SeasonSlotStatus, ContestType, SportEventStatus, hasSportEventStarted, isSeasonSlotStatusStarted, isSportEventStatusFinished, isSportEventStatusStarted, hasPeriodScores, ACTIVE_LEAGUE_CONTEST_STATUSES } from '@poolmaster/shared/domain';
+import { ContestStatus, gameKickoffOf, isMatchUnplayed, MatchFormat, MatchStatus, SeasonSlotStatus, ContestType, SportEventStatus, hasSportEventStarted, hasGameStarted, isSeasonSlotStatusStarted, isSportEventStatusFinished, isSportEventStatusStarted, hasPeriodScores, ACTIVE_LEAGUE_CONTEST_STATUSES } from '@poolmaster/shared/domain';
 import { isLeagueReadOnly } from '../leagues/league-read-only';
 
 /**
@@ -147,9 +147,10 @@ export function cutoffTiming(
 
 /**
  * One Game's window (#711, #2050), the timing a contest played on that Game alone (squares) closes,
- * draws and goes live by: started once the Game has moved on (any status but scheduled or
- * postponed, or a period score), else at its kickoff (`gameKickoffOf`: Game 1's is its match's) or
- * else its event's start.
+ * draws and goes live by: at its posted kickoff (`gameKickoffOf`: Game 1's is its match's) or else
+ * its event's start, by the one rule (`hasGameStarted`, #3058). The feed's status and period scores
+ * never start it early. A cancelled Game never starts, so its window has no start and its contest
+ * never goes live (settlement says so too, #2927).
  * A postponed Game whose kickoff is not ahead of `now` waits for its new date (#2701, Derek
  * 12-07): its window has no start, so claims stay open and the board is neither drawn nor taken
  * live at the old kickoff. Once the feed sends a new kickoff, the window runs to it. This is the
@@ -157,10 +158,10 @@ export function cutoffTiming(
  * game at its old kickoff.
  */
 export function gameWindow(game: GameTiming, match: MatchKickoff, sportEvent: EventTiming, now: Date): EventTiming {
-  const status = !isMatchUnplayed(game.status) || hasPeriodScores({ games: [game] }) ? SportEventStatus.IN_PROGRESS : stillToStart(sportEvent.status);
   const kickoff = gameKickoffOf(game, match) ?? sportEvent.startDate;
   const awaitingNewDate = game.status === MatchStatus.POSTPONED && (kickoff === null || kickoff.getTime() <= now.getTime());
-  return { status, startDate: awaitingNewDate ? null : kickoff };
+  const noStart = game.status === MatchStatus.CANCELLED || awaitingNewDate;
+  return { status: stillToStart(sportEvent.status), startDate: noStart ? null : kickoff };
 }
 
 /** Whether covered test slots on the event run on its games: once the event is under way (`cutoffTiming`). */
@@ -294,23 +295,20 @@ export function areEventPicksRevealed(
 }
 
 /**
- * Whether a game has kicked off: its scheduled time (else its event's start) has passed, or it
- * has moved on from SCHEDULED (a period score counts). As with an event, the status update can be late.
+ * Whether a game has kicked off, by the one rule (`hasGameStarted`, #3058): not cancelled, and its
+ * posted kickoff (else its event's start) has passed. The feed's status never decides it.
  */
 function hasMatchStarted(match: MatchTiming, sportEvent: EventTiming, now: Date): boolean {
-  const kickoff = match.scheduledDate ?? sportEvent.startDate;
-  return hasGameMovedOn(match) || (kickoff !== null && kickoff <= now);
+  return hasGameStarted({ status: match.status, kickoff: match.scheduledDate ?? sportEvent.startDate }, now);
 }
 
 /**
  * Whether a game picked game by game has kicked off. As `hasMatchStarted`, except that an untimed
  * game of a round after the event's opening round has no kickoff yet (#785): its time comes once
- * the round before is played, so until it is set, or the game moves on, the game has not started.
+ * the round before is played, so until it is set the game has not started (#3058).
  */
 export function hasRoundMatchStarted(match: RoundMatchTiming, sportEvent: EventTiming, openingRoundNumber: number, now: Date): boolean {
-  if (match.scheduledDate === null && match.roundNumber > openingRoundNumber) {
-    return hasGameMovedOn(match);
-  }
+  if (match.scheduledDate === null && match.roundNumber > openingRoundNumber) return false;
   return hasMatchStarted(match, sportEvent, now);
 }
 
@@ -339,7 +337,8 @@ export function areMatchPicksOpen(
       if (!PICKING_STATUSES.includes(contest.status) || contest.drawnAt !== undefined || isContestLeagueReadOnly(contest)) {
         return false;
       }
-      return !isSportEventStatusFinished(sportEvent.status) && !hasRoundMatchStarted(match, sportEvent, openingRound, now);
+      // A cancelled game never starts, and takes no pick either.
+      return !isSportEventStatusFinished(sportEvent.status) && match.status !== MatchStatus.CANCELLED && !hasRoundMatchStarted(match, sportEvent, openingRound, now);
   }
 }
 

@@ -15,7 +15,6 @@ import type {
 } from '@poolmaster/shared/db';
 import {
   ContestEntryStatus,
-  MatchStatus,
   SeasonSlotStatus,
   contestEntrySlotStatus,
   entrySlotOfCoveredSlot,
@@ -141,7 +140,7 @@ export async function loadSurvivorWeeks(
       started: opensEvent
         ? hasSportEventStarted(event, now)
         : isSportEventStatusFinished(event.status)
-          || games.some((match) => match.status !== MatchStatus.CANCELLED && hasRoundMatchStarted(match, event, openingRound, now)),
+          || games.some((match) => hasRoundMatchStarted(match, event, openingRound, now)),
       // A cancelled slot counts for nothing (#743), decided on the slot (18.A).
       cancelled: slot.status === SeasonSlotStatus.CANCELLED,
       games,

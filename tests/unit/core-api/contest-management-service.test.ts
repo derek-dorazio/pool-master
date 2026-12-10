@@ -3517,9 +3517,9 @@ describe('ContestManagementService squares rules (#711)', () => {
     expect(contestCoreRepo.create).not.toHaveBeenCalled();
   });
 
-  it('refuses a squares contest whose game has kicked off with CONTEST_SQUARES_GAME_STARTED, though its event started long before', async () => {
+  it('refuses a squares contest whose game\'s posted kickoff has passed with CONTEST_SQUARES_GAME_STARTED, though the feed still calls it scheduled and its event started long before (#3058)', async () => {
     const { contestCoreRepo, reader, service } = squaresService(MatchStatus.SCHEDULED);
-    const live = legacyMatch({ id: 'match-1', roundNumber: 4, status: MatchStatus.IN_PROGRESS });
+    const live = legacyMatch({ id: 'match-1', roundNumber: 4, status: MatchStatus.SCHEDULED, scheduledDate: new Date(CONTEST_MANAGEMENT_TEST_NOW.getTime() - 60 * 60 * 1000) });
     const liveMatch = { ...live, games: live.games.map((game) => ({ ...game, id: GAME_ID })) };
     reader.findCutoffTiming.mockImplementation(async (sportEvent: Parameters<ContestCreateSportEventReader['findCutoffTiming']>[0], cutoff: Parameters<ContestCreateSportEventReader['findCutoffTiming']>[1], now: Date) =>
       cutoffTiming(cutoff, sportEvent, [liveMatch], now));
