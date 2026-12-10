@@ -54,6 +54,7 @@ import type {
   ContestCreate,
   ContestEntryCreate,
   ContestConfigTemplateRepository,
+  LeagueCupSettingsWriter,
   ContestConfigurationRepository,
   ContestEntryPickRepository,
   ContestEntrySlotStandingRepository,
@@ -146,6 +147,11 @@ export function fakeUserRepo(overrides: Partial<UserRepository> = {}): UserRepos
   };
 }
 
+/** The cup settings write's fake: answers the league with the settings written. */
+export function fakeLeagueCupSettingsWriter(): LeagueCupSettingsWriter {
+  return { replaceCupSettings: echoUpdate() };
+}
+
 export function fakeLeagueRepo(overrides: Partial<LeagueRepository> = {}): LeagueRepository {
   return {
     findById: one(),
@@ -155,7 +161,6 @@ export function fakeLeagueRepo(overrides: Partial<LeagueRepository> = {}): Leagu
     findByUser: many(),
     create: echoCreate('league'),
     replaceDetails: echoUpdate(),
-    replaceCupSettings: echoUpdate(),
     inactivate: echoChange(() => ({ isActive: false })),
     activate: echoChange(() => ({ isActive: true })),
     changePlan: jest.fn().mockImplementation(async (id: string, change: { toPlan: string }) => ({ id, plan: change.toPlan })),

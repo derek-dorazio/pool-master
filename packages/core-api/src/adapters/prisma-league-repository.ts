@@ -189,10 +189,6 @@ export class PrismaLeagueRepository implements LeagueRepository {
     return this.written(id, { name: details.name, description: details.description, iconKey: details.iconKey });
   }
 
-  async replaceCupSettings(id: string, settings: LeagueCupSettings): Promise<League> {
-    return forgettingReads(ReadMemoKey.league, () => replaceLeagueCupSettingsRow(this.prisma, id, settings));
-  }
-
   async inactivate(id: string): Promise<League> {
     return this.written(id, { isActive: false });
   }

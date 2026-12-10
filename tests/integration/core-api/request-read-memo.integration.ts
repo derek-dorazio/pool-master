@@ -95,12 +95,7 @@ describe('request read memo with the Prisma repositories (#1176)', () => {
     const after = await runWithReadMemo(async () => {
       await leagues.findById(league.id);
       await memberships.findByLeagueAndUser(league.id, user.id);
-      await leagues.replaceCupSettings(league.id, {
-        cupName: 'Renamed Cup',
-        platformPointsProfileId: league.platformPointsProfileId,
-        platformChampionshipProfileId: league.platformChampionshipProfileId,
-        hallOfLameVisible: league.hallOfLameVisible,
-      });
+      await leagues.replaceDetails(league.id, { name: 'Renamed League', description: league.description, iconKey: league.iconKey });
       await memberships.inactivate(membership.id);
       return {
         league: await leagues.findById(league.id),
@@ -108,7 +103,7 @@ describe('request read memo with the Prisma repositories (#1176)', () => {
       };
     });
 
-    expect(after.league?.cupName).toBe('Renamed Cup');
+    expect(after.league?.name).toBe('Renamed League');
     expect(after.membership?.status).toBe(LeagueMembershipStatus.INACTIVE);
   });
 

@@ -245,8 +245,6 @@ export interface LeagueRepository {
   create(league: Omit<League, 'id' | 'createdAt' | 'updatedAt' | 'platformPointsProfileId' | 'platformChampionshipProfileId' | 'hallOfLameVisible' | 'plan' | 'planRenewsAt' | 'eventEmailDelivery' | 'championshipSwitch' | 'cupsSwitch'>): Promise<League>;
   /** Replaces the league's name, description and icon. Its code is its web address and never changes. */
   replaceDetails(id: string, details: LeagueDetails): Promise<League>;
-  /** Replaces the league's cup name, points and championship profiles and Hall of Lame switch. */
-  replaceCupSettings(id: string, settings: LeagueCupSettings): Promise<League>;
   /** Makes the league read-only (inactive). */
   inactivate(id: string): Promise<League>;
   /** Makes an inactive league active again. */

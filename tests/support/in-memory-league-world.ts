@@ -247,7 +247,6 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
       ...row,
     }),
     replaceDetails: async (id, details) => leagues.patch(id, details),
-    replaceCupSettings: async (id, settings) => leagues.patch(id, settings),
     inactivate: async (id) => leagues.patch(id, { isActive: false }),
     activate: async (id) => leagues.patch(id, { isActive: true }),
     changePlan: async (leagueId, change) => {

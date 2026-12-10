@@ -12,8 +12,9 @@
  * attribute an admin sets to anything) the enclosing function's JSDoc says so on a line starting
  * `Unguarded:` with the reason, and review holds the reason.
  *
- * Syntactic: a `data` built elsewhere, or spread in, is not seen. Reviewers reject a status write
- * hidden that way.
+ * Syntactic: it reads the `data` written inline at the call, including keys spread in from an
+ * object literal (`...(c && { status })`). A `data` built elsewhere or passed into a helper is not
+ * seen, so review holds that shape (rules/review-triggers.md).
  */
 const WRITES = new Set(['update', 'updateMany', 'updateManyAndReturn', 'upsert']);
 const STATUS_KEY = /^(status|[a-z]\w*Status)$/;
@@ -29,8 +30,20 @@ function propertyOf(object, name) {
   return object.properties.find((property) => keyName(property) === name) ?? null;
 }
 
+/** The object literals a spread can put in: `...{ }`, `...(c && { })`, `...(c ? { } : { })`. */
+function spreadObjects(argument) {
+  if (argument.type === 'ObjectExpression') return [argument];
+  if (argument.type === 'LogicalExpression') return spreadObjects(argument.right);
+  if (argument.type === 'ConditionalExpression') return [...spreadObjects(argument.consequent), ...spreadObjects(argument.alternate)];
+  return [];
+}
+
 function statusKeys(object) {
-  return object.properties.map(keyName).filter((name) => name !== null && STATUS_KEY.test(name));
+  return object.properties.flatMap((property) => {
+    if (property.type === 'SpreadElement') return spreadObjects(property.argument).flatMap(statusKeys);
+    const name = keyName(property);
+    return name !== null && STATUS_KEY.test(name) ? [name] : [];
+  });
 }
 
 /** The function or method the call sits in, the outermost node its JSDoc is attached to. */

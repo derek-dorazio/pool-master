@@ -20,6 +20,7 @@ import {
   lockActiveRootAdmins,
   PrismaLeagueInvitationRepository,
   PrismaLeagueMembershipRepository,
+  PrismaLeagueCupSettingsTransaction,
   PrismaLeagueRepository,
   PrismaUserRepository,
 } from '../../../packages/core-api/src/adapters';
@@ -423,9 +424,11 @@ describe('identity cluster repositories (#202)', () => {
         platformPointsProfileId: league.platformPointsProfileId,
         platformChampionshipProfileId: league.platformChampionshipProfileId,
       };
-      expect((await repo.replaceCupSettings(league.id, { ...cupSettings, hallOfLameVisible: false })).hallOfLameVisible).toBe(false);
+      const cup = new PrismaLeagueCupSettingsTransaction(getAppPrisma());
+      const replace = (hallOfLameVisible: boolean) => cup.run((repos) => repos.leagues.replaceCupSettings(league.id, { ...cupSettings, hallOfLameVisible }));
+      expect((await replace(false)).hallOfLameVisible).toBe(false);
       expect((await repo.findById(league.id))?.hallOfLameVisible).toBe(false);
-      expect((await repo.replaceCupSettings(league.id, { ...cupSettings, hallOfLameVisible: true })).hallOfLameVisible).toBe(true);
+      expect((await replace(true)).hallOfLameVisible).toBe(true);
     });
   });
 

@@ -12,6 +12,7 @@ import {
   fakeLeagueMembershipRepo,
   fakeLeagueRepo,
   fakeSquadMembershipRepo,
+  fakeLeagueCupSettingsWriter,
   fakeSquadRepo,
   fakeUserRepo,
   withPassThroughJoins as passThroughJoins,
@@ -25,7 +26,7 @@ import { mockFn } from '../../support/mock-fn';
 /** The league service's deps with pass-through joins and the platform profiles. */
 function withPassThroughJoins<D extends Parameters<typeof passThroughJoins>[0]>(deps: D) {
   const pointsProfiles = new InMemoryPointsProfiles();
-  return { ...passThroughJoins(deps), pointsProfiles, championshipProfiles: new InMemoryChampionshipProfiles(), cupSettings: passThroughCupSettings(deps.leagues as LeagueRepository, pointsProfiles) };
+  return { ...passThroughJoins(deps), pointsProfiles, championshipProfiles: new InMemoryChampionshipProfiles(), cupSettings: passThroughCupSettings(fakeLeagueCupSettingsWriter(), pointsProfiles) };
 }
 
 function createMockLeagueRepo(overrides: Partial<LeagueRepository> = {}): LeagueRepository {

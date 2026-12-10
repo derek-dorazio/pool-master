@@ -1839,6 +1839,8 @@ ruleTester.run('guarded-status-writes', guardedStatusWrites, {
     'class R {\n  /** Unguarded: under the contest lock every entry is submitted. */\n  async draw(ids) { return this.prisma.$transaction(async (tx) => tx.entry.updateMany({ where: { id: { in: ids } }, data: { status: "SUBMITTED" } })); }\n}',
     // A function declaration documents its own writes.
     '/** Unguarded: a player\'s row follows the feed. */\nexport async function writeRows(prisma, ids) { await prisma.row.updateMany({ where: { id: { in: ids } }, data: { status: "WITHDRAWN" } }); }',
+    // A guard spread into the where counts.
+    'class R { async move(id, s, from) { await this.prisma.job.updateMany({ where: { id, ...(from && { status: from }) }, data: { ...(s && { status: s }) } }); } }',
     // A guarded upsert: its update sets no status.
     'class R { async touch(key) { await this.prisma.slot.upsert({ where: { key }, create: { key, status: "DRAFT" }, update: { seenAt: new Date() } }); } }',
   ],
@@ -1860,6 +1862,16 @@ ruleTester.run('guarded-status-writes', guardedStatusWrites, {
     // A JSDoc without the Unguarded line does not excuse it.
     {
       code: 'class R {\n  /** Moves the job on. */\n  async run(id) { await this.prisma.job.updateMany({ where: { id }, data: { status: "RUNNING" } }); }\n}',
+      errors: [{ messageId: 'unguarded' }],
+    },
+    // A status spread in under a condition, as optional columns are written.
+    {
+      code: 'class R { async update(id, u) { await this.prisma.user.update({ where: { id }, data: { ...(u.status !== undefined && { status: u.status }) } }); } }',
+      errors: [{ messageId: 'unguarded' }],
+    },
+    // Either branch of a conditional spread.
+    {
+      code: 'class R { async set(id, s) { await this.prisma.job.update({ where: { id }, data: { ...(s ? { status: s } : {}) } }); } }',
       errors: [{ messageId: 'unguarded' }],
     },
     // An Unguarded line needs its reason.

@@ -117,9 +117,9 @@ export class PrismaEmailMessageRepository implements EmailMessageRepository {
   }
 
   /**
-   * Unguarded: written only by the sender that claimed the row SENDING, with the outcome of its own
-   * send. A claim whose time ran out is claimed again and sent again, and the last outcome written
-   * stands.
+   * Unguarded: a known race, #3021. Written by the sender that claimed the row SENDING, but not
+   * guarded on that claim: a sender whose claim ran out can write after the re-claimer finished,
+   * so a late markRetry can put a SENT row back to QUEUED and the email goes out twice.
    */
   async markSent(id: string, sent: { providerMessageId?: string; sentAt: Date; clearContent: boolean }): Promise<void> {
     await this.prisma.emailMessage.update({
@@ -135,9 +135,9 @@ export class PrismaEmailMessageRepository implements EmailMessageRepository {
   }
 
   /**
-   * Unguarded: written only by the sender that claimed the row SENDING, with the outcome of its own
-   * send. A claim whose time ran out is claimed again and sent again, and the last outcome written
-   * stands.
+   * Unguarded: a known race, #3021. Written by the sender that claimed the row SENDING, but not
+   * guarded on that claim: a sender whose claim ran out can write after the re-claimer finished,
+   * so a late markRetry can put a SENT row back to QUEUED and the email goes out twice.
    */
   async markRetry(id: string, retry: { nextAttemptAt: Date; error: string }): Promise<void> {
     await this.prisma.emailMessage.update({
@@ -147,9 +147,9 @@ export class PrismaEmailMessageRepository implements EmailMessageRepository {
   }
 
   /**
-   * Unguarded: written only by the sender that claimed the row SENDING, with the outcome of its own
-   * send. A claim whose time ran out is claimed again and sent again, and the last outcome written
-   * stands.
+   * Unguarded: a known race, #3021. Written by the sender that claimed the row SENDING, but not
+   * guarded on that claim: a sender whose claim ran out can write after the re-claimer finished,
+   * so a late markRetry can put a SENT row back to QUEUED and the email goes out twice.
    */
   async markThrottled(id: string, nextAttemptAt: Date): Promise<void> {
     await this.prisma.emailMessage.update({
@@ -159,9 +159,9 @@ export class PrismaEmailMessageRepository implements EmailMessageRepository {
   }
 
   /**
-   * Unguarded: written only by the sender that claimed the row SENDING, with the outcome of its own
-   * send. A claim whose time ran out is claimed again and sent again, and the last outcome written
-   * stands.
+   * Unguarded: a known race, #3021. Written by the sender that claimed the row SENDING, but not
+   * guarded on that claim: a sender whose claim ran out can write after the re-claimer finished,
+   * so a late markRetry can put a SENT row back to QUEUED and the email goes out twice.
    */
   async markSkipped(id: string, skipReason: EmailSkipReason): Promise<void> {
     await this.prisma.emailMessage.update({
@@ -171,9 +171,9 @@ export class PrismaEmailMessageRepository implements EmailMessageRepository {
   }
 
   /**
-   * Unguarded: written only by the sender that claimed the row SENDING, with the outcome of its own
-   * send. A claim whose time ran out is claimed again and sent again, and the last outcome written
-   * stands.
+   * Unguarded: a known race, #3021. Written by the sender that claimed the row SENDING, but not
+   * guarded on that claim: a sender whose claim ran out can write after the re-claimer finished,
+   * so a late markRetry can put a SENT row back to QUEUED and the email goes out twice.
    */
   async markFailed(id: string, failed: { error: string; clearContent: boolean }): Promise<void> {
     await this.prisma.emailMessage.update({
