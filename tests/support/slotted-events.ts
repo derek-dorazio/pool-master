@@ -7,7 +7,7 @@
  *
  * Test code only.
  */
-import type { PrismaClient, SportEvent as SportEventRow } from '@prisma/client';
+import type { PrismaClient, SportEvent as SportEventRow, SportEventRound } from '@prisma/client';
 import { eventDatesFromSlots, SportEventStatus, type CompetitionFormat } from '@poolmaster/shared/domain';
 import { PrismaSportEventRepository, PrismaSportEventRoundRepository } from '../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
 import { dailyRoundSchedule, roundsInSlots } from '../../packages/core-api/src/modules/events/sport-event-round-service';
@@ -88,14 +88,15 @@ export async function createEventOnSlots(
 /**
  * The event's round schedule, as an event is created with (`dailyRoundSchedule` over its slots,
  * `roundsInSlots`): `rounds` rounds a day apart in its one slot, or a round in each of its slots.
- * For an event that has none yet.
+ * For an event that has none yet. Answers its rounds, round 1 first.
  */
-export async function createEventRounds(prisma: PrismaClient, sportEventId: string, rounds: number): Promise<void> {
-  if (rounds === 0) return;
+export async function createEventRounds(prisma: PrismaClient, sportEventId: string, rounds: number): Promise<SportEventRound[]> {
+  if (rounds === 0) return [];
   const event = await prisma.sportEvent.findUniqueOrThrow({ where: { id: sportEventId }, select: { startDate: true } });
   const slots = (await new PrismaSportEventRepository(prisma).findSlots([sportEventId])).get(sportEventId) ?? [];
   const schedule = roundsInSlots(dailyRoundSchedule(slots.length > 1 ? slots.length : rounds, event.startDate), slots);
   await new PrismaSportEventRoundRepository(prisma).createMany(schedule.map((round) => ({ sportEventId, ...round })));
+  return prisma.sportEventRound.findMany({ where: { sportEventId }, orderBy: { roundNumber: 'asc' } });
 }
 
 /** Moves the event's rounds to the dates given, round 1 first, as a root admin's reschedule does. */

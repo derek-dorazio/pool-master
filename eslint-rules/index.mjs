@@ -12,6 +12,8 @@
  * rule name in the output, per-rule `eslint-disable`, and RuleTester unit tests.
  */
 import followUpsViaDomainEvents from './follow-ups-via-domain-events.mjs';
+import guardedStatusWrites from './guarded-status-writes.mjs';
+import noCatchAllUpdates from './no-catch-all-updates.mjs';
 import jobRequestDedupeKey from './job-request-dedupe-key.mjs';
 import jobPayloadShape from './job-payload-shape.mjs';
 import noAdHocMoreInfo from './no-ad-hoc-more-info.mjs';
@@ -89,5 +91,7 @@ export default {
     'no-raw-theme-colors': noRawThemeColors,
     'no-arbitrary-type-sizes': noArbitraryTypeSizes,
     'no-unawaited-send-error': noUnawaitedSendError,
+    'no-catch-all-updates': noCatchAllUpdates,
+    'guarded-status-writes': guardedStatusWrites,
   },
 };

@@ -1,5 +1,5 @@
-import type { BackgroundJobRequest, ChampionshipCalendarInput, ChampionshipYearSeasonSlots, ChampionshipYearStatus, ChampionshipProfile, ContestSquadFinish, ContestStatus, ContestType, EventNameFields, PlatformPointsProfile, PointsProfile, PointsProfilePlace, SettledContestSquadFinish, TemplateCoverageMode } from '../domain';
-import type { LeagueRepository } from './ports';
+import type { BackgroundJobRequest, ChampionshipCalendarInput, ChampionshipYearSeasonSlots, ChampionshipYearStatus, ChampionshipProfile, ContestSquadFinish, ContestStatus, ContestType, EventNameFields, League, PlatformPointsProfile, PointsProfile, PointsProfilePlace, SettledContestSquadFinish, TemplateCoverageMode } from '../domain';
+import type { LeagueCupSettings } from './ports';
 
 /** A contest that went final, as a year's contest list names it (#837). */
 export interface FinalContest {
@@ -232,9 +232,18 @@ export interface PointsProfileRepository {
   deleteUnlessUsed(id: string): Promise<number | null>;
 }
 
+/**
+ * The league write a cup settings change makes, only ever inside `LeagueCupSettingsTransaction`
+ * with the points profile it may make, so it is not on `LeagueRepository`.
+ */
+export interface LeagueCupSettingsWriter {
+  /** Replaces the league's cup name, points and championship profiles and Hall of Lame switch. */
+  replaceCupSettings(id: string, settings: LeagueCupSettings): Promise<League>;
+}
+
 /** The writes a change of a league's points profile makes together (#2035). */
 export interface LeagueCupSettingsRepositories {
-  leagues: Pick<LeagueRepository, 'update'>;
+  leagues: LeagueCupSettingsWriter;
   pointsProfiles: Pick<PointsProfileRepository, 'findOrCreateForLeague'>;
 }
 

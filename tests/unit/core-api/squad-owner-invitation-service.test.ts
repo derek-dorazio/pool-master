@@ -41,16 +41,15 @@ function createMembershipRepo(
       createdAt: new Date(),
       updatedAt: new Date(),
     })),
-    update: mockFn<LeagueMembershipRepository['update']>(async (id, updates) => ({
+    rejoinAsMember: mockFn<LeagueMembershipRepository['rejoinAsMember']>(async (id, joinedAt) => ({
       id,
       leagueId: 'league-1',
       userId: 'user-2',
       role: LeagueRole.MEMBER,
       status: LeagueMembershipStatus.ACTIVE,
-      joinedAt: new Date(),
+      joinedAt,
       createdAt: new Date(),
       updatedAt: new Date(),
-      ...updates,
     })),
     ...overrides,
   });
@@ -71,16 +70,6 @@ function createSquadRepo(overrides: Partial<SquadRepository> = {}): SquadReposit
   return fakeSquadRepo({
     findById: jest.fn().mockResolvedValue(BEER_BELLIES),
     findByLeague: jest.fn().mockResolvedValue([BEER_BELLIES]),
-    update: jest.fn().mockResolvedValue({
-      id: 'squad-1',
-      leagueId: 'league-1',
-      createdBy: 'user-1',
-      name: 'Beer Bellies',
-      iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD,
-      isActive: true,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    }),
     ...overrides,
   });
 }
@@ -95,16 +84,15 @@ function createSquadMembershipRepo(
       createdAt: new Date(),
       updatedAt: new Date(),
     })),
-    update: mockFn<SquadMembershipRepository['update']>(async (id, updates) => ({
+    reseat: mockFn<SquadMembershipRepository['reseat']>(async (id, squadId, joinedAt) => ({
       id,
-      squadId: 'squad-1',
+      squadId,
       leagueId: 'league-1',
       userId: 'user-2',
       status: SquadMembershipStatus.ACTIVE,
-      joinedAt: new Date(),
+      joinedAt,
       createdAt: new Date(),
       updatedAt: new Date(),
-      ...updates,
     })),
     ...overrides,
   });
@@ -277,6 +265,64 @@ describe('SquadOwnerInvitationService', () => {
     }));
     expect(invitationRepo.acceptPending).not.toHaveBeenCalled();
     expect(result.status).toBe(SquadOwnerInvitationStatus.ACCEPTED);
+  });
+
+  /** A service inviting user-9, a returning member whose league membership and team seat read INACTIVE. */
+  function returningOwnerService(overrides: { leagueMemberships?: Partial<LeagueMembershipRepository>; squadMemberships?: Partial<SquadMembershipRepository> }) {
+    const membershipRepo = createMembershipRepo({
+      findByLeagueAndUser: jest.fn().mockImplementation(async (_leagueId: string, userId: string) => ({
+        id: `${userId}-membership`,
+        leagueId: 'league-1',
+        userId,
+        role: userId === 'user-1' ? LeagueRole.COMMISSIONER : LeagueRole.MEMBER,
+        status: userId === 'user-1' ? LeagueMembershipStatus.ACTIVE : LeagueMembershipStatus.INACTIVE,
+        joinedAt: new Date(),
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })),
+      ...overrides.leagueMemberships,
+    });
+    const squadMembershipRepo = createSquadMembershipRepo({
+      findByLeagueAndUser: jest.fn().mockResolvedValue({
+        id: 'old-seat', squadId: 'squad-2', leagueId: 'league-1', userId: 'user-9',
+        status: SquadMembershipStatus.INACTIVE, joinedAt: new Date(), createdAt: new Date(), updatedAt: new Date(),
+      }),
+      ...overrides.squadMemberships,
+    });
+    const invitationRepo = createInvitationRepo();
+    const service = new SquadOwnerInvitationService(passThroughMembershipTransaction({
+      squadOwnerInvitations: invitationRepo,
+      leagueMemberships: membershipRepo,
+      squads: createSquadRepo(),
+      squadMemberships: squadMembershipRepo,
+      users: fakeUserRepo({ findByEmail: jest.fn().mockResolvedValue({ id: 'user-9', email: 'returning@example.com' }) }),
+      leagues: createLeagues(),
+      email: emailServiceInto(),
+      memberJoined: NOBODY_TOLD,
+      appBaseUrl: APP_BASE_URL,
+    }));
+    const invite = () => service.inviteOwner({ leagueId: 'league-1', squadId: 'squad-1', actor: commissionerActor('user-1'), email: 'returning@example.com' });
+    return { invite, invitationRepo, squadMembershipRepo };
+  }
+
+  it('refuses a returning member another request rejoined first as already in the league, seating them nowhere and recording no invitation', async () => {
+    const { invite, invitationRepo, squadMembershipRepo } = returningOwnerService({
+      leagueMemberships: { rejoinAsMember: jest.fn().mockResolvedValue(null) },
+    });
+
+    await expect(invite()).rejects.toMatchObject({ code: 'SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT' });
+    expect(squadMembershipRepo.reseat).not.toHaveBeenCalled();
+    expect(invitationRepo.create).not.toHaveBeenCalled();
+  });
+
+  it('refuses a returning member whose old team seat another request reactivated first as already in the league, recording no invitation', async () => {
+    const { invite, invitationRepo, squadMembershipRepo } = returningOwnerService({
+      squadMemberships: { reseat: jest.fn().mockResolvedValue(null) },
+    });
+
+    await expect(invite()).rejects.toMatchObject({ code: 'SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT' });
+    expect(squadMembershipRepo.reseat).toHaveBeenCalledWith('old-seat', 'squad-1', expect.any(Date));
+    expect(invitationRepo.create).not.toHaveBeenCalled();
   });
 
   /**

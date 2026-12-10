@@ -22,7 +22,6 @@ import { cleanupTestData, ensureSeasonCupDefinition, getApp, getPrisma, setupInt
 import { DAY, HOUR, get, okBody, seedEventWithField, seedFootballWeek, seedLeagueWithTeams, seedTiers } from '../list-route-seeds';
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import { expectConstantQueries } from '../query-scaling';
-import { oneEventSlotId } from '../../support/test-slots';
 import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
 import { createMatchRow, rowSideTeam, type MatchRowWithSides } from '../../support/match-rows';
 import { contestOnEvents, contestTemplateId, entrySlotOfEventRow, entrySlotsCreate } from '../../support/contest-rows';
@@ -98,14 +97,8 @@ function liveRosterContest(contestType: RosterType, { tied = false }: { tied?: b
     const { event, field } = await seedEventWithField(4, { startsInDays: -1, status: SportEventStatus.IN_PROGRESS });
     await seedTiers(event.id, field, 2);
     for (const [scoreToPar, row] of field.entries()) {
-      await prisma.sportEventParticipantStanding.create({
-        data: {
-          sportEventParticipantId: row.id,
-          asOf: new Date(),
-          scoreToPar: tied ? 0 : scoreToPar,
-          total: 72 + (tied ? 0 : scoreToPar),
-        },
-      });
+      // poolmaster-allow-computed-write: standings at set scores are the projection read's input, not its subject
+      await prisma.sportEventParticipantStanding.create({ data: { sportEventParticipantId: row.id, asOf: new Date(), scoreToPar: tied ? 0 : scoreToPar, total: 72 + (tied ? 0 : scoreToPar) } });
     }
     const contest = await prisma.contest.create({
       data: {
@@ -144,9 +137,8 @@ function liveRosterContest(contestType: RosterType, { tied = false }: { tied?: b
       });
     }
     if (contestType === ContestType.RANDOM_DRAW) {
-      await prisma.contestDraw.create({
-        data: { contestId: contest.id, seed: `scaling-${seeded.suffix}`, fieldOrder: field.map((row) => row.id), entryOrder: entryIds, drawnAt: new Date(event.startDate.getTime() - DAY) },
-      });
+      // poolmaster-allow-computed-write: a deal in field order, so each team holds the golfers the read expects; the deal itself shuffles
+      await prisma.contestDraw.create({ data: { contestId: contest.id, seed: `scaling-${seeded.suffix}`, fieldOrder: field.map((row) => row.id), entryOrder: entryIds, drawnAt: new Date(event.startDate.getTime() - DAY) } });
     }
     return { contestId: contest.id, ...(await cupOf(event)) };
   };
@@ -194,18 +186,20 @@ function livePredictionContest(contestType: typeof ContestType.PICK_EM | typeof 
  */
 const liveBracketContest: LiveContestSeed = async (seeded, index) => {
   const prisma = getPrisma();
-  const { event, games: semifinals } = await seedFootballWeek({ games: 2, startDate: new Date(Date.now() - DAY), status: SportEventStatus.IN_PROGRESS, played: 2 });
+  const { event, games: semifinals } = await seedFootballWeek({ games: 2, startDate: new Date(Date.now() - DAY), status: SportEventStatus.IN_PROGRESS, played: 2, rounds: 2 });
   const [first, second] = semifinals.map((game) => expectDefined(game));
   await Promise.all([first, second].map((game, seed) => prisma.sportEventParticipant.update({
     where: { id: expectDefined(rowSideTeam(game, HOME_SIDE)) }, data: { seedNumber: seed + 1 },
   })));
-  const finalRound = await prisma.sportEventRound.create({ data: { sportEventId: event.id, sportEventSlotId: await oneEventSlotId(prisma, event.id), roundNumber: 2, scheduledDate: new Date(Date.now() + DAY) } });
+  const finalRound = await prisma.sportEventRound.findUniqueOrThrow({ where: { sportEventId_roundNumber: { sportEventId: event.id, roundNumber: 2 } } });
   // The first semifinal's winner fills the final's side 2, the second's its side 1.
   const final = await createMatchRow(prisma, {
     sportEventId: event.id, sportEventRoundId: finalRound.id, sportEventSlotId: finalRound.sportEventSlotId, matchNumber: 3, isNeutralSite: true,
     teams: [rowSideTeam(second, HOME_SIDE), rowSideTeam(first, HOME_SIDE)],
   });
+  // poolmaster-allow-computed-write: the week seed's games carry no bracket; the links are a bracket write's
   await prisma.sportEventRoundMatch.update({ where: { id: first.id }, data: { advancesToMatchId: final.id, advancesToSideNumber: HOME_SIDE } });
+  // poolmaster-allow-computed-write: the week seed's games carry no bracket; the links are a bracket write's
   await prisma.sportEventRoundMatch.update({ where: { id: second.id }, data: { advancesToMatchId: final.id, advancesToSideNumber: AWAY_SIDE } });
   const contest = await prisma.contest.create({
     data: {

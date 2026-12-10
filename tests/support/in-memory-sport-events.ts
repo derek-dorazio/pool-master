@@ -690,7 +690,7 @@ export class InMemorySportEvents {
       countBySportLeagues: async (ids) => new Map(ids.map((id) => [id, this.participants.filter((row) => row.sportLeagueId === id).length])),
       create: async () => { throw new Error('not used'); },
       createWithProviderMapping: async () => { throw new Error('not used'); },
-      update: async () => { throw new Error('not used'); },
+      edit: async () => { throw new Error('not used'); },
       deleteUnlessOnAField: async () => { throw new Error('not used'); },
     };
   }

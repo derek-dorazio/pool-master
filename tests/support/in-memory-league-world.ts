@@ -246,7 +246,9 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
         cupsSwitch: LeagueFeatureSwitch.ON,
       ...row,
     }),
-    update: async (id, updates) => leagues.patch(id, updates),
+    replaceDetails: async (id, details) => leagues.patch(id, details),
+    inactivate: async (id) => leagues.patch(id, { isActive: false }),
+    activate: async (id) => leagues.patch(id, { isActive: true }),
     changePlan: async (leagueId, change) => {
       if (leagues.get(leagueId)?.plan !== change.fromPlan) {
         return null;
@@ -321,7 +323,13 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
       }
       return memberships.insert(row);
     },
-    update: async (id, updates) => memberships.patch(id, updates),
+    changeRole: async (id, role) => memberships.patch(id, { role }),
+    rejoinAsMember: async (id, joinedAt) => memberships.get(id)?.status === LeagueMembershipStatus.INACTIVE
+      ? memberships.patch(id, { role: LeagueRole.MEMBER, status: LeagueMembershipStatus.ACTIVE, joinedAt })
+      : null,
+    inactivate: async (id) => memberships.get(id)?.status === LeagueMembershipStatus.ACTIVE
+      ? memberships.patch(id, { status: LeagueMembershipStatus.INACTIVE })
+      : null,
   };
 
   const squadDetails = (squad: Squad): SquadDetails => ({
@@ -349,7 +357,9 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
     findByLeagueAndName: async (leagueId, name) =>
       one(squads.where((row) => row.leagueId === leagueId && row.name === name)),
     create: async (row) => squads.insert(row),
-    update: async (id, updates) => squads.patch(id, updates),
+    editDetails: async (id, details) => squads.patch(id, details),
+    inactivate: async (id) => squads.patch(id, { isActive: false }),
+    activate: async (id) => squads.patch(id, { isActive: true }),
   };
 
   const squadMembershipRepo: SquadMembershipRepository = {
@@ -378,7 +388,15 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
       }
       return squadMemberships.insert(row);
     },
-    update: async (id, updates) => squadMemberships.patch(id, updates),
+    reactivate: async (id, joinedAt) => squadMemberships.get(id)?.status === SquadMembershipStatus.INACTIVE
+      ? squadMemberships.patch(id, { status: SquadMembershipStatus.ACTIVE, joinedAt })
+      : null,
+    reseat: async (id, squadId, joinedAt) => squadMemberships.get(id)?.status === SquadMembershipStatus.INACTIVE
+      ? squadMemberships.patch(id, { squadId, status: SquadMembershipStatus.ACTIVE, joinedAt })
+      : null,
+    inactivate: async (id) => squadMemberships.get(id)?.status === SquadMembershipStatus.ACTIVE
+      ? squadMemberships.patch(id, { status: SquadMembershipStatus.INACTIVE })
+      : null,
   };
 
   const leagueInvitationRepo: LeagueInvitationRepository = {
@@ -446,11 +464,17 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
   }
 
   membershipRepo.create = outsideTransactionGuard('memberships.create', membershipRepo.create);
-  membershipRepo.update = outsideTransactionGuard('memberships.update', membershipRepo.update);
+  membershipRepo.changeRole = outsideTransactionGuard('memberships.changeRole', membershipRepo.changeRole);
+  membershipRepo.rejoinAsMember = outsideTransactionGuard('memberships.rejoinAsMember', membershipRepo.rejoinAsMember);
+  membershipRepo.inactivate = outsideTransactionGuard('memberships.inactivate', membershipRepo.inactivate);
   squadRepo.create = outsideTransactionGuard('squads.create', squadRepo.create);
-  squadRepo.update = outsideTransactionGuard('squads.update', squadRepo.update);
+  squadRepo.editDetails = outsideTransactionGuard('squads.editDetails', squadRepo.editDetails);
+  squadRepo.inactivate = outsideTransactionGuard('squads.inactivate', squadRepo.inactivate);
+  squadRepo.activate = outsideTransactionGuard('squads.activate', squadRepo.activate);
   squadMembershipRepo.create = outsideTransactionGuard('squadMemberships.create', squadMembershipRepo.create);
-  squadMembershipRepo.update = outsideTransactionGuard('squadMemberships.update', squadMembershipRepo.update);
+  squadMembershipRepo.reactivate = outsideTransactionGuard('squadMemberships.reactivate', squadMembershipRepo.reactivate);
+  squadMembershipRepo.reseat = outsideTransactionGuard('squadMemberships.reseat', squadMembershipRepo.reseat);
+  squadMembershipRepo.inactivate = outsideTransactionGuard('squadMemberships.inactivate', squadMembershipRepo.inactivate);
   ownerInvitationRepo.create = outsideTransactionGuard('ownerInvitations.create', ownerInvitationRepo.create);
   ownerInvitationRepo.revokePending = outsideTransactionGuard('ownerInvitations.revokePending', ownerInvitationRepo.revokePending);
   ownerInvitationRepo.acceptPending = outsideTransactionGuard('ownerInvitations.acceptPending', ownerInvitationRepo.acceptPending);

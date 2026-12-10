@@ -175,7 +175,7 @@ export class ParticipantService {
     }
 
     try {
-      const participant = await this.participantRepo.update(id, input);
+      const participant = await this.participantRepo.edit(id, input);
       this.logger?.info(
         {
           action: 'participants.update.success',
