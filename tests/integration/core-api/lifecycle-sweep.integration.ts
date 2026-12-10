@@ -22,6 +22,7 @@ import {
   createDueNotifications,
   createEntryReminders,
   createPlanPreviewNotices,
+  createLiveStandings,
   createMemberJoinedNotices,
   DueNotificationKind,
   DueNotificationsScheduler,
@@ -177,7 +178,9 @@ function lifecycleSweep(now: Date) {
     // The jobs those sweeps queued, as the app's runner would run them (#2850, #2851, #2852).
     await runner.drain();
   };
-  return { sweep, logger };
+  // Live standings have no sweep (#2849): the job a results write queued tells a contest its standings.
+  const liveStandings = createLiveStandings(prisma, { email, jobs: jobs.queue, readConfig, appBaseUrl, logger, planEntitlements });
+  return { sweep, logger, liveStandings };
 }
 
 async function contestOn(leagueId: string, sportEventIds: readonly string[], status: ContestStatus) {
@@ -195,7 +198,7 @@ async function contestOn(leagueId: string, sportEventIds: readonly string[], sta
 }
 
 describe('event lifecycle sweep through the app client (#1303)', () => {
-  it('takes the contests live on an event covering a slot whose start has passed, leaving the event to its slots (#2013), queues each of the six kinds of clock-driven email that is due, moves an ended preview to Free, and logs no failure from any step', async () => {
+  it('takes the contests live on an event covering a slot whose start has passed, leaving the event to its slots (#2013), queues each of the five kinds of clock-driven email that is due, moves an ended preview to Free, and logs no failure from any step, while a settled week\'s standings come from its contest\'s job', async () => {
     const monday = nextMonday();
     const { commissioner, league, squads } = await seedLeagueWithTeams(2);
     const digest = await seedLeagueWithTeams(0);
@@ -259,9 +262,11 @@ describe('event lifecycle sweep through the app client (#1303)', () => {
       where: { leagueId: league.id, role: 'MEMBER' },
       data: { joinedAt: new Date(monday.getTime() - 12 * HOUR) },
     });
-    const { sweep, logger } = lifecycleSweep(monday);
+    const { sweep, logger, liveStandings } = lifecycleSweep(monday);
 
     await sweep();
+    // The week's settlement wrote its results, which queued the season contest's check for 30 minutes later.
+    await liveStandings.tellContest(season.id, monday);
 
     expect(logger.error).not.toHaveBeenCalled();
     // The event starts when its slot does, on the feed's first score; its contest goes live on the clock.

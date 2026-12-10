@@ -52,6 +52,7 @@ import { refreshDecidedGameSlotTiebreakersHandler, refreshRescheduledSlotTiebrea
 import { refreshSeasonSlotDatesHandler } from '../events/season-slot-dates-job';
 import { recheckAllRemindersHandler, recheckRemindersOnGameDecidedHandler, recheckRemindersOnGamesChangedHandler, recheckRemindersOnSlotsRescheduledHandler } from '../notifications/recheck-reminders-job';
 import { reopenVoidedEntryWeeksHandler, voidUnplayedGamePicksHandler } from '../selections/void-game-picks-job';
+import { tellLiveStandingsOnGameDecidedHandler, tellLiveStandingsOnResultsChangedHandler } from '../notifications/live-standings-job-requests';
 import { refreshFinalChampionHandler, refreshSeasonCompetitionStatusHandler, refreshSeasonPhaseStatusHandler, refreshUnplayedSlotCompetitionHandler } from '../events/season-competition-status-job-requests';
 import { catchUpEventStatusHandler, refreshEventStatusHandler, refreshSlotStatusHandler, releasedEventStatusHandler } from '../events/status-refresh-job-requests';
 import { crownContestCupsHandler, crownSlotCupsHandler, flagCrownedCupCorrectionHandler } from '../cups/cup-crowning-job-requests';
@@ -72,11 +73,12 @@ export const DOMAIN_EVENT_HANDLERS = {
     buildPlayerTierSetsOnReleaseHandler,
   ],
   [DomainEventType.SPORT_EVENT_RESCHEDULED]: [tellLeaguesEventRescheduledHandler, reopenRescheduledEventContestsHandler, timeRescheduledEventGoLiveHandler],
-  [DomainEventType.SPORT_EVENT_RESULTS_CHANGED]: [rebuildChangedResultsLeaderboardsHandler],
+  // A results write can finish a round or settle an event or week: its live contests hear their standings (#2849).
+  [DomainEventType.SPORT_EVENT_RESULTS_CHANGED]: [rebuildChangedResultsLeaderboardsHandler, tellLiveStandingsOnResultsChangedHandler],
   // A games write also dates the event's slots from their Games (#2689): their dates are contests' cutoffs.
   [DomainEventType.SPORT_EVENT_GAMES_CHANGED]: [refreshSlotTiebreakersHandler, recheckRemindersOnGamesChangedHandler, refreshSeasonSlotDatesHandler],
   // A game decided was played, so its event's contests past their cutoff go live (#2914).
-  [DomainEventType.GAME_DECIDED]: [rebuildDecidedGameLeaderboardsHandler, refreshDecidedGameSlotTiebreakersHandler, recheckRemindersOnGameDecidedHandler, activateDecidedGameContestsHandler],
+  [DomainEventType.GAME_DECIDED]: [rebuildDecidedGameLeaderboardsHandler, refreshDecidedGameSlotTiebreakersHandler, recheckRemindersOnGameDecidedHandler, activateDecidedGameContestsHandler, tellLiveStandingsOnGameDecidedHandler],
   // A Game decided settles the squares contests played on it (#2019), a Saturday Wild Card game while its round plays on.
   [DomainEventType.MATCH_GAME_DECIDED]: [settleDecidedGameContestsHandler],
   // A scored period means the game is under way: a squares contest on it goes live (#711, #2914).

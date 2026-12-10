@@ -448,6 +448,7 @@ describe('IngestionPersistence', () => {
     expect(prisma.backgroundJob.createMany).toHaveBeenCalledWith(expect.objectContaining({
       data: [
         expect.objectContaining({ type: eventRebuildJob('sport-event-1').type, dedupeKey: eventRebuildJob('sport-event-1').dedupeKey }),
+        expect.objectContaining({ type: BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS, dedupeKey: `${BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS}:sport-event-1` }),
         expect.objectContaining({ type: BackgroundJobType.SYNC_EVENT_GAMES_AND_TIERS, dedupeKey: `${BackgroundJobType.SYNC_EVENT_GAMES_AND_TIERS}:sport-event-1` }),
       ],
     }));

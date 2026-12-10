@@ -3093,6 +3093,10 @@ export const BackgroundJobType = {
   LEAGUE_MEMBER_JOINED_EMAILS: 'LEAGUE_MEMBER_JOINED_EMAILS',
   /** Sends one league's commissioner notices due now (C1, C2, the weekly digest, C4) (#2850): queued by the commissioner notices sweep, one job per league due one. */
   LEAGUE_COMMISSIONER_NOTICES: 'LEAGUE_COMMISSIONER_NOTICES',
+  /** Queues one CONTEST_LIVE_STANDINGS job per live contest on an event whose results were written (#2849): queued by the results write. */
+  SPORT_EVENT_LIVE_STANDINGS: 'SPORT_EVENT_LIVE_STANDINGS',
+  /** Tells one live contest the standings emails due when it runs (#2849): queued by SPORT_EVENT_LIVE_STANDINGS, a buffer after the write. */
+  CONTEST_LIVE_STANDINGS: 'CONTEST_LIVE_STANDINGS',
   /** Draws one Sweepstakes still undrawn as its cutoff comes, unless it is drawn already (#2700): queued by the Sweepstakes automatic draw sweep. */
   DRAW_SWEEPSTAKES: 'DRAW_SWEEPSTAKES',
   /** Raises and resolves one provider's clock-driven sync findings (#2921): queued by the sync tick, one job per provider with a synced league. */

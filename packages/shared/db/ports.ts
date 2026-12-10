@@ -725,8 +725,6 @@ export interface ContestRepository {
    * commissioner notices job reads only its own league's.
    */
   findLeagueContestsOnSportEvents(leagueId: string, sportEventIds: readonly string[]): Promise<Contest[]>;
-  /** Every contest in one of `statuses`, oldest first, across leagues: the live standings sweep reads it (#877). */
-  findByStatuses(statuses: readonly Contest['status'][]): Promise<Contest[]>;
   /**
    * The draft contests created by `createdBy` covering a Season slot that starts by `startsBy`
    * (#1170, #2694), oldest first, across leagues: a synced slot by its own start, after
