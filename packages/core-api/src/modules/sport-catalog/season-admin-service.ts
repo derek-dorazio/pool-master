@@ -19,7 +19,7 @@ import { DomainEventType } from '../domain-events/domain-event';
 import { SportCatalogError } from './errors';
 
 export interface SeasonAdminServiceDeps {
-  seasons: Pick<SportLeagueSeasonRepository, 'findNextSeasonFacts' | 'findCurrentSeasonFacts' | 'createNextSeason' | 'findSeasonProviderIdFacts' | 'addSeasonProviderId'>;
+  seasons: Pick<SportLeagueSeasonRepository, 'findNextSeasonFacts' | 'findCurrentSeasonFactsOfLeague' | 'createNextSeason' | 'findSeasonProviderIdFacts' | 'addSeasonProviderId'>;
   domainEvents: Pick<DomainEvents, 'collect'>;
   now?: () => Date;
   logger?: FastifyBaseLogger;
@@ -185,9 +185,8 @@ export class SeasonAdminService {
    * it moves: a Season already under way is current at once, not after the nightly recompute.
    */
   private async currentSeasonAfter(sportLeagueId: string, added: { id: string; startsAt: Date; endsAt: Date }): Promise<string | undefined> {
-    const leagues = await this.deps.seasons.findCurrentSeasonFacts(sportLeagueId);
-    if (leagues.length === 0) return undefined;
-    const [league] = leagues;
+    const league = await this.deps.seasons.findCurrentSeasonFactsOfLeague(sportLeagueId);
+    if (league === null) return undefined;
     const next = currentSeasonOf([...league.seasons, { ...added, hasSyncedEvent: false }], (this.deps.now ?? (() => new Date()))());
     return next === null || next === league.currentSeasonId ? undefined : next;
   }

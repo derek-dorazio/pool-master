@@ -195,7 +195,7 @@ export class LiveStandings {
    * moment the write made is due. It reads the event's contests once and tells none itself.
    */
   async queueEventContests(sportEventId: string, now: Date): Promise<BackgroundJobAnswer> {
-    const contestIds = (await this.deps.contests.findBySportEvent(sportEventId, { statuses: [ContestStatus.ACTIVE] }))
+    const contestIds = (await this.deps.contests.findBySportEvent(sportEventId, [ContestStatus.ACTIVE]))
       .filter(isLiveStandingsContest)
       .map((contest) => contest.id);
     if (contestIds.length === 0) return DISCARD_BACKGROUND_JOB;

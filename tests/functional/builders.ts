@@ -1,6 +1,7 @@
 import { createEvent, createLeague, createTestSlot, getEvent, listEvents, loginUser, registerUser, setEventSlotStatus } from '@poolmaster/shared/generated/hey-api';
 import type { Client } from '@poolmaster/shared/generated/hey-api/client';
 import { randomUUID } from 'node:crypto';
+import { Prisma } from '@prisma/client';
 import { fixtureSeasonId, keyedSlotDefinitionId, withCurrentSeason, type TestRoundSlot } from '../support/event-edition';
 import { seasonCompetitionFor } from '../support/competitions';
 import { contestOnEvents, fixtureTemplateId, placeEventForTemplate } from '../support/contest-rows';
@@ -272,7 +273,8 @@ export async function contestTemplateFor(
   // over several events covers each one's listed slot.
   const copy = await prisma.contestConfigTemplate.create({
     data: {
-      ...source, id: undefined, createdAt: undefined, updatedAt: undefined, sportLeagueId: first.sportLeagueId, active: true,
+      // The source's own id and timestamps are left out (Prisma.skip), so the copy gets new ones.
+      ...source, id: Prisma.skip, createdAt: Prisma.skip, updatedAt: Prisma.skip, sportLeagueId: first.sportLeagueId, active: true,
       // The copy keeps the seeded template's tiebreaker and rules, on configurations of its own (#2018, #2120).
       scoringConfigurationId: await copiedScoringConfigurationId(prisma, source.scoringConfigurationId),
       rulesConfigurationId: await copiedRulesConfigurationId(prisma, source.rulesConfigurationId),

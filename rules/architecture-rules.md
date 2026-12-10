@@ -645,6 +645,45 @@ situation silently depends on the code of all the others.
   method whose `where` is assembled from forks for different callers is split into a method
   per caller's question, and each is tested against Postgres for its own cases
   (`testing-rules.md` §2 *Test Layers*).
+- **A where-builder helper never forks.** A private function that builds part of a query's
+  `where`, `orderBy` or the like builds one fixed shape from what it is given. A ternary,
+  `&&`, `||`, `??`, `if` or `switch` inside it hides a case from the method that calls it, so
+  the fork moves into the method (and its `Cases:` list), or the method splits into named
+  methods that each pass the helper a fixed shape. A fork on a value rather than a selector
+  (a team or none) is still a fork: write one shape that serves both where SQL can say it.
+- **No value that may be undefined in a query.** Prisma reads `undefined` as "no filter", so a
+  `where: { sportEventId: filter.sportEventId }` whose caller leaves the id out reads every
+  row. A selecting value is required, or the narrowing is a visible fork
+  (`...(x !== undefined && { ... })`) with its cases listed. Prisma's `strictUndefinedChecks`
+  is on, so an explicit `undefined` anywhere in a query, a write's `data` included, throws at
+  run time: write `null` for an empty nullable column, leave a field out of an update with a
+  conditional spread, and use `Prisma.skip` only where leaving the field out is the meant case
+  (never in a `where`).
+- **At most two optional selectors (rule R1).** A repository query method takes at most two
+  optional selectors: an optional parameter, an optional field of a filter object, an arm of a
+  union argument, or a boolean flag that changes which rows it picks or their order. Required
+  inputs (an id, the moment asked about, a limit) do not count. The measure is the distinct
+  inputs its forks test. "A league's events, optionally by status, optionally within a date
+  range" is allowed: the league is the question and status and range subset it. The same
+  method with the league optional too, so it also serves "every league's events", is a second
+  question and splits; at three or more selectors it splits into one named method per caller
+  question, sharing a fork-free private where-builder. The one exception is a method behind a
+  real search screen whose filters a person combines freely: it names the generated client
+  operation the web app calls for that screen in a `Search screen: <operation>` JSDoc line,
+  which the check verifies. It is not an allow list; none exists today.
+- **A read by a unique key is a `findUnique`.** A read by a table's `@id`, `@unique` or
+  `@@unique` key uses `findUnique` (or `findUniqueOrThrow`): its type says one row answers and
+  Prisma batches concurrent calls. Conditions beside the key are allowed in its `where`, so
+  "this contest, if its reminder check is due" is a `findUnique` too. `findFirst` stays for
+  "does any row exist" reads, and for a key with a nullable column, which Prisma takes no
+  `null` in.
+
+The checks: `npm run rules:check:query-cases` (`scripts/check-query-cases.mjs`) fails a fork
+inside a same-file helper that builds a query's selecting arguments, a selecting value whose
+type includes `undefined` (it reads types), and a method whose forks test more than two of its
+inputs without a verified `Search screen:` line. The `poolmaster/no-find-first-by-unique-key`
+lint rule fails a `findFirst` / `findFirstOrThrow` whose `where` names every field of one of the
+model's unique keys (read from the Prisma DMMF) with a plain value.
 - **Name what it answers.** The name says which question and for whom
   (`findNotifiedEventsOfGames`, not `findEvents(query)`), so a reader and a reviewer can tell
   what the function must and must not return without reading its body.

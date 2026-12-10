@@ -247,6 +247,9 @@ export interface SportEventRoundMatchGameRepository {
   /**
    * The Games the provider's game ids are mapped to within `scope` (#2678): a game id is one
    * league mapping's, never assumed across leagues. One per id and league mapping at most.
+   * Cases:
+   * - of-event: the ids at the selected mapping of the event's league, as a sync reads them
+   * - of-provider-league: the ids at every league's selected mapping of one provider league, as a webhook names it
    */
   findByProviderExternalIds(providerCode: ProviderCode, scope: GameIdScope, externalIds: readonly string[]): Promise<ProviderMappedGame[]>;
   /** The provider ids a Game is mapped to, at every Provider (#2476): one read. */

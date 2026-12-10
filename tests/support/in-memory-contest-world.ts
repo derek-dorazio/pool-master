@@ -525,21 +525,16 @@ export class InMemoryContestWorld {
       findSportLeagueIdsOfEveryYear: async (leagueId) => new Map([...new Set([...this.contests.values()]
         .filter((contest) => contest.leagueId === leagueId).map((contest) => contest.championshipYear))]
         .map((year) => [year, this.sportLeagueIdsByYear(leagueId, year)])),
-      findBySportEvent: async (sportEventId, filter) =>
-        [...this.contests.values()].filter((contest) =>
-          contest.sportEventIds.includes(sportEventId)
-          && (!filter?.statuses || filter.statuses.includes(contest.status))
-          && (!filter?.excludeStatuses || !filter.excludeStatuses.includes(contest.status))),
-      findSquaresOnGames: async (gameIds, filter) =>
+      findBySportEvent: async (sportEventId, statuses) =>
+        [...this.contests.values()].filter((contest) => contest.sportEventIds.includes(sportEventId) && statuses.includes(contest.status)),
+      findSquaresOnGames: async (gameIds, statuses) =>
         [...this.contests.values()].filter((contest) =>
           contest.squaresGame !== undefined && gameIds.includes(contest.squaresGame.sportEventRoundMatchGameId)
-          && (!filter?.statuses || filter.statuses.includes(contest.status))
-          && (!filter?.excludeStatuses || !filter.excludeStatuses.includes(contest.status))),
-      findIdsCoveringSeasonSlot: async (seasonSlotId, filter) =>
+          && statuses.includes(contest.status)),
+      findIdsCoveringSeasonSlot: async (seasonSlotId, statuses) =>
         [...this.contests.values()].filter((contest) =>
           contest.coveredSlots.some((slot) => slot.seasonSlotId === seasonSlotId)
-          && (!filter?.statuses || filter.statuses.includes(contest.status))
-          && (!filter?.excludeStatuses || !filter.excludeStatuses.includes(contest.status))).map((contest) => contest.id),
+          && statuses.includes(contest.status)).map((contest) => contest.id),
       findBySportEvents: async (sportEventIds) =>
         [...this.contests.values()].filter((contest) => contest.sportEventIds.some((sportEventId) => sportEventIds.includes(sportEventId))),
       findLeagueContestsOnSportEvents: async (leagueId, sportEventIds) =>

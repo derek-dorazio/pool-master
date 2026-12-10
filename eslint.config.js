@@ -540,6 +540,13 @@ export default tseslint.config(
     rules: { 'poolmaster/no-query-in-loop': 'error' },
   },
   {
+    // Backend source: a read by a table's unique key is a findUnique, which says one row answers
+    // and is batched; findFirst stays for "does any row exist" reads (#2980).
+    files: ['packages/core-api/src/**/*.ts'],
+    plugins: { poolmaster },
+    rules: { 'poolmaster/no-find-first-by-unique-key': 'error' },
+  },
+  {
     // Backend source: a write's follow-up jobs come from the domain event handler map, not from
     // the writer (#1946, #1951). Not linted: the job builders and the handlers beside them, and
     // the queue itself. Entry points that start work say so with an allow marker at the call.

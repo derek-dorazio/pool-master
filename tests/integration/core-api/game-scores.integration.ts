@@ -1196,6 +1196,32 @@ describe('PrismaSportEventRoundMatchGameRepository notifications and provider id
     return { event, g1: gameOf('g1'), g2: gameOf('g2') };
   }
 
+  it('[of-event] findByProviderExternalIds reads the Game a provider id names in the event\'s league, leaving out the Game the same id names in another league', async () => {
+    const { event, g1 } = await semifinalGames();
+    const other = await linkedBracket(Sport.BASKETBALL, `Other id league ${randomUUID()}`);
+    const otherG1 = expectDefined((await gamesOf(other.event.id)).find((game) => game.providerGameId === 'g1'), 'g1').id;
+
+    const found = await new PrismaSportEventRoundMatchGameRepository(getAppPrisma()).findByProviderExternalIds(ProviderCode.BALLDONTLIE, { sportEventId: event.id }, ['g1']);
+
+    expect(found.map((each) => each.game.id)).toEqual([g1]);
+    expect(found.map((each) => each.game.id)).not.toContain(otherG1);
+  });
+
+  it('[of-provider-league] findByProviderExternalIds reads the Games a provider id names under the provider league a webhook names, and none under another provider league', async () => {
+    const { event, g1 } = await semifinalGames();
+    const { providerLeague } = await getPrisma().sportLeagueProviderMapping.findFirstOrThrow({
+      where: { sportLeague: { sportEvents: { some: { id: event.id } } } },
+      select: { providerLeague: { select: { code: true } } },
+    });
+    const games = new PrismaSportEventRoundMatchGameRepository(getAppPrisma());
+
+    const named = await games.findByProviderExternalIds(ProviderCode.BALLDONTLIE, { providerLeagueCode: providerLeague.code }, ['g1']);
+    const elsewhere = await games.findByProviderExternalIds(ProviderCode.BALLDONTLIE, { providerLeagueCode: providerLeague.code === 'nfl' ? 'nba' : 'nfl' }, ['g1']);
+
+    expect(named.map((each) => each.game.id)).toContain(g1);
+    expect(elsewhere.map((each) => each.game.id)).not.toContain(g1);
+  });
+
   it('reads the provider ids a Game is mapped to, and not another Game\'s', async () => {
     const { g1 } = await semifinalGames();
 

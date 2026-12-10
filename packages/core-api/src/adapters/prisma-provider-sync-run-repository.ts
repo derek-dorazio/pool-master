@@ -86,8 +86,8 @@ export class PrismaProviderSyncRunRepository implements ProviderSyncRunRepositor
       where: { id },
       data: {
         status: update.status,
-        startedAt: update.startedAt,
-        completedAt: update.completedAt,
+        ...(update.startedAt !== undefined && { startedAt: update.startedAt }),
+        ...(update.completedAt !== undefined && { completedAt: update.completedAt }),
         ...outcomeData(update),
         ...(update.details && { detailsJson: update.details as Prisma.InputJsonValue }),
         ...(update.backgroundJobId !== undefined && { backgroundJobId: update.backgroundJobId }),

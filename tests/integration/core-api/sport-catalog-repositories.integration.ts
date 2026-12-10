@@ -775,7 +775,7 @@ describe('ParticipantRepository — search and matching', () => {
     await expect(participants.findById(fielded.id)).resolves.toEqual(expect.objectContaining({ id: fielded.id }));
   });
 
-  it('binds a provider identity once per sport league: binding it again in the league moves it, binding it in another league adds a second', async () => {
+  it('[of-league] PrismaParticipantProviderMappingRepository.findByProviderExternalIds: binds a provider identity once per sport league: binding it again in the league moves it, binding it in another league adds a second, and a league lookup finds only its own', async () => {
     const sport = await golfSport();
     const mappings = new PrismaParticipantProviderMappingRepository(getAppPrisma());
     const [first, second] = [await createParticipant(sport.id, 'First'), await createParticipant(sport.id, 'Second')];

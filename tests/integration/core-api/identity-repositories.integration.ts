@@ -330,7 +330,7 @@ describe('identity cluster repositories (#202)', () => {
   });
 
   describe('LeagueRepository.findByUser — the scoped league read (A2)', () => {
-    it('returns only leagues the user is a member of', async () => {
+    it('[every-league] returns only leagues the user is a member of', async () => {
       const prisma = getPrisma();
       const repo = new PrismaLeagueRepository(getAppPrisma());
       const member = await createTestUser({ lastName: 'LeagueMember' });
@@ -386,7 +386,7 @@ describe('identity cluster repositories (#202)', () => {
       expect(ids).toEqual([current.id]);
     });
 
-    it('narrows a member\'s leagues by a case-insensitive name search and the active flag in the query (#1182)', async () => {
+    it('[name-search] [active-flag] narrows a member\'s leagues by a case-insensitive name search and by the active flag, leaving the others out (#1182)', async () => {
       const prisma = getPrisma();
       const repo = new PrismaLeagueRepository(getAppPrisma());
       const member = await createTestUser({ lastName: 'Searcher' });
@@ -612,7 +612,7 @@ describe('identity cluster repositories (#202)', () => {
             invitedBy: user.id,
             inviteType,
             status,
-            expiresAt,
+            expiresAt: expiresAt ?? null,
             createdAt: new Date(Date.UTC(2026, 0, day)),
           },
         });

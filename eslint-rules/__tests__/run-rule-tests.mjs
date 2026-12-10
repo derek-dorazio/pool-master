@@ -36,6 +36,7 @@ import noDtoShapedLocalTypes from '../no-dto-shaped-local-types.mjs';
 import noLocalEnums from '../no-local-enums.mjs';
 import noPositionalPick from '../no-positional-pick.mjs';
 import noRawSql from '../no-raw-sql.mjs';
+import noFindFirstByUniqueKey from '../no-find-first-by-unique-key.mjs';
 import noTestDoubleCast from '../no-test-double-cast.mjs';
 import noNameMatch from '../no-name-match.mjs';
 import noPlanBranching from '../no-plan-branching.mjs';
@@ -1799,6 +1800,45 @@ ruleTester.run('no-name-match', noNameMatch, {
     },
   ],
 });
+
+
+// #2980: a read by a unique key is a findUnique, never a findFirst.
+{
+  const field = (name, extra = {}) => ({ name, isRequired: true, isId: false, isUnique: false, ...extra });
+  const models = [
+    { name: 'League', fields: [field('id', { isId: true }), field('leagueCode', { isUnique: true }), field('name')], primaryKey: null, uniqueIndexes: [] },
+    {
+      name: 'SportLeagueProviderMapping',
+      fields: [field('id', { isId: true }), field('sportLeagueId'), field('providerLeagueId')],
+      primaryKey: null,
+      uniqueIndexes: [{ name: null, fields: ['sportLeagueId', 'providerLeagueId'] }],
+    },
+    {
+      name: 'Snapshot',
+      fields: [field('id', { isId: true }), field('contestId'), field('slotId', { isRequired: false })],
+      primaryKey: null,
+      uniqueIndexes: [{ name: null, fields: ['contestId', 'slotId'] }],
+    },
+  ];
+  const options = [{ models }];
+  ruleTester.run('no-find-first-by-unique-key', noFindFirstByUniqueKey, {
+    valid: [
+      { code: 'await prisma.league.findUnique({ where: { id } });', options },
+      { code: 'await prisma.league.findFirst({ where: { name } });', options },
+      { code: 'await prisma.league.findFirst({ where: { id: { in: ids } } });', options },
+      { code: 'await prisma.sportLeagueProviderMapping.findFirst({ where: { sportLeagueId } });', options },
+      // A key with a nullable field cannot be a findUnique key, so a read that may ask for the null row stays.
+      { code: 'await prisma.snapshot.findFirst({ where: { contestId, slotId } });', options },
+      { code: 'await prisma.unknownModel.findFirst({ where: { id } });', options },
+    ],
+    invalid: [
+      { code: 'await prisma.league.findFirst({ where: { id } });', options, errors: [{ messageId: 'byUniqueKey', data: { method: 'findFirst', model: 'league', key: 'id', orThrow: '' } }] },
+      { code: 'await tx.league.findFirstOrThrow({ where: { leagueCode: code, isActive: true } });', options, errors: [{ messageId: 'byUniqueKey', data: { method: 'findFirstOrThrow', model: 'league', key: 'leagueCode', orThrow: 'OrThrow' } }] },
+      { code: 'await prisma.sportLeagueProviderMapping.findFirst({ where: { sportLeagueId, providerLeagueId } });', options, errors: [{ messageId: 'byUniqueKey' }] },
+      { code: 'await prisma.sportLeagueProviderMapping.findFirst({ where: { sportLeagueId_providerLeagueId: { sportLeagueId, providerLeagueId } } });', options, errors: [{ messageId: 'byUniqueKey' }] },
+    ],
+  });
+}
 
 // Last, so the Jest wrapper's check of this line means every suite above ran.
 console.log('Local ESLint rule tests passed.');

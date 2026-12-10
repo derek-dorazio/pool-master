@@ -37,7 +37,7 @@ export class PrismaProviderRemapRepository implements ProviderRemapRepository {
   }
 
   async findLatestRemapStatus(sportLeagueId: string, providerLeagueId: string): Promise<BackgroundJobStatus | null> {
-    const mapping = await this.prisma.sportLeagueProviderMapping.findFirst({ where: { sportLeagueId, providerLeagueId }, select: { id: true } });
+    const mapping = await this.prisma.sportLeagueProviderMapping.findUnique({ where: { sportLeagueId_providerLeagueId: { sportLeagueId, providerLeagueId } }, select: { id: true } });
     if (mapping === null) return null;
     const job = await this.prisma.backgroundJob.findFirst({
       where: { sportLeagueId, type: BackgroundJobType.REMAP_PROVIDER, payload: { path: ['sportLeagueProviderMappingId'], equals: mapping.id } },
@@ -168,7 +168,6 @@ export class PrismaProviderRemapRepository implements ProviderRemapRepository {
       where: { id: sportLeagueId },
       select: { currentSeason: { select: { id: true, providerMappings: { where: { sportLeagueProviderMappingId: to.id }, select: { providerSeasonId: true } } } } },
     });
-    const currentSeasonId = league.currentSeason?.id ?? null;
     const [players, mappedAtTarget] = await Promise.all([
       this.prisma.participantProviderMapping.findMany({
         where: { sportLeagueId, providerId: from.providerRowId, participantType: ParticipantType.INDIVIDUAL, participant: { providerMappings: { none: { providerId: to.providerRowId, sportLeagueId, participantType: ParticipantType.INDIVIDUAL } } } },
@@ -179,8 +178,9 @@ export class PrismaProviderRemapRepository implements ProviderRemapRepository {
               id: true,
               name: true,
               rosterRows: {
-                where: { sportLeagueSeasonId: currentSeasonId ?? undefined },
-                take: currentSeasonId === null ? 0 : 1,
+                // The league's current Season's row: none when the league has no current Season.
+                where: { season: { currentOf: { id: sportLeagueId } } },
+                take: 1,
                 select: { seasonTeam: { select: { team: { select: { providerMappings: { where: { providerId: to.providerRowId, sportLeagueId, participantType: ParticipantType.TEAM }, select: { externalId: true } } } } } } },
               },
               sportEventParticipants: {
