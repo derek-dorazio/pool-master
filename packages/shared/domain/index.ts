@@ -58,6 +58,7 @@ export * from './event-pages';
 export * from './url-segment';
 export * from './time-zones';
 export * from './calendar-weeks';
+export * from './lock-time';
 export * from './brand';
 export * from './game-overdue';
 export * from './release-checks';

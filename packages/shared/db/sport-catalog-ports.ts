@@ -8,6 +8,8 @@ import type { EventWeekName } from '../domain/event-name';
 import type { ProviderSyncFindingOpenCount } from './provider-sync-finding-ports';
 import type {
   ContestStatus,
+  LockProfile,
+  LockTime,
   TierSetKind,
   SeasonSlotStartTiming,
   SlotWindow,
@@ -1189,6 +1191,18 @@ export interface SportLeagueSeasonRepository {
    */
   findEventSlotKickoffs(sportEventId: string): Promise<EventSlotKickoffs[]>;
   /**
+   * What the lock times of one event's Season slots and Games are worked out from (#3077): its
+   * sport league's time zone and lock profile, and each slot it plays (test slots too) with its
+   * status, posted start, window and lock, and its Games with their status, whether they moved,
+   * their kickoff (`gameKickoffOf`) and lock. Null for an unknown event. A fixed number of reads.
+   */
+  findEventLocks(sportEventId: string): Promise<EventLocks | null>;
+  /**
+   * Writes new lock times (#3077), each only while the row's lock has not passed at `now`: a lock
+   * that has passed is never rewritten, whoever asks. One transaction.
+   */
+  writeLocks(input: LockWrites): Promise<void>;
+  /**
    * What a root admin confirms a Season slot's games from (#2349), in a fixed number of reads: the
    * slot, whether its league's selected provider mapping places it by confirmation, the provider's id
    * for its Season, the games confirmed on the Season's slots and the Season's teams' feed ids. Null
@@ -1299,6 +1313,42 @@ export interface EventSlotKickoffs {
   endsAt: Date | null;
   status: SeasonSlotStatus;
   kickoffs: readonly (Date | null)[];
+}
+
+/** One event's slots and Games as their locks are worked out from them (`findEventLocks`, #3077). */
+export interface EventLocks {
+  /** The sport league's IANA time zone (never an office league's). */
+  timeZone: string;
+  profile: LockProfile;
+  slots: readonly EventLockSlot[];
+}
+
+/** A Season slot an event plays, with what its lock reads. */
+export interface EventLockSlot {
+  seasonSlotId: string;
+  status: SeasonSlotStatus;
+  startsAt: Date | null;
+  windowStartsAt: Date | null;
+  lock: LockTime | null;
+  games: readonly EventLockGame[];
+}
+
+/** A Game of a slot, with what its lock reads. */
+export interface EventLockGame {
+  gameId: string;
+  status: MatchStatus;
+  /** The Game was moved to another (`movedToGameId`): it takes no lock of its own. */
+  moved: boolean;
+  /** Its kickoff (`gameKickoffOf`). */
+  kickoff: Date | null;
+  lock: LockTime | null;
+}
+
+/** New lock times to write (`writeLocks`), each only while the row's lock has not passed at `now`. */
+export interface LockWrites {
+  slots: ReadonlyArray<{ seasonSlotId: string } & LockTime>;
+  games: ReadonlyArray<{ gameId: string } & LockTime>;
+  now: Date;
 }
 
 /** The slots synced events now play, and slot dates from their games, for `recordSyncedSlots`. */

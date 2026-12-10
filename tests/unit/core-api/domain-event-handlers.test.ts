@@ -126,6 +126,14 @@ const LIVE_STANDINGS = {
   start: TEST_JOB_START,
   dedupeKey: 'SPORT_EVENT_LIVE_STANDINGS:sport-event-1',
 };
+const LOCKS_REFRESH = {
+  type: BackgroundJobType.REFRESH_EVENT_LOCKS,
+  payload: { sportEventId: 'sport-event-1' },
+  sportEventId: 'sport-event-1',
+  runAt: undefined,
+  start: TEST_JOB_START,
+  dedupeKey: 'REFRESH_EVENT_LOCKS:sport-event-1',
+};
 const SLOT_DATES_REFRESH = {
   type: BackgroundJobType.REFRESH_SEASON_SLOT_DATES,
   payload: { sportEventId: 'sport-event-1' },
@@ -149,7 +157,7 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
       ],
       SPORT_EVENT_RESCHEDULED: ['tell-leagues-event-rescheduled', 'reopen-rescheduled-event-contests', 'time-rescheduled-event-go-live'],
       SPORT_EVENT_RESULTS_CHANGED: ['rebuild-leaderboards-for-changed-results', 'tell-live-standings-for-changed-results'],
-      SPORT_EVENT_GAMES_CHANGED: ['refresh-slot-tiebreakers', 'recheck-event-reminders', 'refresh-season-slot-dates'],
+      SPORT_EVENT_GAMES_CHANGED: ['refresh-slot-tiebreakers', 'recheck-event-reminders', 'refresh-season-slot-dates', 'refresh-games-changed-locks'],
       GAME_DECIDED: ['rebuild-leaderboards-for-decided-game', 'refresh-slot-tiebreakers-for-decided-game', 'recheck-event-reminders-for-decided-game', 'activate-decided-game-contests', 'tell-live-standings-for-decided-game'],
       MATCH_GAME_DECIDED: ['settle-decided-game-contests'],
       GAME_PERIOD_SCORED: ['activate-period-scored-contests'],
@@ -169,7 +177,7 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
       GAME_PICKS_VOIDED: ['reopen-voided-entry-weeks'],
       SLOT_TIEBREAKER_GAMES_CHANGED: ['tell-tiebreaker-game-changed'],
       SEASON_SLOT_STATUS_CHANGED: ['refresh-event-status', 'activate-slot-contests', 'settle-finished-slot-contests', 'refresh-season-competition-status', 'rate-league-on-slot-completed', 'crown-slot-cups'],
-      SEASON_SLOTS_RESCHEDULED: ['reopen-rescheduled-slot-contests', 'recheck-event-reminders-for-rescheduled-slots', 'refresh-slot-tiebreakers-for-rescheduled-slots', 'time-rescheduled-slots-go-live'],
+      SEASON_SLOTS_RESCHEDULED: ['reopen-rescheduled-slot-contests', 'recheck-event-reminders-for-rescheduled-slots', 'refresh-slot-tiebreakers-for-rescheduled-slots', 'time-rescheduled-slots-go-live', 'refresh-rescheduled-slot-locks'],
       SEASON_SLOT_FOUND_UNPLAYED: ['refresh-unplayed-slot-competition'],
       SEASON_COMPETITION_STATUS_CHANGED: ['refresh-season-phase-status'],
       SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON: ['catch-up-event-status'],
@@ -646,6 +654,18 @@ describe('Reopen handlers (#2015)', () => {
     ]);
   });
 
+  it('new slot dates queue one lock-time refresh per event whose slots moved, earlier or later (#3077)', async () => {
+    const locks = expectDefined(DOMAIN_EVENT_HANDLERS.SEASON_SLOTS_RESCHEDULED.find((handler) => handler.key === 'refresh-rescheduled-slot-locks'), 'handler');
+    const event = { type: DomainEventType.SEASON_SLOTS_RESCHEDULED, events: [{ sportEventId: 'event-1', movedLater: false }, { sportEventId: 'event-2', movedLater: true }] } as const;
+
+    const jobs = await locks.jobs(event, context());
+
+    expect(jobs.map((job) => [job.type, job.payload, job.dedupeKey])).toEqual([
+      [BackgroundJobType.REFRESH_EVENT_LOCKS, { sportEventId: 'event-1' }, 'REFRESH_EVENT_LOCKS:event-1'],
+      [BackgroundJobType.REFRESH_EVENT_LOCKS, { sportEventId: 'event-2' }, 'REFRESH_EVENT_LOCKS:event-2'],
+    ]);
+  });
+
   it('an event moved later queues its reopen only when the move reopens some contest', async () => {
     const moved = (reopening: string[]) => ({
       type: DomainEventType.SPORT_EVENT_RESCHEDULED,
@@ -821,11 +841,11 @@ describe('MATCH_GAME_DECIDED handlers', () => {
 });
 
 describe('SPORT_EVENT_GAMES_CHANGED handlers', () => {
-  it('runs the event\'s slots\' tiebreaker rule again, looks again at its contests\' reminders and dates its slots from their Games (#2689), one job of each waiting per event however many writes', async () => {
+  it('runs the event\'s slots\' tiebreaker rule again, looks again at its contests\' reminders, dates its slots from their Games (#2689) and works out their lock times again (#3077), one job of each waiting per event however many writes', async () => {
     const { events } = domainEvents();
     const gamesChanged = { type: DomainEventType.SPORT_EVENT_GAMES_CHANGED, sportEventId: 'sport-event-1' } as const;
 
-    expect((await events.collect(gamesChanged)).jobs).toEqual([SLOT_TIEBREAKERS_REFRESH, REMINDERS_RECHECK, SLOT_DATES_REFRESH]);
+    expect((await events.collect(gamesChanged)).jobs).toEqual([SLOT_TIEBREAKERS_REFRESH, REMINDERS_RECHECK, SLOT_DATES_REFRESH, LOCKS_REFRESH]);
   });
 });
 
@@ -1079,6 +1099,7 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
       '| `SPORT_EVENT_GAMES_CHANGED` | `refresh-slot-tiebreakers` | `REFRESH_SLOT_TIEBREAKERS` |',
       '| `SPORT_EVENT_GAMES_CHANGED` | `recheck-event-reminders` | `RECHECK_EVENT_REMINDERS` |',
       '| `SPORT_EVENT_GAMES_CHANGED` | `refresh-season-slot-dates` | `REFRESH_SEASON_SLOT_DATES` |',
+      '| `SPORT_EVENT_GAMES_CHANGED` | `refresh-games-changed-locks` | `REFRESH_EVENT_LOCKS` |',
       '| `GAME_DECIDED` | `rebuild-leaderboards-for-decided-game` | `REBUILD_LEADERBOARDS` |',
       '| `GAME_DECIDED` | `refresh-slot-tiebreakers-for-decided-game` | `REFRESH_SLOT_TIEBREAKERS` |',
       '| `GAME_DECIDED` | `recheck-event-reminders-for-decided-game` | `RECHECK_EVENT_REMINDERS` |',
@@ -1112,6 +1133,7 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
       '| `SEASON_SLOTS_RESCHEDULED` | `recheck-event-reminders-for-rescheduled-slots` | `RECHECK_EVENT_REMINDERS` |',
       '| `SEASON_SLOTS_RESCHEDULED` | `refresh-slot-tiebreakers-for-rescheduled-slots` | `REFRESH_SLOT_TIEBREAKERS` |',
       '| `SEASON_SLOTS_RESCHEDULED` | `time-rescheduled-slots-go-live` | `ACTIVATE_EVENT_CONTESTS` |',
+      '| `SEASON_SLOTS_RESCHEDULED` | `refresh-rescheduled-slot-locks` | `REFRESH_EVENT_LOCKS` |',
       '| `SEASON_SLOT_FOUND_UNPLAYED` | `refresh-unplayed-slot-competition` | `REFRESH_SEASON_COMPETITION_STATUS` |',
       '| `SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON` | `catch-up-event-status` | `REFRESH_SLOT_STATUS`, `REFRESH_EVENT_STATUS` |',
       '| `GAME_PLAYER_STATS_CHANGED` | `score-changed-game-players` | `SCORE_GAME_PLAYERS` |',

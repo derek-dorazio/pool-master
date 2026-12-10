@@ -64,11 +64,19 @@ function offsetAt(instant: Date, timeZone: string): number {
   return asUtc - Math.floor(instant.getTime() / 1000) * 1000;
 }
 
+/**
+ * The instant a time zone's wall clock reads a given date and time, the reading given as the UTC
+ * instant with the same fields (`Date.UTC(year, month, day, hour, minute)`). Two passes settle the
+ * offset, including on a day whose offset changes (a daylight saving day).
+ */
+export function wallClockInstant(wallAsUtc: number, timeZone: string): Date {
+  const first = wallAsUtc - offsetAt(new Date(wallAsUtc), timeZone);
+  return new Date(wallAsUtc - offsetAt(new Date(first), timeZone));
+}
+
 /** The instant of local midnight on a calendar date (given as a UTC date's year, month and day) in a time zone. */
 function localMidnight(calendarDate: number, timeZone: string): Date {
-  // Two passes settle the offset, including on a day whose offset changes after midnight.
-  const first = calendarDate - offsetAt(new Date(calendarDate), timeZone);
-  return new Date(calendarDate - offsetAt(new Date(first), timeZone));
+  return wallClockInstant(calendarDate, timeZone);
 }
 
 /** The calendar date (as a UTC midnight) of the Monday on or before the date an instant shows in a time zone. */

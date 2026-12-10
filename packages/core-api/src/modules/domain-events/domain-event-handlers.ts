@@ -50,6 +50,7 @@ import { syncGamesThenTierFieldHandler } from '../events/synced-field-follow-up-
 import { resolveMappedParticipantFindingsHandler } from '../ingestion/findings/mapped-participant-findings-job';
 import { refreshDecidedGameSlotTiebreakersHandler, refreshRescheduledSlotTiebreakersHandler, refreshSlotTiebreakersHandler } from '../events/slot-tiebreaker-job';
 import { refreshSeasonSlotDatesHandler } from '../events/season-slot-dates-job';
+import { refreshGamesChangedLocksHandler, refreshRescheduledSlotLocksHandler } from '../events/lock-time-job';
 import { recheckAllRemindersHandler, recheckRemindersOnGameDecidedHandler, recheckRemindersOnGamesChangedHandler, recheckRemindersOnSlotsRescheduledHandler } from '../notifications/recheck-reminders-job';
 import { reopenVoidedEntryWeeksHandler, voidUnplayedGamePicksHandler } from '../selections/void-game-picks-job';
 import { tellLiveStandingsOnGameDecidedHandler, tellLiveStandingsOnResultsChangedHandler } from '../notifications/live-standings-job-requests';
@@ -76,7 +77,7 @@ export const DOMAIN_EVENT_HANDLERS = {
   // A results write can finish a round or settle an event or week: its live contests hear their standings (#2849).
   [DomainEventType.SPORT_EVENT_RESULTS_CHANGED]: [rebuildChangedResultsLeaderboardsHandler, tellLiveStandingsOnResultsChangedHandler],
   // A games write also dates the event's slots from their Games (#2689): their dates are contests' cutoffs.
-  [DomainEventType.SPORT_EVENT_GAMES_CHANGED]: [refreshSlotTiebreakersHandler, recheckRemindersOnGamesChangedHandler, refreshSeasonSlotDatesHandler],
+  [DomainEventType.SPORT_EVENT_GAMES_CHANGED]: [refreshSlotTiebreakersHandler, recheckRemindersOnGamesChangedHandler, refreshSeasonSlotDatesHandler, refreshGamesChangedLocksHandler],
   // A game decided was played, so its event's contests past their cutoff go live (#2914).
   [DomainEventType.GAME_DECIDED]: [rebuildDecidedGameLeaderboardsHandler, refreshDecidedGameSlotTiebreakersHandler, recheckRemindersOnGameDecidedHandler, activateDecidedGameContestsHandler, tellLiveStandingsOnGameDecidedHandler],
   // A Game decided settles the squares contests played on it (#2019), a Saturday Wild Card game while its round plays on.
@@ -114,7 +115,7 @@ export const DOMAIN_EVENT_HANDLERS = {
   [DomainEventType.SEASON_COMPETITION_STATUS_CHANGED]: [refreshSeasonPhaseStatusHandler],
   // A slot moved later reopens the live contests whose cutoff moved back past now (#2015); any
   // change of a slot's dates rechecks its event's reminders and tiebreakers (#2689).
-  [DomainEventType.SEASON_SLOTS_RESCHEDULED]: [reopenRescheduledSlotContestsHandler, recheckRemindersOnSlotsRescheduledHandler, refreshRescheduledSlotTiebreakersHandler, timeRescheduledSlotsGoLiveHandler],
+  [DomainEventType.SEASON_SLOTS_RESCHEDULED]: [reopenRescheduledSlotContestsHandler, recheckRemindersOnSlotsRescheduledHandler, refreshRescheduledSlotTiebreakersHandler, timeRescheduledSlotsGoLiveHandler, refreshRescheduledSlotLocksHandler],
   // An eventless, uncovered week the feed lists no game in is cancelled (26.4c): its competition follows.
   [DomainEventType.SEASON_SLOT_FOUND_UNPLAYED]: [refreshUnplayedSlotCompetitionHandler],
   [DomainEventType.SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON]: [catchUpEventStatusHandler],

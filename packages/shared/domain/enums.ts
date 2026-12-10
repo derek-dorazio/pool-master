@@ -353,6 +353,29 @@ export const SlotWindowStatusOrder = explicitOrder<SlotWindowStatus>({
   [SlotWindowStatus.CONFIRMED]: 1,
 });
 
+/**
+ * Where a Season slot's or Game's lock time came from (#3077, epic #3074): the moment entries and
+ * picks on it close, which Poolmaster owns apart from the feed's start. In order of strength: a
+ * weaker one is replaced by a stronger one, never the other way (`lockTimeOf`).
+ */
+export const LockSource = {
+  /** A date window's first day, at the lock profile's fallback time (a slot dated only by its window). */
+  WINDOW: 'WINDOW',
+  /** A start fed as a day only, at the lock profile's fallback time on that day. */
+  START_DATE: 'START_DATE',
+  /** A start fed with its time of day, less the lock profile's lead. */
+  START_TIME: 'START_TIME',
+  /** Set by a root admin (#3080); the feed never moves it later. */
+  ADMIN: 'ADMIN',
+} as const;
+export type LockSource = (typeof LockSource)[keyof typeof LockSource];
+export const LockSourceOrder = explicitOrder<LockSource>({
+  [LockSource.WINDOW]: 0,
+  [LockSource.START_DATE]: 1,
+  [LockSource.START_TIME]: 2,
+  [LockSource.ADMIN]: 3,
+});
+
 /** How a provider's games are matched to a slot definition (#2002, plan §1 and §6), in matching order. */
 export const SlotProviderMatchType = {
   /** A vendor id the provider's adapter names a game's place by (a golf tournament's id). */
@@ -3050,6 +3073,8 @@ export const BackgroundJobType = {
   RECHECK_EVENT_REMINDERS: 'RECHECK_EVENT_REMINDERS',
   /** Dates each Season slot of one event from its placed Games' kickoffs, after a write to its games (#2689). */
   REFRESH_SEASON_SLOT_DATES: 'REFRESH_SEASON_SLOT_DATES',
+  /** Works out the lock time of each Season slot and Game of one event that has not locked, after a write to its starts (#3077). */
+  REFRESH_EVENT_LOCKS: 'REFRESH_EVENT_LOCKS',
   /** Syncs one sport league's roster for its current Season from its provider: queued by the sync tick (#2025). */
   SYNC_LEAGUE_ROSTER: 'SYNC_LEAGUE_ROSTER',
   /** Recomputes the Season slot status of each slot of one event from its Matches after one of them moved (#2013). */
