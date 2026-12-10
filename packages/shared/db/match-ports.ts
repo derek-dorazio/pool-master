@@ -135,8 +135,6 @@ export interface GamePeriodScoresWrite {
 }
 
 export interface SportEventRoundMatchRepository {
-  /** One match, or null when there is none. */
-  findById(id: string): Promise<SportEventRoundMatch | null>;
   /**
    * The match one Game belongs to, with its sides and every Game, or null when there is no such
    * Game: a squares grid's Game is read by its id (#1201, #2019).
