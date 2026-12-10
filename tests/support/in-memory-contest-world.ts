@@ -743,7 +743,9 @@ export class InMemoryContestWorld {
       // One request at a time here: there is no other writer to wait for.
       lockLeague: async () => undefined,
       findByLeagues: async (leagueIds, roles) =>
-        [...this.memberships.values()].filter((row) => leagueIds.includes(row.leagueId) && (roles === undefined || roles.includes(row.role))),
+        [...this.memberships.values()].filter((row) => leagueIds.includes(row.leagueId) && row.status === LeagueMembershipStatus.ACTIVE
+          && (roles === undefined || roles.includes(row.role)))
+          .sort((left, right) => left.joinedAt.getTime() - right.joinedAt.getTime() || compareIds(left.id, right.id)),
       findByUser: unexercised('LeagueMembershipRepository.findByUser'),
       countActiveByLeagues: async () => new Map(),
       findActiveJoinedSince: unexercised('LeagueMembershipRepository.findActiveJoinedSince'),
@@ -785,7 +787,8 @@ export class InMemoryContestWorld {
     return {
       findBySquad: unexercised('SquadMembershipRepository.findBySquad'),
       findBySquads: async (squadIds) =>
-        [...this.squadMemberships.values()].filter((row) => squadIds.includes(row.squadId) && active(row)),
+        [...this.squadMemberships.values()].filter((row) => squadIds.includes(row.squadId) && active(row))
+          .sort((left, right) => left.joinedAt.getTime() - right.joinedAt.getTime() || compareIds(left.id, right.id)),
       findBySquadAndUser: unexercised('SquadMembershipRepository.findBySquadAndUser'),
       // The adapter prefers the ACTIVE row when a user has several in a league.
       findByLeagueAndUser: async (leagueId, userId) => {
@@ -825,7 +828,8 @@ export class InMemoryContestWorld {
           .filter((membership) => leagueIds.includes(membership.leagueId) && membership.status === LeagueMembershipStatus.ACTIVE
             && (roles === undefined || roles.includes(membership.role)))
           .map((membership) => membership.userId));
-        return [...this.users.values()].filter((user) => memberIds.has(user.id));
+        return [...this.users.values()].filter((user) => memberIds.has(user.id))
+          .sort((left, right) => left.lastName.localeCompare(right.lastName) || left.firstName.localeCompare(right.firstName));
       },
     });
   }
@@ -892,7 +896,7 @@ export class InMemoryContestWorld {
   standingRepo(): ContestEntryStandingRepository {
     return {
       findByContest: async (contestId) =>
-        [...this.standings.values()].filter((row) => row.contestId === contestId),
+        [...this.standings.values()].filter((row) => row.contestId === contestId).sort(bestFirst),
       findWinnersByContests: async (contestIds) => [...this.standings.values()]
         .filter((row) => contestIds.includes(row.contestId) && row.position === 1)
         .flatMap((row) => {
@@ -915,9 +919,11 @@ export class InMemoryContestWorld {
   slotStandingRepo(): ContestEntrySlotStandingRepository {
     return {
       findByContest: async (contestId) =>
-        [...this.slotStandings.values()].filter((row) => row.contestId === contestId),
+        [...this.slotStandings.values()].filter((row) => row.contestId === contestId)
+          .sort((left, right) => compareIds(left.contestSeasonSlotId, right.contestSeasonSlotId) || bestFirst(left, right)),
       findByContests: async (contestIds) =>
-        [...this.slotStandings.values()].filter((row) => contestIds.includes(row.contestId)),
+        [...this.slotStandings.values()].filter((row) => contestIds.includes(row.contestId))
+          .sort((left, right) => compareIds(left.contestId, right.contestId) || compareIds(left.contestSeasonSlotId, right.contestSeasonSlotId) || bestFirst(left, right)),
       findSlotsSettled: async (slots) => new Set([...this.slotStandings.values()]
         .filter((row) => slots.some((slot) => slot.contestId === row.contestId && slot.contestSeasonSlotId === row.contestSeasonSlotId))
         .map((row) => row.contestSeasonSlotId)),
@@ -1000,4 +1006,9 @@ function newestFirst(left: Contest, right: Contest): number {
 /** As the adapter's `createdAt, id`. */
 function oldestFirst(left: Contest, right: Contest): number {
   return left.createdAt.getTime() - right.createdAt.getTime() || compareIds(left.id, right.id);
+}
+
+/** As the adapters' `position asc nulls last, contestEntryId`. */
+function bestFirst(left: { position: number | null; contestEntryId: string }, right: { position: number | null; contestEntryId: string }): number {
+  return (left.position ?? Number.POSITIVE_INFINITY) - (right.position ?? Number.POSITIVE_INFINITY) || compareIds(left.contestEntryId, right.contestEntryId);
 }
