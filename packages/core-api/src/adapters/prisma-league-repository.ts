@@ -3,7 +3,7 @@
  */
 
 import type { League as PrismaLeague, Prisma, PrismaClient } from '@prisma/client';
-import type { LeagueRepository, LeagueUpdates } from '@poolmaster/shared/db';
+import type { LeagueCupSettings, LeagueDetails, LeagueRepository } from '@poolmaster/shared/db';
 import type { League, LeaguePlan } from '@poolmaster/shared/domain';
 import { LeagueMembershipStatus as MembershipStatus, LeaguePlanChangeReason, planOnGiftExtended } from '@poolmaster/shared/domain';
 import { forgettingReads, memoizedRead, ReadMemoKey } from '../core/request-read-memo';
@@ -185,8 +185,20 @@ export class PrismaLeagueRepository implements LeagueRepository {
     }));
   }
 
-  async update(id: string, updates: LeagueUpdates): Promise<League> {
-    return forgettingReads(ReadMemoKey.league, () => updateLeagueRow(this.prisma, id, updates));
+  async replaceDetails(id: string, details: LeagueDetails): Promise<League> {
+    return this.written(id, { name: details.name, description: details.description, iconKey: details.iconKey });
+  }
+
+  async inactivate(id: string): Promise<League> {
+    return this.written(id, { isActive: false });
+  }
+
+  async activate(id: string): Promise<League> {
+    return this.written(id, { isActive: true });
+  }
+
+  private async written(id: string, data: Prisma.LeagueUpdateInput): Promise<League> {
+    return mapToLeague(await forgettingReads(ReadMemoKey.league, () => this.prisma.league.update({ where: { id }, data })));
   }
 
 }
@@ -216,23 +228,18 @@ function mapToLeague(row: PrismaLeague): League {
 type NewLeague = Parameters<LeagueRepository['create']>[0];
 
 /** Writes a new league, on the client or inside a transaction (#2405: league creation's own). */
-/** A league row's update, on the client given: the repository's, or a transaction's (#2035). */
-export async function updateLeagueRow(client: PrismaClient | Prisma.TransactionClient, id: string, updates: LeagueUpdates): Promise<League> {
-const row = await client.league.update({
+/** A league's cup settings replaced, on the client given: the repository's, or a transaction's (#2035). */
+export async function replaceLeagueCupSettingsRow(client: PrismaClient | Prisma.TransactionClient, id: string, settings: LeagueCupSettings): Promise<League> {
+  const row = await client.league.update({
     where: { id },
     data: {
-      ...(updates.name !== undefined && { name: updates.name }),
-      ...(updates.description !== undefined && { description: updates.description }),
-      ...(updates.isActive !== undefined && { isActive: updates.isActive }),
-      ...(updates.iconKey !== undefined && { iconKey: updates.iconKey }),
-      ...(updates.cupName !== undefined && { cupName: updates.cupName }),
-      ...(updates.platformPointsProfileId !== undefined && { platformPointsProfileId: updates.platformPointsProfileId }),
-      ...(updates.platformChampionshipProfileId !== undefined && { platformChampionshipProfileId: updates.platformChampionshipProfileId }),
-      ...(updates.hallOfLameVisible !== undefined && { hallOfLameVisible: updates.hallOfLameVisible }),
-      ...(updates.eventEmailDelivery !== undefined && { eventEmailDelivery: updates.eventEmailDelivery }),
+      cupName: settings.cupName,
+      platformPointsProfileId: settings.platformPointsProfileId,
+      platformChampionshipProfileId: settings.platformChampionshipProfileId,
+      hallOfLameVisible: settings.hallOfLameVisible,
     },
-});
-return mapToLeague(row);
+  });
+  return mapToLeague(row);
 }
 
 export async function createLeagueRow(client: PrismaClient | Prisma.TransactionClient, league: NewLeague): Promise<League> {

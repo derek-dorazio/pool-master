@@ -81,6 +81,9 @@ export class PrismaProviderSyncRunRepository implements ProviderSyncRunRepositor
     return rows.map(toProviderSyncRun);
   }
 
+  /**
+   * Unguarded: a sync run is written only by the job that runs it, which sets each status in turn.
+   */
   async update(id: string, update: ProviderSyncRunUpdate): Promise<void> {
     await this.prisma.providerSyncRun.update({
       where: { id },

@@ -1,6 +1,7 @@
 export type {
   ContestConfigTemplateRepository,
   ContestConfigTemplateUpdate,
+  ContestConfigurationEdit,
   ContestConfigurationRepository,
   ContestEntryEventPick,
   ContestEntryPickParticipant,
@@ -84,7 +85,10 @@ export type {
   StandingsEmailPositionRepository,
   UserRepository,
   UserUpdate,
-  LeagueUpdates,
+  LeagueDetails,
+  LeagueCupSettings,
+  SquadDetailsEdit,
+  ParticipantEdit,
 } from './ports';
 export type {
   PlatformRuntimeConfigRepository,
@@ -254,7 +258,7 @@ export type {
   CupRepository,
   CupSeasonSlot,
 } from './cup-ports';
-export type { ChampionshipProfileRepository, ChampionshipRepository, ChampionshipYearRepository, ChampionshipYearRow, ChampionshipYearState, ChampionshipYearUnfinishedContest, ClosedChampionshipYear, FinalContest, FinalContestFilter, LeagueChampionshipYearKey, LeagueChampionshipYearRepository, LeagueChampionshipYearStandingRow, LeagueCupSettingsRepositories, LeagueCupSettingsTransaction, PointsProfileRepository, TrophyContest, TrophySlotDefinition } from './championship-ports';
+export type { ChampionshipProfileRepository, ChampionshipRepository, ChampionshipYearRepository, ChampionshipYearRow, ChampionshipYearState, ChampionshipYearUnfinishedContest, ClosedChampionshipYear, FinalContest, FinalContestFilter, LeagueChampionshipYearKey, LeagueChampionshipYearRepository, LeagueChampionshipYearStandingRow, LeagueCupSettingsRepositories, LeagueCupSettingsTransaction, LeagueCupSettingsWriter, PointsProfileRepository, TrophyContest, TrophySlotDefinition } from './championship-ports';
 export type { EventPageRepository } from './event-page-ports';
 export type {
   ContestExpansionRepository,

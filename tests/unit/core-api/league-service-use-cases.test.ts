@@ -28,7 +28,7 @@ const ALL_FEATURES: ReadonlySet<PlanFeature> = new Set(Object.values(PlanFeature
 
 /** The profile repositories, and a pass-through cup settings transaction over the world's leagues. */
 function profileDeps(world: InMemoryLeagueWorld, pointsProfiles: InMemoryPointsProfiles) {
-  return { pointsProfiles, championshipProfiles: new InMemoryChampionshipProfiles(), cupSettings: passThroughCupSettings(world.leagues, pointsProfiles) };
+  return { pointsProfiles, championshipProfiles: new InMemoryChampionshipProfiles(), cupSettings: passThroughCupSettings({ replaceCupSettings: async (id, cup) => world.tables.leagues.patch(id, cup) }, pointsProfiles) };
 }
 
 /** No contests to count, for a test that reads no league list (#2637: the service always has a database). */

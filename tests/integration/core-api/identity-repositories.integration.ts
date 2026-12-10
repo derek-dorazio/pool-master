@@ -20,6 +20,7 @@ import {
   lockActiveRootAdmins,
   PrismaLeagueInvitationRepository,
   PrismaLeagueMembershipRepository,
+  PrismaLeagueCupSettingsTransaction,
   PrismaLeagueRepository,
   PrismaUserRepository,
 } from '../../../packages/core-api/src/adapters';
@@ -398,20 +399,27 @@ describe('identity cluster repositories (#202)', () => {
       const league = await createLeague(prisma, `${LEAGUE_CODE_PREFIX}H1`, 'Lame');
 
       expect((await repo.findById(league.id))?.hallOfLameVisible).toBe(true);
-      expect((await repo.update(league.id, { hallOfLameVisible: false })).hallOfLameVisible).toBe(false);
+      const cupSettings = {
+        cupName: league.cupName,
+        platformPointsProfileId: league.platformPointsProfileId,
+        platformChampionshipProfileId: league.platformChampionshipProfileId,
+      };
+      const cup = new PrismaLeagueCupSettingsTransaction(getAppPrisma());
+      const replace = (hallOfLameVisible: boolean) => cup.run((repos) => repos.leagues.replaceCupSettings(league.id, { ...cupSettings, hallOfLameVisible }));
+      expect((await replace(false)).hallOfLameVisible).toBe(false);
       expect((await repo.findById(league.id))?.hallOfLameVisible).toBe(false);
-      expect((await repo.update(league.id, { hallOfLameVisible: true })).hallOfLameVisible).toBe(true);
+      expect((await replace(true)).hallOfLameVisible).toBe(true);
     });
   });
 
-  describe('LeagueRepository.update keeps the league code', () => {
-    it('leaves the league web address as created when an update carries a league code', async () => {
+  describe('LeagueRepository.replaceDetails keeps the league code', () => {
+    it('leaves the league web address as created when the details given carry a league code', async () => {
       const prisma = getPrisma();
       const repo = new PrismaLeagueRepository(getAppPrisma());
       const league = await createLeague(prisma, `${LEAGUE_CODE_PREFIX}K1`, 'Kept Code');
+      const details = { name: 'Renamed', description: league.description, iconKey: league.iconKey, leagueCode: `${LEAGUE_CODE_PREFIX}K2` };
 
-      // @ts-expect-error -- a league update cannot name a league code; the code never changes.
-      const updated = await repo.update(league.id, { name: 'Renamed', leagueCode: `${LEAGUE_CODE_PREFIX}K2` });
+      const updated = await repo.replaceDetails(league.id, details);
 
       expect(updated.name).toBe('Renamed');
       expect(updated.leagueCode).toBe(`${LEAGUE_CODE_PREFIX}K1`);

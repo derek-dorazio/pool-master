@@ -55,9 +55,14 @@ export async function inactivateLeagueMemberUnit(
     return { inactivatedSquadId: null };
   }
 
-  await input.membershipRepo.update(membership.id, {
-    status: LeagueMembershipStatus.INACTIVE,
-  });
+  // Only while still ACTIVE: of two removals of one member at once, the second ends nothing.
+  if (!(await input.membershipRepo.inactivate(membership.id))) {
+    input.logger?.warn({
+      action: 'leagueMemberLifecycle.inactivate.skipped',
+      data: { leagueId: input.leagueId, userId: input.userId, reason: 'inactivated_meanwhile' },
+    }, 'Skipped league member inactivation');
+    return { inactivatedSquadId: null };
+  }
 
   let inactivatedSquadId: string | null = null;
   if (input.squadRepo && input.squadMembershipRepo) {

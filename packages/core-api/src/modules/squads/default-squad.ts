@@ -1,5 +1,5 @@
 import type { SquadMembershipRepository, SquadRepository } from '@poolmaster/shared/db';
-import type { Squad, User } from '@poolmaster/shared/domain';
+import type { Squad, SquadMembership, User } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import { SquadMembershipStatus, TeamIconKey } from '@poolmaster/shared/domain';
 import { resolveAvailableDefaultSquadName } from './squad-name';
@@ -67,15 +67,10 @@ export async function ensureDefaultSquadForLeagueMember(
 
   if (existingMembership && existingSquad) {
     if (!existingSquad.isActive) {
-      await input.squadRepo.update(existingSquad.id, {
-        isActive: true,
-      });
+      await input.squadRepo.activate(existingSquad.id);
     }
 
-    await input.squadMembershipRepo.update(existingMembership.id, {
-      status: SquadMembershipStatus.ACTIVE,
-      joinedAt: new Date(),
-    });
+    await reseated(input.squadMembershipRepo.reactivate(existingMembership.id, new Date()), existingMembership.id);
 
     const reloadedSquad = await input.squadRepo.findById(existingSquad.id);
     if (!reloadedSquad) {
@@ -109,11 +104,7 @@ export async function ensureDefaultSquadForLeagueMember(
   });
 
   if (existingMembership) {
-    await input.squadMembershipRepo.update(existingMembership.id, {
-      squadId: createdSquad.id,
-      status: SquadMembershipStatus.ACTIVE,
-      joinedAt: new Date(),
-    });
+    await reseated(input.squadMembershipRepo.reseat(existingMembership.id, createdSquad.id, new Date()), existingMembership.id);
     input.logger?.info({
       action: 'squad.ensureDefault.reassignedHistoricalMembership',
       data: { leagueId: input.leagueId, userId: input.userId, squadId: createdSquad.id },
@@ -144,4 +135,14 @@ export class DefaultSquadProvisioningError extends Error {
     this.name = 'DefaultSquadProvisioningError';
     this.code = code;
   }
+}
+
+/**
+ * The member's INACTIVE squad membership, seated again. A join holds the league's row lock and read
+ * it INACTIVE behind that lock, so nothing else can have moved it: losing is a broken invariant (a 500).
+ */
+async function reseated(write: Promise<SquadMembership | null>, membershipId: string): Promise<SquadMembership> {
+  const seated = await write;
+  if (!seated) throw new Error(`Squad membership ${membershipId} was read INACTIVE behind the league lock but is no longer INACTIVE.`);
+  return seated;
 }

@@ -294,6 +294,10 @@ export class UserService {
    * The one status write (#2415), for the member and the root admin alike. Who may make the move
    * is `userStatusMoveAllowed`'s; the platform keeps an active root admin; leaving ACTIVE revokes
    * the account's sessions, all but `keepRefreshToken`, in one transaction with the write.
+   *
+   * Unguarded: a known race, #3020. Members' own moves come here too, the move is allowed on the
+   * status read before the write, and the move back to ACTIVE takes no lock: a member whose request
+   * read ACTIVE or INACTIVE while a root admin suspended them can write over the suspension.
    */
   private async moveStatus(
     actor: UserWriteActor,

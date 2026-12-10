@@ -71,6 +71,10 @@ export class PrismaSquaresRepository implements ContestSquaresRepository {
     };
   }
 
+  /**
+   * Unguarded: under the contest's row lock, which every entry write takes, the draw submits every
+   * entry, whatever its status.
+   */
   async recordDraw(draw: ContestSquaresDrawWrite): Promise<ContestEntrySquare[] | 'alreadyDrawn'> {
     try {
       // The contest's read carries its draw time, so the request's remembered contests are forgotten.
