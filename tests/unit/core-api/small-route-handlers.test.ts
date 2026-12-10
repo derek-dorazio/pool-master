@@ -12,6 +12,7 @@ import { createChampionshipHandlers } from '../../../packages/core-api/src/modul
 import { ChampionshipLeagueNotFoundError, ChampionshipService } from '../../../packages/core-api/src/modules/championship/service';
 import { createContestConfigTemplateHandlers } from '../../../packages/core-api/src/modules/contest-config-templates/handler';
 import {
+  ContestConfigTemplateListQueryError,
   ContestConfigTemplateNotFoundError,
   ContestConfigTemplateRulesMismatchError,
   ContestConfigTemplateRankedTopNError,
@@ -224,6 +225,20 @@ describe('contest config template handlers', () => {
 
     expect(reply.body).toEqual({ template });
     expect(listTemplates).toHaveBeenCalledTimes(2);
+  });
+
+  it('refuses a list query that asks none of the three questions with 400 CONTEST_CONFIG_TEMPLATE_LIST_QUERY_UNSUPPORTED', async () => {
+    const handlers = createContestConfigTemplateHandlers(stubInstance(ContestConfigTemplateService, { listTemplates: () => Promise.reject(new ContestConfigTemplateListQueryError()) }), new ReadCache(60_000));
+
+    const reply = await callHandler(handlers.listTemplates, stubRequest({ query: {} }));
+
+    expect(reply).toMatchObject({ statusCode: 400, body: { error: { code: 'CONTEST_CONFIG_TEMPLATE_LIST_QUERY_UNSUPPORTED' } } });
+  });
+
+  it('passes an unexpected list failure on to the global error handler', async () => {
+    const handlers = createContestConfigTemplateHandlers(stubInstance(ContestConfigTemplateService, { listTemplates: () => Promise.reject(boom) }), new ReadCache(60_000));
+
+    await expect(callHandler(handlers.listTemplates, stubRequest({ query: { active: true } }))).rejects.toBe(boom);
   });
 
   it.each<[string, Error, number, string]>([

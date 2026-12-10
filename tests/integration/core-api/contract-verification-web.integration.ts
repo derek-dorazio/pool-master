@@ -614,7 +614,7 @@ describe('Contract verification (web)', () => {
 
     const templateRes = await getApp().inject({
       method: 'GET',
-      url: `/api/v1/contest-config-templates/?sport=GOLF&sportLeagueId=${pgaTour.id}&active=true`,
+      url: `/api/v1/contest-config-templates/?sport=GOLF&sportLeagueId=${pgaTour.id}`,
       headers: owner.headers,
     });
 

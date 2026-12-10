@@ -159,7 +159,7 @@ async function enteredContest() {
   const event = await seedScheduledGolfEvent(`Email Open ${randomUUID().slice(0, 6)}`);
   const templates = await listContestConfigTemplates({
     client: commissioner.client,
-    query: { sportLeagueId: await seededSportLeagueId(getFunctionalPrisma(), 'GOLF', 'PGA TOUR'), active: true },
+    query: { sportLeagueId: await seededSportLeagueId(getFunctionalPrisma(), 'GOLF', 'PGA TOUR') },
   });
   const template = templates.data?.templates.find((candidate) => candidate.contestFormat === ContestFormat.ROSTER && candidate.isDefault);
   expect(template).toBeDefined();

@@ -193,7 +193,7 @@ describe('SDK Functional: a soccer tournament\'s group matchday and knockout rou
     const { commissioner, league, members } = await leagueOfFour();
     const players = [commissioner, ...members];
 
-    const templates = expectDefined((await listContestConfigTemplates({ client: commissioner.client, query: { sportLeagueId, active: true } })).data).templates;
+    const templates = expectDefined((await listContestConfigTemplates({ client: commissioner.client, query: { sportLeagueId } })).data).templates;
     const template = (key: string) => expectDefined(templates.find((row) => row.templateKey === key), key);
 
     // --- The sweepstakes, drawn before a ball is kicked --------------------------------------------

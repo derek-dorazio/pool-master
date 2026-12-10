@@ -38,8 +38,8 @@ test('every feed league\'s contest types are listed against the rows that play t
     const providerLeagueId = run.providerLeagueIds.get(code);
     if (providerLeagueId === undefined) throw new Error(`${league.name}'s slots are mapped to ${code}, which the provider does not list`);
     await must(updateSportLeague({ client: admin, path: { sportLeagueId: league.id }, body: { syncProviderLeagueId: providerLeagueId } }), `Turn on ${league.name}'s sync`);
-    const { templates } = await must(listContestConfigTemplates({ client: admin, query: { sportLeagueId: league.id, active: true } }), `List ${league.name}'s setups`);
-    for (const template of templates) offered.add(pairKey(league.urlSegment, template.contestType));
+    const { templates } = await must(listContestConfigTemplates({ client: admin, query: { sportLeagueId: league.id } }), `List ${league.name}'s setups`);
+    for (const template of templates.filter((each) => each.active)) offered.add(pairKey(league.urlSegment, template.contestType));
   }
 
   const covered = new Set(COVERED.map((each) => pairKey(each.league, each.contestType)));

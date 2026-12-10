@@ -42988,12 +42988,12 @@
         "type": "object",
         "properties": {
           "sportLeagueId": {
-            "description": "Only this sport league's templates; never another league's. Omitted: every template regardless of league. The create flow passes the chosen event's sport league.",
+            "description": "This sport league's templates; never another league's. Alone: all of them, active or not (the root admin League page). With slotDefinitionIds: Create contest's choices.",
             "type": "string",
             "format": "uuid"
           },
           "slotDefinitionIds": {
-            "description": "Only templates covering one of these slot definitions (#2010): repeat the parameter for several. The create flow passes the chosen event's (SportEventDto.slotDefinitionIds).",
+            "description": "With sportLeagueId, only that league's active templates covering one of these slot definitions (#2010): Create contest's choices for the chosen event (SportEventDto.slotDefinitionIds). Repeat the parameter for several.",
             "type": "array",
             "items": {
               "type": "string",
@@ -43001,12 +43001,12 @@
             }
           },
           "active": {
-            "description": "Only active (true) or inactive (false) templates. Omitted: both. The create flow asks for active ones.",
+            "description": "true alone: every active template of every sport league (How to Play).",
             "type": "boolean"
           }
         },
         "additionalProperties": false,
-        "description": "Filters for listing contest configuration templates. Every filter is optional."
+        "description": "Which templates to list (#2984), one of three questions: sportLeagueId alone, sportLeagueId with slotDefinitionIds, or active=true alone. Any other combination is refused (400 CONTEST_CONFIG_TEMPLATE_LIST_QUERY_UNSUPPORTED)."
       },
       "ContestConfigTemplateListResponse": {
         "type": "object",
@@ -105337,7 +105337,7 @@
         "tags": [
           "Contest Config Templates"
         ],
-        "description": "The seeded configurations a contest can be created from. Anyone may read them, signed in or not: they are product copy shown on the public How to Play page. Every filter is optional; the create flow asks for the chosen event's sport league's active templates (every template is one league's) covering one of the event's slot definitions.",
+        "description": "The seeded configurations a contest can be created from. Anyone may read them, signed in or not: they are product copy shown on the public How to Play page. The query asks one of three questions: one sport league's templates, active or not (sportLeagueId); every active template (active=true); or Create contest's choices, the sport league's active templates covering one of the chosen event's slot definitions (sportLeagueId and slotDefinitionIds). Any other combination is refused (400 CONTEST_CONFIG_TEMPLATE_LIST_QUERY_UNSUPPORTED).",
         "parameters": [
           {
             "schema": {
@@ -105347,7 +105347,7 @@
             "in": "query",
             "name": "sportLeagueId",
             "required": false,
-            "description": "Only this sport league's templates; never another league's. Omitted: every template regardless of league. The create flow passes the chosen event's sport league."
+            "description": "This sport league's templates; never another league's. Alone: all of them, active or not (the root admin League page). With slotDefinitionIds: Create contest's choices."
           },
           {
             "schema": {
@@ -105360,7 +105360,7 @@
             "in": "query",
             "name": "slotDefinitionIds",
             "required": false,
-            "description": "Only templates covering one of these slot definitions (#2010): repeat the parameter for several. The create flow passes the chosen event's (SportEventDto.slotDefinitionIds)."
+            "description": "With sportLeagueId, only that league's active templates covering one of these slot definitions (#2010): Create contest's choices for the chosen event (SportEventDto.slotDefinitionIds). Repeat the parameter for several."
           },
           {
             "schema": {
@@ -105369,7 +105369,7 @@
             "in": "query",
             "name": "active",
             "required": false,
-            "description": "Only active (true) or inactive (false) templates. Omitted: both. The create flow asks for active ones."
+            "description": "true alone: every active template of every sport league (How to Play)."
           }
         ],
         "security": [],

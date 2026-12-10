@@ -130,7 +130,7 @@ describe('SDK Functional: the 2025 NCAA singles championships', () => {
 
       const templates = expectDefined((await listContestConfigTemplates({
         client: admin.client,
-        query: { sportLeagueId: sportLeague.id, active: true },
+        query: { sportLeagueId: sportLeague.id },
       })).data).templates;
       // One default each for tiered, budget, sweepstakes and bracket; tennis has no survivor (#2164).
       expect(templates.filter((template) => template.isDefault)).toHaveLength(4);

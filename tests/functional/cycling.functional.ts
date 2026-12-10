@@ -135,7 +135,7 @@ describe('SDK Functional: Cycling UCI WorldTour Top 10 points', () => {
     // The tour's own templates, never the women's tour's.
     const templates = expectDefined((await listContestConfigTemplates({
       client: commissioner.client,
-      query: { sportLeagueId: worldTour.id, active: true },
+      query: { sportLeagueId: worldTour.id },
     })).data).templates
       .filter((template) => template.contestFormat === ContestFormat.ROSTER);
     expect(templates.map((template) => template.templateKey).sort()).toEqual([

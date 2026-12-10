@@ -567,7 +567,10 @@ export function fakeContestConfigTemplateRepo(
   return {
     findById: one(),
     findOfferedContestTypes: async () => new Map(),
-    list: many(),
+    findOfLeague: many(),
+    findActive: many(),
+    findActiveOfLeague: many(),
+    findActiveCoveringSlotDefinitions: many(),
     update: echoUpdate(),
     findSlotDefinitions: many(),
     ...overrides,
