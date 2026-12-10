@@ -17,7 +17,6 @@
 import type { PrismaClient } from '@prisma/client';
 import type { FastifyBaseLogger } from 'fastify';
 import type { DomainEvents } from '../domain-events';
-import type { EventLifecycleService } from '../events/event-lifecycle-service';
 import type { BoardLayout, CompetitionFieldSource, ContestRoundCoverage, ContestScoringSettings, SportEvent } from '@poolmaster/shared/domain';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import type { ParticipantScore } from '../contests/contest-leaderboard-calculator';
@@ -36,11 +35,6 @@ export interface LiveScoreWriteDeps {
   providerId: string;
   /** What follows the changes a write makes (#1946): the app's one map. */
   domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>;
-  /**
-   * The app's event lifecycle: a provider's result that passes a contest's cutoff puts it live
-   * with its "Contest is live" email, as an admin's does (#1954).
-   */
-  contestActivation: Pick<EventLifecycleService, 'activateContestsPastCutoff'>;
   /**
    * Where a write raises what a root admin must look at: a result corrected after its slot
    * completed (18.B); and which of a game's findings a root admin waived (#2476).

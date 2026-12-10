@@ -17,6 +17,7 @@ import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-da
 import { inMemoryBackgroundJobs, testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { heldElsewhere, heldHere } from '../../support/job-locks';
 import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
+import { runnableSweep } from '../../support/runnable-sweep';
 
 const NOW = new Date('2026-11-27T18:00:00.000Z');
 const minutes = (count: number) => count * 60_000;
@@ -94,7 +95,7 @@ function tickOf(options: {
   };
   const sportLeagues = { findEventSynced: jest.fn(async () => options.leagues) };
   const logger = fakeLogger();
-  const tick = new SyncTick({
+  const tick = runnableSweep((sweeps) => new SyncTick({ sweeps,
     sportLeagues,
     dueWork,
     jobHistory: jobs,
@@ -110,7 +111,7 @@ function tickOf(options: {
     jobLock: options.lock === 'elsewhere' ? heldElsewhere() : heldHere(),
     now: () => now,
     logger,
-  });
+  }));
   const syncRows = () => jobs.rows.filter((row) => row.type !== BackgroundJobType.CHECK_PROVIDER_FINDINGS);
   return {
     tick,
@@ -418,7 +419,7 @@ describe('SyncTick', () => {
   it('does nothing while another server task holds the tick\'s lock', async () => {
     const { tick, jobs } = tickOf({ leagues: [league()], lock: 'elsewhere' });
 
-    await tick.runTick();
+    await tick.runSweep();
 
     expect(jobs.rows).toHaveLength(0);
   });

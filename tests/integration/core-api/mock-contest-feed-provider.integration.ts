@@ -2,7 +2,7 @@ import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/b
 import { ownEventName } from '../../support/provider-own-event';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { expect } from '@jest/globals';
-import { NO_CONTEST_ACTIVATION, testDomainEvents } from '../../support/domain-events';
+import { testDomainEvents } from '../../support/domain-events';
 import { randomUUID } from 'node:crypto';
 import { fieldWindowEventIds, ProviderCode, ProviderSyncKind, Sport } from '@poolmaster/shared/domain';
 import type { SyncedLeagueRef } from '@poolmaster/shared/db';
@@ -55,6 +55,7 @@ import { contestOnEvents, contestTemplateId, entrySlotsCreate } from '../../supp
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { dateSyncedSlot } from '../../support/test-slots';
+import { runnableSweep } from '../../support/runnable-sweep';
 
 const providerId = 'balldontlie';
 /** The mock feed's golf events: the fake answers as BALLDONTLIE, and its event ids start `golf-`. */
@@ -740,7 +741,7 @@ describe('mock contest feed provider event-first verification', () => {
       // The tick also checks the provider's findings, which are not this test's (#2921).
       CHECK_PROVIDER_FINDINGS: () => Promise.resolve(DISCARD_BACKGROUND_JOB),
     });
-    const syncTick = new SyncTick({
+    const syncTick = runnableSweep((sweeps) => new SyncTick({ sweeps,
       sportLeagues: new PrismaSportLeagueRepository(getAppPrisma()),
       dueWork,
       jobHistory: new PrismaBackgroundJobRepository(getAppPrisma()),
@@ -756,7 +757,7 @@ describe('mock contest feed provider event-first verification', () => {
       providerHasPlayerStats: () => true,
       jobLock: heldHere(),
       now: () => syncVerificationNow,
-    });
+    }));
 
     const linked = await linkProviderGolfEvents(new Date('2026-04-01T00:00:00.000Z'), new Date('2026-06-30T23:59:59.999Z'));
     expect(linked).toBeGreaterThan(0);
@@ -860,7 +861,7 @@ describe('mock contest feed provider event-first verification', () => {
     const eventSyncJobs = integrationEventSyncJobs(registry, {
       onEventDetail: (detail, scope) => persistence.persistEventDetailWithDiagnostics(detail, scope),
       onLiveScores: async (result, scope) =>
-        publishLiveScoreUpdate(result, { sportEventId: scope.sportEventId }, { contestActivation: NO_CONTEST_ACTIVATION, prisma, providerId: scope.providerId, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings() }),
+        publishLiveScoreUpdate(result, { sportEventId: scope.sportEventId }, { prisma, providerId: scope.providerId, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings() }),
     });
     const rootAdmin = await createTestUser({
       displayName: 'Golf Live E2E Root Admin',

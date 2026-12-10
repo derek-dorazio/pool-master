@@ -50,7 +50,7 @@ import {
 import type { IngestionAlwaysOnSchedulePolicy, IngestionFeedSchedulePolicy, IngestionScheduleConfig } from '@poolmaster/shared/dto/config.dto';
 import type { JobLock } from '../../core/job-lock';
 import { SCHEDULE_START } from '../../core/job-start';
-import { LockedSweep } from '../../core/locked-sweep';
+import type { Sweep, SweepFactory } from '../../core/locked-sweep';
 import { schedulePolicyDelayMs } from '../../core/schedule-policy-delay';
 import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
 import { SyncLeagueEventsOf, syncLeagueEventsJob } from '../events/league-events-sync-job';
@@ -109,6 +109,8 @@ export interface SyncTickOptions {
   statCorrectionHours: (providerLeagueId: string) => number | undefined;
   /** Whether a provider's plan includes player stats: its Provider row's `hasPlayerStats`, read each tick (#2026). */
   providerHasPlayerStats: (providerCode: ProviderCode) => boolean;
+  /** Makes its sweep: `lockedSweeps` in the app. */
+  sweeps: SweepFactory;
   jobLock: JobLock;
   now?: () => Date;
   logger?: FastifyBaseLogger;
@@ -135,12 +137,12 @@ function intervalFor(policy: IngestionFeedSchedulePolicy | IngestionAlwaysOnSche
 
 /** The one scheduler of provider syncs: each minute it queues what `sync-due-work` says is due. */
 export class SyncTick {
-  private readonly sweep: LockedSweep;
+  private readonly sweep: Sweep;
   private readonly now: () => Date;
 
   constructor(private readonly options: SyncTickOptions) {
     this.now = options.now ?? (() => new Date());
-    this.sweep = new LockedSweep({
+    this.sweep = options.sweeps({
       lockKey: LOCK_KEY,
       jobLock: options.jobLock,
       intervalMs: SYNC_TICK_MS,
@@ -158,10 +160,6 @@ export class SyncTick {
     this.sweep.stop();
   }
 
-  /** One tick, when this task holds the lock and no tick is still running here. Exposed so tests need not wait on the timer. */
-  runTick(): Promise<void> {
-    return this.sweep.run();
-  }
 
   /** What one tick queues, written in one write; answers how many jobs were written. */
   async tick(): Promise<number> {

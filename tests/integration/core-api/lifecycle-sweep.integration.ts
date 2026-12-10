@@ -49,6 +49,7 @@ import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { sweepstakesDrawReceiptsJobHandler } from '../../../packages/core-api/src/modules/selections/draw-receipts-job-handler';
 import { makeSeasonCurrent } from '../../support/current-season';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
+import { runnableSweep } from '../../support/runnable-sweep';
 
 let jobLock: PostgresJobLock;
 
@@ -161,13 +162,13 @@ function lifecycleSweep(now: Date, { wakesSender }: { wakesSender?: false } = {}
     findings: integrationSyncFindings(prisma),
     goLiveJobs: jobs.queue,
   });
-  const scheduler = new EventLifecycleScheduler({
+  const scheduler = runnableSweep((sweeps) => new EventLifecycleScheduler({ sweeps,
     sportEvents: new PrismaSportEventRepository(prisma),
     jobs: jobs.queue,
     jobLock,
     logger,
     now: () => now,
-  });
+  }));
   const draftEventNotices = createDraftEventNotices(prisma, {
     email,
     jobs: jobs.queue,
@@ -185,7 +186,7 @@ function lifecycleSweep(now: Date, { wakesSender }: { wakesSender?: false } = {}
       draftEventNotices,
     }),
     { kind: DueNotificationKind.DRAW_RECEIPTS, notifications: drawReceipts },
-  ].map((due) => new DueNotificationsScheduler({ ...due, jobLock, logger, now: () => now }));
+  ].map((due) => runnableSweep((sweeps) => new DueNotificationsScheduler({ sweeps,  ...due, jobLock, logger, now: () => now })));
   /** The lifecycle sweep, then every kind's sweep, as their timers would run them. */
   const sweep = async (): Promise<void> => {
     await scheduler.runSweep();
@@ -456,7 +457,7 @@ describe('event lifecycle sweep through the app client (#1303)', () => {
 
     const one = await dueWeeks(1);
     // No runner here, so every job the sweep queues is still waiting when the next sweep comes.
-    const scheduler = new EventLifecycleScheduler({ sportEvents: new PrismaSportEventRepository(getAppPrisma()), jobs: integrationBackgroundJobs().queue, jobLock, logger: fakeLogger() });
+    const scheduler = runnableSweep((sweeps) => new EventLifecycleScheduler({ sweeps,  sportEvents: new PrismaSportEventRepository(getAppPrisma()), jobs: integrationBackgroundJobs().queue, jobLock, logger: fakeLogger() }));
     const { statements: forOne } = await recordStatements(() => scheduler.runSweep());
     const three = await dueWeeks(3);
     const { statements: forFour } = await recordStatements(() => scheduler.runSweep());

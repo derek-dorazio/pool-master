@@ -1300,19 +1300,7 @@ export class ContestService {
     };
   }
 
-  /**
-   * Each ranked entry's place in a contest as it stands, by squad: what a cup's "if it ended now"
-   * projection reads (#841), off the same leaderboard the contest page shows. Before any picks are
-   * revealed nothing is ranked yet, so it is empty, as it is for squares, whose grid has no places
-   * until the contest settles. An entry with nothing scored has no place and is left out.
-   */
-  async livePositionsOf(contestId: string): Promise<RankedContestEntry[]> {
-    const board = await this.liveBoardForPositionsOf(contestId);
-    await this.rebuildStaleStoredBoards([board]);
-    return positionsOn(board);
-  }
-
-  /** `livePositionsOf`'s board: none ranked before any picks are revealed. */
+  /** A contest's board for its live positions: none ranked before any picks are revealed. */
   private async liveBoardForPositionsOf(contestId: string): Promise<LiveBoard> {
     const contest = await this.deps.contests.findById(contestId);
     if (!contest) {
@@ -1328,8 +1316,11 @@ export class ContestService {
   }
 
   /**
-   * `livePositionsOf` for several contests, by contest id, in the same statements however many
-   * (#1315): their stored boards are read together (#1435), and the ones not current are built
+   * Each ranked entry's place in each contest as it stands, by squad and contest id: what a cup's
+   * "if it ended now" projection reads (#841), off the same leaderboard the contest page shows.
+   * Before any picks are revealed nothing is ranked yet, so a contest's is empty, as it is for
+   * squares, whose grid has no places until the contest settles. An entry with nothing scored has
+   * no place and is left out. In the same statements however many contests (#1315): their stored boards are read together (#1435), and the ones not current are built
    * side by side on reads batched across them, the stale stored ones then rebuilt by jobs asked
    * for in one write (#1788).
    */

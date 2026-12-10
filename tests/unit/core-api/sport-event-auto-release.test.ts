@@ -32,6 +32,7 @@ import { fakeContestConfigurationRepo, fakeContestRepo } from '../../support/rep
 import { NO_SETTLE_JOBS } from '../../support/event-settlement';
 
 import { buildProviderMapping } from '../../factories';
+import { runnableSweep } from '../../support/runnable-sweep';
 
 const NOW = new Date('2026-01-15T12:00:00.000Z');
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -73,12 +74,12 @@ function setup() {
     now: () => NOW,
   });
   const jobRows = inMemoryBackgroundJobs(() => NOW);
-  const scheduler = new SportEventAutoReleaseScheduler({
+  const scheduler = runnableSweep((sweeps) => new SportEventAutoReleaseScheduler({ sweeps,
     sportEvents,
     jobs: new BackgroundJobQueue({ jobs: jobRows, currentStart: testCurrentJobStart }),
     jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
     now: () => NOW,
-  });
+  }));
   return { store, service, sportLeague, scheduler, jobRows };
 }
 
@@ -398,12 +399,12 @@ describe('SportEventAutoReleaseScheduler: the hourly sweep (#1823)', () => {
     const { store, sportLeague, jobRows } = setup();
     await readySyncedDraft(store, sportLeague.id, 3);
     const logger = fakeLogger();
-    const logged = new SportEventAutoReleaseScheduler({
+    const logged = runnableSweep((sweeps) => new SportEventAutoReleaseScheduler({ sweeps,
       sportEvents: store.sportEventRepo(),
       jobs: new BackgroundJobQueue({ jobs: jobRows, currentStart: testCurrentJobStart }),
       jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
       logger,
-    });
+    }));
 
     logged.start();
     logged.stop();

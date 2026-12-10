@@ -563,12 +563,12 @@ describe('Pick\'em settlement freezes the last live board (#1435)', () => {
   });
 });
 
-describe('ContestService.livePositionsOf — pick\'em', () => {
+describe('ContestService.livePositionsOfMany — pick\'em', () => {
   it('ranks nobody in a live pick\'em contest before its first kickoff, so a cup projects nothing from it yet', async () => {
     const context = setup();
     context.setNow(BEFORE_KICKOFF);
 
-    expect(await context.contestService.livePositionsOf(context.contest.id)).toEqual([]);
+    expect((await context.contestService.livePositionsOfMany([context.contest.id])).get(context.contest.id)).toEqual([]);
   });
 
   it('gives a cup the stored pick\'em board\'s places while it is current, rather than computing the board again (#1575)', async () => {
@@ -579,7 +579,7 @@ describe('ContestService.livePositionsOf — pick\'em', () => {
     placeOnStoredBoard(context.world.leaderboardSnapshots, context.contest.id, 'entry-cara', 2);
     const cara = expectDefined(context.world.entries.get('entry-cara')).squadId;
 
-    expect(await context.contestService.livePositionsOf(context.contest.id)).toContainEqual({ squadId: cara, position: 2 });
+    expect((await context.contestService.livePositionsOfMany([context.contest.id])).get(context.contest.id)).toContainEqual({ squadId: cara, position: 2 });
   });
 
   it('computes the pick\'em board again, rather than answering from the stored one, when that was stored under an older board format (#1761)', async () => {
@@ -599,7 +599,7 @@ describe('ContestService.livePositionsOf — pick\'em', () => {
     context.play(context.week1Games.g1, MatchSide.HOME, 24, 17);
     const squadOf = (name: string) => expectDefined([...context.world.entries.values()].find((entry) => entry.name === name)).squadId;
 
-    expect(await context.contestService.livePositionsOf(context.contest.id)).toEqual([
+    expect((await context.contestService.livePositionsOfMany([context.contest.id])).get(context.contest.id)).toEqual([
       { squadId: squadOf('Alice'), position: 1 },
       { squadId: squadOf('Bob'), position: 1 },
       { squadId: squadOf('Cara'), position: 3 },

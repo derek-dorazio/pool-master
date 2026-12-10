@@ -19,7 +19,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { ContestSquaresRepository } from '@poolmaster/shared/db';
 import type { JobLock } from '../../core/job-lock';
-import { LockedSweep } from '../../core/locked-sweep';
+import type { Sweep, SweepFactory } from '../../core/locked-sweep';
 import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
 import { drawSquaresBoardJob } from './squares-draw-job';
 import { AUTO_DRAW_LEAD_MS } from './auto-draw';
@@ -34,18 +34,20 @@ export interface SquaresAutoDrawSchedulerOptions {
   squares: Pick<ContestSquaresRepository, 'findDueForAutoDraw'>;
   jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
   /** Keeps the sweep to one server task. */
+  /** Makes its sweep: `lockedSweeps` in the app. */
+  sweeps: SweepFactory;
   jobLock: JobLock;
   logger?: FastifyBaseLogger;
   now?: () => Date;
 }
 
 export class SquaresAutoDrawScheduler {
-  private readonly lockedSweep: LockedSweep;
+  private readonly lockedSweep: Sweep;
   private readonly now: () => Date;
 
   constructor(private readonly options: SquaresAutoDrawSchedulerOptions) {
     this.now = options.now ?? (() => new Date());
-    this.lockedSweep = new LockedSweep({
+    this.lockedSweep = options.sweeps({
       lockKey: SWEEP_LOCK_KEY,
       jobLock: options.jobLock,
       intervalMs: SWEEP_INTERVAL_MS,
@@ -64,10 +66,6 @@ export class SquaresAutoDrawScheduler {
     this.lockedSweep.stop();
   }
 
-  /** One sweep, when this task holds the lock and no sweep is still running here. Exposed so tests need not wait on the timer. */
-  runSweep(): Promise<void> {
-    return this.lockedSweep.run();
-  }
 
   private async sweep(): Promise<void> {
     const now = this.now();

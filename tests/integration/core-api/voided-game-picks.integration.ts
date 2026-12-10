@@ -22,14 +22,12 @@ import { slotLabel } from '@poolmaster/shared/display-strings';
 import { PrismaContestEntryRepository, PrismaContestRepository, PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters';
 import { publishLiveScoreUpdate } from '../../../packages/core-api/src/modules/ingestion/core/score-publisher';
 import { headToHeadScoringFamily } from '../../../packages/core-api/src/modules/scoring-families/head-to-head';
-import { createEventLifecycleService } from '../../../packages/core-api/src/modules/events/wiring';
 import { createPredictionService } from '../../../packages/core-api/src/modules/selections/wiring';
 import { reopenVoidedEntryWeeksJobHandler, voidUnplayedGamePicksJobHandler } from '../../../packages/core-api/src/modules/selections/void-game-picks-job';
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { contestOnEvents, contestTemplateId, entrySlotOfEventInFixture } from '../../support/contest-rows';
 import { testDomainEvents } from '../../support/domain-events';
-import { NO_SETTLE_JOBS } from '../../support/event-settlement';
 import { expectDefined } from '../../support/expect-defined';
 import { fakeLogger } from '../../support/fake-logger';
 import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
@@ -156,7 +154,6 @@ function publish(sportEventId: string, games: GameScoreUpdate[]) {
       prisma: getAppPrisma(),
       providerId: PROVIDER,
       domainEvents,
-      contestActivation: createEventLifecycleService(getAppPrisma(), { domainEvents, ...NO_SETTLE_JOBS, findings: integrationSyncFindings(), goLiveJobs: queue }),
       scoringFamilyForEvent: () => headToHeadScoringFamily,
       findings: integrationSyncFindings(),
     },

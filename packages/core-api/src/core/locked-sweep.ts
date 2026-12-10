@@ -37,7 +37,25 @@ export interface LockedSweepOptions {
   logger?: FastifyBaseLogger;
 }
 
-export class LockedSweep {
+/** A started sweep as its scheduler holds it. */
+export interface Sweep {
+  start(): void;
+  stop(): void;
+  /** One run, when this task holds the lock and its last run here has ended. */
+  run(): Promise<void>;
+}
+
+/**
+ * Makes a scheduler's sweep (#3081). Every scheduler takes one, so the app wires `lockedSweeps`
+ * and a test keeps the sweep it made to run it, rather than each scheduler exposing a run method
+ * of its own for tests.
+ */
+export type SweepFactory = (options: LockedSweepOptions, work: () => Promise<void>) => Sweep;
+
+/** The app's sweeps: each a `LockedSweep`. */
+export const lockedSweeps: SweepFactory = (options, work) => new LockedSweep(options, work);
+
+export class LockedSweep implements Sweep {
   private timer?: ReturnType<typeof setTimeout>;
   private running = false;
   /** Bumped by each start and stop, so a read-interval run that ends after a stop schedules nothing. */

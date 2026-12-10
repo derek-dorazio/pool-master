@@ -35,7 +35,8 @@ import { post, reg } from '../../support/provider-places';
 import { mockFn } from '../../support/mock-fn';
 import { type ProviderSyncFindingService } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
 import { expectDefined } from '../../support/expect-defined';
-import { SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
+import { SyncLeagueEventsOf, syncLeagueEventsJob } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
+import { SCHEDULE_START } from '../../../packages/core-api/src/core/job-start';
 
 // A sport league's events sync (#1819, #2003): what its job does with the provider's events for
 // each Season it reads, the run it records, how a failure ends it, and the two triggers (the
@@ -189,7 +190,11 @@ function build(options: {
     sleep: () => Promise.resolve(),
   });
   if (options.wakes !== false) queue.wakes(runner);
-  return { sync, runner, jobs, syncRuns, seasonSchedule, seasonTeams, sportEvents, findings, sourceResolves: () => sourceResolvesOf(findings), logger, slotStatuses };
+  // What the sync tick queues for the leagues' events syncs: one scheduled job each.
+  const queueScheduled = () => queue.enqueueAll(options.leagues
+    .filter((league) => league.selectedProviderMapping !== null && league.isActive)
+    .map((league) => syncLeagueEventsJob(queue, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: league.id }, { start: SCHEDULE_START, providerCode: expectDefined(league.selectedProviderMapping).providerCode })));
+  return { sync, queueScheduled, runner, jobs, syncRuns, seasonSchedule, seasonTeams, sportEvents, findings, sourceResolves: () => sourceResolvesOf(findings), logger, slotStatuses };
 }
 
 /** A lease renewal for a try that still holds its claim. */
@@ -209,22 +214,7 @@ function syncedLeague(seasons: Map<string, SyncableSportLeagueSeason[]>, overrid
 }
 
 describe('LeagueEventsSync', () => {
-  describe('the schedule', () => {
-    it('queues one events sync job per active synced league, scoped to the league, naming no Season so the job reads its Seasons when it runs', async () => {
-      const seasons = new Map<string, SyncableSportLeagueSeason[]>();
-      const pga = syncedLeague(seasons);
-      const lpga = syncedLeague(seasons, { name: 'LPGA' });
-      const unsynced = syncedLeague(seasons, { selectedProviderMapping: null });
-      const { sync, jobs } = build({ leagues: [pga, lpga, unsynced], seasons, wakes: false });
-
-      await expect(sync.queueScheduled()).resolves.toBe(2);
-
-      expect(jobs.rows.map((job) => [job.type, job.sportLeagueId, job.sportEventId, job.payload, job.trigger])).toEqual([
-        [BackgroundJobType.SYNC_LEAGUE_EVENTS, pga.id, undefined, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: pga.id }, JobTrigger.SCHEDULE],
-        [BackgroundJobType.SYNC_LEAGUE_EVENTS, lpga.id, undefined, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: lpga.id }, JobTrigger.SCHEDULE],
-      ]);
-    });
-
+  describe('a scheduled run', () => {
     it('in January the sync still reads the NFL Season being played, which began the autumn before, rather than reading by calendar year', async () => {
       const seasons = new Map<string, SyncableSportLeagueSeason[]>();
       // The 2026 NFL Season runs from September 2026 to the Super Bowl in February 2027.
@@ -242,26 +232,6 @@ describe('LeagueEventsSync', () => {
       expect(seasonSchedule.listSeasonEvents.mock.calls.map(([, providerSeasonId]) => providerSeasonId)).toEqual(['2026', '2027']);
     });
 
-    it('makes every league\'s scheduled job due now, with no league held back behind another', async () => {
-      const seasons = new Map<string, SyncableSportLeagueSeason[]>();
-      const nba = syncedLeague(seasons, { name: 'NBA' });
-      const mlb = syncedLeague(seasons, { name: 'MLB' });
-      const { sync, jobs } = build({ leagues: [nba, mlb], seasons, wakes: false });
-
-      await sync.queueScheduled();
-
-      expect(jobs.rows.map((job) => job.runAt)).toEqual([NOW, NOW]);
-    });
-
-    it('queues nothing more for a league whose sync is still waiting to run', async () => {
-      const seasons = new Map<string, SyncableSportLeagueSeason[]>();
-      const pga = syncedLeague(seasons);
-      const { sync, jobs } = build({ leagues: [pga], seasons, wakes: false });
-
-      await sync.queueScheduled();
-      await expect(sync.queueScheduled()).resolves.toBe(0);
-      expect(jobs.rows).toHaveLength(1);
-    });
   });
 
   describe('Sync now', () => {
@@ -293,8 +263,8 @@ describe('LeagueEventsSync', () => {
     it('answers the job already waiting for the league\'s same Seasons rather than queueing a second', async () => {
       const seasons = new Map<string, SyncableSportLeagueSeason[]>();
       const pga = syncedLeague(seasons);
-      const { sync, jobs } = build({ leagues: [pga], seasons, wakes: false });
-      await sync.queueScheduled();
+      const { sync, jobs, queueScheduled } = build({ leagues: [pga], seasons, wakes: false });
+      await queueScheduled();
       const waiting = jobs.rows[0];
 
       const job = await sync.syncNow({ sportLeagueId: pga.id, requestedByUserId: randomUUID() });
@@ -307,8 +277,8 @@ describe('LeagueEventsSync', () => {
       const seasons = new Map<string, SyncableSportLeagueSeason[]>();
       const own = seasonsOf();
       const pga = syncedLeague(seasons, {}, own);
-      const { sync, jobs } = build({ leagues: [pga], seasons, wakes: false });
-      await sync.queueScheduled();
+      const { sync, jobs, queueScheduled } = build({ leagues: [pga], seasons, wakes: false });
+      await queueScheduled();
       const waiting = jobs.rows[0];
 
       const job = await sync.syncNow({ sportLeagueId: pga.id, sportLeagueSeasonId: own.last.id, requestedByUserId: randomUUID() });
@@ -561,9 +531,9 @@ describe('LeagueEventsSync', () => {
       const seasons = new Map<string, SyncableSportLeagueSeason[]>();
       const own = seasonsOf();
       const pga = syncedLeague(seasons, {}, own);
-      const { sync, runner, seasonSchedule, sportEvents } = build({ leagues: [pga], seasons });
+      const { runner, seasonSchedule, sportEvents, queueScheduled } = build({ leagues: [pga], seasons });
 
-      await sync.queueScheduled();
+      await queueScheduled();
       await runner.drain();
 
       expect(seasonSchedule.listSeasonEvents.mock.calls).toEqual([[pga.id, '2026'], [pga.id, '2027']]);
@@ -1082,9 +1052,9 @@ describe('LeagueEventsSync', () => {
       const keepProviderEventsCurrent = jest.fn()
         .mockResolvedValueOnce([{ sportEventId: movedId, externalId: 'moved', changed: ['startDate'], membersToldRecently: false }])
         .mockResolvedValue([]);
-      const { sync, runner, jobs, syncRuns } = build({ leagues: [pga], seasons, keepProviderEventsCurrent });
+      const { runner, jobs, syncRuns, queueScheduled } = build({ leagues: [pga], seasons, keepProviderEventsCurrent });
 
-      await sync.queueScheduled();
+      await queueScheduled();
       await runner.drain();
 
       const [job] = jobs.rows;
@@ -1149,9 +1119,9 @@ describe('LeagueEventsSync', () => {
     it('shows its progress on the run after each Season while it runs', async () => {
       const seasons = new Map<string, SyncableSportLeagueSeason[]>();
       const pga = syncedLeague(seasons);
-      const { sync, runner, syncRuns } = build({ leagues: [pga], seasons });
+      const { runner, syncRuns, queueScheduled } = build({ leagues: [pga], seasons });
 
-      await sync.queueScheduled();
+      await queueScheduled();
       await runner.drain();
 
       const inProgress = syncRuns.update.mock.calls.filter(([, update]) => update.status === ProviderSyncRunStatus.IN_PROGRESS);
@@ -1163,9 +1133,9 @@ describe('LeagueEventsSync', () => {
       const pga = syncedLeague(seasons);
       const listSeasonEvents = jest.fn<ReturnType<ListSeasonEvents>, Parameters<ListSeasonEvents>>()
         .mockRejectedValue(new ProviderSeasonScheduleError('Your plan does not include the PGA TOUR.', 'PROVIDER_LEAGUE_REFUSED', 422));
-      const { sync, runner, jobs, syncRuns, logger } = build({ leagues: [pga], seasons, listSeasonEvents });
+      const { runner, jobs, syncRuns, logger, queueScheduled } = build({ leagues: [pga], seasons, listSeasonEvents });
 
-      await sync.queueScheduled();
+      await queueScheduled();
       await runner.drain();
 
       expect(jobs.rows[0]).toMatchObject({ status: BackgroundJobStatus.FAILED, attempts: 1, lastError: expect.stringContaining('PROVIDER_LEAGUE_REFUSED') });
@@ -1181,9 +1151,9 @@ describe('LeagueEventsSync', () => {
       const pga = syncedLeague(seasons);
       const listSeasonEvents = jest.fn<ReturnType<ListSeasonEvents>, Parameters<ListSeasonEvents>>()
         .mockRejectedValue(new ProviderSeasonScheduleError('BALLDONTLIE reads no enabled league with the code "xfl" for this sport.', 'PROVIDER_LEAGUE_UNKNOWN', 422));
-      const { sync, runner, jobs, syncRuns, findings, sourceResolves } = build({ leagues: [pga], seasons, listSeasonEvents });
+      const { runner, jobs, syncRuns, findings, sourceResolves, queueScheduled } = build({ leagues: [pga], seasons, listSeasonEvents });
 
-      await sync.queueScheduled();
+      await queueScheduled();
       await runner.drain();
 
       expect(findings.raiseOfSource).toHaveBeenCalledWith('balldontlie', [{
@@ -1203,9 +1173,9 @@ describe('LeagueEventsSync', () => {
     it('resolves the league\'s open PROVIDER_LEAGUE_UNKNOWN finding once a later events sync of it completes', async () => {
       const seasons = new Map<string, SyncableSportLeagueSeason[]>();
       const pga = syncedLeague(seasons);
-      const { sync, runner, syncRuns, findings } = build({ leagues: [pga], seasons });
+      const { runner, syncRuns, findings, queueScheduled } = build({ leagues: [pga], seasons });
 
-      await sync.queueScheduled();
+      await queueScheduled();
       await runner.drain();
 
       expect(syncRuns.rows[0]).toMatchObject({ status: ProviderSyncRunStatus.COMPLETED });
@@ -1217,9 +1187,9 @@ describe('LeagueEventsSync', () => {
       const pga = syncedLeague(seasons);
       const listSeasonEvents = jest.fn<ReturnType<ListSeasonEvents>, Parameters<ListSeasonEvents>>()
         .mockRejectedValue(new ProviderSeasonScheduleError('Your plan does not include the PGA TOUR.', 'PROVIDER_LEAGUE_REFUSED', 422));
-      const { sync, runner, findings } = build({ leagues: [pga], seasons, listSeasonEvents });
+      const { runner, findings, queueScheduled } = build({ leagues: [pga], seasons, listSeasonEvents });
 
-      await sync.queueScheduled();
+      await queueScheduled();
       await runner.drain();
 
       expect(findings.raiseOfSource).not.toHaveBeenCalledWith(expect.anything(), [expect.objectContaining({ kind: ProviderSyncFindingKind.PROVIDER_LEAGUE_UNKNOWN })]);
@@ -1232,9 +1202,9 @@ describe('LeagueEventsSync', () => {
         if (providerSeasonId === '2027') throw new Error('vendor unavailable');
         return [providerEvent(`${sportLeagueId}-${providerSeasonId}`)];
       });
-      const { sync, runner, jobs, syncRuns, findings } = build({ leagues: [pga], seasons, listSeasonEvents });
+      const { runner, jobs, syncRuns, findings, queueScheduled } = build({ leagues: [pga], seasons, listSeasonEvents });
 
-      await sync.queueScheduled();
+      await queueScheduled();
       await runner.drain();
 
       expect(jobs.rows[0]).toMatchObject({ status: BackgroundJobStatus.QUEUED, attempts: 1, lastError: 'vendor unavailable' });

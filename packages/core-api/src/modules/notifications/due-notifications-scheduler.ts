@@ -12,7 +12,7 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { JobLock } from '../../core/job-lock';
-import { LockedSweep } from '../../core/locked-sweep';
+import type { Sweep, SweepFactory } from '../../core/locked-sweep';
 
 /** One kind of email that comes due on the clock: each sweep asks it to queue what is due. */
 export interface DueNotifications {
@@ -53,6 +53,8 @@ export function dueNotificationsLockKey(kind: DueNotificationKind): string {
 
 export interface DueNotificationsSchedulerOptions extends NamedDueNotifications {
   /** Keeps the kind's sweep to one server task. */
+  /** Makes its sweep: `lockedSweeps` in the app. */
+  sweeps: SweepFactory;
   jobLock: JobLock;
   logger?: FastifyBaseLogger;
   now?: () => Date;
@@ -62,12 +64,12 @@ export interface DueNotificationsSchedulerOptions extends NamedDueNotifications 
 }
 
 export class DueNotificationsScheduler {
-  private readonly sweep: LockedSweep;
+  private readonly sweep: Sweep;
 
   constructor(options: DueNotificationsSchedulerOptions) {
     const now = options.now ?? (() => new Date());
     const intervalMs = options.intervalMs ?? DUE_NOTIFICATIONS_SWEEP_INTERVAL_MS;
-    this.sweep = new LockedSweep({
+    this.sweep = options.sweeps({
       lockKey: dueNotificationsLockKey(options.kind),
       jobLock: options.jobLock,
       intervalMs,
@@ -85,10 +87,6 @@ export class DueNotificationsScheduler {
     this.sweep.stop();
   }
 
-  /** One sweep of the kind, when this task holds its lock and its last sweep here has ended. */
-  runSweep(): Promise<void> {
-    return this.sweep.run();
-  }
 }
 
 /**
@@ -97,7 +95,7 @@ export class DueNotificationsScheduler {
  */
 export function staggeredDueNotificationsSchedulers(
   kinds: readonly NamedDueNotifications[],
-  options: { jobLock: JobLock; logger?: FastifyBaseLogger },
+  options: { jobLock: JobLock; sweeps: SweepFactory; logger?: FastifyBaseLogger },
 ): DueNotificationsScheduler[] {
   return kinds.map((due, index) => new DueNotificationsScheduler({
     ...due,

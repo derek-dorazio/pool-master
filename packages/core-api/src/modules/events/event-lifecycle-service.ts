@@ -519,32 +519,18 @@ export class EventLifecycleService {
 
   /**
    * The event's OPEN contests go live at their cutoff (#721): every contest when the event starts,
-   * and a squares contest at its game's kickoff (#711), which comes while the event is under way, so the lifecycle sweep queues this job again for an event in progress (#2913).
-   * `knownGames`, the event's games as a caller just wrote them, saves reading them. Answers how
-   * many contests went live.
-   */
-  async activateContestsPastCutoff(
-    sportEvent: SportEvent,
-    now: Date = new Date(),
-    knownGames?: readonly SportEventRoundMatch[],
-  ): Promise<number> {
-    return (await this.goLive(sportEvent, now, knownGames)).activated;
-  }
-
-  /**
-   * `activateContestsPastCutoff`, answering also the earliest cutoff still ahead of an OPEN
-   * contest on the event (#2927): when the go-live job runs next. A contest whose window has no
+   * and a squares contest at its game's kickoff (#711), which comes while the event is under way, so
+   * the lifecycle sweep queues the go-live job again for an event in progress (#2913). Answers how
+   * many went live, and the earliest cutoff still ahead of an OPEN contest on the event (#2927):
+   * when the go-live job runs next. A contest whose window has no
    * start yet (its slot not dated) has no time: its slot's start queues the job (#2013).
    */
-  private async goLive(
-    sportEvent: SportEvent,
-    now: Date,
-    knownGames?: readonly SportEventRoundMatch[],
-  ): Promise<{ activated: number; nextCutoff?: Date }> {
+  private async goLive(sportEvent: SportEvent, now: Date): Promise<{ activated: number; nextCutoff?: Date }> {
     let nextCutoff: number | undefined;
     const atCutoff = await this.contestDeps.contests.findBySportEvent(sportEvent.id, AT_CUTOFF);
     const candidates = atCutoff.filter((contest) => STARTABLE.includes(contest.status));
-    let games: readonly SportEventRoundMatch[] | undefined = knownGames;
+    // The event's games, read once and only when a contest's cutoff is a game's start.
+    let games: readonly SportEventRoundMatch[] | undefined;
     // A squares contest's cutoff is in its configuration: all of them read at once (#1183).
     const cutoffConfigured = candidates.filter((contest) => contest.contestType === ContestType.SQUARES);
     const rulesByContest = new Map(
