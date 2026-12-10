@@ -293,6 +293,8 @@ export class InMemorySportEvents {
       findScoredFormats: async (sportLeagueProviderMappingId) => [...(this.scoredFormatsByMapping.get(sportLeagueProviderMappingId) ?? [])],
       findSyncSlots: async (sportLeagueSeasonId) => this.seasonSlots
         .filter((slot) => slot.sportLeagueSeasonId === sportLeagueSeasonId && !slot.isTestData)
+        // By id, as the adapter reads them.
+        .sort((left, right) => compareText(left.id, right.id))
         .map((slot) => ({
           seasonSlotId: slot.id,
           slotDefinitionId: slot.slotDefinitionId,
@@ -1155,11 +1157,21 @@ export class InMemorySportEvents {
         .filter((game) => game.sportEventId === sportEventId)
         .sort((left, right) => left.sportEventRoundMatchId.localeCompare(right.sportEventRoundMatchId) || left.gameNumber - right.gameNumber)
         .map((game) => mapped(game, providerCode)),
-      // A world holds one league, so every game id it maps is within that league's mapping.
-      findByProviderExternalIds: async (providerCode, _scope, externalIds) => this.gameRows
-        .filter((game) => this.gameMappings.some((mapping) => mapping.sportEventRoundMatchGameId === game.id && mapping.providerCode === providerCode && externalIds.includes(mapping.externalId)))
-        .map((game) => mapped(game, providerCode)),
-      applySync: async ({ providerCode, created, mapped: maps, moved, rescheduled, scores }) => {
+      // A game id is one league's (#2678): the league of the event scoped to, or the leagues synced
+      // from the provider league named (a league the store never made is taken to be).
+      findByProviderExternalIds: async (providerCode, scope, externalIds) => {
+        const leagueOfEvent = (sportEventId: string) => this.events.find((event) => event.id === sportEventId)?.sportLeagueId;
+        const inScope = (game: SportEventRoundMatchGame) => {
+          const sportLeagueId = leagueOfEvent(game.sportEventId);
+          if ('sportEventId' in scope) return sportLeagueId === leagueOfEvent(scope.sportEventId);
+          const league = this.sportLeagues.find((row) => row.id === sportLeagueId);
+          return league === undefined || league.selectedProviderMapping?.providerLeagueCode === scope.providerLeagueCode;
+        };
+        return this.gameRows
+          .filter((game) => inScope(game) && this.gameMappings.some((mapping) => mapping.sportEventRoundMatchGameId === game.id && mapping.providerCode === providerCode && externalIds.includes(mapping.externalId)))
+          .map((game) => mapped(game, providerCode));
+      },
+      applySync: async ({ sportEventId, providerCode, created, mapped: maps, moved, rescheduled, scores, periods }) => {
         for (const game of created) {
           const match = this.matchRows.find((row) => row.id === game.sportEventRoundMatchId);
           if (!match) throw new Error('unknown match');
@@ -1167,8 +1179,15 @@ export class InMemorySportEvents {
         }
         const ids = new Set(maps.map((each) => each.externalId));
         const games = new Set(maps.map((each) => each.sportEventRoundMatchGameId));
+        // Within the event's league's mapping (#2678): another league's mapping of the same id stays.
+        const leagueOfGame = (gameId: string) => {
+          const sportEventId = this.gameRows.find((game) => game.id === gameId)?.sportEventId;
+          return this.events.find((event) => event.id === sportEventId)?.sportLeagueId;
+        };
+        const syncedLeague = this.events.find((event) => event.id === sportEventId)?.sportLeagueId;
         this.gameMappings = [
-          ...this.gameMappings.filter((mapping) => mapping.providerCode !== providerCode || (!ids.has(mapping.externalId) && !games.has(mapping.sportEventRoundMatchGameId))),
+          ...this.gameMappings.filter((mapping) => mapping.providerCode !== providerCode || leagueOfGame(mapping.sportEventRoundMatchGameId) !== syncedLeague
+            || (!ids.has(mapping.externalId) && !games.has(mapping.sportEventRoundMatchGameId))),
           ...maps.map((each) => {
             if (providerCode === null) throw new Error('A Game sync that maps provider ids names its provider.');
             return { ...each, providerCode };
@@ -1186,6 +1205,8 @@ export class InMemorySportEvents {
           const { match, game } = this.requireGame(id);
           this.putGame(match, withSideScores(match, { ...game, ...values }, sides));
         }
+        // Each Game's periods of play, with its score (#2476), as a period entry writes them.
+        for (const write of periods) await this.matchRepo().saveGamePeriodScores(write);
       },
       recordProviderNotification: async (gameIds, receivedAt) => {
         for (const match of this.matchRows) {

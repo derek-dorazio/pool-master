@@ -6,36 +6,44 @@
  */
 import { randomUUID } from 'node:crypto';
 import type {
+  FieldGameRepository,
   ParticipantProviderMappingRepository,
   ParticipantRepository,
   PlatformPricingProfileRepository,
   PlatformTierProfileRepository,
   SportEventParticipantRepository,
   SportEventRepository,
+  SportEventRoundMatchGameRepository,
+  SportEventRoundMatchRepository,
   SportEventRoundRepository,
   SportEventSlotParticipantValuationRepository,
   SportEventSlotTierRepository,
   SportLeagueRepository,
+  SportLeagueSeasonRepository,
   SportRepository,
 } from '@poolmaster/shared/db';
 import { ParticipantType, ProviderCode, type SeasonSlotStatus, Sport, type SportEventParticipantStatus, SportEventStatus, providerSourceIdOf } from '@poolmaster/shared/domain';
 import {
+  PrismaFieldGameRepository,
   PrismaParticipantProviderMappingRepository,
   PrismaParticipantRepository,
   PrismaPlatformPricingProfileRepository,
   PrismaPlatformTierProfileRepository,
   PrismaSportEventParticipantRepository,
   PrismaSportEventRepository,
+  PrismaSportEventRoundMatchGameRepository,
+  PrismaSportEventRoundMatchRepository,
   PrismaSportEventRoundRepository,
   PrismaSportEventSlotParticipantValuationRepository,
   PrismaSportEventSlotTierRepository,
   PrismaSportLeagueRepository,
   PrismaSportRepository,
 } from '../../../packages/core-api/src/adapters';
+import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { BALLDONTLIE_TEST_PROVIDER_ID, TEST_PROVIDER_ROWS } from '../../support/balldontlie-provider-rows';
 import { fixtureSeasonId, mapEventToProvider } from '../../support/event-edition';
 import { type InMemorySportEvents, providerMappingOf } from '../../support/in-memory-sport-events';
-import { sportLeagueRowDefaults } from '../../support/league-profiles';
+import { SPORT_PLATFORM_TIER_PROFILE_CODE, sportLeagueRowDefaults } from '../../support/league-profiles';
 import { createEventOnSlots, createEventRounds } from '../../support/slotted-events';
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -44,14 +52,19 @@ import { cleanupTestData, getAppPrisma, getPrisma } from '../helpers';
 import { seedContest, seedLeague } from './postgres-rows';
 
 export const YEAR = 2031;
+/** The BALLDONTLIE league each sport a case plays is synced from. */
+const PROVIDER_LEAGUE_CODE: Partial<Record<Sport, string>> = { [Sport.GOLF]: 'pga', [Sport.FOOTBALL]: 'nfl' };
+const providerLeagueCodeOf = (sport: Sport) => PROVIDER_LEAGUE_CODE[sport] ?? 'pga';
 export const SOURCE = providerSourceIdOf(ProviderCode.BALLDONTLIE);
 export const DAY = 24 * 60 * 60 * 1000;
 export const NOW = new Date('2031-05-01T12:00:00.000Z');
 export const at = (days: number) => new Date(NOW.getTime() + days * DAY);
 
 export interface LeagueSeed {
+  /** Golf, a stroke-play league whose rounds rank a field, unless the case needs head-to-head play. */
+  sport?: Sport;
   isActive?: boolean;
-  /** Synced from BALLDONTLIE's PGA TOUR league, releasing its drafts on their own this many days out. */
+  /** Synced from the BALLDONTLIE league of its sport, releasing its drafts on their own this many days out. */
   autoReleaseDays?: number;
 }
 
@@ -87,7 +100,11 @@ export interface SportEventsWorld {
   mappings: ParticipantProviderMappingRepository;
   events: SportEventRepository;
   field: SportEventParticipantRepository;
-  rounds: Pick<SportEventRoundRepository, 'findBySportEvent'>;
+  rounds: SportEventRoundRepository;
+  matches: SportEventRoundMatchRepository;
+  games: SportEventRoundMatchGameRepository;
+  fieldGames: FieldGameRepository;
+  seasonSlots: Pick<SportLeagueSeasonRepository, 'findSyncSlots' | 'recordSyncedSlots' | 'findSlotsByIds'>;
   tiers: SportEventSlotTierRepository;
   valuations: SportEventSlotParticipantValuationRepository;
   tierProfiles: Pick<PlatformTierProfileRepository, 'findBySportLeague' | 'findById'>;
@@ -95,6 +112,8 @@ export interface SportEventsWorld {
   sportLeague(seed?: LeagueSeed): Promise<SeededLeague>;
   season(sportLeagueId: string, championshipYear: number): Promise<string>;
   event(league: SeededLeague, seed: EventSeed): Promise<string>;
+  /** A Season slot no event plays yet, in the league's current Season; a test slot when `testSlot`. */
+  slot(league: SeededLeague, startsAt: Date, options?: { testSlot?: boolean }): Promise<string>;
   roundsOn(sportEventId: string, rounds: number): Promise<void>;
   participant(sportLeagueId: string, name: string): Promise<string>;
   enter(sportEventId: string, participantId: string, seed?: FieldSeed): Promise<string>;
@@ -109,7 +128,8 @@ const sportLeagueIds: string[] = [];
 export async function afterSportEventsWorlds(): Promise<void> {
   await cleanupTestData();
   const prisma = getPrisma();
-  await prisma.sportEvent.deleteMany({ where: { sportLeagueId: { in: sportLeagueIds } } });
+  const events = new PrismaSportEventRepository(prisma);
+  for (const { id } of await prisma.sportEvent.findMany({ where: { sportLeagueId: { in: sportLeagueIds } }, select: { id: true } })) await events.delete(id);
   await prisma.participant.deleteMany({ where: { sportLeagueId: { in: sportLeagueIds } } });
   await prisma.sportLeague.updateMany({ where: { id: { in: sportLeagueIds } }, data: { selectedProviderMappingId: null } });
   await prisma.sportLeagueProviderMapping.deleteMany({ where: { sportLeagueId: { in: sportLeagueIds } } });
@@ -135,19 +155,23 @@ export async function postgresSportEvents(): Promise<SportEventsWorld> {
     events: new PrismaSportEventRepository(app),
     field,
     rounds: new PrismaSportEventRoundRepository(app),
+    matches: new PrismaSportEventRoundMatchRepository(app),
+    games: new PrismaSportEventRoundMatchGameRepository(app),
+    fieldGames: new PrismaFieldGameRepository(app),
+    seasonSlots: new PrismaSportLeagueSeasonRepository(app),
     tiers: new PrismaSportEventSlotTierRepository(app),
     valuations: new PrismaSportEventSlotParticipantValuationRepository(app),
     tierProfiles: new PrismaPlatformTierProfileRepository(app),
     pricingProfiles: new PrismaPlatformPricingProfileRepository(app),
-    sportLeague: async ({ isActive = true, autoReleaseDays } = {}) => {
-      const sport = await prisma.sport.upsert({ where: { sport: Sport.GOLF }, create: { sport: Sport.GOLF, ...sportRowKeys(Sport.GOLF) }, update: {} });
+    sportLeague: async ({ sport: sportCode = Sport.GOLF, isActive = true, autoReleaseDays } = {}) => {
+      const sport = await prisma.sport.upsert({ where: { sport: sportCode }, create: { sport: sportCode, ...sportRowKeys(sportCode) }, update: {} });
       const league = await prisma.sportLeague.create({
-        data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(Sport.GOLF), sportId: sport.id, name: `Events Contract Tour ${randomUUID().slice(0, 8)}`, isActive, autoReleaseDaysBeforeStart: autoReleaseDays ?? null },
+        data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma, SPORT_PLATFORM_TIER_PROFILE_CODE[sportCode])), ...sportPlay(sportCode), sportId: sport.id, name: `Events Contract League ${randomUUID().slice(0, 8)}`, isActive, autoReleaseDaysBeforeStart: autoReleaseDays ?? null },
         select: { id: true },
       });
       sportLeagueIds.push(league.id);
       if (autoReleaseDays !== undefined) {
-        const providerLeague = await prisma.providerLeague.findFirstOrThrow({ where: { code: 'pga', providerId: BALLDONTLIE_TEST_PROVIDER_ID }, select: { id: true } });
+        const providerLeague = await prisma.providerLeague.findFirstOrThrow({ where: { code: providerLeagueCodeOf(sportCode), providerId: BALLDONTLIE_TEST_PROVIDER_ID }, select: { id: true } });
         const mapping = await prisma.sportLeagueProviderMapping.create({ data: { sportLeagueId: league.id, providerLeagueId: providerLeague.id }, select: { id: true } });
         await prisma.sportLeague.update({ where: { id: league.id }, data: { selectedProviderMappingId: mapping.id } });
       }
@@ -162,11 +186,12 @@ export async function postgresSportEvents(): Promise<SportEventsWorld> {
       const event = await createEventOnSlots(prisma, { sportLeagueId: league.id, sportLeagueSeasonId: seasonId, name: name ?? `Open ${randomUUID().slice(0, 6)}`, seasonSlotIds: [slotId, ...laterIds], status });
       return event.id;
     },
+    slot: (league, startsAt, { testSlot = false } = {}) => testSlotIdIn(prisma, league.id, league.seasonId, startsAt, null, testSlot),
     roundsOn: (sportEventId, rounds) => createEventRounds(prisma, sportEventId, rounds),
-    participant: async (sportLeagueId, name) => (await prisma.participant.create({
-      data: { sportLeagueId, name, participantType: ParticipantType.INDIVIDUAL, status: 'ACTIVE' },
-      select: { id: true },
-    })).id,
+    participant: async (sportLeagueId, name) => {
+      const { participantType } = await prisma.sportLeague.findUniqueOrThrow({ where: { id: sportLeagueId }, select: { participantType: true } });
+      return (await prisma.participant.create({ data: { sportLeagueId, name, participantType, status: 'ACTIVE' }, select: { id: true } })).id;
+    },
     enter: async (sportEventId, participantId, seed = {}) => {
       await field.createMany(sportEventId, [{ participantId, ...seed }]);
       return fieldRowOf(field, sportEventId, participantId);
@@ -194,13 +219,17 @@ export function inMemorySportEvents(store: InMemorySportEvents): SportEventsWorl
     events,
     field,
     rounds: store.roundRepo(),
+    matches: store.matchRepo(),
+    games: store.gameRepo(),
+    fieldGames: store.fieldGameRepo(),
+    seasonSlots: store.seasonRepo(),
     tiers: store.tierRepo(),
     valuations: store.valuationRepo(),
     tierProfiles: store.platformTierProfileRepo(),
     pricingProfiles: store.platformPricingProfileRepo(),
-    sportLeague: async ({ isActive = true, autoReleaseDays } = {}) => {
-      const sport = store.sports.find((row) => row.sport === Sport.GOLF) ?? store.addSport(Sport.GOLF);
-      const league = store.addSportLeague(sport.id, `Events Contract Tour ${randomUUID().slice(0, 8)}`);
+    sportLeague: async ({ sport: sportCode = Sport.GOLF, isActive = true, autoReleaseDays } = {}) => {
+      const sport = store.sports.find((row) => row.sport === sportCode) ?? store.addSport(sportCode);
+      const league = store.addSportLeague(sport.id, `Events Contract League ${randomUUID().slice(0, 8)}`);
       const seasonId = `${league.id}-${String(YEAR)}`;
       store.seasonYears.set(seasonId, YEAR);
       Object.assign(league, {
@@ -208,7 +237,7 @@ export function inMemorySportEvents(store: InMemorySportEvents): SportEventsWorl
         currentSeasonId: seasonId,
         autoReleaseDaysBeforeStart: autoReleaseDays ?? null,
         selectedProviderMapping: autoReleaseDays === undefined ? null : {
-          id: randomUUID(), providerLeagueId: randomUUID(), providerLeagueCode: 'pga', providerLeagueName: 'PGA TOUR',
+          id: randomUUID(), providerLeagueId: randomUUID(), providerLeagueCode: providerLeagueCodeOf(sportCode), providerLeagueName: providerLeagueCodeOf(sportCode),
           providerCode: ProviderCode.BALLDONTLIE, providerName: TEST_PROVIDER_ROWS.BALLDONTLIE.name, providerId: SOURCE,
         },
       });
@@ -231,13 +260,14 @@ export function inMemorySportEvents(store: InMemorySportEvents): SportEventsWorl
       }]);
       return event.id;
     },
+    slot: async (league, startsAt, { testSlot = false } = {}) => store.addTestSlot({ id: league.id, currentSeasonId: league.seasonId }, startsAt, testSlot ? {} : { isTestData: false, label: null }),
     roundsOn: async (sportEventId, rounds) => {
       const event = store.events.find((row) => row.id === sportEventId) as { startDate: Date };
       await store.addRounds(sportEventId, Array.from({ length: rounds }, (_, index) => ({ roundNumber: index + 1, scheduledDate: new Date(event.startDate.getTime() + index * DAY) })));
     },
     participant: async (sportLeagueId, name) => {
       const league = store.sportLeagues.find((row) => row.id === sportLeagueId);
-      return store.addParticipant(league?.sportId ?? 'sport-unknown', name, { sportLeagueId }).id;
+      return store.addParticipant(league?.sportId ?? 'sport-unknown', name, { sportLeagueId, participantType: league?.participantType ?? ParticipantType.INDIVIDUAL }).id;
     },
     enter: async (sportEventId, participantId, seed = {}) => {
       await field.createMany(sportEventId, [{ participantId, ...seed }]);
