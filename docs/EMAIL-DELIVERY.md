@@ -19,6 +19,14 @@ the paste's invitations and their invite emails commit together, so a failed out
 keeps no invitation, and the same paste again invites everyone instead of skipping them as
 pending. The sender is woken only after that transaction commits.
 
+A clock-driven notice that asks whether its subject was told before it sends (`toldAbout`,
+`leaguesToldAbout`) writes all of its recipients' emails with one `sendMany` (#3003): the
+draft event warning to the root admins, C1, C2, the digest and C4 to a league's commissioners,
+the Premium preview reminder and the next day "more joined" email. The told check answers for
+the subject, not the person, so a send that took some recipients and then failed would leave
+the rest untold for good: the retry finds the subject told and sends nothing. One write either
+records every recipient's email or none, and the next sweep then tells them all.
+
 ## Outbox
 
 Every email is a row in `email_messages` (#844 slice 3), one per recipient:
