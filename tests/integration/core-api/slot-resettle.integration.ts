@@ -6,7 +6,7 @@
  */
 import { expect } from '@jest/globals';
 import { SlotResettleResponseSchema } from '@poolmaster/shared/dto';
-import { BackgroundJobStatus, BackgroundJobType, ContestStatus, EmailTemplateKey, ProviderSyncFindingKind, ProviderSyncFindingStatus, SeasonSlotStatus, matchPlaceOf } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, ContestStatus, EmailTemplateKey, MatchStatus, ProviderSyncFindingKind, ProviderSyncFindingStatus, SeasonSlotStatus, matchPlaceOf } from '@poolmaster/shared/domain';
 import { PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaContestResettleRepository } from '../../../packages/core-api/src/adapters/prisma-contest-resettle-repository';
 import { expectDefined } from '../../support/expect-defined';
@@ -20,6 +20,7 @@ import { GAMES_PER_WEEK, matchResults, seasonPlayed, seedSeasonOfTwoWeeks } from
 import { CLOSED_ON_DEFAULTS } from '../../support/points-profiles';
 import { whileTableRefuses } from '../refused-writes';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
+import { automaticResettlesDueNow } from '../../support/automatic-resettle';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -28,8 +29,12 @@ afterAll(async () => {
 });
 beforeEach(() => cleanupTestData());
 
-/** Both weeks completed and settled, then week 1's first game corrected so the away team won: the entry's home pick is now wrong. */
-async function weekOneCorrected() {
+/**
+ * Both weeks completed and settled, then week 1's first game corrected so the away team won: the
+ * entry's home pick is now wrong. The correction queues the slot's automatic Re-settle half an
+ * hour out (#3060); a test of a root admin's own Re-settle sets it aside, so the press is what runs.
+ */
+async function weekOneCorrected({ automatic = 'setAside' }: { automatic?: 'setAside' | 'waiting' } = {}) {
   const season = await seasonPlayed();
   await season.completeWeek(season.week1);
   await season.completeWeek(season.week2);
@@ -37,6 +42,9 @@ async function weekOneCorrected() {
   const game = expectDefined((await new PrismaSportEventRoundMatchRepository(getAppPrisma()).findBySportEvent(season.event.id)).find((match) => match.id === season.week1.games[0]?.id));
   await matchResults().recordResult(season.event.id, matchPlaceOf(game), { winnerSideNumber: AWAY_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: 24 }, { sideNumber: HOME_SIDE, score: 20 }] });
   await drainBackgroundJobs();
+  if (automatic === 'setAside') {
+    await expect(getPrisma().backgroundJob.deleteMany({ where: { type: BackgroundJobType.RESETTLE_SLOT_CONTESTS, status: BackgroundJobStatus.QUEUED } })).resolves.toEqual({ count: 1 });
+  }
   const admin = await createTestUser({ displayName: 'Re-settle Admin', isRootAdmin: true });
   const resettle = (user = admin) => getApp().inject({
     method: 'POST',
@@ -44,7 +52,7 @@ async function weekOneCorrected() {
     headers: user.headers,
     payload: {},
   });
-  return { ...season, week1Slot, admin, resettle };
+  return { ...season, week1Slot, game, admin, resettle };
 }
 
 /** The app's jobs run, then the close job's first look, ten minutes on, made due now and run too. */
@@ -224,6 +232,87 @@ describe('a root admin re-settles a completed slot whose result changed (18.B)',
     const corrected = await weekOneCorrected();
     expect((await corrected.resettle(corrected.commissioner)).statusCode).toBe(403);
     await expect(getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.RESETTLE_SLOT_CONTESTS } })).resolves.toBe(0);
+  });
+});
+
+/** The slot's waiting automatic Re-settle jobs (#3060): who started each and when each is due. */
+function automaticResettles() {
+  return getPrisma().backgroundJob.findMany({
+    where: { type: BackgroundJobType.RESETTLE_SLOT_CONTESTS },
+    select: { status: true, runAt: true, payload: true, startedByUserId: true },
+  });
+}
+
+describe('a correction to a settled slot re-settles it by itself (#3060)', () => {
+  it('queues the slot\'s Re-settle half an hour out, then settles the contest again, tells its commissioner and the root admins, and resolves the finding', async () => {
+    const correctedAt = new Date();
+    const corrected = await weekOneCorrected({ automatic: 'waiting' });
+    const prisma = getPrisma();
+
+    const [waiting] = await automaticResettles();
+    expect(waiting).toMatchObject({ status: BackgroundJobStatus.QUEUED, startedByUserId: null, payload: expect.objectContaining({ of: 'CORRECTION', seasonSlotId: corrected.week1Slot.seasonSlotId }) });
+    expect(expectDefined(waiting).runAt.getTime()).toBeGreaterThanOrEqual(correctedAt.getTime() + 30 * 60 * 1000);
+
+    await expect(automaticResettlesDueNow(prisma, { sportEventId: corrected.event.id })).resolves.toBe(1);
+    await drainWithCloseJob();
+
+    const after = await corrected.settled();
+    expect(after.contestStatus).toBe(ContestStatus.COMPLETED);
+    expect(after.totals).toEqual([{ totalScore: 2 * GAMES_PER_WEEK - 1, position: 1 }]);
+    await expect(prisma.emailMessage.findMany({
+      where: { templateKey: EmailTemplateKey.CONTEST_RESULTS_CORRECTED, contestId: corrected.contest.id },
+      select: { recipientUserId: true },
+    })).resolves.toEqual([{ recipientUserId: corrected.commissioner.user.id }]);
+    const told = await prisma.emailMessage.findMany({
+      where: { templateKey: EmailTemplateKey.SLOT_RESETTLED_AUTOMATICALLY, recipientUserId: corrected.admin.user.id },
+      select: { subject: true, subjectSlotResettles: { select: { seasonSlotId: true } } },
+    });
+    expect(told).toEqual([{ subject: expect.stringMatching(/^Re-settled automatically: /), subjectSlotResettles: [{ seasonSlotId: corrected.week1Slot.seasonSlotId }] }]);
+    await expect(prisma.providerSyncFinding.findMany({
+      where: { kind: ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT, seasonSlotId: corrected.week1Slot.seasonSlotId },
+      select: { status: true },
+    })).resolves.toEqual([{ status: ProviderSyncFindingStatus.RESOLVED }]);
+  });
+
+  it('queues no second Re-settle for a further correction while the first waits, and a root admin\'s press joins it too', async () => {
+    const corrected = await weekOneCorrected({ automatic: 'waiting' });
+
+    await matchResults().recordResult(corrected.event.id, matchPlaceOf(corrected.game), { winnerSideNumber: AWAY_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: 27 }, { sideNumber: HOME_SIDE, score: 20 }] });
+    await drainBackgroundJobs();
+    expect((await corrected.resettle()).statusCode).toBe(200);
+
+    await expect(automaticResettles()).resolves.toEqual([expect.objectContaining({ status: BackgroundJobStatus.QUEUED, payload: expect.objectContaining({ of: 'CORRECTION' }) })]);
+  });
+
+  it('waits for a slot played again by queueing its own next look under the slot\'s key, so two corrections while it waits join it, and once the slot completes it re-settles once and tells the root admins once', async () => {
+    const corrected = await weekOneCorrected({ automatic: 'waiting' });
+    const prisma = getPrisma();
+    const secondGame = expectDefined(corrected.week1.games[1]);
+    // The feed reopens week 1's first game: the slot's games no longer complete it.
+    // poolmaster-allow-computed-write: a feed reopening a decided game arrives through the game sync, which this suite does not run; the result writer only decides games
+    await prisma.sportEventRoundMatch.update({ where: { id: corrected.game.id }, data: { status: MatchStatus.IN_PROGRESS } });
+    await expect(automaticResettlesDueNow(prisma, { sportEventId: corrected.event.id })).resolves.toBe(1);
+    await drainBackgroundJobs();
+    const queuedResettles = () => prisma.backgroundJob.count({ where: { type: BackgroundJobType.RESETTLE_SLOT_CONTESTS, status: BackgroundJobStatus.QUEUED } });
+    await expect(queuedResettles()).resolves.toBe(1);
+
+    for (const awayScore of [24, 31]) {
+      const game = expectDefined((await new PrismaSportEventRoundMatchRepository(getAppPrisma()).findBySportEvent(corrected.event.id)).find((match) => match.id === secondGame.id));
+      await matchResults().recordResult(corrected.event.id, matchPlaceOf(game), { winnerSideNumber: AWAY_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: awayScore }, { sideNumber: HOME_SIDE, score: 20 }] });
+      await drainBackgroundJobs();
+    }
+    await expect(queuedResettles()).resolves.toBe(1);
+
+    // poolmaster-allow-computed-write: the reopened game decided again, as the game sync would write it back
+    await prisma.sportEventRoundMatch.update({ where: { id: corrected.game.id }, data: { status: MatchStatus.COMPLETED } });
+    await expect(automaticResettlesDueNow(prisma, { sportEventId: corrected.event.id })).resolves.toBe(1);
+    await drainWithCloseJob();
+
+    await expect(queuedResettles()).resolves.toBe(0);
+    await expect(prisma.emailMessage.count({ where: { templateKey: EmailTemplateKey.SLOT_RESETTLED_AUTOMATICALLY, recipientUserId: corrected.admin.user.id } })).resolves.toBe(1);
+    await expect(prisma.providerSyncFinding.findMany({
+      where: { kind: ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT, seasonSlotId: corrected.week1Slot.seasonSlotId, status: ProviderSyncFindingStatus.OPEN },
+    })).resolves.toEqual([]);
   });
 });
 

@@ -7,8 +7,8 @@
  * one brought forward would be. See `season.season.ts` for what the suite proves and `README.md`
  * for how a run is built.
  */
-import { getContestLeaderboard, listCups, resettleEventSlot, runContestDraw, updateProviderLeague } from '@poolmaster/shared/generated/hey-api';
-import { awaitJobsIdle, must, sleep } from './harness';
+import { getContestLeaderboard, listCups, runContestDraw, updateProviderLeague } from '@poolmaster/shared/generated/hey-api';
+import { automaticResettleDueNow, awaitJobsIdle, must, sleep } from './harness';
 import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, enter, entrySlotOf, keysLeaning, openFindings, pickRoster, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncEvents, syncScores, type Member } from './journey';
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep } from './sweeps';
@@ -139,16 +139,17 @@ test('a synced golf tournament\'s roster contests are set up in two leagues, pic
   }
 
   // A scorecard correction after the results are final: the winner's last round was a stroke
-  // more. The sync raises the change, and the root admin re-settles the tournament's slot once,
-  // for both leagues' contests on it. Every BEST roster holds the winner, so each is a stroke
+  // more. The sync raises the change, which re-settles the tournament's slot by itself half an hour
+  // later (#3060), once, for both leagues' contests on it. Every BEST roster holds the winner, so each is a stroke
   // worse; a WORST roster does not hold them and stands as it was; the winners stay.
   world.correct(tournament, golfers[0], 1);
+  // Read before the correction, whose automatic Re-settle job is queued with its finding.
+  const since = new Date();
   await syncScores(run, [event.id]);
   expect((await openFindings(run.admin)).map((finding) => finding.kind)).toEqual(['RESULT_CHANGED_AFTER_SETTLEMENT']);
   const seasonSlotId = (await seasonSlots(run.admin, league)).find((each) => each.key === slot.key)?.id;
   if (!seasonSlotId) throw new Error('The tournament\'s slot is not in the Season');
-  const since = new Date();
-  await must(resettleEventSlot({ client: run.admin, path: { eventId: event.id, seasonSlotId } }), 'Re-settle the corrected tournament');
+  await automaticResettleDueNow(seasonSlotId);
   await awaitJobsIdle(run.admin, since);
   // The re-settle corrects contests each league's crowned cup counts: the cup keeps its crowned
   // standings and a finding names each cup for the root admin.
