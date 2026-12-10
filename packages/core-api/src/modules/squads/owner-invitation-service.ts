@@ -683,7 +683,6 @@ function toInvitationDto(
   };
 }
 
-/** A refusal from the shared accept guard, as this module's error. */
 /** Accepts the invitation this transaction just wrote PENDING, which nothing else can have moved yet. */
 async function acceptJustCreated(
   invitations: SquadOwnerInvitationRepository,
@@ -695,6 +694,7 @@ async function acceptJustCreated(
   return accepted;
 }
 
+/** A refusal from the shared accept guard, as this module's error. */
 function refusedInvitationError(refusal: InvitationRefusal): SquadOwnerInvitationOperationError {
   switch (refusal) {
     case InvitationRefusal.ACCEPTED:

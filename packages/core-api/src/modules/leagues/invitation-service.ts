@@ -761,15 +761,17 @@ export class InvitationInvalidError extends Error {
   }
 }
 
-/** A refusal from the shared accept guard, as this module's error. */
+/** Resend refused: the invitation is no longer an outstanding email invitation. */
 function notResendableError(): InvitationInvalidError {
   return new InvitationInvalidError('Only an outstanding email invitation can be resent.', 'LEAGUE_INVITATION_NOT_RESENDABLE');
 }
 
+/** Cancel refused: the invitation is no longer outstanding. */
 function notCancellableError(): InvitationInvalidError {
   return new InvitationInvalidError('Only an outstanding invitation can be cancelled.', 'LEAGUE_INVITATION_NOT_CANCELLABLE');
 }
 
+/** A refusal from the shared accept guard, as this module's error. */
 function refusedInvitationError(refusal: InvitationRefusal): InvitationInvalidError {
   switch (refusal) {
     case InvitationRefusal.ACCEPTED:
