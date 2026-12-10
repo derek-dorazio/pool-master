@@ -1072,8 +1072,9 @@ A query reads that fact; it never works it out by comparing a time, however clos
   moves or bounds: `Due: picks lock at the slot's posted start`.
 - **`SportEvent.startDate` and `endDate` are computed** from the event's Season slots, so no
   `where` compares them, a due read included: read the covered Season slots' `startsAt` and
-  status. The one exception is a test-data branch (an object that also says `isTestData: true`),
-  whose events have no slots of their own.
+  status. The one exception is a test-data branch (an object that also says `isTestData: true`,
+  or requires it through a relation filter, such as `slots: { some: { seasonSlot: { isTestData:
+  true } } }`), whose slots no sync schedules.
 - `npm run rules:check:due-reads` (`scripts/check-due-reads.mjs`) fails a time comparison in a
   query's `where` (followed through locals and through helper functions, in the same file or
   imported) with no `Due:` line, and any event-date comparison outside a test-data branch, at

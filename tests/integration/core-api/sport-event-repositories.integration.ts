@@ -837,7 +837,7 @@ describe('FIELD Game repository (#2008)', () => {
 });
 
 describe('Participant and provider-mapping repositories — additions', () => {
-  it('[of-sport] PrismaParticipantProviderMappingRepository.findByProviderExternalIds: finds participants by ids, and provider mappings by participants and by a provider\'s identifiers within a sport league or a sport, none in another sport', async () => {
+  it('PrismaParticipantRepository.findByIds and PrismaParticipantProviderMappingRepository.findByParticipant: finds participants by ids, leaving out an unknown id, and provider mappings by participant', async () => {
     const { participants, mappings } = repos();
     const [ana] = await createParticipants(['Ana']);
     await getPrisma().participantProviderMapping.create({
@@ -846,16 +846,9 @@ describe('Participant and provider-mapping repositories — additions', () => {
 
     await expect(participants.findByIds([ana.id, randomUUID()])).resolves.toEqual([expect.objectContaining({ id: ana.id })]);
     await expect(mappings.findByParticipant(ana.id)).resolves.toEqual([expect.objectContaining({ externalId: 'pg-1' })]);
-    await expect(mappings.findByProviderExternalIds(ProviderCode.BALLDONTLIE, { sportLeagueId: ana.sportLeagueId }, ['pg-1', 'pg-2'])).resolves.toEqual([
-      expect.objectContaining({ participantId: ana.id }),
-    ]);
-    await expect(mappings.findByProviderExternalIds(ProviderCode.BALLDONTLIE, { sport: Sport.GOLF }, ['pg-1'])).resolves.toEqual([
-      expect.objectContaining({ participantId: ana.id }),
-    ]);
-    await expect(mappings.findByProviderExternalIds(ProviderCode.BALLDONTLIE, { sport: Sport.TENNIS }, ['pg-1'])).resolves.toEqual([]);
   });
 
-  it('[of-event] PrismaParticipantProviderMappingRepository.findByProviderExternalIds: finds a provider\'s identifier in the league of the event asked about, leaving out the same identifier in another league', async () => {
+  it('PrismaParticipantProviderMappingRepository.findByProviderExternalIds: finds a provider\'s identifier in the league of the event asked about, leaving out the same identifier in another league', async () => {
     const { mappings } = repos();
     const event = await createEvent('Mapped Open');
     const { sportLeagueId } = await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: event.id }, select: { sportLeagueId: true } });

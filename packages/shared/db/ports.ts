@@ -652,25 +652,20 @@ export interface ParticipantRepository {
 }
 
 /**
- * Where a provider identity is looked up (#1853): one sport league, the sport league of one event,
- * or any sport league of a sport.
+ * Where a provider identity is looked up (#1853): the sport league of the event being synced. A
+ * sync always knows its event, so no other scope has a caller (#2985).
  */
-export type ProviderMappingScope = { sportLeagueId: string } | { sportEventId: string } | { sport: Sport };
+export type ProviderMappingScope = { sportEventId: string };
 
 export interface ParticipantProviderMappingRepository {
   findByParticipant(participantId: string): Promise<ParticipantProviderMapping[]>;
   /** Every mapping of these participants, in one read. */
   findByParticipantIds(participantIds: readonly string[]): Promise<ParticipantProviderMapping[]>;
   /**
-   * Every mapping a provider has for these of its identifiers within the scope (#1853): a feed id
-   * names one participant per sport league, so a lookup is always scoped to a league, the league
-   * of the event being synced, or every league of a sport. The provider is named by its Provider
-   * code, as a sync knows it from the adapter (#2040). Only the league's own competitors, of its
-   * participant type: a team league's rostered players are left out (#2025).
-   * Cases:
-   * - of-league: the mappings in one sport league
-   * - of-event: the mappings in the league of the event being synced
-   * - of-sport: the mappings in every league of a sport
+   * Every mapping a provider has for these of its identifiers in the sport league of the event
+   * being synced (#1853): a feed id names one participant per sport league. The provider is named
+   * by its Provider code, as a sync knows it from the adapter (#2040). Only the league's own
+   * competitors, of its participant type: a team league's rostered players are left out (#2025).
    */
   findByProviderExternalIds(providerCode: ProviderCode, scope: ProviderMappingScope, externalIds: readonly string[]): Promise<ParticipantProviderMapping[]>;
   /** Every mapping a provider has for the participants of one sport league, in one read. Never paged. */

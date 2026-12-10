@@ -762,7 +762,7 @@ describe('ParticipantRepository — search and matching', () => {
     await expect(participants.findById(fielded.id)).resolves.toEqual(expect.objectContaining({ id: fielded.id }));
   });
 
-  it('[of-league] PrismaParticipantProviderMappingRepository.findByProviderExternalIds: binds a provider identity once per sport league: binding it again in the league moves it, binding it in another league adds a second, and a league lookup finds only its own', async () => {
+  it('PrismaParticipantProviderMappingRepository.bind: binds a provider identity once per sport league: binding it again in the league moves it, binding it in another league adds a second, and a league lookup finds only its own', async () => {
     const sport = await golfSport();
     const mappings = new PrismaParticipantProviderMappingRepository(getAppPrisma());
     const [first, second] = [await createParticipant(sport.id, 'First'), await createParticipant(sport.id, 'Second')];
@@ -776,11 +776,8 @@ describe('ParticipantRepository — search and matching', () => {
 
     expect(moved).toMatchObject({ participantId: second.id, externalId: 'feed-42', providerName: 'BALLDONTLIE', participantType: 'INDIVIDUAL' });
     await expect(mappings.findByParticipant(first.id)).resolves.toEqual([]);
-    await expect(mappings.findByProviderExternalIds(ProviderCode.BALLDONTLIE, { sportLeagueId: second.sportLeagueId }, ['feed-42'])).resolves.toEqual([
-      expect.objectContaining({ participantId: second.id, mappedAt: new Date('2026-05-02T00:00:00.000Z') }),
-    ]);
-    await expect(mappings.findByProviderExternalIds(ProviderCode.BALLDONTLIE, { sportLeagueId: lcs.id }, ['feed-42'])).resolves.toEqual([
-      expect.objectContaining({ participantId: elsewhere.id }),
+    await expect(mappings.findByProviderAndSportLeague(BALLDONTLIE_TEST_PROVIDER_ID, second.sportLeagueId)).resolves.toEqual([
+      expect.objectContaining({ participantId: second.id, externalId: 'feed-42', mappedAt: new Date('2026-05-02T00:00:00.000Z') }),
     ]);
     await expect(mappings.findByProviderAndSportLeague(BALLDONTLIE_TEST_PROVIDER_ID, lcs.id)).resolves.toEqual([expect.objectContaining({ participantId: elsewhere.id })]);
     await expect(mappings.findByParticipantIds([second.id, elsewhere.id])).resolves.toEqual(expect.arrayContaining([
@@ -818,7 +815,7 @@ describe('ParticipantRepository — search and matching', () => {
     const participant = await createParticipant(sport.id, 'Unasked');
     await mappings.bind({ providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'INDIVIDUAL', externalId: 'feed-7', participantId: participant.id, sportLeagueId: participant.sportLeagueId, mappedAt: new Date('2026-05-01T00:00:00.000Z') });
 
-    await expect(mappings.findByProviderExternalIds(ProviderCode.BALLDONTLIE, { sportLeagueId: participant.sportLeagueId }, [])).resolves.toEqual([]);
+    await expect(mappings.findByProviderExternalIds(ProviderCode.BALLDONTLIE, { sportEventId: randomUUID() }, [])).resolves.toEqual([]);
   });
 });
 

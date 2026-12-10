@@ -95,6 +95,13 @@ describe('comparisonsIn', () => {
     assert.equal(comparison.eventDate, true);
     assert.equal(comparison.testBranch, true);
   });
+
+  it('marks an event date beside a relation filter that must match a test slot as a test-data branch, but not beside one in an OR', () => {
+    const required = firstWhere(`${DB} function f(now: Date) { return db.x.findMany({ where: { slots: { some: { seasonSlot: { isTestData: true } } }, startDate: { lte: now } } }); }`);
+    assert.equal(comparisonsIn(required.checker, required.where, { eventModel: true })[0].testBranch, true);
+    const optional = firstWhere(`${DB} function f(now: Date) { return db.x.findMany({ where: { OR: [{ slots: { some: { seasonSlot: { isTestData: true } } } }], startDate: { lte: now } } }); }`);
+    assert.equal(comparisonsIn(optional.checker, optional.where, { eventModel: true })[0].testBranch, false);
+  });
 });
 
 describe('checkDueReads', () => {

@@ -13,8 +13,9 @@
  *     moves (`Due: picks lock at the slot's start`).
  *   - **An event's computed dates in a where.** `SportEvent.startDate` and `endDate` summarize the
  *     event's Season slots; a `where` that compares either reads a computed fact. Read the covered
- *     Season slots instead. A comparison inside an object that also says `isTestData: true` (a
- *     test-data branch, whose events have no slots of their own) is allowed.
+ *     Season slots instead. A comparison inside an object that also says `isTestData: true`, or
+ *     requires it through a relation filter that must match (a test-data branch, whose slots no
+ *     sync schedules), is allowed.
  *
  * Usage: `node scripts/check-due-reads.mjs` (`--list` prints every due read).
  */
@@ -61,6 +62,21 @@ function functionOf(declaration) {
  * The function a call's callee names, or null: one declared in this file, or one imported from
  * another (resolved through the import), so a `where` a shared helper builds is read too.
  */
+/**
+ * A where object that says `isTestData: true`, or holds only rows related to test data through a
+ * relation filter that must match (`slots: { some: { seasonSlot: { isTestData: true } } }`). The
+ * arms of OR, NOT, none and every are not followed: none of them requires the test data.
+ */
+function requiresTestData(node) {
+  return node.properties.some((property) => {
+    if (!ts.isPropertyAssignment(property)) return false;
+    const key = propertyKey(property);
+    if (key === 'isTestData') return property.initializer.kind === ts.SyntaxKind.TrueKeyword;
+    if (key === 'OR' || key === 'NOT' || key === 'none' || key === 'every' || key === 'isNot') return false;
+    return ts.isObjectLiteralExpression(property.initializer) && requiresTestData(property.initializer);
+  });
+}
+
 function calledFunction(checker, call) {
   if (!ts.isIdentifier(call.expression)) return null;
   let symbol = checker.getSymbolAtLocation(call.expression);
@@ -122,7 +138,7 @@ export function comparisonsIn(checker, expression, { eventModel }) {
     }
     if (ts.isFunctionLike(node)) return;
     if (ts.isObjectLiteralExpression(node)) {
-      const testBranch = context.testBranch || node.properties.some((property) => ts.isPropertyAssignment(property) && propertyKey(property) === 'isTestData' && property.initializer.kind === ts.SyntaxKind.TrueKeyword);
+      const testBranch = context.testBranch || requiresTestData(node);
       for (const property of node.properties) {
         if (ts.isSpreadAssignment(property)) {
           visit(property.expression, { ...context, testBranch });
