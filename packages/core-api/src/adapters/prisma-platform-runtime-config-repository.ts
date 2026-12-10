@@ -16,6 +16,7 @@ import type {
 } from '@poolmaster/shared/db';
 import type { PlatformRuntimeConfig, PlatformRuntimeConfigChange } from '@poolmaster/shared/domain';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
+import { toJsonValue } from './prisma-json-value';
 
 export class PrismaPlatformRuntimeConfigRepository implements PlatformRuntimeConfigRepository {
   constructor(private readonly prisma: PrismaClient) {}
@@ -40,7 +41,7 @@ export class PrismaPlatformRuntimeConfigRepository implements PlatformRuntimeCon
           return { status: 'conflict', current: current ? toPlatformRuntimeConfig(current) : null };
         }
 
-        const configJson = input.configJson as Prisma.InputJsonValue;
+        const configJson = toJsonValue(input.configJson);
         const saved = current
           ? await tx.platformRuntimeConfig.update({
             where: { configKey: input.configKey },

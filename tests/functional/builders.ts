@@ -1,7 +1,6 @@
 import { createEvent, createLeague, createTestSlot, getEvent, listEvents, loginUser, registerUser, setEventSlotStatus } from '@poolmaster/shared/generated/hey-api';
 import type { Client } from '@poolmaster/shared/generated/hey-api/client';
 import { randomUUID } from 'node:crypto';
-import { Prisma } from '@prisma/client';
 import { fixtureSeasonId, keyedSlotDefinitionId, withCurrentSeason, type TestRoundSlot } from '../support/event-edition';
 import { seasonCompetitionFor } from '../support/competitions';
 import { contestOnEvents, fixtureTemplateId, placeEventForTemplate } from '../support/contest-rows';
@@ -267,14 +266,15 @@ export async function contestTemplateFor(
   // Against-the-spread setups are seeded switched off until a feed sends spreads (#2360); the
   // scoring is still exercised on a run's switched-on copy of one.
   const seeded = { contestType, ...(setup.pickBasis !== GamePickBasis.AGAINST_THE_SPREAD && { active: true }), sportLeague: { displayOrder: { not: null } }, ...configWhere };
-  const source = await prisma.contestConfigTemplate.findFirst({ where: { ...seeded, sportLeague: { ...seeded.sportLeague, sportId: first.sportLeague.sportId } }, orderBy: order })
-    ?? await prisma.contestConfigTemplate.findFirstOrThrow({ where: seeded, orderBy: order });
+  // The source's own id and timestamps are left out of the read, so the copy gets new ones.
+  const omit = { id: true, createdAt: true, updatedAt: true } as const;
+  const source = await prisma.contestConfigTemplate.findFirst({ where: { ...seeded, sportLeague: { ...seeded.sportLeague, sportId: first.sportLeague.sportId } }, orderBy: order, omit })
+    ?? await prisma.contestConfigTemplate.findFirstOrThrow({ where: seeded, orderBy: order, omit });
   // The copy is a new row of the event's league: its own id and timestamps, and no slots yet. One
   // over several events covers each one's listed slot.
   const copy = await prisma.contestConfigTemplate.create({
     data: {
-      // The source's own id and timestamps are left out (Prisma.skip), so the copy gets new ones.
-      ...source, id: Prisma.skip, createdAt: Prisma.skip, updatedAt: Prisma.skip, sportLeagueId: first.sportLeagueId, active: true,
+      ...source, sportLeagueId: first.sportLeagueId, active: true,
       // The copy keeps the seeded template's tiebreaker and rules, on configurations of its own (#2018, #2120).
       scoringConfigurationId: await copiedScoringConfigurationId(prisma, source.scoringConfigurationId),
       rulesConfigurationId: await copiedRulesConfigurationId(prisma, source.rulesConfigurationId),

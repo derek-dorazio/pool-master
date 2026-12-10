@@ -15,6 +15,7 @@ import {
   type BackgroundJobType,
   type JobErrorType,
 } from '@poolmaster/shared/domain';
+import { toJsonValue } from './prisma-json-value';
 
 /** The starter's columns a job is read with: what screens name a person by. */
 const STARTED_BY_SELECT = { id: true, firstName: true, lastName: true, username: true, email: true } as const;
@@ -192,7 +193,7 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository {
       lastError: null,
       changedCount: outcome.changedCount,
       errorType: outcome.heldBack ?? null,
-      ...(outcome.result !== undefined && { result: outcome.result as Prisma.InputJsonObject }),
+      ...(outcome.result !== undefined && { result: toJsonValue(outcome.result) }),
     });
   }
 
@@ -314,7 +315,7 @@ export function backgroundJobsInsert(db: PrismaClient | Prisma.TransactionClient
 function toCreateData(request: BackgroundJobRequest): Prisma.BackgroundJobCreateManyInput {
   return {
     type: request.type,
-    payload: request.payload as Prisma.InputJsonValue,
+    payload: toJsonValue(request.payload),
     ...(request.runAt && { runAt: request.runAt }),
     dedupeKey: request.dedupeKey ?? null,
     sportLeagueId: request.sportLeagueId ?? null,
