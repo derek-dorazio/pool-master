@@ -132,7 +132,7 @@ describe('SlotTiebreakerService.refresh', () => {
     const { event, matchIds, gameOf, slot, matches } = await week();
     await service(SUNDAY_EARLY).refresh(event.id);
 
-    await matches.update(expectDefined(matchIds[1]), { scheduled: { scheduledDate: new Date('2027-01-12T03:00:00.000Z'), scheduledDatePrecision: StartPrecision.DATE_TIME } });
+    await matches.update(expectDefined(matchIds[1]), { scheduled: { scheduledDate: new Date('2027-01-12T03:00:00.000Z'), scheduledDatePrecision: StartPrecision.DATE_TIME } }, new Date());
     await service(SUNDAY_EARLY).refresh(event.id);
 
     expect(await storedTiebreaker(slot.id)).toBe(gameOf(1));
@@ -142,7 +142,7 @@ describe('SlotTiebreakerService.refresh', () => {
     const { event, matchIds, gameOf, slot, matches } = await week();
     await service(SUNDAY_EARLY).refresh(event.id);
 
-    await matches.update(expectDefined(matchIds[1]), { scheduled: { scheduledDate: new Date('2027-01-12T03:00:00.000Z'), scheduledDatePrecision: StartPrecision.DATE_TIME } });
+    await matches.update(expectDefined(matchIds[1]), { scheduled: { scheduledDate: new Date('2027-01-12T03:00:00.000Z'), scheduledDatePrecision: StartPrecision.DATE_TIME } }, new Date());
     expect(await service(new Date('2027-01-12T01:30:00.000Z')).refresh(event.id)).toEqual({ changedCount: 0, replacedCount: 0 });
 
     expect(await storedTiebreaker(slot.id)).toBe(gameOf(2));
@@ -185,7 +185,7 @@ describe('SlotTiebreakerService.refresh', () => {
     const admin = await rootAdmin();
     await tiebreakers.chooseTiebreakerGame(event.id, slot.sportLeagueSeasonCompetitionSlotId, gameOf(0), admin.id);
 
-    await matches.update(expectDefined(matchIds[0]), { scheduled: { scheduledDate: new Date('2027-01-10T19:00:00.000Z'), scheduledDatePrecision: StartPrecision.DATE_TIME } });
+    await matches.update(expectDefined(matchIds[0]), { scheduled: { scheduledDate: new Date('2027-01-10T19:00:00.000Z'), scheduledDatePrecision: StartPrecision.DATE_TIME } }, new Date());
     expect(await tiebreakers.refresh(event.id)).toEqual({ changedCount: 0, replacedCount: 0 });
 
     expect(await storedTiebreaker(slot.id)).toBe(gameOf(0));

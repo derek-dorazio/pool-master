@@ -55,6 +55,7 @@ export const GAMES_PER_WEEK = 2;
 export function predictionService() {
   const prisma = getPrisma();
   return new PredictionService({
+    now: () => new Date(),
     seats: new PrismaBracketSeatRepository(prisma),
     polls: new PrismaPollRankReader(prisma),
     domainEvents: testDomainEvents(),

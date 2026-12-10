@@ -23,6 +23,7 @@ function setup(sportName: Sport = Sport.GOLF, status: SportEventStatus = SportEv
   const event = store.addSlottedEvent({ sportLeagueId: sportLeague.id, sport: sportName, status });
   const domainEvents = new RecordingDomainEvents();
   const service = new SportEventParticipantService({
+    now: () => new Date(),
     sportEvents: store.sportEventRepo(),
     field: store.fieldRepo(),
     participants: store.participantRepo(),
@@ -39,6 +40,7 @@ describe('SportEventParticipantService.listEventParticipants', () => {
     const entry = store.addToField(event.id, golfer.id, { seedNumber: 1 });
     const [round] = await (async () => { await store.addRounds(event.id, [{ roundNumber: 1, scheduledDate: new Date() }]); return store.roundRows; })();
     await store.fieldGameRepo().applyResults(event.id, {
+      writtenAt: new Date(),
       games: [{ roundNumber: round.roundNumber, status: 'COMPLETED', completedAt: null, sides: [{ sportEventParticipantId: entry.id, score: 70, scoreToPar: -2, periodsCompleted: 18, position: null, startPosition: null, status: 'FINISHED' }] }],
       standings: [{ sportEventParticipantId: entry.id, position: 1, displayPosition: '1', status: 'COMPLETE', asOf: new Date(), total: 70, scoreToPar: -2 }],
     });
@@ -208,7 +210,7 @@ describe('SportEventParticipantService — changing the field', () => {
     const event = store.addSlottedEvent({ sportLeagueId: store.addSportLeague(sport.id).id, sport: Sport.GOLF, status: SportEventStatus.DRAFT });
     const field = store.fieldRepo();
     const updateMany = jest.spyOn(field, 'updateMany');
-    const service = new SportEventParticipantService({ domainEvents: testDomainEvents(),
+    const service = new SportEventParticipantService({ now: () => new Date(), domainEvents: testDomainEvents(),
       sportEvents: store.sportEventRepo(), field, participants: store.participantRepo(),
       matches: store.matchRepo(), tiers: store.tierRepo(), valuations: store.valuationRepo(), playerFieldRows: async () => undefined,
     });
@@ -410,6 +412,7 @@ describe('SportEventParticipantService — seeds on a released bracket', () => {
       providerRef: { providerId: 'balldontlie', externalId: 'nba-playoffs' }, syncProviderId: 'balldontlie',
     });
     const service = new SportEventParticipantService({
+      now: () => new Date(),
       sportEvents: store.sportEventRepo(), field: store.fieldRepo(), participants: store.participantRepo(),
       matches: store.matchRepo(), tiers: store.tierRepo(), valuations: store.valuationRepo(), playerFieldRows: async () => undefined, domainEvents: new RecordingDomainEvents(),
     });

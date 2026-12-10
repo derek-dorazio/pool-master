@@ -8,6 +8,7 @@
  * contest it counts is final.
  */
 import type { FastifyBaseLogger } from 'fastify';
+import type { Clock } from '../../core/clock';
 import type {
   CupContest,
   CupContestFinish,
@@ -205,7 +206,7 @@ export interface CupServiceDeps {
   squads: SquadRepository;
   sportLeagues: SportLeagueRepository;
   logger?: CupLogger;
-  now?: () => Date;
+  now: Clock;
 }
 
 /** A final contest of a cup with each squad's finish in it. */
@@ -234,10 +235,10 @@ interface ListedCup {
 
 /** Owns cups: makes them, works out their standings on read (`cup-points`), and says when one is due to crown. */
 export class CupService {
-  private readonly now: () => Date;
+  private readonly now: Clock;
 
   constructor(private readonly deps: CupServiceDeps) {
-    this.now = deps.now ?? (() => new Date());
+    this.now = deps.now;
   }
 
   /**

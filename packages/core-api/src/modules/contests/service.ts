@@ -6,6 +6,7 @@
  */
 
 import { managesLeague } from '../leagues/league-manager';
+import type { Clock } from '../../core/clock';
 import { tierLabel } from '@poolmaster/shared/display-strings';
 import type { FastifyBaseLogger } from 'fastify';
 import { describeContestProgress, slotCountedByGames, type ContestProgress } from './contest-progress';
@@ -283,7 +284,7 @@ export interface ContestServiceDeps {
   logger?: LifecycleLogger;
   email?: EmailService;
   appBaseUrl?: string;
-  now?: () => Date;
+  now: Clock;
   /** Each contest's leaderboard as last computed (#1435), which every viewer's poll reads. */
   leaderboardSnapshots: ContestLeaderboardSnapshotRepository<StoredLeaderboard>;
   /**
@@ -344,7 +345,7 @@ export interface LeaderboardRead<Board> {
 export class ContestService {
   private readonly logger: LifecycleLogger;
   private readonly appBaseUrl: string;
-  private readonly now: () => Date;
+  private readonly now: Clock;
   private readonly snapshotMaxAgeMs: number;
   /** The boards this service is computing now, by key, so viewers asking at once share one. */
   private readonly snapshotsInFlight = new Map<string, Promise<ContestLeaderboardSnapshotRead>>();
@@ -352,7 +353,7 @@ export class ContestService {
   constructor(private readonly deps: ContestServiceDeps) {
     this.logger = deps.logger ?? createNoopLogger();
     this.appBaseUrl = deps.appBaseUrl ?? 'http://localhost:5173';
-    this.now = deps.now ?? (() => new Date());
+    this.now = deps.now;
     this.snapshotMaxAgeMs = deps.leaderboardSnapshotMaxAgeMs ?? LEADERBOARD_SNAPSHOT_MAX_AGE_MS;
   }
 

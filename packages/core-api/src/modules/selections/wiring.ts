@@ -4,6 +4,7 @@
  * port and its implementation.
  */
 
+import { systemClock } from '../../core/clock';
 import type { DomainEvents } from '../domain-events';
 import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
 import type { PrismaClient } from '@prisma/client';
@@ -42,6 +43,7 @@ export function createSelectionService(
   options: { planEntitlements: PlanEntitlementsService; domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>; email?: EmailService; appBaseUrl?: string },
 ): SelectionService {
   return new SelectionService({
+    now: systemClock,
     contests: new PrismaContestRepository(prisma),
     configurations: new PrismaContestConfigurationRepository(prisma),
     entries: new PrismaContestEntryRepository(prisma),
@@ -81,6 +83,7 @@ export function createPredictionService(
   options: { domainEvents: Pick<DomainEvents, 'collect' | 'collectEach'>; email?: EmailService; appBaseUrl?: string },
 ): PredictionService {
   return new PredictionService({
+    now: systemClock,
     contests: new PrismaContestRepository(prisma),
     configurations: new PrismaContestConfigurationRepository(prisma),
     entries: new PrismaContestEntryRepository(prisma),
@@ -106,6 +109,7 @@ export function createSquaresService(
   options?: { email?: EmailService; appBaseUrl?: string },
 ): SquaresService {
   return new SquaresService({
+    now: systemClock,
     contests: new PrismaContestRepository(prisma),
     configurations: new PrismaContestConfigurationRepository(prisma),
     entries: new PrismaContestEntryRepository(prisma),

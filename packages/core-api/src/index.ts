@@ -321,6 +321,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   // Voids the picks on games postponed or moved away (#2016): the void job's handler.
   const gamePickVoids = createPredictionService(prisma, app.log, { domainEvents });
   const seasonSlotDates = new SeasonSlotDatesService({
+    now: systemClock,
     seasons: new PrismaSportLeagueSeasonRepository(prisma),
     domainEvents,
     logger: app.log,
@@ -328,6 +329,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   // Lock times (#3077): when entries and picks on each slot and Game close.
   const lockTimes = new LockTimeService({ seasons: new PrismaSportLeagueSeasonRepository(prisma), logger: app.log, now: systemClock });
   const slotTiebreakers = new SlotTiebreakerService({
+    now: systemClock,
     slots: new PrismaSlotTiebreakerRepository(prisma),
     findings: syncFindings,
     domainEvents,
@@ -342,6 +344,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   });
   const contestSettlement = createContestSettlementService(prisma, app.log, { domainEvents, jobs: backgroundJobs, findings: syncFindings });
   const eventLifecycleService = createEventLifecycleService(prisma, {
+    now: systemClock,
     domainEvents,
     logger: app.log,
     contestSettlement,
@@ -351,6 +354,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   });
   // Status bubbles up from Matches to slots to the event (#2013), on the refresh jobs' handlers.
   const slotStatuses = new SlotStatusService({
+    now: systemClock,
     slots: new PrismaSlotStatusRepository(prisma),
     sportEvents: new PrismaSportEventRepository(prisma),
     eventLifecycle: eventLifecycleService,
@@ -367,6 +371,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   });
   // A root admin's Re-settle of a slot (18.B): its route and its two jobs, through the one settlement.
   const slotResettles = new SlotResettleService({
+    now: systemClock,
     slots: new PrismaSlotStatusRepository(prisma),
     resettles: new PrismaContestResettleRepository(prisma),
     settlement: contestSettlement,
@@ -378,11 +383,12 @@ export function buildApp(options: BuildAppOptions = {}) {
     logger: app.log,
   });
   // A league's championship year closes once nothing in it is unfinished (#2021), on the close jobs' handlers.
-  const championshipYears = new ChampionshipYearCloseService({ years: new PrismaLeagueChampionshipYearRepository(prisma), standings: createChampionshipService(prisma, app.log), domainEvents, logger: app.log });
+  const championshipYears = new ChampionshipYearCloseService({ now: systemClock, years: new PrismaLeagueChampionshipYearRepository(prisma), standings: createChampionshipService(prisma, app.log), domainEvents, logger: app.log });
   // A closed year's review goes out by itself (#2666), on its own job.
   const yearReviews = createYearReviewService(prisma, { email, planEntitlements, logger: app.log });
   // Cups crown on their own (#2036), and a correction to a crowned cup's contest is a finding.
   const cupCrowning = new CupCrowningService({
+    now: systemClock,
     cups: new PrismaCupRepository(prisma),
     standings: createCupService(prisma, app.log, planEntitlements),
     findings: syncFindings,
@@ -397,6 +403,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   const ingestionPersistence = new IngestionPersistence(prisma, domainEvents, app.log, eventFieldCache, cdn, syncFindings);
   const jobLock = new PostgresJobLock(process.env.DATABASE_URL, app.log);
   const eventLifecycleScheduler = new EventLifecycleScheduler({
+    now: systemClock,
     unitOfWork: jobUnitOfWork,
     sportEvents: new PrismaSportEventRepository(prisma),
     jobs: backgroundJobs,
@@ -407,6 +414,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   // A squares board nobody has drawn draws its numbers five minutes before kickoff (#1760), in a job of its own (#1773).
   const squaresAutoDraws = createSquaresService(prisma, app.log.child({ module: 'squares.autoDraw' }), { email, appBaseUrl });
   const squaresAutoDrawScheduler = new SquaresAutoDrawScheduler({
+    now: systemClock,
     unitOfWork: jobUnitOfWork,
     squares: new PrismaSquaresRepository(prisma),
     jobs: backgroundJobs,
@@ -417,6 +425,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   // A Sweepstakes nobody has drawn is dealt five minutes before its cutoff (#2700), in a job of its own.
   const sweepstakesAutoDraws = createSelectionService(prisma, app.log.child({ module: 'sweepstakes.autoDraw' }), { planEntitlements, domainEvents, email, appBaseUrl });
   const sweepstakesAutoDrawScheduler = new SweepstakesAutoDrawScheduler({
+    now: systemClock,
     unitOfWork: jobUnitOfWork,
     contests: new PrismaContestRepository(prisma),
     jobs: backgroundJobs,
@@ -545,6 +554,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   const providerSyncRunLedger = new ProviderSyncRunLedger(providerSyncRuns, app.log, syncFindings);
   // A synced draft event is released on its own once its ready checks pass, in its league's window (#1823).
   const sportEventAutoReleaseScheduler = new SportEventAutoReleaseScheduler({
+    now: systemClock,
     unitOfWork: jobUnitOfWork,
     sportEvents: new PrismaSportEventRepository(prisma),
     jobs: backgroundJobs,
@@ -555,6 +565,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   // Each championship year settles once past its settle date (#2666): the hourly check queues one
   // check job per due year (#2922), which queues each league's year end and then settles the year.
   const championshipYearSettleScheduler = new ChampionshipYearSettleScheduler({
+    now: systemClock,
     unitOfWork: jobUnitOfWork,
     years: new PrismaChampionshipYearRepository(prisma),
     jobs: backgroundJobs,
@@ -563,6 +574,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     logger: app.log,
   });
   const championshipYearCheck = new ChampionshipYearCheck({
+    now: systemClock,
     years: new PrismaChampionshipYearRepository(prisma),
     jobs: backgroundJobs,
     findings: syncFindings,
@@ -591,10 +603,11 @@ export function buildApp(options: BuildAppOptions = {}) {
   // A sport league's events sync (#1819): the schedule and an admin's Sync now queue the same job.
   const seasonSchedule = new ProviderSeasonScheduleReader(prisma, registry);
   const leagueEventsSync = new LeagueEventsSync({
+    now: systemClock,
     sportLeagues: new PrismaSportLeagueRepository(prisma),
     seasons: new PrismaSportLeagueSeasonRepository(prisma),
     seasonSchedule,
-    firstGames: new SeasonFirstGameRead({ seasons: new PrismaSportLeagueSeasonRepository(prisma), schedule: seasonSchedule, findings: syncFindings, logger: app.log }),
+    firstGames: new SeasonFirstGameRead({ now: systemClock, seasons: new PrismaSportLeagueSeasonRepository(prisma), schedule: seasonSchedule, findings: syncFindings, logger: app.log }),
     ratingWindow: playerRatings,
     slotStatuses,
     seasonTeams: ingestionPersistence,
@@ -847,7 +860,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   app.register(platformScoringProfilesModule, { prefix: '/api/v1/scoring-profiles', platformScoringProfiles: profiles.platformScoringProfiles });
   app.register(platformRatingProfilesModule, { prefix: '/api/v1/rating-profiles', platformRatingProfiles: profiles.platformRatingProfiles });
   app.register(platformPointsProfilesModule, { prefix: '/api/v1/points-profiles', platformChampionshipSettingsProfiles: profiles.platformChampionshipSettingsProfiles });
-  app.register(championshipYearsAdminModule, { prefix: '/api/v1/championship-years', championshipYearsAdmin: new ChampionshipYearAdminService({ years: new PrismaChampionshipYearRepository(prisma) }) });
+  app.register(championshipYearsAdminModule, { prefix: '/api/v1/championship-years', championshipYearsAdmin: new ChampionshipYearAdminService({ now: systemClock, years: new PrismaChampionshipYearRepository(prisma) }) });
   app.register(platformChampionshipProfilesModule, { prefix: '/api/v1/championship-profiles', platformChampionshipSettingsProfiles: profiles.platformChampionshipSettingsProfiles });
   app.register(eventPagesModule, { prefix: '/api/v1/event-pages' });
   app.register(participantsModule, { prefix: '/api/v1/participants', domainEvents });

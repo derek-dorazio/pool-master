@@ -1,4 +1,5 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
+import type { Clock } from '../../core/clock';
 import type {
   AddSportEventParticipantsRequest,
   AddSportEventParticipantsResponse,
@@ -121,6 +122,8 @@ export interface EventHandlerDeps {
   slotWindows: Pick<SeasonSlotWindowService, 'setWindow'>;
   /** A root admin re-settles a Season slot whose results were corrected after it completed (18.B). */
   slotResettles: Pick<SlotResettleService, 'preview' | 'resettle'>;
+  /** The moment an answer's readiness and sync kinds are read as of (#3082). */
+  now: Clock;
 }
 
 /**
@@ -128,7 +131,7 @@ export interface EventHandlerDeps {
  * contract code and status and reaches the caller through the global error handler; only
  * the provider-sync errors, which carry neither, are mapped here.
  */
-export function createEventHandlers({ services, ingestion, eventOverviews, slotTiebreakers, slotStatuses, slotGames, slotWindows, slotResettles }: EventHandlerDeps) {
+export function createEventHandlers({ services, ingestion, eventOverviews, slotTiebreakers, slotStatuses, slotGames, slotWindows, slotResettles, now }: EventHandlerDeps) {
   const { sportEvents, rounds, field, tiers, strokePlayResults, raceResults, matchResults, periodEntries, bracket, contests } = services;
 
   /** The event a read names: a draft is a 404 to anyone but a root admin (#431). */
@@ -139,7 +142,7 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
 
   /** An admin action's answer: the event with the root admin's counts. */
   async function eventResponse(eventId: string): Promise<SportEventResponse> {
-    return { event: mapSportEventToDto(await sportEvents.requireAdminSummary(eventId)) };
+    return { event: mapSportEventToDto(await sportEvents.requireAdminSummary(eventId), now()) };
   }
 
   /** 404 EVENT_NOT_FOUND for an unknown event, in one read. */
@@ -170,7 +173,8 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
         throw new SportEventError('Only a root admin may list events beyond those open for contests or one sport league season.', 'ROOT_ADMIN_ACCESS_REQUIRED', 403);
       }
       const query = { ...filters, statuses: status };
-      const events = (rootAdmin ? await sportEvents.listEventsForAdmin(query) : await sportEvents.listReleasedEvents(query)).map(mapSportEventToDto);
+      const asOf = now();
+      const events = (rootAdmin ? await sportEvents.listEventsForAdmin(query) : await sportEvents.listReleasedEvents(query)).map((summary) => mapSportEventToDto(summary, asOf));
       logger.info({
         action: 'events.route.list.success',
         data: { count: events.length, contestEligibleCount: events.filter((event) => event.contestEligible).length },
@@ -183,17 +187,17 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       const summary = isRootAdmin(request)
         ? await sportEvents.requireAdminSummaryWithReleaseChecks(request.params.eventId)
         : await sportEvents.requireReleasedSummary(request.params.eventId);
-      return { event: mapSportEventToDto(summary) };
+      return { event: mapSportEventToDto(summary, now()) };
     },
 
     createEvent: async (request: FastifyRequest<{ Body: CreateSportEventRequest }>, reply: FastifyReply) => {
       const created = await sportEvents.createEvent(request.body);
-      return reply.status(201).send({ event: mapSportEventToDto(created) } satisfies SportEventResponse);
+      return reply.status(201).send({ event: mapSportEventToDto(created, now()) } satisfies SportEventResponse);
     },
 
     updateEvent: async (request: FastifyRequest<EventParams & { Body: UpdateSportEventRequest }>): Promise<SportEventResponse> => {
       const updated = await sportEvents.updateEvent(request.params.eventId, request.body);
-      return { event: mapSportEventToDto(updated) };
+      return { event: mapSportEventToDto(updated, now()) };
     },
 
     deleteEvent: async (request: FastifyRequest<EventParams>, reply: FastifyReply) => {
@@ -203,7 +207,7 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
 
     /** "Release for contests" (#431): the one way out of DRAFT, after its readiness checks. */
     releaseEvent: async (request: FastifyRequest<EventParams>): Promise<SportEventResponse> => {
-      return { event: mapSportEventToDto(await sportEvents.releaseEvent(request.params.eventId)) };
+      return { event: mapSportEventToDto(await sportEvents.releaseEvent(request.params.eventId), now()) };
     },
 
     /**

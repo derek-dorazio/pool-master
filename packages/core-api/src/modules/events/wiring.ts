@@ -4,6 +4,7 @@
  * take their services from here, so each service is assembled in one place.
  */
 
+import { systemClock, type Clock } from '../../core/clock';
 import { ProviderSeasonScheduleReader } from './provider-season-schedule-reader';
 import type { PrismaClient } from '@prisma/client';
 import { RootAdminPeriodEntry } from './root-admin-period-entry';
@@ -133,6 +134,7 @@ export function createStrokePlayResultService(
   logger?: FastifyBaseLogger,
 ): StrokePlayResultService {
   return new StrokePlayResultService({
+    now: systemClock,
     events: new PrismaSportEventRepository(prisma),
     rounds: new PrismaSportEventRoundRepository(prisma),
     field: new PrismaSportEventParticipantRepository(prisma),
@@ -155,6 +157,7 @@ export function createRaceResultService(
   logger?: FastifyBaseLogger,
 ): RaceResultService {
   return new RaceResultService({
+    now: systemClock,
     events: new PrismaSportEventRepository(prisma),
     field: new PrismaSportEventParticipantRepository(prisma),
     participants: new PrismaParticipantRepository(prisma),
@@ -176,6 +179,7 @@ export function createSportEventBracketService(
   logger?: FastifyBaseLogger,
 ): SportEventBracketService {
   return new SportEventBracketService({
+    now: systemClock,
     sportEvents: new PrismaSportEventRepository(prisma),
     rounds: new PrismaSportEventRoundRepository(prisma),
     field: new PrismaSportEventParticipantRepository(prisma),
@@ -221,6 +225,7 @@ export function createMatchResultService(
   logger?: FastifyBaseLogger,
 ): MatchResultService {
   return new MatchResultService({
+    now: systemClock,
     sportEvents: new PrismaSportEventRepository(prisma),
     matches: new PrismaSportEventRoundMatchRepository(prisma),
     domainEvents,
@@ -242,6 +247,7 @@ export function createGameScoreWriterDeps(
   logger?: FastifyBaseLogger,
 ): GameScoreWriterDeps {
   return {
+    now: systemClock,
     providerId,
     matches: new PrismaSportEventRoundMatchRepository(prisma),
     games: new PrismaSportEventRoundMatchGameRepository(prisma),
@@ -265,6 +271,7 @@ export const eventFieldCache: EventFieldCache = new ReadCache(readEventFieldCach
 /** The event's field as the contest and email readers read it, on the one field cache (#1163). */
 export function createEventFieldReader(prisma: PrismaClient): EventFieldReader {
   return new EventFieldReader({
+    now: systemClock,
     sportEvents: new PrismaSportEventRepository(prisma),
     field: new PrismaSportEventParticipantRepository(prisma),
     fieldCache: eventFieldCache,
@@ -278,6 +285,7 @@ export function createSportEventParticipantService(
   logger?: FastifyBaseLogger,
 ): SportEventParticipantService {
   return new SportEventParticipantService({
+    now: systemClock,
     sportEvents: new PrismaSportEventRepository(prisma),
     field: new PrismaSportEventParticipantRepository(prisma),
     participants: new PrismaParticipantRepository(prisma),
@@ -326,6 +334,7 @@ export function createSportEventServices(
   const tiers = createSportEventTierService(prisma, logger);
   const bracket = createSportEventBracketService(prisma, domainEvents, logger);
   const seats = new BracketSeatService({
+    now: systemClock,
     seats: new PrismaBracketSeatRepository(prisma),
     field: new PrismaSportEventParticipantRepository(prisma),
     matches: new PrismaSportEventRoundMatchRepository(prisma),
@@ -336,6 +345,7 @@ export function createSportEventServices(
     logger,
   });
   const sportEventService = new SportEventService({
+    now: systemClock,
     sportEvents: events,
     sportLeagues,
     sports,
@@ -347,7 +357,7 @@ export function createSportEventServices(
     seats,
     lifecycle,
     contests: new PrismaContestRepository(prisma),
-    rescheduleNotices: new RescheduleNoticeGap({ messages: new PrismaEmailMessageRepository(prisma), readConfig: readEmailConfig, now: () => new Date() }),
+    rescheduleNotices: new RescheduleNoticeGap({ messages: new PrismaEmailMessageRepository(prisma), readConfig: readEmailConfig, now: systemClock }),
     domainEvents,
     logger,
   });
@@ -384,7 +394,7 @@ export function createSportEventServices(
     }),
     sportLeagues: buildSportLeagueService(prisma, logger, providers),
     testBoxScores: createTestBoxScoreService(prisma, domainEvents, findings),
-    testSeriesGames: new TestSeriesGameService({ matches: new PrismaSportEventRoundMatchRepository(prisma), games: new PrismaSportEventRoundMatchGameRepository(prisma), domainEvents }),
+    testSeriesGames: new TestSeriesGameService({ now: systemClock, matches: new PrismaSportEventRoundMatchRepository(prisma), games: new PrismaSportEventRoundMatchGameRepository(prisma), domainEvents }),
   };
 }
 
@@ -442,6 +452,8 @@ export function createEventLifecycleService(
     findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent' | 'resolveLeagueValuesOfProvider'>;
     /** Where the go-live job queues itself again at the next contest's cutoff (#2927). */
     goLiveJobs: EventLifecycleContestDeps['goLiveJobs'];
+    /** The clock its jobs read once at their start; the wall clock unless a caller names another (#3082). */
+    now: Clock;
   },
 ): EventLifecycleService {
   return new EventLifecycleService(
@@ -455,6 +467,7 @@ export function createEventLifecycleService(
     new PrismaSportEventRepository(prisma),
     options.domainEvents,
     { contestSettlement: options.contestSettlement, jobs: options.jobs, slots: new PrismaSlotStatusRepository(prisma) },
+    options.now,
     options.logger,
   );
 }

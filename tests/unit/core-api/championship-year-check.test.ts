@@ -117,6 +117,7 @@ describe('CHECK_CHAMPIONSHIP_YEAR job (#2922)', () => {
   it('checks against the clock when no time is given, and logs the year it settled', async () => {
     const logger = fakeLogger();
     const check = new ChampionshipYearCheck({
+      now: () => new Date(),
       years: {
         readSettleSeasons: async () => new Map([[2020, [{ sportLeagueId: 'nfl', slotCount: 1, datedSlotCount: 1, latestEndsAt: new Date('2021-02-08T00:00:00.000Z'), statCorrectionHours: 48 }]]]),
         findUnfinishedContests: async () => [],

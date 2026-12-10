@@ -250,6 +250,7 @@ async function publishResult(result: LiveScoreResult, scope: { sportEventId: str
 /** Moves the event's slots from their Matches, then the event from its slots, as the refresh jobs do, and answers the event's status. */
 async function refreshStatus(sportEventId: string) {
   const slots = new SlotStatusService({
+    now: () => new Date(),
     slots: new PrismaSlotStatusRepository(getAppPrisma()),
     sportEvents: new PrismaSportEventRepository(getAppPrisma()),
     eventLifecycle: integrationEventLifecycle(),

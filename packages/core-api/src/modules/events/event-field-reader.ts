@@ -5,6 +5,7 @@
  */
 
 import type { FieldReadEvent, SportEventParticipantRepository, SportEventParticipantView, SportEventRepository } from '@poolmaster/shared/db';
+import type { Clock } from '../../core/clock';
 import { eventPlaysField, type SportEvent } from '@poolmaster/shared/domain';
 import { BatchedRead } from '../../core/batched-read';
 import { ReadCache } from '../../core/read-cache';
@@ -33,7 +34,7 @@ export interface EventFieldReaderDeps {
   field: Pick<SportEventParticipantRepository, 'findFieldForEvent' | 'findFieldsForEvents' | 'findPlayerFieldForEvent'>;
   /** The fields read lately, shared by every reader in the container; a new one when omitted. */
   fieldCache?: EventFieldCache;
-  now?: () => Date;
+  now: Clock;
 }
 
 export class EventFieldReader implements EventFieldReads {
@@ -72,7 +73,7 @@ export class EventFieldReader implements EventFieldReads {
    * the events routes or ingestion forgets it, so this container's next read is current.
    */
   listCachedEventParticipants(sportEventId: string): Promise<SportEventParticipantView[]> {
-    return this.fieldCache.get(sportEventId, this.deps.now?.() ?? new Date(), () => this.listEventParticipants(sportEventId));
+    return this.fieldCache.get(sportEventId, this.deps.now(), () => this.listEventParticipants(sportEventId));
   }
 
   /**
@@ -94,7 +95,7 @@ export class EventFieldReader implements EventFieldReads {
       listEventParticipants: (sportEventId) => fields.load(sportEventId),
       // A contest picks from one event's players, so there is nothing to batch.
       listEventPlayers: (sportEventId, coveredSeasonSlotIds) => this.listEventPlayers(sportEventId, coveredSeasonSlotIds),
-      listCachedEventParticipants: (sportEventId) => this.fieldCache.get(sportEventId, this.deps.now?.() ?? new Date(), () => fields.load(sportEventId)),
+      listCachedEventParticipants: (sportEventId) => this.fieldCache.get(sportEventId, this.deps.now(), () => fields.load(sportEventId)),
       batchedFieldReads: () => reads,
     };
     return reads;

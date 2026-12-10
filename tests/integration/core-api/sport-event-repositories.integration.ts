@@ -138,6 +138,7 @@ async function createPopulatedEvent() {
   const [tier] = await tiers.findBySlot((await slotOf(event)).id, TierSetKind.FIELD);
   await valuations.assignTiers(await slotOf(event), [{ sportEventParticipantId: entry.id, sportEventSlotTierId: tier.id, tierOrderIndex: 1, source: 'MANUAL' }]);
   await fieldGames.applyResults(event.id, {
+    writtenAt: new Date(),
     games: [{ roundNumber: 1, status: MatchStatus.COMPLETED, completedAt: ROUND_1_DONE, sides: [golferSide(entry.id, 70, -2)] }],
     standings: [golferStanding(entry.id, 70, -2)],
   });
@@ -747,6 +748,7 @@ describe('FIELD Game repository (#2008)', () => {
     expect(game).toMatchObject({ gameNumber: 1, status: MatchStatus.COMPLETED, completedAt: ROUND_1_DONE, match: { matchNumber: 1, status: MatchStatus.COMPLETED } });
 
     await fieldGames.applyResults(event.id, {
+      writtenAt: new Date(),
       games: [{ roundNumber: 1, status: MatchStatus.COMPLETED, completedAt: ROUND_1_DONE, sides: [golferSide(entry.id, 69, -3)] }],
       standings: [],
     });
@@ -764,6 +766,7 @@ describe('FIELD Game repository (#2008)', () => {
     const secondEntry = expectDefined((await field.findBySportEvent(event.id)).find((row) => row.participantId === second.id));
 
     await fieldGames.applyResults(event.id, {
+      writtenAt: new Date(),
       games: [{ roundNumber: 1, status: MatchStatus.COMPLETED, completedAt: ROUND_1_DONE, sides: [golferSide(secondEntry.id, 72, 0)] }],
       standings: [],
     });
@@ -778,6 +781,7 @@ describe('FIELD Game repository (#2008)', () => {
     const { event, entry } = await createPopulatedEvent();
 
     await fieldGames.applyResults(event.id, {
+      writtenAt: new Date(),
       games: [
         { roundNumber: 2, status: MatchStatus.IN_PROGRESS, completedAt: null, sides: [{ ...golferSide(entry.id, 33, -3), periodsCompleted: 9, status: null }] },
         { roundNumber: 1, status: MatchStatus.COMPLETED, completedAt: ROUND_1_DONE, sides: [golferSide(entry.id, 69, -3)] },
@@ -794,6 +798,7 @@ describe('FIELD Game repository (#2008)', () => {
     const { event, entry } = await createPopulatedEvent();
 
     await expect(fieldGames.applyResults(event.id, {
+      writtenAt: new Date(),
       games: [{ roundNumber: 2, status: MatchStatus.COMPLETED, completedAt: null, sides: [golferSide(entry.id, 72, 0), golferSide(randomUUID(), 72, 0)] }],
       standings: [golferStanding(entry.id, 142, -2)],
     })).rejects.toBeDefined();
@@ -817,6 +822,7 @@ describe('FIELD Game repository (#2008)', () => {
     const { event, entry } = await createPopulatedEvent();
 
     await expect(fieldGames.applyResults(event.id, {
+      writtenAt: new Date(),
       games: [{ roundNumber: 7, status: MatchStatus.COMPLETED, completedAt: null, sides: [golferSide(entry.id, 72, 0)] }],
       standings: [],
     })).rejects.toThrow(`Sport event ${event.id} has no round 7 to hold its results.`);
@@ -828,6 +834,7 @@ describe('FIELD Game repository (#2008)', () => {
     const [before] = await fieldGames.findStandings(event.id);
 
     await fieldGames.applyResults(event.id, {
+      writtenAt: new Date(),
       games: [],
       standings: [{ ...golferStanding(entry.id, 139, -5), status: ParticipantStandingStatus.ACTIVE, position: 1, displayPosition: '1' }],
     });

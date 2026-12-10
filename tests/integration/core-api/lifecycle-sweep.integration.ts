@@ -147,7 +147,7 @@ function lifecycleSweep(now: Date, { wakesSender }: { wakesSender?: false } = {}
     CONTEST_EVENT_CHANGED_EMAILS: (payload) => contestEmailJobs.contestEventChanged(payload),
     CONTEST_REOPENED_EMAILS: (payload) => contestEmailJobs.contestReopened(payload),
     // The go-live job the lifecycle sweep queues per event (#2913).
-    ACTIVATE_EVENT_CONTESTS: (payload) => eventLifecycleService.activateEventContests(payload, now),
+    ACTIVATE_EVENT_CONTESTS: (payload) => eventLifecycleService.activateEventContests(payload),
   });
   // What follows each change (#1946), as index.ts wires it.
   const domainEvents = new DomainEvents({
@@ -156,6 +156,7 @@ function lifecycleSweep(now: Date, { wakesSender }: { wakesSender?: false } = {}
   });
   const drawReceipts = createDrawReceipts(prisma, logger, { email, appBaseUrl, planEntitlements, domainEvents, jobs: jobs.queue });
   const eventLifecycleService = createEventLifecycleService(prisma, {
+    now: () => now,
     domainEvents,
     logger,
     contestSettlement: createContestSettlementService(prisma, logger, { domainEvents, ...integrationSettlementWiring() }),
@@ -459,7 +460,7 @@ describe('event lifecycle sweep through the app client (#1303)', () => {
 
     const one = await dueWeeks(1);
     // No runner here, so every job the sweep queues is still waiting when the next sweep comes.
-    const scheduler = runnableSweep((sweeps) => new EventLifecycleScheduler({ sweeps, unitOfWork: passThroughUnitOfWork, sportEvents: new PrismaSportEventRepository(getAppPrisma()), jobs: integrationBackgroundJobs().queue, jobLock, logger: fakeLogger() }));
+    const scheduler = runnableSweep((sweeps) => new EventLifecycleScheduler({ sweeps, now: () => new Date(), unitOfWork: passThroughUnitOfWork, sportEvents: new PrismaSportEventRepository(getAppPrisma()), jobs: integrationBackgroundJobs().queue, jobLock, logger: fakeLogger() }));
     const { statements: forOne } = await recordStatements(() => scheduler.runSweep());
     const three = await dueWeeks(3);
     const { statements: forFour } = await recordStatements(() => scheduler.runSweep());

@@ -62,7 +62,7 @@ async function withSweepWiring<T>(work: (wiring: { prisma: PrismaClient; jobLock
 export async function runAutoReleaseSweep(): Promise<void> {
   await withSweepWiring(async ({ prisma, jobLock, jobs }) => {
     const logger = fakeLogger();
-    await runnableSweep((sweeps) => new SportEventAutoReleaseScheduler({ sweeps, unitOfWork: passThroughUnitOfWork, sportEvents: new PrismaSportEventRepository(prisma), jobs, jobLock, logger })).runSweep();
+    await runnableSweep((sweeps) => new SportEventAutoReleaseScheduler({ sweeps, now: () => new Date(), unitOfWork: passThroughUnitOfWork, sportEvents: new PrismaSportEventRepository(prisma), jobs, jobLock, logger })).runSweep();
     requireRan(logger, 'automatic release sweep');
   });
 }

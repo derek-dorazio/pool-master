@@ -78,6 +78,7 @@ async function week(games: number, status: 'SCHEDULED' | 'DRAFT' = 'SCHEDULED') 
 
 function service() {
   return new SlotStatusService({
+    now: () => new Date(),
     slots: new PrismaSlotStatusRepository(getAppPrisma()),
     sportEvents: new PrismaSportEventRepository(getAppPrisma()),
     eventLifecycle: integrationEventLifecycle(),

@@ -35,7 +35,7 @@ async function setup() {
     await store.mappingRepo().bind({ providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId, participantId, sportLeagueId: store.leagueOf(participantId), participantType: 'INDIVIDUAL', mappedAt });
   }
   const logger = fakeLogger();
-  const service = new StrokePlayResultService({ ...NO_SETTLED_SLOTS, domainEvents: testDomainEvents(),
+  const service = new StrokePlayResultService({ now: () => new Date(), ...NO_SETTLED_SLOTS, domainEvents: testDomainEvents(),
     events: store.sportEventRepo(),
     rounds: store.roundRepo(),
     field: store.fieldRepo(),

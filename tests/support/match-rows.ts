@@ -131,6 +131,7 @@ export async function createMatchRow(prisma: PrismaClient, input: MatchRowCreate
  */
 export function testMatchResults(prisma: PrismaClient, now?: Date): MatchResultService {
   return new MatchResultService({
+    now: () => new Date(),
     sportEvents: new PrismaSportEventRepository(prisma),
     matches: new PrismaSportEventRoundMatchRepository(prisma),
     domainEvents: { collect: async () => NO_JOBS_FOR_WRITE, collectAll: async () => NO_JOBS_FOR_WRITE },

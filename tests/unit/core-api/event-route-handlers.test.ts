@@ -207,6 +207,7 @@ function fakes() {
     testSeriesGames: stubInstance(TestSeriesGameService, services.testSeriesGames),
   };
   const handlers = createEventHandlers({
+    now: () => new Date(),
     services: typedServices,
     ingestion: stubInstance(IngestionService, ingestion),
     eventOverviews,

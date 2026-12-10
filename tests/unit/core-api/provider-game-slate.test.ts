@@ -63,7 +63,7 @@ function setup({ status = SportEventStatus.DRAFT, synced = true, rounds = 1, neu
     return [name, store.addToField(event.id, team.id).id];
   })) as Record<(typeof TEAMS)[number], string>;
   let sequence = 0;
-  const bracket = new SportEventBracketService({ ...NO_BRACKET_SEATS, domainEvents: testDomainEvents(),
+  const bracket = new SportEventBracketService({ now: () => new Date(), ...NO_BRACKET_SEATS, domainEvents: testDomainEvents(),
     sportEvents: store.sportEventRepo(),
     rounds: store.roundRepo(),
     field: store.fieldRepo(),
@@ -482,7 +482,7 @@ describe('ProviderGameSlateService', () => {
         followLoadedBracket: () => Promise.resolve(),
       };
       let sequence = 0;
-      const bracket = new SportEventBracketService({ ...NO_BRACKET_SEATS, domainEvents: testDomainEvents(),
+      const bracket = new SportEventBracketService({ now: () => new Date(), ...NO_BRACKET_SEATS, domainEvents: testDomainEvents(),
         sportEvents: store.sportEventRepo(),
         rounds: store.roundRepo(),
         field: store.fieldRepo(),
@@ -755,7 +755,7 @@ describe('ProviderGameSlateService', () => {
         return [name, store.addToField(event.id, side.id).id];
       })) as Field;
       let sequence = 0;
-      const bracket = new SportEventBracketService({ ...NO_BRACKET_SEATS, domainEvents: testDomainEvents(),
+      const bracket = new SportEventBracketService({ now: () => new Date(), ...NO_BRACKET_SEATS, domainEvents: testDomainEvents(),
         sportEvents: store.sportEventRepo(),
         rounds: store.roundRepo(),
         field: store.fieldRepo(),

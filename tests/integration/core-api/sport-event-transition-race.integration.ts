@@ -50,6 +50,7 @@ function lifecycleCountingSettlements() {
     new PrismaSportEventRepository(getAppPrisma()),
     testDomainEvents({ queue }),
     { ...NO_SETTLE_JOBS, contestSettlement: settlement },
+    () => new Date(),
     fakeLogger(),
   );
   const completionJobs = async () => (await getPrisma().backgroundJob.findMany({

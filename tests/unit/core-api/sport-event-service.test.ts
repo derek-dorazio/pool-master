@@ -79,6 +79,7 @@ function setup(sportName: Sport = Sport.GOLF, sportEventChanged?: SportEventChan
     // What follows a release or a moved start, collected by the app's handler map.
     testDomainEvents({ sportEventChanged }),
     NO_SETTLE_JOBS,
+    () => new Date(),
   );
   const service = new SportEventService({
     sportEvents,
@@ -88,7 +89,7 @@ function setup(sportName: Sport = Sport.GOLF, sportEventChanged?: SportEventChan
     seasons: seasons?.(store) ?? store.seasonRepo(),
     rounds: new SportEventRoundService({ rounds: store.roundRepo() }),
     tiers: new SportEventTierService({ sportEvents, tiers: store.tierRepo(), valuations: store.valuationRepo(), field: store.fieldRepo(), matches: store.matchRepo(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo() }),
-    bracket: new SportEventBracketService({ ...NO_BRACKET_SEATS, domainEvents: testDomainEvents(),
+    bracket: new SportEventBracketService({ now: () => new Date(), ...NO_BRACKET_SEATS, domainEvents: testDomainEvents(),
       sportEvents,
       rounds: store.roundRepo(),
       field: store.fieldRepo(),
@@ -1689,6 +1690,7 @@ describe('event read handlers count admin numbers for a root admin only (#1198)'
     const context = setup();
     const listBracket = mockFn<SportEventBracketService['listBracket']>(async () => []);
     const handlers = createEventHandlers({
+      now: () => new Date(),
       services: {
         sportEvents: context.service,
         rounds: stubInstance(SportEventRoundService, {}),

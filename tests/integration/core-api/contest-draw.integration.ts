@@ -576,7 +576,7 @@ describe('the automatic Sweepstakes draw at cutoff (#2700)', () => {
     });
     return fixture;
   }
-  const sweep = () => runnableSweep((sweeps) => new SweepstakesAutoDrawScheduler({ sweeps,
+  const sweep = () => runnableSweep((sweeps) => new SweepstakesAutoDrawScheduler({ sweeps, now: () => new Date(),
     unitOfWork: passThroughUnitOfWork,
     contests: new PrismaContestRepository(getAppPrisma()),
     jobs: integrationBackgroundJobs().queue,

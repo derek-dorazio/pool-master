@@ -8,6 +8,7 @@
  * the events sync's SLOT_CHANGED_AFTER_COMPLETED finding.
  */
 import type { SportLeagueSeasonRepository } from '@poolmaster/shared/db';
+import type { Clock } from '../../core/clock';
 import { slotDatesChange, slotDatesFromKickoffs, type BackgroundJobOutcome } from '@poolmaster/shared/domain';
 import { DomainEventType } from '../domain-events/domain-event';
 import type { DomainEvents } from '../domain-events/domain-events';
@@ -19,7 +20,7 @@ export interface SeasonSlotDatesServiceDeps {
   domainEvents: Pick<DomainEvents, 'collect'>;
   logger?: Pick<FastifyBaseLogger, 'info'>;
   /** The clock a slot's posted start is judged passed by (`slotDatesChange`). */
-  now?: () => Date;
+  now: Clock;
 }
 
 export class SeasonSlotDatesService {
@@ -34,7 +35,7 @@ export class SeasonSlotDatesService {
     const slots = await this.deps.seasons.findEventSlotKickoffs(sportEventId);
     const slotDates: Array<{ seasonSlotId: string; startsAt: Date; endsAt: Date }> = [];
     let movedLater = false;
-    const now = this.deps.now?.() ?? new Date();
+    const now = this.deps.now();
     for (const slot of slots) {
       const dates = slotDatesFromKickoffs(slot.kickoffs);
       if (dates === null) continue;

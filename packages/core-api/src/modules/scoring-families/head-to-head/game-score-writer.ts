@@ -44,6 +44,7 @@
  * its winner advances into the next round's side its match feeds (#2184).
  */
 import { randomUUID } from 'node:crypto';
+import type { Clock } from '../../../core/clock';
 import {
   compareMatchPlaces,
   describeMatchPlace,
@@ -106,7 +107,7 @@ export interface GameScoreWriterDeps {
   settledSlots: Pick<SettledSlotCorrections, 'raiseIfSettled'>;
   /** What follows a Game moved out of its event (#2048): the app's one map. */
   domainEvents: Pick<DomainEvents, 'collect'>;
-  now?: () => Date;
+  now: Clock;
   logger?: FastifyBaseLogger;
 }
 
@@ -189,7 +190,7 @@ export async function writeGameScores(
     ...placement.placed,
   ];
 
-  const now = deps.now?.() ?? new Date();
+  const now = deps.now();
   const scored = placed.flatMap(({ feed, gameId, match, stored }) => {
     const score = gameScoreOf(feed, match, sidesOf, teamsOf, stored, now);
     if (score === null) return [];
@@ -200,7 +201,7 @@ export async function writeGameScores(
   const periods = await gamePeriods(deps, sportEventId, placed, sidesOf, teamsOf);
   // A decided Game's periods changing may move a settled squares contest's box (#2019), raised before the write.
   await deps.settledSlots.raiseIfSettled(sportEventId, [], periods.decided.map(({ gameId, match }) => ({ id: gameId, seasonSlotId: match.slot.seasonSlotId })));
-  const decidedAt = deps.now?.() ?? new Date();
+  const decidedAt = deps.now();
   // A Game made in a slot, or moved out of one, changes the games its event's slots choose their tiebreaker games from.
   // A Game moved out of an event voids the picks on it there (#2016). A decided Game's periods
   // arriving may be the last a squares contest on it waits for (#2476), as an admin's entry is.

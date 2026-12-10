@@ -847,7 +847,7 @@ describe('SquaresAutoDrawScheduler', () => {
       context.setNow(KICKOFF);
       const reads = jest.spyOn(context.repos.squares, 'findDueForAutoDraw');
       const jobRows = inMemoryBackgroundJobs();
-      const scheduler = runnableSweep((sweeps) => new SquaresAutoDrawScheduler({ sweeps,
+      const scheduler = runnableSweep((sweeps) => new SquaresAutoDrawScheduler({ sweeps, now: () => new Date(),
         unitOfWork: passThroughUnitOfWork,
         squares: context.repos.squares,
         jobs: new BackgroundJobQueue({ jobs: jobRows, currentStart: testCurrentJobStart }),
