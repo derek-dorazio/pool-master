@@ -143,7 +143,7 @@ export type {
   ProfileRepository,
   ProfileTaken,
   SportEventCreate,
-  SportEventFilters,
+  SportEventListAudience,
   SportEventParticipantCreate,
   SportEventParticipantFieldUpdate,
   SportEventParticipantPatch,

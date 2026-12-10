@@ -20,7 +20,7 @@ import type {
   ContestRepository,
   SportEventCreate,
   SportEventRoundSchedule,
-  SportEventFilters,
+  SportEventListAudience,
   SportEventRepository,
   SportEventUpdate,
   SportLeagueRepository,
@@ -145,7 +145,19 @@ export interface SportEventSummary {
 /** An event summary with the root admin's counts filled in. */
 export type SportEventAdminSummary = SportEventSummary & { adminCounts: SportEventAdminCounts };
 
-/** Whether a read counts the root admin's numbers: only a root admin's read does (#1198). */
+/** What an event list names (#2983): one Season, one sport league, or a sport with statuses. */
+export interface SportEventListRequest {
+  sport?: Sport;
+  statuses?: readonly SportEventStatus[];
+  sportLeagueId?: string;
+  sportLeagueSeasonId?: string;
+}
+
+/**
+ * Whether the reader is a root admin (#1198): only a root admin's read counts the admin numbers,
+ * and in an event list it also decides what the reader may see, a member's list holding only
+ * released events (#431) and, for a sport, only those of sport leagues switched on (#1812).
+ */
 export interface SportEventReadOptions {
   adminCounts: boolean;
 }
@@ -365,19 +377,33 @@ export class SportEventService {
   constructor(private readonly deps: SportEventServiceDeps) {}
 
   /**
-   * The whole catalog for the filters — narrowed, never paged (§16). A sport, sport league or
-   * Season is required (#1180), so the list never reads every event ever with its counts.
+   * One event list (#2983), never paged (§16): one Season's, one sport league's (every Season), or a
+   * sport's events in some statuses. Exactly one of the three is named, and statuses only with a
+   * sport, so the list never reads every event ever with its counts (#1180): 400
+   * SPORT_EVENT_FILTER_REQUIRED otherwise. A member's list holds released events only (#431), and
+   * a sport's only those of sport leagues switched on (#1812).
    */
-  async listEvents(filters: SportEventFilters, options: SportEventReadOptions): Promise<SportEventSummary[]> {
-    this.deps.logger?.debug({ action: 'events.list.start', data: { ...filters } }, 'Listing sport events');
-    if (filters.sport === undefined && filters.sportLeagueId === undefined && filters.sportLeagueSeasonId === undefined) {
-      this.deps.logger?.warn({ action: 'events.list.filterRequired', data: { ...filters } }, 'Rejected a sport event list without a sport, sport league or Season');
-      throw new SportEventError('Choose a sport, a sport league or a Season to list events.', 'SPORT_EVENT_FILTER_REQUIRED', 400);
-    }
-    const events = await this.deps.sportEvents.findAll(filters);
+  async listEvents(query: SportEventListRequest, options: SportEventReadOptions): Promise<SportEventSummary[]> {
+    this.deps.logger?.debug({ action: 'events.list.start', data: { ...query } }, 'Listing sport events');
+    const events = await this.findListed(query, { forMember: !options.adminCounts });
     const summaries = options.adminCounts ? await this.summarizeForAdmin(events) : await this.summarize(events);
-    this.deps.logger?.info({ action: 'events.list.success', data: { ...filters, count: events.length } }, 'Listed sport events');
+    this.deps.logger?.info({ action: 'events.list.success', data: { ...query, count: events.length } }, 'Listed sport events');
     return summaries;
+  }
+
+  private async findListed(query: SportEventListRequest, audience: SportEventListAudience): Promise<SportEvent[]> {
+    const { sport, statuses, sportLeagueId, sportLeagueSeasonId } = query;
+    if (sportLeagueSeasonId !== undefined && sport === undefined && statuses === undefined && sportLeagueId === undefined) {
+      return this.deps.sportEvents.findBySeason(sportLeagueSeasonId, audience);
+    }
+    if (sportLeagueId !== undefined && sport === undefined && statuses === undefined && sportLeagueSeasonId === undefined) {
+      return this.deps.sportEvents.findBySportLeague(sportLeagueId);
+    }
+    if (sport !== undefined && statuses !== undefined && statuses.length > 0 && sportLeagueId === undefined && sportLeagueSeasonId === undefined) {
+      return this.deps.sportEvents.findBySportInStatuses(sport, statuses, audience);
+    }
+    this.deps.logger?.warn({ action: 'events.list.filterRequired', data: { ...query } }, 'Rejected a sport event list naming no one list');
+    throw new SportEventError('Choose one Season, one sport league, or a sport with the statuses to list.', 'SPORT_EVENT_FILTER_REQUIRED', 400);
   }
 
   /**

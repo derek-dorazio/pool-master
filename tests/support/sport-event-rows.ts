@@ -44,7 +44,10 @@ export function createTierRows(tiers: SportEventSlotTierRepository, sportEventSl
 /**
  * The in-memory fakes' `findPreviousEditionIds`: the events in the league's previous Season (by
  * championship year, over the Seasons the given events name) on any of the event's slot definitions,
- * as the repository reads them from the Season slots.
+ * as the repository reads them from the Season slots. A known difference from the repository: the
+ * fake learns a league's Seasons only from the events given, so a Season holding no event is
+ * invisible here, and an edition two Seasons back can stand in where the repository finds none.
+ * Write no test that relies on that gap.
  */
 export function previousEditionIdsAmong(events: readonly SportEvent[], sportEventId: string): string[] {
   const event = events.find((row) => row.id === sportEventId);

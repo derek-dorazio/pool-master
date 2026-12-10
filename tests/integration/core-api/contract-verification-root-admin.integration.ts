@@ -465,6 +465,9 @@ describe('Contract verification (root admin)', () => {
     const rootAdmin = await createTestUser({ displayName: 'Root Admin Filter Required', isRootAdmin: true });
     const refusals: Array<{ url: string; code: string }> = [
       { url: '/api/v1/events', code: 'SPORT_EVENT_FILTER_REQUIRED' },
+      // #2983 — exactly one list: a sport needs its statuses, and two lists are never mixed.
+      { url: '/api/v1/events?sport=GOLF', code: 'SPORT_EVENT_FILTER_REQUIRED' },
+      { url: `/api/v1/events?sportLeagueId=${randomUUID()}&sportLeagueSeasonId=${randomUUID()}`, code: 'SPORT_EVENT_FILTER_REQUIRED' },
       { url: '/api/v1/participants', code: 'SEARCH_TERM_REQUIRED' },
       { url: '/api/v1/participants?q=ab', code: 'SEARCH_TERM_REQUIRED' },
     ];
@@ -486,7 +489,7 @@ describe('Contract verification (root admin)', () => {
       `/api/v1/participants?sportLeagueId=${sportLeagueId}`,
       '/api/v1/participants?q=scheffler',
       `/api/v1/participants/${randomUUID()}/provider-mappings`,
-      '/api/v1/events?sport=GOLF',
+      '/api/v1/events?sport=GOLF&status=DRAFT',
       '/api/v1/events?sport=GOLF&status=SCHEDULED&status=COMPLETED',
       `/api/v1/events?sportLeagueId=${sportLeagueId}`,
     ];
