@@ -72,6 +72,22 @@ describe('PrismaSportLeagueSeasonRepository', () => {
     expect(facts?.seasons).toHaveLength(3);
   });
 
+  it('reads one league\'s current-Season facts and none of another league\'s Seasons, and null for no such league', async () => {
+    const { league, s2025, s2026, s2027 } = await seasonedLeague();
+    const other = await seasonedLeague();
+    await eventIn(league.id, s2026, true);
+    const repository = new PrismaSportLeagueSeasonRepository(getPrisma());
+
+    const facts = await repository.findCurrentSeasonFactsOfLeague(league.id);
+
+    expect(facts?.sportLeagueId).toBe(league.id);
+    expect(facts?.currentSeasonId).toBe(s2025);
+    expect(facts?.seasons.map((season) => [season.id, season.hasSyncedEvent])).toEqual(expect.arrayContaining([[s2025, false], [s2026, true], [s2027, false]]));
+    expect(facts?.seasons).toHaveLength(3);
+    expect(facts?.seasons.map((season) => season.id)).not.toContain(other.s2025);
+    expect(await repository.findCurrentSeasonFactsOfLeague(randomUUID())).toBeNull();
+  });
+
   it('moves each league\'s current Season as told, clears one to null, and writes nothing for no changes', async () => {
     const first = await seasonedLeague();
     const second = await seasonedLeague();

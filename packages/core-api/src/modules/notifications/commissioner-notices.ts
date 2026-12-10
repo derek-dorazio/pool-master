@@ -56,7 +56,6 @@ import {
   type League,
   type SportEvent,
   type SportEventRoundMatch,
-  SeasonSlotStatus,
   SlotKind,
   SportEventStatus,
   sportVocabulary,
@@ -681,7 +680,6 @@ export class CommissionerNotices implements DueNotifications {
       startsAfter: now,
       startsBy: new Date(now.getTime() + NOT_OPEN_MS),
       createdBy: new Date(now.getTime() - JUST_CREATED_MS),
-      slotStatuses: [SeasonSlotStatus.SCHEDULED],
       eventStatuses: UPCOMING_STATUSES,
     };
     const drafts = run.leagueId === null

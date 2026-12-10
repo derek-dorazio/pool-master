@@ -12,7 +12,7 @@ import {
   setupIntegrationTests,
   teardownIntegrationTests,
 } from '../helpers';
-import { BackgroundJobStatus, BackgroundJobType } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, ContestStatus } from '@poolmaster/shared/domain';
 import { SquaresAutoDrawScheduler } from '../../../packages/core-api/src/modules/selections/squares-auto-draw-scheduler';
 import { holdContestLocks, waitUntilBlockedBy } from '../contest-lock';
 import {
@@ -86,19 +86,19 @@ describe('the slots squares are played on', () => {
 });
 
 describe('the squares contests played on a Game', () => {
-  it('finds the squares contests on the named Games, kept to the statuses asked for, and none on another Game', async () => {
+  it('finds the squares contests in the statuses asked for on the named Games, and none on another Game', async () => {
     const open = await seedSquaresContest();
     const settled = await seedSquaresContest();
     const prisma = getPrisma();
     await prisma.contest.update({ where: { id: settled.contestId }, data: { status: 'COMPLETED' } });
     const contests = new PrismaContestRepository(getAppPrisma());
-    const ids = async (gameIds: string[], filter?: Parameters<PrismaContestRepository['findSquaresOnGames']>[1]) =>
-      (await contests.findSquaresOnGames(gameIds, filter)).map((contest) => contest.id).sort();
+    const ids = async (gameIds: string[], statuses: Parameters<PrismaContestRepository['findSquaresOnGames']>[1]) =>
+      (await contests.findSquaresOnGames(gameIds, statuses)).map((contest) => contest.id).sort();
 
-    expect(await ids([open.gameOneId, settled.gameOneId])).toEqual([open.contestId, settled.contestId].sort());
-    expect(await ids([open.gameOneId, settled.gameOneId], { statuses: ['COMPLETED'] })).toEqual([settled.contestId]);
-    expect(await ids([open.gameOneId, settled.gameOneId], { excludeStatuses: ['COMPLETED'] })).toEqual([open.contestId]);
-    expect(await ids([randomUUID()])).toEqual([]);
+    expect(await ids([open.gameOneId, settled.gameOneId], [ContestStatus.OPEN, ContestStatus.COMPLETED])).toEqual([open.contestId, settled.contestId].sort());
+    expect(await ids([open.gameOneId, settled.gameOneId], [ContestStatus.COMPLETED])).toEqual([settled.contestId]);
+    expect(await ids([open.gameOneId, settled.gameOneId], [ContestStatus.OPEN])).toEqual([open.contestId]);
+    expect(await ids([randomUUID()], [ContestStatus.OPEN])).toEqual([]);
   });
 
   it('narrows a slot\'s Re-settle candidates to its Final squares contests when asked, for a slot still being played', async () => {

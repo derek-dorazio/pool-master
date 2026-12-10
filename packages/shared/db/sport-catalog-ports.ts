@@ -1073,11 +1073,10 @@ export interface SportLeagueSeasonRepository {
   findCompetitionsAwaitingFirstGame(sportLeagueId: string, sportLeagueProviderMappingId: string): Promise<FirstGameCompetition[]>;
   /** Writes a Season competition's first game, once: false when one was already written. */
   recordFirstGame(sportLeagueSeasonCompetitionId: string, firstGameAt: Date): Promise<boolean>;
-  /**
-   * Every league's current Season and its Seasons, in a fixed number of reads however many leagues;
-   * only `sportLeagueId`'s when one is named.
-   */
-  findCurrentSeasonFacts(sportLeagueId?: string): Promise<SportLeagueCurrentSeasonFacts[]>;
+  /** Every league's current Season and its Seasons, in a fixed number of reads however many leagues. */
+  findCurrentSeasonFacts(): Promise<SportLeagueCurrentSeasonFacts[]>;
+  /** One league's current Season and its Seasons; null when there is no such league. */
+  findCurrentSeasonFactsOfLeague(sportLeagueId: string): Promise<SportLeagueCurrentSeasonFacts | null>;
   /**
    * What a root admin's next Season (#1995) is checked and proposed from: the league's selected
    * provider mapping and its Seasons, latest first, each with its id at that mapping. Null for an

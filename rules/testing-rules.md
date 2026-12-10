@@ -1425,9 +1425,11 @@ the method with its repository, `<Class or port>.<method>` (`PrismaLeagueReposit
 or `LeagueRepository.extendPlanRenewal`) or the method nested under a describe naming its class or
 port (`describe('PrismaLeagueRepository') > describe('extendPlanRenewal')`), so a test of one repository's `findById` never proves a
 same-named case on another's. A function outside any class is named by its name alone. `npm run rules:check:query-cases` (`scripts/check-query-cases.mjs`) fails a forked query
-method whose `Cases:` list has fewer than two cases, and a case no test names. It has no baseline. The
-check reads forks syntactically, so a where built by a helper function or passed in hides its
-forks from it; name those cases anyway, and a review holds that.
+method whose `Cases:` list has fewer than two cases, and a case no test names. It has no baseline. It
+follows a `where` into the locals and same-file helpers that build it, and fails the patterns that
+would hide a case: a fork inside a where-builder helper, a selecting value whose type includes
+`undefined`, and more than two optional selectors (`architecture-rules.md` §5 *One function per
+question*). A `where` passed in from another file is still read as given; review holds that.
 
 **A filtered write leaves other rows alone.** A write that picks its rows by a filter (an
 `updateMany`, `deleteMany` or `updateManyAndReturn` whose `where` is more than one plain `{ id }`,
