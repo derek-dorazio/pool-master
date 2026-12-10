@@ -43,6 +43,7 @@ import type { ProviderSyncFindingService } from '../ingestion/findings/provider-
 import { ContestLifecycle } from '../contests/contest-lifecycle';
 import { settleContestJob, type SettleSlotContestsJobPayload } from '../contests/settle-slot-job-requests';
 import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import { PermanentBackgroundJobError } from '../background-jobs/background-job-runner';
 import { settleGameContestJob, type SettleGameContestJobPayload, type SettleGameContestsJobPayload } from '../contests/settle-game-job-requests';
 import type { JobsForWrite } from '../background-jobs';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
@@ -315,7 +316,14 @@ export class EventLifecycleService {
   async settleSlotContests(payload: SettleSlotContestsJobPayload, now: Date = new Date()): Promise<BackgroundJobAnswer> {
     const settleAt = new Date(payload.settleAt);
     const slot = (await this.settlement.slots.findBySportEvent(payload.sportEventId)).find((row) => row.seasonSlotId === payload.seasonSlotId);
-    const { notLive, goLivePending } = slot?.status === SeasonSlotStatus.COMPLETED
+    // A slot is settled once it is COMPLETED or CANCELLED, and stays so: only a completed slot's
+    // contests wait for their go-live (a cancelled one voids them, live or not).
+    if (slot?.status !== SeasonSlotStatus.COMPLETED && slot?.status !== SeasonSlotStatus.CANCELLED) {
+      throw new PermanentBackgroundJobError(
+        `Slot ${payload.seasonSlotId} of event ${payload.sportEventId} cannot settle its contests: ${slot ? `it is ${slot.status}, not settled` : 'it was not found'}`,
+      );
+    }
+    const { notLive, goLivePending } = slot.status === SeasonSlotStatus.COMPLETED
       ? await this.contestsNotLive(payload.sportEventId, now, () => this.contestDeps.contests.findIdsCoveringSeasonSlot(payload.seasonSlotId, { statuses: [ContestStatus.OPEN] }))
       : { notLive: new Set<string>(), goLivePending: false };
     const contestIds = (await this.settlement.contestSettlement.contestIdsToSettleOnSlot(payload.seasonSlotId)).filter((contestId) => !notLive.has(contestId));

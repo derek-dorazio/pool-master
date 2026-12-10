@@ -27,7 +27,7 @@ import {
 import { testDomainEvents } from '../../support/domain-events';
 import type { SportEventChangedNotice } from '../../../packages/core-api/src/modules/notifications/contest-notices';
 import { eventChangedJob, recordingSportEventChangedNotice } from '../../support/sport-event-changed-notice';
-import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
+import { BackgroundJobQueue, PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs';
 import { inMemoryBackgroundJobs, TEST_JOB_START, testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { buildContest, buildCoveredSlot } from '../../factories';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';
@@ -551,6 +551,21 @@ describe('EventLifecycleService — the job that settles a finished slot\'s cont
 
     expect(contests.contests.findIdsCoveringSeasonSlot).not.toHaveBeenCalled();
     expect(contests.contests.transitionStatuses).not.toHaveBeenCalled();
+  });
+
+  it('fails the job for good, settling and waiting on nothing, when its slot is not found or not settled', async () => {
+    const settlement = fakeSettlement();
+    const { sportEvents } = seededEvents({ status: SportEventStatus.IN_PROGRESS, startDate: STARTED_EVENT_START });
+    const jobs = startedJobs();
+    const enqueueAll = jest.spyOn(jobs, 'enqueueAll');
+
+    await expect(lifecycleService(contestDeps(), sportEvents, fakeLogger(), jobs, settlement).settleSlotContests({ ...payload(), seasonSlotId: 'season-slot-gone' }))
+      .rejects.toBeInstanceOf(PermanentBackgroundJobError);
+    await expect(lifecycleService(contestDeps(), sportEvents, fakeLogger(), jobs, settlement, undefined, SeasonSlotStatus.IN_PROGRESS).settleSlotContests(payload()))
+      .rejects.toThrow('it is IN_PROGRESS, not settled');
+
+    expect(settlement.contestIdsToSettleOnSlot).not.toHaveBeenCalled();
+    expect(enqueueAll).not.toHaveBeenCalled();
   });
 
   it('lets a failure to read the slot\'s contests throw from the job, so the runner retries it', async () => {

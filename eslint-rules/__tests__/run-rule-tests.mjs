@@ -1885,6 +1885,10 @@ ruleTester.run('job-payload-shape', jobPayloadShape, {
     // A payload waiting on a decision, with the ticket that settles it.
     `// poolmaster-allow-job-payload-shape: #3005 settles the games field
     export const GamesJobPayloadSchema = z.object({ eventId: z.string(), games: z.array(GameSchema).optional() });`,
+    // A same-file sub-schema's finding is excused by the payload's own marker.
+    `const ChangeSchema = z.object({ startsAt: z.iso.datetime().nullable() });
+    // poolmaster-allow-job-payload-shape: #1 settles the change's start
+    export const ChangedJobPayloadSchema = z.object({ change: ChangeSchema });`,
   ],
   invalid: [
     {
@@ -1912,6 +1916,22 @@ ruleTester.run('job-payload-shape', jobPayloadShape, {
       // Inside a case, a field is still never optional.
       code: "const CaseJobPayloadSchema = z.discriminatedUnion('of', [z.object({ of: z.literal('A'), id: z.string().optional() })]);",
       errors: [{ messageId: 'optionalField' }],
+    },
+    {
+      // A same-file sub-schema the payload names is part of the payload, reported where it is named.
+      code: `const ChangeSchema = z.object({ kind: z.literal('MOVED'), startsAt: isoInstant.nullable() });
+      const ChangedJobPayloadSchema = z.object({ contestId: z.string(), change: ChangeSchema });`,
+      errors: [{ messageId: 'optionalField', data: { method: 'nullable' }, line: 2 }],
+    },
+    {
+      // The method form of a list, a partial object, and null or undefined in a union.
+      code: "const RowsJobPayloadSchema = z.object({ rows: z.object({ id: z.string() }).array(), ids: z.string().array(), part: z.object({ id: z.string() }).partial(), at: z.union([z.iso.datetime(), z.null()]), by: z.union([z.string(), z.undefined()]) });",
+      errors: [
+        { messageId: 'notIds' },
+        { messageId: 'optionalField', data: { method: 'partial' } },
+        { messageId: 'optionalField', data: { method: 'null' } },
+        { messageId: 'optionalField', data: { method: 'undefined' } },
+      ],
     },
     {
       code: `// poolmaster-allow-job-payload-shape
