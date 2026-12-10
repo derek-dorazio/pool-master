@@ -79,7 +79,7 @@ function setup() {
   const scheduler = runnableSweep((sweeps) => new SportEventAutoReleaseScheduler({ sweeps,
     unitOfWork: passThroughUnitOfWork,
     sportEvents,
-    jobs: new BackgroundJobQueue({ jobs: jobRows, currentStart: testCurrentJobStart }),
+    jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
     jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
     now: () => NOW,
   }));
@@ -405,7 +405,7 @@ describe('SportEventAutoReleaseScheduler: the hourly sweep (#1823)', () => {
     const logged = runnableSweep((sweeps) => new SportEventAutoReleaseScheduler({ sweeps, now: () => new Date(),
       unitOfWork: passThroughUnitOfWork,
       sportEvents: store.sportEventRepo(),
-      jobs: new BackgroundJobQueue({ jobs: jobRows, currentStart: testCurrentJobStart }),
+      jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
       jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
       logger,
     }));

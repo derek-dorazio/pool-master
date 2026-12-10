@@ -203,12 +203,12 @@ describe('revokeUserSessions', () => {
     });
 
     // Two live, one already revoked — the already-revoked one must not be counted again.
-    await expect(revokeUserSessions(getAppPrisma(), user.id)).resolves.toBe(2);
+    await expect(revokeUserSessions(getAppPrisma(), user.id, new Date())).resolves.toBe(2);
     await expect(
       prisma.refreshToken.count({ where: { userId: user.id, revokedAt: null } }),
     ).resolves.toBe(0);
     // Idempotent: nothing live left to revoke.
-    await expect(revokeUserSessions(getAppPrisma(), user.id)).resolves.toBe(0);
+    await expect(revokeUserSessions(getAppPrisma(), user.id, new Date())).resolves.toBe(0);
   });
 
   it('[keep-one] [leaves-others] revokes every live session but the one kept, leaving another user\'s session live', async () => {
@@ -220,7 +220,7 @@ describe('revokeUserSessions', () => {
       data: [live(user.id, `kept-${user.id}`), live(user.id, `other-${user.id}`), live(bystander.id, `bystander-${bystander.id}`)],
     });
 
-    await expect(revokeUserSessions(getAppPrisma(), user.id, `kept-${user.id}`)).resolves.toBe(1);
+    await expect(revokeUserSessions(getAppPrisma(), user.id, new Date(), `kept-${user.id}`)).resolves.toBe(1);
 
     const liveHashes = (await prisma.refreshToken.findMany({ where: { userId: { in: [user.id, bystander.id] }, revokedAt: null }, select: { tokenHash: true } }))
       .map((row) => row.tokenHash).sort();

@@ -43,8 +43,8 @@ export function emailServiceOver(
   messages: InMemoryEmailMessages = inMemoryEmailMessages(),
 ): EmailService {
   const readConfig = () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
-  const sender = new EmailSender({ messages, transport, readConfig });
-  return new EmailService({
+  const sender = new EmailSender({ now: () => new Date(), messages, transport, readConfig });
+  return new EmailService({ now: () => new Date(),
     messages,
     suppressions: inMemoryEmailSuppressions(),
     optOuts: inMemoryEmailOptOuts(),
@@ -70,7 +70,7 @@ export async function deliverQueuedEmail(): Promise<void> {
  */
 export function emailServiceInto(messages: InMemoryEmailMessages = inMemoryEmailMessages()): EmailService {
   const config = EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
-  return new EmailService({
+  return new EmailService({ now: () => new Date(),
     messages,
     suppressions: inMemoryEmailSuppressions(),
     optOuts: inMemoryEmailOptOuts(),

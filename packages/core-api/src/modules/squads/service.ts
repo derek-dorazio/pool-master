@@ -1,3 +1,4 @@
+import type { Clock } from '../../core/clock';
 import type { PrismaClient } from '@prisma/client';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
@@ -51,6 +52,7 @@ interface UpdateSquadInput {
 }
 
 export interface SquadServiceDeps {
+  now: Clock;
   squads: SquadRepository;
   squadMemberships: SquadMembershipRepository;
   leagueMemberships: LeagueMembershipRepository;
@@ -69,8 +71,10 @@ export class SquadService {
   private readonly prisma: PrismaClient;
   private readonly membershipTransaction: MembershipTransaction;
   private readonly logger?: FastifyBaseLogger;
+  private readonly now: Clock;
 
   constructor(deps: SquadServiceDeps) {
+    this.now = deps.now;
     this.squadRepo = deps.squads;
     this.squadMembershipRepo = deps.squadMemberships;
     this.leagueMembershipRepo = deps.leagueMemberships;
@@ -146,7 +150,7 @@ export class SquadService {
         leagueId,
         userId,
         status: SquadMembershipStatus.ACTIVE,
-        joinedAt: new Date(),
+        joinedAt: this.now(),
       });
       return created;
     }).catch((error: unknown) => {
@@ -314,7 +318,7 @@ export class SquadService {
         leagueId,
         userId: targetUserId,
         status: SquadMembershipStatus.ACTIVE,
-        joinedAt: new Date(),
+        joinedAt: this.now(),
       });
     } catch (error) {
       if (takenKeyOf(error) !== UniqueKey.SQUAD_MEMBERSHIP) throw error;
@@ -361,7 +365,7 @@ export class SquadService {
 
     // Only while still INACTIVE: of the same owner added twice at once, the second finds them
     // seated and answers as an add of an active owner does.
-    const reactivated = await this.squadMembershipRepo.reactivate(existing.id, new Date());
+    const reactivated = await this.squadMembershipRepo.reactivate(existing.id, this.now());
     if (!reactivated) {
       const current = await this.squadMembershipRepo.findBySquadAndUser(squadId, targetUserId);
       if (current?.status !== SquadMembershipStatus.ACTIVE) {

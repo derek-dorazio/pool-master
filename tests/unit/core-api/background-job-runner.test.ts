@@ -63,7 +63,7 @@ function setup(options: {
     now: time.now,
     sleep: () => Promise.resolve(),
   });
-  const queue = new BackgroundJobQueue({ jobs, currentStart: testCurrentJobStart });
+  const queue = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart });
   return { time, jobs, logger, handler, failRunsOfJob, runner, queue };
 }
 

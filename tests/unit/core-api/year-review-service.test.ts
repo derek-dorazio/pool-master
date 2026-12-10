@@ -94,7 +94,7 @@ describe('YearReviewService', () => {
       memberships: world.membershipRepo(),
       squadMemberships: world.squadMembershipRepo(),
       users: world.userRepo(),
-      email: email ?? new EmailService({
+      email: email ?? new EmailService({ now: () => new Date(),
         messages: outbox,
         providerName: 'smtp',
         readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),

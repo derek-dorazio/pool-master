@@ -1041,7 +1041,7 @@ describe('ProviderSyncFindingService.rerunRatings', () => {
   it('queues one rating of the finding\'s league, held to one waiting per league, and leaves the finding for the run to resolve', async () => {
     const jobs = inMemoryBackgroundJobs();
     const table = inMemoryFindings([historyMissing()]);
-    const { findings } = service({ repository: table.repository, jobs: new BackgroundJobQueue({ jobs, currentStart: testCurrentJobStart }) });
+    const { findings } = service({ repository: table.repository, jobs: new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart }) });
 
     const saved = await findings.rerunRatings('finding-1', { userId: 'admin-1' });
     await findings.rerunRatings('finding-1', { userId: 'admin-1' });
@@ -1055,7 +1055,7 @@ describe('ProviderSyncFindingService.rerunRatings', () => {
   it('refuses a re-run on a finding of another kind, or one already resolved, as 409, and queues nothing', async () => {
     const jobs = inMemoryBackgroundJobs();
     const table = inMemoryFindings([finding({ id: 'unmapped' }), historyMissing({ id: 'resolved', status: ProviderSyncFindingStatus.RESOLVED })]);
-    const { findings } = service({ repository: table.repository, jobs: new BackgroundJobQueue({ jobs, currentStart: testCurrentJobStart }) });
+    const { findings } = service({ repository: table.repository, jobs: new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart }) });
 
     for (const id of ['unmapped', 'resolved']) {
       await expect(findings.rerunRatings(id, { userId: 'admin-1' })).rejects.toMatchObject({ code: 'SYNC_FINDING_ACTION_NOT_OFFERED', statusCode: 409 });

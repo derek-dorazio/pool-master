@@ -2,6 +2,7 @@
  * History module (#837) — what happened in a league's past, under /api/v1/leagues/:id/history.
  * Members of the league read it (root admins bypass).
  */
+import { leagueMembershipCache } from '../../core/wiring';
 import type { FastifyInstance } from 'fastify';
 import { PlanFeature } from '@poolmaster/shared/domain';
 import type { GetSquadYearQuery } from '@poolmaster/shared/dto';
@@ -23,7 +24,7 @@ export function historyModule(fastify: FastifyInstance, opts: YearGatedModuleOpt
   void fastify.register(schemaComponentsPlugin);
 
   const prisma = getAppPrisma(fastify);
-  const memberships = new PrismaLeagueMembershipRepository(prisma);
+  const memberships = new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache);
   const membersOnly = requireMemberOfLeague(memberships, leagueFromPath);
   const history = createHistoryService(prisma, fastify.log, opts.planEntitlements);
   const handlers = createHistoryHandlers(history, opts.planEntitlements);

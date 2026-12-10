@@ -12,6 +12,7 @@
  * timestamps are league-wide: with two commissioners, one dismissing hides the guide for both.
  */
 
+import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type { LeagueSetupFacts, LeagueSetupGuideRepository } from '@poolmaster/shared/db';
 import { LeagueSetupStep, LeagueSetupStepDoneBy } from '@poolmaster/shared/domain';
@@ -32,7 +33,7 @@ export interface LeagueSetupGuide {
 export interface LeagueSetupGuideServiceDeps {
   guides: LeagueSetupGuideRepository;
   logger?: FastifyBaseLogger;
-  now?: () => Date;
+  now: Clock;
 }
 
 const NOT_DONE = { isDone: false, doneBy: null, count: null } as const;
@@ -85,10 +86,10 @@ function workOutSetupGuide(facts: LeagueSetupFacts): LeagueSetupGuide {
 
 /** Owns a league's setup guide. */
 export class LeagueSetupGuideService {
-  private readonly now: () => Date;
+  private readonly now: Clock;
 
   constructor(private readonly deps: LeagueSetupGuideServiceDeps) {
-    this.now = deps.now ?? (() => new Date());
+    this.now = deps.now;
   }
 
   async read(leagueId: string): Promise<LeagueSetupGuide> {

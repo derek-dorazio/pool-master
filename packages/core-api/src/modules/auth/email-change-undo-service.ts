@@ -18,6 +18,7 @@
  * still in place. An address that never told its old owner would defeat the guard.
  */
 
+import type { Clock } from '../../core/clock';
 import bcrypt from 'bcryptjs';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { Prisma, type PrismaClient } from '@prisma/client';
@@ -69,17 +70,17 @@ export interface EmailChangeUndoServiceDeps {
   email: Pick<EmailService, 'sendMany'>;
   appBaseUrl: string;
   logger?: FastifyBaseLogger;
-  now?: () => Date;
+  now: Clock;
   undosPerMinute?: number;
 }
 
 /** Owns the email-changed notice to the old address and its undo link. */
 export class EmailChangeUndoService {
-  private readonly now: () => Date;
+  private readonly now: Clock;
   private readonly undoLimiter: SlidingWindowRateLimiter;
 
   constructor(private readonly deps: EmailChangeUndoServiceDeps) {
-    this.now = deps.now ?? (() => new Date());
+    this.now = deps.now;
     this.undoLimiter = new SlidingWindowRateLimiter(
       deps.undosPerMinute ?? readPerMinuteLimit('EMAIL_CHANGE_UNDOS_PER_MIN', DEFAULT_UNDOS_PER_MINUTE),
       MINUTE_MS,
@@ -187,7 +188,7 @@ export class EmailChangeUndoService {
         // An account that signs in without a password stays without one.
         await tx.user.updateMany({ where: { id: link.userId, passwordHash: { not: null } }, data: { passwordHash: unknownPasswordHash } });
         await cancelOpenPasswordResetTokens(tx, link.userId, now);
-        await revokeUserSessions(tx, link.userId);
+        await revokeUserSessions(tx, link.userId, this.now());
         return true;
       }));
     } catch (err) {

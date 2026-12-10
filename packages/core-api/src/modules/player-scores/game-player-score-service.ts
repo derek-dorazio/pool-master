@@ -11,6 +11,7 @@
  * when the other wrote first, the scoring reads the stats again and writes once more.
  */
 
+import type { Clock } from '../../core/clock';
 import type { GamePlayerScoreRepository, GamePlayerScoreRow, GamePlayerStatRepository } from '@poolmaster/shared/db';
 import { DomainEventType } from '../domain-events/domain-event';
 import type { DomainEvents } from '../domain-events/domain-events';
@@ -21,7 +22,7 @@ export interface GamePlayerScoreServiceDeps {
   stats: Pick<GamePlayerStatRepository, 'findGameStats'>;
   /** The write's follow-ups (#2028): scores of a completed slot's Games rate the league again. */
   domainEvents: Pick<DomainEvents, 'collect'>;
-  now?: () => Date;
+  now: Clock;
 }
 
 /** What one scoring did. */
@@ -50,7 +51,7 @@ export class GamePlayerScoreService {
   constructor(private readonly deps: GamePlayerScoreServiceDeps) {}
 
   private now(): Date {
-    return this.deps.now?.() ?? new Date();
+    return this.deps.now();
   }
 
   /**

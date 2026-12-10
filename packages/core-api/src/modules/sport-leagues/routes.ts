@@ -6,6 +6,7 @@
  * services. Reads need a signed-in user, except the list, which the public How to Play page reads;
  * writes need the root-admin claim (A10).
  */
+import { systemClock } from '../../core/clock';
 import type { FastifyInstance } from 'fastify';
 import type { SportLeagueListResponse } from '@poolmaster/shared/dto/sport-catalog.dto';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
@@ -64,17 +65,17 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
   void fastify.register(schemaComponentsPlugin);
   const sportLeagues = buildSportLeagueService(getAppPrisma(fastify), fastify.log, opts.providers);
   const lists = new ReadCache<SportLeagueListResponse>(readPublicReadCacheTtlMs(process.env));
-  const overviews = new SportLeagueOverviewService({ reader: new PrismaSportLeagueOverviewReader(getAppPrisma(fastify)) });
-  const page = new SportLeaguePageService({
+  const overviews = new SportLeagueOverviewService({ now: systemClock, reader: new PrismaSportLeagueOverviewReader(getAppPrisma(fastify)) });
+  const page = new SportLeaguePageService({ now: systemClock,
     reader: new PrismaSportLeaguePageReader(getAppPrisma(fastify)),
     webhookProviderIds: opts.webhookProviderIds,
   });
-  const seasonAdmin = new SeasonAdminService({
+  const seasonAdmin = new SeasonAdminService({ now: systemClock,
     seasons: new PrismaSportLeagueSeasonRepository(getAppPrisma(fastify)),
     domainEvents: opts.domainEvents,
     logger: fastify.log,
   });
-  const handler = buildSportLeagueHandlers(sportLeagues, lists, overviews, page, seasonAdmin);
+  const handler = buildSportLeagueHandlers(sportLeagues, lists, overviews, page, seasonAdmin, systemClock);
   const write = { onRequest: requireRootAdmin };
 
   // A ranking write changes the participants every event of the sport league shows on its field

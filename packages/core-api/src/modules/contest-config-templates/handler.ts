@@ -1,3 +1,4 @@
+import type { Clock } from '../../core/clock';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type {
   ContestConfigTemplateDto,
@@ -21,6 +22,7 @@ import {
 export function createContestConfigTemplateHandlers(
   service: ContestConfigTemplateService,
   lists: ReadCache<ContestConfigTemplateDto[]>,
+  now: Clock,
 ) {
   return {
     listTemplates,
@@ -37,7 +39,7 @@ export function createContestConfigTemplateHandlers(
     // A cache key only, never read back: the definitions in one order, so any order asked hits it.
     const key = JSON.stringify([sportLeagueId ?? null, slotDefinitionIds === undefined ? null : [...slotDefinitionIds].sort(), active ?? null]);
     try {
-      const templates = await lists.get(key, new Date(), () => service.listTemplates(request.query));
+      const templates = await lists.get(key, now(), () => service.listTemplates(request.query));
       return reply.send({ templates });
     } catch (error) {
       if (error instanceof ContestConfigTemplateListQueryError) {

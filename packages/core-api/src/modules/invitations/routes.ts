@@ -5,6 +5,8 @@
  * so this endpoint lives outside the /leagues/:id prefix.
  */
 
+import { leagueMembershipCache } from '../../core/wiring';
+import { systemClock } from '../../core/clock';
 import type { FastifyInstance } from 'fastify';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
@@ -35,16 +37,16 @@ export function invitationsModule(fastify: FastifyInstance, opts: MailModuleOpti
   const prisma = getAppPrisma(fastify);
   const userRepo = new PrismaUserRepository(prisma);
   const leagueRepo = new PrismaLeagueRepository(prisma);
-  const membershipRepo = new PrismaLeagueMembershipRepository(prisma);
+  const membershipRepo = new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache);
   const invitationRepo = new PrismaLeagueInvitationRepository(prisma);
   const email = opts.email;
   const appBaseUrl = readApplicationBaseUrl(process.env);
 
-  const invitationService = new InvitationService({
+  const invitationService = new InvitationService({ now: systemClock,
     invitations: invitationRepo,
     memberships: membershipRepo,
     leagues: leagueRepo,
-    joins: new PrismaLeagueJoinTransaction(prisma),
+    joins: new PrismaLeagueJoinTransaction(prisma, leagueMembershipCache),
     users: userRepo,
     contests: new PrismaContestRepository(prisma),
     memberJoined: opts.memberJoined,
@@ -54,7 +56,7 @@ export function invitationsModule(fastify: FastifyInstance, opts: MailModuleOpti
     invitationEmails: new PrismaInvitationEmailTransaction(prisma),
     appBaseUrl,
   });
-  const handlers = createInvitationHandlers(invitationService, userRepo);
+  const handlers = createInvitationHandlers(invitationService, userRepo, systemClock);
 
   fastify.get('/:inviteCode', {
     schema: {

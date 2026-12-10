@@ -1,6 +1,7 @@
 /**
  * The one construction of HistoryService (#837) and YearReviewService (#872).
  */
+import { leagueMembershipCache } from '../../core/wiring';
 import type { PrismaClient } from '@prisma/client';
 import type { FastifyBaseLogger } from 'fastify';
 import {
@@ -44,7 +45,7 @@ export function createYearReviewService(prisma: PrismaClient, options: {
   return new YearReviewService({
     history: createHistoryService(prisma, options.logger, options.planEntitlements),
     leagues: new PrismaLeagueRepository(prisma),
-    memberships: new PrismaLeagueMembershipRepository(prisma),
+    memberships: new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache),
     squadMemberships: new PrismaSquadMembershipRepository(prisma),
     users: new PrismaUserRepository(prisma),
     appBaseUrl: readApplicationBaseUrl(process.env),

@@ -143,7 +143,7 @@ describe('the root admin test email', () => {
     const skipped = buildEmailMessage({ id: 'email-1', status: EmailMessageStatus.SKIPPED });
     const send = jest.fn(async (_templateKey: string, _input: { data?: unknown }) => skipped);
     const messages = { findById: jest.fn() };
-    const service = new EmailTestService({ unitOfWork: passThroughUnitOfWork, email: { send }, messages, users: { findById: async () => null }, environment: 'qa' });
+    const service = new EmailTestService({ now: () => new Date(), unitOfWork: passThroughUnitOfWork, email: { send }, messages, users: { findById: async () => null }, environment: 'qa' });
 
     await expect(service.send('derek@gmail.com', 'gone-admin')).resolves.toBe(skipped);
 

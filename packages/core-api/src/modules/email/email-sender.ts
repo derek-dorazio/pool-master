@@ -5,6 +5,7 @@
  * it, and a timer catches retries, anything a wake missed and email an `api` task queued.
  */
 
+import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type { EmailConfig } from '@poolmaster/shared/dto';
 import type { EmailMessageRepository } from '@poolmaster/shared/db';
@@ -49,7 +50,7 @@ export interface EmailSenderOptions {
   transport: MailDeliveryProvider;
   readConfig: () => EmailConfig;
   logger?: FastifyBaseLogger;
-  now?: () => Date;
+  now: Clock;
   sleep?: (ms: number) => Promise<void>;
   /** How often the timer looks for due email; 15 seconds unless set (a worker sets 1, #1186). */
   tickMs?: number;
@@ -61,11 +62,11 @@ export class EmailSender {
   /** Counts wakes, so a drain can tell whether one came while it was sending. */
   private wakes = 0;
   private lastContentSweepAt?: number;
-  private readonly now: () => Date;
+  private readonly now: Clock;
   private readonly sleep: (ms: number) => Promise<void>;
 
   constructor(private readonly options: EmailSenderOptions) {
-    this.now = options.now ?? (() => new Date());
+    this.now = options.now;
     this.sleep = options.sleep ?? ((ms) => new Promise((resolve) => { setTimeout(resolve, ms); }));
   }
 

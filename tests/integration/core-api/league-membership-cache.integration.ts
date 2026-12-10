@@ -1,3 +1,4 @@
+import { leagueMembershipCache } from '../../../packages/core-api/src/core/wiring';
 import { randomUUID } from 'node:crypto';
 import { LeagueMembershipStatus, LeagueRole } from '@poolmaster/shared/domain';
 import {
@@ -225,7 +226,7 @@ describe('league membership cache: a check that decides a write reads fresh', ()
     });
     const a = task();
     const b = task();
-    const invitations = new InvitationService({
+    const invitations = new InvitationService({ now: () => new Date(),
       invitations: new PrismaLeagueInvitationRepository(getAppPrisma()),
       memberships: a.memberships,
       leagues: new PrismaLeagueRepository(getAppPrisma()),
@@ -266,12 +267,12 @@ describe('league membership cache: deleting a league', () => {
   it('forgets every member of the deleted league kept by this task\'s cache', async () => {
     const { league, commissioner } = await seedLeague();
     await getPrisma().league.update({ where: { id: league.id }, data: { isActive: false } });
-    const before = await request(() => new PrismaLeagueMembershipRepository(getAppPrisma()).findByLeagueAndUser(league.id, commissioner.id));
-    const memberships = new PrismaLeagueMembershipRepository(getAppPrisma());
-    const service = new LeagueService({
+    const before = await request(() => new PrismaLeagueMembershipRepository(getAppPrisma(), leagueMembershipCache).findByLeagueAndUser(league.id, commissioner.id));
+    const memberships = new PrismaLeagueMembershipRepository(getAppPrisma(), leagueMembershipCache);
+    const service = new LeagueService({ now: () => new Date(), membershipCache: leagueMembershipCache,
       leagues: new PrismaLeagueRepository(getAppPrisma()),
       memberships,
-      joins: new PrismaLeagueJoinTransaction(getAppPrisma()),
+      joins: new PrismaLeagueJoinTransaction(getAppPrisma(), leagueMembershipCache),
       users: new PrismaUserRepository(getAppPrisma()),
       pointsProfiles: new PrismaPointsProfileRepository(getAppPrisma()),
       championshipProfiles: new PrismaChampionshipProfileRepository(getAppPrisma()),

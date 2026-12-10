@@ -10,6 +10,7 @@
  * and the previous name and provider id shown for reference, never parsed into new ones.
  */
 
+import type { Clock } from '../../core/clock';
 import { randomUUID } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
 import type { NextSeasonFacts, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
@@ -21,7 +22,7 @@ import { SportCatalogError } from './errors';
 export interface SeasonAdminServiceDeps {
   seasons: Pick<SportLeagueSeasonRepository, 'findNextSeasonFacts' | 'findCurrentSeasonFactsOfLeague' | 'createNextSeason' | 'findSeasonProviderIdFacts' | 'addSeasonProviderId'>;
   domainEvents: Pick<DomainEvents, 'collect'>;
-  now?: () => Date;
+  now: Clock;
   logger?: FastifyBaseLogger;
 }
 
@@ -187,7 +188,7 @@ export class SeasonAdminService {
   private async currentSeasonAfter(sportLeagueId: string, added: { id: string; startsAt: Date; endsAt: Date }): Promise<string | undefined> {
     const league = await this.deps.seasons.findCurrentSeasonFactsOfLeague(sportLeagueId);
     if (league === null) return undefined;
-    const next = currentSeasonOf([...league.seasons, { ...added, hasSyncedEvent: false }], (this.deps.now ?? (() => new Date()))());
+    const next = currentSeasonOf([...league.seasons, { ...added, hasSyncedEvent: false }], this.deps.now());
     return next === null || next === league.currentSeasonId ? undefined : next;
   }
 }

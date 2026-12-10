@@ -95,7 +95,7 @@ function setup(options: {
     schedule: { getConfig: () => Promise.resolve({ ...defaults, SCORES: { ...defaults.SCORES, enabled: options.scoresOn ?? true } }) },
     logger: fakeLogger(),
   });
-  const queue = new BackgroundJobQueue({ jobs: runs.jobs, currentStart: testCurrentJobStart });
+  const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: runs.jobs, currentStart: testCurrentJobStart });
   const ingestion = new IngestionService({
     now: () => new Date(),
     registry,
@@ -109,7 +109,7 @@ function setup(options: {
     jobs: queue,
     logger: fakeLogger(),
   });
-  const runner = new BackgroundJobRunner({
+  const runner = new BackgroundJobRunner({ now: () => new Date(),
     unitOfWork: passThroughUnitOfWork,
     jobs: runs.jobs,
     handlers: jobHandlers({

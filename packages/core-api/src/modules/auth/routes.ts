@@ -11,6 +11,7 @@
  *   POST /email-change/undo      — Put back an account's old email address (#903 A5)
  */
 
+import { systemClock } from '../../core/clock';
 import type { FastifyInstance } from 'fastify';
 import { AuthService } from './auth-service';
 import { PasswordResetService } from './password-reset-service';
@@ -32,16 +33,16 @@ export function authModule(fastify: FastifyInstance, opts: MailModuleOptions & S
 
   const prisma = getAppPrisma(fastify);
   const users = new PrismaUserRepository(prisma);
-  const authService = new AuthService(users, prisma, fastify.log);
+  const authService = new AuthService(users, prisma, systemClock, fastify.log);
   const appBaseUrl = readApplicationBaseUrl(process.env);
-  const passwordResetService = new PasswordResetService({
+  const passwordResetService = new PasswordResetService({ now: systemClock,
     users,
     prisma,
     email: opts.email,
     appBaseUrl,
     logger: fastify.log,
   });
-  const emailChangeUndoService = new EmailChangeUndoService({ users, prisma, emailChanges: new PrismaEmailChangeTransaction(prisma), email: opts.email, appBaseUrl, logger: fastify.log });
+  const emailChangeUndoService = new EmailChangeUndoService({ now: systemClock, users, prisma, emailChanges: new PrismaEmailChangeTransaction(prisma), email: opts.email, appBaseUrl, logger: fastify.log });
   const handlers = createAuthHandlers(authService, passwordResetService, emailChangeUndoService, opts.signInRateLimit);
 
   // --- Registration ---

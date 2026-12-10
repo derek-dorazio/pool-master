@@ -66,7 +66,7 @@ function handlersOver(service = leagueService(), plans = planService(), repos: R
     squadMemberships,
     users,
     platinumEntitlements(),
-    stubInstance(LeaguePlanService, plans),
+    stubInstance(LeaguePlanService, plans), () => new Date(),
   );
 }
 

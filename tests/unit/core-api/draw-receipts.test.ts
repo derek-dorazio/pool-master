@@ -37,12 +37,12 @@ function setup(contestIds: string[], failing: readonly string[] = [], owing: Par
   });
   const logger = fakeLogger();
   const jobRows = inMemoryBackgroundJobs();
-  const step = new DrawReceipts({ contests, selections: { sendDrawReceipts }, jobs: new BackgroundJobQueue({ jobs: jobRows, currentStart: testCurrentJobStart }), logger });
+  const step = new DrawReceipts({ contests, selections: { sendDrawReceipts }, jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }), logger });
   const queued = () => jobRows.rows.filter((row) => row.type === BackgroundJobType.SWEEPSTAKES_DRAW_RECEIPTS).map((row) => row.payload);
   /** One sweep as the app runs it: the sweep queues each draw's job, and the runner runs them all. */
   const sweep = async (): Promise<void> => {
     await step.queueDue();
-    await new BackgroundJobRunner({ unitOfWork: passThroughUnitOfWork, jobs: jobRows, handlers: jobHandlers({ SWEEPSTAKES_DRAW_RECEIPTS: sweepstakesDrawReceiptsJobHandler(step) }), logger: fakeLogger() }).drain();
+    await new BackgroundJobRunner({ now: () => new Date(), unitOfWork: passThroughUnitOfWork, jobs: jobRows, handlers: jobHandlers({ SWEEPSTAKES_DRAW_RECEIPTS: sweepstakesDrawReceiptsJobHandler(step) }), logger: fakeLogger() }).drain();
   };
   const jobsOf = (contestId: string) => jobRows.rows
     .filter((row) => row.type === BackgroundJobType.SWEEPSTAKES_DRAW_RECEIPTS && SweepstakesDrawReceiptsJobPayloadSchema.parse(row.payload).contestId === contestId)

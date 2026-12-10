@@ -8,6 +8,7 @@
  * Each case fixes the overlap rather than hoping for it: one call is held just after its read of
  * the invitation while the other runs to the end, which is the window an unguarded write loses.
  */
+import { leagueMembershipCache } from '../../../packages/core-api/src/core/wiring';
 import { outsideUnitOfWork } from '../../../packages/core-api/src/core/unit-of-work';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
@@ -133,11 +134,11 @@ async function ownerInvitation(leagueId: string, squadId: string, invitedBy: str
 
 function leagueInvitationService(invitations: PrismaLeagueInvitationRepository = new PrismaLeagueInvitationRepository(getAppPrisma())): InvitationService {
   const prisma = getAppPrisma();
-  return new InvitationService({
+  return new InvitationService({ now: () => new Date(),
     invitations,
-    memberships: new PrismaLeagueMembershipRepository(prisma),
+    memberships: new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache),
     leagues: new PrismaLeagueRepository(prisma),
-    joins: new PrismaLeagueJoinTransaction(prisma),
+    joins: new PrismaLeagueJoinTransaction(prisma, leagueMembershipCache),
     users: new PrismaUserRepository(prisma),
     contests: { findOpenByLeague: async () => [] },
     memberJoined: { tellJoined: async () => undefined },
@@ -153,15 +154,15 @@ function ownerInvitationService(overrides: {
   membershipTransaction?: MembershipTransaction;
 } = {}): SquadOwnerInvitationService {
   const prisma = getAppPrisma();
-  return new SquadOwnerInvitationService({
+  return new SquadOwnerInvitationService({ now: () => new Date(),
     squadOwnerInvitations: overrides.invitations ?? new PrismaSquadOwnerInvitationRepository(prisma),
-    leagueMemberships: new PrismaLeagueMembershipRepository(prisma),
+    leagueMemberships: new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache),
     squads: new PrismaSquadRepository(prisma),
     squadMemberships: new PrismaSquadMembershipRepository(prisma),
     users: new PrismaUserRepository(prisma),
     leagues: new PrismaLeagueRepository(prisma),
     memberJoined: { tellJoined: async () => undefined },
-    membershipTransaction: overrides.membershipTransaction ?? new PrismaMembershipTransaction(prisma),
+    membershipTransaction: overrides.membershipTransaction ?? new PrismaMembershipTransaction(prisma, leagueMembershipCache),
     email: emailServiceInto(),
     appBaseUrl: 'https://app.example.test',
   });
@@ -242,7 +243,7 @@ describe('a co-owner invitation revoked while it is accepted', () => {
     const { leagueId, squadId, commissionerId, invitee } = await leagueWithInvitee('Owner Accept After Revoke');
     const invitation = await ownerInvitation(leagueId, squadId, commissionerId, invitee.email);
     let revoked: string = 'not run';
-    const transaction = new PrismaMembershipTransaction(getAppPrisma());
+    const transaction = new PrismaMembershipTransaction(getAppPrisma(), leagueMembershipCache);
     const holdingAccept: MembershipTransaction = {
       run: (work) => transaction.run((repos) => work({
         ...repos,

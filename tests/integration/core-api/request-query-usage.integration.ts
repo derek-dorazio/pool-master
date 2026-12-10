@@ -35,7 +35,7 @@ let lastUsage: RequestQueryUsage | undefined;
 const usageByUrl = new Map<string, RequestQueryUsage | undefined>();
 let backgroundDone: Promise<void>;
 // The app's email sender over the counted client: a request that queues an email wakes it.
-const emailSender = new EmailSender({
+const emailSender = new EmailSender({ now: () => new Date(),
   messages: new PrismaEmailMessageRepository(prisma),
   transport: { providerName: 'smtp', send: () => Promise.resolve({ provider: 'smtp' }) },
   readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),

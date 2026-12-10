@@ -99,7 +99,7 @@ function setup(options: { mode?: PickEmMode; contestStatus?: ContestStatus; cont
   const receiptWeeks: SubmittedWeek[] = [];
   // The real handler map over a job queue whose wake is watched: a wake is a follow-up written
   // with a committed week (#1946).
-  const jobQueue = new BackgroundJobQueue({ jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
+  const jobQueue = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
   const wakes = jest.spyOn(jobQueue, 'queued');
   const service = new PredictionService({
     seats: NO_BRACKET_SEATS,

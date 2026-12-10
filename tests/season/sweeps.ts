@@ -50,7 +50,7 @@ async function withSweepWiring<T>(work: (wiring: { prisma: PrismaClient; jobLock
     const providerRows = new ProviderSettingsStore(new PrismaProviderSettingsRepository(prisma));
     await providerRows.load();
     setProviderCatalog(providerRows);
-    const jobs = new BackgroundJobQueue({ jobs: new PrismaBackgroundJobRepository(prisma), currentStart: currentJobStart, providerIdOf: (code) => providerRows.byCode(code)?.id });
+    const jobs = new BackgroundJobQueue({ now: () => new Date(), jobs: new PrismaBackgroundJobRepository(prisma), currentStart: currentJobStart, providerIdOf: (code) => providerRows.byCode(code)?.id });
     return await work({ prisma, jobLock, jobs });
   } finally {
     await jobLock.close();
@@ -81,7 +81,7 @@ export async function runChampionshipYearCheck(at: Date): Promise<void> {
       repository: new PrismaProviderSyncFindingRepository(prisma),
       domainEvents: testDomainEvents({ queue: jobs }),
       providers: { all: () => providerRows },
-      participants: new ParticipantService(new PrismaParticipantRepository(prisma), new PrismaParticipantProviderMappingRepository(prisma), testDomainEvents({ queue: jobs })),
+      participants: new ParticipantService(new PrismaParticipantRepository(prisma), new PrismaParticipantProviderMappingRepository(prisma), testDomainEvents({ queue: jobs }), () => new Date()),
       slotNamePatterns: new PrismaSlotNamePatternRepository(prisma),
       jobs,
       now: () => at,

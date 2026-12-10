@@ -134,7 +134,7 @@ describe('LeagueFeatureSwitchService (#2667)', () => {
   it('answers not found when the league is gone by the time it is read again after saving', async () => {
     const league = buildLeague({ id: 'league-1' });
     let reads = 0;
-    const service = new LeagueFeatureSwitchService({
+    const service = new LeagueFeatureSwitchService({ now: () => new Date(),
       leagues: { findById: async () => (reads++ === 0 ? league : null) },
       switches: { save: async () => undefined },
     });
@@ -146,7 +146,7 @@ describe('LeagueFeatureSwitchService (#2667)', () => {
   it('stamps the guide step with the current time when no clock is given', async () => {
     const league = buildLeague({ id: 'league-1' });
     const stamps: Date[] = [];
-    const service = new LeagueFeatureSwitchService({
+    const service = new LeagueFeatureSwitchService({ now: () => new Date(),
       leagues: { findById: async () => league },
       switches: { save: async (_leagueId, _switches, chosenAt) => { stamps.push(chosenAt); } },
     });
@@ -183,7 +183,7 @@ describe('the league feature switches route handler (#2667)', () => {
     const handler = createLeagueFeatureSwitchHandler(
       stubInstance(LeagueFeatureSwitchService, { update }),
       entitlements,
-      { countActivityFor: async () => ({ memberCount: 1, activeContestCount: 0 }) },
+      { countActivityFor: async () => ({ memberCount: 1, activeContestCount: 0 }) }, () => new Date(),
     );
     const answer = reply();
 
@@ -201,7 +201,7 @@ describe('the league feature switches route handler (#2667)', () => {
     const handler = createLeagueFeatureSwitchHandler(
       stubInstance(LeagueFeatureSwitchService, { update: jest.fn(async () => { throw refusal; }) }),
       entitlements,
-      { countActivityFor: async () => { throw new Error('not reached'); } },
+      { countActivityFor: async () => { throw new Error('not reached'); } }, () => new Date(),
     );
     const answer = reply();
 

@@ -179,7 +179,7 @@ describe('league membership and invitation mappers', () => {
   });
 
   it('gives a join link with no email, expiry or acceptance, and no email sent, nulls for each', () => {
-    expect(mapLeagueInvitationToDto(joinLink, null)).toMatchObject({
+    expect(mapLeagueInvitationToDto(joinLink, null, new Date())).toMatchObject({
       email: null,
       expiresAt: null,
       acceptedAt: null,
@@ -201,7 +201,7 @@ describe('league membership and invitation mappers', () => {
       acceptedBy: 'user-2',
     };
 
-    expect(mapLeagueInvitationToDto(accepted, { status: EmailMessageStatus.SKIPPED, skipReason: EmailSkipReason.OPTED_OUT })).toMatchObject({
+    expect(mapLeagueInvitationToDto(accepted, { status: EmailMessageStatus.SKIPPED, skipReason: EmailSkipReason.OPTED_OUT }, new Date())).toMatchObject({
       email: 'sam@example.test',
       expiresAt: '2026-03-01T00:00:00.000Z',
       acceptedAt: '2026-02-15T00:00:00.000Z',

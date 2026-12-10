@@ -6,6 +6,7 @@
  * A ranking is sport-league-scoped, not year-scoped: it does not reset every year.
  */
 
+import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
   ParticipantRanking,
@@ -135,7 +136,7 @@ export interface SportLeagueServiceDeps {
   remapRuns: Pick<ProviderRemapRepository, 'findLatestRemapStatus' | 'findMappedProviderLeagueIds'>;
   /** The poll a switch's provider league sends, and the open ranked pick'em contests that wait on one (#2567). */
   polls: Pick<PollRankReader, 'findPollRankCountOfProviderLeague' | 'findUnfinishedRankedContests'>;
-  now?: () => Date;
+  now: Clock;
   logger?: FastifyBaseLogger;
 }
 
@@ -261,7 +262,7 @@ export class SportLeagueService {
     if (switchedAwayFrom !== null) {
       // Nothing syncs the old feed for the league any more (#2032): its warnings and notices close.
       // Its errors cannot be open, since the switch waits on every one.
-      const closed = await this.deps.findings.resolveOpenBelowError({ sportLeagueId, providerId: switchedAwayFrom }, this.deps.now?.() ?? new Date());
+      const closed = await this.deps.findings.resolveOpenBelowError({ sportLeagueId, providerId: switchedAwayFrom }, this.deps.now());
       this.deps.logger?.info({ sportLeagueId, syncProviderLeagueId: updates.syncProviderLeagueId, closedFindings: closed }, 'Switched a sport league\'s provider league');
     }
     if (updates.platformTierProfileId !== undefined && updates.platformTierProfileId !== sportLeague.platformTierProfileId) {

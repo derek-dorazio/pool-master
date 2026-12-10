@@ -1,7 +1,6 @@
 import type { PrismaClient } from '@prisma/client';
 import type { MembershipRepositories, MembershipTransaction } from '@poolmaster/shared/db';
 import type { LeagueMembershipCache } from '../core/league-membership-cache';
-import { leagueMembershipCache } from '../core/wiring';
 import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
 import { PrismaLeagueMembershipRepository } from './prisma-league-membership-repository';
 import { PrismaSquadMembershipRepository } from './prisma-squad-membership-repository';
@@ -19,7 +18,7 @@ import { PrismaSquadRepository } from './prisma-squad-repository';
 export class PrismaMembershipTransaction implements MembershipTransaction {
   constructor(
     private readonly prisma: PrismaClient,
-    private readonly cache: LeagueMembershipCache = leagueMembershipCache,
+    private readonly cache: LeagueMembershipCache,
   ) {}
 
   async run<T>(work: (repos: MembershipRepositories) => Promise<T>): Promise<T> {

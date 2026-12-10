@@ -55,7 +55,7 @@ function authOver(register: AuthService['register'] = () => Promise.resolve({ us
 const handlersOver = (fake = invitationService()) =>
   createSquadOwnerInvitationHandlers(stubInstance(SquadOwnerInvitationService, fake));
 const registerOver = (fake: ReturnType<typeof invitationService>, auth: AuthService) =>
-  createRegisterAndAcceptOwnerInvitationHandler(stubInstance(SquadOwnerInvitationService, fake), { authService: auth, signInRateLimit: new SignInRateLimit() });
+  createRegisterAndAcceptOwnerInvitationHandler(stubInstance(SquadOwnerInvitationService, fake), { authService: auth, signInRateLimit: new SignInRateLimit({ now: () => new Date() }) });
 
 const operations = {
   listOwnerInvitations: { method: 'listInvitationsForViewer', request: (user: AuthUser | null = actor) => stubRequest({ params: { id: 'league-1' }, authUser: user ?? undefined , squadActor: actorOf(user) }) },

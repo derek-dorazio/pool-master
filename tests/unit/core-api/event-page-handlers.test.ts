@@ -54,7 +54,7 @@ const pages: EventPageRepository = {
 /** An app whose offer closes at each of `cutoffs` in turn, one per time the page is computed. */
 async function appClosingAt(cutoffs: Array<() => Date>): Promise<{ app: FastifyInstance; computed: () => number }> {
   let computed = 0;
-  const service = new EventPageService({
+  const service = new EventPageService({ now: () => new Date(),
     pages,
     clutchCardOffering: { findOfferingLeagueIds: () => Promise.resolve(new Set<string>()) },
     polls: { findPollRankCounts: () => Promise.resolve(new Map<string, number>()) },
@@ -68,7 +68,7 @@ async function appClosingAt(cutoffs: Array<() => Date>): Promise<{ app: FastifyI
   const handlers = createEventPageHandlers(service, {
     lists: new ReadCache<EventPageView[]>(60_000),
     pages: new ReadCache<EventPageView>(60_000),
-  });
+  }, () => new Date());
   const app = buildTestFastify();
   await app.register(etagPlugin, { now: () => new Date() });
   await app.register((scope) => {

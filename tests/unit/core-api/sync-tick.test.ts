@@ -82,7 +82,7 @@ function tickOf(options: {
 }) {
   let now = NOW;
   const jobs = inMemoryBackgroundJobs(() => now);
-  const queue = new BackgroundJobQueue({ jobs, currentStart: testCurrentJobStart });
+  const queue = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart });
   const dueWork: SyncDueWorkReader = {
     findSeasonSpans: jest.fn(async ({ leagues }) => options.seasons
       ?? leagues.map((tickLeague) => ({ sportLeagueId: tickLeague.sportLeagueId, startsAt: at(-minutes(60 * 24 * 30)), endsAt: at(minutes(60 * 24 * 30)) }))),

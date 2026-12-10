@@ -13,7 +13,7 @@ import { expectDefined } from '../../support/expect-defined';
  */
 
 async function provision(world: InMemoryLeagueWorld, leagueId: string, userId: string) {
-  return ensureDefaultSquadForLeagueMember({
+  return ensureDefaultSquadForLeagueMember({ now: new Date(),
     leagueId,
     userId,
     squadRepo: world.squads,

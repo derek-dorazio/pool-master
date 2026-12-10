@@ -107,7 +107,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       new ProviderSeasonScheduleReader(prisma, opts.providerRegistry),
     ),
     ingestion: opts.ingestionService,
-    eventOverviews: new SportLeaguePageService({
+    eventOverviews: new SportLeaguePageService({ now: systemClock,
       reader: new PrismaSportLeaguePageReader(prisma),
         webhookProviderIds: opts.webhookProviderIds,
     }),
