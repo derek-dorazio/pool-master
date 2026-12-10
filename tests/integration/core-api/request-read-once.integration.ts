@@ -39,12 +39,12 @@ import { expectDefined } from '../../support/expect-defined';
 import { resultBody } from '../../support/match-requests';
 import { participantLeagueId } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
-import { linkTestSlot } from '../../support/test-slots';
-import { oneEventSlotId, setEventSlotPeriods } from '../../support/test-slots';
+import { setEventSlotPeriods } from '../../support/test-slots';
 import { createMatchRow } from '../../support/match-rows';
 import { contestOnEvents, coverEvents, templateForEvent, entrySlotsCreate } from '../../support/contest-rows';
-import { inTierSet, tierSetSlot } from '../../support/event-tier-sets';
+import { tierSetSlot, defineTiersByHand, valueByHand } from '../../support/event-tier-sets';
 import { squaresGameCreate } from '../../support/squares-game-row';
+import { createSlottedEvent } from '../../support/slotted-events';
 
 // The routes #1355 brought under the request query budget, against Postgres: each reads the
 // joiner, the team, the league and the contest's events once however many steps of the request
@@ -338,27 +338,16 @@ async function tieredGolfEvent(name: string, contestMadeOnIt: boolean) {
     create: { sport: Sport.GOLF, ...sportRowKeys(Sport.GOLF) },
     update: {},
   });
-  const event = await prisma.sportEvent.create({
-    data: {
-      ...(await freshEventEdition(prisma, { onPgaTour: true })),
-      name,
-      startDate: buildContestEligibleEventTiming().startDate,
-      status: 'SCHEDULED',
-    },
-  });
+  const event = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma, { onPgaTour: true })), name, status: 'SCHEDULED', slots: [{ startsAt: buildContestEligibleEventTiming().startDate }] });
   if (contestMadeOnIt) await templateForEvent(prisma, event.id, ContestType.TIERED);
-  const tiers = [];
-  for (const [index, tierKey] of TIER_KEYS.entries()) {
-    tiers.push(await prisma.sportEventSlotTier.create({ data: { sportEventSlotId: (await tierSetSlot(prisma, event.id)).id, tierKey, tierNumber: index + 1 } }));
-  }
-  for (const [index, tier] of tiers.slice(0, 2).entries()) {
+  const slot = await tierSetSlot(prisma, event.id);
+  await defineTiersByHand(prisma, slot, TIER_KEYS.map((tierKey, index) => ({ tierKey, tierNumber: index + 1 })));
+  for (const [index, tierKey] of TIER_KEYS.slice(0, 2).entries()) {
     const golfer = await prisma.participant.create({
       data: { sportLeagueId: await participantLeagueId(prisma, sport.id), name: `Read Once Golfer ${randomUUID().slice(0, 6)}`, participantType: 'INDIVIDUAL', status: 'ACTIVE' },
     });
     const fieldRow = await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: golfer.id, ranking: index + 1 } });
-    await prisma.sportEventSlotParticipantValuation.create({
-      data: { ...inTierSet(await tierSetSlot(prisma, event.id)), sportEventParticipantId: fieldRow.id, sportEventSlotTierId: tier.id, tierOrderIndex: 1, tierAssignedSource: 'MANUAL' },
-    });
+    await valueByHand(prisma, slot, [{ sportEventParticipantId: fieldRow.id, tierKey, tierOrderIndex: 1 }]);
   }
   return event;
 }
@@ -473,25 +462,16 @@ async function squaresContestUnderWay(options: { gameFinished: boolean; contests
     create: { sport: Sport.FOOTBALL, ...sportRowKeys(Sport.FOOTBALL) },
     update: {},
   });
-  const event = await prisma.sportEvent.create({
-    data: {
-      ...(await freshEventEdition(prisma, { sport: Sport.FOOTBALL })),
-      name: `Read Once Bowl ${suffix}`,
-      startDate: new Date(Date.now() - 3 * 60 * 60 * 1000),
-      status: 'IN_PROGRESS',
-    },
-  });
-  if (!options.gameFinished) await linkTestSlot(prisma, event);
+  const event = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma, { sport: Sport.FOOTBALL })), name: `Read Once Bowl ${suffix}`, status: 'IN_PROGRESS', slots: [{ startsAt: new Date(Date.now() - 3 * 60 * 60 * 1000) }], isTestData: !options.gameFinished, rounds: 1 });
   const [home, away] = await Promise.all(['Home', 'Away'].map(async (side) => {
     const team = await prisma.participant.create({
       data: { sportLeagueId: await participantLeagueId(prisma, sport.id), name: `Read Once ${side} ${suffix}`, participantType: 'TEAM', status: 'ACTIVE' },
     });
     return prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: team.id } });
   }));
-  const sportEventSlotId = await oneEventSlotId(prisma, event.id);
   // A football game of four quarters, its slot's periods (#2047), which a squares board is drawn for.
   await setEventSlotPeriods(prisma, event.id, { unit: PeriodUnit.QUARTER, count: 4 });
-  const round = await prisma.sportEventRound.create({ data: { sportEventId: event.id, sportEventSlotId, roundNumber: 1, scheduledDate: event.startDate } });
+  const round = await prisma.sportEventRound.findUniqueOrThrow({ where: { sportEventId_roundNumber: { sportEventId: event.id, roundNumber: 1 } } });
   // The away team on side 1 and the home team on side 2, each period its own points.
   const game = await createMatchRow(prisma, {
     sportEventId: event.id,
@@ -524,9 +504,8 @@ async function squaresContestUnderWay(options: { gameFinished: boolean; contests
     await prisma.contestEntrySquare.createMany({
       data: TIER_KEYS.map((_, columnIndex) => ({ contestId: contest.id, contestEntryId: entry.id, rowIndex: 0, columnIndex })),
     });
-    await prisma.contestSquaresDraw.create({
-      data: { contestId: contest.id, seed: 'read-once', rowDigits: [1, 0, 2, 3, 4, 5, 6, 7, 8, 9], columnDigits: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] },
-    });
+    // poolmaster-allow-computed-write: fixed digits, so the test knows which box wins; the draw itself shuffles them
+    await prisma.contestSquaresDraw.create({ data: { contestId: contest.id, seed: 'read-once', rowDigits: [1, 0, 2, 3, 4, 5, 6, 7, 8, 9], columnDigits: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] } });
   }
   return { admin, eventId: event.id, contestId: contestIds[0] ?? '', contestIds, gameId: game.id, gameOneId: (await squaresGameCreate(prisma, game.id)).create.sportEventRoundMatchGameId, commissionerId: commissioner.user.id };
 }
@@ -788,22 +767,8 @@ async function openContestsOnScheduledEvent(options: { contests: 1 | 3 }) {
   const prisma = getPrisma();
   const admin = await createTestUser({ isRootAdmin: true });
   const suffix = randomUUID().slice(0, 8);
-  const event = await prisma.sportEvent.create({
-    data: {
-      ...(await freshEventEdition(prisma, { sport: Sport.FOOTBALL })),
-      name: `Read Once Changed ${suffix}`,
-      startDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-      status: 'SCHEDULED',
-    },
-  });
-  const nextWeek = await prisma.sportEvent.create({
-    data: {
-      ...(await freshEventEdition(prisma, { sport: Sport.FOOTBALL })),
-      name: `Read Once Next Week ${suffix}`,
-      startDate: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
-      status: 'SCHEDULED',
-    },
-  });
+  const event = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma, { sport: Sport.FOOTBALL })), name: `Read Once Changed ${suffix}`, status: 'SCHEDULED', slots: [{ startsAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) }] });
+  const nextWeek = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma, { sport: Sport.FOOTBALL })), name: `Read Once Next Week ${suffix}`, status: 'SCHEDULED', slots: [{ startsAt: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000) }] });
   const leagues = options.contests === 1 ? [await leagueWithTeam()] : [await leagueWithTeam(), await leagueWithTeam()];
   const contestIds: string[] = [];
   for (let number = 1; number <= options.contests; number++) {

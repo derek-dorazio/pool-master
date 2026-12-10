@@ -17,6 +17,7 @@ import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider
 import { fixtureTourId, freshEventEdition } from '../../support/event-edition';
 import { cleanupTestData, createTestUser, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { get, okBody } from '../list-route-seeds';
+import { createSlottedEvent } from '../../support/slotted-events';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -28,14 +29,7 @@ beforeEach(() => cleanupTestData());
 describe('a row\'s sport is its sport league\'s (#2042)', () => {
   it('answers a sport event with its Season\'s league\'s sport and that sport\'s URL segment', async () => {
     const prisma = getPrisma();
-    const event = await prisma.sportEvent.create({
-      data: {
-        ...(await freshEventEdition(prisma, { sport: Sport.BASKETBALL })),
-        name: 'Read Through Classic',
-        startDate: new Date('2099-03-19T16:00:00.000Z'),
-        status: 'SCHEDULED',
-      },
-    });
+    const event = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma, { sport: Sport.BASKETBALL })), name: 'Read Through Classic', status: 'SCHEDULED', slots: [{ startsAt: new Date('2099-03-19T16:00:00.000Z') }] });
 
     const answered = okBody(await get(`/api/v1/events/${event.id}`, await createTestUser({ isRootAdmin: true })), SportEventResponseSchema);
 

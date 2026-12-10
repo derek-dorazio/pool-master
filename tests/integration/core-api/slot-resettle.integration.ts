@@ -6,7 +6,7 @@
  */
 import { expect } from '@jest/globals';
 import { SlotResettleResponseSchema } from '@poolmaster/shared/dto';
-import { BackgroundJobStatus, BackgroundJobType, ContestStatus, EmailTemplateKey, ProviderSyncFindingKind, ProviderSyncFindingStatus, matchPlaceOf } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, ContestStatus, EmailTemplateKey, ProviderSyncFindingKind, ProviderSyncFindingStatus, SeasonSlotStatus, matchPlaceOf } from '@poolmaster/shared/domain';
 import { PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaContestResettleRepository } from '../../../packages/core-api/src/adapters/prisma-contest-resettle-repository';
 import { expectDefined } from '../../support/expect-defined';
@@ -18,6 +18,7 @@ import { get } from '../list-route-seeds';
 import { expectConstantQueries } from '../query-scaling';
 import { GAMES_PER_WEEK, matchResults, seasonPlayed, seedSeasonOfTwoWeeks } from '../season-of-two-weeks';
 import { CLOSED_ON_DEFAULTS } from '../../support/points-profiles';
+import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -279,8 +280,8 @@ async function seedContestsOnSlot(contests: number) {
   }
   const seasonSlotId = expectDefined(season.contest.coveredSlots[0]).seasonSlotId;
   // Week 1 played: a slot still being played offers only its Final squares contests (#2019).
-  await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: seasonSlotId }, data: { status: 'COMPLETED' } });
   const admin = await createTestUser({ displayName: `Re-settle Preview Admin ${String(contests)}`, isRootAdmin: true });
+  await setSlotStatusByHand(prisma, [seasonSlotId], SeasonSlotStatus.COMPLETED, admin.user.id);
   return { eventId: season.event.id, seasonSlotId, admin };
 }
 
