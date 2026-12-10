@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import ts from 'typescript';
 
-import { argumentsFork, casesOf, checkQueryCases, namesMethod, namesOwnMethod } from './check-query-cases.mjs';
+import { analyzeArguments, argumentsFork, casesOf, checkQueryCases, MAX_OPTIONAL_SELECTORS, namesMethod, namesOwnMethod } from './check-query-cases.mjs';
 
 function firstQueryCall(code) {
   const source = ts.createSourceFile('x.ts', code, ts.ScriptTarget.Latest, true);
@@ -163,5 +163,97 @@ describe('checkQueryCases with owners', () => {
   it('passes when each case is proved under its own repository\'s describe', () => {
     const result = checkQueryCases({ methods: [method], titlePaths: ['PrismaLeagueRepository.find > [a]', 'LeagueRepository.find > [b]'] });
     assert.deepEqual(result.untestedCases, []);
+  });
+});
+
+/** The first findMany call of `code`, with a type checker over it as one in-memory file. */
+function typedQueryCall(code) {
+  const fileName = '/virtual/x.ts';
+  const options = { strict: true, noEmit: true, target: ts.ScriptTarget.ES2022, lib: ['lib.es2022.d.ts'] };
+  const host = ts.createCompilerHost(options);
+  const readFile = host.getSourceFile.bind(host);
+  host.getSourceFile = (name, version) => (name === fileName ? ts.createSourceFile(name, code, version, true) : readFile(name, version));
+  host.fileExists = ((exists) => (name) => name === fileName || exists(name))(host.fileExists.bind(host));
+  const program = ts.createProgram([fileName], options, host);
+  const source = program.getSourceFile(fileName);
+  let call = null;
+  const visit = (node) => {
+    if (!call && ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'findMany') call = node;
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return { call, checker: program.getTypeChecker() };
+}
+
+const DB = 'declare const db: { x: { findMany(args: unknown): Promise<unknown[]> } };';
+
+describe('analyzeArguments', () => {
+  it('reports a fork inside a same-file helper that builds the where, which hides a case from the method', () => {
+    const { helperForks, forked } = analyzeArguments(firstQueryCall(
+      'function statusWhere(s) { return s ? { status: s } : {}; } async function f(s) { return db.x.findMany({ where: { id: 1, ...statusWhere(s) } }); }',
+    ));
+    assert.deepEqual([helperForks, forked], [['statusWhere'], false]);
+  });
+
+  it('reports an if inside a helper as a fork too', () => {
+    const { helperForks } = analyzeArguments(firstQueryCall(
+      'function scopeWhere(s) { if ("a" in s) return { a: s.a }; return { b: s.b }; } async function f(s) { return db.x.findMany({ where: scopeWhere(s) }); }',
+    ));
+    assert.deepEqual(helperForks, ['scopeWhere']);
+  });
+
+  it('does not report a helper that builds one fixed shape', () => {
+    const { helperForks, forked } = analyzeArguments(firstQueryCall(
+      'function openOf(kind, subject) { return { ...subject, kind, status: "OPEN" }; } async function f(k, id) { return db.x.findMany({ where: openOf(k, { id }) }); }',
+    ));
+    assert.deepEqual([helperForks, forked], [[], false]);
+  });
+
+  it('counts a fork in a helper call\'s own arguments as the method\'s fork', () => {
+    const { helperForks, forked } = analyzeArguments(firstQueryCall(
+      'function openOf(subject) { return { ...subject, status: "OPEN" }; } async function f(q) { return db.x.findMany({ where: openOf({ ...(q.before !== undefined && { at: q.before }) }) }); }',
+    ));
+    assert.deepEqual([helperForks, forked], [[], true]);
+  });
+
+  it('names the method\'s own inputs its forks test, following locals, and reads a union arm by its key', () => {
+    const { inputs } = analyzeArguments(firstQueryCall(
+      'async function f(filter, scope) { const search = filter.search?.trim(); return db.x.findMany({ where: { ...(search ? { name: search } : {}), ...(filter.isActive !== undefined && { isActive: filter.isActive }), ...("seasonId" in scope ? { seasonId: scope.seasonId } : {}) } }); }',
+    ));
+    assert.deepEqual([...inputs].sort(), ['filter.isActive', 'filter.search', 'scope.seasonId']);
+  });
+
+  it('reports a where value whose type may be undefined, which Prisma reads as no filter', () => {
+    const { call, checker } = typedQueryCall(`${DB} async function f(filter: { sportEventId?: string }) { return db.x.findMany({ where: { sportEventId: filter.sportEventId } }); }`);
+    const { undefinedValues } = analyzeArguments(call, checker);
+    assert.equal(undefinedValues.length, 1);
+    assert.match(undefinedValues[0], /filter\.sportEventId$/);
+  });
+
+  it('does not report a value narrowed by a visible fork, nor a required one, nor a null', () => {
+    const { call, checker } = typedQueryCall(`${DB} async function f(id: string, filter: { at?: Date; parent: string | null }) { return db.x.findMany({ where: { id, parentId: filter.parent, ...(filter.at !== undefined && { at: filter.at }) } }); }`);
+    assert.deepEqual(analyzeArguments(call, checker).undefinedValues, []);
+  });
+});
+
+describe('checkQueryCases rules', () => {
+  const method = (overrides) => ({ id: 'a.ts#R.find', name: 'find', forked: false, cases: [], documentedAt: 'p.ts:1', ...overrides });
+
+  it('fails a method with a forked helper and one with an undefined value in its where', () => {
+    const result = checkQueryCases({ methods: [method({ helperForks: ['statusWhere'], undefinedValues: ['a.ts:3 filter.id'] })], titlePaths: [] });
+    assert.deepEqual([result.helperForks, result.undefinedValues], [['a.ts#R.find: statusWhere()'], ['a.ts#R.find: a.ts:3 filter.id']]);
+  });
+
+  it(`fails a method whose forks test more than ${MAX_OPTIONAL_SELECTORS} inputs, and passes ${MAX_OPTIONAL_SELECTORS}`, () => {
+    const cases = [{ name: 'a' }, { name: 'b' }];
+    const three = checkQueryCases({ methods: [method({ forked: true, cases, inputs: ['q.a', 'q.b', 'q.c'] })], titlePaths: ['R.find > [a]', 'R.find > [b]'] });
+    const two = checkQueryCases({ methods: [method({ forked: true, cases, inputs: ['q.a', 'q.b'] })], titlePaths: ['R.find > [a]', 'R.find > [b]'] });
+    assert.deepEqual([three.tooManySelectors.length, two.tooManySelectors.length], [1, 0]);
+  });
+
+  it('lets a method behind a real search screen take more, only when the web app calls the operation it names', () => {
+    const searching = method({ inputs: ['q.a', 'q.b', 'q.c'], searchScreen: 'listThings' });
+    assert.equal(checkQueryCases({ methods: [searching], titlePaths: [], clientCalls: (operation) => operation === 'listThings' }).tooManySelectors.length, 0);
+    assert.equal(checkQueryCases({ methods: [searching], titlePaths: [], clientCalls: () => false }).tooManySelectors.length, 1);
   });
 });

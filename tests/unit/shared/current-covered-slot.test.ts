@@ -51,8 +51,8 @@ describe('currentCoveredSlot — the slot a contest\'s pages open on', () => {
     expect(currentCoveredSlot([slot('wild-card', 'bracket', at(-2), SeasonSlotStatus.IN_PROGRESS), slot('divisional', 'bracket', null)], events, NOW)?.seasonSlotId).toBe('divisional');
   });
 
-  it('counts a synced slot as started once the feed marks it under way, even before its placed start', () => {
-    expect(currentCoveredSlot([slot('s-16', 'week-16', at(24), SeasonSlotStatus.IN_PROGRESS), slot('s-17', 'week-17', at(24 * 7))], events, NOW)?.seasonSlotId).toBe('s-17');
+  it('does not count a synced slot as started while its posted start is ahead, though the feed marks it under way (#3010)', () => {
+    expect(currentCoveredSlot([slot('s-16', 'week-16', at(24), SeasonSlotStatus.IN_PROGRESS), slot('s-17', 'week-17', at(24 * 7))], events, NOW)?.seasonSlotId).toBe('s-16');
   });
 
   it('never counts as started a slot no event plays yet', () => {

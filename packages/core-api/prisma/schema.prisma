@@ -1,7 +1,7 @@
 generator client {
   provider        = "prisma-client-js"
   /// Lets a read load its includes as one joined statement (`relationLoadStrategy: 'join'`, #2544).
-  previewFeatures = ["relationJoins"]
+  previewFeatures = ["relationJoins", "strictUndefinedChecks"]
 }
 
 datasource db {

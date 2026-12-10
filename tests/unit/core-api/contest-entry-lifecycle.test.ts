@@ -243,7 +243,7 @@ describe('ContestService entries — leaving a contest', () => {
   it('refuses withdrawing with CONTEST_ENTRY_LOCKED and keeps the entry once its event has started, though the contest still reads Open', async () => {
     const { world, owner, squad, contest, service } = setup();
     const dto = await service.createEntry(contest.id, owner.id);
-    world.setEventStatus(contest.sportEventIds[0], SportEventStatus.IN_PROGRESS);
+    world.setEventStatus(contest.sportEventIds[0], SportEventStatus.IN_PROGRESS, new Date(Date.now() - 60_000));
     world.contests.set(contest.id, { ...expectDefined(world.contests.get(contest.id), 'contest'), status: ContestStatus.OPEN });
 
     await expect(service.withdrawEntry(contest.id, dto.id, owner.id)).rejects.toMatchObject({
@@ -270,7 +270,7 @@ describe('ContestService entries — leaving a contest', () => {
     const counts = { allEntryCounts: new Map([[contest.id, 1]]), entryCaps: new Map([[contest.id, null]]) };
     const choices = (entryIds: readonly string[]) => service.findEntryChoices(expectDefined(world.contests.get(contest.id), 'contest'), owner.id, counts, entryIds);
     const before = [(await choices([dto.id])).canWithdraw, (await choices([])).canWithdraw];
-    world.setEventStatus(contest.sportEventIds[0], SportEventStatus.IN_PROGRESS);
+    world.setEventStatus(contest.sportEventIds[0], SportEventStatus.IN_PROGRESS, new Date(Date.now() - 60_000));
     const after = (await choices([dto.id])).canWithdraw;
 
     expect(before).toEqual([true, false]);
@@ -286,7 +286,7 @@ describe('ContestService entries — leaving a contest', () => {
     world.contests.set(contest.id, { ...contest, leagueIsActive: false });
     const inactiveLeague = await entriesOpen();
     world.contests.set(contest.id, contest);
-    world.setEventStatus(contest.sportEventIds[0], SportEventStatus.IN_PROGRESS);
+    world.setEventStatus(contest.sportEventIds[0], SportEventStatus.IN_PROGRESS, new Date(Date.now() - 60_000));
     const started = await entriesOpen();
 
     expect([whileOpen, inactiveLeague, started]).toEqual([true, false, false]);
@@ -299,7 +299,7 @@ describe('ContestService entries — leaving a contest', () => {
     const counts = { allEntryCounts: new Map([[contest.id, 1]]), entryCaps: new Map([[contest.id, null]]) };
     const choices = (entryIds: readonly string[]) => service.findEntryChoices(expectDefined(world.contests.get(contest.id), 'contest'), owner.id, counts, entryIds);
     const before = [(await choices([dto.id])).canEditPicks, (await choices([])).canEditPicks];
-    world.setEventStatus(contest.sportEventIds[0], SportEventStatus.IN_PROGRESS);
+    world.setEventStatus(contest.sportEventIds[0], SportEventStatus.IN_PROGRESS, new Date(Date.now() - 60_000));
     const after = (await choices([dto.id])).canEditPicks;
 
     expect(before).toEqual([true, false]);

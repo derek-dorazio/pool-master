@@ -4,7 +4,7 @@
  * itself deals is `selection-service.test.ts`'s; here, what the sweep asks for and what each
  * outcome leaves on the job.
  */
-import { BackgroundJobStatus, BackgroundJobType, JobErrorType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SeasonSlotStatus, SportEventStatus, type SportEvent } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, JobErrorType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SportEventStatus, type SportEvent } from '@poolmaster/shared/domain';
 import { BackgroundJobQueue, BackgroundJobRunner } from '../../../packages/core-api/src/modules/background-jobs';
 import { SweepstakesAutoDrawScheduler } from '../../../packages/core-api/src/modules/selections/sweepstakes-auto-draw-scheduler';
 import { drawSweepstakesJobHandler } from '../../../packages/core-api/src/modules/selections/sweepstakes-draw-job-handler';
@@ -39,15 +39,15 @@ function autoDraws(due: string[], drawWhenDue: (contestId: string) => Promise<Sw
 }
 
 describe('SweepstakesAutoDrawScheduler', () => {
-  it('asks for the Sweepstakes whose covered slot, still to start, starts within five minutes, and queues one job each, none more while they wait', async () => {
+  it('asks for the Sweepstakes whose covered slot, not started by its posted start, starts within five minutes, and queues one job each, none more while they wait', async () => {
     const draws = autoDraws(['contest-1', 'contest-2'], async () => ({ outcome: 'drawn', sportEvent: EVENT }));
 
     await draws.scheduler.runSweep();
     await draws.scheduler.runSweep();
 
     expect(draws.findSweepstakesDueForDraw).toHaveBeenCalledWith({
+      startsAfter: NOW,
       startsBy: new Date(NOW.getTime() + 5 * 60_000),
-      slotStatuses: [SeasonSlotStatus.SCHEDULED],
       eventStatuses: [SportEventStatus.DRAFT, SportEventStatus.SCHEDULED],
     });
     expect(draws.drawJobs().map((row) => row.payload)).toEqual([{ contestId: 'contest-1' }, { contestId: 'contest-2' }]);

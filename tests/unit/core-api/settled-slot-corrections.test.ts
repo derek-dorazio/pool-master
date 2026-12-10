@@ -23,8 +23,8 @@ function setup(slots: SlotStatusState[], settledSquaresGameIds: readonly string[
   const step = new SettledSlotCorrections({
     logger,
     contests: {
-      findSquaresOnGames: (gameIds, filter) => {
-        reads.push(`squares:${gameIds.join(',')}:${filter?.statuses?.join(',') ?? ''}`);
+      findSquaresOnGames: (gameIds, statuses) => {
+        reads.push(`squares:${gameIds.join(',')}:${statuses.join(',')}`);
         return Promise.resolve(gameIds.filter((id) => settledSquaresGameIds.includes(id)).map((id) => ({ id: `contest-on-${id}`, squaresGame: { sportEventRoundMatchGameId: id } }) as Contest));
       },
     },

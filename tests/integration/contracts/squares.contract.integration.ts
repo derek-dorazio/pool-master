@@ -140,13 +140,14 @@ describeRepositoryContract<SquaresWorld>(
         const second = await w.board();
         const other = await w.board();
         await w.setContestStatus(second, ContestStatus.COMPLETED);
-        const contestIds = async (filter?: Parameters<typeof w.contests.findSquaresOnGames>[1]) =>
-          (await w.contests.findSquaresOnGames([first.gameId, second.gameId], filter)).map((contest) => contest.id);
-        expect(await contestIds()).toEqual([first.contestId, second.contestId]);
-        expect(await contestIds({ excludeStatuses: [ContestStatus.COMPLETED] })).toEqual([first.contestId]);
-        expect(await contestIds({ statuses: [ContestStatus.COMPLETED] })).toEqual([second.contestId]);
-        expect(await w.contests.findSquaresOnGames([])).toEqual([]);
-        expect((await w.contests.findSquaresOnGames([other.gameId])).map((contest) => contest.id)).toEqual([other.contestId]);
+        const every = Object.values(ContestStatus);
+        const contestIds = async (statuses: readonly ContestStatus[]) =>
+          (await w.contests.findSquaresOnGames([first.gameId, second.gameId], statuses)).map((contest) => contest.id);
+        expect(await contestIds(every)).toEqual([first.contestId, second.contestId]);
+        expect(await contestIds(every.filter((status) => status !== ContestStatus.COMPLETED))).toEqual([first.contestId]);
+        expect(await contestIds([ContestStatus.COMPLETED])).toEqual([second.contestId]);
+        expect(await w.contests.findSquaresOnGames([], every)).toEqual([]);
+        expect((await w.contests.findSquaresOnGames([other.gameId], every)).map((contest) => contest.id)).toEqual([other.contestId]);
       });
     });
 

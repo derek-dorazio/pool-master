@@ -11,7 +11,6 @@ import type {
   ProviderCode,
   BackgroundJobRequest,
   Contest,
-  SeasonSlotStatus,
   SportEventStatus,
   ContestEntry,
   ContestEntrySlotStatus,
@@ -241,6 +240,10 @@ export interface LeagueRepository {
    *
    * `filters` narrow it in SQL (#1182), so a member's search never reads all their leagues to
    * keep a few.
+   * Cases:
+   * - every-league: no filter, every league the user is an active member of
+   * - name-search: only leagues whose name contains the search, any case
+   * - active-flag: only leagues whose active flag is the one asked for
    */
   findByUser(userId: string, filters?: LeagueSearchFilters): Promise<League[]>;
 
@@ -676,6 +679,10 @@ export interface ParticipantProviderMappingRepository {
    * of the event being synced, or every league of a sport. The provider is named by its Provider
    * code, as a sync knows it from the adapter (#2040). Only the league's own competitors, of its
    * participant type: a team league's rostered players are left out (#2025).
+   * Cases:
+   * - of-league: the mappings in one sport league
+   * - of-event: the mappings in the league of the event being synced
+   * - of-sport: the mappings in every league of a sport
    */
   findByProviderExternalIds(providerCode: ProviderCode, scope: ProviderMappingScope, externalIds: readonly string[]): Promise<ParticipantProviderMapping[]>;
   /** Every mapping a provider has for the participants of one sport league, in one read. Never paged. */
@@ -753,20 +760,20 @@ export interface ContestRepository {
   findSportLeagueIdsByYear(leagueId: string, championshipYear: number): Promise<string[]>;
   /** The same for every championship year the league has a contest in, by year. */
   findSportLeagueIdsOfEveryYear(leagueId: string): Promise<ReadonlyMap<number, string[]>>;
-  /** The event's contests, oldest first, optionally narrowed to or away from some statuses. */
-  findBySportEvent(sportEventId: string, filter?: ContestStatusFilter): Promise<Contest[]>;
+  /** The event's contests in any of these statuses, oldest first. */
+  findBySportEvent(sportEventId: string, statuses: readonly Contest['status'][]): Promise<Contest[]>;
   /**
-   * The squares contests played on any of these Games (#2019), oldest first, optionally narrowed
-   * to or away from some statuses, in one read however many Games: a decided Game's settle job and
-   * a score correction's check read them.
+   * The squares contests in any of these statuses played on any of these Games (#2019), oldest
+   * first, in one read however many Games: a decided Game's settle job and a score correction's
+   * check read them.
    */
-  findSquaresOnGames(gameIds: readonly string[], filter?: ContestStatusFilter): Promise<Contest[]>;
+  findSquaresOnGames(gameIds: readonly string[], statuses: readonly Contest['status'][]): Promise<Contest[]>;
   /**
-   * The ids of the contests covering one Season slot (18.A), oldest first, optionally narrowed to
-   * or away from some statuses: a finished slot's settle job fans out over them, in two reads (the
-   * slot's Season, then its contests) however many cover it. None for a slot that does not exist.
+   * The ids of the contests in any of these statuses covering one Season slot (18.A), oldest
+   * first: a finished slot's settle job fans out over them, in two reads (the slot's Season, then
+   * its contests) however many cover it. None for a slot that does not exist.
    */
-  findIdsCoveringSeasonSlot(seasonSlotId: string, filter?: ContestStatusFilter): Promise<string[]>;
+  findIdsCoveringSeasonSlot(seasonSlotId: string, statuses: readonly Contest['status'][]): Promise<string[]>;
   /** The contests on any of the events, each once, oldest first (#1255). */
   findBySportEvents(sportEventIds: readonly string[]): Promise<Contest[]>;
   /**
@@ -776,22 +783,22 @@ export interface ContestRepository {
   findLeagueContestsOnSportEvents(leagueId: string, sportEventIds: readonly string[]): Promise<Contest[]>;
   /**
    * The draft contests created by `createdBy` covering a Season slot that starts by `startsBy`
-   * (#1170, #2694), oldest first, across leagues: a synced slot by its own start, after
-   * `startsAfter` and still in one of `slotStatuses`, a test slot (which has no start of its own) by its event's start while the
+   * (#1170, #2694), oldest first, across leagues: a synced slot by its own posted start, after
+   * `startsAfter` and not cancelled, never by the feed's status (#3010), a test slot (which has no start of its own) by its event's start while the
    * event is in one of `eventStatuses`. The "contest not open" sweep reads them, never every
    * draft; a draft on a later slot of an event already under way is read by that slot.
    */
-  findDraftsStartingBy(query: { startsAfter: Date; startsBy: Date; createdBy: Date; slotStatuses: readonly SeasonSlotStatus[]; eventStatuses: readonly SportEventStatus[] }): Promise<Contest[]>;
+  findDraftsStartingBy(query: { startsAfter: Date; startsBy: Date; createdBy: Date; eventStatuses: readonly SportEventStatus[] }): Promise<Contest[]>;
   /** The same drafts of one league (#2850): a league's commissioner notices job reads only its own. */
-  findLeagueDraftsStartingBy(leagueId: string, query: { startsAfter: Date; startsBy: Date; createdBy: Date; slotStatuses: readonly SeasonSlotStatus[]; eventStatuses: readonly SportEventStatus[] }): Promise<Contest[]>;
+  findLeagueDraftsStartingBy(leagueId: string, query: { startsAfter: Date; startsBy: Date; createdBy: Date; eventStatuses: readonly SportEventStatus[] }): Promise<Contest[]>;
   /**
    * The ids of the open Sweepstakes (random draw) contests still undrawn, with an entry, that a
-   * covered slot starts by `startsBy` (#2700): a synced slot by its own start while still in one of
-   * `slotStatuses`, a test slot by its event's start while the event is in one of `eventStatuses`,
+   * covered slot starts by `startsBy` (#2700): a synced slot by its own posted start, after
+   * `startsAfter` and not cancelled (#3010), a test slot by its event's start while the event is in one of `eventStatuses`,
    * as `findDraftsStartingBy` reads them. The automatic draw sweep reads only these; its job works
    * out each contest's own cutoff again before it draws.
    */
-  findSweepstakesDueForDraw(query: { startsBy: Date; slotStatuses: readonly SeasonSlotStatus[]; eventStatuses: readonly SportEventStatus[] }): Promise<string[]>;
+  findSweepstakesDueForDraw(query: { startsAfter: Date; startsBy: Date; eventStatuses: readonly SportEventStatus[] }): Promise<string[]>;
   /**
    * The ids of the contests whose next reminder check has come (#1170), any status, oldest check
    * first: the entry reminder sweep reads only these, and queues one job per contest (#2848).
@@ -873,11 +880,6 @@ export interface ContestRepository {
    * locks, so a draft opened or given a later slot meanwhile is kept. Resolves to the drafts deleted.
    */
   deleteAbandonedDraftsBatch(lastSlotStartedBefore: Date, limit: number): Promise<DeletedDraftContest[]>;
-}
-
-export interface ContestStatusFilter {
-  statuses?: readonly Contest['status'][];
-  excludeStatuses?: readonly Contest['status'][];
 }
 
 /** When the entry reminder sweep next looks at a contest (#1170); null when no reminder is left. */
