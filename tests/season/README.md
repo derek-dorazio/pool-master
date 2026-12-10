@@ -95,6 +95,9 @@ a fresh environment, against `rows.ts`, the list of what each row plays. It prin
 row plays (and writes them to the CI job's summary). It fails on an offered setup no row plays
 unless `PENDING` in `rows.ts` holds it against the open ticket that blocks it (today the NCAA
 Clutch Cards, which have no roster read, #2930, and the World Cup's contests, whose event can't
-release before its group stage, #2971); on a pending entry a row now plays or nothing offers, so
-the list only shrinks; and when `rows.ts` names a setup nothing offers. A new row adds its league
+release before its group stage, #2971), and only while that issue is open; on a pending entry
+whose issue is closed, that a row now plays or that nothing offers, so the list only shrinks; and
+when `rows.ts` names a setup nothing offers. The issues are read with the workflow's
+`GITHUB_TOKEN` (`issues: read`); a local run without a token skips that check and says so, and a
+CI run without one fails. A new row adds its league
 and contest types to `rows.ts`, and a row that stops playing a type takes it out, in the same PR.

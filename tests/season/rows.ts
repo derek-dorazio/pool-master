@@ -77,20 +77,21 @@ export const COVERED: readonly CoveredSetup[] = [
 export interface PendingSetup {
   league: string;
   contestType: CoveredSetup['contestType'];
-  /** The open ticket that blocks it ("#2930"): the entry comes off when it closes. */
-  blockedBy: string;
+  /** The number of the open GitHub issue that blocks it: once that issue closes, the guard fails until a row plays it or the entry comes off. */
+  ticket: number;
 }
 
 /**
  * The offered contest types no row plays yet, each blocked by an open ticket: the only exceptions
- * the coverage guard allows. The guard fails on an entry here that a row now covers or that is no
- * longer offered, so the list only shrinks.
+ * the coverage guard allows, and only while the ticket is open. The guard fails on an entry here
+ * whose ticket is closed (or is not an issue), that a row now covers, or that is no longer
+ * offered, so the list only shrinks.
  */
 export const PENDING: readonly PendingSetup[] = [
   // No NCAA roster read: a Clutch Card has no players to pick.
-  { league: 'ncaamb', contestType: 'CLUTCH_CARD', blockedBy: '#2930' },
-  { league: 'ncaawb', contestType: 'CLUTCH_CARD', blockedBy: '#2930' },
-  { league: 'ncaamf', contestType: 'CLUTCH_CARD', blockedBy: '#2930' },
+  { league: 'ncaamb', contestType: 'CLUTCH_CARD', ticket: 2930 },
+  { league: 'ncaawb', contestType: 'CLUTCH_CARD', ticket: 2930 },
+  { league: 'ncaamf', contestType: 'CLUTCH_CARD', ticket: 2930 },
   // The World Cup's one event can't release before its group stage, so none of its contests opens.
-  ...(['PICK_EM', 'SURVIVOR', 'BRACKET', 'TIERED', 'BUDGET_PICK', 'RANDOM_DRAW', 'CLUTCH_CARD'] as const).map((contestType) => ({ league: 'world-cup', contestType, blockedBy: '#2971' })),
+  ...(['PICK_EM', 'SURVIVOR', 'BRACKET', 'TIERED', 'BUDGET_PICK', 'RANDOM_DRAW', 'CLUTCH_CARD'] as const).map((contestType) => ({ league: 'world-cup', contestType, ticket: 2971 })),
 ];
