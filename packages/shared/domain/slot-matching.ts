@@ -372,17 +372,22 @@ export type SlotDatesChange =
 /**
  * A slot's dates from its games (#2003, #2005): the play's earliest and latest start, or null when
  * the slot already has them. A COMPLETED slot is final (#2013, #2351): it keeps its dates, and a
- * game the feed still places in it outside them is reported rather than moving it.
+ * game the feed still places in it outside them is reported rather than moving it. A posted start
+ * that has passed is a historical fact (#3010): the slot has started (`hasSeasonSlotStarted`) and its
+ * picks are locked, so a later earliest kickoff never moves it later; an earlier one still does, and
+ * the end always follows the games.
  */
-export function slotDatesChange(slot: Pick<SyncSeasonSlot, 'startsAt' | 'endsAt' | 'status'>, play: ProviderSlotPlay): SlotDatesChange | null {
+export function slotDatesChange(slot: Pick<SyncSeasonSlot, 'startsAt' | 'endsAt' | 'status'>, play: ProviderSlotPlay, now: Date): SlotDatesChange | null {
   if (slot.status === SeasonSlotStatus.COMPLETED) {
     // A COMPLETED slot always has dates, its games' once played; one without any has every game
     // outside it, and is reported on every sync until a root admin looks at it.
     const inside = slot.startsAt !== null && slot.endsAt !== null && play.startsAt >= slot.startsAt && play.endsAt <= slot.endsAt;
     return inside ? null : { kind: 'CHANGED_AFTER_COMPLETED' };
   }
-  const same = slot.startsAt?.getTime() === play.startsAt.getTime() && slot.endsAt?.getTime() === play.endsAt.getTime();
-  return same ? null : { kind: 'MOVE', startsAt: play.startsAt, endsAt: play.endsAt };
+  const started = slot.startsAt !== null && slot.startsAt <= now;
+  const startsAt = started && slot.startsAt !== null && slot.startsAt < play.startsAt ? slot.startsAt : play.startsAt;
+  const same = slot.startsAt?.getTime() === startsAt.getTime() && slot.endsAt?.getTime() === play.endsAt.getTime();
+  return same ? null : { kind: 'MOVE', startsAt, endsAt: play.endsAt };
 }
 
 /**

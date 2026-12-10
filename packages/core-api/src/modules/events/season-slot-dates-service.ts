@@ -3,8 +3,9 @@
  * of every contest covering it, so a kickoff the game slate moves moves it here, minutes after the
  * write, not at the next events sync. Once a slot has a Game with a kickoff its Games are its one
  * source: the events sync dates only a slot with none (`SyncSeasonSlot.datedByGames`), so the two
- * never date a slot differently. A COMPLETED slot keeps its dates (`slotDatesChange`); a late game
- * the feed still places in it is the events sync's SLOT_CHANGED_AFTER_COMPLETED finding.
+ * never date a slot differently. A COMPLETED slot keeps its dates, and a posted start that has passed
+ * never moves later (`slotDatesChange`); a late game the feed still places in a COMPLETED slot is
+ * the events sync's SLOT_CHANGED_AFTER_COMPLETED finding.
  */
 import type { SportLeagueSeasonRepository } from '@poolmaster/shared/db';
 import { slotDatesChange, slotDatesFromKickoffs, type BackgroundJobOutcome } from '@poolmaster/shared/domain';
@@ -17,6 +18,8 @@ export interface SeasonSlotDatesServiceDeps {
   /** What follows a slot's new dates (`SEASON_SLOTS_RESCHEDULED`): written with them. */
   domainEvents: Pick<DomainEvents, 'collect'>;
   logger?: Pick<FastifyBaseLogger, 'info'>;
+  /** The clock a slot's posted start is judged passed by (`slotDatesChange`). */
+  now?: () => Date;
 }
 
 export class SeasonSlotDatesService {
@@ -31,10 +34,11 @@ export class SeasonSlotDatesService {
     const slots = await this.deps.seasons.findEventSlotKickoffs(sportEventId);
     const slotDates: Array<{ seasonSlotId: string; startsAt: Date; endsAt: Date }> = [];
     let movedLater = false;
+    const now = this.deps.now?.() ?? new Date();
     for (const slot of slots) {
       const dates = slotDatesFromKickoffs(slot.kickoffs);
       if (dates === null) continue;
-      const change = slotDatesChange(slot, { place: null, ...dates });
+      const change = slotDatesChange(slot, { place: null, ...dates }, now);
       if (change?.kind !== 'MOVE') continue;
       slotDates.push({ seasonSlotId: slot.seasonSlotId, startsAt: change.startsAt, endsAt: change.endsAt });
       if (slot.startsAt !== null && change.startsAt > slot.startsAt) movedLater = true;

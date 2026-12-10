@@ -17,7 +17,7 @@ import {
 } from '../helpers';
 import { moveEventStart } from '../../support/clock-passes';
 import { holdContestLocks, waitUntilBlockedBy } from '../contest-lock';
-import { BackgroundJobStatus, BackgroundJobType, ParticipantType, ContestType, ProviderSyncFindingKind, SportEventStatus } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, ParticipantType, ContestType, ProviderSyncFindingKind, SeasonSlotStatus, SportEventStatus } from '@poolmaster/shared/domain';
 import {
   ContestDrawAlreadyRunError,
   ContestDrawEntriesChangedError,
@@ -578,6 +578,25 @@ describe('the automatic Sweepstakes draw at cutoff (#2700)', () => {
 
     const jobs = await drawJobsOf([due.contestId, later.contestId]);
     expect(jobs).toEqual([{ status: BackgroundJobStatus.QUEUED, payload: { contestId: due.contestId } }]);
+  });
+
+  it('queues a draw for a Sweepstakes on a synced slot by its posted start alone: one the feed calls under way early still draws, one past its posted start with the feed silent does not (#3010)', async () => {
+    const prisma = getPrisma();
+    const syncedSlot = async (contestId: string, data: { startsAt: Date; status: SeasonSlotStatus }) => {
+      const rows = await prisma.contestSeasonSlot.findMany({ where: { contestId }, select: { sportLeagueSeasonCompetitionSlotId: true } });
+      await prisma.sportLeagueSeasonCompetitionSlot.updateMany({ where: { id: { in: rows.map((row) => row.sportLeagueSeasonCompetitionSlotId) } }, data: { ...data, isTestData: false } });
+    };
+    const earlyFeed = await seedDueDraw(60);
+    await syncedSlot(earlyFeed.contestId, { startsAt: new Date(Date.now() + 3 * 60_000), status: SeasonSlotStatus.IN_PROGRESS });
+    const started = await seedDueDraw(60);
+    await syncedSlot(started.contestId, { startsAt: new Date(Date.now() - 60_000), status: SeasonSlotStatus.SCHEDULED });
+    const cancelled = await seedDueDraw(60);
+    await syncedSlot(cancelled.contestId, { startsAt: new Date(Date.now() + 3 * 60_000), status: SeasonSlotStatus.CANCELLED });
+
+    await sweep().runSweep();
+
+    const jobs = await drawJobsOf([earlyFeed.contestId, started.contestId, cancelled.contestId]);
+    expect(jobs).toEqual([{ status: BackgroundJobStatus.QUEUED, payload: { contestId: earlyFeed.contestId } }]);
   });
 
   it('deals an undrawn Sweepstakes at its cutoff: every entry dealt its picks and submitted, with no one as its drawer', async () => {

@@ -597,7 +597,7 @@ export class SportEventService {
         placed.push({ ...play, eventName: name });
         // A window holding no game of the event's own teams is no evidence of its dates (#2012).
         if (!fromGames) continue;
-        const change = slotDatesChange(slot, play);
+        const change = slotDatesChange(slot, play, now);
         // A COMPLETED slot keeps its dates (#2351): its event's root admin hears of the late game instead.
         if (change?.kind === 'CHANGED_AFTER_COMPLETED' && slot.sportEventId !== null) changedAfterCompleted.set(slot.seasonSlotId, { sportEventId: slot.sportEventId, seasonSlotId: slot.seasonSlotId });
         // A slot with a placed Game is dated from its Games alone (#2689, `SeasonSlotDatesService`).

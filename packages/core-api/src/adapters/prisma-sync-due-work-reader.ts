@@ -6,9 +6,10 @@
 
 import type { Prisma, PrismaClient } from '@prisma/client';
 import type { BoxScoreGameView, BoxScoreLeagueRef, CoveredSlotWithoutGamesView, LiveEventView, OverdueGameView, SeasonSpanView, SyncDueWorkReader, SyncedLeagueRef } from '@poolmaster/shared/db';
-import { ContestStatus, MatchFormat, MatchStatus, overdueStartCutoff, PLAYER_PICK_CONTEST_TYPES, ProviderSyncKind, ProviderSyncRunStatus, type FieldWindowSlot, ACTIVE_LEAGUE_CONTEST_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES, SeasonSlotStatus } from '@poolmaster/shared/domain';
+import { ContestStatus, MatchFormat, MatchStatus, overdueStartCutoff, PLAYER_PICK_CONTEST_TYPES, ProviderSyncKind, ProviderSyncRunStatus, type FieldWindowSlot, ACTIVE_LEAGUE_CONTEST_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES } from '@poolmaster/shared/domain';
 import { gameInPlayWhere } from './prisma-game-in-play';
 import { NOT_TEST_EVENT, eventOfSyncedLeagues } from './prisma-synced-event';
+import { seasonSlotNotStartedWhere } from './prisma-season-slot-started';
 
 /** An event of one of the leagues that their provider syncs (#2338). */
 function syncedEventOf(leagues: readonly SyncedLeagueRef[]): Prisma.SportEventWhereInput {
@@ -111,12 +112,11 @@ export class PrismaSyncDueWorkReader implements SyncDueWorkReader {
 
   async findNextSlots(input: { leagues: readonly SyncedLeagueRef[]; now: Date }): Promise<FieldWindowSlot[]> {
     if (input.leagues.length === 0) return [];
-    // A synced slot still to be played (#2977), starting after now, whose event its league's
-    // provider syncs: a cancelled slot is never the next one.
+    // A synced slot still to be played (#2977): not cancelled, its posted start after now whatever
+    // the feed's status says (#3010), whose event its league's provider syncs.
     const unstarted: Prisma.SportLeagueSeasonCompetitionSlotWhereInput = {
       isTestData: false,
-      status: SeasonSlotStatus.SCHEDULED,
-      startsAt: { gt: input.now },
+      ...seasonSlotNotStartedWhere(input.now),
       eventSlot: { is: { sportEvent: syncedEventOf(input.leagues) } },
     };
     const firsts = await this.prisma.sportLeagueSeasonCompetitionSlot.groupBy({

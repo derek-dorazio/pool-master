@@ -368,7 +368,6 @@ describe('ContestRepository', () => {
       startsAfter: new Date('2026-06-03T00:00:00.000Z'),
       startsBy: new Date('2026-06-05T00:00:00.000Z'),
       createdBy: new Date('2026-06-02T00:00:00.000Z'),
-      slotStatuses: [SeasonSlotStatus.SCHEDULED],
       eventStatuses: [SportEventStatus.DRAFT, SportEventStatus.SCHEDULED],
     });
 
@@ -386,7 +385,6 @@ describe('ContestRepository', () => {
       startsAfter: new Date('2026-06-03T00:00:00.000Z'),
       startsBy: new Date('2026-06-05T00:00:00.000Z'),
       createdBy: new Date('2026-06-02T00:00:00.000Z'),
-      slotStatuses: [SeasonSlotStatus.SCHEDULED],
       eventStatuses: [SportEventStatus.DRAFT, SportEventStatus.SCHEDULED],
     });
 
@@ -408,39 +406,48 @@ describe('ContestRepository', () => {
     await expect(repos().contests.findLeagueContestsOnSportEvents(league.id, [])).resolves.toEqual([]);
   });
 
-  it('finds a draft on a synced slot starting by the time asked though its event is already under way, and not one whose synced slot has started or starts later', async () => {
+  it('finds a draft on a synced slot whose posted start falls in the window, whatever the feed says of its status or its event, and not one past its posted start, cancelled or starting later (#3010)', async () => {
     const prisma = getPrisma();
     const { league, event, suffix } = await createLeagueAndEvent();
-    const later = await createLaterEvent(suffix);
-    // Both events are under way: a draft is read by its own slot's start and status, never its event's.
+    const eventIds = [event.id];
+    for (const n of [1, 2, 3, 4]) eventIds.push((await createLaterEvent(`${suffix}-${n}`)).event.id);
+    // Every event is under way: a draft is read by its own slot's posted start, never its event's.
     // poolmaster-allow-computed-write: an event state its slots disagree with, which the read must ignore
-    await prisma.sportEvent.updateMany({ where: { id: { in: [event.id, later.event.id] } }, data: { status: 'IN_PROGRESS', startDate: new Date('2026-05-01T12:00:00.000Z') } });
-    const due = await createContest(league.id, event.id, 'Due', ContestStatus.DRAFT);
-    const started = await createContest(league.id, later.event.id, 'Started', ContestStatus.DRAFT);
+    await prisma.sportEvent.updateMany({ where: { id: { in: eventIds } }, data: { status: 'IN_PROGRESS', startDate: new Date('2026-05-01T12:00:00.000Z') } });
+    const [due, earlyFeed, started, cancelled, later] = [
+      await createContest(league.id, eventIds[0] ?? '', 'Due', ContestStatus.DRAFT),
+      await createContest(league.id, eventIds[1] ?? '', 'Early feed', ContestStatus.DRAFT),
+      await createContest(league.id, eventIds[2] ?? '', 'Started', ContestStatus.DRAFT),
+      await createContest(league.id, eventIds[3] ?? '', 'Cancelled', ContestStatus.DRAFT),
+      await createContest(league.id, eventIds[4] ?? '', 'Later', ContestStatus.DRAFT),
+    ];
     const syncSlotOf = async (contestId: string, data: { startsAt: Date; status: SeasonSlotStatus }) => {
       const rows = await prisma.contestSeasonSlot.findMany({ where: { contestId }, select: { sportLeagueSeasonCompetitionSlotId: true } });
       await prisma.sportLeagueSeasonCompetitionSlot.updateMany({ where: { id: { in: rows.map((row) => row.sportLeagueSeasonCompetitionSlotId) } }, data: { ...data, isTestData: false } });
     };
     await syncSlotOf(due.id, { startsAt: new Date('2026-06-04T20:00:00.000Z'), status: SeasonSlotStatus.SCHEDULED });
-    await syncSlotOf(started.id, { startsAt: new Date('2026-06-03T20:00:00.000Z'), status: SeasonSlotStatus.IN_PROGRESS });
-    await prisma.contest.updateMany({ where: { id: { in: [due.id, started.id] } }, data: { createdAt: new Date('2026-06-01T00:00:00.000Z') } });
+    // The feed calls it under way before its posted start: it has not started, so its draft is still due a notice.
+    await syncSlotOf(earlyFeed.id, { startsAt: new Date('2026-06-04T10:00:00.000Z'), status: SeasonSlotStatus.IN_PROGRESS });
+    // Past its posted start with the feed silent: started.
+    await syncSlotOf(started.id, { startsAt: new Date('2026-06-02T20:00:00.000Z'), status: SeasonSlotStatus.SCHEDULED });
+    await syncSlotOf(cancelled.id, { startsAt: new Date('2026-06-04T12:00:00.000Z'), status: SeasonSlotStatus.CANCELLED });
+    await syncSlotOf(later.id, { startsAt: new Date('2026-06-06T12:00:00.000Z'), status: SeasonSlotStatus.SCHEDULED });
+    await prisma.contest.updateMany({ where: { id: { in: [due, earlyFeed, started, cancelled, later].map((contest) => contest.id) } }, data: { createdAt: new Date('2026-06-01T00:00:00.000Z') } });
 
     const drafts = await repos().contests.findDraftsStartingBy({
       startsAfter: new Date('2026-06-03T00:00:00.000Z'),
       startsBy: new Date('2026-06-05T00:00:00.000Z'),
       createdBy: new Date('2026-06-02T00:00:00.000Z'),
-      slotStatuses: [SeasonSlotStatus.SCHEDULED],
       eventStatuses: [SportEventStatus.DRAFT, SportEventStatus.SCHEDULED],
     });
     const notYet = await repos().contests.findDraftsStartingBy({
       startsAfter: new Date('2026-06-03T00:00:00.000Z'),
       startsBy: new Date('2026-06-04T00:00:00.000Z'),
       createdBy: new Date('2026-06-02T00:00:00.000Z'),
-      slotStatuses: [SeasonSlotStatus.SCHEDULED],
       eventStatuses: [SportEventStatus.DRAFT, SportEventStatus.SCHEDULED],
     });
 
-    expect(drafts.filter((contest) => contest.leagueId === league.id).map((contest) => contest.id)).toEqual([due.id]);
+    expect(new Set(drafts.filter((contest) => contest.leagueId === league.id).map((contest) => contest.id))).toEqual(new Set([due.id, earlyFeed.id]));
     expect(notYet.filter((contest) => contest.leagueId === league.id)).toEqual([]);
   });
 
@@ -522,18 +529,19 @@ describe('ContestRepository', () => {
     expect(current.map((contest) => contest.id)).toEqual([drafts.withGame.id]);
   });
 
-  it('counts a slot under way before its start as started, leaving out its bracket draft and keeping its squares with a game (#1217, #2013)', async () => {
+  it('keeps every draft on a synced slot the feed calls under way before its posted start, and leaves out the bracket and squares with no game once that start passes (#1217, #3010)', async () => {
     const { league, event } = await createLeagueAndEvent();
-    // Before the June 4 start date, but the event's slot, and so the event, is already under way.
-    const now = new Date('2026-06-01T12:00:00.000Z');
+    // Before the slot's June 4 posted start, the feed already calls the slot, and the event, under way.
     await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status: 'IN_PROGRESS' } });
     const drafts = await createLateCutoffDrafts(league.id, event.id);
-    // poolmaster-allow-computed-write: a slot under way before its start date, a state the read must handle
-    await getPrisma().sportLeagueSeasonCompetitionSlot.updateMany({ where: { eventSlot: { sportEventId: event.id } }, data: { status: 'IN_PROGRESS' } });
+    // poolmaster-allow-computed-write: the slot's posted start is the subject here: a slot starts, and its picks lock, by it alone (#3010)
+    await getPrisma().sportLeagueSeasonCompetitionSlot.updateMany({ where: { eventSlot: { sportEventId: event.id } }, data: { status: 'IN_PROGRESS', startsAt: new Date('2026-06-04T12:00:00.000Z'), isTestData: false } });
 
-    const current = await repos().contests.findCurrentByLeague(league.id, now);
+    const before = await repos().contests.findCurrentByLeague(league.id, new Date('2026-06-01T12:00:00.000Z'));
+    const after = await repos().contests.findCurrentByLeague(league.id, new Date('2026-06-04T13:00:00.000Z'));
 
-    expect(current.map((contest) => contest.id)).toEqual([drafts.withGame.id]);
+    expect(new Set(before.map((contest) => contest.id))).toEqual(new Set([drafts.bracket.id, drafts.noGame.id, drafts.withGame.id]));
+    expect(after.map((contest) => contest.id)).toEqual([drafts.withGame.id]);
   });
 
   it('keeps a draft on an event under way whose covered slot is still to start: its window is that slot\'s (#2013)', async () => {
