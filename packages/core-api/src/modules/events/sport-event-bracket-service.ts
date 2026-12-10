@@ -520,12 +520,13 @@ export class SportEventBracketService {
       this.assertSpreadKept(event, match, edit.spread);
       await this.assertSpreadUnpicked(event, match);
     }
+    const now = this.deps.now();
     const rebuild = await this.gamesWrite(sportEventId);
-    await this.deps.matches.update(match.id, toPatch(edit), this.deps.now(), rebuild.jobs);
+    await this.deps.matches.update(match.id, toPatch(edit), now, rebuild.jobs);
     rebuild.queued();
     // A squares grid closes at its game's start (#1170).
     if (edit.scheduledDate !== undefined && edit.scheduledDate?.getTime() !== match.scheduledDate?.getTime()) {
-      await this.deps.contests.recheckReminders({ sportEventId }, this.deps.now());
+      await this.deps.contests.recheckReminders({ sportEventId }, now);
     }
     this.deps.logger?.info({ sportEventId, ...place, changesSides, changesSpread }, 'Updated bracket match');
     const updated = (await this.deps.matches.findBySportEvent(sportEventId)).find((candidate) => candidate.id === match.id);

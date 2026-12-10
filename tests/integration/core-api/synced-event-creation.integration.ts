@@ -103,7 +103,7 @@ function buildScheduler(feed: { shiftDays: number; name?: string; dropped?: bool
     // A moved start's members' notice is recorded, as the app's contest notices would queue it.
     sportEvents: createSportEventServices(
       prisma, undefined,
-      createEventLifecycleService(prisma, { domainEvents: testDomainEvents({ queue: backgroundJobs.queue, sportEventChanged: notice }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(prisma), goLiveJobs: backgroundJobs.queue }),
+      createEventLifecycleService(prisma, { now: () => new Date(), domainEvents: testDomainEvents({ queue: backgroundJobs.queue, sportEventChanged: notice }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(prisma), goLiveJobs: backgroundJobs.queue }),
       testDomainEvents({ queue: backgroundJobs.queue }), integrationSyncFindings(prisma), () => emailConfig,
     ).sportEvents,
     runLedger: new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(prisma), undefined, findings),

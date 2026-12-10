@@ -453,7 +453,7 @@ export function createEventLifecycleService(
     /** Where the go-live job queues itself again at the next contest's cutoff (#2927). */
     goLiveJobs: EventLifecycleContestDeps['goLiveJobs'];
     /** The clock its jobs read once at their start; the wall clock unless a caller names another (#3082). */
-    now?: Clock;
+    now: Clock;
   },
 ): EventLifecycleService {
   return new EventLifecycleService(
@@ -467,7 +467,7 @@ export function createEventLifecycleService(
     new PrismaSportEventRepository(prisma),
     options.domainEvents,
     { contestSettlement: options.contestSettlement, jobs: options.jobs, slots: new PrismaSlotStatusRepository(prisma) },
-    options.now ?? systemClock,
+    options.now,
     options.logger,
   );
 }

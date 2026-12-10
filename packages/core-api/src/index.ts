@@ -341,6 +341,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   });
   const contestSettlement = createContestSettlementService(prisma, app.log, { domainEvents, jobs: backgroundJobs, findings: syncFindings });
   const eventLifecycleService = createEventLifecycleService(prisma, {
+    now: systemClock,
     domainEvents,
     logger: app.log,
     contestSettlement,

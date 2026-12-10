@@ -276,7 +276,7 @@ export function integrationBackgroundJobs(prisma: PrismaClient = getAppPrisma())
  */
 export function integrationEventLifecycle(prisma: PrismaClient = getAppPrisma(), now?: () => Date): EventLifecycleService {
   const { queue } = integrationBackgroundJobs(prisma);
-  return createEventLifecycleService(prisma, { domainEvents: testDomainEvents({ queue }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(prisma), goLiveJobs: queue, ...(now !== undefined && { now }) });
+  return createEventLifecycleService(prisma, { domainEvents: testDomainEvents({ queue }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(prisma), goLiveJobs: queue, now: now ?? (() => new Date()) });
 }
 
 /**
@@ -513,7 +513,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   // What follows each change (#1946), as in index.ts.
   const domainEvents = new DomainEvents({ queue: backgroundJobs.queue, sportEventChanged: contestNotices });
   const contestSettlement = createContestSettlementService(prisma, testApp.log, { domainEvents, jobs: backgroundJobs.queue, findings: integrationSyncFindings(prisma) });
-  const eventLifecycleService = createEventLifecycleService(prisma, {
+  const eventLifecycleService = createEventLifecycleService(prisma, { now: () => new Date(),
     domainEvents,
     logger: testApp.log,
     contestSettlement,

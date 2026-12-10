@@ -61,7 +61,7 @@ function jobsOf(type: BackgroundJobType, contestIds: readonly string[]) {
 
 function lifecycle() {
   const { queue } = integrationBackgroundJobs();
-  return createEventLifecycleService(getAppPrisma(), { domainEvents: testDomainEvents({ queue }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(), goLiveJobs: queue });
+  return createEventLifecycleService(getAppPrisma(), { now: () => new Date(), domainEvents: testDomainEvents({ queue }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(), goLiveJobs: queue });
 }
 
 describe('ContestLifecycle through the event lifecycle', () => {
