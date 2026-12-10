@@ -1,6 +1,6 @@
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { expect } from '@jest/globals';
-import { automaticResettleDueNow } from '../season-of-two-weeks';
+import { automaticResettlesDueNow } from '../../support/automatic-resettle';
 import { testDomainEvents } from '../../support/domain-events';
 import { randomUUID } from 'node:crypto';
 import { BackgroundJobType, ContestStatus, SportEventStatus, HomeAway, JobTrigger, MatchSide, MatchStatus, PeriodKind, PeriodUnit, ProviderCode, ProviderGameState, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ProviderSyncKind, SeasonSlotStatus, ContestType, Sport } from '@poolmaster/shared/domain';
@@ -959,7 +959,7 @@ describe('period scores from the feed (#2476)', () => {
     // The feed corrects Duke's quarters to 6, 3, 14, 7: the same 30-27 final, running totals 6, 9, 23, 30.
     await publish(externalId, [finalWith(teamId, quartersOf([[6, 0], [3, 10], [14, 7], [7, 10]]))]);
     await drainBackgroundJobs();
-    await automaticResettleDueNow();
+    await expect(automaticResettlesDueNow(getPrisma(), { sportEventId: event.id })).resolves.toBe(1);
     await drainBackgroundJobs();
 
     await expect(squaresOutcome(contestId)).resolves.toEqual({

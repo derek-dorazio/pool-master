@@ -10,7 +10,7 @@ import { BackgroundJobStatus, BackgroundJobType, ContestStatus, ContestType, Mat
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import { RunAgainLater } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { SlotResettleService } from '../../../packages/core-api/src/modules/events/slot-resettle-service';
-import { RESETTLE_CHECK_EVERY_MS, RESETTLE_GIVE_UP_AFTER_MS, ResettleOf } from '../../../packages/core-api/src/modules/events/slot-resettle-job-requests';
+import { RESETTLE_CHECK_EVERY_MS, RESETTLE_GIVE_UP_AFTER_MS, ResettleOf, resettleSlotContestsJob } from '../../../packages/core-api/src/modules/events/slot-resettle-job-requests';
 import type { SlotResettleNotices } from '../../../packages/core-api/src/modules/notifications/slot-resettle-notices';
 import { buildSportEvent } from '../../factories';
 import { expectDefined } from '../../support/expect-defined';
@@ -72,7 +72,7 @@ function queuedJobs(enqueueAll: { mock: { calls: Array<Parameters<BackgroundJobQ
   return expectDefined(enqueueAll.mock.calls[0])[0];
 }
 
-const slotPayload = { of: ResettleOf.ROOT_ADMIN, seasonSlotId: SLOT, sportEventId: EVENT, requestedAt: REQUESTED.toISOString() };
+const slotPayload = { of: ResettleOf.ROOT_ADMIN, seasonSlotId: SLOT, sportEventId: EVENT, requestedAt: REQUESTED.toISOString(), askedAt: REQUESTED.toISOString() };
 /** A correction's Re-settle (#3060): due, and asked for, a quiet window after the change. */
 const correctionPayload = { ...slotPayload, of: ResettleOf.CORRECTION };
 /** The close job gives up a day after the request. */
@@ -286,15 +286,40 @@ describe('a correction\'s automatic Re-settle of a slot', () => {
     expect(notices.tellRootAdmins).not.toHaveBeenCalled();
   });
 
-  it('waits ten minutes, queueing nothing, while the slot\'s games no longer complete it', async () => {
+  it('waits by queueing its own next look ten minutes out under the slot\'s key, asked for as of then and still counting from when it was first due, while the slot\'s games no longer complete it', async () => {
     const { service, enqueueAll, notices } = setup({ now: LATER, matchStatuses: [MatchStatus.COMPLETED, MatchStatus.IN_PROGRESS] });
+    const nextLook = new Date(LATER.getTime() + RESETTLE_CHECK_EVERY_MS);
 
-    const answer = await service.resettleSlotContests(correctionPayload);
+    await expect(service.resettleSlotContests(correctionPayload)).resolves.toEqual({ changedCount: 0, result: { waitingForSlotUntil: nextLook.toISOString() } });
 
-    expect(answer).toBeInstanceOf(RunAgainLater);
-    expect((answer as RunAgainLater).at).toEqual(new Date(LATER.getTime() + RESETTLE_CHECK_EVERY_MS));
-    expect(enqueueAll).not.toHaveBeenCalled();
+    expect(queuedJobs(enqueueAll).map((job) => [job.type, job.payload, job.runAt])).toEqual([[
+      BackgroundJobType.RESETTLE_SLOT_CONTESTS,
+      { ...correctionPayload, requestedAt: nextLook.toISOString(), askedAt: REQUESTED.toISOString() },
+      nextLook,
+    ]]);
     expect(notices.tellRootAdmins).not.toHaveBeenCalled();
+  });
+
+  it('holds the slot\'s key while it waits, so a further correction joins its next look instead of queueing a second Re-settle', async () => {
+    const { service, jobRows } = setup({ now: LATER, matchStatuses: [MatchStatus.IN_PROGRESS] });
+    await service.resettleSlotContests(correctionPayload);
+
+    const queue = new BackgroundJobQueue({ jobs: jobRows, currentStart: testCurrentJobStart });
+    await queue.enqueueAll([resettleSlotContestsJob(queue, { of: ResettleOf.CORRECTION, seasonSlotId: SLOT, sportEventId: EVENT, requestedAt: new Date(LATER.getTime() + 30 * 60_000) })]);
+
+    expect(jobRows.rows.filter((row) => row.type === BackgroundJobType.RESETTLE_SLOT_CONTESTS).map((row) => row.payload)).toEqual([
+      expect.objectContaining({ of: ResettleOf.CORRECTION, askedAt: REQUESTED.toISOString() }),
+    ]);
+  });
+
+  it('gives up a day after it was first due, not a day after its latest look, telling the root admins about the Re-settle as first due', async () => {
+    const giveUp = new Date(REQUESTED.getTime() + RESETTLE_GIVE_UP_AFTER_MS);
+    const { service, enqueueAll, notices } = setup({ now: giveUp, matchStatuses: [MatchStatus.IN_PROGRESS] });
+
+    await expect(service.resettleSlotContests({ ...correctionPayload, requestedAt: new Date(giveUp.getTime() - RESETTLE_CHECK_EVERY_MS).toISOString() })).resolves.toEqual({ changedCount: 0 });
+
+    expect(enqueueAll).not.toHaveBeenCalled();
+    expect(notices.tellRootAdmins).toHaveBeenCalledWith(expect.objectContaining({ outcome: 'SLOT_NOT_COMPLETE', requestedAt: REQUESTED }));
   });
 
   it('gives up a day after it was due when the slot\'s games still do not complete it, telling the root admins the slot needs them and queueing nothing', async () => {

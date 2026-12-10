@@ -5,7 +5,7 @@
  * docs/BACKGROUND-JOBS.md's "Why a retry is safe" column is the claim each test holds the job to.
  */
 import { expect } from '@jest/globals';
-import { BackgroundJobType, EmailTemplateKey } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, EmailTemplateKey, matchPlaceOf } from '@poolmaster/shared/domain';
 import { EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
 import type { MailDeliveryProvider } from '../../../packages/core-api/src/modules/email/mail-delivery';
 import { createLiveStandings } from '../../../packages/core-api/src/modules/notifications/wiring';
@@ -15,9 +15,10 @@ import { PLAN_SETTINGS } from '../../../packages/core-api/src/modules/plans/plan
 import { deliverQueuedEmail, emailServiceOver } from '../../support/email-service';
 import { fakeLogger } from '../../support/fake-logger';
 import { mockFn } from '../../support/mock-fn';
-import { cleanupTestData, getAppPrisma, integrationBackgroundJobs, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, drainBackgroundJobs, getAppPrisma, integrationBackgroundJobs, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { expectJobQueuedAgainWritesNothing, expectSecondRunWritesNothing } from '../run-twice';
-import { seasonPlayed, seasonResettled, seasonSettled } from '../season-of-two-weeks';
+import { matchResults, seasonPlayed, seasonResettled, seasonSettled } from '../season-of-two-weeks';
+import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -63,6 +64,23 @@ describe('RESETTLE_SLOT_CONTESTS job', () => {
         [BackgroundJobType.CLOSE_RESETTLED_SLOT_FINDINGS]: 'a retry queues the close job again, due ten minutes out; it resolves only open findings',
       },
     });
+  });
+});
+
+describe('RESETTLE_SLOT_CONTESTS job, a correction after it ran', () => {
+  it('[late-data] a further correction to the slot after its automatic Re-settle ran queues a second Re-settle half an hour out, not lost on the finished one', async () => {
+    const season = await seasonResettled();
+    const correctedAt = new Date();
+
+    await matchResults().recordResult(season.event.id, matchPlaceOf(season.game), { winnerSideNumber: AWAY_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: 27 }, { sideNumber: HOME_SIDE, score: 20 }] });
+    await drainBackgroundJobs();
+
+    const queued = await getPrisma().backgroundJob.findMany({
+      where: { type: BackgroundJobType.RESETTLE_SLOT_CONTESTS, status: BackgroundJobStatus.QUEUED, sportEventId: season.event.id },
+      select: { runAt: true, payload: true },
+    });
+    expect(queued).toEqual([{ runAt: expect.any(Date), payload: expect.objectContaining({ of: 'CORRECTION' }) }]);
+    expect(queued[0]?.runAt.getTime()).toBeGreaterThanOrEqual(correctedAt.getTime() + 30 * 60_000);
   });
 });
 

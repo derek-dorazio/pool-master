@@ -668,7 +668,9 @@ operations and their codes are in `docs/DOMAIN-OPERATIONS.md`.
   for until they do; after a day, or when some contests were never settled again, the root admins
   are emailed that it needs them and the slot's findings stay open. A root admin's own Re-settle
   from the findings page does the same at once; pressed while an automatic one waits, it joins
-  that one. Contests in a championship year that has closed are never settled again, so history
+  that one. The reverse is a known gap: a correction in the moments while a root admin's own
+  Re-settle waits to run joins it and keeps the press's earlier time, so its finding, seen after
+  that time, stays open with no email, for the next Re-settle. Contests in a championship year that has closed are never settled again, so history
   is final from then on.
 
 ---

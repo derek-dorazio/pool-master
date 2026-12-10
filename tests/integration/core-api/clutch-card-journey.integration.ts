@@ -8,7 +8,7 @@
  * the app's own jobs. No mocks of the database.
  */
 import { expect } from '@jest/globals';
-import { automaticResettleDueNow } from '../season-of-two-weeks';
+import { automaticResettlesDueNow } from '../../support/automatic-resettle';
 import { randomUUID } from 'node:crypto';
 import { ContestStatus, ContestType, ParticipantType, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingStatus, ScoringDefinition, SeasonSlotStatus, Sport, SportEventStatus, SportStat, TemplateCoverageMode, TierSetKind } from '@poolmaster/shared/domain';
 import { API_ROUTES } from '@poolmaster/shared/api-routes';
@@ -401,7 +401,7 @@ describe('a Clutch Card through the API (#2030)', () => {
     // Settled, the card keeps its frozen board until the slot re-settles, by itself half an hour on (#3060).
     expect([await card.frozen(), await card.frozen(rival.entryId)]).toEqual([[36, '1'], [30, '2']]);
 
-    await automaticResettleDueNow();
+    await expect(automaticResettlesDueNow(getPrisma(), { sportEventId: playoff.event.id })).resolves.toBe(1);
     await drainBackgroundJobs();
 
     // The best 4 now: 10 + 7 + 5 + 3 = 25, behind the rival's 30.

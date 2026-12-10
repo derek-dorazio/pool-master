@@ -482,7 +482,7 @@ describe('SDK Functional: a bracket pool (#721)', () => {
     // The correction re-settles the final's slot by itself half an hour later, made due now here:
     // the corrected total applies, so Alice and Bob, level on points and both 10 away from 130, now
     // share first.
-    expect(await automaticResettlesDueNow(getFunctionalPrisma(), eventId)).toBe(1);
+    expect(await automaticResettlesDueNow(getFunctionalPrisma(), { sportEventId: eventId })).toBe(1);
     const places = async () => (await getFunctionalPrisma().contestEntryStanding.findMany({ where: { contestId }, orderBy: [{ position: 'asc' }, { contestEntryId: 'asc' }] }))
       .map((standing) => [standing.contestEntryId, standing.totalScore, standing.displayPosition]);
     const tied = [...[entries.alice, entries.bob].sort().map((entryId) => [entryId, 31, 'T1']), [entries.cara, 15, '3']];

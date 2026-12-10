@@ -1905,7 +1905,7 @@ model EmailSubjectContestResettle {
 
 /// An email about a Season slot's Re-settle (#3060): the root admins told a correction re-settled
 /// the slot by itself, or that it could not.
-/// Definitive for: which slot and which Re-settle job an email to its recipient was about; the unique key says once.
+/// Definitive for: which slot and which Re-settle (when it was first asked for or due) an email to its recipient was about; the unique key says once.
 model EmailSubjectSlotResettle {
   /// Source: FK (EmailMessage). Write: ONCE.
   emailMessageId  String                 @id @map("email_message_id") @db.Uuid
@@ -7162,7 +7162,7 @@ model BackgroundJob {
   startedBy User?     @relation("BackgroundJobStartedBy", fields: [startedByUserId], references: [id], onDelete: SetNull)
   provider  Provider? @relation(fields: [providerId], references: [id], onDelete: Restrict)
 
-  emailSubjectResettles     EmailSubjectContestResettle[]
+  emailSubjectResettles EmailSubjectContestResettle[]
 
   @@index([status, runAt])
   @@index([status, leaseUntil])

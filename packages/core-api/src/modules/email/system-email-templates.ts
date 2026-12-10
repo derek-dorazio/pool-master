@@ -2599,7 +2599,7 @@ function renderSlotResettledAutomaticallyEmail(
     RESETTLED: {
       subject: `Re-settled automatically: ${what}`,
       title: 'Slot re-settled automatically',
-      intro: `A result or a player's stats in ${what} changed after its contests settled, so the slot was settled again from the results stored now. Each league's commissioners were told their results were corrected.`,
+      intro: `A result or a player's stats in ${what} changed after its contests settled, so the slot was settled again from the results stored now. The commissioners of any contest whose results changed were told.`,
     },
     CONTESTS_NOT_RESETTLED: {
       subject: `Re-settle needs you: ${what}`,

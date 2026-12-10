@@ -145,29 +145,36 @@ export class SlotResettleService {
    * still open (one read here, however many), and the job that closes the slot's findings. A
    * retry queues them again; each contest job skips a contest already re-settled since the request.
    * A correction's Re-settle (#3060) of a COMPLETED slot whose games no longer complete it waits:
-   * settling from a slot half played again would write wrong results. It looks again every check
-   * interval, and past a day tells the root admins and leaves the findings open.
+   * settling from a slot half played again would write wrong results. It queues its own next look
+   * a check interval out, under the slot's key, and a day after it was first due (`askedAt`) tells
+   * the root admins and leaves the findings open.
    */
   async resettleSlotContests(payload: ResettleSlotContestsJobPayload): Promise<BackgroundJobAnswer> {
-    const { of, seasonSlotId, sportEventId, requestedAt } = payload;
+    const { of, seasonSlotId, sportEventId, requestedAt, askedAt } = payload;
     const slot = await this.requireSlot(sportEventId, seasonSlotId);
     if (of === ResettleOf.CORRECTION && await this.slotPlayedAgain(sportEventId, slot)) {
       const now = this.now();
-      if (now.getTime() < new Date(requestedAt).getTime() + RESETTLE_GIVE_UP_AFTER_MS) {
-        return new RunAgainLater(new Date(now.getTime() + RESETTLE_CHECK_EVERY_MS), 'the slot\'s games no longer complete it');
+      if (now.getTime() < new Date(askedAt).getTime() + RESETTLE_GIVE_UP_AFTER_MS) {
+        // Its next look is the slot's own job again, under the slot's key, so every correction
+        // while it waits joins it, and the findings they raise are resolved by it (#3060). A
+        // claimed job holds no key, so waiting in place would let each correction queue another.
+        const nextLook = new Date(now.getTime() + RESETTLE_CHECK_EVERY_MS);
+        // poolmaster-allow-direct-job: a correction's Re-settle waits by queueing its own next look (#3060)
+        await this.deps.jobs.enqueueAll([resettleSlotContestsJob(this.deps.jobs, { of, seasonSlotId, sportEventId, requestedAt: nextLook, askedAt: new Date(askedAt) }, nextLook)]);
+        return { changedCount: 0, result: { waitingForSlotUntil: nextLook.toISOString() } };
       }
       this.deps.logger?.error(
         { action: 'events.slotResettle.slotNotComplete', data: { seasonSlotId, sportEventId } },
         'Gave up an automatic Re-settle: the slot\'s games have not completed it again for a day; its findings stay open',
       );
-      await this.deps.notices.tellRootAdmins({ seasonSlotId, sportEventId, outcome: 'SLOT_NOT_COMPLETE', contests: [], requestedAt: new Date(requestedAt) });
+      await this.deps.notices.tellRootAdmins({ seasonSlotId, sportEventId, outcome: 'SLOT_NOT_COMPLETE', contests: [], requestedAt: new Date(askedAt) });
       return { changedCount: 0 };
     }
     const contests = (await this.candidatesOf(slot)).filter((contest) => !contest.yearClosed);
     // poolmaster-allow-direct-job: a Re-settle's job fans out one job per contest it settles again (18.B)
     const queued = await this.deps.jobs.enqueueAll([
       ...contests.map((contest) => resettleContestJob(this.deps.jobs, { contestId: contest.contestId, seasonSlotId, requestedAt })),
-      closeResettledSlotFindingsJob(this.deps.jobs, { of, seasonSlotId, sportEventId, requestedAt }, this.now()),
+      closeResettledSlotFindingsJob(this.deps.jobs, { of, seasonSlotId, sportEventId, requestedAt, askedAt }, this.now()),
     ]);
     this.deps.logger?.info(
       { action: 'events.slotResettle.queued', data: { seasonSlotId, sportEventId, contests: contests.length } },
@@ -231,7 +238,7 @@ export class SlotResettleService {
         sportEventId: payload.sportEventId,
         outcome,
         contests: candidates.map((contest) => contestLineOf(contest, waiting)),
-        requestedAt,
+        requestedAt: new Date(payload.askedAt),
       })
       : Promise.resolve(0));
     if (waiting.length > 0) {

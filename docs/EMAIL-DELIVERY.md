@@ -811,8 +811,8 @@ automatically" lists each contest on the slot as settled again or standing for i
 the slot's games have not completed it again for a day, and that its findings stay open. It is
 sent by the Re-settle's own jobs (`CLOSE_RESETTLED_SLOT_FINDINGS` as it finishes or gives up,
 `RESETTLE_SLOT_CONTESTS` as it gives up waiting), all root admins in one write. Its subject is
-the slot and the job telling (`SLOT_RESETTLE`; per person), so a retry tells no one twice and
-each automatic Re-settle is told once. A root admin's own Re-settle sends none: they pressed it.
+the slot and when its Re-settle was first due (`SLOT_RESETTLE`; per person), so a retry, or a
+close job queued again, tells no one twice and each automatic Re-settle is told once. A root admin's own Re-settle sends none: they pressed it.
 A feed that corrects one slot again and again sends one per automatic Re-settle.
 
 **Premium preview period ending** (`LEAGUE_PLAN_PREVIEW_ENDING`, #986, category Account, which

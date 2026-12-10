@@ -1291,7 +1291,7 @@ describe('what follows a correction to a settled slot (#3060)', () => {
     const jobs = await Promise.all(DOMAIN_EVENT_HANDLERS.SETTLED_SLOT_CORRECTED.map(async (handler) => handler.jobs(corrected(CORRECTED_AT), { queue: watchedQueue(), sportEventChanged: NOBODY_TOLD })));
 
     expect(jobs.flat().map((job) => [job.type, job.payload, job.runAt, job.dedupeKey])).toEqual([
-      [BackgroundJobType.RESETTLE_SLOT_CONTESTS, { of: 'CORRECTION', seasonSlotId: 'slot-1', sportEventId: 'sport-event-1', requestedAt: DUE.toISOString() }, DUE, 'RESETTLE_SLOT_CONTESTS:slot-1'],
+      [BackgroundJobType.RESETTLE_SLOT_CONTESTS, { of: 'CORRECTION', seasonSlotId: 'slot-1', sportEventId: 'sport-event-1', requestedAt: DUE.toISOString(), askedAt: DUE.toISOString() }, DUE, 'RESETTLE_SLOT_CONTESTS:slot-1'],
     ]);
   });
 

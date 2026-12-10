@@ -33,10 +33,16 @@ export const ResettleSlotContestsJobPayloadSchema = z.object({
   /** The event the slot is played in, which the job's record is scoped to. */
   sportEventId: z.string().min(1),
   /**
-   * When the root admin asked, or when a correction's Re-settle is due (#3060): a contest
-   * re-settled at or after it is done, and only findings last seen before it close.
+   * When the root admin asked, or when a correction's Re-settle is due (#3060), and each next look
+   * while it waits for the slot to complete again: a contest re-settled at or after it is done,
+   * and only findings last seen before it close.
    */
   requestedAt: z.iso.datetime(),
+  /**
+   * When the Re-settle was first asked for or due (#3060), kept while it waits: its one-day give-up
+   * counts from it, and the root admins are told once about it.
+   */
+  askedAt: z.iso.datetime(),
 });
 export type ResettleSlotContestsJobPayload = z.infer<typeof ResettleSlotContestsJobPayloadSchema>;
 
@@ -56,6 +62,8 @@ export const CloseResettledSlotFindingsJobPayloadSchema = z.object({
   sportEventId: z.string().min(1),
   /** When the Re-settle was asked for: the contests must be re-settled at or after it, and the findings last seen before it close. */
   requestedAt: z.iso.datetime(),
+  /** When the Re-settle was first asked for or due, which the root admins are told about once (#3060). */
+  askedAt: z.iso.datetime(),
   /** When it stops waiting on contests not settled again (a contest job that failed for good), leaving the findings open. */
   giveUpAt: z.iso.datetime(),
 });
@@ -77,10 +85,11 @@ export const RESETTLE_GIVE_UP_AFTER_MS = 24 * 60 * 60 * 1000;
  */
 export function resettleSlotContestsJob(
   jobs: Pick<BackgroundJobQueue, 'request'>,
-  payload: { of: ResettleOf; seasonSlotId: string; sportEventId: string; requestedAt: Date },
+  payload: { of: ResettleOf; seasonSlotId: string; sportEventId: string; requestedAt: Date; askedAt?: Date },
   runAt?: Date,
 ): BackgroundJobRequest {
-  return jobs.request(BackgroundJobType.RESETTLE_SLOT_CONTESTS, { ...payload, requestedAt: payload.requestedAt.toISOString() }, {
+  const { askedAt = payload.requestedAt, ...rest } = payload;
+  return jobs.request(BackgroundJobType.RESETTLE_SLOT_CONTESTS, { ...rest, requestedAt: payload.requestedAt.toISOString(), askedAt: askedAt.toISOString() }, {
     dedupeKey: `${BackgroundJobType.RESETTLE_SLOT_CONTESTS}:${payload.seasonSlotId}`,
     ...(runAt === undefined ? {} : { runAt }),
   });
@@ -123,7 +132,7 @@ export function resettleContestJob(jobs: Pick<BackgroundJobQueue, 'request'>, pa
  */
 export function closeResettledSlotFindingsJob(
   jobs: Pick<BackgroundJobQueue, 'request'>,
-  payload: { of: ResettleOf; seasonSlotId: string; sportEventId: string; requestedAt: string },
+  payload: { of: ResettleOf; seasonSlotId: string; sportEventId: string; requestedAt: string; askedAt: string },
   now: Date,
 ): BackgroundJobRequest {
   const requested = new Date(payload.requestedAt);

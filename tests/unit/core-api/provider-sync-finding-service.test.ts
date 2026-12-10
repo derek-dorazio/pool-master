@@ -630,8 +630,8 @@ describe('ProviderSyncFindingService raising a correction to a settled slot (#30
     const due = new Date(NOW.getTime() + 30 * 60 * 1000);
     expect(table.raisedJobs).toHaveLength(1);
     expect(table.raisedJobs[0]?.map((job) => [job.type, job.payload, job.runAt, job.dedupeKey])).toEqual([
-      [BackgroundJobType.RESETTLE_SLOT_CONTESTS, { of: ResettleOf.CORRECTION, seasonSlotId: 'slot-1', sportEventId: 'event-1', requestedAt: due.toISOString() }, due, 'RESETTLE_SLOT_CONTESTS:slot-1'],
-      [BackgroundJobType.RESETTLE_SLOT_CONTESTS, { of: ResettleOf.CORRECTION, seasonSlotId: 'slot-2', sportEventId: 'event-1', requestedAt: due.toISOString() }, due, 'RESETTLE_SLOT_CONTESTS:slot-2'],
+      [BackgroundJobType.RESETTLE_SLOT_CONTESTS, { of: ResettleOf.CORRECTION, seasonSlotId: 'slot-1', sportEventId: 'event-1', requestedAt: due.toISOString(), askedAt: due.toISOString() }, due, 'RESETTLE_SLOT_CONTESTS:slot-1'],
+      [BackgroundJobType.RESETTLE_SLOT_CONTESTS, { of: ResettleOf.CORRECTION, seasonSlotId: 'slot-2', sportEventId: 'event-1', requestedAt: due.toISOString(), askedAt: due.toISOString() }, due, 'RESETTLE_SLOT_CONTESTS:slot-2'],
     ]);
   });
 

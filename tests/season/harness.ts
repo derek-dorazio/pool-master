@@ -13,7 +13,7 @@ import { listActivity, loginUser } from '@poolmaster/shared/generated/hey-api';
 import { PrismaClient } from '@prisma/client';
 import { startSmtpSinkServer, type CapturedMail, type SmtpSinkServer } from '../support/smtp-sink';
 import { z } from 'zod';
-import { ResettleSlotContestsJobPayloadSchema } from '../../packages/core-api/src/modules/events/slot-resettle-job-requests';
+import { automaticResettlesDueNow } from '../support/automatic-resettle';
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const CORE_API = path.join(ROOT, 'packages', 'core-api');
@@ -236,9 +236,7 @@ export async function moveSeasonToNow(sportLeagueSeasonId: string, startsAt: Dat
 export async function automaticResettleDueNow(seasonSlotId: string): Promise<void> {
   const prisma = new PrismaClient({ datasourceUrl: SEASON_DATABASE_URL });
   try {
-    const dueNow = new Date();
-    const job = await prisma.backgroundJob.findFirstOrThrow({ where: { type: 'RESETTLE_SLOT_CONTESTS', status: 'QUEUED', dedupeKey: `RESETTLE_SLOT_CONTESTS:${seasonSlotId}` }, select: { id: true, payload: true } });
-    await prisma.backgroundJob.update({ where: { id: job.id }, data: { runAt: dueNow, payload: { ...ResettleSlotContestsJobPayloadSchema.parse(job.payload), requestedAt: dueNow.toISOString() } } });
+    if (await automaticResettlesDueNow(prisma, { seasonSlotId }) !== 1) throw new Error(`No one automatic Re-settle waits for slot ${seasonSlotId}`);
   } finally {
     await prisma.$disconnect();
   }
