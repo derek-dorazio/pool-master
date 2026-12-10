@@ -24,6 +24,12 @@ import { errorMessage } from '../../core/error-message';
 import { sportEventStillDraftEmailsJob } from './draft-event-notices-job';
 
 const DAY_MS = 24 * 60 * 60_000;
+
+/** The subject of a draft's warning today: the event, its next slot's start and the whole days left. */
+function warningAbout({ sportEvent, nextStart }: { sportEvent: SportEvent; nextStart: Date }, now: Date) {
+  const daysLeft = Math.ceil((nextStart.getTime() - now.getTime()) / DAY_MS);
+  return { kind: EmailSubjectKind.EVENT_COUNTDOWN, sportEventId: sportEvent.id, startsAt: nextStart, daysLeft } as const;
+}
 /** G1 starts this many days before an event's next slot to start. */
 const WARN_DAYS = 7;
 
@@ -45,10 +51,14 @@ export class DraftEventNotices implements DueNotifications {
   /**
    * The sweep: queues one SPORT_EVENT_STILL_DRAFT_EMAILS job per draft whose next slot starts
    * within the warning window (#2917), in one insert, and tells no one itself. A draft whose job
-   * for the day is still waiting queues nothing more.
+   * for the day is still waiting queues nothing more, and a draft told today queues no job at all:
+   * every due draft's told check is one read for the sweep.
    */
   async queueDue(now: Date): Promise<void> {
-    const drafts = await this.draftsDue(now, {});
+    const due = await this.draftsDue(now, {});
+    if (due.length === 0) return;
+    const told = await this.deps.email.toldAbout('EVENT_STILL_DRAFT', due.map((draft) => warningAbout(draft, now)));
+    const drafts = due.filter((_draft, index) => !told[index]);
     if (drafts.length === 0) return;
     const day = now.toISOString().slice(0, 10);
     // poolmaster-allow-direct-job: the draft event notices sweep's timer starts each draft's warning
@@ -60,8 +70,9 @@ export class DraftEventNotices implements DueNotifications {
    * One draft's warning, the SPORT_EVENT_STILL_DRAFT_EMAILS job (#2917): reads the event again
    * and, while it is still a draft whose next slot starts within the window, tells every active
    * root admin what it still needs. An event released, with no slot ahead in the window, or told
-   * already today, leaves no row. A read or send that throws is logged and thrown: its handler fails the job for good,
-   * and the next sweep queues the next try.
+   * already today, leaves no row. A root admin whose email cannot be queued does not stop the
+   * others; the job then throws the first error, logged, and its handler fails it for good. The next
+   * sweep queues the next try.
    */
   async noticeEvent(sportEventId: string, now: Date): Promise<BackgroundJobAnswer> {
     try {
@@ -69,28 +80,37 @@ export class DraftEventNotices implements DueNotifications {
       if (draft === undefined) return DISCARD_BACKGROUND_JOB;
       const rootAdmins = await this.deps.users.findActiveRootAdmins();
       if (rootAdmins.length === 0) return DISCARD_BACKGROUND_JOB;
-      const daysLeft = Math.ceil((draft.nextStart.getTime() - now.getTime()) / DAY_MS);
-      const about = { kind: EmailSubjectKind.EVENT_COUNTDOWN, sportEventId, startsAt: draft.nextStart, daysLeft } as const;
+      const about = warningAbout(draft, now);
+      const { daysLeft } = about;
       // Today's warning went already: the sweep finds the draft every five minutes all day.
       const told = (await this.deps.email.toldAbout('EVENT_STILL_DRAFT', [about])).at(0) === true;
       if (told) return DISCARD_BACKGROUND_JOB;
       const stillNeeded = await this.deps.releaseReadiness.releaseBlockersOf(sportEventId);
       const eventAdminUrl = buildSportEventAdminUrl(this.deps.appBaseUrl, draft.sportEvent);
+      // Every root admin is tried; the count is of the emails actually queued.
+      let sent = 0;
+      let failure: { error: unknown } | null = null;
       for (const user of rootAdmins) {
-        await this.deps.email.send('EVENT_STILL_DRAFT', {
-          to: emailRecipientOf(user),
-          about,
-          data: {
-            firstName: user.firstName || user.username,
-            eventName: eventNameLabel(draft.sportEvent),
-            startsAt: draft.nextStart,
-            daysLeft,
-            stillNeeded,
-            eventAdminUrl,
-          },
-        });
+        try {
+          await this.deps.email.send('EVENT_STILL_DRAFT', {
+            to: emailRecipientOf(user),
+            about,
+            data: {
+              firstName: user.firstName || user.username,
+              eventName: eventNameLabel(draft.sportEvent),
+              startsAt: draft.nextStart,
+              daysLeft,
+              stillNeeded,
+              eventAdminUrl,
+            },
+          });
+          sent += 1;
+        } catch (error) {
+          failure ??= { error };
+        }
       }
-      return { changedCount: rootAdmins.length };
+      if (failure !== null) throw failure.error;
+      return { changedCount: sent };
     } catch (error) {
       this.deps.logger?.error({
         action: 'email.eventStillDraft.failed',
