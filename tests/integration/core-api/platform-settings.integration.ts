@@ -284,7 +284,7 @@ describe('settings routes (contract verification)', () => {
 
   it('queues a reminder recheck when a save puts changed entry reminder hours back to their defaults', async () => {
     const rootAdmin = await createTestUser({ displayName: 'Reminder Hours Reset Admin', isRootAdmin: true });
-    await getPrisma().platformRuntimeConfig.create({
+    const stored = await getPrisma().platformRuntimeConfig.create({
       data: { configKey: 'EMAIL_CONFIG', configJson: { entryReminderHours: [72] } },
     });
     const group = (await getApp().inject({ method: 'GET', url: '/api/v1/platform/settings/EMAIL_CONFIG', headers: rootAdmin.headers })).json<SettingsGroup>();
@@ -293,7 +293,7 @@ describe('settings routes (contract verification)', () => {
       method: 'PUT',
       url: '/api/v1/platform/settings/EMAIL_CONFIG',
       headers: rootAdmin.headers,
-      payload: { key: 'EMAIL_CONFIG', value: group.defaults, expectedUpdatedAt: group.updatedAt },
+      payload: { key: 'EMAIL_CONFIG', value: group.defaults, expectedUpdatedAt: stored.updatedAt.toISOString() },
     });
 
     expect(saved.statusCode).toBe(200);
