@@ -590,7 +590,7 @@ describe('PrismaGamePlayerStatRepository.findLeagueParticipantIds', () => {
 });
 
 describe('removing a test slot and an unused sport league', () => {
-  it('[leaves-others] PrismaSportEventRepository.deleteTestSlot removes a test slot with its event (eventDeletes) and the test participants no other field holds, keeping a test participant on another field, a synced one and every row of the other event', async () => {
+  it('[leaves-others] PrismaSportEventRepository.deleteTestSlot removes a test slot with its event (PrismaSportEventRepository.eventDeletes) and the test participants no other field holds, keeping a test participant on another field, a synced one and every row of the other event', async () => {
     const prisma = getPrisma();
     const event = await createEvent('test slot');
     const other = await createEvent('other field');

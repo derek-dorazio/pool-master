@@ -61,6 +61,36 @@ describeRepositoryContract<SnapshotsWorld>(
     },
   },
   (world) => {
+    describe('ContestLeaderboardSnapshotRepository.delete', () => {
+      it('[leaves-others] deletes the board of the key named, leaving the contest\'s slot board and another contest\'s board', async () => {
+        const { snapshots, contestId, slotId, otherContestId } = world();
+        await snapshots.save(write(contestId, null, 'default'));
+        await snapshots.save(write(contestId, slotId, 'slot'));
+        await snapshots.save(write(otherContestId, null, 'other'));
+        await snapshots.delete({ contestId, contestSeasonSlotId: null });
+        expect([
+          await snapshots.find({ contestId, contestSeasonSlotId: null }),
+          (await snapshots.find({ contestId, contestSeasonSlotId: slotId }))?.board.label,
+          (await snapshots.find({ contestId: otherContestId, contestSeasonSlotId: null }))?.board.label,
+        ]).toEqual([null, 'slot', 'other']);
+      });
+    });
+
+    describe('ContestLeaderboardSnapshotRepository.save, through PrismaContestLeaderboardSnapshotRepository.overwriteOlder', () => {
+      it('[leaves-others] replaces only its own key\'s older board, leaving the contest\'s slot board and another contest\'s older board', async () => {
+        const { snapshots, contestId, slotId, otherContestId } = world();
+        await snapshots.save(write(contestId, null, 'old'));
+        await snapshots.save(write(contestId, slotId, 'slot'));
+        await snapshots.save(write(otherContestId, null, 'other old'));
+        expect((await snapshots.save(write(contestId, null, 'new', { computedFrom: new Date(AT.getTime() + 1000) })))?.version).toBe(2);
+        expect([
+          (await snapshots.find({ contestId, contestSeasonSlotId: slotId }))?.version,
+          (await snapshots.find({ contestId: otherContestId, contestSeasonSlotId: null }))?.board.label,
+          (await snapshots.find({ contestId: otherContestId, contestSeasonSlotId: null }))?.version,
+        ]).toEqual([1, 'other old', 1]);
+      });
+    });
+
     describe('ContestLeaderboardSnapshotRepository.findDefaultsByContests', () => {
       it('answers the asked contests\' default boards, not a slot\'s board or another contest\'s', async () => {
         const { snapshots, contestId, slotId, otherContestId } = world();

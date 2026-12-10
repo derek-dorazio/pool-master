@@ -172,7 +172,7 @@ describe('a Game\'s box score', () => {
     expect(await getPrisma().sportEventRoundMatchGamePlayerStat.findMany({ where: { sportLeagueId: other.league.id }, orderBy: { id: 'asc' } })).toEqual(before);
   });
 
-  it('[leaves-others] PrismaGamePlayerScoreRepository.replaceGameScores rewrites its own Game\'s scores under the profile named and marks it read (markFinalBoxScores), leaving the other Game\'s scores and mark', async () => {
+  it('[leaves-others] PrismaGamePlayerScoreRepository.replaceGameScores rewrites its own Game\'s scores under the profile named and marks it read (PrismaGamePlayerScoreRepository.markFinalBoxScores), leaving the other Game\'s scores and mark', async () => {
     const prisma = getPrisma();
     const { league, games, roster } = await footballWeek(1);
     const [mine, other] = games;

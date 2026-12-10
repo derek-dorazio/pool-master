@@ -148,7 +148,7 @@ describe('PrismaBracketSeatRepository', () => {
     expect(held).toEqual([{ seed: 1, seasonTeam: { participantId: teamB } }, { seed: 2, seasonTeam: { participantId: teamA } }]);
   });
 
-  it('[leaves-others] sets and clears only the seats named, leaving another playoff\'s seats as they were', async () => {
+  it('[leaves-others] PrismaBracketSeatRepository.setTeams sets and clears only the seats named, leaving another playoff\'s seats as they were', async () => {
     const prisma = getPrisma();
     const repository = new PrismaBracketSeatRepository(prisma);
     const mine = await seatedPlayoff(1);
@@ -507,7 +507,7 @@ describe('PrismaBracketSeatRepository', () => {
       expect(await seasonNameOf()).toEqual([[true, null]]);
     });
 
-    it('[leaves-others] clears its own Season\'s group name, leaving another playoff\'s Season name', async () => {
+    it('[leaves-others] PrismaBracketSeatRepository.setSeasonSeedGroupNames clears its own Season\'s group name, leaving another playoff\'s Season name', async () => {
       const repository = new PrismaBracketSeatRepository(getPrisma());
       const mine = await namedPlayoff();
       const other = await namedPlayoff();

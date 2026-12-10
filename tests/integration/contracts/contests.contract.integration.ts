@@ -247,7 +247,7 @@ describeRepositoryContract<ContestsWorld>(
     });
 
     describe('ContestRepository.transitionStatus', () => {
-      it('moves the contest only from one of the statuses named, leaving another contest', async () => {
+      it('[leaves-others] makes its guarded move of the contest only from one of the statuses named, leaving another contest', async () => {
         const w = world();
         const league = await w.league();
         const event = await w.event({ startDate: at(48) });
