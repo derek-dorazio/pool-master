@@ -1220,7 +1220,11 @@ export async function cleanupTestData(): Promise<void> {
   // A bracket seat's Season team restricts that row's delete (#2182): the seats let go of it first.
   await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.updateMany({ where: { seasonTeamId: { not: null } }, data: { seasonTeamId: null } });
   // A Season competition's champion restricts its participant's delete (#2158): the competitions let go first.
-  await prisma.sportLeagueSeasonCompetition.updateMany({ where: { championParticipantId: { not: null } }, data: { championParticipantId: null } });
+  await prisma.sportLeagueSeasonCompetition.updateMany({
+    where: { championParticipantId: { not: null } },
+    // poolmaster-allow-computed-write: teardown, not test data: the migrations' competitions outlive the test's participants, so their champion link is let go before those are deleted
+    data: { championParticipantId: null },
+  });
   // A week's poll row restricts its team's delete (#2165): the polls go first.
   await prisma.sportLeagueSeasonCompetitionSlotPollRank.deleteMany();
   await prisma.participant.deleteMany();

@@ -1,6 +1,7 @@
 import type { PrismaClient } from '@prisma/client';
 import { ensureChampionshipYears } from './championship-years';
 import { ProviderCode, providerSourceIdOf } from '@poolmaster/shared/domain';
+import { makeSeasonCurrent } from './current-season';
 
 /**
  * The provider id a league synced by `syncLeagueTo` reads as its sync provider, and its events
@@ -36,7 +37,7 @@ export async function syncLeagueTo(
  * made current, as the daily recompute would. Returns the Season ids in the order asked.
  */
 export async function syncSeasonsTo(
-  prisma: Pick<PrismaClient, 'sportLeagueSeason' | 'sportLeagueSeasonProviderMapping' | 'sportLeague' | 'championshipYear'>,
+  prisma: PrismaClient,
   sportLeagueId: string,
   sportLeagueProviderMappingId: string,
   championshipYears: readonly number[],
@@ -59,6 +60,6 @@ export async function syncSeasonsTo(
     });
     ids.push(id);
   }
-  if (ids.length > 0) await prisma.sportLeague.update({ where: { id: sportLeagueId }, data: { currentSeasonId: ids[0] } });
+  if (ids.length > 0) await makeSeasonCurrent(prisma, sportLeagueId, ids[0]);
   return ids;
 }

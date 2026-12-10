@@ -1,4 +1,9 @@
+import { randomUUID } from 'node:crypto';
 import type { PrismaClient } from '@prisma/client';
+import { PrismaSportEventRoundMatchRepository } from '../../packages/core-api/src/adapters/prisma-match-repositories';
+import { PrismaSportEventRepository } from '../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
+import { MatchResultService } from '../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
+import { NO_JOBS_FOR_WRITE } from '../../packages/core-api/src/modules/background-jobs';
 import type { MatchResultWrite } from '@poolmaster/shared/db';
 import { HomeAway, MatchEnding, MatchSideOutcome, MatchStatus, PeriodKind, gameNumbered, type ProviderCode } from '@poolmaster/shared/domain';
 import { mapGameAtProvider } from './game-provider-mappings';
@@ -52,71 +57,84 @@ export function rowSideId(match: { sides: readonly { id: string; sideNumber: num
   return side.id;
 }
 
-/** One match with its two sides and its Game 1, decided when a result is given. */
+/**
+ * One match with its two sides and its Game 1, written as a feed's game is (`addMatches`), then
+ * its play as the system records it: an in-progress game's status as the feed sends it
+ * (`applyStatuses`) and its periods, and a result through the head-to-head result writer
+ * (`MatchResultService.recordResult`), which works out its status, its sides' outcomes and the
+ * standings. A result needs a released event and both teams.
+ */
 export async function createMatchRow(prisma: PrismaClient, input: MatchRowCreate) {
-  const { sportEventId, sportEventRoundId, sportEventSlotId, matchNumber, teams, isNeutralSite, scheduledDate = null, result, inProgress = false, periods = [], providerMapping } = input;
-  const completedAt = result ? (result.completedAt ?? new Date()) : null;
-  const status = result ? MatchStatus.COMPLETED : (inProgress ? MatchStatus.IN_PROGRESS : MatchStatus.SCHEDULED);
-  const scoreOf = (sideNumber: number) => {
-    if (result) return result.scores[sideNumber - 1] ?? null;
-    if (periods.length === 0) return null;
-    return periods.reduce((total, period) => total + (period[sideNumber - 1] ?? 0), 0);
-  };
-  const outcomeOf = (sideNumber: number) => {
-    if (!result) return MatchSideOutcome.PENDING;
-    if (result.winnerSideNumber === null) return MatchSideOutcome.TIED;
-    return result.winnerSideNumber === sideNumber ? MatchSideOutcome.WON : MatchSideOutcome.LOST;
-  };
+  const { sportEventId, sportEventRoundId, matchNumber, teams, isNeutralSite, scheduledDate = null, result, inProgress = false, periods = [], providerMapping } = input;
   const homeAwayOf = (sideNumber: number) => {
     if (isNeutralSite) return HomeAway.NONE;
     return sideNumber === 1 ? HomeAway.AWAY : HomeAway.HOME;
   };
-  const match = await prisma.sportEventRoundMatch.create({
-    data: {
-      sportEventId,
-      sportEventRoundId,
-      matchNumber,
-      scheduledDate,
-      status,
-    },
-  });
-  const sides = await prisma.sportEventRoundMatchSide.createManyAndReturn({
-    data: teams.map((sportEventParticipantId, index) => ({ sportEventId, sportEventRoundMatchId: match.id, sideNumber: index + 1, sportEventParticipantId, outcome: outcomeOf(index + 1) })),
-  });
-  const game = await prisma.sportEventRoundMatchGame.create({
-    data: {
-      sportEventId,
-      sportEventRoundMatchId: match.id,
-      sportEventSlotId,
-      gameNumber: 1,
-      scheduledDate,
-      isNeutralSite,
-      status,
-      completedAt,
-    },
-  });
+  const { roundNumber } = await prisma.sportEventRound.findUniqueOrThrow({ where: { id: sportEventRoundId }, select: { roundNumber: true } });
+  const matches = new PrismaSportEventRoundMatchRepository(prisma);
+  const id = randomUUID();
+  await matches.addMatches(sportEventId, [{
+    id,
+    roundNumber,
+    matchNumber,
+    sides: teams.map((sportEventParticipantId, index) => ({ sideNumber: index + 1, sportEventParticipantId, homeAway: homeAwayOf(index + 1) })),
+    isNeutralSite,
+    scheduledDate,
+    advancesToMatchId: null,
+    advancesToSideNumber: null,
+    loserAdvancesToMatchId: null,
+    loserAdvancesToSideNumber: null,
+    seedGroupId: null,
+  }]);
+  const game = await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: id, gameNumber: 1 } });
   if (providerMapping) await mapGameAtProvider(prisma, game, providerMapping.externalId, providerMapping.providerCode);
-  const sideResults = await prisma.sportEventRoundMatchGameSideResult.createManyAndReturn({
-    data: sides.map((side) => ({
-      sportEventRoundMatchId: match.id,
-      sportEventRoundMatchGameId: game.id,
-      sportEventRoundMatchSideId: side.id,
-      homeAway: homeAwayOf(side.sideNumber),
-      score: scoreOf(side.sideNumber),
-    })),
-    include: { side: { select: { sideNumber: true } } },
-  });
+  if (inProgress && !result) {
+    await matches.applyStatuses([{ id, status: MatchStatus.IN_PROGRESS }]);
+    await prisma.sportEventRoundMatchGame.update({ where: { id: game.id }, data: { status: MatchStatus.IN_PROGRESS } });
+  }
   if (periods.length > 0) {
-    await prisma.sportEventRoundMatchGameSideResultPeriodScore.createMany({
-      data: sideResults.flatMap((sideResult) => periods.map((period, index) => ({
-        sportEventRoundMatchGameSideResultId: sideResult.id,
-        kind: PeriodKind.REGULAR,
-        periodNumber: index + 1,
-        score: period[sideResult.side.sideNumber - 1] ?? 0,
-      }))),
+    await matches.saveGamePeriodScores({
+      sportEventRoundMatchId: id,
+      gameId: game.id,
+      sides: [1, 2].map((sideNumber) => ({
+        sideNumber,
+        periodScores: periods.map((period, index) => ({ kind: PeriodKind.REGULAR, periodNumber: index + 1, score: period[sideNumber - 1] ?? 0 })),
+      })),
+    });
+    if (!result) {
+      // A game under way is scored from its periods, as the feed's running score is.
+      for (const sideNumber of [1, 2]) {
+        await prisma.sportEventRoundMatchGameSideResult.updateMany({
+          where: { sportEventRoundMatchGameId: game.id, side: { sideNumber } },
+          data: { score: periods.reduce((total, period) => total + (period[sideNumber - 1] ?? 0), 0) },
+        });
+      }
+    }
+  }
+  if (result) {
+    await testMatchResults(prisma, result.completedAt).recordResult(sportEventId, { roundNumber, matchNumber }, {
+      winnerSideNumber: result.winnerSideNumber,
+      sides: result.scores.map((score, index) => ({ sideNumber: index + 1, score })),
     });
   }
-  return { ...match, sides: [...sides].sort((one, two) => one.sideNumber - two.sideNumber) };
+  const match = await prisma.sportEventRoundMatch.findUniqueOrThrow({ where: { id }, include: { sides: { orderBy: { sideNumber: 'asc' } } } });
+  const { sides, ...row } = match;
+  return { ...row, sides };
+}
+
+/**
+ * The head-to-head result writer as the app wires it, over test ports: nothing follows a result
+ * here (no follow-up job is written with it; a test of those wires its own), and no settled slot
+ * is corrected. `now` is when a result is recorded.
+ */
+export function testMatchResults(prisma: PrismaClient, now?: Date): MatchResultService {
+  return new MatchResultService({
+    sportEvents: new PrismaSportEventRepository(prisma),
+    matches: new PrismaSportEventRoundMatchRepository(prisma),
+    domainEvents: { collect: async () => NO_JOBS_FOR_WRITE, collectAll: async () => NO_JOBS_FOR_WRITE },
+    settledSlots: { raiseIfSettled: async () => undefined },
+    ...(now === undefined ? {} : { now: () => now }),
+  });
 }
 
 /** A single-game match's COMPLETED result as the result writer writes it: each side's outcome (both TIED in a draw) and Game 1's side scores. */

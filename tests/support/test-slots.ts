@@ -6,9 +6,11 @@
  * definition (key TEST_EVENT) in a REGULAR competition for it. Test code only.
  */
 import { randomInt } from 'node:crypto';
-import type { PrismaClient } from '@prisma/client';
+import type { Prisma, PrismaClient } from '@prisma/client';
 import { LEAGUE_PLAY_BY_SCORING_FAMILY, type PeriodUnit } from '@poolmaster/shared/domain';
 import { competitionFor, seasonCompetitionFor, type TestCompetition } from './competitions';
+import { seasonSlotOfDefinition } from './event-edition';
+import { PrismaSportLeagueSeasonRepository } from '../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 
 type Db = Pick<PrismaClient, 'sportLeague' | 'sportLeaguePhase' | 'sportLeagueCompetition' | 'sportLeagueCompetitionSlot' | 'sportLeagueSeasonPhase' | 'sportLeagueSeasonCompetition'>;
 
@@ -117,11 +119,11 @@ export function uniqueTestSlotLabel(): string {
 }
 
 /**
- * A labelled test slot in the league's current Season, starting `startsAt`, written straight to
- * the database for a test below the API (the route is `createTestSlot`). Answers its id.
+ * A labelled test slot in the league's current Season, starting `startsAt`, made as the
+ * `createTestSlot` route makes one. Answers its id.
  */
 export async function testSlotId(
-  prisma: Db & Pick<PrismaClient, 'sportLeague' | 'sportLeagueSeasonCompetitionSlot'>,
+  prisma: PrismaClient,
   sportLeagueId: string,
   startsAt: Date,
   endsAt: Date | null = null,
@@ -131,9 +133,13 @@ export async function testSlotId(
   return testSlotIdIn(prisma, sportLeagueId, currentSeasonId, startsAt, endsAt);
 }
 
-/** A labelled test slot in the given Season of the league, written straight to the database. Answers its id. */
+/**
+ * A slot in the given Season of the league. Answers its id. A test slot (the default) is made as a
+ * root admin makes one (`createTestSlot`), its dates the admin's; a slot the sync keeps is written
+ * straight to the database.
+ */
 export async function testSlotIdIn(
-  prisma: Db & Pick<PrismaClient, 'sportLeagueSeasonCompetitionSlot'>,
+  prisma: PrismaClient | Prisma.TransactionClient,
   sportLeagueId: string,
   sportLeagueSeasonId: string,
   startsAt: Date,
@@ -141,18 +147,37 @@ export async function testSlotIdIn(
   /** A slot the sync keeps (false): unlabelled, so its event is no test event. A test slot by default. */
   isTestData = true,
 ): Promise<string> {
+  if (isTestData) {
+    // A root admin's test slot is made outside any transaction of the test's.
+    if (!('$transaction' in prisma)) throw new Error('A test slot is made on the client, not in a transaction.');
+    const { definitionId } = await testSlotPlaceIn(prisma, sportLeagueId, sportLeagueSeasonId);
+    const created = await new PrismaSportLeagueSeasonRepository(prisma).createTestSlot({
+      sportLeagueId, sportLeagueSeasonId, slotDefinitionId: definitionId, label: uniqueTestSlotLabel(), startsAt, endsAt,
+    });
+    if (created.outcome !== 'CREATED') throw new Error(`The test slot was not made: ${created.outcome}.`);
+    return created.slot.id;
+  }
   // A Season holds one synced slot per definition, and a competition one definition per kind, so
   // each synced slot a test makes plays a definition of its own in a competition of its own.
-  const { definitionId, seasonCompetitionId } = isTestData
-    ? await testSlotPlaceIn(prisma, sportLeagueId, sportLeagueSeasonId)
-    : await syncedSlotPlaceIn(prisma, sportLeagueId, sportLeagueSeasonId);
-  return (await prisma.sportLeagueSeasonCompetitionSlot.create({
-    data: {
-      sportLeagueId, sportLeagueSeasonId, sportLeagueSeasonCompetitionId: seasonCompetitionId, sportLeagueCompetitionSlotId: definitionId,
-      startsAt, endsAt, seriesFormat: 'SINGLE_GAME', seriesGames: 1, pairing: 'FIXED', isTestData, label: isTestData ? uniqueTestSlotLabel() : null,
-    },
-    select: { id: true },
-  })).id;
+  const { definitionId } = await syncedSlotPlaceIn(prisma, sportLeagueId, sportLeagueSeasonId);
+  return seasonSlotOfDefinition(prisma, { sportLeagueId, sportLeagueSeasonId }, definitionId, { isTestData: false, label: '', dates: { startsAt, endsAt } });
+}
+
+/**
+ * Dates a slot the sync keeps, as the events sync dates one from its provider's games (or
+ * `SeasonSlotDatesService` from its placed Games' kickoffs). Test data has no feed, so this one
+ * write stands in for the sync's for every synced slot a test makes.
+ */
+export async function dateSyncedSlot(
+  prisma: PrismaClient | Prisma.TransactionClient,
+  seasonSlotId: string,
+  dates: { startsAt: Date; endsAt: Date | null },
+): Promise<void> {
+  await prisma.sportLeagueSeasonCompetitionSlot.update({
+    where: { id: seasonSlotId, isTestData: false },
+    // poolmaster-allow-computed-write: a synced slot's dates come from its provider's games through the events sync, and test data has no feed
+    data: { startsAt: dates.startsAt, endsAt: dates.endsAt },
+  });
 }
 
 /** The key prefix of a slot definition a test adds to a seeded league (a synced event's copy of a test definition, or a scaling test's own), which test cleanup removes. */
@@ -182,7 +207,7 @@ async function syncedSlotPlaceIn(prisma: Db, sportLeagueId: string, sportLeagueS
  * to it. Written straight to the database for a test below the API.
  */
 export async function linkTestSlot(
-  prisma: Db & Pick<PrismaClient, 'sportLeagueSeasonCompetitionSlot' | 'sportEventSlot' | 'sportLeagueSeason'>,
+  prisma: PrismaClient | Prisma.TransactionClient,
   event: { id: string; sportLeagueSeasonId: string; startDate: Date },
   /** False links a slot the sync keeps instead, leaving the event no test event. */
   isTestData = true,

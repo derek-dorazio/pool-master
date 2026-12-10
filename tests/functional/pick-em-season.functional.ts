@@ -169,7 +169,11 @@ async function releasedWeek(a: Client, sportLeagueId: string, teamIds: readonly 
   const released = await releaseEvent({ client: a, path: { eventId } });
   expect([released.error, released.data?.event.status]).toEqual([undefined, 'SCHEDULED']);
   // The later rounds are called off, so they are not among the week's games.
-  await getFunctionalPrisma().sportEventRoundMatch.updateMany({ where: { sportEventId: eventId, sportEventRound: { roundNumber: { gt: 1 } } }, data: { status: MatchStatus.CANCELLED } });
+  await getFunctionalPrisma().sportEventRoundMatch.updateMany({
+    where: { sportEventId: eventId, sportEventRound: { roundNumber: { gt: 1 } } },
+    // poolmaster-allow-computed-write: the feed calls the later rounds off; a functional run has no feed, and a root admin cannot cancel a bracket's game (MATCH_IN_BRACKET)
+    data: { status: MatchStatus.CANCELLED },
+  });
 
   const bracket = expectMatchesSchema(SportEventBracketResponseSchema, (await getEventBracket({ client: a, path: { eventId } })).data).matches;
   const game = (matchNumber: number) => expectDefined(bracket.find((match) => isAtPlace(match, { roundNumber: 1, matchNumber })), `game ${matchNumber}`);

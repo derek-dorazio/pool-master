@@ -121,7 +121,11 @@ describe('SDK Functional: a slot\'s tiebreaker game', () => {
     const startedGame = expectDefined(games.find((game) => game.match.matchNumber === 1), 'the game played in 2020');
     const laterGame = expectDefined(games.find((game) => game.match.matchNumber === 2), 'the game ahead');
     // The slot's game is the one already played, as the rule leaves it once it has started.
-    await db.sportEventSlot.update({ where: { id: slotRow.id }, data: { tiebreakerGameId: startedGame.id, tiebreakerGameChosenAt: null, tiebreakerGameChosenByUserId: null } });
+    await db.sportEventSlot.update({
+      where: { id: slotRow.id },
+      // poolmaster-allow-computed-write: the rule's choice from before the later game was added, which the rule keeps once its game has started; a test cannot replay that order
+      data: { tiebreakerGameId: startedGame.id, tiebreakerGameChosenAt: null, tiebreakerGameChosenByUserId: null },
+    });
 
     const refused = await chooseEventSlotTiebreakerGame({
       client: admin.client,

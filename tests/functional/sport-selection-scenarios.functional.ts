@@ -46,6 +46,7 @@ import { expectDefined } from '../support/expect-defined';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
 import { deleteRunParticipants } from './season-seats';
+import { putBackCurrentSeasons } from '../support/current-season';
 
 // One journey for every sport x contest type (#748), through the SDK. Each row loads one played
 // event of its sport from a test seed (golf's strokes are made up; the other sports' results are
@@ -179,7 +180,7 @@ afterAll(async () => {
   await cleanup();
   const db = getFunctionalPrisma();
   for (const sportLeagueId of testDefinitionLeagueIds) await removeTestDefinition(db, sportLeagueId);
-  for (const [id, currentSeasonId] of originalSeasons) await db.sportLeague.update({ where: { id }, data: { currentSeasonId } });
+  await putBackCurrentSeasons(db, originalSeasons);
   await disconnectFunctionalPrisma();
 });
 

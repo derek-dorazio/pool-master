@@ -7,7 +7,8 @@ import { SeasonSlotStatus, isSlotStatusSettled } from '@poolmaster/shared/domain
 import type { DomainEvents } from '../../packages/core-api/src/modules/domain-events';
 import type { ContestSettlementService, ContestSettlementSummary } from '../../packages/core-api/src/modules/contests/contest-settlement-service';
 import type { EventLifecycleService } from '../../packages/core-api/src/modules/events/event-lifecycle-service';
-import { getAppPrisma, getPrisma, integrationSlotStatuses } from './helpers';
+import { createTestUser, getAppPrisma, getPrisma, integrationSlotStatuses } from './helpers';
+import { setSlotStatusByHand } from '../support/slot-status-by-hand';
 
 export async function finishEventSlots(
   input: {
@@ -59,7 +60,9 @@ async function finishSlotsOf(
   const prisma = getPrisma();
   const seasonSlotIds = (await prisma.sportEventSlot.findMany({ where: { sportEventId }, select: { sportLeagueSeasonCompetitionSlotId: true } }))
     .map((slot) => slot.sportLeagueSeasonCompetitionSlotId);
-  await prisma.sportLeagueSeasonCompetitionSlot.updateMany({ where: { id: { in: seasonSlotIds } }, data: { status: options.toStatus ?? SeasonSlotStatus.COMPLETED } });
+  // A root admin finishes them by hand: the test's settlement is the subject, not the slots' roll-up.
+  const rootAdmin = await createTestUser({ isRootAdmin: true });
+  await setSlotStatusByHand(prisma, seasonSlotIds, options.toStatus ?? SeasonSlotStatus.COMPLETED, rootAdmin.user.id);
   const contestIds = [...new Set((await Promise.all(seasonSlotIds.map((id) => service.contestIdsToSettleOnSlot(id)))).flat())];
   return contestIds;
 }
