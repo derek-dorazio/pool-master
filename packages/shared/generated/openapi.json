@@ -16267,17 +16267,18 @@
       "ParticipantListQuery": {
         "type": "object",
         "properties": {
+          "q": {
+            "description": "Case-insensitive text matched against name, first, last and short name, and a team's abbreviation.",
+            "type": "string"
+          },
           "sportLeagueId": {
+            "description": "Only participants of this sport league.",
             "type": "string",
-            "format": "uuid",
-            "description": "The sport league whose participants to list."
+            "format": "uuid"
           }
         },
-        "required": [
-          "sportLeagueId"
-        ],
         "additionalProperties": false,
-        "description": "The sport league of the participant catalog to list."
+        "description": "Filters for the participant catalog."
       },
       "ParticipantListResponse": {
         "type": "object",
@@ -113179,12 +113180,21 @@
     "/api/v1/participants/": {
       "get": {
         "operationId": "listParticipants",
-        "summary": "List a sport league's participants",
+        "summary": "List participants",
         "tags": [
           "Participants"
         ],
-        "description": "One sport league's participant catalog, every status, by name and never paged: `sportLeagueId` is required, so the list never reads every sport league's catalog. It includes test participants (#2096), which no roster lists: the test-data loader finds its earlier ones here by name. Root admin only (403 ROOT_ADMIN_ACCESS_REQUIRED otherwise): a league reads an event's field by the event, never the catalog (#1348). More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.",
+        "description": "The participant catalog, narrowed by text and filters and never paged. `sportLeagueId` or a `q` of at least 3 characters is required, so the list never reads every sport league's catalog: 400 SEARCH_TERM_REQUIRED otherwise. It includes test participants (#2096), which no roster lists: the test-data loader finds its earlier ones here by name. Root admin only (403 ROOT_ADMIN_ACCESS_REQUIRED otherwise): a league reads an event's field by the event, never the catalog (#1348). More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.",
         "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "description": "Case-insensitive text matched against name, first, last and short name, and a team's abbreviation."
+          },
           {
             "schema": {
               "type": "string",
@@ -113192,8 +113202,8 @@
             },
             "in": "query",
             "name": "sportLeagueId",
-            "required": true,
-            "description": "The sport league whose participants to list."
+            "required": false,
+            "description": "Only participants of this sport league."
           }
         ],
         "responses": {

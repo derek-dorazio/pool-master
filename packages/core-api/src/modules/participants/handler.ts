@@ -5,6 +5,7 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { ParticipantService } from './service';
 import { ParticipantNotFoundError, ProviderNotFoundError } from './service';
+import type { ParticipantSearchFilters } from '@poolmaster/shared/db';
 import type {
   BindParticipantProviderMappingRequest,
   CreateParticipantRequest,
@@ -15,11 +16,12 @@ import type {
 } from '@poolmaster/shared/dto/participants.dto';
 import { mapParticipantProviderMappingToDto, mapParticipantToDto } from '../../mappers';
 import { sendError } from '../../core/error-handler';
+import { isPlatformSearchTerm, PLATFORM_SEARCH_MIN_LENGTH } from '@poolmaster/shared/domain';
 
 /** The participant route handlers; each calls `ParticipantService`. */
 export function createParticipantHandlers(participantService: ParticipantService) {
   return {
-    listParticipants,
+    searchParticipants,
     getParticipant,
     createParticipant,
     updateParticipant,
@@ -29,12 +31,25 @@ export function createParticipantHandlers(participantService: ParticipantService
     bindProviderMapping,
   };
 
-  async function listParticipants(
+  async function searchParticipants(
     request: FastifyRequest<{ Querystring: ParticipantListQuery }>,
+    reply: FastifyReply,
   ): Promise<ParticipantListResponse> {
+    const { q, sportLeagueId } = request.query;
     // Every league's catalog at once is the largest list there is, and nothing pages it (§16), so
-    // it is read one sport league at a time (#1180).
-    const participants = await participantService.listCatalog(request.query.sportLeagueId);
+    // it takes a sport league or a search term (#1180).
+    if (!sportLeagueId && !isPlatformSearchTerm(q)) {
+      request.log.warn({ action: 'participants.search.filterRequired' }, 'Rejected a participant list without a sport league or search term');
+      return sendError(
+        reply,
+        400,
+        'SEARCH_TERM_REQUIRED',
+        `Choose a sport league, or type at least ${PLATFORM_SEARCH_MIN_LENGTH} characters to find a participant.`,
+      );
+    }
+    const filters: ParticipantSearchFilters = { sportLeagueId };
+
+    const participants = await participantService.search({ query: q?.trim(), filters });
     return { participants: participants.map(mapParticipantToDto) };
   }
 

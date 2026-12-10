@@ -7194,13 +7194,17 @@ export type ParticipantDto = {
 };
 
 /**
- * The sport league of the participant catalog to list.
+ * Filters for the participant catalog.
  */
 export type ParticipantListQuery = {
     /**
-     * The sport league whose participants to list.
+     * Case-insensitive text matched against name, first, last and short name, and a team's abbreviation.
      */
-    sportLeagueId: string;
+    q?: string;
+    /**
+     * Only participants of this sport league.
+     */
+    sportLeagueId?: string;
 };
 
 /**
@@ -50123,11 +50127,15 @@ export type GetEventPageAtSportAddressResponse = GetEventPageAtSportAddressRespo
 export type ListParticipantsData = {
     body?: never;
     path?: never;
-    query: {
+    query?: {
         /**
-         * The sport league whose participants to list.
+         * Case-insensitive text matched against name, first, last and short name, and a team's abbreviation.
          */
-        sportLeagueId: string;
+        q?: string;
+        /**
+         * Only participants of this sport league.
+         */
+        sportLeagueId?: string;
     };
     url: '/api/v1/participants/';
 };

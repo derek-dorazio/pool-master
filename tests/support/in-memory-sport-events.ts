@@ -690,9 +690,7 @@ export class InMemorySportEvents {
     return {
       findById: async (id) => this.participants.find((row) => row.id === id) ?? null,
       findByIds: async (ids) => this.participants.filter((row) => ids.includes(row.id)),
-      findCatalogBySportLeague: async (sportLeagueId) => this.participants
-        .filter((row) => row.sportLeagueId === sportLeagueId)
-        .sort((left, right) => left.name.localeCompare(right.name)),
+      search: async () => [...this.participants],
       findBySportLeague: async (sportLeagueId, testData = false) => this.participants
         .filter((row) => row.sportLeagueId === sportLeagueId && row.isTestData === testData)
         .sort((left, right) => (left.ranking ?? Infinity) - (right.ranking ?? Infinity) || left.name.localeCompare(right.name)),

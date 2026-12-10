@@ -74,6 +74,7 @@ export type {
   ProviderMappingScope,
   ParticipantFeedId,
   ParticipantRepository,
+  ParticipantSearchFilters,
   SquadDetails,
   SquadMemberDetails,
   LeagueUser,

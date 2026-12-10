@@ -2537,11 +2537,11 @@ export const getEventPage = <ThrowOnError extends boolean = false>(options: Opti
 export const getEventPageAtSportAddress = <ThrowOnError extends boolean = false>(options: Options<GetEventPageAtSportAddressData, ThrowOnError>): RequestResult<GetEventPageAtSportAddressResponses, GetEventPageAtSportAddressErrors, ThrowOnError> => (options.client ?? client).get<GetEventPageAtSportAddressResponses, GetEventPageAtSportAddressErrors, ThrowOnError>({ url: '/api/v1/event-pages/{sportUrlSegment}/{urlSegment}', ...options });
 
 /**
- * List a sport league's participants
+ * List participants
  *
- * One sport league's participant catalog, every status, by name and never paged: `sportLeagueId` is required, so the list never reads every sport league's catalog. It includes test participants (#2096), which no roster lists: the test-data loader finds its earlier ones here by name. Root admin only (403 ROOT_ADMIN_ACCESS_REQUIRED otherwise): a league reads an event's field by the event, never the catalog (#1348). More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
+ * The participant catalog, narrowed by text and filters and never paged. `sportLeagueId` or a `q` of at least 3 characters is required, so the list never reads every sport league's catalog: 400 SEARCH_TERM_REQUIRED otherwise. It includes test participants (#2096), which no roster lists: the test-data loader finds its earlier ones here by name. Root admin only (403 ROOT_ADMIN_ACCESS_REQUIRED otherwise): a league reads an event's field by the event, never the catalog (#1348). More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
  */
-export const listParticipants = <ThrowOnError extends boolean = false>(options: Options<ListParticipantsData, ThrowOnError>): RequestResult<ListParticipantsResponses, ListParticipantsErrors, ThrowOnError> => (options.client ?? client).get<ListParticipantsResponses, ListParticipantsErrors, ThrowOnError>({
+export const listParticipants = <ThrowOnError extends boolean = false>(options?: Options<ListParticipantsData, ThrowOnError>): RequestResult<ListParticipantsResponses, ListParticipantsErrors, ThrowOnError> => (options?.client ?? client).get<ListParticipantsResponses, ListParticipantsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/participants/',
     ...options

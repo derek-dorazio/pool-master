@@ -130,15 +130,17 @@ async function golf() {
 }
 
 /** A root admin, and `participants` golfers whose names all hold one search term no other participant has. */
-async function seedLeagueCatalog(participants: number) {
+async function seedParticipantsFound(participants: number) {
   const prisma = getPrisma();
-  const { id: sportLeagueId } = await insertTestSportLeague(prisma, { sport: Sport.GOLF, name: `Catalog League ${randomUUID().slice(0, 8)}` });
+  const sport = await golf();
+  const term = `scaling${randomUUID().slice(0, 8)}`;
+  const sportLeagueId = await participantLeagueId(prisma, sport.id);
   await prisma.participant.createMany({
     data: Array.from({ length: participants }, (_, index) => ({
-      sportLeagueId, name: `Catalog Golfer ${String(index)}`, participantType: 'INDIVIDUAL' as const, status: 'ACTIVE' as const,
+      sportLeagueId, name: `${term} Golfer ${String(index)}`, participantType: 'INDIVIDUAL' as const, status: 'ACTIVE' as const,
     })),
   });
-  return { sportLeagueId, rootAdmin: await createTestUser({ isRootAdmin: true }) };
+  return { term, rootAdmin: await createTestUser({ isRootAdmin: true }) };
 }
 
 /** A root admin, and one golfer bound to `mappings` provider identities, each from a provider of its own. */
@@ -574,11 +576,11 @@ describe('root admin reads cost the same statements for 2 rows as for 20', () =>
     });
   });
 
-  it('GET a sport league\'s participant catalog: the same statements for 2 golfers as for 20', async () => {
+  it('GET the participants a search finds: the same statements for 2 golfers as for 20', async () => {
     await expectConstantQueries({
       route: 'GET /api/v1/participants/',
-      seed: seedLeagueCatalog,
-      call: ({ sportLeagueId, rootAdmin }) => get(`/api/v1/participants/?sportLeagueId=${sportLeagueId}`, rootAdmin),
+      seed: seedParticipantsFound,
+      call: ({ term, rootAdmin }) => get(`/api/v1/participants/?q=${term}`, rootAdmin),
       rowsShown: (response) => okBody(response, ParticipantListResponseSchema).participants.length,
     });
   });

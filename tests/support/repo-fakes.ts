@@ -407,7 +407,7 @@ export function fakeParticipantRepo(
   return {
     findById: one(),
     findByIds: many(),
-    findCatalogBySportLeague: many(),
+    search: many(),
     findBySportLeague: many(),
     updateRankings: nothing(),
     countBySportLeagues: noCounts(),

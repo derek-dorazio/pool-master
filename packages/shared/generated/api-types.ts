@@ -3645,8 +3645,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List a sport league's participants
-         * @description One sport league's participant catalog, every status, by name and never paged: `sportLeagueId` is required, so the list never reads every sport league's catalog. It includes test participants (#2096), which no roster lists: the test-data loader finds its earlier ones here by name. Root admin only (403 ROOT_ADMIN_ACCESS_REQUIRED otherwise): a league reads an event's field by the event, never the catalog (#1348). More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
+         * List participants
+         * @description The participant catalog, narrowed by text and filters and never paged. `sportLeagueId` or a `q` of at least 3 characters is required, so the list never reads every sport league's catalog: 400 SEARCH_TERM_REQUIRED otherwise. It includes test participants (#2096), which no roster lists: the test-data loader finds its earlier ones here by name. Root admin only (403 ROOT_ADMIN_ACCESS_REQUIRED otherwise): a league reads an event's field by the event, never the catalog (#1348). More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         get: operations["listParticipants"];
         put?: never;
@@ -9787,13 +9787,15 @@ export interface components {
              */
             updatedAt: string;
         };
-        /** @description The sport league of the participant catalog to list. */
+        /** @description Filters for the participant catalog. */
         ParticipantListQuery: {
+            /** @description Case-insensitive text matched against name, first, last and short name, and a team's abbreviation. */
+            q?: string;
             /**
              * Format: uuid
-             * @description The sport league whose participants to list.
+             * @description Only participants of this sport league.
              */
-            sportLeagueId: string;
+            sportLeagueId?: string;
         };
         /** @description Participant-list response. */
         ParticipantListResponse: {
@@ -47239,9 +47241,11 @@ export interface operations {
     };
     listParticipants: {
         parameters: {
-            query: {
-                /** @description The sport league whose participants to list. */
-                sportLeagueId: string;
+            query?: {
+                /** @description Case-insensitive text matched against name, first, last and short name, and a team's abbreviation. */
+                q?: string;
+                /** @description Only participants of this sport league. */
+                sportLeagueId?: string;
             };
             header?: never;
             path?: never;

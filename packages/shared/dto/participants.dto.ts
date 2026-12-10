@@ -38,10 +38,11 @@ export type ParticipantDto = z.infer<typeof ParticipantDtoSchema>;
 
 // --- Responses ---
 
-/** One sport league's catalog; nothing pages it (§16). */
+/** Filters narrow the list; nothing pages it (§16). */
 export const ParticipantListQuerySchema = z.object({
-  sportLeagueId: z.uuid().describe('The sport league whose participants to list.'),
-}).describe('The sport league of the participant catalog to list.');
+  q: z.string().optional().describe('Case-insensitive text matched against name, first, last and short name, and a team\'s abbreviation.'),
+  sportLeagueId: z.uuid().optional().describe('Only participants of this sport league.'),
+}).describe('Filters for the participant catalog.');
 export type ParticipantListQuery = z.infer<typeof ParticipantListQuerySchema>;
 
 export const ParticipantListResponseSchema = z.object({

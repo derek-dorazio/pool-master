@@ -900,8 +900,8 @@ a retention policy, not a page parameter.
   Use an entity-named array — `{ users: [...] }`, `{ leagues: [...] }`, `{ squads: [...] }`
   — matching `LeagueListResponse` and `SquadListResponse`.
 - Repository ports that take paging arguments or return `{ items, total }`. A port is not
-  a place to hide a page either: `ParticipantRepository.findCatalogBySportLeague` takes a
-  sport league and returns `Participant[]`.
+  a place to hide a page either: `ParticipantRepository.search` takes a term and filters,
+  and returns `Participant[]`.
 
 **Append-only history is bounded by a window, not a page.** The background job history grows
 without bound, so `listActivity` takes a queue-time window instead: `from` and `to`,
@@ -912,8 +912,9 @@ future log-like read.
 **A platform-wide list requires its filter.** The lists that cross leagues — every sport
 event, every participant — grow with the platform, not with a league, so none of them may be
 read whole (#1180). Events need a sport, a sport league or a year
-(`SPORT_EVENT_FILTER_REQUIRED`); participants are listed one sport league at a time, its
-id required by the query schema. A background job that must
+(`SPORT_EVENT_FILTER_REQUIRED`); participants need a sport or a search of at least
+`PLATFORM_SEARCH_MIN_LENGTH` characters (`SEARCH_TERM_REQUIRED`). The search is a substring
+match, so each column it matches carries a trigram GIN index. A background job that must
 reach every row has its own named read, such as `LeagueRepository.findActive` for the
 commissioner notices (#1313). A Manage page over one of these lists asks for the filter
 first — a search box, or a year that defaults to this one — rather than loading everything

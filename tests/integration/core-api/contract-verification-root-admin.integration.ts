@@ -459,13 +459,14 @@ describe('Contract verification (root admin)', () => {
     await getPrisma().providerSyncRun.delete({ where: { id: run.id } });
   });
 
-  // #1180 — no platform list reads every row: events take a sport, sport league or year, and
-  // participants a sport league. Customers reads every user and league whole.
+  // #1180 — no searched platform list reads every row: events take a sport, sport league or
+  // year, and participants a sport or a search. Customers reads every user and league whole.
   it('refuses the platform lists a root admin asks for without a filter, with stable 400 codes', async () => {
     const rootAdmin = await createTestUser({ displayName: 'Root Admin Filter Required', isRootAdmin: true });
     const refusals: Array<{ url: string; code: string }> = [
       { url: '/api/v1/events', code: 'SPORT_EVENT_FILTER_REQUIRED' },
-      { url: '/api/v1/participants', code: 'FST_ERR_VALIDATION' },
+      { url: '/api/v1/participants', code: 'SEARCH_TERM_REQUIRED' },
+      { url: '/api/v1/participants?q=ab', code: 'SEARCH_TERM_REQUIRED' },
     ];
 
     for (const refusal of refusals) {
@@ -1375,15 +1376,15 @@ describe('Contract verification (root admin)', () => {
         expect(removed.statusCode).toBe(404);
       }
 
-      // --- listParticipants (200): the sport league's catalog -----------------
-      const catalogRes = await getApp().inject({
+      // #1180 — the search is trimmed before it reaches the repository: a leading space still
+      // finds names that start with the term, without a sport.
+      const paddedSearchRes = await getApp().inject({
         method: 'GET',
-        url: `/api/v1/participants?sportLeagueId=${leagueId}`,
+        url: `/api/v1/participants?q=%20Z3L+Contract+Golfer+${stamp}`,
         headers: rootAdmin.headers,
       });
-      expect(catalogRes.statusCode).toBe(200);
-      expect(ParticipantListResponseSchema.safeParse(catalogRes.json()).success).toBe(true);
-      expect(catalogRes.json<ParticipantListResponse>().participants.map((p) => p.id)).toEqual(expect.arrayContaining(created.participantIds));
+      expect(paddedSearchRes.statusCode).toBe(200);
+      expect(paddedSearchRes.json<ParticipantListResponse>().participants).toHaveLength(3);
 
       // --- createTestSlot (201: { slot }) ------------------------------------
       const testSlotRes = await getApp().inject({
