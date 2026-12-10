@@ -36,7 +36,7 @@ describe('PrismaSquadMembershipRepository', () => {
     return { first, second, third, owner, co, left, secondOwner, commissioner, otherOwner };
   }
 
-  it('[active-only] findBySquad reads the squad\'s active memberships in join order by default, leaving out an inactive one and another squad\'s', async () => {
+  it('findBySquad reads the squad\'s active memberships in join order, leaving out an inactive one and another squad\'s', async () => {
     const { first, owner, co } = await seedOwners();
 
     const rows = await new PrismaSquadMembershipRepository(getAppPrisma()).findBySquad(first.id);
@@ -44,28 +44,12 @@ describe('PrismaSquadMembershipRepository', () => {
     expect(rows.map((row) => row.id)).toEqual([owner.id, co.id]);
   });
 
-  it('[with-inactive] findBySquad reads every membership of the squad in join order when inactive ones are asked for, leaving out another squad\'s', async () => {
-    const { first, owner, co, left } = await seedOwners();
-
-    const rows = await new PrismaSquadMembershipRepository(getAppPrisma()).findBySquad(first.id, true);
-
-    expect(rows.map((row) => row.id)).toEqual([owner.id, left.id, co.id]);
-  });
-
-  it('[active-only] findBySquads reads the named squads\' active memberships by default, leaving out an inactive one and a squad not named', async () => {
+  it('findBySquads reads the named squads\' active memberships, leaving out an inactive one and a squad not named', async () => {
     const { first, second, owner, co, secondOwner } = await seedOwners();
 
     const rows = await new PrismaSquadMembershipRepository(getAppPrisma()).findBySquads([first.id, second.id]);
 
     expect(rows.map((row) => row.id)).toEqual([owner.id, co.id, secondOwner.id]);
-  });
-
-  it('[with-inactive] findBySquads reads every membership of the named squads when inactive ones are asked for, leaving out a squad not named', async () => {
-    const { first, owner, co, left } = await seedOwners();
-
-    const rows = await new PrismaSquadMembershipRepository(getAppPrisma()).findBySquads([first.id], true);
-
-    expect(rows.map((row) => row.id)).toEqual([owner.id, left.id, co.id]);
   });
 
   it('findBySquadAndUser reads one owner\'s membership of the squad, and null for an owner of another squad', async () => {

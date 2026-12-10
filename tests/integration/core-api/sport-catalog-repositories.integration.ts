@@ -450,20 +450,15 @@ describe('PrismaSportEventRepository.findAll', () => {
     expect(fixture.ours(await events().findAll({ slotDefinitionIds: [fixture.slotDefinitionId] }))).toEqual([fixture.slotted]);
   });
 
-  it('[search] lists the events whose name the search matches', async () => {
-    const fixture = await catalog();
-    expect(fixture.ours(await events().findAll({ q: `zephyrine ${fixture.tag}` }))).toEqual([fixture.draft]);
-  });
-
   it('[released-only] leaves out the sport\'s DRAFT event', async () => {
     const fixture = await catalog();
     expect(fixture.ours(await events().findAll({ sport: Sport.GOLF, releasedOnly: true }))).toEqual([fixture.slotted, fixture.switchedOff, fixture.nextSeason]);
   });
 
-  it('[start-window] lists the events starting from the first time and before the second', async () => {
+  it('[start-window] lists the events starting before the time asked, leaving out one starting at it', async () => {
     const fixture = await catalog();
-    const found = await events().findAll({ startsFrom: new Date('2026-05-08T12:00:00.000Z'), startsBefore: new Date('2026-05-21T12:00:00.000Z') });
-    expect(fixture.ours(found)).toEqual([fixture.hoops, fixture.draft]);
+    const found = await events().findAll({ startsBefore: new Date('2026-05-14T12:00:00.000Z') });
+    expect(fixture.ours(found)).toEqual([fixture.slotted, fixture.hoops]);
   });
 
   it('[slot-to-start] lists the events with a slot still to start in the window, and none without a slot there', async () => {

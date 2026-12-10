@@ -13,7 +13,6 @@ import type {
   ContestYearLimits,
   ContestStatusFilter,
   ContestStatusTransition,
-  ContestUpdate,
   DeletedDraftContest,
   DrawOwingReceipts,
   ReminderCheck,
@@ -411,12 +410,10 @@ export class PrismaContestRepository implements ContestRepository {
     });
   }
 
-  async recheckReminders(scope: { contestIds: readonly string[] } | { sportEventId: string } | { everyOpenContest: true }, at: Date): Promise<void> {
-    if ('contestIds' in scope && scope.contestIds.length === 0) return;
+  async recheckReminders(scope: { sportEventId: string } | { everyOpenContest: true }, at: Date): Promise<void> {
     await this.prisma.contest.updateMany({
       where: {
         status: { in: [...ACTIVE_LEAGUE_CONTEST_STATUSES] },
-        ...('contestIds' in scope && { id: { in: [...scope.contestIds] } }),
         ...('sportEventId' in scope && coversEventWhere(scope.sportEventId)),
         // A contest already set to look at `at` is left as it is, so a retry writes nothing (#2811).
         OR: [{ nextReminderAt: null }, { nextReminderAt: { not: at } }],
@@ -546,18 +543,6 @@ export class PrismaContestRepository implements ContestRepository {
       if (rows.length > 0) await tx.contestEntrySlot.createMany({ data: rows, skipDuplicates: true });
       return true;
     }));
-  }
-
-  async update(id: string, updates: ContestUpdate): Promise<Contest> {
-    const row = await forgettingReads(ReadMemoKey.contest, () => this.prisma.contest.update({
-      where: { id },
-      data: {
-        ...(updates.name !== undefined && { name: updates.name }),
-        ...(updates.endsAt !== undefined && { endsAt: updates.endsAt }),
-      },
-      include: CONTEST_INCLUDE,
-    }));
-    return mapToContest(row);
   }
 
   async delete(id: string): Promise<void> {

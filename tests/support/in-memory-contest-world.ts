@@ -563,9 +563,7 @@ export class InMemoryContestWorld {
       },
       recheckReminders: async (scope, at) => {
         for (const contest of this.contests.values()) {
-          const named = 'contestIds' in scope
-            ? scope.contestIds.includes(contest.id)
-            : 'sportEventId' in scope ? contest.sportEventIds.includes(scope.sportEventId) : true;
+          const named = 'sportEventId' in scope ? contest.sportEventIds.includes(scope.sportEventId) : true;
           if (named && (contest.status === ContestStatus.OPEN || contest.status === ContestStatus.ACTIVE)) {
             this.reminderChecks.set(contest.id, at);
           }
@@ -582,13 +580,6 @@ export class InMemoryContestWorld {
         const contest = this.addContest(input.leagueId, { ...input, coveredSeasonSlotIds: [...seasonSlotIds] });
         this.addConfiguration(contest.id, configuration);
         return { status: 'created', contest };
-      },
-      update: async (id, updates) => {
-        const existing = this.contests.get(id);
-        if (!existing) throw new Error(`Record to update not found: contest ${id}`);
-        const updated = { ...existing, ...updates, updatedAt: this.tick() };
-        this.contests.set(id, updated);
-        return updated;
       },
       replaceCoveredSlots: async (id, seasonSlotIds, whileIn) => {
         const existing = this.contests.get(id);
@@ -881,15 +872,12 @@ export class InMemoryContestWorld {
   }
 
   squadMembershipRepo(): SquadMembershipRepository {
-    const active = (row: SquadMembership, includeInactive: boolean) =>
-      includeInactive || row.status === SquadMembershipStatus.ACTIVE;
+    const active = (row: SquadMembership) => row.status === SquadMembershipStatus.ACTIVE;
     return {
-      findBySquad: async (squadId, includeInactive = false) =>
-        [...this.squadMemberships.values()].filter((row) =>
-          row.squadId === squadId && active(row, includeInactive)),
-      findBySquads: async (squadIds, includeInactive = false) =>
-        [...this.squadMemberships.values()].filter((row) =>
-          squadIds.includes(row.squadId) && active(row, includeInactive)),
+      findBySquad: async (squadId) =>
+        [...this.squadMemberships.values()].filter((row) => row.squadId === squadId && active(row)),
+      findBySquads: async (squadIds) =>
+        [...this.squadMemberships.values()].filter((row) => squadIds.includes(row.squadId) && active(row)),
       findBySquadAndUser: async (squadId, userId) =>
         [...this.squadMemberships.values()].find((row) =>
           row.squadId === squadId && row.userId === userId) ?? null,
@@ -967,7 +955,6 @@ export class InMemoryContestWorld {
           && (filters.sportLeagueId === undefined || event.sportLeagueId === filters.sportLeagueId)
           && (filters.sportLeagueSeasonId === undefined || event.sportLeagueSeasonId === filters.sportLeagueSeasonId)
           && (filters.slotDefinitionIds === undefined || event.slotDefinitions.some((definition) => filters.slotDefinitionIds?.includes(definition.id) === true))
-          && (filters.startsFrom === undefined || event.startDate >= filters.startsFrom)
           && (filters.startsBefore === undefined || event.startDate < filters.startsBefore)
           && (filters.slotStillToStartWithin === undefined || this.hasSlotStillToStartWithin(event.id, filters.slotStillToStartWithin)))
         .sort((a, b) => a.startDate.getTime() - b.startDate.getTime()),

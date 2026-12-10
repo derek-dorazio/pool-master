@@ -3,7 +3,7 @@
  * worked out once by `eventNameOf` and worded once by `eventNameLabel`.
  */
 import { expect } from '@jest/globals';
-import { eventNameLabel, eventSearchWords } from '@poolmaster/shared/display-strings';
+import { eventNameLabel } from '@poolmaster/shared/display-strings';
 import { compareEventNames, EventGrouping, eventNameOf, isWeekEventSlot, SlotKind } from '@poolmaster/shared/domain';
 
 const WEEK_5 = { slotKind: SlotKind.WEEK, weekNumber: 5 };
@@ -51,16 +51,5 @@ describe('eventNameLabel', () => {
 
   it('refuses an event name with neither part instead of showing a blank name', () => {
     expect(() => eventNameLabel({ name: null, weekName: null })).toThrow('neither a name nor a week name');
-  });
-});
-
-describe('eventSearchWords', () => {
-  it('splits a search into words, reads a whole number as a week number too, and leaves out the word for a week, so the shown name of a week event finds it', () => {
-    expect(eventSearchWords('  NFL Week 5 ')).toEqual([{ text: 'NFL', weekNumber: null }, { text: '5', weekNumber: 5 }]);
-    expect(eventSearchWords('masters 2026')).toEqual([{ text: 'masters', weekNumber: null }, { text: '2026', weekNumber: 2026 }]);
-  });
-
-  it('keeps the word for a week when it is the whole search, to look for it in stored names', () => {
-    expect(eventSearchWords('week')).toEqual([{ text: 'week', weekNumber: null }]);
   });
 });

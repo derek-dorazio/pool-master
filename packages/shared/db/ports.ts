@@ -402,22 +402,14 @@ export interface SquadRepository {
 }
 
 export interface SquadMembershipRepository {
+  /** The squad's active memberships, in join order. */
+  findBySquad(squadId: string): Promise<SquadMembership[]>;
   /**
-   * The squad's memberships, in join order.
-   * Cases:
-   * - active-only: the squad's active memberships (the default)
-   * - with-inactive: every membership of the squad, inactive ones too
-   */
-  findBySquad(squadId: string, includeInactive?: boolean): Promise<SquadMembership[]>;
-  /**
-   * The memberships of several squads at once, join order then id. One grouped query instead of
-   * one per squad — added in #324 so a selection room can resolve every entry's owner without a
+   * The active memberships of several squads at once, join order then id. One grouped query instead
+   * of one per squad — added in #324 so a selection room can resolve every entry's owner without a
    * query per entry, the same reason `countActiveByLeagues` exists above.
-   * Cases:
-   * - active-only: the squads' active memberships (the default)
-   * - with-inactive: every membership of the squads, inactive ones too
    */
-  findBySquads(squadIds: readonly string[], includeInactive?: boolean): Promise<SquadMembership[]>;
+  findBySquads(squadIds: readonly string[]): Promise<SquadMembership[]>;
   findBySquadAndUser(squadId: string, userId: string): Promise<SquadMembership | null>;
   findByLeagueAndUser(leagueId: string, userId: string): Promise<SquadMembership | null>;
   /** `findByLeagueAndUser` with the squad's name, in the same read. */
@@ -772,16 +764,15 @@ export interface ContestRepository {
    */
   scheduleReminderCheck(check: ReminderCheck, sweptAt: Date): Promise<void>;
   /**
-   * Has the entry reminder sweep look again at `at` at the OPEN and ACTIVE contests named, or on
-   * the event, because their events or their times changed (#1170), or at every one of them,
-   * because the reminder hours changed (#1366). A contest already set to look at `at` is left as
-   * it is, so a retry writes nothing. One write.
+   * Has the entry reminder sweep look again at `at` at the OPEN and ACTIVE contests on the event,
+   * because its games or times changed (#1170), or at every one of them, because the reminder
+   * hours changed (#1366). A contest already set to look at `at` is left as it is, so a retry
+   * writes nothing. One write.
    * Cases:
-   * - named-contests: the named contests
    * - on-event: the contests on the event
    * - every-open-contest: every open and live contest
    */
-  recheckReminders(scope: { contestIds: readonly string[] } | { sportEventId: string } | { everyOpenContest: true }, at: Date): Promise<void>;
+  recheckReminders(scope: { sportEventId: string } | { everyOpenContest: true }, at: Date): Promise<void>;
   /**
    * The ids of the drawn sweepstakes contests whose entries' receipts are still to send (#1171),
    * oldest draw first: the receipts sweep queues one job per contest (#2853).
@@ -803,7 +794,6 @@ export interface ContestRepository {
    * `findSportLeagueIdsByYear` does, so two contests racing for the last one cannot both get it.
    */
   create(contest: ContestCreate, limits: ContestYearLimits): Promise<ContestCreateResult>;
-  update(id: string, updates: ContestUpdate): Promise<Contest>;
   /**
    * Sets the Season slots the contest covers to `seasonSlotIds` (#2014), resolved again as at
    * creation, but only while the contest is in one of the `whileIn` statuses. In one transaction
@@ -888,13 +878,6 @@ export type ContestCreate = Pick<
    */
   configuration: Omit<ContestConfigurationWrite, 'contestId'> & { tiebreaker: ContestTiebreaker | null };
 };
-
-/**
- * What can change on a contest row itself; its covered slots change through `replaceCoveredSlots`
- * (in Set up only, #2014), its season never (fixed at creation), and its status only through
- * `ContestLifecycle` (#1949).
- */
-export type ContestUpdate = Partial<Pick<Contest, 'name' | 'endsAt'>>;
 
 /**
  * The plan's sports leagues a year (#947) for a contest's championship year, with the contest's own

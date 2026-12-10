@@ -14,7 +14,9 @@ afterAll(async () => {
   await run?.stop();
 });
 
-test('the NHL\'s synced best-of-series postseason: its bracket, playoff survivor, random draw and team rosters are set up in two leagues, picked round by round, played and settled through the API', async () => {
+test('the NHL\'s synced best-of-series postseason: its bracket, playoff survivor, random draw, team rosters, Clutch Cards and Clutch Cup are set up in two leagues, picked round by round, played and settled through the API', async () => {
   // Enough teams for every seat, and the opening night of each reference Season it has begun, as the vendor lists it.
-  run = await playSeriesPostseason({ dialect: NHL_DIALECT, teamCount: 18, referenceOpeners: [[2025, '2025-10-07T23:00:00Z'], [2026, '2026-10-06T23:00:00Z']], rosterSetups: ['nhl-tiered-pick-3', 'nhl-budget-pick-3'] });
+  run = await playSeriesPostseason({ dialect: NHL_DIALECT, teamCount: 18, referenceOpeners: [[2025, '2025-10-07T23:00:00Z'], [2026, '2026-10-06T23:00:00Z']], rosterSetups: ['nhl-tiered-pick-3', 'nhl-budget-pick-3'],
+    clutchCards: { SEMIFINAL: 'nhl-clutch-card-conference-finals', FINAL: 'nhl-clutch-card-stanley-cup-final' },
+  });
 });
