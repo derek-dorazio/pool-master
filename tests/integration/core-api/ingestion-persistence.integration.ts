@@ -13,7 +13,7 @@ import {
 import { eventRebuildJob } from '../../support/recording-leaderboard-rebuilds';
 import { IngestionPersistence } from '../../../packages/core-api/src/modules/ingestion/persistence/ingestion-persistence';
 import type { SportEventDetail } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
-import { ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SportEventParticipantStatus, Sport, ProviderEventIdKind } from '@poolmaster/shared/domain';
+import { ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SportEventParticipantStatus, Sport, ProviderEventIdKind, StartPrecision } from '@poolmaster/shared/domain';
 import { feedScopeOf, keyedSlotDefinitionId, linkedProviderEvent, providerEventWhere, putEventInSlot } from '../../support/event-edition';
 
 /** Persists a detail as its feed job does, for the event the test linked it to. */
@@ -169,7 +169,7 @@ describe('IngestionPersistence', () => {
       expect(job).toMatchObject({
         status: 'QUEUED',
         dedupeKey: `SYNC_EVENT_GAMES_AND_TIERS:${sportEventId}`,
-        payload: { sportEventId, providerId: 'balldontlie', externalId: detail.externalId, games: [{ ...games[0], scheduledAt: KICKOFF.toISOString() }] },
+        payload: { sportEventId, providerId: 'balldontlie', externalId: detail.externalId, games: [{ ...games[0], scheduledAt: { at: KICKOFF.toISOString(), precision: StartPrecision.DATE_TIME } }] },
       });
 
       // The same field again writes no field row, but the games may have moved, so its job is written on its own.

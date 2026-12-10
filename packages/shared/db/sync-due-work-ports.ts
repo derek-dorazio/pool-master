@@ -4,7 +4,7 @@
  * Games there are.
  */
 
-import type { FieldWindowSlot, MatchStatus, OverdueGameFacts, ProviderCode, SlotWithoutStartFacts } from '../domain';
+import type { FieldWindowSlot, GameNotStartedFacts, MatchStatus, OverdueGameFacts, ProviderCode, SlotWithoutStartFacts } from '../domain';
 
 /** A synced league as the tick reads it: its id and the provider mapping its events are linked under. */
 export interface SyncedLeagueRef {
@@ -65,6 +65,14 @@ export interface CoveredSlotWithoutStartView extends SlotWithoutStartFacts {
 }
 
 /** A synced, still scheduled Game a contest open or live covers with no kickoff (#3064), with its Match as `isNextGameToPlay` reads it. */
+/** A synced Game past a kickoff the feed sent with its time, still scheduled, as the not-started check reads it (#3068). */
+export interface GameNotStartedView extends GameNotStartedFacts {
+  sportEventId: string;
+  sportLeagueId: string;
+  /** The Game's ids, one per provider that maps it. */
+  providerGameIds: ReadonlyArray<{ providerCode: ProviderCode; externalId: string }>;
+}
+
 export interface UndatedGameView {
   sportEventId: string;
   sportLeagueId: string;
@@ -132,12 +140,19 @@ export interface SyncDueWorkReader {
    */
   findCoveredSlotsWithoutStart(input: { leagues: readonly SyncedLeagueRef[] }): Promise<CoveredSlotWithoutStartView[]>;
   /**
-   * The leagues' synced Games, still SCHEDULED and not moved, with no kickoff (`gameKickoffOf`), of
-   * an undecided Match, in a Season slot a contest open or live covers whose posted start is at or
-   * before `horizonEnd` (#3064). A fixed few statements.
-   * Due: a Game that may play soon with no kickoff: the check raises GAME_KICKOFF_MISSING for the next one to play.
+   * The leagues' synced Games, still SCHEDULED and not moved, whose kickoff (`gameKickoffOf`) is
+   * missing or a day with no time (#3068), of an undecided Match, in a Season slot a contest open or
+   * live covers whose posted start is at or before `horizonEnd` (#3064). A fixed few statements.
+   * Due: a Game that may play soon with no kickoff time: the check raises GAME_KICKOFF_MISSING for the next one to play.
    */
   findUndatedCoveredGames(input: { leagues: readonly SyncedLeagueRef[]; horizonEnd: Date }): Promise<UndatedGameView[]>;
+  /**
+   * The leagues' synced Games, still SCHEDULED and not moved, whose kickoff (`gameKickoffOf`) the
+   * feed sent with its time and is in [`from`, `to`] (`gameNotStartedWindowOf`, #3068), each with
+   * that kickoff. In one read.
+   * Due: a Game whose kickoff passed the start grace still scheduled: the check raises GAME_NOT_STARTED_AT_KICKOFF.
+   */
+  findGamesPastKickoff(input: { leagues: readonly SyncedLeagueRef[]; from: Date; to: Date }): Promise<GameNotStartedView[]>;
   /**
    * Which of the leagues offer a contest picking players (#2025, #2026): those with an active
    * template of a type in `PLAYER_PICK_CONTEST_TYPES`. Only they read box scores. In one read.

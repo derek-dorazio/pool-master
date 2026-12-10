@@ -71399,6 +71399,7 @@
               "START_TIME_MISSING",
               "GAME_KICKOFF_MISSING",
               "SLOT_GAMES_NOT_PLACED_AT_START",
+              "GAME_NOT_STARTED_AT_KICKOFF",
               "PERIOD_SCORES_DISAGREE",
               "CUP_CHANGED_AFTER_CROWNING",
               "CUP_WAITING_ON_CONTEST",
@@ -72082,6 +72083,7 @@
                     "START_TIME_MISSING",
                     "GAME_KICKOFF_MISSING",
                     "SLOT_GAMES_NOT_PLACED_AT_START",
+                    "GAME_NOT_STARTED_AT_KICKOFF",
                     "PERIOD_SCORES_DISAGREE",
                     "CUP_CHANGED_AFTER_CROWNING",
                     "CUP_WAITING_ON_CONTEST",
@@ -72618,6 +72620,7 @@
                   "START_TIME_MISSING",
                   "GAME_KICKOFF_MISSING",
                   "SLOT_GAMES_NOT_PLACED_AT_START",
+                  "GAME_NOT_STARTED_AT_KICKOFF",
                   "PERIOD_SCORES_DISAGREE",
                   "CUP_CHANGED_AFTER_CROWNING",
                   "CUP_WAITING_ON_CONTEST",
@@ -73371,6 +73374,7 @@
                     "START_TIME_MISSING",
                     "GAME_KICKOFF_MISSING",
                     "SLOT_GAMES_NOT_PLACED_AT_START",
+                    "GAME_NOT_STARTED_AT_KICKOFF",
                     "PERIOD_SCORES_DISAGREE",
                     "CUP_CHANGED_AFTER_CROWNING",
                     "CUP_WAITING_ON_CONTEST",
@@ -74013,6 +74017,7 @@
                         "START_TIME_MISSING",
                         "GAME_KICKOFF_MISSING",
                         "SLOT_GAMES_NOT_PLACED_AT_START",
+                        "GAME_NOT_STARTED_AT_KICKOFF",
                         "PERIOD_SCORES_DISAGREE",
                         "CUP_CHANGED_AFTER_CROWNING",
                         "CUP_WAITING_ON_CONTEST",
@@ -96292,6 +96297,7 @@
                           "START_TIME_MISSING",
                           "GAME_KICKOFF_MISSING",
                           "SLOT_GAMES_NOT_PLACED_AT_START",
+                          "GAME_NOT_STARTED_AT_KICKOFF",
                           "PERIOD_SCORES_DISAGREE",
                           "CUP_CHANGED_AFTER_CROWNING",
                           "CUP_WAITING_ON_CONTEST",
@@ -96344,6 +96350,18 @@
                           "null"
                         ],
                         "format": "date-time"
+                      },
+                      "kickoffPrecision": {
+                        "description": "How precise the kickoff is: DATE when the feed sent its day only, so its time is missing; null with no kickoff.",
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "enum": [
+                          "DATE",
+                          "DATE_TIME",
+                          null
+                        ]
                       },
                       "status": {
                         "type": "string",
@@ -96489,6 +96507,7 @@
                                 "START_TIME_MISSING",
                                 "GAME_KICKOFF_MISSING",
                                 "SLOT_GAMES_NOT_PLACED_AT_START",
+                                "GAME_NOT_STARTED_AT_KICKOFF",
                                 "PERIOD_SCORES_DISAGREE",
                                 "CUP_CHANGED_AFTER_CROWNING",
                                 "CUP_WAITING_ON_CONTEST",
@@ -96519,6 +96538,7 @@
                       "matchNumber",
                       "gameNumber",
                       "kickoff",
+                      "kickoffPrecision",
                       "status",
                       "sides",
                       "watchState",

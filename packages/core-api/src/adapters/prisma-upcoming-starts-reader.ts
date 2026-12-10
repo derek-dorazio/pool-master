@@ -8,7 +8,7 @@ import type { Prisma, PrismaClient } from '@prisma/client';
 import type { UpcomingStartFindingView, UpcomingStartSlotView, UpcomingStartsReader } from '@poolmaster/shared/db';
 import {
   ACTIVE_LEAGUE_CONTEST_STATUSES,
-  gameKickoffOf,
+  gameKickoffWithPrecisionOf,
   ProviderSyncFindingKind,
   ProviderSyncFindingStatus,
   START_FINDING_KINDS,
@@ -25,6 +25,7 @@ const GAME_SELECT = {
   id: true,
   gameNumber: true,
   scheduledDate: true,
+  scheduledDatePrecision: true,
   status: true,
   sportEventId: true,
   providerMappings: { select: { sportLeagueProviderMappingId: true, externalId: true } },
@@ -32,6 +33,7 @@ const GAME_SELECT = {
     select: {
       matchNumber: true,
       scheduledDate: true,
+      scheduledDatePrecision: true,
       sides: { select: { sideNumber: true, sportEventParticipant: { select: { participant: { select: { name: true } } } } }, orderBy: { sideNumber: 'asc' } },
     },
   },
@@ -110,17 +112,21 @@ export class PrismaUpcomingStartsReader implements UpcomingStartsReader {
     return slots.flatMap((slot): UpcomingStartSlotView[] => {
       const { definition } = slot;
       const event = slot.eventSlot?.sportEvent ?? null;
-      const games = (slot.eventSlot?.games ?? []).map((game) => ({
-        id: game.id,
-        matchNumber: game.match.matchNumber,
-        gameNumber: game.gameNumber,
-        kickoff: gameKickoffOf(game, game.match),
-        status: game.status,
-        sides: game.match.sides.map((side) => ({ sideNumber: side.sideNumber, participantName: side.sportEventParticipant?.participant.name ?? null })),
-        openFindings: gameFindings
-          .filter((finding) => finding.sportEventId === game.sportEventId && game.providerMappings.some((mapping) => mapping.sportLeagueProviderMappingId === finding.sportLeagueProviderMappingId && mapping.externalId === finding.externalId))
-          .map((finding) => ({ id: finding.id, kind: finding.kind })),
-      })).sort(byStart((game) => game.kickoff));
+      const games = (slot.eventSlot?.games ?? []).map((game) => {
+        const kickoff = gameKickoffWithPrecisionOf(game, game.match);
+        return {
+          id: game.id,
+          matchNumber: game.match.matchNumber,
+          gameNumber: game.gameNumber,
+          kickoff: kickoff?.at ?? null,
+          kickoffPrecision: kickoff?.precision ?? null,
+          status: game.status,
+          sides: game.match.sides.map((side) => ({ sideNumber: side.sideNumber, participantName: side.sportEventParticipant?.participant.name ?? null })),
+          openFindings: gameFindings
+            .filter((finding) => finding.sportEventId === game.sportEventId && game.providerMappings.some((mapping) => mapping.sportLeagueProviderMappingId === finding.sportLeagueProviderMappingId && mapping.externalId === finding.externalId))
+            .map((finding) => ({ id: finding.id, kind: finding.kind })),
+        };
+      }).sort(byStart((game) => game.kickoff));
       const openFindings = findingsOfSlot.get(slot.id) ?? [];
       const startsInWindow = slot.startsAt !== null && slot.startsAt >= input.from && slot.startsAt <= input.to;
       // A slot under way since before the window shows only for its Games in it.

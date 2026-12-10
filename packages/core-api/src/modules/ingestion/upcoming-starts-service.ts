@@ -7,6 +7,7 @@ import type { UpcomingStartFindingView, UpcomingStartGameView, UpcomingStartSlot
 import {
   gameStartWatchActionsOf,
   slotStartWatchActionsOf,
+  StartPrecision,
   startWatchStateOf,
   startWatchWindowOf,
   type SportEventStatus,
@@ -60,7 +61,7 @@ export class UpcomingStartsService {
 
 function slotRowOf(view: UpcomingStartSlotView, asOf: Date): UpcomingStartSlot {
   const eventStatus = view.event?.status ?? null;
-  const watchState = startWatchStateOf({ start: view.startsAt, status: view.status, eventStatus }, asOf);
+  const watchState = startWatchStateOf({ start: view.startsAt, startPrecision: view.startsAt === null ? null : StartPrecision.DATE_TIME, status: view.status, eventStatus }, asOf);
   return {
     ...view,
     watchState,
@@ -77,7 +78,7 @@ function slotRowOf(view: UpcomingStartSlotView, asOf: Date): UpcomingStartSlot {
 }
 
 function gameRowOf(game: UpcomingStartGameView, eventStatus: SportEventStatus | null, asOf: Date): UpcomingStartGame {
-  const watchState = startWatchStateOf({ start: game.kickoff, status: game.status, eventStatus }, asOf);
+  const watchState = startWatchStateOf({ start: game.kickoff, startPrecision: game.kickoffPrecision, status: game.status, eventStatus }, asOf);
   return { ...game, watchState, minutesToStart: minutesTo(game.kickoff, asOf), actions: gameStartWatchActionsOf({ state: watchState }) };
 }
 
