@@ -354,7 +354,7 @@ describe('SportEventAutoReleaseScheduler: the hourly sweep (#1823)', () => {
     await scheduler.runSweep();
 
     expect(jobRows.rows.map((row) => [row.type, row.payload])).toEqual([
-      [BackgroundJobType.RELEASE_SPORT_EVENT, { sportEventId: inWindow.id, trigger: 'SCHEDULE' }],
+      [BackgroundJobType.RELEASE_SPORT_EVENT, { sportEventId: inWindow.id }],
     ]);
   });
 
@@ -366,7 +366,7 @@ describe('SportEventAutoReleaseScheduler: the hourly sweep (#1823)', () => {
 
     await scheduler.runSweep();
 
-    expect(jobRows.rows.map((row) => row.payload)).toEqual([{ sportEventId: close.id, trigger: 'SCHEDULE' }]);
+    expect(jobRows.rows.map((row) => row.payload)).toEqual([{ sportEventId: close.id }]);
   });
 
   it('queues no second job for an event whose job has not run yet, however often it sweeps', async () => {

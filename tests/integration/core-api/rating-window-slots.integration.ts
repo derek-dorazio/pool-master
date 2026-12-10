@@ -8,14 +8,15 @@
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { calendarWeek, ParticipantType, Sport } from '@poolmaster/shared/domain';
-import { PrismaPlayerRatingRepository } from '../../../packages/core-api/src/adapters';
+import { calendarWeek, ParticipantType, Sport, SeasonSlotStatus, SportEventStatus } from '@poolmaster/shared/domain';
+import { PrismaPlayerRatingRepository, PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
 import { PlayerRatingService } from '../../../packages/core-api/src/modules/player-ratings/player-rating-service';
 import { testDomainEvents } from '../../support/domain-events';
 import { freshEventEdition } from '../../support/event-edition';
 import { OPENER_2026, OPENER_2027, TIME_ZONE, weeklyLeague } from '../../support/weekly-league';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, createTestUser } from '../helpers';
 import { recordStatements } from '../statement-log';
+import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -28,8 +29,8 @@ beforeEach(() => cleanupTestData());
 async function eventOn(sportLeagueId: string, sportLeagueSeasonId: string, seasonSlotId: string) {
   const prisma = getPrisma();
   const edition = await freshEventEdition(prisma, { sport: Sport.BASKETBALL, sportLeagueId, championshipYear: 2027 });
-  const event = await prisma.sportEvent.create({ data: { ...edition, sportLeagueSeasonId, name: `Week ${randomUUID().slice(0, 8)}`, startDate: OPENER_2027, status: 'SCHEDULED' } });
-  await prisma.sportEventSlot.create({ data: { sportEventId: event.id, sportLeagueSeasonId, sportLeagueSeasonCompetitionSlotId: seasonSlotId } });
+  // Made as the events sync makes one on a week the feed has not dated yet: its start is the feed's.
+  const [event] = await new PrismaSportEventRepository(prisma).createMany([{ ...edition, sportLeagueSeasonId, name: `Week ${randomUUID().slice(0, 8)}`, startDate: OPENER_2027, status: SportEventStatus.SCHEDULED, autoLifecycleEnabled: true, seasonSlotIds: [seasonSlotId] }]);
   return event.id;
 }
 
@@ -37,7 +38,7 @@ describe('the rating store\'s unfilled calendar-week slots', () => {
   it('reads the current and previous Season\'s weeks a calendar-week mapping matches that are not completed, each dated by the global rule and with its event, leaving out a completed week and an unmapped week', async () => {
     const { league, current, weeks } = await weeklyLeague(getPrisma(), { weeks: 3 });
     const sportEventId = await eventOn(league.id, current, weeks[2027].get(1) ?? '');
-    await getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: weeks[2026].get(2) }, data: { status: 'COMPLETED' } });
+    await setSlotStatusByHand(getPrisma(), [weeks[2026].get(2) ?? ''], SeasonSlotStatus.COMPLETED, (await createTestUser({ isRootAdmin: true })).user.id);
 
     const slots = await new PrismaPlayerRatingRepository(getAppPrisma()).findUnfilledWeekSlots(league.id, current);
 

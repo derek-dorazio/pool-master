@@ -14,6 +14,7 @@ import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart, type InMemory
 import { fakeLogger } from '../../support/fake-logger';
 import { inMemoryEmailMessages, inMemoryEmailOptOuts, inMemoryEmailSuppressions, type InMemoryEmailMessages } from '../../support/in-memory-email-messages';
 import { TEST_UNSUBSCRIBE, TEST_PLAN_ENTITLEMENTS } from '../../support/email-service';
+import { failFirstOutboxWrite } from '../../support/outbox-failures';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 
@@ -203,28 +204,20 @@ describe('DraftEventNotices', () => {
     expect(outbox.rows).toHaveLength(2);
   });
 
-  it('still tells the other root admins when one admin\'s email cannot be queued, counts only the emails queued, then fails the job', async () => {
-    world.addUser({ firstName: 'Riley', isRootAdmin: true });
+  it('tells every root admin on the next sweep when the outbox write fails part way, so no admin is lost to the told check, and a sweep after that tells nobody again', async () => {
+    const riley = world.addUser({ firstName: 'Riley', isRootAdmin: true });
     const sam = world.addUser({ firstName: 'Sam', isRootAdmin: true });
-    world.addUser({ firstName: 'Tess', isRootAdmin: true });
-    const masters = draft({ name: 'The Masters', startDate: inDays(3) });
-    const deps = noticeDeps();
-    const email = deps.email;
-    const service = new DraftEventNotices({
-      ...deps,
-      email: {
-        toldAbout: email.toldAbout.bind(email),
-        send: async (templateKey, message) => {
-          if (message.to.userId === sam.id) throw new Error('mail queue full');
-          return email.send(templateKey, message);
-        },
-      },
-    });
+    draft({ name: 'The Masters', startDate: inDays(3) });
+    failFirstOutboxWrite(outbox);
+    const service = notices();
 
-    await expect(service.noticeEvent(masters.id, NOW)).rejects.toThrow('mail queue full');
+    await sweep(service, NOW);
+    expect(draftJobs().map((row) => row.status)).toEqual([BackgroundJobStatus.FAILED]);
 
-    expect(outbox.rows.map((row) => row.recipientUserId).filter((id) => id !== sam.id)).toHaveLength(2);
-    expect(outbox.rows.map((row) => row.recipientUserId)).not.toContain(sam.id);
+    await sweep(service, new Date(NOW.getTime() + 5 * 60 * 1000));
+    await sweep(service, new Date(NOW.getTime() + 10 * 60 * 1000));
+
+    expect(outbox.rows.filter((row) => row.templateKey === 'EVENT_STILL_DRAFT').map((row) => row.recipientUserId ?? '').sort((a, b) => a.localeCompare(b))).toEqual([riley.id, sam.id].sort((a, b) => a.localeCompare(b)));
   });
 
   it('queues no job for a draft already told today, so the sweep does not wake a job every five minutes only for it to find the warning sent', async () => {

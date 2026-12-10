@@ -33,6 +33,7 @@ import {
 } from '../helpers';
 import { recordStatements } from '../statement-log';
 import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
+import { SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -80,7 +81,7 @@ function buildSync(named: RatingWeekSlot, games: ProviderRegularSeasonGame[]) {
 }
 
 const runSync = (sync: LeagueEventsSync, sportLeagueId: string) =>
-  sync.run({ sportLeagueId }, { jobId: randomUUID(), attempt: 1, renewLease: async () => true, trigger: JobTrigger.SCHEDULE });
+  sync.run({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId }, { jobId: randomUUID(), attempt: 1, renewLease: async () => true, trigger: JobTrigger.SCHEDULE });
 
 /** The event on a Season slot, with its slot's dates. */
 async function eventOnSlot(seasonSlotId: string) {

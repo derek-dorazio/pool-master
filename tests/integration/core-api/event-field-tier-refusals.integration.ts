@@ -10,7 +10,6 @@ import { ContestStatus, ContestType, ParticipantType, Sport, SportEventStatus, T
 import { contestOnEvents, entrySlotsCreate } from '../../support/contest-rows';
 import { freshEventEdition, mapEventToProvider } from '../../support/event-edition';
 import { participantLeagueIdForSport } from '../../support/participant-league';
-import { linkTestSlot } from '../../support/test-slots';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { syncLeagueTo } from '../../support/league-sync';
 import { sportPlay } from '../../support/sport-play';
@@ -26,6 +25,7 @@ import {
   withoutJsonBodyHeaders,
 } from '../helpers';
 import { ErrorEnvelopeSchema } from '@poolmaster/shared/dto';
+import { createSlottedEvent } from '../../support/slotted-events';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -55,16 +55,16 @@ async function syncedGolfLeague(): Promise<string> {
  */
 async function draftGolfEvent(admin: TestUserResult, { slotted = true, synced = false }: { slotted?: boolean; synced?: boolean } = {}) {
   const prisma = getPrisma();
-  const event = await prisma.sportEvent.create({
-    data: {
-      ...(await freshEventEdition(prisma, synced ? { sport: Sport.GOLF, sportLeagueId: await syncedGolfLeague() } : { onPgaTour: true })),
-      name: `Refusal Open ${randomUUID().slice(0, 8)}`, startDate: new Date('2099-04-20T15:00:00.000Z'), status: SportEventStatus.DRAFT,
-    },
-    select: { id: true, sportLeagueSeasonId: true, startDate: true },
-  });
-  if (synced) await mapEventToProvider(prisma, event.id, { providerId: 'balldontlie', externalId: `refusal-${randomUUID()}` });
+  const edition = await freshEventEdition(prisma, synced ? { sport: Sport.GOLF, sportLeagueId: await syncedGolfLeague() } : { onPgaTour: true });
+  const name = `Refusal Open ${randomUUID().slice(0, 8)}`;
+  const startsAt = new Date('2099-04-20T15:00:00.000Z');
   // A synced event plays a slot the sync keeps; any other, a test slot.
-  const seasonSlotId = slotted ? await linkTestSlot(prisma, event, !synced) : null;
+  const event = slotted
+    ? await createSlottedEvent(prisma, { ...edition, name, status: SportEventStatus.DRAFT, slots: [{ startsAt }], isTestData: !synced })
+    // poolmaster-allow-computed-write: an event on no slot, which no create path makes, for the refusal that guards against one
+    : await prisma.sportEvent.create({ data: { ...edition, name, startDate: startsAt, status: SportEventStatus.DRAFT } });
+  if (synced) await mapEventToProvider(prisma, event.id, { providerId: 'balldontlie', externalId: `refusal-${randomUUID()}` });
+  const seasonSlotId = slotted ? (await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } })).sportLeagueSeasonCompetitionSlotId : null;
   const golfer = await prisma.participant.create({ data: { sportLeagueId: await participantLeagueIdForSport(prisma, Sport.GOLF), participantType: ParticipantType.INDIVIDUAL, name: 'Refusal Golfer' }, select: { id: true } });
   const entry = await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: golfer.id, ranking: 1, seedNumber: 1 }, select: { id: true } });
   const slotRoute = (path: string) => `/api/v1/events/${event.id}/slots/${seasonSlotId ?? randomUUID()}/${path}`;

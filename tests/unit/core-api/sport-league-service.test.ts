@@ -140,7 +140,7 @@ describe('SportLeagueService — sport leagues', () => {
       sportEvents: { countBySportLeagues: jest.fn().mockResolvedValue(new Map([['sl-pga', 3]])) },
     });
 
-    const result = await service.listSportLeagues({ sport: Sport.GOLF, isActive: true });
+    const result = await service.listSportLeagues({ sport: Sport.GOLF });
 
     expect(result.map((row) => [row.name, row.sport, row.participantCount, row.sportEventCount])).toEqual([
       ['PGA Tour', Sport.GOLF, 144, 3],

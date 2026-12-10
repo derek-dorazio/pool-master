@@ -43,6 +43,7 @@ import { reg } from '../../support/provider-places';
 import { asPrismaClient } from '../../support/prisma-double';
 import { buildSportEvent } from '../../factories';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
+import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 
 const EVENT_ID = '0b6f3d2a-4c1e-4a8b-9d27-5e3f1c8a6b40';
 
@@ -188,7 +189,7 @@ describe('a Sync now\'s event sync jobs (#1441)', () => {
     const { runs, runEventSync, eventSyncJobs } = setup();
     const started = await storedRun(runs, ProviderSyncRunStatus.IN_PROGRESS);
 
-    await eventSyncJobs.run(ProviderSyncKind.SCORES, { sportEventId: EVENT_ID, syncRunId: started.id }, { ...firstTry, attempt: 2 });
+    await eventSyncJobs.run(ProviderSyncKind.SCORES, { of: EventSyncOf.SUBMITTED_RUN, sportEventId: EVENT_ID, syncRunId: started.id }, { ...firstTry, attempt: 2 });
 
     expect(runEventSync).not.toHaveBeenCalled();
     const interrupted = runs.rows.find((run) => run.id === started.id);
@@ -202,7 +203,7 @@ describe('a Sync now\'s event sync jobs (#1441)', () => {
     const { runs, runEventSync, eventSyncJobs } = setup();
     const started = await storedRun(runs, ProviderSyncRunStatus.IN_PROGRESS);
 
-    await eventSyncJobs.run(ProviderSyncKind.SCORES, { sportEventId: EVENT_ID, syncRunId: started.id }, firstTry);
+    await eventSyncJobs.run(ProviderSyncKind.SCORES, { of: EventSyncOf.SUBMITTED_RUN, sportEventId: EVENT_ID, syncRunId: started.id }, firstTry);
 
     expect(runEventSync).not.toHaveBeenCalled();
     expect(runs.rows.find((run) => run.id === started.id)?.status).toBe(ProviderSyncRunStatus.IN_PROGRESS);
@@ -211,7 +212,7 @@ describe('a Sync now\'s event sync jobs (#1441)', () => {
   it('runs no feed for a run that is no longer stored', async () => {
     const { runEventSync, eventSyncJobs } = setup();
 
-    await expect(eventSyncJobs.run(ProviderSyncKind.SCORES, { sportEventId: EVENT_ID, syncRunId: '00000000-0000-4000-8000-000000000009' }, firstTry))
+    await expect(eventSyncJobs.run(ProviderSyncKind.SCORES, { of: EventSyncOf.SUBMITTED_RUN, sportEventId: EVENT_ID, syncRunId: '00000000-0000-4000-8000-000000000009' }, firstTry))
       .resolves.toEqual({ changedCount: 0 });
     expect(runEventSync).not.toHaveBeenCalled();
   });
@@ -229,7 +230,7 @@ describe('a Sync now\'s event sync jobs (#1441)', () => {
     });
     const { runEventSync, eventSyncJobs } = setup({ syncRuns: runs, runEventSync: jest.fn().mockRejectedValue(new Error('provider timed out')) });
     const failing = await storedRun(runs, ProviderSyncRunStatus.SUBMITTED);
-    const payload = { sportEventId: EVENT_ID, syncRunId: failing.id };
+    const payload = { of: EventSyncOf.SUBMITTED_RUN, sportEventId: EVENT_ID, syncRunId: failing.id };
 
     await expect(eventSyncJobs.run(ProviderSyncKind.SCORES, payload, firstTry)).rejects.toThrow(`The outcome of sync run ${failing.id} could not be recorded`);
     expect(runs.rows.find((run) => run.id === failing.id)?.status).toBe(ProviderSyncRunStatus.IN_PROGRESS);
@@ -266,7 +267,7 @@ describe('the tick\'s and a webhook\'s event sync jobs (#2009)', () => {
   it('records a run of its own, as the schedule\'s, naming the event, its sport league and the job, and syncs the event\'s feed of its kind', async () => {
     const { runs, runEventSync, eventSyncJobs } = setup();
 
-    await expect(eventSyncJobs.run(ProviderSyncKind.FIELD, { sportEventId: EVENT_ID }, { jobId: 'job-7', attempt: 1, trigger: JobTrigger.SCHEDULE }))
+    await expect(eventSyncJobs.run(ProviderSyncKind.FIELD, { of: EventSyncOf.OWN_RUN, sportEventId: EVENT_ID }, { jobId: 'job-7', attempt: 1, trigger: JobTrigger.SCHEDULE }))
       .resolves.toEqual({ changedCount: 0 });
 
     expect(runEventSync).toHaveBeenCalledWith({ sport: Sport.GOLF, providerId: 'balldontlie', eventId: 'golf-open-2026', sportEventId: EVENT_ID, scope: null, kinds: [ProviderSyncKind.FIELD] });
@@ -280,7 +281,7 @@ describe('the tick\'s and a webhook\'s event sync jobs (#2009)', () => {
     const feedScope = { providerLeagueCode: 'nfl', providerSeasonId: '2026', slotPlaces: [{ seasonSlotId: 'slot-REG:12', place: reg(12) }], seasonTypes: [ProviderSeasonType.REGULAR_SEASON], eventGrouping: EventGrouping.EVENT_PER_SLOT, dateWindow: null, weeks: [], windows: [] };
     const { runEventSync, eventSyncJobs } = setup({ feedScope });
 
-    await eventSyncJobs.run(ProviderSyncKind.SCORES, { sportEventId: EVENT_ID }, { jobId: 'job-8', attempt: 1, trigger: JobTrigger.SCHEDULE });
+    await eventSyncJobs.run(ProviderSyncKind.SCORES, { of: EventSyncOf.OWN_RUN, sportEventId: EVENT_ID }, { jobId: 'job-8', attempt: 1, trigger: JobTrigger.SCHEDULE });
 
     expect(runEventSync).toHaveBeenCalledWith(expect.objectContaining({ sportEventId: EVENT_ID, scope: feedScope, kinds: [ProviderSyncKind.SCORES] }));
   });
@@ -288,7 +289,7 @@ describe('the tick\'s and a webhook\'s event sync jobs (#2009)', () => {
   it('records a webhook\'s job as the webhook\'s', async () => {
     const { runs, eventSyncJobs } = setup();
 
-    await eventSyncJobs.run(ProviderSyncKind.SCORES, { sportEventId: EVENT_ID }, { jobId: 'job-8', attempt: 1, trigger: JobTrigger.WEBHOOK });
+    await eventSyncJobs.run(ProviderSyncKind.SCORES, { of: EventSyncOf.OWN_RUN, sportEventId: EVENT_ID }, { jobId: 'job-8', attempt: 1, trigger: JobTrigger.WEBHOOK });
 
     expect(runs.rows).toEqual([expect.objectContaining({ trigger: JobTrigger.WEBHOOK, backgroundJobId: 'job-8' })]);
   });
@@ -297,8 +298,8 @@ describe('the tick\'s and a webhook\'s event sync jobs (#2009)', () => {
     const stopped = setup({ running: false });
     const scoresOff = setup({ scoresOn: false });
 
-    await stopped.eventSyncJobs.run(ProviderSyncKind.FIELD, { sportEventId: EVENT_ID }, { ...firstTry, trigger: JobTrigger.SCHEDULE });
-    await scoresOff.eventSyncJobs.run(ProviderSyncKind.SCORES, { sportEventId: EVENT_ID }, { ...firstTry, trigger: JobTrigger.WEBHOOK });
+    await stopped.eventSyncJobs.run(ProviderSyncKind.FIELD, { of: EventSyncOf.OWN_RUN, sportEventId: EVENT_ID }, { ...firstTry, trigger: JobTrigger.SCHEDULE });
+    await scoresOff.eventSyncJobs.run(ProviderSyncKind.SCORES, { of: EventSyncOf.OWN_RUN, sportEventId: EVENT_ID }, { ...firstTry, trigger: JobTrigger.WEBHOOK });
 
     expect([...stopped.runs.rows, ...scoresOff.runs.rows]).toEqual([]);
     expect(stopped.runEventSync).not.toHaveBeenCalled();
@@ -308,7 +309,7 @@ describe('the tick\'s and a webhook\'s event sync jobs (#2009)', () => {
   it('still syncs a field while live score syncs are off: the field sync has no switch (#2086)', async () => {
     const { runEventSync, eventSyncJobs } = setup({ scoresOn: false });
 
-    await eventSyncJobs.run(ProviderSyncKind.FIELD, { sportEventId: EVENT_ID }, { ...firstTry, trigger: JobTrigger.SCHEDULE });
+    await eventSyncJobs.run(ProviderSyncKind.FIELD, { of: EventSyncOf.OWN_RUN, sportEventId: EVENT_ID }, { ...firstTry, trigger: JobTrigger.SCHEDULE });
 
     expect(runEventSync).toHaveBeenCalledTimes(1);
   });
@@ -319,10 +320,10 @@ describe('the tick\'s and a webhook\'s event sync jobs (#2009)', () => {
     const { runs, eventSyncJobs, checkRunOutcome } = setup({ runEventSync });
     const job = { jobId: 'job-10', attempt: 1, trigger: JobTrigger.SCHEDULE };
 
-    await expect(eventSyncJobs.run(ProviderSyncKind.SCORES, { sportEventId: EVENT_ID }, job)).rejects.toBe(refusal);
+    await expect(eventSyncJobs.run(ProviderSyncKind.SCORES, { of: EventSyncOf.OWN_RUN, sportEventId: EVENT_ID }, job)).rejects.toBe(refusal);
     expect(runs.rows).toEqual([expect.objectContaining({ status: ProviderSyncRunStatus.SUBMITTED, startedAt: null, backgroundJobId: 'job-10' })]);
 
-    await eventSyncJobs.run(ProviderSyncKind.SCORES, { sportEventId: EVENT_ID }, job);
+    await eventSyncJobs.run(ProviderSyncKind.SCORES, { of: EventSyncOf.OWN_RUN, sportEventId: EVENT_ID }, job);
 
     expect(runs.rows).toEqual([expect.objectContaining({ status: ProviderSyncRunStatus.COMPLETED, backgroundJobId: 'job-10' })]);
     expect(checkRunOutcome.mock.calls.map(([, status]) => status)).toEqual([ProviderSyncRunStatus.COMPLETED]);
@@ -335,7 +336,7 @@ describe('the tick\'s and a webhook\'s event sync jobs (#2009)', () => {
       backgroundJobId: 'job-9', status: ProviderSyncRunStatus.IN_PROGRESS, startedAt: new Date(), completedAt: null, ...syncRunOutcome(),
     });
 
-    await eventSyncJobs.run(ProviderSyncKind.SCORES, { sportEventId: EVENT_ID }, { jobId: 'job-9', attempt: 2, trigger: JobTrigger.SCHEDULE });
+    await eventSyncJobs.run(ProviderSyncKind.SCORES, { of: EventSyncOf.OWN_RUN, sportEventId: EVENT_ID }, { jobId: 'job-9', attempt: 2, trigger: JobTrigger.SCHEDULE });
 
     expect(runs.rows.map((run) => [run.id === left.id, run.status])).toEqual([
       [true, ProviderSyncRunStatus.FAILED],
@@ -350,8 +351,8 @@ describe('an event sync job whose event cannot be synced', () => {
     const gone = setup({ event: null });
     const unlinked = setup({ event: linkedEvent({ providerMappings: [] }) });
 
-    await expect(gone.eventSyncJobs.run(ProviderSyncKind.SCORES, { sportEventId: EVENT_ID }, firstTry)).rejects.toBeInstanceOf(PermanentBackgroundJobError);
-    await expect(unlinked.eventSyncJobs.run(ProviderSyncKind.SCORES, { sportEventId: EVENT_ID }, firstTry)).rejects.toBeInstanceOf(PermanentBackgroundJobError);
+    await expect(gone.eventSyncJobs.run(ProviderSyncKind.SCORES, { of: EventSyncOf.OWN_RUN, sportEventId: EVENT_ID }, firstTry)).rejects.toBeInstanceOf(PermanentBackgroundJobError);
+    await expect(unlinked.eventSyncJobs.run(ProviderSyncKind.SCORES, { of: EventSyncOf.OWN_RUN, sportEventId: EVENT_ID }, firstTry)).rejects.toBeInstanceOf(PermanentBackgroundJobError);
     expect(gone.runEventSync).not.toHaveBeenCalled();
     expect(unlinked.runEventSync).not.toHaveBeenCalled();
   });
@@ -360,7 +361,7 @@ describe('an event sync job whose event cannot be synced', () => {
 describe('the run a Sync now job names (#1828)', () => {
   it('answers the SUBMITTED run an event sync job\'s payload names, and none for a job that records its own run or another type', () => {
     const syncRunId = '00000000-0000-4000-8000-000000000042';
-    expect(submittedSyncRunIdsOf({ type: BackgroundJobType.SYNC_EVENT_SCORES, payload: { sportEventId: EVENT_ID, syncRunId } })).toEqual([syncRunId]);
+    expect(submittedSyncRunIdsOf({ type: BackgroundJobType.SYNC_EVENT_SCORES, payload: { of: EventSyncOf.SUBMITTED_RUN, sportEventId: EVENT_ID, syncRunId } })).toEqual([syncRunId]);
     expect(submittedSyncRunIdsOf({ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: { sportEventId: EVENT_ID } })).toEqual([]);
     expect(submittedSyncRunIdsOf({ type: BackgroundJobType.SYNC_LEAGUE_EVENTS, payload: { sportEventId: EVENT_ID, syncRunId } })).toEqual([]);
     expect(submittedSyncRunIdsOf({ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: { sportEventId: 'not-an-id', syncRunId } })).toEqual([]);

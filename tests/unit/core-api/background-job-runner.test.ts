@@ -17,6 +17,7 @@ import { callsLogging, fakeLogger, loggedEntries } from '../../support/fake-logg
 import { ProviderRateLimitedError } from '../../../packages/core-api/src/modules/ingestion/core/provider-call-policy';
 import { inMemoryBackgroundJobs, jobHandlers, TEST_JOB_START, type InMemoryBackgroundJobs, testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
+import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 
 const START = new Date('2026-11-07T12:00:00.000Z').getTime();
 const MINUTE = 60_000;
@@ -25,7 +26,7 @@ type SyncPayload = BackgroundJobPayload<typeof BackgroundJobType.SYNC_EVENT_FIEL
 
 /** The field sync of the `index`th event. */
 function syncPayload(index = 1): SyncPayload {
-  return { sportEventId: eventIdOf(index) };
+  return { of: EventSyncOf.OWN_RUN, sportEventId: eventIdOf(index) };
 }
 
 function eventIdOf(index: number): string {

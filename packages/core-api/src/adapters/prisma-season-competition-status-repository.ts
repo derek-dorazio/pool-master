@@ -80,15 +80,6 @@ export class PrismaSeasonCompetitionStatusRepository implements SeasonCompetitio
     return slots.map((slot) => slot.sportLeagueSeasonCompetitionId);
   }
 
-  async findCompetitionIdsOfSeason(sportLeagueSeasonId: string): Promise<string[]> {
-    const rows = await this.prisma.sportLeagueSeasonCompetition.findMany({
-      where: { sportLeagueSeasonId },
-      select: { id: true },
-      orderBy: { id: 'asc' },
-    });
-    return rows.map((row) => row.id);
-  }
-
   async moveCompetition(seasonCompetitionId: string, { from, to }: SeasonCompetitionMove, jobs: readonly BackgroundJobRequest[]): Promise<boolean> {
     return this.prisma.$transaction(async (tx) => {
       const moved = await tx.sportLeagueSeasonCompetition.updateMany({

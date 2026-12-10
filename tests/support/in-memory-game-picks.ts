@@ -8,6 +8,7 @@
  *
  * Scaffolding only: no assertions and no test-specific data here.
  */
+import { unexercised } from './unexercised';
 import { movedToSlotsOf } from './moved-to-slots';
 import type {
   ContestEntryRoundMatchPredictionRepository,
@@ -202,9 +203,11 @@ export class InMemoryGamePicks {
   /** Mirrors the adapter: all or none, unique per entry and game, confidence at least 1, the week's status and tiebreaker written with the picks. */
   predictionRepo(): ContestEntryRoundMatchPredictionRepository {
     const key = (entryId: string, matchId: string) => `${entryId}:${matchId}`;
+    // As the adapter orders them: by entry, then by round and game number, whatever the game's event.
     const seasonPredictions = (contestEntryIds: readonly string[], sportEventIds: readonly string[]) => [...this.predictions.values()]
       .filter((row) => contestEntryIds.includes(row.contestEntryId)
         && sportEventIds.some((sportEventId) => this.inEvent(row, sportEventId)))
+      .sort((left, right) => compareIds(left.contestEntryId, right.contestEntryId) || compareMatchPlaces(this.matchOf(left), this.matchOf(right)))
       .map((row): ContestEntrySeasonPrediction => {
         const sportEventId = expectDefined(this.matches.get(row.sportEventRoundMatchId)).sportEventId;
         // Mirrors the adapter: a seat pick names no field row, so no participant (10h.2f.2).
@@ -216,10 +219,10 @@ export class InMemoryGamePicks {
         .sort((left, right) => compareMatchPlaces(this.matchOf(left), this.matchOf(right))),
       findByEntriesAndEvent: async (contestEntryIds, sportEventId) => [...this.predictions.values()]
         .filter((row) => contestEntryIds.includes(row.contestEntryId) && this.inEvent(row, sportEventId))
-        .sort((left, right) => compareMatchPlaces(this.matchOf(left), this.matchOf(right))
-          || left.contestEntryId.localeCompare(right.contestEntryId)),
+        .sort((left, right) => compareIds(left.contestEntryId, right.contestEntryId)
+          || compareMatchPlaces(this.matchOf(left), this.matchOf(right))),
       findByEntriesAndEvents: async (contestEntryIds, sportEventIds) => seasonPredictions(contestEntryIds, sportEventIds),
-      hasAnyOnMatch: async (sportEventRoundMatchId) => [...this.predictions.values()].some((row) => row.sportEventRoundMatchId === sportEventRoundMatchId),
+      hasAnyOnMatch: unexercised('ContestEntryRoundMatchPredictionRepository.hasAnyOnMatch'),
       // Mirrors the adapter: the contests of the given types with a standing pick on the games.
       findContestsToVoid: async (sportEventRoundMatchIds, contestTypes) => [...new Set([...this.predictions.values()].flatMap((row) => {
         const contestId = this.world.entries.get(row.contestEntryId)?.contestId;
@@ -298,4 +301,9 @@ export class InMemoryGamePicks {
       },
     };
   }
+}
+
+/** Postgres orders uuids bytewise, which for lower-case hex text is plain character order. */
+function compareIds(left: string, right: string): number {
+  return left < right ? -1 : left > right ? 1 : 0;
 }

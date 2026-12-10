@@ -7,7 +7,6 @@ import {
   JobErrorType,
   ReleaseAttemptOutcome,
   ReleaseAttemptSkipReason,
-  ReleaseAttemptTrigger,
   ReleaseCheckHold,
   ReleaseCheckKey,
   type ReleaseAttemptResult,
@@ -16,7 +15,7 @@ import {
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs';
 import { releaseSportEventJobHandler } from '../../../packages/core-api/src/modules/events/release-sport-event-job';
 
-const PAYLOAD = { sportEventId: 'sport-event-1', trigger: ReleaseAttemptTrigger.SCHEDULE };
+const PAYLOAD = { sportEventId: 'sport-event-1' };
 const TIERS_MISSING: ReleaseCheck = { key: ReleaseCheckKey.TIERS_ASSIGNED, passed: false, holds: ReleaseCheckHold.EVERY_RELEASE, value: 3 };
 
 function handlerAnswering(attempt: ReleaseAttemptResult) {

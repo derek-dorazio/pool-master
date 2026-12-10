@@ -8,7 +8,7 @@
  */
 
 import { z } from 'zod';
-import { BackgroundJobType, SeasonSlotStatus, isSlotStatusSettled, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { BackgroundJobType, isSlotStatusSettled, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import { RunAgainLater, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
 import type { DomainEventType } from '../domain-events/domain-event';
@@ -20,8 +20,6 @@ export const SettleSlotContestsJobPayloadSchema = z.object({
   seasonSlotId: z.string().min(1),
   /** The event the slot is played in, which the job's record is scoped to. */
   sportEventId: z.string().min(1),
-  /** Whether the slot completed, not cancelled: a completed slot's contests past their cutoff go live first. */
-  completed: z.boolean(),
   /** When its contests settle: the moment the slot finished. */
   settleAt: z.iso.datetime(),
 });
@@ -38,7 +36,7 @@ export type SettleContestJobPayload = z.infer<typeof SettleContestJobPayloadSche
  * The job for one slot that just finished. A finished slot never moves again, so one such job per
  * slot is all there is; its dedupe key keeps it one however often it is asked for.
  */
-function settleSlotContestsJob(jobs: Pick<BackgroundJobQueue, 'request'>, payload: { seasonSlotId: string; sportEventId: string; completed: boolean; settleAt: Date }): BackgroundJobRequest {
+function settleSlotContestsJob(jobs: Pick<BackgroundJobQueue, 'request'>, payload: { seasonSlotId: string; sportEventId: string; settleAt: Date }): BackgroundJobRequest {
   return jobs.request(BackgroundJobType.SETTLE_SLOT_CONTESTS, { ...payload, settleAt: payload.settleAt.toISOString() }, {
     dedupeKey: `${BackgroundJobType.SETTLE_SLOT_CONTESTS}:${payload.seasonSlotId}`,
   });
@@ -67,7 +65,6 @@ export const settleFinishedSlotContestsHandler: DomainEventHandler<typeof Domain
   jobs: (event, { queue }) => [settleSlotContestsJob(queue, {
     seasonSlotId: event.seasonSlotId,
     sportEventId: event.sportEventId,
-    completed: event.to === SeasonSlotStatus.COMPLETED,
     settleAt: event.changedAt,
   })],
 };

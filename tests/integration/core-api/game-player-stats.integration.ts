@@ -5,7 +5,7 @@
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobType, ContestStatus, ContestType, JobTrigger, ParticipantType, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ScoringDefinition, Sport, SportStat } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestStatus, ContestType, JobTrigger, ParticipantType, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ScoringDefinition, Sport, SportStat, SeasonSlotStatus } from '@poolmaster/shared/domain';
 import { PrismaGamePlayerStatRepository } from '../../../packages/core-api/src/adapters/prisma-game-player-stat-repository';
 import { PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
 import type { ProviderPlayerGameStats } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
@@ -25,8 +25,7 @@ import { syncLeagueTo } from '../../support/league-sync';
 import { createMatchRow } from '../../support/match-rows';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { seasonTeamIdOf } from '../../support/season-team';
-import { oneEventSlotId } from '../../support/test-slots';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSettlementWiring, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSettlementWiring, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, createTestUser } from '../helpers';
 import { EventBoxScoreSync } from '../../../packages/core-api/src/modules/ingestion/stats/event-box-score-sync';
 import { PrismaProviderSyncRunRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-run-repository';
 import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
@@ -34,6 +33,8 @@ import { expectSecondRunWritesNothing, SYNC_RUN_PER_TRY } from '../run-twice';
 import { ProviderSeasonScheduleError } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
 import { createContestSettlementService } from '../../../packages/core-api/src/modules/contests/wiring';
 import { ScoreGamePlayersJobPayloadSchema } from '../../../packages/core-api/src/modules/player-scores/score-game-players-job';
+import { createSlottedEvent, createEventRounds } from '../../support/slotted-events';
+import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -62,8 +63,8 @@ async function footballWeek(players: number, gameIds: readonly string[] = ['7001
   await syncLeagueTo(prisma, league.id, 'nfl');
   const provider = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { id: true } });
   const edition = await freshEventEdition(prisma, { sport: Sport.FOOTBALL, sportLeagueId: league.id, championshipYear: YEAR });
-  const event = await prisma.sportEvent.create({ data: { ...edition, name: `Week 12 ${randomUUID().slice(0, 8)}`, startDate: new Date('2026-11-22T18:00:00Z'), status: 'SCHEDULED' } });
-  const round = await prisma.sportEventRound.create({ data: { sportEventId: event.id, sportEventSlotId: await oneEventSlotId(prisma, event.id), roundNumber: 1, scheduledDate: event.startDate } });
+  const event = await createSlottedEvent(prisma, { ...edition, name: `Week 12 ${randomUUID().slice(0, 8)}`, status: 'SCHEDULED', slots: [{ startsAt: new Date('2026-11-22T18:00:00Z') }] });
+  const [round] = await createEventRounds(prisma, event.id, 1);
   const teams = await prisma.participant.createManyAndReturn({
     data: ['Chiefs', 'Bills', 'Ravens', 'Steelers'].map((name) => ({ sportLeagueId: league.id, name, participantType: ParticipantType.TEAM })),
   });
@@ -162,17 +163,8 @@ describe('a Game\'s box score', () => {
     const prisma = getPrisma();
     const otherSide = await prisma.sportEventRoundMatchSide.findFirstOrThrow({ where: { sportEventRoundMatchId: games[1].sportEventRoundMatchId }, select: { id: true } });
 
-    await expect(prisma.sportEventRoundMatchGamePlayerStat.create({
-      data: {
-        sportLeagueId: league.id,
-        sportEventRoundMatchId: games[0].sportEventRoundMatchId,
-        sportEventRoundMatchGameId: games[0].id,
-        sportEventRoundMatchSideId: otherSide.id,
-        participantId: roster[0].id,
-        stat: SportStat.PASSING_YARDS,
-        value: 1,
-      },
-    })).rejects.toThrow(/sport_event_round_match_game_player_stats_side_fkey/);
+    // poolmaster-allow-computed-write: a row naming another Match's side, which the database's key refuses
+    await expect(prisma.sportEventRoundMatchGamePlayerStat.create({ data: { sportLeagueId: league.id, sportEventRoundMatchId: games[0].sportEventRoundMatchId, sportEventRoundMatchGameId: games[0].id, sportEventRoundMatchSideId: otherSide.id, participantId: roster[0].id, stat: SportStat.PASSING_YARDS, value: 1 } })).rejects.toThrow(/sport_event_round_match_game_player_stats_side_fkey/);
   });
 
   it('replaces the same Game\'s stat rows from two overlapping writes, one after the other, leaving one write\'s whole set', async () => {
@@ -425,7 +417,7 @@ describe('a Clutch Card settles only after its Games\' box scores are read after
     await prisma.sportEventRoundMatchGame.updateMany({ where: { id: { in: gameIds } }, data: { status: 'COMPLETED', completedAt: FINAL_AT } });
     const { sportEventId, eventSlot } = await prisma.sportEventRoundMatchGame.findUniqueOrThrow({ where: { id: gameIds[0] }, select: { sportEventId: true, eventSlot: { select: { sportLeagueSeasonCompetitionSlotId: true } } } });
     const seasonSlotId = eventSlot.sportLeagueSeasonCompetitionSlotId;
-    await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: seasonSlotId }, data: { status: 'COMPLETED' } });
+    await setSlotStatusByHand(prisma, [seasonSlotId], SeasonSlotStatus.COMPLETED, (await createTestUser({ isRootAdmin: true })).user.id);
     const contest = await playerPickContestOnWeek(sportEventId, ContestStatus.ACTIVE);
     // The Clutch Card's own configuration, as creation copies it, so its settlement can rank it.
     const templateId = await fixtureTemplateId(prisma, { sportLeagueId: week.league.id, contestType: ContestType.CLUTCH_CARD });

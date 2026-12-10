@@ -4,6 +4,7 @@
  * in memory; the email service is the real one over an in-memory outbox, so the tests assert on
  * the emails recorded.
  */
+import { failFirstOutboxWrite } from '../../support/outbox-failures';
 import { BackgroundJobStatus, BackgroundJobType, LeagueRole, type League, type User } from '@poolmaster/shared/domain';
 import { EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
 import { MemberJoinedNotices } from '../../../packages/core-api/src/modules/notifications';
@@ -103,6 +104,22 @@ describe('MemberJoinedNotices', () => {
     ].join('\n'));
     expect(email.textBody).toContain('The league has 6 members now.');
     expect(email.textBody).toContain('Members and owners: https://app.example.test/league/OFFICE/admin/teams');
+  });
+
+  it('tells every commissioner the next day on the next sweep when the outbox write fails part way, so none is lost to the told check, and a sweep after that tells nobody again', async () => {
+    const second = world.addUser({ firstName: 'Robin', lastName: 'Commish', email: 'robin@example.com' });
+    world.addMember({ league, user: second, role: LeagueRole.COMMISSIONER });
+    for (const [index, name] of ['Ann', 'Ben', 'Cal', 'Dee'].entries()) {
+      await join(name, new Date(THURSDAY_MORNING.getTime() + index * MINUTE));
+    }
+    failFirstOutboxWrite(outbox);
+    const { sweep } = notices();
+
+    await sweep(FRIDAY_OVERNIGHT);
+    await sweep(new Date(FRIDAY_OVERNIGHT.getTime() + 5 * MINUTE));
+    await sweep(new Date(FRIDAY_OVERNIGHT.getTime() + 10 * MINUTE));
+
+    expect(nextDayEmails().map((row) => row.recipientEmail).sort((a, b) => a.localeCompare(b))).toEqual(['casey@example.com', 'robin@example.com']);
   });
 
   it('reads who was told for every busy league once for the sweep, the day\'s email in one outbox read and each join\'s own in another, then sends each league\'s email in a job of its own that reads only its own league (#1169, #2851)', async () => {

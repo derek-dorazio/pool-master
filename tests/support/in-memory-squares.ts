@@ -82,10 +82,12 @@ export class InMemorySquares {
         if (game.status === MatchStatus.COMPLETED || game.status === MatchStatus.CANCELLED) return false;
         if (game.sideResults.some((side) => side.periodScores.some((period) => period.kind === PeriodKind.REGULAR && period.periodNumber === 1))) return false;
         if (game.status === MatchStatus.IN_PROGRESS || this.boxesOf(contest.id).length === 100) return true;
-        const kickoff = game.scheduledDate ?? this.world.sportEvents.get(match.sportEventId)?.startDate;
+        // As `gameKickoffWhere`: Game 1 kicks off with its match, a later Game by its own date, else the event's start.
+        const kickoff = (game.gameNumber === 1 ? match.scheduledDate : game.scheduledDate) ?? this.world.sportEvents.get(match.sportEventId)?.startDate;
         if (kickoff === undefined || kickoff > kickoffBy) return false;
-        // A postponed game counts only while its kickoff is ahead (#2701).
-        return game.status === MatchStatus.SCHEDULED || kickoff > now;
+        // A postponed game (the only other status left) counts only while its kickoff is ahead (#2701).
+        if (game.status === MatchStatus.SCHEDULED) return true;
+        return kickoff > now;
       })
       .map((contest) => contest.id);
   }

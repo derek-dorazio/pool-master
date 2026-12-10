@@ -137,6 +137,28 @@ export function testMatchResults(prisma: PrismaClient, now?: Date): MatchResultS
   });
 }
 
+/** Where the match of `id` sits in its event, for the result writer, which finds a match by its place. */
+async function matchPlaceOf(prisma: PrismaClient, id: string) {
+  const match = await prisma.sportEventRoundMatch.findUniqueOrThrow({ where: { id }, select: { sportEventId: true, matchNumber: true, sportEventRound: { select: { roundNumber: true } } } });
+  return { sportEventId: match.sportEventId, place: { roundNumber: match.sportEventRound.roundNumber, matchNumber: match.matchNumber } };
+}
+
+/** Decides each match of `ids` through the result writer, side 1 winning 1-0. */
+export async function decideMatches(prisma: PrismaClient, ids: readonly string[]): Promise<void> {
+  for (const id of ids) {
+    const { sportEventId, place } = await matchPlaceOf(prisma, id);
+    await testMatchResults(prisma).recordResult(sportEventId, place, { winnerSideNumber: 1, sides: [{ sideNumber: 1, score: 1 }, { sideNumber: 2, score: 0 }] });
+  }
+}
+
+/** Calls off each match of `ids` through the result writer, as the feed's cancellation does. */
+export async function cancelMatches(prisma: PrismaClient, ids: readonly string[]): Promise<void> {
+  for (const id of ids) {
+    const { sportEventId, place } = await matchPlaceOf(prisma, id);
+    await testMatchResults(prisma).cancelMatch(sportEventId, place);
+  }
+}
+
 /** A single-game match's COMPLETED result as the result writer writes it: each side's outcome (both TIED in a draw) and Game 1's side scores. */
 export function singleGameResult(match: Pick<SportEventRoundMatch, 'id' | 'games'>, { winnerSideNumber, scores, completedAt = new Date() }: MatchRowResult): MatchResultWrite {
   const gameOne = gameNumbered(match, 1);

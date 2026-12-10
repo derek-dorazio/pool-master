@@ -17,6 +17,7 @@ import { emailServiceInto } from '../../support/email-service';
 import { expectDefined } from '../../support/expect-defined';
 import { fakeLogger } from '../../support/fake-logger';
 import { inMemoryEmailMessages, type InMemoryEmailMessages } from '../../support/in-memory-email-messages';
+import { failFirstOutboxWrite } from '../../support/outbox-failures';
 import { inMemoryLeagueWorld, type InMemoryLeagueWorld } from '../../support/in-memory-league-world';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 
@@ -147,6 +148,19 @@ describe('PlanPreviewNotices', () => {
     await sweep(new Date(overnight('04-17').getTime() + 5 * HOUR));
 
     expect(reminders()).toHaveLength(1);
+  });
+
+  it('reminds every commissioner on the next sweep when the outbox write fails part way, so none is lost to the told check, and a sweep after that reminds nobody again', async () => {
+    const second = world.addUser({ firstName: 'Robin', lastName: 'Commish', email: 'robin@example.com' });
+    world.addMember({ league, user: second, role: LeagueRole.COMMISSIONER });
+    failFirstOutboxWrite(outbox);
+    const { sweep } = notices();
+
+    await sweep(overnight('04-17'));
+    await sweep(new Date(overnight('04-17').getTime() + HOUR));
+    await sweep(new Date(overnight('04-17').getTime() + 2 * HOUR));
+
+    expect(reminders().map((row) => row.recipientEmail).sort((a, b) => a.localeCompare(b))).toEqual(['casey@example.com', 'robin@example.com']);
   });
 
   it('waits for the overnight hour in US Eastern time before sending a reminder', async () => {
