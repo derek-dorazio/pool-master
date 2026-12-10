@@ -121,6 +121,20 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
     return count;
   }
 
+  async resolveWaivedOfEventValues(
+    question: { kind: ProviderSyncFindingKind; sportEventId: string; providerId: string; providerValues: readonly string[] },
+    resolvedAt: Date,
+  ): Promise<number> {
+    if (question.providerValues.length === 0) return 0;
+    const { count } = await this.prisma.providerSyncFinding.updateMany({
+      where: {
+        kind: question.kind, sportEventId: question.sportEventId, providerId: question.providerId, providerValue: { in: [...question.providerValues] }, status: ProviderSyncFindingStatus.WAIVED,
+      },
+      data: resolvedBySync(resolvedAt),
+    });
+    return count;
+  }
+
   async resolveOpenOfEventValues(
     question: { kind: ProviderSyncFindingKind; sportLeagueId: string; sportEventId: string; providerId: string; providerValues: readonly string[] },
     resolvedAt: Date,

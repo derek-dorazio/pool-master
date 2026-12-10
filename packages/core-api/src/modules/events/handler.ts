@@ -34,6 +34,7 @@ import type {
 import type { GameBoxScoreRequest, GameBoxScoreResponse } from '@poolmaster/shared/dto/game-box-score.dto';
 import type { TestSeriesGameRequest, TestSeriesGameResponse } from '@poolmaster/shared/dto/test-series-game.dto';
 import type {
+  EnterGameKickoffRequest,
   LoadSportEventBracketRequest,
   RecordSportEventMatchPeriodScoreRequest,
   RecordSportEventRoundMatchResultRequest,
@@ -132,7 +133,7 @@ export interface EventHandlerDeps {
  * the provider-sync errors, which carry neither, are mapped here.
  */
 export function createEventHandlers({ services, ingestion, eventOverviews, slotTiebreakers, slotStatuses, slotGames, slotWindows, slotResettles, now }: EventHandlerDeps) {
-  const { sportEvents, rounds, field, tiers, strokePlayResults, raceResults, matchResults, periodEntries, bracket, contests } = services;
+  const { sportEvents, rounds, field, tiers, strokePlayResults, raceResults, matchResults, periodEntries, kickoffEntries, bracket, contests } = services;
 
   /** The event a read names: a draft is a 404 to anyone but a root admin (#431). */
   async function requireVisibleEvent(request: FastifyRequest<EventParams>): Promise<void> {
@@ -577,6 +578,14 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
     ): Promise<SportEventBracketResponse> => {
       const { eventId, periodNumber } = request.params;
       const matches = await periodEntries.record(eventId, matchPlaceOf(request.params), periodNumber, request.body.sides, rootAdminUserId(request));
+      return { matches: matches.map(mapSportEventRoundMatchToDto) };
+    },
+
+    enterGameKickoff: async (
+      request: FastifyRequest<{ Params: { eventId: string; gameId: string }; Body: EnterGameKickoffRequest }>,
+    ): Promise<SportEventBracketResponse> => {
+      const { eventId, gameId } = request.params;
+      const matches = await kickoffEntries.enter(eventId, gameId, new Date(request.body.kickoff), rootAdminUserId(request));
       return { matches: matches.map(mapSportEventRoundMatchToDto) };
     },
 

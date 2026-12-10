@@ -143,15 +143,24 @@ describe('slotStartWatchActionsOf', () => {
 });
 
 describe('gameStartWatchActionsOf', () => {
-  it('offers a schedule sync for a Game with no kickoff, and never a waive of its finding', () => {
-    expect(gameStartWatchActionsOf({ state: StartWatchState.START_MISSING })).toEqual([StartWatchAction.SYNC_SCHEDULE, StartWatchAction.OPEN_EVENT]);
+  it('offers a schedule sync and the admin\'s kickoff for a Game with no kickoff, and never a waive of its finding', () => {
+    expect(gameStartWatchActionsOf({ state: StartWatchState.START_MISSING, kickoffEntered: false }))
+      .toEqual([StartWatchAction.SYNC_SCHEDULE, StartWatchAction.ENTER_KICKOFF, StartWatchAction.OPEN_EVENT]);
+  });
+
+  it('offers no kickoff entry for a Game whose feed sent its kickoff, and offers correcting one an admin entered until the game is under way', () => {
+    expect(gameStartWatchActionsOf({ state: StartWatchState.UPCOMING, kickoffEntered: false })).toEqual([StartWatchAction.OPEN_EVENT]);
+    expect(gameStartWatchActionsOf({ state: StartWatchState.UPCOMING, kickoffEntered: true })).toEqual([StartWatchAction.ENTER_KICKOFF, StartWatchAction.OPEN_EVENT]);
+    expect(gameStartWatchActionsOf({ state: StartWatchState.NOT_LIVE_AFTER_START, kickoffEntered: true }))
+      .toEqual([StartWatchAction.SYNC_SCORES, StartWatchAction.ENTER_KICKOFF, StartWatchAction.OPEN_EVENT]);
+    expect(gameStartWatchActionsOf({ state: StartWatchState.LIVE, kickoffEntered: true })).toEqual([StartWatchAction.OPEN_EVENT]);
   });
 
   it('offers a scores sync for a Game whose kickoff passed with the feed still scheduled', () => {
-    expect(gameStartWatchActionsOf({ state: StartWatchState.NOT_LIVE_AFTER_START })).toEqual([StartWatchAction.SYNC_SCORES, StartWatchAction.OPEN_EVENT]);
+    expect(gameStartWatchActionsOf({ state: StartWatchState.NOT_LIVE_AFTER_START, kickoffEntered: false })).toEqual([StartWatchAction.SYNC_SCORES, StartWatchAction.OPEN_EVENT]);
   });
 
   it('offers only opening the event for a live Game', () => {
-    expect(gameStartWatchActionsOf({ state: StartWatchState.LIVE })).toEqual([StartWatchAction.OPEN_EVENT]);
+    expect(gameStartWatchActionsOf({ state: StartWatchState.LIVE, kickoffEntered: false })).toEqual([StartWatchAction.OPEN_EVENT]);
   });
 });

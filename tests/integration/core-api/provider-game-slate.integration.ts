@@ -21,7 +21,7 @@ import { describeScalingDifference, expectConstantQueries, expectSameStatementCo
 import { post, reg } from '../../support/provider-places';
 import { expectDefined } from '../../support/expect-defined';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
-import { timed } from '../../support/timed-starts';
+import { dateOnly, timed } from '../../support/timed-starts';
 
 // A synced league's game week takes its games from its provider (domain-model-concepts §1 *The sync owns events*, #1728), and a playoff
 // its bracket from its Season seats (#2182), against real Postgres: the draft's matches written
@@ -301,6 +301,37 @@ describe('Provider game slate (#1728)', () => {
       [1, field.Bears, field.Lions, KICKOFF.toISOString()],
       [2, field.Packers, field.Vikings, new Date(KICKOFF.getTime() + 7 * HOUR).toISOString()],
     ]);
+  });
+
+  it('keeps a root admin\'s kickoff for a game the feed sends as a day only, held by its waived GAME_KICKOFF_MISSING, until the feed\'s timed kickoff replaces it and resolves the finding; then refuses a new entry with 409 GAME_KICKOFF_FED, and one for a Game not in the event with 404', async () => {
+    const { event, externalId, field, game } = await syncedWeek();
+    const { providerGames } = integrationSportEventServices();
+    const admin = await createTestUser({ isRootAdmin: true });
+    const day = new Date('2026-11-15T00:00:00.000Z');
+    const untimed = { ...game('g1', 'Bears', 'Lions', 0), scheduledAt: dateOnly(day) };
+    const sync = (games: ProviderScheduledGame[]) => providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games });
+    await sync([untimed]);
+    await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.SCHEDULED } });
+    const gameOne = await getPrisma().sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventId: event.id, gameNumber: 1 }, select: { id: true } });
+    const enter = (kickoff: Date) => getApp().inject({ method: 'PUT', url: `/api/v1/events/${event.id}/games/${gameOne.id}/kickoff`, headers: admin.headers, payload: { kickoff: kickoff.toISOString() } });
+    const kickoffFinding = () => getPrisma().providerSyncFinding.findMany({ where: { sportEventId: event.id, kind: ProviderSyncFindingKind.GAME_KICKOFF_MISSING }, select: { status: true, providerValue: true } });
+    const entered = new Date(KICKOFF.getTime() + HOUR);
+    const notInEvent = await getApp().inject({ method: 'PUT', url: `/api/v1/events/${event.id}/games/${randomUUID()}/kickoff`, headers: admin.headers, payload: { kickoff: entered.toISOString() } });
+    expect([notInEvent.statusCode, notInEvent.json<{ error: { code: string } }>().error.code]).toEqual([404, 'GAME_KICKOFF_GAME_NOT_FOUND']);
+
+    expect((await enter(entered)).statusCode).toBe(200);
+    expect(await matchesOf(event.id)).toEqual([[1, field.Bears, field.Lions, entered.toISOString()]]);
+    expect(await kickoffFinding()).toEqual([{ status: ProviderSyncFindingStatus.WAIVED, providerValue: 'g1' }]);
+
+    await sync([untimed]);
+    expect(await matchesOf(event.id)).toEqual([[1, field.Bears, field.Lions, entered.toISOString()]]);
+
+    await sync([game('g1', 'Bears', 'Lions', 0)]);
+    expect(await matchesOf(event.id)).toEqual([[1, field.Bears, field.Lions, KICKOFF.toISOString()]]);
+    expect(await kickoffFinding()).toEqual([{ status: ProviderSyncFindingStatus.RESOLVED, providerValue: 'g1' }]);
+
+    const refused = await enter(entered);
+    expect([refused.statusCode, refused.json<{ error: { code: string } }>().error.code]).toEqual([409, 'GAME_KICKOFF_FED']);
   });
 
   it('writes each synced game with its away team on side 1 and its home team on side 2, and a released game the provider lists the other way round keeps its sides and changes only where each plays Game 1 (#2046)', async () => {

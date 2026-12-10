@@ -48,13 +48,22 @@ describe('UpcomingStartsService.list', () => {
   });
 
   it('judges a slot and its Games by its event: a Game whose kickoff passed with the feed scheduled is NOT_LIVE_AFTER_START, minutes since negative', async () => {
-    const game = { id: 'g1', matchNumber: 1, gameNumber: 1, kickoff: at(-HOUR), kickoffPrecision: StartPrecision.DATE_TIME, status: MatchStatus.SCHEDULED, sides: [], openFindings: [] };
+    const game = { id: 'g1', matchNumber: 1, gameNumber: 1, kickoff: at(-HOUR), kickoffPrecision: StartPrecision.DATE_TIME, status: MatchStatus.SCHEDULED, sides: [], openFindings: [], kickoffEntered: false };
     const { service } = serviceReading([slotView({ startsAt: at(-HOUR), games: [game] })]);
 
     const [slot] = (await service.list()).slots;
 
     expect(slot).toMatchObject({ watchState: StartWatchState.NOT_LIVE_AFTER_START, minutesToStart: -60, actions: [StartWatchAction.SYNC_SCORES, StartWatchAction.OPEN_EVENT] });
     expect(slot.games).toEqual([{ ...game, watchState: StartWatchState.NOT_LIVE_AFTER_START, minutesToStart: -60, actions: [StartWatchAction.SYNC_SCORES, StartWatchAction.OPEN_EVENT] }]);
+  });
+
+  it('offers correcting a kickoff a root admin entered on an upcoming Game, and carries that it was entered', async () => {
+    const game = { id: 'g1', matchNumber: 1, gameNumber: 1, kickoff: at(3 * HOUR), kickoffPrecision: StartPrecision.DATE_TIME, status: MatchStatus.SCHEDULED, sides: [], openFindings: [], kickoffEntered: true };
+    const { service } = serviceReading([slotView({ startsAt: at(3 * HOUR), games: [game] })]);
+
+    const [slot] = (await service.list()).slots;
+
+    expect(slot.games).toEqual([{ ...game, watchState: StartWatchState.UPCOMING, minutesToStart: 180, actions: [StartWatchAction.ENTER_KICKOFF, StartWatchAction.OPEN_EVENT] }]);
   });
 
   it('marks a slot no event plays yet NOT_RELEASED and offers the events sync, and an undated slot holding its finding START_MISSING with no minutes', async () => {
@@ -76,7 +85,7 @@ describe('UpcomingStartsService.list', () => {
 
 describe('toUpcomingStartsResponse', () => {
   it('writes a response its schema accepts, with dates as ISO strings and an unmade event as null', async () => {
-    const game = { id: '00000000-0000-4000-8000-000000000009', matchNumber: 2, gameNumber: 1, kickoff: null, kickoffPrecision: null, status: MatchStatus.SCHEDULED, sides: [{ sideNumber: 1, participantName: 'A' }, { sideNumber: 2, participantName: null }], openFindings: [{ id: '00000000-0000-4000-8000-00000000000a', kind: ProviderSyncFindingKind.GAME_KICKOFF_MISSING }] };
+    const game = { id: '00000000-0000-4000-8000-000000000009', matchNumber: 2, gameNumber: 1, kickoff: null, kickoffPrecision: null, status: MatchStatus.SCHEDULED, sides: [{ sideNumber: 1, participantName: 'A' }, { sideNumber: 2, participantName: null }], openFindings: [{ id: '00000000-0000-4000-8000-00000000000a', kind: ProviderSyncFindingKind.GAME_KICKOFF_MISSING }], kickoffEntered: false };
     const { service } = serviceReading([slotView({ games: [game] }), slotView({ event: null, startsAt: null, openFindings: [{ id: '00000000-0000-4000-8000-00000000000b', kind: ProviderSyncFindingKind.START_TIME_MISSING }] })]);
 
     const response = toUpcomingStartsResponse(await service.list());

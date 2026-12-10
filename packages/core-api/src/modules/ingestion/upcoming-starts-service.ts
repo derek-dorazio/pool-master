@@ -81,7 +81,7 @@ function slotRowOf(view: UpcomingStartSlotView, asOf: Date): UpcomingStartSlot {
 
 function gameRowOf(game: UpcomingStartGameView, eventStatus: SportEventStatus | null, asOf: Date): UpcomingStartGame {
   const watchState = startWatchStateOf({ start: game.kickoff, startPrecision: game.kickoffPrecision, status: game.status, eventStatus }, asOf);
-  return { ...game, watchState, minutesToStart: minutesTo(game.kickoff, asOf), actions: gameStartWatchActionsOf({ state: watchState }) };
+  return { ...game, watchState, minutesToStart: minutesTo(game.kickoff, asOf), actions: gameStartWatchActionsOf({ state: watchState, kickoffEntered: game.kickoffEntered }) };
 }
 
 function minutesTo(start: Date | null, asOf: Date): number | null {

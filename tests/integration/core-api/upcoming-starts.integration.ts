@@ -170,6 +170,28 @@ describe('PrismaUpcomingStartsReader.findUpcomingStarts: the slots and Games Upc
   });
 });
 
+describe('PrismaUpcomingStartsReader.findUpcomingStarts: kickoffs a root admin entered (#3066)', () => {
+  it('[entered] marks a Game whose GAME_KICKOFF_MISSING is waived as entered, and not one whose finding is resolved or held at another event', async () => {
+    const sportLeagueId = await syncedLeague();
+    const event = await eventStarting(sportLeagueId, at(2 * HOUR));
+    const other = await eventStarting(sportLeagueId, at(3 * HOUR));
+    const holdOf = async (target: { id: string; sportEventSlotId: string }, externalId: string, status: ProviderSyncFindingStatus) => {
+      const game = await gameOf(target, at(2 * HOUR));
+      await mapGameAtProvider(getPrisma(), game, externalId);
+      const finding = await openFinding(sportLeagueId, ProviderSyncFindingKind.GAME_KICKOFF_MISSING, { sportEventId: event.id, providerValue: externalId });
+      if (status !== ProviderSyncFindingStatus.OPEN) await getPrisma().providerSyncFinding.update({ where: { id: finding.id }, data: { status } });
+      return game.id;
+    };
+    const entered = await holdOf(event, 'bdl-entered', ProviderSyncFindingStatus.WAIVED);
+    const resolved = await holdOf(event, 'bdl-replaced', ProviderSyncFindingStatus.RESOLVED);
+    const elsewhere = await holdOf(other, 'bdl-elsewhere', ProviderSyncFindingStatus.WAIVED);
+
+    const games = (await reader().findUpcomingStarts(WINDOW)).filter((slot) => slot.sportLeague.id === sportLeagueId).flatMap((slot) => slot.games);
+
+    expect(Object.fromEntries(games.map((game) => [game.id, game.kickoffEntered]))).toEqual({ [entered]: true, [resolved]: false, [elsewhere]: false });
+  });
+});
+
 describe('GET /api/v1/ingestion/upcoming-starts (#3065)', () => {
   it('answers a root admin with each row judged: a Game whose kickoff passed an hour ago with the feed still scheduled is NOT_LIVE_AFTER_START and offers a scores sync', async () => {
     const now = new Date();

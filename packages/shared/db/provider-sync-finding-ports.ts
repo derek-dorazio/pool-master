@@ -89,6 +89,12 @@ export interface ProviderSyncFindingRepository {
    * list empty or not: missing data never resolves a finding (#2997).
    */
   resolveOpenOfEventAtProviderExceptValues(question: OfEventAtProvider & { exceptProviderValues: readonly string[] }, resolvedAt: Date): Promise<number>;
+  /**
+   * An event's WAIVED findings of the kind against a Provider about one of these provider values
+   * (#3066): a hold a root admin's entry left, which the feed's own value now ends. One statement,
+   * and none for no values.
+   */
+  resolveWaivedOfEventValues(question: OpenOfKind & { sportEventId: string; providerId: string; providerValues: readonly string[] }, resolvedAt: Date): Promise<number>;
   /** An event's findings naming a Provider about one of these provider values (#2476): the subjects a sync found fixed. */
   resolveOpenOfEventValues(question: OfEventAtProvider & { providerValues: readonly string[] }, resolvedAt: Date): Promise<number>;
   /** The findings of one sync's subject (#2092): its league, its event (null for a league's events sync), Provider and sync kind. */

@@ -85,7 +85,7 @@ function participant(overrides: Partial<Participant> = {}): Participant {
 }
 
 /** The repository's resolve questions (#2979). */
-type ResolveQuestion = Extract<keyof ProviderSyncFindingRepository, `resolveOpen${string}`>;
+type ResolveQuestion = Extract<keyof ProviderSyncFindingRepository, `resolveOpen${string}` | `resolveWaived${string}`>;
 
 /** The findings table in memory: raise opens every finding it is given, as a new subject would. */
 function inMemoryFindings(rows: ProviderSyncFinding[] = []) {
@@ -113,6 +113,7 @@ function inMemoryFindings(rows: ProviderSyncFinding[] = []) {
     resolveOpenOfEventAtProvider: resolve('resolveOpenOfEventAtProvider'),
     resolveOpenOfEventAtProviderExceptValues: resolve('resolveOpenOfEventAtProviderExceptValues'),
     resolveOpenOfEventValues: resolve('resolveOpenOfEventValues'),
+    resolveWaivedOfEventValues: resolve('resolveWaivedOfEventValues'),
     resolveOpenOfSyncRun: resolve('resolveOpenOfSyncRun'),
     resolveOpenOfProvider: resolve('resolveOpenOfProvider'),
     resolveOpenOfProviderExceptValues: resolve('resolveOpenOfProviderExceptValues'),
@@ -426,6 +427,55 @@ describe('ProviderSyncFindingService holding a synced Game\'s periods for a root
     await findings.resolveOfEventValuesOfSource('mock-contest-feed', input);
 
     expect(table.resolved).toEqual([{ resolveOpenOfEventValues: { ...input, providerId: PROVIDER.id } }]);
+  });
+
+  it('holds a root admin\'s kickoff by raising and waiving the Game\'s GAME_KICKOFF_MISSING at each Provider that maps it, in their name', async () => {
+    const { findings, table } = service();
+
+    await findings.holdGameKickoffForRootAdmin({ sportLeagueId: LEAGUE.id, sportEventId: 'event-1', mappings: [{ providerId: PROVIDER.id, externalId: 'g1' }], userId: 'admin-1' });
+
+    expect(table.raised).toEqual([[{
+      kind: ProviderSyncFindingKind.GAME_KICKOFF_MISSING, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: LEAGUE.id, sportEventId: 'event-1',
+      providerId: PROVIDER.id, providerValue: 'g1', providerValueName: null,
+    }]]);
+    expect(table.waived).toEqual([{
+      question: { kind: ProviderSyncFindingKind.GAME_KICKOFF_MISSING, sportEventId: 'event-1', providerValues: ['g1'] },
+      change: { waiveNote: expect.stringContaining('root admin'), changedByUserId: 'admin-1', changedAt: NOW },
+    }]);
+  });
+
+  it('holds no kickoff, and writes nothing, for a Game no Provider maps', async () => {
+    const { findings, table } = service();
+
+    await findings.holdGameKickoffForRootAdmin({ sportLeagueId: LEAGUE.id, sportEventId: 'event-1', mappings: [], userId: 'admin-1' });
+
+    expect([table.raised, table.waived]).toEqual([[], []]);
+  });
+
+  it('answers a kickoff entered only for a Game whose GAME_KICKOFF_MISSING is WAIVED, not OPEN, nor another kind waived', async () => {
+    const { findings, table } = service();
+    const event = { id: 'event-1', name: 'Week 1', weekName: null };
+    table.rows.push(
+      finding({ kind: ProviderSyncFindingKind.GAME_KICKOFF_MISSING, status: ProviderSyncFindingStatus.WAIVED, providerValue: 'entered', sportEvent: event }),
+      finding({ kind: ProviderSyncFindingKind.GAME_KICKOFF_MISSING, status: ProviderSyncFindingStatus.OPEN, providerValue: 'missing', sportEvent: event }),
+      finding({ kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, status: ProviderSyncFindingStatus.WAIVED, providerValue: 'periods', sportEvent: event }),
+    );
+    const entered = (externalId: string) => findings.kickoffEnteredOfGame({ sportEventId: 'event-1', mappings: [{ providerId: PROVIDER.id, externalId }] });
+
+    await expect(Promise.all(['entered', 'missing', 'periods'].map(entered))).resolves.toEqual([true, false, false]);
+    await expect(findings.kickoffEnteredOfGame({ sportEventId: 'event-1', mappings: [] })).resolves.toBe(false);
+    await expect(findings.enteredKickoffValuesOfSource(providerSourceIdOf(PROVIDER.code), { sportEventId: 'event-1', providerValues: ['entered', 'missing', 'periods'] }))
+      .resolves.toEqual(new Set(['entered']));
+  });
+
+  it('releases entered kickoffs by resolving their WAIVED GAME_KICKOFF_MISSING at the source\'s Provider, and none for an unknown source', async () => {
+    const { findings, table } = service();
+    const input = { sportEventId: 'event-1', providerValues: ['g1'] };
+
+    await findings.releaseEnteredKickoffsOfSource(providerSourceIdOf(PROVIDER.code), input);
+    await findings.releaseEnteredKickoffsOfSource('mock-contest-feed', input);
+
+    expect(table.resolved).toEqual([{ resolveWaivedOfEventValues: { kind: ProviderSyncFindingKind.GAME_KICKOFF_MISSING, providerId: PROVIDER.id, ...input } }]);
   });
 });
 
