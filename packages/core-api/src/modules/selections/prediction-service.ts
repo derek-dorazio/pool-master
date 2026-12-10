@@ -71,6 +71,7 @@ import {
   rankedSlate,
   type SeasonSlotPoll,
   MatchStatus,
+  openingRoundNumber,
 } from '@poolmaster/shared/domain';
 import { slotLabel } from '@poolmaster/shared/display-strings';
 import type {
@@ -93,7 +94,7 @@ import type {
   SportEventRepository,
   SquadMembershipRepository,
 } from '@poolmaster/shared/db';
-import { areMatchPicksOpen, areMatchPicksRevealed, contestCutoff, cutoffTiming, openingRoundNumber, type EventTiming } from '../contests/entry-window';
+import { areMatchPicksOpen, areMatchPicksRevealed, contestCutoff, cutoffTiming, type EventTiming } from '../contests/entry-window';
 import { knockoutSeeds, withdrawnRowIds } from '../scoring-families/head-to-head/score-team';
 import { fedSeatsOf, holderOf, pickedTeamOf, PickHolderKind, predictedOn, predictedSideOf, realSides, type FedSeat, type PredictedSides, type ScoredBracketPick } from '../scoring-families/head-to-head/bracket-picks';
 import { reseedByesOf } from '../events/seeded-bracket';

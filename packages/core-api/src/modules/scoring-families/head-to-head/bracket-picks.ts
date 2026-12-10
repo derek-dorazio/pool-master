@@ -47,6 +47,7 @@ import {
   compareTieOrders,
   rankSortedStandings,
   tiebreakerDistance,
+  openingRoundNumber,
 } from '@poolmaster/shared/domain';
 import type { EventBracketSeats } from '@poolmaster/shared/db';
 import { proposeRoundMatchups, reseededRounds, type ReseedBye } from '../../events/bracket-reseed';
@@ -240,8 +241,7 @@ export function resolveBracketPicks<Pick extends BracketPick>(
   reseedByes: readonly ReseedBye[] = [],
 ): ResolvedBracket<Pick> {
   const rounds = [...new Set(bracket.map((match) => match.roundNumber))].sort((left, right) => left - right);
-  // poolmaster-allow-position: round numbers sorted ascending: the lowest is the first round
-  const firstRound = rounds.at(0);
+  const firstRound = openingRoundNumber(bracket);
   const reseeded = reseededRounds(bracket);
   const pickByMatchId = new Map(picks.map((pick) => [pick.sportEventRoundMatchId, pick]));
   const feederOf = (matchId: string, sideNumber: number) => bracket.find((match) => match.advancesToMatchId === matchId && match.advancesToSideNumber === sideNumber);
@@ -458,7 +458,7 @@ export function scoreBracketPicks(
   const rounds = bracketRoundNumbers(bracket);
   /** For each team, the games it won by round (with the team it beat), and the round it lost in. */
   const wins = new Map<string, Map<number, string | null>>();
-  const firstRound = Math.min(...bracket.map((match) => match.roundNumber));
+  const firstRound = openingRoundNumber(bracket);
   const lostIn = new Map<string, number>([...withdrawn].map((sportEventParticipantId) => [sportEventParticipantId, firstRound]));
   for (const match of bracket) {
     const winnerSide = winningSide(match);

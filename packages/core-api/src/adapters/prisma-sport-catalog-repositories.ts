@@ -19,7 +19,6 @@ import { calendarWeekOf, dateWindowOfMappings, windowsOfMappings, FEED_SCOPE_MAT
 import type {
   PriceAssignment,
   SportEventCreate,
-  SportEventListAudience,
   SportEventParticipantCreate,
   SportEventParticipantFieldUpdate,
   SportEventParticipantPatch,
@@ -442,17 +441,24 @@ export class PrismaSportEventRepository implements SportEventRepository {
     return rows.map((row) => ({ seasonSlotId: row.sportLeagueSeasonCompetitionSlotId, providerGameId: row.externalId }));
   }
 
-  async findBySportInStatuses(sport: Sport, statuses: readonly SportEventStatus[], audience: SportEventListAudience): Promise<SportEvent[]> {
+  async findBySportInStatuses(sport: Sport, statuses: readonly SportEventStatus[]): Promise<SportEvent[]> {
+    // The event's sport is its sport league's (#2042).
+    return this.findEventsWhere({ status: { in: [...statuses] }, sportLeagueSeason: { sportLeague: { sport: { sport } } } });
+  }
+
+  async findReleasedBySportInStatuses(sport: Sport, statuses: readonly SportEventStatus[]): Promise<SportEvent[]> {
     return this.findEventsWhere({
-      status: { in: [...statuses] },
-      // The event's sport is its sport league's (#2042).
-      sportLeagueSeason: { sportLeague: { sport: { sport }, ...(audience.forMember && { isActive: true }) } },
-      ...(audience.forMember && RELEASED_ONLY),
+      AND: [{ status: { in: [...statuses] } }, RELEASED_ONLY],
+      sportLeagueSeason: { sportLeague: { sport: { sport }, isActive: true } },
     });
   }
 
-  async findBySeason(sportLeagueSeasonId: string, audience: SportEventListAudience): Promise<SportEvent[]> {
-    return this.findEventsWhere({ sportLeagueSeasonId, ...(audience.forMember && RELEASED_ONLY) });
+  async findBySeason(sportLeagueSeasonId: string): Promise<SportEvent[]> {
+    return this.findEventsWhere({ sportLeagueSeasonId });
+  }
+
+  async findReleasedBySeason(sportLeagueSeasonId: string): Promise<SportEvent[]> {
+    return this.findEventsWhere({ sportLeagueSeasonId, ...RELEASED_ONLY });
   }
 
   async findBySportLeague(sportLeagueId: string, statuses?: readonly SportEventStatus[]): Promise<SportEvent[]> {

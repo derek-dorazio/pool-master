@@ -141,7 +141,6 @@ export type {
   ProfileRepository,
   ProfileTaken,
   SportEventCreate,
-  SportEventListAudience,
   SportEventParticipantCreate,
   SportEventParticipantFieldUpdate,
   SportEventParticipantPatch,
