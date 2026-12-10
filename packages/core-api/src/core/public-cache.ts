@@ -75,7 +75,7 @@ function publicFor(seconds: number): string {
 }
 
 /** The Cache-Control a GET answer gets, as of `now`. */
-export function cacheControlFor(request: FastifyRequest, reply: FastifyReply, now: Date = new Date()): string {
+export function cacheControlFor(request: FastifyRequest, reply: FastifyReply, now: Date): string {
   const route = request.routeOptions.url;
   const isPublicRead = route !== undefined && PUBLIC_CACHED_READS.has(withoutTrailingSlash(route));
   if (!isPublicRead || reply.statusCode !== 200 || hasSession(request)) {

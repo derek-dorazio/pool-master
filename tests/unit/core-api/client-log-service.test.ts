@@ -18,7 +18,7 @@ process.env.JWT_SECRET = 'poolmaster-dev-secret-change-in-production';
 describe('client log service', () => {
   it('re-emits client log entries at their original levels', () => {
     const logger = fakeLogger();
-    const service = new ClientLogService({ logger: logger });
+    const service = new ClientLogService({ logger: logger, now: () => new Date() });
 
     service.ingestBatch({
       ip: '127.0.0.1',
@@ -86,7 +86,7 @@ describe('client log service', () => {
 
   it('keeps the token\'s user, session and client source when an entry\'s free-form data names its own', () => {
     const logger = fakeLogger();
-    const service = new ClientLogService({ logger: logger });
+    const service = new ClientLogService({ logger: logger, now: () => new Date() });
 
     service.ingestBatch({
       ip: '127.0.0.1',
@@ -132,6 +132,7 @@ describe('client log service', () => {
     const logger = fakeLogger();
     const service = new ClientLogService({
       logger: logger,
+      now: () => new Date(),
       maxBatchBytes: 64,
     });
 
@@ -168,7 +169,7 @@ describe('client log service', () => {
       rateLimitPerMinute: 1,
       now: (() => {
         let current = 1_000;
-        return () => current++;
+        return () => new Date(current++);
       })(),
     });
     const batch = {
@@ -256,7 +257,7 @@ describe('auth guard optional auth binding for client logs', () => {
   // carry the JWT's values and ignore the body entirely.
   it('stamps log lines with the JWT identity, not the identity the batch claims', async () => {
     const logger = fakeLogger();
-    const service = new ClientLogService({ logger: logger });
+    const service = new ClientLogService({ logger: logger, now: () => new Date() });
     const handler = createClientLogHandlers(service);
 
     const app = buildTestFastify();
@@ -324,7 +325,7 @@ describe('auth guard optional auth binding for client logs', () => {
 
   it('leaves identity null for an anonymous caller', async () => {
     const logger = fakeLogger();
-    const service = new ClientLogService({ logger: logger });
+    const service = new ClientLogService({ logger: logger, now: () => new Date() });
     const handler = createClientLogHandlers(service);
 
     const app = buildTestFastify();

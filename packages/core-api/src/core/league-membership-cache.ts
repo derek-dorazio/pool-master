@@ -18,6 +18,7 @@
  */
 import type { LeagueMembership } from '@poolmaster/shared/domain';
 import { LeagueMembershipStatus } from '@poolmaster/shared/domain';
+import type { Clock } from './clock';
 import { readCacheTtlMs } from './read-cache';
 import { afterCommit, afterUnitOfWork } from './unit-of-work';
 
@@ -41,7 +42,7 @@ export class LeagueMembershipCache {
 
   constructor(
     private readonly ttlMs: number,
-    private readonly now: () => Date = () => new Date(),
+    private readonly now: Clock,
   ) {}
 
   /** The membership kept for `leagueId` and `userId`, else `load`'s, kept only when ACTIVE. */
@@ -121,6 +122,3 @@ export class LeagueMembershipCache {
 function keyOf(leagueId: string, userId: string): string {
   return `${leagueId}:${userId}`;
 }
-
-/** This task's cache, which every league membership repository reads through unless given another. */
-export const leagueMembershipCache = new LeagueMembershipCache(readLeagueMembershipCacheTtlMs(process.env));

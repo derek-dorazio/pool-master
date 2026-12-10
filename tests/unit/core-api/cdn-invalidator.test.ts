@@ -30,7 +30,7 @@ class RecordingCloudFront implements CloudFrontClientLike {
 }
 
 function invalidator(client: RecordingCloudFront, logger = fakeLogger()) {
-  return new CloudFrontInvalidator({ distributionId: 'E2EXAMPLE', client, logger, batchMs: 5_000, maxWaitMs: 60_000, retryMs: 60_000, settleMs: 35_000 });
+  return new CloudFrontInvalidator({ distributionId: 'E2EXAMPLE', client, logger, batchMs: 5_000, maxWaitMs: 60_000, retryMs: 60_000, settleMs: 35_000, now: () => new Date() });
 }
 
 function tooManyInProgress(): Error {
@@ -180,11 +180,11 @@ describe('CloudFrontInvalidator', () => {
 
 describe('createCdnInvalidator', () => {
   it('invalidates no CDN when CLOUDFRONT_DISTRIBUTION_ID is unset or blank, as on a local run', () => {
-    expect(createCdnInvalidator({}, fakeLogger())).toBeInstanceOf(NoCdnInvalidator);
-    expect(createCdnInvalidator({ CLOUDFRONT_DISTRIBUTION_ID: ' ' }, fakeLogger())).toBeInstanceOf(NoCdnInvalidator);
+    expect(createCdnInvalidator({}, fakeLogger(), () => new Date())).toBeInstanceOf(NoCdnInvalidator);
+    expect(createCdnInvalidator({ CLOUDFRONT_DISTRIBUTION_ID: ' ' }, fakeLogger(), () => new Date())).toBeInstanceOf(NoCdnInvalidator);
   });
 
   it('invalidates CloudFront when CLOUDFRONT_DISTRIBUTION_ID names the distribution', () => {
-    expect(createCdnInvalidator({ CLOUDFRONT_DISTRIBUTION_ID: 'E2EXAMPLE' }, fakeLogger())).toBeInstanceOf(CloudFrontInvalidator);
+    expect(createCdnInvalidator({ CLOUDFRONT_DISTRIBUTION_ID: 'E2EXAMPLE' }, fakeLogger(), () => new Date())).toBeInstanceOf(CloudFrontInvalidator);
   });
 });
