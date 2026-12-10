@@ -229,10 +229,18 @@ export class LiveStandings {
         : contest.contestType === ContestType.BRACKET
           ? await this.dueBracketRound(contest, contestEvents, isDue)
           : await this.dueWeekResults(contest, contestEvents, window);
+      // Every due moment is tried, so one that cannot be queued never holds back another; the
+      // job then fails with the first error, and the runner's retry finds the rest already told.
       let queued = 0;
+      let failure: { error: unknown } | null = null;
       for (const standings of due) {
-        if (await this.queueStandings(standings)) queued += 1;
+        try {
+          if (await this.queueStandings(standings)) queued += 1;
+        } catch (error) {
+          failure ??= { error };
+        }
       }
+      if (failure !== null) throw failure.error;
       return queued === 0 ? DISCARD_BACKGROUND_JOB : { changedCount: queued };
     } catch (error) {
       this.deps.logger?.error({

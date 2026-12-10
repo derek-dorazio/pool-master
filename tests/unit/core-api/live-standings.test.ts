@@ -1409,12 +1409,13 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
       const { masters, contest } = liveMasters();
       const service = standings().service;
 
-      await service.queueEventContests(masters.id, ROUND_1_DONE);
-      await service.queueEventContests(masters.id, new Date(ROUND_1_DONE.getTime() + 20_000));
+      // Two writes 10 and 50 seconds into a minute, each due a buffer later rounded up to the next whole minute.
+      await service.queueEventContests(masters.id, new Date(ROUND_1_DONE.getTime() + 10_000));
+      await service.queueEventContests(masters.id, new Date(ROUND_1_DONE.getTime() + 50_000));
       await service.queueEventContests(masters.id, after(ROUND_1_DONE, 5));
 
       expect(queuedChecks()).toEqual([
-        { contestId: contest.id, runAt: after(ROUND_1_DONE, 30) },
+        { contestId: contest.id, runAt: after(ROUND_1_DONE, 31) },
         { contestId: contest.id, runAt: after(ROUND_1_DONE, 35) },
       ]);
     });
@@ -1450,6 +1451,56 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
     expect(outbox.rows).toHaveLength(0);
     now = after(ROUND_1_DONE, 31);
     await run();
+
+    expect(emailsTo(ana.user.id)).toHaveLength(1);
+  });
+
+  it('sends a round finished mid-minute when its contest\'s check runs at the time it was queued for, never a moment early', async () => {
+    const { league, masters, contest } = liveMasters();
+    const ana = member(league.id, 'Ana');
+    boards.set(contest.id, [row('e1', ana.squad, 1, -6)]);
+    // The round's last score lands 40 seconds into the minute.
+    const finishedAt = new Date(ROUND_1_DONE.getTime() + 40_000);
+    fields.set(masters.id, [golfer('g1', [done(1, finishedAt)]), golfer('g2', [done(1, after(finishedAt, -20))])]);
+    const { service } = standings();
+    let now = new Date(finishedAt.getTime() + 5_000);
+    const run = () => new BackgroundJobRunner({
+      jobs: jobRows,
+      handlers: jobHandlers({
+        SPORT_EVENT_LIVE_STANDINGS: sportEventLiveStandingsJobHandler(service, () => now),
+        CONTEST_LIVE_STANDINGS: contestLiveStandingsJobHandler(service, () => now),
+      }),
+      logger: fakeLogger(),
+      now: () => now,
+    }).drain();
+    const queue = new BackgroundJobQueue({ jobs: jobRows, currentStart: testCurrentJobStart });
+    await queue.enqueueAll([queue.request(BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS, { sportEventId: masters.id }, { runAt: now })]);
+    await run();
+
+    // The check runs the moment it was queued for, as the runner would pick it up.
+    const check = expectDefined(jobRows.rows.find((job) => job.type === BackgroundJobType.CONTEST_LIVE_STANDINGS));
+    now = expectDefined(check.runAt);
+    await run();
+
+    expect(emailsTo(ana.user.id)).toHaveLength(1);
+  });
+
+  it('still sends another due moment when one moment\'s emails cannot be queued, then fails the check so the runner tries again', async () => {
+    const { league, masters, contest } = liveMasters();
+    const ana = member(league.id, 'Ana');
+    boards.set(contest.id, [row('e1', ana.squad, 1, -6)]);
+    // A second event under way whose first round also finished: two round emails due in one check.
+    const heritage = world.addSportEvent({ name: 'RBC Heritage', startDate: masters.startDate, status: SportEventStatus.IN_PROGRESS, roundCount: 4 });
+    fields.set(heritage.id, [golfer('h1', [done(1, ROUND_1_DONE)]), golfer('h2', [done(1, after(ROUND_1_DONE, -20))])]);
+    world.contests.set(contest.id, { ...contest, sportEventIds: [masters.id, heritage.id] });
+    const recordMany = outbox.recordMany.bind(outbox);
+    let calls = 0;
+    outbox.recordMany = (...args) => {
+      calls += 1;
+      return calls === 1 ? Promise.reject(new Error('database unavailable')) : recordMany(...args);
+    };
+
+    await expect(standings().service.tellContest(contest.id, after(ROUND_1_DONE, 31))).rejects.toThrow('database unavailable');
 
     expect(emailsTo(ana.user.id)).toHaveLength(1);
   });

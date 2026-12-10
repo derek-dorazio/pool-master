@@ -37,9 +37,12 @@ function sportEventLiveStandingsJob(jobs: Pick<BackgroundJobQueue, 'request'>, s
  * that moment is due. Its dedupe key holds one waiting per contest and minute, so a burst of writes
  * queues one, while a later write (another week settled in the same sitting, which holds the email
  * back to tell both) queues its own, due when that moment is.
+ *
+ * The minute is rounded up, never down: a moment made mid-minute is due a buffer after it, and a
+ * job run before that finds nothing due and, with no sweep to look again, would never send (#2849).
  */
 export function contestLiveStandingsJob(jobs: Pick<BackgroundJobQueue, 'request'>, contestId: string, runAt: Date): BackgroundJobRequest {
-  const minute = new Date(Math.floor(runAt.getTime() / 60_000) * 60_000);
+  const minute = new Date(Math.ceil(runAt.getTime() / 60_000) * 60_000);
   return jobs.request(BackgroundJobType.CONTEST_LIVE_STANDINGS, { contestId }, {
     runAt: minute,
     dedupeKey: `${BackgroundJobType.CONTEST_LIVE_STANDINGS}:${contestId}:${minute.toISOString()}`,
