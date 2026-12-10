@@ -1,10 +1,12 @@
 /**
  * When a round of games is finished (#877): there is no
  * round-level record, so it is read off the round's games. A round is finished once every one of
- * its games has its result or was cancelled, and it finished when the last of them was written: a
- * game records no result time of its own, so its last write is when its result went in.
+ * its games has its result or was cancelled, and it finished when the last result went in: the
+ * latest of its matches' completion times, each read from its Games (`matchCompletedAt`, #2996).
+ * A later write that touches a decided match (a play-in link, a spread) never moves it. A round
+ * whose every match was cancelled has no result time, so its matches' last write stands in.
  */
-import { type SportEventRoundMatch, DECIDED_MATCH_STATUSES } from '@poolmaster/shared/domain';
+import { type SportEventRoundMatch, DECIDED_MATCH_STATUSES, matchCompletedAt } from '@poolmaster/shared/domain';
 import type { FinishedRound } from '../stroke-play/finished-rounds';
 
 
@@ -19,14 +21,16 @@ export function isMatchRoundDecided(
 
 /** The highest round whose every game is decided, or null before any is. */
 export function lastFinishedMatchRound(
-  matches: readonly Pick<SportEventRoundMatch, 'roundNumber' | 'status' | 'updatedAt'>[],
+  matches: readonly Pick<SportEventRoundMatch, 'roundNumber' | 'status' | 'updatedAt' | 'games'>[],
 ): FinishedRound | null {
   const roundNumbers = [...new Set(matches.map((match) => match.roundNumber))]
     .sort((left, right) => right - left);
   for (const roundNumber of roundNumbers) {
     if (isMatchRoundDecided(matches, roundNumber)) {
       const games = matches.filter((match) => match.roundNumber === roundNumber);
-      return { roundNumber, finishedAt: new Date(Math.max(...games.map((match) => match.updatedAt.getTime()))) };
+      const completed = games.flatMap((match) => matchCompletedAt(match)?.getTime() ?? []);
+      const times = completed.length > 0 ? completed : games.map((match) => match.updatedAt.getTime());
+      return { roundNumber, finishedAt: new Date(Math.max(...times)) };
     }
   }
   return null;
