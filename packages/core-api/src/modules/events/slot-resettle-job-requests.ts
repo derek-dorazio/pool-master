@@ -51,9 +51,15 @@ export const RESETTLE_CHECK_EVERY_MS = 10 * 60 * 1000;
 /** How long the close job waits in all before it gives up and leaves the findings open. */
 const RESETTLE_GIVE_UP_AFTER_MS = 24 * 60 * 60 * 1000;
 
-/** The Re-settle's first job, which the root admin's request queues. */
+/**
+ * The Re-settle's first job, which the root admin's request queues. Keyed by the slot, so a double
+ * submit (or a retried request) while one waits queues nothing more (#3015): two would re-settle
+ * the slot twice and queue two contest jobs for each contest, each keyed by its own request.
+ */
 export function resettleSlotContestsJob(jobs: Pick<BackgroundJobQueue, 'request'>, payload: { seasonSlotId: string; sportEventId: string; requestedAt: Date }): BackgroundJobRequest {
-  return jobs.request(BackgroundJobType.RESETTLE_SLOT_CONTESTS, { ...payload, requestedAt: payload.requestedAt.toISOString() });
+  return jobs.request(BackgroundJobType.RESETTLE_SLOT_CONTESTS, { ...payload, requestedAt: payload.requestedAt.toISOString() }, {
+    dedupeKey: `${BackgroundJobType.RESETTLE_SLOT_CONTESTS}:${payload.seasonSlotId}`,
+  });
 }
 
 /**

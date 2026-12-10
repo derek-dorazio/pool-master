@@ -79,6 +79,16 @@ describe('a root admin\'s Re-settle of a slot', () => {
     expect(queuedJobs(enqueueAll).map((job) => [job.type, job.payload])).toEqual([[BackgroundJobType.RESETTLE_SLOT_CONTESTS, slotPayload]]);
   });
 
+  it('queues one slot job when the same slot is asked for twice before the first runs, and answers both requests with the plan', async () => {
+    const { service, jobRows } = setup({ candidates: [candidate('contest-a'), candidate('contest-b')] });
+
+    const first = await service.resettle({ sportEventId: EVENT, seasonSlotId: SLOT, actorUserId: ADMIN });
+    const second = await service.resettle({ sportEventId: EVENT, seasonSlotId: SLOT, actorUserId: ADMIN });
+
+    expect(second).toEqual(first);
+    expect(jobRows.rows.filter((row) => row.type === BackgroundJobType.RESETTLE_SLOT_CONTESTS)).toHaveLength(1);
+  });
+
   it('refuses a slot the event does not cover with 404 SEASON_SLOT_NOT_FOUND, and one not COMPLETED with no settled squares contest with 409 SEASON_SLOT_NOT_COMPLETED, queueing nothing', async () => {
     const live = setup({ status: SeasonSlotStatus.IN_PROGRESS, candidates: [] });
 
