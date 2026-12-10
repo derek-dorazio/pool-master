@@ -353,6 +353,23 @@ describe('CommissionerNotices', () => {
       expect(textTo('EVENT_COMING_UP', jordan.id, family)).not.toContain('Last year');
     });
 
+    it("finds last year's edition in the league's previous Season, not in the event's own Season though one there started earlier, nor two Seasons back when the previous Season had none", async () => {
+      const office = world.addLeague({ name: 'Office League' });
+      const casey = person(office.id, 'Casey');
+      const twoBack = event({ name: 'The Masters', sportLeagueSeasonId: 'season-2024', championshipYear: 2024, status: SportEventStatus.COMPLETED, startDate: new Date('2024-04-11T12:00:00.000Z') });
+      event({ name: 'Another Open', sportLeagueSeasonId: 'season-2025', championshipYear: 2025, status: SportEventStatus.COMPLETED, startDate: new Date('2025-04-17T12:00:00.000Z') });
+      const thisSeasonTest = event({ name: 'The Masters', status: SportEventStatus.COMPLETED, startDate: inDays(-20) });
+      for (const [edition, name] of [[twoBack, 'Masters 2024'], [thisSeasonTest, 'Masters Test Run']] as const) {
+        const contest = world.addContest(office.id, { name, status: ContestStatus.COMPLETED, sportEventIds: [edition.id] });
+        settle(contest.id, [[`${name} Champs`, 1]]);
+      }
+      event({ name: 'The Masters', startDate: inDays(9) });
+
+      await notices().queueDue(NOW);
+
+      expect(textTo('EVENT_COMING_UP', casey.id, office)).not.toContain('Last year');
+    });
+
     it("reads last year's winners of the league's contests on the previous edition in one read, however many contests (#1336)", async () => {
       const office = world.addLeague({ name: 'Office League' });
       const casey = person(office.id, 'Casey');
