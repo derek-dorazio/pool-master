@@ -16,7 +16,10 @@ import {
 } from '../helpers';
 import {
   afterCommit,
+  afterRollback,
   inUnitOfWork,
+  logUnitOfWorkFailuresTo,
+  mayFailOnConstraint,
   JOB_UNIT_OF_WORK,
   outsideUnitOfWork,
   unitOfWork,
@@ -25,6 +28,11 @@ import {
 import { unitOfWorkRoutes } from '../../../packages/core-api/src/plugins/unit-of-work';
 import { ReadCache } from '../../../packages/core-api/src/core/read-cache';
 import { releaseSportEventJob } from '../../../packages/core-api/src/modules/events/release-sport-event-job';
+import { BackgroundJobQueue, BackgroundJobRunner, DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs';
+import { PrismaBackgroundJobRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
+import { jobHandlers, testCurrentJobStart } from '../../support/in-memory-background-jobs';
+import { callsLogging, fakeLogger } from '../../support/fake-logger';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(() => teardownIntegrationTests());
@@ -262,6 +270,69 @@ describe('unit of work helpers', () => {
   });
 });
 
+describe('a write whose constraint failure the caller answers', () => {
+  it('undoes only the refused write: the error reaches the caller, the next query works, and the earlier write commits', async () => {
+    const kept = addressOf('kept');
+    const after = addressOf('after');
+    await unitOfWork(refusing, async () => {
+      await suppress(refusing, kept);
+      // The same address again: its unique key refuses it.
+      await expect(mayFailOnConstraint(() => suppress(refusing, kept))).rejects.toMatchObject({ code: 'P2002' });
+      await suppress(refusing, after);
+    }, JOB_UNIT_OF_WORK);
+
+    expect(await suppressed(kept)).toBe(true);
+    expect(await suppressed(after)).toBe(true);
+  });
+
+  it('refuses one started beside another still open in the same unit of work, writing nothing', async () => {
+    const first = addressOf('beside-first');
+    const second = addressOf('beside-second');
+    await expect(unitOfWork(refusing, async () => {
+      await Promise.all([
+        mayFailOnConstraint(() => suppress(refusing, first)),
+        mayFailOnConstraint(() => suppress(refusing, second)),
+      ]);
+    }, JOB_UNIT_OF_WORK)).rejects.toThrow(/ran beside another/);
+
+    expect(await suppressed(first)).toBe(false);
+    expect(await suppressed(second)).toBe(false);
+  });
+});
+
+describe('failures a unit of work reports rather than throws', () => {
+  afterEach(() => { logUnitOfWorkFailuresTo(fakeLogger()); });
+
+  it('runs every after-commit hook and keeps the commit when one hook throws, logging it', async () => {
+    const logger = fakeLogger();
+    logUnitOfWorkFailuresTo(logger);
+    const email = addressOf('hook-throws');
+    const ran: string[] = [];
+
+    await unitOfWork(refusing, async () => {
+      await suppress(refusing, email);
+      afterCommit(() => { throw new Error('a hook fails'); });
+      afterCommit(() => ran.push('next hook'));
+    }, JOB_UNIT_OF_WORK);
+
+    expect(await suppressed(email)).toBe(true);
+    expect(ran).toEqual(['next hook']);
+    expect(callsLogging(logger.error, 'unitOfWork.afterCommit.failed')).toHaveLength(1);
+  });
+
+  it('throws the work\'s own error when the record kept after its rollback fails too, logging the record\'s failure', async () => {
+    const logger = fakeLogger();
+    logUnitOfWorkFailuresTo(logger);
+
+    await expect(unitOfWork(refusing, async () => {
+      await afterRollback(async () => { throw new Error('the record fails'); });
+      throw new Error('the work fails');
+    }, JOB_UNIT_OF_WORK)).rejects.toThrow('the work fails');
+
+    expect(callsLogging(logger.error, 'unitOfWork.afterRollback.failed')).toHaveLength(1);
+  });
+});
+
 describe('unit of work for jobs', () => {
   it('rolls back a job\'s writes and the jobs it queued when its handler throws, and records the failure', async () => {
     const email = addressOf('job');
@@ -287,6 +358,37 @@ describe('unit of work for jobs', () => {
     expect(rows).toEqual([expect.objectContaining({ sportEventId, lastError: expect.stringContaining('fails after writing') as unknown })]);
     expect(rows[0]?.status).not.toBe(BackgroundJobStatus.SUCCEEDED);
     await getPrisma().backgroundJob.deleteMany({ where: { sportEventId: { in: [sportEventId, followUpEventId] } } });
+  });
+});
+
+describe('unit of work for a job that lost its claim', () => {
+  it('keeps none of the writes of a try whose job was claimed again before its outcome was recorded, and logs the lost claim', async () => {
+    const email = addressOf('claim-lost');
+    const sportEventId = randomUUID();
+    const logger = fakeLogger();
+    const jobs = new PrismaBackgroundJobRepository(refusing);
+    const queue = new BackgroundJobQueue({ jobs, currentStart: testCurrentJobStart });
+    const runner = new BackgroundJobRunner({
+      unitOfWork: new PrismaUnitOfWork(refusing, JOB_UNIT_OF_WORK),
+      jobs,
+      logger,
+      handlers: jobHandlers({
+        RELEASE_SPORT_EVENT: async (_payload, { jobId }) => {
+          await suppress(refusing, email);
+          // Another task claims the job again while this try runs: its attempt moves on.
+          await getPrisma().backgroundJob.update({ where: { id: jobId }, data: { attempts: { increment: 1 } } });
+          return DISCARD_BACKGROUND_JOB;
+        },
+      }),
+      abandonedRuns: { failRunsOfJob: async () => 0 },
+    });
+
+    await unitOfWork(refusing, () => queue.enqueueAll([releaseSportEventJob(queue, sportEventId)]), JOB_UNIT_OF_WORK);
+    await runner.drain();
+
+    expect(await suppressed(email)).toBe(false);
+    expect(callsLogging(logger.warn, 'backgroundJobs.claimLost')).toHaveLength(1);
+    await getPrisma().backgroundJob.deleteMany({ where: { sportEventId } });
   });
 });
 

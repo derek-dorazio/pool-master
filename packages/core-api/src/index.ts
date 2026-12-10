@@ -13,7 +13,7 @@ import { etagPlugin } from './plugins/etag-support';
 import { requestLoggingContext } from './plugins/request-logging-context';
 import { requestReadMemo } from './plugins/request-read-memo';
 import { unitOfWorkRoutes } from './plugins/unit-of-work';
-import { JOB_UNIT_OF_WORK, unitOfWorkClient } from './core/unit-of-work';
+import { JOB_UNIT_OF_WORK, logUnitOfWorkFailuresTo, unitOfWorkClient } from './core/unit-of-work';
 import { requestJobStart } from './plugins/request-job-start';
 import { requestQueryUsage } from './plugins/request-query-usage';
 import { FASTIFY_AJV_OPTIONS } from './plugins/string-transforms';
@@ -467,6 +467,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   app.register(requestQueryUsage);
   app.register(swaggerPlugin);
   // Before every route, so each write route's handler runs in one unit of work (#3005).
+  logUnitOfWorkFailuresTo(app.log);
   app.register(unitOfWorkRoutes);
   // Before every route, so each id in a route path is a UUID checked before the route runs (#2863).
   app.register(idPathParametersPlugin);

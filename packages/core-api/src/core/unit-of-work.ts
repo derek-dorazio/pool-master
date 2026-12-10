@@ -22,9 +22,31 @@ interface UnitOfWorkScope {
   readonly afterCommit: Array<() => void>;
   readonly afterEnd: Array<() => void>;
   readonly afterRollback: Array<() => Promise<unknown>>;
+  /** Savepoints open on the transaction now: more than enclose the running code means two run at once. */
+  savepointsOpen: number;
 }
 
 const scope = new AsyncLocalStorage<UnitOfWorkScope>();
+
+/** Where a unit of work reports a failure it does not throw: an after-commit hook or a rollback record. */
+export interface UnitOfWorkFailureLog {
+  error(bindings: { action: string; err: unknown }, message: string): void;
+}
+
+/** Until the app names its logger, a failure not thrown is still reported, as a process warning. */
+let failureLog: UnitOfWorkFailureLog = {
+  error({ action, err }, message) {
+    process.emitWarning(`${message} (${action}): ${err instanceof Error ? err.message : String(err)}`);
+  },
+};
+
+/** Names the logger that hears of after-commit hooks and rollback records that failed. The app calls it once at startup. */
+export function logUnitOfWorkFailuresTo(log: UnitOfWorkFailureLog): void {
+  failureLog = log;
+}
+
+/** How many `mayFailOnConstraint` savepoints enclose the running code, within its unit of work. */
+const savepointDepth = new AsyncLocalStorage<number>();
 
 /**
  * Set inside `writesCommitOneByOne`: work whose writes each commit alone, as every write did before
@@ -133,22 +155,36 @@ export function storeFromRead<T>(reason: string, work: () => T): T {
  * named), so that inside a unit of work its failure undoes only itself: Postgres aborts a whole
  * transaction on a failed statement, and the caller's next query would fail with it. Outside a
  * unit of work it just runs. Its failure still throws for the caller to answer.
+ *
+ * Never run two at once within one unit of work (a `Promise.all` over such writes): they share the
+ * transaction, and the first one's rollback would undo the other's savepoint. One started while
+ * another is open beside it (not around it) throws, so the misuse fails instead of undoing the
+ * wrong write.
  */
 export async function mayFailOnConstraint<T>(work: () => Promise<T>): Promise<T> {
   const open = scope.getStore();
   if (!open) return work();
-  // Transaction control, like BEGIN and COMMIT, is not one of the request's queries (its budget).
-  // poolmaster-allow-raw-sql: a savepoint, which Prisma's interactive transactions cannot open
-  await outsideQueryUsage(async () => { await open.tx.$executeRaw`SAVEPOINT may_fail_on_constraint`; });
+  const depth = savepointDepth.getStore() ?? 0;
+  if (open.savepointsOpen !== depth) {
+    throw new Error('mayFailOnConstraint ran beside another on the same unit of work; run them one after another');
+  }
+  open.savepointsOpen += 1;
   try {
-    const result = await work();
-    // poolmaster-allow-raw-sql: releases the savepoint above
-    await outsideQueryUsage(async () => { await open.tx.$executeRaw`RELEASE SAVEPOINT may_fail_on_constraint`; });
-    return result;
-  } catch (error) {
-    // poolmaster-allow-raw-sql: undoes only the failed write, keeping the transaction usable
-    await outsideQueryUsage(async () => { await open.tx.$executeRaw`ROLLBACK TO SAVEPOINT may_fail_on_constraint`; });
-    throw error;
+    // Transaction control, like BEGIN and COMMIT, is not one of the request's queries (its budget).
+    // poolmaster-allow-raw-sql: a savepoint, which Prisma's interactive transactions cannot open
+    await outsideQueryUsage(async () => { await open.tx.$executeRaw`SAVEPOINT may_fail_on_constraint`; });
+    try {
+      const result = await savepointDepth.run(depth + 1, work);
+      // poolmaster-allow-raw-sql: releases the savepoint above
+      await outsideQueryUsage(async () => { await open.tx.$executeRaw`RELEASE SAVEPOINT may_fail_on_constraint`; });
+      return result;
+    } catch (error) {
+      // poolmaster-allow-raw-sql: undoes only the failed write, keeping the transaction usable
+      await outsideQueryUsage(async () => { await open.tx.$executeRaw`ROLLBACK TO SAVEPOINT may_fail_on_constraint`; });
+      throw error;
+    }
+  } finally {
+    open.savepointsOpen -= 1;
   }
 }
 
@@ -171,17 +207,33 @@ export async function unitOfWork<T>(client: PrismaClient, work: () => Promise<T>
   let result: T;
   try {
     result = await base.$transaction(
-      async (tx) => scope.run({ tx, afterCommit: hooks, afterEnd: ended, afterRollback: failureRecords }, work),
+      async (tx) => scope.run({ tx, afterCommit: hooks, afterEnd: ended, afterRollback: failureRecords, savepointsOpen: 0 }, work),
       { timeout: limits.timeoutMs, maxWait: limits.maxWaitMs },
     );
   } catch (error) {
-    for (const hook of ended) hook();
-    for (const record of failureRecords) await unitOfWork(client, record, limits);
+    for (const hook of ended) runReporting(hook, 'unitOfWork.afterEnd.failed');
+    for (const record of failureRecords) {
+      // A record that fails is reported; the error the work threw is still the one thrown.
+      try {
+        await unitOfWork(client, record, limits);
+      } catch (recordError) {
+        failureLog.error({ action: 'unitOfWork.afterRollback.failed', err: recordError }, 'A record kept after a rollback failed');
+      }
+    }
     throw error;
   }
-  for (const hook of ended) hook();
-  for (const hook of hooks) hook();
+  for (const hook of ended) runReporting(hook, 'unitOfWork.afterEnd.failed');
+  // The writes have committed: a hook that fails is reported and the rest still run.
+  for (const hook of hooks) runReporting(hook, 'unitOfWork.afterCommit.failed');
   return result;
+}
+
+function runReporting(hook: () => void, action: string): void {
+  try {
+    hook();
+  } catch (error) {
+    failureLog.error({ action, err: error }, 'A hook after a unit of work failed');
+  }
 }
 
 function baseOf(client: PrismaClient): PrismaClient {

@@ -753,11 +753,21 @@ when it answers and roll back together when it throws, so no failure leaves half
   transaction and sent after it. Work that calls out between its writes commits each write alone
   until it is split into fetch, then one unit of work: `writesCommitOneByOne(reason, …)`, whose
   reason names the ticket that splits it; the job types still on that list are
-  `JOBS_COMMITTING_EACH_WRITE`.
+  `JOB_COMMITS_EACH_WRITE`.
 - **Batches commit per batch.** A retention delete or a long import commits each batch on its
   own, so no transaction runs long.
 - **A failure that keeps a record.** A failed try's count, which the throw after it would roll back
-  with the rest, is written with `afterRollback`, in a unit of work of its own.
+  with the rest, is written with `afterRollback`, in a unit of work of its own. A record that
+  fails is logged; the error the work threw is still the one thrown. An `afterCommit` hook that
+  fails is logged too: the writes have committed, so the rest still run and the answer still goes
+  out.
+- **A write whose constraint failure the caller answers** (a unique key taken, a row still named)
+  runs in `mayFailOnConstraint`, a savepoint, because Postgres aborts the whole transaction on a
+  failed statement. Never run two at once within one unit of work (a `Promise.all` over such
+  writes): one started beside another open one throws.
+- **Connections.** A write route keeps one pooled connection for its whole handler, and a job one
+  for up to its limit; a lease renewal takes a second. The pool size is in
+  `infrastructure/terraform/README.md` *Database Connection Pool*.
 - **Limits.** A write route's transaction may stay open 30 seconds and wait 10 for a connection
   (`ROUTE_UNIT_OF_WORK`); a job's or sweep's 120 and 10 (`JOB_UNIT_OF_WORK`). Work longer than
   that splits into batches.
