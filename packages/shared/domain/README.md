@@ -54,6 +54,7 @@ are covered by the `sports/` row, not one row each.
 | Unplayed match statuses and voided picks | `match-status.ts` | `isMatchUnplayed`, `gamePickVoidReasonOf` |
 | A Game that is overdue | `game-overdue.ts` | `gameOverdueExpectedEnd` |
 | A participant's current round | `latest-participant-round.ts` | `latestParticipantRound` |
+| An event's opening round (lowest round among its games) | `opening-round.ts` | `openingRoundNumber` |
 | Each round's progress | `round-progress.ts` | `roundProgressOf` |
 | The order a field is tiered or priced in | `field-ordering.ts` | `orderField` |
 | Tier profiles and placing a field in tiers | `tier-profiles.ts` | `placeByLayout` (the one choice of `placeInTiers` or `placeInRanges`), for team and player sets alike |

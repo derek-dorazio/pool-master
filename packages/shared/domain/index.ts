@@ -23,6 +23,7 @@ export * from './contest-rules-text';
 export * from './sport-event-lifecycle';
 export * from './match-status';
 export * from './field-ordering';
+export * from './opening-round';
 export * from './round-progress';
 export * from './sport-event-contests';
 export * from './email-delivery';

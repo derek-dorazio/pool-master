@@ -314,11 +314,6 @@ export function hasRoundMatchStarted(match: RoundMatchTiming, sportEvent: EventT
   return hasMatchStarted(match, sportEvent, now);
 }
 
-/** The event's opening round: the lowest round any of its games is played in, 1 for an event with none. */
-export function openingRoundNumber(games: readonly Pick<RoundMatchTiming, 'roundNumber'>[]): number {
-  return games.length > 0 ? Math.min(...games.map((game) => game.roundNumber)) : 1;
-}
-
 /**
  * Whether a pick on one game can change (#716), under the engine's pick window: until the event
  * starts, or until that game kicks off while the contest takes picks and the event is not over

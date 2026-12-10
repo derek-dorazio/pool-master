@@ -873,10 +873,12 @@ export class InMemoryContestWorld {
       findById: async (id) => this.sportEvents.get(id) ?? null,
       findByIds: async (ids) => ids.flatMap((id) => this.sportEvents.get(id) ?? []),
       // Each read ordered by start, as the database orders them.
-      findBySportInStatuses: async (sport, statuses, audience) => this.eventsWhere((event) => event.sport === sport && statuses.includes(event.status)
-        && (!audience.forMember || (event.status !== SportEventStatus.DRAFT && this.isSportLeagueOn(event.sportLeagueId)))),
-      findBySeason: async (sportLeagueSeasonId, audience) => this.eventsWhere((event) => event.sportLeagueSeasonId === sportLeagueSeasonId
-        && (!audience.forMember || event.status !== SportEventStatus.DRAFT)),
+      findBySportInStatuses: async (sport, statuses) => this.eventsWhere((event) => event.sport === sport && statuses.includes(event.status)),
+      findReleasedBySportInStatuses: async (sport, statuses) => this.eventsWhere((event) => event.sport === sport && statuses.includes(event.status)
+        && event.status !== SportEventStatus.DRAFT && this.isSportLeagueOn(event.sportLeagueId)),
+      findBySeason: async (sportLeagueSeasonId) => this.eventsWhere((event) => event.sportLeagueSeasonId === sportLeagueSeasonId),
+      findReleasedBySeason: async (sportLeagueSeasonId) => this.eventsWhere((event) => event.sportLeagueSeasonId === sportLeagueSeasonId
+        && event.status !== SportEventStatus.DRAFT),
       findBySportLeague: async (sportLeagueId, statuses) => this.eventsWhere((event) => event.sportLeagueId === sportLeagueId
         && (statuses === undefined || statuses.includes(event.status))),
       findDraftsWithSlotStartingWithin: async (after, by) => this.eventsWhere((event) => event.status === SportEventStatus.DRAFT

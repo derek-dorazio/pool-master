@@ -125,11 +125,6 @@ export interface ParticipantRanking {
   ranking: number | null;
 }
 
-/** Who reads an event list (#431, #1812): a member sees released events of sport leagues switched on. */
-export interface SportEventListAudience {
-  forMember: boolean;
-}
-
 /**
  * The sport league is stored with the event, and its Season must be that league's (#2010). `providerRef` is the provider's id
  * for an event the sync creates (#2004): it is kept under its Season's league's selected provider
@@ -292,20 +287,21 @@ export interface SportEventRepository {
   findPlacedGames(sportEventId: string, providerId: string): Promise<ReadonlyArray<{ seasonSlotId: string; providerGameId: string }>>;
   /**
    * A sport's events (its sport leagues' sport, #2042) in one of the statuses, by start date then
-   * name: what Create contest chooses from. Never paged (§16).
-   * Cases:
-   * - root-admin: every event in the statuses, DRAFT and switched-off sport leagues included
-   * - for-member: only released events (#431) of sport leagues switched on (#1812)
+   * name: a root admin's list, DRAFT and switched-off sport leagues included. Never paged (§16).
    */
-  findBySportInStatuses(sport: Sport, statuses: readonly SportEventStatus[], audience: SportEventListAudience): Promise<SportEvent[]>;
+  findBySportInStatuses(sport: Sport, statuses: readonly SportEventStatus[]): Promise<SportEvent[]>;
   /**
-   * One Season's events (#2003), by start date then name. Never paged (§16).
-   * Cases:
-   * - root-admin: every event of the Season
-   * - for-member: only its released events (#431); a switched-off league's Season still reads, for
-   *   the contests already made on it (#1812)
+   * A sport's released events (#431) of sport leagues switched on (#1812) in one of the statuses, by
+   * start date then name: what Create contest offers a member. Never paged (§16).
    */
-  findBySeason(sportLeagueSeasonId: string, audience: SportEventListAudience): Promise<SportEvent[]>;
+  findReleasedBySportInStatuses(sport: Sport, statuses: readonly SportEventStatus[]): Promise<SportEvent[]>;
+  /** One Season's events (#2003), by start date then name: a root admin's list, DRAFT included. Never paged (§16). */
+  findBySeason(sportLeagueSeasonId: string): Promise<SportEvent[]>;
+  /**
+   * One Season's released events (#431), by start date then name: a member's list. A switched-off
+   * league's Season still reads, for the contests already made on it (#1812). Never paged (§16).
+   */
+  findReleasedBySeason(sportLeagueSeasonId: string): Promise<SportEvent[]>;
   /**
    * A sport league's events, every Season, by start date then name: the root admin's and the
    * test-data loaders' list, and the player tier sets' build. Never paged (§16).

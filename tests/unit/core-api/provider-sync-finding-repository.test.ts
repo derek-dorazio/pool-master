@@ -64,7 +64,7 @@ describe('PrismaProviderSyncFindingRepository — own-row subjects', () => {
     await repository.resolveOpenOfLeagueAtProvider({ kind: ProviderSyncFindingKind.SEASON_MISSING, sportLeagueId: 'league-1', providerId: 'provider-1' }, AT);
 
     const wheres = updateMany.mock.calls.map(([args]) => args.where);
-    expect(wheres[0]).toEqual({ kind: ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING, status: ProviderSyncFindingStatus.OPEN, sportLeagueId: 'league-1', participantId: { notIn: ['team-1'] } });
+    expect(wheres[0]).toEqual({ kind: ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING, status: ProviderSyncFindingStatus.OPEN, sportLeagueId: 'league-1', participantId: { not: null, notIn: ['team-1'] } });
     expect(wheres[1]).toEqual({ kind: ProviderSyncFindingKind.SEASON_MISSING, status: ProviderSyncFindingStatus.OPEN, sportLeagueId: 'league-1', providerId: 'provider-1' });
   });
 });
