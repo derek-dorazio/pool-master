@@ -45,7 +45,7 @@ import type {
 } from '@poolmaster/shared/db';
 import { TEST_PROVIDER_ROWS } from './balldontlie-provider-rows';
 import type { SportEventBracketServiceDeps } from '../../packages/core-api/src/modules/events/sport-event-bracket-service';
-import { type CompetitionFormat, chooseTierSetSlot, chooseTierSetSlots, EventGrouping, eventNameOf, compareMatchPlaces, compareSeasonSlots, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, type CalendarWeek, findSportRow, isTestEvent, providerSourceIdOf, requireProviderCodeOfSourceId, scoresDueSince, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, isMatchUnplayed, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, TierSetKind, type TierSetTemplateListing } from '@poolmaster/shared/domain';
+import { type CompetitionFormat, chooseTierSetSlot, chooseTierSetSlots, EventGrouping, eventNameOf, compareMatchPlaces, compareSeasonSlots, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, type CalendarWeek, findSportRow, isTestEvent, providerSourceIdOf, requireProviderCodeOfSourceId, scoresDueSince, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, isMatchUnplayed, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, SportEventStatus, TierSetKind, type TierSetTemplateListing } from '@poolmaster/shared/domain';
 import { sportEventSlots, sportPlay } from './sport-play';
 import type {
   AutoReleaseCheck,
@@ -756,16 +756,16 @@ export class InMemorySportEvents {
         }
         return fields;
       },
-      // No sport filter: every event is golf while Sport has one member.
-      findAll: async (filters) => this.events.filter((row) => (
-        (filters.statuses === undefined || filters.statuses.includes(row.status))
-        && (filters.sportLeagueId === undefined || row.sportLeagueId === filters.sportLeagueId)
-        && (filters.sportLeagueSeasonId === undefined || row.sportLeagueSeasonId === filters.sportLeagueSeasonId)
-        && (filters.slotDefinitionIds === undefined || row.slotDefinitions.some((definition) => filters.slotDefinitionIds?.includes(definition.id) === true))
-        && (!filters.releasedOnly || row.status !== 'DRAFT')
-        // An event's league the store never made (addEvent's default) counts as on.
-        && (!filters.activeSportLeaguesOnly || !this.sportLeagues.some((league) => league.id === row.sportLeagueId && !league.isActive))
-      )),
+      // A member reads released events only; a sport's, only of leagues switched on (an event's league
+      // the store never made, addEvent's default, counts as on).
+      findBySportInStatuses: async (sport, statuses, audience) => this.events.filter((row) => row.sport === sport && statuses.includes(row.status)
+        && (!audience.forMember || (row.status !== SportEventStatus.DRAFT && !this.sportLeagues.some((league) => league.id === row.sportLeagueId && !league.isActive)))),
+      findBySeason: async (sportLeagueSeasonId, audience) => this.events.filter((row) => row.sportLeagueSeasonId === sportLeagueSeasonId
+        && (!audience.forMember || row.status !== SportEventStatus.DRAFT)),
+      findBySportLeague: async (sportLeagueId, statuses) => this.events.filter((row) => row.sportLeagueId === sportLeagueId
+        && (statuses === undefined || statuses.includes(row.status))),
+      // No event here has Season slot starts: the due read is the repository's, tested on Postgres.
+      findDraftsWithSlotStartingWithin: async () => [],
       findPreviousEditionIds: async (id) => previousEditionIdsAmong(this.events, id),
       createMany: async (inputs: readonly SportEventCreate[]) => {
         // A Season slot belongs to at most one event: its unique key, raised the same way.

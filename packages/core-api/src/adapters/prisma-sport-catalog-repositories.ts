@@ -18,7 +18,7 @@ import { calendarWeekOf, dateWindowOfMappings, windowsOfMappings, FEED_SCOPE_MAT
 import type {
   PriceAssignment,
   SportEventCreate,
-  SportEventFilters,
+  SportEventListAudience,
   SportEventParticipantCreate,
   SportEventParticipantFieldUpdate,
   SportEventParticipantPatch,
@@ -251,6 +251,9 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
 /** What the one "has this slot started" rule (`hasSeasonSlotStarted`) reads of a Season slot. */
 const SLOT_START_TIMING_SELECT = { startsAt: true, status: true, isTestData: true } as const satisfies Prisma.SportLeagueSeasonCompetitionSlotSelect;
 
+/** What a non-root-admin list reads (#431): DRAFT events are the root admin's alone. */
+const RELEASED_ONLY: Prisma.SportEventWhereInput = { NOT: { status: SportEventStatus.DRAFT } };
+
 /**
  * Events with a slot whose start falls after `after` and by `by` and whose status does not say it
  * has started or been cancelled (#2049): a superset of the events whose next slot to start
@@ -438,32 +441,33 @@ export class PrismaSportEventRepository implements SportEventRepository {
     return rows.map((row) => ({ seasonSlotId: row.sportLeagueSeasonCompetitionSlotId, providerGameId: row.externalId }));
   }
 
-  async findAll(filters: SportEventFilters): Promise<SportEvent[]> {
-    const rows = await this.prisma.sportEvent.findMany({
-      where: {
-        ...(filters.statuses !== undefined && { status: { in: [...filters.statuses] } }),
-        ...((filters.sportLeagueId !== undefined || filters.activeSportLeaguesOnly || filters.sport !== undefined) && {
-          sportLeagueSeason: {
-            ...(filters.sportLeagueId !== undefined && { sportLeagueId: filters.sportLeagueId }),
-            ...((filters.activeSportLeaguesOnly || filters.sport !== undefined) && {
-              sportLeague: {
-                ...(filters.activeSportLeaguesOnly && { isActive: true }),
-                // The event's sport is its sport league's (#2042).
-                ...(filters.sport !== undefined && { sport: { sport: filters.sport } }),
-              },
-            }),
-          },
-        }),
-        ...(filters.sportLeagueSeasonId !== undefined && { sportLeagueSeasonId: filters.sportLeagueSeasonId }),
-        ...(filters.slotDefinitionIds !== undefined && {
-          slots: { some: { seasonSlot: { sportLeagueCompetitionSlotId: { in: [...filters.slotDefinitionIds] } } } },
-        }),
-        ...(filters.releasedOnly && { NOT: { status: SportEventStatus.DRAFT } }),
-        ...(filters.slotStillToStartWithin !== undefined && slotStillToStartWithin(filters.slotStillToStartWithin.after, filters.slotStillToStartWithin.by)),
-      },
-      include: SPORT_EVENT_INCLUDE,
-      orderBy: [{ startDate: 'asc' }, { name: 'asc' }],
+  async findBySportInStatuses(sport: Sport, statuses: readonly SportEventStatus[], audience: SportEventListAudience): Promise<SportEvent[]> {
+    return this.findEventsWhere({
+      status: { in: [...statuses] },
+      // The event's sport is its sport league's (#2042).
+      sportLeagueSeason: { sportLeague: { sport: { sport }, ...(audience.forMember && { isActive: true }) } },
+      ...(audience.forMember && RELEASED_ONLY),
     });
+  }
+
+  async findBySeason(sportLeagueSeasonId: string, audience: SportEventListAudience): Promise<SportEvent[]> {
+    return this.findEventsWhere({ sportLeagueSeasonId, ...(audience.forMember && RELEASED_ONLY) });
+  }
+
+  async findBySportLeague(sportLeagueId: string, statuses?: readonly SportEventStatus[]): Promise<SportEvent[]> {
+    return this.findEventsWhere({
+      sportLeagueSeason: { sportLeagueId },
+      ...(statuses !== undefined && { status: { in: [...statuses] } }),
+    });
+  }
+
+  async findDraftsWithSlotStartingWithin(after: Date, by: Date): Promise<SportEvent[]> {
+    return this.findEventsWhere({ status: SportEventStatus.DRAFT, ...slotStillToStartWithin(after, by) });
+  }
+
+  /** The events a named read asks for, in the lists' one order: start date, then name. */
+  private async findEventsWhere(where: Prisma.SportEventWhereInput): Promise<SportEvent[]> {
+    const rows = await this.prisma.sportEvent.findMany({ where, include: SPORT_EVENT_INCLUDE, orderBy: [{ startDate: 'asc' }, { name: 'asc' }] });
     return rows.map(toSportEvent);
   }
 

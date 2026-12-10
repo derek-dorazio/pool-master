@@ -47,7 +47,7 @@ import type { FinalBoxScoreWait } from '../ingestion/stats/final-box-score-wait'
 export interface PlayerTierSetServiceDeps {
   sportLeagues: Pick<SportLeagueRepository, 'findById'>;
   platformTierProfiles: Pick<PlatformTierProfileRepository, 'findById'>;
-  sportEvents: Pick<SportEventRepository, 'findAll'>;
+  sportEvents: Pick<SportEventRepository, 'findBySportLeague'>;
   tiers: Pick<SportEventSlotTierRepository, 'findTierSlots'>;
   playerSets: PlayerTierSetRepository;
   /** The event's matches, whose results say which teams are out before a slot. */
@@ -100,7 +100,7 @@ export class PlayerTierSetService {
     }
     const [profile, events] = await Promise.all([
       this.deps.platformTierProfiles.findById(league.playerPlatformTierProfileId),
-      this.deps.sportEvents.findAll({ sportLeagueId, statuses: PLAYER_SET_EVENT_STATUSES }),
+      this.deps.sportEvents.findBySportLeague(sportLeagueId, PLAYER_SET_EVENT_STATUSES),
     ]);
     if (profile === null) {
       throw new Error(`Player tier profile ${league.playerPlatformTierProfileId} of sport league ${sportLeagueId} was not found.`);
