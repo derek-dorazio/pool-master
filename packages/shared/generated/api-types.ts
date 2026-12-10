@@ -2076,7 +2076,7 @@ export interface paths {
         };
         /**
          * List contest configuration templates
-         * @description The seeded configurations a contest can be created from. Anyone may read them, signed in or not: they are product copy shown on the public How to Play page. Every filter is optional; the create flow asks for the chosen event's sport league's active templates (every template is one league's) covering one of the event's slot definitions.
+         * @description The seeded configurations a contest can be created from. Anyone may read them, signed in or not: they are product copy shown on the public How to Play page. The query asks one of three questions: one sport league's templates, active or not (sportLeagueId); every active template (active=true); or Create contest's choices, the sport league's active templates covering one of the chosen event's slot definitions (sportLeagueId and slotDefinitionIds). Any other combination is refused (400 CONTEST_CONFIG_TEMPLATE_LIST_QUERY_UNSUPPORTED).
          */
         get: operations["listContestConfigTemplates"];
         put?: never;
@@ -4001,26 +4001,6 @@ export interface paths {
         patch: operations["updateProviderLeague"];
         trace?: never;
     };
-    "/api/v1/ingestion/sync-runs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List provider sync runs inside a time window
-         * @description The sync-run history, filtered by provider, sport and status and bounded by a submission-time window. `to` defaults to now and `from` to 6 hours before `to`; nothing pages the result. Newest submission first. Each run carries its outcome only; read one run's detailed diagnostics with getProviderSyncRun. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
-         */
-        get: operations["listProviderSyncRuns"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/ingestion/sync-runs/{syncRunId}": {
         parameters: {
             query?: never;
@@ -4250,7 +4230,7 @@ export interface paths {
         };
         /**
          * List background jobs for the Activity grid
-         * @description Every background job queued inside a window (syncs, emails, settlements, releases and the rest), filtered by kind, status, sport league and event, newest first. Nothing pages the result; the filters narrow it. `to` defaults to now; `from` to 24 hours before it, or to 30 days before it (every job kept) when a sportLeagueId or sportEventId narrows the read. A `from` after `to` answers 400 ACTIVITY_WINDOW_INVALID. A league's activity is its own jobs and the jobs on any of its events. Each sync job names the sync runs it ran; read one with getProviderSyncRun. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
+         * @description Every background job queued inside a window (syncs, emails, settlements, releases and the rest), narrowed to a sport league or an event, newest first. The grid filters by kind and status itself. Nothing pages the result; the filters narrow it. `to` defaults to now; `from` to 24 hours before it, or to 30 days before it (every job kept) when a sportLeagueId or sportEventId narrows the read. A `from` after `to` answers 400 ACTIVITY_WINDOW_INVALID. A league's activity is its own jobs and the jobs on any of its events. Each sync job names the sync runs it ran; read one with getProviderSyncRun. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         get: operations["listActivity"];
         put?: never;
@@ -9820,11 +9800,6 @@ export interface components {
              * @description Only participants of this sport league.
              */
             sportLeagueId?: string;
-            /**
-             * @description Only participants in this status. Omitted: every status.
-             * @enum {string}
-             */
-            status?: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
         };
         /** @description Participant-list response. */
         ParticipantListResponse: {
@@ -18615,16 +18590,16 @@ export interface components {
                 } | null;
             };
         };
-        /** @description Filters for listing contest configuration templates. Every filter is optional. */
+        /** @description Which templates to list (#2984), one of three questions: sportLeagueId alone, sportLeagueId with slotDefinitionIds, or active=true alone. Any other combination is refused (400 CONTEST_CONFIG_TEMPLATE_LIST_QUERY_UNSUPPORTED). */
         ListContestConfigTemplatesQuery: {
             /**
              * Format: uuid
-             * @description Only this sport league's templates; never another league's. Omitted: every template regardless of league. The create flow passes the chosen event's sport league.
+             * @description This sport league's templates; never another league's. Alone: all of them, active or not (the root admin League page). With slotDefinitionIds: Create contest's choices.
              */
             sportLeagueId?: string;
-            /** @description Only templates covering one of these slot definitions (#2010): repeat the parameter for several. The create flow passes the chosen event's (SportEventDto.slotDefinitionIds). */
+            /** @description With sportLeagueId, only that league's active templates covering one of these slot definitions (#2010): Create contest's choices for the chosen event (SportEventDto.slotDefinitionIds). Repeat the parameter for several. */
             slotDefinitionIds?: string[];
-            /** @description Only active (true) or inactive (false) templates. Omitted: both. The create flow asks for active ones. */
+            /** @description true alone: every active template of every sport league (How to Play). */
             active?: boolean;
         };
         /** @description Available seeded contest templates for commissioner create flow. */
@@ -34254,108 +34229,6 @@ export interface components {
                 [key: string]: unknown;
             }) | null;
         };
-        /** @description Filters over the sync-run history. A submission-time window bounds it; nothing pages it. */
-        ProviderSyncRunListQuery: {
-            /**
-             * Format: uuid
-             * @description Only the runs of this Provider.
-             */
-            providerId?: string;
-            /**
-             * @description Only the runs of this sport's sport leagues. A run with no sport league is in no sport.
-             * @enum {string}
-             */
-            sport?: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS";
-            /** @enum {string} */
-            status?: "SUBMITTED" | "IN_PROGRESS" | "COMPLETED" | "FAILED" | "CANCELLED";
-            /**
-             * Format: date-time
-             * @description Earliest submission time to include. Defaults to 6 hours before `to`.
-             */
-            from?: string;
-            /**
-             * Format: date-time
-             * @description Latest submission time to include. Defaults to now.
-             */
-            to?: string;
-        };
-        /** @description Sync runs submitted inside the requested window, newest submission first, each with its outcome only. */
-        ProviderSyncRunListResponse: {
-            syncRuns: {
-                id: string;
-                /**
-                 * Format: uuid
-                 * @description The Provider the run read.
-                 */
-                providerId: string;
-                /** @description That Provider's name. */
-                providerName: string;
-                /**
-                 * @description The run's sport, its sport league's; null for a run with no sport league.
-                 * @enum {string|null}
-                 */
-                sport: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS" | null;
-                /** @description The provider's id for the run's event, read through sportEventId; null for a whole-sport run and for a provider event linked to no event of ours. */
-                eventId: string | null;
-                /**
-                 * @description What a sync run syncs: a sport league's EVENTS, an event's FIELD, or an event's SCORES.
-                 * @enum {string}
-                 */
-                kind: "EVENTS" | "FIELD" | "SCORES" | "ROSTER" | "BOX_SCORES";
-                /**
-                 * @description What started a job or sync run: a SCHEDULE, the provider's WEBHOOK, a person acting through a root ADMIN route (Sync now, Release) or a league's COMMISSIONER tools, or the SYSTEM (another job, or upkeep such as a stale board's rebuild). A person's trigger is the role the route requires, not their highest role. A sync run has its job's.
-                 * @enum {string}
-                 */
-                trigger: "SCHEDULE" | "WEBHOOK" | "ADMIN" | "COMMISSIONER" | "SYSTEM";
-                /**
-                 * Format: uuid
-                 * @description The sport league an EVENTS run synced, or a FIELD or SCORES run's event's league, where known.
-                 */
-                sportLeagueId: string | null;
-                /**
-                 * Format: uuid
-                 * @description The PoolMaster event a FIELD or SCORES run synced, where known.
-                 */
-                sportEventId: string | null;
-                /**
-                 * Format: uuid
-                 * @description The background job that ran it (its Activity row); null when no job ran it.
-                 */
-                backgroundJobId: string | null;
-                /** @enum {string} */
-                status: "SUBMITTED" | "IN_PROGRESS" | "COMPLETED" | "FAILED" | "CANCELLED";
-                /**
-                 * Format: date-time
-                 * @description ISO 8601 datetime string.
-                 */
-                startedAt: string | null;
-                /**
-                 * Format: date-time
-                 * @description ISO 8601 datetime string.
-                 */
-                completedAt: string | null;
-                /**
-                 * Format: date-time
-                 * @description When the run was submitted.
-                 */
-                createdAt: string;
-                /**
-                 * @description Why the run ended as it did, where its status alone does not say; null otherwise. The web words it with the status and counts (#2095).
-                 * @enum {string|null}
-                 */
-                outcomeCode: "NOTHING_MAPPED" | "NO_PLAYER_STATS" | "INTERRUPTED" | null;
-                /** @description A FAILED run's error, as the provider or the sync raised it; null for any other run. */
-                errorMessage: string | null;
-                /** @description The run's numeric counts by name, for diagnostics; empty until it reports any. */
-                stats: {
-                    [key: string]: number;
-                };
-                /** @description The rows the run created, updated or deleted; null until it completes, and for a failed run. */
-                changedCount: number | null;
-                /** @description The errors the run hit; a FAILED run has at least one. A problem the sync found is a sync finding, not part of the run. */
-                errorCount: number;
-            }[];
-        };
         /** @description A manual sync submission. The runs execute asynchronously after the request is accepted. */
         ProviderManualSyncSubmissionResponse: {
             /** @enum {string} */
@@ -34468,7 +34341,7 @@ export interface components {
              * @description The job's handler. Its kind follows from it.
              * @enum {string}
              */
-            type: "SYNC_EVENT_FIELD" | "SYNC_EVENT_SCORES" | "CONTEST_STARTED_EMAILS" | "CONTEST_SETTLED_EMAILS" | "CONTEST_EVENT_CHANGED_EMAILS" | "CONTEST_REOPENED_EMAILS" | "SETTLE_SLOT_CONTESTS" | "SETTLE_CONTEST" | "RESETTLE_SLOT_CONTESTS" | "RESETTLE_CONTEST" | "CLOSE_RESETTLED_SLOT_FINDINGS" | "CONTEST_RESULTS_CORRECTED_EMAILS" | "SETTLE_GAME_CONTESTS" | "SETTLE_GAME_CONTEST" | "REBUILD_LEADERBOARDS" | "SYNC_LEAGUE_EVENTS" | "RELEASE_SPORT_EVENT" | "SYNC_EVENT_GAMES_AND_TIERS" | "ACTIVATE_EVENT_CONTESTS" | "RESOLVE_MAPPED_PARTICIPANT_FINDINGS" | "REFRESH_SLOT_TIEBREAKERS" | "RECHECK_EVENT_REMINDERS" | "REFRESH_SEASON_SLOT_DATES" | "SYNC_LEAGUE_ROSTER" | "REFRESH_SLOT_STATUS" | "REFRESH_EVENT_STATUS" | "REFRESH_SEASON_COMPETITION_STATUS" | "REFRESH_SEASON_PHASE_STATUS" | "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR" | "YEAR_IN_REVIEW_EMAILS" | "REOPEN_EVENT_CONTESTS" | "SCORE_GAME_PLAYERS" | "SYNC_EVENT_BOX_SCORES" | "RATE_LEAGUE_PLAYERS" | "VOID_UNPLAYED_GAME_PICKS" | "BACKFILL_RATING_BOX_SCORES" | "BUILD_PLAYER_TIER_SETS" | "CROWN_DUE_CUPS" | "FLAG_CROWNED_CUP_CORRECTION" | "REMAP_PROVIDER" | "DRAW_SQUARES_BOARD" | "RECHECK_ALL_REMINDERS" | "CONTEST_ENTRY_REMINDERS" | "SWEEPSTAKES_DRAW_RECEIPTS" | "CHECK_CHAMPIONSHIP_YEAR" | "LEAGUE_PLAN_PREVIEW_ENDING_EMAILS" | "LEAGUE_MEMBER_JOINED_EMAILS" | "LEAGUE_COMMISSIONER_NOTICES" | "DRAW_SWEEPSTAKES" | "CHECK_PROVIDER_FINDINGS" | "REOPEN_VOIDED_ENTRY_WEEKS";
+            type: "SYNC_EVENT_FIELD" | "SYNC_EVENT_SCORES" | "CONTEST_STARTED_EMAILS" | "CONTEST_SETTLED_EMAILS" | "CONTEST_EVENT_CHANGED_EMAILS" | "CONTEST_REOPENED_EMAILS" | "SETTLE_SLOT_CONTESTS" | "SETTLE_CONTEST" | "RESETTLE_SLOT_CONTESTS" | "RESETTLE_CONTEST" | "CLOSE_RESETTLED_SLOT_FINDINGS" | "CONTEST_RESULTS_CORRECTED_EMAILS" | "SETTLE_GAME_CONTESTS" | "SETTLE_GAME_CONTEST" | "REBUILD_LEADERBOARDS" | "SYNC_LEAGUE_EVENTS" | "RELEASE_SPORT_EVENT" | "SYNC_EVENT_GAMES_AND_TIERS" | "ACTIVATE_EVENT_CONTESTS" | "RESOLVE_MAPPED_PARTICIPANT_FINDINGS" | "REFRESH_SLOT_TIEBREAKERS" | "RECHECK_EVENT_REMINDERS" | "REFRESH_SEASON_SLOT_DATES" | "SYNC_LEAGUE_ROSTER" | "REFRESH_SLOT_STATUS" | "REFRESH_EVENT_STATUS" | "REFRESH_SEASON_COMPETITION_STATUS" | "REFRESH_SEASON_PHASE_STATUS" | "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR" | "YEAR_IN_REVIEW_EMAILS" | "REOPEN_EVENT_CONTESTS" | "SCORE_GAME_PLAYERS" | "SYNC_EVENT_BOX_SCORES" | "RATE_LEAGUE_PLAYERS" | "VOID_UNPLAYED_GAME_PICKS" | "BACKFILL_RATING_BOX_SCORES" | "BUILD_PLAYER_TIER_SETS" | "CROWN_DUE_CUPS" | "FLAG_CROWNED_CUP_CORRECTION" | "REMAP_PROVIDER" | "DRAW_SQUARES_BOARD" | "RECHECK_ALL_REMINDERS" | "CONTEST_ENTRY_REMINDERS" | "SWEEPSTAKES_DRAW_RECEIPTS" | "CHECK_CHAMPIONSHIP_YEAR" | "LEAGUE_PLAN_PREVIEW_ENDING_EMAILS" | "LEAGUE_MEMBER_JOINED_EMAILS" | "LEAGUE_COMMISSIONER_NOTICES" | "SPORT_EVENT_LIVE_STANDINGS" | "CONTEST_LIVE_STANDINGS" | "SPORT_EVENT_STILL_DRAFT_EMAILS" | "DRAW_SWEEPSTAKES" | "CHECK_PROVIDER_FINDINGS" | "REOPEN_VOIDED_ENTRY_WEEKS";
             /**
              * @description What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
              * @enum {string}
@@ -34566,16 +34439,6 @@ export interface components {
         /** @description Filters over Activity. A queue-time window bounds it; nothing pages it. */
         ActivityListQuery: {
             /**
-             * @description What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
-             * @enum {string}
-             */
-            kind?: "SYNC" | "EMAIL" | "SETTLEMENT" | "RELEASE" | "OTHER";
-            /**
-             * @description QUEUED waits for its run time, RUNNING is claimed, SUCCEEDED finished, FAILED will not run again.
-             * @enum {string}
-             */
-            status?: "QUEUED" | "RUNNING" | "SUCCEEDED" | "FAILED";
-            /**
              * Format: uuid
              * @description The league's own jobs and the jobs on any of its events.
              */
@@ -34602,7 +34465,7 @@ export interface components {
                  * @description The job's handler. Its kind follows from it.
                  * @enum {string}
                  */
-                type: "SYNC_EVENT_FIELD" | "SYNC_EVENT_SCORES" | "CONTEST_STARTED_EMAILS" | "CONTEST_SETTLED_EMAILS" | "CONTEST_EVENT_CHANGED_EMAILS" | "CONTEST_REOPENED_EMAILS" | "SETTLE_SLOT_CONTESTS" | "SETTLE_CONTEST" | "RESETTLE_SLOT_CONTESTS" | "RESETTLE_CONTEST" | "CLOSE_RESETTLED_SLOT_FINDINGS" | "CONTEST_RESULTS_CORRECTED_EMAILS" | "SETTLE_GAME_CONTESTS" | "SETTLE_GAME_CONTEST" | "REBUILD_LEADERBOARDS" | "SYNC_LEAGUE_EVENTS" | "RELEASE_SPORT_EVENT" | "SYNC_EVENT_GAMES_AND_TIERS" | "ACTIVATE_EVENT_CONTESTS" | "RESOLVE_MAPPED_PARTICIPANT_FINDINGS" | "REFRESH_SLOT_TIEBREAKERS" | "RECHECK_EVENT_REMINDERS" | "REFRESH_SEASON_SLOT_DATES" | "SYNC_LEAGUE_ROSTER" | "REFRESH_SLOT_STATUS" | "REFRESH_EVENT_STATUS" | "REFRESH_SEASON_COMPETITION_STATUS" | "REFRESH_SEASON_PHASE_STATUS" | "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR" | "YEAR_IN_REVIEW_EMAILS" | "REOPEN_EVENT_CONTESTS" | "SCORE_GAME_PLAYERS" | "SYNC_EVENT_BOX_SCORES" | "RATE_LEAGUE_PLAYERS" | "VOID_UNPLAYED_GAME_PICKS" | "BACKFILL_RATING_BOX_SCORES" | "BUILD_PLAYER_TIER_SETS" | "CROWN_DUE_CUPS" | "FLAG_CROWNED_CUP_CORRECTION" | "REMAP_PROVIDER" | "DRAW_SQUARES_BOARD" | "RECHECK_ALL_REMINDERS" | "CONTEST_ENTRY_REMINDERS" | "SWEEPSTAKES_DRAW_RECEIPTS" | "CHECK_CHAMPIONSHIP_YEAR" | "LEAGUE_PLAN_PREVIEW_ENDING_EMAILS" | "LEAGUE_MEMBER_JOINED_EMAILS" | "LEAGUE_COMMISSIONER_NOTICES" | "DRAW_SWEEPSTAKES" | "CHECK_PROVIDER_FINDINGS" | "REOPEN_VOIDED_ENTRY_WEEKS";
+                type: "SYNC_EVENT_FIELD" | "SYNC_EVENT_SCORES" | "CONTEST_STARTED_EMAILS" | "CONTEST_SETTLED_EMAILS" | "CONTEST_EVENT_CHANGED_EMAILS" | "CONTEST_REOPENED_EMAILS" | "SETTLE_SLOT_CONTESTS" | "SETTLE_CONTEST" | "RESETTLE_SLOT_CONTESTS" | "RESETTLE_CONTEST" | "CLOSE_RESETTLED_SLOT_FINDINGS" | "CONTEST_RESULTS_CORRECTED_EMAILS" | "SETTLE_GAME_CONTESTS" | "SETTLE_GAME_CONTEST" | "REBUILD_LEADERBOARDS" | "SYNC_LEAGUE_EVENTS" | "RELEASE_SPORT_EVENT" | "SYNC_EVENT_GAMES_AND_TIERS" | "ACTIVATE_EVENT_CONTESTS" | "RESOLVE_MAPPED_PARTICIPANT_FINDINGS" | "REFRESH_SLOT_TIEBREAKERS" | "RECHECK_EVENT_REMINDERS" | "REFRESH_SEASON_SLOT_DATES" | "SYNC_LEAGUE_ROSTER" | "REFRESH_SLOT_STATUS" | "REFRESH_EVENT_STATUS" | "REFRESH_SEASON_COMPETITION_STATUS" | "REFRESH_SEASON_PHASE_STATUS" | "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR" | "YEAR_IN_REVIEW_EMAILS" | "REOPEN_EVENT_CONTESTS" | "SCORE_GAME_PLAYERS" | "SYNC_EVENT_BOX_SCORES" | "RATE_LEAGUE_PLAYERS" | "VOID_UNPLAYED_GAME_PICKS" | "BACKFILL_RATING_BOX_SCORES" | "BUILD_PLAYER_TIER_SETS" | "CROWN_DUE_CUPS" | "FLAG_CROWNED_CUP_CORRECTION" | "REMAP_PROVIDER" | "DRAW_SQUARES_BOARD" | "RECHECK_ALL_REMINDERS" | "CONTEST_ENTRY_REMINDERS" | "SWEEPSTAKES_DRAW_RECEIPTS" | "CHECK_CHAMPIONSHIP_YEAR" | "LEAGUE_PLAN_PREVIEW_ENDING_EMAILS" | "LEAGUE_MEMBER_JOINED_EMAILS" | "LEAGUE_COMMISSIONER_NOTICES" | "SPORT_EVENT_LIVE_STANDINGS" | "CONTEST_LIVE_STANDINGS" | "SPORT_EVENT_STILL_DRAFT_EMAILS" | "DRAW_SWEEPSTAKES" | "CHECK_PROVIDER_FINDINGS" | "REOPEN_VOIDED_ENTRY_WEEKS";
                 /**
                  * @description What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
                  * @enum {string}
@@ -34708,7 +34571,7 @@ export interface components {
                  * @description The job's handler. Its kind follows from it.
                  * @enum {string}
                  */
-                type: "SYNC_EVENT_FIELD" | "SYNC_EVENT_SCORES" | "CONTEST_STARTED_EMAILS" | "CONTEST_SETTLED_EMAILS" | "CONTEST_EVENT_CHANGED_EMAILS" | "CONTEST_REOPENED_EMAILS" | "SETTLE_SLOT_CONTESTS" | "SETTLE_CONTEST" | "RESETTLE_SLOT_CONTESTS" | "RESETTLE_CONTEST" | "CLOSE_RESETTLED_SLOT_FINDINGS" | "CONTEST_RESULTS_CORRECTED_EMAILS" | "SETTLE_GAME_CONTESTS" | "SETTLE_GAME_CONTEST" | "REBUILD_LEADERBOARDS" | "SYNC_LEAGUE_EVENTS" | "RELEASE_SPORT_EVENT" | "SYNC_EVENT_GAMES_AND_TIERS" | "ACTIVATE_EVENT_CONTESTS" | "RESOLVE_MAPPED_PARTICIPANT_FINDINGS" | "REFRESH_SLOT_TIEBREAKERS" | "RECHECK_EVENT_REMINDERS" | "REFRESH_SEASON_SLOT_DATES" | "SYNC_LEAGUE_ROSTER" | "REFRESH_SLOT_STATUS" | "REFRESH_EVENT_STATUS" | "REFRESH_SEASON_COMPETITION_STATUS" | "REFRESH_SEASON_PHASE_STATUS" | "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR" | "YEAR_IN_REVIEW_EMAILS" | "REOPEN_EVENT_CONTESTS" | "SCORE_GAME_PLAYERS" | "SYNC_EVENT_BOX_SCORES" | "RATE_LEAGUE_PLAYERS" | "VOID_UNPLAYED_GAME_PICKS" | "BACKFILL_RATING_BOX_SCORES" | "BUILD_PLAYER_TIER_SETS" | "CROWN_DUE_CUPS" | "FLAG_CROWNED_CUP_CORRECTION" | "REMAP_PROVIDER" | "DRAW_SQUARES_BOARD" | "RECHECK_ALL_REMINDERS" | "CONTEST_ENTRY_REMINDERS" | "SWEEPSTAKES_DRAW_RECEIPTS" | "CHECK_CHAMPIONSHIP_YEAR" | "LEAGUE_PLAN_PREVIEW_ENDING_EMAILS" | "LEAGUE_MEMBER_JOINED_EMAILS" | "LEAGUE_COMMISSIONER_NOTICES" | "DRAW_SWEEPSTAKES" | "CHECK_PROVIDER_FINDINGS" | "REOPEN_VOIDED_ENTRY_WEEKS";
+                type: "SYNC_EVENT_FIELD" | "SYNC_EVENT_SCORES" | "CONTEST_STARTED_EMAILS" | "CONTEST_SETTLED_EMAILS" | "CONTEST_EVENT_CHANGED_EMAILS" | "CONTEST_REOPENED_EMAILS" | "SETTLE_SLOT_CONTESTS" | "SETTLE_CONTEST" | "RESETTLE_SLOT_CONTESTS" | "RESETTLE_CONTEST" | "CLOSE_RESETTLED_SLOT_FINDINGS" | "CONTEST_RESULTS_CORRECTED_EMAILS" | "SETTLE_GAME_CONTESTS" | "SETTLE_GAME_CONTEST" | "REBUILD_LEADERBOARDS" | "SYNC_LEAGUE_EVENTS" | "RELEASE_SPORT_EVENT" | "SYNC_EVENT_GAMES_AND_TIERS" | "ACTIVATE_EVENT_CONTESTS" | "RESOLVE_MAPPED_PARTICIPANT_FINDINGS" | "REFRESH_SLOT_TIEBREAKERS" | "RECHECK_EVENT_REMINDERS" | "REFRESH_SEASON_SLOT_DATES" | "SYNC_LEAGUE_ROSTER" | "REFRESH_SLOT_STATUS" | "REFRESH_EVENT_STATUS" | "REFRESH_SEASON_COMPETITION_STATUS" | "REFRESH_SEASON_PHASE_STATUS" | "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR" | "YEAR_IN_REVIEW_EMAILS" | "REOPEN_EVENT_CONTESTS" | "SCORE_GAME_PLAYERS" | "SYNC_EVENT_BOX_SCORES" | "RATE_LEAGUE_PLAYERS" | "VOID_UNPLAYED_GAME_PICKS" | "BACKFILL_RATING_BOX_SCORES" | "BUILD_PLAYER_TIER_SETS" | "CROWN_DUE_CUPS" | "FLAG_CROWNED_CUP_CORRECTION" | "REMAP_PROVIDER" | "DRAW_SQUARES_BOARD" | "RECHECK_ALL_REMINDERS" | "CONTEST_ENTRY_REMINDERS" | "SWEEPSTAKES_DRAW_RECEIPTS" | "CHECK_CHAMPIONSHIP_YEAR" | "LEAGUE_PLAN_PREVIEW_ENDING_EMAILS" | "LEAGUE_MEMBER_JOINED_EMAILS" | "LEAGUE_COMMISSIONER_NOTICES" | "SPORT_EVENT_LIVE_STANDINGS" | "CONTEST_LIVE_STANDINGS" | "SPORT_EVENT_STILL_DRAFT_EMAILS" | "DRAW_SWEEPSTAKES" | "CHECK_PROVIDER_FINDINGS" | "REOPEN_VOIDED_ENTRY_WEEKS";
                 /**
                  * @description What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
                  * @enum {string}
@@ -41243,11 +41106,11 @@ export interface operations {
     listContestConfigTemplates: {
         parameters: {
             query?: {
-                /** @description Only this sport league's templates; never another league's. Omitted: every template regardless of league. The create flow passes the chosen event's sport league. */
+                /** @description This sport league's templates; never another league's. Alone: all of them, active or not (the root admin League page). With slotDefinitionIds: Create contest's choices. */
                 sportLeagueId?: string;
-                /** @description Only templates covering one of these slot definitions (#2010): repeat the parameter for several. The create flow passes the chosen event's (SportEventDto.slotDefinitionIds). */
+                /** @description With sportLeagueId, only that league's active templates covering one of these slot definitions (#2010): Create contest's choices for the chosen event (SportEventDto.slotDefinitionIds). Repeat the parameter for several. */
                 slotDefinitionIds?: string[];
-                /** @description Only active (true) or inactive (false) templates. Omitted: both. The create flow asks for active ones. */
+                /** @description true alone: every active template of every sport league (How to Play). */
                 active?: boolean;
             };
             header?: never;
@@ -47383,8 +47246,6 @@ export interface operations {
                 q?: string;
                 /** @description Only participants of this sport league. */
                 sportLeagueId?: string;
-                /** @description Only participants in this status. Omitted: every status. */
-                status?: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
             };
             header?: never;
             path?: never;
@@ -48767,63 +48628,6 @@ export interface operations {
             };
         };
     };
-    listProviderSyncRuns: {
-        parameters: {
-            query?: {
-                /** @description Only the runs of this Provider. */
-                providerId?: string;
-                /** @description Only the runs of this sport's sport leagues. A run with no sport league is in no sport. */
-                sport?: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS";
-                status?: "SUBMITTED" | "IN_PROGRESS" | "COMPLETED" | "FAILED" | "CANCELLED";
-                /** @description Earliest submission time to include. Defaults to 6 hours before `to`. */
-                from?: string;
-                /** @description Latest submission time to include. Defaults to now. */
-                to?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Sync runs submitted inside the requested window, newest submission first, each with its outcome only. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ProviderSyncRunListResponse"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-        };
-    };
     getProviderSyncRun: {
         parameters: {
             query?: never;
@@ -49610,10 +49414,6 @@ export interface operations {
     listActivity: {
         parameters: {
             query?: {
-                /** @description What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER. */
-                kind?: "SYNC" | "EMAIL" | "SETTLEMENT" | "RELEASE" | "OTHER";
-                /** @description QUEUED waits for its run time, RUNNING is claimed, SUCCEEDED finished, FAILED will not run again. */
-                status?: "QUEUED" | "RUNNING" | "SUCCEEDED" | "FAILED";
                 /** @description The league's own jobs and the jobs on any of its events. */
                 sportLeagueId?: string;
                 sportEventId?: string;

@@ -75,7 +75,7 @@ describe('public read headers (#1181)', () => {
 
   it('serves the plans and the contest templates to a visitor with no session as public', async () => {
     const plans = await getApp().inject({ method: 'GET', url: '/api/v1/plans' });
-    const templates = await getApp().inject({ method: 'GET', url: '/api/v1/contest-config-templates/?sport=GOLF' });
+    const templates = await getApp().inject({ method: 'GET', url: '/api/v1/contest-config-templates/?active=true' });
 
     expect(plans.headers['cache-control']).toBe(PUBLIC_CACHE_CONTROL);
     expect(templates.headers['cache-control']).toBe(PUBLIC_CACHE_CONTROL);
@@ -128,7 +128,7 @@ describe('admin saves clear the public reads they change (#1181)', () => {
 
   it('a contest template update clears the templates and the event pages at the CDN, and the next list read shows it', async () => {
     const admin = await createTestUser({ displayName: 'Cache Template Admin', isRootAdmin: true });
-    const listed = await getApp().inject({ method: 'GET', url: '/api/v1/contest-config-templates/?sport=GOLF' });
+    const listed = await getApp().inject({ method: 'GET', url: '/api/v1/contest-config-templates/?active=true' });
     const template = expectDefined(listed.json<ContestConfigTemplateListResponse>().templates.at(0), 'a golf template');
     const description = `Cached description ${randomUUID()}`;
 
@@ -142,7 +142,7 @@ describe('admin saves clear the public reads they change (#1181)', () => {
 
       expect(response.statusCode).toBe(200);
       expect(getCdnInvalidations().paths()).toEqual([PublicReadPath.CONTEST_CONFIG_TEMPLATES, PublicReadPath.EVENT_PAGES]);
-      const relisted = await getApp().inject({ method: 'GET', url: '/api/v1/contest-config-templates/?sport=GOLF' });
+      const relisted = await getApp().inject({ method: 'GET', url: '/api/v1/contest-config-templates/?active=true' });
       const updated = relisted.json<ContestConfigTemplateListResponse>().templates.find((row) => row.id === template.id);
       expect(updated?.description).toBe(description);
     } finally {

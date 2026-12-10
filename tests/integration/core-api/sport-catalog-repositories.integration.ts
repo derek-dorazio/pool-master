@@ -19,7 +19,7 @@ import {
   PrismaSportLeagueRepository,
   PrismaSportRepository,
 } from '../../../packages/core-api/src/adapters';
-import { eventRoundSlots, freshEventEdition, fixtureSeasonId, mapEventToProvider } from '../../support/event-edition';
+import { eventRoundSlots, freshEventEdition, fixtureSeasonId, keyedSlotDefinitionId, mapEventToProvider, putEventInSlot } from '../../support/event-edition';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { participantLeagueId } from '../../support/participant-league';
@@ -29,8 +29,8 @@ import { insertTestSportLeague } from '../../support/test-sport-league';
 import { linkTestSlot, oneEventSlotId } from '../../support/test-slots';
 import { syncLeagueTo } from '../../support/league-sync';
 import { expectDefined } from '../../support/expect-defined';
-import { createSportEventTierService } from '../../../packages/core-api/src/modules/events/wiring';
 import { seasonTeamIdOf } from '../../support/season-team';
+import { createSportEventTierService } from '../../../packages/core-api/src/modules/events/wiring';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId, testRules } from '../../support/rules-configuration';
 
@@ -455,16 +455,50 @@ describe('PrismaSportEventRepository.findAll', () => {
     expect(fixture.ours(await events().findAll({ sport: Sport.GOLF, releasedOnly: true }))).toEqual([fixture.slotted, fixture.switchedOff, fixture.nextSeason]);
   });
 
-  it('[start-window] lists the events starting before the time asked, leaving out one starting at it', async () => {
-    const fixture = await catalog();
-    const found = await events().findAll({ startsBefore: new Date('2026-05-14T12:00:00.000Z') });
-    expect(fixture.ours(found)).toEqual([fixture.slotted, fixture.hoops]);
-  });
-
   it('[slot-to-start] lists the events with a slot still to start in the window, and none without a slot there', async () => {
     const fixture = await catalog();
     const found = await events().findAll({ sport: Sport.GOLF, slotStillToStartWithin: { after: new Date('2026-05-01T00:00:00.000Z'), by: new Date('2026-05-10T00:00:00.000Z') } });
     expect(fixture.ours(found)).toEqual([fixture.slotted]);
+  });
+});
+
+describe('PrismaSportEventRepository.findPreviousEditionIds (#2975)', () => {
+  it("finds the event's edition in its league's previous Season by championship year, never an earlier one in its own Season nor one two Seasons back", async () => {
+    const sport = await golfSport();
+    const prisma = getPrisma();
+    const league = await insertTestSportLeague(prisma, { sport: sport.sport, name: `Editions ${randomUUID().slice(0, 8)}`, championshipYear: 2026 });
+    const masters = await keyedSlotDefinitionId(prisma, league.id, 'MASTERS');
+    const open = await keyedSlotDefinitionId(prisma, league.id, 'OPEN');
+    const inSlot = async (tag: string, championshipYear: number, definitionId: string, startDate: string) => {
+      const event = await createEvent(tag, { ...(await inSeason(league.id, championshipYear)), startDate: new Date(startDate) });
+      await putEventInSlot(prisma, event.id, definitionId);
+      return event;
+    };
+    await inSlot('masters 2024', 2024, masters, '2024-04-11T12:00:00.000Z');
+    await inSlot('open 2025', 2025, open, '2025-07-17T12:00:00.000Z');
+    await inSlot('masters test run 2026', 2026, masters, '2026-03-01T12:00:00.000Z');
+    const thisYear = await inSlot('masters 2026', 2026, masters, '2026-04-09T12:00:00.000Z');
+    const repository = new PrismaSportEventRepository(getAppPrisma());
+
+    await expect(repository.findPreviousEditionIds(thisYear.id)).resolves.toEqual([]);
+
+    const lastYear = await inSlot('masters 2025', 2025, masters, '2025-04-10T12:00:00.000Z');
+
+    await expect(repository.findPreviousEditionIds(thisYear.id)).resolves.toEqual([lastYear.id]);
+  });
+
+  it('finds no previous edition for an event in no Season slot, nor for one in its league\'s first Season', async () => {
+    const sport = await golfSport();
+    const prisma = getPrisma();
+    const league = await insertTestSportLeague(prisma, { sport: sport.sport, name: `First Season ${randomUUID().slice(0, 8)}`, championshipYear: 2026 });
+    const masters = await keyedSlotDefinitionId(prisma, league.id, 'MASTERS');
+    const first = await createEvent('first season', { ...(await inSeason(league.id, 2026)) });
+    await putEventInSlot(prisma, first.id, masters);
+    const unslotted = await createEvent('no slot', { ...(await inSeason(league.id, 2027)) });
+    const repository = new PrismaSportEventRepository(getAppPrisma());
+
+    await expect(repository.findPreviousEditionIds(first.id)).resolves.toEqual([]);
+    await expect(repository.findPreviousEditionIds(unslotted.id)).resolves.toEqual([]);
   });
 });
 
@@ -528,14 +562,6 @@ describe('ParticipantRepository.search', () => {
     const found = await new PrismaParticipantRepository(getAppPrisma()).search(`Golfer ${tag}`, { sportLeagueId: first.id });
 
     expect(found.map((participant) => participant.id)).toEqual([here.id, retired.id]);
-  });
-
-  it('[one-status] finds only the named status\'s matches in the league, leaving an active one out', async () => {
-    const { tag, first, retired } = await twoLeaguesOfGolfers();
-
-    const found = await new PrismaParticipantRepository(getAppPrisma()).search(`Golfer ${tag}`, { sportLeagueId: first.id, status: 'INACTIVE' });
-
-    expect(found.map((participant) => participant.id)).toEqual([retired.id]);
   });
 });
 
@@ -706,14 +732,13 @@ describe('ParticipantRepository — search and matching', () => {
     await expect(participants.findById(randomUUID())).resolves.toBeNull();
   });
 
-  it('searches by status within a sport league, and an empty search lists every participant of the league by name', async () => {
+  it('lists every participant of the sport league by name, inactive ones too, for an empty search', async () => {
     const sport = await golfSport();
     const league = await participantLeagueId(getPrisma(), sport.id);
     const participants = new PrismaParticipantRepository(getAppPrisma());
     const active = await createParticipant(sport.id, 'Active Golfer');
     const retired = await getPrisma().participant.create({ data: { sportLeagueId: league, name: 'Retired Golfer', participantType: 'INDIVIDUAL', status: 'INACTIVE' } });
 
-    await expect(participants.search('Golfer', { sportLeagueId: league, status: 'INACTIVE' })).resolves.toEqual([expect.objectContaining({ id: retired.id })]);
     expect((await participants.search('  ', { sportLeagueId: league })).map((participant) => participant.id)).toEqual([active.id, retired.id]);
   });
 

@@ -348,6 +348,7 @@ describe('golf contest settlement — which contests settle', () => {
     const runner = jobs.runWith({
       CONTEST_SETTLED_EMAILS: () => Promise.reject(new Error('outbox unavailable')),
       REBUILD_LEADERBOARDS: async () => ({ changedCount: 0 }),
+      SPORT_EVENT_LIVE_STANDINGS: async () => ({ changedCount: 0 }),
     });
     const { league, event, suffix } = await seedCompletedEvent();
     const active = await createSettlementContest({ leagueId: league.id, sportEventId: event.id, name: `Mail Down ${suffix}` });

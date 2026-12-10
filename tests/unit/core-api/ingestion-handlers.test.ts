@@ -37,7 +37,6 @@ function service(overrides: Partial<IngestionService> = {}) {
       providerId: 'feed', providerName: 'Feed', status: null, errorRate: null, lastEventAt: null, activeEventCount: 0, requestsPerMinute: null,
       webhooksEnabled: false, syncedSportLeagueCount: 0, rateLimitedJobsLast24h: 0, settings: null,
     }])),
-    listSyncRuns: jest.fn((..._args: unknown[]) => Promise.resolve([run])),
     getSyncRun: jest.fn((..._args: unknown[]) => Promise.resolve({ ...run, details: null })),
     syncSportEvent: jest.fn((..._args: unknown[]) => Promise.resolve({ sport: Sport.GOLF, eventId: 'e1', requestedKinds: ['SCORES'], submittedAt: AT, syncRuns: [run] })),
   } satisfies Partial<IngestionService>;
@@ -110,20 +109,6 @@ describe('ingestion provider and run handlers', () => {
       handlersOver(service(), failing).updateProviderLeague,
       stubRequest({ params: { providerId: 'p1', providerLeagueId: 'l1' }, body: {} }),
     )).rejects.toBe(boom);
-  });
-
-  it('lists sync runs with the query\'s window read as dates, and an omitted window as none', async () => {
-    const fake = service();
-    const handlers = handlersOver(fake);
-
-    await callHandler(handlers.listSyncRuns, stubRequest({ query: { providerId: 'feed', from: '2026-04-01T00:00:00.000Z', to: '2026-04-30T00:00:00.000Z' } }));
-    const reply = await callHandler(handlers.listSyncRuns, stubRequest({ query: {}, contextLogger: false }));
-
-    expect(fake.listSyncRuns.mock.calls).toEqual([
-      [{ providerId: 'feed', sport: undefined, status: undefined, from: new Date('2026-04-01T00:00:00.000Z'), to: new Date('2026-04-30T00:00:00.000Z') }],
-      [{ providerId: undefined, sport: undefined, status: undefined, from: undefined, to: undefined }],
-    ]);
-    expect(reply.body).toMatchObject({ syncRuns: [{ id: 'run-1' }] });
   });
 
   it('answers a run with its details, and a missing run with 404 SYNC_RUN_NOT_FOUND', async () => {

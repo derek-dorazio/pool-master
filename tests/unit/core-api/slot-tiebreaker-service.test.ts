@@ -57,7 +57,7 @@ describe('SlotTiebreakerService.refresh', () => {
     expect(await service.refresh(EVENT_ID)).toEqual({ changedCount: 1, replacedCount: 0 });
 
     expect(saved[0]?.writes).toEqual([{ sportEventSlotId: 'event-slot-1', tiebreakerGameId: 'g-2', chosen: null }]);
-    expect(saved[0]?.jobs.map((job) => job.type)).toEqual([BackgroundJobType.REBUILD_LEADERBOARDS]);
+    expect(saved[0]?.jobs.map((job) => job.type)).toEqual([BackgroundJobType.REBUILD_LEADERBOARDS, BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]);
     expect(raise).toHaveBeenCalledWith([]);
   });
 
@@ -129,7 +129,7 @@ describe('SlotTiebreakerService, telling the entries that guessed a replaced gam
       { seasonSlotId: 'season-slot-1', tiebreakerGameId: 'g-2', gameStartsAt: LATE },
       { seasonSlotId: 'season-slot-2', tiebreakerGameId: 'g-1', gameStartsAt: EARLY },
     ]);
-    expect(saved[0]?.jobs.map((job) => job.type)).toEqual([BackgroundJobType.REBUILD_LEADERBOARDS, BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS, BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS]);
+    expect(saved[0]?.jobs.map((job) => job.type)).toEqual([BackgroundJobType.REBUILD_LEADERBOARDS, BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS, BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS, BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS]);
   });
 
   it('tells nobody when a slot gets its first game or is left with none, since no guess was made on a game', async () => {
@@ -141,7 +141,7 @@ describe('SlotTiebreakerService, telling the entries that guessed a replaced gam
     await service.refresh(EVENT_ID);
 
     expect(notice.tiebreakerGamesChangedJobs).not.toHaveBeenCalled();
-    expect(saved[0]?.jobs.map((job) => job.type)).toEqual([BackgroundJobType.REBUILD_LEADERBOARDS]);
+    expect(saved[0]?.jobs.map((job) => job.type)).toEqual([BackgroundJobType.REBUILD_LEADERBOARDS, BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]);
   });
 
   it('tells a root admin\'s choice of another game, and not a choice of the game the slot already has', async () => {

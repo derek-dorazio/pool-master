@@ -28,7 +28,7 @@ are covered by the `sports/` row, not one row each.
 | URL segments | `url-segment.ts` | `isUrlSegment` |
 | An account's status: whether it is active (A9), and who may move it to which status | `user-status.ts` | `isActiveAccount`, `isSuspendedAccount`, `userStatusMoveAllowed`; never a status comparison in core-api (the web app reads `status` off the DTO) |
 | A league's structure (phase and slot definitions) in order | `sport-league-structure.ts` | `orderSportLeagueStructure`, `compareSlotDefinitions` |
-| Seasons: the current Season, which to sync, event dates from slots | `sport-league-seasons.ts` | `currentSeasonOf`, `seasonsToSync`, `eventDatesFromSlots` |
+| Seasons: the current Season, the previous Season ("last year's"), which to sync, event dates from slots | `sport-league-seasons.ts` | `currentSeasonOf`, `previousSeasonIds`, `seasonsToSync`, `eventDatesFromSlots` |
 | A slot's periods (quarters, innings) | `slot-periods.ts` | `slotPeriodsOf` |
 | Regular-season calendar weeks: Week k's local Monday-to-Monday bounds from the first game | `calendar-weeks.ts` | `calendarWeek`; never a week date stored or computed elsewhere |
 | Matching a provider's games to Season slots | `slot-matching.ts` | `matchProviderSlots`, `placeSlotsByName` |

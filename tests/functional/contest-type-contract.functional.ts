@@ -25,7 +25,7 @@ describe('SDK Functional: the contest type is named contestType on the wire', ()
     // The seeded PGA Tour, which has active templates; a golf league another test made may sort first.
     const sportLeagueId = await seededSportLeagueId(getFunctionalPrisma(), 'GOLF', 'PGA TOUR');
 
-    const listed = await listContestConfigTemplates({ client: c, query: { sportLeagueId, active: true } });
+    const listed = await listContestConfigTemplates({ client: c, query: { sportLeagueId } });
     expect(listed.response?.status).toBe(200);
     const templates = expectMatchesSchema(ContestConfigTemplateListResponseSchema, listed.data).templates;
     expect(templates.length).toBeGreaterThan(0);

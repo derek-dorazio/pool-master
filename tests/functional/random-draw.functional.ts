@@ -21,6 +21,7 @@ import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
 import { participantLeagueId } from '../support/participant-league';
 import { sportRowKeys } from '../support/sport-rows';
 import { replaceContestRules } from '../support/rules-configuration';
+import { createSlottedEvent } from '../support/slotted-events';
 
 // The random draw (#601) end to end over HTTP: members enter, nobody can pick, the
 // commissioner's draw deals every entry its golfers, and the deal is then final and public.
@@ -73,14 +74,7 @@ async function seedRandomDrawFixture() {
     create: { sport: 'GOLF', ...sportRowKeys('GOLF') },
     update: {},
   });
-  const event = await prisma.sportEvent.create({
-    data: {
-      ...(await freshEventEdition(prisma)),
-      name: 'Draw Functional Event',
-      startDate: new Date('2099-04-20T12:00:00.000Z'),
-      status: 'SCHEDULED',
-    },
-  });
+  const event = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: 'Draw Functional Event', status: 'SCHEDULED', slots: [{ startsAt: new Date('2099-04-20T12:00:00.000Z') }] });
   createdSportEventIds.push(event.id);
   const fieldIds: string[] = [];
   for (let index = 0; index < 3; index += 1) {

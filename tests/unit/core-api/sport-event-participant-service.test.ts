@@ -5,7 +5,7 @@ import { SlotKind, Sport, SportEventStatus, type SportLeagueSeasonSlot, SportEve
 import { SportEventParticipantService } from '../../../packages/core-api/src/modules/events/sport-event-participant-service';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';
 import { expectDefined } from '../../support/expect-defined';
-import { eventRebuildJob } from '../../support/recording-leaderboard-rebuilds';
+import { eventRebuildJob, eventLiveStandingsJob } from '../../support/recording-leaderboard-rebuilds';
 import { RecordingDomainEvents } from '../../support/recording-domain-events';
 import { inMemoryStandardPricing } from '../../support/budget-pricing';
 import { ReadCache } from '../../../packages/core-api/src/core/read-cache';
@@ -223,7 +223,7 @@ describe('SportEventParticipantService — changing the field', () => {
     expect(updateMany).toHaveBeenCalledWith([
       { id: same.id, updates: {} },
       { id: moved.id, updates: { ranking: 2 } },
-    ], [eventRebuildJob(event.id)]);
+    ], [eventRebuildJob(event.id), eventLiveStandingsJob(event.id)]);
     expect([same.ranking, moved.ranking]).toEqual([4, 2]);
   });
 
@@ -347,7 +347,7 @@ describe('SportEventParticipantService.followSeats — a seats-fed draft\'s fiel
 
     expect(result).toEqual({ added: 1, removed: 1, kept: 0 });
     expect(store.field.filter((entry) => entry.sportEventId === event.id).map((entry) => entry.participantId).sort()).toEqual([oregon.id, ohioState.id].sort());
-    expect(store.backgroundJobs).toEqual([eventRebuildJob(event.id)]);
+    expect(store.backgroundJobs).toEqual([eventRebuildJob(event.id), eventLiveStandingsJob(event.id)]);
   });
 
   it('removes only the teams it is told may leave, so one slot\'s seat write never takes off a team another slot is still to seat', async () => {
@@ -467,7 +467,7 @@ describe('SportEventParticipantService — leaderboard rebuild (#1466)', () => {
     await service.updateParticipants(event.id, [{ sportEventParticipantId: added.id, ranking: 3 }]);
     await service.removeParticipant(event.id, added.id);
 
-    expect(store.backgroundJobs).toEqual(Array.from({ length: 3 }, () => eventRebuildJob(event.id)));
+    expect(store.backgroundJobs).toEqual(Array.from({ length: 3 }, () => [eventRebuildJob(event.id), eventLiveStandingsJob(event.id)]).flat());
     expect(domainEvents.changedSportEventIds).toEqual([event.id, event.id, event.id]);
   });
 

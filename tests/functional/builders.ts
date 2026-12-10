@@ -132,6 +132,13 @@ export async function buildRegisteredUser(overrides?: {
   };
 }
 
+/** A new root admin's user id, for a test that sets something by hand as a root admin does below the API. */
+export async function rootAdminUserId(): Promise<string> {
+  const admin = await buildRegisteredUser({ displayName: 'Root Admin' });
+  await promoteToRootAdmin(admin);
+  return admin.userId;
+}
+
 /**
  * Promotes a user to root admin **and re-issues their session** (#213).
  *

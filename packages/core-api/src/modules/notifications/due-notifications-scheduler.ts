@@ -22,7 +22,6 @@ export interface DueNotifications {
 /** Each kind of email that comes due on the clock; a kind's sweep takes its lock by this name. */
 export const DueNotificationKind = {
   ENTRY_REMINDERS: 'ENTRY_REMINDERS',
-  LIVE_STANDINGS: 'LIVE_STANDINGS',
   COMMISSIONER_NOTICES: 'COMMISSIONER_NOTICES',
   DRAFT_EVENT_NOTICES: 'DRAFT_EVENT_NOTICES',
   MEMBER_JOINED_NOTICES: 'MEMBER_JOINED_NOTICES',

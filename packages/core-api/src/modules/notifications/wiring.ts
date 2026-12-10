@@ -159,6 +159,8 @@ export function createDraftEventNotices(prisma: PrismaClient, options: {
   logger: FastifyBaseLogger;
   /** The app's event service, which judges whether a draft is ready to release. */
   releaseReadiness: DraftEventNoticeDeps['releaseReadiness'];
+  /** Where the sweep queues each draft's warning job (#2917). */
+  jobs: DraftEventNoticeDeps['jobs'];
 }): DraftEventNotices {
   return new DraftEventNotices({
     sportEvents: new PrismaSportEventRepository(prisma),
@@ -181,8 +183,10 @@ export function createEntryReceipts(prisma: PrismaClient, options: {
   });
 }
 
+/** Live standings (#877), told by jobs a results write queues (#2849), not by a sweep. */
 export function createLiveStandings(prisma: PrismaClient, options: {
   email: EmailService;
+  jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
   readConfig: () => EmailConfig;
   appBaseUrl: string;
   logger: FastifyBaseLogger;
@@ -244,14 +248,10 @@ export function createPlanPreviewNotices(prisma: PrismaClient, options: {
 
 /**
  * Every clock-driven email, each kind named for the sweep and lock of its own it runs on
- * (`DueNotificationsScheduler`). `memberJoined` is the routes' own, so a join and the sweep share one.
+ * (`DueNotificationsScheduler`). Each is the app's own instance, whose jobs the runner also hands
+ * it (#2847); `memberJoined` is the routes' own too, so a join and the sweep share one.
  */
-export function createDueNotifications(prisma: PrismaClient, options: {
-  email: EmailService;
-  readConfig: () => EmailConfig;
-  appBaseUrl: string;
-  logger: FastifyBaseLogger;
-  planEntitlements: PlanEntitlementsService;
+export function createDueNotifications(options: {
   memberJoined: MemberJoinedNotices;
   /** The app's own entry reminders, whose jobs the runner hands each contest's check (#2848). */
   entryReminders: EntryReminders;
@@ -259,14 +259,13 @@ export function createDueNotifications(prisma: PrismaClient, options: {
   planPreviewNotices: PlanPreviewNotices;
   /** The app's own commissioner notices, whose jobs the runner hands each league's notices (#2850). */
   commissionerNotices: CommissionerNotices;
-  releaseReadiness: DraftEventNoticeDeps['releaseReadiness'];
+  /** The app's own draft event notices, whose jobs the runner hands each draft's warning (#2917). */
+  draftEventNotices: DraftEventNotices;
 }): NamedDueNotifications[] {
-  const { email, readConfig, appBaseUrl, logger, planEntitlements } = options;
   return [
     { kind: DueNotificationKind.ENTRY_REMINDERS, notifications: options.entryReminders },
-    { kind: DueNotificationKind.LIVE_STANDINGS, notifications: createLiveStandings(prisma, { email, readConfig, appBaseUrl, logger, planEntitlements }) },
     { kind: DueNotificationKind.COMMISSIONER_NOTICES, notifications: options.commissionerNotices },
-    { kind: DueNotificationKind.DRAFT_EVENT_NOTICES, notifications: createDraftEventNotices(prisma, { email, appBaseUrl, logger, releaseReadiness: options.releaseReadiness }) },
+    { kind: DueNotificationKind.DRAFT_EVENT_NOTICES, notifications: options.draftEventNotices },
     { kind: DueNotificationKind.MEMBER_JOINED_NOTICES, notifications: options.memberJoined },
     { kind: DueNotificationKind.PLAN_PREVIEW_NOTICES, notifications: options.planPreviewNotices },
   ];

@@ -4,7 +4,7 @@
 
 import type { PrismaClient } from '@prisma/client';
 import type { ChampionshipRepository, FinalContest, FinalContestFilter, TrophyContest } from '@poolmaster/shared/db';
-import { compareCoveredSlots, contestCountsInCup, ContestStatus, type ContestSquadFinish, type SettledContestSquadFinish, ACTIVE_LEAGUE_CONTEST_STATUSES } from '@poolmaster/shared/domain';
+import { compareCoveredSlots, contestCountsInCup, ContestStatus, previousSeasonIds, type ContestSquadFinish, type SettledContestSquadFinish, ACTIVE_LEAGUE_CONTEST_STATUSES } from '@poolmaster/shared/domain';
 import { SLOT_PLACE_SELECT, slotPlaceOf } from './slot-place-select';
 import { eventNameIn, eventNamesOf } from './event-names';
 
@@ -189,15 +189,8 @@ export class PrismaChampionshipRepository implements ChampionshipRepository {
     const seasons = rows.length === 0 ? [] : await this.prisma.sportLeagueSeason.findMany({
       where: { sportLeagueId: { in: [...new Set(rows.map((row) => row.sportLeagueSeason.sportLeagueId))] } },
       select: { id: true, sportLeagueId: true, championshipYear: true },
-      orderBy: { championshipYear: 'asc' },
     });
-    const previousSeason = new Map<string, string>();
-    const lastSeasonOf = new Map<string, string>();
-    for (const season of seasons) {
-      const last = lastSeasonOf.get(season.sportLeagueId);
-      if (last !== undefined) previousSeason.set(season.id, last);
-      lastSeasonOf.set(season.sportLeagueId, season.id);
-    }
+    const previousSeason = previousSeasonIds(seasons);
     const names = await eventNamesOf(this.prisma, rows.flatMap((row) => row.seasonSlots.flatMap(({ seasonSlot }) => (seasonSlot.eventSlot ? [seasonSlot.eventSlot.sportEvent] : []))));
     return rows.flatMap((row): TrophyContest[] => {
       const template = row.configuration?.template;

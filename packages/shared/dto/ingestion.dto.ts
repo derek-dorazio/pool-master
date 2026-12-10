@@ -263,20 +263,6 @@ const ProviderRemapRequestSchema = z.object({
 }).describe('A root admin\'s Run re-mapping on a sport league, before switching its provider (#2032).');
 export type ProviderRemapRequest = z.infer<typeof ProviderRemapRequestSchema>;
 
-export const ProviderSyncRunListQuerySchema = z.object({
-  providerId: z.uuid().optional().describe('Only the runs of this Provider.'),
-  sport: SportDtoSchema.optional().describe('Only the runs of this sport\'s sport leagues. A run with no sport league is in no sport.'),
-  status: ProviderSyncRunStatusSchema.optional(),
-  from: DateTimeSchema.optional().describe('Earliest submission time to include. Defaults to 6 hours before `to`.'),
-  to: DateTimeSchema.optional().describe('Latest submission time to include. Defaults to now.'),
-}).describe('Filters over the sync-run history. A submission-time window bounds it; nothing pages it.');
-export type ProviderSyncRunListQuery = z.infer<typeof ProviderSyncRunListQuerySchema>;
-
-export const ProviderSyncRunListResponseSchema = z.object({
-  syncRuns: z.array(ProviderSyncRunDtoSchema),
-}).describe('Sync runs submitted inside the requested window, newest submission first, each with its outcome only.');
-export type ProviderSyncRunListResponse = z.infer<typeof ProviderSyncRunListResponseSchema>;
-
 export const ProviderManualSyncSubmissionResponseSchema = z.object({
   sport: SportDtoSchema,
   eventId: z.string().describe('Provider event identifier the submitted runs sync.'),
@@ -299,8 +285,6 @@ registerSchema('ProviderSettingRangesDto', ProviderSettingRangesDtoSchema);
 registerSchema('ProviderListResponse', ProviderListResponseSchema);
 registerSchema('ProviderSyncRunDto', ProviderSyncRunDtoSchema);
 registerSchema('ProviderSyncRunDetailDto', ProviderSyncRunDetailDtoSchema);
-registerSchema('ProviderSyncRunListQuery', ProviderSyncRunListQuerySchema);
-registerSchema('ProviderSyncRunListResponse', ProviderSyncRunListResponseSchema);
 registerSchema('ProviderManualSyncSubmissionResponse', ProviderManualSyncSubmissionResponseSchema);
 registerSchema('LeagueEventsSyncRequest', LeagueEventsSyncRequestSchema);
 registerSchema('ProviderRemapRequest', ProviderRemapRequestSchema);

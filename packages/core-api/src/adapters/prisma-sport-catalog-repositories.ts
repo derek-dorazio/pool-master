@@ -75,7 +75,7 @@ import type {
   SlotPricing,
   SlotTierSettings, CompetitionFormat, ContestStatus, ProviderCode
 } from '@poolmaster/shared/domain';
-import { ACTIVE_LEAGUE_CONTEST_STATUSES, eventNameOf, chooseTierSetSlot, chooseTierSetSlots, choosePlayerSetSlots, compareCoveredSlots, tierSetContestTypes, TierSetKind, compareMatchPlaces, compareSeasonSlots, isTestEvent, nextSlotToStart, providerCodeOfSourceId, providerSourceIdOf, requireProviderCodeOfSourceId, slotPeriodsOf, SeasonSlotStatus, slotTierLayoutOf, SportEventParticipantStatus, STARTED_SEASON_SLOT_STATUSES, seatsHoldingRelease, SportEventStatus, ValuationSource } from '@poolmaster/shared/domain';
+import { ACTIVE_LEAGUE_CONTEST_STATUSES, eventNameOf, chooseTierSetSlot, chooseTierSetSlots, choosePlayerSetSlots, compareCoveredSlots, tierSetContestTypes, TierSetKind, compareMatchPlaces, compareSeasonSlots, isTestEvent, nextSlotToStart, previousSeasonIds, providerCodeOfSourceId, providerSourceIdOf, requireProviderCodeOfSourceId, slotPeriodsOf, SeasonSlotStatus, slotTierLayoutOf, SportEventParticipantStatus, STARTED_SEASON_SLOT_STATUSES, seatsHoldingRelease, SportEventStatus, ValuationSource } from '@poolmaster/shared/domain';
 import { forgettingReads, memoizedRead, memoizedReadGroups, memoizedReadMany, ReadMemoKey, type ReadMemoPrefix } from '../core/request-read-memo';
 import { backgroundJobsInsert, insertBackgroundJobs } from './prisma-background-job-repository';
 import { TIER_PROFILE_INCLUDE, toPlatformTierProfile } from './prisma-profile-repositories';
@@ -460,13 +460,34 @@ export class PrismaSportEventRepository implements SportEventRepository {
           slots: { some: { seasonSlot: { sportLeagueCompetitionSlotId: { in: [...filters.slotDefinitionIds] } } } },
         }),
         ...(filters.releasedOnly && { NOT: { status: SportEventStatus.DRAFT } }),
-        ...(filters.startsBefore !== undefined && { startDate: { lt: filters.startsBefore } }),
         ...(filters.slotStillToStartWithin !== undefined && slotStillToStartWithin(filters.slotStillToStartWithin.after, filters.slotStillToStartWithin.by)),
       },
       include: SPORT_EVENT_INCLUDE,
       orderBy: [{ startDate: 'asc' }, { name: 'asc' }],
     });
     return rows.map(toSportEvent);
+  }
+
+  async findPreviousEditionIds(sportEventId: string): Promise<string[]> {
+    const event = await this.prisma.sportEvent.findUnique({
+      where: { id: sportEventId },
+      select: { sportLeagueSeasonId: true, sportLeagueSeason: { select: { sportLeagueId: true } }, slots: { select: { seasonSlot: { select: { sportLeagueCompetitionSlotId: true } } } } },
+    });
+    if (event === null || event.slots.length === 0) return [];
+    const { sportLeagueId } = event.sportLeagueSeason;
+    const seasons = await this.prisma.sportLeagueSeason.findMany({ where: { sportLeagueId }, select: { id: true, sportLeagueId: true, championshipYear: true } });
+    const previousSeasonId = previousSeasonIds(seasons).get(event.sportLeagueSeasonId);
+    if (previousSeasonId === undefined) return [];
+    const slots = await this.prisma.sportLeagueSeasonCompetitionSlot.findMany({
+      where: {
+        sportLeagueId,
+        sportLeagueSeasonId: previousSeasonId,
+        sportLeagueCompetitionSlotId: { in: [...new Set(event.slots.map(({ seasonSlot }) => seasonSlot.sportLeagueCompetitionSlotId))] },
+        eventSlot: { isNot: null },
+      },
+      select: { eventSlot: { select: { sportEventId: true } } },
+    });
+    return [...new Set(slots.flatMap((slot) => (slot.eventSlot === null ? [] : [slot.eventSlot.sportEventId])))].sort();
   }
 
   async createMany(inputs: readonly SportEventCreate[]): Promise<SportEvent[]> {
