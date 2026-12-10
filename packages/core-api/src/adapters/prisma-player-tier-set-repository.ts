@@ -6,6 +6,7 @@ import { Prisma, type PrismaClient } from '@prisma/client';
 import type { PlayerSetPlacement, PlayerSetRow, PlayerTierSetRepository, SportEventSlotTierDefinition, ValuedSlot } from '@poolmaster/shared/db';
 import { SportEventParticipantStatus, TierSetKind } from '@poolmaster/shared/domain';
 import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
+import { mayFailOnConstraint } from '../core/unit-of-work';
 
 const PLAYER_SET = { setKind: TierSetKind.PLAYER } as const;
 
@@ -35,7 +36,7 @@ export class PrismaPlayerTierSetRepository implements PlayerTierSetRepository {
   async writeSet(input: { slot: ValuedSlot; tiers: readonly SportEventSlotTierDefinition[]; placements: readonly PlayerSetPlacement[] }): Promise<boolean> {
     const { slot } = input;
     try {
-      await forgettingReads(ReadMemoKey.sportEventSlotTiers, () => this.prisma.$transaction(async (tx) => {
+      await mayFailOnConstraint(() => forgettingReads(ReadMemoKey.sportEventSlotTiers, () => this.prisma.$transaction(async (tx) => {
         // The tiers' unique keys hold a second writer of the same set off: its insert fails here.
         await tx.sportEventSlotTier.createMany({
           data: input.tiers.map((tier) => ({ sportEventSlotId: slot.id, ...PLAYER_SET, tierKey: tier.tierKey, tierNumber: tier.tierNumber })),
@@ -53,7 +54,7 @@ export class PrismaPlayerTierSetRepository implements PlayerTierSetRepository {
             tierAssignedSource: placement.source,
           })),
         });
-      }));
+      })));
       return true;
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') return false;

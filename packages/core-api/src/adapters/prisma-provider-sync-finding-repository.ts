@@ -26,6 +26,7 @@ import {
 } from '@poolmaster/shared/domain';
 import { eventNameIn, eventNamesOf } from './event-names';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
+import { mayFailOnConstraint } from '../core/unit-of-work';
 
 const FINDING_INCLUDE = {
   sportLeague: { select: { id: true, name: true, sport: { select: { sport: true, urlSegment: true } } } },
@@ -50,11 +51,11 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
     if (bySubject.size === 0) return [];
     for (let attempt = 1; ; attempt += 1) {
       try {
-        return await this.prisma.$transaction(async (tx) => {
+        return await mayFailOnConstraint(() => this.prisma.$transaction(async (tx) => {
           const opened = await raiseIn(tx, [...bySubject.values()], seenAt);
           await insertBackgroundJobs(tx, jobs);
           return opened;
-        });
+        }));
       } catch (error) {
         if (attempt >= RAISE_TRIES || !isUniqueViolation(error)) throw error;
       }

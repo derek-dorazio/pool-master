@@ -18,6 +18,7 @@ import { get } from '../list-route-seeds';
 import { expectConstantQueries } from '../query-scaling';
 import { GAMES_PER_WEEK, matchResults, seasonPlayed, seedSeasonOfTwoWeeks } from '../season-of-two-weeks';
 import { CLOSED_ON_DEFAULTS } from '../../support/points-profiles';
+import { whileTableRefuses } from '../refused-writes';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { automaticResettlesDueNow } from '../../support/automatic-resettle';
 
@@ -118,6 +119,21 @@ describe('a root admin re-settles a completed slot whose result changed (18.B)',
       where: { kind: ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT, seasonSlotId: corrected.week1Slot.seasonSlotId },
       select: { status: true },
     })).resolves.toEqual([{ status: ProviderSyncFindingStatus.RESOLVED }]);
+  });
+
+  it('keeps the contest\'s standings as they were when recording it re-settled fails, since the re-settle job is one unit of work', async () => {
+    const corrected = await weekOneCorrected();
+    const before = await corrected.settled();
+
+    const res = await corrected.resettle();
+    expect(res.statusCode).toBe(200);
+    await whileTableRefuses(getPrisma(), 'contests', 'UPDATE', () => drainBackgroundJobs(), 'NEW.resettled_at IS DISTINCT FROM OLD.resettled_at');
+
+    const after = await corrected.settled();
+    expect(after.slotStandings).toEqual(before.slotStandings);
+    expect(after.totals).toEqual(before.totals);
+    const contest = await getPrisma().contest.findUniqueOrThrow({ where: { id: corrected.contest.id }, select: { resettledAt: true } });
+    expect(contest.resettledAt).toBeNull();
   });
 
   it('resolves every Re-settle finding of the slot, a stats change beside the result change, and leaves another slot\'s open', async () => {

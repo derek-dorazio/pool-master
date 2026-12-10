@@ -32,6 +32,7 @@ import { fakeContestConfigurationRepo, fakeContestRepo } from '../../support/rep
 import { NO_SETTLE_JOBS } from '../../support/event-settlement';
 
 import { buildProviderMapping } from '../../factories';
+import { passThroughUnitOfWork } from '../../support/unit-of-work';
 
 const NOW = new Date('2026-01-15T12:00:00.000Z');
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -74,6 +75,7 @@ function setup() {
   });
   const jobRows = inMemoryBackgroundJobs(() => NOW);
   const scheduler = new SportEventAutoReleaseScheduler({
+    unitOfWork: passThroughUnitOfWork,
     sportEvents,
     jobs: new BackgroundJobQueue({ jobs: jobRows, currentStart: testCurrentJobStart }),
     jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
@@ -399,6 +401,7 @@ describe('SportEventAutoReleaseScheduler: the hourly sweep (#1823)', () => {
     await readySyncedDraft(store, sportLeague.id, 3);
     const logger = fakeLogger();
     const logged = new SportEventAutoReleaseScheduler({
+      unitOfWork: passThroughUnitOfWork,
       sportEvents: store.sportEventRepo(),
       jobs: new BackgroundJobQueue({ jobs: jobRows, currentStart: testCurrentJobStart }),
       jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },

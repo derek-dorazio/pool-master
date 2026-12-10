@@ -12,6 +12,7 @@ import type {
 } from '@poolmaster/shared/db';
 import { ParticipantType, type BackgroundJobRequest, type Participant, type ParticipantStatus } from '@poolmaster/shared/domain';
 import { backgroundJobsInsert } from './prisma-background-job-repository';
+import { mayFailOnConstraint } from '../core/unit-of-work';
 
 export class PrismaParticipantRepository implements ParticipantRepository {
   constructor(private readonly prisma: PrismaClient) {}
@@ -130,7 +131,7 @@ export class PrismaParticipantRepository implements ParticipantRepository {
     jobs: readonly BackgroundJobRequest[] = [],
   ): Promise<Participant | null> {
     try {
-      const row = await this.prisma.$transaction(async (tx) => {
+      const row = await mayFailOnConstraint(() => this.prisma.$transaction(async (tx) => {
         const created = await tx.participant.create({ data: toParticipantCreateData(participant) });
         await tx.participantProviderMapping.create({
           data: {
@@ -144,7 +145,7 @@ export class PrismaParticipantRepository implements ParticipantRepository {
         });
         if (jobs.length > 0) await backgroundJobsInsert(tx, jobs);
         return created;
-      });
+      }));
       return mapToParticipant(row);
     } catch (error) {
       // P2002: another participant of the league already holds the feed id.

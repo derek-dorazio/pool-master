@@ -10,6 +10,8 @@
  * `clear` drops every key, for a write whose reach spans keys.
  */
 
+import { afterCommit, inUnitOfWork } from './unit-of-work';
+
 /** How long a read is kept, unless the environment sets another. */
 export const READ_CACHE_TTL_MS = 30_000;
 
@@ -48,6 +50,8 @@ export class ReadCache<T> {
 
   /** The value for `key` computed within the TTL as of `now`, else `compute`'s, kept. */
   get(key: string, now: Date, compute: () => Promise<T>): Promise<T> {
+    // A read inside a unit of work sees its uncommitted writes, which no one else may share (#3005).
+    if (inUnitOfWork()) return compute();
     const at = now.getTime();
     const cached = this.reads.get(key);
     if (cached && cached.expiresAt > at) {
@@ -63,14 +67,19 @@ export class ReadCache<T> {
     return value;
   }
 
-  /** Drops `key`, so the next read of it computes afresh. */
+  /**
+   * Drops `key`, so the next read of it computes afresh. Inside a unit of work it drops it again
+   * at the commit, since a read meanwhile still saw the old rows.
+   */
   forget(key: string): void {
     this.reads.delete(key);
+    afterCommit(() => { this.reads.delete(key); });
   }
 
-  /** Drops every key, for a write that touches values under many keys at once. */
+  /** Drops every key, for a write that touches values under many keys at once; again at the commit. */
   clear(): void {
     this.reads.clear();
+    afterCommit(() => { this.reads.clear(); });
   }
 
   /** Forgets every value past its TTL, so the cache holds only the keys read lately. */

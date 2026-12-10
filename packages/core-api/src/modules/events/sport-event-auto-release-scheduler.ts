@@ -13,7 +13,7 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
-import type { SportEventRepository } from '@poolmaster/shared/db';
+import type { SportEventRepository, UnitOfWork } from '@poolmaster/shared/db';
 import { autoReleaseHorizon, isWithinAutoReleaseWindow } from '@poolmaster/shared/domain';
 import type { JobLock } from '../../core/job-lock';
 import { LockedSweep } from '../../core/locked-sweep';
@@ -31,6 +31,8 @@ export interface SportEventAutoReleaseSchedulerOptions {
   jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
   /** Keeps the sweep to one server task. */
   jobLock: JobLock;
+  /** Each run of the sweep is one unit of work (#3005). */
+  unitOfWork: UnitOfWork;
   logger?: FastifyBaseLogger;
   now?: () => Date;
 }
@@ -44,6 +46,7 @@ export class SportEventAutoReleaseScheduler {
     this.lockedSweep = new LockedSweep({
       lockKey: SWEEP_LOCK_KEY,
       jobLock: options.jobLock,
+      unitOfWork: options.unitOfWork,
       intervalMs: SWEEP_INTERVAL_MS,
       firstRunAfterMs: FIRST_SWEEP_AFTER_MS,
       label: 'sport event automatic release sweep',

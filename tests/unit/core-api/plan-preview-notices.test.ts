@@ -19,6 +19,7 @@ import { fakeLogger } from '../../support/fake-logger';
 import { inMemoryEmailMessages, type InMemoryEmailMessages } from '../../support/in-memory-email-messages';
 import { failFirstOutboxWrite } from '../../support/outbox-failures';
 import { inMemoryLeagueWorld, type InMemoryLeagueWorld } from '../../support/in-memory-league-world';
+import { passThroughUnitOfWork } from '../../support/unit-of-work';
 
 /** 2:30pm US Eastern (daylight time) on Saturday 2027-04-24: the preview period ends. */
 const ENDS_AT = new Date('2027-04-24T18:30:00.000Z');
@@ -65,6 +66,7 @@ describe('PlanPreviewNotices', () => {
     const sweep = async (now: Date): Promise<void> => {
       await service.queueDue(now);
       await new BackgroundJobRunner({
+        unitOfWork: passThroughUnitOfWork,
         jobs: jobRows,
         handlers: jobHandlers({ LEAGUE_PLAN_PREVIEW_ENDING_EMAILS: planPreviewEndingJobHandler(service, () => now) }),
         logger: fakeLogger(),
