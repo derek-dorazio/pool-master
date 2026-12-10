@@ -84,12 +84,12 @@ async function recorded(messages: EmailMessageRepository, input: EmailMessageRec
   return (await messages.record(input)).message.id;
 }
 
-/** Records an email due at DUE and claims it, so a sender's mark applies to it. */
 /** The claim `claimed` gave an email: its first attempt (#3021). */
 function firstClaim(id: string) {
   return { id, attempts: 1 };
 }
 
+/** Records an email due at DUE and claims it, so a sender's mark applies to it. */
 async function claimed(world: OutboxWorld, input: EmailMessageRecord = queued(world)): Promise<string> {
   const id = await recorded(world.messages, input);
   await world.messages.claimDue({ now: DUE, limit: 50, claimUntil: minutesAfterDue(5), firstTemplateKeys: [] });
