@@ -83,6 +83,7 @@ import { fieldReads } from './field-reads';
 import { InMemoryLeaderboardSnapshots } from './in-memory-leaderboard-snapshots';
 import { sportRowKeys } from './sport-rows';
 import { entrySlotOfEventInFixture } from './contest-rows';
+import { previousEditionIdsAmong } from './sport-event-rows';
 
 /** The status an event's slots stand at when it is seeded at a status: what bubbling would have left them at. */
 const SEASON_SLOT_STATUS_OF_EVENT: Record<SportEventStatus, SeasonSlotStatus> = {
@@ -955,9 +956,9 @@ export class InMemoryContestWorld {
           && (filters.sportLeagueId === undefined || event.sportLeagueId === filters.sportLeagueId)
           && (filters.sportLeagueSeasonId === undefined || event.sportLeagueSeasonId === filters.sportLeagueSeasonId)
           && (filters.slotDefinitionIds === undefined || event.slotDefinitions.some((definition) => filters.slotDefinitionIds?.includes(definition.id) === true))
-          && (filters.startsBefore === undefined || event.startDate < filters.startsBefore)
           && (filters.slotStillToStartWithin === undefined || this.hasSlotStillToStartWithin(event.id, filters.slotStillToStartWithin)))
         .sort((a, b) => a.startDate.getTime() - b.startDate.getTime()),
+      findPreviousEditionIds: async (id) => previousEditionIdsAmong([...this.sportEvents.values()], id),
       findSlots: async (ids) => new Map(ids.map((id) => [id, this.seasonSlotsOf(id)])),
       countParticipants: async (ids) =>
         new Map(ids.map((id) => [id, this.fieldSizes.get(id) ?? 0])),
