@@ -385,8 +385,8 @@ describeRepositoryContract<EntriesWorld>(
         const squad = await w.squad(league);
         const [a, b] = [await enter(w, contest, squad), await enter(w, contest, squad)];
         const otherEntry = await enter(w, other, squad);
-        const [rewritten, kept] = entrySlotIdsOf(contest).map(expectDefined);
-        const [otherSlot] = entrySlotIdsOf(other).map(expectDefined);
+        const [rewritten, kept] = entrySlotIdsOf(contest).map((id) => expectDefined(id));
+        const otherSlot = expectDefined(entrySlotIdsOf(other)[0]);
         const at = (slotId: string, entryId: string, position: number, contestId = contest.id) => ({ ...standing(contestId, entryId, position), contestSeasonSlotId: slotId });
         await w.slotStandings.upsertMany(contest.id, [at(rewritten, a, 1), at(rewritten, b, 2), at(kept, a, 2), at(kept, b, 1)], []);
         await w.slotStandings.upsertMany(other.id, [at(otherSlot, otherEntry, 1, other.id)], []);
