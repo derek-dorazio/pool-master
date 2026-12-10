@@ -890,9 +890,11 @@ export class InMemorySportEvents {
     const setTier = (slot: ValuedSlot, id: string, tier: { sportEventSlotTierId: string; tierOrderIndex: number }) => {
       Object.assign(this.valuationIn(slot, id), tier, { tierAssignedSource: 'MANUAL' });
     };
+    // The field order, as the adapter reads it: by seed, rows with none last, then the participant's name.
+    const nameOf = (participantId: string) => this.participants.find((row) => row.id === participantId)?.name ?? '';
     const bySeed = (sportEventId: string) => this.field
       .filter((row) => row.sportEventId === sportEventId)
-      .sort((left, right) => (left.seedNumber ?? Infinity) - (right.seedNumber ?? Infinity));
+      .sort((left, right) => (left.seedNumber ?? Infinity) - (right.seedNumber ?? Infinity) || compareText(nameOf(left.participantId), nameOf(right.participantId)));
     return {
       findById: async (id) => this.field.find((row) => row.id === id) ?? null,
       findByIds: unexercised('SportEventParticipantRepository.findByIds'),
@@ -901,7 +903,7 @@ export class InMemorySportEvents {
       findPlayersBySportEvent: async () => [],
       findPlayersBySportEvents: async () => [],
       findPlayerFieldForEvent: async () => [],
-      findBySportEvents: async (sportEventIds) => [...sportEventIds].sort().flatMap((sportEventId) => bySeed(sportEventId)),
+      findBySportEvents: async (sportEventIds) => [...new Set(sportEventIds)].sort(compareText).flatMap((sportEventId) => bySeed(sportEventId)),
       isSeated: async (sportEventId) => this.emptySeatCounts.has(sportEventId),
       findFieldForEvent: async ({ sportEventId, sportLeagueId }, seasonSlotId) => bySeed(sportEventId).map((entry) => this.fieldRow(entry, sportLeagueId, seasonSlotId)),
       findFieldsForEvents: async (events) => events.flatMap(({ sportEventId, sportLeagueId }) => bySeed(sportEventId).map((entry) => this.fieldRow(entry, sportLeagueId))),
@@ -944,9 +946,10 @@ export class InMemorySportEvents {
   }
 
   tierRepo(): SportEventSlotTierRepository {
-    const findBySlots = async (slotIds: readonly string[]) => this.tierRows
-      .filter((row) => slotIds.includes(row.sportEventSlotId))
-      .sort((left, right) => left.sportEventSlotId.localeCompare(right.sportEventSlotId) || left.tierNumber - right.tierNumber);
+    // Slot by slot in the order asked, each by tier number, as the adapter's read answers them.
+    const findBySlots = async (slotIds: readonly string[]) => [...new Set(slotIds)].flatMap((slotId) => this.tierRows
+      .filter((row) => row.sportEventSlotId === slotId)
+      .sort((left, right) => left.tierNumber - right.tierNumber));
     return {
       findTierSlots: async (sportEventIds) => new Map(sportEventIds.map((id) => [id, this.events.some((event) => event.id === id) ? this.tierSlotsOf(id) : []])),
       findBySlot: async (slotId) => findBySlots([slotId]),
@@ -1063,6 +1066,10 @@ export class InMemorySportEvents {
   }
 
   valuationRepo(): SportEventSlotParticipantValuationRepository {
+    // By tier number then place in the tier, a row in no tier last, as the adapter orders them.
+    const tierNumberOf = (tierId: string | null) => this.tierRows.find((tier) => tier.id === tierId)?.tierNumber ?? Infinity;
+    const byTierPlace = (left: SportEventSlotParticipantValuation, right: SportEventSlotParticipantValuation) => (
+      tierNumberOf(left.sportEventSlotTierId) - tierNumberOf(right.sportEventSlotTierId) || (left.tierOrderIndex ?? Infinity) - (right.tierOrderIndex ?? Infinity));
     const place = (slot: ValuedSlot, assignments: readonly TierAssignment[]) => {
       for (const assignment of assignments) {
         Object.assign(this.valuationIn(slot, assignment.sportEventParticipantId), {
@@ -1073,8 +1080,8 @@ export class InMemorySportEvents {
       }
     };
     return {
-      findBySlot: async (slotId) => this.valuationRows.filter((row) => row.sportEventSlotId === slotId),
-      findBySlots: async (slotIds) => this.valuationRows.filter((row) => slotIds.includes(row.sportEventSlotId)),
+      findBySlot: async (slotId) => this.valuationRows.filter((row) => row.sportEventSlotId === slotId).sort(byTierPlace),
+      findBySlots: async (slotIds) => this.valuationRows.filter((row) => slotIds.includes(row.sportEventSlotId)).sort(byTierPlace),
       assignTiers: async (slot, assignments) => place(slot, assignments),
       assignSlotTiers: async ({ slot, tierSettings, assignments }) => {
         place(slot, assignments);
