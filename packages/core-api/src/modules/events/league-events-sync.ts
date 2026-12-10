@@ -76,7 +76,7 @@ const UNPLACED_NAME_KIND: Record<ProviderSeasonImport['unplacedNames'][number]['
 };
 
 export interface LeagueEventsSyncOptions {
-  sportLeagues: Pick<SportLeagueRepository, 'findById' | 'findEventSynced'>;
+  sportLeagues: Pick<SportLeagueRepository, 'findById'>;
   seasons: Pick<SportLeagueSeasonRepository, 'findForSync'>;
   seasonSchedule: Pick<ProviderSeasonScheduleReader, 'listSeasonEvents' | 'listLeagueTeams' | 'listRegularSeasonGames'>;
   /** The first games its calendar-week competitions date their weeks from (#2142), read before its Seasons. */

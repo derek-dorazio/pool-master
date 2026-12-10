@@ -686,7 +686,7 @@ names the profile.
 
 | Operation | Role | Notes |
 |---|---|---|
-| List, read one | `rootAdmin` | `listPlatformTierProfiles`, `getPlatformTierProfile`, `listPlatformPricingProfiles`, `getPlatformPricingProfile`: by name, each with `sportLeagueCount`, the leagues naming it (two reads however many profiles). 404 `PLATFORM_TIER_PROFILE_NOT_FOUND` / `PLATFORM_PRICING_PROFILE_NOT_FOUND` |
+| List | `rootAdmin` | `listPlatformTierProfiles`, `listPlatformPricingProfiles`: by name, each with `sportLeagueCount`, the leagues naming it (two reads however many profiles) |
 | Create, update | `rootAdmin` | `createPlatformTierProfile`, `updatePlatformTierProfile`, `createPlatformPricingProfile`, `updatePlatformPricingProfile` take the whole profile. 409 `…_NAME_TAKEN` for another profile's name; 422 `PLATFORM_TIER_PROFILE_INVALID` when `lastTierMax` is not set exactly for a `CAPPED` last tier, `PLATFORM_PRICING_PROFILE_INVALID` when the floor share is above the top share or the unit above the worst price. An edit applies to every league naming the profile from then on; an event keeps the layout and values it was tiered and priced with |
 | Delete | `rootAdmin` | `deletePlatformTierProfile`, `deletePlatformPricingProfile`. 409 `…_IN_USE` while any sport league names it |
 

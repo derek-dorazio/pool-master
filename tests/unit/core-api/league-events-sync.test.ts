@@ -149,7 +149,6 @@ function build(options: {
   };
   const sportLeagues = {
     findById: jest.fn(async (id: string) => options.leagues.find((league) => league.id === id) ?? null),
-    findEventSynced: jest.fn(async () => options.leagues.filter((league) => league.selectedProviderMapping !== null && league.isActive)),
   };
   const seasons = {
     findForSync: jest.fn(async (sportLeagueId: string) => options.seasons?.get(sportLeagueId) ?? []),
