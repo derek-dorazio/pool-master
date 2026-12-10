@@ -26,10 +26,10 @@ import { freshEventEdition } from '../../support/event-edition';
 import { recordStatements } from '../statement-log';
 import { participantLeagueId } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
-import { oneEventSlotId } from '../../support/test-slots';
 import { createMatchRow } from '../../support/match-rows';
 import { PrismaContestResettleRepository } from '../../../packages/core-api/src/adapters/prisma-contest-resettle-repository';
 import { contestOnEvents, entrySlotIdsOfRow, entrySlotsCreate } from '../../support/contest-rows';
+import { createSlottedEvent } from '../../support/slotted-events';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -74,23 +74,14 @@ async function seedSquaresContest(): Promise<SquaresFixture> {
     create: { sport: 'FOOTBALL', ...sportRowKeys('FOOTBALL') },
     update: {},
   });
-  const sportEvent = await prisma.sportEvent.create({
-    data: {
-      ...(await freshEventEdition(prisma, { sport: Sport.FOOTBALL })),
-      name: `Squares Event ${suffix}`,
-      startDate: new Date('2030-02-03T23:30:00.000Z'),
-      status: 'SCHEDULED',
-    },
-  });
+  const sportEvent = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma, { sport: Sport.FOOTBALL })), name: `Squares Event ${suffix}`, status: 'SCHEDULED', slots: [{ startsAt: new Date('2030-02-03T23:30:00.000Z') }], rounds: 1 });
   const [home, away] = await Promise.all(['Home', 'Away'].map(async (side) => {
     const participant = await prisma.participant.create({
       data: { sportLeagueId: await participantLeagueId(prisma, sport.id), name: `Squares ${side} ${suffix}`, participantType: ParticipantType.TEAM  },
     });
     return prisma.sportEventParticipant.create({ data: { sportEventId: sportEvent.id, participantId: participant.id } });
   }));
-  const round = await prisma.sportEventRound.create({
-    data: { sportEventId: sportEvent.id, sportEventSlotId: await oneEventSlotId(prisma, sportEvent.id), roundNumber: 1, scheduledDate: sportEvent.startDate },
-  });
+  const round = await prisma.sportEventRound.findUniqueOrThrow({ where: { sportEventId_roundNumber: { sportEventId: sportEvent.id, roundNumber: 1 } } });
   const game = await createMatchRow(prisma, {
     sportEventId: sportEvent.id, sportEventRoundId: round.id, sportEventSlotId: round.sportEventSlotId, matchNumber: 1, isNeutralSite: true,
     teams: [away.id, home.id],
@@ -287,9 +278,8 @@ describe('PrismaSquaresRepository recording the draw', () => {
 
   it('refuses digits that are not 0 to 9 once each in the database', async () => {
     const fixture = await seedSquaresContest();
-    await expect(getPrisma().contestSquaresDraw.create({
-      data: { contestId: fixture.contestId, seed: 'bad', rowDigits: [0, 0, 1, 2, 3, 4, 5, 6, 7, 8], columnDigits: IN_ORDER },
-    })).rejects.toThrow(/contest_squares_draws_digits_check/);
+    // poolmaster-allow-computed-write: the database check's refusal of digits the draw never makes
+    await expect(getPrisma().contestSquaresDraw.create({ data: { contestId: fixture.contestId, seed: 'bad', rowDigits: [0, 0, 1, 2, 3, 4, 5, 6, 7, 8], columnDigits: IN_ORDER } })).rejects.toThrow(/contest_squares_draws_digits_check/);
   });
 
   it('refuses claiming and clearing once the digits are drawn', async () => {
@@ -466,9 +456,8 @@ describe('a claim racing the draw', () => {
     const prisma = getPrisma();
     const fixture = await seedSquaresContest();
 
-    const holder = holdContestLocks(prisma, [fixture.contestId], (tx) => tx.contestSquaresDraw.create({
-      data: { contestId: fixture.contestId, seed: 'held-seed', rowDigits: IN_ORDER, columnDigits: IN_ORDER, drawnByUserId: fixture.userId },
-    }));
+    // poolmaster-allow-computed-write: a stand-in for the draw on another connection, holding the contest lock
+    const holder = holdContestLocks(prisma, [fixture.contestId], (tx) => tx.contestSquaresDraw.create({ data: { contestId: fixture.contestId, seed: 'held-seed', rowDigits: IN_ORDER, columnDigits: IN_ORDER, drawnByUserId: fixture.userId } }));
     const holderPid = await holder.ready;
     const claimed = new PrismaSquaresRepository(getAppPrisma()).claim(claimOf(fixture, fixture.entryIds[0], 0, 0));
     await waitUntilBlockedBy(prisma, holderPid).finally(() => holder.release());

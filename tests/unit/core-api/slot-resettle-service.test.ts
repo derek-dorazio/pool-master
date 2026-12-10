@@ -6,7 +6,7 @@
 import type { ContestSettlementService } from '../../../packages/core-api/src/modules/contests/contest-settlement-service';
 import { expect, jest } from '@jest/globals';
 import type { ContestResettleRepository, ResettleCandidate, SlotStatusState } from '@poolmaster/shared/db';
-import { BackgroundJobType, ContestStatus, ContestType, SeasonSlotStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, ContestStatus, ContestType, SeasonSlotStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import { RunAgainLater } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { SlotResettleService } from '../../../packages/core-api/src/modules/events/slot-resettle-service';
@@ -77,6 +77,27 @@ describe('a root admin\'s Re-settle of a slot', () => {
 
     expect(plan.contests.map((contest) => [contest.contestId, contest.yearClosed])).toEqual([['contest-a', false], ['contest-b', true]]);
     expect(queuedJobs(enqueueAll).map((job) => [job.type, job.payload])).toEqual([[BackgroundJobType.RESETTLE_SLOT_CONTESTS, slotPayload]]);
+  });
+
+  it('queues one slot job when the same slot is asked for twice before the first runs, and answers both requests with the plan', async () => {
+    const { service, jobRows } = setup({ candidates: [candidate('contest-a'), candidate('contest-b')] });
+
+    const first = await service.resettle({ sportEventId: EVENT, seasonSlotId: SLOT, actorUserId: ADMIN });
+    const second = await service.resettle({ sportEventId: EVENT, seasonSlotId: SLOT, actorUserId: ADMIN });
+
+    expect(second).toEqual(first);
+    expect(jobRows.rows.filter((row) => row.type === BackgroundJobType.RESETTLE_SLOT_CONTESTS)).toHaveLength(1);
+  });
+
+  it('queues a second slot job for a Re-settle asked after the first job was claimed, so the key never blocks a later Re-settle', async () => {
+    const { service, jobRows } = setup();
+
+    await service.resettle({ sportEventId: EVENT, seasonSlotId: SLOT, actorUserId: ADMIN });
+    const claimAt = new Date(Date.now() + 60_000);
+    await expect(jobRows.claimDue({ now: claimAt, limit: 1, leaseUntil: new Date(claimAt.getTime() + 60_000) })).resolves.toHaveLength(1);
+    await service.resettle({ sportEventId: EVENT, seasonSlotId: SLOT, actorUserId: ADMIN });
+
+    expect(jobRows.rows.filter((row) => row.type === BackgroundJobType.RESETTLE_SLOT_CONTESTS).map((row) => row.status)).toEqual([BackgroundJobStatus.RUNNING, BackgroundJobStatus.QUEUED]);
   });
 
   it('refuses a slot the event does not cover with 404 SEASON_SLOT_NOT_FOUND, and one not COMPLETED with no settled squares contest with 409 SEASON_SLOT_NOT_COMPLETED, queueing nothing', async () => {

@@ -15,7 +15,8 @@ import { cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationT
 import { recordStatements } from '../statement-log';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportPlay } from '../../support/sport-play';
-import { eventRoundSlots, fixtureSeasonId } from '../../support/event-edition';
+import { createEventOnRoundSlots, fixtureSeasonId } from '../../support/event-edition';
+import { createMatchRow } from '../../support/match-rows';
 import { deleteTestSportLeagues } from '../../support/test-slots';
 import { syncLeagueTo } from '../../support/league-sync';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
@@ -47,16 +48,13 @@ async function seatedPlayoff(semifinals: number) {
   leagues.push(league.id);
   const startDate = new Date('2026-05-01T00:00:00.000Z');
   const sportLeagueSeasonId = await fixtureSeasonId(prisma, league.id, 2026);
-  const event = await prisma.sportEvent.create({
-    data: { sportLeagueId: league.id, sportLeagueSeasonId, name: 'Seat Playoffs', startDate, status: SportEventStatus.DRAFT },
-  });
+  // Real (synced) slots, whose seats hold a team once per Season competition (10h.2c.5), a round in each.
+  const { event } = await createEventOnRoundSlots(prisma, { sportLeagueId: league.id, sportLeagueSeasonId, name: 'Seat Playoffs', status: SportEventStatus.DRAFT }, [
+    { slotKind: SlotKind.SEMIFINAL, startsAt: startDate },
+    { slotKind: SlotKind.FINAL, startsAt: new Date(startDate.getTime() + 7 * 24 * 60 * 60 * 1000) },
+  ], { isTestData: false });
   // The Season's teams, each in its conference: a seat holds only one of them (#2053).
   const conference = await prisma.sportLeagueConference.create({ data: { sportLeagueId: league.id, code: 'ALL', name: 'All teams', description: 'Every team of the test league.', displayOrder: 1 } });
-  // Real (synced) slots, whose seats hold a team once per Season competition (10h.2c.5).
-  const eventSlotIds = await eventRoundSlots(prisma, event.id, [{ slotKind: SlotKind.SEMIFINAL }, { slotKind: SlotKind.FINAL }], { isTestData: false });
-  for (const [index, sportEventSlotId] of eventSlotIds.entries()) {
-    await prisma.sportEventRound.create({ data: { sportEventId: event.id, sportEventSlotId, roundNumber: index + 1, scheduledDate: startDate } });
-  }
   const seasonSlots = await prisma.sportLeagueSeasonCompetitionSlot.findMany({
     where: { eventSlot: { sportEventId: event.id } },
     select: { id: true, sportLeagueCompetitionSlotId: true, sportLeagueSeasonCompetitionId: true, isTestData: true, definition: { select: { slotKind: true, sportLeagueCompetitionId: true } } },
@@ -297,19 +295,15 @@ describe('PrismaBracketSeatRepository', () => {
     it('gives each first-round match its two seats\' teams by feed id, and a stored later match its two sides\' teams, leaving out a match with an empty side', async () => {
       const prisma = getPrisma();
       const playoff = await mappedPlayoff(2);
-      const finalRound = await prisma.sportEventRound.findFirstOrThrow({ where: { sportEventId: playoff.eventId, roundNumber: 2 }, select: { id: true } });
+      const finalRound = await prisma.sportEventRound.findFirstOrThrow({ where: { sportEventId: playoff.eventId, roundNumber: 2 }, select: { id: true, sportEventSlotId: true } });
       const rows = await prisma.sportEventParticipant.findMany({ where: { sportEventId: playoff.eventId }, select: { id: true, participantId: true } });
       const rowOf = (seed: number) => rows.find((row) => row.participantId === playoff.teams[seed - 1])?.id ?? null;
-      const final = await prisma.sportEventRoundMatch.create({ data: { sportEventId: playoff.eventId, sportEventRoundId: finalRound.id, matchNumber: 1 } });
-      await prisma.sportEventRoundMatchSide.createMany({ data: [
-        { sportEventId: playoff.eventId, sportEventRoundMatchId: final.id, sideNumber: 1, sportEventParticipantId: rowOf(1) },
-        { sportEventId: playoff.eventId, sportEventRoundMatchId: final.id, sideNumber: 2, sportEventParticipantId: rowOf(3) },
-      ] });
-      const open = await prisma.sportEventRoundMatch.create({ data: { sportEventId: playoff.eventId, sportEventRoundId: finalRound.id, matchNumber: 2 } });
-      await prisma.sportEventRoundMatchSide.createMany({ data: [
-        { sportEventId: playoff.eventId, sportEventRoundMatchId: open.id, sideNumber: 1, sportEventParticipantId: rowOf(2) },
-        { sportEventId: playoff.eventId, sportEventRoundMatchId: open.id, sideNumber: 2, sportEventParticipantId: null },
-      ] });
+      // Written as the feed's games are: a final with both teams, and one with a side still empty.
+      const finalMatch = (matchNumber: number, teams: readonly [string | null, string | null]) => createMatchRow(prisma, {
+        sportEventId: playoff.eventId, sportEventRoundId: finalRound.id, sportEventSlotId: finalRound.sportEventSlotId, matchNumber, teams, isNeutralSite: true,
+      });
+      await finalMatch(1, [rowOf(1), rowOf(3)]);
+      await finalMatch(2, [rowOf(2), null]);
 
       const holders = await new PrismaBracketSeatRepository(prisma).findMatchHolders(playoff.sportLeagueSeasonId, [playoff.semifinalId, playoff.finalId ?? ''], playoff.sportLeagueProviderMappingId);
 

@@ -12,6 +12,7 @@
  * rule name in the output, per-rule `eslint-disable`, and RuleTester unit tests.
  */
 import followUpsViaDomainEvents from './follow-ups-via-domain-events.mjs';
+import jobRequestDedupeKey from './job-request-dedupe-key.mjs';
 import noAdHocMoreInfo from './no-ad-hoc-more-info.mjs';
 import noBareEnumLiterals from './no-bare-enum-literals.mjs';
 import noBareUiControls from './no-bare-ui-controls.mjs';
@@ -52,6 +53,7 @@ export default {
   meta: { name: 'poolmaster-local', version: '1.0.0' },
   rules: {
     'follow-ups-via-domain-events': followUpsViaDomainEvents,
+    'job-request-dedupe-key': jobRequestDedupeKey,
     'no-ad-hoc-more-info': noAdHocMoreInfo,
     'no-bare-enum-literals': noBareEnumLiterals,
     'no-bare-ui-controls': noBareUiControls,
