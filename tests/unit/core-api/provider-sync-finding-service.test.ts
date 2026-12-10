@@ -224,7 +224,7 @@ describe('providerSyncFindingActions for missing rating history', () => {
 });
 
 describe('a finding kind\'s own-row subject columns', () => {
-  it('declares for every kind which of our own rows it names: the rating and roster-team findings their team, the slot findings (the three a Re-settle corrects, the two a FINAL\'s champion raises, the unnamed-event finding, the missing first game, the missing final box score, and the undated and conference-less slots among them) their slot, and the cup findings their cup', () => {
+  it('declares for every kind which of our own rows it names: the rating and roster-team findings their team, the slot findings (the three a Re-settle corrects, the two a FINAL\'s champion raises, the unnamed-event finding, the missing first game, the missing final box score, the undated and conference-less slots, and the slots with no start time or no games at their start among them) their slot, and the cup findings their cup', () => {
     // A raise naming none of our rows fits every kind but those that declare one; each of those
     // fits once it names exactly its own columns.
     const columns = ['participantId', 'seasonSlotId', 'cupId'] as const;
@@ -252,6 +252,8 @@ describe('a finding kind\'s own-row subject columns', () => {
       ProviderSyncFindingKind.FINAL_BOX_SCORE_MISSING,
       ProviderSyncFindingKind.SLOT_DATES_NEEDED,
       ProviderSyncFindingKind.CONFERENCE_TEAMS_MISSING,
+      ProviderSyncFindingKind.START_TIME_MISSING,
+      ProviderSyncFindingKind.SLOT_GAMES_NOT_PLACED_AT_START,
     ].sort());
     expect(Object.fromEntries(fitting)).toEqual({
       [ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING]: 'participantId',
@@ -270,6 +272,8 @@ describe('a finding kind\'s own-row subject columns', () => {
       [ProviderSyncFindingKind.FINAL_BOX_SCORE_MISSING]: 'seasonSlotId',
       [ProviderSyncFindingKind.SLOT_DATES_NEEDED]: 'seasonSlotId',
       [ProviderSyncFindingKind.CONFERENCE_TEAMS_MISSING]: 'seasonSlotId',
+      [ProviderSyncFindingKind.START_TIME_MISSING]: 'seasonSlotId',
+      [ProviderSyncFindingKind.SLOT_GAMES_NOT_PLACED_AT_START]: 'seasonSlotId',
     });
   });
 
@@ -482,13 +486,17 @@ describe('ProviderSyncFindingService league resolves by source', () => {
     expect(table.resolved).toEqual([{ resolveOpenOfLeagueAtProvider: { kind: ProviderSyncFindingKind.SLOT_OUTSIDE_SEASON, sportLeagueId: 'nfl', providerId: PROVIDER.id, lastSeenBefore: runStartedAt } }]);
   });
 
-  it('resolves the Provider\'s SLOT_HAS_NO_GAMES findings but those of the Season slots still without Games, and none for a source id no Provider row has', async () => {
+  it('resolves the Provider\'s slot findings of the kind given but those of the Season slots still holding it, and none for a source id no Provider row has', async () => {
     const { findings, table } = service();
 
-    await findings.resolveSlotsWithoutGamesNoLongerHeld(providerSourceIdOf(PROVIDER.code), ['week-9']);
-    await findings.resolveSlotsWithoutGamesNoLongerHeld('mock-contest-feed', ['week-9']);
+    await findings.resolveSlotFindingsNoLongerHeld(ProviderSyncFindingKind.SLOT_HAS_NO_GAMES, providerSourceIdOf(PROVIDER.code), ['week-9']);
+    await findings.resolveSlotFindingsNoLongerHeld(ProviderSyncFindingKind.START_TIME_MISSING, providerSourceIdOf(PROVIDER.code), ['week-10']);
+    await findings.resolveSlotFindingsNoLongerHeld(ProviderSyncFindingKind.SLOT_HAS_NO_GAMES, 'mock-contest-feed', ['week-9']);
 
-    expect(table.resolved).toEqual([{ resolveOpenOfProviderExceptSlots: { kind: ProviderSyncFindingKind.SLOT_HAS_NO_GAMES, providerId: PROVIDER.id, exceptSeasonSlotIds: ['week-9'] } }]);
+    expect(table.resolved).toEqual([
+      { resolveOpenOfProviderExceptSlots: { kind: ProviderSyncFindingKind.SLOT_HAS_NO_GAMES, providerId: PROVIDER.id, exceptSeasonSlotIds: ['week-9'] } },
+      { resolveOpenOfProviderExceptSlots: { kind: ProviderSyncFindingKind.START_TIME_MISSING, providerId: PROVIDER.id, exceptSeasonSlotIds: ['week-10'] } },
+    ]);
   });
 
   it('resolves nothing for a source id no Provider row has', async () => {

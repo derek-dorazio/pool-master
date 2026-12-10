@@ -4,7 +4,7 @@
  * Games there are.
  */
 
-import type { FieldWindowSlot, OverdueGameFacts, ProviderCode } from '../domain';
+import type { FieldWindowSlot, MatchStatus, OverdueGameFacts, ProviderCode, SlotWithoutStartFacts } from '../domain';
 
 /** A synced league as the tick reads it: its id and the provider mapping its events are linked under. */
 export interface SyncedLeagueRef {
@@ -50,11 +50,28 @@ export interface OverdueGameView extends OverdueGameFacts {
   providerGameIds: ReadonlyArray<{ providerCode: ProviderCode; externalId: string }>;
 }
 
-/** A Season slot a contest open or live covers, past its end with no Game in it (#2383). */
+/** A Season slot a contest open or live covers, past its posted start with no Game in it (#2383, #3064). */
 export interface CoveredSlotWithoutGamesView {
   sportLeagueId: string;
   seasonSlotId: string;
+  startsAt: Date;
   endsAt: Date;
+}
+
+/** A Season slot a contest open or live covers, not over, with no posted start (#3064), with what says when its start is due: each covering contest's slots played before it. */
+export interface CoveredSlotWithoutStartView extends SlotWithoutStartFacts {
+  sportLeagueId: string;
+  seasonSlotId: string;
+}
+
+/** A synced, still scheduled Game a contest open or live covers with no kickoff (#3064), with its Match as `isNextGameToPlay` reads it. */
+export interface UndatedGameView {
+  sportEventId: string;
+  sportLeagueId: string;
+  gameNumber: number;
+  match: { status: MatchStatus; games: ReadonlyArray<{ gameNumber: number; status: MatchStatus }> };
+  /** The Game's ids, one per provider that maps it. */
+  providerGameIds: ReadonlyArray<{ providerCode: ProviderCode; externalId: string }>;
 }
 
 /** One Season's span, as the tick reads it to tell whether its league is in season (`syncSeasonStateOf`). */
@@ -100,10 +117,27 @@ export interface SyncDueWorkReader {
   findRosteredLeagueIds(input: { leagues: readonly SyncedLeagueRef[] }): Promise<Set<string>>;
   /**
    * The leagues' Season slots that a contest open or live covers, still scheduled or in progress,
-   * ended before `now`, with no Game in them (#2383). A test slot never is. In one read.
-   * Due: a covered slot that ended with no games: the sync raises it.
+   * whose posted start is before `now`, with no Game in them (#2383, #3064). A test slot never is.
+   * In one read.
+   * Due: a covered slot started with no games: the check raises SLOT_GAMES_NOT_PLACED_AT_START, and
+   * SLOT_HAS_NO_GAMES once it ended.
    */
   findCoveredSlotsWithoutGames(input: { leagues: readonly SyncedLeagueRef[]; now: Date }): Promise<CoveredSlotWithoutGamesView[]>;
+  /**
+   * The leagues' Season slots that a contest open or live covers, not over, with no posted start
+   * (#3064), each with its window start and, for each covering contest, the slots it plays before
+   * this one, in play order (`inPlayOrder`). A test
+   * slot never is. A fixed few statements.
+   * Due: a covered slot with no posted start: the check raises START_TIME_MISSING once `slotStartDueAt` passes.
+   */
+  findCoveredSlotsWithoutStart(input: { leagues: readonly SyncedLeagueRef[] }): Promise<CoveredSlotWithoutStartView[]>;
+  /**
+   * The leagues' synced Games, still SCHEDULED and not moved, with no kickoff (`gameKickoffOf`), of
+   * an undecided Match, in a Season slot a contest open or live covers whose posted start is at or
+   * before `horizonEnd` (#3064). A fixed few statements.
+   * Due: a Game that may play soon with no kickoff: the check raises GAME_KICKOFF_MISSING for the next one to play.
+   */
+  findUndatedCoveredGames(input: { leagues: readonly SyncedLeagueRef[]; horizonEnd: Date }): Promise<UndatedGameView[]>;
   /**
    * Which of the leagues offer a contest picking players (#2025, #2026): those with an active
    * template of a type in `PLAYER_PICK_CONTEST_TYPES`. Only they read box scores. In one read.
