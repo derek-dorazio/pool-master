@@ -19,14 +19,13 @@ import {
   getSquaresBoard,
   listEventParticipants,
   listEventSquaresGames,
-  resettleEventSlot,
   runContestDraw,
   setSeasonSeedGroupNames,
   setSeasonSlotBracketSeats,
   setSeasonSlotPlayInLinks,
   type SeasonSlotBracketSeatsResponse,
 } from '@poolmaster/shared/generated/hey-api';
-import { awaitJobsIdle, must, sleep } from './harness';
+import { automaticResettleDueNow, awaitJobsIdle, must, sleep } from './harness';
 import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, entrySlotOf, keysLeaning, openFindings, pickBySeed, pickRoster, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncEvents, syncField, syncScores, type CastLeague, type Member, type SeasonSlot } from './journey';
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep } from './sweeps';
@@ -260,14 +259,14 @@ export async function playNcaaTournament(dialect: NcaaTournamentDialect, started
   await check();
 
   // The vendor corrects the championship's score after it is final: the winner stands and the
-  // total moves by one. The root admin re-settles its slot; the commissioner's guess is still the
-  // nearest, so every result stands.
+  // total moves by one. Its slot re-settles by itself half an hour later (#3060); the commissioner's
+  // guess is still the nearest, so every result stands.
   world.finish(championship, ...CORRECTED_CHAMPIONSHIP);
+  // Read before the correction, whose automatic Re-settle job is queued with its finding.
+  const since = new Date();
   await syncScores(active, [eventId]);
   const finalSlot = slotOfKind('FINAL');
-  // Read before the request, so the per-contest jobs its job queues are all waited for.
-  const since = new Date();
-  await must(resettleEventSlot({ client: active.admin, path: { eventId, seasonSlotId: finalSlot.id } }), 'Re-settle the corrected championship');
+  await automaticResettleDueNow(finalSlot.id);
   await awaitJobsIdle(active.admin, since);
   // The correction of a settled final is raised for the root admin, about the final's slot.
   expect(unexpected(await openFindings(active.admin), tournament).map((finding) => [finding.kind, finding.slot])).toEqual([['RESULT_CHANGED_AFTER_SETTLEMENT', finalSlot.name]]);

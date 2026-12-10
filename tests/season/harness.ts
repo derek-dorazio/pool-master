@@ -13,6 +13,7 @@ import { listActivity, loginUser } from '@poolmaster/shared/generated/hey-api';
 import { PrismaClient } from '@prisma/client';
 import { startSmtpSinkServer, type CapturedMail, type SmtpSinkServer } from '../support/smtp-sink';
 import { z } from 'zod';
+import { ResettleSlotContestsJobPayloadSchema } from '../../packages/core-api/src/modules/events/slot-resettle-job-requests';
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const CORE_API = path.join(ROOT, 'packages', 'core-api');
@@ -204,7 +205,7 @@ export async function awaitJobsIdle(admin: Client, since: Date, timeoutMs = 300_
 }
 
 /**
- * The suite's one write past the API: it moves a Season it added to the dates around now, as if
+ * The suite's first write past the API: it moves a Season it added to the dates around now, as if
  * its year were happening today, and ends the league's earlier Seasons just before it, so the run's
  * Season is the one under way. Those ends move only because pulling a later year's Season back to
  * today makes it overlap the current one, which production never does: it is the harness's state to
@@ -221,6 +222,23 @@ export async function moveSeasonToNow(sportLeagueSeasonId: string, startsAt: Dat
       where: { sportLeagueId: season.sportLeagueId, id: { not: sportLeagueSeasonId }, startsAt: { lt: startsAt }, endsAt: { gte: startsAt } },
       data: { endsAt: new Date(startsAt.getTime() - 1) },
     });
+  } finally {
+    await prisma.$disconnect();
+  }
+}
+
+/**
+ * The suite's second write past the API: a correction's automatic Re-settle (#3060) is due half an
+ * hour after the correction, which a run on real time cannot wait. This is that half hour passing:
+ * the waiting Re-settle of the slot made due now and asked for as of now, so the contests it
+ * settles count as since. Everything the Re-settle does is still the app's.
+ */
+export async function automaticResettleDueNow(seasonSlotId: string): Promise<void> {
+  const prisma = new PrismaClient({ datasourceUrl: SEASON_DATABASE_URL });
+  try {
+    const dueNow = new Date();
+    const job = await prisma.backgroundJob.findFirstOrThrow({ where: { type: 'RESETTLE_SLOT_CONTESTS', status: 'QUEUED', dedupeKey: `RESETTLE_SLOT_CONTESTS:${seasonSlotId}` }, select: { id: true, payload: true } });
+    await prisma.backgroundJob.update({ where: { id: job.id }, data: { runAt: dueNow, payload: { ...ResettleSlotContestsJobPayloadSchema.parse(job.payload), requestedAt: dueNow.toISOString() } } });
   } finally {
     await prisma.$disconnect();
   }

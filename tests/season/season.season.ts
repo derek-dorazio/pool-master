@@ -8,8 +8,8 @@
  * The suite proves the wiring end to end; what each step decides in every case is the unit
  * suites' job (rules/testing-rules.md §2).
  */
-import { getChampionship, listChampionshipYears, listContestResults, resettleEventSlot } from '@poolmaster/shared/generated/hey-api';
-import { awaitJobsIdle, awaitMail, must, sleep } from './harness';
+import { getChampionship, listChampionshipYears, listContestResults } from '@poolmaster/shared/generated/hey-api';
+import { automaticResettleDueNow, awaitJobsIdle, awaitMail, must, sleep } from './harness';
 import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, keysLeaning, openFindings, pickSlot, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncScores, type Backing, type Lean, type Member } from './journey';
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep, runChampionshipYearCheck } from './sweeps';
@@ -143,15 +143,17 @@ test('a synced season is set up, picked, scored, settled, corrected, re-settled 
   }
 
   // The vendor corrects the pick'em week's first game: the away side won it. The sync raises the
-  // change, and the root admin re-settles the slot once, for both leagues' contests on it.
+  // change, which re-settles the slot by itself half an hour later (#3060), once, for both leagues'
+  // contests on it.
   const [corrected] = gamesBySlot.get(pickEmWeek) ?? [];
   world.play(corrected, 'final', 17, 24);
+  // Read before the correction, whose automatic Re-settle job is queued with its finding.
+  const since = new Date();
   await syncScores(run, [eventOfSlot(pickEmWeek)]);
   const raised = (await openFindings(run.admin)).filter((finding) => !EXPECTED_WARNINGS.includes(`${finding.kind} ${finding.severity}`));
   explainUnexpected(raised.filter((finding) => finding.kind !== 'RESULT_CHANGED_AFTER_SETTLEMENT'));
   expect(raised.map((finding) => finding.kind)).toEqual(['RESULT_CHANGED_AFTER_SETTLEMENT']);
-  const since = new Date();
-  await must(resettleEventSlot({ client: run.admin, path: { eventId: eventOfSlot(pickEmWeek), seasonSlotId: plays[0].pickEms[0].slot.seasonSlotId } }), 'Re-settle the corrected week');
+  await automaticResettleDueNow(plays[0].pickEms[0].slot.seasonSlotId);
   await awaitJobsIdle(run.admin, since);
   // Now each side won one game, so every member of each league ties the straight-up pick'em on
   // picks: in South, where all guessed the tiebreaker alike, they all share the win; in North the
