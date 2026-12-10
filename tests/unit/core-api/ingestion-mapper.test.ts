@@ -8,7 +8,6 @@ import {
   toProviderManualSyncSubmissionResponse,
   toProviderSummaryDto,
   toProviderSyncRunDetailDto,
-  toProviderSyncRunDto,
 } from '../../../packages/core-api/src/mappers/ingestion.mapper';
 import type { ProviderManualSyncSubmissionResult } from '../../../packages/core-api/src/modules/ingestion/ingestion-service';
 import { ProviderCode, ProviderSyncRunStatus, ProviderWebhookEventSet, Sport, type ProviderLeagueSettings, type ProviderSettings, type ProviderSyncRun } from '@poolmaster/shared/domain';
@@ -34,9 +33,9 @@ function buildRun(overrides: Partial<ProviderSyncRun> = {}): ProviderSyncRun {
   };
 }
 
-describe('toProviderSyncRunDto', () => {
+describe('toProviderSyncRunDetailDto run fields', () => {
   it('serializes dates to ISO strings, names the run\'s provider, passes its outcome columns and null start/completed through', () => {
-    expect(toProviderSyncRunDto(buildRun())).toEqual({
+    expect(toProviderSyncRunDetailDto({ ...buildRun(), details: null })).toEqual({
       id: 'run-1',
       providerId: 'provider-row-1',
       providerName: 'Mock contest feed',
@@ -56,6 +55,7 @@ describe('toProviderSyncRunDto', () => {
       stats: {},
       changedCount: null,
       errorCount: 0,
+      details: null,
     });
   });
 
@@ -65,7 +65,7 @@ describe('toProviderSyncRunDto', () => {
       completedAt: new Date('2026-01-01T00:02:00Z'),
     });
 
-    const dto = toProviderSyncRunDto(run);
+    const dto = toProviderSyncRunDetailDto({ ...run, details: null });
 
     expect(dto.startedAt).toBe('2026-01-01T00:01:00.000Z');
     expect(dto.completedAt).toBe('2026-01-01T00:02:00.000Z');

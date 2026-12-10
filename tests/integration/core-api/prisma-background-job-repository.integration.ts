@@ -10,6 +10,7 @@ import { LeaderboardRebuildSubject } from '../../../packages/core-api/src/module
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import { testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { PrismaBackgroundJobRepository } from '../../../packages/core-api/src/adapters';
+import { insertBackgroundJobs } from '../../../packages/core-api/src/adapters/prisma-background-job-repository';
 import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -81,25 +82,6 @@ describe('PrismaBackgroundJobRepository.findActivity', () => {
     expect(found).not.toContain(outside.id);
   });
 
-  it('[by-type] returns only the jobs of the given types', async () => {
-    const { sportEventId } = await league(true);
-    const field = await job({ createdAt: at(1), scope: { sportEventId: expectDefined(sportEventId) } });
-    const scores = await job({ createdAt: at(1), scope: { sportEventId: expectDefined(sportEventId) }, type: BackgroundJobType.SYNC_EVENT_SCORES });
-
-    const found = ids(await repository().findActivity({ ...WINDOW, sportEventId: expectDefined(sportEventId), types: [BackgroundJobType.SYNC_EVENT_FIELD] }));
-
-    expect(found).toEqual([field.id]);
-    expect(found).not.toContain(scores.id);
-  });
-
-  it('[by-status] returns only the jobs in the given status', async () => {
-    const { sportLeagueId } = await league(false);
-    const failed = await job({ createdAt: at(1), scope: { sportLeagueId }, status: BackgroundJobStatus.FAILED });
-    await job({ createdAt: at(2), scope: { sportLeagueId }, status: BackgroundJobStatus.SUCCEEDED });
-
-    await expect(repository().findActivity({ ...WINDOW, sportLeagueId, status: BackgroundJobStatus.FAILED }).then(ids)).resolves.toEqual([failed.id]);
-  });
-
   it('[by-event] returns only the event\'s own jobs, leaving out its league\'s', async () => {
     const { sportLeagueId, sportEventId } = await league(true);
     const eventJob = await job({ createdAt: at(1), scope: { sportEventId: expectDefined(sportEventId) } });
@@ -149,5 +131,26 @@ describe('PrismaBackgroundJobRepository.hasActiveJob', () => {
 
     await getPrisma().backgroundJob.update({ where: { id: later.id }, data: { runAt: new Date(now.getTime() + HOUR), status: BackgroundJobStatus.RUNNING, leaseUntil: new Date(now.getTime() + HOUR), startedAt: now } });
     await expect(active(eventId)).resolves.toBe(true);
+  });
+});
+
+describe('PrismaBackgroundJobRepository.claimDue', () => {
+  it('answers the jobs it claims by run time, and two due at the same moment by when each was queued', async () => {
+    const runAt = at(5);
+    const queuedLater = await job({ scope: 'none', createdAt: at(6) });
+    const queuedFirst = await job({ scope: 'none', createdAt: at(7) });
+    const runsFirst = await job({ scope: 'none', createdAt: at(4) });
+    await getPrisma().backgroundJob.updateMany({ where: { id: { in: [queuedLater.id, queuedFirst.id] } }, data: { runAt } });
+    await getPrisma().backgroundJob.update({ where: { id: runsFirst.id }, data: { runAt: at(6) } });
+
+    const claimed = await repository().claimDue({ now: at(0), limit: 3, leaseUntil: at(-1) });
+
+    expect(ids(claimed)).toEqual([runsFirst.id, queuedFirst.id, queuedLater.id]);
+  });
+});
+
+describe('insertBackgroundJobs', () => {
+  it('writes nothing and counts none for no requests', async () => {
+    await expect(insertBackgroundJobs(getAppPrisma(), [])).resolves.toBe(0);
   });
 });

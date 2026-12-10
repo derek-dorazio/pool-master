@@ -10,6 +10,7 @@ import { sportPlay } from '../support/sport-play';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { buildRegisteredUser, promoteToRootAdmin } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma } from './setup';
+import { setSlotStatusByHand } from '../support/slot-status-by-hand';
 
 // A root admin sets a Season slot's date window over HTTP (#2149), from the published schedule: on a
 // slot its provider places by date window the three parts are written together and answered; a
@@ -75,7 +76,7 @@ describe('SDK Functional: a Season slot\'s date window', () => {
     expect(kept.windowEndsAt).toEqual(new Date(body.endsAt));
 
     // Once the slot has completed its window is locked, since the sync would re-place its played games.
-    await getFunctionalPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: windowed }, data: { status: 'COMPLETED' } });
+    await setSlotStatusByHand(getFunctionalPrisma(), [windowed], 'COMPLETED', admin.userId);
     expectFunctionalError(await setSeasonSlotWindow({ client: admin.client, path: { seasonSlotId: windowed }, body }), { status: 409, code: 'SEASON_SLOT_WINDOW_LOCKED' });
   });
 });

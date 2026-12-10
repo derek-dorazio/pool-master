@@ -345,8 +345,9 @@ export const QueryKeys = {
     ingestionSchedule: ['poolmaster', 'root-admin', 'settings', 'ingestion-schedule'] as const,
     systemEmailLatestSend: (templateKey: QueryKeyId) =>
       ['poolmaster', 'root-admin', 'settings', 'system-emails', templateKey, 'latest-send'] as const,
+    // The prefix of every sync run's details (there is no run list): Run event sync invalidates it
+    // so an open run's details refresh.
     providerSyncRuns: ['poolmaster', 'root-admin', 'provider-sync-runs'] as const,
-    // Under the list's prefix, so refreshing the list refreshes an open run's details too.
     providerSyncRun: (syncRunId: QueryKeyId) =>
       ['poolmaster', 'root-admin', 'provider-sync-runs', syncRunId] as const,
     // The sync findings (#1999); one finding sits under the list's prefix, so a change refreshes both.

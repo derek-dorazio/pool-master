@@ -36,68 +36,7 @@ afterAll(async () => {
 });
 beforeEach(() => cleanupTestData());
 
-describe('ProviderSyncRunRepository.findAll', () => {
-  const windowStart = new Date('2026-05-01T00:00:00.000Z');
-  const windowEnd = new Date('2026-05-02T00:00:00.000Z');
-
-  const RUN_LABELS = ['early', 'late', 'other-sport', 'failed', 'before-window', 'after-window'];
-
-  async function seedRuns() {
-    const repo = new PrismaProviderSyncRunRepository(getAppPrisma());
-    // A run's sport is its sport league's (#2042): each run names a fixture league of its sport.
-    const run = async (
-      label: string,
-      overrides: { sport?: Sport; status?: ProviderSyncRunStatus; createdAt: Date; startedAt: Date | null },
-    ) => repo.create({
-      ...SCHEDULED_SCORES_RUN,
-      sportLeagueId: await fixtureTourId(getPrisma(), overrides.sport ?? Sport.GOLF),
-      providerCode: ProviderCode.BALLDONTLIE,
-      status: overrides.status ?? ProviderSyncRunStatus.COMPLETED,
-      startedAt: overrides.startedAt,
-      completedAt: null,
-      // Each run is told apart by its label's place in RUN_LABELS, kept in its counts.
-      ...syncRunOutcome({ stats: { label: RUN_LABELS.indexOf(label) } }),
-      createdAt: overrides.createdAt,
-    });
-    await run('early', { createdAt: new Date('2026-05-01T01:00:00.000Z'), startedAt: new Date('2026-05-01T01:00:00.000Z') });
-    await run('late', { createdAt: new Date('2026-05-01T02:00:00.000Z'), startedAt: new Date('2026-05-01T05:00:00.000Z') });
-    await run('other-sport', { sport: Sport.TENNIS, createdAt: new Date('2026-05-01T03:00:00.000Z'), startedAt: new Date('2026-05-01T03:00:00.000Z') });
-    await run('failed', { status: ProviderSyncRunStatus.FAILED, createdAt: new Date('2026-05-01T06:00:00.000Z'), startedAt: new Date('2026-05-01T02:00:00.000Z') });
-    await run('before-window', { createdAt: new Date('2026-04-30T23:59:00.000Z'), startedAt: new Date('2026-04-30T23:59:00.000Z') });
-    await run('after-window', { createdAt: new Date('2026-05-02T00:01:00.000Z'), startedAt: new Date('2026-05-02T00:01:00.000Z') });
-    return repo;
-  }
-
-  const labels = (runs: Array<{ stats: Record<string, number> }>) => runs.map((run) => RUN_LABELS[run.stats['label'] ?? -1]);
-
-  it('[every-sport] keeps only runs created inside the window, of every sport, most recently submitted first whatever their start', async () => {
-    const repo = await seedRuns();
-
-    const runs = await repo.findAll({ createdFrom: windowStart, createdTo: windowEnd });
-
-    expect(labels(runs)).toEqual(['failed', 'other-sport', 'late', 'early']);
-  });
-
-  it('[one-sport] narrows the window to the runs of one sport\'s leagues, leaving another sport\'s run out', async () => {
-    const repo = await seedRuns();
-
-    expect(labels(await repo.findAll({ createdFrom: windowStart, createdTo: windowEnd, sport: Sport.GOLF }))).toEqual(['failed', 'late', 'early']);
-  });
-
-  it('narrows the window to one provider\'s runs, and none for a provider with no runs', async () => {
-    const repo = await seedRuns();
-    const window = { createdFrom: windowStart, createdTo: windowEnd };
-
-    expect(labels(await repo.findAll({ ...window, providerId: BALLDONTLIE_TEST_PROVIDER_ID }))).toEqual(['failed', 'other-sport', 'late', 'early']);
-    expect(labels(await repo.findAll({ ...window, providerId: randomUUID() }))).toEqual([]);
-  });
-
-  it('narrows the window to one status\'s runs, leaving out the others', async () => {
-    const repo = await seedRuns();
-
-    expect(labels(await repo.findAll({ createdFrom: windowStart, createdTo: windowEnd, status: ProviderSyncRunStatus.FAILED }))).toEqual(['failed']);
-  });
-
+describe('ProviderSyncRunRepository run names', () => {
   it('names each run\'s Provider row, and reads its event id from the sport event it is linked to', async () => {
     const repo = new PrismaProviderSyncRunRepository(getAppPrisma());
     const externalId = `feed-event-${randomUUID().slice(0, 8)}`;
@@ -175,7 +114,7 @@ describe('ProviderSyncRunRepository details (#1174)', () => {
       details,
     });
 
-    const [listed] = await repo().findAll({ createdFrom: new Date(0), createdTo: new Date(Date.now() + 60_000) });
+    const [listed] = await repo().findManyByIds([run.id]);
     const read = await repo().findById(run.id);
 
     expect(listed).toEqual(expect.objectContaining({ id: run.id, outcomeCode: null, errorMessage: null, stats: { participantsReturned: 3 }, changedCount: 2, errorCount: 0 }));

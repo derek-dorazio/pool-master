@@ -185,8 +185,8 @@ handler is idempotent.
   from it to `completed_at`.
 ## Activity
 
-`GET /api/v1/activity` (root admin) lists jobs newest first, narrowed by kind, status, league or
-event, each with the ids of the sync runs it recorded, its trigger and starter (`startedBy`, with
+`GET /api/v1/activity` (root admin) lists jobs newest first, narrowed to a league or an event
+(the grid filters by kind and status itself), each with the ids of the sync runs it recorded, its trigger and starter (`startedBy`, with
 a display name, read in one batched query), changed count, error type and duration, and the names
 of the sport league and event it is about (`sportLeague`, `sportEvent`; a job on an event takes
 its event's league), read in one batched query each (#1887). Sync now's 202 answers its job the

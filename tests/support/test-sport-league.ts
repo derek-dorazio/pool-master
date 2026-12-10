@@ -13,7 +13,8 @@ import { sportPlay } from './sport-play';
  */
 export async function insertTestSportLeague(
   prisma: PrismaClient,
-  input: { sport: Sport; name: string; timeZone?: string; championshipYear?: number },
+  /** `withSeason` false leaves it with no Season, so no current one, as a league no migration has given Seasons yet. */
+  input: { sport: Sport; name: string; timeZone?: string; championshipYear?: number; withSeason?: boolean },
 ): Promise<{ id: string; name: string }> {
   const sport = await prisma.sport.findUniqueOrThrow({ where: { sport: input.sport }, select: { id: true } });
   const league = await prisma.sportLeague.create({
@@ -26,7 +27,7 @@ export async function insertTestSportLeague(
     },
     select: { id: true, name: true },
   });
-  await withCurrentSeason(prisma, league.id, input.championshipYear);
+  if (input.withSeason ?? true) await withCurrentSeason(prisma, league.id, input.championshipYear);
   return league;
 }
 

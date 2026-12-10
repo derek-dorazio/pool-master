@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { getEvent, listEvents } from '@poolmaster/shared/generated/hey-api';
 import { SportEventListResponseSchema, SportEventResponseSchema } from '@poolmaster/shared/dto';
-import { deleteTestSportLeagues } from '../support/test-slots';
+import { dateSyncedSlot, deleteTestSportLeagues } from '../support/test-slots';
 import { sportLeagueRowDefaults } from '../support/league-profiles';
 import { syncLeagueTo, syncSeasonsTo } from '../support/league-sync';
 import { syncSlotsFor } from '../support/sync-slots';
@@ -11,6 +11,8 @@ import { sportPlay } from '../support/sport-play';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { buildRegisteredUser, promoteToRootAdmin } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma } from './setup';
+import { createEventOnSlots } from '../support/slotted-events';
+import { setProviderCatalogFromRows } from '../support/provider-catalog';
 
 // A week event stores no name (#2314): the API sends its league's name and its slot's week number
 // as `weekName`, and a screen words them ("NFL Week 5"). A named event sends its name and a null
@@ -32,6 +34,8 @@ afterAll(async () => {
 /** A football league synced from BALLDONTLIE whose 2027 regular season makes an event per week, with a nameless event on its week 5 and a named one on its week 6. */
 async function weekEvents() {
   const database = getFunctionalPrisma();
+  // The events are written through the app's repository, which names their sync provider from the provider rows.
+  await setProviderCatalogFromRows(database);
   const sport = await database.sport.upsert({ where: { sport: 'FOOTBALL' }, create: { sport: 'FOOTBALL', ...sportRowKeys('FOOTBALL') }, update: {} });
   const league = await database.sportLeague.create({
     data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(database)), ...sportPlay(sport.sport), sportId: sport.id, name: `FAPI Week League ${randomUUID().slice(0, 8)}` },
@@ -42,9 +46,9 @@ async function weekEvents() {
   const slotOf = async (week: number) => (await syncSlotsFor(database, { sportLeagueId: league.id, sportLeagueProviderMappingId, place: reg(week), seasonIds: [seasonId], weekNumber: week }))[0];
   await database.sportLeagueCompetition.updateMany({ where: { sportLeagueId: league.id }, data: { eventGrouping: 'EVENT_PER_SLOT' } });
   const eventOn = async (name: string | null, seasonSlotId: string, startDate: string) => {
-    const event = await database.sportEvent.create({ data: { name, startDate: new Date(startDate), sportLeagueId: league.id, sportLeagueSeasonId: seasonId } });
-    await database.sportEventSlot.create({ data: { sportEventId: event.id, sportLeagueSeasonId: seasonId, sportLeagueSeasonCompetitionSlotId: seasonSlotId } });
-    return event.id;
+    // The sync dates the week's slot from its games, and the event takes its dates from the slot.
+    await dateSyncedSlot(database, seasonSlotId, { startsAt: new Date(startDate), endsAt: null });
+    return (await createEventOnSlots(database, { name, sportLeagueId: league.id, sportLeagueSeasonId: seasonId, seasonSlotIds: [seasonSlotId] })).id;
   };
   const week5 = await eventOn(null, await slotOf(5), '2027-10-07T00:15:00.000Z');
   const kickoff = await eventOn('Thanksgiving Showcase', await slotOf(6), '2027-10-14T00:15:00.000Z');
