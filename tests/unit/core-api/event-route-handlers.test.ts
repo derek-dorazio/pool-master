@@ -129,7 +129,8 @@ function fakes() {
   };
   const services = {
     sportEvents: {
-      listEvents: fn([summary]),
+      listReleasedEvents: fn([summary]),
+      listEventsForAdmin: fn([summary]),
       requireReleasedSummary: fn(summary),
       requireAdminSummaryWithReleaseChecks: fn(adminSummary),
       requireAdminSummary: fn(adminSummary),
@@ -225,7 +226,8 @@ describe('event reads: drafts and admin counts are a root admin\'s', () => {
 
     const reply = await callHandler(handlers.listEvents, stubRequest({ query: { sportLeagueId: 'pga' }, authUser: admin, contextLogger: false }));
 
-    expect(services.sportEvents.listEvents).toHaveBeenCalledWith({ sportLeagueId: 'pga', statuses: undefined }, { adminCounts: true });
+    expect(services.sportEvents.listEventsForAdmin).toHaveBeenCalledWith({ sportLeagueId: 'pga', statuses: undefined });
+    expect(services.sportEvents.listReleasedEvents).not.toHaveBeenCalled();
     expect(reply.body).toMatchObject({ events: [{ id: EVENT_ID }] });
   });
 
@@ -235,10 +237,11 @@ describe('event reads: drafts and admin counts are a root admin\'s', () => {
     await callHandler(handlers.listEvents, stubRequest({ query: { sport: 'GOLF', status: [SportEventStatus.SCHEDULED] }, authUser: member }));
     await callHandler(handlers.listEvents, stubRequest({ query: { sportLeagueSeasonId: 'season-2026' } }));
 
-    expect(services.sportEvents.listEvents.mock.calls).toEqual([
-      [{ sport: 'GOLF', statuses: [SportEventStatus.SCHEDULED] }, { adminCounts: false }],
-      [{ sportLeagueSeasonId: 'season-2026', statuses: undefined }, { adminCounts: false }],
+    expect(services.sportEvents.listReleasedEvents.mock.calls).toEqual([
+      [{ sport: 'GOLF', statuses: [SportEventStatus.SCHEDULED] }],
+      [{ sportLeagueSeasonId: 'season-2026', statuses: undefined }],
     ]);
+    expect(services.sportEvents.listEventsForAdmin).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -251,7 +254,8 @@ describe('event reads: drafts and admin counts are a root admin\'s', () => {
 
     await expect(callHandler(handlers.listEvents, stubRequest({ query, authUser: member })))
       .rejects.toMatchObject({ statusCode: 403, code: 'ROOT_ADMIN_ACCESS_REQUIRED' });
-    expect(services.sportEvents.listEvents).not.toHaveBeenCalled();
+    expect(services.sportEvents.listReleasedEvents).not.toHaveBeenCalled();
+    expect(services.sportEvents.listEventsForAdmin).not.toHaveBeenCalled();
   });
 
   it('reads an event and its bracket released only for a member, and with drafts for a root admin', async () => {

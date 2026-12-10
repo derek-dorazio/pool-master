@@ -113,7 +113,7 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
   ): Promise<number> {
     const { count } = await this.prisma.providerSyncFinding.updateMany({
       where: openOfKind(question.kind, {
-        sportLeagueId: question.sportLeagueId, sportEventId: question.sportEventId, providerId: question.providerId, providerValue: { notIn: [...question.exceptProviderValues] },
+        sportLeagueId: question.sportLeagueId, sportEventId: question.sportEventId, providerId: question.providerId, providerValue: exceptThese(question.exceptProviderValues),
       }),
       data: resolvedBySync(resolvedAt),
     });
@@ -157,7 +157,7 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
 
   async resolveOpenOfProviderExceptValues(question: { kind: ProviderSyncFindingKind; providerId: string; exceptProviderValues: readonly string[] }, resolvedAt: Date): Promise<number> {
     const { count } = await this.prisma.providerSyncFinding.updateMany({
-      where: openOfKind(question.kind, { providerId: question.providerId, providerValue: { notIn: [...question.exceptProviderValues] } }),
+      where: openOfKind(question.kind, { providerId: question.providerId, providerValue: exceptThese(question.exceptProviderValues) }),
       data: resolvedBySync(resolvedAt),
     });
     return count;
@@ -165,7 +165,7 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
 
   async resolveOpenOfProviderExceptSlots(question: { kind: ProviderSyncFindingKind; providerId: string; exceptSeasonSlotIds: readonly string[] }, resolvedAt: Date): Promise<number> {
     const { count } = await this.prisma.providerSyncFinding.updateMany({
-      where: openOfKind(question.kind, { providerId: question.providerId, seasonSlotId: { notIn: [...question.exceptSeasonSlotIds] } }),
+      where: openOfKind(question.kind, { providerId: question.providerId, seasonSlotId: exceptThese(question.exceptSeasonSlotIds) }),
       data: resolvedBySync(resolvedAt),
     });
     return count;
@@ -200,7 +200,7 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
 
   async resolveOpenOfLeagueExceptParticipants(question: { kind: ProviderSyncFindingKind; sportLeagueId: string; exceptParticipantIds: readonly string[] }, resolvedAt: Date): Promise<number> {
     const { count } = await this.prisma.providerSyncFinding.updateMany({
-      where: openOfKind(question.kind, { sportLeagueId: question.sportLeagueId, participantId: { notIn: [...question.exceptParticipantIds] } }),
+      where: openOfKind(question.kind, { sportLeagueId: question.sportLeagueId, participantId: exceptThese(question.exceptParticipantIds) }),
       data: resolvedBySync(resolvedAt),
     });
     return count;
@@ -228,7 +228,7 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
 
   async resolveOpenOfLeagueExceptValues(question: { kind: ProviderSyncFindingKind; sportLeagueId: string; providerId: string; exceptProviderValues: readonly string[] }, resolvedAt: Date): Promise<number> {
     const { count } = await this.prisma.providerSyncFinding.updateMany({
-      where: openOfKind(question.kind, { sportLeagueId: question.sportLeagueId, providerId: question.providerId, providerValue: { notIn: [...question.exceptProviderValues] } }),
+      where: openOfKind(question.kind, { sportLeagueId: question.sportLeagueId, providerId: question.providerId, providerValue: exceptThese(question.exceptProviderValues) }),
       data: resolvedBySync(resolvedAt),
     });
     return count;
@@ -250,7 +250,7 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
   ): Promise<number> {
     const { count } = await this.prisma.providerSyncFinding.updateMany({
       where: openOfKind(question.kind, {
-        sportLeagueId: question.sportLeagueId, sportEventId: null, providerId: question.providerId, providerValue: { notIn: [...question.exceptProviderValues] },
+        sportLeagueId: question.sportLeagueId, sportEventId: null, providerId: question.providerId, providerValue: exceptThese(question.exceptProviderValues),
       }),
       data: resolvedBySync(resolvedAt),
     });
@@ -271,7 +271,7 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
   ): Promise<number> {
     const { count } = await this.prisma.providerSyncFinding.updateMany({
       where: openOfKind(question.kind, {
-        sportLeagueId: question.sportLeagueId, providerId: question.providerId, providerValue: question.providerValue, seasonSlotId: { notIn: [...question.exceptSeasonSlotIds] },
+        sportLeagueId: question.sportLeagueId, providerId: question.providerId, providerValue: question.providerValue, seasonSlotId: exceptThese(question.exceptSeasonSlotIds),
       }),
       data: resolvedBySync(resolvedAt),
     });
@@ -287,7 +287,7 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
         sportLeagueId: question.sportLeagueId,
         providerId: question.providerId,
         sportEvent: { sportLeagueSeasonId: question.sportLeagueSeasonId },
-        providerValue: { notIn: [...question.exceptProviderValues] },
+        providerValue: exceptThese(question.exceptProviderValues),
       }),
       data: resolvedBySync(resolvedAt),
     });
@@ -397,6 +397,16 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
     });
     return count;
   }
+}
+
+/**
+ * "Any subject but these" for a finding's nullable subject column (#2997): a finding naming no
+ * subject never matches, whether the list is empty or not. SQL `NOT IN` never matches null, but
+ * Prisma drops an empty `notIn` as no filter, so `not: null` holds the empty list to the same
+ * answer: missing data never resolves a finding by itself.
+ */
+function exceptThese(values: readonly string[]): { not: null; notIn: string[] } {
+  return { not: null, notIn: [...values] };
 }
 
 /**

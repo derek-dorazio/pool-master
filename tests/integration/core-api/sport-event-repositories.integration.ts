@@ -164,7 +164,7 @@ describe('SportEventRepository — writes', () => {
     const thisSeason = await createEvent('Season Open', 2031);
     await createEvent('Last Season Open', 2030);
 
-    const { result, statements } = await recordStatements(() => events.findBySeason(thisSeason.sportLeagueSeasonId, { forMember: false }));
+    const { result, statements } = await recordStatements(() => events.findBySeason(thisSeason.sportLeagueSeasonId));
 
     expect(result.map((row) => row.id)).toEqual([thisSeason.id]);
     expect(statements.map((statement) => statementShape(statement.sql)).join('\n'))
