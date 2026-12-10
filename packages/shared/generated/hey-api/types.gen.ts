@@ -8252,7 +8252,7 @@ export type SportLeagueOverviewDto = {
         end: string;
     } | null;
     /**
-     * The start of its next event that has not started, cancelled ones aside. Null when none, as while a season-long event is under way.
+     * The start of its next Season slot still to be played (a late one included, a cancelled one never). Null when none.
      */
     nextEventStartsAt: string | null;
     /**
@@ -8418,7 +8418,7 @@ export type SportLeagueOverviewListResponse = {
             end: string;
         } | null;
         /**
-         * The start of its next event that has not started, cancelled ones aside. Null when none, as while a season-long event is under way.
+         * The start of its next Season slot still to be played (a late one included, a cancelled one never). Null when none.
          */
         nextEventStartsAt: string | null;
         /**
