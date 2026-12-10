@@ -95,14 +95,15 @@ async function storedTiebreaker(sportEventSlotId: string): Promise<string | null
 }
 
 describe('SlotTiebreakerService.refresh', () => {
-  it('chooses the week\'s last kickoff, writing it with the job that rebuilds the boards and no second run of the rule', async () => {
+  it('chooses the week\'s last kickoff, writing it with the jobs that rebuild the boards and tell live contests their standings, and no second run of the rule', async () => {
     const { event, gameOf, slot } = await week();
 
     expect(await service(SUNDAY_EARLY).refresh(event.id)).toEqual({ changedCount: 1, replacedCount: 0 });
 
     expect(await storedTiebreaker(slot.id)).toBe(gameOf(2));
     const jobs = await getPrisma().backgroundJob.findMany({ where: { sportEventId: event.id }, select: { type: true } });
-    expect(jobs.map((job) => job.type)).toEqual([BackgroundJobType.REBUILD_LEADERBOARDS]);
+    // A changed tiebreaker is a results change: its event's live contests hear their standings (#2849).
+    expect(jobs.map((job) => job.type).sort()).toEqual([BackgroundJobType.REBUILD_LEADERBOARDS, BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]);
   });
 
   it('reads an event\'s slots and Games in a fixed number of statements, and changes nothing when the rule\'s game is already chosen', async () => {

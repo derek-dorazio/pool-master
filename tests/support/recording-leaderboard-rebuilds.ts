@@ -39,3 +39,14 @@ export class RecordingLeaderboardRebuilds implements LeaderboardRebuilds {
     this.contestIds.push(...contestIds);
   }
 }
+
+/** The live standings job a write of an event's results, or a decided game, carries (#2849), for one event. */
+export function eventLiveStandingsJob(sportEventId: string): BackgroundJobRequest {
+  return {
+    type: BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS,
+    payload: { sportEventId },
+    sportEventId,
+    dedupeKey: `${BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS}:${sportEventId}`,
+    start: TEST_JOB_START,
+  };
+}
