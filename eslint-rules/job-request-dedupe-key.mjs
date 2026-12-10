@@ -4,10 +4,11 @@
  * twice: two re-settles, two emails, two fan-outs. The key holds one waiting per thing, so the
  * second request queues nothing (`rules/architecture-rules.md` §4 *Background jobs run on one server task*).
  *
- * A request is a call `<queue>.request(<type>, payload, options)` whose type is
+ * A request is a call `<queue>.request(<type>, payload, options)` (or the queue's `enqueue` or
+ * `enqueueReturning`) whose type is
  * `BackgroundJobType.<TYPE>` or a variable named `...type`. It passes when `options` is an object
- * literal with a `dedupeKey` property (or a spread, which may carry one), or options passed
- * through from the caller. Where a duplicate is harmless, the line before the call or before the statement holding
+ * literal with a `dedupeKey` property (or a spread, which may carry one), or the enclosing
+ * function's own options parameter passed straight through, which its caller keys. Where a duplicate is harmless, the line before the call or before the statement holding
  * it says why:
  *   // No dedupe: <why a second job does no harm>
  * A marker without a reason is an error, and so is one that covers no request.
@@ -22,6 +23,21 @@ function jobTypeName(node) {
     return node.property.name;
   }
   return node?.type === 'Identifier' && /type$/i.test(node.name) ? node.name : null;
+}
+
+/** The methods that queue a job from a type and payload: `request`, and the queue's own `enqueue` and `enqueueReturning`. */
+const REQUEST_METHODS = new Set(['request', 'enqueue', 'enqueueReturning']);
+
+/** Options passed straight through from a parameter of the enclosing function: the caller's to key. */
+function isPassedThrough(options) {
+  if (options.type !== 'Identifier') return false;
+  for (let current = options.parent; current; current = current.parent) {
+    if (current.type === 'FunctionDeclaration' || current.type === 'FunctionExpression' || current.type === 'ArrowFunctionExpression') {
+      return current.params.some((param) => (param.type === 'Identifier' && param.name === options.name)
+        || (param.type === 'AssignmentPattern' && param.left.type === 'Identifier' && param.left.name === options.name));
+    }
+  }
+  return false;
 }
 
 function namesDedupeKey(options) {
@@ -54,12 +70,12 @@ export default {
     return {
       CallExpression(node) {
         const { callee } = node;
-        if (callee.type !== 'MemberExpression' || callee.computed || callee.property.type !== 'Identifier' || callee.property.name !== 'request') return;
+        if (callee.type !== 'MemberExpression' || callee.computed || callee.property.type !== 'Identifier' || !REQUEST_METHODS.has(callee.property.name)) return;
         const [type, payload, options] = node.arguments;
         const typeName = jobTypeName(type);
         if (typeName === null || payload === undefined) return;
-        // Options passed through from a caller are the caller's to key.
-        if (options !== undefined && options.type !== 'ObjectExpression') return;
+        // Options passed through from the enclosing function's parameter are its caller's to key.
+        if (options !== undefined && isPassedThrough(options)) return;
         if (namesDedupeKey(options)) return;
         if (allow.covers(node)) return;
         context.report({ node, messageId: 'missingDedupeKey', data: { type: typeName } });
