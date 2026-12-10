@@ -70,7 +70,7 @@ export function BracketEntryPage({ contest }: { contest: ContestDto }) {
   const entrySummary = entryQuery.data?.entry ?? null;
   const rounds = buildBracketRounds(gamePicks.games);
   // A full bracket closes at the event's start; a second-chance one at its first round's first game.
-  const closesAt = describeBracketClose(rounds, eventStart);
+  const closesAt = describeBracketClose(rounds, gamePicks.picksCloseInRound, eventStart);
   const isOpen = gamePicks.games.some((game) => !game.locked);
   const canPick = gamePicks.ownEntry && isOpen;
   // Another entry's picks come back hidden until its games are revealed.

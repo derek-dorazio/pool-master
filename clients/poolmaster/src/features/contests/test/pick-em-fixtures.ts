@@ -115,6 +115,7 @@ export function pickEmWeekFixture(overrides: Partial<GamePicksResponse> = {}): G
     voidedPicks: [],
     status: 'DRAFT',
     submittedAt: null,
+    picksCloseInRound: null,
     ownEntry: true,
     canSubmit: false,
     pickedCount: games.filter((each) => each.pick !== null).length,
