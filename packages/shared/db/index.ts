@@ -74,7 +74,6 @@ export type {
   ProviderMappingScope,
   ParticipantFeedId,
   ParticipantRepository,
-  ParticipantSearchFilters,
   SquadDetails,
   SquadMemberDetails,
   LeagueUser,
@@ -93,7 +92,6 @@ export type {
   PlatformRuntimeConfigSave,
   PlatformRuntimeConfigSaveResult,
   ProviderSyncRunCreate,
-  ProviderSyncRunFilters,
   ProviderSyncRunRepository,
   ProviderSyncRunUpdate,
 } from './platform-ports';

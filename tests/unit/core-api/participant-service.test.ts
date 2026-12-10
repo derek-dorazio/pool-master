@@ -16,12 +16,12 @@ describe('ParticipantService reads', () => {
     await expect(service.findById('participant-1')).resolves.toBe(PARTICIPANT);
   });
 
-  it('searches with an empty query when none is given, so the filters alone narrow the list', async () => {
-    const participants = fakeParticipantRepo({ search: jest.fn().mockResolvedValue([PARTICIPANT]) });
+  it('lists the sport league\'s whole catalog', async () => {
+    const participants = fakeParticipantRepo({ findCatalogBySportLeague: jest.fn().mockResolvedValue([PARTICIPANT]) });
     const service = new ParticipantService(participants, fakeParticipantProviderMappingRepo(), testDomainEvents(), fakeLogger());
 
-    await expect(service.search({ filters: { sportLeagueId: 'league-1' } })).resolves.toEqual([PARTICIPANT]);
-    expect(participants.search).toHaveBeenCalledWith('', { sportLeagueId: 'league-1' });
+    await expect(service.listCatalog('league-1')).resolves.toEqual([PARTICIPANT]);
+    expect(participants.findCatalogBySportLeague).toHaveBeenCalledWith('league-1');
   });
 
   it('lists a participant\'s provider mappings', async () => {

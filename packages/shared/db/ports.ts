@@ -28,7 +28,7 @@ import type {
   Squad,
   SquadMembership,
   SquadOwnerInvitation,
-  User, EventEmailDelivery, LeagueFeatureSwitch, ParticipantStatus, TimeFormat, ColorScheme, UserStatus, PredictionVoidReason, ContestType
+  User, EventEmailDelivery, LeagueFeatureSwitch, TimeFormat, ColorScheme, UserStatus, PredictionVoidReason, ContestType
 } from '../domain';
 
 import type { ParticipantRanking } from './sport-catalog-ports';
@@ -567,11 +567,6 @@ export interface EmailChangeTransaction {
 
 // --- Sport & Participant ---
 
-export interface ParticipantSearchFilters {
-  sportLeagueId?: string;
-  status?: ParticipantStatus;
-}
-
 /** A provider's id for a participant: the Provider row and the feed's own id (#2096). */
 export interface ParticipantFeedId {
   providerId: string;
@@ -582,13 +577,10 @@ export interface ParticipantRepository {
   findById(id: string): Promise<Participant | null>;
   findByIds(ids: readonly string[]): Promise<Participant[]>;
   /**
-   * Whole result, narrowed by the query and filters — never paged (§16). Ordered by name.
-   * Cases:
-   * - every-league: no league named, matches from every sport league
-   * - one-league: the matches of the named sport league only
-   * - one-status: also only the participants of the named status
+   * Every participant of the sport league, test participants (#2096) and every status included,
+   * by name: the catalog the test-data loader finds its earlier rows in. Never paged (§16).
    */
-  search(query: string, filters: ParticipantSearchFilters): Promise<Participant[]>;
+  findCatalogBySportLeague(sportLeagueId: string): Promise<Participant[]>;
   /**
    * A sport league's roster (#1853), test participants left out (#2096), or with `testData` only
    * its test participants: best rank first, unranked last, then by name. Never paged.

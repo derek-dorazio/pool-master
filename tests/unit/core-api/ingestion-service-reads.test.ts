@@ -3,7 +3,6 @@ import { SCHEDULED_SCORES_RUN } from '../../support/sync-run-fixtures';
 import { expect } from '@jest/globals';
 import { providerCodeOfSourceId } from '../../../packages/shared/domain/providers';
 import {
-  DEFAULT_SYNC_RUN_WINDOW_HOURS,
   IngestionService,
   ProviderSyncRunNotFoundError,
   type IngestionServiceDependencies,
@@ -225,39 +224,6 @@ describe('IngestionService.listProviders', () => {
       expect.objectContaining({ providerId: 'balldontlie', rateLimitedJobsLast24h: 5 }),
       expect.objectContaining({ providerId: 'mock', rateLimitedJobsLast24h: 1 }),
     ]);
-  });
-});
-
-describe('IngestionService.listSyncRuns', () => {
-  it('defaults the window to the six hours before now when the caller names neither end', async () => {
-    jest.useFakeTimers().setSystemTime(new Date('2026-05-30T12:00:00.000Z'));
-    try {
-      const runs = syncRuns();
-      await service({ registry: registryWith(null), syncRuns: runs }).listSyncRuns();
-
-      expect(runs.findAll).toHaveBeenCalledWith({
-        providerId: undefined, sport: undefined, status: undefined,
-        createdFrom: new Date('2026-05-30T06:00:00.000Z'),
-        createdTo: new Date('2026-05-30T12:00:00.000Z'),
-      });
-      expect(DEFAULT_SYNC_RUN_WINDOW_HOURS).toBe(6);
-    } finally {
-      jest.useRealTimers();
-    }
-  });
-
-  it('counts the default start back from the caller\'s end, and passes every filter through', async () => {
-    const runs = syncRuns();
-    const to = new Date('2026-01-10T00:00:00.000Z');
-
-    await service({ registry: registryWith(null), syncRuns: runs }).listSyncRuns({
-      providerId: 'mock', sport: Sport.GOLF, status: 'FAILED', to,
-    });
-
-    expect(runs.findAll).toHaveBeenCalledWith({
-      providerId: 'mock', sport: Sport.GOLF, status: 'FAILED',
-      createdFrom: new Date('2026-01-09T18:00:00.000Z'), createdTo: to,
-    });
   });
 });
 

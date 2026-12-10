@@ -28,7 +28,7 @@ const mapping: ParticipantProviderMapping = { id: 'm1', participantId: 'p1', spo
 
 function service(overrides: Partial<ParticipantService> = {}) {
   const defaults = {
-    search: jest.fn((..._args: unknown[]) => Promise.resolve([participant])),
+    listCatalog: jest.fn((..._args: unknown[]) => Promise.resolve([participant])),
     findById: jest.fn((id: string) => Promise.resolve(id === 'p1' ? participant : null)),
     getProviderMappings: jest.fn((..._args: unknown[]) => Promise.resolve([mapping])),
     listSportLeagueProviderMappings: jest.fn((..._args: unknown[]) => Promise.resolve([mapping])),
@@ -41,31 +41,14 @@ function service(overrides: Partial<ParticipantService> = {}) {
 }
 const handlersOver = (fake: ReturnType<typeof service>) => createParticipantHandlers(stubInstance(ParticipantService, fake));
 
-describe('participant search', () => {
-  it('refuses a list with neither a sport nor a long enough search term with 400 SEARCH_TERM_REQUIRED', async () => {
+describe('participant list', () => {
+  it('lists the named sport league\'s catalog', async () => {
     const fake = service();
 
-    const reply = await callHandler(handlersOver(fake).searchParticipants, stubRequest({ query: { q: 'a' } }));
+    const reply = await callHandler(handlersOver(fake).listParticipants, stubRequest({ query: { sportLeagueId: 'pga' } }));
 
-    expect(reply).toMatchObject({ statusCode: 400, body: { error: { code: 'SEARCH_TERM_REQUIRED' } } });
-    expect(fake.search).not.toHaveBeenCalled();
-  });
-
-  it('searches a sport\'s catalog by its trimmed term and status', async () => {
-    const fake = service();
-
-    const reply = await callHandler(handlersOver(fake).searchParticipants, stubRequest({ query: { q: '  scottie ', sportLeagueId: 'pga', status: ParticipantStatus.ACTIVE } }));
-
-    expect(fake.search).toHaveBeenCalledWith({ query: 'scottie', filters: { sportLeagueId: 'pga', status: ParticipantStatus.ACTIVE } });
+    expect(fake.listCatalog).toHaveBeenCalledWith('pga');
     expect(reply.body).toMatchObject({ participants: [{ id: 'p1' }] });
-  });
-
-  it('searches every sport by a long enough term alone', async () => {
-    const fake = service();
-
-    await callHandler(handlersOver(fake).searchParticipants, stubRequest({ query: { q: 'scottie' } }));
-
-    expect(fake.search).toHaveBeenCalledWith({ query: 'scottie', filters: { sportLeagueId: undefined, status: undefined } });
   });
 });
 

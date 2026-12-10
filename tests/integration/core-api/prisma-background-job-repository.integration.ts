@@ -81,25 +81,6 @@ describe('PrismaBackgroundJobRepository.findActivity', () => {
     expect(found).not.toContain(outside.id);
   });
 
-  it('[by-type] returns only the jobs of the given types', async () => {
-    const { sportEventId } = await league(true);
-    const field = await job({ createdAt: at(1), scope: { sportEventId: expectDefined(sportEventId) } });
-    const scores = await job({ createdAt: at(1), scope: { sportEventId: expectDefined(sportEventId) }, type: BackgroundJobType.SYNC_EVENT_SCORES });
-
-    const found = ids(await repository().findActivity({ ...WINDOW, sportEventId: expectDefined(sportEventId), types: [BackgroundJobType.SYNC_EVENT_FIELD] }));
-
-    expect(found).toEqual([field.id]);
-    expect(found).not.toContain(scores.id);
-  });
-
-  it('[by-status] returns only the jobs in the given status', async () => {
-    const { sportLeagueId } = await league(false);
-    const failed = await job({ createdAt: at(1), scope: { sportLeagueId }, status: BackgroundJobStatus.FAILED });
-    await job({ createdAt: at(2), scope: { sportLeagueId }, status: BackgroundJobStatus.SUCCEEDED });
-
-    await expect(repository().findActivity({ ...WINDOW, sportLeagueId, status: BackgroundJobStatus.FAILED }).then(ids)).resolves.toEqual([failed.id]);
-  });
-
   it('[by-event] returns only the event\'s own jobs, leaving out its league\'s', async () => {
     const { sportLeagueId, sportEventId } = await league(true);
     const eventJob = await job({ createdAt: at(1), scope: { sportEventId: expectDefined(sportEventId) } });

@@ -7,7 +7,6 @@ import type {
   ParticipantFeedId,
   ParticipantRepository,
   ParticipantProviderMappingRepository,
-  ParticipantSearchFilters,
 } from '@poolmaster/shared/db';
 import type {
   Participant,
@@ -45,11 +44,6 @@ export interface UpdateParticipantInput {
   status?: Participant['status'];
 }
 
-export interface SearchParticipantsInput {
-  query?: string;
-  filters: ParticipantSearchFilters;
-}
-
 // --- Service ---
 
 /** Owns participants: their reads, edits and catalog search. */
@@ -66,12 +60,12 @@ export class ParticipantService {
     return this.participantRepo.findById(id);
   }
 
-  /** The whole result for the query and filters — narrowed, never paged (§16). */
-  async search(input: SearchParticipantsInput): Promise<Participant[]> {
-    const participants = await this.participantRepo.search(input.query ?? '', input.filters);
+  /** The sport league's whole catalog, test participants included, by name: never paged (§16). */
+  async listCatalog(sportLeagueId: string): Promise<Participant[]> {
+    const participants = await this.participantRepo.findCatalogBySportLeague(sportLeagueId);
     this.logger?.info(
-      { action: 'participants.search.success', data: { query: input.query ?? '', filters: input.filters, count: participants.length } },
-      'Searched participants',
+      { action: 'participants.list.success', data: { sportLeagueId, count: participants.length } },
+      'Listed a sport league\'s participants',
     );
     return participants;
   }

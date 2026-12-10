@@ -26,7 +26,6 @@ import {
   ProviderSyncFindingResponseSchema,
   ProviderSyncFindingSlotChoiceListResponseSchema,
   ProviderSyncRunDetailDtoSchema,
-  ProviderSyncRunListResponseSchema,
   ActivityListResponseSchema,
   CustomerLeagueListResponseSchema,
   CustomerUserListResponseSchema,
@@ -131,17 +130,15 @@ async function golf() {
 }
 
 /** A root admin, and `participants` golfers whose names all hold one search term no other participant has. */
-async function seedParticipantsFound(participants: number) {
+async function seedLeagueCatalog(participants: number) {
   const prisma = getPrisma();
-  const sport = await golf();
-  const term = `scaling${randomUUID().slice(0, 8)}`;
-  const sportLeagueId = await participantLeagueId(prisma, sport.id);
+  const { id: sportLeagueId } = await insertTestSportLeague(prisma, { sport: Sport.GOLF, name: `Catalog League ${randomUUID().slice(0, 8)}` });
   await prisma.participant.createMany({
     data: Array.from({ length: participants }, (_, index) => ({
-      sportLeagueId, name: `${term} Golfer ${String(index)}`, participantType: 'INDIVIDUAL' as const, status: 'ACTIVE' as const,
+      sportLeagueId, name: `Catalog Golfer ${String(index)}`, participantType: 'INDIVIDUAL' as const, status: 'ACTIVE' as const,
     })),
   });
-  return { term, rootAdmin: await createTestUser({ isRootAdmin: true }) };
+  return { sportLeagueId, rootAdmin: await createTestUser({ isRootAdmin: true }) };
 }
 
 /** A root admin, and one golfer bound to `mappings` provider identities, each from a provider of its own. */
@@ -191,19 +188,6 @@ async function seedSettingsChanges(changes: number) {
       data: { configKey: PLAN_SETTINGS.key, previousJson: value, newJson: value, changedById: admin.user.id },
     });
   }
-  return createTestUser({ isRootAdmin: true });
-}
-
-/** A root admin, and `runs` BALLDONTLIE sync runs, all submitted in the last hour. */
-async function seedSyncRuns(runs: number) {
-  await getPrisma().providerSyncRun.createMany({
-    data: Array.from({ length: runs }, () => ({
-      kind: 'SCORES',
-      trigger: 'SCHEDULE',
-      providerId: BALLDONTLIE_TEST_PROVIDER_ID,
-      status: ProviderSyncRunStatus.COMPLETED,
-    })),
-  });
   return createTestUser({ isRootAdmin: true });
 }
 
@@ -590,11 +574,11 @@ describe('root admin reads cost the same statements for 2 rows as for 20', () =>
     });
   });
 
-  it('GET the participants a search finds: the same statements for 2 golfers as for 20', async () => {
+  it('GET a sport league\'s participant catalog: the same statements for 2 golfers as for 20', async () => {
     await expectConstantQueries({
       route: 'GET /api/v1/participants/',
-      seed: seedParticipantsFound,
-      call: ({ term, rootAdmin }) => get(`/api/v1/participants/?q=${term}`, rootAdmin),
+      seed: seedLeagueCatalog,
+      call: ({ sportLeagueId, rootAdmin }) => get(`/api/v1/participants/?sportLeagueId=${sportLeagueId}`, rootAdmin),
       rowsShown: (response) => okBody(response, ParticipantListResponseSchema).participants.length,
     });
   });
@@ -784,15 +768,6 @@ describe('root admin reads cost the same statements for 2 rows as for 20', () =>
         return syncs.length;
       },
       statements: 9,
-    });
-  });
-
-  it('GET the sync runs: the same statements for 2 runs as for 20', async () => {
-    await expectConstantQueries({
-      route: 'GET /api/v1/ingestion/sync-runs',
-      seed: seedSyncRuns,
-      call: (rootAdmin) => get('/api/v1/ingestion/sync-runs', rootAdmin),
-      rowsShown: (response) => okBody(response, ProviderSyncRunListResponseSchema).syncRuns.length,
     });
   });
 

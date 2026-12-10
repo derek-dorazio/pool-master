@@ -21,7 +21,6 @@ import {
   ProviderSettingsResponseSchema,
   ProviderManualSyncSubmissionResponseSchema,
   ProviderSyncRunDetailDtoSchema,
-  ProviderSyncRunListResponseSchema,
   ParticipantProviderMappingResponseSchema,
   SuccessResponseSchema,
   UserResponseSchema,
@@ -57,7 +56,6 @@ import type {
   ProviderListResponse,
   ProviderManualSyncSubmissionResponse,
   ProviderSyncRunDetailDto,
-  ProviderSyncRunListResponse,
   SportEventListResponse,
   SportEventResponse,
   SportLeagueSeasonSlotResponse,
@@ -461,14 +459,13 @@ describe('Contract verification (root admin)', () => {
     await getPrisma().providerSyncRun.delete({ where: { id: run.id } });
   });
 
-  // #1180 — no searched platform list reads every row: events take a sport, sport league or
-  // year, and participants a sport or a search. Customers reads every user and league whole.
+  // #1180 — no platform list reads every row: events take a sport, sport league or year, and
+  // participants a sport league. Customers reads every user and league whole.
   it('refuses the platform lists a root admin asks for without a filter, with stable 400 codes', async () => {
     const rootAdmin = await createTestUser({ displayName: 'Root Admin Filter Required', isRootAdmin: true });
     const refusals: Array<{ url: string; code: string }> = [
       { url: '/api/v1/events', code: 'SPORT_EVENT_FILTER_REQUIRED' },
-      { url: '/api/v1/participants', code: 'SEARCH_TERM_REQUIRED' },
-      { url: '/api/v1/participants?q=ab', code: 'SEARCH_TERM_REQUIRED' },
+      { url: '/api/v1/participants', code: 'FST_ERR_VALIDATION' },
     ];
 
     for (const refusal of refusals) {
@@ -632,26 +629,6 @@ describe('Contract verification (root admin)', () => {
     expect(SuccessResponseSchema.safeParse(deleteUserRes.json()).success).toBe(true);
     expect(await getPrisma().user.findUnique({ where: { id: targetUser.user.id } })).toBeNull();
 
-    const syncRunsRes = await getApp().inject({
-      method: 'GET',
-      url: `/api/v1/ingestion/sync-runs?providerId=${BALLDONTLIE_TEST_PROVIDER_ID}&sport=GOLF`,
-      headers: rootAdmin.headers,
-    });
-    expect(syncRunsRes.statusCode).toBe(200);
-    expect(ProviderSyncRunListResponseSchema.safeParse(syncRunsRes.json()).success).toBe(true);
-    // #205 — both rows were submitted just now, inside the default 6-hour window.
-    expect(syncRunsRes.json<ProviderSyncRunListResponse>().syncRuns).toHaveLength(2);
-    expect(syncRunsRes.json<ProviderSyncRunListResponse>().syncRuns[0]).toMatchObject({ providerId: BALLDONTLIE_TEST_PROVIDER_ID, providerName: 'BALLDONTLIE' });
-    expect(syncRunsRes.json<ProviderSyncRunListResponse>().syncRuns[0]).toMatchObject({ outcomeCode: null, errorMessage: null, stats: { recordsProcessed: 42 }, changedCount: 1, errorCount: 0 });
-    expect(syncRunsRes.json<ProviderSyncRunListResponse>().syncRuns.map((run) => run.id)).toEqual([
-      '11111111-1111-1111-1111-111111111111',
-      '22222222-2222-2222-2222-222222222222',
-    ]);
-    // The list carries each run's outcome only; its detailed diagnostics are read one run at a time.
-    for (const run of syncRunsRes.json<ProviderSyncRunListResponse>().syncRuns) {
-      expect(run).not.toHaveProperty('details');
-    }
-
     const syncRunRes = await getApp().inject({
       method: 'GET',
       url: '/api/v1/ingestion/sync-runs/11111111-1111-1111-1111-111111111111',
@@ -685,15 +662,6 @@ describe('Contract verification (root admin)', () => {
     expect(missingRunRes.statusCode).toBe(404);
     expect(ErrorEnvelopeSchema.safeParse(missingRunRes.json()).success).toBe(true);
     expect(missingRunRes.json<ErrorEnvelope>().error.code).toBe('SYNC_RUN_NOT_FOUND');
-
-    // A window that ends before they were submitted excludes them.
-    const earlierRes = await getApp().inject({
-      method: 'GET',
-      url: `/api/v1/ingestion/sync-runs?providerId=${BALLDONTLIE_TEST_PROVIDER_ID}&sport=GOLF&from=2020-01-01T00:00:00.000Z&to=2020-01-02T00:00:00.000Z`,
-      headers: rootAdmin.headers,
-    });
-    expect(earlierRes.statusCode).toBe(200);
-    expect(earlierRes.json<ProviderSyncRunListResponse>().syncRuns).toEqual([]);
   });
 
   it('root-admin platform-config and contest-template routes match their DTOs on happy paths', async () => {
@@ -928,21 +896,14 @@ describe('Contract verification (root admin)', () => {
         rateLimitedJobsLast24h: 0,
       });
 
-      const syncRunsRes = await app.inject({
+      const syncRunRes = await app.inject({
         method: 'GET',
-        url: `/api/v1/ingestion/sync-runs?providerId=${BALLDONTLIE_TEST_PROVIDER_ID}&sport=GOLF&status=COMPLETED`,
+        url: '/api/v1/ingestion/sync-runs/33333333-3333-3333-3333-333333333333',
         headers: rootAdmin.headers,
       });
-      expect(syncRunsRes.statusCode).toBe(200);
-      expect(ProviderSyncRunListResponseSchema.safeParse(syncRunsRes.json()).success).toBe(true);
-      expect(syncRunsRes.json<ProviderSyncRunListResponse>().syncRuns.length).toBeGreaterThanOrEqual(1);
-      expect(
-        syncRunsRes.json<ProviderSyncRunListResponse>().syncRuns.some(
-          (item) =>
-            item.eventId === 'event-1'
-            && item.id === '33333333-3333-3333-3333-333333333333',
-        ),
-      ).toBe(true);
+      expect(syncRunRes.statusCode).toBe(200);
+      expect(ProviderSyncRunDetailDtoSchema.safeParse(syncRunRes.json()).success).toBe(true);
+      expect(syncRunRes.json<ProviderSyncRunDetailDto>()).toMatchObject({ id: '33333333-3333-3333-3333-333333333333', eventId: 'event-1' });
 
       const syncTarget = await syncedEvent('contract-sync-event');
       const eventSyncRes = await app.inject({
@@ -1414,15 +1375,15 @@ describe('Contract verification (root admin)', () => {
         expect(removed.statusCode).toBe(404);
       }
 
-      // #1180 — the search is trimmed before it reaches the repository: a leading space still
-      // finds names that start with the term, without a sport.
-      const paddedSearchRes = await getApp().inject({
+      // --- listParticipants (200): the sport league's catalog -----------------
+      const catalogRes = await getApp().inject({
         method: 'GET',
-        url: `/api/v1/participants?q=%20Z3L+Contract+Golfer+${stamp}`,
+        url: `/api/v1/participants?sportLeagueId=${leagueId}`,
         headers: rootAdmin.headers,
       });
-      expect(paddedSearchRes.statusCode).toBe(200);
-      expect(paddedSearchRes.json<ParticipantListResponse>().participants).toHaveLength(3);
+      expect(catalogRes.statusCode).toBe(200);
+      expect(ParticipantListResponseSchema.safeParse(catalogRes.json()).success).toBe(true);
+      expect(catalogRes.json<ParticipantListResponse>().participants.map((p) => p.id)).toEqual(expect.arrayContaining(created.participantIds));
 
       // --- createTestSlot (201: { slot }) ------------------------------------
       const testSlotRes = await getApp().inject({

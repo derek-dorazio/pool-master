@@ -30,7 +30,6 @@ import { linkTestSlot, oneEventSlotId } from '../../support/test-slots';
 import { syncLeagueTo } from '../../support/league-sync';
 import { expectDefined } from '../../support/expect-defined';
 import { createSportEventTierService } from '../../../packages/core-api/src/modules/events/wiring';
-import { seasonTeamIdOf } from '../../support/season-team';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId, testRules } from '../../support/rules-configuration';
 
@@ -504,43 +503,22 @@ describe('PrismaSportLeagueRepository.findAll', () => {
   });
 });
 
-describe('ParticipantRepository.search', () => {
-  /** A golfer of one name in two sport leagues, and a retired one in the first. */
-  async function twoLeaguesOfGolfers() {
+describe('ParticipantRepository.findCatalogBySportLeague', () => {
+  it('lists every participant of the sport league by name, inactive and test ones too, leaving another league\'s out', async () => {
     const sport = await golfSport();
     const tag = randomUUID().slice(0, 8);
     const [first, second] = [
-      await insertTestSportLeague(getPrisma(), { sport: sport.sport, name: `Search A ${tag}`, championshipYear: 2026 }),
-      await insertTestSportLeague(getPrisma(), { sport: sport.sport, name: `Search B ${tag}`, championshipYear: 2026 }),
+      await insertTestSportLeague(getPrisma(), { sport: sport.sport, name: `Catalog A ${tag}`, championshipYear: 2026 }),
+      await insertTestSportLeague(getPrisma(), { sport: sport.sport, name: `Catalog B ${tag}`, championshipYear: 2026 }),
     ];
-    const here = await createLeagueParticipant(first.id, `Golfer ${tag} Here`);
-    const there = await createLeagueParticipant(second.id, `Golfer ${tag} There`);
-    const retired = await getPrisma().participant.create({ data: { sportLeagueId: first.id, name: `Golfer ${tag} Retired`, participantType: 'INDIVIDUAL', status: 'INACTIVE' } });
-    return { tag, first, here, there, retired };
-  }
+    const here = await createLeagueParticipant(first.id, 'Golfer Here');
+    await createLeagueParticipant(second.id, 'Golfer There');
+    const retired = await getPrisma().participant.create({ data: { sportLeagueId: first.id, name: 'Golfer Retired', participantType: 'INDIVIDUAL', status: 'INACTIVE' } });
+    const test = await getPrisma().participant.create({ data: { sportLeagueId: first.id, name: 'Golfer Test', participantType: 'INDIVIDUAL', isTestData: true } });
 
-  it('[every-league] finds a name\'s matches in every sport league when none is named', async () => {
-    const { tag, here, there, retired } = await twoLeaguesOfGolfers();
+    const found = await new PrismaParticipantRepository(getAppPrisma()).findCatalogBySportLeague(first.id);
 
-    const found = await new PrismaParticipantRepository(getAppPrisma()).search(`Golfer ${tag}`, {});
-
-    expect(found.map((participant) => participant.id)).toEqual([here.id, retired.id, there.id]);
-  });
-
-  it('[one-league] finds a name\'s matches in the named sport league only, leaving another league\'s out', async () => {
-    const { tag, first, here, retired } = await twoLeaguesOfGolfers();
-
-    const found = await new PrismaParticipantRepository(getAppPrisma()).search(`Golfer ${tag}`, { sportLeagueId: first.id });
-
-    expect(found.map((participant) => participant.id)).toEqual([here.id, retired.id]);
-  });
-
-  it('[one-status] finds only the named status\'s matches in the league, leaving an active one out', async () => {
-    const { tag, first, retired } = await twoLeaguesOfGolfers();
-
-    const found = await new PrismaParticipantRepository(getAppPrisma()).search(`Golfer ${tag}`, { sportLeagueId: first.id, status: 'INACTIVE' });
-
-    expect(found.map((participant) => participant.id)).toEqual([retired.id]);
+    expect(found.map((participant) => participant.id)).toEqual([here.id, retired.id, test.id]);
   });
 });
 
@@ -645,44 +623,7 @@ describe('removing a test slot and an unused sport league', () => {
   });
 });
 
-describe('ParticipantRepository — search and matching', () => {
-  it('returns every match of a search unpaged', async () => {
-    const sport = await golfSport();
-    const league = await participantLeagueId(getPrisma(), sport.id);
-    const participants = new PrismaParticipantRepository(getAppPrisma());
-    for (let index = 0; index < 60; index += 1) {
-      await createParticipant(sport.id, `Search Golfer ${String(index).padStart(2, '0')}`);
-    }
-
-    expect(await participants.search('Search Golfer', { sportLeagueId: league })).toHaveLength(60);
-  });
-
-  it('finds a player by their team\'s name or abbreviation on the current Season\'s roster, and not by a team from another Season', async () => {
-    const prisma = getPrisma();
-    const league = await insertTestSportLeague(prisma, { sport: Sport.FOOTBALL, name: `Roster Search ${randomUUID().slice(0, 8)}`, championshipYear: 2026 });
-    const { currentSeasonId } = await prisma.sportLeague.findUniqueOrThrow({ where: { id: league.id }, select: { currentSeasonId: true } });
-    if (currentSeasonId === null) throw new Error('A test sport league starts with a current Season.');
-    const earlierSeasonId = await fixtureSeasonId(prisma, league.id, 2025);
-    const chiefs = await prisma.participant.create({ data: { sportLeagueId: league.id, name: 'Kansas City Chiefs', abbreviation: 'KC', participantType: ParticipantType.TEAM } });
-    const bills = await prisma.participant.create({ data: { sportLeagueId: league.id, name: 'Buffalo Bills', abbreviation: 'BUF', participantType: ParticipantType.TEAM } });
-    const qb = await prisma.sportLeaguePosition.create({ data: { sportLeagueId: league.id, code: 'QB', displayOrder: 1, isFieldEligible: true } });
-    const mahomes = await prisma.participant.create({ data: { sportLeagueId: league.id, name: 'Patrick Mahomes', participantType: ParticipantType.INDIVIDUAL } });
-    const chiefsNow = await seasonTeamIdOf(prisma, { sportLeagueId: league.id, sportLeagueSeasonId: currentSeasonId, participantId: chiefs.id });
-    const billsEarlier = await seasonTeamIdOf(prisma, { sportLeagueId: league.id, sportLeagueSeasonId: earlierSeasonId, participantId: bills.id });
-    await prisma.sportLeagueSeasonParticipantTeam.createMany({
-      data: [
-        { sportLeagueId: league.id, sportLeagueSeasonId: currentSeasonId, participantId: mahomes.id, seasonTeamId: chiefsNow, sportLeaguePositionId: qb.id, lastSeenAt: new Date() },
-        { sportLeagueId: league.id, sportLeagueSeasonId: earlierSeasonId, participantId: mahomes.id, seasonTeamId: billsEarlier, sportLeaguePositionId: qb.id, lastSeenAt: new Date() },
-      ],
-    });
-    const participants = new PrismaParticipantRepository(getAppPrisma());
-    const idsFor = async (query: string) => (await participants.search(query, { sportLeagueId: league.id })).map((participant) => participant.id);
-
-    await expect(idsFor('chiefs')).resolves.toEqual([chiefs.id, mahomes.id]);
-    await expect(idsFor('KC')).resolves.toEqual([chiefs.id, mahomes.id]);
-    await expect(idsFor('Bills')).resolves.toEqual([bills.id]);
-  });
-
+describe('ParticipantRepository — writes and reads', () => {
   it('creates a participant, reads it by id, and updates only the fields given', async () => {
     const sport = await golfSport();
     const participants = new PrismaParticipantRepository(getAppPrisma());
@@ -709,17 +650,6 @@ describe('ParticipantRepository — search and matching', () => {
     }));
     await expect(participants.findById(created.id)).resolves.toEqual(updated);
     await expect(participants.findById(randomUUID())).resolves.toBeNull();
-  });
-
-  it('searches by status within a sport league, and an empty search lists every participant of the league by name', async () => {
-    const sport = await golfSport();
-    const league = await participantLeagueId(getPrisma(), sport.id);
-    const participants = new PrismaParticipantRepository(getAppPrisma());
-    const active = await createParticipant(sport.id, 'Active Golfer');
-    const retired = await getPrisma().participant.create({ data: { sportLeagueId: league, name: 'Retired Golfer', participantType: 'INDIVIDUAL', status: 'INACTIVE' } });
-
-    await expect(participants.search('Golfer', { sportLeagueId: league, status: 'INACTIVE' })).resolves.toEqual([expect.objectContaining({ id: retired.id })]);
-    expect((await participants.search('  ', { sportLeagueId: league })).map((participant) => participant.id)).toEqual([active.id, retired.id]);
   });
 
   it('updates every field it is given and reads the participant back as saved', async () => {
