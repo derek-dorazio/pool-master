@@ -376,7 +376,7 @@ export interface paths {
         put?: never;
         /**
          * Leave the site
-         * @description Moves your own account from ACTIVE to INACTIVE and revokes every live session, atomically, except the cookie session you did it from (A9: an inactive account may still sign in to come back or delete itself). Your own account only: another account answers 403 USER_WRITE_FORBIDDEN, and a root admin sets it with setUserStatus. Idempotent: already inactive succeeds unchanged. A suspended account answers 403 ACCOUNT_SUSPENDED. Rejected for the last remaining active root admin.
+         * @description Moves your own account from ACTIVE to INACTIVE and revokes every live session, atomically, except the cookie session you did it from (A9: an inactive account may still sign in to come back or delete itself). Your own account only: another account answers 403 USER_WRITE_FORBIDDEN, and a root admin sets it with setUserStatus. Idempotent: already inactive succeeds unchanged. A suspended account answers 403 ACCOUNT_SUSPENDED. Rejected for the last remaining active root admin. A status another request changed after this one read it answers 409 ACCOUNT_STATUS_CHANGED, and the other change stands.
          */
         post: operations["disableUser"];
         delete?: never;
@@ -396,7 +396,7 @@ export interface paths {
         put?: never;
         /**
          * Come back to the site
-         * @description Moves your own account from INACTIVE to ACTIVE and rotates a fresh session so it is immediately usable. Your own account only: another account answers 403 USER_WRITE_FORBIDDEN, and a root admin sets it with setUserStatus. Idempotent. A suspended account answers 403 ACCOUNT_SUSPENDED.
+         * @description Moves your own account from INACTIVE to ACTIVE and rotates a fresh session so it is immediately usable. Your own account only: another account answers 403 USER_WRITE_FORBIDDEN, and a root admin sets it with setUserStatus. Idempotent. A suspended account answers 403 ACCOUNT_SUSPENDED. A status another request changed after this one read it answers 409 ACCOUNT_STATUS_CHANGED, and the other change stands.
          */
         post: operations["enableUser"];
         delete?: never;
@@ -415,7 +415,7 @@ export interface paths {
         get?: never;
         /**
          * Set a user's status
-         * @description Root admin only (#2415): sets any account to ACTIVE, INACTIVE or SUSPENDED. Leaving ACTIVE revokes every live session of the account in the same transaction: a suspended account cannot sign in (403 ACCOUNT_SUSPENDED) or refresh a session (401) until a root admin sets it back, and an access token it already holds keeps working until it expires, at most 15 minutes (rule A9; the token is not re-checked per request). Idempotent. Rejected for the last remaining active root admin. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
+         * @description Root admin only (#2415): sets any account to ACTIVE, INACTIVE or SUSPENDED. Leaving ACTIVE revokes every live session of the account in the same transaction: a suspended account cannot sign in (403 ACCOUNT_SUSPENDED) or refresh a session (401) until a root admin sets it back, and an access token it already holds keeps working until it expires, at most 15 minutes (rule A9; the token is not re-checked per request). Idempotent. Rejected for the last remaining active root admin. A status another request changed after this one read it answers 409 ACCOUNT_STATUS_CHANGED, and the other change stands. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         put: operations["setUserStatus"];
         post?: never;
@@ -494,7 +494,7 @@ export interface paths {
         };
         /**
          * List leagues
-         * @description Returns the leagues the caller belongs to, together with the caller's own memberships once as an array. It powers the welcome page, header selector and My Leagues overview. The leagues list is the one inherently multi-league surface, so it is the one place the viewer's relationship travels as a set rather than per row (access rule A8). `search` and `isActive` narrow it; nothing pages it.
+         * @description Returns the leagues the caller belongs to, together with the caller's own memberships once as an array. It powers the welcome page, header selector and My Leagues overview. The leagues list is the one inherently multi-league surface, so it is the one place the viewer's relationship travels as a set rather than per row (access rule A8). Nothing narrows or pages it.
          *
          *     A root admin reads every league through `listCustomerLeagues`.
          */
@@ -1484,7 +1484,7 @@ export interface paths {
         };
         /**
          * List what a contest can be made of now
-         * @description Every active template, of one sport league or all, with the Season slots of its league's current Season a contest made from it would cover now (#2020): its label, suggested name, dates, the teams seated in its slots' games, whether it can open now, and its default scoring; and each of their events once, with the name of its next slot still to start, for its card: the league's favorite sport leagues' events first (#2722). And every sport in the order Create contest lists its chips, the league's favorites' sports first. Create contest sends an offering's templateId, contestType, sportEventId and startingSlotId, and starts from its suggested name. An offering that can no longer open is left out. Commissioner only. Seven reads, however many templates, slots, events and favorites: the five of the offerings, the league's favorites and the sports.
+         * @description Every active template of every sport league, with the Season slots of its league's current Season a contest made from it would cover now (#2020): its label, suggested name, dates, the teams seated in its slots' games, whether it can open now, and its default scoring; and each of their events once, with the name of its next slot still to start, for its card: the league's favorite sport leagues' events first (#2722). And every sport in the order Create contest lists its chips, the league's favorites' sports first. Create contest sends an offering's templateId, contestType, sportEventId and startingSlotId, and starts from its suggested name. An offering that can no longer open is left out. Commissioner only. Seven reads, however many templates, slots, events and favorites: the five of the offerings, the league's favorites and the sports.
          */
         get: operations["listContestOfferings"];
         put?: never;
@@ -7093,13 +7093,6 @@ export interface components {
                  */
                 role?: "COMMISSIONER" | "MEMBER";
             }[];
-        };
-        /** @description League-list query. Narrows the result; it never pages it. */
-        LeagueListQuery: {
-            /** @description Case-insensitive substring matched against the league name. A filter, never a slice — see §16. */
-            search?: string;
-            /** @description Optional active/inactive filter. Omitted returns both. */
-            isActive?: boolean;
         };
         /** @description A league. Returned wherever a league is read — the selector, league home, and root-admin management rows are the same object. */
         LeagueDto: {
@@ -13534,7 +13527,7 @@ export interface components {
              */
             seasonSlotId: string;
             /**
-             * @description Which set of the slot this is (#2054): FIELD, the teams or individuals a tiered or budget contest picks from, or PLAYER, the players a Clutch Card picks one a tier from. A slot may hold one of each. The slot tier read takes it as its setKind query.
+             * @description Which set of the slot this is (#2054): FIELD, the teams or individuals a tiered or budget contest picks from, or PLAYER, the players a Clutch Card picks one a tier from. A slot may hold one of each. The slot tier read lists the FIELD set.
              * @enum {string}
              */
             setKind: "FIELD" | "PLAYER";
@@ -13778,7 +13771,7 @@ export interface components {
                  */
                 seasonSlotId: string;
                 /**
-                 * @description Which set of the slot this is (#2054): FIELD, the teams or individuals a tiered or budget contest picks from, or PLAYER, the players a Clutch Card picks one a tier from. A slot may hold one of each. The slot tier read takes it as its setKind query.
+                 * @description Which set of the slot this is (#2054): FIELD, the teams or individuals a tiered or budget contest picks from, or PLAYER, the players a Clutch Card picks one a tier from. A slot may hold one of each. The slot tier read lists the FIELD set.
                  * @enum {string}
                  */
                 setKind: "FIELD" | "PLAYER";
@@ -14320,7 +14313,7 @@ export interface components {
                      */
                     seasonSlotId: string;
                     /**
-                     * @description Which set of the slot this is (#2054): FIELD, the teams or individuals a tiered or budget contest picks from, or PLAYER, the players a Clutch Card picks one a tier from. A slot may hold one of each. The slot tier read takes it as its setKind query.
+                     * @description Which set of the slot this is (#2054): FIELD, the teams or individuals a tiered or budget contest picks from, or PLAYER, the players a Clutch Card picks one a tier from. A slot may hold one of each. The slot tier read lists the FIELD set.
                      * @enum {string}
                      */
                     setKind: "FIELD" | "PLAYER";
@@ -14843,7 +14836,7 @@ export interface components {
                      */
                     seasonSlotId: string;
                     /**
-                     * @description Which set of the slot this is (#2054): FIELD, the teams or individuals a tiered or budget contest picks from, or PLAYER, the players a Clutch Card picks one a tier from. A slot may hold one of each. The slot tier read takes it as its setKind query.
+                     * @description Which set of the slot this is (#2054): FIELD, the teams or individuals a tiered or budget contest picks from, or PLAYER, the players a Clutch Card picks one a tier from. A slot may hold one of each. The slot tier read lists the FIELD set.
                      * @enum {string}
                      */
                     setKind: "FIELD" | "PLAYER";
@@ -15576,14 +15569,6 @@ export interface components {
             floorSharePercent: number;
             /** @description How fast prices fall from the top: 1 is a straight line; higher keeps the top few expensive and drops the middle of the field towards the floor. */
             steepness: number;
-        };
-        /** @description Which set of a slot a tier read takes (#2054). */
-        SportEventSlotTierQuery: {
-            /**
-             * @description Which of the slot's sets to read (#2054): FIELD (the default), its team or individual set, or PLAYER, the players a Clutch Card picks from. A slot holding no set of that kind reads no tiers.
-             * @enum {string}
-             */
-            setKind?: "FIELD" | "PLAYER";
         };
         /** @description What pricing a slot's active field with the values sent would charge its best and worst participant (#2107). Nothing is written. */
         SportEventPricePreviewResponse: {
@@ -17407,14 +17392,6 @@ export interface components {
                 /** @description Its name. */
                 name: string;
             }[];
-        };
-        /** @description Narrows a league's offerings. */
-        ListContestOfferingsQuery: {
-            /**
-             * Format: uuid
-             * @description Only this sport league's offerings; omitted, every sport league's.
-             */
-            sportLeagueId?: string;
         };
         /** @description What a commissioner can make a contest of (#2020). */
         ContestOfferingListResponse: {
@@ -20546,7 +20523,7 @@ export interface components {
             }[];
             /**
              * Format: uuid
-             * @description The covered slot the contest's pages open on when none is named (#2014): its first covered slot that has not started, the one being picked, else its last. A slot has started by the one rule, hasSeasonSlotStarted (#2625): a synced slot once its status says so or its first game's start has passed, a test slot by its event; a slot with no start yet, or no event, has not. Null only for a contest that covers no slot.
+             * @description The covered slot the contest's pages open on when none is named (#2014): its first covered slot that has not started, the one being picked, else its last. A slot has started by the one rule, hasSeasonSlotStarted (#3010): a synced slot once it is not cancelled and its posted start (its first game's) has passed, whatever the feed's status says; a test slot by its event; a slot with no start yet, or no event, has not. Null only for a contest that covers no slot.
              */
             currentSlotId: string | null;
             /**
@@ -21366,7 +21343,7 @@ export interface components {
                 }[];
                 /**
                  * Format: uuid
-                 * @description The covered slot the contest's pages open on when none is named (#2014): its first covered slot that has not started, the one being picked, else its last. A slot has started by the one rule, hasSeasonSlotStarted (#2625): a synced slot once its status says so or its first game's start has passed, a test slot by its event; a slot with no start yet, or no event, has not. Null only for a contest that covers no slot.
+                 * @description The covered slot the contest's pages open on when none is named (#2014): its first covered slot that has not started, the one being picked, else its last. A slot has started by the one rule, hasSeasonSlotStarted (#3010): a synced slot once it is not cancelled and its posted start (its first game's) has passed, whatever the feed's status says; a test slot by its event; a slot with no start yet, or no event, has not. Null only for a contest that covers no slot.
                  */
                 currentSlotId: string | null;
                 /**
@@ -21562,7 +21539,7 @@ export interface components {
                 }[];
                 /**
                  * Format: uuid
-                 * @description The covered slot the contest's pages open on when none is named (#2014): its first covered slot that has not started, the one being picked, else its last. A slot has started by the one rule, hasSeasonSlotStarted (#2625): a synced slot once its status says so or its first game's start has passed, a test slot by its event; a slot with no start yet, or no event, has not. Null only for a contest that covers no slot.
+                 * @description The covered slot the contest's pages open on when none is named (#2014): its first covered slot that has not started, the one being picked, else its last. A slot has started by the one rule, hasSeasonSlotStarted (#3010): a synced slot once it is not cancelled and its posted start (its first game's) has passed, whatever the feed's status says; a test slot by its event; a slot with no start yet, or no event, has not. Null only for a contest that covers no slot.
                  */
                 currentSlotId: string | null;
                 /**
@@ -36238,12 +36215,7 @@ export interface operations {
     };
     listLeagues: {
         parameters: {
-            query?: {
-                /** @description Case-insensitive substring matched against the league name. A filter, never a slice — see §16. */
-                search?: string;
-                /** @description Optional active/inactive filter. Omitted returns both. */
-                isActive?: boolean;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
@@ -39288,10 +39260,7 @@ export interface operations {
     };
     listContestOfferings: {
         parameters: {
-            query?: {
-                /** @description Only this sport league's offerings; omitted, every sport league's. */
-                sportLeagueId?: string;
-            };
+            query?: never;
             header?: never;
             path: {
                 id: string;
@@ -42267,10 +42236,7 @@ export interface operations {
     };
     listEventSlotTiers: {
         parameters: {
-            query?: {
-                /** @description Which of the slot's sets to read (#2054): FIELD (the default), its team or individual set, or PLAYER, the players a Clutch Card picks from. A slot holding no set of that kind reads no tiers. */
-                setKind?: "FIELD" | "PLAYER";
-            };
+            query?: never;
             header?: never;
             path: {
                 eventId: string;

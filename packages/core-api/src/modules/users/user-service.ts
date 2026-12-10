@@ -295,9 +295,9 @@ export class UserService {
    * is `userStatusMoveAllowed`'s; the platform keeps an active root admin; leaving ACTIVE revokes
    * the account's sessions, all but `keepRefreshToken`, in one transaction with the write.
    *
-   * Unguarded: a known race, #3020. Members' own moves come here too, the move is allowed on the
-   * status read before the write, and the move back to ACTIVE takes no lock: a member whose request
-   * read ACTIVE or INACTIVE while a root admin suspended them can write over the suspension.
+   * The move is allowed on the status read before the write, so the write matches only while the
+   * account still has it (#3020): a member whose request read ACTIVE or INACTIVE while a root
+   * admin suspended them gets 409 ACCOUNT_STATUS_CHANGED, and the suspension stands.
    */
   private async moveStatus(
     actor: UserWriteActor,
@@ -327,7 +327,7 @@ export class UserService {
       );
     }
     const updated = isActiveAccount({ status })
-      ? await this.users.update(user.id, { status })
+      ? await this.users.moveStatus(user.id, user.status, status)
       // One transaction, so the account is never out of ACTIVE with live refresh tokens.
       : await this.rejectingLastRootAdmin('setStatus', user.id, () => forgettingReads(ReadMemoKey.user, () => this.prisma.$transaction(async (tx) => {
         // Leaving ACTIVE, an account must not take the platform's last active root admin with it.
@@ -339,9 +339,23 @@ export class UserService {
         // token first and is revoked with the rest (#1264). The status update would take the same
         // row lock; taking it first says so, and keeps the order if the update ever moves.
         await lockMemberRow(tx, user.id);
-        await tx.user.update({ where: { id: user.id }, data: { status } });
+        const { count } = await tx.user.updateMany({ where: { id: user.id, status: user.status }, data: { status } });
+        if (count === 0) return null;
         await revokeUserSessions(tx, user.id, keepRefreshToken);
-      }))).then(() => this.requireUser(user.id));
+        return user.id;
+      }))).then((movedId) => (movedId === null ? null : this.requireUser(movedId)));
+
+    if (updated === null) {
+      this.logger?.warn({
+        action: 'userService.setStatus.lostRace',
+        data: { userId: user.id, from: user.status, to: status, actorUserId: actor.userId },
+      }, 'Another request changed the account\'s status between this request\'s read and its write');
+      throw new UserOperationError(
+        'This account\'s status changed while your request was in flight. Refresh and try again.',
+        'ACCOUNT_STATUS_CHANGED',
+        409,
+      );
+    }
 
     this.logger?.info({
       action: 'userService.setStatus.success',

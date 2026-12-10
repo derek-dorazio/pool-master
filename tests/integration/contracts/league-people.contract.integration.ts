@@ -241,19 +241,6 @@ describeRepositoryContract<LeaguePeople>(
         await join(w, notMine, await user(w));
         expect(ids(await w.leagues.findByUser(who.id))).toEqual([newer.id, older.id]);
       });
-
-      it('narrows to a name containing the search in any case, and to active or inactive leagues', async () => {
-        const w = world();
-        const who = await user(w);
-        const marker = tag();
-        const named = await league(w, { name: `The ${marker.toUpperCase()} Club` });
-        const closed = await league(w, { isActive: false });
-        await join(w, named, who);
-        await join(w, closed, who);
-        await join(w, await league(w), who);
-        expect(ids(await w.leagues.findByUser(who.id, { search: ` ${marker.toLowerCase()} ` }))).toEqual([named.id]);
-        expect(ids(await w.leagues.findByUser(who.id, { isActive: false }))).toEqual([closed.id]);
-      });
     });
 
     describe('LeagueRepository.replaceDetails', () => {

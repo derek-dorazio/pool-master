@@ -110,6 +110,7 @@ export interface ProviderSyncFindingRepository {
    * - any-sighting: every one (an app check on the slots, #2158, #2670)
    * - seen-before: only those last seen before `lastSeenBefore` (18.B): a Re-settle closes what was
    *   raised before it began, and one raised again while it ran stays open
+   * Due: a sync run's stamp: an open finding not seen since this run started is resolved.
    */
   resolveOpenOfSeasonSlots(question: OpenOfKind & { seasonSlotIds: readonly string[]; lastSeenBefore?: Date }, resolvedAt: Date): Promise<number>;
   /** A cup's findings (#2036): those its crowning settles. */
@@ -129,6 +130,7 @@ export interface ProviderSyncFindingRepository {
    * - any-sighting: every one (a sync that no longer finds what it raised)
    * - seen-before: only those last seen before `lastSeenBefore`: a whole-league check that raised
    *   again everything it still found this run (#2032, #2537)
+   * Due: a sync run's stamp: an open finding not seen since this run started is resolved.
    */
   resolveOpenOfLeagueAtProvider(question: OfLeagueAtProvider & { lastSeenBefore?: Date }, resolvedAt: Date): Promise<number>;
   /** A league's findings against a Provider about one of these provider values, on any event or none (#2069, #2433). */
@@ -177,6 +179,9 @@ export interface ProviderSyncFindingRepository {
   findById(id: string): Promise<ProviderSyncFinding | null>;
   /** Sets one finding's status as a root admin; null when there is no such finding. */
   setStatus(id: string, change: ProviderSyncFindingStatusChange): Promise<ProviderSyncFinding | null>;
-  /** Deletes up to `limit` findings RESOLVED before `before`; never an OPEN or WAIVED one. */
+  /**
+   * Deletes up to `limit` findings RESOLVED before `before`; never an OPEN or WAIVED one.
+   * Due: retention: findings resolved before the cutoff are deleted.
+   */
   deleteResolvedBatchBefore(before: Date, limit: number): Promise<number>;
 }

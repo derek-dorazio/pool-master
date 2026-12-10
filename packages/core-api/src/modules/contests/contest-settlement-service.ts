@@ -231,7 +231,7 @@ export class ContestSettlementService {
    * `settleContest` leaves them alone, so the slot's job may queue them without harm.
    */
   async contestIdsToSettleOnSlot(seasonSlotId: string): Promise<string[]> {
-    return this.deps.contests.findIdsCoveringSeasonSlot(seasonSlotId, { excludeStatuses: NOT_SETTLED });
+    return this.deps.contests.findIdsCoveringSeasonSlot(seasonSlotId, SETTLEABLE);
   }
 
   /**
@@ -402,7 +402,7 @@ export class ContestSettlementService {
       this.logger.info({ sportEventRoundMatchGameId, status: played?.game.status ?? null }, 'Skipped settling a Game\'s squares contests because the Game is no longer decided');
       return { contestIds: [], gameCancelled: false };
     }
-    const contests = await this.deps.contests.findSquaresOnGames([sportEventRoundMatchGameId], { excludeStatuses: NOT_SETTLED });
+    const contests = await this.deps.contests.findSquaresOnGames([sportEventRoundMatchGameId], SETTLEABLE);
     return { contestIds: contests.map((contest) => contest.id), gameCancelled: played.game.status === MatchStatus.CANCELLED };
   }
 

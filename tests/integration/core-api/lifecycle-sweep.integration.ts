@@ -337,7 +337,7 @@ describe('event lifecycle sweep through the app client (#1303)', () => {
     await expect(getPrisma().sportEvent.findUniqueOrThrow({ where: { id: week.event.id }, select: { status: true } })).resolves.toEqual({ status: SportEventStatus.SCHEDULED });
   });
 
-  it('keeps a contest open on an event under way until the slot it covers starts, then takes it live at that slot\'s first game, or once the slot is under way (#2013)', async () => {
+  it('keeps a contest open on an event under way until the slot it covers reaches its posted start, though the feed calls the slot under way early, then takes it live at that start (#2013, #3010)', async () => {
     const { league } = await seedLeagueWithTeams(1);
     const slotStart = new Date(Date.now() + 3 * HOUR);
     const weeks = await Promise.all([1, 2].map(() => seedFootballWeek({ games: 1, startDate: new Date(Date.now() - 2 * HOUR), status: SportEventStatus.IN_PROGRESS })));
@@ -349,22 +349,23 @@ describe('event lifecycle sweep through the app client (#1303)', () => {
       await getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: sportLeagueSeasonCompetitionSlotId }, data: { startsAt: slotStart, status: 'SCHEDULED' } });
       contests.push({ slotId: sportLeagueSeasonCompetitionSlotId, contest: await contestOn(league.id, [week.event.id], ContestStatus.OPEN) });
     }
-    const [byClock, byStatus] = contests;
+    const [byClock, earlyFeed] = contests;
     const statusOf = async (id: string) => getPrisma().contest.findUniqueOrThrow({ where: { id }, select: { status: true } });
 
     await lifecycleSweep(new Date()).sweep();
     for (const { contest } of contests) expect((await statusOf(contest.id)).status).toBe(ContestStatus.OPEN);
 
-    await setSlotStatusByHand(getPrisma(), [byStatus.slotId], SeasonSlotStatus.IN_PROGRESS, (await createTestUser({ isRootAdmin: true })).user.id);
+    // The feed calls one slot under way before its posted start: it has not started, so its contest stays open.
+    await setSlotStatusByHand(getPrisma(), [earlyFeed.slotId], SeasonSlotStatus.IN_PROGRESS, (await createTestUser({ isRootAdmin: true })).user.id);
     await lifecycleSweep(new Date()).sweep();
-    expect(await statusOf(byStatus.contest.id)).toEqual({ status: ContestStatus.ACTIVE });
-    expect((await statusOf(byClock.contest.id)).status).toBe(ContestStatus.OPEN);
+    for (const { contest } of contests) expect((await statusOf(contest.id)).status).toBe(ContestStatus.OPEN);
 
     await lifecycleSweep(new Date(slotStart.getTime() + HOUR)).sweep();
     expect(await statusOf(byClock.contest.id)).toEqual({ status: ContestStatus.ACTIVE });
+    expect(await statusOf(earlyFeed.contest.id)).toEqual({ status: ContestStatus.ACTIVE });
   });
 
-  it('keeps a contest open on an event under way whose covered round the sync has not scheduled yet, rather than at the event\'s start, and takes it live once the round is under way (#2013)', async () => {
+  it('keeps a contest open on an event under way whose covered round the sync has not scheduled yet, rather than at the event\'s start or when the feed calls the round under way, and takes it live once the round\'s posted start passes (#2013, #3010)', async () => {
     const { league } = await seedLeagueWithTeams(1);
     const week = await seedFootballWeek({ games: 1, startDate: new Date(Date.now() - 2 * HOUR), status: SportEventStatus.IN_PROGRESS });
     const { sportLeagueSeasonCompetitionSlotId: slotId } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: week.event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
@@ -377,6 +378,11 @@ describe('event lifecycle sweep through the app client (#1303)', () => {
     expect((await statusOf()).status).toBe(ContestStatus.OPEN);
 
     await setSlotStatusByHand(getPrisma(), [slotId], SeasonSlotStatus.IN_PROGRESS, (await createTestUser({ isRootAdmin: true })).user.id);
+    await lifecycleSweep(new Date()).sweep();
+    expect((await statusOf()).status).toBe(ContestStatus.OPEN);
+
+    // poolmaster-allow-computed-write: the slot's posted start is the subject here: a slot starts, and its picks lock, by it alone (#3010)
+    await getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: slotId }, data: { startsAt: new Date(Date.now() - 60_000) } });
     await lifecycleSweep(new Date()).sweep();
     expect((await statusOf()).status).toBe(ContestStatus.ACTIVE);
   });

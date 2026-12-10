@@ -8531,25 +8531,6 @@
         "additionalProperties": false,
         "description": "Commissioner request payload for importing league members."
       },
-      "LeagueListQuery": {
-        "type": "object",
-        "properties": {
-          "search": {
-            "description": "Case-insensitive substring matched against the league name. A filter, never a slice — see §16.",
-            "type": "string",
-            "minLength": 1,
-            "x-transform": [
-              "trim"
-            ]
-          },
-          "isActive": {
-            "description": "Optional active/inactive filter. Omitted returns both.",
-            "type": "boolean"
-          }
-        },
-        "additionalProperties": false,
-        "description": "League-list query. Narrows the result; it never pages it."
-      },
       "LeagueDto": {
         "type": "object",
         "properties": {
@@ -26473,7 +26454,7 @@
               "FIELD",
               "PLAYER"
             ],
-            "description": "Which set of the slot this is (#2054): FIELD, the teams or individuals a tiered or budget contest picks from, or PLAYER, the players a Clutch Card picks one a tier from. A slot may hold one of each. The slot tier read takes it as its setKind query."
+            "description": "Which set of the slot this is (#2054): FIELD, the teams or individuals a tiered or budget contest picks from, or PLAYER, the players a Clutch Card picks one a tier from. A slot may hold one of each. The slot tier read lists the FIELD set."
           },
           "isTierSetSlot": {
             "type": "boolean",
@@ -27193,7 +27174,7 @@
                     "FIELD",
                     "PLAYER"
                   ],
-                  "description": "Which set of the slot this is (#2054): FIELD, the teams or individuals a tiered or budget contest picks from, or PLAYER, the players a Clutch Card picks one a tier from. A slot may hold one of each. The slot tier read takes it as its setKind query."
+                  "description": "Which set of the slot this is (#2054): FIELD, the teams or individuals a tiered or budget contest picks from, or PLAYER, the players a Clutch Card picks one a tier from. A slot may hold one of each. The slot tier read lists the FIELD set."
                 },
                 "isTierSetSlot": {
                   "type": "boolean",
@@ -28815,7 +28796,7 @@
                           "FIELD",
                           "PLAYER"
                         ],
-                        "description": "Which set of the slot this is (#2054): FIELD, the teams or individuals a tiered or budget contest picks from, or PLAYER, the players a Clutch Card picks one a tier from. A slot may hold one of each. The slot tier read takes it as its setKind query."
+                        "description": "Which set of the slot this is (#2054): FIELD, the teams or individuals a tiered or budget contest picks from, or PLAYER, the players a Clutch Card picks one a tier from. A slot may hold one of each. The slot tier read lists the FIELD set."
                       },
                       "isTierSetSlot": {
                         "type": "boolean",
@@ -30396,7 +30377,7 @@
                         "FIELD",
                         "PLAYER"
                       ],
-                      "description": "Which set of the slot this is (#2054): FIELD, the teams or individuals a tiered or budget contest picks from, or PLAYER, the players a Clutch Card picks one a tier from. A slot may hold one of each. The slot tier read takes it as its setKind query."
+                      "description": "Which set of the slot this is (#2054): FIELD, the teams or individuals a tiered or budget contest picks from, or PLAYER, the players a Clutch Card picks one a tier from. A slot may hold one of each. The slot tier read lists the FIELD set."
                     },
                     "isTierSetSlot": {
                       "type": "boolean",
@@ -32549,21 +32530,6 @@
         ],
         "additionalProperties": false,
         "description": "Pricing values to preview on a slot's active field before assigning them (#2107): the same five values autoAssignEventSlotPrices takes, without the profile they started from."
-      },
-      "SportEventSlotTierQuery": {
-        "type": "object",
-        "properties": {
-          "setKind": {
-            "description": "Which of the slot's sets to read (#2054): FIELD (the default), its team or individual set, or PLAYER, the players a Clutch Card picks from. A slot holding no set of that kind reads no tiers.",
-            "type": "string",
-            "enum": [
-              "FIELD",
-              "PLAYER"
-            ]
-          }
-        },
-        "additionalProperties": false,
-        "description": "Which set of a slot a tier read takes (#2054)."
       },
       "SportEventPricePreviewResponse": {
         "type": "object",
@@ -38965,18 +38931,6 @@
         ],
         "additionalProperties": false,
         "description": "A template plus the Season slots a contest made from it would cover now (#2020). Computed on each read, never stored."
-      },
-      "ListContestOfferingsQuery": {
-        "type": "object",
-        "properties": {
-          "sportLeagueId": {
-            "description": "Only this sport league's offerings; omitted, every sport league's.",
-            "type": "string",
-            "format": "uuid"
-          }
-        },
-        "additionalProperties": false,
-        "description": "Narrows a league's offerings."
       },
       "ContestOfferingListResponse": {
         "type": "object",
@@ -49773,7 +49727,7 @@
             "description": "The Season slots the contest covers, in play order (#2014), fixed at creation."
           },
           "currentSlotId": {
-            "description": "The covered slot the contest's pages open on when none is named (#2014): its first covered slot that has not started, the one being picked, else its last. A slot has started by the one rule, hasSeasonSlotStarted (#2625): a synced slot once its status says so or its first game's start has passed, a test slot by its event; a slot with no start yet, or no event, has not. Null only for a contest that covers no slot.",
+            "description": "The covered slot the contest's pages open on when none is named (#2014): its first covered slot that has not started, the one being picked, else its last. A slot has started by the one rule, hasSeasonSlotStarted (#3010): a synced slot once it is not cancelled and its posted start (its first game's) has passed, whatever the feed's status says; a test slot by its event; a slot with no start yet, or no event, has not. Null only for a contest that covers no slot.",
             "type": [
               "string",
               "null"
@@ -52313,7 +52267,7 @@
                 "description": "The Season slots the contest covers, in play order (#2014), fixed at creation."
               },
               "currentSlotId": {
-                "description": "The covered slot the contest's pages open on when none is named (#2014): its first covered slot that has not started, the one being picked, else its last. A slot has started by the one rule, hasSeasonSlotStarted (#2625): a synced slot once its status says so or its first game's start has passed, a test slot by its event; a slot with no start yet, or no event, has not. Null only for a contest that covers no slot.",
+                "description": "The covered slot the contest's pages open on when none is named (#2014): its first covered slot that has not started, the one being picked, else its last. A slot has started by the one rule, hasSeasonSlotStarted (#3010): a synced slot once it is not cancelled and its posted start (its first game's) has passed, whatever the feed's status says; a test slot by its event; a slot with no start yet, or no event, has not. Null only for a contest that covers no slot.",
                 "type": [
                   "string",
                   "null"
@@ -52812,7 +52766,7 @@
                   "description": "The Season slots the contest covers, in play order (#2014), fixed at creation."
                 },
                 "currentSlotId": {
-                  "description": "The covered slot the contest's pages open on when none is named (#2014): its first covered slot that has not started, the one being picked, else its last. A slot has started by the one rule, hasSeasonSlotStarted (#2625): a synced slot once its status says so or its first game's start has passed, a test slot by its event; a slot with no start yet, or no event, has not. Null only for a contest that covers no slot.",
+                  "description": "The covered slot the contest's pages open on when none is named (#2014): its first covered slot that has not started, the one being picked, else its last. A slot has started by the one rule, hasSeasonSlotStarted (#3010): a synced slot once it is not cancelled and its posted start (its first game's) has passed, whatever the feed's status says; a test slot by its event; a slot with no start yet, or no event, has not. Null only for a contest that covers no slot.",
                   "type": [
                     "string",
                     "null"
@@ -98005,7 +97959,7 @@
         "tags": [
           "Users"
         ],
-        "description": "Moves your own account from ACTIVE to INACTIVE and revokes every live session, atomically, except the cookie session you did it from (A9: an inactive account may still sign in to come back or delete itself). Your own account only: another account answers 403 USER_WRITE_FORBIDDEN, and a root admin sets it with setUserStatus. Idempotent: already inactive succeeds unchanged. A suspended account answers 403 ACCOUNT_SUSPENDED. Rejected for the last remaining active root admin.",
+        "description": "Moves your own account from ACTIVE to INACTIVE and revokes every live session, atomically, except the cookie session you did it from (A9: an inactive account may still sign in to come back or delete itself). Your own account only: another account answers 403 USER_WRITE_FORBIDDEN, and a root admin sets it with setUserStatus. Idempotent: already inactive succeeds unchanged. A suspended account answers 403 ACCOUNT_SUSPENDED. Rejected for the last remaining active root admin. A status another request changed after this one read it answers 409 ACCOUNT_STATUS_CHANGED, and the other change stands.",
         "parameters": [
           {
             "schema": {
@@ -98089,7 +98043,7 @@
         "tags": [
           "Users"
         ],
-        "description": "Moves your own account from INACTIVE to ACTIVE and rotates a fresh session so it is immediately usable. Your own account only: another account answers 403 USER_WRITE_FORBIDDEN, and a root admin sets it with setUserStatus. Idempotent. A suspended account answers 403 ACCOUNT_SUSPENDED.",
+        "description": "Moves your own account from INACTIVE to ACTIVE and rotates a fresh session so it is immediately usable. Your own account only: another account answers 403 USER_WRITE_FORBIDDEN, and a root admin sets it with setUserStatus. Idempotent. A suspended account answers 403 ACCOUNT_SUSPENDED. A status another request changed after this one read it answers 409 ACCOUNT_STATUS_CHANGED, and the other change stands.",
         "parameters": [
           {
             "schema": {
@@ -98173,7 +98127,7 @@
         "tags": [
           "Users"
         ],
-        "description": "Root admin only (#2415): sets any account to ACTIVE, INACTIVE or SUSPENDED. Leaving ACTIVE revokes every live session of the account in the same transaction: a suspended account cannot sign in (403 ACCOUNT_SUSPENDED) or refresh a session (401) until a root admin sets it back, and an access token it already holds keeps working until it expires, at most 15 minutes (rule A9; the token is not re-checked per request). Idempotent. Rejected for the last remaining active root admin. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.",
+        "description": "Root admin only (#2415): sets any account to ACTIVE, INACTIVE or SUSPENDED. Leaving ACTIVE revokes every live session of the account in the same transaction: a suspended account cannot sign in (403 ACCOUNT_SUSPENDED) or refresh a session (401) until a root admin sets it back, and an access token it already holds keeps working until it expires, at most 15 minutes (rule A9; the token is not re-checked per request). Idempotent. Rejected for the last remaining active root admin. A status another request changed after this one read it answers 409 ACCOUNT_STATUS_CHANGED, and the other change stands. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.",
         "requestBody": {
           "required": true,
           "content": {
@@ -98478,31 +98432,7 @@
         "tags": [
           "Leagues"
         ],
-        "description": "Returns the leagues the caller belongs to, together with the caller's own memberships once as an array. It powers the welcome page, header selector and My Leagues overview. The leagues list is the one inherently multi-league surface, so it is the one place the viewer's relationship travels as a set rather than per row (access rule A8). `search` and `isActive` narrow it; nothing pages it.\n\nA root admin reads every league through `listCustomerLeagues`.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "x-transform": [
-                "trim"
-              ]
-            },
-            "in": "query",
-            "name": "search",
-            "required": false,
-            "description": "Case-insensitive substring matched against the league name. A filter, never a slice — see §16."
-          },
-          {
-            "schema": {
-              "type": "boolean"
-            },
-            "in": "query",
-            "name": "isActive",
-            "required": false,
-            "description": "Optional active/inactive filter. Omitted returns both."
-          }
-        ],
+        "description": "Returns the leagues the caller belongs to, together with the caller's own memberships once as an array. It powers the welcome page, header selector and My Leagues overview. The leagues list is the one inherently multi-league surface, so it is the one place the viewer's relationship travels as a set rather than per row (access rule A8). Nothing narrows or pages it.\n\nA root admin reads every league through `listCustomerLeagues`.",
         "responses": {
           "200": {
             "description": "League-list response, with the viewer's memberships once as an array.",
@@ -102573,18 +102503,8 @@
         "tags": [
           "Contest Management"
         ],
-        "description": "Every active template, of one sport league or all, with the Season slots of its league's current Season a contest made from it would cover now (#2020): its label, suggested name, dates, the teams seated in its slots' games, whether it can open now, and its default scoring; and each of their events once, with the name of its next slot still to start, for its card: the league's favorite sport leagues' events first (#2722). And every sport in the order Create contest lists its chips, the league's favorites' sports first. Create contest sends an offering's templateId, contestType, sportEventId and startingSlotId, and starts from its suggested name. An offering that can no longer open is left out. Commissioner only. Seven reads, however many templates, slots, events and favorites: the five of the offerings, the league's favorites and the sports.",
+        "description": "Every active template of every sport league, with the Season slots of its league's current Season a contest made from it would cover now (#2020): its label, suggested name, dates, the teams seated in its slots' games, whether it can open now, and its default scoring; and each of their events once, with the name of its next slot still to start, for its card: the league's favorite sport leagues' events first (#2722). And every sport in the order Create contest lists its chips, the league's favorites' sports first. Create contest sends an offering's templateId, contestType, sportEventId and startingSlotId, and starts from its suggested name. An offering that can no longer open is left out. Commissioner only. Seven reads, however many templates, slots, events and favorites: the five of the offerings, the league's favorites and the sports.",
         "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "in": "query",
-            "name": "sportLeagueId",
-            "required": false,
-            "description": "Only this sport league's offerings; omitted, every sport league's."
-          },
           {
             "schema": {
               "type": "string",
@@ -106622,19 +106542,6 @@
         ],
         "description": "The set of the slot the event plays in this Season slot (#2044): a slot holds one when a contest of a tiered or budget template may start there (each slot a one-slot or from-slot template lists, the first a whole-event template lists), or it is the event's first slot and no such template lists any. Who is in each tier is on each field row's valuation (listEventSlotParticipants).",
         "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "FIELD",
-                "PLAYER"
-              ]
-            },
-            "in": "query",
-            "name": "setKind",
-            "required": false,
-            "description": "Which of the slot's sets to read (#2054): FIELD (the default), its team or individual set, or PLAYER, the players a Clutch Card picks from. A slot holding no set of that kind reads no tiers."
-          },
           {
             "schema": {
               "type": "string",

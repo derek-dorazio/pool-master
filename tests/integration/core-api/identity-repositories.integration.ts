@@ -331,7 +331,7 @@ describe('identity cluster repositories (#202)', () => {
   });
 
   describe('LeagueRepository.findByUser — the scoped league read (A2)', () => {
-    it('returns only leagues the user is a member of', async () => {
+    it('[every-league] returns only leagues the user is a member of', async () => {
       const prisma = getPrisma();
       const repo = new PrismaLeagueRepository(getAppPrisma());
       const member = await createTestUser({ lastName: 'LeagueMember' });
@@ -387,26 +387,6 @@ describe('identity cluster repositories (#202)', () => {
       expect(ids).toEqual([current.id]);
     });
 
-    it('narrows a member\'s leagues by a case-insensitive name search and the active flag in the query (#1182)', async () => {
-      const prisma = getPrisma();
-      const repo = new PrismaLeagueRepository(getAppPrisma());
-      const member = await createTestUser({ lastName: 'Searcher' });
-      const office = await createLeague(prisma, `${LEAGUE_CODE_PREFIX}B6`, 'Office Majors');
-      const closed = await createLeague(prisma, `${LEAGUE_CODE_PREFIX}B7`, 'Old Office Pool', false);
-      const family = await createLeague(prisma, `${LEAGUE_CODE_PREFIX}B8`, 'Family Pool');
-      for (const leagueId of [office.id, closed.id, family.id]) {
-        await prisma.leagueMembership.create({
-          data: { leagueId, userId: member.user.id, role: LeagueRole.MEMBER, status: LeagueMembershipStatus.ACTIVE },
-        });
-      }
-
-      const ids = async (filters: Parameters<typeof repo.findByUser>[1]) =>
-        (await repo.findByUser(member.user.id, filters)).map((league) => league.id).sort();
-
-      expect(await ids({ search: '  OFFICE ' })).toEqual([office.id, closed.id].sort());
-      expect(await ids({ search: 'office', isActive: true })).toEqual([office.id]);
-      expect(await ids({ isActive: false })).toEqual([closed.id]);
-    });
   });
 
   // #202 — new in step 3.3, backing the admin league list. Asserted against a real
@@ -620,7 +600,7 @@ describe('identity cluster repositories (#202)', () => {
             invitedBy: user.id,
             inviteType,
             status,
-            expiresAt,
+            expiresAt: expiresAt ?? null,
             createdAt: new Date(Date.UTC(2026, 0, day)),
           },
         });

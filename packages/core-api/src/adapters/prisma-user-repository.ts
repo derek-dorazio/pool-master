@@ -158,9 +158,6 @@ export class PrismaUserRepository implements UserRepository {
    * The `=== null ? null : toPrisma…` arms are the point of `UserUpdate`. Mapping a `null`
    * through the enum `Record` would return `undefined`, which Prisma reads as "no change" —
    * so clearing a preference would have silently done nothing.
-   *
-   * Unguarded: a known race, #3020. The status a caller passes is written over whatever the row
-   * holds now; `UserService.moveStatus` is the only caller that sets it.
    */
   async update(id: string, updates: UserUpdate): Promise<User> {
     const row = await forgettingReads(ReadMemoKey.user, () => this.prisma.user.update({
@@ -170,7 +167,6 @@ export class PrismaUserRepository implements UserRepository {
         ...(updates.username !== undefined && { username: updates.username }),
         ...(updates.firstName !== undefined && { firstName: updates.firstName }),
         ...(updates.lastName !== undefined && { lastName: updates.lastName }),
-        ...(updates.status !== undefined && { status: updates.status }),
         ...(updates.isRootAdmin !== undefined && { isRootAdmin: updates.isRootAdmin }),
         ...(updates.timezone !== undefined && { timezone: updates.timezone }),
         ...(updates.locale !== undefined && { locale: updates.locale }),
@@ -183,6 +179,14 @@ export class PrismaUserRepository implements UserRepository {
       },
     }));
     return mapToUser(row);
+  }
+
+  async moveStatus(id: string, from: UserStatus, to: UserStatus): Promise<User | null> {
+    const rows = await forgettingReads(ReadMemoKey.user, () => this.prisma.user.updateManyAndReturn({
+      where: { id, status: from },
+      data: { status: to },
+    }));
+    return rows.length === 0 ? null : mapToUser(rows[0]);
   }
 
 }

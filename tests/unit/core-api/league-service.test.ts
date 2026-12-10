@@ -246,22 +246,6 @@ describe('LeagueService', () => {
       }));
     }
 
-    it('hands the search and isActive filters to the member-scoped read, so the query narrows it rather than the service (#1182)', async () => {
-      const leagueRepo = createMockLeagueRepo({
-        findByUser: jest.fn().mockResolvedValue([
-          buildLeague({ id: 'league-1', name: 'Ryder Cup Pool', isActive: true }),
-        ]),
-      });
-
-      const rows = await createService({ leagueRepo }).listLeagues({
-        userId: 'user-1',
-        filters: { search: 'ryder', isActive: true },
-      });
-
-      expect(leagueRepo.findByUser).toHaveBeenCalledWith('user-1', { search: 'ryder', isActive: true });
-      expect(rows.map((row) => row.league.id)).toEqual(['league-1']);
-    });
-
     it('joins member and active-contest counts onto the right leagues', async () => {
       const leagueRepo = createMockLeagueRepo({
         findByUser: jest.fn().mockResolvedValue([

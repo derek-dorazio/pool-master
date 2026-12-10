@@ -5,13 +5,14 @@
  * unique lookups cannot name, so rows are found by filter.
  */
 
-import type { Prisma, PrismaClient, ContestLeaderboardSnapshot as SnapshotRow } from '@prisma/client';
+import type { PrismaClient, ContestLeaderboardSnapshot as SnapshotRow } from '@prisma/client';
 import type {
   ContestLeaderboardSnapshot,
   ContestLeaderboardSnapshotKey,
   ContestLeaderboardSnapshotRepository,
   ContestLeaderboardSnapshotWrite,
 } from '@poolmaster/shared/db';
+import { toJsonValue } from './prisma-json-value';
 
 export class PrismaContestLeaderboardSnapshotRepository<Board> implements ContestLeaderboardSnapshotRepository<Board> {
   constructor(private readonly prisma: PrismaClient) {}
@@ -58,7 +59,7 @@ export class PrismaContestLeaderboardSnapshotRepository<Board> implements Contes
     // newer one, and keeps two first rebuilds at once from failing each other.
     const { contestId, contestSeasonSlotId, boardFormat, computedFrom, contestUpdatedAt, validUntil } = write;
     const created = await this.prisma.contestLeaderboardSnapshot.createMany({
-      data: [{ contestId, contestSeasonSlotId, boardFormat, computedFrom, contestUpdatedAt, validUntil, board: write.board as Prisma.InputJsonValue }],
+      data: [{ contestId, contestSeasonSlotId, boardFormat, computedFrom, contestUpdatedAt, validUntil, board: toJsonValue(write.board) }],
       skipDuplicates: true,
     });
     if (created.count > 0) return { ...write, version: 1 };
@@ -73,6 +74,7 @@ export class PrismaContestLeaderboardSnapshotRepository<Board> implements Contes
    * scores at least as new, and is kept. A row written under a newer format is never overwritten,
    * so a task still on older code during a deploy cannot replace it. One statement, answering the
    * row stored, or null when there is no older row.
+   * Due: a write stamp: a board computed from older results never overwrites one computed from newer.
    */
   private async overwriteOlder(write: ContestLeaderboardSnapshotWrite<Board>): Promise<ContestLeaderboardSnapshot<Board> | null> {
     const { contestId, contestSeasonSlotId, boardFormat, computedFrom, contestUpdatedAt, validUntil } = write;
@@ -84,7 +86,7 @@ export class PrismaContestLeaderboardSnapshotRepository<Board> implements Contes
         boardFormat: { lte: boardFormat },
         OR: [{ computedFrom: { lt: computedFrom } }, { boardFormat: { lt: boardFormat } }],
       },
-      data: { boardFormat, computedFrom, contestUpdatedAt, validUntil, board: write.board as Prisma.InputJsonValue, version: { increment: 1 } },
+      data: { boardFormat, computedFrom, contestUpdatedAt, validUntil, board: toJsonValue(write.board), version: { increment: 1 } },
     })).at(0);
     return updated ? toSnapshot<Board>(updated) : null;
   }

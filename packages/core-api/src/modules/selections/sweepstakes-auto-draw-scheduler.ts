@@ -15,7 +15,7 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
-import { SeasonSlotStatus, SportEventStatus } from '@poolmaster/shared/domain';
+import { SportEventStatus } from '@poolmaster/shared/domain';
 import type { ContestRepository, UnitOfWork } from '@poolmaster/shared/db';
 import type { JobLock } from '../../core/job-lock';
 import { LockedSweep } from '../../core/locked-sweep';
@@ -28,9 +28,7 @@ const SWEEP_INTERVAL_MS = 60 * 1000;
 /** Off the minute the other sweeps start on, so they don't all reach the database together. */
 const FIRST_SWEEP_AFTER_MS = 43 * 1000;
 const SWEEP_LOCK_KEY = 'sweepstakes-auto-draw';
-/** A covered slot still to start: a started one has closed the contest's picks, so its draw is refused. */
-const SLOT_STILL_TO_START = [SeasonSlotStatus.SCHEDULED] as const;
-/** A test slot's event still to start, for the same reason. */
+/** A test slot's event still to start: a started one has closed the contest's picks, so its draw is refused. */
 const EVENT_STILL_TO_START = [SportEventStatus.DRAFT, SportEventStatus.SCHEDULED] as const;
 
 export interface SweepstakesAutoDrawSchedulerOptions {
@@ -78,8 +76,10 @@ export class SweepstakesAutoDrawScheduler {
   private async sweep(): Promise<void> {
     const now = this.now();
     const contestIds = await this.options.contests.findSweepstakesDueForDraw({
+      // A synced slot still to start, by its posted start (#3010): a started one has closed the
+      // contest's picks, so its draw is refused.
+      startsAfter: now,
       startsBy: new Date(now.getTime() + AUTO_DRAW_LEAD_MS),
-      slotStatuses: SLOT_STILL_TO_START,
       eventStatuses: EVENT_STILL_TO_START,
     });
     if (contestIds.length === 0) return;

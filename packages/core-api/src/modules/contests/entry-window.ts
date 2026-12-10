@@ -77,10 +77,10 @@ export function contestCutoff(
 
 /**
  * The timing a contest's window runs on for one event, in the shape every check below reads.
- * - At its first covered Game: the earliest start of the slots it covers on the event (a slot's
- *   start is its first game's), and started once any of them is in progress or complete (a slot is
- *   in progress once any of its Matches has started). A later slot of an event under way is still
- *   to start, so a contest on it still takes entries and picks. A cancelled slot is left out: it
+ * - At its first covered Game: the earliest posted start of the slots it covers on the event (a
+ *   slot's start is its first game's), and started once that start has passed (`hasSeasonSlotStarted`,
+ *   #3010), whatever the feed's status says. A later slot of an event under way is still to start,
+ *   so a contest on it still takes entries and picks. A cancelled slot is left out: it
  *   neither starts the window nor gives it a start. A synced slot with no start yet is not
  *   scheduled, so it gives the window none. With no covered slot on the event, the event's own
  *   timing; a test slot (which the sync never schedules, and its results do not move) too, until
@@ -123,14 +123,14 @@ export function cutoffTiming(
           startDate: kickoffs.length === 0 ? null : new Date(Math.min(...kickoffs)),
         };
       }
-      // Started by the one slot rule (`hasSeasonSlotStarted`): by status here, and by a start passed
-      // through the window's start date, which every check reads with `hasSportEventStarted`.
-      const started = covered.some((slot) => isSeasonSlotStatusStarted(slot.status));
+      // Started by the one slot rule (`hasSeasonSlotStarted`, #3010): by the posted start alone,
+      // passed through the window's start date, which every check reads with `hasSportEventStarted`.
+      // The feed's status, and the event's own, never start it early.
       const starts = covered.flatMap((slot) => (
         slot.status === SeasonSlotStatus.CANCELLED || slot.startsAt === null ? [] : [slot.startsAt.getTime()]
       ));
       return {
-        status: started ? SportEventStatus.IN_PROGRESS : stillToStart(sportEvent.status),
+        status: stillToStart(sportEvent.status),
         startDate: starts.length === 0 ? null : new Date(Math.min(...starts)),
       };
     }

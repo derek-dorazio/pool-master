@@ -13,6 +13,7 @@ import type {
 import { ProviderSyncRunOutcomeCode, ProviderSyncRunStatus, type BackgroundJobRequest, type ProviderSyncRun, type ProviderSyncRunCounts, type ProviderSyncRunOutcome, type ProviderSyncRunWithDetails } from '@poolmaster/shared/domain';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
 import { SPORT_LEAGUE_SPORT_SELECT, type SportLeagueSportRow } from './sport-of';
+import { toJsonValue } from './prisma-json-value';
 
 export class PrismaProviderSyncRunRepository implements ProviderSyncRunRepository {
   constructor(private readonly prisma: PrismaClient) {}
@@ -89,10 +90,10 @@ export class PrismaProviderSyncRunRepository implements ProviderSyncRunRepositor
       where: { id },
       data: {
         status: update.status,
-        startedAt: update.startedAt,
-        completedAt: update.completedAt,
+        ...(update.startedAt !== undefined && { startedAt: update.startedAt }),
+        ...(update.completedAt !== undefined && { completedAt: update.completedAt }),
         ...outcomeData(update),
-        ...(update.details && { detailsJson: update.details as Prisma.InputJsonValue }),
+        ...(update.details && { detailsJson: toJsonValue(update.details) }),
         ...(update.backgroundJobId !== undefined && { backgroundJobId: update.backgroundJobId }),
       },
     });
@@ -216,7 +217,7 @@ function outcomeData(outcome: ProviderSyncRunOutcome) {
   return {
     outcomeCode: outcome.outcomeCode,
     errorMessage: outcome.errorMessage,
-    stats: outcome.stats,
+    stats: toJsonValue(outcome.stats),
     changedCount: outcome.changedCount,
     errorCount: outcome.errorCount,
   };

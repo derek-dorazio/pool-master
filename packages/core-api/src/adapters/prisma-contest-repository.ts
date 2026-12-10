@@ -11,7 +11,6 @@ import type {
   ContestRepository,
   ContestYearFull,
   ContestYearLimits,
-  ContestStatusFilter,
   ContestStatusTransition,
   DeletedDraftContest,
   DrawOwingReceipts,
@@ -20,6 +19,7 @@ import type {
 import { compareCoveredSlots, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, ContestType, type SeasonSlotStatus, type SlotKind, type SportEventStatus, type SportLeagueSlotDefinition, ACTIVE_LEAGUE_CONTEST_STATUSES, UNFINISHED_CONTEST_STATUSES } from '@poolmaster/shared/domain';
 import { SLOT_PLACE_SELECT, slotPlaceOf, type SlotPlaceRow } from './slot-place-select';
 import { neverOpeningDraft } from './never-opening-draft';
+import { seasonSlotStartingWithinWhere } from './prisma-season-slot-started';
 import { forgettingReads, memoizedRead, memoizedReadMany, ReadMemoKey } from '../core/request-read-memo';
 import { lockContestRow, lockContestRowsAtOnce } from './contest-row-lock';
 import { deleteContestConfigurations } from './contest-configuration-delete';
@@ -120,22 +120,12 @@ const CONTEST_INCLUDE = {
 } as const;
 
 /** A status filter as a where on a contest's status: empty when it names no status. */
-function statusWhere(filter: ContestStatusFilter | undefined): Pick<Prisma.ContestWhereInput, 'status'> {
-  if (!filter?.statuses && !filter?.excludeStatuses?.length) return {};
-  return {
-    status: {
-      ...(filter.statuses && { in: [...filter.statuses] }),
-      ...(filter.excludeStatuses?.length && { notIn: [...filter.excludeStatuses] }),
-    },
-  };
-}
-
 export class PrismaContestRepository implements ContestRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
   async findById(id: string): Promise<Contest | null> {
     return memoizedRead(this.prisma, `${ReadMemoKey.contest}${id}`, async () => {
-      const row = await this.prisma.contest.findFirst({
+      const row = await this.prisma.contest.findUnique({
         where: { id },
         include: CONTEST_INCLUDE,
       });
@@ -144,7 +134,7 @@ export class PrismaContestRepository implements ContestRepository {
   }
 
   async findHeadById(id: string): Promise<ContestHead | null> {
-    return memoizedRead(this.prisma, `${ReadMemoKey.contestHead}${id}`, () => this.prisma.contest.findFirst({
+    return memoizedRead(this.prisma, `${ReadMemoKey.contestHead}${id}`, () => this.prisma.contest.findUnique({
       where: { id },
       select: { id: true, leagueId: true, updatedAt: true },
     }));
@@ -251,9 +241,9 @@ export class PrismaContestRepository implements ContestRepository {
             create: {
               template: { connect: { id: configuration.templateId } },
               rulesConfiguration: { create: rulesConfigurationCreate(configuration.rules) },
-              minimumEntries: configuration.minimumEntries,
-              maxEntriesPerSquad: configuration.maxEntriesPerSquad,
-              totalPrizePoolAmount: configuration.totalPrizePoolAmount,
+              minimumEntries: configuration.minimumEntries ?? null,
+              maxEntriesPerSquad: configuration.maxEntriesPerSquad ?? null,
+              totalPrizePoolAmount: configuration.totalPrizePoolAmount ?? null,
               scoringConfiguration: { create: scoringConfigurationCreate(configuration.scoring, configuration.tiebreaker) },
             },
           },
@@ -264,14 +254,11 @@ export class PrismaContestRepository implements ContestRepository {
     }));
   }
 
-  async findBySportEvent(
-    sportEventId: string,
-    filter?: ContestStatusFilter,
-  ): Promise<Contest[]> {
+  async findBySportEvent(sportEventId: string, statuses: readonly ContestStatus[]): Promise<Contest[]> {
     const rows = await this.prisma.contest.findMany({
       where: {
         ...coversEventWhere(sportEventId),
-        ...statusWhere(filter),
+        status: { in: [...statuses] },
       },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       include: CONTEST_INCLUDE,
@@ -279,12 +266,12 @@ export class PrismaContestRepository implements ContestRepository {
     return rows.map(mapToContest);
   }
 
-  async findSquaresOnGames(gameIds: readonly string[], filter?: ContestStatusFilter): Promise<Contest[]> {
+  async findSquaresOnGames(gameIds: readonly string[], statuses: readonly ContestStatus[]): Promise<Contest[]> {
     if (gameIds.length === 0) return [];
     const rows = await this.prisma.contest.findMany({
       where: {
         squaresGame: { sportEventRoundMatchGameId: { in: [...gameIds] } },
-        ...statusWhere(filter),
+        status: { in: [...statuses] },
       },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       include: CONTEST_INCLUDE,
@@ -292,7 +279,7 @@ export class PrismaContestRepository implements ContestRepository {
     return rows.map(mapToContest);
   }
 
-  async findIdsCoveringSeasonSlot(seasonSlotId: string, filter?: ContestStatusFilter): Promise<string[]> {
+  async findIdsCoveringSeasonSlot(seasonSlotId: string, statuses: readonly ContestStatus[]): Promise<string[]> {
     // The slot's Season first, so the contests' slot rows are found by their (Season, slot) index.
     const slot = await this.prisma.sportLeagueSeasonCompetitionSlot.findUnique({ where: { id: seasonSlotId }, select: { sportLeagueSeasonId: true } });
     if (slot === null) return [];
@@ -300,7 +287,7 @@ export class PrismaContestRepository implements ContestRepository {
       where: {
         sportLeagueSeasonId: slot.sportLeagueSeasonId,
         sportLeagueSeasonCompetitionSlotId: seasonSlotId,
-        contest: statusWhere(filter),
+        contest: { status: { in: [...statuses] } },
       },
       orderBy: [{ contest: { createdAt: 'asc' } }, { contestId: 'asc' }],
       select: { contestId: true },
@@ -346,9 +333,9 @@ export class PrismaContestRepository implements ContestRepository {
     return rows.map(mapToContest);
   }
 
-  async findSweepstakesDueForDraw({ startsBy, slotStatuses, eventStatuses }: {
+  async findSweepstakesDueForDraw({ startsAfter, startsBy, eventStatuses }: {
+    startsAfter: Date;
     startsBy: Date;
-    slotStatuses: readonly SeasonSlotStatus[];
     eventStatuses: readonly SportEventStatus[];
   }): Promise<string[]> {
     const rows = await this.prisma.contest.findMany({
@@ -358,12 +345,12 @@ export class PrismaContestRepository implements ContestRepository {
         draw: { is: null },
         entries: { some: {} },
         // A covered slot starts by then, as `findDraftsStartingBy` reads it (#2694): a synced one by
-        // its own start, a test slot by its event's.
+        // its own posted start, not yet passed (#3010), a test slot by its event's.
         seasonSlots: {
           some: {
             seasonSlot: {
               OR: [
-                { isTestData: false, startsAt: { lte: startsBy }, status: { in: [...slotStatuses] } },
+                { isTestData: false, ...seasonSlotStartingWithinWhere(startsAfter, startsBy) },
                 { isTestData: true, eventSlot: { sportEvent: { startDate: { lte: startsBy }, status: { in: [...eventStatuses] } } } },
               ],
             },
@@ -386,7 +373,7 @@ export class PrismaContestRepository implements ContestRepository {
   }
 
   async findReminderCheckDue(contestId: string, now: Date): Promise<Contest | null> {
-    const row = await this.prisma.contest.findFirst({
+    const row = await this.prisma.contest.findUnique({
       where: { id: contestId, nextReminderAt: { lte: now } },
       include: CONTEST_INCLUDE,
     });
@@ -423,7 +410,7 @@ export class PrismaContestRepository implements ContestRepository {
   }
 
   async findDrawReceiptsPendingOf(contestId: string): Promise<DrawOwingReceipts | null> {
-    const row = await this.prisma.contestDraw.findFirst({
+    const row = await this.prisma.contestDraw.findUnique({
       where: { contestId, receiptsPendingContestSeasonSlotId: { not: null } },
       select: {
         contestId: true,
@@ -581,11 +568,11 @@ type DraftsStartingByQuery = Parameters<ContestRepository['findDraftsStartingBy'
 
 /**
  * The drafts created by `createdBy` covering a slot that starts by `startsBy` (#2694): a synced
- * slot by its own start, never its event's, so a draft on a later slot of an event under way is
- * read; a test slot, which the sync never schedules, by its event's. The sweep works out the
- * draft's own close.
+ * slot by its own posted start, never its event's, so a draft on a later slot of an event under
+ * way is read, and never by the feed's status (`seasonSlotStartingWithinWhere`, #3010); a test
+ * slot, which the sync never schedules, by its event's. The sweep works out the draft's own close.
  */
-function draftsStartingByWhere({ startsAfter, startsBy, createdBy, slotStatuses, eventStatuses }: DraftsStartingByQuery): Prisma.ContestWhereInput {
+function draftsStartingByWhere({ startsAfter, startsBy, createdBy, eventStatuses }: DraftsStartingByQuery): Prisma.ContestWhereInput {
   return {
     status: ContestStatus.DRAFT,
     createdAt: { lte: createdBy },
@@ -593,7 +580,7 @@ function draftsStartingByWhere({ startsAfter, startsBy, createdBy, slotStatuses,
       some: {
         seasonSlot: {
           OR: [
-            { isTestData: false, startsAt: { gt: startsAfter, lte: startsBy }, status: { in: [...slotStatuses] } },
+            { isTestData: false, ...seasonSlotStartingWithinWhere(startsAfter, startsBy) },
             { isTestData: true, eventSlot: { sportEvent: { startDate: { lte: startsBy }, status: { in: [...eventStatuses] } } } },
           ],
         },

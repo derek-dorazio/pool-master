@@ -392,15 +392,15 @@ export class ContestManagementService {
   }
 
   /**
-   * What a commissioner can make a contest of now (#2020): every active template, of one sport
-   * league or all, with the slots of its league's current Season a contest of it would cover
+   * What a commissioner can make a contest of now (#2020): every active template of every sport
+   * league, with the slots of its league's current Season a contest of it would cover
    * (`offeringsOf`) and the teams seated in them, and each of their events' next slot to start
    * (`offeringEventsOf`), read by `ContestOfferingsReader` in five reads however many templates,
    * slots and events.
    */
-  async listOfferings(input: { sportLeagueId?: string }): Promise<{ offerings: ContestOffering[]; events: OfferingEvent[] }> {
-    const { offerings, events, templates } = await this.offeringsReader.read(input);
-    this.logger.debug({ sportLeagueId: input.sportLeagueId, templateCount: templates.length, offeringCount: offerings.length }, 'contest management offerings listed');
+  async listOfferings(): Promise<{ offerings: ContestOffering[]; events: OfferingEvent[] }> {
+    const { offerings, events, templates } = await this.offeringsReader.read({});
+    this.logger.debug({ templateCount: templates.length, offeringCount: offerings.length }, 'contest management offerings listed');
     return { offerings, events };
   }
 

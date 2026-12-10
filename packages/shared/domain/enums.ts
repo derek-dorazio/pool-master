@@ -989,16 +989,20 @@ export function hasSportEventStarted(
   return startsAt <= now.getTime();
 }
 
-/** The Season slot statuses that say a game of the slot has started: in progress or complete, never cancelled. */
-export const STARTED_SEASON_SLOT_STATUSES: readonly SeasonSlotStatus[] = [SeasonSlotStatus.IN_PROGRESS, SeasonSlotStatus.COMPLETED];
+/**
+ * The Season slot statuses that say the feed saw a game of the slot start: in progress or complete,
+ * never cancelled. For scoring and display only: whether a slot has started, and its picks lock, is
+ * `hasSeasonSlotStarted` (#3010), by its posted start.
+ */
+const STARTED_SEASON_SLOT_STATUSES: readonly SeasonSlotStatus[] = [SeasonSlotStatus.IN_PROGRESS, SeasonSlotStatus.COMPLETED];
 
 
-/** Whether a Season slot's status says a game of it has started. */
+/** Whether a Season slot's status says the feed saw a game of it start (`STARTED_SEASON_SLOT_STATUSES`): never whether it has started for picks. */
 export function isSeasonSlotStatusStarted(status: SeasonSlotStatus): boolean {
   return STARTED_SEASON_SLOT_STATUSES.includes(status);
 }
 
-/** A Season slot as the "has it started" rule reads it: its status, its first game's start (null before the sync places one), and whether it is test data. */
+/** A Season slot as the "has it started" rule reads it: its status (only to leave out a cancelled one), its posted start (null before the sync places one), and whether it is test data. */
 export interface SeasonSlotStartTiming {
   status: SeasonSlotStatus;
   startsAt: Date | null;
@@ -1006,12 +1010,15 @@ export interface SeasonSlotStartTiming {
 }
 
 /**
- * The one rule for whether a Season slot has started (#2013, #2049), which a contest's cutoff, a
- * draft that can never open and a release's next slot all read. A synced slot has started once its
- * status says so (the feed saw a game start, however early) or, when not cancelled, once its first
- * game's start has passed (however late the feed is); one with no start yet is not scheduled, so it
- * has not. A test slot is never scheduled by the sync and a root admin moves its event by hand, so
- * it goes by its event's timing.
+ * The one rule for whether a Season slot has started (#2013, #2049, #3010), which a contest's
+ * cutoff, a draft that can never open and a release's next slot all read: picks lock at the posted
+ * start. A synced slot has started once, not cancelled, its posted start (`startsAt`, its first
+ * game's scheduled start) has passed, however late the feed is; the feed's status never decides
+ * it, so a slot the feed calls under way early has not started until its posted start. One with no
+ * posted start yet is not scheduled, so it has not. The feed keeps `startsAt` current while a game
+ * moves before it starts. A test slot is never scheduled by the sync and a root admin moves its
+ * event by hand, so it goes by its event's timing. The reads that pick rows by it use the same rule
+ * as Prisma filters (`prisma-season-slot-started.ts`).
  */
 export function hasSeasonSlotStarted(
   slot: SeasonSlotStartTiming,
@@ -1019,7 +1026,6 @@ export function hasSeasonSlotStarted(
   now: Date,
 ): boolean {
   if (slot.isTestData) return hasSportEventStarted(event, now);
-  if (isSeasonSlotStatusStarted(slot.status)) return true;
   if (slot.status === SeasonSlotStatus.CANCELLED || slot.startsAt === null) return false;
   return slot.startsAt.getTime() <= now.getTime();
 }

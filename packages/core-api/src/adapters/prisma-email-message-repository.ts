@@ -4,6 +4,7 @@
 
 import type { EmailMessage as EmailMessageRow, Prisma, PrismaClient } from '@prisma/client';
 import type {
+  EmailMessageClaim,
   EmailMessageRecord,
   EmailMessageRecordResult,
   EmailMessageRecordState,
@@ -116,75 +117,44 @@ export class PrismaEmailMessageRepository implements EmailMessageRepository {
     });
   }
 
-  /**
-   * Unguarded: a known race, #3021. Written by the sender that claimed the row SENDING, but not
-   * guarded on that claim: a sender whose claim ran out can write after the re-claimer finished,
-   * so a late markRetry can put a SENT row back to QUEUED and the email goes out twice.
-   */
-  async markSent(id: string, sent: { providerMessageId?: string; sentAt: Date; clearContent: boolean }): Promise<void> {
-    await this.prisma.emailMessage.update({
-      where: { id },
-      data: {
-        status: EmailMessageStatus.SENT,
-        providerMessageId: sent.providerMessageId ?? null,
-        sentAt: sent.sentAt,
-        nextAttemptAt: null,
-        ...(sent.clearContent ? CLEARED_CONTENT : {}),
-      },
+  async markSent(claim: EmailMessageClaim, sent: { providerMessageId?: string; sentAt: Date; clearContent: boolean }): Promise<boolean> {
+    return this.markClaimed(claim, {
+      status: EmailMessageStatus.SENT,
+      providerMessageId: sent.providerMessageId ?? null,
+      sentAt: sent.sentAt,
+      nextAttemptAt: null,
+      ...(sent.clearContent ? CLEARED_CONTENT : {}),
     });
   }
 
-  /**
-   * Unguarded: a known race, #3021. Written by the sender that claimed the row SENDING, but not
-   * guarded on that claim: a sender whose claim ran out can write after the re-claimer finished,
-   * so a late markRetry can put a SENT row back to QUEUED and the email goes out twice.
-   */
-  async markRetry(id: string, retry: { nextAttemptAt: Date; error: string }): Promise<void> {
-    await this.prisma.emailMessage.update({
-      where: { id },
-      data: { status: EmailMessageStatus.QUEUED, nextAttemptAt: retry.nextAttemptAt, lastError: retry.error },
+  async markRetry(claim: EmailMessageClaim, retry: { nextAttemptAt: Date; error: string }): Promise<boolean> {
+    return this.markClaimed(claim, { status: EmailMessageStatus.QUEUED, nextAttemptAt: retry.nextAttemptAt, lastError: retry.error });
+  }
+
+  async markThrottled(claim: EmailMessageClaim, nextAttemptAt: Date): Promise<boolean> {
+    return this.markClaimed(claim, { status: EmailMessageStatus.QUEUED, nextAttemptAt, attempts: { decrement: 1 } });
+  }
+
+  async markSkipped(claim: EmailMessageClaim, skipReason: EmailSkipReason): Promise<boolean> {
+    return this.markClaimed(claim, { status: EmailMessageStatus.SKIPPED, skipReason, nextAttemptAt: null, ...CLEARED_CONTENT });
+  }
+
+  async markFailed(claim: EmailMessageClaim, failed: { error: string; clearContent: boolean }): Promise<boolean> {
+    return this.markClaimed(claim, {
+      status: EmailMessageStatus.FAILED,
+      nextAttemptAt: null,
+      lastError: failed.error,
+      ...(failed.clearContent ? CLEARED_CONTENT : {}),
     });
   }
 
-  /**
-   * Unguarded: a known race, #3021. Written by the sender that claimed the row SENDING, but not
-   * guarded on that claim: a sender whose claim ran out can write after the re-claimer finished,
-   * so a late markRetry can put a SENT row back to QUEUED and the email goes out twice.
-   */
-  async markThrottled(id: string, nextAttemptAt: Date): Promise<void> {
-    await this.prisma.emailMessage.update({
-      where: { id },
-      data: { status: EmailMessageStatus.QUEUED, nextAttemptAt, attempts: { decrement: 1 } },
+  /** One outcome write, only while the email is still SENDING on the claim's attempt (#3021). */
+  private async markClaimed(claim: EmailMessageClaim, data: Prisma.EmailMessageUpdateManyMutationInput): Promise<boolean> {
+    const { count } = await this.prisma.emailMessage.updateMany({
+      where: { id: claim.id, status: EmailMessageStatus.SENDING, attempts: claim.attempts },
+      data,
     });
-  }
-
-  /**
-   * Unguarded: a known race, #3021. Written by the sender that claimed the row SENDING, but not
-   * guarded on that claim: a sender whose claim ran out can write after the re-claimer finished,
-   * so a late markRetry can put a SENT row back to QUEUED and the email goes out twice.
-   */
-  async markSkipped(id: string, skipReason: EmailSkipReason): Promise<void> {
-    await this.prisma.emailMessage.update({
-      where: { id },
-      data: { status: EmailMessageStatus.SKIPPED, skipReason, nextAttemptAt: null, ...CLEARED_CONTENT },
-    });
-  }
-
-  /**
-   * Unguarded: a known race, #3021. Written by the sender that claimed the row SENDING, but not
-   * guarded on that claim: a sender whose claim ran out can write after the re-claimer finished,
-   * so a late markRetry can put a SENT row back to QUEUED and the email goes out twice.
-   */
-  async markFailed(id: string, failed: { error: string; clearContent: boolean }): Promise<void> {
-    await this.prisma.emailMessage.update({
-      where: { id },
-      data: {
-        status: EmailMessageStatus.FAILED,
-        nextAttemptAt: null,
-        lastError: failed.error,
-        ...(failed.clearContent ? CLEARED_CONTENT : {}),
-      },
-    });
+    return count === 1;
   }
 
   async recordDeliveryOutcome(
@@ -490,13 +460,13 @@ function toCreateData(input: EmailMessageRecord, id: string): Prisma.EmailMessag
     templateKey: input.templateKey,
     subjectKind: input.about.kind,
     recipientKey: recipientKeyOf(input),
-    adminCopyOfEmailMessageId: input.adminCopyOfEmailMessageId,
-    recipientUserId: input.recipientUserId,
+    adminCopyOfEmailMessageId: input.adminCopyOfEmailMessageId ?? null,
+    recipientUserId: input.recipientUserId ?? null,
     recipientEmail: input.recipientEmail,
-    leagueId: input.leagueId,
-    contestId: input.contestId,
-    entryId: input.entryId,
-    invitationId: input.invitationId,
+    leagueId: input.leagueId ?? null,
+    contestId: input.contestId ?? null,
+    entryId: input.entryId ?? null,
+    invitationId: input.invitationId ?? null,
     fromName: input.fromName,
     fromAddress: input.fromAddress,
     status: input.status,
@@ -507,7 +477,7 @@ function toCreateData(input: EmailMessageRecord, id: string): Prisma.EmailMessag
       subject: input.subject,
       textBody: input.textBody,
       htmlBody: input.htmlBody,
-      listUnsubscribeUrl: input.listUnsubscribeUrl,
+      listUnsubscribeUrl: input.listUnsubscribeUrl ?? null,
       nextAttemptAt: input.dueAt,
     }
     : { ...base, skipReason: input.skipReason };

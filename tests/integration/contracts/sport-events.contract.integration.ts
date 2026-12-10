@@ -109,21 +109,7 @@ describeRepositoryContract<SportEventsWorld>(
     });
 
     describe('ParticipantProviderMappingRepository.findByProviderExternalIds', () => {
-      it('answers the mappings of the feed ids named in the league scoped to, not the same feed id in another league', async () => {
-        const w = world();
-        const league = await w.sportLeague();
-        const other = await w.sportLeague();
-        const amy = await w.participant(league.id, 'Amy');
-        const bob = await w.participant(league.id, 'Bob');
-        const elsewhere = await w.participant(other.id, 'Amy Elsewhere');
-        await w.mappings.bind(binding(amy, league.id, 'X-1'));
-        await w.mappings.bind(binding(bob, league.id, 'X-2'));
-        await w.mappings.bind(binding(elsewhere, other.id, 'X-1'));
-        const found = await w.mappings.findByProviderExternalIds(ProviderCode.BALLDONTLIE, { sportLeagueId: league.id }, ['X-1', 'X-3']);
-        expect(found.map((row) => row.participantId)).toEqual([amy]);
-      });
-
-      it('scopes by the event\'s league when the scope is an event', async () => {
+      it('answers the mappings of the feed ids named in the event\'s league, not the same feed id in another league nor an unnamed id', async () => {
         const w = world();
         const league = await w.sportLeague();
         const other = await w.sportLeague();
@@ -132,7 +118,8 @@ describeRepositoryContract<SportEventsWorld>(
         const elsewhere = await w.participant(other.id, 'Amy Elsewhere');
         await w.mappings.bind(binding(amy, league.id, 'Y-1'));
         await w.mappings.bind(binding(elsewhere, other.id, 'Y-1'));
-        const found = await w.mappings.findByProviderExternalIds(ProviderCode.BALLDONTLIE, { sportEventId: event }, ['Y-1']);
+        await w.mappings.bind(binding(await w.participant(league.id, 'Bob'), league.id, 'Y-2'));
+        const found = await w.mappings.findByProviderExternalIds(ProviderCode.BALLDONTLIE, { sportEventId: event }, ['Y-1', 'Y-3']);
         expect(found.map((row) => row.participantId)).toEqual([amy]);
       });
     });

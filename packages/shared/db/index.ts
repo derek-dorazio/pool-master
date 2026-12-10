@@ -23,7 +23,6 @@ export type {
   ContestCreate,
   ContestEntryCreate,
   ContestEntryUpdate,
-  ContestStatusFilter,
   PendingDrawReceipts,
   DrawOwingReceipts,
   ContestStatusTransition,
@@ -65,7 +64,6 @@ export type {
   LeagueRepository,
   LeagueSetupFacts,
   LeagueSetupGuideRepository,
-  LeagueSearchFilters,
   MembershipRepositories,
   MembershipTransaction,
   LeagueJoinRepositories,
@@ -240,6 +238,7 @@ export type {
   ContestSquaresRepository,
 } from './squares-ports';
 export type {
+  EmailMessageClaim,
   EmailMessageRecord,
   EmailMessageRecordResult,
   EmailMessageRecordState,

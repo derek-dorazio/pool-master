@@ -609,7 +609,7 @@ describe('EntryReminders.queueDue', () => {
     expect(outbox.rows).toHaveLength(1);
   });
 
-  it('sends nothing for an event whose picks have closed early because it has started', async () => {
+  it('still reminds for an event the feed calls under way before its posted start, whose picks close only at that start (#3010)', async () => {
     const league = world.addLeague();
     const event = world.addSportEvent({ status: SportEventStatus.IN_PROGRESS, startDate: CLOSES_AT });
     contestWithRules(league.id, { sportEventIds: [event.id] });
@@ -617,7 +617,7 @@ describe('EntryReminders.queueDue', () => {
 
     await sweep(reminders(), before(CLOSES_AT, 3, 1));
 
-    expect(outbox.rows).toHaveLength(0);
+    expect(outbox.rows).toHaveLength(1);
   });
 
   it('checks each due contest in a job of its own, reading only its own rules, events and sport league, with no games for a bracket closing at the event\'s start', async () => {

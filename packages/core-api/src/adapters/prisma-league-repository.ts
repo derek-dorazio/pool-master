@@ -3,7 +3,7 @@
  */
 
 import type { League as PrismaLeague, Prisma, PrismaClient } from '@prisma/client';
-import type { LeagueCupSettings, LeagueDetails, LeagueRepository, LeagueSearchFilters } from '@poolmaster/shared/db';
+import type { LeagueCupSettings, LeagueDetails, LeagueRepository } from '@poolmaster/shared/db';
 import type { League, LeaguePlan } from '@poolmaster/shared/domain';
 import { LeagueMembershipStatus as MembershipStatus, LeaguePlanChangeReason, planOnGiftExtended } from '@poolmaster/shared/domain';
 import { forgettingReads, memoizedRead, ReadMemoKey } from '../core/request-read-memo';
@@ -18,7 +18,7 @@ export class PrismaLeagueRepository implements LeagueRepository {
   /** Remembered for the request (#1176): the gates, the handler and the services all ask for it. */
   async findById(id: string): Promise<League | null> {
     return memoizedRead(this.prisma, `${ReadMemoKey.league}${id}`, async () => {
-      const row = await this.prisma.league.findFirst({
+      const row = await this.prisma.league.findUnique({
         where: { id },
       });
       return row ? mapToLeague(row) : null;
@@ -32,7 +32,7 @@ export class PrismaLeagueRepository implements LeagueRepository {
   }
 
   async findByCode(code: string): Promise<League | null> {
-    const row = await this.prisma.league.findFirst({
+    const row = await this.prisma.league.findUnique({
       where: { leagueCode: code },
     });
     return row ? mapToLeague(row) : null;
@@ -46,14 +46,14 @@ export class PrismaLeagueRepository implements LeagueRepository {
     return rows.map(mapToLeague);
   }
 
-  async findByUser(userId: string, filters: LeagueSearchFilters = {}): Promise<League[]> {
+  async findByUser(userId: string): Promise<League[]> {
     // One join, replacing the service-level findByUser's membership fetch plus a findById
     // per membership (#202). A join cannot produce the orphaned-membership case that
     // version had to log and skip, because it only returns leagues that exist.
     // ACTIVE only: a removed member keeps an INACTIVE row (so a re-invitation can restore it),
     // and that row must not keep the league in their list.
     const rows = await this.prisma.league.findMany({
-      where: { memberships: { some: { userId, status: MembershipStatus.ACTIVE } }, ...leagueSearchWhere(filters) },
+      where: { memberships: { some: { userId, status: MembershipStatus.ACTIVE } } },
       orderBy: { createdAt: 'desc' },
     });
     return rows.map(mapToLeague);
@@ -225,15 +225,6 @@ function mapToLeague(row: PrismaLeague): League {
   };
 }
 
-/** A member's league filters as a `where`: a case-insensitive name substring and the active flag. */
-function leagueSearchWhere(filters: LeagueSearchFilters): Prisma.LeagueWhereInput {
-  const search = filters.search?.trim();
-  return {
-    ...(search ? { name: { contains: search, mode: 'insensitive' as const } } : {}),
-    ...(typeof filters.isActive === 'boolean' ? { isActive: filters.isActive } : {}),
-  };
-}
-
 type NewLeague = Parameters<LeagueRepository['create']>[0];
 
 /** Writes a new league, on the client or inside a transaction (#2405: league creation's own). */
@@ -256,7 +247,7 @@ export async function createLeagueRow(client: PrismaClient | Prisma.TransactionC
     data: {
       leagueCode: league.leagueCode,
       name: league.name,
-      description: league.description,
+      description: league.description ?? null,
       isActive: league.isActive,
       iconKey: league.iconKey,
       cupName: league.cupName,

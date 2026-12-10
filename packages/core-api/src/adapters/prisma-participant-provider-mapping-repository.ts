@@ -37,7 +37,7 @@ export class PrismaParticipantProviderMappingRepository implements ParticipantPr
       where: {
         provider: { code: providerCode },
         externalId: { in: [...externalIds] },
-        ...scopeWhere(scope),
+        sportLeague: { seasons: { some: { sportEvents: { some: { id: scope.sportEventId } } } } },
         // A league's own competitors only, in the same statement: a team league's rostered players
         // (#2025) carry feed ids too, and the provider may number a player as it numbers a team.
         OR: Object.values(ParticipantType).map((participantType) => ({ participantType, sportLeague: { participantType } })),
@@ -97,12 +97,6 @@ export class PrismaParticipantProviderMappingRepository implements ParticipantPr
 }
 
 /** The mappings in a lookup's scope: the league's own column, or the league reached by its event or sport, in the same read. */
-function scopeWhere(scope: ProviderMappingScope): Prisma.ParticipantProviderMappingWhereInput {
-  if ('sportLeagueId' in scope) return { sportLeagueId: scope.sportLeagueId };
-  if ('sportEventId' in scope) return { sportLeague: { seasons: { some: { sportEvents: { some: { id: scope.sportEventId } } } } } };
-  return { sportLeague: { sport: { sport: scope.sport } } };
-}
-
 function mapToMapping(row: {
   id: string;
   participantId: string;

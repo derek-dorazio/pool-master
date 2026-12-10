@@ -13,7 +13,7 @@ export class PrismaEmailSuppressionRepository implements EmailSuppressionReposit
   async suppress(input: { email: string; suppressionReason: EmailSuppressionReason; emailMessageId?: string }): Promise<void> {
     // The first bounce or complaint stands; a later report for the same address changes nothing.
     await this.prisma.emailSuppression.createMany({
-      data: [{ email: input.email.toLowerCase(), suppressionReason: input.suppressionReason, emailMessageId: input.emailMessageId }],
+      data: [{ email: input.email.toLowerCase(), suppressionReason: input.suppressionReason, emailMessageId: input.emailMessageId ?? null }],
       skipDuplicates: true,
     });
   }

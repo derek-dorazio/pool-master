@@ -97,7 +97,7 @@ describe('SDK Functional: a commissioner\'s offerings', () => {
 
     const { commissioner, league } = await buildLeagueWithCommissioner({ displayName: 'Offer Chief', leagueName: `Offer Row ${RUN}` });
     const c = commissioner.client;
-    const listed = await listContestOfferings({ client: c, path: { id: league.id }, query: { sportLeagueId: nascar.id } });
+    const listed = await listContestOfferings({ client: c, path: { id: league.id } });
     expect(listed.response?.status).toBe(200);
     const { offerings, events } = expectMatchesSchema(ContestOfferingListResponseSchema, listed.data);
 
@@ -114,9 +114,9 @@ describe('SDK Functional: a commissioner\'s offerings', () => {
     const tiered = expectDefined(onReleased.find((offering) => offering.contestType === ContestType.TIERED));
     expect(tiered.suggestedName).toBe(`${tiered.label} Tiered`);
     // A race of drivers plays no games, so its offerings list no teams.
-    expect(offerings.every((offering) => offering.teams.length === 0)).toBe(true);
+    expect([...onReleased, ...onDraft].every((offering) => offering.teams.length === 0)).toBe(true);
     // Each race is named once, in the offerings' order, with its one slot still to start next.
-    expect(events.map((event) => event.sportEventId)).toEqual([released, draft]);
+    expect(events.map((event) => event.sportEventId).filter((id) => id === released || id === draft)).toEqual([released, draft]);
     expect(events.find((event) => event.sportEventId === released)?.nextSlotName).toBe(tiered.label);
     // A league with no favorites gets every sport, in the sports' display order (#2722).
     const displayOrder = (await getFunctionalPrisma().sport.findMany({ orderBy: { displayOrder: 'asc' }, select: { sport: true } })).map((row) => row.sport);

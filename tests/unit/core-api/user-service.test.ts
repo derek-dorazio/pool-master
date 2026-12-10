@@ -64,7 +64,8 @@ function createPrismaMock(passwordHash: string | null = null, activeRootAdminIds
     // The row locks: the active root admins' (#2474), answered with their ids as the Prisma lock
     // query answers, and the member's (#1264), taken before a status write and a session revoke.
     $queryRaw: jest.fn().mockResolvedValue(activeRootAdminIds.map((id) => ({ id }))),
-    user: { update: jest.fn().mockResolvedValue(undefined) },
+    // A status write matches while the account still has the status read (#3020): one row moved.
+    user: { update: jest.fn().mockResolvedValue(undefined), updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
     refreshToken: { updateMany: jest.fn().mockResolvedValue({ count: 2 }) },
     passwordResetToken: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
   };
@@ -353,16 +354,16 @@ describe('passwords', () => {
 // both writes went through the one transaction client (rules/testing-rules.md §1A).
 describe('writes that must land together go through one transaction', () => {
   it.each([
-    ['leave', (service: UserService) => service.disableUser(self, 'user-1'), buildUser()],
-    ['suspension', (service: UserService) => service.setStatus(rootAdmin, 'user-1', 'SUSPENDED'), buildUser()],
-    ['root-admin demotion', (service: UserService) => service.setRootAdmin(rootAdmin, 'user-1', false), buildUser({ isRootAdmin: true })],
-  ] as const)('writes the %s change and the session revoke in the same transaction', async (_name, operation, user) => {
+    ['leave', (service: UserService) => service.disableUser(self, 'user-1'), buildUser(), 'updateMany'],
+    ['suspension', (service: UserService) => service.setStatus(rootAdmin, 'user-1', 'SUSPENDED'), buildUser(), 'updateMany'],
+    ['root-admin demotion', (service: UserService) => service.setRootAdmin(rootAdmin, 'user-1', false), buildUser({ isRootAdmin: true }), 'update'],
+  ] as const)('writes the %s change and the session revoke in the same transaction', async (_name, operation, user, write) => {
     const { prisma, tx, service } = serviceFor(user, {}, [user.id, 'admin-2']);
 
     await operation(service);
 
     expect(prisma.$transaction).toHaveBeenCalledTimes(1);
-    expect(tx.user.update).toHaveBeenCalledTimes(1);
+    expect(tx.user[write]).toHaveBeenCalledTimes(1);
     expect(tx.refreshToken.updateMany).toHaveBeenCalledTimes(1);
   });
 });
@@ -391,13 +392,13 @@ describe('leaving and coming back — the member\'s own account only', () => {
     const inactive = serviceFor(buildUser({ status: 'INACTIVE' }));
     await expect(inactive.service.enableUser(self, 'user-1'))
       .resolves.toMatchObject({ status: 'ACTIVE' });
-    expect(inactive.users.update).toHaveBeenCalledWith('user-1', { status: 'ACTIVE' });
+    expect(inactive.users.moveStatus).toHaveBeenCalledWith('user-1', 'INACTIVE', 'ACTIVE');
 
     const active = serviceFor(buildUser());
     await expect(active.service.enableUser(self, 'user-1')).resolves.toMatchObject({
       status: 'ACTIVE',
     });
-    expect(active.users.update).not.toHaveBeenCalled();
+    expect(active.users.moveStatus).not.toHaveBeenCalled();
   });
 
   it('refuses a root admin leaving or bringing back someone else\'s account with 403 USER_WRITE_FORBIDDEN: they set it with setStatus', async () => {
@@ -405,7 +406,7 @@ describe('leaving and coming back — the member\'s own account only', () => {
 
     await expect(service.disableUser(rootAdmin, 'user-1')).rejects.toMatchObject({ code: 'USER_WRITE_FORBIDDEN', statusCode: 403 });
     await expect(service.enableUser(rootAdmin, 'user-1')).rejects.toMatchObject({ code: 'USER_WRITE_FORBIDDEN', statusCode: 403 });
-    expect(users.update).not.toHaveBeenCalled();
+    expect(users.moveStatus).not.toHaveBeenCalled();
   });
 
   it('refuses a suspended member clearing their own suspension with 403 ACCOUNT_SUSPENDED, writing nothing', async () => {
@@ -413,8 +414,23 @@ describe('leaving and coming back — the member\'s own account only', () => {
 
     await expect(service.enableUser(self, 'user-1')).rejects.toMatchObject({ code: 'ACCOUNT_SUSPENDED', statusCode: 403 });
     await expect(service.disableUser(self, 'user-1')).rejects.toMatchObject({ code: 'ACCOUNT_SUSPENDED', statusCode: 403 });
-    expect(users.update).not.toHaveBeenCalled();
-    expect(tx.user.update).not.toHaveBeenCalled();
+    expect(users.moveStatus).not.toHaveBeenCalled();
+    expect(tx.user.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('refuses coming back with 409 ACCOUNT_STATUS_CHANGED when the account left INACTIVE between the read and the write', async () => {
+    const { service } = serviceFor(buildUser({ status: 'INACTIVE' }), { moveStatus: jest.fn().mockResolvedValue(null) });
+
+    await expect(service.enableUser(self, 'user-1')).rejects.toMatchObject({ code: 'ACCOUNT_STATUS_CHANGED', statusCode: 409 });
+  });
+
+  it('refuses leaving with 409 ACCOUNT_STATUS_CHANGED and revokes no session when the account left ACTIVE between the read and the write', async () => {
+    const { service, tx } = serviceFor(buildUser());
+    tx.user.updateMany.mockResolvedValueOnce({ count: 0 });
+
+    await expect(service.disableUser(self, 'user-1')).rejects.toMatchObject({ code: 'ACCOUNT_STATUS_CHANGED', statusCode: 409 });
+    expect(tx.user.updateMany).toHaveBeenCalledWith({ where: { id: 'user-1', status: 'ACTIVE' }, data: { status: 'INACTIVE' } });
+    expect(tx.refreshToken.updateMany).not.toHaveBeenCalled();
   });
 });
 
@@ -424,7 +440,7 @@ describe('setting a status — root admin only', () => {
 
     await service.setStatus(rootAdmin, 'user-1', 'SUSPENDED');
 
-    expect(tx.user.update).toHaveBeenCalledWith({ where: { id: 'user-1' }, data: { status: 'SUSPENDED' } });
+    expect(tx.user.updateMany).toHaveBeenCalledWith({ where: { id: 'user-1', status: 'ACTIVE' }, data: { status: 'SUSPENDED' } });
     expect(tx.refreshToken.updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ userId: 'user-1' }) }));
   });
 
@@ -432,7 +448,7 @@ describe('setting a status — root admin only', () => {
     const { service, users, tx } = serviceFor(buildUser({ status: 'SUSPENDED' }));
 
     await expect(service.setStatus(rootAdmin, 'user-1', 'ACTIVE')).resolves.toMatchObject({ status: 'ACTIVE' });
-    expect(users.update).toHaveBeenCalledWith('user-1', { status: 'ACTIVE' });
+    expect(users.moveStatus).toHaveBeenCalledWith('user-1', 'SUSPENDED', 'ACTIVE');
     expect(tx.refreshToken.updateMany).not.toHaveBeenCalled();
   });
 
@@ -440,8 +456,8 @@ describe('setting a status — root admin only', () => {
     const { service, users, tx } = serviceFor(buildUser());
 
     await expect(service.setStatus(self, 'user-1', 'INACTIVE')).rejects.toMatchObject({ code: 'ROOT_ADMIN_ACCESS_REQUIRED', statusCode: 403 });
-    expect(users.update).not.toHaveBeenCalled();
-    expect(tx.user.update).not.toHaveBeenCalled();
+    expect(users.moveStatus).not.toHaveBeenCalled();
+    expect(tx.user.updateMany).not.toHaveBeenCalled();
   });
 
   it('refuses suspending the last remaining active root admin with 409 ACCOUNT_LAST_ROOT_ADMIN', async () => {
@@ -452,15 +468,15 @@ describe('setting a status — root admin only', () => {
     );
 
     await expect(service.setStatus(rootAdmin, 'user-1', 'SUSPENDED')).rejects.toMatchObject({ code: 'ACCOUNT_LAST_ROOT_ADMIN', statusCode: 409 });
-    expect(tx.user.update).not.toHaveBeenCalled();
+    expect(tx.user.updateMany).not.toHaveBeenCalled();
   });
 
   it('is a no-op when the account already has the status', async () => {
     const { service, users, tx } = serviceFor(buildUser({ status: 'SUSPENDED' }));
 
     await expect(service.setStatus(rootAdmin, 'user-1', 'SUSPENDED')).resolves.toMatchObject({ status: 'SUSPENDED' });
-    expect(users.update).not.toHaveBeenCalled();
-    expect(tx.user.update).not.toHaveBeenCalled();
+    expect(users.moveStatus).not.toHaveBeenCalled();
+    expect(tx.user.updateMany).not.toHaveBeenCalled();
   });
 });
 

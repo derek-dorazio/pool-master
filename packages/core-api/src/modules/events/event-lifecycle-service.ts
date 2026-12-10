@@ -286,7 +286,7 @@ export class EventLifecycleService {
     // Final with no winners (#743), as a cancelled slot's do.
     const { notLive, goLivePending } = toSettle.gameCancelled
       ? { notLive: new Set<string>(), goLivePending: false }
-      : await this.contestsNotLive(payload.sportEventId, now, async () => (await this.contestDeps.contests.findSquaresOnGames([payload.sportEventRoundMatchGameId], { statuses: [ContestStatus.OPEN] })).map((contest) => contest.id));
+      : await this.contestsNotLive(payload.sportEventId, now, async () => (await this.contestDeps.contests.findSquaresOnGames([payload.sportEventRoundMatchGameId], [ContestStatus.OPEN])).map((contest) => contest.id));
     const contestIds = toSettle.contestIds.filter((contestId) => !notLive.has(contestId));
     // poolmaster-allow-direct-job: a decided Game's job fans out one settle job per squares contest on it (#2691)
     const queued = await this.settlement.jobs.enqueueAll(contestIds.map((contestId) => settleGameContestJob(this.settlement.jobs, { ...payload, contestId })));
@@ -324,7 +324,7 @@ export class EventLifecycleService {
       );
     }
     const { notLive, goLivePending } = slot.status === SeasonSlotStatus.COMPLETED
-      ? await this.contestsNotLive(payload.sportEventId, now, () => this.contestDeps.contests.findIdsCoveringSeasonSlot(payload.seasonSlotId, { statuses: [ContestStatus.OPEN] }))
+      ? await this.contestsNotLive(payload.sportEventId, now, () => this.contestDeps.contests.findIdsCoveringSeasonSlot(payload.seasonSlotId, [ContestStatus.OPEN]))
       : { notLive: new Set<string>(), goLivePending: false };
     const contestIds = (await this.settlement.contestSettlement.contestIdsToSettleOnSlot(payload.seasonSlotId)).filter((contestId) => !notLive.has(contestId));
     // poolmaster-allow-direct-job: a finished slot's job fans out one settle job per contest covering it (18.A)
@@ -462,7 +462,7 @@ export class EventLifecycleService {
    */
   private async contestsToReopen(sportEvent: Pick<SportEvent, 'id' | 'startDate' | 'status'>, now: Date): Promise<ReopenPlan> {
     const dueByStart = new Map<number, string[]>();
-    const ahead = (await this.contestDeps.contests.findBySportEvent(sportEvent.id, { statuses: REOPENABLE }))
+    const ahead = (await this.contestDeps.contests.findBySportEvent(sportEvent.id, REOPENABLE))
       .filter((contest) => contest.drawnAt === undefined && contest.contestType !== ContestType.SQUARES
         && (contest.coveredSlots.at(0)?.sportEventId ?? contest.sportEventIds.at(0)) === sportEvent.id)
       .flatMap((contest) => {
@@ -542,7 +542,7 @@ export class EventLifecycleService {
     knownGames?: readonly SportEventRoundMatch[],
   ): Promise<{ activated: number; nextCutoff?: Date }> {
     let nextCutoff: number | undefined;
-    const atCutoff = await this.contestDeps.contests.findBySportEvent(sportEvent.id, { statuses: AT_CUTOFF });
+    const atCutoff = await this.contestDeps.contests.findBySportEvent(sportEvent.id, AT_CUTOFF);
     const candidates = atCutoff.filter((contest) => STARTABLE.includes(contest.status));
     let games: readonly SportEventRoundMatch[] | undefined = knownGames;
     // A squares contest's cutoff is in its configuration: all of them read at once (#1183).

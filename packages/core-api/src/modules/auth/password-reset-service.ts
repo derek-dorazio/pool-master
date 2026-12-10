@@ -134,6 +134,7 @@ export class PasswordResetService {
    * Issues a link to `user` and emails it, unless the account signs in without a password or is
    * over its hourly limit (#849: also how a root admin resets a password). Says which happened,
    * and logs it; a person asking on sign in is never told.
+   * Due: the account's hourly send limit counts the links issued in the last hour; retention deletes its links past the kept days.
    */
   async sendResetLink(user: User): Promise<PasswordResetLinkOutcome> {
     const logger = this.deps.logger;
@@ -215,6 +216,7 @@ export class PasswordResetService {
    * Sets a new password with a live link, then cancels the account's other links and signs it
    * out everywhere, all in one transaction. Unknown, used, cancelled and expired links are one
    * answer, `PASSWORD_RESET_LINK_INVALID`: telling them apart helps nobody and leaks a little.
+   * Due: a link's expiry has not come.
    */
   async confirmReset(token: string, newPassword: string, confirmNewPassword: string): Promise<void> {
     if (newPassword !== confirmNewPassword) {
@@ -228,7 +230,7 @@ export class PasswordResetService {
     const now = this.now();
     // A cheap look before the costly hash, so dead links do not pay for bcrypt. The conditional
     // claim below is still what guards the race.
-    const live = await this.deps.prisma.passwordResetToken.findFirst({
+    const live = await this.deps.prisma.passwordResetToken.findUnique({
       where: { tokenHash, usedAt: null, cancelledAt: null, expiresAt: { gt: now } },
       select: { id: true },
     });

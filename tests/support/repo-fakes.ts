@@ -84,7 +84,7 @@ import type {
   UserRepository,
 } from '@poolmaster/shared/db';
 import type { Contest, ContestEntry, LeagueInvitation, SquadOwnerInvitation } from '@poolmaster/shared/domain';
-import { InvitationStatus, LeagueMembershipStatus, LeagueRole, SquadMembershipStatus, SquadOwnerInvitationStatus } from '@poolmaster/shared/domain';
+import { InvitationStatus, LeagueMembershipStatus, LeagueRole, SquadMembershipStatus, SquadOwnerInvitationStatus, type UserStatus } from '@poolmaster/shared/domain';
 
 /** Echoes a create input back with the fields a repository would have assigned. */
 function echoCreate(idPrefix: string) {
@@ -142,6 +142,7 @@ export function fakeUserRepo(overrides: Partial<UserRepository> = {}): UserRepos
     findHolderOtherThan: one(),
     create: echoCreate('user'),
     update: echoUpdate(),
+    moveStatus: echoChange((_from: UserStatus, to: UserStatus) => ({ status: to })),
     recordSignIn: jest.fn().mockResolvedValue(undefined),
     ...overrides,
   };

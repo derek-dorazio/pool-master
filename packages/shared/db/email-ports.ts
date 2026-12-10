@@ -96,10 +96,14 @@ export interface SentEmailContent {
   sentAt: Date;
 }
 
+/** The claim a send was tried under: the email and the attempt `claimDue` gave it (#3021). */
+export type EmailMessageClaim = Pick<EmailMessage, 'id' | 'attempts'>;
+
 export interface EmailMessageRepository {
   /**
    * Which of `sportEventIds` had a contest told it moved at or after `since`, in one read (#1735):
    * queued, sent or skipped alike, since each was the told change.
+   * Due: a since-window: the events a move email already went out for since the caller's time, so it is not sent twice.
    */
   findEventsToldOfMoveSince(query: { sportEventIds: readonly string[]; since: Date }): Promise<Set<string>>;
   /**
@@ -129,16 +133,22 @@ export interface EmailMessageRepository {
     claimUntil: Date;
     firstTemplateKeys: readonly EmailTemplateKey[];
   }): Promise<EmailMessage[]>;
+  /*
+   * Each outcome mark is fenced to the claim that tried the send (#3021): it writes only while the
+   * email is still SENDING on that claim's attempt, and resolves to whether it did. A sender whose
+   * claim lapsed was overtaken by another claim, so its late mark writes nothing over the newer
+   * claim's outcome (a late retry would put a SENT email back in the queue and send it twice).
+   */
   /** SENT. `clearContent` also clears the subject and bodies at once (an email carrying a secret). */
-  markSent(id: string, sent: { providerMessageId?: string; sentAt: Date; clearContent: boolean }): Promise<void>;
+  markSent(claim: EmailMessageClaim, sent: { providerMessageId?: string; sentAt: Date; clearContent: boolean }): Promise<boolean>;
   /** Back to QUEUED, due at `nextAttemptAt`, keeping the error of the try that failed. */
-  markRetry(id: string, retry: { nextAttemptAt: Date; error: string }): Promise<void>;
+  markRetry(claim: EmailMessageClaim, retry: { nextAttemptAt: Date; error: string }): Promise<boolean>;
   /** Back to QUEUED, due at `nextAttemptAt`, with the try not counted: the transport was busy. */
-  markThrottled(id: string, nextAttemptAt: Date): Promise<void>;
+  markThrottled(claim: EmailMessageClaim, nextAttemptAt: Date): Promise<boolean>;
   /** SKIPPED for good, with its content cleared: EMAIL_CONFIG switched it off after it was queued. */
-  markSkipped(id: string, skipReason: EmailSkipReason): Promise<void>;
+  markSkipped(claim: EmailMessageClaim, skipReason: EmailSkipReason): Promise<boolean>;
   /** FAILED for good. `clearContent` as for `markSent`. */
-  markFailed(id: string, failed: { error: string; clearContent: boolean }): Promise<void>;
+  markFailed(claim: EmailMessageClaim, failed: { error: string; clearContent: boolean }): Promise<boolean>;
   /**
    * Records what SES reported about a sent email, found by its SES message id: DELIVERED from
    * SENT; BOUNCED or COMPLAINED from SENT or DELIVERED (a bounce or a complaint can follow a
@@ -154,11 +164,13 @@ export interface EmailMessageRepository {
    * Clears the subject and bodies of emails created at or after `from` and before `before`;
    * returns how many. The window keeps each sweep on the `created_at` index: an open-ended
    * cutoff re-reads every email cleared before, and the planner scans the whole table for it.
+   * Due: retention: sent emails' content created in the window is cleared.
    */
   clearContentCreatedBetween(from: Date, before: Date): Promise<number>;
   /**
    * Deletes up to `limit` emails created before `cutoff`; returns how many. One batch, so a
    * caller deleting many rows never holds one long-running delete.
+   * Due: retention: emails created before the cutoff are deleted.
    */
   deleteBatchCreatedBefore(cutoff: Date, limit: number): Promise<number>;
   /**
@@ -177,11 +189,13 @@ export interface EmailMessageRepository {
    * that still keeps its content, in two grouped reads however many emails there are. A key
    * nothing was sent of is absent. Sent means the transport accepted it, whatever SES said after.
    * A root admin's copy (`adminCopyOfEmailMessageId`) is not a send.
+   * Due: a since-window: the sends the email report counts.
    */
   summarizeSentSince(since: Date): Promise<EmailSendSummary[]>;
   /**
    * The newest email of `templateKey` sent at or after `since` that still keeps its subject and
    * bodies (#1870), or undefined. Never a root admin's copy.
+   * Due: a since-window: the latest send of a template the preview reads.
    */
   findLatestSentWithContent(templateKey: EmailTemplateKey, since: Date): Promise<SentEmailContent | undefined>;
   /** Where each invitation's latest email of `templateKey` stands, by invitation id. */

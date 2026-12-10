@@ -1,7 +1,7 @@
 import path from 'node:path';
 import fs from 'node:fs';
 import { z } from 'zod';
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, type Prisma } from '@prisma/client';
 import { separateRelationLoads } from '../../packages/core-api/src/core/relation-load-strategy';
 import { createClient, createConfig } from '@poolmaster/shared/generated/hey-api/client';
 import type { Client } from '@poolmaster/shared/generated/hey-api/client';
@@ -124,7 +124,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const JOB_WAIT_MS = 30_000;
 const JOB_POLL_MS = 50;
 
-type JobWhere = NonNullable<Parameters<ReturnType<typeof getFunctionalPrisma>['backgroundJob']['findMany']>[0]>['where'];
+type JobWhere = Prisma.BackgroundJobWhereInput;
 
 /**
  * Waits until the jobs `where` names have run. A job that fails, or is still waiting after

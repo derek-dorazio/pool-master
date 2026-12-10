@@ -67,7 +67,7 @@ function buildService(overrides: {
     user: { findUnique: jest.fn().mockResolvedValue({ passwordHash: 'stored-hash' }) },
     passwordResetToken: {
       count: jest.fn().mockResolvedValue(overrides.issuedThisHour ?? 0),
-      findFirst: jest.fn().mockResolvedValue(overrides.liveLink ? { id: 'reset-1' } : null),
+      findUnique: jest.fn().mockResolvedValue(overrides.liveLink ? { id: 'reset-1' } : null),
     },
     $transaction: jest.fn().mockImplementation(async (work: (client: typeof tx) => Promise<unknown>) => work(tx)),
   };

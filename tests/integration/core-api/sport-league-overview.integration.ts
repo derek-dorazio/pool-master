@@ -162,6 +162,18 @@ describe('PrismaSportLeagueOverviewReader', () => {
     expect(facts.nextEventStarts.get(tour.id)).toEqual(next.startDate);
   });
 
+  it('reads a league\'s next start from a slot the feed calls under way before its posted start, since it has not started (#3010)', async () => {
+    const tour = await sportLeague('Early Feed Tour');
+    const feedEarly = await event(tour.id, { championshipYear: 2027, startDate: days(2) });
+    // poolmaster-allow-computed-write: the feed calls the slot under way early; the reader must go by its posted start
+    await getPrisma().sportLeagueSeasonCompetitionSlot.updateMany({ where: { eventSlot: { sportEventId: feedEarly.id } }, data: { status: 'IN_PROGRESS' } });
+    await event(tour.id, { championshipYear: 2027, startDate: days(8) });
+
+    const facts = await new PrismaSportLeagueOverviewReader(getAppPrisma()).readFacts(NOW);
+
+    expect(facts.nextEventStarts.get(tour.id)).toEqual(feedEarly.startDate);
+  });
+
   it('reads a test slot by its event: one whose event starts in 5 days is next, one whose event is cancelled or has no start of its own is not', async () => {
     const prisma = getPrisma();
     const testEvent = async (sportLeagueId: string, input: { startDate: Date; status?: 'SCHEDULED' | 'CANCELLED' }, slotStartsAt: Date | null) => {

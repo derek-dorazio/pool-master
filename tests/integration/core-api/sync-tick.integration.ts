@@ -147,6 +147,19 @@ describe('the slots each synced league plays next', () => {
     expect(slots.map((slot) => slot.sportEventId)).toEqual([next.id]);
   });
 
+  it('names a slot the feed calls under way before its posted start as the next one, since it has not started (#3010)', async () => {
+    const league = await syncedLeague();
+    const prisma = getPrisma();
+    const feedEarly = await linkedEventStarting(league, at(2 * HOUR));
+    // poolmaster-allow-computed-write: the feed calls the slot under way early; the reader must go by its posted start
+    await prisma.sportLeagueSeasonCompetitionSlot.updateMany({ where: { eventSlot: { sportEventId: feedEarly.id } }, data: { status: SeasonSlotStatus.IN_PROGRESS } });
+    await linkedEventStarting(league, at(24 * HOUR));
+
+    const slots = await new PrismaSyncDueWorkReader(getAppPrisma()).findNextSlots({ leagues: [league], now: NOW });
+
+    expect(slots.map((slot) => slot.sportEventId)).toEqual([feedEarly.id]);
+  });
+
   it('reads no slot of a league the tick did not name', async () => {
     const league = await syncedLeague();
     const other = await syncedLeague();

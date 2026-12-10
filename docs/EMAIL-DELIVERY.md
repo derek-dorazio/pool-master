@@ -54,7 +54,10 @@ Every email is a row in `email_messages` (#844 slice 3), one per recipient:
 - **Retries.** A failed send is tried again 1, 5 and 30 minutes later, then marked `FAILED`
   with its last error and logged. An SES throttle (`TooManyRequestsException`) is tried again 10
   seconds later without counting the try. A claim lapses after 5 minutes, so an email a stopped
-  task held is sent by another.
+  task held is sent by another. Each outcome (sent, retry, throttled, skipped, failed) is written
+  only while the email is still `SENDING` on the attempt its claim took (#3021): a slow sender
+  whose claim lapsed and was taken again writes nothing over the newer claim's outcome, and logs
+  `email.sender.claimLost`, so a late retry can never put a sent email back in the queue.
 - **Send-by window.** A template may say how long after it is queued it may still go out
   (`sendWithinMs` in the registry). The password reset's is its link's 10 minutes: a reset that
   would be sent or retried later is marked `FAILED` with its content cleared
