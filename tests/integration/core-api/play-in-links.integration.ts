@@ -145,6 +145,23 @@ describe('play-in links (10h.2f.2)', () => {
     expect(await getPrisma().sportLeagueSeasonCompetitionPlayInLink.count({ where: { seasonSlotId: fixture.playIn.id, toSeasonSeatId: fixture.seedSeat[3], matchNumber: 1 } })).toBe(1);
   });
 
+  it('[leaves-others] PrismaBracketSeatRepository.setPlayInLinks replaces its own play-in slot\'s links through writePlayInLinks, leaving another playoff\'s links and matches', async () => {
+    const mine = await playInPlayoff();
+    const other = await playInPlayoff();
+    const { seats, providerGames } = integrationSportEventServices();
+    await seats.setPlayInLinks(other.playIn.id, [toSeat(1, other.seedSeat[4]), toSeat(2, other.seedSeat[3])], 'root-admin');
+    await providerGames.afterFieldLoad({ sportEventId: other.event.id, providerId: SYNCED_PROVIDER_ID, externalId: other.externalId, games: [] });
+    await seats.setPlayInLinks(mine.playIn.id, [toSeat(1, mine.seedSeat[4]), toSeat(2, mine.seedSeat[3])], 'root-admin');
+    await providerGames.afterFieldLoad({ sportEventId: mine.event.id, providerId: SYNCED_PROVIDER_ID, externalId: mine.externalId, games: [] });
+    const linksOf = (seasonSlotId: string) => getPrisma().sportLeagueSeasonCompetitionPlayInLink.findMany({ where: { seasonSlotId }, orderBy: { id: 'asc' } });
+    const before = { links: await linksOf(other.playIn.id), bracket: await bracketOf(other.event.id) };
+
+    await seats.setPlayInLinks(mine.playIn.id, [toSeat(1, mine.seedSeat[3]), toSeat(2, mine.seedSeat[4])], 'root-admin');
+
+    expect((await bracketOf(mine.event.id)).slice(0, 2).map((match) => match.to)).toEqual(['2#2/2', '2#1/2']);
+    expect({ links: await linksOf(other.playIn.id), bracket: await bracketOf(other.event.id) }).toEqual(before);
+  });
+
   it('refuses a team keyed onto a seat a play-in link fills', async () => {
     const fixture = await playInPlayoff();
     const { seats } = integrationSportEventServices();
