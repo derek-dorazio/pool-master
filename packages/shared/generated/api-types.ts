@@ -425,26 +425,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/users/{userId}/revoke-sessions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Revoke every live session for a user
-         * @description Revokes all refresh tokens, forcing re-authentication. Self sign-out-everywhere and admin force-logout are ONE operation (A6).
-         */
-        post: operations["revokeUserSessions"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/users/{userId}/root-admin": {
         parameters: {
             query?: never;
@@ -964,26 +944,6 @@ export interface paths {
          * @description Allows the authenticated user to leave a league through their own membership rather than through a commissioner-managed removal flow. 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league: leaving ends the member's team there, which an inactive league keeps as it is.
          */
         delete: operations["leaveLeague"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/leagues/{id}/members/import": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Bulk-import members via CSV rows
-         * @description Imports member rows for the league and creates invitations or memberships according to the validated bulk payload. 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.
-         */
-        post: operations["importMembers"];
-        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -3411,11 +3371,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get a tier profile
-         * @description 404 PLATFORM_TIER_PROFILE_NOT_FOUND for an unknown profile. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
-         */
-        get: operations["getPlatformTierProfile"];
+        get?: never;
         put?: never;
         post?: never;
         /**
@@ -3459,11 +3415,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get a pricing profile
-         * @description 404 PLATFORM_PRICING_PROFILE_NOT_FOUND for an unknown profile. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
-         */
-        get: operations["getPlatformPricingProfile"];
+        get?: never;
         put?: never;
         post?: never;
         /**
@@ -3777,26 +3729,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/platform/settings/{key}/reset": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Reset a settings group to its defaults
-         * @description Stores the group's defaults as its value and records the change. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
-         */
-        post: operations["resetSettingsGroup"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/platform/settings/{key}/history": {
         parameters: {
             query?: never;
@@ -3835,26 +3767,6 @@ export interface paths {
          */
         put: operations["updateIngestionSchedule"];
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/platform/ingestion-schedule/reset": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Reset ingestion schedule to defaults
-         * @description Resets ingestion scheduling back to the platform defaults. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
-         */
-        post: operations["resetIngestionSchedule"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4875,11 +4787,6 @@ export interface components {
          * @enum {string}
          */
         UserStatus: "ACTIVE" | "INACTIVE" | "SUSPENDED";
-        /** @description Session-revocation response. */
-        RevokeUserSessionsResponse: {
-            /** @description How many live sessions were revoked. */
-            revokedCount: number;
-        };
         /** @description Authentication token bundle returned after login or registration. */
         AuthTokensDto: {
             /** @description Short-lived bearer token used for authenticated API requests. */
@@ -7083,37 +6990,6 @@ export interface components {
             /** @description Invite code from the invite URL or invitation email. */
             inviteCode: string;
         };
-        /** @description Single CSV-style member import row. */
-        CsvImportRow: {
-            /** @description Email address for the imported member row. */
-            email: string;
-            /** @description Optional first name supplied in the import row. */
-            firstName?: string;
-            /** @description Optional last name supplied in the import row. */
-            lastName?: string;
-            /**
-             * @description Optional requested league role for the imported member.
-             * @enum {string}
-             */
-            role?: "COMMISSIONER" | "MEMBER";
-        };
-        /** @description Commissioner request payload for importing league members. */
-        ImportLeagueMembersRequest: {
-            /** @description Rows to import as league members. */
-            rows: {
-                /** @description Email address for the imported member row. */
-                email: string;
-                /** @description Optional first name supplied in the import row. */
-                firstName?: string;
-                /** @description Optional last name supplied in the import row. */
-                lastName?: string;
-                /**
-                 * @description Optional requested league role for the imported member.
-                 * @enum {string}
-                 */
-                role?: "COMMISSIONER" | "MEMBER";
-            }[];
-        };
         /** @description A league. Returned wherever a league is read — the selector, league home, and root-admin management rows are the same object. */
         LeagueDto: {
             /** @description Internal league identifier used for authenticated management APIs. */
@@ -8139,22 +8015,6 @@ export interface components {
                  */
                 updatedAt: string;
             };
-        };
-        /** @description Result of a bulk CSV member import. */
-        LeagueBulkOperationResponse: {
-            /** @description How many rows the import received. */
-            total: number;
-            /** @description How many invitations the import created. */
-            sent: number;
-            /** @description Rows that were not imported, with the reason for each. */
-            failed: {
-                /** @description Email address on the row that failed. */
-                email: string;
-                /** @description Why the row was not imported. */
-                reason: string;
-            }[];
-            /** @description Email addresses skipped because they already have an invitation to this league. */
-            duplicates: string[];
         };
         /** @description Request payload for inviting an additional co-owner to a team. */
         CreateSquadOwnerInvitationRequest: {
@@ -23426,7 +23286,7 @@ export interface components {
                 /** @description How many days before a Season starts its league counts as in season, so the opening slot's field (odds, spreads) syncs at the in-season interval before the first game. 0 to 60. */
                 seasonLeadDays: number;
             };
-            /** @description The value a reset would store. */
+            /** @description The value in use when none is stored. */
             defaults: {
                 /** @description The EVENTS sync: how often each synced sport league's events sync is queued. */
                 EVENTS: {
@@ -23628,7 +23488,7 @@ export interface components {
                     YEAR_IN_REVIEW: boolean;
                 };
             };
-            /** @description The value a reset would store. */
+            /** @description The value in use when none is stored. */
             defaults: {
                 /** @description Whether any system email is sent. Off: every email is skipped and logged. */
                 enabled: boolean;
@@ -23845,7 +23705,7 @@ export interface components {
                     RECORD_BOOK: "FREE" | "PRO" | "PREMIUM" | "PLATINUM";
                 };
             };
-            /** @description The value a reset would store. */
+            /** @description The value in use when none is stored. */
             defaults: {
                 /** @description Each cap's limit on each plan. */
                 caps: {
@@ -24065,7 +23925,7 @@ export interface components {
                     }[];
                 };
             };
-            /** @description The value a reset would store. */
+            /** @description The value in use when none is stored. */
             defaults: {
                 /** @description Whether expansions are charged. Off until checkout is built (#981): while off, commissioners expand contests free. */
                 paymentsEnabled: boolean;
@@ -24274,7 +24134,7 @@ export interface components {
                     /** @description How many days before a Season starts its league counts as in season, so the opening slot's field (odds, spreads) syncs at the in-season interval before the first game. 0 to 60. */
                     seasonLeadDays: number;
                 };
-                /** @description The value a reset would store. */
+                /** @description The value in use when none is stored. */
                 defaults: {
                     /** @description The EVENTS sync: how often each synced sport league's events sync is queued. */
                     EVENTS: {
@@ -24476,7 +24336,7 @@ export interface components {
                         YEAR_IN_REVIEW: boolean;
                     };
                 };
-                /** @description The value a reset would store. */
+                /** @description The value in use when none is stored. */
                 defaults: {
                     /** @description Whether any system email is sent. Off: every email is skipped and logged. */
                     enabled: boolean;
@@ -24693,7 +24553,7 @@ export interface components {
                         RECORD_BOOK: "FREE" | "PRO" | "PREMIUM" | "PLATINUM";
                     };
                 };
-                /** @description The value a reset would store. */
+                /** @description The value in use when none is stored. */
                 defaults: {
                     /** @description Each cap's limit on each plan. */
                     caps: {
@@ -24913,7 +24773,7 @@ export interface components {
                         }[];
                     };
                 };
-                /** @description The value a reset would store. */
+                /** @description The value in use when none is stored. */
                 defaults: {
                     /** @description Whether expansions are charged. Off until checkout is built (#981): while off, commissioners expand contests free. */
                     paymentsEnabled: boolean;
@@ -36213,65 +36073,6 @@ export interface operations {
             };
         };
     };
-    revokeUserSessions: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description `me` for the authenticated caller, or a user id. */
-                userId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Session-revocation response. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RevokeUserSessionsResponse"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-        };
-    };
     setUserRootAdmin: {
         parameters: {
             query?: never;
@@ -37809,59 +37610,6 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-        };
-    };
-    importMembers: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ImportLeagueMembersRequest"];
-            };
-        };
-        responses: {
-            /** @description Result of a bulk CSV member import. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LeagueBulkOperationResponse"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -46658,64 +46406,6 @@ export interface operations {
             };
         };
     };
-    getPlatformTierProfile: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                profileId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description One tier profile. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PlatformTierProfileResponse"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-        };
-    };
     deletePlatformTierProfile: {
         parameters: {
             query?: never;
@@ -46888,64 +46578,6 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-        };
-    };
-    getPlatformPricingProfile: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                profileId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description One pricing profile. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PlatformPricingProfileResponse"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -48035,65 +47667,6 @@ export interface operations {
             };
         };
     };
-    resetSettingsGroup: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The settings group key, e.g. EMAIL_CONFIG. */
-                key: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description One settings group: its current value, its defaults, and who last changed it. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SettingsGroup"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-        };
-    };
     listSettingsGroupHistory: {
         parameters: {
             query?: never;
@@ -48212,53 +47785,6 @@ export interface operations {
                 "application/json": components["schemas"]["IngestionScheduleConfigPatch"];
             };
         };
-        responses: {
-            /** @description The ingestion schedule as the API answers it: per sync kind, its policy, whether it runs and whether it has a switch; and the Season lead. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["IngestionSchedule"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-        };
-    };
-    resetIngestionSchedule: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
         responses: {
             /** @description The ingestion schedule as the API answers it: per sync kind, its policy, whether it runs and whether it has a switch; and the Season lead. */
             200: {

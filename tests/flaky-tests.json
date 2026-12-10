@@ -10,6 +10,14 @@
       "cause": "The file's index-plan check (teardownIntegrationTests) sometimes finds sport_league_season_competition_slots read by walking the whole seat_target_key index: the planner's choice follows the table's statistics, which depend on what earlier files in the shard left behind. Seen on main run 47064265865 attempt 1, green on re-run."
     },
     {
+      "file": "tests/integration/core-api/lifecycle-sweep.integration.ts",
+      "test": "queues one go-live job per event with an open contest past its start in the same number of statements for one event as for three, and none more on a second sweep before they run (#2913)",
+      "ticket": 2840,
+      "firstSeen": "2026-12-10",
+      "fixBy": "2026-12-23",
+      "cause": "The file's index-plan check (teardownIntegrationTests) found sport_league_season_competition_slots read by walking the whole seat_target_key index for the lifecycle sweep's sport_events read: the same planner choice on near-empty statistics as the sync-tick entry. Seen on PR 3062 run 48548574884 (shard 1/6, attempt 1), green on re-run."
+    },
+    {
       "file": "tests/functional/cups.functional.ts",
       "test": "makes the season's cup with its first contest, lists it by championship year (refusing the old seasonYear parameter with 400), then ranks squads on STANDARD points from settled races, sharing 1st on a tie and moving the climber, and writes the league championship year alike; a new points profile rescores the open cup and year, and a closed year and crowned cup keep theirs",
       "ticket": 2841,

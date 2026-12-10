@@ -679,14 +679,14 @@ describe('ContestService — roster reads and writes a prediction contest refuse
   });
 });
 
-describe('ContestService.livePositionsOf', () => {
+describe('ContestService.livePositionsOfMany, for one contest', () => {
   const squadOf = (context: ReturnType<typeof setup>, entryId: string) => expectDefined(context.world.entries.get(entryId)).squadId;
 
   it('places each ranked entry by its squad as the live leaderboard ranks it, ties sharing, and leaves out an entry not submitted', async () => {
     const context = setup();
     context.play(ROUND_ONE_CHALK, ROUND_TWO_CHALK);
 
-    const positions = await context.contestService.livePositionsOf(context.contest.id);
+    const positions = (await context.contestService.livePositionsOfMany([context.contest.id])).get(context.contest.id);
 
     expect(positions).toEqual([
       { squadId: squadOf(context, 'entry-alice'), position: 1 },
@@ -702,7 +702,7 @@ describe('ContestService.livePositionsOf', () => {
     // Cara's place on the stored board only: a computed board would rank her third.
     placeOnStoredBoard(context.world.leaderboardSnapshots, context.contest.id, 'entry-cara', 2);
 
-    expect(await context.contestService.livePositionsOf(context.contest.id)).toContainEqual({ squadId: squadOf(context, 'entry-cara'), position: 2 });
+    expect((await context.contestService.livePositionsOfMany([context.contest.id])).get(context.contest.id)).toContainEqual({ squadId: squadOf(context, 'entry-cara'), position: 2 });
   });
 
   it('computes the bracket board again, rather than answering from the stored one, when that was stored under an older board format (#1761)', async () => {
@@ -721,19 +721,19 @@ describe('ContestService.livePositionsOf', () => {
     const context = setup({ contestStatus: ContestStatus.OPEN });
     context.setNow(BEFORE_START);
 
-    expect(await context.contestService.livePositionsOf(context.contest.id)).toEqual([]);
+    expect((await context.contestService.livePositionsOfMany([context.contest.id])).get(context.contest.id)).toEqual([]);
   });
 
   it('ranks nobody in a squares contest, whose grid has no places until it settles', async () => {
     const context = setup();
     context.world.contests.set(context.contest.id, { ...context.contest, contestType: ContestType.SQUARES });
 
-    expect(await context.contestService.livePositionsOf(context.contest.id)).toEqual([]);
+    expect((await context.contestService.livePositionsOfMany([context.contest.id])).get(context.contest.id)).toEqual([]);
   });
 
   it('refuses a contest that does not exist with CONTEST_NOT_FOUND', async () => {
     const context = setup();
 
-    await expect(context.contestService.livePositionsOf('contest-missing')).rejects.toMatchObject({ code: 'CONTEST_NOT_FOUND' });
+    await expect(context.contestService.livePositionsOfMany(['contest-missing'])).rejects.toMatchObject({ code: 'CONTEST_NOT_FOUND' });
   });
 });

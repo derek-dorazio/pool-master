@@ -110,21 +110,6 @@ export class IngestionConfigService {
     return saved;
   }
 
-  async resetDefaults(
-    rootAdminUserId: string,
-  ): Promise<IngestionScheduleConfig> {
-    this.logger?.debug({
-      action: 'adminIngestionConfig.reset.start',
-    }, 'Resetting ingestion config');
-
-    const saved = await this.settings.reset(INGESTION_SCHEDULE_SETTINGS, { changedById: rootAdminUserId });
-
-    this.logger?.info({
-      action: 'adminIngestionConfig.reset.success',
-    }, 'Reset ingestion config');
-    return saved.value;
-  }
-
   private current(): IngestionScheduleConfig {
     return this.settings.get(INGESTION_SCHEDULE_SETTINGS);
   }

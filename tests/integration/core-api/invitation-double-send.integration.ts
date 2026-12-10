@@ -7,7 +7,7 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { API_ROUTES } from '@poolmaster/shared/api-routes';
-import type { ErrorEnvelope, LeagueBulkOperationResponse, LeagueContextResponse, SendLeagueInvitationsResponse } from '@poolmaster/shared/dto';
+import type { ErrorEnvelope, LeagueContextResponse, SendLeagueInvitationsResponse } from '@poolmaster/shared/dto';
 import type { Response } from 'light-my-request';
 import { InvitationStatus, InviteType, SquadOwnerInvitationStatus } from '@poolmaster/shared/domain';
 import { PrismaLeagueInvitationRepository, PrismaSquadOwnerInvitationRepository } from '../../../packages/core-api/src/adapters';
@@ -74,20 +74,6 @@ describe('sending the same invitation request twice at once', () => {
     await expect(queuedEmails(leagueId, email)).resolves.toBe(1);
   });
 
-  it('importMembers writes one pending invitation, and the second request reports the address in duplicates', async () => {
-    const { commissioner, leagueId } = await leagueWithCommissioner('Double Import');
-    const email = 'double.import@integration.test';
-    const url = `/api/v1/leagues/${leagueId}/members/import`;
-
-    const answers = await twiceAtOnce(commissioner, url, { rows: [{ email }] });
-
-    expect(answers.map((answer) => answer.statusCode)).toEqual([201, 201]);
-    const bodies = answers.map((answer) => answer.json<LeagueBulkOperationResponse>());
-    expect(bodies.map((body) => body.sent).sort((a, b) => a - b)).toEqual([0, 1]);
-    expect(bodies.flatMap((body) => body.duplicates)).toEqual([email]);
-    await expect(pendingLeagueInvitations(leagueId, email)).resolves.toBe(1);
-  });
-
   it('createSquadOwnerInvitation writes one pending co-owner invitation and one email, and the second request is refused with SQUAD_OWNER_INVITATION_DUPLICATE', async () => {
     const { commissioner, leagueId, squadId } = await leagueWithCommissioner('Double Owner');
     const email = 'double.owner@integration.test';
@@ -144,8 +130,6 @@ describe('sending the same invitation request twice at once', () => {
 
     const resent = await again(commissioner, invitations, { emails: [email] });
     expect(resent.json<SendLeagueInvitationsResponse>().skippedDuplicates).toEqual([email]);
-    const reimported = await again(commissioner, `/api/v1/leagues/${leagueId}/members/import`, { rows: [{ email }] });
-    expect(reimported.json<LeagueBulkOperationResponse>().duplicates).toEqual([email]);
     const reinvited = await again(commissioner, owners, { email });
     expect(reinvited.json<ErrorEnvelope>().error.code).toBe('SQUAD_OWNER_INVITATION_DUPLICATE');
   });

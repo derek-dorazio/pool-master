@@ -42,6 +42,7 @@ import { mapGameAtProvider } from '../../support/game-provider-mappings';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { dateSyncedSlot, undateSyncedSlot } from '../../support/test-slots';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
+import { runnableSweep } from '../../support/runnable-sweep';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -361,7 +362,7 @@ describe('the Games whose box scores the tick reads (#2026)', () => {
 describe('one sync tick', () => {
   function tick() {
     const jobs = new PrismaBackgroundJobRepository(getAppPrisma());
-    return new SyncTick({
+    return runnableSweep((sweeps) => new SyncTick({ sweeps,
       unitOfWork: passThroughUnitOfWork,
       sportLeagues: new PrismaSportLeagueRepository(getAppPrisma()),
       dueWork: new PrismaSyncDueWorkReader(getAppPrisma()),
@@ -377,7 +378,7 @@ describe('one sync tick', () => {
       providerHasPlayerStats: () => true,
       jobLock: heldHere(),
       now: () => NOW,
-    });
+    }));
   }
 
   it("queues each synced league's events sync, its next slot's field and its live event's scores, and its provider's findings check, and nothing again a tick later", async () => {
@@ -522,7 +523,7 @@ describe('the Games that may be overdue (#2013)', () => {
       now: () => now,
     });
     const jobs = new PrismaBackgroundJobRepository(getAppPrisma());
-    const syncTick = new SyncTick({
+    const syncTick = runnableSweep((sweeps) => new SyncTick({ sweeps,
       unitOfWork: passThroughUnitOfWork,
       sportLeagues: new PrismaSportLeagueRepository(getAppPrisma()),
       dueWork: new PrismaSyncDueWorkReader(getAppPrisma()),
@@ -537,7 +538,7 @@ describe('the Games that may be overdue (#2013)', () => {
       providerHasPlayerStats: () => true,
       jobLock: heldHere(),
       now: () => now,
-    });
+    }));
     const check = new ProviderFindingsCheck({
       sportLeagues: new PrismaSportLeagueRepository(getAppPrisma()),
       dueWork: new PrismaSyncDueWorkReader(getAppPrisma()),

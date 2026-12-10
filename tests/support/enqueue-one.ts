@@ -1,0 +1,19 @@
+import type { BackgroundJob, BackgroundJobType } from '@poolmaster/shared/domain';
+import type { BackgroundJobOptions, BackgroundJobQueue } from '../../packages/core-api/src/modules/background-jobs/background-job-queue';
+import type { BackgroundJobPayload } from '../../packages/core-api/src/modules/background-jobs/background-job-payloads';
+
+type OneJobQueue = Pick<BackgroundJobQueue, 'request' | 'enqueueAll' | 'enqueueRequestReturning'>;
+
+/**
+ * Queues one job the way production queues jobs: the queue builds the checked request and
+ * `enqueueAll` writes it and wakes the runner. Answers whether it was written (false when a job
+ * waiting for its first try holds its dedupe key).
+ */
+export async function enqueueOne<T extends BackgroundJobType>(queue: OneJobQueue, type: T, payload: BackgroundJobPayload<T>, options?: BackgroundJobOptions): Promise<boolean> {
+  return (await queue.enqueueAll([queue.request(type, payload, options)])) === 1;
+}
+
+/** {@link enqueueOne}, answering the job written or the waiting job holding its dedupe key. */
+export async function enqueueOneReturning<T extends BackgroundJobType>(queue: OneJobQueue, type: T, payload: BackgroundJobPayload<T>, options?: BackgroundJobOptions): Promise<BackgroundJob> {
+  return queue.enqueueRequestReturning(queue.request(type, payload, options));
+}

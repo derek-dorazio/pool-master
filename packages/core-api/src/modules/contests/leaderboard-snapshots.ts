@@ -114,8 +114,6 @@ export interface LeaderboardChanges {
 
 /** What a write tells when it changed what leaderboards are computed from. */
 export interface LeaderboardRebuilds {
-  /** The fields or statuses of these events changed: their contests' boards are rebuilt soon. */
-  eventsChanged(sportEventIds: readonly string[]): Promise<void>;
   /**
    * These contests' stored boards are no longer current: rebuild them soon (#1788). What a read
    * that computes boards without storing them asks, so they are stored for the reads after.

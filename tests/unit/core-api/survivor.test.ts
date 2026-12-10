@@ -654,7 +654,7 @@ describe('ContestService.getSurvivorLeaderboard', () => {
     placeOnStoredBoard(context.world.leaderboardSnapshots, context.contest.id, 'entry-cara', 1);
     const cara = expectDefined(context.world.entries.get('entry-cara')).squadId;
 
-    expect(await context.contestService.livePositionsOf(context.contest.id)).toContainEqual({ squadId: cara, position: 1 });
+    expect((await context.contestService.livePositionsOfMany([context.contest.id])).get(context.contest.id)).toContainEqual({ squadId: cara, position: 1 });
   });
 
   it('asks for a cup contest\'s stale stored survivor board to be rebuilt, rather than computing it on every projection and never storing it (#1788)', async () => {
@@ -665,7 +665,7 @@ describe('ContestService.getSurvivorLeaderboard', () => {
     storeUnderOlderBoardFormat(context.world.leaderboardSnapshots, context.contest.id);
 
     await context.contestService.livePositionsOfMany([context.contest.id]);
-    await context.contestService.livePositionsOf(context.contest.id);
+    (await context.contestService.livePositionsOfMany([context.contest.id])).get(context.contest.id);
 
     expect(context.world.leaderboardRebuildsAsked).toEqual([[context.contest.id], [context.contest.id]]);
   });

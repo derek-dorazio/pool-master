@@ -3,7 +3,7 @@
  * itself, has a read memo per run (#1200) and survives a failure. The event lifecycle sweep and
  * each clock-driven email kind (#845) run on one.
  */
-import { LockedSweep, type LockedSweepOptions } from '../../../packages/core-api/src/core/locked-sweep';
+import { lockedSweeps, type LockedSweepOptions } from '../../../packages/core-api/src/core/locked-sweep';
 import { memoizedRead, ReadMemoKey } from '../../../packages/core-api/src/core/request-read-memo';
 import { currentJobStart } from '../../../packages/core-api/src/core/job-start';
 import { JobTrigger, type JobStart } from '@poolmaster/shared/domain';
@@ -15,7 +15,7 @@ import { passThroughUnitOfWork } from '../../support/unit-of-work';
 const INTERVAL_MS = 60 * 1000;
 
 function lockedSweep(work: () => Promise<void>, options: Partial<LockedSweepOptions> = {}) {
-  return new LockedSweep({
+  return lockedSweeps({
     unitOfWork: passThroughUnitOfWork,
     lockKey: 'test-sweep',
     jobLock: heldHere(),

@@ -74,13 +74,6 @@ export class ProfileService<TProfile extends { id: string; code: string; name: s
     return profiles.map((profile) => ({ profile, sportLeagueCount: counts.get(profile.id) ?? 0 }));
   }
 
-  /** 404 when no such profile exists. */
-  async get(id: string): Promise<ProfileUse<TProfile>> {
-    const [profile, sportLeagueCount] = await Promise.all([this.deps.profiles.findById(id), this.deps.profiles.countSportLeaguesNaming(id)]);
-    if (!profile) throw this.notFound(id);
-    return { profile, sportLeagueCount };
-  }
-
   /** 422 when the values contradict each other; 409 when another profile of the kind has the code or the name. */
   async create(input: TWrite): Promise<ProfileUse<TProfile>> {
     this.assertValid(input);

@@ -26,27 +26,14 @@ const waiting = (jobs: InMemoryBackgroundJobs) => jobs.rows
   .map((row) => ({ type: row.type, payload: row.payload }));
 
 describe('JobLeaderboardRebuilds', () => {
-  it('queues one rebuild job per event a burst of writes names, however often each is named', async () => {
-    const { jobs, rebuilds, runner } = setup();
-
-    await rebuilds.eventsChanged(['event-1', 'event-1', 'event-2']);
-    await rebuilds.eventsChanged(['event-1']);
-
-    expect(waiting(jobs)).toEqual([
-      { type: BackgroundJobType.REBUILD_LEADERBOARDS, payload: { subject: LeaderboardRebuildSubject.EVENT, id: 'event-1' } },
-      { type: BackgroundJobType.REBUILD_LEADERBOARDS, payload: { subject: LeaderboardRebuildSubject.EVENT, id: 'event-2' } },
-    ]);
-    expect(runner.wake).toHaveBeenCalledTimes(2);
-  });
-
-  it('queues one more rebuild for a write made while the event\'s rebuild runs, so that write is not missed', async () => {
+  it('queues one more rebuild for a read that finds the contest\'s board stale while its rebuild runs, so that read is not missed', async () => {
     const { jobs, rebuilds } = setup();
-    await rebuilds.eventsChanged(['event-1']);
+    await rebuilds.contestsChanged(['contest-1']);
 
     // The runner claims the waiting job, which releases its key, as a rebuild starting does.
     await jobs.claimDue({ now: new Date(Date.now() + 1_000), limit: 10, leaseUntil: new Date(Date.now() + 60_000) });
-    await rebuilds.eventsChanged(['event-1']);
-    await rebuilds.eventsChanged(['event-1']);
+    await rebuilds.contestsChanged(['contest-1']);
+    await rebuilds.contestsChanged(['contest-1']);
 
     expect(jobs.rows.map((row) => row.status)).toEqual([BackgroundJobStatus.RUNNING, BackgroundJobStatus.QUEUED]);
   });
@@ -63,10 +50,10 @@ describe('JobLeaderboardRebuilds', () => {
     ]);
   });
 
-  it('writes nothing and wakes nothing when a write named no event', async () => {
+  it('writes nothing and wakes nothing when a read named no contest', async () => {
     const { jobs, rebuilds, runner } = setup();
 
-    await rebuilds.eventsChanged([]);
+    await rebuilds.contestsChanged([]);
 
     expect(jobs.rows).toEqual([]);
     expect(runner.wake).not.toHaveBeenCalled();

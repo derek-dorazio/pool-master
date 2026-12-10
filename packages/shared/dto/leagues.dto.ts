@@ -151,22 +151,6 @@ export type AcceptInvitationRequest = z.infer<typeof AcceptInvitationRequestSche
 
 // #202 — the copy-season request schema is gone with the `copy-season` route.
 
-export const CsvImportRowSchema = z.object({
-  email: z.string().describe('Email address for the imported member row.'),
-  firstName: z.string().optional().describe('Optional first name supplied in the import row.'),
-  lastName: z.string().optional().describe('Optional last name supplied in the import row.'),
-  role: z
-    .enum([LeagueRole.COMMISSIONER, LeagueRole.MEMBER])
-    .optional()
-    .describe('Optional requested league role for the imported member.'),
-}).describe('Single CSV-style member import row.');
-export type CsvImportRow = z.infer<typeof CsvImportRowSchema>;
-
-export const ImportLeagueMembersRequestSchema = z.object({
-  rows: z.array(CsvImportRowSchema).min(1).max(500).describe('Rows to import as league members.'),
-}).describe('Commissioner request payload for importing league members.');
-export type ImportLeagueMembersRequest = z.infer<typeof ImportLeagueMembersRequestSchema>;
-
 // --- Response Sub-schemas ---
 
 /**
@@ -410,17 +394,6 @@ export const ResendLeagueInvitationResponseSchema = z.object({
 }).describe('Resent email-invitation response.');
 export type ResendLeagueInvitationResponse = z.infer<typeof ResendLeagueInvitationResponseSchema>;
 
-export const LeagueBulkOperationResponseSchema = z.object({
-  total: z.number().int().min(0).describe('How many rows the import received.'),
-  sent: z.number().int().min(0).describe('How many invitations the import created.'),
-  failed: z.array(z.object({
-    email: z.string().describe('Email address on the row that failed.'),
-    reason: z.string().describe('Why the row was not imported.'),
-  })).describe('Rows that were not imported, with the reason for each.'),
-  duplicates: z.array(z.string()).describe('Email addresses skipped because they already have an invitation to this league.'),
-}).describe('Result of a bulk CSV member import.');
-export type LeagueBulkOperationResponse = z.infer<typeof LeagueBulkOperationResponseSchema>;
-
 // --- Published contract (#192) -------------------------------------------------
 // Each name becomes `components.schemas.<name>` and an importable generated type. There is
 // one league shape to import — `LeagueDto` — because #202 step 3.4 collapsed the summary and
@@ -436,8 +409,6 @@ registerSchema('SendLeagueInvitationsRequest', SendLeagueInvitationsRequestSchem
 registerSchema('GenerateInviteLinkRequest', GenerateInviteLinkRequestSchema);
 registerSchema('ChangeLeagueMemberRoleRequest', ChangeLeagueMemberRoleRequestSchema);
 registerSchema('AcceptInvitationRequest', AcceptInvitationRequestSchema);
-registerSchema('CsvImportRow', CsvImportRowSchema);
-registerSchema('ImportLeagueMembersRequest', ImportLeagueMembersRequestSchema);
 registerSchema('LeagueDto', LeagueDtoSchema);
 registerSchema('LeagueMembershipDto', LeagueMembershipDtoSchema);
 registerSchema('EmailMessageStatus', EmailMessageStatusSchema);
@@ -457,4 +428,3 @@ registerSchema('LeagueSetupGuideResponse', LeagueSetupGuideResponseSchema);
 registerSchema('GenerateInviteLinkResponse', GenerateInviteLinkResponseSchema);
 registerSchema('ListLeagueInvitationsResponse', ListLeagueInvitationsResponseSchema);
 registerSchema('ResendLeagueInvitationResponse', ResendLeagueInvitationResponseSchema);
-registerSchema('LeagueBulkOperationResponse', LeagueBulkOperationResponseSchema);

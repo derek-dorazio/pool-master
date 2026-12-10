@@ -167,11 +167,6 @@ const SetUserStatusRequestSchema = z.object({
 }).describe('Root-admin status-change payload.');
 export type SetUserStatusRequest = z.infer<typeof SetUserStatusRequestSchema>;
 
-export const RevokeUserSessionsResponseSchema = z.object({
-  revokedCount: z.number().int().describe('How many live sessions were revoked.'),
-}).describe('Session-revocation response.');
-export type RevokeUserSessionsResponse = z.infer<typeof RevokeUserSessionsResponseSchema>;
-
 // --- Published contract (#192) -------------------------------------------------
 registerSchema('UserDto', UserDtoSchema);
 registerSchema('MemberUserDto', MemberUserDtoSchema);
@@ -185,4 +180,3 @@ registerSchema('UserDeleteRequest', UserDeleteRequestSchema);
 registerSchema('SetUserRootAdminRequest', SetUserRootAdminRequestSchema);
 registerSchema('SetUserStatusRequest', SetUserStatusRequestSchema);
 registerSchema('UserStatus', UserStatusSchema);
-registerSchema('RevokeUserSessionsResponse', RevokeUserSessionsResponseSchema);

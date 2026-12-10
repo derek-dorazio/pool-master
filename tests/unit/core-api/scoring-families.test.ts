@@ -1,6 +1,6 @@
 import { sportPlay } from '../../support/sport-play';
 import { NO_FINDINGS_RAISED } from '../../support/no-settled-slots';
-import { NO_CONTEST_ACTIVATION, testDomainEvents } from '../../support/domain-events';
+import { testDomainEvents } from '../../support/domain-events';
 import {
   BoardLayout,
   CompetitionFieldSource,
@@ -74,7 +74,7 @@ describe('head to head', () => {
     const findGames = jest.fn().mockResolvedValue([]);
 
     const result = await writer.persist(
-      { contestActivation: NO_CONTEST_ACTIVATION, prisma: asPrismaClient({ sportEventRoundMatch: { findMany }, sportEventRoundMatchGame: { findMany: findGames } }), providerId: 'balldontlie', domainEvents: testDomainEvents(), findings: NO_FINDINGS_RAISED },
+      { prisma: asPrismaClient({ sportEventRoundMatch: { findMany }, sportEventRoundMatchGame: { findMany: findGames } }), providerId: 'balldontlie', domainEvents: testDomainEvents(), findings: NO_FINDINGS_RAISED },
       { id: 'event-1', fieldSource: CompetitionFieldSource.FEED },
       { category: 'GAME', games: [] },
     );
@@ -100,7 +100,7 @@ describe('finish position', () => {
     const session = { providerSessionId: '5503', sessionType: 'Race', startsAt: '2025-05-25T13:00:00.000Z', isOfficial: true, runners: [{ participantExternalId: '31', status: 'FINISHED' as const, position: 1 }] };
 
     const result = await writer.persist(
-      { contestActivation: NO_CONTEST_ACTIVATION, prisma: asPrismaClient({ sportLeagueProviderSessionTypeMapping: { findMany: findSessionTypes } }), providerId: 'balldontlie', domainEvents: testDomainEvents(), findings: NO_FINDINGS_RAISED },
+      { prisma: asPrismaClient({ sportLeagueProviderSessionTypeMapping: { findMany: findSessionTypes } }), providerId: 'balldontlie', domainEvents: testDomainEvents(), findings: NO_FINDINGS_RAISED },
       { id: 'event-1', fieldSource: CompetitionFieldSource.FEED },
       { category: 'RACE', externalEventId: 'f1-1108', sessions: [session] },
     );

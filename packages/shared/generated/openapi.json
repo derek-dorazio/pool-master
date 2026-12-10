@@ -622,22 +622,6 @@
         ],
         "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
       },
-      "RevokeUserSessionsResponse": {
-        "type": "object",
-        "properties": {
-          "revokedCount": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991,
-            "description": "How many live sessions were revoked."
-          }
-        },
-        "required": [
-          "revokedCount"
-        ],
-        "additionalProperties": false,
-        "description": "Session-revocation response."
-      },
       "AuthTokensDto": {
         "type": "object",
         "properties": {
@@ -8455,82 +8439,6 @@
         "additionalProperties": false,
         "description": "Authenticated invitation-acceptance payload."
       },
-      "CsvImportRow": {
-        "type": "object",
-        "properties": {
-          "email": {
-            "type": "string",
-            "description": "Email address for the imported member row."
-          },
-          "firstName": {
-            "description": "Optional first name supplied in the import row.",
-            "type": "string"
-          },
-          "lastName": {
-            "description": "Optional last name supplied in the import row.",
-            "type": "string"
-          },
-          "role": {
-            "description": "Optional requested league role for the imported member.",
-            "type": "string",
-            "enum": [
-              "COMMISSIONER",
-              "MEMBER"
-            ]
-          }
-        },
-        "required": [
-          "email"
-        ],
-        "additionalProperties": false,
-        "description": "Single CSV-style member import row."
-      },
-      "ImportLeagueMembersRequest": {
-        "type": "object",
-        "properties": {
-          "rows": {
-            "minItems": 1,
-            "maxItems": 500,
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "email": {
-                  "type": "string",
-                  "description": "Email address for the imported member row."
-                },
-                "firstName": {
-                  "description": "Optional first name supplied in the import row.",
-                  "type": "string"
-                },
-                "lastName": {
-                  "description": "Optional last name supplied in the import row.",
-                  "type": "string"
-                },
-                "role": {
-                  "description": "Optional requested league role for the imported member.",
-                  "type": "string",
-                  "enum": [
-                    "COMMISSIONER",
-                    "MEMBER"
-                  ]
-                }
-              },
-              "required": [
-                "email"
-              ],
-              "additionalProperties": false,
-              "description": "Single CSV-style member import row."
-            },
-            "description": "Rows to import as league members."
-          }
-        },
-        "required": [
-          "rows"
-        ],
-        "additionalProperties": false,
-        "description": "Commissioner request payload for importing league members."
-      },
       "LeagueDto": {
         "type": "object",
         "properties": {
@@ -11222,60 +11130,6 @@
         ],
         "additionalProperties": false,
         "description": "Resent email-invitation response."
-      },
-      "LeagueBulkOperationResponse": {
-        "type": "object",
-        "properties": {
-          "total": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991,
-            "description": "How many rows the import received."
-          },
-          "sent": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991,
-            "description": "How many invitations the import created."
-          },
-          "failed": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "email": {
-                  "type": "string",
-                  "description": "Email address on the row that failed."
-                },
-                "reason": {
-                  "type": "string",
-                  "description": "Why the row was not imported."
-                }
-              },
-              "required": [
-                "email",
-                "reason"
-              ],
-              "additionalProperties": false
-            },
-            "description": "Rows that were not imported, with the reason for each."
-          },
-          "duplicates": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "Email addresses skipped because they already have an invitation to this league."
-          }
-        },
-        "required": [
-          "total",
-          "sent",
-          "failed",
-          "duplicates"
-        ],
-        "additionalProperties": false,
-        "description": "Result of a bulk CSV member import."
       },
       "CreateSquadOwnerInvitationRequest": {
         "type": "object",
@@ -58626,7 +58480,7 @@
                   "seasonLeadDays"
                 ],
                 "additionalProperties": false,
-                "description": "The value a reset would store."
+                "description": "The value in use when none is stored."
               }
             },
             "required": [
@@ -59075,7 +58929,7 @@
                   "templates"
                 ],
                 "additionalProperties": false,
-                "description": "The value a reset would store."
+                "description": "The value in use when none is stored."
               }
             },
             "required": [
@@ -59820,7 +59674,7 @@
                   "features"
                 ],
                 "additionalProperties": false,
-                "description": "The value a reset would store."
+                "description": "The value in use when none is stored."
               }
             },
             "required": [
@@ -60381,7 +60235,7 @@
                   "expansionPrices"
                 ],
                 "additionalProperties": false,
-                "description": "The value a reset would store."
+                "description": "The value in use when none is stored."
               }
             },
             "required": [
@@ -61122,7 +60976,7 @@
                         "seasonLeadDays"
                       ],
                       "additionalProperties": false,
-                      "description": "The value a reset would store."
+                      "description": "The value in use when none is stored."
                     }
                   },
                   "required": [
@@ -61571,7 +61425,7 @@
                         "templates"
                       ],
                       "additionalProperties": false,
-                      "description": "The value a reset would store."
+                      "description": "The value in use when none is stored."
                     }
                   },
                   "required": [
@@ -62316,7 +62170,7 @@
                         "features"
                       ],
                       "additionalProperties": false,
-                      "description": "The value a reset would store."
+                      "description": "The value in use when none is stored."
                     }
                   },
                   "required": [
@@ -62877,7 +62731,7 @@
                         "expansionPrices"
                       ],
                       "additionalProperties": false,
-                      "description": "The value a reset would store."
+                      "description": "The value in use when none is stored."
                     }
                   },
                   "required": [
@@ -98817,80 +98671,6 @@
         }
       }
     },
-    "/api/v1/users/{userId}/revoke-sessions": {
-      "post": {
-        "operationId": "revokeUserSessions",
-        "summary": "Revoke every live session for a user",
-        "tags": [
-          "Users"
-        ],
-        "description": "Revokes all refresh tokens, forcing re-authentication. Self sign-out-everywhere and admin force-logout are ONE operation (A6).",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "pattern": "^(me|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
-            },
-            "in": "path",
-            "name": "userId",
-            "required": true,
-            "description": "`me` for the authenticated caller, or a user id."
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Session-revocation response.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RevokeUserSessionsResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/users/{userId}/root-admin": {
       "post": {
         "operationId": "setUserRootAdmin",
@@ -100890,79 +100670,6 @@
             }
           },
           "404": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/leagues/{id}/members/import": {
-      "post": {
-        "operationId": "importMembers",
-        "summary": "Bulk-import members via CSV rows",
-        "tags": [
-          "Leagues"
-        ],
-        "description": "Imports member rows for the league and creates invitations or memberships according to the validated bulk payload. 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ImportLeagueMembersRequest"
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "in": "path",
-            "name": "id",
-            "required": true
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": "Result of a bulk CSV member import.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LeagueBulkOperationResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "403": {
             "description": "Standard API error envelope.",
             "content": {
               "application/json": {
@@ -112787,77 +112494,6 @@
       }
     },
     "/api/v1/tier-profiles/{profileId}": {
-      "get": {
-        "operationId": "getPlatformTierProfile",
-        "summary": "Get a tier profile",
-        "tags": [
-          "Tier profiles"
-        ],
-        "description": "404 PLATFORM_TIER_PROFILE_NOT_FOUND for an unknown profile. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "in": "path",
-            "name": "profileId",
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "One tier profile.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PlatformTierProfileResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          }
-        }
-      },
       "delete": {
         "operationId": "deletePlatformTierProfile",
         "summary": "Delete a tier profile",
@@ -113076,77 +112712,6 @@
       }
     },
     "/api/v1/pricing-profiles/{profileId}": {
-      "get": {
-        "operationId": "getPlatformPricingProfile",
-        "summary": "Get a pricing profile",
-        "tags": [
-          "Pricing profiles"
-        ],
-        "description": "404 PLATFORM_PRICING_PROFILE_NOT_FOUND for an unknown profile. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "in": "path",
-            "name": "profileId",
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "One pricing profile.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PlatformPricingProfileResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          }
-        }
-      },
       "delete": {
         "operationId": "deletePlatformPricingProfile",
         "summary": "Delete a pricing profile",
@@ -114523,79 +114088,6 @@
         }
       }
     },
-    "/api/v1/platform/settings/{key}/reset": {
-      "post": {
-        "operationId": "resetSettingsGroup",
-        "summary": "Reset a settings group to its defaults",
-        "tags": [
-          "Platform"
-        ],
-        "description": "Stores the group's defaults as its value and records the change. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "key",
-            "required": true,
-            "description": "The settings group key, e.g. EMAIL_CONFIG."
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "One settings group: its current value, its defaults, and who last changed it.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SettingsGroup"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/platform/settings/{key}/history": {
       "get": {
         "operationId": "listSettingsGroupHistory",
@@ -114737,58 +114229,6 @@
             }
           }
         },
-        "responses": {
-          "200": {
-            "description": "The ingestion schedule as the API answers it: per sync kind, its policy, whether it runs and whether it has a switch; and the Season lead.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/IngestionSchedule"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/platform/ingestion-schedule/reset": {
-      "post": {
-        "operationId": "resetIngestionSchedule",
-        "summary": "Reset ingestion schedule to defaults",
-        "tags": [
-          "Platform"
-        ],
-        "description": "Resets ingestion scheduling back to the platform defaults. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.",
         "responses": {
           "200": {
             "description": "The ingestion schedule as the API answers it: per sync kind, its policy, whether it runs and whether it has a switch; and the Season lead.",
