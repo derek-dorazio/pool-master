@@ -65,6 +65,13 @@ function createUserWorld(seed: User[]) {
       update: async ({ where, data }: { where: { id: string }; data: Partial<User> }) => {
         rows.set(where.id, { ...expectDefined(rows.get(where.id)), ...data });
       },
+      // A status move matches only while the row still has the status it moves from (#3020).
+      updateMany: async ({ where, data }: { where: { id: string; status: User['status'] }; data: Partial<User> }) => {
+        const row = expectDefined(rows.get(where.id));
+        if (row.status !== where.status) return { count: 0 };
+        rows.set(where.id, { ...row, ...data });
+        return { count: 1 };
+      },
       delete: async ({ where }: { where: { id: string } }) => {
         rows.delete(where.id);
       },
