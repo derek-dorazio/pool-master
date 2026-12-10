@@ -18,6 +18,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type {
   ContestConfigurationRepository,
   ContestRepository,
+  SlotStatusRepository,
   SportEventRoundMatchRepository,
   SportEventRepository,
 } from '@poolmaster/shared/db';
@@ -30,6 +31,7 @@ import {
   isRosterContestType,
   ProviderSyncFindingKind,
   ProviderSyncFindingSeverity,
+  SeasonSlotStatus,
   ContestType,
   SportEventStatus,
   isDeclaredSportEventTransition,
@@ -68,6 +70,8 @@ export interface EventSettlementDeps {
   contestSettlement: FinishedSportEventSettlement;
   /** Where a finished slot's job queues one settle job per contest covering it (18.A). */
   jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll' | 'hasActiveJob'>;
+  /** Where a finished slot's job reads whether the slot completed or was cancelled, as it runs (#3014). */
+  slots: Pick<SlotStatusRepository, 'findBySportEvent'>;
 }
 
 /** Who drove the transition: an admin by hand, or the lifecycle scheduler. */
@@ -304,12 +308,14 @@ export class EventLifecycleService {
    * Settling never takes a contest live (#2927): the covering contests already live settle now, and
    * a completed slot's covering contest still OPEN waits for the go-live job (`waitForGoLive`), so
    * it is told it went live (E1) before it is told it finished. A cancelled slot waits for nothing.
-   * Settlement is idempotent, so a retry queues nothing new: each contest's job is deduplicated
+   * Whether the slot completed is read from the slot as the job runs (#3014), never carried in
+   * the payload. Settlement is idempotent, so a retry queues nothing new: each contest's job is deduplicated
    * while it waits, and a contest settled since settles nothing more.
    */
   async settleSlotContests(payload: SettleSlotContestsJobPayload, now: Date = new Date()): Promise<BackgroundJobAnswer> {
     const settleAt = new Date(payload.settleAt);
-    const { notLive, goLivePending } = payload.completed
+    const slot = (await this.settlement.slots.findBySportEvent(payload.sportEventId)).find((row) => row.seasonSlotId === payload.seasonSlotId);
+    const { notLive, goLivePending } = slot?.status === SeasonSlotStatus.COMPLETED
       ? await this.contestsNotLive(payload.sportEventId, now, () => this.contestDeps.contests.findIdsCoveringSeasonSlot(payload.seasonSlotId, { statuses: [ContestStatus.OPEN] }))
       : { notLive: new Set<string>(), goLivePending: false };
     const contestIds = (await this.settlement.contestSettlement.contestIdsToSettleOnSlot(payload.seasonSlotId)).filter((contestId) => !notLive.has(contestId));

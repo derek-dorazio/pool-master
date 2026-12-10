@@ -13,6 +13,7 @@ import { fakeLogger } from '../../support/fake-logger';
 import { testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
 import { reg } from '../../support/provider-places';
+import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 
 type IngestionPorts = Pick<IngestionServiceDependencies, 'sportEvents' | 'syncRuns' | 'jobs' | 'sportLeagues' | 'providerSettings' | 'webhooks' | 'jobHistory'>;
 
@@ -108,8 +109,8 @@ describe('IngestionService manual sync submission', () => {
         expect.objectContaining({ providerId: BALLDONTLIE_TEST_PROVIDER_ID, kind: 'SCORES', status: 'SUBMITTED', trigger: 'ADMIN', sportEventId: EVENT_ID, sportLeagueId: 'pga-tour' }),
       ]);
       expect(syncRuns.jobs.rows).toEqual([
-        expect.objectContaining({ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: { sportEventId: EVENT_ID, syncRunId: syncRuns.rows[0].id }, startedByUserId: 'admin-1', dedupeKey: undefined }),
-        expect.objectContaining({ type: BackgroundJobType.SYNC_EVENT_SCORES, payload: { sportEventId: EVENT_ID, syncRunId: syncRuns.rows[1].id }, startedByUserId: 'admin-1', dedupeKey: undefined }),
+        expect.objectContaining({ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: { of: EventSyncOf.SUBMITTED_RUN, sportEventId: EVENT_ID, syncRunId: syncRuns.rows[0].id }, startedByUserId: 'admin-1', dedupeKey: `${BackgroundJobType.SYNC_EVENT_FIELD}:${EventSyncOf.SUBMITTED_RUN}:${syncRuns.rows[0].id}` }),
+        expect.objectContaining({ type: BackgroundJobType.SYNC_EVENT_SCORES, payload: { of: EventSyncOf.SUBMITTED_RUN, sportEventId: EVENT_ID, syncRunId: syncRuns.rows[1].id }, startedByUserId: 'admin-1', dedupeKey: `${BackgroundJobType.SYNC_EVENT_SCORES}:${EventSyncOf.SUBMITTED_RUN}:${syncRuns.rows[1].id}` }),
       ]);
     });
 

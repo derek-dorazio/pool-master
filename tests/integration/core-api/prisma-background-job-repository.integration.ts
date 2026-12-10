@@ -17,6 +17,8 @@ import { sportRowKeys } from '../../support/sport-rows';
 import { fixtureSeasonId } from '../../support/event-edition';
 import { expectDefined } from '../../support/expect-defined';
 import { sportPlay } from '../../support/sport-play';
+import { SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
+import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 
 const jobIds: string[] = [];
 beforeAll(() => setupIntegrationTests());
@@ -56,8 +58,8 @@ async function job(input: { scope: { sportLeagueId: string } | { sportEventId: s
   const request = input.scope === 'none'
     ? queue.request(BackgroundJobType.REBUILD_LEADERBOARDS, { subject: LeaderboardRebuildSubject.CONTEST, id: randomUUID() })
     : 'sportLeagueId' in input.scope
-      ? queue.request(BackgroundJobType.SYNC_LEAGUE_EVENTS, { sportLeagueId: input.scope.sportLeagueId })
-      : queue.request(input.type ?? BackgroundJobType.SYNC_EVENT_FIELD, { sportEventId: input.scope.sportEventId });
+      ? queue.request(BackgroundJobType.SYNC_LEAGUE_EVENTS, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: input.scope.sportLeagueId })
+      : queue.request(input.type ?? BackgroundJobType.SYNC_EVENT_FIELD, { of: EventSyncOf.OWN_RUN, sportEventId: input.scope.sportEventId });
   const queued = await repository.enqueueReturning(request);
   jobIds.push(queued.id);
   const finished = input.status === BackgroundJobStatus.FAILED || input.status === BackgroundJobStatus.SUCCEEDED;

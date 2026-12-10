@@ -28,7 +28,7 @@ import type { EventFeedSync, IngestionJobRecord } from './core/event-feed-sync';
 import type { ProviderRegistry } from './core/provider-registry';
 import { SyncOrchestrator, type EventSyncKind, type NormalizedSyncRequest } from './core/sync-orchestrator';
 import { syncChangedRows } from './core/sync-write-diagnostics';
-import type { EventSyncJobPayload } from './event-sync-job-requests';
+import { EventSyncOf, type EventSyncJobPayload } from './event-sync-job-requests';
 import { SyncRunOutcomeUnrecordedError, type ProviderSyncRunLedger } from './persistence/provider-sync-run-ledger';
 
 export interface EventSyncJobsDependencies {
@@ -75,7 +75,7 @@ export class EventSyncJobs {
     const scope = { sport: event.sport, providerId: feedRef.providerId, eventId };
     const feed = async () => this.deps.feeds.runEventSync({ ...scope, sportEventId: event.id, scope: feedScope, kinds: [kind] });
 
-    if (payload.syncRunId !== undefined) {
+    if (payload.of === EventSyncOf.SUBMITTED_RUN) {
       return this.runSubmitted(payload.syncRunId, feed, context, { ...scope, kind, sportEventId: event.id });
     }
     if (this.deps.registry.bySourceId(feedRef.providerId) === null) {

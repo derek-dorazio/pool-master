@@ -36,6 +36,8 @@ import { sportPlay } from '../../support/sport-play';
 import { recordStatements } from '../statement-log';
 import { createSlottedEvent } from '../../support/slotted-events';
 import { deleteTestSportLeagues } from '../../support/test-slots';
+import { SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
+import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(() => teardownIntegrationTests());
@@ -52,7 +54,7 @@ const labelOfEvent = new Map<string, string>();
 function syncPayload(label: string) {
   const sportEventId = randomUUID();
   labelOfEvent.set(sportEventId, label);
-  return { sportEventId };
+  return { of: EventSyncOf.OWN_RUN, sportEventId };
 }
 
 /** A claim time just after the jobs were queued: their run time is the database's clock, not this one's. */
@@ -363,8 +365,8 @@ describe('Activity reads and job results (#1819)', () => {
     const { sportLeague, event } = await leagueWithEvent();
     const queue = new BackgroundJobQueue({ jobs: repository(), currentStart: testCurrentJobStart });
 
-    await queue.enqueue(BackgroundJobType.SYNC_LEAGUE_EVENTS, { sportLeagueId: sportLeague.id });
-    await queue.enqueueAll([queue.request(BackgroundJobType.SETTLE_SLOT_CONTESTS, { seasonSlotId: randomUUID(), sportEventId: event.id, completed: true, settleAt: new Date().toISOString() })]);
+    await queue.enqueue(BackgroundJobType.SYNC_LEAGUE_EVENTS, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: sportLeague.id });
+    await queue.enqueueAll([queue.request(BackgroundJobType.SETTLE_SLOT_CONTESTS, { seasonSlotId: randomUUID(), sportEventId: event.id, settleAt: new Date().toISOString() })]);
 
     const rows = await getPrisma().backgroundJob.findMany({ orderBy: { createdAt: 'asc' } });
     expect(rows.map((row) => [row.type, row.sportLeagueId, row.sportEventId])).toEqual([
@@ -512,8 +514,8 @@ describe('Activity reads and job results (#1819)', () => {
       await prisma.backgroundJob.update({ where: { id }, data: { createdAt, ...(finished ? { status: BackgroundJobStatus.SUCCEEDED, completedAt: createdAt } : {}) } });
       return { id };
     };
-    const settle = (sportEventId: string) => queue.enqueueReturning(BackgroundJobType.SETTLE_SLOT_CONTESTS, { seasonSlotId: randomUUID(), sportEventId, completed: true, settleAt: new Date(now).toISOString() }, { start: TEST_JOB_START });
-    const syncLeague = (sportLeagueId: string) => queue.enqueueReturning(BackgroundJobType.SYNC_LEAGUE_EVENTS, { sportLeagueId }, { start: TEST_JOB_START });
+    const settle = (sportEventId: string) => queue.enqueueReturning(BackgroundJobType.SETTLE_SLOT_CONTESTS, { seasonSlotId: randomUUID(), sportEventId, settleAt: new Date(now).toISOString() }, { start: TEST_JOB_START });
+    const syncLeague = (sportLeagueId: string) => queue.enqueueReturning(BackgroundJobType.SYNC_LEAGUE_EVENTS, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId }, { start: TEST_JOB_START });
     const leagueSync = await queuedAt(syncLeague(sportLeague.id), at(1), true);
     const eventSettle = await queuedAt(settle(event.id), at(2));
     const oldEventSettle = await queuedAt(settle(event.id), at(48));
@@ -538,7 +540,7 @@ describe('Activity reads and job results (#1819)', () => {
       update: {},
     });
     const empty = await prisma.sportLeague.create({ data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: `Activity Jobs Empty ${randomUUID().slice(0, 8)}` } });
-    const job = await new BackgroundJobQueue({ jobs: repository(), currentStart: testCurrentJobStart }).enqueueReturning(BackgroundJobType.SYNC_LEAGUE_EVENTS, { sportLeagueId: empty.id }, { start: TEST_JOB_START });
+    const job = await new BackgroundJobQueue({ jobs: repository(), currentStart: testCurrentJobStart }).enqueueReturning(BackgroundJobType.SYNC_LEAGUE_EVENTS, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: empty.id }, { start: TEST_JOB_START });
 
     await expect(repository().findActivity({ sportLeagueId: empty.id, createdFrom: new Date(Date.now() - HOUR), createdTo: new Date(Date.now() + HOUR) }))
       .resolves.toEqual([expect.objectContaining({ id: job.id, sportLeagueId: empty.id })]);
@@ -583,13 +585,13 @@ describe('manual sync runs and their job (#1441)', () => {
 
     const runs = await new PrismaProviderSyncRunRepository(getAppPrisma()).createWithJob(
       [run(1), run(2)],
-      (written) => queue.request(BackgroundJobType.SYNC_EVENT_FIELD, { sportEventId, syncRunId: written[0].id }),
+      (written) => queue.request(BackgroundJobType.SYNC_EVENT_FIELD, { of: EventSyncOf.SUBMITTED_RUN, sportEventId, syncRunId: written[0].id }),
     );
 
     expect(runs.map((written) => written.stats)).toEqual([{ order: 1 }, { order: 2 }]);
     const job = await getPrisma().backgroundJob.findFirstOrThrow();
     expect(job).toMatchObject({ type: BackgroundJobType.SYNC_EVENT_FIELD, status: BackgroundJobStatus.QUEUED });
-    expect(job.payload).toEqual({ sportEventId, syncRunId: runs[0].id });
+    expect(job.payload).toEqual({ of: EventSyncOf.SUBMITTED_RUN, sportEventId, syncRunId: runs[0].id });
     await expect(new PrismaProviderSyncRunRepository(getAppPrisma()).findManyByIds(runs.map((written) => written.id)))
       .resolves.toHaveLength(2);
   });
@@ -599,7 +601,7 @@ describe('manual sync runs and their job (#1441)', () => {
 
     await expect(new PrismaProviderSyncRunRepository(getAppPrisma()).createWithJob(
       [run(1)],
-      () => queue.request(BackgroundJobType.SYNC_EVENT_FIELD, { sportEventId: 'not-an-event-id' }),
+      () => queue.request(BackgroundJobType.SYNC_EVENT_FIELD, { of: EventSyncOf.OWN_RUN, sportEventId: 'not-an-event-id' }),
     )).rejects.toThrow(/Invalid SYNC_EVENT_FIELD job payload/);
 
     await expect(getPrisma().providerSyncRun.count()).resolves.toBe(0);

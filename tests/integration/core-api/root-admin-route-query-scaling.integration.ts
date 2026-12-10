@@ -213,7 +213,7 @@ async function seedLeagueActivity(jobs: number) {
     });
     const job = await prisma.backgroundJob.create({
       data: event === null
-        ? { type: 'SYNC_LEAGUE_EVENTS', trigger: 'ADMIN', startedByUserId: (await createTestUser()).user.id, payload: { sportLeagueId: sportLeague.id }, sportLeagueId: sportLeague.id, status: 'SUCCEEDED', completedAt: new Date(), result: { created: index } }
+        ? { type: 'SYNC_LEAGUE_EVENTS', trigger: 'ADMIN', startedByUserId: (await createTestUser()).user.id, payload: { of: 'ALL_SEASONS', sportLeagueId: sportLeague.id }, sportLeagueId: sportLeague.id, status: 'SUCCEEDED', completedAt: new Date(), result: { created: index } }
         : { type: 'ACTIVATE_EVENT_CONTESTS', trigger: 'SYSTEM', payload: { sportEventId: event.id }, sportEventId: event.id },
     });
     if (onLeague) {
@@ -253,7 +253,7 @@ async function seedRateLimitedJobs() {
   await prisma.backgroundJob.createMany({
     data: [
       {
-        type: 'SYNC_LEAGUE_EVENTS' as const, trigger: 'SYSTEM' as const, payload: { sportLeagueId: sportLeague.id },
+        type: 'SYNC_LEAGUE_EVENTS' as const, trigger: 'SYSTEM' as const, payload: { of: 'ALL_SEASONS', sportLeagueId: sportLeague.id },
         sportLeagueId: sportLeague.id, status: 'FAILED' as const, errorType: 'RATE_LIMITED' as const, completedAt: new Date(),
       },
       ...events.map((event) => ({

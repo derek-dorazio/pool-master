@@ -35,6 +35,7 @@ import { reg } from '../../support/provider-places';
 import { instanceOf } from '../../support/narrow';
 import { mockFn } from '../../support/mock-fn';
 import type { ContestRepository } from '@poolmaster/shared/db';
+import { SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
 
 const START = new Date('2026-05-02T20:00:00.000Z');
 const SETTLE_AT = new Date('2026-05-04T23:00:00.000Z');
@@ -337,7 +338,7 @@ describe('SPORT_LEAGUE_SEASON_CREATED handlers', () => {
 
     expect(await sync.jobs(created, { queue: watchedQueue(), sportEventChanged: NOBODY_TOLD })).toEqual([expect.objectContaining({
       type: BackgroundJobType.SYNC_LEAGUE_EVENTS,
-      payload: { sportLeagueId, sportLeagueSeasonId },
+      payload: { of: SyncLeagueEventsOf.SEASON, sportLeagueId, sportLeagueSeasonId },
       sportLeagueId,
     })]);
   });
@@ -482,7 +483,7 @@ describe('Status bubbling handlers (#2013)', () => {
       expect(settleSlot.when?.(moved(to))).toBe(true);
       expect(await settleSlot.jobs(moved(to), { queue: watchedQueue(), sportEventChanged: NOBODY_TOLD })).toEqual([expect.objectContaining({
         type: BackgroundJobType.SETTLE_SLOT_CONTESTS,
-        payload: { seasonSlotId: 'slot-1', sportEventId: 'event-1', completed: to === SeasonSlotStatus.COMPLETED, settleAt: SETTLE_AT.toISOString() },
+        payload: { seasonSlotId: 'slot-1', sportEventId: 'event-1', settleAt: SETTLE_AT.toISOString() },
         sportEventId: 'event-1',
         dedupeKey: 'SETTLE_SLOT_CONTESTS:slot-1',
       })]);
@@ -574,7 +575,7 @@ describe('The player tier set handlers (#2030)', () => {
     expect(onRelease.when?.(moved(SportEventStatus.SCHEDULED, SportEventStatus.IN_PROGRESS))).toBe(false);
     expect(await onRelease.jobs(moved(SportEventStatus.DRAFT, SportEventStatus.SCHEDULED), context())).toEqual([expect.objectContaining({
       type: BackgroundJobType.BUILD_PLAYER_TIER_SETS,
-      payload: { sportLeagueId: 'league-1', ratedAsOfSeasonSlotId: null, ratedAt: null },
+      payload: { of: 'FIRST_SLOTS' as const, sportLeagueId: 'league-1' },
       dedupeKey: 'BUILD_PLAYER_TIER_SETS:league-1:release',
     })]);
   });
@@ -585,8 +586,18 @@ describe('The player tier set handlers (#2030)', () => {
     expect(onRatings.when).toBeUndefined();
     expect(await onRatings.jobs(written, context())).toEqual([expect.objectContaining({
       type: BackgroundJobType.BUILD_PLAYER_TIER_SETS,
-      payload: { sportLeagueId: 'league-1', ratedAsOfSeasonSlotId: 'slot-5', ratedAt: RATED_AT.toISOString() },
+      payload: { of: 'RATINGS' as const, sportLeagueId: 'league-1', ratedAsOfSeasonSlotId: 'slot-5', ratedAt: RATED_AT.toISOString() },
       dedupeKey: `BUILD_PLAYER_TIER_SETS:league-1:slot-5:${RATED_AT.toISOString()}`,
+    })]);
+  });
+
+  it('a league\'s players rated as of no completed slot queue a build of its first slots, the same build a release waits as', async () => {
+    const written = { type: DomainEventType.PLAYER_RATINGS_WRITTEN, sportLeagueId: 'league-1', unscoredGames: [], missingHistoryProviderCode: null, asOfSeasonSlotId: null, ratedAt: RATED_AT } as const;
+
+    expect(await onRatings.jobs(written, context())).toEqual([expect.objectContaining({
+      type: BackgroundJobType.BUILD_PLAYER_TIER_SETS,
+      payload: { of: 'FIRST_SLOTS' as const, sportLeagueId: 'league-1' },
+      dedupeKey: 'BUILD_PLAYER_TIER_SETS:league-1:release',
     })]);
   });
 });
@@ -1157,20 +1168,20 @@ describe('settleContestJobHandler', () => {
 
 describe('buildPlayerTierSetsJobHandler', () => {
   const RATED = '2027-01-10T12:00:00.000Z';
-  const payload = { sportLeagueId: 'league-1', ratedAsOfSeasonSlotId: 'slot-1', ratedAt: RATED };
+  const payload = { of: 'RATINGS' as const, sportLeagueId: 'league-1', ratedAsOfSeasonSlotId: 'slot-1', ratedAt: RATED };
 
-  it('builds as of the payload\'s ratings and reports each set it wrote', async () => {
+  it('[RATINGS] builds as of the payload\'s ratings and reports each set it wrote', async () => {
     const buildDue = jest.fn().mockResolvedValue({ sportEventSlotIds: ['es-1'], recheckAt: null, ratedBeforeFinalBoxScores: false });
 
     await expect(buildPlayerTierSetsJobHandler({ buildDue })(payload)).resolves.toEqual({ changedCount: 1, result: { sportEventSlotIds: ['es-1'] } });
     expect(buildDue).toHaveBeenCalledWith('league-1', 'slot-1', new Date(RATED));
   });
-  it('passes no rating time for a release build', async () => {
+  it('[FIRST_SLOTS] builds the league\'s first slots, with no rated slot and no rating time', async () => {
     const buildDue = jest.fn().mockResolvedValue({ sportEventSlotIds: [], recheckAt: null, ratedBeforeFinalBoxScores: false });
 
-    await buildPlayerTierSetsJobHandler({ buildDue })({ sportLeagueId: 'league-1', ratedAsOfSeasonSlotId: null, ratedAt: null });
+    await buildPlayerTierSetsJobHandler({ buildDue })({ of: 'FIRST_SLOTS' as const, sportLeagueId: 'league-1' });
 
-    expect(buildDue).toHaveBeenCalledWith('league-1', null, null);
+    expect(buildDue).toHaveBeenCalledWith('league-1', null);
   });
   it('runs again when the rated slot\'s Games wait on their final box scores', async () => {
     const recheckAt = new Date('2027-01-10T12:02:00.000Z');

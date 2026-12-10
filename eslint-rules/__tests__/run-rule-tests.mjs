@@ -46,6 +46,7 @@ import noQueryInLoop from '../no-query-in-loop.mjs';
 import noListLookup from '../no-list-lookup.mjs';
 import followUpsViaDomainEvents from '../follow-ups-via-domain-events.mjs';
 import jobRequestDedupeKey from '../job-request-dedupe-key.mjs';
+import jobPayloadShape from '../job-payload-shape.mjs';
 
 const ruleTester = new RuleTester({
   languageOptions: {
@@ -1871,6 +1872,59 @@ ruleTester.run('job-request-dedupe-key', jobRequestDedupeKey, {
   ],
 });
 
+
+ruleTester.run('job-payload-shape', jobPayloadShape, {
+  valid: [
+    // Ids, the moment of the change, and lists of ids.
+    'const SettleContestJobPayloadSchema = z.object({ contestId: z.string().min(1), settleAt: z.iso.datetime(), gameIds: z.array(z.uuid()).min(1), ids: z.array(z.string().min(1)) });',
+    // Cases named by a typed `of`, each with its own required fields.
+    "const SyncJobPayloadSchema = z.discriminatedUnion('of', [z.object({ of: z.literal('SEASON'), seasonId: z.uuid() }), z.object({ of: z.literal('ALL') })]);",
+    'const SettleGameContestJobPayloadSchema = SettleGameContestsJobPayloadSchema.extend({ contestId: z.string().min(1) });',
+    // Other schemas are not job payloads.
+    'const RouteBodySchema = z.object({ name: z.string().optional(), on: z.boolean() });',
+    // A payload waiting on a decision, with the ticket that settles it.
+    `// poolmaster-allow-job-payload-shape: #3005 settles the games field
+    export const GamesJobPayloadSchema = z.object({ eventId: z.string(), games: z.array(GameSchema).optional() });`,
+  ],
+  invalid: [
+    {
+      code: 'const SyncJobPayloadSchema = z.object({ eventId: z.uuid(), syncRunId: z.uuid().optional() });',
+      errors: [{ messageId: 'optionalField', data: { method: 'optional' } }],
+    },
+    {
+      code: 'const BuildJobPayloadSchema = z.object({ slotId: z.string().nullable(), ratedAt: z.iso.datetime().nullable().default(null) });',
+      errors: [{ messageId: 'optionalField' }, { messageId: 'optionalField' }, { messageId: 'optionalField' }],
+    },
+    {
+      code: 'const SettleJobPayloadSchema = z.object({ slotId: z.string(), completed: z.boolean() });',
+      errors: [{ messageId: 'flag' }],
+    },
+    {
+      // Feed data, and a list of anything but ids.
+      code: 'const GamesJobPayloadSchema = z.object({ games: z.array(GameSchema), rows: z.array(z.object({ id: z.string() })) });',
+      errors: [{ messageId: 'notIds' }, { messageId: 'notIds' }],
+    },
+    {
+      code: 'const OpenJobPayloadSchema = z.object({ extra: z.record(z.string(), z.unknown()) });',
+      errors: [{ messageId: 'openValue', data: { method: 'record' } }, { messageId: 'openValue', data: { method: 'unknown' } }],
+    },
+    {
+      // Inside a case, a field is still never optional.
+      code: "const CaseJobPayloadSchema = z.discriminatedUnion('of', [z.object({ of: z.literal('A'), id: z.string().optional() })]);",
+      errors: [{ messageId: 'optionalField' }],
+    },
+    {
+      code: `// poolmaster-allow-job-payload-shape
+      const GamesJobPayloadSchema = z.object({ games: z.array(GameSchema) });`,
+      errors: [{ messageId: 'missingReason' }],
+    },
+    {
+      code: `// poolmaster-allow-job-payload-shape: nothing waits here
+      const IdsJobPayloadSchema = z.object({ id: z.string() });`,
+      errors: [{ messageId: 'unusedAllow' }],
+    },
+  ],
+});
 
 // Last, so the Jest wrapper's check of this line means every suite above ran.
 console.log('Local ESLint rule tests passed.');

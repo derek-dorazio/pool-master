@@ -37,7 +37,7 @@ import type { ProviderRegistry } from './core/provider-registry';
 import { SyncOrchestrator, type EventSyncKind } from './core/sync-orchestrator';
 import { ProviderSyncRunLedger } from './persistence/provider-sync-run-ledger';
 import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
-import { eventSyncJob } from './event-sync-job-requests';
+import { eventSyncJob, EventSyncOf } from './event-sync-job-requests';
 import type { ProviderSettingsStore } from './provider-settings-store';
 import type { ProviderWebhookSwitch } from './provider-webhook-switch';
 
@@ -330,7 +330,7 @@ export class IngestionService {
         trigger: start.trigger,
         sportEventId: event.id,
         sportLeagueId: event.sportLeagueId,
-        job: (runs) => eventSyncJob(this.jobs, kind, { sportEventId: event.id, syncRunId: requireSubmittedRun(runs).id }, {
+        job: (runs) => eventSyncJob(this.jobs, kind, { of: EventSyncOf.SUBMITTED_RUN, sportEventId: event.id, syncRunId: requireSubmittedRun(runs).id }, {
           start,
           providerCode: provider.providerCode,
         }),
