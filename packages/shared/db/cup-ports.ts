@@ -78,8 +78,6 @@ export interface CupRepository {
   /** One contest as a cup reads it, with its league and Season; null when it is gone. */
   findLeagueContest(contestId: string): Promise<LeagueCupContest | null>;
   findById(id: string): Promise<Cup | null>;
-  /** The league's cup for the Season and definition, or null when it has none (#1202). */
-  findByKey(key: CupKey): Promise<Cup | null>;
   /** The league's cups of one season, oldest first. */
   findByLeagueSeason(leagueId: string, championshipYear: number): Promise<Cup[]>;
   /** Every cup of the league, of every season, oldest first. */

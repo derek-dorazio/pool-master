@@ -106,6 +106,8 @@ const byPostseasonFlag = (game: SeriesGameRow, query: URLSearchParams) => {
   const flag = query.get('postseason');
   return flag === null || (flag === 'true') === (game.kind === 'postseason');
 };
+/** A box score row's id, unique per (game, player): the fake vendor pages by row id. */
+const statRowId = (player: SeriesPlayer, game: SeriesGameRow) => game.id * 10_000 + (player.id - ROSTER_FIRST_ID);
 const STATUS_TEXT: Record<SeriesGameState, string> = { scheduled: 'Scheduled', final: 'Final' };
 const basketballTeam = (team: SeriesTeam) => team;
 
@@ -131,11 +133,28 @@ export const WNBA_DIALECT: SeriesDialect = {
     ...(game.state === 'final' && { home_score: game.homeScore, away_score: game.visitorScore }),
   }),
   stats: { path: '/wnba/v1/player_stats', gameIdsFilter: 'game_ids[]', filters: ['game_ids[]', 'per_page', 'cursor'] },
-  // Its active players, the code in `position_abbreviation`; no row picks WNBA players yet.
+  // Its active players, the code in `position_abbreviation`: a starting five, G-F and F-C mapping to G and F.
   roster: {
     path: '/wnba/v1/players/active',
     filters: ['per_page', 'cursor'],
     vendorPlayer: (player) => ({ id: player.id, first_name: player.first_name, last_name: player.last_name, position_abbreviation: player.code, team: WNBA_DIALECT.vendorTeam(player.team) }),
+    boxScore: {
+      lines: {
+        G: { pts: 3, reb: 1, ast: 2 },
+        'G-F': { pts: 3, reb: 1, ast: 1 },
+        F: { pts: 2, reb: 2, ast: 1 },
+        'F-C': { pts: 2, reb: 2, ast: 0 },
+        C: { pts: 2, reb: 3, ast: 0 },
+      },
+      statRow: (player, game, stats) => ({
+        id: statRowId(player, game),
+        min: '36',
+        ...stats,
+        player: WNBA_DIALECT.roster?.vendorPlayer(player, []),
+        team: WNBA_DIALECT.vendorTeam(player.team),
+        game: { id: game.id },
+      }),
+    },
   },
   sendsSeeds: true,
 };
@@ -184,8 +203,7 @@ export const NBA_DIALECT: SeriesDialect = {
         C: { pts: 2, reb: 3, ast: 0 },
       },
       statRow: (player, game, stats) => ({
-        // Unique per (game, player): the fake vendor pages by row id.
-        id: game.id * 10_000 + (player.id - ROSTER_FIRST_ID),
+        id: statRowId(player, game),
         min: '36',
         ...stats,
         player: NBA_DIALECT.roster?.vendorPlayer(player, []),
@@ -219,7 +237,7 @@ export const NHL_DIALECT: SeriesDialect = {
   }),
   stats: { path: '/nhl/v1/box_scores', gameIdsFilter: 'game_ids', filters: ['game_ids', 'per_page', 'cursor'] },
   // Its season players list: each player with the team they played for in each season asked, the
-  // code in `position_code`; no row picks NHL players yet.
+  // code in `position_code` (L and R are the wings): four skaters a team, no goalie (not pickable).
   roster: {
     path: '/nhl/v1/players',
     filters: ['seasons', 'per_page', 'cursor'],
@@ -230,6 +248,22 @@ export const NHL_DIALECT: SeriesDialect = {
       position_code: player.code,
       teams: seasons.map((season) => ({ ...NHL_DIALECT.vendorTeam(player.team), season })),
     }),
+    boxScore: {
+      lines: {
+        C: { goals: 1, assists: 1, shots_on_goal: 3 },
+        L: { goals: 1, assists: 0, shots_on_goal: 2 },
+        R: { goals: 0, assists: 1, shots_on_goal: 2 },
+        D: { goals: 0, assists: 1, shots_on_goal: 1 },
+      },
+      statRow: (player, game, stats) => ({
+        id: statRowId(player, game),
+        ...stats,
+        player: NHL_DIALECT.roster?.vendorPlayer(player, []),
+        team: NHL_DIALECT.vendorTeam(player.team),
+        game: NHL_DIALECT.vendorGame(game),
+        position: player.code,
+      }),
+    },
   },
   sendsSeeds: false,
 };
@@ -255,11 +289,28 @@ export const MLB_DIALECT: SeriesDialect = {
     ...(game.state === 'final' && { home_team_data: { runs: game.homeScore }, away_team_data: { runs: game.visitorScore } }),
   }),
   stats: { path: '/mlb/v1/stats', gameIdsFilter: 'game_ids[]', filters: ['game_ids[]', 'per_page', 'cursor'] },
-  // Its active players, the code in `position`; no row picks MLB players yet.
+  // Its active players, the code in `position`: five batters a team (CF maps to OF), no pitcher (not pickable).
   roster: {
     path: '/mlb/v1/players/active',
     filters: ['per_page', 'cursor'],
     vendorPlayer: (player) => ({ id: player.id, first_name: player.first_name, last_name: player.last_name, position: player.code, team: MLB_DIALECT.vendorTeam(player.team) }),
+    boxScore: {
+      lines: {
+        CF: { total_bases: 2, runs: 1, rbi: 1, bb: 0, stolen_bases: 1 },
+        SS: { total_bases: 1, runs: 1, rbi: 0, bb: 1, stolen_bases: 1 },
+        '1B': { total_bases: 2, runs: 0, rbi: 1, bb: 1, stolen_bases: 0 },
+        DH: { total_bases: 2, runs: 1, rbi: 1, bb: 0, stolen_bases: 0 },
+        C: { total_bases: 1, runs: 0, rbi: 1, bb: 0, stolen_bases: 0 },
+      },
+      // MLB names the game by `game_id`, not a nested game.
+      statRow: (player, game, stats) => ({
+        id: statRowId(player, game),
+        ...stats,
+        player: MLB_DIALECT.roster?.vendorPlayer(player, []),
+        team: MLB_DIALECT.vendorTeam(player.team),
+        game_id: game.id,
+      }),
+    },
   },
   sendsSeeds: false,
 };
