@@ -273,7 +273,7 @@ export class SquadOwnerInvitationService {
       // unit above inactivates an ownerless team. It is being handed on, not closed, so it stays
       // active and keeps its entries and its pending invitations, this one included.
       if (activeOwners.length < 2) {
-        await repos.squads.update(input.squadId, { isActive: true });
+        await repos.squads.activate(input.squadId);
       }
 
       if (!existingUser) {
@@ -587,12 +587,10 @@ export class SquadOwnerInvitationService {
     if (existingMembership?.status === LeagueMembershipStatus.ACTIVE) {
       throw leagueMemberConflictError();
     }
+    // Only while still INACTIVE: one that is ACTIVE by the time of the write is a member already,
+    // answered as the check above answers one.
     const membership = existingMembership
-      ? await repos.leagueMemberships.update(existingMembership.id, {
-        role: LeagueRole.MEMBER,
-        status: LeagueMembershipStatus.ACTIVE,
-        joinedAt: new Date(),
-      })
+      ? await repos.leagueMemberships.rejoinAsMember(existingMembership.id, new Date()) ?? alreadyMember()
       : await repos.leagueMemberships.create({
         leagueId,
         userId,
@@ -611,11 +609,7 @@ export class SquadOwnerInvitationService {
       if (squadMembership.status === SquadMembershipStatus.ACTIVE) {
         return membership;
       }
-      await repos.squadMemberships.update(squadMembership.id, {
-        squadId,
-        status: SquadMembershipStatus.ACTIVE,
-        joinedAt: new Date(),
-      });
+      if (!(await repos.squadMemberships.reseat(squadMembership.id, squadId, new Date()))) alreadyMember();
     } else {
       await repos.squadMemberships.create({
         squadId,
@@ -681,6 +675,11 @@ function toInvitationDto(
       iconKey: squad.iconKey,
     },
   };
+}
+
+/** A membership read INACTIVE that was ACTIVE by the time of the write: the user is a member already. */
+function alreadyMember(): never {
+  throw leagueMemberConflictError();
 }
 
 /** Accepts the invitation this transaction just wrote PENDING, which nothing else can have moved yet. */

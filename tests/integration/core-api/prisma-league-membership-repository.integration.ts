@@ -41,3 +41,49 @@ describe('PrismaLeagueMembershipRepository.findByLeagues', () => {
     expect(rows.map((row) => row.userId)).toEqual([commissioner.id]);
   });
 });
+
+describe('PrismaLeagueMembershipRepository named changes', () => {
+  async function seedMember(status: LeagueMembershipStatus) {
+    const { league } = await createLeague('Named Changes');
+    const user = await createTestUser();
+    const row = await addMember(league.id, user.user.id, LeagueRole.MEMBER, status);
+    return { league, user, row };
+  }
+
+  it('changes only the role of the membership named, leaving its status and another member alone', async () => {
+    const { league, row } = await seedMember(LeagueMembershipStatus.ACTIVE);
+    const other = await createTestUser();
+    const otherRow = await addMember(league.id, other.user.id, LeagueRole.MEMBER);
+    const repo = new PrismaLeagueMembershipRepository(getAppPrisma());
+
+    const changed = await repo.changeRole(row.id, LeagueRole.COMMISSIONER);
+
+    expect(changed).toMatchObject({ id: row.id, role: LeagueRole.COMMISSIONER, status: LeagueMembershipStatus.ACTIVE });
+    await expect(getAppPrisma().leagueMembership.findUniqueOrThrow({ where: { id: otherRow.id } })).resolves.toMatchObject({ role: LeagueRole.MEMBER });
+  });
+
+  it('rejoins an inactive member as a plain member from the date given', async () => {
+    const { row } = await seedMember(LeagueMembershipStatus.INACTIVE);
+    const joinedAt = new Date('2026-12-01T00:00:00Z');
+
+    const rejoined = await new PrismaLeagueMembershipRepository(getAppPrisma()).rejoinAsMember(row.id, joinedAt);
+
+    expect(rejoined).toMatchObject({ id: row.id, role: LeagueRole.MEMBER, status: LeagueMembershipStatus.ACTIVE, joinedAt });
+  });
+
+  it('answers null and leaves the row alone when asked to rejoin a membership that is already active', async () => {
+    const { row } = await seedMember(LeagueMembershipStatus.ACTIVE);
+
+    await expect(new PrismaLeagueMembershipRepository(getAppPrisma()).rejoinAsMember(row.id, new Date('2026-12-01T00:00:00Z'))).resolves.toBeNull();
+
+    await expect(getAppPrisma().leagueMembership.findUniqueOrThrow({ where: { id: row.id } })).resolves.toMatchObject({ joinedAt: row.joinedAt });
+  });
+
+  it('inactivates an active membership, and answers null for one already inactive', async () => {
+    const { row } = await seedMember(LeagueMembershipStatus.ACTIVE);
+    const repo = new PrismaLeagueMembershipRepository(getAppPrisma());
+
+    await expect(repo.inactivate(row.id)).resolves.toMatchObject({ id: row.id, status: LeagueMembershipStatus.INACTIVE });
+    await expect(repo.inactivate(row.id)).resolves.toBeNull();
+  });
+});

@@ -18,15 +18,16 @@ import {
   setupIntegrationTests,
   teardownIntegrationTests,
 } from '../helpers';
-import { freshEventEdition, putEventInSlot, keyedSlotDefinitionId } from '../../support/event-edition';
+import { freshEventEdition, putEventInSlot, keyedSlotDefinitionId, seasonSlotOfDefinition } from '../../support/event-edition';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportPlay } from '../../support/sport-play';
 import { createMatchRow } from '../../support/match-rows';
 import { participantLeagueIdForSport } from '../../support/participant-league';
-import { oneEventSlotId } from '../../support/test-slots';
 import { expectDefined } from '../../support/expect-defined';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { copiedRulesConfigurationId } from '../../support/rules-configuration';
+import { createSlottedEvent, createEventRounds, createEventOnSlots } from '../../support/slotted-events';
+import { uniqueTestSlotLabel, dateSyncedSlot } from '../../support/test-slots';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -212,12 +213,10 @@ describe('PrismaEventPageRepository.findSlotsNotOver', () => {
     const asked = await keyedSlotDefinitionId(prisma, sportLeagueId, key);
     const other = await keyedSlotDefinitionId(prisma, sportLeagueId, `${key}_OTHER`);
     const make = async (definitionId: string, name: string, championshipYear: number, status: SportEventStatus, startDate: string) => {
-      const event = await prisma.sportEvent.create({
-        data: { ...(await freshEventEdition(prisma, { championshipYear })), status, startDate: new Date(startDate), name },
-      });
-      // A test slot's dates are its event's, as a root admin sets them.
-      const seasonSlotId = await putEventInSlot(prisma, event.id, definitionId);
-      await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: seasonSlotId }, data: { startsAt: new Date(startDate) } });
+      const edition = await freshEventEdition(prisma, { championshipYear });
+      // A test slot's dates are a root admin's, and its event's come from it.
+      const seasonSlotId = await seasonSlotOfDefinition(prisma, edition, definitionId, { isTestData: true, label: uniqueTestSlotLabel(), dates: { startsAt: new Date(startDate), endsAt: null } });
+      await createEventOnSlots(prisma, { ...edition, status, name, seasonSlotIds: [seasonSlotId] });
     };
     await make(asked, `${key} 2025`, 2025, SportEventStatus.COMPLETED, '2025-04-10T12:00:00.000Z');
     await make(asked, `${key} 2028`, 2028, SportEventStatus.DRAFT, '2028-04-10T12:00:00.000Z');
@@ -240,9 +239,7 @@ describe('PrismaEventPageRepository.findSlotsNotOver', () => {
 describe('PrismaEventPageRepository.findSlotsNotOver dates a slot by its own dates and status, never its event\'s (#2623)', () => {
   /** A one-event postseason: the event starts with Wild Card weekend and is under way. */
   async function postseasonEvent(prisma: ReturnType<typeof getPrisma>, championshipYear: number) {
-    return prisma.sportEvent.create({
-      data: { ...(await freshEventEdition(prisma, { championshipYear })), status: SportEventStatus.IN_PROGRESS, startDate: new Date(`${championshipYear}-01-09T18:00:00.000Z`), name: `Playoffs ${championshipYear} ${randomUUID()}` },
-    });
+    return createSlottedEvent(prisma, { ...(await freshEventEdition(prisma, { championshipYear })), status: SportEventStatus.IN_PROGRESS, name: `Playoffs ${championshipYear} ${randomUUID()}`, slots: [{ startsAt: new Date(`${championshipYear}-01-09T18:00:00.000Z`) }] });
   }
 
   it('gives the Championship Weekend slot its own dates and leaves it not started while the event plays Wild Card weekend', async () => {
@@ -251,10 +248,7 @@ describe('PrismaEventPageRepository.findSlotsNotOver dates a slot by its own dat
     const definitionId = await keyedSlotDefinitionId(prisma, sportLeagueId, `CONF_${randomUUID().replace(/-/g, '_').toUpperCase()}`);
     const event = await postseasonEvent(prisma, 2031);
     const seasonSlotId = await putEventInSlot(prisma, event.id, definitionId, { isTestData: false });
-    await prisma.sportLeagueSeasonCompetitionSlot.update({
-      where: { id: seasonSlotId },
-      data: { startsAt: new Date('2031-01-25T20:00:00.000Z'), endsAt: new Date('2031-01-26T03:00:00.000Z') },
-    });
+    await dateSyncedSlot(prisma, seasonSlotId, { startsAt: new Date('2031-01-25T20:00:00.000Z'), endsAt: new Date('2031-01-26T03:00:00.000Z') });
 
     const [slots] = await new PrismaEventPageRepository(getAppPrisma()).findSlotsNotOver([definitionId], new Date('2031-01-11T12:00:00.000Z'));
 
@@ -294,15 +288,12 @@ describe('PrismaEventPageRepository.findSlotsNotOver dates a slot by its own dat
 describe('createContestOpeningReader.nextSquaresKickoff', () => {
   it('gives the kickoff of the next game a squares contest could still be played on, and none once the last is cancelled', async () => {
     const prisma = getPrisma();
-    const sportEvent = await prisma.sportEvent.create({
-      data: {
-        ...(await freshEventEdition(prisma, { sport: Sport.FOOTBALL })),
-        name: 'Event page squares', startDate: new Date('2030-01-09T18:00:00.000Z'), status: SportEventStatus.IN_PROGRESS,
-      },
-    });
+    const edition = await freshEventEdition(prisma, { sport: Sport.FOOTBALL });
     // A slot whose Games take squares (#2050).
-    await putEventInSlot(prisma, sportEvent.id, await keyedSlotDefinitionId(prisma, sportEvent.sportLeagueId, `SQUARES_${randomUUID().replace(/-/g, '_').toUpperCase()}`, { squaresEligible: true }));
-    const round = await prisma.sportEventRound.create({ data: { sportEventId: sportEvent.id, sportEventSlotId: await oneEventSlotId(prisma, sportEvent.id), roundNumber: 1, scheduledDate: sportEvent.startDate } });
+    const definitionId = await keyedSlotDefinitionId(prisma, edition.sportLeagueId, `SQUARES_${randomUUID().replace(/-/g, '_').toUpperCase()}`, { squaresEligible: true });
+    const seasonSlotId = await seasonSlotOfDefinition(prisma, edition, definitionId, { isTestData: true, label: uniqueTestSlotLabel(), dates: { startsAt: new Date('2030-01-09T18:00:00.000Z'), endsAt: null } });
+    const sportEvent = await createEventOnSlots(prisma, { ...edition, name: 'Event page squares', status: SportEventStatus.IN_PROGRESS, seasonSlotIds: [seasonSlotId] });
+    const [round] = await createEventRounds(prisma, sportEvent.id, 1);
     // Each match with its Game 1, which a squares contest is played on (#2050).
     const onRound = { sportEventId: sportEvent.id, sportEventRoundId: round.id, sportEventSlotId: round.sportEventSlotId, teams: [null, null] as const, isNeutralSite: false };
     // A played game has both its teams.

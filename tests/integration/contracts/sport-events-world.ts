@@ -188,7 +188,7 @@ export async function postgresSportEvents(): Promise<SportEventsWorld> {
       return event.id;
     },
     slot: (league, startsAt, { testSlot = false } = {}) => testSlotIdIn(prisma, league.id, league.seasonId, startsAt, null, testSlot),
-    roundsOn: (sportEventId, rounds) => createEventRounds(prisma, sportEventId, rounds),
+    roundsOn: async (sportEventId, rounds) => { await createEventRounds(prisma, sportEventId, rounds); },
     participant: async (sportLeagueId, name) => {
       const { participantType } = await prisma.sportLeague.findUniqueOrThrow({ where: { id: sportLeagueId }, select: { participantType: true } });
       return (await prisma.participant.create({ data: { sportLeagueId, name, participantType, status: 'ACTIVE' }, select: { id: true } })).id;

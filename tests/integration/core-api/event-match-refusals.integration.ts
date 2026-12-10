@@ -10,7 +10,6 @@ import { MatchStatus, ParticipantType, PeriodUnit, Sport, SportEventStatus } fro
 import { freshEventEdition } from '../../support/event-edition';
 import { createMatchRow } from '../../support/match-rows';
 import { insertTestSportLeague } from '../../support/test-sport-league';
-import { linkTestSlot } from '../../support/test-slots';
 import {
   cleanupTestData,
   createTestUser,
@@ -21,6 +20,7 @@ import {
   withoutJsonBodyHeaders,
 } from '../helpers';
 import { ErrorEnvelopeSchema } from '@poolmaster/shared/dto';
+import { createSlottedEvent } from '../../support/slotted-events';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -40,8 +40,10 @@ async function footballEvent({ rounds }: { rounds: 1 | 2 }) {
   const prisma = getPrisma();
   const league = await insertTestSportLeague(prisma, { sport: Sport.FOOTBALL, name: `Match Refusals ${randomUUID().slice(0, 8)}` });
   const edition = await freshEventEdition(prisma, { sport: Sport.FOOTBALL, sportLeagueId: league.id, championshipYear: 2099 });
-  const event = await prisma.sportEvent.create({ data: { ...edition, name: `Week ${randomUUID().slice(0, 8)}`, startDate: KICKOFF, status: SportEventStatus.SCHEDULED } });
-  const seasonSlotId = await linkTestSlot(prisma, event);
+  const event = await createSlottedEvent(prisma, { ...edition, name: `Week ${randomUUID().slice(0, 8)}`, status: SportEventStatus.SCHEDULED, slots: [{ startsAt: KICKOFF }], isTestData: true, rounds });
+  const eventRounds = await prisma.sportEventRound.findMany({ where: { sportEventId: event.id }, orderBy: { roundNumber: 'asc' } });
+  const [first, final] = [eventRounds.at(0), eventRounds.at(1)];
+  const { sportLeagueSeasonCompetitionSlotId: seasonSlotId } = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
   // Its games are kept by quarter, as a football slot's are.
   const { sportLeagueCompetitionSlotId } = await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: seasonSlotId }, select: { sportLeagueCompetitionSlotId: true } });
   await prisma.sportLeagueCompetitionSlot.update({ where: { id: sportLeagueCompetitionSlotId }, data: { periodUnit: PeriodUnit.QUARTER, periodCount: 4 } });
@@ -52,13 +54,12 @@ async function footballEvent({ rounds }: { rounds: 1 | 2 }) {
   });
   const field = await prisma.sportEventParticipant.createManyAndReturn({ data: teams.map((team) => ({ sportEventId: event.id, participantId: team.id })), select: { id: true } });
   const fieldRow = (index: number) => field[index]?.id ?? null;
-  const first = await prisma.sportEventRound.create({ data: { sportEventId: event.id, sportEventSlotId, roundNumber: 1, scheduledDate: KICKOFF } });
+  if (first === undefined) throw new Error('The event has no first round');
   const matches = [
     await createMatchRow(prisma, { sportEventId: event.id, sportEventRoundId: first.id, sportEventSlotId, matchNumber: 1, teams: [fieldRow(0), fieldRow(1)], isNeutralSite: false, scheduledDate: KICKOFF }),
     await createMatchRow(prisma, { sportEventId: event.id, sportEventRoundId: first.id, sportEventSlotId, matchNumber: 2, teams: [fieldRow(2), fieldRow(3)], isNeutralSite: false, scheduledDate: KICKOFF }),
   ];
-  if (rounds === 2) {
-    const final = await prisma.sportEventRound.create({ data: { sportEventId: event.id, sportEventSlotId, roundNumber: 2, scheduledDate: new Date(KICKOFF.getTime() + 7 * 24 * 60 * 60 * 1000) } });
+  if (final !== undefined) {
     await createMatchRow(prisma, { sportEventId: event.id, sportEventRoundId: final.id, sportEventSlotId, matchNumber: 1, teams: [null, null], isNeutralSite: true, scheduledDate: final.scheduledDate });
   }
   const gameOf = async (matchIndex: number) => (await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: matches[matchIndex]?.id }, select: { id: true } })).id;
@@ -115,8 +116,7 @@ describe('a root admin\'s round and match saves refused (#2683)', () => {
   it('refuses the bracket of an event played as a field with 422 SPORT_EVENT_NOT_BRACKET', async () => {
     const prisma = getPrisma();
     const rootAdmin = await createTestUser({ isRootAdmin: true });
-    const golf = await prisma.sportEvent.create({ data: { ...(await freshEventEdition(prisma, { onPgaTour: true })), name: `Field Open ${randomUUID().slice(0, 8)}`, startDate: KICKOFF, status: SportEventStatus.SCHEDULED } });
-    await linkTestSlot(prisma, golf);
+    const golf = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma, { onPgaTour: true })), name: `Field Open ${randomUUID().slice(0, 8)}`, status: SportEventStatus.SCHEDULED, slots: [{ startsAt: KICKOFF }] });
 
     const refused = await getApp().inject({ method: 'GET', url: `/api/v1/events/${golf.id}/bracket`, headers: rootAdmin.headers });
 

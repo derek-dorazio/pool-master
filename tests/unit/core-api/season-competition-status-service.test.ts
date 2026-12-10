@@ -42,7 +42,6 @@ function store(competitions: SeasonCompetitionStatusState[], phases: SeasonPhase
       return row === undefined ? null : { ...row };
     },
     findCompetitionIdsOfEventFinals: async (sportEventId) => competitions.filter((each) => each.finalSlots.some((slot) => slot.sportEventId === sportEventId)).map((each) => each.seasonCompetitionId),
-    findCompetitionIdsOfSeason: async () => competitions.map((each) => each.seasonCompetitionId),
     moveCompetition: async (id, move, jobs) => {
       const row = competitions.find((each) => each.seasonCompetitionId === id);
       if (row === undefined || movedElsewhere.has(id) || row.status !== move.from.status || row.championParticipantId !== move.from.championParticipantId) return false;
@@ -149,7 +148,7 @@ describe('SeasonCompetitionStatusService.refreshCompetition', () => {
 });
 
 describe('SeasonCompetitionStatusService.refreshCompetitions', () => {
-  it('refreshes the one competition named, those whose FINAL the event plays, or every one of the Season, adding up what moved', async () => {
+  it('refreshes the one competition named, or those whose FINAL the event plays, adding up what moved', async () => {
     const competitions = () => [
       competition({ realSlotStatuses: [SeasonSlotStatus.IN_PROGRESS], finalSlots: [decidedFinal('a')] }),
       competition({ seasonCompetitionId: 'regular', realSlotStatuses: [SeasonSlotStatus.IN_PROGRESS] }),
@@ -157,7 +156,6 @@ describe('SeasonCompetitionStatusService.refreshCompetitions', () => {
 
     await expect(service(competitions()).statuses.refreshCompetitions({ of: SeasonCompetitionRefreshOf.COMPETITION, sportLeagueId: 'league-1', seasonCompetitionId: 'regular' })).resolves.toEqual({ changedCount: 1 });
     await expect(service(competitions()).statuses.refreshCompetitions({ of: SeasonCompetitionRefreshOf.EVENT_FINALS, sportEventId: 'final-event' })).resolves.toEqual({ changedCount: 1 });
-    await expect(service(competitions()).statuses.refreshCompetitions({ of: SeasonCompetitionRefreshOf.SEASON, sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1' })).resolves.toEqual({ changedCount: 2 });
   });
 });
 

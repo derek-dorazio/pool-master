@@ -213,6 +213,10 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
     });
   }
 
+  /**
+   * Unguarded: a game's status is the feed's value (or a test event's entered one) and replaces the
+   * last one written whatever it was: a result is reported, not a move a request makes.
+   */
   async applyResult({ result, sideFills, standings, jobs = [] }: MatchResultApply): Promise<void> {
     const { id, outcomes, gameOne, completedAt, ...values } = result;
     await this.prisma.$transaction(async (tx) => {
@@ -466,6 +470,10 @@ export class PrismaSportEventRoundMatchGameRepository implements SportEventRound
     return ids.filter((id, index) => ids.findIndex((each) => each.providerId === id.providerId && each.externalId === id.externalId) === index);
   }
 
+  /**
+   * Unguarded: a game's status is the feed's value (or a test event's entered one) and replaces the
+   * last one written whatever it was: a result is reported, not a move a request makes.
+   */
   async applySync({ sportEventId, providerCode, created, mapped, moved, rescheduled, scores, periods }: SportEventRoundMatchGameSync, jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
     if (created.length === 0 && mapped.length === 0 && moved.length === 0 && rescheduled.length === 0 && scores.length === 0 && periods.length === 0) return;
     if (mapped.length > 0 && providerCode === null) throw new Error('A Game sync that maps provider ids names its provider.');

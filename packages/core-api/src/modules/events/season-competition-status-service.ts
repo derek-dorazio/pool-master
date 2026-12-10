@@ -40,11 +40,10 @@ export interface SeasonCompetitionStatusServiceDeps {
 export class SeasonCompetitionStatusService {
   constructor(private readonly deps: SeasonCompetitionStatusServiceDeps) {}
 
-  /** Refreshes the competitions the job names: one, those whose FINAL an event plays, or every one of a Season. */
+  /** Refreshes the competitions the job names: one, or those whose FINAL an event plays. */
   async refreshCompetitions(payload: RefreshSeasonCompetitionStatusJobPayload): Promise<StatusRefreshResult> {
     const ids = payload.of === SeasonCompetitionRefreshOf.COMPETITION ? [payload.seasonCompetitionId]
-      : payload.of === SeasonCompetitionRefreshOf.EVENT_FINALS ? await this.deps.statuses.findCompetitionIdsOfEventFinals(payload.sportEventId)
-        : await this.deps.statuses.findCompetitionIdsOfSeason(payload.sportLeagueSeasonId);
+      : await this.deps.statuses.findCompetitionIdsOfEventFinals(payload.sportEventId);
     let changedCount = 0;
     for (const id of ids) {
       changedCount += (await this.refreshCompetition(id)).changedCount;

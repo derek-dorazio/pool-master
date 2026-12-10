@@ -651,6 +651,24 @@ situation silently depends on the code of all the others.
   method whose `where` is assembled from forks for different callers is split into a method
   per caller's question, and each is tested against Postgres for its own cases
   (`testing-rules.md` §2 *Test Layers*).
+- **Writes too: one named method per change.** A repository port never takes
+  `Partial<Entity>` (or `Partial<Omit<Entity, …>>`): that accepts ids, foreign keys and
+  create-only columns the adapter silently drops, and its callers use the one method for
+  different changes. Name each change (`rename`, `changeRole`, `inactivate`, `revokePending`); a
+  typed edit lists the columns it may change (`Partial<Pick<Squad, 'name' | 'iconKey'>>`), and
+  only columns the schema's `///` marks writable after create. `poolmaster/no-catch-all-updates`
+  holds this in `packages/shared/db/*ports.ts`.
+- **A status column moves only through a guarded write.** A write that sets a status (a column
+  named `status` or `…Status`) names the status it moves from in its `where` (`updateMany`, or
+  `updateManyAndReturn` to answer the row), so a request that read the row before another
+  committed matches nothing instead of overwriting it, and the method answers whether its move
+  won (null or false); the caller refuses the loser with its typed error. Where a status is not a
+  state the row moves through by request (the feed's value replacing the last one, an attribute
+  an admin sets to anything, rows already locked in the same transaction), the method's JSDoc
+  says so on a line starting `Unguarded:` with the reason, and review holds the reason.
+  `poolmaster/guarded-status-writes` holds this in `packages/core-api/src`. The defect it
+  prevents: an invitation revoke read PENDING, an accept committed, and the revoke's write by id
+  left the invitation REVOKED with the invitee seated (#2981).
 - **Name what it answers.** The name says which question and for whom
   (`findNotifiedEventsOfGames`, not `findEvents(query)`), so a reader and a reviewer can tell
   what the function must and must not return without reading its body.

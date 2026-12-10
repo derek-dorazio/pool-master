@@ -33,7 +33,8 @@ import { sportRowKeys } from '../../support/sport-rows';
 import { linkTestSlot } from '../../support/test-slots';
 import { oneEventSlotId } from '../../support/test-slots';
 import { createMatchRow } from '../../support/match-rows';
-import { inTierSet, tierSetSlot } from '../../support/event-tier-sets';
+import { tierSetSlot, valueByHand } from '../../support/event-tier-sets';
+import { createSlottedEvent, createEventRounds } from '../../support/slotted-events';
 
 // An event's field against real Postgres (#1163): read in one repository call on one connection,
 // shared by every contest and pick screen on the event for 30 seconds, and read afresh once an
@@ -62,18 +63,8 @@ async function golfEvent() {
   });
   const edition = await freshEventEdition(prisma);
   const { sportLeagueId } = edition;
-  const event = await prisma.sportEvent.create({
-    data: {
-      ...edition,
-      name: `Field Reads Open ${randomUUID().slice(0, 6)}`,
-      startDate: new Date('2026-05-07T12:00:00.000Z'),
-      status: SportEventStatus.DRAFT,
-    },
-  });
-  const [round2, round1] = [
-    await prisma.sportEventRound.create({ data: { sportEventId: event.id, sportEventSlotId: await oneEventSlotId(prisma, event.id), roundNumber: 2, scheduledDate: new Date('2026-05-08') } }),
-    await prisma.sportEventRound.create({ data: { sportEventId: event.id, sportEventSlotId: await oneEventSlotId(prisma, event.id), roundNumber: 1, scheduledDate: new Date('2026-05-07') } }),
-  ];
+  const event = await createSlottedEvent(prisma, { ...edition, name: `Field Reads Open ${randomUUID().slice(0, 6)}`, status: SportEventStatus.DRAFT, slots: [{ startsAt: new Date('2026-05-07T12:00:00.000Z') }] });
+  const [round1, round2] = await createEventRounds(prisma, event.id, 2);
   const golfer = async (name: string, seedNumber: number | null, affiliated: boolean) => {
     const participant = await prisma.participant.create({
       data: {
@@ -87,14 +78,13 @@ async function golfEvent() {
   const cal = await golfer('Cal', null, false);
   const bea = await golfer('Bea', 2, true);
   const ana = await golfer('Ana', 1, true);
-  await prisma.sportEventSlotParticipantValuation.create({ data: { ...inTierSet(await tierSetSlot(prisma, event.id)), sportEventParticipantId: ana.id, price: 12, priceAssignedSource: 'MANUAL' } });
+  await valueByHand(prisma, await tierSetSlot(prisma, event.id), [{ sportEventParticipantId: ana.id, price: 12 }]);
   await writeGolfRounds(prisma, event.id, ([[round2, 70], [round1, 68]] as const).map(([round, strokes]) => ({
     roundNumber: round.roundNumber,
     scores: [{ sportEventParticipantId: ana.id, strokes, scoreToPar: strokes - 72 }],
   })));
-  await prisma.sportEventParticipantStanding.create({
-    data: { sportEventParticipantId: ana.id, position: 1, status: 'ACTIVE', scoreToPar: -6, total: 138 },
-  });
+  // poolmaster-allow-computed-write: a standing at a set place is the field read's input, not its subject
+  await prisma.sportEventParticipantStanding.create({ data: { sportEventParticipantId: ana.id, position: 1, status: 'ACTIVE', scoreToPar: -6, total: 138 } });
   return { event, ana, bea, cal };
 }
 
@@ -102,14 +92,7 @@ async function golfEvent() {
 async function eventWithField(sport: Sport, names: readonly string[]) {
   const prisma = getPrisma();
   const sportRow = await prisma.sport.findUniqueOrThrow({ where: { sport } });
-  const event = await prisma.sportEvent.create({
-    data: {
-      ...(await freshEventEdition(prisma, { sport })),
-      name: `Field Reads ${sport} ${randomUUID().slice(0, 6)}`,
-      startDate: new Date('2026-05-07T12:00:00.000Z'),
-      status: SportEventStatus.DRAFT,
-    },
-  });
+  const event = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma, { sport })), name: `Field Reads ${sport} ${randomUUID().slice(0, 6)}`, status: SportEventStatus.DRAFT, slots: [{ startsAt: new Date('2026-05-07T12:00:00.000Z') }] });
   const field = [];
   for (const name of names) {
     const participant = await prisma.participant.create({
@@ -256,15 +239,14 @@ describe('An event\'s field, for every scoring family', () => {
     // Released, as an event whose games take results is.
     await integrationEventLifecycle().applySportEventStatusTransition({ sportEventId: event.id, toStatus: SportEventStatus.SCHEDULED, actor: { type: 'ROOT_ADMIN' }, release: { autoReleaseCheck: null } });
     const sportEventSlotId = await oneEventSlotId(prisma, event.id);
-    const [round1, round2] = await Promise.all([1, 2].map((roundNumber) => prisma.sportEventRound.create({
-      data: { sportEventId: event.id, sportEventSlotId, roundNumber, scheduledDate: new Date(`2026-03-${19 + roundNumber}`) },
-    })));
+    const [round1, round2] = await createEventRounds(prisma, event.id, 2);
     // Duke is on side 1 of match 1 and side 2 of match 2; written match 2 first.
     const match2 = await createMatchRow(prisma, { sportEventId: event.id, sportEventRoundId: round2.id, sportEventSlotId, matchNumber: 2, teams: [null, duke.id], isNeutralSite: true });
     const match1 = await createMatchRow(prisma, {
       sportEventId: event.id, sportEventRoundId: round1.id, sportEventSlotId, matchNumber: 1, teams: [duke.id, unc.id], isNeutralSite: true,
       result: { winnerSideNumber: 1, scores: [75, 70] },
     });
+    // poolmaster-allow-computed-write: the matches carry no bracket; the link is a bracket write's, and the read of it is the subject
     await prisma.sportEventRoundMatch.update({ where: { id: match1.id }, data: { advancesToMatchId: match2.id, advancesToSideNumber: 2 } });
     const matchRepo = new PrismaSportEventRoundMatchRepository(getAppPrisma());
     await matchRepo.update(match1.id, { spread: 3.5 });
@@ -332,7 +314,7 @@ describe('An event\'s field, for every scoring family', () => {
     const prisma = getPrisma();
     const { event, field: [duke, unc] } = await eventWithField(Sport.BASKETBALL, ['Duke', 'UNC']);
     const sportEventSlotId = await oneEventSlotId(prisma, event.id);
-    const round = await prisma.sportEventRound.create({ data: { sportEventId: event.id, sportEventSlotId, roundNumber: 1, scheduledDate: new Date('2026-03-20') } });
+    const [round] = await createEventRounds(prisma, event.id, 1);
     await createMatchRow(prisma, { sportEventId: event.id, sportEventRoundId: round.id, sportEventSlotId, matchNumber: 1, teams: [duke.id, unc.id], isNeutralSite: true });
 
     const { result: rows, statements } = await recordStatements(() => createSportEventParticipantService(getAppPrisma(), testDomainEvents()).listEventParticipants(event.id));

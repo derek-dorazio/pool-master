@@ -650,7 +650,7 @@ export class InMemorySportEvents {
       countBySportLeagues: unexercised('ParticipantRepository.countBySportLeagues'),
       create: async () => { throw new Error('not used'); },
       createWithProviderMapping: async () => { throw new Error('not used'); },
-      update: async () => { throw new Error('not used'); },
+      edit: async () => { throw new Error('not used'); },
       deleteUnlessOnAField: async () => { throw new Error('not used'); },
     };
   }
