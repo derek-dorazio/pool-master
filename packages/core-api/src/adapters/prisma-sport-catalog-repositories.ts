@@ -252,14 +252,14 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
 /** What the one "has this slot started" rule (`hasSeasonSlotStarted`) reads of a Season slot. */
 const SLOT_START_TIMING_SELECT = { startsAt: true, status: true, isTestData: true } as const satisfies Prisma.SportLeagueSeasonCompetitionSlotSelect;
 
+/** What a non-root-admin list reads (#431): DRAFT events are the root admin's alone. */
+const RELEASED_ONLY: Prisma.SportEventWhereInput = { NOT: { status: SportEventStatus.DRAFT } };
+
 /**
  * Events with a slot whose start falls after `after` and by `by` and whose status does not say it
  * has started or been cancelled (#2049): a superset of the events whose next slot to start
  * (`nextSlotToStart`) falls there, which the caller narrows with that rule.
  */
-/** What a non-root-admin list reads (#431): DRAFT events are the root admin's alone. */
-const RELEASED_ONLY: Prisma.SportEventWhereInput = { NOT: { status: SportEventStatus.DRAFT } };
-
 function slotStillToStartWithin(after: Date, by: Date): Prisma.SportEventWhereInput {
   return {
     slots: { some: { seasonSlot: { startsAt: { gt: after, lte: by }, status: { notIn: [SeasonSlotStatus.CANCELLED, ...STARTED_SEASON_SLOT_STATUSES] } } } },

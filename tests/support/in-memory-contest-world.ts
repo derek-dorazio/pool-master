@@ -140,6 +140,8 @@ export class InMemoryContestWorld {
   /** Loaded field size per sport event — what `countParticipants` answers. */
   readonly fieldSizes = new Map<string, number>();
   readonly sportEvents = new Map<string, SportEvent>();
+  /** The sport leagues switched off (#1812); every other is on. */
+  readonly switchedOffSportLeagueIds = new Set<string>();
   /** Each event's Season slots, one per slot definition it plays (#2014): what a contest covers. */
   /** Each event's Season slots, with the status its games give them: an event seeded under way has its slots under way (#2013). */
   readonly seasonSlots = new Map<string, { sportEventId: string; slotDefinitionId: string; status: SeasonSlotStatus; startsAt?: Date }>();
@@ -386,6 +388,10 @@ export class InMemoryContestWorld {
   }
 
   /** Whether a slot of the event, not started or cancelled by its status, starts after `after` and by `by`: the adapter's filter. */
+  private isSportLeagueOn(sportLeagueId: string): boolean {
+    return !this.switchedOffSportLeagueIds.has(sportLeagueId);
+  }
+
   private hasSlotStillToStartWithin(sportEventId: string, { after, by }: { after: Date; by: Date }): boolean {
     return this.seasonSlotsOf(sportEventId).some((slot) => (
       slot.startsAt !== null && slot.startsAt > after && slot.startsAt <= by && slot.status === SeasonSlotStatus.SCHEDULED));
@@ -957,7 +963,7 @@ export class InMemoryContestWorld {
       findByIds: async (ids) => ids.flatMap((id) => this.sportEvents.get(id) ?? []),
       // Each read ordered by start, as the database orders them.
       findBySportInStatuses: async (sport, statuses, audience) => this.eventsWhere((event) => event.sport === sport && statuses.includes(event.status)
-        && (!audience.forMember || event.status !== SportEventStatus.DRAFT)),
+        && (!audience.forMember || (event.status !== SportEventStatus.DRAFT && this.isSportLeagueOn(event.sportLeagueId)))),
       findBySeason: async (sportLeagueSeasonId, audience) => this.eventsWhere((event) => event.sportLeagueSeasonId === sportLeagueSeasonId
         && (!audience.forMember || event.status !== SportEventStatus.DRAFT)),
       findBySportLeague: async (sportLeagueId, statuses) => this.eventsWhere((event) => event.sportLeagueId === sportLeagueId

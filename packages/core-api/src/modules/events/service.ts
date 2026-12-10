@@ -153,7 +153,11 @@ export interface SportEventListRequest {
   sportLeagueSeasonId?: string;
 }
 
-/** Whether a read counts the root admin's numbers: only a root admin's read does (#1198). */
+/**
+ * Whether the reader is a root admin (#1198): only a root admin's read counts the admin numbers,
+ * and in an event list it also decides what the reader may see, a member's list holding only
+ * released events (#431) and, for a sport, only those of sport leagues switched on (#1812).
+ */
 export interface SportEventReadOptions {
   adminCounts: boolean;
 }
