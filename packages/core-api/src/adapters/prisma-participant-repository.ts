@@ -4,6 +4,7 @@
 
 import { Prisma, type PrismaClient } from '@prisma/client';
 import type {
+  ParticipantEdit,
   ParticipantFeedId,
   ParticipantRanking,
   ParticipantRepository,
@@ -153,17 +154,21 @@ export class PrismaParticipantRepository implements ParticipantRepository {
     }
   }
 
-  async update(id: string, updates: Partial<Participant>): Promise<Participant> {
+  /**
+   * Unguarded: a participant's roster status is an attribute the root admin sets to any value,
+   * not a move from one state to the next, so it is written whatever it was.
+   */
+  async edit(id: string, edit: ParticipantEdit): Promise<Participant> {
     const row = await this.prisma.participant.update({
       where: { id },
       data: {
-        ...(updates.name !== undefined && { name: updates.name }),
-        ...(updates.firstName !== undefined && { firstName: updates.firstName }),
-        ...(updates.lastName !== undefined && { lastName: updates.lastName }),
-        ...(updates.shortName !== undefined && { shortName: updates.shortName }),
-        ...(updates.nationality !== undefined && { nationality: updates.nationality }),
-        ...(updates.status !== undefined && { status: updates.status }),
-        ...(updates.ranking !== undefined && { ranking: updates.ranking }),
+        ...(edit.name !== undefined && { name: edit.name }),
+        ...(edit.firstName !== undefined && { firstName: edit.firstName }),
+        ...(edit.lastName !== undefined && { lastName: edit.lastName }),
+        ...(edit.shortName !== undefined && { shortName: edit.shortName }),
+        ...(edit.nationality !== undefined && { nationality: edit.nationality }),
+        ...(edit.status !== undefined && { status: edit.status }),
+        ...(edit.ranking !== undefined && { ranking: edit.ranking }),
       },
     });
     return mapToParticipant(row);

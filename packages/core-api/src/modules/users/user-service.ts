@@ -294,6 +294,9 @@ export class UserService {
    * The one status write (#2415), for the member and the root admin alike. Who may make the move
    * is `userStatusMoveAllowed`'s; the platform keeps an active root admin; leaving ACTIVE revokes
    * the account's sessions, all but `keepRefreshToken`, in one transaction with the write.
+   *
+   * Unguarded: a root admin sets the account to the status they chose, under the member's row lock;
+   * of two choices made at once the later one stands.
    */
   private async moveStatus(
     actor: UserWriteActor,

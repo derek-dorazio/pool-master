@@ -211,7 +211,7 @@ function createContestConfigurationRepo(scoring: ContestScoring = GOLF_TEMPLATE_
   return {
     findByContest: jest.fn().mockImplementation(async () => ({ ...state })),
     findByContests: jest.fn().mockImplementation(async () => [{ ...state }]),
-    update: jest.fn().mockImplementation(async (_id, updates) => {
+    editSettings: jest.fn().mockImplementation(async (_id, updates) => {
       Object.assign(state, updates, {
         updatedAt: new Date('2026-04-07T12:00:02.000Z'),
       });
@@ -722,7 +722,7 @@ describe('ContestManagementService', () => {
     await expect(
       service.updateContestConfiguration('league-1', 'contest-1', { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 5, maxEntriesPerSquad: null }),
     ).rejects.toMatchObject({ code: CONTEST_CONFIGURATION_LOCKED, statusCode: 409 });
-    expect(contestConfigurationRepo.update).not.toHaveBeenCalled();
+    expect(contestConfigurationRepo.editSettings).not.toHaveBeenCalled();
   });
 
   describe('a sport league\'s own template (#624)', () => {
@@ -1144,7 +1144,7 @@ describe('ContestManagementService', () => {
     };
     // #245 — an update never rewrites contestType: it is fixed at create, and the
     // mapContestType echo that re-derived it on every save is gone.
-    expect(contestConfigurationRepo.update).toHaveBeenCalledWith('config-1', {
+    expect(contestConfigurationRepo.editSettings).toHaveBeenCalledWith('config-1', {
       rules: storedConfigJson,
       maxEntriesPerSquad: 2,
     });
@@ -1179,8 +1179,8 @@ describe('ContestManagementService', () => {
       name: 'Masters Best Five',
     });
 
-    expect(contestConfigurationRepo.update).toHaveBeenCalledTimes(1);
-    expect(contestConfigurationRepo.update).toHaveBeenCalledWith('config-1', {
+    expect(contestConfigurationRepo.editSettings).toHaveBeenCalledTimes(1);
+    expect(contestConfigurationRepo.editSettings).toHaveBeenCalledWith('config-1', {
       rules: { contestType: ContestType.TIERED, picksPerTier: 2, countedScores: 5 },
       maxEntriesPerSquad: null,
       contestName: 'Masters Best Five',
@@ -1218,7 +1218,7 @@ describe('ContestManagementService', () => {
       code: 'CONTEST_TIER_FIELD_OUT_OF_RANGE',
       message: 'countedScores (3) cannot exceed the roster of 2 (2 tier(s) × 1 pick(s) per tier).',
     });
-    expect(contestConfigurationRepo.update).not.toHaveBeenCalled();
+    expect(contestConfigurationRepo.editSettings).not.toHaveBeenCalled();
   });
 
   it('accepts a tiered contest update whose countedScores equals the event\'s tier count times picksPerTier', async () => {
@@ -1247,7 +1247,7 @@ describe('ContestManagementService', () => {
       countedScores: 6,
     });
 
-    expect(contestConfigurationRepo.update).toHaveBeenCalledWith(
+    expect(contestConfigurationRepo.editSettings).toHaveBeenCalledWith(
       'config-1',
       expect.objectContaining({ rules: { contestType: ContestType.TIERED, picksPerTier: 3, countedScores: 6 } }),
     );
@@ -1917,7 +1917,7 @@ describe('ContestManagementService', () => {
 
       await expect(service.updateContestConfiguration('league-1', 'contest-1', { maxEntriesPerSquad: 2, contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 3 }))
         .rejects.toMatchObject({ code: CONTEST_CONFIGURATION_LOCKED, statusCode: 409 });
-      expect(configurationRepo.update).not.toHaveBeenCalled();
+      expect(configurationRepo.editSettings).not.toHaveBeenCalled();
     });
 
     it('answers 404 CONTEST_NOT_FOUND changing settings of a contest with no contest row, and an internal error for one with no configuration', async () => {
@@ -1978,7 +1978,7 @@ describe('ContestManagementService', () => {
 
       await expect(service.updateContestConfiguration('league-1', 'contest-1', expectDefined(CREATE.configuration)))
         .rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_FOUND', statusCode: 404 });
-      expect(configurationRepo.update).not.toHaveBeenCalled();
+      expect(configurationRepo.editSettings).not.toHaveBeenCalled();
     });
 
     it('answers 404 opening a draft whose event is gone', async () => {
@@ -2143,7 +2143,7 @@ describe('ContestManagementService budget rules (#93)', () => {
       countedScores: 6,
     })).rejects.toMatchObject({ code: CONTEST_RULES_CONTEST_TYPE_MISMATCH, statusCode: 422 });
     expect(contestCoreRepo.create).not.toHaveBeenCalled();
-    expect(contestConfigurationRepo.update).not.toHaveBeenCalled();
+    expect(contestConfigurationRepo.editSettings).not.toHaveBeenCalled();
   });
   it('refuses to open a budget draft whose event field, after withdrawals, can no longer fill the roster under the cap, saving nothing', async () => {
     const { contestCoreRepo, contestConfigurationRepo, service } = budgetService(createSportEventReader({
@@ -2175,7 +2175,7 @@ describe('ContestManagementService budget rules (#93)', () => {
     await expect(service.openContest('league-1', 'contest-1'))
       .rejects.toMatchObject({ code: CONTEST_BUDGET_UNFILLABLE, statusCode: 409 });
     expect(contestCoreRepo.transitionStatus).not.toHaveBeenCalled();
-    expect(contestConfigurationRepo.update).not.toHaveBeenCalled();
+    expect(contestConfigurationRepo.editSettings).not.toHaveBeenCalled();
   });
 });
 
@@ -2419,7 +2419,7 @@ describe('ContestManagementService finish-position scoring (#622)', () => {
 
     const result = await service.updateContestConfiguration('league-1', 'contest-1', tieredRules);
 
-    expect(jest.mocked(configurations.update).mock.calls[0]?.[1]).not.toHaveProperty('scoring');
+    expect(jest.mocked(configurations.editSettings).mock.calls[0]?.[1]).not.toHaveProperty('scoring');
     expect(result.scoring).toEqual(kept);
   });
 
@@ -2432,7 +2432,7 @@ describe('ContestManagementService finish-position scoring (#622)', () => {
 
     await service.updateContestConfiguration('league-1', 'contest-1', { ...tieredRules, scoring });
 
-    expect(configurations.update).toHaveBeenCalledWith('config-1', expect.objectContaining({ scoring }));
+    expect(configurations.editSettings).toHaveBeenCalledWith('config-1', expect.objectContaining({ scoring }));
   });
 
   it('refuses a rules update sending scoring of another definition than the draft\'s with 422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED, writing nothing', async () => {
@@ -2440,7 +2440,7 @@ describe('ContestManagementService finish-position scoring (#622)', () => {
 
     await expect(service.updateContestConfiguration('league-1', 'contest-1', { ...tieredRules, scoring: FLAT_KNOCKOUT }))
       .rejects.toMatchObject({ code: CONTEST_SCORING_DEFINITION_NOT_ALLOWED, statusCode: 422 });
-    expect(configurations.update).not.toHaveBeenCalled();
+    expect(configurations.editSettings).not.toHaveBeenCalled();
   });
 });
 
@@ -2721,7 +2721,7 @@ describe('ContestManagementService — a contest of several events', () => {
         await expect(service.setContestCoverage('league-1', 'contest-1', { sportEventIds: [PGA] }))
           .rejects.toMatchObject({ code: CONTEST_EVENTS_LOCKED, statusCode: 409 });
         expect(contestRepo.replaceCoveredSlots).not.toHaveBeenCalled();
-        expect(configurationRepo.update).not.toHaveBeenCalled();
+        expect(configurationRepo.editSettings).not.toHaveBeenCalled();
       }
     });
 
@@ -2739,7 +2739,7 @@ describe('ContestManagementService — a contest of several events', () => {
 
       await expect(service.setContestCoverage('league-1', 'contest-1', { sportEventIds: [PGA] }))
         .rejects.toMatchObject({ code: CONTEST_EVENTS_LOCKED, statusCode: 409 });
-      expect(configurationRepo.update).not.toHaveBeenCalled();
+      expect(configurationRepo.editSettings).not.toHaveBeenCalled();
     });
 
     it('refuses moving a squares contest, whose game was chosen with its event, with 409 CONTEST_EVENTS_LOCKED, changing nothing', async () => {
@@ -2801,7 +2801,7 @@ describe('ContestManagementService — a contest of several events', () => {
 
       await service.setContestCoverage('league-1', 'contest-1', { sportEventIds: [PGA] });
 
-      expect(configurationRepo.update).not.toHaveBeenCalled();
+      expect(configurationRepo.editSettings).not.toHaveBeenCalled();
       expect(contestRepo.replaceCoveredSlots).toHaveBeenCalledWith('contest-1', [PGA].map(slotOf), [ContestStatus.DRAFT]);
     });
 
@@ -3415,7 +3415,7 @@ describe('ContestManagementService squares rules (#711)', () => {
 
     await expect(service.updateContestConfiguration('league-1', 'contest-1', { contestType: ContestType.SQUARES, maxEntriesPerSquad: 2, maxSquaresPerEntry: 10 }))
       .rejects.toMatchObject({ code: CONTEST_ENTRY_LIMIT_FIXED, statusCode: 422 });
-    expect(contestConfigurationRepo.update).not.toHaveBeenCalled();
+    expect(contestConfigurationRepo.editSettings).not.toHaveBeenCalled();
   });
 
   describe('an open squares contest before its draw', () => {
@@ -3444,10 +3444,10 @@ describe('ContestManagementService squares rules (#711)', () => {
 
       await expect(service.updateContestConfiguration('league-1', 'contest-1', { contestType: ContestType.SQUARES, maxSquaresPerEntry: 5, maxEntriesPerSquad: null }))
         .rejects.toMatchObject({ code: CONTEST_ENTRY_LIMIT_FIXED, statusCode: 422 });
-      expect(contestConfigurationRepo.update).not.toHaveBeenCalled();
+      expect(contestConfigurationRepo.editSettings).not.toHaveBeenCalled();
 
       await service.updateContestConfiguration('league-1', 'contest-1', { contestType: ContestType.SQUARES, maxSquaresPerEntry: 5, maxEntriesPerSquad: 1 });
-      expect(contestConfigurationRepo.update).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ maxEntriesPerSquad: 1, rules: expect.objectContaining({ maxSquaresPerEntry: 5 }) }));
+      expect(contestConfigurationRepo.editSettings).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ maxEntriesPerSquad: 1, rules: expect.objectContaining({ maxSquaresPerEntry: 5 }) }));
     });
 
     it('refuses a rename with CONTEST_CONFIGURATION_LOCKED, writing nothing, since only its box limit can change until the draw', async () => {
@@ -3455,7 +3455,7 @@ describe('ContestManagementService squares rules (#711)', () => {
 
       await expect(service.updateContestConfiguration('league-1', 'contest-1', { contestType: ContestType.SQUARES, maxSquaresPerEntry: 5, maxEntriesPerSquad: 1, name: 'A new name' }))
         .rejects.toMatchObject({ code: CONTEST_CONFIGURATION_LOCKED });
-      expect(contestConfigurationRepo.update).not.toHaveBeenCalled();
+      expect(contestConfigurationRepo.editSettings).not.toHaveBeenCalled();
     });
   });
 

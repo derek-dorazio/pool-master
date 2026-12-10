@@ -1,6 +1,7 @@
 export type {
   ContestConfigTemplateRepository,
   ContestConfigTemplateUpdate,
+  ContestConfigurationEdit,
   ContestConfigurationRepository,
   ContestEntryEventPick,
   ContestEntryPickParticipant,
@@ -85,7 +86,10 @@ export type {
   StandingsEmailPositionRepository,
   UserRepository,
   UserUpdate,
-  LeagueUpdates,
+  LeagueDetails,
+  LeagueCupSettings,
+  SquadDetailsEdit,
+  ParticipantEdit,
 } from './ports';
 export type {
   PlatformRuntimeConfigRepository,

@@ -144,7 +144,7 @@ export const CLOSED_ON_DEFAULTS = { platformPointsProfileId: STANDARD_PROFILE.id
  * given, for service tests that assert results rather than atomicity.
  */
 export function passThroughCupSettings(
-  leagues: Pick<LeagueRepository, 'update'>,
+  leagues: Pick<LeagueRepository, 'replaceCupSettings'>,
   pointsProfiles: Pick<PointsProfileRepository, 'findOrCreateForLeague'>,
 ): LeagueCupSettingsTransaction {
   return { run: async (work) => work({ leagues, pointsProfiles }) };

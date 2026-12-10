@@ -518,11 +518,7 @@ describe('SquadOwnerInvitationService — replacing an owner', () => {
 
   it('keeps a sole owner on an active team, records no invitation, and leaves them in the league when reactivating the team fails part way', async () => {
     const setup = leagueWithTwoTeams();
-    const updateSquad = setup.world.squads.update.bind(setup.world.squads);
-    jest.spyOn(setup.world.squads, 'update').mockImplementation(async (id, updates) => {
-      if (updates.isActive === true) throw new Error('database unavailable');
-      return updateSquad(id, updates);
-    });
+    jest.spyOn(setup.world.squads, 'activate').mockRejectedValue(new Error('database unavailable'));
 
     await expect(setup.service.replaceOwner({
       leagueId: setup.league.id,

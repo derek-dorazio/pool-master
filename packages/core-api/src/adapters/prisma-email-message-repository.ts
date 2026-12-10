@@ -77,6 +77,10 @@ export class PrismaEmailMessageRepository implements EmailMessageRepository {
     return recordEmailMessages(this.prisma, inputs);
   }
 
+  /**
+   * Unguarded: the rows were picked by their status FOR UPDATE SKIP LOCKED in this same
+   * transaction, so no other task can move them before this write.
+   */
   async claimDue(claim: {
     now: Date;
     limit: number;
@@ -112,6 +116,11 @@ export class PrismaEmailMessageRepository implements EmailMessageRepository {
     });
   }
 
+  /**
+   * Unguarded: written only by the sender that claimed the row SENDING, with the outcome of its own
+   * send. A claim whose time ran out is claimed again and sent again, and the last outcome written
+   * stands.
+   */
   async markSent(id: string, sent: { providerMessageId?: string; sentAt: Date; clearContent: boolean }): Promise<void> {
     await this.prisma.emailMessage.update({
       where: { id },
@@ -125,6 +134,11 @@ export class PrismaEmailMessageRepository implements EmailMessageRepository {
     });
   }
 
+  /**
+   * Unguarded: written only by the sender that claimed the row SENDING, with the outcome of its own
+   * send. A claim whose time ran out is claimed again and sent again, and the last outcome written
+   * stands.
+   */
   async markRetry(id: string, retry: { nextAttemptAt: Date; error: string }): Promise<void> {
     await this.prisma.emailMessage.update({
       where: { id },
@@ -132,6 +146,11 @@ export class PrismaEmailMessageRepository implements EmailMessageRepository {
     });
   }
 
+  /**
+   * Unguarded: written only by the sender that claimed the row SENDING, with the outcome of its own
+   * send. A claim whose time ran out is claimed again and sent again, and the last outcome written
+   * stands.
+   */
   async markThrottled(id: string, nextAttemptAt: Date): Promise<void> {
     await this.prisma.emailMessage.update({
       where: { id },
@@ -139,6 +158,11 @@ export class PrismaEmailMessageRepository implements EmailMessageRepository {
     });
   }
 
+  /**
+   * Unguarded: written only by the sender that claimed the row SENDING, with the outcome of its own
+   * send. A claim whose time ran out is claimed again and sent again, and the last outcome written
+   * stands.
+   */
   async markSkipped(id: string, skipReason: EmailSkipReason): Promise<void> {
     await this.prisma.emailMessage.update({
       where: { id },
@@ -146,6 +170,11 @@ export class PrismaEmailMessageRepository implements EmailMessageRepository {
     });
   }
 
+  /**
+   * Unguarded: written only by the sender that claimed the row SENDING, with the outcome of its own
+   * send. A claim whose time ran out is claimed again and sent again, and the last outcome written
+   * stands.
+   */
   async markFailed(id: string, failed: { error: string; clearContent: boolean }): Promise<void> {
     await this.prisma.emailMessage.update({
       where: { id },

@@ -726,7 +726,7 @@ describe('ParticipantRepository — search and matching', () => {
       abbreviation: 'ABG',
       status: 'ACTIVE',
     });
-    const updated = await participants.update(created.id, { name: 'Ludvig Åberg', status: 'INACTIVE' });
+    const updated = await participants.edit(created.id, { name: 'Ludvig Åberg', status: 'INACTIVE' });
 
     expect(updated).toEqual(expect.objectContaining({
       id: created.id,
@@ -751,14 +751,14 @@ describe('ParticipantRepository — search and matching', () => {
     expect((await participants.search('  ', { sportLeagueId: league })).map((participant) => participant.id)).toEqual([active.id, retired.id]);
   });
 
-  it('updates every field it is given and reads the participant back as saved', async () => {
+  it('edits every field it is given and reads the participant back as saved', async () => {
     const sport = await golfSport();
     const participants = new PrismaParticipantRepository(getAppPrisma());
     const created = await participants.create({
       sportLeagueId: await participantLeagueId(getPrisma(), sport.id), ranking: null, name: 'Old Name', participantType: 'INDIVIDUAL', status: 'ACTIVE', isTestData: false,
     });
 
-    const updated = await participants.update(created.id, {
+    const updated = await participants.edit(created.id, {
       name: 'New Name',
       firstName: 'New',
       lastName: 'Name',

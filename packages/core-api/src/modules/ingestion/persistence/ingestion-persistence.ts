@@ -426,6 +426,9 @@ export class IngestionPersistence {
    * written, and the new and changed ones are written in one transaction, with the field sync's
    * follow-up jobs. A field with no row to write still writes those jobs, on their own: the
    * provider's games may have changed when its field did not.
+   *
+   * Unguarded: a field row's status is the feed's: a row the feed no longer lists is WITHDRAWN
+   * whatever it was, and a listed one takes the feed's status.
    */
   private async persistEventField(
     detail: FieldFeed,

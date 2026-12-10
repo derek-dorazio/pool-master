@@ -85,7 +85,7 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
 
   async resolveOpen(filter: ProviderSyncFindingResolveFilter, resolvedAt: Date): Promise<number> {
     const { count } = await this.prisma.providerSyncFinding.updateMany({
-      where: openWhere(filter),
+      where: { ...openWhere(filter), status: ProviderSyncFindingStatus.OPEN },
       data: { status: ProviderSyncFindingStatus.RESOLVED, statusChangedAt: resolvedAt, statusChangedByUserId: null },
     });
     return count;
@@ -93,7 +93,7 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
 
   async waiveOpen(filter: ProviderSyncFindingResolveFilter, change: Omit<ProviderSyncFindingStatusChange, 'status'>): Promise<number> {
     const { count } = await this.prisma.providerSyncFinding.updateMany({
-      where: openWhere(filter),
+      where: { ...openWhere(filter), status: ProviderSyncFindingStatus.OPEN },
       data: { status: ProviderSyncFindingStatus.WAIVED, waiveNote: change.waiveNote, statusChangedAt: change.changedAt, statusChangedByUserId: change.changedByUserId },
     });
     return count;
@@ -136,6 +136,10 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
     return row === null ? null : (await this.toFindings([row]))[0];
   }
 
+  /**
+   * Unguarded: a root admin sets the finding to the status they chose from the one they saw; of two
+   * choices made at once the later one stands.
+   */
   async setStatus(id: string, change: ProviderSyncFindingStatusChange): Promise<ProviderSyncFinding | null> {
     try {
       const row = await this.prisma.providerSyncFinding.update({
@@ -275,7 +279,7 @@ async function raiseIn(tx: Prisma.TransactionClient, raises: readonly ProviderSy
   const reopened = seenAgain.filter(({ row }) => row.status === ProviderSyncFindingStatus.RESOLVED);
   if (reopened.length > 0) {
     await tx.providerSyncFinding.updateMany({
-      where: { id: { in: reopened.map(({ row }) => row.id) } },
+      where: { id: { in: reopened.map(({ row }) => row.id) }, status: ProviderSyncFindingStatus.RESOLVED },
       data: { status: ProviderSyncFindingStatus.OPEN, statusChangedAt: seenAt, statusChangedByUserId: null, waiveNote: null },
     });
   }

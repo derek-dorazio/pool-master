@@ -533,6 +533,19 @@ export default tseslint.config(
     rules: { 'poolmaster/no-unawaited-send-error': 'error' },
   },
   {
+    // #2982: a repository port names each change, never a Partial<Entity> catch-all update; and a
+    // write that sets a status column says which status it moves from, or why not
+    // (rules/architecture-rules.md §5 One function per question). No baseline.
+    files: ['packages/shared/db/**/*ports.ts'],
+    plugins: { poolmaster },
+    rules: { 'poolmaster/no-catch-all-updates': 'error' },
+  },
+  {
+    files: ['packages/core-api/src/**/*.ts'],
+    plugins: { poolmaster },
+    rules: { 'poolmaster/guarded-status-writes': 'error' },
+  },
+  {
     // Backend source: one database call per loop iteration is the N+1 / fan-out shape most of
     // the performance audit found (#1158, #1240). Seeds and scripts sit outside src/.
     files: ['packages/core-api/src/**/*.ts'],

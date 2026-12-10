@@ -55,6 +55,8 @@ Already enforced mechanically, and therefore **not** triggers:
 | A `Json` column, or a feed key (`externalId`, `provider…Id`, `providerCode`) outside a `…ProviderMapping` table, in the Prisma schema | `rules:check:schema-shapes` (listed with owner or reason, shrink-only) |
 | A model with no `Definitive for:` line, a field with no `Source: … Write: ….` line, or a field changed while its comment was not | `rules:check:schema-docs` (models written before the rule listed with their missing lines, shrink-only) |
 | A `$queryRaw` / `$executeRaw` without a `poolmaster-allow-raw-sql` reason, any `…Unsafe` raw query or `Prisma.raw`, or a new marker not declared in `scripts/baseline-raises.json` | `poolmaster/no-raw-sql` (ESLint, per-file marker count, shrink-only) |
+| A repository port taking `Partial<Entity>` (or `Partial<Omit<Entity, …>>`) instead of a named method per change | `poolmaster/no-catch-all-updates` (ESLint, no baseline) |
+| A write that sets a status column without the status it moves from in its `where`, and no `Unguarded:` reason in the method's JSDoc | `poolmaster/guarded-status-writes` (ESLint, no baseline; review holds the reason) |
 | A Prisma `where` on `name` (plain or `equals`), or a `find`/`filter`/`some` callback or `a.name === b.name` comparing names or labels, without a `poolmaster-allow-name-match` reason | `poolmaster/no-name-match` (ESLint, shrink-only baseline) |
 
 Triggers cover only what needs **judgement** — things no scanner can infer and a file list

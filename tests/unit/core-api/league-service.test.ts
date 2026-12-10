@@ -6,7 +6,7 @@ import type {
   SquadMembershipRepository,
   SquadRepository,
 } from '@poolmaster/shared/db';
-import { EventEmailDelivery, LeagueFeatureSwitch, LeagueIconKey, LeaguePlan, LeagueRole, SquadMembershipStatus, TeamIconKey } from '@poolmaster/shared/domain';
+import { EventEmailDelivery, LeagueFeatureSwitch, LeagueIconKey, LeaguePlan, LeagueRole } from '@poolmaster/shared/domain';
 import { buildLeague, buildMembership, buildUser } from '../../factories';
 import {
   fakeLeagueMembershipRepo,
@@ -44,10 +44,6 @@ function createMockLeagueRepo(overrides: Partial<LeagueRepository> = {}): League
       createdAt: new Date(),
       updatedAt: new Date(),
     })),
-    update: mockFn<LeagueRepository['update']>(async (id, updates) => ({
-      ...buildLeague({ id }),
-      ...updates,
-    })),
     ...overrides,
   });
 }
@@ -62,7 +58,6 @@ function createMockMembershipRepo(
       createdAt: new Date(),
       updatedAt: new Date(),
     })),
-    update: jest.fn().mockResolvedValue(buildMembership()),
     ...overrides,
   });
 }
@@ -74,17 +69,6 @@ function createMockSquadRepo(overrides: Partial<SquadRepository> = {}): SquadRep
       id: 'new-squad-id',
       createdAt: new Date(),
       updatedAt: new Date(),
-    })),
-    update: mockFn<SquadRepository['update']>(async (id, updates) => ({
-      id,
-      leagueId: 'new-league-id',
-      createdBy: 'user-1',
-      name: "User One",
-      iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD,
-      isActive: true,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      ...updates,
     })),
     ...overrides,
   });
@@ -99,17 +83,6 @@ function createMockSquadMembershipRepo(
       id: 'new-squad-membership-id',
       createdAt: new Date(),
       updatedAt: new Date(),
-    })),
-    update: mockFn<SquadMembershipRepository['update']>(async (id, updates) => ({
-      id,
-      squadId: 'new-squad-id',
-      leagueId: 'new-league-id',
-      userId: 'user-1',
-      status: SquadMembershipStatus.ACTIVE,
-      joinedAt: new Date(),
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      ...updates,
     })),
     ...overrides,
   });
@@ -439,12 +412,7 @@ describe('LeagueService', () => {
 
       await service.inactivateLeague('league-1');
 
-      expect(leagueRepo.update).toHaveBeenCalledWith(
-        'league-1',
-        expect.objectContaining({
-          isActive: false,
-        }),
-      );
+      expect(leagueRepo.inactivate).toHaveBeenCalledWith('league-1');
     });
 
     it('rejects inactivation when the league is already inactive', async () => {
@@ -476,12 +444,7 @@ describe('LeagueService', () => {
 
       await service.activateLeague('league-1');
 
-      expect(leagueRepo.update).toHaveBeenCalledWith(
-        'league-1',
-        expect.objectContaining({
-          isActive: true,
-        }),
-      );
+      expect(leagueRepo.activate).toHaveBeenCalledWith('league-1');
     });
 
     it('pool-master-4uq: rejects activation when the league is already active', async () => {
@@ -516,8 +479,8 @@ describe('LeagueService', () => {
         iconKey: LeagueIconKey.SOCCER_BALL,
       });
 
-      expect(leagueRepo.update).toHaveBeenCalledTimes(1);
-      expect(leagueRepo.update).toHaveBeenCalledWith('league-1', {
+      expect(leagueRepo.replaceDetails).toHaveBeenCalledTimes(1);
+      expect(leagueRepo.replaceDetails).toHaveBeenCalledWith('league-1', {
         name: 'Updated League',
         description: 'Updated description',
         iconKey: LeagueIconKey.SOCCER_BALL,

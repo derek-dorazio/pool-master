@@ -234,7 +234,7 @@ export interface PointsProfileRepository {
 
 /** The writes a change of a league's points profile makes together (#2035). */
 export interface LeagueCupSettingsRepositories {
-  leagues: Pick<LeagueRepository, 'update'>;
+  leagues: Pick<LeagueRepository, 'replaceCupSettings'>;
   pointsProfiles: Pick<PointsProfileRepository, 'findOrCreateForLeague'>;
 }
 

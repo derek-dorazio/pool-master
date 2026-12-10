@@ -95,8 +95,13 @@ describe('request read memo with the Prisma repositories (#1176)', () => {
     const after = await runWithReadMemo(async () => {
       await leagues.findById(league.id);
       await memberships.findByLeagueAndUser(league.id, user.id);
-      await leagues.update(league.id, { cupName: 'Renamed Cup' });
-      await memberships.update(membership.id, { status: LeagueMembershipStatus.INACTIVE });
+      await leagues.replaceCupSettings(league.id, {
+        cupName: 'Renamed Cup',
+        platformPointsProfileId: league.platformPointsProfileId,
+        platformChampionshipProfileId: league.platformChampionshipProfileId,
+        hallOfLameVisible: league.hallOfLameVisible,
+      });
+      await memberships.inactivate(membership.id);
       return {
         league: await leagues.findById(league.id),
         membership: await memberships.findByLeagueAndUser(league.id, user.id),
@@ -165,7 +170,7 @@ describe('request read memo with the Prisma repositories (#1176)', () => {
 
     const after = await runWithReadMemo(async () => {
       await new PrismaMembershipTransaction(getAppPrisma()).run(async (repos) => {
-        await repos.leagueMemberships.update(membership.id, { status: LeagueMembershipStatus.INACTIVE });
+        await repos.leagueMemberships.inactivate(membership.id);
         // Outside the transaction, so it sees the row as it was before the write.
         await memberships.findByLeagueAndUser(league.id, user.id);
       });
@@ -219,7 +224,7 @@ describe('request read memo with the Prisma repositories (#1176)', () => {
       await users.findById(user.id);
       await squads.findById(squad.id);
       await users.update(user.id, { firstName: 'Renamed' });
-      await squads.update(squad.id, { name: 'Renamed Team' });
+      await squads.editDetails(squad.id, { name: 'Renamed Team' });
       return { user: await users.findById(user.id), squad: await squads.findById(squad.id) };
     });
 
@@ -247,7 +252,7 @@ describe('request read memo with the Prisma repositories (#1176)', () => {
 
     const after = await runWithReadMemo(async () => {
       await new PrismaMembershipTransaction(getAppPrisma()).run(async (repos) => {
-        await repos.squads.update(squad.id, { isActive: false });
+        await repos.squads.inactivate(squad.id);
         // Outside the transaction, so it sees the row as it was before the write.
         await squads.findById(squad.id);
       });

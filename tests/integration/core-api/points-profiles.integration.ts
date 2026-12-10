@@ -98,12 +98,19 @@ describe('points profiles (#2035)', () => {
     const league = await seedLeague();
     const settings = new PrismaLeagueCupSettingsTransaction(getAppPrisma());
 
-    const saved = await settings.run(async (repos) => repos.leagues.update(league.id, {
+    const cupSettings = {
+      cupName: league.cupName,
+      platformPointsProfileId: league.platformPointsProfileId,
+      platformChampionshipProfileId: league.platformChampionshipProfileId,
+      hallOfLameVisible: league.hallOfLameVisible,
+    };
+    const saved = await settings.run(async (repos) => repos.leagues.replaceCupSettings(league.id, {
+      ...cupSettings,
       platformPointsProfileId: (await repos.pointsProfiles.findOrCreateForLeague(league.id, placesOf([8, 4]))).id,
     }));
     await expect(settings.run(async (repos) => {
       await repos.pointsProfiles.findOrCreateForLeague(league.id, placesOf([6, 2]));
-      return repos.leagues.update(randomUUID(), { platformPointsProfileId: STANDARD_PROFILE.id });
+      return repos.leagues.replaceCupSettings(randomUUID(), { ...cupSettings, platformPointsProfileId: STANDARD_PROFILE.id });
     })).rejects.toThrow();
 
     const own = await getPrisma().platformPointsProfile.findMany({ where: { ownerLeagueId: league.id }, select: { id: true } });

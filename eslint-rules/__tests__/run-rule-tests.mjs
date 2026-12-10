@@ -45,6 +45,8 @@ import noUnawaitedSendError from '../no-unawaited-send-error.mjs';
 import noQueryInLoop from '../no-query-in-loop.mjs';
 import noListLookup from '../no-list-lookup.mjs';
 import followUpsViaDomainEvents from '../follow-ups-via-domain-events.mjs';
+import guardedStatusWrites from '../guarded-status-writes.mjs';
+import noCatchAllUpdates from '../no-catch-all-updates.mjs';
 
 const ruleTester = new RuleTester({
   languageOptions: {
@@ -1796,6 +1798,74 @@ ruleTester.run('no-name-match', noNameMatch, {
       filename: 'legacy.ts',
       options: [{ baseline: { 'legacy.ts': 1 } }],
       errors: [{ messageId: 'overBaseline' }, { messageId: 'overBaseline' }],
+    },
+  ],
+});
+
+// #2982: a repository port names each change; no Partial<Entity> catch-all update.
+ruleTester.run('no-catch-all-updates', noCatchAllUpdates, {
+  valid: [
+    'interface SquadRepository { rename(id: string, name: string): Promise<Squad>; }',
+    // A typed edit that lists the columns it may change.
+    'interface SquadRepository { editDetails(id: string, details: Partial<Pick<Squad, "name" | "iconKey">>): Promise<Squad>; }',
+    'type SquadDetailsEdit = Partial<Pick<Squad, "name" | "iconKey">>;',
+  ],
+  invalid: [
+    {
+      code: 'interface SquadRepository { update(id: string, updates: Partial<Squad>): Promise<Squad>; }',
+      errors: [{ messageId: 'catchAll' }],
+    },
+    // An Omit of the entity still takes every other column.
+    { code: 'type LeagueUpdates = Partial<Omit<League, "id" | "leagueCode">>;', errors: [{ messageId: 'catchAll' }] },
+    {
+      code: 'interface ContestConfigurationRepository { update(id: string, updates: Partial<ContestConfigurationWrite> & { contestName?: string }): Promise<void>; }',
+      errors: [{ messageId: 'catchAll' }],
+    },
+  ],
+});
+
+// #2982: a write that sets a status column says which status it moves from, or its JSDoc says why not.
+ruleTester.run('guarded-status-writes', guardedStatusWrites, {
+  valid: [
+    // Guarded: only while still PENDING.
+    'class R { async revokePending(id) { return this.prisma.invitation.updateManyAndReturn({ where: { id, status: "PENDING" }, data: { status: "REVOKED" } }); } }',
+    // A status read from a list of states it may move from.
+    'class R { async resolve(ids) { await this.prisma.finding.updateMany({ where: { id: { in: ids }, status: { in: ["OPEN", "WAIVED"] } }, data: { status: "RESOLVED" } }); } }',
+    // A write that sets no status column.
+    'class R { async rename(id, name) { await this.prisma.squad.update({ where: { id }, data: { name } }); } }',
+    // The JSDoc says why the status is not a move.
+    'class R {\n  /**\n   * Writes the feed\'s result.\n   *\n   * Unguarded: the feed\'s value replaces the last one.\n   */\n  async apply(id, status) { await this.prisma.game.update({ where: { id }, data: { status } }); }\n}',
+    // The reason on a method covers a write inside its transaction callback.
+    'class R {\n  /** Unguarded: under the contest lock every entry is submitted. */\n  async draw(ids) { return this.prisma.$transaction(async (tx) => tx.entry.updateMany({ where: { id: { in: ids } }, data: { status: "SUBMITTED" } })); }\n}',
+    // A function declaration documents its own writes.
+    '/** Unguarded: a player\'s row follows the feed. */\nexport async function writeRows(prisma, ids) { await prisma.row.updateMany({ where: { id: { in: ids } }, data: { status: "WITHDRAWN" } }); }',
+    // A guarded upsert: its update sets no status.
+    'class R { async touch(key) { await this.prisma.slot.upsert({ where: { key }, create: { key, status: "DRAFT" }, update: { seenAt: new Date() } }); } }',
+  ],
+  invalid: [
+    {
+      code: 'class R { async revoke(id) { await this.prisma.invitation.update({ where: { id }, data: { status: "REVOKED" } }); } }',
+      errors: [{ messageId: 'unguarded' }],
+    },
+    // A column named for its status counts too.
+    {
+      code: 'class R { async setWindow(id, w) { await this.prisma.slot.update({ where: { id }, data: { windowStatus: w.status } }); } }',
+      errors: [{ messageId: 'unguarded' }],
+    },
+    // An upsert's update is held the same way.
+    {
+      code: 'class R { async settle(key, next) { await this.prisma.slot.upsert({ where: { key }, create: { key, status: next }, update: { status: next } }); } }',
+      errors: [{ messageId: 'unguarded' }],
+    },
+    // A JSDoc without the Unguarded line does not excuse it.
+    {
+      code: 'class R {\n  /** Moves the job on. */\n  async run(id) { await this.prisma.job.updateMany({ where: { id }, data: { status: "RUNNING" } }); }\n}',
+      errors: [{ messageId: 'unguarded' }],
+    },
+    // An Unguarded line needs its reason.
+    {
+      code: 'class R {\n  /**\n   * Unguarded:\n   */\n  async run(id) { await this.prisma.job.update({ where: { id }, data: { status: "RUNNING" } }); }\n}',
+      errors: [{ messageId: 'emptyReason' }],
     },
   ],
 });

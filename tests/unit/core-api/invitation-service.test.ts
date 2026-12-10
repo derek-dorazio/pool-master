@@ -109,7 +109,6 @@ function createMockMembershipRepo(
       createdAt: new Date(),
       updatedAt: new Date(),
     })),
-    update: jest.fn().mockResolvedValue(buildMembership()),
     ...overrides,
   });
 }
@@ -118,7 +117,6 @@ function createMockLeagueRepo(overrides: Partial<LeagueRepository> = {}): League
   return fakeLeagueRepo({
     findById: jest.fn().mockResolvedValue(buildLeague({ id: 'league-1' })),
     create: jest.fn().mockResolvedValue(buildLeague()),
-    update: jest.fn().mockResolvedValue(buildLeague()),
     ...overrides,
   });
 }
@@ -130,17 +128,6 @@ function createMockSquadRepo(overrides: Partial<SquadRepository> = {}): SquadRep
       id: 'new-squad-id',
       createdAt: new Date(),
       updatedAt: new Date(),
-    })),
-    update: mockFn<SquadRepository['update']>(async (id, updates) => ({
-      id,
-      leagueId: 'league-1',
-      createdBy: 'user-1',
-      name: "User One",
-      iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD,
-      isActive: true,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      ...updates,
     })),
     ...overrides,
   });
@@ -156,17 +143,6 @@ function createMockSquadMembershipRepo(
       id: 'new-squad-membership-id',
       createdAt: new Date(),
       updatedAt: new Date(),
-    })),
-    update: mockFn<SquadMembershipRepository['update']>(async (id, updates) => ({
-      id,
-      squadId: 'new-squad-id',
-      leagueId: 'league-1',
-      userId: 'user-1',
-      status: SquadMembershipStatus.ACTIVE,
-      joinedAt: new Date(),
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      ...updates,
     })),
     ...overrides,
   });
@@ -959,19 +935,37 @@ describe('InvitationService', () => {
       await service.acceptInvitation('valid-code', 'returning-user');
 
       expect(membershipRepo.create).not.toHaveBeenCalled();
-      expect(membershipRepo.update).toHaveBeenCalledWith(
-        inactiveMembership.id,
-        expect.objectContaining({
-          role: LeagueRole.MEMBER,
-          status: LeagueMembershipStatus.ACTIVE,
-        }),
-      );
-      expect(squadMembershipRepo.update).toHaveBeenCalledWith(
-        'inactive-squad-membership-id',
-        expect.objectContaining({
-          status: SquadMembershipStatus.ACTIVE,
-        }),
-      );
+      expect(membershipRepo.rejoinAsMember).toHaveBeenCalledWith(inactiveMembership.id, expect.any(Date));
+      expect(squadMembershipRepo.reactivate).toHaveBeenCalledWith('inactive-squad-membership-id', expect.any(Date));
+    });
+
+    it('refuses as already a member when another request rejoined the returning member first, writing no team seat', async () => {
+      const invitationRepo = createMockInvitationRepo({
+        findByCode: jest.fn().mockResolvedValue(buildInvitation({
+          leagueId: 'league-1', inviteCode: 'valid-code', status: InvitationStatus.PENDING, expiresAt: new Date('2099-01-01'),
+        })),
+      });
+      const membershipRepo = createMockMembershipRepo({
+        findByLeagueAndUser: jest.fn().mockResolvedValue(buildMembership({
+          id: 'membership-1', leagueId: 'league-1', userId: 'returning-user', status: LeagueMembershipStatus.INACTIVE,
+        })),
+        rejoinAsMember: jest.fn().mockResolvedValue(null),
+      });
+      const squadMembershipRepo = createMockSquadMembershipRepo();
+      const service = new InvitationService(invitationDeps({
+        invitations: invitationRepo,
+        memberships: membershipRepo,
+        leagues: createMockLeagueRepo(),
+        squads: createMockSquadRepo(),
+        squadMemberships: squadMembershipRepo,
+        users: createProvisioningUsers(),
+        contests: NO_CONTESTS,
+        memberJoined: NOBODY_TOLD,
+      }));
+
+      await expect(service.acceptInvitation('valid-code', 'returning-user')).rejects.toMatchObject({ code: 'LEAGUE_ALREADY_MEMBER' });
+      expect(squadMembershipRepo.create).not.toHaveBeenCalled();
+      expect(squadMembershipRepo.reactivate).not.toHaveBeenCalled();
     });
 
     it('throws InvitationNotFoundError for unknown code', async () => {
