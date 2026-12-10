@@ -21,6 +21,10 @@
  *     counts; a `query` that is not an object literal, or spreads one in that is not, counts as
  *     sending every parameter. Known floor: a `?<name>=` the API writes exempts that name on every
  *     route, not only the one its URL names.
+ *   - **Public methods.** Each public method of a class in core-api source is referenced by
+ *     production code: through the class, through a member of a port or base class it implements
+ *     or extends, or through a same-named member of a type the class is assignable to. A method
+ *     only tests call is a test-only path (rules/testing-rules.md §1B); so is one nothing calls.
  *
  * Usage: `node scripts/check-query-callers.mjs` (`--list` prints each input with its production
  * callers).
@@ -134,6 +138,114 @@ function calledDeclarations(checker, call) {
   let symbol = checker.getSymbolAtLocation(name);
   if (symbol && symbol.flags & ts.SymbolFlags.Alias) symbol = checker.getAliasedSymbol(symbol);
   return symbol?.getDeclarations() ?? [];
+}
+
+/** The name a member reference reads: `a.name`, `a['name']`, or `{ name }` taken from an object. */
+function referencedName(node) {
+  if (ts.isPropertyAccessExpression(node)) return node.name;
+  if (ts.isElementAccessExpression(node) && ts.isStringLiteralLike(node.argumentExpression)) return node.argumentExpression;
+  if (ts.isBindingElement(node) && ts.isObjectBindingPattern(node.parent)) return node.propertyName ?? node.name;
+  return null;
+}
+
+/** The declarations a member reference resolves to. */
+function referencedDeclarations(checker, node, name) {
+  // A destructured name is a local of its own; the member is the property of what it is taken from.
+  const symbol = ts.isBindingElement(node)
+    ? (ts.isIdentifier(name) || ts.isStringLiteralLike(name) ? checker.getTypeAtLocation(node.parent).getProperty(name.text) : undefined)
+    : checker.getSymbolAtLocation(name);
+  return symbol?.getDeclarations() ?? [];
+}
+
+/** The types a class declares it extends or implements, with theirs in turn. */
+function heritageTypes(checker, classNode) {
+  const pending = [];
+  for (const clause of classNode.heritageClauses ?? []) for (const type of clause.types) pending.push(checker.getTypeAtLocation(type));
+  const seen = new Set();
+  while (pending.length > 0) {
+    const type = pending.pop();
+    if (seen.has(type)) continue;
+    seen.add(type);
+    const target = type.target ?? type;
+    if (target.isClassOrInterface()) pending.push(...checker.getBaseTypes(target));
+  }
+  return [...seen];
+}
+
+/**
+ * Public methods of production classes that no production code calls (rules/testing-rules.md §1B
+ * *Forbidden Application-Code Patterns*): `[{ file, line, method, tests }]`, `tests` the number of
+ * test files that name it. A method counts as called when production code references it (a call,
+ * a property read or a destructured name) through the class, through a member of an interface or
+ * class it extends or implements, or through a same-named member of a type the class is
+ * assignable to (a port it fits without naming it). A member a library type declares is the
+ * library's to call, so it counts too. Private and protected methods are the compiler's.
+ *
+ * `classFile(fileName)` picks the files whose classes are checked; `production(fileName)` tells a
+ * production file from a test.
+ */
+export function findTestOnlyMethods(program, { classFile, production = isProductionFile, relativeTo = repoRoot } = {}) {
+  const checker = program.getTypeChecker();
+  const references = new Map();
+  for (const source of program.getSourceFiles()) {
+    if (source.isDeclarationFile || source.fileName.includes('/node_modules/')) continue;
+    const fromProduction = production(source.fileName);
+    const visit = (node) => {
+      const name = referencedName(node);
+      if (name) {
+        for (const declaration of referencedDeclarations(checker, node, name)) {
+          let counts = references.get(declaration);
+          if (!counts) references.set(declaration, counts = { production: false, tests: new Set() });
+          if (fromProduction) counts.production = true;
+          else counts.tests.add(source.fileName);
+        }
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(source);
+  }
+  const productionMembers = new Map();
+  for (const [declaration, counts] of references) {
+    if (!counts.production || !declaration.name || !ts.isIdentifier(declaration.name)) continue;
+    if (!(ts.isMethodSignature(declaration) || ts.isPropertySignature(declaration) || ts.isMethodDeclaration(declaration) || ts.isPropertyDeclaration(declaration))) continue;
+    const list = productionMembers.get(declaration.name.text) ?? [];
+    list.push(declaration);
+    productionMembers.set(declaration.name.text, list);
+  }
+  const calledInProduction = (declaration) => references.get(declaration)?.production === true;
+
+  const findings = [];
+  for (const source of program.getSourceFiles()) {
+    if (source.isDeclarationFile || !classFile(source.fileName) || !production(source.fileName)) continue;
+    const visit = (node) => {
+      if (ts.isClassDeclaration(node) && node.name) {
+        const instance = checker.getTypeAtLocation(node);
+        const bases = heritageTypes(checker, node);
+        for (const member of node.members) {
+          if (!ts.isMethodDeclaration(member) || !ts.isIdentifier(member.name)) continue;
+          if (ts.getCombinedModifierFlags(member) & (ts.ModifierFlags.Private | ts.ModifierFlags.Protected)) continue;
+          if (calledInProduction(member)) continue;
+          const name = member.name.text;
+          const inherited = bases.flatMap((base) => base.getProperty(name)?.getDeclarations() ?? []);
+          if (inherited.some((declaration) => calledInProduction(declaration) || declaration.getSourceFile().fileName.includes('/node_modules/'))) continue;
+          const fits = (productionMembers.get(name) ?? []).some((declaration) => declaration !== member
+            && (ts.isInterfaceDeclaration(declaration.parent) || ts.isTypeLiteralNode(declaration.parent) || ts.isClassLike(declaration.parent))
+            && checker.isTypeAssignableTo(instance, checker.getTypeAtLocation(declaration.parent)));
+          if (fits) continue;
+          const { line } = source.getLineAndCharacterOfPosition(member.name.getStart(source));
+          findings.push({
+            file: relative(relativeTo, source.fileName),
+            line: line + 1,
+            method: `${node.name.text}.${name}`,
+            tests: references.get(member)?.tests.size ?? 0,
+          });
+        }
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(source);
+  }
+  return findings;
 }
 
 /** A whole-program view: core-api source and its scripts, with the tests so test-only inputs are named. */
@@ -413,7 +525,8 @@ function productionClientFiles() {
 }
 
 function main(argv) {
-  const entries = readRepositoryInputs();
+  const program = createCallerProgram();
+  const entries = readRepositoryInputs({ program });
   const document = JSON.parse(readFileSync(join(repoRoot, 'packages/shared/generated/openapi.json'), 'utf8'));
   const routes = readRouteQueryParameters(document);
   const clients = readClientQueryKeys(productionClientFiles(), routes);
@@ -424,9 +537,12 @@ function main(argv) {
   }
   const repositoryFindings = checkRepositoryInputs(entries);
   const routeFindings = checkRouteParameters(routes, clients);
+  const coreApiSource = join(repoRoot, 'packages/core-api/src') + '/';
+  const methodFindings = findTestOnlyMethods(program, { classFile: (fileName) => fileName.startsWith(coreApiSource) })
+    .map((finding) => `${finding.file}:${finding.line} ${finding.method} (named by ${finding.tests} test file${finding.tests === 1 ? '' : 's'})`);
   const inputCount = entries.reduce((total, entry) => total + entry.inputs.length, 0);
   const parameterCount = routes.reduce((total, route) => total + route.parameters.length, 0);
-  console.log(`Query callers: ${inputCount} optional inputs of ${entries.length} forked query methods and ${parameterCount} query parameters of ${routes.length} routes, each sent by a production caller.`);
+  console.log(`Query callers: ${inputCount} optional inputs of ${entries.length} forked query methods and ${parameterCount} query parameters of ${routes.length} routes, each sent by a production caller; every public method of a core-api class called by production code.`);
   let failed = false;
   const report = (title, lines, advice) => {
     if (lines.length === 0) return;
@@ -444,6 +560,11 @@ function main(argv) {
     'Route query parameters no production client sends',
     routeFindings,
     'Delete the parameter from the route\'s query schema and the read behind it, with the tests that send it (rules/testing-rules.md §9C *Every case has a production caller*).',
+  );
+  report(
+    'Public methods no production code calls',
+    methodFindings,
+    'Delete the method and its tests, or test it through the production path that should call it (rules/testing-rules.md §1B *Forbidden Application-Code Patterns*). There is no baseline and no allow comment.',
   );
   return failed ? 1 : 0;
 }
