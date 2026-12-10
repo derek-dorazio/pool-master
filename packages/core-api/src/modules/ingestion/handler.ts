@@ -6,7 +6,6 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type {
   EventSyncRequest,
-  ProviderSyncRunListQuery,
   UpdateProviderLeagueRequest,
   UpdateProviderRequest,
 } from '@poolmaster/shared/dto';
@@ -23,7 +22,6 @@ import {
   toProviderManualSyncSubmissionResponse,
   toProviderListResponse,
   toProviderSyncRunDetailDto,
-  toProviderSyncRunDto,
 } from '../../mappers';
 
 /** The ingestion route handlers; each calls its service. */
@@ -35,7 +33,6 @@ export function createIngestionHandlers(
     listProviders,
     updateProvider,
     updateProviderLeague,
-    listSyncRuns,
     getSyncRun,
     submitEventSync,
   };
@@ -62,24 +59,6 @@ export function createIngestionHandlers(
   ) {
     const saved = await providerSettings.updateLeague(request.params.providerId, request.params.providerLeagueId, request.body);
     return reply.send({ league: toProviderLeagueDto(saved) });
-  }
-
-  async function listSyncRuns(
-    request: FastifyRequest<{ Querystring: ProviderSyncRunListQuery }>,
-    reply: FastifyReply,
-  ) {
-    const logger = request.contextLogger ?? request.log;
-    const { providerId, sport, status, from, to } = request.query;
-    logger.debug({ providerId, sport, status, from, to }, 'Listing provider sync runs');
-    const syncRuns = await ingestionService.listSyncRuns({
-      providerId,
-      sport,
-      status,
-      from: from ? new Date(from) : undefined,
-      to: to ? new Date(to) : undefined,
-    });
-    logger.info({ count: syncRuns.length }, 'Listed provider sync runs');
-    return reply.send({ syncRuns: syncRuns.map(toProviderSyncRunDto) });
   }
 
   async function getSyncRun(

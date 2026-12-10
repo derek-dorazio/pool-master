@@ -26,7 +26,6 @@ import {
   ProviderSyncFindingResponseSchema,
   ProviderSyncFindingSlotChoiceListResponseSchema,
   ProviderSyncRunDetailDtoSchema,
-  ProviderSyncRunListResponseSchema,
   ActivityListResponseSchema,
   CustomerLeagueListResponseSchema,
   CustomerUserListResponseSchema,
@@ -191,19 +190,6 @@ async function seedSettingsChanges(changes: number) {
       data: { configKey: PLAN_SETTINGS.key, previousJson: value, newJson: value, changedById: admin.user.id },
     });
   }
-  return createTestUser({ isRootAdmin: true });
-}
-
-/** A root admin, and `runs` BALLDONTLIE sync runs, all submitted in the last hour. */
-async function seedSyncRuns(runs: number) {
-  await getPrisma().providerSyncRun.createMany({
-    data: Array.from({ length: runs }, () => ({
-      kind: 'SCORES',
-      trigger: 'SCHEDULE',
-      providerId: BALLDONTLIE_TEST_PROVIDER_ID,
-      status: ProviderSyncRunStatus.COMPLETED,
-    })),
-  });
   return createTestUser({ isRootAdmin: true });
 }
 
@@ -784,15 +770,6 @@ describe('root admin reads cost the same statements for 2 rows as for 20', () =>
         return syncs.length;
       },
       statements: 9,
-    });
-  });
-
-  it('GET the sync runs: the same statements for 2 runs as for 20', async () => {
-    await expectConstantQueries({
-      route: 'GET /api/v1/ingestion/sync-runs',
-      seed: seedSyncRuns,
-      call: (rootAdmin) => get('/api/v1/ingestion/sync-runs', rootAdmin),
-      rowsShown: (response) => okBody(response, ProviderSyncRunListResponseSchema).syncRuns.length,
     });
   });
 

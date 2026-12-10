@@ -1,5 +1,5 @@
 import { expect } from '@jest/globals';
-import { BackgroundJobKind, BackgroundJobStatus, BackgroundJobType, JobTrigger, type BackgroundJob, type SportLeague } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, JobTrigger, type BackgroundJob, type SportLeague } from '@poolmaster/shared/domain';
 import type { BackgroundJobRequeue } from '@poolmaster/shared/db';
 import { ActivityService } from '../../../packages/core-api/src/modules/activity/activity-service';
 import { SCHEDULED_SCORES_RUN } from '../../support/sync-run-fixtures';
@@ -59,16 +59,14 @@ describe('ActivityService', () => {
     }
   });
 
-  it('keeps a window the caller gives, and asks for the job types of the kind it names', async () => {
+  it('keeps a window the caller gives', async () => {
     const { service, findActivity } = build();
     const from = new Date('2026-11-01T00:00:00.000Z');
     const to = new Date('2026-11-02T00:00:00.000Z');
 
-    await service.list({ kind: BackgroundJobKind.SETTLEMENT, status: BackgroundJobStatus.FAILED, from, to });
+    await service.list({ from, to });
 
     expect(findActivity).toHaveBeenCalledWith({
-      types: [BackgroundJobType.SETTLE_SLOT_CONTESTS, BackgroundJobType.SETTLE_CONTEST, BackgroundJobType.RESETTLE_SLOT_CONTESTS, BackgroundJobType.RESETTLE_CONTEST, BackgroundJobType.CLOSE_RESETTLED_SLOT_FINDINGS, BackgroundJobType.SETTLE_GAME_CONTESTS, BackgroundJobType.SETTLE_GAME_CONTEST],
-      status: BackgroundJobStatus.FAILED,
       sportLeagueId: undefined,
       sportEventId: undefined,
       createdFrom: from,

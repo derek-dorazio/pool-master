@@ -86,8 +86,6 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository {
       })).map((event) => event.id);
     const rows = await this.prisma.backgroundJob.findMany({
       where: {
-        ...(filter.types !== undefined && { type: { in: [...filter.types] } }),
-        ...(filter.status !== undefined && { status: filter.status }),
         ...(filter.sportEventId !== undefined && { sportEventId: filter.sportEventId }),
         ...(filter.sportLeagueId !== undefined && {
           OR: [

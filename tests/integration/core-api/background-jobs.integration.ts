@@ -527,8 +527,6 @@ describe('Activity reads and job results (#1819)', () => {
     await expect(repository().findActivity({ sportLeagueId: sportLeague.id, createdFrom: at(72), createdTo: at(0) }).then(ids))
       .resolves.toEqual([leagueSync.id, eventSettle.id, oldEventSettle.id]);
     await expect(repository().findActivity({ sportEventId: event.id, ...window }).then(ids)).resolves.toEqual([eventSettle.id]);
-    await expect(repository().findActivity({ sportLeagueId: sportLeague.id, types: ['SYNC_LEAGUE_EVENTS'], ...window }).then(ids)).resolves.toEqual([leagueSync.id]);
-    await expect(repository().findActivity({ sportLeagueId: sportLeague.id, status: 'QUEUED', ...window }).then(ids)).resolves.toEqual([eventSettle.id]);
     await expect(repository().findActivity(window)).resolves.toHaveLength(5);
   });
 

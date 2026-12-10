@@ -32,7 +32,7 @@ export function activityModule(fastify: FastifyInstance, opts: ActivityModuleOpt
     schema: {
       tags: ['Activity'],
       summary: 'List background jobs for the Activity grid',
-      description: 'Every background job queued inside a window (syncs, emails, settlements, releases and the rest), filtered by kind, status, sport league and event, newest first. '
+      description: 'Every background job queued inside a window (syncs, emails, settlements, releases and the rest), narrowed to a sport league or an event, newest first. The grid filters by kind and status itself. '
         + 'Nothing pages the result; the filters narrow it. `to` defaults to now; `from` to 24 hours before it, or to 30 days before it (every job kept) when a sportLeagueId or sportEventId narrows the read. '
         + 'A `from` after `to` answers 400 ACTIVITY_WINDOW_INVALID. A league\'s activity is its own jobs and the jobs on any of its events. Each sync job names the sync runs it ran; read one with getProviderSyncRun.',
       operationId: 'listActivity',
@@ -40,10 +40,8 @@ export function activityModule(fastify: FastifyInstance, opts: ActivityModuleOpt
       response: { 200: schemaRef('ActivityListResponse'), 400: envelope, 401: envelope, 403: envelope, 429: envelope },
     },
     handler: async (request: FastifyRequest<{ Querystring: ActivityListQuery }>): Promise<ActivityListResponse> => {
-      const { kind, status, sportLeagueId, sportEventId, from, to } = request.query;
+      const { sportLeagueId, sportEventId, from, to } = request.query;
       const jobs = await opts.activity.list({
-        kind,
-        status,
         sportLeagueId,
         sportEventId,
         from: from === undefined ? undefined : new Date(from),
