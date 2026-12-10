@@ -204,8 +204,8 @@ function world({
     contests: fakeContestRepo({
       findById: mockFn<ContestRepository['findById']>(async (id) => contests.get(id) ?? null),
       findIdsCoveringSeasonSlot: coveringReads,
-      findBySportEvent: mockFn<ContestRepository['findBySportEvent']>(async (sportEventId, filter) =>
-        [...contests.values()].filter((contest) => contest.sportEventIds.includes(sportEventId) && !filter?.excludeStatuses?.includes(contest.status))),
+      findBySportEvent: mockFn<ContestRepository['findBySportEvent']>(async (sportEventId, statuses) =>
+        [...contests.values()].filter((contest) => contest.sportEventIds.includes(sportEventId) && statuses.includes(contest.status))),
       transitionStatus: mockFn<ContestRepository['transitionStatus']>(async (id, transition) => {
         const contest = contestOf(id);
         if (!transition.from.includes(contest.status)) return false;
@@ -294,7 +294,7 @@ describe('ContestSettlementService.contestIdsToSettleOnSlot', () => {
 
     await expect(w.service.contestIdsToSettleOnSlot(SLOT)).resolves.toEqual(['majors', 'majors-2']);
 
-    expect(w.coveringReads.mock.calls).toEqual([[SLOT, { excludeStatuses: [ContestStatus.COMPLETED, ContestStatus.DRAFT] }]]);
+    expect(w.coveringReads.mock.calls).toEqual([[SLOT, Object.values(ContestStatus).filter((status) => status !== ContestStatus.COMPLETED && status !== ContestStatus.DRAFT)]]);
   });
 });
 

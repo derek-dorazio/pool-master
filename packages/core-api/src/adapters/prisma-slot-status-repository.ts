@@ -53,7 +53,7 @@ export class PrismaSlotStatusRepository implements SlotStatusRepository {
   }
 
   async findUnplayedCandidate(seasonSlotId: string): Promise<UnplayedSlotCandidate | null> {
-    const slot = await this.prisma.sportLeagueSeasonCompetitionSlot.findFirst({
+    const slot = await this.prisma.sportLeagueSeasonCompetitionSlot.findUnique({
       where: { id: seasonSlotId, ...UNPLAYED_CANDIDATE },
       select: { id: true, sportLeagueId: true, sportLeagueSeasonCompetitionId: true },
     });
@@ -64,7 +64,7 @@ export class PrismaSlotStatusRepository implements SlotStatusRepository {
     return this.prisma.$transaction(async (tx) => {
       // The candidate check reads the slot by its id; the write is guarded by its status alone, as an
       // update filtering on the slot's event and contests would read their tables whole.
-      const candidate = await tx.sportLeagueSeasonCompetitionSlot.findFirst({ where: { id: seasonSlotId, ...UNPLAYED_CANDIDATE }, select: { id: true } });
+      const candidate = await tx.sportLeagueSeasonCompetitionSlot.findUnique({ where: { id: seasonSlotId, ...UNPLAYED_CANDIDATE }, select: { id: true } });
       if (candidate === null) return false;
       const moved = await tx.sportLeagueSeasonCompetitionSlot.updateMany({
         where: { id: seasonSlotId, status: PrismaSeasonSlotStatus.SCHEDULED },

@@ -490,7 +490,7 @@ describe('EventLifecycleService — the job that settles a finished slot\'s cont
     const answer = await lifecycleService(contests, seededEvents({ status: SportEventStatus.IN_PROGRESS, startDate: STARTED_EVENT_START }).sportEvents, fakeLogger(), jobs, settlement).settleSlotContests(payload(), now);
 
     expect(answer).toEqual(new RunAgainLater(now, '1 contest(s) not live yet'));
-    expect(contests.contests.findIdsCoveringSeasonSlot).toHaveBeenCalledWith('season-slot-1', { statuses: [ContestStatus.OPEN] });
+    expect(contests.contests.findIdsCoveringSeasonSlot).toHaveBeenCalledWith('season-slot-1', [ContestStatus.OPEN]);
     expect(hasActiveJob).toHaveBeenCalledWith(BackgroundJobType.ACTIVATE_EVENT_CONTESTS, 'sport-event-1', now);
     expect(enqueueAll.mock.calls).toEqual([[[settleContestRow('contest-2', settleAt)]]]);
     expect(contests.contests.transitionStatuses).not.toHaveBeenCalled();
@@ -598,9 +598,7 @@ describe('EventLifecycleService taking contests live', () => {
     expect(statusJobs()).toContainEqual(activateJob);
     expect(await service.activateEventContests({ sportEventId: 'sport-event-1' })).toEqual({ changedCount: 1 });
 
-    expect(contests.contests.findBySportEvent).toHaveBeenCalledWith('sport-event-1', {
-      statuses: [ContestStatus.OPEN, ContestStatus.DRAFT],
-    });
+    expect(contests.contests.findBySportEvent).toHaveBeenCalledWith('sport-event-1', [ContestStatus.OPEN, ContestStatus.DRAFT]);
     expect(contests.contests.transitionStatuses).toHaveBeenCalledWith(['contest-1'], expect.objectContaining({
       from: [ContestStatus.OPEN],
       to: ContestStatus.ACTIVE,
@@ -884,7 +882,7 @@ describe('EventLifecycleService settling a decided Game\'s squares contests in a
     const answer = await lifecycleService(contests, seededEvents({ status: SportEventStatus.IN_PROGRESS, startDate: STARTED_EVENT_START }).sportEvents, fakeLogger(), jobs, settlement).settleFinishedGameContests(payload, now);
 
     expect(answer).toEqual(new RunAgainLater(now, '1 contest(s) not live yet'));
-    expect(contests.contests.findSquaresOnGames).toHaveBeenCalledWith(['game-1'], { statuses: [ContestStatus.OPEN] });
+    expect(contests.contests.findSquaresOnGames).toHaveBeenCalledWith(['game-1'], [ContestStatus.OPEN]);
     expect(enqueueAll.mock.calls).toEqual([[[expect.objectContaining({ type: BackgroundJobType.SETTLE_GAME_CONTEST, payload: { ...payload, contestId: 'squares-2' } })]]]);
     expect(contests.contests.transitionStatuses).not.toHaveBeenCalled();
   });
@@ -1142,7 +1140,7 @@ describe('EventLifecycleService — a live contest reopens when its cutoff moves
 
     await follow(deps, postponedEvents(NEW_START));
 
-    expect(deps.contests.findBySportEvent).toHaveBeenCalledWith('sport-event-1', { statuses: [ContestStatus.ACTIVE] });
+    expect(deps.contests.findBySportEvent).toHaveBeenCalledWith('sport-event-1', [ContestStatus.ACTIVE]);
     expect(deps.contests.transitionStatuses).toHaveBeenCalledWith(['contest-1'], expect.objectContaining({ from: [ContestStatus.ACTIVE], to: ContestStatus.OPEN }));
     expect(reopenedStarts(deps.contests.transitionStatuses)).toEqual([{ contestId: 'contest-1', startsAt: NEW_START.toISOString() }]);
   });
@@ -1451,7 +1449,7 @@ describe('EventLifecycleService field contests that can never open (#2015)', () 
       providerValue: null,
       providerValueName: null,
     }]);
-    expect(contests.contests.findBySportEvent).toHaveBeenCalledWith('sport-event-1', { statuses: [ContestStatus.OPEN, ContestStatus.DRAFT] });
+    expect(contests.contests.findBySportEvent).toHaveBeenCalledWith('sport-event-1', [ContestStatus.OPEN, ContestStatus.DRAFT]);
     expect(contests.contests.transitionStatuses).not.toHaveBeenCalled();
   });
 

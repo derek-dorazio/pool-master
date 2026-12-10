@@ -38,6 +38,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { linkTestSlot, testSlotIdIn } from '../../support/test-slots';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { syncLeagueTo } from '../../support/league-sync';
+import { insertTestSportLeague } from '../../support/test-sport-league';
 import { participantLeagueId } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
 import { sportPlay } from '../../support/sport-play';
@@ -822,7 +823,7 @@ describe('FIELD Game repository (#2008)', () => {
 });
 
 describe('Participant and provider-mapping repositories — additions', () => {
-  it('finds participants by ids, and provider mappings by participants and by a provider\'s identifiers within a sport league or a sport, none in another sport', async () => {
+  it('[of-sport] PrismaParticipantProviderMappingRepository.findByProviderExternalIds: finds participants by ids, and provider mappings by participants and by a provider\'s identifiers within a sport league or a sport, none in another sport', async () => {
     const { participants, mappings } = repos();
     const [ana] = await createParticipants(['Ana']);
     await getPrisma().participantProviderMapping.create({
@@ -838,6 +839,24 @@ describe('Participant and provider-mapping repositories — additions', () => {
       expect.objectContaining({ participantId: ana.id }),
     ]);
     await expect(mappings.findByProviderExternalIds(ProviderCode.BALLDONTLIE, { sport: Sport.TENNIS }, ['pg-1'])).resolves.toEqual([]);
+  });
+
+  it('[of-event] PrismaParticipantProviderMappingRepository.findByProviderExternalIds: finds a provider\'s identifier in the league of the event asked about, leaving out the same identifier in another league', async () => {
+    const { mappings } = repos();
+    const event = await createEvent('Mapped Open');
+    const { sportLeagueId } = await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: event.id }, select: { sportLeagueId: true } });
+    const eve = await getPrisma().participant.create({ data: { sportLeagueId, name: 'Eve', participantType: 'INDIVIDUAL' } });
+    const otherLeague = await insertTestSportLeague(getPrisma(), { sport: Sport.GOLF, name: 'Mapping scope other tour', championshipYear: 2026 });
+    const elsewhere = await getPrisma().participant.create({ data: { sportLeagueId: otherLeague.id, name: 'Eve elsewhere', participantType: 'INDIVIDUAL' } });
+    for (const participant of [eve, elsewhere]) {
+      await getPrisma().participantProviderMapping.create({
+        data: { participantId: participant.id, sportLeagueId: participant.sportLeagueId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'INDIVIDUAL', externalId: 'ev-1' },
+      });
+    }
+
+    await expect(mappings.findByProviderExternalIds(ProviderCode.BALLDONTLIE, { sportEventId: event.id }, ['ev-1', 'ev-2'])).resolves.toEqual([
+      expect.objectContaining({ participantId: eve.id, externalId: 'ev-1' }),
+    ]);
   });
 });
 

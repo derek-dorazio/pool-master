@@ -46,7 +46,7 @@ export class SettledSlotCorrections {
     const changed = new Set(seasonSlotIds);
     const gameIds = [...new Set(changedGames.map((game) => game.id))];
     if (changed.size === 0 && gameIds.length === 0) return;
-    const squaresSettled = gameIds.length === 0 ? [] : await this.deps.contests.findSquaresOnGames(gameIds, { statuses: [ContestStatus.COMPLETED] });
+    const squaresSettled = gameIds.length === 0 ? [] : await this.deps.contests.findSquaresOnGames(gameIds, [ContestStatus.COMPLETED]);
     const settledGameIds = new Set(squaresSettled.flatMap((contest) => contest.squaresGame === undefined ? [] : [contest.squaresGame.sportEventRoundMatchGameId]));
     const squaresSlotIds = new Set(changedGames.filter((game) => settledGameIds.has(game.id)).map((game) => game.seasonSlotId));
     if (changed.size === 0 && squaresSlotIds.size === 0) return;

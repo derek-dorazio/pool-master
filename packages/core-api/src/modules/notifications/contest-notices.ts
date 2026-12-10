@@ -313,7 +313,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
     context?: SportEventChangeContext,
   ): Promise<BackgroundJobRequest[]> {
     const jobs = this.requireJobs();
-    const onEvent = (await this.deps.contests.findBySportEvent(sportEvent.id, { statuses: TOLD_OF_EVENT_CHANGES }))
+    const onEvent = (await this.deps.contests.findBySportEvent(sportEvent.id, TOLD_OF_EVENT_CHANGES))
       .filter((contest) => !context?.reopening.has(contest.id));
     const contests = change.kind === ContestEventChangeKind.CANCELLED
       ? await this.stillToPlay(onEvent, sportEvent.id)
@@ -323,7 +323,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
 
   async tiebreakerGamesChangedJobs(sportEventId: string, slots: readonly SlotTiebreakerGameChange[]): Promise<BackgroundJobRequest[]> {
     const jobs = this.requireJobs();
-    const contests = await this.deps.contests.findBySportEvent(sportEventId, { statuses: TOLD_OF_EVENT_CHANGES });
+    const contests = await this.deps.contests.findBySportEvent(sportEventId, TOLD_OF_EVENT_CHANGES);
     return contests.flatMap((contest) => slots
       .filter((slot) => contest.coveredSlots.some((covered) => covered.seasonSlotId === slot.seasonSlotId))
       .map((slot) => tiebreakerGameChangedEmailsJob(jobs, contest.id, sportEventId, slot)));

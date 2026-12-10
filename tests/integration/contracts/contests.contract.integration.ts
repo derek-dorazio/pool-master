@@ -156,7 +156,7 @@ describeRepositoryContract<ContestsWorld>(
     });
 
     describe('ContestRepository.findBySportEvent', () => {
-      it('answers the contests covering the event oldest first, narrowed to the statuses named or with those left out', async () => {
+      it('answers the contests covering the event in the statuses named, oldest first', async () => {
         const w = world();
         const league = await w.league();
         const event = await w.event({ startDate: at(48) });
@@ -164,9 +164,10 @@ describeRepositoryContract<ContestsWorld>(
         const open = await w.contest(league, [event.id]);
         const done = await w.contest(league, [event.id, other.id], { status: ContestStatus.COMPLETED });
         await w.contest(league, [other.id]);
-        expect(ids(await w.contests.findBySportEvent(event.id))).toEqual([open, done]);
-        expect(ids(await w.contests.findBySportEvent(event.id, { statuses: [ContestStatus.COMPLETED] }))).toEqual([done]);
-        expect(ids(await w.contests.findBySportEvent(event.id, { excludeStatuses: [ContestStatus.COMPLETED] }))).toEqual([open]);
+        const every = Object.values(ContestStatus);
+        expect(ids(await w.contests.findBySportEvent(event.id, every))).toEqual([open, done]);
+        expect(ids(await w.contests.findBySportEvent(event.id, [ContestStatus.COMPLETED]))).toEqual([done]);
+        expect(ids(await w.contests.findBySportEvent(event.id, every.filter((status) => status !== ContestStatus.COMPLETED)))).toEqual([open]);
       });
     });
 

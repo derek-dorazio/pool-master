@@ -236,31 +236,14 @@ describe('ContestRepository', () => {
     await expect(repos().contests.findById(created.id)).resolves.toEqual(created);
   });
 
-  it('finds an event\'s contests oldest first, leaving out the excluded statuses', async () => {
-    const { league, event } = await createLeagueAndEvent();
-    const active = await createContest(league.id, event.id, 'Active');
-    const completed = await createContest(league.id, event.id, 'Completed', ContestStatus.COMPLETED);
-    const draft = await createContest(league.id, event.id, 'Draft', ContestStatus.DRAFT);
-    const open = await createContest(league.id, event.id, 'Open', ContestStatus.OPEN);
-
-    const all = await repos().contests.findBySportEvent(event.id);
-    const unsettled = await repos().contests.findBySportEvent(event.id, {
-      excludeStatuses: [ContestStatus.DRAFT, ContestStatus.COMPLETED],
-    });
-
-    expect(all.map((contest) => contest.id)).toEqual([active.id, completed.id, draft.id, open.id]);
-    expect(unsettled.map((contest) => contest.id)).toEqual([active.id, open.id]);
-  });
-
-  it('narrows an event\'s contests to some statuses', async () => {
+  it('finds an event\'s contests in the statuses asked for, oldest first, and leaves the others out', async () => {
     const { league, event } = await createLeagueAndEvent();
     await createContest(league.id, event.id, 'Draft', ContestStatus.DRAFT);
     const open = await createContest(league.id, event.id, 'Open', ContestStatus.OPEN);
     const live = await createContest(league.id, event.id, 'Live', ContestStatus.ACTIVE);
+    await createContest(league.id, event.id, 'Completed', ContestStatus.COMPLETED);
 
-    const pending = await repos().contests.findBySportEvent(event.id, {
-      statuses: [ContestStatus.OPEN, ContestStatus.ACTIVE],
-    });
+    const pending = await repos().contests.findBySportEvent(event.id, [ContestStatus.OPEN, ContestStatus.ACTIVE]);
 
     expect(pending.map((contest) => contest.id)).toEqual([open.id, live.id]);
   });
@@ -758,8 +741,8 @@ describe('ContestRepository', () => {
 
     expect(created.sportEventIds).toEqual([event.id, later.event.id]);
     expect(created.coveredSeasonSlotIds).toEqual((await coverageOfEvents(getPrisma(), [event.id, later.event.id])).seasonSlotIds);
-    expect((await repos().contests.findBySportEvent(event.id)).map((contest) => contest.id)).toEqual([created.id]);
-    expect((await repos().contests.findBySportEvent(later.event.id)).map((contest) => contest.id)).toEqual([created.id]);
+    expect((await repos().contests.findBySportEvent(event.id, [created.status])).map((contest) => contest.id)).toEqual([created.id]);
+    expect((await repos().contests.findBySportEvent(later.event.id, [created.status])).map((contest) => contest.id)).toEqual([created.id]);
   });
 
   it('adds an event\'s slot to a contest with a DRAFT status for it on every entry, reading its events back in play order', async () => {
