@@ -6,8 +6,7 @@
 
 import type { Prisma } from '@prisma/client';
 import { ContestStatus, FINISHED_SPORT_EVENT_STATUSES, ContestType } from '@poolmaster/shared/domain';
-
-import { seasonSlotStartedWays } from './season-slot-started';
+import { seasonSlotStartedWays } from './prisma-season-slot-started';
 
 /**
  * A draft past every cutoff: one with an event finished or cancelled, which is past every cutoff,
@@ -27,7 +26,8 @@ export function neverOpeningDraft(now: Date, leagueId: string): Prisma.ContestWh
     status: ContestStatus.DRAFT,
     OR: [
       { seasonSlots: { some: { ...ofLeague, seasonSlot: { eventSlot: { sportEvent: { status: { in: [...FINISHED_SPORT_EVENT_STATUSES] } } } } } } },
-      // Started by the one slot rule (`hasSeasonSlotStarted`), each way in its own scoped test.
+      // Started by the one slot rule (`hasSeasonSlotStarted`, #3010): a synced slot not cancelled
+      // and past its posted start, whatever the feed says of its status; a test slot by its event.
       ...seasonSlotStartedWays(now).map((started) => ({
         seasonSlots: { some: { ...ofLeague, seasonSlot: started } },
         NOT: { contestType: ContestType.SQUARES, squaresGame: { isNot: null } },

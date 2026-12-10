@@ -156,7 +156,7 @@ describe('lastFinishedRound', () => {
 /** The names of the slots a bracket's rounds are played in, first to final, as the test sets them (#2006). */
 let slotNames: readonly string[] = [];
 
-function game(roundNumber: number, status: MatchStatus, updatedAt: Date, extra: Partial<SportEventRoundMatch> = {}): SportEventRoundMatch {
+function game(roundNumber: number, status: MatchStatus, updatedAt: Date, extra: Partial<SportEventRoundMatch> & { completedAt?: Date | null } = {}): SportEventRoundMatch {
   // Each round in a slot of its own, named by the slot; the last the FINAL.
   const slot = roundSlot(roundNumber === slotNames.length ? SlotKind.FINAL : SlotKind.QUARTERFINAL, {
     seasonSlotId: `slot-${String(roundNumber)}`, name: slotNames[roundNumber - 1] ?? null,
@@ -171,13 +171,21 @@ describe('lastFinishedMatchRound', () => {
     expect(lastFinishedMatchRound([game(1, MatchStatus.COMPLETED, DONE), game(1, MatchStatus.IN_PROGRESS, DONE)])).toBeNull();
   });
 
-  it('is the highest round whose every game has a result or was cancelled, finished when the last of them was written', () => {
+  it('is the highest round whose every game has a result or was cancelled, finished when the last of its games finished, whatever was written after', () => {
     expect(lastFinishedMatchRound([
-      game(1, MatchStatus.COMPLETED, after(DONE, -1440)),
-      game(2, MatchStatus.COMPLETED, after(DONE, -30)),
+      game(1, MatchStatus.COMPLETED, after(DONE, -1440), { completedAt: after(DONE, -1440) }),
+      game(2, MatchStatus.COMPLETED, after(DONE, 15), { completedAt: after(DONE, -30) }),
+      game(2, MatchStatus.COMPLETED, after(DONE, -60), { completedAt: after(DONE, -60) }),
       game(2, MatchStatus.CANCELLED, DONE),
       game(3, MatchStatus.SCHEDULED, after(DONE, -2000)),
-    ])).toEqual({ roundNumber: 2, finishedAt: DONE });
+    ])).toEqual({ roundNumber: 2, finishedAt: after(DONE, -30) });
+  });
+
+  it('is finished when its last game was written when every game of the round was cancelled', () => {
+    expect(lastFinishedMatchRound([
+      game(1, MatchStatus.CANCELLED, after(DONE, -30)),
+      game(1, MatchStatus.CANCELLED, DONE),
+    ])).toEqual({ roundNumber: 1, finishedAt: DONE });
   });
 
 });
@@ -1129,6 +1137,25 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
     const [toAna] = emailsTo(ana.user.id);
     expect(toAna.textBody).toContain('Entry e1: your champion, Duke, is still alive, with 190 points possible.');
     expect(positions).toEqual(new Map([['e1', 1], ['e2', 2]]));
+  });
+
+  it('sends a bracket round\'s results at the check queued for its last result, even when a decided game is written again later without changing its result', async () => {
+    const done = new Date('2026-03-21T04:30:00.000Z');
+    const { league, tournament, contest } = liveBracket(done);
+    const ana = member(league.id, 'Ana');
+    bracketBoards.set(contest.id, { entries: [bracketRow('e1', ana.squad, 1, 30, 190)] });
+    // Both first-round games were decided by `done`; ten minutes later a non-deciding write (a broadcast
+    // note, a venue fix) touches the second, moving its row's last write but not when its game finished.
+    matches.set(tournament.id, [
+      game(1, MatchStatus.COMPLETED, after(done, -60), { completedAt: after(done, -60) }),
+      game(1, MatchStatus.COMPLETED, after(done, 10), { completedAt: done }),
+      ...[2, 3, 4, 5, 6].map((roundNumber) => game(roundNumber, MatchStatus.SCHEDULED, new Date(0))),
+    ]);
+
+    // The check queued for the round's last result runs a buffer after it.
+    await standings().queueDue(after(done, 31));
+
+    expect(emailsTo(ana.user.id).map((email) => email.subject)).toEqual(['After First Round: March Madness']);
   });
 
   it('names a bracket\'s rounds from its own games when its event stores no round count, so a four-round playoff is named in its league\'s words', async () => {

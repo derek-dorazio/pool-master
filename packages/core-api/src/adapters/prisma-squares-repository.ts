@@ -15,7 +15,7 @@ import { ContestEntryStatus, MatchStatus, ContestType, PeriodKind, SQUARES_GRID_
 import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
 import { lockContestRow } from './contest-row-lock';
 import { gameKickoffWhere } from './prisma-game-kickoff';
-import { eventSlotStartsWhere } from './season-slot-started';
+import { eventSlotStartsWhere } from './prisma-season-slot-started';
 
 export class PrismaSquaresRepository implements ContestSquaresRepository {
   constructor(private readonly prisma: PrismaClient) {}

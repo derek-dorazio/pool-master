@@ -30,20 +30,25 @@ interface DraftCase {
   /** The covered slot: synced unless `isTestData`, with its status and first game's start. */
   slot: { isTestData: boolean; status: SeasonSlotStatus; startsAt: Date | null };
   event: { status: SportEventStatus; startDate: Date };
+  /** Whether the draft is past its cutoff: a synced slot by its posted start alone (#3010). */
+  pastCutoff: boolean;
 }
 
 const UPCOMING_EVENT = { status: SportEventStatus.SCHEDULED, startDate: new Date(NOW.getTime() + 48 * HOUR) };
 const CASES: DraftCase[] = [
-  { name: 'a synced slot under way', slot: { isTestData: false, status: SeasonSlotStatus.IN_PROGRESS, startsAt: new Date(NOW.getTime() - HOUR) }, event: UPCOMING_EVENT },
-  { name: 'a synced slot complete', slot: { isTestData: false, status: SeasonSlotStatus.COMPLETED, startsAt: new Date(NOW.getTime() - 24 * HOUR) }, event: UPCOMING_EVENT },
-  { name: 'a synced slot scheduled in the past', slot: { isTestData: false, status: SeasonSlotStatus.SCHEDULED, startsAt: new Date(NOW.getTime() - HOUR) }, event: UPCOMING_EVENT },
-  { name: 'a synced slot scheduled ahead', slot: { isTestData: false, status: SeasonSlotStatus.SCHEDULED, startsAt: new Date(NOW.getTime() + HOUR) }, event: UPCOMING_EVENT },
-  { name: 'a synced slot not scheduled yet', slot: { isTestData: false, status: SeasonSlotStatus.SCHEDULED, startsAt: null }, event: UPCOMING_EVENT },
-  { name: 'a synced slot cancelled', slot: { isTestData: false, status: SeasonSlotStatus.CANCELLED, startsAt: new Date(NOW.getTime() - HOUR) }, event: UPCOMING_EVENT },
-  { name: 'a synced slot ahead on a finished event', slot: { isTestData: false, status: SeasonSlotStatus.SCHEDULED, startsAt: new Date(NOW.getTime() + HOUR) }, event: { status: SportEventStatus.COMPLETED, startDate: new Date(NOW.getTime() - 48 * HOUR) } },
-  { name: 'a test slot on an event past its start', slot: { isTestData: true, status: SeasonSlotStatus.SCHEDULED, startsAt: null }, event: { status: SportEventStatus.SCHEDULED, startDate: new Date(NOW.getTime() - HOUR) } },
-  { name: 'a test slot on an event under way', slot: { isTestData: true, status: SeasonSlotStatus.SCHEDULED, startsAt: null }, event: { status: SportEventStatus.IN_PROGRESS, startDate: new Date(NOW.getTime() + HOUR) } },
-  { name: 'a test slot on an event ahead', slot: { isTestData: true, status: SeasonSlotStatus.SCHEDULED, startsAt: null }, event: UPCOMING_EVENT },
+  { name: 'a synced slot under way', slot: { isTestData: false, status: SeasonSlotStatus.IN_PROGRESS, startsAt: new Date(NOW.getTime() - HOUR) }, event: UPCOMING_EVENT, pastCutoff: true },
+  { name: 'a synced slot complete', slot: { isTestData: false, status: SeasonSlotStatus.COMPLETED, startsAt: new Date(NOW.getTime() - 24 * HOUR) }, event: UPCOMING_EVENT, pastCutoff: true },
+  { name: 'a synced slot scheduled in the past', slot: { isTestData: false, status: SeasonSlotStatus.SCHEDULED, startsAt: new Date(NOW.getTime() - HOUR) }, event: UPCOMING_EVENT, pastCutoff: true },
+  { name: 'a synced slot the feed says is under way before its posted start', slot: { isTestData: false, status: SeasonSlotStatus.IN_PROGRESS, startsAt: new Date(NOW.getTime() + HOUR) }, event: UPCOMING_EVENT, pastCutoff: false },
+  { name: 'a synced slot the feed says is complete before its posted start', slot: { isTestData: false, status: SeasonSlotStatus.COMPLETED, startsAt: new Date(NOW.getTime() + HOUR) }, event: UPCOMING_EVENT, pastCutoff: false },
+  { name: 'a synced slot the feed says is under way with no posted start', slot: { isTestData: false, status: SeasonSlotStatus.IN_PROGRESS, startsAt: null }, event: UPCOMING_EVENT, pastCutoff: false },
+  { name: 'a synced slot scheduled ahead', slot: { isTestData: false, status: SeasonSlotStatus.SCHEDULED, startsAt: new Date(NOW.getTime() + HOUR) }, event: UPCOMING_EVENT, pastCutoff: false },
+  { name: 'a synced slot not scheduled yet', slot: { isTestData: false, status: SeasonSlotStatus.SCHEDULED, startsAt: null }, event: UPCOMING_EVENT, pastCutoff: false },
+  { name: 'a synced slot cancelled', slot: { isTestData: false, status: SeasonSlotStatus.CANCELLED, startsAt: new Date(NOW.getTime() - HOUR) }, event: UPCOMING_EVENT, pastCutoff: false },
+  { name: 'a synced slot ahead on a finished event', slot: { isTestData: false, status: SeasonSlotStatus.SCHEDULED, startsAt: new Date(NOW.getTime() + HOUR) }, event: { status: SportEventStatus.COMPLETED, startDate: new Date(NOW.getTime() - 48 * HOUR) }, pastCutoff: true },
+  { name: 'a test slot on an event past its start', slot: { isTestData: true, status: SeasonSlotStatus.SCHEDULED, startsAt: null }, event: { status: SportEventStatus.SCHEDULED, startDate: new Date(NOW.getTime() - HOUR) }, pastCutoff: true },
+  { name: 'a test slot on an event under way', slot: { isTestData: true, status: SeasonSlotStatus.SCHEDULED, startsAt: null }, event: { status: SportEventStatus.IN_PROGRESS, startDate: new Date(NOW.getTime() + HOUR) }, pastCutoff: true },
+  { name: 'a test slot on an event ahead', slot: { isTestData: true, status: SeasonSlotStatus.SCHEDULED, startsAt: null }, event: UPCOMING_EVENT, pastCutoff: false },
 ];
 
 /** A draft tiered contest covering one slot of its own event, in a sport league of its own. */
@@ -70,7 +75,7 @@ async function draftCovering(draft: DraftCase): Promise<{ contestId: string; lea
 }
 
 describe('the computed cutoff and the never-opening draft SQL agree (#2015)', () => {
-  it.each(CASES.map((draft) => [draft.name, draft] as const))('agree for a draft covering %s', async (_name, draft) => {
+  it.each(CASES.map((draft) => [draft.name, draft] as const))('agree for a draft covering %s, past its cutoff only once its slot has started', async (_name, draft) => {
     const { contestId, leagueId } = await draftCovering(draft);
     const contest = await new PrismaContestRepository(getAppPrisma()).findById(contestId);
     if (contest === null) throw new Error('The draft was not read back.');
@@ -81,7 +86,8 @@ describe('the computed cutoff and the never-opening draft SQL agree (#2015)', ()
     const pastCutoff = hasSportEventStarted(cutoffTiming(contestCutoff(undefined, contest), sportEvent, [], NOW), NOW);
     const hiddenBySql = await getPrisma().contest.count({ where: { id: contestId, ...neverOpeningDraft(NOW, leagueId) } });
 
-    expect(hiddenBySql === 1).toBe(pastCutoff);
+    expect(pastCutoff).toBe(draft.pastCutoff);
+    expect(hiddenBySql === 1).toBe(draft.pastCutoff);
   });
 
   it('covers both answers, so the agreement is not one of every draft open or every draft closed', async () => {

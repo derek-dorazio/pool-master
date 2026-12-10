@@ -376,7 +376,7 @@ export interface paths {
         put?: never;
         /**
          * Leave the site
-         * @description Moves your own account from ACTIVE to INACTIVE and revokes every live session, atomically, except the cookie session you did it from (A9: an inactive account may still sign in to come back or delete itself). Your own account only: another account answers 403 USER_WRITE_FORBIDDEN, and a root admin sets it with setUserStatus. Idempotent: already inactive succeeds unchanged. A suspended account answers 403 ACCOUNT_SUSPENDED. Rejected for the last remaining active root admin.
+         * @description Moves your own account from ACTIVE to INACTIVE and revokes every live session, atomically, except the cookie session you did it from (A9: an inactive account may still sign in to come back or delete itself). Your own account only: another account answers 403 USER_WRITE_FORBIDDEN, and a root admin sets it with setUserStatus. Idempotent: already inactive succeeds unchanged. A suspended account answers 403 ACCOUNT_SUSPENDED. Rejected for the last remaining active root admin. A status another request changed after this one read it answers 409 ACCOUNT_STATUS_CHANGED, and the other change stands.
          */
         post: operations["disableUser"];
         delete?: never;
@@ -396,7 +396,7 @@ export interface paths {
         put?: never;
         /**
          * Come back to the site
-         * @description Moves your own account from INACTIVE to ACTIVE and rotates a fresh session so it is immediately usable. Your own account only: another account answers 403 USER_WRITE_FORBIDDEN, and a root admin sets it with setUserStatus. Idempotent. A suspended account answers 403 ACCOUNT_SUSPENDED.
+         * @description Moves your own account from INACTIVE to ACTIVE and rotates a fresh session so it is immediately usable. Your own account only: another account answers 403 USER_WRITE_FORBIDDEN, and a root admin sets it with setUserStatus. Idempotent. A suspended account answers 403 ACCOUNT_SUSPENDED. A status another request changed after this one read it answers 409 ACCOUNT_STATUS_CHANGED, and the other change stands.
          */
         post: operations["enableUser"];
         delete?: never;
@@ -415,7 +415,7 @@ export interface paths {
         get?: never;
         /**
          * Set a user's status
-         * @description Root admin only (#2415): sets any account to ACTIVE, INACTIVE or SUSPENDED. Leaving ACTIVE revokes every live session of the account in the same transaction: a suspended account cannot sign in (403 ACCOUNT_SUSPENDED) or refresh a session (401) until a root admin sets it back, and an access token it already holds keeps working until it expires, at most 15 minutes (rule A9; the token is not re-checked per request). Idempotent. Rejected for the last remaining active root admin. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
+         * @description Root admin only (#2415): sets any account to ACTIVE, INACTIVE or SUSPENDED. Leaving ACTIVE revokes every live session of the account in the same transaction: a suspended account cannot sign in (403 ACCOUNT_SUSPENDED) or refresh a session (401) until a root admin sets it back, and an access token it already holds keeps working until it expires, at most 15 minutes (rule A9; the token is not re-checked per request). Idempotent. Rejected for the last remaining active root admin. A status another request changed after this one read it answers 409 ACCOUNT_STATUS_CHANGED, and the other change stands. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         put: operations["setUserStatus"];
         post?: never;
@@ -20523,7 +20523,7 @@ export interface components {
             }[];
             /**
              * Format: uuid
-             * @description The covered slot the contest's pages open on when none is named (#2014): its first covered slot that has not started, the one being picked, else its last. A slot has started by the one rule, hasSeasonSlotStarted (#2625): a synced slot once its status says so or its first game's start has passed, a test slot by its event; a slot with no start yet, or no event, has not. Null only for a contest that covers no slot.
+             * @description The covered slot the contest's pages open on when none is named (#2014): its first covered slot that has not started, the one being picked, else its last. A slot has started by the one rule, hasSeasonSlotStarted (#3010): a synced slot once it is not cancelled and its posted start (its first game's) has passed, whatever the feed's status says; a test slot by its event; a slot with no start yet, or no event, has not. Null only for a contest that covers no slot.
              */
             currentSlotId: string | null;
             /**
@@ -21343,7 +21343,7 @@ export interface components {
                 }[];
                 /**
                  * Format: uuid
-                 * @description The covered slot the contest's pages open on when none is named (#2014): its first covered slot that has not started, the one being picked, else its last. A slot has started by the one rule, hasSeasonSlotStarted (#2625): a synced slot once its status says so or its first game's start has passed, a test slot by its event; a slot with no start yet, or no event, has not. Null only for a contest that covers no slot.
+                 * @description The covered slot the contest's pages open on when none is named (#2014): its first covered slot that has not started, the one being picked, else its last. A slot has started by the one rule, hasSeasonSlotStarted (#3010): a synced slot once it is not cancelled and its posted start (its first game's) has passed, whatever the feed's status says; a test slot by its event; a slot with no start yet, or no event, has not. Null only for a contest that covers no slot.
                  */
                 currentSlotId: string | null;
                 /**
@@ -21539,7 +21539,7 @@ export interface components {
                 }[];
                 /**
                  * Format: uuid
-                 * @description The covered slot the contest's pages open on when none is named (#2014): its first covered slot that has not started, the one being picked, else its last. A slot has started by the one rule, hasSeasonSlotStarted (#2625): a synced slot once its status says so or its first game's start has passed, a test slot by its event; a slot with no start yet, or no event, has not. Null only for a contest that covers no slot.
+                 * @description The covered slot the contest's pages open on when none is named (#2014): its first covered slot that has not started, the one being picked, else its last. A slot has started by the one rule, hasSeasonSlotStarted (#3010): a synced slot once it is not cancelled and its posted start (its first game's) has passed, whatever the feed's status says; a test slot by its event; a slot with no start yet, or no event, has not. Null only for a contest that covers no slot.
                  */
                 currentSlotId: string | null;
                 /**

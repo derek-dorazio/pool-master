@@ -10,9 +10,10 @@ import type {
   SportLeagueOverviewFacts,
   SportLeagueOverviewReader,
 } from '@poolmaster/shared/db';
-import { AutoReleaseCheckOutcome, ProviderSyncFindingKind, ProviderSyncFindingStatus, SeasonSlotStatus, SportEventStatus } from '@poolmaster/shared/domain';
+import { AutoReleaseCheckOutcome, ProviderSyncFindingKind, ProviderSyncFindingStatus, SportEventStatus } from '@poolmaster/shared/domain';
 import { SYNC_PROVIDER_SELECT, syncProviderIdOf, syncProviderNameOf } from './prisma-sync-provider';
 import { eventNameIn, eventNamesOf } from './event-names';
+import { seasonSlotNotStartedWhere } from './prisma-season-slot-started';
 
 export class PrismaSportLeagueOverviewReader implements SportLeagueOverviewReader {
   constructor(private readonly prisma: PrismaClient) {}
@@ -50,7 +51,7 @@ export class PrismaSportLeagueOverviewReader implements SportLeagueOverviewReade
         by: ['sportLeagueId'],
         where: {
           OR: [
-            { isTestData: false, status: SeasonSlotStatus.SCHEDULED, startsAt: { gt: now } },
+            { isTestData: false, ...seasonSlotNotStartedWhere(now) },
             { isTestData: true, eventSlot: { sportEvent: { status: notCancelled, startDate: { gt: now } } } },
           ],
         },
