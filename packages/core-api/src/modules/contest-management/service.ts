@@ -702,7 +702,7 @@ export class ContestManagementService {
     }, contestRoundCoverage(contest));
 
     // One write (#2626): the rules, the entry limit as sent (null is unlimited) and the name.
-    const refreshedConfiguration = await this.contestConfigurationRepo.update(configuration.id, {
+    const refreshedConfiguration = await this.contestConfigurationRepo.editSettings(configuration.id, {
       rules,
       maxEntriesPerSquad: input.maxEntriesPerSquad,
       ...(input.scoring !== undefined && { scoring }),

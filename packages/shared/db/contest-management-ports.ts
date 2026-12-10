@@ -9,18 +9,21 @@ import type {
   SportEventParticipantStatus,
 } from '../domain';
 
+/** What Edit contest changes on a configuration. */
+export type ContestConfigurationEdit = Pick<ContestConfigurationWrite, 'rules' | 'maxEntriesPerSquad'>
+  & Partial<Pick<ContestConfigurationWrite, 'scoring'>>
+  & { contestName?: string };
+
 export interface ContestConfigurationRepository {
   findByContest(contestId: string): Promise<ContestConfiguration | null>;
   /** Several contests' configurations in one read; a contest with none is left out. */
   findByContests(contestIds: readonly string[]): Promise<ContestConfiguration[]>;
   /**
-   * A `scoring` replaces the contest's scoring settings in the same transaction (#2018); a
-   * `contestName` renames the configuration's contest in it too (#2626), so Edit contest is one write.
+   * Edit contest's one write (#2626): the rules and entry limit as sent; a `scoring` replaces the
+   * contest's scoring settings in the same transaction (#2018), and a `contestName` renames its
+   * contest in it too.
    */
-  update(
-    id: string,
-    updates: Partial<ContestConfigurationWrite> & { contestName?: string },
-  ): Promise<ContestConfiguration>;
+  editSettings(id: string, edit: ContestConfigurationEdit): Promise<ContestConfiguration>;
 }
 
 export interface ContestConfigTemplateRepository {

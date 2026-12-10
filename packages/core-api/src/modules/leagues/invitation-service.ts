@@ -565,11 +565,7 @@ export class InvitationService {
         throw refusedInvitationError(settled);
       }
       const membership = existingMembership
-        ? await repos.leagueMemberships.update(existingMembership.id, {
-            role: LeagueRole.MEMBER,
-            status: LeagueMembershipStatus.ACTIVE,
-            joinedAt: new Date(),
-          })
+        ? await repos.leagueMemberships.rejoinAsMember(existingMembership.id, new Date()) ?? alreadyMemberError()
         : await repos.leagueMemberships.create({
             leagueId: invitation.leagueId,
             userId,
@@ -759,6 +755,11 @@ export class InvitationInvalidError extends Error {
     this.name = 'InvitationInvalidError';
     this.code = code;
   }
+}
+
+/** A former member's membership that was ACTIVE by the time of the write: they are a member already. */
+function alreadyMemberError(): never {
+  throw new InvitationInvalidError('You are already a member of this league', 'LEAGUE_ALREADY_MEMBER');
 }
 
 /** Resend refused: the invitation is no longer an outstanding email invitation. */

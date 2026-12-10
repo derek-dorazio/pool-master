@@ -148,11 +148,11 @@ export interface LeagueSearchFilters {
   isActive?: boolean;
 }
 
-/**
- * What a league update may change. The league code is its web address and never changes after
- * creation (the create dialog says so), so it is left out, as are the identity and timestamps.
- */
-export type LeagueUpdates = Partial<Omit<League, 'id' | 'leagueCode' | 'createdAt' | 'updatedAt'>>;
+/** A league's details as the details form replaces them, all three in one write. */
+export type LeagueDetails = Pick<League, 'name' | 'description' | 'iconKey'>;
+
+/** A league's cup settings as the cup settings form replaces them, all four in one write. */
+export type LeagueCupSettings = Pick<League, 'cupName' | 'platformPointsProfileId' | 'platformChampionshipProfileId' | 'hallOfLameVisible'>;
 
 /**
  * The facts a league's setup guide is worked out from (#2705): the two guide timestamps on the
@@ -243,7 +243,12 @@ export interface LeagueRepository {
    * emails per event, from the database defaults.
    */
   create(league: Omit<League, 'id' | 'createdAt' | 'updatedAt' | 'platformPointsProfileId' | 'platformChampionshipProfileId' | 'hallOfLameVisible' | 'plan' | 'planRenewsAt' | 'eventEmailDelivery' | 'championshipSwitch' | 'cupsSwitch'>): Promise<League>;
-  update(id: string, updates: LeagueUpdates): Promise<League>;
+  /** Replaces the league's name, description and icon. Its code is its web address and never changes. */
+  replaceDetails(id: string, details: LeagueDetails): Promise<League>;
+  /** Makes the league read-only (inactive). */
+  inactivate(id: string): Promise<League>;
+  /** Makes an inactive league active again. */
+  activate(id: string): Promise<League>;
 
   /**
    * Moves the league to `change.toPlan` and logs who moved it from which plan (#945), in one
@@ -342,7 +347,15 @@ export interface LeagueMembershipRepository {
    */
   findActiveJoinedSince(since: Date): Promise<LeagueMembership[]>;
   create(membership: Omit<LeagueMembership, 'id' | 'createdAt' | 'updatedAt'>): Promise<LeagueMembership>;
-  update(id: string, updates: Partial<LeagueMembership>): Promise<LeagueMembership>;
+  /** Gives the member a new role in the league. */
+  changeRole(id: string, role: LeagueRole): Promise<LeagueMembership>;
+  /**
+   * Brings a former member back as an ACTIVE MEMBER joined at `joinedAt`, in one write that
+   * applies only while the membership is still INACTIVE. Null when it is not: another join won.
+   */
+  rejoinAsMember(id: string, joinedAt: Date): Promise<LeagueMembership | null>;
+  /** Ends an ACTIVE membership (INACTIVE), guarded as `rejoinAsMember` is. Null when it was not ACTIVE. */
+  inactivate(id: string): Promise<LeagueMembership | null>;
 }
 
 /**
@@ -398,8 +411,16 @@ export interface SquadRepository {
    */
   findByLeagueAndName(leagueId: string, name: string): Promise<Squad | null>;
   create(squad: Omit<Squad, 'id' | 'createdAt' | 'updatedAt'>): Promise<Squad>;
-  update(id: string, updates: Partial<Squad>): Promise<Squad>;
+  /** Renames the squad or changes its icon: each given field is written, an omitted one kept. */
+  editDetails(id: string, details: SquadDetailsEdit): Promise<Squad>;
+  /** Makes the squad inactive (no owner left, or removed by its commissioner). */
+  inactivate(id: string): Promise<Squad>;
+  /** Makes an inactive squad active again (an owner returns, or it is handed on). */
+  activate(id: string): Promise<Squad>;
 }
+
+/** What a squad's details edit may change. */
+export type SquadDetailsEdit = Partial<Pick<Squad, 'name' | 'iconKey'>>;
 
 export interface SquadMembershipRepository {
   /** The squad's active memberships, in join order. */
@@ -422,7 +443,15 @@ export interface SquadMembershipRepository {
   create(
     membership: Omit<SquadMembership, 'id' | 'createdAt' | 'updatedAt'>,
   ): Promise<SquadMembership>;
-  update(id: string, updates: Partial<SquadMembership>): Promise<SquadMembership>;
+  /**
+   * Seats an INACTIVE owner on their squad again, joined at `joinedAt`, in one write that applies
+   * only while the membership is still INACTIVE. Null when it is not: another request won.
+   */
+  reactivate(id: string, joinedAt: Date): Promise<SquadMembership | null>;
+  /** `reactivate` on another squad of the league: the user's one membership there moves to `squadId`. */
+  reseat(id: string, squadId: string, joinedAt: Date): Promise<SquadMembership | null>;
+  /** Ends an ACTIVE squad membership (INACTIVE), guarded as `reactivate` is. Null when it was not ACTIVE. */
+  inactivate(id: string): Promise<SquadMembership | null>;
 }
 
 export interface SquadOwnerInvitationRepository {
@@ -511,7 +540,7 @@ export interface LeagueInvitationRepository {
 export interface LeagueJoinRepositories {
   leagues: Pick<LeagueRepository, 'create'>;
   /** `lockLeague` and the membership read behind it serialize joins to one league (#2948). */
-  leagueMemberships: Pick<LeagueMembershipRepository, 'create' | 'update' | 'lockLeague' | 'findByLeagueAndUser'>;
+  leagueMemberships: Pick<LeagueMembershipRepository, 'create' | 'rejoinAsMember' | 'lockLeague' | 'findByLeagueAndUser'>;
   squads: SquadRepository;
   squadMemberships: SquadMembershipRepository;
   leagueInvitations: Pick<LeagueInvitationRepository, 'recordUse' | 'findById'>;
@@ -571,6 +600,9 @@ export interface EmailChangeTransaction {
 
 // --- Sport & Participant ---
 
+/** What the root admin's participant edit may change. */
+export type ParticipantEdit = Partial<Pick<Participant, 'name' | 'firstName' | 'lastName' | 'shortName' | 'nationality' | 'ranking' | 'status'>>;
+
 export interface ParticipantSearchFilters {
   sportLeagueId?: string;
 }
@@ -611,7 +643,8 @@ export interface ParticipantRepository {
     feedId: ParticipantFeedId,
     jobs?: readonly BackgroundJobRequest[],
   ): Promise<Participant | null>;
-  update(id: string, updates: Partial<Participant>): Promise<Participant>;
+  /** The root admin's edit of a participant: each given field is written, an omitted one kept. */
+  edit(id: string, edit: ParticipantEdit): Promise<Participant>;
   /**
    * Deletes the participant unless an event field holds them (#1400), with their provider
    * identities, in one transaction that locks the participant first, so

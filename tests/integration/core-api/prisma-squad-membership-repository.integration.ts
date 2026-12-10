@@ -60,3 +60,44 @@ describe('PrismaSquadMembershipRepository', () => {
     await expect(repo.findBySquadAndUser(first.id, otherOwner.user.id)).resolves.toBeNull();
   });
 });
+
+describe('PrismaSquadMembershipRepository named changes', () => {
+  /** One league with two squads and an owner seat on the first, in the status given. */
+  async function seedSeat(status: SquadMembershipStatus) {
+    const prisma = getPrisma();
+    const { league, commissioner } = await createLeague('Seats');
+    const first = await prisma.squad.create({ data: { leagueId: league.id, name: 'First Seats', createdBy: commissioner.id } });
+    const second = await prisma.squad.create({ data: { leagueId: league.id, name: 'Second Seats', createdBy: commissioner.id } });
+    const seat = await prisma.squadMembership.create({
+      data: { squadId: first.id, leagueId: league.id, userId: commissioner.id, status, joinedAt: new Date('2026-04-01T00:00:00Z') },
+    });
+    return { first, second, seat };
+  }
+  const JOINED = new Date('2026-12-01T00:00:00Z');
+
+  it('reactivates an inactive seat on its own squad from the date given, and answers null for an active one', async () => {
+    const { first, seat } = await seedSeat(SquadMembershipStatus.INACTIVE);
+    const repo = new PrismaSquadMembershipRepository(getAppPrisma());
+
+    await expect(repo.reactivate(seat.id, JOINED)).resolves.toMatchObject({ id: seat.id, squadId: first.id, status: SquadMembershipStatus.ACTIVE, joinedAt: JOINED });
+    await expect(repo.reactivate(seat.id, new Date('2026-12-02T00:00:00Z'))).resolves.toBeNull();
+  });
+
+  it('reseats an inactive seat on another squad, and answers null and leaves an active seat where it is', async () => {
+    const inactive = await seedSeat(SquadMembershipStatus.INACTIVE);
+    const active = await seedSeat(SquadMembershipStatus.ACTIVE);
+    const repo = new PrismaSquadMembershipRepository(getAppPrisma());
+
+    await expect(repo.reseat(inactive.seat.id, inactive.second.id, JOINED)).resolves.toMatchObject({ squadId: inactive.second.id, status: SquadMembershipStatus.ACTIVE, joinedAt: JOINED });
+    await expect(repo.reseat(active.seat.id, active.second.id, JOINED)).resolves.toBeNull();
+    await expect(getPrisma().squadMembership.findUniqueOrThrow({ where: { id: active.seat.id } })).resolves.toMatchObject({ squadId: active.first.id });
+  });
+
+  it('inactivates an active seat, and answers null for one already inactive', async () => {
+    const { seat } = await seedSeat(SquadMembershipStatus.ACTIVE);
+    const repo = new PrismaSquadMembershipRepository(getAppPrisma());
+
+    await expect(repo.inactivate(seat.id)).resolves.toMatchObject({ id: seat.id, status: SquadMembershipStatus.INACTIVE });
+    await expect(repo.inactivate(seat.id)).resolves.toBeNull();
+  });
+});

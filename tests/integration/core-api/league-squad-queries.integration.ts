@@ -244,9 +244,9 @@ describe('PrismaMembershipTransaction', () => {
 
   /** Ends the membership, the team ownership, the team and its invitation, all through `repos`. */
   async function endEverything(repos: MembershipRepositories, seeded: Awaited<ReturnType<typeof memberWithTeamAndInvitation>>) {
-    await repos.leagueMemberships.update(seeded.membership.id, { status: LeagueMembershipStatus.INACTIVE });
-    await repos.squadMemberships.update(seeded.squadMembership.id, { status: SquadMembershipStatus.INACTIVE });
-    await repos.squads.update(seeded.squad.id, { isActive: false });
+    await repos.leagueMemberships.inactivate(seeded.membership.id);
+    await repos.squadMemberships.inactivate(seeded.squadMembership.id);
+    await repos.squads.inactivate(seeded.squad.id);
     await repos.squadOwnerInvitations.revokePending(seeded.invitation.id);
   }
 
@@ -402,13 +402,13 @@ describe('PrismaSquadRepository squad details', () => {
     await expect(repo.findByLeagueAndName(league.id, 'No Such Team')).resolves.toBeNull();
   });
 
-  it('changes only the fields an update names, keeping the icon when only the name changes', async () => {
+  it('changes only the details an edit names, keeping the icon when only the name changes', async () => {
     const { league, commissioner } = await createLeague('Edits');
     const squad = await createSquad(league.id, 'Before', commissioner.id);
     const repo = new PrismaSquadRepository(getAppPrisma());
 
-    const withIcon = await repo.update(squad.id, { iconKey: TeamIconKey.CAPTAIN_SMILE_OCEAN });
-    const renamed = await repo.update(squad.id, { name: 'After' });
+    const withIcon = await repo.editDetails(squad.id, { iconKey: TeamIconKey.CAPTAIN_SMILE_OCEAN });
+    const renamed = await repo.editDetails(squad.id, { name: 'After' });
 
     expect(withIcon).toMatchObject({ name: 'Before', iconKey: TeamIconKey.CAPTAIN_SMILE_OCEAN, isActive: true });
     expect(renamed).toMatchObject({ name: 'After', iconKey: TeamIconKey.CAPTAIN_SMILE_OCEAN, isActive: true });

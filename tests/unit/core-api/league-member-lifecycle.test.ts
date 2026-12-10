@@ -108,7 +108,6 @@ describe('league member lifecycle helpers', () => {
           createdAt: new Date(),
           updatedAt: new Date(),
         }),
-      update: jest.fn().mockResolvedValue(undefined),
     });
     const squadMembershipRepo = createSquadMembershipRepo({
       findByLeagueAndUser: jest.fn().mockResolvedValue({
@@ -121,7 +120,6 @@ describe('league member lifecycle helpers', () => {
         createdAt: new Date(),
         updatedAt: new Date(),
       }),
-      update: jest.fn().mockResolvedValue(undefined),
     });
 
     const squad = await ensureDefaultSquadForLeagueMember({
@@ -132,17 +130,13 @@ describe('league member lifecycle helpers', () => {
       owner: createOwner(),
     });
 
-    expect(squadRepo.update).toHaveBeenCalledWith('squad-1', { isActive: true });
-    expect(squadMembershipRepo.update).toHaveBeenCalledWith(
-      'squad-membership-1',
-      expect.objectContaining({ status: SquadMembershipStatus.ACTIVE }),
-    );
+    expect(squadRepo.activate).toHaveBeenCalledWith('squad-1');
+    expect(squadMembershipRepo.reactivate).toHaveBeenCalledWith('squad-membership-1', expect.any(Date));
     expect(squad.id).toBe('squad-1');
   });
 
   it('deactivates a squad membership, inactivates the squad when the last owner leaves, and returns its id', async () => {
     const squadRepo = createSquadRepo({
-      update: jest.fn().mockResolvedValue(undefined),
     });
     const squadMembershipRepo = createSquadMembershipRepo({
       findByLeagueAndUser: jest.fn().mockResolvedValue({
@@ -156,7 +150,6 @@ describe('league member lifecycle helpers', () => {
         updatedAt: new Date(),
       }),
       findBySquad: jest.fn().mockResolvedValue([]),
-      update: jest.fn().mockResolvedValue(undefined),
     });
 
     const inactivatedSquadId = await deactivateSquadMembershipForLeagueMember({
@@ -166,11 +159,8 @@ describe('league member lifecycle helpers', () => {
       squadMembershipRepo,
     });
 
-    expect(squadMembershipRepo.update).toHaveBeenCalledWith(
-      'squad-membership-1',
-      expect.objectContaining({ status: SquadMembershipStatus.INACTIVE }),
-    );
-    expect(squadRepo.update).toHaveBeenCalledWith('squad-1', { isActive: false });
+    expect(squadMembershipRepo.inactivate).toHaveBeenCalledWith('squad-membership-1');
+    expect(squadRepo.inactivate).toHaveBeenCalledWith('squad-1');
     expect(inactivatedSquadId).toBe('squad-1');
   });
 
@@ -179,14 +169,13 @@ describe('league member lifecycle helpers', () => {
     const inactive = { id: 'squad-membership-1', squadId: 'squad-1', status: SquadMembershipStatus.INACTIVE };
     const squadMembershipRepo = createSquadMembershipRepo({
       findByLeagueAndUser: jest.fn().mockResolvedValueOnce(null).mockResolvedValueOnce(inactive),
-      update: jest.fn(),
     });
     const input = { leagueId: 'league-1', userId: 'user-1', squadRepo: createSquadRepo(), squadMembershipRepo, logger };
 
     await expect(deactivateSquadMembershipForLeagueMember(input)).resolves.toBeNull();
     await expect(deactivateSquadMembershipForLeagueMember(input)).resolves.toBeNull();
 
-    expect(squadMembershipRepo.update).not.toHaveBeenCalled();
+    expect(squadMembershipRepo.inactivate).not.toHaveBeenCalled();
     expect(logger.warn.mock.calls.map(([entry]) => entry)).toMatchObject([{ data: { reason: 'membership_missing' } }, { data: { reason: 'status:INACTIVE' } }]);
   });
 
@@ -207,7 +196,6 @@ describe('league member lifecycle helpers', () => {
       })),
     });
     const squadRepo = createSquadRepo({
-      update: jest.fn().mockResolvedValue(undefined),
     });
     const squadMembershipRepo = createSquadMembershipRepo({
       findByLeagueAndUser: jest.fn().mockResolvedValue({
@@ -221,7 +209,6 @@ describe('league member lifecycle helpers', () => {
         updatedAt: new Date(),
       }),
       findBySquad: jest.fn().mockResolvedValue([]),
-      update: jest.fn().mockResolvedValue(undefined),
     });
 
     const result = await inactivateLeagueMemberUnit({
@@ -232,14 +219,8 @@ describe('league member lifecycle helpers', () => {
       squadMembershipRepo,
     });
 
-    expect(membershipRepo.update).toHaveBeenCalledWith(
-      'membership-1',
-      expect.objectContaining({ status: LeagueMembershipStatus.INACTIVE }),
-    );
-    expect(squadMembershipRepo.update).toHaveBeenCalledWith(
-      'squad-membership-1',
-      expect.objectContaining({ status: SquadMembershipStatus.INACTIVE }),
-    );
+    expect(membershipRepo.inactivate).toHaveBeenCalledWith('membership-1');
+    expect(squadMembershipRepo.inactivate).toHaveBeenCalledWith('squad-membership-1');
     expect(result).toEqual({ inactivatedSquadId: 'squad-1' });
     // The account guarantee is structural now, not conditional: the unit takes no Prisma client,
     // so it has no way to write `user.isActive` or revoke a token. That is the point — a
@@ -279,12 +260,40 @@ describe('league member lifecycle helpers', () => {
         role: LeagueRole.MEMBER,
         ...membership,
       })),
-      update: jest.fn(),
     });
 
     const result = await inactivateLeagueMemberUnit({ leagueId: 'league-1', userId: 'user-1', membershipRepo });
 
-    expect(membershipRepo.update).not.toHaveBeenCalled();
+    expect(membershipRepo.inactivate).not.toHaveBeenCalled();
     expect(result).toEqual({ inactivatedSquadId: null });
+  });
+
+  it('skips a member another removal ended after the read, inactivating no team and logging why', async () => {
+    const logger = fakeLogger();
+    const membershipRepo = createMembershipRepo({
+      findByLeagueAndUser: jest.fn().mockResolvedValue(buildMembership({ id: 'membership-1', leagueId: 'league-1', userId: 'user-1', status: LeagueMembershipStatus.ACTIVE })),
+      inactivate: jest.fn().mockResolvedValue(null),
+    });
+    const squadMembershipRepo = createSquadMembershipRepo();
+
+    const result = await inactivateLeagueMemberUnit({ leagueId: 'league-1', userId: 'user-1', membershipRepo, squadRepo: createSquadRepo(), squadMembershipRepo, logger });
+
+    expect(result).toEqual({ inactivatedSquadId: null });
+    expect(squadMembershipRepo.findByLeagueAndUser).not.toHaveBeenCalled();
+    expect(logger.warn.mock.calls.map(([entry]) => entry)).toMatchObject([{ data: { reason: 'inactivated_meanwhile' } }]);
+  });
+
+  it('skips a squad owner another removal ended after the read, inactivating no team and logging why', async () => {
+    const logger = fakeLogger();
+    const squadRepo = createSquadRepo();
+    const squadMembershipRepo = createSquadMembershipRepo({
+      findByLeagueAndUser: jest.fn().mockResolvedValue({ id: 'squad-membership-1', squadId: 'squad-1', status: SquadMembershipStatus.ACTIVE }),
+      inactivate: jest.fn().mockResolvedValue(null),
+    });
+
+    await expect(deactivateSquadMembershipForLeagueMember({ leagueId: 'league-1', userId: 'user-1', squadRepo, squadMembershipRepo, logger })).resolves.toBeNull();
+
+    expect(squadRepo.inactivate).not.toHaveBeenCalled();
+    expect(logger.warn.mock.calls.map(([entry]) => entry)).toMatchObject([{ data: { reason: 'inactivated_meanwhile' } }]);
   });
 });

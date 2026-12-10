@@ -116,7 +116,7 @@ describe('league membership cache: "not a member" is never kept', () => {
     const b = task();
 
     const inactive = await request(() => a.memberships.findByLeagueAndUser(league.id, joiner.id));
-    await request(() => b.memberships.update(row.id, { status: LeagueMembershipStatus.ACTIVE }));
+    await request(() => b.memberships.rejoinAsMember(row.id, new Date()));
     const next = await request(() => a.memberships.findByLeagueAndUser(league.id, joiner.id));
 
     expect(inactive?.status).toBe(LeagueMembershipStatus.INACTIVE);
@@ -160,7 +160,7 @@ describe('league membership cache: an active membership is kept', () => {
     const b = task();
 
     await request(() => a.findByLeagueAndUser(league.id, commissioner.id));
-    await request(() => b.memberships.update(commissionerMembershipId, { role: LeagueRole.MEMBER }));
+    await request(() => b.memberships.changeRole(commissionerMembershipId, LeagueRole.MEMBER));
 
     const withinTtl = await request(() => a.findByLeagueAndUser(league.id, commissioner.id));
     nowMs += 30_000;
@@ -177,7 +177,7 @@ describe('league membership cache: a task forgets on its own writes', () => {
     const a = task();
     await request(() => a.memberships.findByLeagueAndUser(league.id, commissioner.id));
 
-    await request(() => a.memberships.update(commissionerMembershipId, { role: LeagueRole.MEMBER }));
+    await request(() => a.memberships.changeRole(commissionerMembershipId, LeagueRole.MEMBER));
     const after = await request(() => a.memberships.findByLeagueAndUser(league.id, commissioner.id));
 
     expect(after?.role).toBe(LeagueRole.MEMBER);
@@ -188,7 +188,7 @@ describe('league membership cache: a task forgets on its own writes', () => {
     const a = task();
     await request(() => a.memberships.findByLeagueAndUser(league.id, commissioner.id));
 
-    await request(() => a.transaction.run((repos) => repos.leagueMemberships.update(commissionerMembershipId, { status: LeagueMembershipStatus.INACTIVE })));
+    await request(() => a.transaction.run((repos) => repos.leagueMemberships.inactivate(commissionerMembershipId)));
     const after = await request(() => a.memberships.findByLeagueAndUser(league.id, commissioner.id));
 
     expect(after?.status).toBe(LeagueMembershipStatus.INACTIVE);
@@ -202,7 +202,7 @@ describe('league membership cache: a task forgets on its own writes', () => {
 
     const seen: { during?: Awaited<ReturnType<typeof a.memberships.findByLeagueAndUser>> } = {};
     await a.transaction.run(async (repos) => {
-      await repos.leagueMemberships.update(commissionerMembershipId, { role: LeagueRole.MEMBER });
+      await repos.leagueMemberships.changeRole(commissionerMembershipId, LeagueRole.MEMBER);
       // Another request on this task, outside the transaction, still sees the committed row.
       seen.during = await request(() => a.memberships.findByLeagueAndUser(league.id, commissioner.id));
     });
@@ -238,7 +238,7 @@ describe('league membership cache: a check that decides a write reads fresh', ()
     });
 
     const cachedOnA = await request(() => a.memberships.findByLeagueAndUser(league.id, joiner.id));
-    await request(() => b.memberships.update(row.id, { status: LeagueMembershipStatus.INACTIVE }));
+    await request(() => b.memberships.inactivate(row.id));
     const rejoined = await request(() => invitations.acceptInvitation(invite.inviteCode, joiner.id));
 
     expect(cachedOnA?.status).toBe(LeagueMembershipStatus.ACTIVE);
@@ -251,7 +251,7 @@ describe('league membership cache: a check that decides a write reads fresh', ()
     const a = task();
     const b = task();
     await request(() => a.memberships.findByLeagueAndUser(league.id, commissioner.id));
-    await request(() => b.memberships.update(commissionerMembershipId, { status: LeagueMembershipStatus.INACTIVE }));
+    await request(() => b.memberships.inactivate(commissionerMembershipId));
 
     const cached = await request(() => a.memberships.findByLeagueAndUser(league.id, commissioner.id));
     const fresh = await request(() => a.memberships.findByLeagueAndUser(league.id, commissioner.id, { fresh: true }));

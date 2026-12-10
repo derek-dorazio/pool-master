@@ -201,7 +201,7 @@ export class SquadService {
         excludeSquadId: squadId,
       });
     }
-    await this.squadRepo.update(squadId, {
+    await this.squadRepo.editDetails(squadId, {
       ...(nextName !== undefined ? { name: nextName } : {}),
       ...(input.iconKey !== undefined ? { iconKey: input.iconKey } : {}),
     });
@@ -269,7 +269,7 @@ export class SquadService {
 
       const refreshedSquad = await repos.squads.findById(squadId);
       if (refreshedSquad?.isActive) {
-        await repos.squads.update(squadId, { isActive: false });
+        await repos.squads.inactivate(squadId);
       }
 
       await revokePendingOwnerInvitations({
@@ -359,12 +359,18 @@ export class SquadService {
       return this.loadSquadMembershipDto(existing);
     }
 
-    const reactivated = await this.squadMembershipRepo.update(existing.id, {
-      status: SquadMembershipStatus.ACTIVE,
-      joinedAt: new Date(),
-    });
+    // Only while still INACTIVE: of the same owner added twice at once, the second finds them
+    // seated and answers as an add of an active owner does.
+    const reactivated = await this.squadMembershipRepo.reactivate(existing.id, new Date());
+    if (!reactivated) {
+      const current = await this.squadMembershipRepo.findBySquadAndUser(squadId, targetUserId);
+      if (current?.status !== SquadMembershipStatus.ACTIVE) {
+        throw new Error(`Squad membership ${existing.id} is neither INACTIVE nor ACTIVE after a reactivation lost.`);
+      }
+      return this.loadSquadMembershipDto(current);
+    }
     if (!squad.isActive) {
-      await this.squadRepo.update(squadId, { isActive: true });
+      await this.squadRepo.activate(squadId);
     }
     this.logger?.info({
       action: 'squad.addOwner.reactivated',
