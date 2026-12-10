@@ -147,7 +147,7 @@ describe('SDK Functional: Create contest refuses a contest its events or rules c
     const built = await buildLeagueWithCommissioner({ displayName: 'Setup Chief', leagueName: `Setup Row ${RUN}` });
     commissioner = built.commissioner.client;
     leagueId = built.league.id;
-    const templates = expectDefined((await listContestConfigTemplates({ client: commissioner, query: { sportLeagueId: nascar.id, active: true } })).data).templates;
+    const templates = expectDefined((await listContestConfigTemplates({ client: commissioner, query: { sportLeagueId: nascar.id } })).data).templates;
     const defaultOf = (contestType: ContestType) => expectDefined(templates.find((template) => template.isDefault && template.contestType === contestType), `NASCAR's default ${contestType}`).id;
     nascarTemplates = { tiered: defaultOf(ContestType.TIERED), budget: defaultOf(ContestType.BUDGET_PICK), draw: defaultOf(ContestType.RANDOM_DRAW) };
   });
@@ -301,7 +301,7 @@ describe('SDK Functional: a root admin\'s change to a contest type is refused wh
     const a = admin.client;
     const db = getFunctionalPrisma();
     const [nascar, pga] = await Promise.all(['NASCAR Cup Series', 'PGA TOUR'].map((name) => db.sportLeague.findFirstOrThrow({ where: { name, displayOrder: { not: null } }, select: { id: true } })));
-    const templatesOf = async (sportLeagueId: string) => expectDefined((await listContestConfigTemplates({ client: a, query: { sportLeagueId, active: true } })).data).templates;
+    const templatesOf = async (sportLeagueId: string) => expectDefined((await listContestConfigTemplates({ client: a, query: { sportLeagueId } })).data).templates;
     const nascarTiered = expectDefined((await templatesOf(nascar.id)).find((template) => template.isDefault && template.contestFormat === ContestFormat.ROSTER && template.contestType === ContestType.TIERED));
     const pgaTiered = expectDefined((await templatesOf(pga.id)).find((template) => template.isDefault && template.contestType === ContestType.TIERED));
     // Two of the PGA TOUR's tournaments, each an event of its own, in one competition.

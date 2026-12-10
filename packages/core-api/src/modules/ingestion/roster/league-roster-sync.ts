@@ -55,7 +55,7 @@ export interface LeagueRosterSyncOptions {
   seasons: Pick<SportLeagueSeasonRepository, 'findForSync'>;
   rosterSource: Pick<ProviderSeasonScheduleReader, 'listSeasonRoster'>;
   rosters: SportLeagueRosterRepository;
-  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfLeague' | 'resolveOfSource' | 'raiseUnmappedParticipants' | 'playersHeldForMapping'>;
+  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfLeague' | 'resolveOfSourceExceptValues' | 'raiseUnmappedParticipants' | 'playersHeldForMapping'>;
   /** Writes the job's run (#2617), and fails the run an earlier try of the job left IN_PROGRESS (#1828) before a retry runs again. */
   runLedger: Pick<ProviderSyncRunLedger, 'failInterruptedRunsOfJob' | 'startRunOfJob' | 'completeRun' | 'failRun'>;
   domainEvents: Pick<DomainEvents, 'collect'>;
@@ -269,7 +269,7 @@ export class LeagueRosterSync {
       providerValueName: player.name,
     })));
     // A player the feed now lists on one team, or no longer lists, has their warning resolved.
-    await this.options.findings.resolveOfSource(league.providerSourceId, {
+    await this.options.findings.resolveOfSourceExceptValues(league.providerSourceId, {
       kind: ProviderSyncFindingKind.ROSTER_PLAYER_TEAMS_UNSTATED,
       sportLeagueId: league.sportLeagueId,
       exceptProviderValues: teamsUnstated.map((player) => player.externalId),

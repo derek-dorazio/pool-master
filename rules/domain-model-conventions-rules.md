@@ -903,17 +903,17 @@ a retention policy, not a page parameter.
   a place to hide a page either: `ParticipantRepository.search` takes a term and filters,
   and returns `Participant[]`.
 
-**Append-only history is bounded by a window, not a page.** The sync-run history grows
-without bound, so `listProviderSyncRuns` (formerly `adminListProviderSyncRuns`, which took
-`limit`) takes a submission-time window instead: `from` and `to`, defaulting to the last six
-hours, backed by an index on `created_at`. That is a filter, not a page — the caller asks for
-a time range and gets everything in it. Reach for the same shape for any future log-like
-read.
+**Append-only history is bounded by a window, not a page.** The background job history grows
+without bound, so `listActivity` takes a queue-time window instead: `from` and `to`,
+defaulting to the last day, backed by indexes on `created_at`. That is a filter, not a page —
+the caller asks for a time range and gets everything in it. Reach for the same shape for any
+future log-like read.
 
 **A platform-wide list requires its filter.** The lists that cross leagues — every sport
 event, every participant — grow with the platform, not with a league, so none of them may be
-read whole (#1180). Events need a sport, a sport league or a year
-(`SPORT_EVENT_FILTER_REQUIRED`); participants need a sport or a search of at least
+read whole (#1180). An event list names exactly one Season, one sport league, or a sport with
+the statuses wanted, each its own named repository read (#2983; `SPORT_EVENT_FILTER_REQUIRED`
+otherwise); participants need a sport or a search of at least
 `PLATFORM_SEARCH_MIN_LENGTH` characters (`SEARCH_TERM_REQUIRED`). The search is a substring
 match, so each column it matches carries a trigram GIN index. A background job that must
 reach every row has its own named read, such as `LeagueRepository.findActive` for the

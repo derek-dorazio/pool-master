@@ -26,7 +26,7 @@ export interface GameBoxScoreSyncOptions {
   providers: { all(): readonly ProviderSettings[] };
   boxScoreSource: Pick<ProviderSeasonScheduleReader, 'listBoxScores'>;
   stats: GamePlayerStatRepository;
-  findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseOfSource' | 'raiseUnmappedParticipants' | 'resolveOfSource' | 'resolveMovedSubjectsOfSource' | 'resolveOfEventValuesOfSource'>;
+  findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseOfSource' | 'raiseUnmappedParticipants' | 'resolveOfLeagueOfSource' | 'resolveMovedSubjectsOfSource' | 'resolveOfEventValuesOfSource'>;
   domainEvents: GamePlayerStatWriterOptions['domainEvents'];
   now?: () => Date;
 }
@@ -81,7 +81,7 @@ export class GameBoxScoreSync {
       }
       throw error;
     }
-    await this.options.findings.resolveOfSource(mapping.providerId, { kind: ProviderSyncFindingKind.PROVIDER_PLAN_HAS_NO_STATS, sportLeagueId });
+    await this.options.findings.resolveOfLeagueOfSource(mapping.providerId, { kind: ProviderSyncFindingKind.PROVIDER_PLAN_HAS_NO_STATS, sportLeagueId });
     const counts = await this.writer.write({ sportLeagueId, providerCode: mapping.providerCode, providerSourceId: mapping.providerId, games, lines, readStartedAt });
     return { planHasStats: true, ...counts };
   }

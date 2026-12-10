@@ -242,7 +242,7 @@ describe('a draft\'s field sync writes its players', () => {
     };
     const event = await linkedProviderEvent(prisma, { providerId: 'balldontlie', externalId: detail.externalId, name: detail.name, startDate: detail.startDate, sportLeagueId });
     await prisma.sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.DRAFT } });
-    const findings = { checkEventParticipantsOfSource: jest.fn(async () => undefined), raiseOfSource: jest.fn(async (..._input: unknown[]) => undefined), resolveOfSource: jest.fn(async (..._input: unknown[]) => 0) };
+    const findings = { checkEventParticipantsOfSource: jest.fn(async () => undefined), raiseOfSource: jest.fn(async (..._input: unknown[]) => undefined), resolveValuesWithoutEventOfSource: jest.fn(async (..._input: unknown[]) => 0) };
     const persistence = new IngestionPersistence(getAppPrisma(), testDomainEvents(), undefined, undefined, undefined, findings);
     await persistence.persistEventDetailWithDiagnostics(detail, await feedScopeOf(prisma, detail));
     const teamRows = await prisma.sportEventParticipant.findMany({ where: { sportEventId: event.id }, select: { id: true, participantId: true } });

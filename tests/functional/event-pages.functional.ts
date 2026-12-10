@@ -5,9 +5,9 @@ import { EventPageListResponseSchema, EventPageResponseSchema } from '@poolmaste
 import { buildRegisteredUser, promoteToRootAdmin, createTestEvent } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma, getSdkClient } from './setup';
 import { putEventInSlot } from '../support/event-edition';
-import { oneEventSlotId } from '../support/test-slots';
 import { createMatchRow } from '../support/match-rows';
 import { expectDefined } from '../support/expect-defined';
+import { createEventRounds, rescheduleEventRounds } from '../support/slotted-events';
 
 // The public event pages end to end over HTTP (#1007): a visitor with no session reads
 // Championship Weekend once the NFL Playoffs fill its offer's slot, its squares offer the primary
@@ -63,8 +63,12 @@ describe('SDK Functional: event pages (#1007)', () => {
     await putEventInSlot(getFunctionalPrisma(), eventId, offered.sportLeagueCompetitionSlotId);
     // A squares offer opens on a game still to kick off, until the sync gives the playoffs theirs.
     const db = getFunctionalPrisma();
-    const round = await db.sportEventRound.findFirst({ where: { sportEventId: eventId }, orderBy: { roundNumber: 'desc' } })
-      ?? await db.sportEventRound.create({ data: { sportEventId: eventId, sportEventSlotId: await oneEventSlotId(db, eventId), roundNumber: 1, scheduledDate: new Date(`${YEAR}-01-24T20:00:00.000Z`) } });
+    const round = await db.sportEventRound.findFirst({ where: { sportEventId: eventId }, orderBy: { roundNumber: 'desc' } }) ?? await (async () => {
+      // An event with no round yet is given the one it is created with, then a root admin moves it to the game's day.
+      await createEventRounds(db, eventId, 1);
+      await rescheduleEventRounds(db, eventId, [new Date(`${YEAR}-01-24T20:00:00.000Z`)]);
+      return db.sportEventRound.findFirstOrThrow({ where: { sportEventId: eventId } });
+    })();
     // With its Game 1, which a squares contest is played on (#2050).
     await createMatchRow(db, { sportEventId: eventId, sportEventRoundId: round.id, sportEventSlotId: round.sportEventSlotId, matchNumber: 1, teams: [null, null], isNeutralSite: false, scheduledDate: new Date(`${YEAR}-01-24T20:00:00.000Z`) });
     const visitor = getSdkClient();

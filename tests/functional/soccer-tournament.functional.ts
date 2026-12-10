@@ -36,6 +36,7 @@ import { setFieldRows } from './field-rows';
 import { tierSetSlotPath } from './tier-set-slot';
 import { standardPricingFor } from './standard-pricing';
 import { deleteRunParticipants } from './season-seats';
+import { putBackCurrentSeasons } from '../support/current-season';
 
 // A soccer tournament as one event (#2241): the FIFA World Cup's group matchday and its knockout
 // rounds are one event of its one competition, as its feed fields them. The event here plays the
@@ -80,7 +81,7 @@ async function cleanup(): Promise<void> {
   }
   await deleteRunParticipants(db, [...created.participantIds], { unfieldedOnly: true });
   if (originalSeason !== null) {
-    await db.sportLeague.update({ where: { id: originalSeason.sportLeagueId }, data: { currentSeasonId: originalSeason.currentSeasonId } });
+    await putBackCurrentSeasons(db, new Map([[originalSeason.sportLeagueId, originalSeason.currentSeasonId]]));
   }
 }
 
@@ -193,7 +194,7 @@ describe('SDK Functional: a soccer tournament\'s group matchday and knockout rou
     const { commissioner, league, members } = await leagueOfFour();
     const players = [commissioner, ...members];
 
-    const templates = expectDefined((await listContestConfigTemplates({ client: commissioner.client, query: { sportLeagueId, active: true } })).data).templates;
+    const templates = expectDefined((await listContestConfigTemplates({ client: commissioner.client, query: { sportLeagueId } })).data).templates;
     const template = (key: string) => expectDefined(templates.find((row) => row.templateKey === key), key);
 
     // --- The sweepstakes, drawn before a ball is kicked --------------------------------------------

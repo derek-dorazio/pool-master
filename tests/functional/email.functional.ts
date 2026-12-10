@@ -33,7 +33,8 @@ import { freshEventEdition } from '../support/event-edition';
 import { seededSportLeagueId } from '../support/contest-setups';
 import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
 import { participantLeagueId } from '../support/participant-league';
-import { inTierSet, tierSetSlot } from '../support/event-tier-sets';
+import { defineTiersByHand, valueByHand, tierSetSlot } from '../support/event-tier-sets';
+import { createSlottedEvent } from '../support/slotted-events';
 
 // #442 — every system email the app sends, proven end to end: the functional server sends
 // through a local SMTP sink that records each message, and these tests read it back. Each one
@@ -71,19 +72,11 @@ async function seedScheduledGolfEvent(eventName: string): Promise<{
   const now = Date.now();
   const day = 24 * 60 * 60 * 1000;
   const edition = await freshEventEdition(prisma, { onPgaTour: true });
-  const sportEvent = await prisma.sportEvent.create({
-    data: {
-      ...edition,
-      name: eventName,
-      startDate: new Date(now + 2 * day),
-      status: 'SCHEDULED',
-    },
-  });
+  const sportEvent = await createSlottedEvent(prisma, { ...edition, name: eventName, status: 'SCHEDULED', slots: [{ startsAt: new Date(now + 2 * day) }] });
   createdSportEventIds.push(sportEvent.id);
 
-  const tier = await prisma.sportEventSlotTier.create({
-    data: { sportEventSlotId: (await tierSetSlot(prisma, sportEvent.id)).id, tierKey: 'A', tierNumber: 1 },
-  });
+  const slot = await tierSetSlot(prisma, sportEvent.id);
+  await defineTiersByHand(prisma, slot, [{ tierKey: 'A', tierNumber: 1 }]);
   const golf = await prisma.sport.findUniqueOrThrow({ where: { sport: 'GOLF' } });
   const participant = await prisma.participant.create({
     data: {
@@ -97,15 +90,7 @@ async function seedScheduledGolfEvent(eventName: string): Promise<{
     data: { sportEventId: sportEvent.id, participantId: participant.id },
   });
   createdSportEventParticipantIds.push(sportEventParticipant.id);
-  await prisma.sportEventSlotParticipantValuation.create({
-    data: {
-      ...inTierSet(await tierSetSlot(prisma, sportEvent.id)),
-      sportEventParticipantId: sportEventParticipant.id,
-      sportEventSlotTierId: tier.id,
-      tierOrderIndex: 1,
-      tierAssignedSource: 'MANUAL',
-    },
-  });
+  await valueByHand(prisma, slot, [{ sportEventParticipantId: sportEventParticipant.id, tierKey: 'A', tierOrderIndex: 1 }]);
 
   return { sportEventId: sportEvent.id, sportEventParticipantId: sportEventParticipant.id };
 }
@@ -159,7 +144,7 @@ async function enteredContest() {
   const event = await seedScheduledGolfEvent(`Email Open ${randomUUID().slice(0, 6)}`);
   const templates = await listContestConfigTemplates({
     client: commissioner.client,
-    query: { sportLeagueId: await seededSportLeagueId(getFunctionalPrisma(), 'GOLF', 'PGA TOUR'), active: true },
+    query: { sportLeagueId: await seededSportLeagueId(getFunctionalPrisma(), 'GOLF', 'PGA TOUR') },
   });
   const template = templates.data?.templates.find((candidate) => candidate.contestFormat === ContestFormat.ROSTER && candidate.isDefault);
   expect(template).toBeDefined();

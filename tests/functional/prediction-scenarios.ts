@@ -40,6 +40,7 @@ import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
 import { enterSeedRound, EVERY_GAME_PLAYED, oneEventOf, placeSeedRound, playedSeedEvent } from '../support/sport-test-seed';
 import { fileScoreOn, fileTeamOn, fileWinnerSide, type HomeAwayRead, withHomeAwayRead } from '../support/match-requests';
 import { deleteRunParticipants } from './season-seats';
+import { putBackCurrentSeasons } from '../support/current-season';
 
 // One bracket pool and one playoff survivor pool on every playoff league's last-season test seed
 // (#785, #786), through the SDK: the College Football Playoff with its four byes, the NFL reseeded
@@ -149,7 +150,7 @@ afterAll(async () => {
   await cleanup();
   const db = getFunctionalPrisma();
   for (const sportLeagueId of testDefinitionLeagueIds) await removeTestDefinition(db, sportLeagueId);
-  for (const [id, currentSeasonId] of originalSeasons) await db.sportLeague.update({ where: { id }, data: { currentSeasonId } });
+  await putBackCurrentSeasons(db, originalSeasons);
   await disconnectFunctionalPrisma();
 });
 

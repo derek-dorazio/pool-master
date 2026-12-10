@@ -25,8 +25,9 @@ import { freshEventEdition } from '../support/event-edition';
 import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
 import { participantLeagueId } from '../support/participant-league';
 import { sportRowKeys } from '../support/sport-rows';
-import { inTierSet, tierSetSlot } from '../support/event-tier-sets';
+import { defineTiersByHand, valueByHand, tierSetSlot } from '../support/event-tier-sets';
 import { priceTierSetIn, standardPricingIn } from '../support/budget-pricing';
+import { createSlottedEvent } from '../support/slotted-events';
 
 const createdParticipantIds: string[] = [];
 const createdSportEventIds: string[] = [];
@@ -292,14 +293,7 @@ async function seedBudgetPickFixture(options: { rosterSize?: number; salaryCap?:
   });
   createdParticipantIds.push(secondParticipant.id);
 
-  const event = await prisma.sportEvent.create({
-    data: {
-      ...(await freshEventEdition(prisma)),
-      name: 'Budget Functional Event',
-      startDate: new Date('2099-04-20T12:00:00.000Z'),
-      status: 'SCHEDULED',
-    },
-  });
+  const event = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: 'Budget Functional Event', status: 'SCHEDULED', slots: [{ startsAt: new Date('2099-04-20T12:00:00.000Z') }] });
   createdSportEventIds.push(event.id);
 
   const firstEventParticipant = await prisma.sportEventParticipant.create({
@@ -312,14 +306,7 @@ async function seedBudgetPickFixture(options: { rosterSize?: number; salaryCap?:
   // The cap is the event's slot's pricing, which the contest reads there (#2050).
   const pricedSlot = await tierSetSlot(prisma, event.id);
   await priceTierSetIn(prisma, pricedSlot.id, { ...await standardPricingIn(prisma), salaryCap: options.salaryCap ?? 8000 });
-  await prisma.sportEventSlotParticipantValuation.create({
-    data: {
-      ...inTierSet(pricedSlot),
-      sportEventParticipantId: firstEventParticipant.id,
-      price: 3200,
-      priceAssignedSource: 'MANUAL',
-    },
-  });
+  await valueByHand(prisma, pricedSlot, [{ sportEventParticipantId: firstEventParticipant.id, price: 3200 }]);
 
   const secondEventParticipant = await prisma.sportEventParticipant.create({
     data: {
@@ -328,14 +315,7 @@ async function seedBudgetPickFixture(options: { rosterSize?: number; salaryCap?:
     },
   });
   createdSportEventParticipantIds.push(secondEventParticipant.id);
-  await prisma.sportEventSlotParticipantValuation.create({
-    data: {
-      ...inTierSet(await tierSetSlot(prisma, event.id)),
-      sportEventParticipantId: secondEventParticipant.id,
-      price: 5100,
-      priceAssignedSource: 'MANUAL',
-    },
-  });
+  await valueByHand(prisma, pricedSlot, [{ sportEventParticipantId: secondEventParticipant.id, price: 5100 }]);
 
   await attachContestEvent(contestId, event.id);
 
@@ -389,25 +369,13 @@ async function seedTieredDraftFixture(options: {
     update: {},
   });
 
-  const event = await prisma.sportEvent.create({
-    data: {
-      ...(await freshEventEdition(prisma)),
-      name: 'Tiered Functional Event',
-      startDate: new Date('2099-04-20T12:00:00.000Z'),
-      status: 'SCHEDULED',
-    },
-  });
+  const event = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: 'Tiered Functional Event', status: 'SCHEDULED', slots: [{ startsAt: new Date('2099-04-20T12:00:00.000Z') }] });
   createdSportEventIds.push(event.id);
 
   // Tiers are event-owned (plans/124 §4.5/§4.6b): the selection room resolves selectionGroups
   // through SportEventTierService, so a real SportEventTier + valuation row is required per golfer.
-  const tier = await prisma.sportEventSlotTier.create({
-    data: {
-      sportEventSlotId: (await tierSetSlot(prisma, event.id)).id,
-      tierKey: 'tier-1',
-      tierNumber: 1,
-    },
-  });
+  const slot = await tierSetSlot(prisma, event.id);
+  await defineTiersByHand(prisma, slot, [{ tierKey: 'tier-1', tierNumber: 1 }]);
 
   const eventParticipantIds: string[] = [];
   for (let index = 0; index < participantCount; index += 1) {
@@ -428,17 +396,7 @@ async function seedTieredDraftFixture(options: {
     });
     createdSportEventParticipantIds.push(eventParticipant.id);
     eventParticipantIds.push(eventParticipant.id);
-    await prisma.sportEventSlotParticipantValuation.create({
-      data: {
-        ...inTierSet(await tierSetSlot(prisma, event.id)),
-        sportEventParticipantId: eventParticipant.id,
-        sportEventSlotTierId: tier.id,
-        tierOrderIndex: index + 1,
-        tierAssignedSource: 'MANUAL',
-        price: 1200 + index,
-        priceAssignedSource: 'MANUAL',
-      },
-    });
+    await valueByHand(prisma, slot, [{ sportEventParticipantId: eventParticipant.id, tierKey: 'tier-1', tierOrderIndex: index + 1, price: 1200 + index }]);
   }
 
   await attachContestEvent(contestId, event.id);
@@ -464,25 +422,14 @@ async function seedMultiTierGolfEvent(options: { tierCount: number; golfersPerTi
     update: {},
   });
 
-  const event = await prisma.sportEvent.create({
-    data: {
-      ...(await freshEventEdition(prisma)),
-      name: 'Multi Tier Functional Event',
-      startDate: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000),
-      status: 'SCHEDULED',
-    },
-  });
+  const event = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: 'Multi Tier Functional Event', status: 'SCHEDULED', slots: [{ startsAt: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000) }] });
   createdSportEventIds.push(event.id);
 
   const tierFieldRowIds: string[][] = [];
+  const slot = await tierSetSlot(prisma, event.id);
+  const tierKeyOf = (tierIndex: number) => `tier-${tierIndex + 1}`;
+  await defineTiersByHand(prisma, slot, Array.from({ length: options.tierCount }, (_, tierIndex) => ({ tierKey: tierKeyOf(tierIndex), tierNumber: tierIndex + 1 })));
   for (let tierIndex = 0; tierIndex < options.tierCount; tierIndex += 1) {
-    const tier = await prisma.sportEventSlotTier.create({
-      data: {
-        sportEventSlotId: (await tierSetSlot(prisma, event.id)).id,
-        tierKey: `tier-${tierIndex + 1}`,
-        tierNumber: tierIndex + 1,
-      },
-    });
     const fieldRowIds: string[] = [];
     for (let golferIndex = 0; golferIndex < options.golfersPerTier; golferIndex += 1) {
       const participant = await prisma.participant.create({
@@ -497,15 +444,7 @@ async function seedMultiTierGolfEvent(options: { tierCount: number; golfersPerTi
         data: { sportEventId: event.id, participantId: participant.id },
       });
       createdSportEventParticipantIds.push(fieldRow.id);
-      await prisma.sportEventSlotParticipantValuation.create({
-        data: {
-          ...inTierSet(await tierSetSlot(prisma, event.id)),
-          sportEventParticipantId: fieldRow.id,
-          sportEventSlotTierId: tier.id,
-          tierOrderIndex: golferIndex + 1,
-          tierAssignedSource: 'MANUAL',
-        },
-      });
+      await valueByHand(prisma, slot, [{ sportEventParticipantId: fieldRow.id, tierKey: tierKeyOf(tierIndex), tierOrderIndex: golferIndex + 1 }]);
       fieldRowIds.push(fieldRow.id);
     }
     tierFieldRowIds.push(fieldRowIds);

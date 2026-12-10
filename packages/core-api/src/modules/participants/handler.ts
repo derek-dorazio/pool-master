@@ -35,7 +35,7 @@ export function createParticipantHandlers(participantService: ParticipantService
     request: FastifyRequest<{ Querystring: ParticipantListQuery }>,
     reply: FastifyReply,
   ): Promise<ParticipantListResponse> {
-    const { q, sportLeagueId, status } = request.query;
+    const { q, sportLeagueId } = request.query;
     // Every league's catalog at once is the largest list there is, and nothing pages it (§16), so
     // it takes a sport league or a search term (#1180).
     if (!sportLeagueId && !isPlatformSearchTerm(q)) {
@@ -47,7 +47,7 @@ export function createParticipantHandlers(participantService: ParticipantService
         `Choose a sport league, or type at least ${PLATFORM_SEARCH_MIN_LENGTH} characters to find a participant.`,
       );
     }
-    const filters: ParticipantSearchFilters = { sportLeagueId, status };
+    const filters: ParticipantSearchFilters = { sportLeagueId };
 
     const participants = await participantService.search({ query: q?.trim(), filters });
     return { participants: participants.map(mapParticipantToDto) };

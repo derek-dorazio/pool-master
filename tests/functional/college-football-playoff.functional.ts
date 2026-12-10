@@ -147,7 +147,7 @@ describe('SDK Functional: College Football Playoff', () => {
 
     const templates = expectDefined((await listContestConfigTemplates({
       client: commissioner.client,
-      query: { sportLeagueId: cfp.id, active: true },
+      query: { sportLeagueId: cfp.id },
     })).data).templates
       .filter((template) => template.contestFormat === ContestFormat.ROSTER);
     const tiered = expectDefined(templates.find((template) => template.isDefault && template.contestType === ContestType.TIERED), 'the College Football Playoff tiered default');

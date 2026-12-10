@@ -36,7 +36,7 @@ import {
   updateLeagueCupSettings,
 } from '@poolmaster/shared/generated/hey-api';
 import type { Client } from '@poolmaster/shared/generated/hey-api/client';
-import { ContestResultCount, CupContestCount, SummaryTile, CupStatus, CupTrophy, RecordType, ContestType, SeasonCompetitionStatus, SeasonSlotStatus, Sport, TrophyKind } from '@poolmaster/shared/domain';
+import { ContestResultCount, CupContestCount, SummaryTile, CupStatus, CupTrophy, RecordType, ContestType, SeasonSlotStatus, Sport, TrophyKind } from '@poolmaster/shared/domain';
 import {
   ChampionshipProfilesResponseSchema,
   ChampionshipResponseSchema,
@@ -54,7 +54,7 @@ import {
   SquadRecurringContestsResponseSchema,
   SquadYearResponseSchema,
 } from '@poolmaster/shared/dto';
-import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, inCurrentSeason, setEventSlotsStatus } from './builders';
+import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, rootAdminUserId, inCurrentSeason, setEventSlotsStatus } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma, runYearEnd } from './setup';
 import { awaitSentMailMatching } from './mail';
 import { keyedSlotDefinitionId } from '../support/event-edition';
@@ -64,6 +64,8 @@ import { ALL_CONTESTS_PROFILE, CUP_CONTESTS_PROFILE, FIELD_BEATEN_PROFILE, STAND
 import { standardPricingFor } from './standard-pricing';
 import { byParticipantId, setFieldRows } from './field-rows';
 import { tierSetSlotPath } from './tier-set-slot';
+import { setSlotStatusByHand } from '../support/slot-status-by-hand';
+import { refreshSeasonCompetitionAndPhase } from '../support/season-competition-statuses';
 
 // A league's 2099 World Marathon Majors (men) Cup end to end (#841): the cup is made with the
 // league's first contest of the season, and two races settled through the real routes rank the
@@ -148,7 +150,7 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
     await acceptInvitation({ client: member.client, body: { inviteCode: expectDefined(invite.data).invitation.inviteCode } });
     const tieredTemplate = expectDefined(expectDefined((await listContestConfigTemplates({
       client: commissioner.client,
-      query: { sportLeagueId: majorsMen.id, active: true },
+      query: { sportLeagueId: majorsMen.id },
     })).data).templates.find((template) => template.templateKey === 'wmm-men-tiered-top-10'));
 
     /** A released race with the five runners, tiered one to a tier by ranking. */
@@ -242,12 +244,9 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
     const db = getFunctionalPrisma();
     const { currentSeasonId } = await db.sportLeague.findUniqueOrThrow({ where: { id: majorsMen.id }, select: { currentSeasonId: true } });
     const realSlotId = await testSlotIdIn(db, majorsMen.id, expectDefined(currentSeasonId ?? undefined), new Date(`${SEASON}-03-01T13:30:00.000Z`), new Date(`${SEASON}-03-01T18:00:00.000Z`), false);
-    const realSlot = await db.sportLeagueSeasonCompetitionSlot.update({ where: { id: realSlotId }, data: { status: SeasonSlotStatus.COMPLETED }, select: { sportLeagueSeasonCompetitionId: true } });
-    const realCompetition = await db.sportLeagueSeasonCompetition.update({ where: { id: realSlot.sportLeagueSeasonCompetitionId }, data: { status: SeasonCompetitionStatus.COMPLETED }, select: { sportLeagueSeasonId: true, sportLeaguePhaseId: true } });
-    await db.sportLeagueSeasonPhase.update({
-      where: { sportLeagueSeasonId_sportLeaguePhaseId: { sportLeagueSeasonId: realCompetition.sportLeagueSeasonId, sportLeaguePhaseId: realCompetition.sportLeaguePhaseId } },
-      data: { status: SeasonCompetitionStatus.COMPLETED },
-    });
+    await setSlotStatusByHand(db, [realSlotId], SeasonSlotStatus.COMPLETED, await rootAdminUserId());
+    const { sportLeagueSeasonCompetitionId } = await db.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: realSlotId }, select: { sportLeagueSeasonCompetitionId: true } });
+    await refreshSeasonCompetitionAndPhase(db, sportLeagueSeasonCompetitionId);
     const harbourContest = await runContest(harbour, `Harbour Picks ${RUN}`, { Kiplimo: 1, Kipruto: 2, Abdi: 3, Tola: 4, Lemma: 5 });
 
     const afterOne = CupListResponseSchema.parse(expectDefined((await listCups({

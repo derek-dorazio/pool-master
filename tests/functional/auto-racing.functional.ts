@@ -137,7 +137,7 @@ describe('SDK Functional: Auto racing NASCAR Cup Series points', () => {
     // The series' own templates, never IndyCar's.
     const templates = expectDefined((await listContestConfigTemplates({
       client: commissioner.client,
-      query: { sportLeagueId: nascar.id, active: true },
+      query: { sportLeagueId: nascar.id },
     })).data).templates
       .filter((template) => template.contestFormat === ContestFormat.ROSTER);
     expect(templates.map((template) => template.templateKey).sort()).toEqual([
@@ -277,7 +277,7 @@ describe('SDK Functional: Auto racing Formula 1 points', () => {
 
     const templates = expectDefined((await listContestConfigTemplates({
       client: commissioner.client,
-      query: { sportLeagueId: formula1.id, active: true },
+      query: { sportLeagueId: formula1.id },
     })).data).templates
       .filter((template) => template.contestFormat === ContestFormat.ROSTER);
     expect(templates.map((template) => template.templateKey).sort()).toEqual([
