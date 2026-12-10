@@ -11,6 +11,7 @@ import {
   SlotKind,
   Sport,
   SportEventStatus,
+  StartPrecision,
   StartWatchAction,
   StartWatchState,
 } from '@poolmaster/shared/domain';
@@ -45,6 +46,7 @@ const UpcomingStartGameDtoSchema = z.object({
   matchNumber: z.number().int().describe('Its Match\'s number in its event.'),
   gameNumber: z.number().int().min(1).describe('Its number in its Match: 1 for a single game, the game of a series otherwise.'),
   kickoff: DateTimeSchema.nullable().describe('Its posted kickoff (Game 1\'s is its Match\'s); null when the feed sent none.'),
+  kickoffPrecision: z.enum(StartPrecision).nullable().describe('How precise the kickoff is: DATE when the feed sent its day only, so its time is missing; null with no kickoff.'),
   status: z.enum(MatchStatus).describe('The feed\'s status of the Game.'),
   sides: z.array(z.object({
     sideNumber: z.number().int().min(1),

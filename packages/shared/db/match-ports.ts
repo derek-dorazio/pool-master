@@ -4,7 +4,7 @@
  * the head-to-head family.
  */
 
-import type { BackgroundJobRequest, GamePeriodScore, HomeAway, MatchEnding, MatchSideOutcome, MatchStatus, ParticipantStandingStatus, ProviderCode, SportEventRoundMatch, SportEventRoundMatchGame, SportEventRoundSlot } from '../domain';
+import type { BackgroundJobRequest, GamePeriodScore, HomeAway, MatchEnding, MatchSideOutcome, MatchStatus, ParticipantStandingStatus, ProviderCode, SportEventRoundMatch, SportEventRoundMatchGame, SportEventRoundSlot, StartPrecision } from '../domain';
 
 /** One side of a match being created (#2046): its fixed number, its team or none yet, and where it plays Game 1. */
 export interface MatchSideWrite {
@@ -25,6 +25,8 @@ export interface SportEventRoundMatchWrite {
   /** Written onto its Game 1 (#2047): a neutral site is the Game's. */
   isNeutralSite: boolean;
   scheduledDate: Date | null;
+  /** How precise `scheduledDate` is (#3068): set with it, null when it is null. */
+  scheduledDatePrecision: StartPrecision | null;
   advancesToMatchId: string | null;
   advancesToSideNumber: number | null;
   /** The third-place match a semifinal's loser goes to, and its side (#2353); null for every other match. */
@@ -46,7 +48,8 @@ export interface SportEventRoundMatchPatch {
   sides?: readonly MatchSideTeam[];
   /** Every one of the match's Games' neutral-site flag (#2047), so the match reads what was set. */
   isNeutralSite?: boolean;
-  scheduledDate?: Date | null;
+  /** Its kickoff and how precise it is (#3068), changed together: null clears both. */
+  scheduled?: { scheduledDate: Date; scheduledDatePrecision: StartPrecision } | null;
   /** Side 1's spread (#720). */
   spread?: number | null;
   /** Where each side plays Game 1 (#2046): a provider listing the teams the other way round changes only this. */
@@ -198,6 +201,8 @@ export interface SportEventRoundMatchGameCreate {
   isNeutralSite: boolean;
   /** When it starts: a test series' Game as a root admin enters it (#2031); null where the sync has no time for it. */
   scheduledDate: Date | null;
+  /** How precise `scheduledDate` is (#3068): set with it, null when it is null. */
+  scheduledDatePrecision: StartPrecision | null;
 }
 
 /** A Game's provider score, written as the provider reports the game (#2007, #2046). */
@@ -225,7 +230,7 @@ export interface SportEventRoundMatchGameSync {
   mapped: readonly { sportEventRoundMatchGameId: string; externalId: string }[];
   moved: readonly { id: string; movedToGameId: string }[];
   /** A series' later Games whose kickoff the feed set or moved (#2773): each with its new one. */
-  rescheduled: readonly { id: string; scheduledDate: Date }[];
+  rescheduled: readonly { id: string; scheduledDate: Date; scheduledDatePrecision: StartPrecision }[];
   scores: readonly SportEventRoundMatchGameScoreWrite[];
   /**
    * Games whose periods of play the sync replaces (#2476), its shoot-out kept: each with every

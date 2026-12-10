@@ -4,7 +4,7 @@
  * open start finding at any age. One read, a fixed few statements however many rows there are.
  */
 
-import type { EventName, MatchStatus, ProviderSyncFindingKind, SeasonSlotStatus, SlotKind, Sport, SportEventStatus } from '../domain';
+import type { EventName, MatchStatus, ProviderSyncFindingKind, SeasonSlotStatus, SlotKind, Sport, SportEventStatus, StartPrecision } from '../domain';
 
 /** An open start finding (`START_FINDING_KINDS`) a row holds. */
 export interface UpcomingStartFindingView {
@@ -19,6 +19,8 @@ export interface UpcomingStartGameView {
   gameNumber: number;
   /** Its kickoff, read by `gameKickoffOf`; null when the feed sent none. */
   kickoff: Date | null;
+  /** How precise the kickoff is, as the feed sent it (#3068): DATE is a day with its time missing; null with no kickoff. */
+  kickoffPrecision: StartPrecision | null;
   /** The feed's status. */
   status: MatchStatus;
   /** Its Match's sides in side order; a side's participant is null while its seat is not filled. */

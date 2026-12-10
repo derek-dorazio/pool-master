@@ -19,7 +19,7 @@ import {
   saveGamePicks,
   submitGamePicks,
 } from '@poolmaster/shared/generated/hey-api';
-import { ContestStatus, MatchSide, ContestType, Sport } from '@poolmaster/shared/domain';
+import { ContestStatus, MatchSide, ContestType, Sport, StartPrecision } from '@poolmaster/shared/domain';
 import { loadSportData } from '../../packages/core-api/scripts/seed-golf/seed-golf';
 import { LoadMode } from '../../packages/core-api/scripts/seed-golf/load-report';
 import { parseSportDataFile, type SportDataFile } from '../../packages/core-api/scripts/seed-golf/sport-data-file';
@@ -236,7 +236,7 @@ describe('SDK Functional: bowl games (#2154)', () => {
     // --- Both bowls kick off and are played, the away team winning each, then settled --------------
     const kickedOff = new Date(Date.now() - 60 * 60 * 1000);
     await moveEventStart(getFunctionalPrisma(), event.id, kickedOff);
-    await getFunctionalPrisma().sportEventRoundMatch.updateMany({ where: { sportEventId: event.id }, data: { scheduledDate: kickedOff } });
+    await getFunctionalPrisma().sportEventRoundMatch.updateMany({ where: { sportEventId: event.id }, data: { scheduledDate: kickedOff, scheduledDatePrecision: StartPrecision.DATE_TIME } });
     expect((await setEventSlotsStatus(a, event.id, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
     for (const [index, bowl] of BOWLS.entries()) {
       const recorded = await recordEventMatchResult({ client: a, path: { eventId: event.id, roundNumber: 1, matchNumber: index + 1 }, body: resultBody({ winnerSide: MatchSide.AWAY, homeScore: bowl.homeScore, awayScore: bowl.awayScore }) });

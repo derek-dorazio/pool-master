@@ -13,7 +13,7 @@
  * A matchweek forms no bracket, so a drawn final is a result like any other.
  */
 
-import { ProviderEventIdKind, type ProviderPlace, type Sport } from '@poolmaster/shared/domain';
+import { ProviderEventIdKind, type ProviderPlace, type Sport, StartPrecision } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, ProviderScheduledGame, SportEvent } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
@@ -115,7 +115,7 @@ export function toEplScheduledGames(matches: readonly SoccerMatch[]): ProviderSc
     ...slotPlaceOf(match),
     homeTeamExternalId: participantFeedId(required(match.home_team_id, EPL_MATCHES_ENDPOINT.path, matchName(match), 'home_team_id')),
     awayTeamExternalId: participantFeedId(required(match.away_team_id, EPL_MATCHES_ENDPOINT.path, matchName(match), 'away_team_id')),
-    scheduledAt: new Date(required(match.date, EPL_MATCHES_ENDPOINT.path, matchName(match), 'date')),
+    scheduledAt: { at: new Date(required(match.date, EPL_MATCHES_ENDPOINT.path, matchName(match), 'date')), precision: StartPrecision.DATE_TIME },
   }));
 }
 

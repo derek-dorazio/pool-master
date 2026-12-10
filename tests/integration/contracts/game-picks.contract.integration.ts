@@ -22,6 +22,7 @@ import {
   sideParticipantId,
   type Contest,
   type SportEventRoundMatch,
+  StartPrecision,
 } from '@poolmaster/shared/domain';
 import {
   PrismaContestEntryRepository,
@@ -132,7 +133,7 @@ async function postgresWorld(): Promise<PicksWorld> {
           { sideNumber: 2, sportEventParticipantId: rowOf((matchNumber - 1) * 2).id, homeAway: HomeAway.HOME },
         ],
         isNeutralSite: false,
-        scheduledDate: new Date(startDate.getTime() + matchNumber * HOUR),
+        scheduledDate: new Date(startDate.getTime() + matchNumber * HOUR), scheduledDatePrecision: StartPrecision.DATE_TIME,
         advancesToMatchId: null,
         advancesToSideNumber: null,
         loserAdvancesToMatchId: null,

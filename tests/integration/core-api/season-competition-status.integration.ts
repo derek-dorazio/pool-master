@@ -11,6 +11,7 @@ import {
   SeasonSlotStatus,
   SlotKind,
   Sport,
+  StartPrecision,
 } from '@poolmaster/shared/domain';
 import {
   PrismaBackgroundJobRepository,
@@ -142,7 +143,7 @@ async function bracketEvent(sportLeague: { sportLeagueId: string; sportLeagueSea
       { sideNumber: 1, sportEventParticipantId: rowOf(index * 2), homeAway: HomeAway.NONE },
       { sideNumber: 2, sportEventParticipantId: rowOf(index * 2 + 1), homeAway: HomeAway.NONE },
     ],
-    isNeutralSite: true, scheduledDate: KICKOFF, advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null,
+    isNeutralSite: true, scheduledDate: KICKOFF, scheduledDatePrecision: StartPrecision.DATE_TIME, advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null,
   })));
   return { event, matches };
 }

@@ -35,6 +35,8 @@ import {
   samePlace,
   type ProviderDateSpan,
   type ProviderPlace,
+  type StartPrecision,
+  type StartWithPrecision,
 } from '@poolmaster/shared/domain';
 import { DomainEventType } from '../domain-events/domain-event';
 import type { DomainEvents } from '../domain-events/domain-events';
@@ -64,9 +66,12 @@ interface RoundSpan {
   roundNumber: number;
 }
 
+/** A provider game as the event's match, with its fed start as one value: a time, or a day only (#3068). */
+type SlateMatch = BracketMatchInput & { scheduledAt: StartWithPrecision | null };
+
 /** The provider's games as the event's matches, and the rounds every one of whose games the feed itself placed (#2241). */
 interface Slate {
-  matches: BracketMatchInput[];
+  matches: SlateMatch[];
   /**
    * The rounds whose games were each placed by the feed, by a place it names or by the window its
    * start falls in, never by a confirmed slot, a calendar week or a stored pair: a round with no
@@ -213,7 +218,7 @@ export class ProviderGameSlateService {
     const gameAt = new Map(stored.map((each) => [JSON.stringify([each.game.sportEventRoundMatchId, each.game.gameNumber]), each]));
     const created: SportEventRoundMatchGameCreate[] = [];
     const mapped: { sportEventRoundMatchGameId: string; externalId: string }[] = [];
-    const rescheduled: { id: string; scheduledDate: Date }[] = [];
+    const rescheduled: { id: string; scheduledDate: Date; scheduledDatePrecision: StartPrecision }[] = [];
     for (const game of input.games) {
       const match = matchByPair.get(pairKey({ sides: sidesOfProviderGame(fieldRowOf(game.homeTeamExternalId), fieldRowOf(game.awayTeamExternalId), false) }));
       const gameOne = match === undefined ? undefined : gameAt.get(JSON.stringify([match.id, 1]));
@@ -224,13 +229,13 @@ export class ProviderGameSlateService {
         // A later Game takes its game number's start in its series, whichever provider id it holds
         // (#2773): the series and the game number are its identity, the id only a mapping. A Game
         // whose play moved to another Game (`movedToGameId`) keeps its own kickoff.
-        if (target !== undefined && target.game.movedToGameId === null && startsAt !== undefined && gameNumber > 1 && target.game.scheduledDate?.getTime() !== startsAt.getTime()) {
-          rescheduled.push({ id: target.game.id, scheduledDate: startsAt });
+        if (target !== undefined && target.game.movedToGameId === null && startsAt !== undefined && gameNumber > 1 && !sameStart(target.game, startsAt)) {
+          rescheduled.push({ id: target.game.id, scheduledDate: startsAt.at, scheduledDatePrecision: startsAt.precision });
         }
         if (heldIds.has(providerGameId) || (target !== undefined && target.externalId !== null)) continue;
         const id = target?.game.id ?? randomUUID();
         if (target === undefined) {
-          created.push({ id, sportEventId: event.id, sportEventRoundMatchId: match.id, sportEventSlotId: gameOne.game.sportEventSlotId, gameNumber, isNeutralSite: gameOne.game.isNeutralSite, scheduledDate: startsAt ?? null });
+          created.push({ id, sportEventId: event.id, sportEventRoundMatchId: match.id, sportEventSlotId: gameOne.game.sportEventSlotId, gameNumber, isNeutralSite: gameOne.game.isNeutralSite, scheduledDate: startsAt?.at ?? null, scheduledDatePrecision: startsAt?.precision ?? null });
         }
         mapped.push({ sportEventRoundMatchGameId: id, externalId: providerGameId });
       }
@@ -487,7 +492,7 @@ export class ProviderGameSlateService {
   private async updateMatches(
     event: SportEvent,
     stored: readonly SportEventRoundMatch[],
-    slate: readonly BracketMatchInput[],
+    slate: readonly SlateMatch[],
     placed: readonly MatchPlace[],
   ): Promise<ProviderGameSlateOutcome> {
     // A game is its round's match of its two teams: a pair can meet in two rounds (a group game, then
@@ -502,7 +507,8 @@ export class ProviderGameSlateService {
         unmatched.push(pairKey(game));
         continue;
       }
-      const movesKickoff = isMatchUnplayed(match.status) && game.scheduledDate !== null && !sameTime(match.scheduledDate, game.scheduledDate);
+      const fedKickoff = game.scheduledAt;
+      const movesKickoff = isMatchUnplayed(match.status) && fedKickoff !== null && !sameStart(match, fedKickoff);
       const gameOne = gameNumbered(match, 1);
       const homeAway = match.sides.map(({ sideNumber, sportEventParticipantId }) => ({
         sideNumber,
@@ -510,7 +516,7 @@ export class ProviderGameSlateService {
       }));
       const movesHomeAway = gameOne !== null && homeAway.some((side) => homeAwayOf(gameOne, side.sideNumber) !== side.homeAway);
       const patch = {
-        ...(movesKickoff && { scheduledDate: game.scheduledDate }),
+        ...(movesKickoff && { scheduledDate: fedKickoff.at, scheduledDatePrecision: fedKickoff.precision }),
         ...(movesHomeAway && { gameOneHomeAway: homeAway }),
       };
       if (Object.keys(patch).length === 0) continue;
@@ -549,7 +555,7 @@ function confirmedRoundOf(game: ProviderScheduledGame, roundOfGame: ReadonlyMap<
 function spanRoundOf(game: ProviderScheduledGame, rounds: ReadonlyArray<RoundSpan>): number | undefined {
   const { scheduledAt } = game;
   if (scheduledAt === null) return undefined;
-  return rounds.find(({ span }) => scheduledAt >= span.startsAt && scheduledAt < span.endsAt)?.roundNumber;
+  return rounds.find(({ span }) => scheduledAt.at >= span.startsAt && scheduledAt.at < span.endsAt)?.roundNumber;
 }
 
 /**
@@ -596,7 +602,9 @@ function slateOf(
         roundNumber,
         sides: sidesOfProviderGame(fieldRowOf(game.homeTeamExternalId), fieldRowOf(game.awayTeamExternalId), neutralRounds.has(roundNumber)),
         isNeutralSite: neutralRounds.has(roundNumber),
-        scheduledDate: game.scheduledAt,
+        scheduledDate: game.scheduledAt?.at ?? null,
+        scheduledDatePrecision: game.scheduledAt?.precision ?? null,
+        scheduledAt: game.scheduledAt ?? null,
         advancesTo: null,
       };
     });
@@ -615,7 +623,7 @@ function withFeedRounds(seated: readonly BracketMatchInput[], slate: readonly Br
 
 function byRoundThenKickoff(left: { game: ProviderScheduledGame; roundNumber: number }, right: { game: ProviderScheduledGame; roundNumber: number }): number {
   return left.roundNumber - right.roundNumber
-    || (left.game.scheduledAt?.getTime() ?? Number.MAX_SAFE_INTEGER) - (right.game.scheduledAt?.getTime() ?? Number.MAX_SAFE_INTEGER)
+    || (left.game.scheduledAt?.at.getTime() ?? Number.MAX_SAFE_INTEGER) - (right.game.scheduledAt?.at.getTime() ?? Number.MAX_SAFE_INTEGER)
     || gameOneId(left.game).localeCompare(gameOneId(right.game));
 }
 
@@ -627,6 +635,11 @@ function gameOneId(game: ProviderScheduledGame): string {
 /** A match's two teams, whichever side each is on. */
 function pairKey(match: { sides: readonly { sportEventParticipantId: string | null }[] }): string {
   return match.sides.map((side) => side.sportEventParticipantId ?? '-').sort().join('|');
+}
+
+/** Whether a stored start is the fed one, its precision too (#3068): a day the feed now times is a new start. */
+function sameStart(stored: { scheduledDate: Date | null; scheduledDatePrecision: StartPrecision | null }, fed: StartWithPrecision | null): boolean {
+  return sameTime(stored.scheduledDate, fed?.at ?? null) && stored.scheduledDatePrecision === (fed?.precision ?? null);
 }
 
 function sameTime(left: Date | null, right: Date | null): boolean {

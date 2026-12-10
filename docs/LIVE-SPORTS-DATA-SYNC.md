@@ -786,10 +786,22 @@ posted start, so the same check watches the starts themselves, under the same ru
   after the end of its contest's last completed slot once no other covered slot with a start is still
   to play. A contest still playing an earlier round, or that has completed none, says nothing: no
   date is guessed.
-- `GAME_KICKOFF_MISSING`: a covered, scheduled Game with no kickoff (`gameKickoffOf`) in a slot whose
-  posted start is within 48 hours (`START_WATCH_HORIZON_MS`) or past (`findUndatedCoveredGames`),
-  raised only for the next Game to play of its undecided Match (`isNextGameToPlay`), never a series
-  Game that may not be needed. Named by the provider's game id.
+- `GAME_KICKOFF_MISSING`: a covered, scheduled Game with no kickoff (`gameKickoffOf`), or one the
+  feed sent as a day with no time (#3068), in a slot whose posted start is within 48 hours
+  (`START_WATCH_HORIZON_MS`) or past (`findUndatedCoveredGames`), raised only for the next Game to
+  play of its undecided Match (`isNextGameToPlay`), never a series Game that may not be needed.
+  Named by the provider's game id.
+- `GAME_NOT_STARTED_AT_KICKOFF` (#3068): a synced Game still SCHEDULED 30 minutes (`START_GRACE_MS`)
+  after a kickoff the feed sent with its time (`findGamesPastKickoff`, kickoffs from 12 hours ago),
+  until `GAME_OVERDUE` holds it by its league's typical length (`gameNotStartedAtKickoffHolds`). A
+  day-only kickoff never raises it: its time is missing, not late. Named by the provider's game id.
+
+**How precise a start is (#3068).** Each fed Match and Game start carries `scheduledDatePrecision`:
+`DATE_TIME` when the adapter read a time of day, `DATE` when the feed sent the day alone (the NBA's
+`date` without `datetime`, the NHL's `game_date` without `start_time_utc`). The adapter knows which
+field it read; nothing infers it from midnight. The game slate writes it with the kickoff, and the
+feed's real time replaces a day the next time it is sent. Upcoming starts shows a day-only Game as
+`START_MISSING`.
 
 Each resolves on the next run once its slot or Game no longer holds it.
 

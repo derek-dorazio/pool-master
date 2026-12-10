@@ -23,6 +23,7 @@ import { eventRoundSlots, fixtureSeasonId } from '../../support/event-edition';
 import { sportPlay } from '../../support/sport-play';
 import { recordStatements } from '../statement-log';
 import { testMatchResults } from '../../support/match-rows';
+import { timed } from '../../support/timed-starts';
 
 // #2749: an NFL-shaped playoff seated from its Season seats, the 1 seeds waiting out Wild Card
 // weekend on match-less seats, against real Postgres. The match seed group rows give each
@@ -137,7 +138,7 @@ async function nflPlayoff() {
   }
   const rowOf = (code: Conference, seed: number) => row.get(`${code}-${String(seed)}`) ?? '';
   const wildCardGames: ProviderScheduledGame[] = CONFERENCES.flatMap((code) => [[2, 7], [3, 6], [4, 5]].map(([home, away]) => ({
-    games: [{ providerGameId: `${code}-${String(home)}`, gameNumber: 1 }], homeTeamExternalId: team(code, home), awayTeamExternalId: team(code, away), scheduledAt: KICKOFF,
+    games: [{ providerGameId: `${code}-${String(home)}`, gameNumber: 1 }], homeTeamExternalId: team(code, home), awayTeamExternalId: team(code, away), scheduledAt: timed(KICKOFF),
   })));
   // Read again, with the slots it plays and their match format.
   const loaded = await new PrismaSportEventRepository(getAppPrisma()).findById(event.id);

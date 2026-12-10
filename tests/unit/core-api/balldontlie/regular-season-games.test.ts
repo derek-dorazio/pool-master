@@ -8,6 +8,7 @@ import { readBalldontliePage } from '../../../support/balldontlie-vendor-spec';
 import { BALLDONTLIE_TEST_LEAGUES } from '../../../support/balldontlie-provider-rows';
 import { feedScope } from '../../../support/balldontlie-feed-scope';
 import { z } from 'zod';
+import { timed } from '../../../support/timed-starts';
 
 // The adapter's read of a week's regular-season games (#2142, slice 26.4), for the first-game
 // read: against a fake BALLDONTLIE that checks every request and reply against the vendor's
@@ -129,7 +130,7 @@ describe('BalldontlieAdapter: a rating window\'s week event (26.4d)', () => {
     const detail = await harness.adapter.getEventDetails('2025', weekScope('nba'));
     const scores = await harness.adapter.getLiveScores('2025', weekScope('nba'));
 
-    expect(detail?.games).toEqual([{ games: [{ providerGameId: '1', gameNumber: 1 }], homeTeamExternalId: home, awayTeamExternalId: away, scheduledAt: new Date('2025-10-21T23:30:00Z') }]);
+    expect(detail?.games).toEqual([{ games: [{ providerGameId: '1', gameNumber: 1 }], homeTeamExternalId: home, awayTeamExternalId: away, scheduledAt: timed(new Date('2025-10-21T23:30:00Z')) }]);
     expect(detail?.participants.map((team) => team.externalId)).toEqual([home, away]);
     expect(detail).toMatchObject({ externalId: '2025', providerSlots: [], startDate: new Date('2025-10-21T23:30:00Z') });
     expect(scores).toMatchObject({ category: 'GAME', games: [{ providerGameId: '1', gameNumber: 1, homeTeamExternalId: home, awayTeamExternalId: away, state: ProviderGameState.FINAL }] });

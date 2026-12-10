@@ -31,6 +31,7 @@ import {
   type SportEventRoundMatchGame,
   type SportEventRoundMatch,
   entrySlotIdsOf,
+  StartPrecision,
 } from '@poolmaster/shared/domain';
 import { ContestSettlementService } from '../../../packages/core-api/src/modules/contests/contest-settlement-service';
 import { SelectionError } from '../../../packages/core-api/src/modules/selections/selection-errors';
@@ -197,7 +198,7 @@ function gameOf(options: { status?: MatchStatus; periods: readonly PeriodPoints[
   };
   return {
     id: of === undefined ? 'game-3' : squaresGameOf(of.id, gameNumber).sportEventRoundMatchGameId,
-    sportEventId: of?.sportEventId ?? 'event', sportEventRoundMatchId: of?.id ?? 'series', sportEventSlotId: 'event-slot', gameNumber, scheduledDate: KICKOFF, locksAt: null,
+    sportEventId: of?.sportEventId ?? 'event', sportEventRoundMatchId: of?.id ?? 'series', sportEventSlotId: 'event-slot', gameNumber, scheduledDate: KICKOFF, scheduledDatePrecision: StartPrecision.DATE_TIME, locksAt: null,
     isNeutralSite: neutral, status, completedAt: status === MatchStatus.COMPLETED ? KICKOFF : null, movedToGameId: null, lastProviderNotificationAt: null,
     createdAt: T0, updatedAt: T0, sideResults: [sideOf(0), sideOf(1)],
   };

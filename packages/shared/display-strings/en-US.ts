@@ -451,6 +451,7 @@ export const enUS = {
       SEASON_TEAMS_UNSOURCED: 'Season teams not in any game read',
       START_TIME_MISSING: 'Slot has no start time',
       GAME_KICKOFF_MISSING: 'Game has no start time',
+      GAME_NOT_STARTED_AT_KICKOFF: 'Game not started at kickoff',
       SLOT_GAMES_NOT_PLACED_AT_START: 'Slot started with no games placed',
       PERIOD_SCORES_DISAGREE: 'Period scores do not fit the game',
       CUP_CHANGED_AFTER_CROWNING: 'Crowned cup\'s contest corrected',
@@ -482,6 +483,10 @@ export const enUS = {
       CONFIRM_SLOT_GAMES: 'Confirm games',
       WAIVE_FINDING: 'Waive finding',
       OPEN_EVENT: 'Open event',
+    },
+    StartPrecision: {
+      DATE: 'Date only',
+      DATE_TIME: 'Date and time',
     },
     ProviderSyncFindingAction: {
       MAP_PARTICIPANT: 'Map participant',

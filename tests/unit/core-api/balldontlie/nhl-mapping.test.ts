@@ -1,4 +1,4 @@
-import { Sport } from '../../../../packages/shared/domain';
+import { Sport, StartPrecision } from '../../../../packages/shared/domain';
 import { BalldontlieContractError } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
 import { nhlGameListSchema, nhlTeamListSchema, type NhlGame } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/nhl-contract';
 import { toNhlPlayoffGame, toNhlPlayoffTeam } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/nhl-mapping';
@@ -58,6 +58,7 @@ describe('toNhlPlayoffGame', () => {
       id: 2025030111,
       season: 2025,
       start: Date.parse('2026-04-18T23:00:00Z'),
+      startPrecision: StartPrecision.DATE_TIME,
       home: { id: 3, name: 'Carolina Hurricanes' },
       away: { id: 6, name: 'Ottawa Senators' },
       state: 'final',
@@ -66,9 +67,9 @@ describe('toNhlPlayoffGame', () => {
     });
   });
 
-  it('places a game on its day while the feed has no start time for it yet', () => {
+  it('places a game on its day, marked a day only (DATE), while the feed has no start time for it yet', () => {
     expect(rowAt(partial, 2).start_time_utc).toBeNull();
-    expect(toNhlPlayoffGame(partialScheduled, BALLDONTLIE_PATHS.nhl.games).start).toBe(Date.UTC(2026, 3, 20));
+    expect(toNhlPlayoffGame(partialScheduled, BALLDONTLIE_PATHS.nhl.games)).toMatchObject({ start: Date.UTC(2026, 3, 20), startPrecision: StartPrecision.DATE });
     expect(toNhlPlayoffGame(without(partialFinal, 'start_time_utc'), BALLDONTLIE_PATHS.nhl.games).start).toBe(Date.UTC(2026, 3, 18));
   });
 

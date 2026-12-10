@@ -4,7 +4,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { ContestRepository, ContestSquaresRepository } from '@poolmaster/shared/db';
-import { ContestStatus, ContestType, MatchStatus, Sport } from '@poolmaster/shared/domain';
+import { ContestStatus, ContestType, MatchStatus, Sport, StartPrecision } from '@poolmaster/shared/domain';
 import { PrismaContestRepository, PrismaSquaresRepository } from '../../../packages/core-api/src/adapters';
 import { expectDefined } from '../../support/expect-defined';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
@@ -70,7 +70,7 @@ async function postgresWorld(): Promise<SquaresWorld> {
       });
     },
     moveMatch: async (board, kickoff) => {
-      await prisma.sportEventRoundMatch.update({ where: { id: expectDefined(games.get(board.contestId)) }, data: { scheduledDate: kickoff } });
+      await prisma.sportEventRoundMatch.update({ where: { id: expectDefined(games.get(board.contestId)) }, data: { scheduledDate: kickoff, scheduledDatePrecision: StartPrecision.DATE_TIME } });
       // The feed's move queues the lock-time job, which moves a lock that has not passed.
       await refreshEventLocks([board.sportEventId]);
       return expectDefined(await gameLocksAt(board.gameId), 'moved lock');

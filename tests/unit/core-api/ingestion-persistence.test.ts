@@ -20,6 +20,7 @@ import { RecordingCdnInvalidator } from '../../support/recording-cdn-invalidator
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { z } from 'zod';
 import { expectDefined } from '../../support/expect-defined';
+import { timed } from '../../support/timed-starts';
 
 function buildInProgressEvent(): SportEvent {
   return {
@@ -348,7 +349,7 @@ describe('IngestionPersistence', () => {
     it('writes the whole feed\'s field and hands its games sync every feed game for an event of a feed-fielded competition, though its matchday slots are placed by date window (#2241)', async () => {
       const createField = jest.fn().mockResolvedValue([{ id: 'sport-event-participant-1', participantId: 'participant-1' }]);
       const domainEvents = new RecordingDomainEvents();
-      const games: SportEventDetail['games'] = [{ games: [{ providerGameId: 'match-1', gameNumber: 1 }], homeTeamExternalId: 'team-a', awayTeamExternalId: 'team-b', scheduledAt: new Date('2026-06-12T19:00:00.000Z') }];
+      const games: SportEventDetail['games'] = [{ games: [{ providerGameId: 'match-1', gameNumber: 1 }], homeTeamExternalId: 'team-a', awayTeamExternalId: 'team-b', scheduledAt: timed(new Date('2026-06-12T19:00:00.000Z')) }];
       const prisma = fieldSyncPrisma({
         externalId: 'golfer-01',
         eventRow: linkedRow(),

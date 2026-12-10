@@ -16,6 +16,7 @@ import type { PlayoffsSource, SeriesLeaguePaths } from './series-playoffs-reader
 import { teamConference } from './team-conference';
 import { POSTSEASON_FLAG_REQUEST } from './provider-slot-places';
 import { readRoster } from './roster-read';
+import { StartPrecision } from '@poolmaster/shared/domain';
 
 /** A field the document leaves optional but without which a row cannot be placed or scored. */
 function required<Value>(value: Value | undefined, path: string, row: string, field: string): Value {
@@ -40,6 +41,7 @@ export function toMlbPlayoffGame(game: MlbGame, path: string): PlayoffGame {
     season: required(game.season, path, row, 'season'),
     postseason: required(game.postseason, path, row, 'postseason'),
     start: Date.parse(required(game.date, path, row, 'date')),
+    startPrecision: StartPrecision.DATE_TIME,
     home: toMlbPlayoffTeam(required(game.home_team, path, row, 'home_team'), path),
     away: toMlbPlayoffTeam(required(game.away_team, path, row, 'away_team'), path),
     state: game.status_state,

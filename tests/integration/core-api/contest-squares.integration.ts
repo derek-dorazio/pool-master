@@ -12,7 +12,7 @@ import {
   setupIntegrationTests,
   teardownIntegrationTests,
 } from '../helpers';
-import { BackgroundJobStatus, BackgroundJobType, ContestStatus } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, ContestStatus, StartPrecision } from '@poolmaster/shared/domain';
 import { SquaresAutoDrawScheduler } from '../../../packages/core-api/src/modules/selections/squares-auto-draw-scheduler';
 import { holdContestLocks, waitUntilBlockedBy } from '../contest-lock';
 import {
@@ -281,7 +281,7 @@ describe('PrismaSquaresRepository finding the boards the automatic draw is due o
   it('follows a kickoff the feed moves before the lock has passed, so a moved game draws at its new lock', async () => {
     const fixture = await seedSquaresContest();
     const moved = new Date(SQUARES_KICKOFF.getTime() + 2 * HOUR);
-    await getPrisma().sportEventRoundMatch.update({ where: { id: fixture.gameId }, data: { scheduledDate: moved } });
+    await getPrisma().sportEventRoundMatch.update({ where: { id: fixture.gameId }, data: { scheduledDate: moved, scheduledDatePrecision: StartPrecision.DATE_TIME } });
     await refreshEventLocks([fixture.sportEventId]);
     const newLock = expectDefined(await gameLocksAt(fixture.gameOneId), 'moved lock');
     const squares = new PrismaSquaresRepository(getAppPrisma());
@@ -293,7 +293,7 @@ describe('PrismaSquaresRepository finding the boards the automatic draw is due o
 
   it('keeps a board due at its passed lock when the game then moves later, since a passed lock stays (#3074)', async () => {
     const fixture = await seedSquaresContest();
-    await getPrisma().sportEventRoundMatch.update({ where: { id: fixture.gameId }, data: { scheduledDate: new Date(SQUARES_KICKOFF.getTime() + 24 * HOUR) } });
+    await getPrisma().sportEventRoundMatch.update({ where: { id: fixture.gameId }, data: { scheduledDate: new Date(SQUARES_KICKOFF.getTime() + 24 * HOUR), scheduledDatePrecision: StartPrecision.DATE_TIME } });
     await refreshEventLocks([fixture.sportEventId], fixture.locksAt);
 
     expect(await gameLocksAt(fixture.gameOneId)).toEqual(fixture.locksAt);
@@ -304,7 +304,7 @@ describe('PrismaSquaresRepository finding the boards the automatic draw is due o
     const fixture = await seedSquaresContest();
     const prisma = getPrisma();
     await prisma.sportEventRoundMatchGame.updateMany({ where: { sportEventRoundMatchId: fixture.gameId }, data: { status: 'POSTPONED' } });
-    await prisma.sportEventRoundMatch.update({ where: { id: fixture.gameId }, data: { scheduledDate: null } });
+    await prisma.sportEventRoundMatch.update({ where: { id: fixture.gameId }, data: { scheduledDate: null, scheduledDatePrecision: null } });
     await refreshEventLocks([fixture.sportEventId]);
 
     expect(await gameLocksAt(fixture.gameOneId)).toEqual(fixture.locksAt);

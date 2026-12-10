@@ -18,7 +18,7 @@
  * (`participantFeedId`, #2040), mapped per sport league.
  */
 
-import { ProviderEventIdKind, type ProviderDateSpan, type ProviderSlotPlay, type Sport } from '@poolmaster/shared/domain';
+import { ProviderEventIdKind, type ProviderDateSpan, type ProviderSlotPlay, type Sport, StartPrecision } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, ProviderPlayoffSeed, ProviderScheduledGame, SportEvent } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
@@ -153,7 +153,7 @@ export function toWorldCupScheduledGames(matches: readonly FifaMatch[]): Provide
       ...(slotPlace !== null && { slotPlace }),
       homeTeamExternalId: participantFeedId(home),
       awayTeamExternalId: participantFeedId(away),
-      scheduledAt: match.datetime ? new Date(match.datetime) : null,
+      scheduledAt: match.datetime ? { at: new Date(match.datetime), precision: StartPrecision.DATE_TIME } : null,
     }];
   });
 }

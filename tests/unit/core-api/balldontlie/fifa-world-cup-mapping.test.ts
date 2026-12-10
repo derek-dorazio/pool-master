@@ -18,6 +18,7 @@ import { gamePlaceOf } from '../../../../packages/core-api/src/modules/ingestion
 import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
 import { post } from '../../../support/provider-places';
 import { BALLDONTLIE_PATHS } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-endpoints';
+import { timed } from '../../../support/timed-starts';
 
 const matchesIn = (file: string): FifaMatch[] => fifaMatchListSchema.parse(readBalldontlieFixture('fifa', file)).data;
 const edition2022 = matchesIn('matches-2022.json');
@@ -132,13 +133,13 @@ describe('a World Cup edition\'s games (10h.3a)', () => {
   it('gives each coded match with both teams decided as a game with its code, never a round worked out, a group match with no place for the slate to place by its window (#2241), and leaves out undecided sides', () => {
     const games = toWorldCupScheduledGames([...knockout(fullKnockout2026), ...(groupMatch2022 === undefined ? [] : [groupMatch2022])]);
     expect(games).toHaveLength(17);
-    expect(games[16]).toEqual({ games: [{ providerGameId: '2201', gameNumber: 1 }], homeTeamExternalId: '29', awayTeamExternalId: '13', scheduledAt: new Date('2022-11-20T16:00:00.000Z') });
+    expect(games[16]).toEqual({ games: [{ providerGameId: '2201', gameNumber: 1 }], homeTeamExternalId: '29', awayTeamExternalId: '13', scheduledAt: timed(new Date('2022-11-20T16:00:00.000Z')) });
     expect(games[0]).toEqual({
       games: [{ providerGameId: '2673', gameNumber: 1 }],
       slotPlace: post(2),
       homeTeamExternalId: String(byVendorNumber(73).home_team?.id),
       awayTeamExternalId: String(byVendorNumber(73).away_team?.id),
-      scheduledAt: new Date(byVendorNumber(73).datetime ?? ''),
+      scheduledAt: timed(new Date(byVendorNumber(73).datetime ?? '')),
     });
     const settled = fullKnockout2026.map((match) => (match.match_number === 89 ? { ...match, away_team: { id: 7, name: 'Germany' }, away_team_source: null, datetime: undefined } : match));
     expect(toWorldCupScheduledGames(settled).find((game) => game.games[0]?.providerGameId === '2689')).toMatchObject({ slotPlace: post(3), homeTeamExternalId: '23', awayTeamExternalId: '7', scheduledAt: null });

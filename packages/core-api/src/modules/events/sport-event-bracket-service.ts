@@ -58,6 +58,7 @@ import {
   SportEventParticipantStatus,
   squaresGameChoices,
   type SquaresGameChoice,
+  StartPrecision,
 } from '@poolmaster/shared/domain';
 import { roundLabels } from '@poolmaster/shared/display-strings';
 import { SportEventError } from './errors';
@@ -86,6 +87,11 @@ export interface BracketMatchInput extends MatchPlace {
   sides: readonly BracketSideInput[];
   isNeutralSite: boolean;
   scheduledDate: Date | null;
+  /**
+   * How precise `scheduledDate` is, as the feed sent it (#3068). Omitted for a root admin's entry
+   * (a test bracket), which is always a time of day (DATE_TIME).
+   */
+  scheduledDatePrecision?: StartPrecision | null;
   /** Null for the final, the one match whose winner goes nowhere; in a reseeded bracket, also a match before a reseed. */
   advancesTo: BracketAdvance | null;
   /**
@@ -106,6 +112,8 @@ export interface BracketMatchEdit {
   sides?: readonly { sideNumber: number; sportEventParticipantId: string | null }[];
   isNeutralSite?: boolean;
   scheduledDate?: Date | null;
+  /** How precise a new `scheduledDate` is (#3068); omitted for a root admin's edit, which is a time of day (DATE_TIME). */
+  scheduledDatePrecision?: StartPrecision;
   /** The spread on side 1. */
   spread?: number | null;
   /** Where each side plays Game 1, by side number: the sync's only change to an existing match's sides. */
@@ -139,8 +147,9 @@ function sidesOfInput(match: Pick<BracketMatchInput, 'sides'>, now: Date): Match
 }
 
 /** An edit, as the stored match's patch by side. */
-function toPatch({ sides, ...edit }: BracketMatchEdit): SportEventRoundMatchPatch {
-  return { ...edit, ...(sides !== undefined && sides.length > 0 && { sides }) };
+function toPatch({ sides, scheduledDate, scheduledDatePrecision, ...edit }: BracketMatchEdit): SportEventRoundMatchPatch {
+  const scheduled = scheduledDate === undefined ? {} : { scheduled: scheduledDate === null ? null : { scheduledDate, scheduledDatePrecision: scheduledDatePrecision ?? StartPrecision.DATE_TIME } };
+  return { ...edit, ...scheduled, ...(sides !== undefined && sides.length > 0 && { sides }) };
 }
 
 /** "round 2 match 1 side 2": a side of a match, as the problems name it. */
@@ -483,6 +492,7 @@ export class SportEventBracketService {
       sides: sidesOfInput(match, now),
       isNeutralSite: match.isNeutralSite,
       scheduledDate: match.scheduledDate,
+      scheduledDatePrecision: match.scheduledDate === null ? null : (match.scheduledDatePrecision ?? StartPrecision.DATE_TIME),
       seedGroupId: match.seedGroupId ?? null,
       advancesToMatchId: match.advancesTo ? idByPlace.get(match.advancesTo) as string : null,
       advancesToSideNumber: match.advancesTo ? match.advancesTo.sideNumber : null,

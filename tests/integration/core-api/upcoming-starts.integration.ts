@@ -14,6 +14,7 @@ import {
   ProviderSyncFindingSeverity,
   ProviderSyncFindingStatus,
   Sport,
+  StartPrecision,
   StartWatchAction,
   StartWatchState,
 } from '@poolmaster/shared/domain';
@@ -70,11 +71,11 @@ async function eventStarting(sportLeagueId: string, startsAt: Date | null) {
 }
 
 /** A Game 1 of a new Match of the event's first round, its kickoff on the Match as `gameKickoffOf` reads it. */
-async function gameOf(event: { id: string; sportEventSlotId: string }, kickoff: Date | null, status: MatchStatus = MatchStatus.SCHEDULED) {
+async function gameOf(event: { id: string; sportEventSlotId: string }, kickoff: Date | null, status: MatchStatus = MatchStatus.SCHEDULED, precision: StartPrecision = StartPrecision.DATE_TIME) {
   const prisma = getPrisma();
   const round = await prisma.sportEventRound.findFirstOrThrow({ where: { sportEventId: event.id, roundNumber: 1 }, select: { id: true } });
   const matchNumber = await prisma.sportEventRoundMatch.count({ where: { sportEventId: event.id } }) + 1;
-  const data = { sportEventId: event.id, sportEventRoundId: round.id, matchNumber, scheduledDate: kickoff, status };
+  const data = { sportEventId: event.id, sportEventRoundId: round.id, matchNumber, scheduledDate: kickoff, scheduledDatePrecision: kickoff === null ? null : precision, status };
   // poolmaster-allow-computed-write: a Match as the feed's Game sync leaves it, which is not under test
   const match = await prisma.sportEventRoundMatch.create({ data });
   return prisma.sportEventRoundMatchGame.create({ data: { sportEventId: event.id, sportEventRoundMatchId: match.id, sportEventSlotId: event.sportEventSlotId, gameNumber: 1, status } });
@@ -190,6 +191,21 @@ describe('GET /api/v1/ingestion/upcoming-starts (#3065)', () => {
       minutesToStart: expect.any(Number),
     })]);
     expect(slot?.games[0]?.minutesToStart).toBeLessThanOrEqual(-60);
+  });
+
+  it('answers a Game whose kickoff the feed sent as a day with no time as START_MISSING with that precision (#3068), never NOT_LIVE_AFTER_START once the day began', async () => {
+    const now = new Date();
+    const sportLeagueId = await syncedLeague();
+    const event = await eventStarting(sportLeagueId, at(-HOUR, now));
+    const game = await gameOf(event, at(-HOUR, now), MatchStatus.SCHEDULED, StartPrecision.DATE);
+    const rootAdmin = await createTestUser({ isRootAdmin: true });
+
+    const response = await get('/api/v1/ingestion/upcoming-starts', rootAdmin);
+
+    expect(response.statusCode).toBe(200);
+    const body = UpcomingStartsResponseSchema.parse(response.json());
+    const slot = body.slots.find((row) => row.seasonSlotId === event.seasonSlotId);
+    expect(slot?.games).toEqual([expect.objectContaining({ id: game.id, kickoffPrecision: StartPrecision.DATE, watchState: StartWatchState.START_MISSING })]);
   });
 
   it('refuses a member who is not a root admin with 403', async () => {

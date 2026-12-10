@@ -17,7 +17,7 @@
  * league and kind of participant.
  */
 
-import { ProviderEventIdKind, ProviderSeasonType, seasonPlace, type Sport } from '@poolmaster/shared/domain';
+import { ProviderEventIdKind, ProviderSeasonType, seasonPlace, type Sport, type StartPrecision, type StartWithPrecision } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, ProviderScheduledGame, ProviderTeamConference, SportEvent } from '../../core/provider-interface';
 import { CompetitionStatusState, GAME_STATE_BY_STATUS, hasStarted } from './competition-status';
@@ -42,6 +42,8 @@ export interface PlayoffGame {
   postseason: boolean;
   /** When it starts, in epoch milliseconds. */
   start: number;
+  /** Whether the feed sent `start` as a day only or a time of day (#3068). */
+  startPrecision: StartPrecision;
   home: PlayoffTeam;
   away: PlayoffTeam;
   state: CompetitionStatusState;
@@ -97,6 +99,11 @@ function seriesOf(games: readonly PlayoffGame[]): PlayoffSeries[] {
     .map((seriesGames) => ({ games: seriesGames.map((game, index) => ({ game, gameNumber: index + 1 })) }));
 }
 
+/** A game's start as the slate takes it, with its precision (#3068). */
+function playoffGameStart(game: PlayoffGame): StartWithPrecision {
+  return { at: new Date(game.start), precision: game.startPrecision };
+}
+
 /**
  * Each series as one game of the slate (domain-model-concepts §1 *The sync owns events*, #1728), at its Game 1 start, with each of its
  * games by number, Game 1's home team at home. The bracket it lands in is the Season's seats
@@ -107,10 +114,10 @@ export function toPlayoffSeriesGames(games: readonly PlayoffGame[]): ProviderSch
     const first = seriesGameOne(series);
     return {
       // A later game carries its own start (#2773); Game 1's is the series' `scheduledAt`.
-      games: series.games.map(({ game, gameNumber }) => ({ providerGameId: String(game.id), gameNumber, ...(gameNumber > 1 && { startsAt: new Date(game.start) }) })),
+      games: series.games.map(({ game, gameNumber }) => ({ providerGameId: String(game.id), gameNumber, ...(gameNumber > 1 && { startsAt: playoffGameStart(game) }) })),
       homeTeamExternalId: participantFeedId(first.home.id),
       awayTeamExternalId: participantFeedId(first.away.id),
-      scheduledAt: new Date(first.start),
+      scheduledAt: playoffGameStart(first),
     };
   });
 }
@@ -159,7 +166,7 @@ export function toPlayInGames(playIn: readonly PlayoffGame[]): ProviderScheduled
     slotPlace: PLAY_IN_PLACE,
     homeTeamExternalId: participantFeedId(game.home.id),
     awayTeamExternalId: participantFeedId(game.away.id),
-    scheduledAt: new Date(game.start),
+    scheduledAt: playoffGameStart(game),
   }));
 }
 
@@ -228,6 +235,6 @@ export function toSingleGames(games: readonly PlayoffGame[]): ProviderScheduledG
     games: [{ providerGameId: String(game.id), gameNumber: 1 }],
     homeTeamExternalId: participantFeedId(game.home.id),
     awayTeamExternalId: participantFeedId(game.away.id),
-    scheduledAt: new Date(game.start),
+    scheduledAt: playoffGameStart(game),
   }));
 }
