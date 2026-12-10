@@ -1180,17 +1180,14 @@ export class SportEventService {
     return { ...summary, releaseChecks: await this.releaseChecksFor(summary) };
   }
 
-  /**
-   * The event with the counts a reader of it needs. `releasedOnly` hides a DRAFT as if it did not
-   * exist: only a root admin sees drafts (#431).
-   */
-  async requireSummary(
-    sportEventId: string,
-    options: SportEventReadOptions & { releasedOnly?: boolean },
-  ): Promise<SportEventSummary> {
-    const event = await this.requireEvent(sportEventId, options);
-    if (!options.adminCounts) return (await this.summarize([event]))[0];
-    const [summary] = await this.summarizeForAdmin([event]);
+  /** A released event with the counts a reader of it needs: a DRAFT is not found, as only a root admin sees drafts (#431). */
+  async requireReleasedSummary(sportEventId: string): Promise<SportEventSummary> {
+    return (await this.summarize([await this.requireReleasedEvent(sportEventId)]))[0];
+  }
+
+  /** Any event, a draft too, with a root admin's counts and its release checks: what a root admin reads (#431). */
+  async requireAdminSummaryWithReleaseChecks(sportEventId: string): Promise<SportEventSummary> {
+    const [summary] = await this.summarizeForAdmin([await this.requireEvent(sportEventId)]);
     return this.withReleaseChecks(summary);
   }
 
@@ -1202,13 +1199,18 @@ export class SportEventService {
 
   /**
    * The event, one read and no counts: the guard for a read or action that needs only to know the
-   * event exists (#1198). `releasedOnly` hides a DRAFT as if it did not exist (#431).
+   * event exists (#1198). A draft too: a root admin's read or action.
    */
-  async requireEvent(sportEventId: string, options: { releasedOnly?: boolean } = {}): Promise<SportEvent> {
+  async requireEvent(sportEventId: string): Promise<SportEvent> {
     const event = await this.deps.sportEvents.findById(sportEventId);
-    if (!event || (options.releasedOnly && event.status === SportEventStatus.DRAFT)) {
-      throw new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
-    }
+    if (!event) throw eventNotFound(sportEventId);
+    return event;
+  }
+
+  /** A released event, one read and no counts: a DRAFT is not found, as only a root admin sees drafts (#431). */
+  async requireReleasedEvent(sportEventId: string): Promise<SportEvent> {
+    const event = await this.requireEvent(sportEventId);
+    if (event.status === SportEventStatus.DRAFT) throw eventNotFound(sportEventId);
     return event;
   }
 
@@ -1220,9 +1222,7 @@ export class SportEventService {
    */
   async requireTestEvent(sportEventId: string): Promise<void> {
     const isTest = await this.deps.sportEvents.isTestEvent(sportEventId);
-    if (isTest === null) {
-      throw new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
-    }
+    if (isTest === null) throw eventNotFound(sportEventId);
     if (!isTest) {
       throw new SportEventError(
         `Sport event ${sportEventId} covers no test slot: its results come only from the feed.`,
@@ -1565,4 +1565,8 @@ function providerEventStarted(providerEvent: Pick<ProviderEventDetail, 'startDat
 /** Whether two sets of failed check keys are the same, whatever their order. */
 function sameCheckKeys(left: readonly ReleaseCheckKey[], right: readonly ReleaseCheckKey[]): boolean {
   return left.length === right.length && left.every((key) => right.includes(key));
+}
+
+function eventNotFound(sportEventId: string): SportEventError {
+  return new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
 }
