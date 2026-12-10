@@ -49,23 +49,25 @@ function template(overrides: Partial<ContestConfigTemplate>): ContestConfigTempl
 }
 
 /**
- * Mirrors PrismaContestConfigTemplateRepository: the list matches a template covering any of the
- * asked slot definitions, and a sport league only its own; an update takes the default off the
+ * Mirrors PrismaContestConfigTemplateRepository: Create contest's choices are a sport league's own
+ * active templates covering any of the asked slot definitions; an update takes the default off the
  * other template of its sport league and contest type, and replaces the slots it is given.
  * `definitions` are the slot definitions each sport league has.
  */
 function templateStore(rows: ContestConfigTemplate[], definitions: Record<string, ContestTemplateSlot[]> = {}, clutchCardLeagueIds?: readonly string[], pollRankCounts: Readonly<Record<string, number>> = {}) {
   const store = new Map(rows.map((row) => [row.id, row]));
+  // No format filter: every template is ROSTER while that enum has one member.
+  const listed = (picks: (row: ContestConfigTemplate) => boolean) => [...store.values()]
+    .filter(picks)
+    .sort((left, right) => left.sortOrder - right.sortOrder || left.name.localeCompare(right.name));
   const repository: ContestConfigTemplateRepository = {
     findById: async (id) => store.get(id) ?? null,
     findOfferedContestTypes: async () => new Map(),
-    list: async (input = {}) => [...store.values()]
-      // No format filter: every template is ROSTER while that enum has one member.
-      .filter((row) =>
-        (input.slotDefinitionIds === undefined || row.slots.some((covered) => input.slotDefinitionIds?.includes(covered.id) === true))
-        && (input.sportLeagueId === undefined || row.sportLeagueId === input.sportLeagueId)
-        && (input.active === undefined || row.active === input.active))
-      .sort((left, right) => left.sortOrder - right.sortOrder || left.name.localeCompare(right.name)),
+    findOfLeague: async (sportLeagueId) => listed((row) => row.sportLeagueId === sportLeagueId),
+    findActive: async () => listed((row) => row.active),
+    findActiveOfLeague: async (sportLeagueId) => listed((row) => row.active && row.sportLeagueId === sportLeagueId),
+    findActiveCoveringSlotDefinitions: async (sportLeagueId, slotDefinitionIds) => listed((row) =>
+      row.active && row.sportLeagueId === sportLeagueId && row.slots.some((covered) => slotDefinitionIds.includes(covered.id))),
     update: async (id, { slotDefinitionIds, ...updates }) => {
       const existing = store.get(id);
       if (!existing) throw new Error(`Record to update not found: template ${id}`);
@@ -91,33 +93,59 @@ function templateStore(rows: ContestConfigTemplate[], definitions: Record<string
 }
 
 describe('ContestConfigTemplateService.listTemplates', () => {
-  it('lists the active templates covering any of the asked slot definitions, in sort order, each with its coverage and slots', async () => {
+  it('lists Create contest\'s choices: the league\'s active templates covering any of the asked slot definitions, in sort order, each with its coverage and slots', async () => {
     const masters = slot({ id: 'masters' });
     const { service } = templateStore([
       template({ id: 'masters-special', slots: [masters], sortOrder: 2, name: 'Masters special' }),
       template({ id: 'every-tournament', slots: [slot({ id: 'open' }), masters], sortOrder: 1 }),
       template({ id: 'other', slots: [slot({ id: 'open' })], sortOrder: 0 }),
       template({ id: 'retired', slots: [masters], active: false }),
+      template({ id: 'other-league', sportLeagueId: 'lpga-league', slots: [masters] }),
     ]);
 
-    const listed = await service.listTemplates({ slotDefinitionIds: ['masters'], active: true });
+    const listed = await service.listTemplates({ sportLeagueId: 'pga-league', slotDefinitionIds: ['masters'] });
 
     expect(listed.map((row) => row.id)).toEqual(['every-tournament', 'masters-special']);
     expect(listed[0]).toMatchObject({ coverageMode: TemplateCoverageMode.ONE_SLOT, slots: [{ id: 'open' }, { id: 'masters' }] });
     expect(listed[0].configuration).toEqual({ contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4, maxEntriesPerSquad: null });
   });
+
+  it('lists every active template of every league for active=true alone, leaving out a switched-off one', async () => {
+    const { service } = templateStore([
+      template({ id: 'pga', sortOrder: 1 }),
+      template({ id: 'lpga', sportLeagueId: 'lpga-league', sortOrder: 2 }),
+      template({ id: 'retired', active: false, sortOrder: 0 }),
+    ]);
+
+    const listed = await service.listTemplates({ active: true });
+
+    expect(listed.map((row) => row.id)).toEqual(['pga', 'lpga']);
+  });
+
+  it.each([
+    ['no filter', {}],
+    ['active=false', { active: false }],
+    ['a league with active=true', { sportLeagueId: 'pga-league', active: true }],
+    ['slot definitions without a league', { slotDefinitionIds: ['masters'] }],
+    ['slot definitions with active=true', { sportLeagueId: 'pga-league', slotDefinitionIds: ['masters'], active: true }],
+  ])('refuses a query that asks none of the three questions (%s) with CONTEST_CONFIG_TEMPLATE_LIST_QUERY_UNSUPPORTED', async (_name, query) => {
+    const { service } = templateStore([template({ id: 'pga' })]);
+
+    await expect(service.listTemplates(query)).rejects.toMatchObject({ code: 'CONTEST_CONFIG_TEMPLATE_LIST_QUERY_UNSUPPORTED' });
+  });
 });
 
 describe('ContestConfigTemplateService.listTemplates by sport league (#624)', () => {
-  it('lists only a league\'s own templates, leaves out another league\'s, and echoes each sportLeagueId', async () => {
+  it('lists a league\'s own templates, switched-off ones too for its League page, leaves out another league\'s, and echoes each sportLeagueId', async () => {
     const { service } = templateStore([
       template({ id: 'lpga', sportLeagueId: 'lpga-league', sortOrder: 2 }),
+      template({ id: 'lpga-retired', sportLeagueId: 'lpga-league', sortOrder: 4, active: false }),
       template({ id: 'pga', sportLeagueId: 'pga-league', sortOrder: 3 }),
     ]);
 
     const listed = await service.listTemplates({ sportLeagueId: 'lpga-league' });
 
-    expect(listed.map((row) => [row.id, row.sportLeagueId])).toEqual([['lpga', 'lpga-league']]);
+    expect(listed.map((row) => [row.id, row.sportLeagueId])).toEqual([['lpga', 'lpga-league'], ['lpga-retired', 'lpga-league']]);
   });
 });
 
@@ -130,7 +158,7 @@ describe('ContestConfigTemplateService.listTemplates of player picks (#2030)', (
       template({ id: 'mls-tiered', sportLeagueId: 'mls-league', sortOrder: 3 }),
     ], {}, ['nfl-league']);
 
-    const listed = await service.listTemplates({});
+    const listed = await service.listTemplates({ active: true });
 
     expect(listed.map((row) => row.id)).toEqual(['nfl-clutch', 'mls-tiered']);
   });
@@ -144,7 +172,7 @@ describe('ContestConfigTemplateService.updateTemplate', () => {
     await expect(service.updateTemplate('sq', { configuration: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 5, maxEntriesPerSquad: null } }))
       .rejects.toMatchObject({ code: 'CONTEST_ENTRY_LIMIT_FIXED' });
     expect(store.get('sq')).toMatchObject({ rules: { maxSquaresPerEntry: 10 }, maxEntriesPerSquad: 1 });
-    expect((await service.listTemplates({})).find((row) => row.id === 'sq')).toMatchObject({ fixedEntryLimit: 1 });
+    expect((await service.listTemplates({ active: true })).find((row) => row.id === 'sq')).toMatchObject({ fixedEntryLimit: 1 });
   });
 
   it('stores the changed fields and leaves the rest alone', async () => {
@@ -404,7 +432,7 @@ describe('ContestConfigTemplateService ranked pick\'em top N (#2165)', () => {
   it('lists each template with its own league\'s top N bound: the poll size where the league has a poll, none where it has not', async () => {
     const { service } = templateStore([pickEm('ncaaf'), pickEm('nfl')], {}, undefined, { ncaaf: 25 });
 
-    const listed = await service.listTemplates({});
+    const listed = await service.listTemplates({ active: true });
 
     expect(listed.map((row) => [row.sportLeagueId, row.rulesLimits.rankedTopNMax])).toEqual([['ncaaf', 25], ['nfl', null]]);
   });

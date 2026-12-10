@@ -163,7 +163,7 @@ describe('SDK Functional: bowl games (#2154)', () => {
     const invite = await generateInviteLink({ client: commissioner.client, path: { id: league.id }, body: { maxUses: 1 } });
     await acceptInvitation({ client: member.client, body: { inviteCode: expectDefined(invite.data).invitation.inviteCode } });
 
-    const templates = expectDefined((await listContestConfigTemplates({ client: commissioner.client, query: { sportLeagueId: sportLeague.id, active: true } })).data).templates;
+    const templates = expectDefined((await listContestConfigTemplates({ client: commissioner.client, query: { sportLeagueId: sportLeague.id } })).data).templates;
     const template = (key: string) => expectDefined(templates.find((row) => row.templateKey === key), key);
 
     // --- Pick'em straight up -------------------------------------------------------------------------

@@ -7,6 +7,7 @@ import type {
 import { sendError } from '../../core/error-handler';
 import type { ReadCache } from '../../core/read-cache';
 import {
+  ContestConfigTemplateListQueryError,
   ContestConfigTemplateNotFoundError,
   ContestConfigTemplateCoverageError,
   ContestConfigTemplateRankedTopNError,
@@ -35,8 +36,15 @@ export function createContestConfigTemplateHandlers(
     const { sportLeagueId, slotDefinitionIds, active } = request.query;
     // A cache key only, never read back: the definitions in one order, so any order asked hits it.
     const key = JSON.stringify([sportLeagueId ?? null, slotDefinitionIds === undefined ? null : [...slotDefinitionIds].sort(), active ?? null]);
-    const templates = await lists.get(key, new Date(), () => service.listTemplates(request.query));
-    return reply.send({ templates });
+    try {
+      const templates = await lists.get(key, new Date(), () => service.listTemplates(request.query));
+      return reply.send({ templates });
+    } catch (error) {
+      if (error instanceof ContestConfigTemplateListQueryError) {
+        return sendError(reply, 400, error.code, error.message);
+      }
+      throw error;
+    }
   }
 
   async function updateTemplate(

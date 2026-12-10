@@ -187,7 +187,7 @@ describe('ContestManagementService.offeringAtSlot', () => {
       contests: fakeContestRepo({ findCurrentByLeague: jest.fn(async (_leagueId: string, _now: Date) => leagueContests) }),
       configTemplates: fakeContestConfigTemplateRepo({
         findById: jest.fn(async (id: string) => templates.find((each) => each.id === id) ?? null),
-        list: jest.fn(async (_filter: { active?: boolean; sportLeagueId?: string }) => templates),
+        findActiveOfLeague: jest.fn(async (_sportLeagueId: string) => templates),
       }),
       configurations: fakeContestConfigurationRepo(),
       tiers: stubInstance(SportEventTierService, {}),
@@ -222,7 +222,7 @@ describe('ContestManagementService.offeringAtSlot', () => {
 
     expect(read.offering?.seasonSlotIds).toEqual(['slot-super-bowl']);
     expect(read.existingContestId).toBeNull();
-    expect(deps.configTemplates.list).toHaveBeenCalledWith({ active: true, sportLeagueId: NFL });
+    expect(deps.configTemplates.findActiveOfLeague).toHaveBeenCalledWith(NFL);
     expect(deps.contests.findCurrentByLeague).toHaveBeenCalledWith('league-1', NOW);
   });
 
