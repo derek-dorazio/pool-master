@@ -1,0 +1,223 @@
+/**
+ * Integration tests: the root admin's Upcoming starts read (#3065, epic #3063), against Postgres.
+ * The reader lists every synced slot and Game starting in the window and every one holding an open
+ * start finding; the route judges each and answers with its DTO; its statement count is fixed.
+ */
+
+import { expect } from '@jest/globals';
+import { randomUUID } from 'node:crypto';
+import {
+  ContestStatus,
+  ContestType,
+  MatchStatus,
+  ProviderSyncFindingKind,
+  ProviderSyncFindingSeverity,
+  ProviderSyncFindingStatus,
+  Sport,
+  StartWatchAction,
+  StartWatchState,
+} from '@poolmaster/shared/domain';
+import { UpcomingStartsResponseSchema } from '@poolmaster/shared/dto';
+import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaUpcomingStartsReader } from '../../../packages/core-api/src/adapters/prisma-upcoming-starts-reader';
+import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { get } from '../list-route-seeds';
+import { expectConstantQueries } from '../query-scaling';
+import { createContestRow } from '../../support/contest-rows';
+import { linkedProviderEvent } from '../../support/event-edition';
+import { mapGameAtProvider } from '../../support/game-provider-mappings';
+import { sportLeagueRowDefaults } from '../../support/league-profiles';
+import { syncLeagueTo } from '../../support/league-sync';
+import { sportPlay } from '../../support/sport-play';
+import { sportRowKeys } from '../../support/sport-rows';
+import { dateSyncedSlot, undateSyncedSlot } from '../../support/test-slots';
+
+beforeAll(() => setupIntegrationTests());
+afterAll(async () => {
+  await cleanupTestData();
+  await teardownIntegrationTests();
+});
+beforeEach(() => cleanupTestData());
+
+const HOUR = 60 * 60 * 1000;
+const NOW = new Date('2027-05-01T18:00:00.000Z');
+const at = (offsetMs: number, now: Date = NOW) => new Date(now.getTime() + offsetMs);
+/** The window the service asks for at NOW: 12 hours back to 48 ahead. */
+const WINDOW = { from: at(-12 * HOUR), to: at(48 * HOUR) };
+
+/** An active golf league synced from BALLDONTLIE's PGA TOUR; `active: false` makes one no provider syncs. */
+async function syncedLeague({ active = true }: { active?: boolean } = {}): Promise<string> {
+  const prisma = getPrisma();
+  const sport = await prisma.sport.upsert({ where: { sport: Sport.GOLF }, create: { sport: Sport.GOLF, ...sportRowKeys(Sport.GOLF) }, update: {} });
+  const league = await prisma.sportLeague.create({
+    data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: `Starts Tour ${randomUUID().slice(0, 8)}`, isActive: true },
+  });
+  await syncLeagueTo(prisma, league.id, 'pga');
+  if (!active) await prisma.sportLeague.update({ where: { id: league.id }, data: { isActive: false } });
+  return league.id;
+}
+
+/** An event of the league with its one synced slot posted to start at `startsAt` (null: undated). */
+async function eventStarting(sportLeagueId: string, startsAt: Date | null) {
+  const prisma = getPrisma();
+  const event = await linkedProviderEvent(prisma, {
+    providerId: 'balldontlie', externalId: `starts-${randomUUID()}`, name: 'Starts Open', startDate: startsAt ?? NOW, sportLeagueId,
+  });
+  const slot = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { id: true, sportLeagueSeasonCompetitionSlotId: true } });
+  if (startsAt === null) await undateSyncedSlot(prisma, slot.sportLeagueSeasonCompetitionSlotId);
+  else await dateSyncedSlot(prisma, slot.sportLeagueSeasonCompetitionSlotId, { startsAt, endsAt: at(4 * HOUR, startsAt) });
+  return { id: event.id, sportEventSlotId: slot.id, seasonSlotId: slot.sportLeagueSeasonCompetitionSlotId };
+}
+
+/** A Game 1 of a new Match of the event's first round, its kickoff on the Match as `gameKickoffOf` reads it. */
+async function gameOf(event: { id: string; sportEventSlotId: string }, kickoff: Date | null, status: MatchStatus = MatchStatus.SCHEDULED) {
+  const prisma = getPrisma();
+  const round = await prisma.sportEventRound.findFirstOrThrow({ where: { sportEventId: event.id, roundNumber: 1 }, select: { id: true } });
+  const matchNumber = await prisma.sportEventRoundMatch.count({ where: { sportEventId: event.id } }) + 1;
+  const data = { sportEventId: event.id, sportEventRoundId: round.id, matchNumber, scheduledDate: kickoff, status };
+  // poolmaster-allow-computed-write: a Match as the feed's Game sync leaves it, which is not under test
+  const match = await prisma.sportEventRoundMatch.create({ data });
+  return prisma.sportEventRoundMatchGame.create({ data: { sportEventId: event.id, sportEventRoundMatchId: match.id, sportEventSlotId: event.sportEventSlotId, gameNumber: 1, status } });
+}
+
+/** An open start finding, as the provider findings check raises it (#3064). */
+async function openFinding(sportLeagueId: string, kind: ProviderSyncFindingKind, subject: { seasonSlotId?: string; sportEventId?: string; providerValue?: string }) {
+  return getPrisma().providerSyncFinding.create({
+    data: { kind, severity: ProviderSyncFindingSeverity.WARNING, status: ProviderSyncFindingStatus.OPEN, sportLeagueId, firstSeenAt: NOW, lastSeenAt: NOW, statusChangedAt: NOW, ...subject },
+  });
+}
+
+/** A contest in `status` covering the events. */
+async function contestOver(sportEventIds: string[], status: ContestStatus = ContestStatus.ACTIVE) {
+  const prisma = getPrisma();
+  const suffix = randomUUID().slice(0, 8);
+  const league = await prisma.league.create({ data: { cupName: 'Test Cup', leagueCode: `US${suffix.toUpperCase()}`, name: `Upcoming ${suffix}` } });
+  return createContestRow(prisma, new PrismaContestRepository(prisma), {
+    leagueId: league.id, sportEventIds, name: `Watch ${suffix}`, status, contestType: ContestType.CLUTCH_CARD,
+  });
+}
+
+const reader = () => new PrismaUpcomingStartsReader(getAppPrisma());
+
+describe('PrismaUpcomingStartsReader.findUpcomingStarts: the slots and Games Upcoming starts reads (#3065)', () => {
+  it('[in-window] reads a synced slot starting in the window with its Games kicking off in it, earliest first, and whether an open or live contest covers it', async () => {
+    const sportLeagueId = await syncedLeague();
+    const later = await eventStarting(sportLeagueId, at(30 * HOUR));
+    const soon = await eventStarting(sportLeagueId, at(-2 * HOUR));
+    await contestOver([soon.id]);
+    const lateGame = await gameOf(soon, at(3 * HOUR));
+    const earlyGame = await gameOf(soon, at(-2 * HOUR));
+    await gameOf(soon, at(60 * HOUR));
+
+    const slots = (await reader().findUpcomingStarts(WINDOW)).filter((slot) => slot.sportLeague.id === sportLeagueId);
+
+    expect(slots.map((slot) => [slot.seasonSlotId, slot.covered])).toEqual([[soon.seasonSlotId, true], [later.seasonSlotId, false]]);
+    expect(slots[0]?.games.map((game) => [game.id, game.kickoff])).toEqual([[earlyGame.id, at(-2 * HOUR)], [lateGame.id, at(3 * HOUR)]]);
+    expect(slots[0]?.event).toEqual({ id: soon.id, name: { name: 'Starts Open', weekName: null }, status: expect.any(String) });
+  });
+
+  it('[in-window] reads a slot under way since before the window for its Games kicking off in it, and leaves out one under way with none in it', async () => {
+    const sportLeagueId = await syncedLeague();
+    const week = await eventStarting(sportLeagueId, at(-3 * 24 * HOUR));
+    await dateSyncedSlot(getPrisma(), week.seasonSlotId, { startsAt: at(-3 * 24 * HOUR), endsAt: at(20 * HOUR) });
+    await gameOf(week, at(-3 * 24 * HOUR), MatchStatus.COMPLETED);
+    const sunday = await gameOf(week, at(2 * HOUR));
+    const quiet = await eventStarting(sportLeagueId, at(-3 * 24 * HOUR));
+    await dateSyncedSlot(getPrisma(), quiet.seasonSlotId, { startsAt: at(-3 * 24 * HOUR), endsAt: at(60 * HOUR) });
+    await gameOf(quiet, at(60 * HOUR));
+
+    const slots = (await reader().findUpcomingStarts(WINDOW)).filter((slot) => slot.sportLeague.id === sportLeagueId);
+
+    expect(slots.map((slot) => [slot.seasonSlotId, slot.games.map((game) => game.id)])).toEqual([[week.seasonSlotId, [sunday.id]]]);
+  });
+
+  it('[in-window] leaves out a slot starting before or after the window, a test slot, and a slot of a league no provider syncs', async () => {
+    const sportLeagueId = await syncedLeague();
+    const offLeagueId = await syncedLeague({ active: false });
+    await eventStarting(sportLeagueId, at(-13 * HOUR));
+    await eventStarting(sportLeagueId, at(49 * HOUR));
+    const testSlot = await eventStarting(sportLeagueId, at(HOUR));
+    await getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: testSlot.seasonSlotId }, data: { isTestData: true, label: 'a test slot' } });
+    await eventStarting(offLeagueId, at(HOUR));
+
+    const slots = await reader().findUpcomingStarts(WINDOW);
+
+    expect(slots.filter((slot) => [sportLeagueId, offLeagueId].includes(slot.sportLeague.id))).toEqual([]);
+  });
+
+  it('[finding-held] reads a slot holding an open START_TIME_MISSING at any age, undated last, and a Game holding GAME_KICKOFF_MISSING with its slot, each with its finding', async () => {
+    const sportLeagueId = await syncedLeague();
+    const undated = await eventStarting(sportLeagueId, null);
+    const slotFinding = await openFinding(sportLeagueId, ProviderSyncFindingKind.START_TIME_MISSING, { seasonSlotId: undated.seasonSlotId });
+    const old = await eventStarting(sportLeagueId, at(-5 * 24 * HOUR));
+    const undatedGame = await gameOf(old, null);
+    await mapGameAtProvider(getPrisma(), undatedGame, 'bdl-no-kickoff');
+    const gameFinding = await openFinding(sportLeagueId, ProviderSyncFindingKind.GAME_KICKOFF_MISSING, { sportEventId: old.id, providerValue: 'bdl-no-kickoff' });
+    // A resolved finding no longer holds its slot on the watch.
+    const resolvedSlot = await eventStarting(sportLeagueId, null);
+    await getPrisma().providerSyncFinding.update({
+      where: { id: (await openFinding(sportLeagueId, ProviderSyncFindingKind.START_TIME_MISSING, { seasonSlotId: resolvedSlot.seasonSlotId })).id },
+      data: { status: ProviderSyncFindingStatus.RESOLVED },
+    });
+
+    const slots = (await reader().findUpcomingStarts(WINDOW)).filter((slot) => slot.sportLeague.id === sportLeagueId);
+
+    expect(slots.map((slot) => [slot.seasonSlotId, slot.openFindings, slot.games.map((game) => [game.id, game.openFindings])])).toEqual([
+      [old.seasonSlotId, [], [[undatedGame.id, [{ id: gameFinding.id, kind: ProviderSyncFindingKind.GAME_KICKOFF_MISSING }]]]],
+      [undated.seasonSlotId, [{ id: slotFinding.id, kind: ProviderSyncFindingKind.START_TIME_MISSING }], []],
+    ]);
+  });
+});
+
+describe('GET /api/v1/ingestion/upcoming-starts (#3065)', () => {
+  it('answers a root admin with each row judged: a Game whose kickoff passed an hour ago with the feed still scheduled is NOT_LIVE_AFTER_START and offers a scores sync', async () => {
+    const now = new Date();
+    const sportLeagueId = await syncedLeague();
+    const event = await eventStarting(sportLeagueId, at(-HOUR, now));
+    const game = await gameOf(event, at(-HOUR, now));
+    const rootAdmin = await createTestUser({ isRootAdmin: true });
+
+    const response = await get('/api/v1/ingestion/upcoming-starts', rootAdmin);
+
+    expect(response.statusCode).toBe(200);
+    const body = UpcomingStartsResponseSchema.parse(response.json());
+    const slot = body.slots.find((row) => row.seasonSlotId === event.seasonSlotId);
+    expect(slot?.watchState).toBe(StartWatchState.NOT_LIVE_AFTER_START);
+    expect(slot?.games).toEqual([expect.objectContaining({
+      id: game.id,
+      watchState: StartWatchState.NOT_LIVE_AFTER_START,
+      actions: [StartWatchAction.SYNC_SCORES, StartWatchAction.OPEN_EVENT],
+      minutesToStart: expect.any(Number),
+    })]);
+    expect(slot?.games[0]?.minutesToStart).toBeLessThanOrEqual(-60);
+  });
+
+  it('refuses a member who is not a root admin with 403', async () => {
+    const member = await createTestUser();
+
+    expect((await get('/api/v1/ingestion/upcoming-starts', member)).statusCode).toBe(403);
+  });
+
+  it('costs the same statements for 2 slots, each with a Game and an open finding, as for 20', async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/ingestion/upcoming-starts/',
+      seed: async (rows) => {
+        const now = new Date();
+        const sportLeagueId = await syncedLeague();
+        for (let index = 0; index < rows; index += 1) {
+          const event = await eventStarting(sportLeagueId, at((index + 1) * HOUR, now));
+          const game = await gameOf(event, at((index + 1) * HOUR, now));
+          await mapGameAtProvider(getPrisma(), game, `bdl-scale-${randomUUID()}`);
+          await openFinding(sportLeagueId, ProviderSyncFindingKind.SLOT_GAMES_NOT_PLACED_AT_START, { seasonSlotId: event.seasonSlotId });
+        }
+        return { sportLeagueId, rootAdmin: await createTestUser({ isRootAdmin: true }) };
+      },
+      call: async ({ sportLeagueId, rootAdmin }) => ({ sportLeagueId, response: await get('/api/v1/ingestion/upcoming-starts/', rootAdmin) }),
+      rowsShown: ({ sportLeagueId, response }) => {
+        const rows = UpcomingStartsResponseSchema.parse(response.json()).slots.filter((slot) => slot.sportLeague.id === sportLeagueId);
+        for (const row of rows) expect(row.openFindings).toHaveLength(1);
+        return rows.length;
+      },
+    });
+  });
+});

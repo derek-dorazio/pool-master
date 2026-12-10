@@ -24,3 +24,10 @@ export function eventSyncedByProvider(providerCode: ProviderCode): Prisma.SportE
     ...NOT_TEST_EVENT,
   };
 }
+
+/**
+ * A league a provider syncs, whichever provider it is and wherever that provider runs (#3065): active,
+ * with a selected provider mapping. A read for a root admin goes by it; the tick and the findings
+ * check go by the providers running on their own task (`syncedLeagueMappings`).
+ */
+export const SYNCED_LEAGUE: Prisma.SportLeagueWhereInput = { isActive: true, selectedProviderMappingId: { not: null } };

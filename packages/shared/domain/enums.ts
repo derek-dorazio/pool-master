@@ -1925,6 +1925,67 @@ export const ProviderSyncFindingKind = {
 export type ProviderSyncFindingKind = (typeof ProviderSyncFindingKind)[keyof typeof ProviderSyncFindingKind];
 export const ProviderSyncFindingKindOrder = alphabeticalOrder('ProviderSyncFindingKind');
 
+/**
+ * Where a slot or Game on the root admin's Upcoming starts screen stands against its posted start
+ * (#3063, #3065), computed by the API (`startWatchStateOf`) and only shown by the web app.
+ * START_MISSING: no posted start (a slot holding START_TIME_MISSING, or a Game with no kickoff).
+ * NOT_LIVE_AFTER_START: the start grace has passed and the feed still calls it scheduled.
+ * NOT_RELEASED: its event is still a draft though it starts within the watch (an auto-release that
+ * did not happen). STARTS_WITHIN_HOUR and UPCOMING: still to start, within the hour or later.
+ * LIVE, POSTPONED, CANCELLED and FINAL: the feed's status.
+ */
+export const StartWatchState = {
+  START_MISSING: 'START_MISSING',
+  NOT_LIVE_AFTER_START: 'NOT_LIVE_AFTER_START',
+  NOT_RELEASED: 'NOT_RELEASED',
+  STARTS_WITHIN_HOUR: 'STARTS_WITHIN_HOUR',
+  UPCOMING: 'UPCOMING',
+  LIVE: 'LIVE',
+  POSTPONED: 'POSTPONED',
+  CANCELLED: 'CANCELLED',
+  FINAL: 'FINAL',
+} as const;
+export type StartWatchState = (typeof StartWatchState)[keyof typeof StartWatchState];
+/** The problems first, most urgent first, then the rest in the order a start plays out. */
+export const StartWatchStateOrder = explicitOrder<StartWatchState>({
+  [StartWatchState.START_MISSING]: 0,
+  [StartWatchState.NOT_LIVE_AFTER_START]: 1,
+  [StartWatchState.NOT_RELEASED]: 2,
+  [StartWatchState.STARTS_WITHIN_HOUR]: 3,
+  [StartWatchState.UPCOMING]: 4,
+  [StartWatchState.LIVE]: 5,
+  [StartWatchState.POSTPONED]: 6,
+  [StartWatchState.CANCELLED]: 7,
+  [StartWatchState.FINAL]: 8,
+});
+
+/**
+ * What a root admin can do from a row of Upcoming starts (#3063, #3065), each an existing route.
+ * SYNC_SCORES: submitEventSync (SCORES) on the row's event. SYNC_SCHEDULE: syncLeagueEvents on the
+ * row's sport league. SET_SLOT_WINDOW: setSeasonSlotWindow on a slot dated by window.
+ * CONFIRM_SLOT_GAMES: setSeasonSlotGames (a slot started with no Game placed). WAIVE_FINDING:
+ * changeProviderSyncFindingStatus (WAIVE) on the row's open start finding. OPEN_EVENT: the event's
+ * admin page.
+ */
+export const StartWatchAction = {
+  SYNC_SCORES: 'SYNC_SCORES',
+  SYNC_SCHEDULE: 'SYNC_SCHEDULE',
+  SET_SLOT_WINDOW: 'SET_SLOT_WINDOW',
+  CONFIRM_SLOT_GAMES: 'CONFIRM_SLOT_GAMES',
+  WAIVE_FINDING: 'WAIVE_FINDING',
+  OPEN_EVENT: 'OPEN_EVENT',
+} as const;
+export type StartWatchAction = (typeof StartWatchAction)[keyof typeof StartWatchAction];
+/** The fixes first, from the feed before by hand, then waiving, then opening the event. */
+export const StartWatchActionOrder = explicitOrder<StartWatchAction>({
+  [StartWatchAction.SYNC_SCORES]: 0,
+  [StartWatchAction.SYNC_SCHEDULE]: 1,
+  [StartWatchAction.SET_SLOT_WINDOW]: 2,
+  [StartWatchAction.CONFIRM_SLOT_GAMES]: 3,
+  [StartWatchAction.WAIVE_FINDING]: 4,
+  [StartWatchAction.OPEN_EVENT]: 5,
+});
+
 /** What an admin can do with a sync finding (#1999); the API says which each finding offers. */
 export const ProviderSyncFindingAction = {
   /** Map the provider's participant id to a participant of the league (UNMAPPED_PARTICIPANT). */

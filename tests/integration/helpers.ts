@@ -153,6 +153,9 @@ import { createSportEventServices } from '../../packages/core-api/src/modules/ev
 import { releaseSportEventJobHandler } from '../../packages/core-api/src/modules/events/release-sport-event-job';
 import { activityModule } from '../../packages/core-api/src/modules/activity/routes';
 import { syncFindingsModule } from '../../packages/core-api/src/modules/ingestion/findings/routes';
+import { upcomingStartsModule } from '../../packages/core-api/src/modules/ingestion/upcoming-starts-routes';
+import { UpcomingStartsService } from '../../packages/core-api/src/modules/ingestion/upcoming-starts-service';
+import { PrismaUpcomingStartsReader } from '../../packages/core-api/src/adapters/prisma-upcoming-starts-reader';
 import { CupCrowningService } from '../../packages/core-api/src/modules/cups/cup-crowning-service';
 import { createCupService } from '../../packages/core-api/src/modules/cups/wiring';
 import { ProviderSyncFindingService } from '../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
@@ -695,6 +698,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   });
   sharedProviderSettings = providerSettings;
   testApp.register(syncFindingsModule, { prefix: '/api/v1/ingestion/sync-findings', syncFindings: integrationSyncFindings(prisma, providerSettings) });
+  testApp.register(upcomingStartsModule, { prefix: '/api/v1/ingestion/upcoming-starts', upcomingStarts: new UpcomingStartsService({ reader: new PrismaUpcomingStartsReader(prisma) }) });
   testApp.register(activityModule, { prefix: '/api/v1/activity', activity });
   testApp.register(customersModule, {
     prefix: '/api/v1/customers',

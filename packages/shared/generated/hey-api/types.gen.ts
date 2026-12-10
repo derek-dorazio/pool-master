@@ -41609,6 +41609,171 @@ export type ActivityJobParams = {
 };
 
 /**
+ * Every synced slot and Game starting soon or holding an open start finding.
+ */
+export type UpcomingStartsResponse = {
+    /**
+     * The moment every row was judged at.
+     */
+    asOf: string;
+    /**
+     * The posted starts listed: from 12 hours before asOf to 48 hours after it. A row holding an open start finding is listed whatever its start.
+     */
+    window: {
+        /**
+         * ISO 8601 datetime string.
+         */
+        from: string;
+        /**
+         * ISO 8601 datetime string.
+         */
+        to: string;
+    };
+    /**
+     * Earliest posted start first, those with none last. Never paged.
+     */
+    slots: Array<{
+        seasonSlotId: string;
+        sportLeague: {
+            id: string;
+            name: string;
+            sport: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS';
+            /**
+             * The URL segment of its sport: what a link to one of its events names the sport by.
+             */
+            sportUrlSegment: string;
+        };
+        /**
+         * The league's proper name for the slot; null: screens use the word for its kind.
+         */
+        name: string | null;
+        slotKind: 'WEEK' | 'PLAY_IN' | 'ROUND_OF_64' | 'ROUND_OF_32' | 'ROUND_OF_16' | 'QUARTERFINAL' | 'SEMIFINAL' | 'THIRD_PLACE' | 'FINAL' | 'TOURNAMENT';
+        /**
+         * For a WEEK slot, its week; null otherwise.
+         */
+        weekNumber: number | null;
+        /**
+         * Its posted start (its first Game's kickoff); null when it has none.
+         */
+        startsAt: string | null;
+        /**
+         * The slot's status, from its Matches.
+         */
+        status: 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+        /**
+         * The event playing the slot; null while no event plays it yet.
+         */
+        event: {
+            id: string;
+            /**
+             * The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.
+             */
+            name: string | null;
+            /**
+             * For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.
+             */
+            weekName: {
+                /**
+                 * The event's sport league's name, such as "NFL". Data, never translated.
+                 */
+                league: string;
+                /**
+                 * The week's number in its phase, from 1.
+                 */
+                weekNumber: number;
+            } | null;
+            status: 'DRAFT' | 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+        } | null;
+        /**
+         * Whether a contest open or live covers the slot.
+         */
+        covered: boolean;
+        /**
+         * Where it stands against its posted start, decided by the API. START_MISSING: still scheduled with no posted start (a slot holding START_TIME_MISSING, or a Game holding GAME_KICKOFF_MISSING). NOT_LIVE_AFTER_START: its start passed 30 minutes ago or more and the feed still calls it scheduled. NOT_RELEASED: dated, and its event is still a draft or not made yet. STARTS_WITHIN_HOUR: still scheduled and starting within the hour (or passed less than 30 minutes ago). UPCOMING: starting later. LIVE, POSTPONED, CANCELLED, FINAL: the feed's status.
+         */
+        watchState: 'START_MISSING' | 'NOT_LIVE_AFTER_START' | 'NOT_RELEASED' | 'STARTS_WITHIN_HOUR' | 'UPCOMING' | 'LIVE' | 'POSTPONED' | 'CANCELLED' | 'FINAL';
+        /**
+         * Whole minutes from asOf to its posted start, negative once passed; null with no posted start.
+         */
+        minutesToStart: number | null;
+        /**
+         * What a root admin can do from it now, in the order to offer them.
+         */
+        actions: Array<'SYNC_SCORES' | 'SYNC_SCHEDULE' | 'SET_SLOT_WINDOW' | 'CONFIRM_SLOT_GAMES' | 'WAIVE_FINDING' | 'OPEN_EVENT'>;
+        /**
+         * Its open start findings.
+         */
+        openFindings: Array<{
+            /**
+             * The finding (ProviderSyncFindingDto.id).
+             */
+            id: string;
+            /**
+             * START_TIME_MISSING, GAME_KICKOFF_MISSING or SLOT_GAMES_NOT_PLACED_AT_START.
+             */
+            kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'FINAL_BOX_SCORE_MISSING' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'ROSTER_PLAYER_TEAMS_UNSTATED' | 'SEASON_TEAMS_UNSOURCED' | 'START_TIME_MISSING' | 'GAME_KICKOFF_MISSING' | 'SLOT_GAMES_NOT_PLACED_AT_START' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED' | 'EVENT_START_FLAPPING' | 'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST' | 'SWEEPSTAKES_CANNOT_DRAW' | 'CONTEST_NOT_LIVE_AT_SETTLE';
+        }>;
+        /**
+         * Its Games on the watch, earliest kickoff first, those with none last.
+         */
+        games: Array<{
+            id: string;
+            /**
+             * Its Match's number in its event.
+             */
+            matchNumber: number;
+            /**
+             * Its number in its Match: 1 for a single game, the game of a series otherwise.
+             */
+            gameNumber: number;
+            /**
+             * Its posted kickoff (Game 1's is its Match's); null when the feed sent none.
+             */
+            kickoff: string | null;
+            /**
+             * The feed's status of the Game.
+             */
+            status: 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | 'POSTPONED';
+            /**
+             * Its Match's sides, in side order.
+             */
+            sides: Array<{
+                sideNumber: number;
+                /**
+                 * The side's participant; null while its seat is not filled.
+                 */
+                participantName: string | null;
+            }>;
+            /**
+             * Where it stands against its posted start, decided by the API. START_MISSING: still scheduled with no posted start (a slot holding START_TIME_MISSING, or a Game holding GAME_KICKOFF_MISSING). NOT_LIVE_AFTER_START: its start passed 30 minutes ago or more and the feed still calls it scheduled. NOT_RELEASED: dated, and its event is still a draft or not made yet. STARTS_WITHIN_HOUR: still scheduled and starting within the hour (or passed less than 30 minutes ago). UPCOMING: starting later. LIVE, POSTPONED, CANCELLED, FINAL: the feed's status.
+             */
+            watchState: 'START_MISSING' | 'NOT_LIVE_AFTER_START' | 'NOT_RELEASED' | 'STARTS_WITHIN_HOUR' | 'UPCOMING' | 'LIVE' | 'POSTPONED' | 'CANCELLED' | 'FINAL';
+            /**
+             * Whole minutes from asOf to its posted start, negative once passed; null with no posted start.
+             */
+            minutesToStart: number | null;
+            /**
+             * What a root admin can do from it now, in the order to offer them.
+             */
+            actions: Array<'SYNC_SCORES' | 'SYNC_SCHEDULE' | 'SET_SLOT_WINDOW' | 'CONFIRM_SLOT_GAMES' | 'WAIVE_FINDING' | 'OPEN_EVENT'>;
+            /**
+             * Its open start findings.
+             */
+            openFindings: Array<{
+                /**
+                 * The finding (ProviderSyncFindingDto.id).
+                 */
+                id: string;
+                /**
+                 * START_TIME_MISSING, GAME_KICKOFF_MISSING or SLOT_GAMES_NOT_PLACED_AT_START.
+                 */
+                kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'FINAL_BOX_SCORE_MISSING' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'ROSTER_PLAYER_TEAMS_UNSTATED' | 'SEASON_TEAMS_UNSOURCED' | 'START_TIME_MISSING' | 'GAME_KICKOFF_MISSING' | 'SLOT_GAMES_NOT_PLACED_AT_START' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED' | 'EVENT_START_FLAPPING' | 'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST' | 'SWEEPSTAKES_CANNOT_DRAW' | 'CONTEST_NOT_LIVE_AT_SETTLE';
+            }>;
+        }>;
+    }>;
+};
+
+/**
  * One league on the root admin's Customers › Leagues grid.
  */
 export type CustomerLeagueDto = {
@@ -51492,6 +51657,39 @@ export type LinkProviderSyncFindingSlotResponses = {
 };
 
 export type LinkProviderSyncFindingSlotResponse = LinkProviderSyncFindingSlotResponses[keyof LinkProviderSyncFindingSlotResponses];
+
+export type ListUpcomingStartsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/ingestion/upcoming-starts/';
+};
+
+export type ListUpcomingStartsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+};
+
+export type ListUpcomingStartsError = ListUpcomingStartsErrors[keyof ListUpcomingStartsErrors];
+
+export type ListUpcomingStartsResponses = {
+    /**
+     * Every synced slot and Game starting soon or holding an open start finding.
+     */
+    200: UpcomingStartsResponse;
+};
+
+export type ListUpcomingStartsResponse = ListUpcomingStartsResponses[keyof ListUpcomingStartsResponses];
 
 export type ListActivityData = {
     body?: never;

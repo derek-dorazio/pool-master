@@ -1,0 +1,90 @@
+/**
+ * Upcoming starts (#3065, epic #3063): every synced slot and Game starting in the watch window, or
+ * holding an open start finding, with where each stands against its posted start and what a root
+ * admin can do about it. The rules are the domain's (`start-watch.ts`); this only applies them.
+ */
+import type { UpcomingStartFindingView, UpcomingStartGameView, UpcomingStartSlotView, UpcomingStartsReader } from '@poolmaster/shared/db';
+import {
+  gameStartWatchActionsOf,
+  slotStartWatchActionsOf,
+  startWatchStateOf,
+  startWatchWindowOf,
+  type SportEventStatus,
+  type StartWatchAction,
+  type StartWatchState,
+} from '@poolmaster/shared/domain';
+
+const MINUTE_MS = 60 * 1000;
+
+/** Where a row stands at the read's moment. */
+interface StartWatchRow {
+  watchState: StartWatchState;
+  /** Whole minutes from the read's moment to its posted start, negative once passed; null with no posted start. */
+  minutesToStart: number | null;
+  actions: StartWatchAction[];
+}
+
+export type UpcomingStartGame = UpcomingStartGameView & StartWatchRow;
+
+export interface UpcomingStartSlot extends Omit<UpcomingStartSlotView, 'games'>, StartWatchRow {
+  games: UpcomingStartGame[];
+}
+
+export interface UpcomingStarts {
+  /** The moment the read judged every row at. */
+  asOf: Date;
+  /** The posted starts it lists, besides the rows holding an open start finding. */
+  window: { from: Date; to: Date };
+  slots: UpcomingStartSlot[];
+}
+
+export interface UpcomingStartsServiceOptions {
+  reader: UpcomingStartsReader;
+  now?: () => Date;
+}
+
+export class UpcomingStartsService {
+  private readonly now: () => Date;
+
+  constructor(private readonly options: UpcomingStartsServiceOptions) {
+    this.now = options.now ?? (() => new Date());
+  }
+
+  async list(): Promise<UpcomingStarts> {
+    const asOf = this.now();
+    const window = startWatchWindowOf(asOf);
+    const views = await this.options.reader.findUpcomingStarts(window);
+    return { asOf, window, slots: views.map((view) => slotRowOf(view, asOf)) };
+  }
+}
+
+function slotRowOf(view: UpcomingStartSlotView, asOf: Date): UpcomingStartSlot {
+  const eventStatus = view.event?.status ?? null;
+  const watchState = startWatchStateOf({ start: view.startsAt, status: view.status, eventStatus }, asOf);
+  return {
+    ...view,
+    watchState,
+    minutesToStart: minutesTo(view.startsAt, asOf),
+    actions: slotStartWatchActionsOf({
+      state: watchState,
+      eventStatus,
+      placedByWindow: view.placedByWindow,
+      placedByConfirmedGames: view.placedByConfirmedGames,
+      openFindingKinds: kindsOf(view.openFindings),
+    }),
+    games: view.games.map((game) => gameRowOf(game, eventStatus, asOf)),
+  };
+}
+
+function gameRowOf(game: UpcomingStartGameView, eventStatus: SportEventStatus | null, asOf: Date): UpcomingStartGame {
+  const watchState = startWatchStateOf({ start: game.kickoff, status: game.status, eventStatus }, asOf);
+  return { ...game, watchState, minutesToStart: minutesTo(game.kickoff, asOf), actions: gameStartWatchActionsOf({ state: watchState }) };
+}
+
+function minutesTo(start: Date | null, asOf: Date): number | null {
+  return start === null ? null : Math.trunc((start.getTime() - asOf.getTime()) / MINUTE_MS);
+}
+
+function kindsOf(findings: readonly UpcomingStartFindingView[]) {
+  return findings.map((finding) => finding.kind);
+}

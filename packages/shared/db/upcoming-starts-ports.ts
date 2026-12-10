@@ -1,0 +1,66 @@
+/**
+ * What the root admin's Upcoming starts read takes from the model (#3065, epic #3063): the synced
+ * Season slots and Games whose posted start falls in the watch window, and every one holding an
+ * open start finding at any age. One read, a fixed few statements however many rows there are.
+ */
+
+import type { EventName, MatchStatus, ProviderSyncFindingKind, SeasonSlotStatus, SlotKind, Sport, SportEventStatus } from '../domain';
+
+/** An open start finding (`START_FINDING_KINDS`) a row holds. */
+export interface UpcomingStartFindingView {
+  id: string;
+  kind: ProviderSyncFindingKind;
+}
+
+/** A placed Game of a slot on Upcoming starts. */
+export interface UpcomingStartGameView {
+  id: string;
+  matchNumber: number;
+  gameNumber: number;
+  /** Its kickoff, read by `gameKickoffOf`; null when the feed sent none. */
+  kickoff: Date | null;
+  /** The feed's status. */
+  status: MatchStatus;
+  /** Its Match's sides in side order; a side's participant is null while its seat is not filled. */
+  sides: ReadonlyArray<{ sideNumber: number; participantName: string | null }>;
+  openFindings: readonly UpcomingStartFindingView[];
+}
+
+/** A synced Season slot on Upcoming starts, with its Games that are on it. */
+export interface UpcomingStartSlotView {
+  seasonSlotId: string;
+  /** Its sport league, with its sport's URL segment, which a link to one of its events names the sport by. */
+  sportLeague: { id: string; name: string; sport: Sport; sportUrlSegment: string };
+  /** The slot's proper name or a test slot's label; null where screens use the word for its kind. */
+  name: string | null;
+  slotKind: SlotKind;
+  weekNumber: number | null;
+  startsAt: Date | null;
+  status: SeasonSlotStatus;
+  /** The event playing it; null while no event plays it yet. */
+  event: { id: string; name: EventName; status: SportEventStatus } | null;
+  /** Its league's selected provider places it by date window, so a root admin sets its window. */
+  placedByWindow: boolean;
+  /** Its league's selected provider places it by confirmed games. */
+  placedByConfirmedGames: boolean;
+  /** A contest open or live covers it. */
+  covered: boolean;
+  openFindings: readonly UpcomingStartFindingView[];
+  /** Its Games whose kickoff is in the window or that hold an open start finding, by kickoff. */
+  games: readonly UpcomingStartGameView[];
+}
+
+export interface UpcomingStartsReader {
+  /**
+   * Every synced slot whose posted start is in [from, to], or that holds an open start finding, or
+   * one of whose Games' kickoff is in [from, to] or holds one; by posted start, undated last.
+   *
+   * Due: a root admin watches each posted start from 12 hours ago to 48 hours ahead, before and as picks lock.
+   * Whether a row has started is never decided here: its state is the domain's (`startWatchStateOf`).
+   *
+   * Cases:
+   * - in-window: a slot whose posted start, or one of whose Games' kickoff, is in the window, with those Games
+   * - finding-held: a slot or Game holding an open start finding, whatever its start
+   */
+  findUpcomingStarts(input: { from: Date; to: Date }): Promise<UpcomingStartSlotView[]>;
+}
