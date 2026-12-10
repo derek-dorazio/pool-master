@@ -88,7 +88,7 @@ export function toProviderLeagueDto(league: ProviderLeagueSettings): ProviderLea
   };
 }
 
-export function toProviderSyncRunDto(run: ProviderSyncRun): ProviderSyncRunDto {
+function toProviderSyncRunDto(run: ProviderSyncRun): ProviderSyncRunDto {
   return {
     id: run.id,
     providerId: run.providerId,

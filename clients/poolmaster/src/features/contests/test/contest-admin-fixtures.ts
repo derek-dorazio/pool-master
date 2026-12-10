@@ -350,7 +350,7 @@ export async function offeringsServedFrom(
     const served = withEventOpenings(await listEvents?.({ query: { sport } })) as { data?: { events?: ServedEvent[] } } | undefined;
     // A read that answers every sport alike serves each event under its own sport only.
     for (const event of (served?.data?.events ?? []).filter((each) => each.sport === sport)) {
-      const read = await listTemplates?.({ query: { sportLeagueId: event.sportLeagueId, slotDefinitionIds: event.slotDefinitionIds, active: 'true' } }) as { data?: { templates?: ServedTemplate[] } } | undefined;
+      const read = await listTemplates?.({ query: { sportLeagueId: event.sportLeagueId, slotDefinitionIds: event.slotDefinitionIds } }) as { data?: { templates?: ServedTemplate[] } } | undefined;
       // A template is one sport league's, and offered only on its own league's events: a test event
       // that names its league takes only that league's templates.
       for (const template of (read?.data?.templates ?? []).filter((each) => (event.sportLeagueId as string | undefined) === undefined || each.sportLeagueId === event.sportLeagueId)) {

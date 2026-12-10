@@ -136,7 +136,7 @@ describe('SDK Functional: plan caps (#947)', () => {
     try {
       const templateFor = async (sportLeagueId: string, templateKey: string) => expectDefined(expectDefined((await listContestConfigTemplates({
         client: commissioner.client,
-        query: { sportLeagueId, active: true },
+        query: { sportLeagueId },
       })).data).templates.find((template) => template.templateKey === templateKey)).id;
       const menTemplate = await templateFor(majorsMen.id, 'wmm-men-tiered-top-10');
       const womenTemplate = await templateFor(majorsWomen.id, 'wmm-women-tiered-top-10');

@@ -34,6 +34,7 @@ import { resultBody } from '../support/match-requests';
 import { withoutBoxScores } from '../support/sport-test-seed';
 import { squaresGameIdOf } from './squares-games';
 import { deleteRunParticipants } from './season-seats';
+import { moveEventStart } from '../support/clock-passes';
 
 // NCAA Men's Football's bowl games end to end over HTTP (#2154): two played bowls load into the
 // league's BOWLS slot as one event, a game each, released though its unseeded field fills no seed tier, because no
@@ -163,7 +164,7 @@ describe('SDK Functional: bowl games (#2154)', () => {
     const invite = await generateInviteLink({ client: commissioner.client, path: { id: league.id }, body: { maxUses: 1 } });
     await acceptInvitation({ client: member.client, body: { inviteCode: expectDefined(invite.data).invitation.inviteCode } });
 
-    const templates = expectDefined((await listContestConfigTemplates({ client: commissioner.client, query: { sportLeagueId: sportLeague.id, active: true } })).data).templates;
+    const templates = expectDefined((await listContestConfigTemplates({ client: commissioner.client, query: { sportLeagueId: sportLeague.id } })).data).templates;
     const template = (key: string) => expectDefined(templates.find((row) => row.templateKey === key), key);
 
     // --- Pick'em straight up -------------------------------------------------------------------------
@@ -234,7 +235,7 @@ describe('SDK Functional: bowl games (#2154)', () => {
 
     // --- Both bowls kick off and are played, the away team winning each, then settled --------------
     const kickedOff = new Date(Date.now() - 60 * 60 * 1000);
-    await getFunctionalPrisma().sportEvent.update({ where: { id: event.id }, data: { startDate: kickedOff } });
+    await moveEventStart(getFunctionalPrisma(), event.id, kickedOff);
     await getFunctionalPrisma().sportEventRoundMatch.updateMany({ where: { sportEventId: event.id }, data: { scheduledDate: kickedOff } });
     expect((await setEventSlotsStatus(a, event.id, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
     for (const [index, bowl] of BOWLS.entries()) {

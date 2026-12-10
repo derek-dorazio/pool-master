@@ -15,9 +15,9 @@ import { sportLeagueRowDefaults } from '../support/league-profiles';
 import { sportRowKeys } from '../support/sport-rows';
 import { sportPlay } from '../support/sport-play';
 import { applySlotTiebreakerRule } from './slot-tiebreakers';
-import { oneEventSlotId } from '../support/test-slots';
+import { createSlottedEvent } from '../support/slotted-events';
 import { createMatchRow } from '../support/match-rows';
-import { inTierSet, tierSetSlot } from '../support/event-tier-sets';
+import { defineTiersByHand, valueByHand, tierSetSlot } from '../support/event-tier-sets';
 
 export const DAY = 24 * 60 * 60 * 1000;
 export const HOUR = 60 * 60 * 1000;
@@ -82,14 +82,11 @@ export async function seedEventWithField(golfers: number, { startsInDays = 30, s
   const edition = await freshEventEdition(prisma, { championshipYear: championshipYear ?? startDate.getUTCFullYear(), sportLeagueId: tour?.id, onPgaTour });
   // The field's golfers belong to the event's sport league (#1853).
   const { sportLeagueId } = edition;
-  const event = await prisma.sportEvent.create({
-    data: {
-      ...edition,
-      name: `Scaling Open ${suffix}`,
-      startDate,
-      endDate: new Date(startDate.getTime() + 3 * DAY),
-      status,
-    },
+  const event = await createSlottedEvent(prisma, {
+    ...edition,
+    name: `Scaling Open ${suffix}`,
+    slots: [{ startsAt: startDate, endsAt: new Date(startDate.getTime() + 3 * DAY) }],
+    status,
   });
   const field = [];
   for (let index = 0; index < golfers; index += 1) {
@@ -105,13 +102,9 @@ export async function seedEventWithField(golfers: number, { startsInDays = 30, s
 export async function seedTiers(sportEventId: string, field: readonly { id: string }[], tiers: number) {
   const prisma = getPrisma();
   const slot = await tierSetSlot(prisma, sportEventId);
-  const rows: { id: string }[] = [];
-  for (let tierNumber = 1; tierNumber <= tiers; tierNumber += 1) {
-    rows.push(await prisma.sportEventSlotTier.create({ data: { sportEventSlotId: slot.id, tierKey: `T${String(tierNumber)}`, tierNumber } }));
-  }
-  await prisma.sportEventSlotParticipantValuation.createMany({
-    data: field.map((row, index) => ({ ...inTierSet(slot), sportEventParticipantId: row.id, sportEventSlotTierId: rows[index % tiers]?.id, tierOrderIndex: Math.floor(index / tiers) + 1 })),
-  });
+  const tierKey = (tierNumber: number) => `T${String(tierNumber)}`;
+  await defineTiersByHand(prisma, slot, Array.from({ length: tiers }, (_, index) => ({ tierKey: tierKey(index + 1), tierNumber: index + 1 })));
+  await valueByHand(prisma, slot, field.map((row, index) => ({ sportEventParticipantId: row.id, tierKey: tierKey((index % tiers) + 1), tierOrderIndex: Math.floor(index / tiers) + 1 })));
 }
 
 /**
@@ -134,16 +127,15 @@ export async function seedFootballWeek({ games, startDate, status, played = 0 }:
     create: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: 'NFL' },
     update: {},
   });
-  const event = await prisma.sportEvent.create({
-    data: {
-      sportLeagueId: sportLeague.id,
-      sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeague.id, startDate.getUTCFullYear()),
-      name: `Scaling Week ${suffix}`,
-      startDate,
-      status,
-    },
+  const event = await createSlottedEvent(prisma, {
+    sportLeagueId: sportLeague.id,
+    sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeague.id, startDate.getUTCFullYear()),
+    name: `Scaling Week ${suffix}`,
+    slots: [{ startsAt: startDate }],
+    rounds: 1,
+    status,
   });
-  const round = await prisma.sportEventRound.create({ data: { sportEventId: event.id, sportEventSlotId: await oneEventSlotId(prisma, event.id), roundNumber: 1, scheduledDate: startDate } });
+  const round = await prisma.sportEventRound.findUniqueOrThrow({ where: { sportEventId_roundNumber: { sportEventId: event.id, roundNumber: 1 } } });
   const matches = [];
   for (let matchNumber = 1; matchNumber <= games; matchNumber += 1) {
     const team = async (side: string) => {

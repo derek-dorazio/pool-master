@@ -40,7 +40,7 @@ import { AWAY_SIDE, HOME_SIDE } from '../support/match-sides';
 import { createMatchRow, rowSideTeam, singleGameResult } from '../support/match-rows';
 import { createMatchResultService } from '../../packages/core-api/src/modules/events/wiring';
 import { contestOnEvents, contestTemplateId } from '../support/contest-rows';
-import { eventRoundSlots, fixtureSeasonId } from '../support/event-edition';
+import { createEventOnRoundSlots, fixtureSeasonId } from '../support/event-edition';
 import { sportLeagueRowDefaults } from '../support/league-profiles';
 import { sportPlay } from '../support/sport-play';
 import { sportRowKeys } from '../support/sport-rows';
@@ -84,25 +84,23 @@ export async function seedSeasonOfTwoWeeks() {
     create: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: 'NFL' },
     update: {},
   });
-  const event = await prisma.sportEvent.create({
-    data: {
-      sportLeagueId: sportLeague.id,
-      sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeague.id, seasonStart.getUTCFullYear()),
-      name: `Regular Season ${suffix}`,
-      startDate: seasonStart,
-      status: SportEventStatus.SCHEDULED,
-    },
-  });
   // The one event plays both weeks: a Season slot each, in play order, of the NFL's own seeded
-  // week definitions, so the seed adds no definition to the league that outlives the test.
-  const eventSlotIds = await eventRoundSlots(prisma, event.id, [
-    { slotKind: 'WEEK', weekNumber: 1, key: 'WEEK_1', name: 'Week 1' },
-    { slotKind: 'WEEK', weekNumber: 2, key: 'WEEK_2', name: 'Week 2' },
+  // week definitions, so the seed adds no definition to the league that outlives the test; its
+  // dates and its round in each week are worked out from the weeks'.
+  const weekStartOf = (index: number) => new Date(seasonStart.getTime() + index * 7 * DAY);
+  const { event, eventSlotIds } = await createEventOnRoundSlots(prisma, {
+    sportLeagueId: sportLeague.id,
+    sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeague.id, seasonStart.getUTCFullYear()),
+    name: `Regular Season ${suffix}`,
+    status: SportEventStatus.SCHEDULED,
+  }, [
+    { slotKind: 'WEEK', weekNumber: 1, key: 'WEEK_1', name: 'Week 1', startsAt: weekStartOf(0) },
+    { slotKind: 'WEEK', weekNumber: 2, key: 'WEEK_2', name: 'Week 2', startsAt: weekStartOf(1) },
   ]);
   const weeks = [];
   for (const [index, sportEventSlotId] of eventSlotIds.entries()) {
-    const weekStart = new Date(seasonStart.getTime() + index * 7 * DAY);
-    const round = await prisma.sportEventRound.create({ data: { sportEventId: event.id, sportEventSlotId, roundNumber: index + 1, scheduledDate: weekStart } });
+    const weekStart = weekStartOf(index);
+    const round = await prisma.sportEventRound.findFirstOrThrow({ where: { sportEventId: event.id, sportEventSlotId } });
     const games = [];
     for (let matchNumber = 1; matchNumber <= GAMES_PER_WEEK; matchNumber += 1) {
       const team = async (side: string) => {

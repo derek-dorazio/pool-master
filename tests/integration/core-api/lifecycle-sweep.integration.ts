@@ -9,6 +9,8 @@ import { ContestEntryStatus, ContestStatus, PickEmMode, ContestType, SportEventS
 import { PrismaContestRepository, PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
 import { recheckEventRemindersJobHandler } from '../../../packages/core-api/src/modules/notifications/recheck-reminders-job';
 import { expectDefined } from '../../support/expect-defined';
+import { recordStatements, statementCounts, StatementVerb, statementsOn } from '../statement-log';
+import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { PostgresJobLock } from '../../../packages/core-api/src/core/job-lock';
 import { createContestSettlementService } from '../../../packages/core-api/src/modules/contests/wiring';
 import { createEmailOutbox, EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
@@ -19,6 +21,7 @@ import {
   createContestEmailJobs,
   createContestNotices,
   createCommissionerNotices,
+  createDraftEventNotices,
   createDueNotifications,
   createEntryReminders,
   createPlanPreviewNotices,
@@ -29,12 +32,14 @@ import {
 } from '../../../packages/core-api/src/modules/notifications';
 import { createDrawReceipts } from '../../../packages/core-api/src/modules/selections/wiring';
 import { fakeLogger } from '../../support/fake-logger';
-import { recordStatements } from '../statement-log';
+import { expectSecondRunWritesNothing } from '../run-twice';
+import { SportEventStillDraftEmailsJobPayloadSchema } from '../../../packages/core-api/src/modules/notifications/draft-event-notices-job';
 import { contestEntryRemindersJobHandler } from '../../../packages/core-api/src/modules/notifications/entry-reminders-job-handler';
 import { planPreviewEndingJobHandler } from '../../../packages/core-api/src/modules/notifications/plan-preview-ending-job-handler';
 import { memberJoinedNextDayJobHandler } from '../../../packages/core-api/src/modules/notifications/member-joined-job-handler';
 import { commissionerNoticesJobHandler } from '../../../packages/core-api/src/modules/notifications/commissioner-notices-job-handler';
-import { integrationSettlementWiring, cleanupTestData, createTestUser, getAppPrisma, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationEmailConfig, integrationSyncFindings } from '../helpers';
+import { sportEventStillDraftEmailsJobHandler } from '../../../packages/core-api/src/modules/notifications/draft-event-notices-job-handler';
+import { integrationSettlementWiring, cleanupTestData, createTestUser, getAppPrisma, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationEmailConfig, integrationSyncFindings, deliverQueuedIntegrationEmail } from '../helpers';
 import { DAY, HOUR, seedEventWithField, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import { contestOnEvents, contestTemplateId, entrySlotOfEventRow, standingSlotOfEventRow } from '../../support/contest-rows';
@@ -103,14 +108,18 @@ function daysFromNow(instant: Date): number {
   return (instant.getTime() - Date.now()) / DAY;
 }
 
-/** The sweep index.ts runs every five minutes, over the app's client, at `now`. */
-function lifecycleSweep(now: Date) {
+/**
+ * The sweep index.ts runs every five minutes, over the app's client, at `now`. With `wakesSender`
+ * false its outbox leaves sending to the suite's own sender, so a run-twice table compare never
+ * races a send this outbox started.
+ */
+function lifecycleSweep(now: Date, { wakesSender }: { wakesSender?: false } = {}) {
   const prisma = getAppPrisma();
   const logger = fakeLogger();
   const planEntitlements = integrationPlanEntitlements(prisma);
   const readConfig = () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
   const appBaseUrl = 'https://app.example.test';
-  const { email } = createEmailOutbox({ prisma, readConfig, planEntitlements, env: process.env, logger });
+  const { email } = createEmailOutbox({ prisma, readConfig, planEntitlements, env: process.env, logger, wakesSender });
   const jobs = integrationBackgroundJobs(prisma);
   const contestNotices = createContestNotices(prisma, { email, jobs: jobs.queue, appBaseUrl, logger });
   const contestEmailJobs = createContestEmailJobs(prisma, { notices: contestNotices, logger });
@@ -127,6 +136,8 @@ function lifecycleSweep(now: Date) {
     LEAGUE_PLAN_PREVIEW_ENDING_EMAILS: planPreviewEndingJobHandler(planPreviewNotices, () => now),
     LEAGUE_MEMBER_JOINED_EMAILS: memberJoinedNextDayJobHandler(memberJoined),
     LEAGUE_COMMISSIONER_NOTICES: commissionerNoticesJobHandler(commissionerNotices, () => now),
+    // Each draft's warning is a job the draft event sweep queues (#2917); the notices need the event service built below.
+    SPORT_EVENT_STILL_DRAFT_EMAILS: (payload) => sportEventStillDraftEmailsJobHandler(draftEventNotices, () => now)(payload),
     CONTEST_STARTED_EMAILS: (payload) => contestEmailJobs.contestStarted(payload),
     CONTEST_SETTLED_EMAILS: (payload) => contestEmailJobs.contestSettled(payload),
     CONTEST_EVENT_CHANGED_EMAILS: (payload) => contestEmailJobs.contestEventChanged(payload),
@@ -155,19 +166,21 @@ function lifecycleSweep(now: Date) {
     logger,
     now: () => now,
   });
+  const draftEventNotices = createDraftEventNotices(prisma, {
+    email,
+    jobs: jobs.queue,
+    appBaseUrl,
+    logger,
+    releaseReadiness: createSportEventServices(prisma, logger, eventLifecycleService, domainEvents, integrationSyncFindings(prisma), integrationEmailConfig).sportEvents,
+  });
   // Each clock-driven email on its own sweep and lock, as index.ts wires them.
   const dueSchedulers = [
-    ...createDueNotifications(prisma, {
-      email,
-      readConfig,
-      appBaseUrl,
-      logger,
-      planEntitlements,
+    ...createDueNotifications({
       memberJoined,
       entryReminders,
       planPreviewNotices,
       commissionerNotices,
-      releaseReadiness: createSportEventServices(prisma, logger, eventLifecycleService, domainEvents, integrationSyncFindings(prisma), integrationEmailConfig).sportEvents,
+      draftEventNotices,
     }),
     { kind: DueNotificationKind.DRAW_RECEIPTS, notifications: drawReceipts },
   ].map((due) => new DueNotificationsScheduler({ ...due, jobLock, logger, now: () => now }));
@@ -180,7 +193,7 @@ function lifecycleSweep(now: Date) {
   };
   // Live standings have no sweep (#2849): the job a results write queued tells a contest its standings.
   const liveStandings = createLiveStandings(prisma, { email, jobs: jobs.queue, readConfig, appBaseUrl, logger, planEntitlements });
-  return { sweep, logger, liveStandings };
+  return { sweep, logger, liveStandings, draftEventNotices };
 }
 
 async function contestOn(leagueId: string, sportEventIds: readonly string[], status: ContestStatus) {
@@ -450,5 +463,63 @@ describe('event lifecycle sweep through the app client (#1303)', () => {
 
     expect(logger.error).not.toHaveBeenCalled();
     await expect(getPrisma().emailMessage.count({ where: { leagueId: league.id } })).resolves.toBe(0);
+  });
+});
+
+describe('draft event notices, a job per draft (#2917)', () => {
+  /** Drafts starting in three and a half days, each with its slot, so each is due its warning at `monday` and for some hours after. */
+  async function draftsDue(count: number, monday: Date) {
+    const drafts = [];
+    // One at a time: each seed upserts the sport and its sports league.
+    for (let index = 0; index < count; index += 1) {
+      const draft = await seedEventWithField(1, { startsInDays: daysFromNow(monday) + 3.5, status: SportEventStatus.DRAFT });
+      await linkTestSlot(getPrisma(), draft.event);
+      drafts.push(draft.event.id);
+    }
+    return drafts;
+  }
+
+  it('queues one job per draft due in the same statements however many are due, and none more while they wait', async () => {
+    const monday = nextMonday();
+    const first = await draftsDue(2, monday);
+    // A queue with no runner, so only the sweep's own statements are recorded. The sweep never asks what a draft still needs.
+    const draftEventNotices = createDraftEventNotices(getAppPrisma(), {
+      email: createEmailOutbox({ prisma: getAppPrisma(), readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }), planEntitlements: integrationPlanEntitlements(getAppPrisma()), env: process.env, logger: fakeLogger() }).email,
+      jobs: integrationBackgroundJobs(getAppPrisma()).queue,
+      appBaseUrl: 'https://app.example.test',
+      logger: fakeLogger(),
+      releaseReadiness: { releaseBlockersOf: async () => { throw new Error('the sweep reads no readiness'); } },
+    });
+    const queuedForOurs = async (ours: readonly string[]) => (await getPrisma().backgroundJob.findMany({ where: { type: 'SPORT_EVENT_STILL_DRAFT_EMAILS' }, select: { payload: true } }))
+      .map(({ payload }) => SportEventStillDraftEmailsJobPayloadSchema.parse(payload).sportEventId)
+      .filter((sportEventId) => ours.includes(sportEventId))
+      .sort();
+
+    const { statements: twoDue } = await recordStatements(() => draftEventNotices.queueDue(monday));
+    const more = await draftsDue(2, monday);
+    const { statements: fourDue } = await recordStatements(() => draftEventNotices.queueDue(monday));
+    await draftEventNotices.queueDue(monday);
+
+    // One read of the drafts, one of their slots and one insert of their jobs, whether two are due or four.
+    expect(statementCounts(fourDue)).toEqual(statementCounts(twoDue));
+    expect(statementsOn(fourDue, StatementVerb.INSERT, 'background_jobs')).toHaveLength(1);
+    await expect(queuedForOurs([...first, ...more])).resolves.toEqual([...first, ...more].sort());
+  });
+
+  it('SPORT_EVENT_STILL_DRAFT_EMAILS [run-twice]: a draft\'s job run again the same day tells each root admin once and writes nothing the second time', async () => {
+    const monday = nextMonday();
+    const [draftId] = await draftsDue(1, monday);
+    const rootAdmin = await createTestUser({ isRootAdmin: true });
+    const { draftEventNotices } = lifecycleSweep(monday, { wakesSender: false });
+
+    const first = await draftEventNotices.noticeEvent(expectDefined(draftId), monday);
+    // The first run's email reaches the sink first, so its send is not taken for a second write.
+    await deliverQueuedIntegrationEmail();
+    // The second run writes no row anywhere, not only no second email.
+    const second = await expectSecondRunWritesNothing(() => draftEventNotices.noticeEvent(expectDefined(draftId), new Date(monday.getTime() + HOUR)));
+
+    expect(first).toMatchObject({ changedCount: expect.any(Number) });
+    expect(second).toBe(DISCARD_BACKGROUND_JOB);
+    await expect(getPrisma().emailMessage.count({ where: { templateKey: 'EVENT_STILL_DRAFT', recipientUserId: rootAdmin.user.id } })).resolves.toBe(1);
   });
 });

@@ -77,7 +77,7 @@ function build(options: {
     raiseUnmappedParticipants: jest.fn(async (..._input: unknown[]) => undefined),
     raise: jest.fn(async (..._input: unknown[]) => undefined),
     resolveOfLeague: jest.fn(async (..._input: unknown[]) => 0),
-    resolveOfSource: jest.fn(async (..._input: unknown[]) => 0),
+    resolveOfSourceExceptValues: jest.fn(async (..._input: unknown[]) => 0),
     checkRunOutcome: mockFn<ProviderSyncFindingService['checkRunOutcome']>(async () => undefined),
     playersHeldForMapping: jest.fn(async ({ providerValues }: { sportLeagueId: string; providerId: string; providerValues: readonly string[] }) => new Set(providerValues.filter((value) => (options.heldForMapping ?? []).includes(value)))),
   };
@@ -275,7 +275,7 @@ describe('LeagueRosterSync', () => {
 
     await run();
 
-    expect(findings.resolveOfSource).toHaveBeenCalledWith(league.selectedProviderMapping?.providerId, {
+    expect(findings.resolveOfSourceExceptValues).toHaveBeenCalledWith(league.selectedProviderMapping?.providerId, {
       kind: ProviderSyncFindingKind.ROSTER_PLAYER_TEAMS_UNSTATED,
       sportLeagueId: league.id,
       exceptProviderValues: ['63'],

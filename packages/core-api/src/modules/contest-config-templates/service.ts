@@ -33,6 +33,19 @@ export class ContestConfigTemplateNotFoundError extends Error {
   }
 }
 
+/**
+ * A template list query that is none of the questions the list answers (#2984): one league's
+ * templates, every active template, or one league's active templates covering an event's slot
+ * definitions.
+ */
+export class ContestConfigTemplateListQueryError extends Error {
+  readonly code = 'CONTEST_CONFIG_TEMPLATE_LIST_QUERY_UNSUPPORTED';
+  constructor() {
+    super('Ask for one sport league\'s templates (sportLeagueId), every active template (active=true), or a sport league\'s templates covering an event\'s slot definitions (sportLeagueId and slotDefinitionIds).');
+    this.name = 'ContestConfigTemplateListQueryError';
+  }
+}
+
 /** A template's rules must be its own contest type's shape (#93). */
 export class ContestConfigTemplateRulesMismatchError extends Error {
   constructor(templateContestType: string, rulesContestType: string) {
@@ -130,11 +143,7 @@ export class ContestConfigTemplateService {
       active: query.active ?? null,
     }, 'contest template list start');
 
-    const templates = await this.repository.list({
-      sportLeagueId: query.sportLeagueId,
-      slotDefinitionIds: query.slotDefinitionIds,
-      active: query.active,
-    });
+    const templates = await this.templatesAsked(query);
 
     // A player-pick template is offered only by a league that can score and tier players (#2030).
     const offered = offeredTemplates(templates, await this.clutchCardOffering.findOfferingLeagueIds(playerPickLeagueIds(templates)));
@@ -144,6 +153,25 @@ export class ContestConfigTemplateService {
     }, 'contest template list completed');
     const pollRankCounts = await this.polls.findPollRankCounts([...new Set(offered.map((template) => template.sportLeagueId))]);
     return offered.map((template) => mapContestConfigTemplateDto(template, pollRankCounts.get(template.sportLeagueId) ?? null));
+  }
+
+  /**
+   * The read for the question the query asks (#2984): a sport league with slot definitions is
+   * Create contest's choices, a sport league alone its League page, `active` alone every active
+   * template. Any other query is refused.
+   */
+  private templatesAsked(query: ListContestConfigTemplatesQuery): Promise<ContestConfigTemplate[]> {
+    const { sportLeagueId, slotDefinitionIds, active } = query;
+    if (sportLeagueId !== undefined && slotDefinitionIds !== undefined && active === undefined) {
+      return this.repository.findActiveCoveringSlotDefinitions(sportLeagueId, slotDefinitionIds);
+    }
+    if (sportLeagueId !== undefined && slotDefinitionIds === undefined && active === undefined) {
+      return this.repository.findOfLeague(sportLeagueId);
+    }
+    if (sportLeagueId === undefined && slotDefinitionIds === undefined && active === true) {
+      return this.repository.findActive();
+    }
+    throw new ContestConfigTemplateListQueryError();
   }
 
   async updateTemplate(

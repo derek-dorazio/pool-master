@@ -294,11 +294,11 @@ export type ContestConfigTemplateDto = z.infer<typeof ContestConfigTemplateDtoSc
 
 export const ListContestConfigTemplatesQuerySchema = z.object({
   sportLeagueId: z.uuid().optional().describe(
-    "Only this sport league's templates; never another league's. Omitted: every template regardless of league. The create flow passes the chosen event's sport league.",
+    "This sport league's templates; never another league's. Alone: all of them, active or not (the root admin League page). With slotDefinitionIds: Create contest's choices.",
   ),
-  slotDefinitionIds: z.array(z.uuid()).optional().describe('Only templates covering one of these slot definitions (#2010): repeat the parameter for several. The create flow passes the chosen event\'s (SportEventDto.slotDefinitionIds).'),
-  active: z.boolean().optional().describe('Only active (true) or inactive (false) templates. Omitted: both. The create flow asks for active ones.'),
-}).describe('Filters for listing contest configuration templates. Every filter is optional.');
+  slotDefinitionIds: z.array(z.uuid()).optional().describe('With sportLeagueId, only that league\'s active templates covering one of these slot definitions (#2010): Create contest\'s choices for the chosen event (SportEventDto.slotDefinitionIds). Repeat the parameter for several.'),
+  active: z.boolean().optional().describe('true alone: every active template of every sport league (How to Play).'),
+}).describe('Which templates to list (#2984), one of three questions: sportLeagueId alone, sportLeagueId with slotDefinitionIds, or active=true alone. Any other combination is refused (400 CONTEST_CONFIG_TEMPLATE_LIST_QUERY_UNSUPPORTED).');
 export type ListContestConfigTemplatesQuery = z.infer<
   typeof ListContestConfigTemplatesQuerySchema
 >;

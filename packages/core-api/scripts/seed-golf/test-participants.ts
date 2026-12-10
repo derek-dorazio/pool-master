@@ -263,7 +263,7 @@ class ParticipantLoader {
     if (event.slotDefinitionIds.length === 0) return null;
     const { templates } = await must(listContestConfigTemplates({
       client,
-      query: { sportLeagueId: event.sportLeagueId, slotDefinitionIds: event.slotDefinitionIds, active: true },
+      query: { sportLeagueId: event.sportLeagueId, slotDefinitionIds: event.slotDefinitionIds },
     }), `List contest templates for ${event.name}`);
     return chooseContestTemplate(templates);
   }

@@ -3097,6 +3097,8 @@ export const BackgroundJobType = {
   SPORT_EVENT_LIVE_STANDINGS: 'SPORT_EVENT_LIVE_STANDINGS',
   /** Tells one live contest the standings emails due when it runs (#2849): queued by SPORT_EVENT_LIVE_STANDINGS, a buffer after the write. */
   CONTEST_LIVE_STANDINGS: 'CONTEST_LIVE_STANDINGS',
+  /** Tells every active root admin what one draft event still needs before release (#2917): queued by the draft event notices sweep, one job per draft and day. */
+  SPORT_EVENT_STILL_DRAFT_EMAILS: 'SPORT_EVENT_STILL_DRAFT_EMAILS',
   /** Draws one Sweepstakes still undrawn as its cutoff comes, unless it is drawn already (#2700): queued by the Sweepstakes automatic draw sweep. */
   DRAW_SWEEPSTAKES: 'DRAW_SWEEPSTAKES',
   /** Raises and resolves one provider's clock-driven sync findings (#2921): queued by the sync tick, one job per provider with a synced league. */

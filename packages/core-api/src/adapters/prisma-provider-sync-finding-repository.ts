@@ -5,8 +5,9 @@
 import { testSlotName } from '@poolmaster/shared/display-strings';
 import { Prisma, type PrismaClient } from '@prisma/client';
 import type {
+  ProviderSyncFindingLeagueValues,
+  ProviderSyncFindingMovedSubject,
   ProviderSyncFindingRepository,
-  ProviderSyncFindingResolveFilter,
 } from '@poolmaster/shared/db';
 import {
   ProviderSyncFindingStatus,
@@ -17,6 +18,7 @@ import {
   ProviderSyncFindingSeverity,
   type ProviderSyncFindingStatusChange,
   type ProviderSyncFindingSubject,
+  type ProviderSyncKind,
   type ProviderSeasonPlace,
   type ProviderSeasonType,
   type EventName,
@@ -83,25 +85,239 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
     return this.prisma.providerSyncFinding.count({ where: { sportLeagueId: filter.sportLeagueId, severity: filter.severity, status: ProviderSyncFindingStatus.OPEN } });
   }
 
-  async resolveOpen(filter: ProviderSyncFindingResolveFilter, resolvedAt: Date): Promise<number> {
+  async resolveOpenOfEvent(question: { kind: ProviderSyncFindingKind; sportLeagueId: string; sportEventId: string }, resolvedAt: Date): Promise<number> {
     const { count } = await this.prisma.providerSyncFinding.updateMany({
-      where: openWhere(filter),
-      data: { status: ProviderSyncFindingStatus.RESOLVED, statusChangedAt: resolvedAt, statusChangedByUserId: null },
+      where: openOfKind(question.kind, { sportLeagueId: question.sportLeagueId, sportEventId: question.sportEventId }),
+      data: resolvedBySync(resolvedAt),
     });
     return count;
   }
 
-  async waiveOpen(filter: ProviderSyncFindingResolveFilter, change: Omit<ProviderSyncFindingStatusChange, 'status'>): Promise<number> {
+  async resolveOpenOfEventAtProvider(question: { kind: ProviderSyncFindingKind; sportLeagueId: string; sportEventId: string; providerId: string }, resolvedAt: Date): Promise<number> {
     const { count } = await this.prisma.providerSyncFinding.updateMany({
-      where: openWhere(filter),
+      where: openOfKind(question.kind, { sportLeagueId: question.sportLeagueId, sportEventId: question.sportEventId, providerId: question.providerId }),
+      data: resolvedBySync(resolvedAt),
+    });
+    return count;
+  }
+
+  async resolveOpenOfEventAtProviderExceptValues(
+    question: { kind: ProviderSyncFindingKind; sportLeagueId: string; sportEventId: string; providerId: string; exceptProviderValues: readonly string[] },
+    resolvedAt: Date,
+  ): Promise<number> {
+    const { count } = await this.prisma.providerSyncFinding.updateMany({
+      where: openOfKind(question.kind, {
+        sportLeagueId: question.sportLeagueId, sportEventId: question.sportEventId, providerId: question.providerId, providerValue: { notIn: [...question.exceptProviderValues] },
+      }),
+      data: resolvedBySync(resolvedAt),
+    });
+    return count;
+  }
+
+  async resolveOpenOfEventValues(
+    question: { kind: ProviderSyncFindingKind; sportLeagueId: string; sportEventId: string; providerId: string; providerValues: readonly string[] },
+    resolvedAt: Date,
+  ): Promise<number> {
+    const { count } = await this.prisma.providerSyncFinding.updateMany({
+      where: openOfKind(question.kind, {
+        sportLeagueId: question.sportLeagueId, sportEventId: question.sportEventId, providerId: question.providerId, providerValue: { in: [...question.providerValues] },
+      }),
+      data: resolvedBySync(resolvedAt),
+    });
+    return count;
+  }
+
+  async resolveOpenOfSyncRun(
+    question: { kind: ProviderSyncFindingKind; sportLeagueId: string; sportEventId: string | null; providerId: string; syncKind: ProviderSyncKind },
+    resolvedAt: Date,
+  ): Promise<number> {
+    const { count } = await this.prisma.providerSyncFinding.updateMany({
+      where: openOfKind(question.kind, { sportLeagueId: question.sportLeagueId, sportEventId: question.sportEventId, providerId: question.providerId, syncKind: question.syncKind }),
+      data: resolvedBySync(resolvedAt),
+    });
+    return count;
+  }
+
+  async resolveOpenOfProvider(question: { kind: ProviderSyncFindingKind; providerId: string; exceptSportLeagueIds?: readonly string[] }, resolvedAt: Date): Promise<number> {
+    const { count } = await this.prisma.providerSyncFinding.updateMany({
+      where: openOfKind(question.kind, {
+        providerId: question.providerId,
+        ...(question.exceptSportLeagueIds !== undefined && { sportLeagueId: { notIn: [...question.exceptSportLeagueIds] } }),
+      }),
+      data: resolvedBySync(resolvedAt),
+    });
+    return count;
+  }
+
+  async resolveOpenOfProviderExceptValues(question: { kind: ProviderSyncFindingKind; providerId: string; exceptProviderValues: readonly string[] }, resolvedAt: Date): Promise<number> {
+    const { count } = await this.prisma.providerSyncFinding.updateMany({
+      where: openOfKind(question.kind, { providerId: question.providerId, providerValue: { notIn: [...question.exceptProviderValues] } }),
+      data: resolvedBySync(resolvedAt),
+    });
+    return count;
+  }
+
+  async resolveOpenOfProviderExceptSlots(question: { kind: ProviderSyncFindingKind; providerId: string; exceptSeasonSlotIds: readonly string[] }, resolvedAt: Date): Promise<number> {
+    const { count } = await this.prisma.providerSyncFinding.updateMany({
+      where: openOfKind(question.kind, { providerId: question.providerId, seasonSlotId: { notIn: [...question.exceptSeasonSlotIds] } }),
+      data: resolvedBySync(resolvedAt),
+    });
+    return count;
+  }
+
+  async resolveOpenOfSeasonSlots(question: { kind: ProviderSyncFindingKind; seasonSlotIds: readonly string[]; lastSeenBefore?: Date }, resolvedAt: Date): Promise<number> {
+    const { count } = await this.prisma.providerSyncFinding.updateMany({
+      where: openOfKind(question.kind, {
+        seasonSlotId: { in: [...question.seasonSlotIds] },
+        ...(question.lastSeenBefore !== undefined && { lastSeenAt: { lt: question.lastSeenBefore } }),
+      }),
+      data: resolvedBySync(resolvedAt),
+    });
+    return count;
+  }
+
+  async resolveOpenOfCup(question: { kind: ProviderSyncFindingKind; cupId: string }, resolvedAt: Date): Promise<number> {
+    const { count } = await this.prisma.providerSyncFinding.updateMany({
+      where: openOfKind(question.kind, { cupId: question.cupId }),
+      data: resolvedBySync(resolvedAt),
+    });
+    return count;
+  }
+
+  async resolveOpenOfLeagues(question: { kind: ProviderSyncFindingKind; sportLeagueIds: readonly string[] }, resolvedAt: Date): Promise<number> {
+    const { count } = await this.prisma.providerSyncFinding.updateMany({
+      where: openOfKind(question.kind, { sportLeagueId: { in: [...question.sportLeagueIds] } }),
+      data: resolvedBySync(resolvedAt),
+    });
+    return count;
+  }
+
+  async resolveOpenOfLeagueExceptParticipants(question: { kind: ProviderSyncFindingKind; sportLeagueId: string; exceptParticipantIds: readonly string[] }, resolvedAt: Date): Promise<number> {
+    const { count } = await this.prisma.providerSyncFinding.updateMany({
+      where: openOfKind(question.kind, { sportLeagueId: question.sportLeagueId, participantId: { notIn: [...question.exceptParticipantIds] } }),
+      data: resolvedBySync(resolvedAt),
+    });
+    return count;
+  }
+
+  async resolveOpenOfLeagueAtProvider(question: { kind: ProviderSyncFindingKind; sportLeagueId: string; providerId: string; lastSeenBefore?: Date }, resolvedAt: Date): Promise<number> {
+    const { count } = await this.prisma.providerSyncFinding.updateMany({
+      where: openOfKind(question.kind, {
+        sportLeagueId: question.sportLeagueId,
+        providerId: question.providerId,
+        ...(question.lastSeenBefore !== undefined && { lastSeenAt: { lt: question.lastSeenBefore } }),
+      }),
+      data: resolvedBySync(resolvedAt),
+    });
+    return count;
+  }
+
+  async resolveOpenOfLeagueValues(question: { kind: ProviderSyncFindingKind; sportLeagueId: string; providerId: string; providerValues: readonly string[] }, resolvedAt: Date): Promise<number> {
+    const { count } = await this.prisma.providerSyncFinding.updateMany({
+      where: openOfKind(question.kind, { sportLeagueId: question.sportLeagueId, providerId: question.providerId, providerValue: { in: [...question.providerValues] } }),
+      data: resolvedBySync(resolvedAt),
+    });
+    return count;
+  }
+
+  async resolveOpenOfLeagueExceptValues(question: { kind: ProviderSyncFindingKind; sportLeagueId: string; providerId: string; exceptProviderValues: readonly string[] }, resolvedAt: Date): Promise<number> {
+    const { count } = await this.prisma.providerSyncFinding.updateMany({
+      where: openOfKind(question.kind, { sportLeagueId: question.sportLeagueId, providerId: question.providerId, providerValue: { notIn: [...question.exceptProviderValues] } }),
+      data: resolvedBySync(resolvedAt),
+    });
+    return count;
+  }
+
+  async resolveOpenOfLeagueWithoutEventValues(question: { kind: ProviderSyncFindingKind; sportLeagueId: string; providerId: string; providerValues: readonly string[] }, resolvedAt: Date): Promise<number> {
+    const { count } = await this.prisma.providerSyncFinding.updateMany({
+      where: openOfKind(question.kind, {
+        sportLeagueId: question.sportLeagueId, sportEventId: null, providerId: question.providerId, providerValue: { in: [...question.providerValues] },
+      }),
+      data: resolvedBySync(resolvedAt),
+    });
+    return count;
+  }
+
+  async resolveOpenOfLeagueWithoutEventExceptValues(
+    question: { kind: ProviderSyncFindingKind; sportLeagueId: string; providerId: string; exceptProviderValues: readonly string[] },
+    resolvedAt: Date,
+  ): Promise<number> {
+    const { count } = await this.prisma.providerSyncFinding.updateMany({
+      where: openOfKind(question.kind, {
+        sportLeagueId: question.sportLeagueId, sportEventId: null, providerId: question.providerId, providerValue: { notIn: [...question.exceptProviderValues] },
+      }),
+      data: resolvedBySync(resolvedAt),
+    });
+    return count;
+  }
+
+  async resolveOpenOfLeagueSlots(question: { kind: ProviderSyncFindingKind; sportLeagueId: string; providerId: string; seasonSlotIds: readonly string[] }, resolvedAt: Date): Promise<number> {
+    const { count } = await this.prisma.providerSyncFinding.updateMany({
+      where: openOfKind(question.kind, { sportLeagueId: question.sportLeagueId, providerId: question.providerId, seasonSlotId: { in: [...question.seasonSlotIds] } }),
+      data: resolvedBySync(resolvedAt),
+    });
+    return count;
+  }
+
+  async resolveOpenOfSeasonValueExceptSlots(
+    question: { kind: ProviderSyncFindingKind; sportLeagueId: string; providerId: string; providerValue: string; exceptSeasonSlotIds: readonly string[] },
+    resolvedAt: Date,
+  ): Promise<number> {
+    const { count } = await this.prisma.providerSyncFinding.updateMany({
+      where: openOfKind(question.kind, {
+        sportLeagueId: question.sportLeagueId, providerId: question.providerId, providerValue: question.providerValue, seasonSlotId: { notIn: [...question.exceptSeasonSlotIds] },
+      }),
+      data: resolvedBySync(resolvedAt),
+    });
+    return count;
+  }
+
+  async resolveOpenOfSeasonEventsExceptValues(
+    question: { kind: ProviderSyncFindingKind; sportLeagueId: string; providerId: string; sportLeagueSeasonId: string; exceptProviderValues: readonly string[] },
+    resolvedAt: Date,
+  ): Promise<number> {
+    const { count } = await this.prisma.providerSyncFinding.updateMany({
+      where: openOfKind(question.kind, {
+        sportLeagueId: question.sportLeagueId,
+        providerId: question.providerId,
+        sportEvent: { sportLeagueSeasonId: question.sportLeagueSeasonId },
+        providerValue: { notIn: [...question.exceptProviderValues] },
+      }),
+      data: resolvedBySync(resolvedAt),
+    });
+    return count;
+  }
+
+  async resolveOpenMovedSubjects(
+    question: { kind: ProviderSyncFindingKind; sportLeagueId: string; providerId: string; subjects: readonly ProviderSyncFindingMovedSubject[] },
+    resolvedAt: Date,
+  ): Promise<number> {
+    if (question.subjects.length === 0) return 0;
+    const { count } = await this.prisma.providerSyncFinding.updateMany({
+      where: openOfKind(question.kind, { sportLeagueId: question.sportLeagueId, providerId: question.providerId, OR: question.subjects.map(movedFromWhere) }),
+      data: resolvedBySync(resolvedAt),
+    });
+    return count;
+  }
+
+  async waiveOpenOfEventValues(
+    question: { kind: ProviderSyncFindingKind; sportEventId: string; providerValues: readonly string[] },
+    change: Omit<ProviderSyncFindingStatusChange, 'status'>,
+  ): Promise<number> {
+    const { count } = await this.prisma.providerSyncFinding.updateMany({
+      where: openOfKind(question.kind, { sportEventId: question.sportEventId, providerValue: { in: [...question.providerValues] } }),
       data: { status: ProviderSyncFindingStatus.WAIVED, waiveNote: change.waiveNote, statusChangedAt: change.changedAt, statusChangedByUserId: change.changedByUserId },
     });
     return count;
   }
 
-  async escalateOpen(filter: ProviderSyncFindingResolveFilter, severity: ProviderSyncFindingSeverity, seenAt: Date): Promise<number> {
+  async escalateOpenOfLeagueValues(
+    question: { kind: ProviderSyncFindingKind; sportLeagueId: string; providerId: string; providerValues: readonly string[] },
+    severity: ProviderSyncFindingSeverity,
+    seenAt: Date,
+  ): Promise<number> {
     const { count } = await this.prisma.providerSyncFinding.updateMany({
-      where: openWhere(filter),
+      where: openOfKind(question.kind, { sportLeagueId: question.sportLeagueId, providerId: question.providerId, providerValue: { in: [...question.providerValues] } }),
       data: { severity, lastSeenAt: seenAt, seenCount: { increment: 1 } },
     });
     return count;
@@ -121,10 +337,12 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
     return this.toFindings(rows);
   }
 
-  async findOpen(filters: readonly ProviderSyncFindingResolveFilter[]): Promise<ProviderSyncFinding[]> {
-    if (filters.length === 0) return [];
+  async findOpenOfLeagueValues(questions: readonly ProviderSyncFindingLeagueValues[]): Promise<ProviderSyncFinding[]> {
+    if (questions.length === 0) return [];
     const rows = await this.prisma.providerSyncFinding.findMany({
-      where: { OR: filters.map(openWhere) },
+      where: {
+        OR: questions.map(({ kind, sportLeagueId, providerValues }) => openOfKind(kind, { sportLeagueId, providerValue: { in: [...providerValues] } })),
+      },
       include: FINDING_INCLUDE,
       orderBy: [{ lastSeenAt: 'desc' }, { id: 'asc' }],
     });
@@ -172,46 +390,34 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
 }
 
 /**
- * One read of the subjects already kept, one insert of the new ones, one update per severity for
- * the ones seen again, and one more to open the resolved among them.
+ * The private where-builder every question shares (#2979): the OPEN findings of the kind, about the
+ * subject the question names. Each question calls it with its own fixed subject.
  */
-/** The OPEN findings a filter names: every part given narrows it. */
-function openWhere(filter: ProviderSyncFindingResolveFilter): Prisma.ProviderSyncFindingWhereInput {
+function openOfKind(kind: ProviderSyncFindingKind, subject: Prisma.ProviderSyncFindingWhereInput): Prisma.ProviderSyncFindingWhereInput {
+  return { ...subject, kind, status: ProviderSyncFindingStatus.OPEN };
+}
+
+/** A resolve by the sync: no user changed it. */
+function resolvedBySync(resolvedAt: Date): Prisma.ProviderSyncFindingUncheckedUpdateManyInput {
+  return { status: ProviderSyncFindingStatus.RESOLVED, statusChangedAt: resolvedAt, statusChangedByUserId: null };
+}
+
+/** A finding about the subject's event and provider value naming another participant than it does (#2388). */
+function movedFromWhere({ sportEventId, providerValue, participantId }: ProviderSyncFindingMovedSubject): Prisma.ProviderSyncFindingWhereInput {
   return {
-    kind: filter.kind,
-    status: ProviderSyncFindingStatus.OPEN,
-    // Any of several leagues (#2922) and every league but some (#2070) narrow together; with neither, the one league given.
-    sportLeagueId: filter.exceptSportLeagueIds === undefined && filter.sportLeagueIds === undefined
-      ? filter.sportLeagueId
-      : {
-        ...(filter.sportLeagueIds !== undefined && { in: [...filter.sportLeagueIds] }),
-        ...(filter.exceptSportLeagueIds !== undefined && { notIn: [...filter.exceptSportLeagueIds] }),
-      },
-    sportEventId: filter.sportEventId,
-    ...(filter.sportLeagueSeasonId !== undefined && { sportEvent: { sportLeagueSeasonId: filter.sportLeagueSeasonId } }),
-    providerId: filter.providerId,
-    providerValue: providerValueWhere(filter),
-    syncKind: filter.syncKind,
-    ...(filter.exceptParticipantIds !== undefined && { participantId: { notIn: [...filter.exceptParticipantIds] } }),
-    // One slot named (18.B), any of several (#2670), or every slot but those a check still finds (#2383).
-    seasonSlotId: filter.seasonSlotId
-      ?? (filter.seasonSlotIds !== undefined ? { in: [...filter.seasonSlotIds] } : undefined)
-      ?? (filter.exceptSeasonSlotIds !== undefined ? { notIn: [...filter.exceptSeasonSlotIds] } : undefined),
-    cupId: filter.cupId,
-    ...(filter.lastSeenBefore !== undefined && { lastSeenAt: { lt: filter.lastSeenBefore } }),
-    ...(filter.movedFrom !== undefined && {
-      OR: filter.movedFrom.map(({ sportEventId, providerValue, participantId }) => ({
-        sportEventId,
-        providerValue,
-        // A null participant matches no comparison, so "another participant" spells it out.
-        ...(participantId === null
-          ? { participantId: { not: null } }
-          : { OR: [{ participantId: null }, { participantId: { not: participantId } }] }),
-      })),
-    }),
+    sportEventId,
+    providerValue,
+    // A null participant matches no comparison, so "another participant" spells it out.
+    ...(participantId === null
+      ? { participantId: { not: null } }
+      : { OR: [{ participantId: null }, { participantId: { not: participantId } }] }),
   };
 }
 
+/**
+ * One read of the subjects already kept, one insert of the new ones, one update per severity for
+ * the ones seen again, and one more to open the resolved among them.
+ */
 async function raiseIn(tx: Prisma.TransactionClient, raises: readonly ProviderSyncFindingRaise[], seenAt: Date): Promise<ProviderSyncFindingOpened[]> {
   const existing = await tx.providerSyncFinding.findMany({
     where: { OR: raises.map(subjectWhere) },
@@ -283,13 +489,6 @@ async function raiseIn(tx: Prisma.TransactionClient, raises: readonly ProviderSy
     ...created,
     ...reopened.map(({ raise, row }) => ({ id: row.id, kind: raise.kind, severity: raise.severity, sportLeagueId: raise.sportLeagueId })),
   ];
-}
-
-/** The values a resolve reaches: one, any of a list, or every one but a list (a null value is never "but" one). */
-function providerValueWhere(filter: ProviderSyncFindingResolveFilter): Prisma.ProviderSyncFindingWhereInput['providerValue'] {
-  if (filter.providerValues !== undefined) return { in: [...filter.providerValues] };
-  if (filter.exceptProviderValues !== undefined) return { notIn: [...filter.exceptProviderValues] };
-  return filter.providerValue;
 }
 
 function subjectWhere(subject: ProviderSyncFindingSubject): Prisma.ProviderSyncFindingWhereInput {

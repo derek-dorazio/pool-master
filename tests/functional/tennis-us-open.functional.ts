@@ -172,7 +172,7 @@ describe('SDK Functional: the 2026 US Open singles draws', () => {
 
     const templates = expectDefined((await listContestConfigTemplates({
       client: commissioner.client,
-      query: { sportLeagueId: atp.id, active: true },
+      query: { sportLeagueId: atp.id },
     })).data).templates
       .filter((template) => template.contestFormat === ContestFormat.ROSTER);
     const tiered = expectDefined(templates.find((template) => template.isDefault && template.contestType === ContestType.TIERED), 'the ATP tiered default');
