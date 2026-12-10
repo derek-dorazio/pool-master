@@ -32,7 +32,7 @@ import type {
   SeasonProviderIdFacts,
   SeasonProviderIdLookup,
 } from '@poolmaster/shared/db';
-import { gameKickoffOf, ratingWindowSeasonIds, type LockTime, SportEventStatus, type BackgroundJobRequest, type CompetitionFormat, type SlotNamePattern, type SlotWindow, type SyncSeasonSlot } from '@poolmaster/shared/domain';
+import { gameKickoffOf, gameKickoffWithPrecisionOf, ratingWindowSeasonIds, type LockTime, SportEventStatus, type BackgroundJobRequest, type CompetitionFormat, type SlotNamePattern, type SlotWindow, type SyncSeasonSlot } from '@poolmaster/shared/domain';
 import { SEASON_SLOT_SELECT, toSeasonSlot, type SeasonSlotRow } from './season-slot-select';
 import { calendarWeekOf, PLACE_MATCH_TYPES, placeOfMappingRow, SLOT_PROVIDER_PLACE_SELECT } from './prisma-slot-provider-place';
 import { backgroundJobsInsert } from './prisma-background-job-repository';
@@ -704,7 +704,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
           select: {
             seasonSlot: { select: { id: true, status: true, startsAt: true, windowStartsAt: true, locksAt: true, lockSource: true } },
             games: {
-              select: { id: true, gameNumber: true, status: true, movedToGameId: true, scheduledDate: true, locksAt: true, lockSource: true, match: { select: { scheduledDate: true } } },
+              select: { id: true, gameNumber: true, status: true, movedToGameId: true, scheduledDate: true, scheduledDatePrecision: true, locksAt: true, lockSource: true, match: { select: { scheduledDate: true, scheduledDatePrecision: true } } },
               orderBy: { id: 'asc' },
             },
           },
@@ -726,7 +726,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
           gameId: game.id,
           status: game.status,
           moved: game.movedToGameId !== null,
-          kickoff: gameKickoffOf(game, game.match),
+          kickoff: gameKickoffWithPrecisionOf(game, game.match),
           lock: lockOf(game),
         })),
       })),

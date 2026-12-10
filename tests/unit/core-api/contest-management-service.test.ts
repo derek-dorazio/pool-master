@@ -1819,7 +1819,7 @@ describe('ContestManagementService', () => {
     it.each(EVENTS)('for an event %s, refuses exactly when contestOpening is not OPEN, with the code of its reason', async (_name, event) => {
       const reader = createSportEventReader(event);
       const window = await contestOpening(
-        { ...reader, nextSquaresKickoff: jest.fn().mockResolvedValue(null) },
+        { ...reader, nextSquaresLock: jest.fn().mockResolvedValue(null) },
         '11111111-1111-1111-1111-111111111111',
         { contestType: ContestType.TIERED },
         CONTEST_MANAGEMENT_TEST_NOW,
@@ -1862,7 +1862,7 @@ describe('ContestManagementService', () => {
       reader.findSlots.mockResolvedValue(new Map([[EVENT_ID, [coveredSlot]]]));
       const seasons = coverableSeasons({ status: slotStatus, startsAt: slotStart });
       const window = await contestOpening(
-        { ...reader, nextSquaresKickoff: jest.fn().mockResolvedValue(null) },
+        { ...reader, nextSquaresLock: jest.fn().mockResolvedValue(null) },
         EVENT_ID,
         { contestType: ContestType.TIERED, startSlot: { seasonSlotId: coveredSlot.id, slotDefinitionId: EVENT_SLOT_DEFINITION_ID } },
         CONTEST_MANAGEMENT_TEST_NOW,
@@ -4016,7 +4016,7 @@ describe('createBatchedContestOpeningReader', () => {
     const { reader } = openingReaderOn(store);
     const state = expectDefined(await reader.findById(event.id), 'event state');
 
-    await expect(reader.nextSquaresKickoff(state, NOW)).resolves.toEqual(new Date('2026-09-12T00:00:00Z'));
+    await expect(reader.nextSquaresLock(state, NOW)).resolves.toEqual(new Date('2026-09-12T00:00:00Z'));
   });
 
   it('answers no squares kickoff when every game has started', async () => {
@@ -4026,6 +4026,6 @@ describe('createBatchedContestOpeningReader', () => {
     const { reader } = openingReaderOn(store);
     const state = expectDefined(await reader.findById(event.id), 'event state');
 
-    await expect(reader.nextSquaresKickoff(state, NOW)).resolves.toBeNull();
+    await expect(reader.nextSquaresLock(state, NOW)).resolves.toBeNull();
   });
 });

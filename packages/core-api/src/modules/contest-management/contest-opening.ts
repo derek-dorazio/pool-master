@@ -33,10 +33,11 @@ export interface ContestOpeningSetup {
 
 export interface ContestOpeningReader extends Pick<ContestCreateSportEventReader, 'findById' | 'findSlots' | 'findBracketProblem' | 'isSlotFieldDecided' | 'isPlayerSetBuilt'> {
   /**
-   * The soonest kickoff of the event's games that could still take a squares contest (not
-   * cancelled, in a round of single games, not kicked off), or null when none is left.
+   * The soonest lock of the event's games that could still take a squares contest (not cancelled,
+   * in a round of single games, its lock still ahead, #3078), or null when none is left: when a
+   * squares contest made now would close at the earliest.
    */
-  nextSquaresKickoff(sportEvent: ContestCreateSportEventState, now: Date): Promise<Date | null>;
+  nextSquaresLock(sportEvent: ContestCreateSportEventState, now: Date): Promise<Date | null>;
 }
 
 /** Whether the setup opens on the event now, why not, and when the cutoff that would close it falls. */
@@ -156,8 +157,8 @@ export async function contestOpening(
   }
   let closesAt: Date | null;
   if (setup.contestType === ContestType.SQUARES) {
-    // A squares contest's cutoff is its own game's kickoff, which the commissioner picks later.
-    const kickoff = await reader.nextSquaresKickoff(sportEvent, now);
+    // A squares contest's cutoff is its own game's lock, on the game the commissioner picks later.
+    const kickoff = await reader.nextSquaresLock(sportEvent, now);
     if (kickoff === null) {
       return { opening: ContestOpening.CLOSED, reason: ContestOpeningReason.NO_GAME_LEFT, closesAt: null };
     }

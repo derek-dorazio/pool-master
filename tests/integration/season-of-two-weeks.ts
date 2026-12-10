@@ -39,6 +39,7 @@ import { DAY, seedLeagueWithTeams } from './list-route-seeds';
 import { testDomainEvents } from '../support/domain-events';
 import { AWAY_SIDE, HOME_SIDE } from '../support/match-sides';
 import { createMatchRow, rowSideTeam, singleGameResult } from '../support/match-rows';
+import { passSlotKickoffs } from '../support/clock-passes';
 import { createMatchResultService } from '../../packages/core-api/src/modules/events/wiring';
 import { contestOnEvents, contestTemplateId } from '../support/contest-rows';
 import { createEventOnRoundSlots, fixtureSeasonId } from '../support/event-edition';
@@ -187,6 +188,12 @@ export async function seasonPlayed(completedAt = new Date()) {
     await service.saveGamePicks({ ...week.input, picks: homePicks(week.games), tiebreakerValue: 37 });
     // poolmaster-allow-query-in-loop: two weeks
     await service.submitGamePicks(week.input);
+  }
+  // The clock passes both weeks' kickoffs before their games are played, so each week locks and its
+  // contest goes live before it settles (#3078); a lock the clock has not reached never goes live.
+  for (const slot of season.contest.coveredSlots) {
+    // poolmaster-allow-query-in-loop: two weeks
+    await passSlotKickoffs(getPrisma(), season.event.id, slot.seasonSlotId);
   }
   await playGames(season.event.id, [...season.week1.games, ...season.week2.games].map((game) => game.id), completedAt);
   const admin = await createTestUser({ displayName: 'Settle By Slot Admin', isRootAdmin: true });

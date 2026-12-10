@@ -17,6 +17,7 @@ import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/b
 import { fakeLogger } from '../../support/fake-logger';
 import { publishLiveScoreUpdate } from '../../../packages/core-api/src/modules/ingestion/core/score-publisher';
 import { headToHeadScoringFamily } from '../../../packages/core-api/src/modules/scoring-families/head-to-head';
+import { refreshEventLocks } from '../event-locks';
 import { expectDefined } from '../../support/expect-defined';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
 import { cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, holdingBackgroundJobs, integrationBackgroundJobs, integrationEventLifecycle, integrationEventSyncJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
@@ -194,9 +195,16 @@ async function gamesOf(sportEventId: string) {
     .sort((left, right) => left.place.join('.').localeCompare(right.place.join('.'), undefined, { numeric: true }));
 }
 
-/** An OPEN squares contest played on one of the event's games, in a league of its own. */
+/**
+ * An OPEN squares contest played on one of the event's games, in a league of its own. A squares
+ * Game locks at its kickoff and goes live only once that lock passes, never on the feed's status
+ * (#3078): the game these tests score kicked off an hour ago, and takes its lock from the lock-time
+ * job.
+ */
 async function squaresContestOn(sportEventId: string, sportEventRoundMatchId: string): Promise<string> {
   const prisma = getPrisma();
+  await prisma.sportEventRoundMatch.update({ where: { id: sportEventRoundMatchId }, data: { scheduledDate: new Date(Date.now() - 60 * 60 * 1000), scheduledDatePrecision: StartPrecision.DATE_TIME } });
+  await refreshEventLocks([sportEventId]);
   const suffix = randomUUID().slice(0, 8);
   const league = await prisma.league.create({
     data: { cupName: 'Test Cup', leagueCode: `GSQ${suffix.toUpperCase()}`, name: `Game Squares ${suffix}`, iconKey: 'TROPHY' },

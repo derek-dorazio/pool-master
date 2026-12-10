@@ -7,6 +7,7 @@ import { NO_JOBS_FOR_WRITE } from '../../packages/core-api/src/modules/backgroun
 import type { MatchResultWrite, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
 import { HomeAway, MatchEnding, MatchSideOutcome, MatchStatus, PeriodKind, gameNumbered, type ProviderCode } from '@poolmaster/shared/domain';
 import { mapGameAtProvider } from './game-provider-mappings';
+import { refreshEventLockRows } from './lock-rows';
 import { timedPrecisionOf } from './timed-starts';
 import type { SportEventRoundMatch } from '@poolmaster/shared/domain';
 
@@ -90,6 +91,8 @@ export async function createMatchRow(prisma: PrismaClient, input: MatchRowCreate
   }]);
   const game = await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: id, gameNumber: 1 } });
   if (providerMapping) await mapGameAtProvider(prisma, game, providerMapping.externalId, providerMapping.providerCode);
+  // The Game and its slot lock from its kickoff, as the lock-time job a Game write queues locks them (#3078).
+  await refreshEventLockRows(prisma, [sportEventId]);
   if (inProgress && !result) {
     await matches.applyStatuses([{ id, status: MatchStatus.IN_PROGRESS }]);
     await prisma.sportEventRoundMatchGame.update({ where: { id: game.id }, data: { status: MatchStatus.IN_PROGRESS } });

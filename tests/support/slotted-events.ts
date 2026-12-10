@@ -12,6 +12,7 @@ import { eventDatesFromSlots, SportEventStatus, type CompetitionFormat } from '@
 import { PrismaSportEventRepository, PrismaSportEventRoundRepository } from '../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
 import { dailyRoundSchedule, roundsInSlots } from '../../packages/core-api/src/modules/events/sport-event-round-service';
 import type { EventEdition } from './event-edition';
+import { refreshEventLockRows } from './lock-rows';
 import { testSlotIdIn } from './test-slots';
 
 /** One Season slot an event plays: its dates, which are the event's. */
@@ -82,6 +83,8 @@ export async function createEventOnSlots(
     seasonSlotIds: input.seasonSlotIds,
   }]);
   await createEventRounds(prisma, event.id, input.rounds ?? 0);
+  // Its slots lock from their starts, as the lock-time job the event's creation queues locks them (#3078).
+  await refreshEventLockRows(prisma, [event.id]);
   return prisma.sportEvent.findUniqueOrThrow({ where: { id: event.id } });
 }
 

@@ -1,7 +1,8 @@
 /**
  * Works out the lock times of one event's Season slots and Games (#3077, epic #3074): when entries
  * and picks on each close, which Poolmaster owns apart from the feed's start. A Game locks its
- * league's lead before its kickoff; a slot at the earliest lock of its Games that are not cancelled
+ * league's lead before its kickoff, or, for a kickoff fed as a day only, at the profile's fallback
+ * time for that day; a slot at the earliest lock of its Games that are not cancelled
  * or moved, or, with none, before its posted start, or else at its date window's fallback time
  * (`lockTimeOf`). Each lock follows its start until it passes and is never rewritten after
  * (`nextLock`), so a game postponed or moved after its lock stays locked, and a start that goes
@@ -9,7 +10,7 @@
  * the same way, from their own starts.
  */
 import type { EventLockGame, EventLockSlot, EventLocks, LockWrites, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
-import { earliestLock, lockTimeOf, LockSource, MatchStatus, nextLock, SeasonSlotStatus, type BackgroundJobOutcome, type LockTime } from '@poolmaster/shared/domain';
+import { earliestLock, lockStartOf, lockTimeOf, LockSource, MatchStatus, nextLock, SeasonSlotStatus, type BackgroundJobOutcome, type LockTime } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 
@@ -46,7 +47,8 @@ function locksToWrite(event: EventLocks, now: Date): LockWrites {
     const gameLocks: LockTime[] = [];
     for (const game of slot.games) {
       if (!takesLock(game)) continue;
-      const candidate = game.kickoff === null ? null : lockTimeOf({ kind: LockSource.START_TIME, startsAt: game.kickoff }, event.profile, event.timeZone);
+      // A kickoff fed as a day only locks by the profile's fallback on that day, not at its midnight (#3068).
+      const candidate = game.kickoff === null ? null : lockTimeOf(lockStartOf(game.kickoff), event.profile, event.timeZone);
       const next = nextLock(game.lock, candidate, now);
       if (next !== null) games.push({ gameId: game.gameId, ...next });
       const lock = next ?? game.lock;

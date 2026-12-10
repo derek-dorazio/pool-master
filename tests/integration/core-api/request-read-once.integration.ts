@@ -570,6 +570,8 @@ describe('Settling a squares contest with its game (#1355, #1460)', () => {
       { type: 'REFRESH_SEASON_COMPETITION_STATUS', payload: { of: 'EVENT_FINALS', sportEventId: eventId } },
       // A decided game tells its event's live contests their standings, in a job, not in the request (#2849).
       { type: 'SPORT_EVENT_LIVE_STANDINGS', payload: { sportEventId: eventId } },
+      // A Match whose status moved refreshes its event's locks: a cancelled Game takes none (#3078).
+      { type: 'REFRESH_EVENT_LOCKS', payload: { sportEventId: eventId } },
     ]);
 
     const { statements: jobStatements } = await recordStatements(() => drainBackgroundJobs());

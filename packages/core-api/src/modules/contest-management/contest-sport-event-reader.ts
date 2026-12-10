@@ -190,13 +190,13 @@ export function createBatchedContestOpeningReader({ sportEvents, field, tiers, v
   });
   return {
     ...reader,
-    nextSquaresKickoff: async (sportEvent, now) => {
+    nextSquaresLock: async (sportEvent, now) => {
       const games = await matches.findBySportEvent(sportEvent.id);
-      const kickoffs = squaresGameChoices(games, now)
+      const locks = squaresGameChoices(games, now)
         .map(({ game }) => cutoffTiming({ kind: ContestCutoffKind.GAME_START, sportEventRoundMatchGameId: game.id }, sportEvent, games))
         .filter((timing) => !hasSportEventStarted(timing, now))
         .flatMap((timing) => (timing.startDate === null ? [] : [timing.startDate.getTime()]));
-      return kickoffs.length === 0 ? null : new Date(Math.min(...kickoffs));
+      return locks.length === 0 ? null : new Date(Math.min(...locks));
     },
   };
 }

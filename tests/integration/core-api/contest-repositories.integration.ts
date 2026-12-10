@@ -29,6 +29,7 @@ import { integrationSettlementWiring,
 } from '../helpers';
 import { fixtureSeasonId, freshEventEdition, keyedSlotDefinitionId } from '../../support/event-edition';
 import { mockFn } from '../../support/mock-fn';
+import { eventLocksAt } from '../../support/lock-rows';
 import { expectDefined } from '../../support/expect-defined';
 import type { MailDeliveryProvider } from '../../../packages/core-api/src/modules/email/mail-delivery';
 import { deliverQueuedEmail, emailServiceOver } from '../../support/email-service';
@@ -2389,7 +2390,9 @@ describe('Entry reminders on the Prisma adapters (#845)', () => {
       email: emailServiceOver({ providerName: 'smtp', send }),
       readConfig: () => ({ ...EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }), entryReminderHours: settings.hours }),
     });
-    const before = (hours: number, minutes = 0) => new Date(event.startDate.getTime() - hours * HOUR_MS + minutes * 60_000);
+    // Reminders count back from the contest's lock, not the event's start (#3078).
+    const locksAt = await eventLocksAt(prisma, event.id);
+    const before = (hours: number, minutes = 0) => new Date(locksAt.getTime() - hours * HOUR_MS + minutes * 60_000);
     // Other suites' contests may be due too; only this league's emails are this test's.
     const sentHere = () => send.mock.calls.map(([message]) => message).filter((message) => message.from.name === league.name);
     return { open, settings, reminders, before, sentHere };
@@ -2538,7 +2541,8 @@ describe('Entry reminders on the Prisma adapters (#845)', () => {
       email: emailServiceOver({ providerName: 'smtp', send }),
       readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),
     });
-    const dayBefore = new Date(event.startDate.getTime() - 24 * 60 * 60_000 + 60_000);
+    const locksAt = await eventLocksAt(prisma, event.id);
+    const dayBefore = new Date(locksAt.getTime() - 24 * 60 * 60_000 + 60_000);
     // Made OPEN directly, so the sweep is told to look at it, as opening it would (#1170).
     await setReminderCheck([open.id], dayBefore);
 
@@ -2548,7 +2552,7 @@ describe('Entry reminders on the Prisma adapters (#845)', () => {
 
     // The sweep moved the check on to the 3-hour reminder.
     await expect(getPrisma().contest.findUniqueOrThrow({ where: { id: open.id }, select: { nextReminderAt: true } }))
-      .resolves.toEqual({ nextReminderAt: new Date(event.startDate.getTime() - 3 * 60 * 60_000) });
+      .resolves.toEqual({ nextReminderAt: new Date(locksAt.getTime() - 3 * 60 * 60_000) });
 
     // Other suites' contests may be due too; only this league's emails are this test's.
     const ours = send.mock.calls.map(([message]) => message).filter((message) => message.from.name === league.name);

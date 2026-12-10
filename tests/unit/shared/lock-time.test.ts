@@ -4,7 +4,7 @@
  * moves; `isLocked` is what every reader asks.
  */
 import { expect } from '@jest/globals';
-import { earliestLock, isLocked, LockSource, lockTimeOf, nextLock, type LockProfile, type LockTime } from '@poolmaster/shared/domain';
+import { earliestLock, isLocked, LockSource, lockStartOf, lockTimeOf, nextLock, StartPrecision, type LockProfile, type LockTime } from '@poolmaster/shared/domain';
 
 const STANDARD: LockProfile = { leadMinutes: 5, fallbackDaysBefore: 0, fallbackMinuteOfDay: 12 * 60 };
 const EARLY_START: LockProfile = { leadMinutes: 5, fallbackDaysBefore: 0, fallbackMinuteOfDay: 0 };
@@ -40,6 +40,23 @@ describe('lockTimeOf', () => {
     // 2027-03-14 is the spring-forward day in New York: noon there is 16:00 UTC.
     expect(lockTimeOf({ kind: LockSource.WINDOW, windowStartsAt: at('2027-03-15T16:00:00Z') }, { ...STANDARD, fallbackDaysBefore: 1 }, NEW_YORK))
       .toEqual(window('2027-03-14T16:00:00Z'));
+  });
+});
+
+describe('lockStartOf', () => {
+  it('reads a start fed with its time as a timed start, and one fed as a day only as that day (#3068)', () => {
+    expect(lockStartOf({ at: at('2027-10-08T00:15:00Z'), precision: StartPrecision.DATE_TIME })).toEqual({ kind: LockSource.START_TIME, startsAt: at('2027-10-08T00:15:00Z') });
+    expect(lockStartOf({ at: at('2027-04-08T00:00:00Z'), precision: StartPrecision.DATE })).toEqual({ kind: LockSource.START_DATE, startsOn: at('2027-04-08T00:00:00Z') });
+  });
+
+  it('locks a golf round fed as Thursday only at the midnight going into Thursday in New York, not at midnight UTC (8 PM Wednesday ET)', () => {
+    const thursday = lockStartOf({ at: at('2027-04-08T00:00:00Z'), precision: StartPrecision.DATE });
+    expect(lockTimeOf(thursday, EARLY_START, NEW_YORK)).toEqual({ locksAt: at('2027-04-08T04:00:00Z'), lockSource: LockSource.START_DATE });
+  });
+
+  it('counts a day-only start\'s fallback days back from the day as fed, at the profile\'s time of day in the league\'s zone', () => {
+    const saturday = lockStartOf({ at: at('2027-12-18T00:00:00Z'), precision: StartPrecision.DATE });
+    expect(lockTimeOf(saturday, { ...STANDARD, fallbackDaysBefore: 1 }, NEW_YORK)).toEqual({ locksAt: at('2027-12-17T17:00:00Z'), lockSource: LockSource.START_DATE });
   });
 });
 

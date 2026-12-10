@@ -10,6 +10,7 @@ import type {
   ContestStatus,
   LockProfile,
   LockTime,
+  StartWithPrecision,
   TierSetKind,
   SeasonSlotStartTiming,
   SlotWindow,
@@ -1340,8 +1341,8 @@ export interface EventLockGame {
   status: MatchStatus;
   /** The Game was moved to another (`movedToGameId`): it takes no lock of its own. */
   moved: boolean;
-  /** Its kickoff (`gameKickoffOf`). */
-  kickoff: Date | null;
+  /** Its kickoff and how precise the feed sent it (`gameKickoffWithPrecisionOf`, #3068). */
+  kickoff: StartWithPrecision | null;
   lock: LockTime | null;
 }
 

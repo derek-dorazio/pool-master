@@ -53,7 +53,7 @@ function reader(sportEvent: ContestCreateSportEventState | null, options: {
     findBracketProblem: jest.fn().mockResolvedValue(options.bracketProblem ?? null),
     isSlotFieldDecided: jest.fn().mockResolvedValue(options.slotFieldDecided ?? true),
     isPlayerSetBuilt: jest.fn().mockResolvedValue(options.playerSetBuilt ?? true),
-    nextSquaresKickoff: jest.fn().mockResolvedValue(options.squaresKickoff === undefined ? LATER : options.squaresKickoff),
+    nextSquaresLock: jest.fn().mockResolvedValue(options.squaresKickoff === undefined ? LATER : options.squaresKickoff),
   };
 }
 
