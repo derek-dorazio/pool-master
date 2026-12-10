@@ -338,15 +338,16 @@ describeRepositoryContract<ContestsWorld>(
     });
 
     describe('SportEventRepository.findDraftsWithSlotStartingWithin', () => {
-      it('answers the draft events with a slot not started or cancelled starting in the window, by start', async () => {
+      it('answers the draft events with a slot not cancelled whose posted start falls in the window, by start, though the feed calls the slot under way early', async () => {
         const w = world();
         const due = await w.event({ startDate: at(2), status: SportEventStatus.DRAFT });
         const released = await w.event({ startDate: at(2) });
         const tooLate = await w.event({ startDate: at(10), status: SportEventStatus.DRAFT });
         const cancelled = await w.event({ startDate: at(3), status: SportEventStatus.DRAFT, slotStatus: SeasonSlotStatus.CANCELLED });
-        const underway = await w.event({ startDate: at(3), status: SportEventStatus.DRAFT, slotStatus: SeasonSlotStatus.IN_PROGRESS });
+        const feedEarly = await w.event({ startDate: at(3), status: SportEventStatus.DRAFT, slotStatus: SeasonSlotStatus.IN_PROGRESS });
+        const passed = await w.event({ startDate: at(-1), status: SportEventStatus.DRAFT });
         const answered = ids(await w.events.findDraftsWithSlotStartingWithin(NOW, at(4)));
-        expect(among(answered, [due.id, released.id, tooLate.id, cancelled.id, underway.id])).toEqual([due.id]);
+        expect(among(answered, [due.id, released.id, tooLate.id, cancelled.id, feedEarly.id, passed.id])).toEqual([due.id, feedEarly.id]);
       });
     });
 
