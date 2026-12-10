@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Prisma, PrismaClient } from '@prisma/client';
+import { outsideQueryUsage } from './request-query-usage';
 
 /**
  * One unit of work: every write a request or a job makes commits together or not at all (#3005,
@@ -136,16 +137,17 @@ export function storeFromRead<T>(reason: string, work: () => T): T {
 export async function mayFailOnConstraint<T>(work: () => Promise<T>): Promise<T> {
   const open = scope.getStore();
   if (!open) return work();
+  // Transaction control, like BEGIN and COMMIT, is not one of the request's queries (its budget).
   // poolmaster-allow-raw-sql: a savepoint, which Prisma's interactive transactions cannot open
-  await open.tx.$executeRaw`SAVEPOINT may_fail_on_constraint`;
+  await outsideQueryUsage(async () => { await open.tx.$executeRaw`SAVEPOINT may_fail_on_constraint`; });
   try {
     const result = await work();
     // poolmaster-allow-raw-sql: releases the savepoint above
-    await open.tx.$executeRaw`RELEASE SAVEPOINT may_fail_on_constraint`;
+    await outsideQueryUsage(async () => { await open.tx.$executeRaw`RELEASE SAVEPOINT may_fail_on_constraint`; });
     return result;
   } catch (error) {
     // poolmaster-allow-raw-sql: undoes only the failed write, keeping the transaction usable
-    await open.tx.$executeRaw`ROLLBACK TO SAVEPOINT may_fail_on_constraint`;
+    await outsideQueryUsage(async () => { await open.tx.$executeRaw`ROLLBACK TO SAVEPOINT may_fail_on_constraint`; });
     throw error;
   }
 }
