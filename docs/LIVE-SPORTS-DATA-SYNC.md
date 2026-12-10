@@ -773,6 +773,26 @@ admin completes or cancels it. A slot with no dates has no end, so this check ne
 placed by date window is reported by `SLOT_DATES_NEEDED` until its window is confirmed. A slot placed
 by code that the feed never lists gets no finding yet, and is raised as a Feed question.
 
+**Starts missing or with no games before picks lock (#3064, epic #3063).** Picks lock at a slot's
+posted start, so the same check watches the starts themselves, under the same rules for every league
+(`packages/shared/domain/start-watch.ts`):
+
+- `SLOT_GAMES_NOT_PLACED_AT_START`: the same read as above (`findCoveredSlotsWithoutGames`, now every
+  covered slot past its posted start with no Game) raises a WARNING 30 minutes after the start
+  (`START_GRACE_MS`), and holds until `SLOT_HAS_NO_GAMES` takes over an overdue wait after the end, so
+  one problem holds one finding.
+- `START_TIME_MISSING`: a covered slot, not over, with no posted start (`findCoveredSlotsWithoutStart`),
+  once its start is due (`slotStartDueAt`): at its window start, or 24 hours (`NEXT_START_GRACE_MS`)
+  after the end of its contest's last completed slot once no other covered slot with a start is still
+  to play. A contest still playing an earlier round, or that has completed none, says nothing: no
+  date is guessed.
+- `GAME_KICKOFF_MISSING`: a covered, scheduled Game with no kickoff (`gameKickoffOf`) in a slot whose
+  posted start is within 48 hours (`START_WATCH_HORIZON_MS`) or past (`findUndatedCoveredGames`),
+  raised only for the next Game to play of its undecided Match (`isNextGameToPlay`), never a series
+  Game that may not be needed. Named by the provider's game id.
+
+Each resolves on the next run once its slot or Game no longer holds it.
+
 **Changed after completed (#2013).** A COMPLETED Season slot is final. When a slot refresh finds
 its Matches no longer complete it (a Match moved back from final, or the feed took back a
 tournament's final call), the slot stays COMPLETED and the event gets one

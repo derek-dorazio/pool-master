@@ -1,0 +1,106 @@
+/**
+ * Unit tests: when a start is missing or late (#3064, epic #3063). The provider findings check
+ * applies these rules to every league alike.
+ */
+
+import { expect } from '@jest/globals';
+import {
+  isNextGameToPlay,
+  MatchStatus,
+  OVERDUE_AFTER_MS,
+  SeasonSlotStatus,
+  slotGamesNotPlacedHolds,
+  slotStartDueAt,
+  startWatchHorizonEnd,
+  type SlotWithoutStartFacts,
+} from '@poolmaster/shared/domain';
+
+const NOW = new Date('2026-12-10T18:00:00.000Z');
+const HOUR_MS = 60 * 60 * 1000;
+const at = (offsetMs: number) => new Date(NOW.getTime() + offsetMs);
+/** The next-start grace and the watch horizon (#3063): a day, and two. */
+const NEXT_START_GRACE_MS = 24 * HOUR_MS;
+const START_WATCH_HORIZON_MS = 48 * HOUR_MS;
+type OtherCoveredSlotTiming = SlotWithoutStartFacts['coveringContests'][number]['otherSlots'][number];
+
+const completed = (endedAgoMs: number): OtherCoveredSlotTiming => ({ status: SeasonSlotStatus.COMPLETED, startsAt: at(-endedAgoMs - HOUR_MS), endsAt: at(-endedAgoMs) });
+const inPlay = (): OtherCoveredSlotTiming => ({ status: SeasonSlotStatus.IN_PROGRESS, startsAt: at(-HOUR_MS), endsAt: at(HOUR_MS * 72) });
+const undated = (): OtherCoveredSlotTiming => ({ status: SeasonSlotStatus.SCHEDULED, startsAt: null, endsAt: null });
+
+describe('slotStartDueAt', () => {
+  it('is a slot\'s window start when it is dated by window, whatever its contests\' other slots say', () => {
+    const windowStartsAt = at(-HOUR_MS);
+
+    expect(slotStartDueAt({ windowStartsAt, coveringContests: [{ otherSlots: [inPlay()] }] })).toEqual(windowStartsAt);
+  });
+
+  it('says nothing for a bracket\'s second round while its first round is still being played, so a round whose matchups are not set raises no missing start', () => {
+    expect(slotStartDueAt({ windowStartsAt: null, coveringContests: [{ otherSlots: [completed(10 * HOUR_MS), inPlay()] }] })).toBeNull();
+  });
+
+  it('is a day after the end of the last completed earlier slot once every earlier slot with a start has completed', () => {
+    const due = slotStartDueAt({ windowStartsAt: null, coveringContests: [{ otherSlots: [completed(30 * HOUR_MS), completed(5 * HOUR_MS), undated()] }] });
+
+    expect(due).toEqual(at(-5 * HOUR_MS + NEXT_START_GRACE_MS));
+  });
+
+  it('says nothing for a contest that has completed none of its slots yet, since no date says when its first start is due', () => {
+    expect(slotStartDueAt({ windowStartsAt: null, coveringContests: [{ otherSlots: [undated()] }] })).toBeNull();
+    expect(slotStartDueAt({ windowStartsAt: null, coveringContests: [{ otherSlots: [] }] })).toBeNull();
+  });
+
+  it('leaves a cancelled slot out, and takes the earliest due moment over the covering contests', () => {
+    const cancelled: OtherCoveredSlotTiming = { status: SeasonSlotStatus.CANCELLED, startsAt: at(HOUR_MS), endsAt: at(HOUR_MS) };
+    const due = slotStartDueAt({
+      windowStartsAt: null,
+      coveringContests: [
+        { otherSlots: [completed(2 * HOUR_MS), cancelled] },
+        { otherSlots: [completed(20 * HOUR_MS)] },
+        { otherSlots: [inPlay()] },
+      ],
+    });
+
+    expect(due).toEqual(at(-20 * HOUR_MS + NEXT_START_GRACE_MS));
+  });
+});
+
+describe('isNextGameToPlay', () => {
+  const series = (statuses: MatchStatus[]) => ({ status: MatchStatus.IN_PROGRESS, games: statuses.map((status, index) => ({ gameNumber: index + 1, status })) });
+
+  it('is Game 1 of a Match none of whose Games has completed', () => {
+    expect(isNextGameToPlay({ gameNumber: 1 }, { status: MatchStatus.SCHEDULED, games: [{ gameNumber: 1, status: MatchStatus.SCHEDULED }] })).toBe(true);
+  });
+
+  it('is the Game after the last completed one of a series, and no Game further on, which may never be needed', () => {
+    const match = series([MatchStatus.COMPLETED, MatchStatus.COMPLETED, MatchStatus.COMPLETED, MatchStatus.COMPLETED, MatchStatus.SCHEDULED, MatchStatus.SCHEDULED, MatchStatus.SCHEDULED]);
+
+    expect(isNextGameToPlay({ gameNumber: 5 }, match)).toBe(true);
+    expect(isNextGameToPlay({ gameNumber: 6 }, match)).toBe(false);
+    expect(isNextGameToPlay({ gameNumber: 7 }, match)).toBe(false);
+  });
+
+  it('is no Game of a decided Match', () => {
+    expect(isNextGameToPlay({ gameNumber: 5 }, { ...series([MatchStatus.COMPLETED, MatchStatus.COMPLETED, MatchStatus.COMPLETED, MatchStatus.COMPLETED, MatchStatus.SCHEDULED]), status: MatchStatus.COMPLETED })).toBe(false);
+    expect(isNextGameToPlay({ gameNumber: 1 }, { status: MatchStatus.CANCELLED, games: [{ gameNumber: 1, status: MatchStatus.SCHEDULED }] })).toBe(false);
+  });
+});
+
+describe('slotGamesNotPlacedHolds', () => {
+  it('holds from the posted start until SLOT_HAS_NO_GAMES takes over an overdue wait after the end', () => {
+    const slot = { startsAt: at(-HOUR_MS), endsAt: at(-HOUR_MS) };
+
+    expect(slotGamesNotPlacedHolds(slot, NOW)).toBe(true);
+    expect(slotGamesNotPlacedHolds({ startsAt: at(-OVERDUE_AFTER_MS), endsAt: at(-OVERDUE_AFTER_MS) }, NOW)).toBe(false);
+    expect(slotGamesNotPlacedHolds({ startsAt: at(-OVERDUE_AFTER_MS), endsAt: at(-OVERDUE_AFTER_MS + 1) }, NOW)).toBe(true);
+  });
+
+  it('does not hold before the posted start', () => {
+    expect(slotGamesNotPlacedHolds({ startsAt: at(HOUR_MS), endsAt: at(3 * HOUR_MS) }, NOW)).toBe(false);
+  });
+});
+
+describe('startWatchHorizonEnd', () => {
+  it('is the watch horizon after now', () => {
+    expect(startWatchHorizonEnd(NOW)).toEqual(at(START_WATCH_HORIZON_MS));
+  });
+});

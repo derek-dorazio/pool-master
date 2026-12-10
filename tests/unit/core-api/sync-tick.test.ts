@@ -89,6 +89,8 @@ function tickOf(options: {
     findRosteredLeagueIds: jest.fn(async () => new Set(options.rostered ?? [])),
     findOverdueGames: jest.fn(async () => []),
     findCoveredSlotsWithoutGames: jest.fn(async () => []),
+    findCoveredSlotsWithoutStart: jest.fn(async () => []),
+    findUndatedCoveredGames: jest.fn(async () => []),
     findPlayerPickLeagueIds: jest.fn(async () => new Set(options.playerPick ?? [])),
     findBoxScoreGames: jest.fn(async () => options.boxScoreGames ?? []),
   };

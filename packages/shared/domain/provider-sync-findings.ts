@@ -201,6 +201,9 @@ const KIND_ACTIONS: Readonly<Record<ProviderSyncFindingKind, readonly ProviderSy
   [ProviderSyncFindingKind.CONTEST_NOT_LIVE_AT_SETTLE]: [],
   [ProviderSyncFindingKind.ROSTER_PLAYER_TEAMS_UNSTATED]: [],
   [ProviderSyncFindingKind.SEASON_TEAMS_UNSOURCED]: [],
+  [ProviderSyncFindingKind.START_TIME_MISSING]: [],
+  [ProviderSyncFindingKind.GAME_KICKOFF_MISSING]: [],
+  [ProviderSyncFindingKind.SLOT_GAMES_NOT_PLACED_AT_START]: [],
 };
 
 /** A subject column that names one of our own rows (#2347), as opposed to what the feed sent. */
@@ -277,6 +280,10 @@ const KIND_OWN_SUBJECTS: Readonly<Record<ProviderSyncFindingKind, readonly Provi
   // The player's feed id, in providerValue: a player left off the roster may have no row of ours.
   [ProviderSyncFindingKind.ROSTER_PLAYER_TEAMS_UNSTATED]: [],
   [ProviderSyncFindingKind.SEASON_TEAMS_UNSOURCED]: [],
+  [ProviderSyncFindingKind.START_TIME_MISSING]: ['seasonSlotId'],
+  // The provider's game id, in providerValue.
+  [ProviderSyncFindingKind.GAME_KICKOFF_MISSING]: [],
+  [ProviderSyncFindingKind.SLOT_GAMES_NOT_PLACED_AT_START]: ['seasonSlotId'],
 };
 
 /**
