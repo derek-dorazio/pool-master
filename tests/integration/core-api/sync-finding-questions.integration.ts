@@ -118,11 +118,28 @@ describe('PrismaProviderSyncFindingRepository.resolveOpenOfEventAtProviderExcept
     const { changed, statuses } = await statusesAfter([
       labelled('gone', { ...at, providerValue: 'team-1' }),
       labelled('still-found', { ...at, providerValue: 'team-2' }),
+      labelled('no-value', at),
       labelled('no-provider', { sportLeagueId: league, sportEventId: event.id, providerValue: 'team-1' }),
     ], () => repository().resolveOpenOfEventAtProviderExceptValues({ kind: KIND, ...at, exceptProviderValues: ['team-2'] }, LATER));
 
+    // A finding naming no value stays open while any value is still found: NOT IN matches no null.
     expect(changed).toBe(1);
-    expect(statuses).toEqual({ gone: RESOLVED, 'still-found': OPEN, 'no-provider': OPEN });
+    expect(statuses).toEqual({ gone: RESOLVED, 'still-found': OPEN, 'no-value': OPEN, 'no-provider': OPEN });
+  });
+
+  it('resolves every open finding of the kind on the event at the Provider, one naming no value too, when no value is still found', async () => {
+    const league = await golfLeague();
+    const provider = await providerId();
+    const event = await eventIn(league);
+    const at = { sportLeagueId: league, sportEventId: event.id, providerId: provider };
+
+    const { changed, statuses } = await statusesAfter([
+      labelled('gone', { ...at, providerValue: 'team-1' }),
+      labelled('no-value', at),
+    ], () => repository().resolveOpenOfEventAtProviderExceptValues({ kind: KIND, ...at, exceptProviderValues: [] }, LATER));
+
+    expect(changed).toBe(2);
+    expect(statuses).toEqual({ gone: RESOLVED, 'no-value': RESOLVED });
   });
 });
 
@@ -258,6 +275,25 @@ describe('PrismaProviderSyncFindingRepository.resolveOpenOfSeasonSlots', () => {
 
     expect(changed).toBe(1);
     expect(await statusesOf(league)).toEqual({ before: RESOLVED, since: OPEN });
+  });
+});
+
+describe('PrismaProviderSyncFindingRepository.resolveOpenOfLeagueExceptParticipants', () => {
+  it('resolves the league\'s open findings of the kind but those naming a participant still found, and keeps one naming no participant open while any is', async () => {
+    const prisma = getPrisma();
+    const league = await golfLeague();
+    const [kept, cleared] = await Promise.all(['Kept Team', 'Cleared Team'].map((name) => prisma.participant.create({ data: { sportLeagueId: league, name, participantType: 'TEAM' }, select: { id: true } })));
+    const missing = { kind: ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING, sportLeagueId: league };
+
+    const { changed, statuses } = await statusesAfter([
+      labelled('kept', { ...missing, participantId: kept.id }),
+      labelled('cleared', { ...missing, participantId: cleared.id }),
+      labelled('no-participant', missing),
+    ], () => repository().resolveOpenOfLeagueExceptParticipants({ ...missing, exceptParticipantIds: [kept.id] }, LATER));
+
+    // NOT IN matches no null, so the finding naming no participant is left open.
+    expect(changed).toBe(1);
+    expect(statuses).toEqual({ kept: OPEN, cleared: RESOLVED, 'no-participant': OPEN });
   });
 });
 

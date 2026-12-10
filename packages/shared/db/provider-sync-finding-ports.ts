@@ -83,7 +83,8 @@ export interface ProviderSyncFindingRepository {
   resolveOpenOfEventAtProvider(question: OfEventAtProvider, resolvedAt: Date): Promise<number>;
   /**
    * An event's findings naming a Provider, but those about one of `exceptProviderValues` (#2223):
-   * the participants an event check still finds. A finding naming no value is never kept by them.
+   * the participants an event check still finds. A finding naming no value stays open, unless the
+   * list is empty, when every one resolves (SQL `NOT IN` matches no null; Prisma drops an empty `notIn`).
    */
   resolveOpenOfEventAtProviderExceptValues(question: OfEventAtProvider & { exceptProviderValues: readonly string[] }, resolvedAt: Date): Promise<number>;
   /** An event's findings naming a Provider about one of these provider values (#2476): the subjects a sync found fixed. */
@@ -117,7 +118,8 @@ export interface ProviderSyncFindingRepository {
   resolveOpenOfLeagues(question: OpenOfKind & { sportLeagueIds: readonly string[] }, resolvedAt: Date): Promise<number>;
   /**
    * A league's findings but those naming one of `exceptParticipantIds` (#2347): our own participants
-   * a check still finds. A finding naming no participant is never kept by them.
+   * a check still finds. A finding naming no participant stays open, unless the list is empty, when
+   * every one resolves (SQL `NOT IN` matches no null; Prisma drops an empty `notIn`).
    */
   resolveOpenOfLeagueExceptParticipants(question: OpenOfKind & { sportLeagueId: string; exceptParticipantIds: readonly string[] }, resolvedAt: Date): Promise<number>;
   /**
@@ -142,7 +144,8 @@ export interface ProviderSyncFindingRepository {
   /**
    * A league's findings against a Provider about one provider value (a provider Season), but those
    * naming one of `exceptSeasonSlotIds` (#2442): the slate's slots a check still finds. A finding
-   * naming no slot is never kept by them.
+   * naming no slot stays open, unless the list is empty, when every one resolves (SQL `NOT IN`
+   * matches no null; Prisma drops an empty `notIn`).
    */
   resolveOpenOfSeasonValueExceptSlots(question: OfLeagueAtProvider & { providerValue: string; exceptSeasonSlotIds: readonly string[] }, resolvedAt: Date): Promise<number>;
   /** A league's findings against a Provider about an event of this Season, but those about one of `exceptProviderValues` (#2431): the events still unlisted. */
