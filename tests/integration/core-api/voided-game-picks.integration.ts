@@ -156,7 +156,7 @@ function publish(sportEventId: string, games: GameScoreUpdate[]) {
       prisma: getAppPrisma(),
       providerId: PROVIDER,
       domainEvents,
-      contestActivation: createEventLifecycleService(getAppPrisma(), { domainEvents, ...NO_SETTLE_JOBS, findings: integrationSyncFindings() }),
+      contestActivation: createEventLifecycleService(getAppPrisma(), { domainEvents, ...NO_SETTLE_JOBS, findings: integrationSyncFindings(), goLiveJobs: queue }),
       scoringFamilyForEvent: () => headToHeadScoringFamily,
       findings: integrationSyncFindings(),
     },

@@ -90,5 +90,5 @@ export const DRAWN_DIGITS: NonNullable<SquaresBoardResponse['digits']> = {
 /** The league as its context read returns it: the viewer a member owning squad-1, or its commissioner. */
 export function squaresLeagueContextFixture(role: 'MEMBER' | 'COMMISSIONER' = 'MEMBER'): LeagueContextResponse {
   const context = bracketLeagueContextFixture();
-  return context.membership ? { ...context, membership: { ...context.membership, role }, managesLeague: role === 'COMMISSIONER' } : context;
+  return context.membership ? { ...context, membership: { ...context.membership, role }, managesLeague: role === 'COMMISSIONER', seesSetupGuide: role === 'COMMISSIONER' } : context;
 }

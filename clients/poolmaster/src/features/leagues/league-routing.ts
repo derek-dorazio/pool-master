@@ -1,6 +1,6 @@
 import { displayString } from '@poolmaster/shared/display-strings';
-import { ContestStatus, LeagueMembershipStatus, LeagueRole } from '@poolmaster/shared/domain';
-import type { ContestDto, LeagueDto, LeagueMembershipDto } from '@/lib/api';
+import { ContestStatus } from '@poolmaster/shared/domain';
+import type { ContestDto, LeagueDto } from '@/lib/api';
 import { readCookie } from '@/lib/cookies';
 
 
@@ -247,26 +247,6 @@ function getLeagueCreatedAtTime(league: LeagueDto) {
 
 export function sortLeaguesNewestFirst(leagues: LeagueDto[]) {
   return [...leagues].sort((left, right) => getLeagueCreatedAtTime(right) - getLeagueCreatedAtTime(left));
-}
-
-/**
- * #202 (A8) — the leagues list is the one surface where the viewer's context arrives as a SET
- * rather than once per entity. `LeagueListResponse` carries `{ leagues, memberships }`: the
- * leagues, then the viewer's own memberships among them, once. The viewer's role in a league is
- * read out of that set here, where it used to be a `leagueRelationship` block stamped onto
- * every league row.
- */
-export function getCommissionerLeagueIds(
-  memberships: LeagueMembershipDto[],
-): ReadonlySet<string> {
-  return new Set(
-    memberships
-      .filter(
-        (membership) =>
-          membership.status === LeagueMembershipStatus.ACTIVE && membership.role === LeagueRole.COMMISSIONER,
-      )
-      .map((membership) => membership.leagueId),
-  );
 }
 
 // An inactive league stays in the selector for its commissioner, who is the one who can act

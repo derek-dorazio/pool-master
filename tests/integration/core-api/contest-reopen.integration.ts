@@ -36,6 +36,7 @@ function lifecycle() {
     contestSettlement: createContestSettlementService(prisma, logger, { domainEvents, ...integrationSettlementWiring() }),
     jobs: jobs.queue,
     findings: integrationSyncFindings(prisma),
+    goLiveJobs: jobs.queue,
   });
 }
 

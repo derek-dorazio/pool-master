@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ContestStatus } from '@poolmaster/shared/domain';
-import type { LeagueDto, LeagueMembershipDto } from '@/lib/api';
+import type { LeagueDto } from '@/lib/api';
 import {
   buildContestBreadcrumb,
   buildLeagueContestPath,
@@ -10,13 +10,9 @@ import {
   buildLeagueTeamPastContestsPath,
   buildLeagueHistoryPath,
   buildLeagueTeamHomePath,
-  getCommissionerLeagueIds,
   getLeagueSelectorOptions,
 } from './league-routing';
-import {
-  buildLeague,
-  buildLeagueMembership,
-} from './test/fixtures';
+import { buildLeague } from './test/fixtures';
 
 const leagues: LeagueDto[] = [
   buildLeague({
@@ -55,18 +51,9 @@ const leagues: LeagueDto[] = [
   }),
 ];
 
-// #202 (A8) — which leagues the viewer commissions arrives beside the list, as their own
-// memberships, rather than as a `leagueRelationship` block on each league.
-const memberships: LeagueMembershipDto[] = [
-  buildLeagueMembership({ id: 'm-1', leagueId: 'league-active-member', role: 'MEMBER' }),
-  buildLeagueMembership({ id: 'm-2', leagueId: 'league-inactive-member', role: 'MEMBER' }),
-  buildLeagueMembership({ id: 'm-3', leagueId: 'league-inactive-commissioner' }),
-  buildLeagueMembership({ id: 'm-4', leagueId: 'league-active-commissioner' }),
-];
-
 describe('pool-master-rop.23: league routing generated DTO fixtures', () => {
-  it('shows inactive leagues in the selector only for commissioner contexts', () => {
-    const commissionerLeagueIds = getCommissionerLeagueIds(memberships);
+  it('shows inactive leagues in the selector only where the API names the viewer a commissioner', () => {
+    const commissionerLeagueIds = new Set(['league-inactive-commissioner', 'league-active-commissioner']);
 
     expect(
       getLeagueSelectorOptions(leagues, commissionerLeagueIds).map((league) => league.leagueCode),
@@ -74,18 +61,6 @@ describe('pool-master-rop.23: league routing generated DTO fixtures', () => {
       'COMMON1',
       'COMMOFF1',
       'ACTIVE1',
-    ]);
-  });
-
-  it('counts only an active commissioner membership as commissioning a league', () => {
-    const commissionerLeagueIds = getCommissionerLeagueIds([
-      ...memberships,
-      buildLeagueMembership({ id: 'm-5', leagueId: 'league-active-member', status: 'INACTIVE' }),
-    ]);
-
-    expect([...commissionerLeagueIds].sort()).toEqual([
-      'league-active-commissioner',
-      'league-inactive-commissioner',
     ]);
   });
 

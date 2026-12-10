@@ -1,5 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
-import type { LeagueContextResponse, LeagueDto, LeagueMembershipDto } from '@/lib/api';
+import type { LeagueContextResponse, LeagueDto, LeagueListResponse } from '@/lib/api';
 import { QueryKeys } from '@/lib/query-keys';
 
 /**
@@ -14,8 +14,9 @@ import { QueryKeys } from '@/lib/query-keys';
  * What did change is that neither cache holds a bare league any more, because neither read
  * returns one:
  *
- * - `QueryKeys.leagues.list` holds `{ leagues, memberships }` — the list plus the viewer's own
- *   memberships among them, once (A8's one set-shaped exception).
+ * - `QueryKeys.leagues.list` holds `{ leagues, memberships, commissionerLeagueIds }` — the list
+ *   plus the viewer's own memberships among them and the leagues they are a commissioner of,
+ *   once (A8's one set-shaped exception; the ids are the API's answer, #2962).
  * - `QueryKeys.leagues.detail(leagueCode)` holds the league-context response — the league plus
  *   the viewer's edges in it.
  *
@@ -23,17 +24,14 @@ import { QueryKeys } from '@/lib/query-keys';
  * edges are not ours to invent here, and a commissioner renaming their league does not change
  * their membership in it.
  */
-export type LeagueListCache = {
-  leagues: LeagueDto[];
-  memberships: LeagueMembershipDto[];
-};
+export type LeagueListCache = LeagueListResponse;
 
 export function upsertLeague(
   cache: LeagueListCache | undefined,
   nextLeague: LeagueDto,
 ): LeagueListCache {
   if (!cache) {
-    return { leagues: [nextLeague], memberships: [] };
+    return { leagues: [nextLeague], memberships: [], commissionerLeagueIds: [] };
   }
 
   const existingIndex = cache.leagues.findIndex((league) => league.id === nextLeague.id);
@@ -51,12 +49,13 @@ export function removeLeague(
   leagueId: string,
 ): LeagueListCache {
   if (!cache) {
-    return { leagues: [], memberships: [] };
+    return { leagues: [], memberships: [], commissionerLeagueIds: [] };
   }
 
   return {
     leagues: cache.leagues.filter((league) => league.id !== leagueId),
     memberships: cache.memberships.filter((membership) => membership.leagueId !== leagueId),
+    commissionerLeagueIds: cache.commissionerLeagueIds.filter((id) => id !== leagueId),
   };
 }
 
