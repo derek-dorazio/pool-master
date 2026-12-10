@@ -50,10 +50,10 @@ function harness(options: { league?: SportLeague | null; result?: () => Promise<
     deleteBatchSubmittedBefore: unused,
     countFinishedByProvider: unused,
   };
-  const runLedger = new ProviderSyncRunLedger(syncRuns, undefined, {
+  const runLedger = new ProviderSyncRunLedger(syncRuns, () => NOW, undefined, {
     checkRunOutcome: (_run, status) => { checked.push(status); return Promise.resolve(); },
     checkEvent: () => Promise.resolve(),
-  }, () => NOW);
+  });
   const interruptedRuns = jest.spyOn(runLedger, 'failInterruptedRunsOfJob').mockImplementation(async (_jobId: string) => { asked.push(['interrupted runs failed']); return 1; });
   const sync = new EventBoxScoreSync({
     sportLeagues: { findById: () => Promise.resolve(league) },

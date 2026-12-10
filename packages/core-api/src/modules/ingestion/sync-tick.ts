@@ -32,6 +32,7 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
+import type { Clock } from '../../core/clock';
 import type { BackgroundJobRepository, LiveEventView, SportLeagueRepository, SyncDueWorkReader, UnitOfWork } from '@poolmaster/shared/db';
 import {
   BackgroundJobType,
@@ -114,7 +115,7 @@ export interface SyncTickOptions {
   jobLock: JobLock;
   /** Each run of the sweep is one unit of work (#3005). */
   unitOfWork: UnitOfWork;
-  now?: () => Date;
+  now: Clock;
   logger?: FastifyBaseLogger;
 }
 
@@ -140,10 +141,10 @@ function intervalFor(policy: IngestionFeedSchedulePolicy | IngestionAlwaysOnSche
 /** The one scheduler of provider syncs: each minute it queues what `sync-due-work` says is due. */
 export class SyncTick {
   private readonly sweep: Sweep;
-  private readonly now: () => Date;
+  private readonly now: Clock;
 
   constructor(private readonly options: SyncTickOptions) {
-    this.now = options.now ?? (() => new Date());
+    this.now = options.now;
     this.sweep = options.sweeps({
       lockKey: LOCK_KEY,
       jobLock: options.jobLock,

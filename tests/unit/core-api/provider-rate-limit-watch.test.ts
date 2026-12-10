@@ -56,7 +56,7 @@ function watch(options: { enabled?: ProviderLeagueSettings[]; hasRow?: boolean; 
         buildSportLeague({ id: 'unsynced', selectedProviderMapping: null }),
       ];
     },
-    now: () => clock,
+    now: () => new Date(clock),
     logger,
   });
   const observer = subject.observerFor(ProviderCode.BALLDONTLIE);

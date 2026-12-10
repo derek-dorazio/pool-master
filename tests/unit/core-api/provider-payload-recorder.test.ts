@@ -5,7 +5,7 @@ import {
 
 describe('ProviderPayloadRecorder', () => {
   it('keeps nothing for a response read outside a capture session', () => {
-    const recorder = new ProviderPayloadRecorder('feed.request');
+    const recorder = new ProviderPayloadRecorder('feed.request', () => new Date());
     const session = recorder.beginProviderPayloadCapture();
 
     recorder.record('/games', 10, { games: [] });
@@ -15,7 +15,7 @@ describe('ProviderPayloadRecorder', () => {
   });
 
   it('keeps each body read inside a session, then records a body past the size budget by path and size only', async () => {
-    const recorder = new ProviderPayloadRecorder('feed.request');
+    const recorder = new ProviderPayloadRecorder('feed.request', () => new Date());
     const session = recorder.beginProviderPayloadCapture();
 
     await session.run(() => {

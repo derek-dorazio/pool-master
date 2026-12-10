@@ -61,12 +61,13 @@ describe('SYNC_LEAGUE_ROSTER job', () => {
     ];
     const findings = integrationSyncFindings(appPrisma);
     const sync = new LeagueRosterSync({
+      now: () => new Date(),
       sportLeagues: new PrismaSportLeagueRepository(appPrisma),
       seasons: new PrismaSportLeagueSeasonRepository(appPrisma),
       rosterSource: { listSeasonRoster: async () => roster },
       rosters: new PrismaSportLeagueRosterRepository(appPrisma),
       findings,
-      runLedger: new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(appPrisma), undefined, findings),
+      runLedger: new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(appPrisma), () => new Date(), undefined, findings),
       domainEvents: testDomainEvents({ queue: integrationBackgroundJobs(appPrisma).queue }),
     });
 

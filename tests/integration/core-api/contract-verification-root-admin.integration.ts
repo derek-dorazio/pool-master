@@ -331,6 +331,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
   const backgroundJobs = integrationBackgroundJobs();
   const providerRows = await integrationProviderSettings(getAppPrisma(), registry);
   const ingestionService = new IngestionService({
+    now: () => new Date(),
     registry,
     sportEvents: new PrismaSportEventRepository(getAppPrisma()),
     syncRuns: new PrismaProviderSyncRunRepository(getAppPrisma()),
@@ -349,7 +350,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     slotStatuses: { cancelUnplayedWeek: async () => false },
     seasonTeams: integrationSeasonTeams(getAppPrisma(), integrationSyncFindings(getAppPrisma(), providerRows.store)),
     sportEvents: integrationSportEventServices(getAppPrisma(), providerRows.providers).sportEvents,
-    runLedger: new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(getAppPrisma()), undefined, integrationSyncFindings(getAppPrisma(), providerRows.store)),
+    runLedger: new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(getAppPrisma()), () => new Date(), undefined, integrationSyncFindings(getAppPrisma(), providerRows.store)),
     jobs: backgroundJobs.queue,
     seasons: new PrismaSportLeagueSeasonRepository(getAppPrisma()),
     findings: integrationSyncFindings(getAppPrisma(), providerRows.store),
@@ -377,6 +378,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     providerRegistry: registry,
     leagueEventsSync,
     providerRemap: new ProviderRemapService({
+      now: () => new Date(),
       remap: new PrismaProviderRemapRepository(getAppPrisma()),
       sportLeagues: new PrismaSportLeagueRepository(getAppPrisma()),
       schedule: new ProviderSeasonScheduleReader(getAppPrisma(), registry),

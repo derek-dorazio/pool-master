@@ -1,4 +1,5 @@
 import { JobErrorType, type EventSyncKind, type Sport } from '@poolmaster/shared/domain';
+import type { Clock } from '../../../core/clock';
 import type { SyncRequestSource } from '@poolmaster/shared/dto';
 
 /**
@@ -82,7 +83,7 @@ class SyncRequestValidationError extends Error {
 }
 
 export interface SyncOrchestratorOptions {
-  now?: () => Date;
+  now: Clock;
 }
 
 /**
@@ -90,7 +91,7 @@ export interface SyncOrchestratorOptions {
  * matches its source.
  */
 export class SyncOrchestrator {
-  constructor(private readonly options: SyncOrchestratorOptions = {}) {}
+  constructor(private readonly options: SyncOrchestratorOptions) {}
 
   normalizeRequest(request: SyncOrchestratorRequest): NormalizedSyncRequest {
     return normalizeSyncRequest(request, this.options);
@@ -100,10 +101,10 @@ export class SyncOrchestrator {
 /** A sync request in its one canonical shape, or a `SyncRequestValidationError`. */
 export function normalizeSyncRequest(
   request: SyncOrchestratorRequest,
-  options: SyncOrchestratorOptions = {},
+  options: SyncOrchestratorOptions,
 ): NormalizedSyncRequest {
   assertActorMatchesSource(request.source, request.actor);
-  const normalizedAt = cloneDate(options.now?.() ?? new Date());
+  const normalizedAt = cloneDate(options.now());
 
   return {
     source: request.source,

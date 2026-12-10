@@ -106,7 +106,7 @@ function buildScheduler(feed: { shiftDays: number; name?: string; dropped?: bool
       createEventLifecycleService(prisma, { now: () => new Date(), domainEvents: testDomainEvents({ queue: backgroundJobs.queue, sportEventChanged: notice }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(prisma), goLiveJobs: backgroundJobs.queue }),
       testDomainEvents({ queue: backgroundJobs.queue }), integrationSyncFindings(prisma), () => emailConfig,
     ).sportEvents,
-    runLedger: new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(prisma), undefined, findings),
+    runLedger: new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(prisma), () => new Date(), undefined, findings),
     jobs: backgroundJobs.queue,
     now: clock,
   });

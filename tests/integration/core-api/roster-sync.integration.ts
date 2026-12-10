@@ -66,12 +66,13 @@ function rosterSync(roster: () => ProviderRosterPlayer[]) {
     checkRunOutcome: jest.fn(async () => undefined),
   };
   const sync = new LeagueRosterSync({
+    now: () => new Date(),
     sportLeagues: new PrismaSportLeagueRepository(prisma),
     seasons: new PrismaSportLeagueSeasonRepository(prisma),
     rosterSource: { listSeasonRoster: async () => roster() },
     rosters: new PrismaSportLeagueRosterRepository(prisma),
     findings,
-    runLedger: new ProviderSyncRunLedger(inMemorySyncRuns(), undefined, { checkRunOutcome: findings.checkRunOutcome, checkEvent: async () => undefined }),
+    runLedger: new ProviderSyncRunLedger(inMemorySyncRuns(), () => new Date(), undefined, { checkRunOutcome: findings.checkRunOutcome, checkEvent: async () => undefined }),
     domainEvents: { collect: async () => ({ jobs: [], queued: () => undefined }) },
   });
   return { run: (sportLeagueId: string) => sync.run({ sportLeagueId }, { jobId: randomUUID(), attempt: 1, trigger: JobTrigger.SCHEDULE }), findings };

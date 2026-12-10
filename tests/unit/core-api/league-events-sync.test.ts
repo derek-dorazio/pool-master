@@ -179,7 +179,7 @@ function build(options: {
     seasonTeams,
     sportEvents,
     findings,
-    runLedger: new ProviderSyncRunLedger(syncRuns, undefined, { ...findings, checkEvent: jest.fn(async () => undefined) }, options.ownClock ? undefined : () => now),
+    runLedger: new ProviderSyncRunLedger(syncRuns, options.ownClock ? () => new Date() : () => now, undefined, { ...findings, checkEvent: jest.fn(async () => undefined) }),
     jobs: queue,
     logger,
     ...(options.ownClock ? {} : { now: () => now }),

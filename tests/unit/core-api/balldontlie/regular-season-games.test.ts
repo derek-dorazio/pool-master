@@ -27,7 +27,7 @@ function setup(league: string, routes: Record<string, FakeRoute>): { adapter: Ba
     connection: () => ({ baseUrl: 'https://api.balldontlie.io', requestsPerMinute: 600 }),
     apiKey: API_KEY,
     leagues: BALLDONTLIE_TEST_LEAGUES,
-    now: () => clock,
+    now: () => new Date(clock),
     sleep: (ms) => { clock += ms; return Promise.resolve(); },
   });
   return {

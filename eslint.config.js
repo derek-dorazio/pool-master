@@ -564,6 +564,7 @@ export default tseslint.config(
       'packages/core-api/src/modules/championship/**/*.ts',
       'packages/core-api/src/modules/cups/**/*.ts',
       'packages/core-api/src/modules/scoring-families/**/*.ts',
+      'packages/core-api/src/modules/ingestion/**/*.ts',
     ],
     // The log line's own timestamp (core/logger.ts) is not a decision.
     ignores: ['packages/core-api/src/core/clock.ts', 'packages/core-api/src/core/logger.ts', '**/*.test.ts', '**/__tests__/**'],

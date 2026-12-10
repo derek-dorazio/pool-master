@@ -238,6 +238,7 @@ async function publishResult(result: LiveScoreResult, scope: { sportEventId: str
     result,
     scope,
     {
+      now: () => new Date(),
       prisma: getAppPrisma(),
       providerId: PROVIDER,
       domainEvents,

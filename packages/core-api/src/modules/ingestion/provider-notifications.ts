@@ -25,6 +25,7 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
+import type { Clock } from '../../core/clock';
 import type { ProviderNotifiedEvent, SportEventRepository, SportEventRoundMatchGameRepository, SportLeagueRepository } from '@poolmaster/shared/db';
 import { ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncKind, requireProviderCodeOfSourceId, type Sport } from '@poolmaster/shared/domain';
 import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
@@ -76,7 +77,7 @@ export interface ProviderNotificationServiceDependencies {
   coalesceMs?: number;
   /** PROVIDER_NOTIFICATION_RECONCILE_DELAY_MS by default. */
   reconcileDelayMs?: number;
-  now?: () => Date;
+  now: Clock;
   logger?: FastifyBaseLogger;
 }
 
@@ -95,7 +96,7 @@ export class ProviderNotificationService {
    * notification about nothing linked queues nothing.
    */
   async receive(notification: ProviderNotification): Promise<ProviderNotificationOutcome> {
-    const now = this.deps.now?.() ?? new Date();
+    const now = this.deps.now();
     const events = await this.notifiedEvents(notification, now);
     const after = (ms: number) => new Date(now.getTime() + ms);
     const scoresJob = (event: ProviderNotifiedEvent, runAt: Date, wait: EventSyncWait) => eventSyncJob(

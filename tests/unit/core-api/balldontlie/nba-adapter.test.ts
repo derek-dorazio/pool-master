@@ -31,7 +31,7 @@ function setup(routes: Record<string, FakeRoute> = nbaRoutes, now = NOW, leagues
     connection: () => ({ baseUrl: 'https://api.balldontlie.io', requestsPerMinute: 600 }),
     apiKey: API_KEY,
     leagues,
-    now: () => clock,
+    now: () => new Date(clock),
     sleep: (ms) => { clock += ms; return Promise.resolve(); },
   });
   return {

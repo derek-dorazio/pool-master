@@ -102,7 +102,7 @@ export function createPlayerTierSetService(
 ): PlayerTierSetService {
   const stats = new PrismaGamePlayerStatRepository(prisma);
   return new PlayerTierSetService({
-    finalBoxScores: new FinalBoxScoreWait({ stats, jobs: options.jobs, findings: options.findings }),
+    finalBoxScores: new FinalBoxScoreWait({ now: systemClock, stats, jobs: options.jobs, findings: options.findings }),
     stats,
     sportLeagues: new PrismaSportLeagueRepository(prisma),
     platformTierProfiles: new PrismaPlatformTierProfileRepository(prisma),

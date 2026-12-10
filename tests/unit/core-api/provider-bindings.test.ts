@@ -4,7 +4,7 @@ import {
   buildProvidersFromRows,
   registerConfiguredProviders,
   type ProviderRows,
-} from '../../../packages/core-api/src/modules/ingestion/core/provider-bindings';
+} from '../../../packages/core-api/src/modules/ingestion/core/provider-wiring';
 import type { ProviderSettings } from '../../../packages/shared/domain';
 import { providerByCode } from '../../../packages/core-api/src/modules/ingestion/provider-settings-store';
 import { balldontlieTestProvider } from '../../support/balldontlie-provider-rows';
