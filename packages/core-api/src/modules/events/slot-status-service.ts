@@ -124,7 +124,8 @@ export class SlotStatusService {
    * (`adminSlotStatusMoves`), or when it moved elsewhere while this ran. Setting the status it
    * already has changes nothing.
    *
-   * A test slot has no feed, so a root admin who starts it is its start (#3078): its posted start
+   * A test slot has no feed, so a root admin who starts it, or completes it before it started, is
+   * its start (#3078): its posted start
    * and its Games' kickoffs still ahead move to now with the status, and its locks are worked out
    * again in the same request, so the lock passes and its contests go live as a real slot's do at
    * its lock. A real slot's status never locks it: its lock follows the feed's starts.
@@ -141,7 +142,8 @@ export class SlotStatusService {
       throw new SportEventError(`Season slot ${seasonSlotId} cannot be set from ${slot.status} to ${toStatus}.`, 'SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED', 409);
     }
     const setBy = { userId: actorUserId, at: this.deps.now() };
-    const startsNow = slot.isTestData && toStatus === SeasonSlotStatus.IN_PROGRESS;
+    const startsNow = slot.isTestData && slot.status === SeasonSlotStatus.SCHEDULED
+      && (toStatus === SeasonSlotStatus.IN_PROGRESS || toStatus === SeasonSlotStatus.COMPLETED);
     const followUps = await this.deps.domainEvents.collectAll([
       {
         type: DomainEventType.SEASON_SLOT_STATUS_CHANGED,
