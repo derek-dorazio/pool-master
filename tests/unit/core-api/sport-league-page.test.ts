@@ -308,7 +308,7 @@ describe('SportLeaguePageService', () => {
     id: '7b2eac0a-7c2a-4e3a-9f65-4b8a0a5a6d32', name: 'Aaron Judge', participantType: 'INDIVIDUAL' as const, shortName: null, nationality: 'USA',
     abbreviation: null, ranking: 1, createdAt: NOW,
   };
-  const service = (rows: SportLeaguePageParticipant[] | null) => new SportLeaguePageService({
+  const service = (rows: SportLeaguePageParticipant[] | null) => new SportLeaguePageService({ now: () => new Date(),
     reader: makeReader(rows),
     webhookProviderIds: () => [],
   });
@@ -334,7 +334,7 @@ describe('SportLeaguePageService', () => {
       isCurrent: false, readBySync: false, providerMappings: [], phases: [],
     });
     const reader = { ...makeReader([]), readSeasons: () => Promise.resolve([season('s2025', 2025), season('s2026', 2026)]) };
-    const seasons = await new SportLeaguePageService({ reader, webhookProviderIds: () => [] }).listSeasons('mlb');
+    const seasons = await new SportLeaguePageService({ now: () => new Date(), reader, webhookProviderIds: () => [] }).listSeasons('mlb');
 
     expect(seasons?.map((each) => each.id)).toEqual(['s2026', 's2025']);
   });

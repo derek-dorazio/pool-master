@@ -66,7 +66,7 @@ async function fieldOf(overrides: Partial<ProviderParticipant> = {}) {
   return { golfer, detail, event, sportLeagueId: league.id, suffix };
 }
 
-const sync = (detail: SportEventDetail) => persistLinked(new IngestionPersistence(getAppPrisma(), testDomainEvents()), detail);
+const sync = (detail: SportEventDetail) => persistLinked(new IngestionPersistence(getAppPrisma(), testDomainEvents(), () => new Date()), detail);
 const mappingOf = (externalId: string, sportLeagueId: string) => getPrisma().participantProviderMapping.findUnique({
   where: { providerId_externalId_sportLeagueId_participantType: { providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId, sportLeagueId, participantType: 'INDIVIDUAL' } },
 });
@@ -156,7 +156,7 @@ describe('the sync matches feed participants by feed id only, within the event\'
     const { golfer, detail, event, sportLeagueId } = await fieldOf();
     // As the loader writes a test player: created in its league under the file's spelling, then its feed id bound.
     const seeded = await prisma.participant.create({ data: { sportLeagueId, name: `${golfer.name} (test spelling)`, participantType: 'INDIVIDUAL' } });
-    const participants = new ParticipantService(new PrismaParticipantRepository(getAppPrisma()), new PrismaParticipantProviderMappingRepository(getAppPrisma()), testDomainEvents());
+    const participants = new ParticipantService(new PrismaParticipantRepository(getAppPrisma()), new PrismaParticipantProviderMappingRepository(getAppPrisma()), testDomainEvents(), () => new Date());
     await participants.bindProviderMapping(seeded.id, BALLDONTLIE_TEST_PROVIDER_ID, golfer.externalId);
 
     await sync(detail);

@@ -119,7 +119,7 @@ function build(options: {
   const now = options.now ?? NOW;
   const jobs = inMemoryBackgroundJobs(() => now);
   const syncRuns = inMemorySyncRuns(jobs);
-  const queue = new BackgroundJobQueue({ jobs, currentStart: testCurrentJobStart });
+  const queue = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart });
   const seasonSchedule = {
     listSeasonEvents: options.listSeasonEvents
       ?? jest.fn<ReturnType<ListSeasonEvents>, Parameters<ListSeasonEvents>>(async (sportLeagueId, providerSeasonId) => [providerEvent(`${sportLeagueId}-${providerSeasonId}`)]),
@@ -179,7 +179,7 @@ function build(options: {
     seasonTeams,
     sportEvents,
     findings,
-    runLedger: new ProviderSyncRunLedger(syncRuns, undefined, { ...findings, checkEvent: jest.fn(async () => undefined) }, options.ownClock ? undefined : () => now),
+    runLedger: new ProviderSyncRunLedger(syncRuns, options.ownClock ? () => new Date() : () => now, undefined, { ...findings, checkEvent: jest.fn(async () => undefined) }),
     jobs: queue,
     logger,
     ...(options.ownClock ? {} : { now: () => now }),

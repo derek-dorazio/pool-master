@@ -11,6 +11,7 @@
  * the emails it queued as the rows it changed (#1861); one with nothing to send reports none.
  */
 
+import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type { ContestRepository, SportEventRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
 import { ContestEventChangeKind, ContestStatus, type BackgroundJobOutcome } from '@poolmaster/shared/domain';
@@ -35,7 +36,7 @@ export interface ContestEmailJobDeps {
   notices: Pick<ContestNotices, 'contestStarted' | 'contestSettled' | 'contestEventChanged' | 'contestReopened' | 'contestResultsCorrected'>;
   logger?: FastifyBaseLogger;
   /** The clock a reopened contest's close is judged at (`contestClosesAt`); the real one by default. */
-  now?: () => Date;
+  now: Clock;
 }
 
 /** A job that found nothing to send. */
@@ -83,7 +84,7 @@ export class ContestEmailJobs {
       this.skipped('email.contestResultsCorrected.skipped', payload.contestId, 'Skipped the results corrected email because its contest is gone or no longer covers the slot');
       return NOTHING_SENT;
     }
-    return { changedCount: await this.deps.notices.contestResultsCorrected(contest, { seasonSlotId: payload.seasonSlotId, name: slotLabel(slot) }, this.deps.now?.() ?? new Date()) };
+    return { changedCount: await this.deps.notices.contestResultsCorrected(contest, { seasonSlotId: payload.seasonSlotId, name: slotLabel(slot) }, this.deps.now()) };
   }
 
   /**

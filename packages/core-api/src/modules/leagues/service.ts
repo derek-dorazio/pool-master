@@ -2,6 +2,7 @@
  * LeagueService — league creation, retrieval, and lifecycle management.
  */
 
+import type { Clock } from '../../core/clock';
 import type { PrismaClient } from '@prisma/client';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
@@ -25,7 +26,7 @@ import { ensureDefaultSquadForLeagueMember } from '../squads/default-squad';
 import { RESERVED_LEAGUE_CODES } from '../email';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
 import { forgetAllReads } from '../../core/request-read-memo';
-import { leagueMembershipCache } from '../../core/wiring';
+import type { LeagueMembershipCache } from '../../core/league-membership-cache';
 import { takenKeyOf, UniqueKey } from '../../core/unique-key-taken';
 
 /** A league's active member and active contest counts, as the league DTO carries them. */
@@ -87,6 +88,9 @@ export interface LeagueListQuery {
  * constructor, where a dependency added mid-list silently shifted every argument after it.
  */
 export interface LeagueServiceDeps {
+  now: Clock;
+  /** The task's league membership cache, which a league delete forgets. */
+  membershipCache: LeagueMembershipCache;
   leagues: LeagueRepository;
   memberships: LeagueMembershipRepository;
   /** Writes a new league, its commissioner and their team together (#2405). */
@@ -142,6 +146,8 @@ export class LeagueService {
     // record of who runs the league (§12).
     // Read outside the transaction, so the request's read of the creator is shared (#2405).
     const creator = await this.deps.users.findById(input.createdBy);
+    // One moment for every row the create writes (rules/architecture-rules.md §5 *One clock*).
+    const now = this.deps.now();
     // One transaction (#2405): a creator whose team cannot be made leaves no league behind.
     const { league, membership } = await this.deps.joins.run(async (repos) => {
       const league = await repos.leagues.create({
@@ -158,9 +164,10 @@ export class LeagueService {
         userId: input.createdBy,
         role: LeagueRole.COMMISSIONER,
         status: LeagueMembershipStatus.ACTIVE,
-        joinedAt: new Date(),
+        joinedAt: now,
       });
       await ensureDefaultSquadForLeagueMember({
+        now,
         leagueId: league.id,
         userId: input.createdBy,
         squadRepo: repos.squads,
@@ -537,7 +544,7 @@ export class LeagueService {
     }, 'Deleting league-owned records');
     const prisma = this.deps.prisma;
     // Nothing read while the delete runs is kept, and this task forgets the league's members (#1438).
-    await leagueMembershipCache.writing(() => prisma.$transaction(async (tx) => {
+    await this.deps.membershipCache.writing(() => prisma.$transaction(async (tx) => {
       // The contests' row locks come first, the order a random draw takes them in (#646).
       const contests = await tx.contest.findMany({ where: { leagueId }, select: { id: true } });
       await lockContestRows(tx, contests.map((contest) => contest.id));
@@ -570,7 +577,7 @@ export class LeagueService {
         where: { id: leagueId },
       });
     }));
-    leagueMembershipCache.forgetLeague(leagueId);
+    this.deps.membershipCache.forgetLeague(leagueId);
     // The league and everything in it are gone: a later read in this request must not find them.
     forgetAllReads();
     this.logger?.info({

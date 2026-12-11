@@ -56,13 +56,13 @@ function setup(
     if (!next) throw new Error(`Unexpected request ${url}`);
     return next instanceof Error ? Promise.reject(next) : Promise.resolve(next);
   }) as typeof fetch;
-  const payloads = new ProviderPayloadRecorder('balldontlie.request');
+  const payloads = new ProviderPayloadRecorder('balldontlie.request', () => new Date());
   const client = new BalldontlieClient({
     providerId: BALLDONTLIE_PROVIDER_ID,
     connection: () => ({ baseUrl: `${BASE_URL}/`, requestsPerMinute }),
     apiKey: 'test-key',
     payloads,
-    now: clock.now,
+    now: () => new Date(clock.now()),
     sleep: clock.sleep,
     ...options,
   });
@@ -116,7 +116,7 @@ describe('BalldontlieClient', () => {
       connection: () => ({ baseUrl: BASE_URL, requestsPerMinute: 60 }),
       apiKey: 'k',
       payloads: harness.payloads,
-      now: () => 5_000,
+      now: () => new Date(5_000),
       sleep: (ms) => { waits.push(ms); return Promise.resolve(); },
     });
 
@@ -136,11 +136,11 @@ describe('BalldontlieClient', () => {
   });
 
   it('refuses a rate limit that is not a whole number of at least one', () => {
-    const payloads = new ProviderPayloadRecorder('balldontlie.request');
+    const payloads = new ProviderPayloadRecorder('balldontlie.request', () => new Date());
     const connection = (requestsPerMinute: number) => () => ({ baseUrl: BASE_URL, requestsPerMinute });
-    expect(() => new BalldontlieClient({ providerId: BALLDONTLIE_PROVIDER_ID, connection: connection(0), apiKey: 'k', payloads }))
+    expect(() => new BalldontlieClient({ now: () => new Date(), providerId: BALLDONTLIE_PROVIDER_ID, connection: connection(0), apiKey: 'k', payloads }))
       .toThrow('balldontlie requestsPerMinute must be a whole number of at least 1, not 0.');
-    expect(() => new BalldontlieClient({ providerId: BALLDONTLIE_PROVIDER_ID, connection: connection(2.5), apiKey: 'k', payloads }))
+    expect(() => new BalldontlieClient({ now: () => new Date(), providerId: BALLDONTLIE_PROVIDER_ID, connection: connection(2.5), apiKey: 'k', payloads }))
       .toThrow('not 2.5');
   });
 
@@ -153,7 +153,7 @@ describe('BalldontlieClient', () => {
       connection: () => connection,
       apiKey: 'k',
       payloads: harness.payloads,
-      now: harness.clock.now,
+      now: () => new Date(harness.clock.now()),
       sleep: harness.clock.sleep,
     });
 
@@ -375,10 +375,11 @@ describe('BalldontlieClient', () => {
     }) as typeof fetch;
     restore = () => { global.fetch = originalFetch; };
     const client = new BalldontlieClient({
+      now: () => new Date(),
       providerId: BALLDONTLIE_PROVIDER_ID,
       connection: () => ({ baseUrl: BASE_URL, requestsPerMinute: 6_000 }),
       apiKey: 'k',
-      payloads: new ProviderPayloadRecorder('balldontlie.request'),
+      payloads: new ProviderPayloadRecorder('balldontlie.request', () => new Date()),
     });
 
     await client.get('/a', {}, rowsSchema);

@@ -7,6 +7,7 @@
  * /api/v1/admin/contest-config-templates as `adminUpdateContestConfigTemplate` until #248, the
  * last route under /admin: the permission, not the place, is what makes it an admin operation.
  */
+import { systemClock } from '../../core/clock';
 import type { FastifyInstance } from 'fastify';
 import type { ContestConfigTemplateDto } from '@poolmaster/shared/dto';
 // Registers the named components this module's routes $ref (#192).
@@ -34,7 +35,7 @@ export function contestConfigTemplatesModule(fastify: FastifyInstance, opts: Con
     new PrismaClutchCardOfferingReader(getAppPrisma(fastify)),
     new PrismaPollRankReader(getAppPrisma(fastify)),
     fastify.log,
-  ), new ReadCache<ContestConfigTemplateDto[]>(readPublicReadCacheTtlMs(process.env)));
+  ), new ReadCache<ContestConfigTemplateDto[]>(readPublicReadCacheTtlMs(process.env)), systemClock);
 
   // A template update that lands changes How to Play and the event pages that offer it (#1181).
   fastify.addHook('onSend', async (request, reply, payload) => {

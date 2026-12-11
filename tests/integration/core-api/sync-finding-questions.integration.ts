@@ -161,6 +161,28 @@ describe('PrismaProviderSyncFindingRepository.resolveOpenOfEventValues', () => {
   });
 });
 
+describe('PrismaProviderSyncFindingRepository.resolveWaivedOfEventValues', () => {
+  it('[leaves-others] resolves the event\'s WAIVED findings at the Provider about the values given, leaving an open one, another value\'s and another event\'s', async () => {
+    const league = await golfLeague();
+    const provider = await providerId();
+    const [event, other] = [await eventIn(league), await eventIn(league)];
+    const at = { sportLeagueId: league, sportEventId: event.id, providerId: provider };
+
+    const { changed, statuses } = await statusesAfter([
+      labelled('waived-entered', { ...at, providerValue: 'g1' }),
+      labelled('open-same-value', { ...at, sportEventId: other.id, providerValue: 'g1' }),
+      labelled('waived-other-value', { ...at, providerValue: 'g2' }),
+      labelled('waived-other-event', { ...at, sportEventId: other.id, providerValue: 'g3' }),
+    ], async () => {
+      await getPrisma().providerSyncFinding.updateMany({ where: { providerValueName: { startsWith: 'waived-' } }, data: { status: ProviderSyncFindingStatus.WAIVED } });
+      return repository().resolveWaivedOfEventValues({ kind: KIND, sportEventId: event.id, providerId: provider, providerValues: ['g1', 'g3'] }, LATER);
+    });
+
+    expect(changed).toBe(1);
+    expect(statuses).toEqual({ 'waived-entered': RESOLVED, 'open-same-value': OPEN, 'waived-other-value': ProviderSyncFindingStatus.WAIVED, 'waived-other-event': ProviderSyncFindingStatus.WAIVED });
+  });
+});
+
 describe('PrismaProviderSyncFindingRepository.resolveOpenOfSyncRun', () => {
   it('[leaves-others] resolves the failure of the one sync named, a league\'s events sync as the one with no event, leaving another sync kind\'s and an event\'s', async () => {
     const league = await golfLeague();

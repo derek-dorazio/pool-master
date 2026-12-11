@@ -3,6 +3,7 @@
  * of a read per event, league, contest or person, against real Postgres: each answers for every id
  * named in one read, and the same rows the one-id read answers for each.
  */
+import { leagueMembershipCache } from '../../../packages/core-api/src/core/wiring';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { ContestStatus, LeagueRole, ContestType, SportEventStatus } from '@poolmaster/shared/domain';
@@ -80,7 +81,7 @@ describe('notification batch reads (#1255)', () => {
         { leagueId: second.league.id, userId: removed.user.id, role: 'MEMBER', status: 'INACTIVE' },
       ],
     });
-    const memberships = new PrismaLeagueMembershipRepository(prisma);
+    const memberships = new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache);
     const users = new PrismaUserRepository(prisma);
     const leagueIds = [first.league.id, second.league.id];
 
@@ -109,7 +110,7 @@ describe('notification batch reads (#1336)', () => {
     const leagueIds = [first.league.id, second.league.id];
     const commissionerIds = [first.commissioner.user.id, second.commissioner.user.id, coCommissioner.user.id].sort();
 
-    const memberships = await new PrismaLeagueMembershipRepository(prisma).findByLeagues(leagueIds, [LeagueRole.COMMISSIONER]);
+    const memberships = await new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache).findByLeagues(leagueIds, [LeagueRole.COMMISSIONER]);
     const users = await new PrismaUserRepository(prisma).findActiveByLeagues(leagueIds, [LeagueRole.COMMISSIONER]);
 
     expect(memberships.map((row) => row.userId).sort()).toEqual(commissionerIds);

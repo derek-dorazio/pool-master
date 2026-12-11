@@ -5,6 +5,7 @@
  * syncs from the provider its selected mapping names (#2073), so no provider serves a sport ahead
  * of another. Nothing about which providers run is read from the environment (#2039).
  */
+import { systemClock } from '../../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import { ProviderCode, type ProviderLeagueSettings, type ProviderSettings } from '@poolmaster/shared/domain';
 import type { SportDataProvider } from './provider-interface';
@@ -52,6 +53,7 @@ const rowFactories: Readonly<Record<ProviderCode, RowFactory>> = {
       apiKey,
       leagues: rows.enabledLeagues(row.code),
       maxTasks: readBackgroundJobMaxTasks(env),
+      now: systemClock,
       ...(rateLimits && { rateLimits: rateLimits(row.code) }),
       ...(logger && { logger }),
     });

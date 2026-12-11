@@ -128,7 +128,7 @@ function buildSync(slate: { events: SlateEvent[] } | Pick<ProviderSeasonSchedule
     seasons: new PrismaSportLeagueSeasonRepository(prisma),
     findings: integrationSyncFindings(prisma, undefined, now),
     sportEvents: integrationSportEventServices(prisma).sportEvents,
-    runLedger: new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(prisma), undefined, integrationSyncFindings(prisma, undefined, now)),
+    runLedger: new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(prisma), () => new Date(), undefined, integrationSyncFindings(prisma, undefined, now)),
     jobs: backgroundJobs.queue,
     now,
   });
@@ -1403,7 +1403,7 @@ describe('A root admin confirms a Season slot\'s games through the API, and the 
     const afterSync = SeasonSlotGamesResponseSchema.parse((await get(`/api/v1/events/season-slots/${slotIds.get('titles') ?? ''}/games`, rootAdmin)).json()).slot;
     expect(afterSync.findings.map((finding) => [finding.kind, finding.status])).toEqual([['GAMES_UNPLACED', 'OPEN']]);
     const event = await getPrisma().sportEvent.findFirstOrThrow({ where: { sportLeagueId: league.id, slots: { some: { sportLeagueSeasonCompetitionSlotId: slotIds.get('titles') } } }, select: { id: true } });
-    const persistence = new IngestionPersistence(getAppPrisma(), testDomainEvents({ queue: integrationBackgroundJobs().queue }));
+    const persistence = new IngestionPersistence(getAppPrisma(), testDomainEvents({ queue: integrationBackgroundJobs().queue }), () => new Date());
     await persistence.persistEventDetailWithDiagnostics({
       ...feedSlate(slate), providerId: SYNCED_PROVIDER_ID, sport: Sport.FOOTBALL, venue: undefined, endDate: undefined,
       participants: ['sec-1', 'sec-2', 'army', 'navy', 'seed-1', 'seed-4'].map(team),
@@ -1643,6 +1643,7 @@ describe('The season types a league\'s games are read by follow its slot mapping
     try {
       const registry = new ProviderRegistry();
       registry.register(new BalldontlieAdapter({
+        now: () => new Date(),
         connection: () => ({ baseUrl: 'https://api.balldontlie.io', requestsPerMinute: 600 }),
         apiKey: 'test-api-key',
         leagues: BALLDONTLIE_TEST_LEAGUES,
@@ -1675,7 +1676,7 @@ describe('The season types a league\'s games are read by follow its slot mapping
       where: { providerLeague: { provider: { code: ProviderCode.BALLDONTLIE } } },
       select: { id: true, providerLeague: { select: { code: true } }, sportLeague: { select: { sport: { select: { sport: true } } } } },
     });
-    const adapter = new BalldontlieAdapter({ connection: () => ({ baseUrl: 'https://api.balldontlie.io', requestsPerMinute: 600 }), apiKey: 'test-api-key', leagues: BALLDONTLIE_TEST_LEAGUES });
+    const adapter = new BalldontlieAdapter({ now: () => new Date(), connection: () => ({ baseUrl: 'https://api.balldontlie.io', requestsPerMinute: 600 }), apiKey: 'test-api-key', leagues: BALLDONTLIE_TEST_LEAGUES });
     const requestsOf = async (mapping: (typeof mappings)[number]) => {
       const requests: string[] = [];
       const originalFetch = global.fetch;
@@ -1718,6 +1719,7 @@ describe('The events sync reads only a league its provider reads (#2005)', () =>
     try {
       const registry = new ProviderRegistry();
       registry.register(new BalldontlieAdapter({
+        now: () => new Date(),
         connection: () => ({ baseUrl: 'https://api.balldontlie.io', requestsPerMinute: 600 }),
         apiKey: 'test-api-key',
         leagues: BALLDONTLIE_TEST_LEAGUES.filter((row) => row.code === 'pga'),
@@ -1746,6 +1748,7 @@ describe('The events sync reads only a league its provider reads (#2005)', () =>
     const provider = await prisma.provider.findFirstOrThrow({ where: { code: 'BALLDONTLIE' }, select: { id: true } });
     const registry = new ProviderRegistry();
     registry.register(new BalldontlieAdapter({
+      now: () => new Date(),
       connection: () => ({ baseUrl: 'https://api.balldontlie.io', requestsPerMinute: 600 }),
       apiKey: 'test-api-key',
       leagues: BALLDONTLIE_TEST_LEAGUES.filter((row) => row.code === 'pga'),
@@ -1946,7 +1949,7 @@ describe('the sync jobs run twice over the same feed', () => {
     it('[run-twice] a retry that reads the same field writes no field row, team or mapping again, and queues no second games job', async () => {
       const { sportEventId, externalId } = await syncedWeek();
       const provider = fakeSportDataProvider({ providerId: SYNCED_PROVIDER_ID, getEventDetails: jest.fn(async () => weekFiveDetail(externalId)) });
-      const persistence = new IngestionPersistence(getAppPrisma(), testDomainEvents({ queue: integrationBackgroundJobs(getAppPrisma()).queue }), undefined, undefined, undefined, integrationSyncFindings(getAppPrisma()));
+      const persistence = new IngestionPersistence(getAppPrisma(), testDomainEvents({ queue: integrationBackgroundJobs(getAppPrisma()).queue }), () => new Date(), undefined, undefined, undefined, integrationSyncFindings(getAppPrisma()));
       const jobs = integrationEventSyncJobs(registryWith(provider), {
         onEventDetail: (detail, scope) => persistence.persistEventDetailWithDiagnostics(detail, scope),
         onLiveScores: () => Promise.reject(new Error('a field job reads no live scores')),
@@ -1965,7 +1968,7 @@ describe('the sync jobs run twice over the same feed', () => {
   describe('SYNC_EVENT_GAMES_AND_TIERS job', () => {
     it('[run-twice] a second run over the same games makes no second match or Game and rewrites no tier or price', async () => {
       const { sportEventId, externalId } = await syncedWeek();
-      await new IngestionPersistence(getAppPrisma(), testDomainEvents({ queue: integrationBackgroundJobs(getAppPrisma()).queue }))
+      await new IngestionPersistence(getAppPrisma(), testDomainEvents({ queue: integrationBackgroundJobs(getAppPrisma()).queue }), () => new Date())
         .persistEventDetailWithDiagnostics(weekFiveDetail(externalId), { sportEventId });
       const [job] = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.SYNC_EVENT_GAMES_AND_TIERS, sportEventId }, select: { payload: true } });
       const services = integrationSportEventServices(getAppPrisma());

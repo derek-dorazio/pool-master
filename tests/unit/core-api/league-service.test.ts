@@ -1,3 +1,4 @@
+import { leagueMembershipCache } from '../../../packages/core-api/src/core/wiring';
 import type { PrismaClient } from '@prisma/client';
 import { LeagueService } from '../../../packages/core-api/src/modules/leagues/service';
 import type {
@@ -101,7 +102,7 @@ const NO_CONTEST_COUNTS = asPrismaClient({ contest: { groupBy: async () => [] } 
 
 /** The service's deps with pass-through joins and, unless the test gives one, a database with no contests (#2637: it always has one). */
 function leagueDeps<D extends Parameters<typeof withPassThroughJoins>[0] & { prisma?: PrismaClient }>(deps: D) {
-  return { ...withPassThroughJoins(deps), prisma: deps.prisma ?? NO_CONTEST_COUNTS };
+  return { ...withPassThroughJoins(deps), prisma: deps.prisma ?? NO_CONTEST_COUNTS, now: () => new Date(), membershipCache: leagueMembershipCache };
 }
 
 describe('LeagueService', () => {

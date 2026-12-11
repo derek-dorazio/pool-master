@@ -97,7 +97,7 @@ edited on the root admin's Providers page: base URL, request rate, webhook switc
 poll minutes, and per league its webhook event set, `quietAfterMinutes`,
 `typicalGameMinutes`, `statCorrectionHours` (*Box scores* below) and whether it is read. Each environment's database holds its own values; the
 running tasks read the rows again every minute, so an edit needs no restart.
-`registerConfiguredProviders` (`ingestion/core/provider-bindings.ts`) registers each enabled row's
+`registerConfiguredProviders` (`ingestion/core/provider-wiring.ts`) registers each enabled row's
 adapter at startup, and reads only its enabled leagues. A sport league syncs from the provider
 league its selected `SportLeagueProviderMapping` names; the migration mapped the leagues it could
 match and selected the mapping of each league that was synced before. The running adapters are
@@ -790,7 +790,9 @@ posted start, so the same check watches the starts themselves, under the same ru
   feed sent as a day with no time (#3068), in a slot whose posted start is within 48 hours
   (`START_WATCH_HORIZON_MS`) or past (`findUndatedCoveredGames`), raised only for the next Game to
   play of its undecided Match (`isNextGameToPlay`), never a series Game that may not be needed.
-  Named by the provider's game id.
+  Named by the provider's game id. A root admin can enter the kickoff (`enterGameKickoff`, #3066):
+  the finding is then WAIVED, which holds the entry; the sync keeps it while the feed sends none or a
+  day only, and the feed's first timed kickoff replaces it and resolves the finding.
 - `GAME_NOT_STARTED_AT_KICKOFF` (#3068): a synced Game still SCHEDULED 30 minutes (`START_GRACE_MS`)
   after a kickoff the feed sent with its time (`findGamesPastKickoff`, kickoffs from 12 hours ago),
   until `GAME_OVERDUE` holds it by its league's typical length (`gameNotStartedAtKickoffHolds`). A

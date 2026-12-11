@@ -164,7 +164,7 @@ describe('InvitationService', () => {
   describe('sendEmailInvitations', () => {
     it('creates the invitations for every email in one write, after one read of the pending ones', async () => {
       const invitationRepo = createMockInvitationRepo();
-      const service = new InvitationService(invitationDeps({
+      const service = new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
@@ -192,7 +192,7 @@ describe('InvitationService', () => {
         send: mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail-1' })),
       };
       const outbox = inMemoryEmailMessages();
-      const service = new InvitationService(invitationDeps({
+      const service = new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo({
@@ -245,7 +245,7 @@ describe('InvitationService', () => {
         send: jest.fn().mockRejectedValue(new Error('SES rejected request')),
       };
       const outbox = inMemoryEmailMessages();
-      const service = new InvitationService(invitationDeps({
+      const service = new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
@@ -280,7 +280,7 @@ describe('InvitationService', () => {
       const transactionOutbox = inMemoryEmailMessages();
       const transaction = passThroughInvitationEmails(invitationRepo, transactionOutbox);
       const run = jest.spyOn(transaction, 'run');
-      const service = new InvitationService(invitationDeps({
+      const service = new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: createMockInvitationRepo(),
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
@@ -307,7 +307,7 @@ describe('InvitationService', () => {
 
     it('refuses to invite into a league that does not exist, creating nothing, since its name and code are the email\'s sender', async () => {
       const invitationRepo = createMockInvitationRepo();
-      const service = new InvitationService(invitationDeps({
+      const service = new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo({ findById: jest.fn().mockResolvedValue(null) }),
@@ -329,7 +329,7 @@ describe('InvitationService', () => {
         findPendingByEmails: jest.fn().mockImplementation(async (_leagueId: string, emails: readonly string[]) =>
           emails.filter((email) => email === 'existing@example.com').map((email) => buildInvitation({ email }))),
       });
-      const service = new InvitationService(invitationDeps({
+      const service = new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
@@ -348,7 +348,7 @@ describe('InvitationService', () => {
 
     it('normalises email addresses to lowercase', async () => {
       const invitationRepo = createMockInvitationRepo();
-      const service = new InvitationService(invitationDeps({
+      const service = new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
@@ -368,7 +368,7 @@ describe('InvitationService', () => {
   describe('generateInviteLink', () => {
     it('creates a LINK-type invitation', async () => {
       const invitationRepo = createMockInvitationRepo();
-      const service = new InvitationService(invitationDeps({
+      const service = new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
@@ -387,7 +387,7 @@ describe('InvitationService', () => {
 
     it('sets unlimited uses when maxUses is not provided', async () => {
       const invitationRepo = createMockInvitationRepo();
-      const service = new InvitationService(invitationDeps({
+      const service = new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
@@ -405,7 +405,7 @@ describe('InvitationService', () => {
     it('makes a link that expires the given number of days ahead, logging its days and uses', async () => {
       const invitationRepo = createMockInvitationRepo();
       const logger = fakeLogger();
-      const service = new InvitationService(invitationDeps({
+      const service = new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
@@ -429,7 +429,7 @@ describe('InvitationService', () => {
     it('logs a link with no expiry or use limit as null days and unlimited uses, and makes it even when the league is not found', async () => {
       const invitationRepo = createMockInvitationRepo();
       const logger = fakeLogger();
-      const service = new InvitationService(invitationDeps({
+      const service = new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo({ findById: jest.fn().mockResolvedValue(null) }),
@@ -454,7 +454,7 @@ describe('InvitationService', () => {
       const pendingEmail = buildInvitation({ status: InvitationStatus.PENDING });
       const pendingLink = buildInvitation({ inviteType: InviteType.LINK, email: undefined, maxUses: 0 });
       const expiredEmail = buildInvitation({ expiresAt: new Date('2020-01-01T00:00:00Z') });
-      const service = new InvitationService(invitationDeps({
+      const service = new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: createMockInvitationRepo({
           findOutstandingByLeague: jest.fn().mockResolvedValue([pendingEmail, pendingLink, expiredEmail]),
         }),
@@ -484,7 +484,7 @@ describe('InvitationService', () => {
         findById: jest.fn().mockResolvedValue(invitation),
       });
       const service = new InvitationService({
-        ...invitationDeps({
+        ...invitationDeps({ now: () => new Date(),
           invitations: invitationRepo,
           memberships: createMockMembershipRepo(),
           leagues: createMockLeagueRepo({
@@ -610,7 +610,7 @@ describe('InvitationService', () => {
       const invitationRepo = createMockInvitationRepo({
         findByCode: jest.fn().mockResolvedValue(invitation),
       });
-      const service = new InvitationService(invitationDeps({
+      const service = new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
@@ -629,7 +629,7 @@ describe('InvitationService', () => {
         const invitationRepo = createMockInvitationRepo({
           findByCode: jest.fn().mockResolvedValue(invitation),
         });
-        const service = new InvitationService(invitationDeps({
+        const service = new InvitationService(invitationDeps({ now: () => new Date(),
           invitations: invitationRepo,
           memberships: createMockMembershipRepo(),
           leagues: createMockLeagueRepo(),
@@ -649,7 +649,7 @@ describe('InvitationService', () => {
         findByCode: jest.fn().mockResolvedValue(buildInvitation({ leagueId: 'league-1', inviteCode: 'abc123' })),
         revokePending: jest.fn().mockResolvedValue(null),
       });
-      const service = new InvitationService(invitationDeps({
+      const service = new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
@@ -664,7 +664,7 @@ describe('InvitationService', () => {
     });
 
     it('throws InvitationNotFoundError for unknown code', async () => {
-      const service = new InvitationService(invitationDeps({
+      const service = new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: createMockInvitationRepo(),
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
@@ -682,7 +682,7 @@ describe('InvitationService', () => {
       const invitationRepo = createMockInvitationRepo({
         findByCode: jest.fn().mockResolvedValue(invitation),
       });
-      const service = new InvitationService(invitationDeps({
+      const service = new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
@@ -710,7 +710,7 @@ describe('InvitationService', () => {
       const membershipRepo = createMockMembershipRepo();
       const squadRepo = createMockSquadRepo();
       const squadMembershipRepo = createMockSquadMembershipRepo();
-      const service = new InvitationService(invitationDeps({
+      const service = new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: invitationRepo,
         memberships: membershipRepo,
         leagues: createMockLeagueRepo(),
@@ -740,7 +740,7 @@ describe('InvitationService', () => {
         recordUse: jest.fn().mockResolvedValue(null),
       });
       const membershipRepo = createMockMembershipRepo();
-      const service = new InvitationService(invitationDeps({
+      const service = new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: invitationRepo,
         memberships: membershipRepo,
         leagues: createMockLeagueRepo(),
@@ -769,7 +769,7 @@ describe('InvitationService', () => {
         providerName: 'smtp' as const,
         send: mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail-1' })),
       };
-      const service = new InvitationService(invitationDeps({
+      const service = new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: invitationRepo,
         memberships: membershipRepo,
         leagues: createMockLeagueRepo({
@@ -826,7 +826,7 @@ describe('InvitationService', () => {
         providerName: 'smtp' as const,
         send: jest.fn(),
       };
-      const service = new InvitationService(invitationDeps({
+      const service = new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: createMockInvitationRepo({ findByCode: jest.fn().mockResolvedValue(invitation) }),
         memberships: membershipRepo,
         leagues: createMockLeagueRepo(),
@@ -856,7 +856,7 @@ describe('InvitationService', () => {
         providerName: 'smtp' as const,
         send: jest.fn().mockRejectedValue(new Error('SES rejected request')),
       };
-      const service = new InvitationService(invitationDeps({
+      const service = new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: createMockInvitationRepo({ findByCode: jest.fn().mockResolvedValue(invitation) }),
         memberships: membershipRepo,
         leagues: createMockLeagueRepo(),
@@ -921,7 +921,7 @@ describe('InvitationService', () => {
           updatedAt: new Date('2026-01-01'),
         }),
       });
-      const service = new InvitationService(invitationDeps({
+      const service = new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: invitationRepo,
         memberships: membershipRepo,
         leagues: createMockLeagueRepo(),
@@ -952,7 +952,7 @@ describe('InvitationService', () => {
         rejoinAsMember: jest.fn().mockResolvedValue(null),
       });
       const squadMembershipRepo = createMockSquadMembershipRepo();
-      const service = new InvitationService(invitationDeps({
+      const service = new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: invitationRepo,
         memberships: membershipRepo,
         leagues: createMockLeagueRepo(),
@@ -969,7 +969,7 @@ describe('InvitationService', () => {
     });
 
     it('throws InvitationNotFoundError for unknown code', async () => {
-      const service = new InvitationService(invitationDeps({
+      const service = new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: createMockInvitationRepo(),
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
@@ -987,7 +987,7 @@ describe('InvitationService', () => {
       const invitationRepo = createMockInvitationRepo({
         findByCode: jest.fn().mockResolvedValue(invitation),
       });
-      const service = new InvitationService(invitationDeps({
+      const service = new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
@@ -1008,7 +1008,7 @@ describe('InvitationService', () => {
       const invitationRepo = createMockInvitationRepo({
         findByCode: jest.fn().mockResolvedValue(invitation),
       });
-      const service = new InvitationService(invitationDeps({
+      const service = new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
@@ -1032,7 +1032,7 @@ describe('InvitationService', () => {
       const membershipRepo = createMockMembershipRepo({
         findByLeagueAndUser: jest.fn().mockResolvedValue(buildMembership()),
       });
-      const service = new InvitationService(invitationDeps({
+      const service = new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: invitationRepo,
         memberships: membershipRepo,
         leagues: createMockLeagueRepo(),
@@ -1057,7 +1057,7 @@ describe('InvitationService', () => {
       const invitationRepo = createMockInvitationRepo({
         findByCode: jest.fn().mockResolvedValue(invitation),
       });
-      const service = new InvitationService(invitationDeps({
+      const service = new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
@@ -1085,7 +1085,7 @@ describe('InvitationService', () => {
         findByLeagueAndUser: jest.fn().mockResolvedValue(null),
         findByLeague: jest.fn().mockResolvedValue([]),
       });
-      const service = new InvitationService(invitationDeps({
+      const service = new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: invitationRepo,
         memberships: membershipRepo,
         leagues: createMockLeagueRepo(),

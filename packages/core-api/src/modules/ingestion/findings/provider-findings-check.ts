@@ -43,6 +43,7 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
+import type { Clock } from '../../../core/clock';
 import type { CoveredSlotWithoutGamesView, CoveredSlotWithoutStartView, GameNotStartedView, LiveEventView, OverdueGameView, SportLeagueRepository, SyncDueWorkReader, UndatedGameView } from '@poolmaster/shared/db';
 import {
   gameNotStartedAtKickoffHolds,
@@ -82,7 +83,7 @@ export interface ProviderFindingsCheckOptions {
   /** Whether a provider's plan includes player stats: its Provider row's `hasPlayerStats`. */
   providerHasPlayerStats: (providerCode: ProviderCode) => boolean;
   findings: Pick<ProviderSyncFindingService, 'raiseOfSourceCounted' | 'resolveGameFindingsNoLongerHeld' | 'resolveSlotFindingsNoLongerHeld'>;
-  now?: () => Date;
+  now: Clock;
   logger?: FastifyBaseLogger;
 }
 
@@ -114,10 +115,10 @@ interface ProviderCheck {
 }
 
 export class ProviderFindingsCheck {
-  private readonly now: () => Date;
+  private readonly now: Clock;
 
   constructor(private readonly options: ProviderFindingsCheckOptions) {
-    this.now = options.now ?? (() => new Date());
+    this.now = options.now;
   }
 
   /**

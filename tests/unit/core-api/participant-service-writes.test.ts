@@ -35,7 +35,7 @@ describe('participant service', () => {
       create: mockFn<ParticipantRepository['create']>(async (input) => ({ ...buildParticipant(), ...input })),
     };
 
-    const service = new ParticipantService(fakeParticipantRepo(participantRepo), fakeParticipantProviderMappingRepo({ findSyncProviderId: jest.fn().mockResolvedValue(null) }), testDomainEvents());
+    const service = new ParticipantService(fakeParticipantRepo(participantRepo), fakeParticipantProviderMappingRepo({ findSyncProviderId: jest.fn().mockResolvedValue(null) }), testDomainEvents(), () => new Date());
 
     const participant = await service.create({
       sportLeagueId: 'league-1',
@@ -56,7 +56,7 @@ describe('participant service', () => {
       findById: jest.fn().mockResolvedValue(null),
     };
 
-    const service = new ParticipantService(fakeParticipantRepo(participantRepo), fakeParticipantProviderMappingRepo(), testDomainEvents());
+    const service = new ParticipantService(fakeParticipantRepo(participantRepo), fakeParticipantProviderMappingRepo(), testDomainEvents(), () => new Date());
 
     await expect(service.update('missing-participant', { name: 'Updated' })).rejects.toBeInstanceOf(
       ParticipantNotFoundError,
@@ -78,7 +78,7 @@ describe('participant service', () => {
     it('binds the provider identity to an existing participant, in its own sport league and of its own kind', async () => {
       const participantRepo = { findById: jest.fn().mockResolvedValue(buildParticipant()) };
       const mappingRepo = { bind: jest.fn().mockResolvedValue(mapping) };
-      const service = new ParticipantService(fakeParticipantRepo(participantRepo), fakeParticipantProviderMappingRepo(mappingRepo), testDomainEvents());
+      const service = new ParticipantService(fakeParticipantRepo(participantRepo), fakeParticipantProviderMappingRepo(mappingRepo), testDomainEvents(), () => new Date());
 
       await expect(service.bindProviderMapping('participant-1', PROVIDER_ROW_ID, 'golfer-77'))
         .resolves.toEqual(mapping);
@@ -96,7 +96,7 @@ describe('participant service', () => {
     it('writes the job that resolves the mapped feed id\'s unmapped participant finding with the mapping', async () => {
       const participantRepo = { findById: jest.fn().mockResolvedValue(buildParticipant()) };
       const mappingRepo = { bind: jest.fn().mockResolvedValue(mapping) };
-      const service = new ParticipantService(fakeParticipantRepo(participantRepo), fakeParticipantProviderMappingRepo(mappingRepo), testDomainEvents());
+      const service = new ParticipantService(fakeParticipantRepo(participantRepo), fakeParticipantProviderMappingRepo(mappingRepo), testDomainEvents(), () => new Date());
 
       await service.bindProviderMapping('participant-1', PROVIDER_ROW_ID, 'golfer-77');
 
@@ -109,7 +109,7 @@ describe('participant service', () => {
     it('refuses with ProviderNotFoundError a provider id that names no Provider row', async () => {
       const participantRepo = { findById: jest.fn().mockResolvedValue(buildParticipant()) };
       const mappingRepo = { bind: jest.fn().mockResolvedValue(null) };
-      const service = new ParticipantService(fakeParticipantRepo(participantRepo), fakeParticipantProviderMappingRepo(mappingRepo), testDomainEvents());
+      const service = new ParticipantService(fakeParticipantRepo(participantRepo), fakeParticipantProviderMappingRepo(mappingRepo), testDomainEvents(), () => new Date());
 
       await expect(service.bindProviderMapping('participant-1', PROVIDER_ROW_ID, 'golfer-77'))
         .rejects.toBeInstanceOf(ProviderNotFoundError);
@@ -117,7 +117,7 @@ describe('participant service', () => {
 
     it('refuses to bind to a participant that does not exist', async () => {
       const mappingRepo = { bind: jest.fn() };
-      const service = new ParticipantService(fakeParticipantRepo({ findById: jest.fn().mockResolvedValue(null) }), fakeParticipantProviderMappingRepo(mappingRepo), testDomainEvents());
+      const service = new ParticipantService(fakeParticipantRepo({ findById: jest.fn().mockResolvedValue(null) }), fakeParticipantProviderMappingRepo(mappingRepo), testDomainEvents(), () => new Date());
 
       await expect(service.bindProviderMapping('missing', PROVIDER_ROW_ID, 'golfer-77'))
         .rejects.toBeInstanceOf(ParticipantNotFoundError);

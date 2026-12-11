@@ -32,7 +32,7 @@ function awaited(id: string, overrides: Partial<FinalBoxScoreAwaitedGame> = {}):
 }
 
 function harness(games: FinalBoxScoreAwaitedGame[]) {
-  const queue = new BackgroundJobQueue({ jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
+  const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
   const enqueued: BackgroundJobRequest[] = [];
   const raised: ProviderSyncFindingRaise[] = [];
   const resolved: Array<{ kind: ProviderSyncFindingKind; seasonSlotIds: readonly string[] }> = [];

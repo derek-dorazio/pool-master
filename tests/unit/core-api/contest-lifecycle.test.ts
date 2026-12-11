@@ -30,7 +30,7 @@ function guardedContests(statuses: Record<string, ContestStatus>, options: { fai
 }
 
 function lifecycle(contests: ContestRepository) {
-  const queue = new BackgroundJobQueue({ jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
+  const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
   jest.spyOn(queue, 'queued');
   return { queue, contestLifecycle: new ContestLifecycle(contests, testDomainEvents({ queue })) };
 }

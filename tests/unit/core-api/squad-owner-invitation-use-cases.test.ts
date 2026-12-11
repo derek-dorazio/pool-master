@@ -59,7 +59,7 @@ function leagueWithTwoTeams(): League3 {
   const email = emailServiceInto(outbox);
   const logger = fakeLogger();
   const toldJoined: LeagueMembership[] = [];
-  const service = new SquadOwnerInvitationService({
+  const service = new SquadOwnerInvitationService({ now: () => new Date(),
     squadOwnerInvitations: world.ownerInvitations,
     leagueMemberships: world.memberships,
     squads: world.squads,

@@ -479,6 +479,7 @@ export const enUS = {
     StartWatchAction: {
       SYNC_SCORES: 'Sync scores',
       SYNC_SCHEDULE: 'Sync schedule',
+      ENTER_KICKOFF: 'Enter kickoff',
       SET_SLOT_WINDOW: 'Set window',
       CONFIRM_SLOT_GAMES: 'Confirm games',
       WAIVE_FINDING: 'Waive finding',
@@ -1321,6 +1322,9 @@ export const enUS = {
     EVENT_SYNC_KIND_UNAVAILABLE: 'This event can’t run that sync right now. Live scores sync only while it is in play.',
     FIELD_HAS_NO_ORDER: 'No one in the field has a value for any of this league\'s order sources, so it cannot be put in tiers or priced.',
     FST_ERR_VALIDATION: 'The request is not valid. Check the details and try again.',
+    GAME_KICKOFF_FED: 'The feed already sends this game\'s kickoff with its time.',
+    GAME_KICKOFF_GAME_NOT_FOUND: 'That game is not in this event.',
+    GAME_KICKOFF_TEST_EVENT: 'This is a test event: set its kickoffs in its bracket.',
     INTERNAL_ERROR: 'Something went wrong. Please try again.',
     INVALID_CREDENTIALS: 'Invalid username, email, or password.',
     INVALID_CURRENT_PASSWORD: 'Current password is incorrect.',

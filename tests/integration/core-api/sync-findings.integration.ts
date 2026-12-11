@@ -527,7 +527,7 @@ describe('the startup webhook check', () => {
       domainEvents: testDomainEvents(),
       repository: new PrismaProviderSyncFindingRepository(getPrisma()),
       providers: { all: () => [{ ...provider, leagues: [] }] },
-      participants: new ParticipantService(new PrismaParticipantRepository(getPrisma()), new PrismaParticipantProviderMappingRepository(getPrisma()), testDomainEvents()),
+      participants: new ParticipantService(new PrismaParticipantRepository(getPrisma()), new PrismaParticipantProviderMappingRepository(getPrisma()), testDomainEvents(), () => new Date()),
       slotNamePatterns: new PrismaSlotNamePatternRepository(getPrisma()),
       now: () => NOW,
     });
@@ -555,7 +555,7 @@ describe('the startup webhook check, a league dropped from the synced set', () =
       domainEvents: testDomainEvents(),
       repository: new PrismaProviderSyncFindingRepository(getPrisma()),
       providers: { all: () => [{ ...provider, leagues: [] }] },
-      participants: new ParticipantService(new PrismaParticipantRepository(getPrisma()), new PrismaParticipantProviderMappingRepository(getPrisma()), testDomainEvents()),
+      participants: new ParticipantService(new PrismaParticipantRepository(getPrisma()), new PrismaParticipantProviderMappingRepository(getPrisma()), testDomainEvents(), () => new Date()),
       slotNamePatterns: new PrismaSlotNamePatternRepository(getPrisma()),
       now: () => NOW,
     });
@@ -587,13 +587,13 @@ describe('the rate-limit finding', () => {
         domainEvents: testDomainEvents(),
         repository: new PrismaProviderSyncFindingRepository(getPrisma()),
         providers,
-        participants: new ParticipantService(new PrismaParticipantRepository(getPrisma()), new PrismaParticipantProviderMappingRepository(getPrisma()), testDomainEvents()),
+        participants: new ParticipantService(new PrismaParticipantRepository(getPrisma()), new PrismaParticipantProviderMappingRepository(getPrisma()), testDomainEvents(), () => new Date()),
         slotNamePatterns: new PrismaSlotNamePatternRepository(getPrisma()),
         now: () => new Date(clock),
       }),
       providers,
       syncedLeagues: async () => (await new PrismaSportLeagueRepository(getPrisma()).findEventSynced()).filter((each) => each.id === league.id),
-      now: () => clock,
+      now: () => new Date(clock),
     });
     const observer = watch.observerFor(ProviderCode.BALLDONTLIE);
     const findings = () => getPrisma().providerSyncFinding.findMany({ where: { sportLeagueId: league.id } });
@@ -852,11 +852,11 @@ describe('the failed sync finding (#2092)', () => {
       domainEvents: testDomainEvents(),
       repository: new PrismaProviderSyncFindingRepository(prisma),
       providers: { all: () => [{ ...provider, leagues: [] }] },
-      participants: new ParticipantService(new PrismaParticipantRepository(prisma), new PrismaParticipantProviderMappingRepository(prisma), testDomainEvents()),
+      participants: new ParticipantService(new PrismaParticipantRepository(prisma), new PrismaParticipantProviderMappingRepository(prisma), testDomainEvents(), () => new Date()),
       slotNamePatterns: new PrismaSlotNamePatternRepository(prisma),
       now: () => NOW,
     });
-    const ledger = new ProviderSyncRunLedger(syncRuns, undefined, findings);
+    const ledger = new ProviderSyncRunLedger(syncRuns, () => new Date(), undefined, findings);
     const submitted = (kind: 'FIELD' | 'SCORES') => syncRuns.create({
       providerCode: ProviderCode.BALLDONTLIE, kind, trigger: JobTrigger.SCHEDULE, sportLeagueId: league.id, sportEventId: event.id,
       backgroundJobId: null, status: ProviderSyncRunStatus.SUBMITTED, startedAt: null, completedAt: null, ...syncRunOutcome(),
@@ -899,12 +899,12 @@ describe('the failed sync finding (#2092)', () => {
     const event = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma, { sportLeagueId: league.id })), name: 'Abandoned Open', slots: [{ startsAt: NOW }] });
     const provider = await balldontlie();
     const syncRuns = new PrismaProviderSyncRunRepository(prisma);
-    const ledger = new ProviderSyncRunLedger(syncRuns, undefined, new ProviderSyncFindingService({
+    const ledger = new ProviderSyncRunLedger(syncRuns, () => new Date(), undefined, new ProviderSyncFindingService({
       jobs: testJobQueue(),
       domainEvents: testDomainEvents(),
       repository: new PrismaProviderSyncFindingRepository(prisma),
       providers: { all: () => [{ ...provider, leagues: [] }] },
-      participants: new ParticipantService(new PrismaParticipantRepository(prisma), new PrismaParticipantProviderMappingRepository(prisma), testDomainEvents()),
+      participants: new ParticipantService(new PrismaParticipantRepository(prisma), new PrismaParticipantProviderMappingRepository(prisma), testDomainEvents(), () => new Date()),
       slotNamePatterns: new PrismaSlotNamePatternRepository(prisma),
       now: () => NOW,
     }));

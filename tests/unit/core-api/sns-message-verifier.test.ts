@@ -4,7 +4,7 @@ import { snsSigner } from '../../support/sns-messages';
 describe('SNS message verifier', () => {
   it('accepts a notification and a subscription confirmation signed with the certificate at an SNS URL, under SHA256 and SHA1', async () => {
     const signer = snsSigner();
-    const verifier = new SnsMessageVerifier({ fetchCertificate: signer.fetchCertificate });
+    const verifier = new SnsMessageVerifier({ now: () => new Date(), fetchCertificate: signer.fetchCertificate });
 
     const results = await Promise.all([
       verifier.verify(signer.sign({ Type: 'Notification', Message: '{"eventType":"Delivery"}' })),
@@ -21,7 +21,7 @@ describe('SNS message verifier', () => {
 
   it('refuses a message whose signed fields were changed after signing', async () => {
     const signer = snsSigner();
-    const verifier = new SnsMessageVerifier({ fetchCertificate: signer.fetchCertificate });
+    const verifier = new SnsMessageVerifier({ now: () => new Date(), fetchCertificate: signer.fetchCertificate });
     const message = signer.sign({ Type: 'Notification', Message: '{"eventType":"Delivery"}' });
 
     const results = await Promise.all([
@@ -34,7 +34,7 @@ describe('SNS message verifier', () => {
   });
 
   it('refuses a message signed by a key other than the certificate\'s', async () => {
-    const verifier = new SnsMessageVerifier({ fetchCertificate: snsSigner().fetchCertificate });
+    const verifier = new SnsMessageVerifier({ now: () => new Date(), fetchCertificate: snsSigner().fetchCertificate });
 
     expect(await verifier.verify(snsSigner().sign({ Type: 'Notification' }))).toBe(false);
   });
@@ -42,7 +42,7 @@ describe('SNS message verifier', () => {
   it('refuses a certificate URL that is not https on an SNS host, without fetching it', async () => {
     const signer = snsSigner();
     const fetchCertificate = jest.fn(signer.fetchCertificate);
-    const verifier = new SnsMessageVerifier({ fetchCertificate });
+    const verifier = new SnsMessageVerifier({ now: () => new Date(), fetchCertificate });
 
     const results = await Promise.all([
       'https://evil.example.com/cert.pem',
@@ -79,7 +79,7 @@ describe('SNS message verifier', () => {
     const fetchCertificate = jest.fn<Promise<string>, [string]>()
       .mockRejectedValueOnce(new Error('network down'))
       .mockResolvedValue(signer.certificate);
-    const verifier = new SnsMessageVerifier({ fetchCertificate });
+    const verifier = new SnsMessageVerifier({ now: () => new Date(), fetchCertificate });
 
     const first = await verifier.verify(signer.sign({ Type: 'Notification' }));
     const second = await verifier.verify(signer.sign({ Type: 'Notification' }));

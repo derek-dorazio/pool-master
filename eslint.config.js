@@ -549,22 +549,8 @@ export default tseslint.config(
     // Backend source reads "now" one way: from the Clock its dependencies hand it; only the
     // composition root (index.ts, the wiring.ts and routes.ts files that build a module's services)
     // passes systemClock (#3082,
-    // rules/architecture-rules.md §5 *One clock*). No baseline: the module groups join as each
-    // moves to the injected clock, and the last part of #3082 lints all of core-api.
-    files: [
-      'packages/core-api/src/index.ts',
-      'packages/core-api/src/core/**/*.ts',
-      'packages/core-api/src/plugins/**/*.ts',
-      'packages/core-api/src/modules/client-logs/**/*.ts',
-      'packages/core-api/src/adapters/**/*.ts',
-      'packages/core-api/src/modules/events/**/*.ts',
-      'packages/core-api/src/modules/contests/**/*.ts',
-      'packages/core-api/src/modules/contest-management/**/*.ts',
-      'packages/core-api/src/modules/selections/**/*.ts',
-      'packages/core-api/src/modules/championship/**/*.ts',
-      'packages/core-api/src/modules/cups/**/*.ts',
-      'packages/core-api/src/modules/scoring-families/**/*.ts',
-    ],
+    // rules/architecture-rules.md §5 *One clock*). All of core-api, with no baseline.
+    files: ['packages/core-api/src/**/*.ts'],
     // The log line's own timestamp (core/logger.ts) is not a decision.
     ignores: ['packages/core-api/src/core/clock.ts', 'packages/core-api/src/core/logger.ts', '**/*.test.ts', '**/__tests__/**'],
     plugins: { poolmaster },

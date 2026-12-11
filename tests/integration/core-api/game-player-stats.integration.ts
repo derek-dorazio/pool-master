@@ -112,6 +112,7 @@ function boxScoreSync(lines: () => ProviderPlayerGameStats[]) {
     resolveOfEventValuesOfSource: jest.fn(async (..._input: unknown[]) => 0),
   };
   const sync = new GameBoxScoreSync({
+    now: () => new Date(),
     sportLeagues: new PrismaSportLeagueRepository(prisma),
     providers: { all: () => [balldontlieTestProvider({ hasPlayerStats: true })] },
     boxScoreSource: { listBoxScores: async () => lines() },
@@ -369,6 +370,7 @@ describe('a provider plan with no player stats (#2686)', () => {
     const { league, games } = await footballWeek(1);
     let refused = true;
     const sync = new GameBoxScoreSync({
+      now: () => new Date(),
       sportLeagues: new PrismaSportLeagueRepository(getPrisma()),
       providers: { all: () => [balldontlieTestProvider({ hasPlayerStats: true })] },
       // The provider answers 401 for a plan without the league's stats, which the reader reports as a refusal.
@@ -465,7 +467,7 @@ describe('a Clutch Card settles only after its Games\' box scores are read after
     return { ...week, gameIds, sportEventId, seasonSlotId, contest };
   }
 
-  const scorer = () => new GamePlayerScoreService({ scores: new PrismaGamePlayerScoreRepository(getPrisma()), stats: new PrismaGamePlayerStatRepository(getPrisma()), domainEvents: testDomainEvents() });
+  const scorer = () => new GamePlayerScoreService({ now: () => new Date(), scores: new PrismaGamePlayerScoreRepository(getPrisma()), stats: new PrismaGamePlayerStatRepository(getPrisma()), domainEvents: testDomainEvents() });
   const settlement = () => createContestSettlementService(getPrisma(), undefined, { domainEvents: testDomainEvents(), ...integrationSettlementWiring() });
   /** The scoring jobs the box score writes queued, each run as the job runner would. */
   async function runScoringJobs(sportLeagueId: string) {
@@ -603,7 +605,7 @@ async function contestOnWeek(sportEventIds: readonly string[], status: ContestSt
 }
 
 describe('a Game\'s player scores', () => {
-  const service = () => new GamePlayerScoreService({ scores: new PrismaGamePlayerScoreRepository(getPrisma()), stats: new PrismaGamePlayerStatRepository(getPrisma()), domainEvents: testDomainEvents() });
+  const service = () => new GamePlayerScoreService({ now: () => new Date(), scores: new PrismaGamePlayerScoreRepository(getPrisma()), stats: new PrismaGamePlayerStatRepository(getPrisma()), domainEvents: testDomainEvents() });
 
   it('queues one scoring job naming the changed Games with the box score it writes, and none when the same box score comes again', async () => {
     const { league, games } = await footballWeek(1);
@@ -649,7 +651,7 @@ describe('a Game\'s player scores', () => {
         { providerGameId: '7001', playerExternalId: '100', playerName: null, teamExternalId: CHIEFS_FEED_ID, stats: [{ stat: SportStat.PASSING_YARDS, value: 290 }, { stat: SportStat.PASSING_TOUCHDOWNS, value: 2 }] },
       ]);
       await sync.syncGames(league.id, [games[0].id]);
-      const scoring = new GamePlayerScoreService({
+      const scoring = new GamePlayerScoreService({ now: () => new Date(),
         scores: new PrismaGamePlayerScoreRepository(getAppPrisma()),
         stats: new PrismaGamePlayerStatRepository(getAppPrisma()),
         domainEvents: testDomainEvents({ queue: integrationBackgroundJobs().queue }),
@@ -726,7 +728,7 @@ describe('a Game\'s player scores', () => {
 // A Clutch Card ranks each picked player by their stored Game scores summed under its own
 // composite (#2030): one read for the whole field, however many players it names.
 describe('a contest\'s composite totals', () => {
-  const service = () => new GamePlayerScoreService({ scores: new PrismaGamePlayerScoreRepository(getPrisma()), stats: new PrismaGamePlayerStatRepository(getPrisma()), domainEvents: testDomainEvents() });
+  const service = () => new GamePlayerScoreService({ now: () => new Date(), scores: new PrismaGamePlayerScoreRepository(getPrisma()), stats: new PrismaGamePlayerStatRepository(getPrisma()), domainEvents: testDomainEvents() });
 
   /** Chief 0 catches 5 passes in Game 7001 and 3 in Game 7003, both Chiefs at the Bills; Chief 1 plays in neither. */
   async function scoredWeek() {
@@ -868,6 +870,7 @@ describe('SYNC_EVENT_BOX_SCORES job', () => {
     const sync = new EventBoxScoreSync({
       sportLeagues: new PrismaSportLeagueRepository(appPrisma),
       boxScores: new GameBoxScoreSync({
+        now: () => new Date(),
         sportLeagues: new PrismaSportLeagueRepository(appPrisma),
         providers: { all: () => [balldontlieTestProvider({ hasPlayerStats: true })] },
         boxScoreSource: { listBoxScores: async () => lines() },
@@ -875,7 +878,7 @@ describe('SYNC_EVENT_BOX_SCORES job', () => {
         findings,
         domainEvents,
       }),
-      runLedger: new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(appPrisma), undefined, findings),
+      runLedger: new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(appPrisma), () => new Date(), undefined, findings),
     });
     const payload = { sportLeagueId: week.league.id, sportEventId, sportEventRoundMatchGameIds: gameIds };
     return { ...week, gameIds, run: () => sync.run(payload, { jobId: randomUUID(), attempt: 1, trigger: JobTrigger.SCHEDULE }) };

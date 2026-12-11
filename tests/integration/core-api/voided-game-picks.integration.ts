@@ -151,6 +151,7 @@ function publish(sportEventId: string, games: GameScoreUpdate[]) {
     { category: 'GAME', games },
     { sportEventId },
     {
+      now: () => new Date(),
       prisma: getAppPrisma(),
       providerId: PROVIDER,
       domainEvents,

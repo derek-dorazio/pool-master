@@ -67,7 +67,7 @@ function settleGameJob(sportEventId: string, sportEventRoundMatchId: string): Ba
 
 /** The app's handler map over a watched queue: what a write described, and the wake once it committed. */
 function gameSettlement() {
-  const queue = new BackgroundJobQueue({ jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
+  const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
   const queued = jest.spyOn(queue, 'queued');
   const domainEvents = new RecordingDomainEvents({ queue });
   const decided = (sportEventId: string, sportEventRoundMatchId: string) => domainEvents.collected.filter((event) => event.type === DomainEventType.GAME_DECIDED

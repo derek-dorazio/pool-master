@@ -60,12 +60,12 @@ describe('the sign-in and sign-up limits', () => {
     const saved = { ...process.env };
     try {
       Object.assign(process.env, { SIGN_IN_PER_ADDRESS_PER_MIN: '1', SIGN_IN_PER_IDENTIFIER_PER_MIN: '5', SIGN_UP_PER_ADDRESS_PER_MIN: '5' });
-      const limit = new SignInRateLimit();
+      const limit = new SignInRateLimit({ now: () => new Date() });
       limit.assertSignInAllowed('198.51.100.1', 'riley');
       expect(refusalOf(() => limit.assertSignInAllowed('198.51.100.1', 'sam'))).toEqual({ code: 'SIGN_IN_RATE_LIMITED', statusCode: 429 });
 
       process.env['SIGN_UP_PER_ADDRESS_PER_MIN'] = 'none';
-      expect(() => new SignInRateLimit()).toThrow('SIGN_UP_PER_ADDRESS_PER_MIN must be a whole number of at least 1');
+      expect(() => new SignInRateLimit({ now: () => new Date() })).toThrow('SIGN_UP_PER_ADDRESS_PER_MIN must be a whole number of at least 1');
     } finally {
       process.env = saved;
     }

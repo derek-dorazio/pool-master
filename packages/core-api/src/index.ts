@@ -196,7 +196,7 @@ import { ProviderRateLimitWatch } from './modules/ingestion/findings/provider-ra
 import { PrismaSlotNamePatternRepository } from './adapters/prisma-slot-name-pattern-repository';
 import { PrismaProviderSyncFindingRepository } from './adapters/prisma-provider-sync-finding-repository';
 import { ParticipantService } from './modules/participants/service';
-import { registerConfiguredProviders, type SportDataProviderFactory } from './modules/ingestion/core/provider-bindings';
+import { registerConfiguredProviders, type SportDataProviderFactory } from './modules/ingestion/core/provider-wiring';
 import { createContestService, createContestSettlementService } from './modules/contests/wiring';
 import { rebuildLeaderboardsJobHandler } from './modules/contests/leaderboard-rebuild-job-requests';
 import { settleContestJobHandler } from './modules/contests/settle-slot-job-requests';
@@ -296,7 +296,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   const backgroundJobRepository = new PrismaBackgroundJobRepository(prisma);
   // Each job records what started it: the request, sweep or job's handler under way (#1861).
   // A sync job is keyed to its Provider row from the settings the task holds (#2040).
-  const backgroundJobs = new BackgroundJobQueue({ jobs: backgroundJobRepository, currentStart: currentJobStart, providerIdOf: (code) => providerSettings.byCode(code)?.id });
+  const backgroundJobs = new BackgroundJobQueue({ now: systemClock, jobs: backgroundJobRepository, currentStart: currentJobStart, providerIdOf: (code) => providerSettings.byCode(code)?.id });
   const contestNotices = createContestNotices(prisma, { email, jobs: backgroundJobs, appBaseUrl, logger: app.log });
   // A contest going live or completing queues its league's email as a job (#1387).
   const contestEmailJobs = createContestEmailJobs(prisma, { notices: contestNotices, logger: app.log });
@@ -309,9 +309,10 @@ export function buildApp(options: BuildAppOptions = {}) {
   // The one list of problems the sync found (#1999); the sync raises them, Findings lists them.
   const syncFindingRepository = new PrismaProviderSyncFindingRepository(prisma);
   const syncFindings = new ProviderSyncFindingService({
+    now: systemClock,
     repository: syncFindingRepository,
     providers: providerSettings,
-    participants: new ParticipantService(new PrismaParticipantRepository(prisma), new PrismaParticipantProviderMappingRepository(prisma), domainEvents, app.log),
+    participants: new ParticipantService(new PrismaParticipantRepository(prisma), new PrismaParticipantProviderMappingRepository(prisma), domainEvents, systemClock, app.log),
     slotNamePatterns: new PrismaSlotNamePatternRepository(prisma),
     jobs: backgroundJobs,
     domainEvents,
@@ -337,6 +338,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   });
   // A Provider that keeps rate limiting raises a finding on each league it syncs (#2038).
   const providerRateLimits = new ProviderRateLimitWatch({
+    now: systemClock,
     findings: syncFindings,
     providers: providerSettings,
     syncedLeagues: () => new PrismaSportLeagueRepository(prisma).findEventSynced(),
@@ -400,7 +402,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   const memberJoined = createMemberJoinedNotices(prisma, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log });
   // Admin saves, and provider syncs that load an event's field, clear the public reads CloudFront keeps (#1181).
   const cdn = createCdnInvalidator(process.env, app.log, systemClock);
-  const ingestionPersistence = new IngestionPersistence(prisma, domainEvents, app.log, eventFieldCache, cdn, syncFindings);
+  const ingestionPersistence = new IngestionPersistence(prisma, domainEvents, systemClock, app.log, eventFieldCache, cdn, syncFindings);
   const jobLock = new PostgresJobLock(process.env.DATABASE_URL, app.log);
   const eventLifecycleScheduler = new EventLifecycleScheduler({
     now: systemClock,
@@ -457,7 +459,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     }),
     // A sweepstakes draw's receipts, queued by the draw for the sweep (#1171).
     { kind: DueNotificationKind.DRAW_RECEIPTS, notifications: drawReceipts },
-  ], { jobLock, sweeps: lockedSweeps, logger: app.log, unitOfWork: jobUnitOfWork });
+  ], { jobLock, sweeps: lockedSweeps, logger: app.log, unitOfWork: jobUnitOfWork, now: systemClock });
   const providerSyncRuns = new PrismaProviderSyncRunRepository(prisma);
   // #1175: tables that grow without end are trimmed to their retention periods once a night.
   const nightlyCleanupScheduler = new NightlyCleanupScheduler({
@@ -513,7 +515,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   // Auth (public routes — no JWT required)
   // =========================================================================
   // One sign-in and sign-up limit for every route that signs in or creates an account (#2404).
-  const signInRateLimit = new SignInRateLimit({ logger: app.log });
+  const signInRateLimit = new SignInRateLimit({ now: systemClock, logger: app.log });
   app.register(authModule, { prefix: '/api/v1/auth', email, signInRateLimit });
   app.register(usersModule, { prefix: '/api/v1/users', email, emailPreferences });
   app.register(versionModule, { prefix: '/api/v1/version', operationId: 'getVersion' });
@@ -540,6 +542,7 @@ export function buildApp(options: BuildAppOptions = {}) {
         sportEventId,
       }, 'Ingested live scores (typed LiveScoreResult)');
       return publishLiveScoreUpdate(result, { sportEventId }, {
+        now: systemClock,
         prisma,
         providerId,
         domainEvents,
@@ -551,7 +554,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     },
   };
 
-  const providerSyncRunLedger = new ProviderSyncRunLedger(providerSyncRuns, app.log, syncFindings);
+  const providerSyncRunLedger = new ProviderSyncRunLedger(providerSyncRuns, systemClock, app.log, syncFindings);
   // A synced draft event is released on its own once its ready checks pass, in its league's window (#1823).
   const sportEventAutoReleaseScheduler = new SportEventAutoReleaseScheduler({
     now: systemClock,
@@ -594,7 +597,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     findings: syncFindings,
   });
   // Player ratings (#2028): the events sync asks them which weeks a short window still needs (#2030).
-  const playerRatings = new PlayerRatingService({
+  const playerRatings = new PlayerRatingService({ now: systemClock,
     ratings: new PrismaPlayerRatingRepository(prisma),
     domainEvents,
     findings: syncFindings,
@@ -619,6 +622,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   });
   // Each synced league's roster for its current Season (#2025), queued by the sync tick.
   const leagueRosterSync = new LeagueRosterSync({
+    now: systemClock,
     sportLeagues: new PrismaSportLeagueRepository(prisma),
     seasons: new PrismaSportLeagueSeasonRepository(prisma),
     rosterSource: new ProviderSeasonScheduleReader(prisma, registry),
@@ -630,6 +634,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   });
   // A league's box score read for some of its Games: the BOX_SCORES sync's and the rating backfill's (#2026, #2029).
   const gameBoxScoreSync = new GameBoxScoreSync({
+    now: systemClock,
     sportLeagues: new PrismaSportLeagueRepository(prisma),
     providers: providerSettings,
     boxScoreSource: new ProviderSeasonScheduleReader(prisma, registry),
@@ -647,6 +652,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   const providerHasPlayerStats = (providerCode: ProviderCode) => providerSettings.byCode(providerCode)?.hasPlayerStats === true;
   // The one scheduler of provider syncs (#2009): each minute it queues the due syncs as jobs.
   const syncTick = new SyncTick({
+    now: systemClock,
     unitOfWork: jobUnitOfWork,
     sportLeagues: new PrismaSportLeagueRepository(prisma),
     dueWork: new PrismaSyncDueWorkReader(prisma),
@@ -665,6 +671,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   });
   // Each provider's clock-driven sync findings, one job per provider the tick queues (#2921).
   const providerFindingsCheck = new ProviderFindingsCheck({
+    now: systemClock,
     sportLeagues: new PrismaSportLeagueRepository(prisma),
     dueWork: new PrismaSyncDueWorkReader(prisma),
     registry,
@@ -677,8 +684,9 @@ export function buildApp(options: BuildAppOptions = {}) {
   });
   // An event's field and scores syncs, whoever queued them: the tick, a webhook or Sync now.
   const eventSyncJobs = new EventSyncJobs({
+    now: systemClock,
     sportEvents: new PrismaSportEventRepository(prisma),
-    feeds: new EventFeedSync(registry, ingestionCallbacks, app.log),
+    feeds: new EventFeedSync(registry, ingestionCallbacks, systemClock, app.log),
     syncRuns: providerSyncRuns,
     syncRunLedger: providerSyncRunLedger,
     registry,
@@ -686,6 +694,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     logger: app.log,
   });
   const ingestionService = new IngestionService({
+    now: systemClock,
     registry,
     sportEvents: new PrismaSportEventRepository(prisma),
     syncRuns: providerSyncRuns,
@@ -699,7 +708,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   });
   // The task that runs the background work runs the job runner (#1186); a job it queues itself wakes
   // it, and one an API-only task queued is found by its poll.
-  const gamePlayerScores = new GamePlayerScoreService({
+  const gamePlayerScores = new GamePlayerScoreService({ now: systemClock,
     scores: new PrismaGamePlayerScoreRepository(prisma),
     stats: new PrismaGamePlayerStatRepository(prisma),
     domainEvents,
@@ -707,7 +716,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   // A league's player tier sets, built as each slot falls due (#2030).
   const playerTierSets = createPlayerTierSetService(prisma, { jobs: backgroundJobs, findings: syncFindings }, app.log);
   // The box scores a league's rating windows are missing (#2029), queued by a rating run that finds them.
-  const ratingBoxScoreBackfill = new RatingBoxScoreBackfill({
+  const ratingBoxScoreBackfill = new RatingBoxScoreBackfill({ now: systemClock,
     sportLeagues: new PrismaSportLeagueRepository(prisma),
     ratings: playerRatings,
     dueWork: new PrismaSyncDueWorkReader(prisma),
@@ -719,6 +728,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   });
   // A provider switch's re-map (#2032), queued by a root admin before the switch.
   const providerRemap = new ProviderRemapService({
+    now: systemClock,
     remap: new PrismaProviderRemapRepository(prisma),
     sportLeagues: new PrismaSportLeagueRepository(prisma),
     schedule: seasonSchedule,
@@ -726,7 +736,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     jobs: backgroundJobs,
     logger: app.log,
   });
-  const backgroundJobRunner = new BackgroundJobRunner({
+  const backgroundJobRunner = new BackgroundJobRunner({ now: systemClock,
     jobs: backgroundJobRepository,
     unitOfWork: jobUnitOfWork,
     // A job given up after its leases kept lapsing fails the sync runs it left in progress (#1828).
@@ -755,8 +765,8 @@ export function buildApp(options: BuildAppOptions = {}) {
       REFRESH_SLOT_TIEBREAKERS: (payload) => slotTiebreakers.refresh(payload.sportEventId),
       REFRESH_SEASON_SLOT_DATES: (payload) => seasonSlotDates.refreshFromGames(payload.sportEventId),
       REFRESH_EVENT_LOCKS: (payload) => lockTimes.refreshEventLocks(payload.sportEventId),
-      RECHECK_EVENT_REMINDERS: recheckEventRemindersJobHandler(new PrismaContestRepository(prisma)),
-      RECHECK_ALL_REMINDERS: recheckAllRemindersJobHandler(new PrismaContestRepository(prisma)),
+      RECHECK_EVENT_REMINDERS: recheckEventRemindersJobHandler(new PrismaContestRepository(prisma), systemClock),
+      RECHECK_ALL_REMINDERS: recheckAllRemindersJobHandler(new PrismaContestRepository(prisma), systemClock),
       VOID_UNPLAYED_GAME_PICKS: voidUnplayedGamePicksJobHandler(gamePickVoids),
       REOPEN_VOIDED_ENTRY_WEEKS: reopenVoidedEntryWeeksJobHandler(gamePickVoids),
       SYNC_LEAGUE_ROSTER: (payload, context) => leagueRosterSync.run(payload, context),
@@ -866,7 +876,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   app.register(platformModule, { prefix: '/api/v1/platform', ingestionConfigService, platformSettingsService, cdn });
   app.register(emailTestModule, { prefix: '/api/v1/platform/email', emailTest });
   app.register(systemEmailModule, { prefix: '/api/v1/platform/emails', systemEmails });
-  const activity = new ActivityService({
+  const activity = new ActivityService({ now: systemClock,
     jobs: backgroundJobRepository,
     retries: backgroundJobs,
     syncRuns: providerSyncRuns,
@@ -883,16 +893,18 @@ export function buildApp(options: BuildAppOptions = {}) {
     providerSettings: new ProviderSettingsService({ repository: providerSettingsRepository, store: providerSettings, webhooks: providerWebhooks, logger: app.log }),
   });
   app.register(syncFindingsModule, { prefix: '/api/v1/ingestion/sync-findings', syncFindings });
-  app.register(upcomingStartsModule, { prefix: '/api/v1/ingestion/upcoming-starts', upcomingStarts: new UpcomingStartsService({ reader: new PrismaUpcomingStartsReader(prisma) }) });
+  app.register(upcomingStartsModule, { prefix: '/api/v1/ingestion/upcoming-starts', upcomingStarts: new UpcomingStartsService({ reader: new PrismaUpcomingStartsReader(prisma), findings: syncFindings, now: systemClock }) });
   app.register(activityModule, { prefix: '/api/v1/activity', activity });
   app.register(customersModule, {
     prefix: '/api/v1/customers',
-    customers: new CustomerService({ reader: new PrismaCustomerReader(prisma), logger: app.log }),
+    customers: new CustomerService({ now: systemClock, reader: new PrismaCustomerReader(prisma), logger: app.log }),
   });
   app.register(clientLogsModule, { prefix: '/api/v1/client-logs' });
   app.register(providerWebhooksModule, {
     prefix: '/api/v1/provider-webhooks',
+    now: systemClock,
     notifications: new ProviderNotificationService({
+      now: systemClock,
       sportEvents: new PrismaSportEventRepository(prisma),
       games: new PrismaSportEventRoundMatchGameRepository(prisma),
       sportLeagues: new PrismaSportLeagueRepository(prisma),
@@ -906,7 +918,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   app.register(emailEventsModule, {
     prefix: '/api/v1/email',
     deliveryEvents,
-    verifier: new SnsMessageVerifier(),
+    verifier: new SnsMessageVerifier({ now: systemClock }),
     topicArn: readSesEventsTopicArn(),
   });
   app.register(emailUnsubscribeModule, { prefix: '/api/v1/email', preferences: emailPreferences });

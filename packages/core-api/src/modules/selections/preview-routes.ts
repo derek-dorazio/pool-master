@@ -1,3 +1,4 @@
+import { leagueMembershipCache } from '../../core/wiring';
 import type { FastifyInstance } from 'fastify';
 // Registers the named components this module's routes $ref (#192).
 import '@poolmaster/shared/dto';
@@ -22,7 +23,7 @@ export function pickPreviewModule(fastify: FastifyInstance, opts: PlanModuleOpti
   void fastify.register(schemaComponentsPlugin);
 
   const prisma = getAppPrisma(fastify);
-  const membershipRepo = new PrismaLeagueMembershipRepository(prisma);
+  const membershipRepo = new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache);
   const handlers = createPickPreviewHandlers(
     createSelectionService(prisma, fastify.log, { planEntitlements: opts.planEntitlements, domainEvents: opts.domainEvents }),
     // The preview only reads (previewGames), but it builds the same PredictionService, whose

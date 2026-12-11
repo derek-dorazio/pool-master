@@ -40,7 +40,7 @@ function setup({ status = SeasonSlotStatus.COMPLETED, candidates = [candidate('c
 } = {}) {
   const slot: SlotStatusState = { seasonSlotId: SLOT, seasonCompetitionId: 'competition-1', sportLeagueId: 'nfl', status, isTestData: false, feedFinal: true, matchStatuses };
   const jobRows = inMemoryBackgroundJobs();
-  const queue = new BackgroundJobQueue({ jobs: jobRows, currentStart: testCurrentJobStart });
+  const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart });
   const enqueueAll = jest.spyOn(queue, 'enqueueAll');
   const resettles = {
     findCandidates: mockFn<ContestResettleRepository['findCandidates']>(async () => candidates),
@@ -304,7 +304,7 @@ describe('a correction\'s automatic Re-settle of a slot', () => {
     const { service, jobRows } = setup({ now: LATER, matchStatuses: [MatchStatus.IN_PROGRESS] });
     await service.resettleSlotContests(correctionPayload);
 
-    const queue = new BackgroundJobQueue({ jobs: jobRows, currentStart: testCurrentJobStart });
+    const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart });
     await queue.enqueueAll([resettleSlotContestsJob(queue, { of: ResettleOf.CORRECTION, seasonSlotId: SLOT, sportEventId: EVENT, requestedAt: new Date(LATER.getTime() + 30 * 60_000) })]);
 
     expect(jobRows.rows.filter((row) => row.type === BackgroundJobType.RESETTLE_SLOT_CONTESTS).map((row) => row.payload)).toEqual([

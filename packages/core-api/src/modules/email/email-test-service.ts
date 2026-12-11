@@ -5,6 +5,7 @@
  * this email's first try, so the Email settings can show what happened; it never waits for the
  * rest of the queue.
  */
+import type { Clock } from '../../core/clock';
 import type { EmailMessageRepository, UnitOfWork, UserRepository } from '@poolmaster/shared/db';
 import { NO_EMAIL_SUBJECT, EmailMessageStatus, EmailTemplateKey, type EmailMessage, formatPersonName } from '@poolmaster/shared/domain';
 import type { EmailSender } from './email-sender';
@@ -24,7 +25,7 @@ export interface EmailTestServiceOptions {
   environment: string;
   /** Queues the email in a unit of work of its own, committed before the wait for the sender's try (#3005). */
   unitOfWork: UnitOfWork;
-  now?: () => Date;
+  now: Clock;
   sleep?: (ms: number) => Promise<void>;
 }
 
@@ -36,11 +37,11 @@ function awaitingFirstTry(message: EmailMessage): boolean {
 
 /** Sends the root admin's test email through the normal send path. */
 export class EmailTestService {
-  private readonly now: () => Date;
+  private readonly now: Clock;
   private readonly sleep: (ms: number) => Promise<void>;
 
   constructor(private readonly options: EmailTestServiceOptions) {
-    this.now = options.now ?? (() => new Date());
+    this.now = options.now;
     this.sleep = options.sleep ?? ((ms) => new Promise((resolve) => { setTimeout(resolve, ms); }));
   }
 

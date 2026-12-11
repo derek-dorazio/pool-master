@@ -14,7 +14,7 @@ import { fakeLogger } from '../../support/fake-logger';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { moveEventStatus } from '../../support/sport-event-status';
 import { post, reg } from '../../support/provider-places';
-import { timed } from '../../support/timed-starts';
+import { dateOnly, timed } from '../../support/timed-starts';
 
 // A synced league's game week takes its games from its provider (domain-model-concepts §1 *The sync owns events*, #1728), against an
 // in-memory store and the real bracket service: what a draft loads and replaces, what a released
@@ -34,8 +34,10 @@ const KICKOFF = new Date('2026-11-15T18:00:00.000Z');
 const HOUR = 60 * 60 * 1000;
 const TEAMS = ['Bears', 'Lions', 'Packers', 'Vikings'] as const;
 
-function setup({ status = SportEventStatus.DRAFT, synced = true, rounds = 1, neutralSite = false, slotKind, seriesGames }: {
+function setup({ status = SportEventStatus.DRAFT, synced = true, rounds = 1, neutralSite = false, slotKind, seriesGames, entered = [] }: {
   status?: Status; synced?: boolean; rounds?: number; neutralSite?: boolean;
+  /** The Games, by provider id, whose kickoff a root admin entered (#3066). */
+  entered?: readonly string[];
   /** The kind of the event's one slot; the store's test slot when not given. */
   slotKind?: SlotKind;
   /** The longest series the event's one slot plays (best of), when it plays series. */
@@ -77,6 +79,7 @@ function setup({ status = SportEventStatus.DRAFT, synced = true, rounds = 1, neu
   });
   const logger = fakeLogger();
   const games = store.gameRepo();
+  const holds = kickoffHolds(entered);
   const service = new ProviderGameSlateService({
     sportEvents: store.sportEventRepo(),
     matches: store.matchRepo(),
@@ -86,12 +89,28 @@ function setup({ status = SportEventStatus.DRAFT, synced = true, rounds = 1, neu
     seats: NO_SEATS,
     bracket,
     rounds: new SportEventRoundService({ rounds: store.roundRepo() }),
+    findings: holds.findings,
     domainEvents: testDomainEvents(),
     logger,
   });
   const matchesNow = async () => (await store.matchRepo().findBySportEvent(event.id))
     .map((match) => [match.matchNumber, homeAwayOf(match).homeSportEventParticipantId, homeAwayOf(match).awaySportEventParticipantId, match.scheduledDate?.toISOString() ?? null]);
-  return { store, event, field, bracket, service, logger, matchesNow, games };
+  return { store, event, field, bracket, service, logger, matchesNow, games, released: holds.released };
+}
+
+/**
+ * The kickoffs root admins entered (#3066), as the findings service answers them: the Games'
+ * provider ids held, and each release the sync asks for.
+ */
+function kickoffHolds(entered: readonly string[] = []) {
+  const released: string[][] = [];
+  return {
+    released,
+    findings: {
+      enteredKickoffValuesOfSource: async (_source: string, input: { providerValues: readonly string[] }) => new Set(input.providerValues.filter((value) => entered.includes(value))),
+      releaseEnteredKickoffsOfSource: async (_source: string, input: { providerValues: readonly string[] }) => { released.push([...input.providerValues]); return input.providerValues.length; },
+    },
+  };
 }
 
 function game(id: string, home: string, away: string, hoursAfterKickoff: number): ProviderScheduledGame {
@@ -232,6 +251,23 @@ describe('ProviderGameSlateService', () => {
       expect((await kickoffs(store, event.id))[0]).toEqual([2, twoAt.toISOString()]);
     });
 
+    it('keeps a later Game\'s kickoff a root admin entered while the feed sends its day only, and takes the feed\'s timed start, releasing the entry, once it sends one', async () => {
+      const { service, event, store, released } = setup({ seriesGames: 3, entered: ['s3'] });
+      const twoAt = new Date(KICKOFF.getTime() + 2 * DAY);
+      const entered = new Date(KICKOFF.getTime() + 4 * DAY + 3 * HOUR);
+      await service.syncGames({ sportEventId: event.id, providerId: PROVIDER, externalId: WEEK_EVENT, games: [series(twoAt, entered)] });
+      const dayOnly = { ...series(twoAt, entered), games: [{ providerGameId: 's1', gameNumber: 1 }, { providerGameId: 's2', gameNumber: 2, startsAt: timed(twoAt) }, { providerGameId: 's3', gameNumber: 3, startsAt: dateOnly(new Date(KICKOFF.getTime() + 4 * DAY)) }] };
+
+      await service.syncGames({ sportEventId: event.id, providerId: PROVIDER, externalId: WEEK_EVENT, games: [dayOnly] });
+      expect((await kickoffs(store, event.id))[1]).toEqual([3, entered.toISOString()]);
+      expect(released).toEqual([]);
+
+      const fedAt = new Date(KICKOFF.getTime() + 4 * DAY + 5 * HOUR);
+      await service.syncGames({ sportEventId: event.id, providerId: PROVIDER, externalId: WEEK_EVENT, games: [series(twoAt, fedAt)] });
+      expect((await kickoffs(store, event.id))[1]).toEqual([3, fedAt.toISOString()]);
+      expect(released).toEqual([['s3']]);
+    });
+
     it('writes nothing again when every later Game already holds its game\'s start', async () => {
       const { service, event, games } = setup({ seriesGames: 3 });
       const listed = series(new Date(KICKOFF.getTime() + 2 * DAY), new Date(KICKOFF.getTime() + 4 * DAY));
@@ -363,6 +399,35 @@ describe('ProviderGameSlateService', () => {
       expect.objectContaining({ sportEventId: event.id, unmatchedPairings: [[field.Packers, field.Vikings].sort().join('|')] }),
       expect.any(String),
     );
+  });
+
+  it('keeps a released week\'s kickoff a root admin entered while the feed sends none or its day only, and takes the feed\'s timed kickoff, releasing the entry, at the same instant too', async () => {
+    const { service, event, store, matchesNow, released } = setup({ entered: ['g1'] });
+    await service.syncGames({ sportEventId: event.id, providerId: PROVIDER, externalId: WEEK_EVENT, games: WEEK });
+    await moveEventStatus(store.sportEventRepo(), event.id, SportEventStatus.SCHEDULED);
+    const gameOneKickoff = async () => (await matchesNow()).find(([matchNumber]) => matchNumber === 1)?.[3];
+    const withGameOne = (scheduledAt: ProviderScheduledGame['scheduledAt']) => [WEEK[0], { ...game('g1', 'Bears', 'Lions', 0), scheduledAt }];
+
+    await service.syncGames({ sportEventId: event.id, providerId: PROVIDER, externalId: WEEK_EVENT, games: withGameOne(null) });
+    await service.syncGames({ sportEventId: event.id, providerId: PROVIDER, externalId: WEEK_EVENT, games: withGameOne(dateOnly(new Date(KICKOFF.getTime() - 20 * HOUR))) });
+    expect(await gameOneKickoff()).toBe(KICKOFF.toISOString());
+    expect(released).toEqual([]);
+
+    await service.syncGames({ sportEventId: event.id, providerId: PROVIDER, externalId: WEEK_EVENT, games: withGameOne(timed(KICKOFF)) });
+    expect(await gameOneKickoff()).toBe(KICKOFF.toISOString());
+    expect(released).toEqual([['g1']]);
+  });
+
+  it('moves a released week\'s kickoff to the feed\'s day only when no root admin entered it', async () => {
+    const { service, event, store, matchesNow, released } = setup();
+    await service.syncGames({ sportEventId: event.id, providerId: PROVIDER, externalId: WEEK_EVENT, games: WEEK });
+    await moveEventStatus(store.sportEventRepo(), event.id, SportEventStatus.SCHEDULED);
+    const day = new Date(KICKOFF.getTime() - 20 * HOUR);
+
+    await service.syncGames({ sportEventId: event.id, providerId: PROVIDER, externalId: WEEK_EVENT, games: [WEEK[0], { ...game('g1', 'Bears', 'Lions', 0), scheduledAt: dateOnly(day) }] });
+
+    expect((await matchesNow()).find(([matchNumber]) => matchNumber === 1)?.[3]).toBe(day.toISOString());
+    expect(released).toEqual([]);
   });
 
   it('moves a released week\'s postponed game to the provider\'s new kickoff, leaving it postponed', async () => {
@@ -504,6 +569,7 @@ describe('ProviderGameSlateService', () => {
         seats,
         bracket,
         rounds: new SportEventRoundService({ rounds: store.roundRepo() }),
+        findings: kickoffHolds().findings,
         domainEvents: testDomainEvents(),
         logger,
       });
@@ -776,6 +842,7 @@ describe('ProviderGameSlateService', () => {
         seats: seats(field),
         bracket,
         rounds: new SportEventRoundService({ rounds: store.roundRepo() }),
+        findings: kickoffHolds().findings,
         domainEvents: testDomainEvents(),
         logger: fakeLogger(),
       });

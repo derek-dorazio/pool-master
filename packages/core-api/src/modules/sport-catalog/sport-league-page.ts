@@ -3,6 +3,7 @@
  * reader gathers each read's facts in a fixed number of grouped queries; everything here is
  * computed from them, with the Sports page's overview rules for health and issues.
  */
+import type { Clock } from '../../core/clock';
 import type {
   SportEventPageFacts,
   SportEventPlayerFieldRow,
@@ -49,14 +50,14 @@ export interface SportLeaguePageServiceDeps {
    */
   webhookProviderIds: () => readonly string[];
   /** The clock a draft's planned release is judged by (its next slot to start, #2049). */
-  now?: () => Date;
+  now: Clock;
 }
 
 export class SportLeaguePageService {
   constructor(private readonly deps: SportLeaguePageServiceDeps) {}
 
   private now(): Date {
-    return this.deps.now?.() ?? new Date();
+    return this.deps.now();
   }
 
   /** Null when the league does not exist. */

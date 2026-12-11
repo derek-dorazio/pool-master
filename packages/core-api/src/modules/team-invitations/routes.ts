@@ -1,3 +1,5 @@
+import { leagueMembershipCache } from '../../core/wiring';
+import { systemClock } from '../../core/clock';
 import type { FastifyInstance } from 'fastify';
 // Registers ErrorEnvelope, which this module's error responses $ref (#192).
 import '@poolmaster/shared/dto/errors.dto';
@@ -29,18 +31,18 @@ export function teamInvitationsModule(fastify: FastifyInstance, opts: MailModule
 
   const prisma = getAppPrisma(fastify);
   const invitationRepo = new PrismaSquadOwnerInvitationRepository(prisma);
-  const membershipRepo = new PrismaLeagueMembershipRepository(prisma);
+  const membershipRepo = new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache);
   const squadRepo = new PrismaSquadRepository(prisma);
   const squadMembershipRepo = new PrismaSquadMembershipRepository(prisma);
   const userRepo = new PrismaUserRepository(prisma);
-  const service = new SquadOwnerInvitationService({
+  const service = new SquadOwnerInvitationService({ now: systemClock,
     squadOwnerInvitations: invitationRepo,
     leagueMemberships: membershipRepo,
     squads: squadRepo,
     squadMemberships: squadMembershipRepo,
     users: userRepo,
     leagues: new PrismaLeagueRepository(prisma),
-    membershipTransaction: new PrismaMembershipTransaction(prisma),
+    membershipTransaction: new PrismaMembershipTransaction(prisma, leagueMembershipCache),
     email: opts.email,
     memberJoined: opts.memberJoined,
     appBaseUrl: readApplicationBaseUrl(process.env),
@@ -51,7 +53,7 @@ export function teamInvitationsModule(fastify: FastifyInstance, opts: MailModule
   // that builds its handler, with an AuthService and the process's one sign-up limit.
   const registerAndAcceptInvitation = createRegisterAndAcceptOwnerInvitationHandler(
     service,
-    { authService: new AuthService(userRepo, prisma, fastify.log), signInRateLimit: opts.signInRateLimit },
+    { authService: new AuthService(userRepo, prisma, systemClock, fastify.log), signInRateLimit: opts.signInRateLimit },
   );
 
   fastify.get('/:inviteCode', {

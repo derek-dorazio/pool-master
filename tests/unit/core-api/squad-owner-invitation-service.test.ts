@@ -184,7 +184,7 @@ describe('SquadOwnerInvitationService', () => {
     });
     // #202 step 3.6 — the email lookup goes through `UserRepository.findByEmail`.
     const users = fakeUserRepo({ findByEmail: jest.fn().mockResolvedValue({ id: 'user-2', email: 'member@example.com' }) });
-    const service = new SquadOwnerInvitationService(passThroughMembershipTransaction({
+    const service = new SquadOwnerInvitationService(passThroughMembershipTransaction({ now: () => new Date(),
       squadOwnerInvitations: createInvitationRepo(),
       leagueMemberships: membershipRepo,
       squads: createSquadRepo(),
@@ -228,7 +228,7 @@ describe('SquadOwnerInvitationService', () => {
     const squadMembershipRepo = createSquadMembershipRepo();
     // #202 step 3.6 — the email lookup goes through `UserRepository.findByEmail`.
     const users = fakeUserRepo({ findByEmail: jest.fn().mockResolvedValue({ id: 'user-9', email: 'outside@example.com' }) });
-    const service = new SquadOwnerInvitationService(passThroughMembershipTransaction({
+    const service = new SquadOwnerInvitationService(passThroughMembershipTransaction({ now: () => new Date(),
       squadOwnerInvitations: invitationRepo,
       leagueMemberships: membershipRepo,
       squads: createSquadRepo(),
@@ -290,7 +290,7 @@ describe('SquadOwnerInvitationService', () => {
       ...overrides.squadMemberships,
     });
     const invitationRepo = createInvitationRepo();
-    const service = new SquadOwnerInvitationService(passThroughMembershipTransaction({
+    const service = new SquadOwnerInvitationService(passThroughMembershipTransaction({ now: () => new Date(),
       squadOwnerInvitations: invitationRepo,
       leagueMemberships: membershipRepo,
       squads: createSquadRepo(),
@@ -363,7 +363,7 @@ describe('SquadOwnerInvitationService', () => {
       });
       return {
         invitationRepo,
-        service: new SquadOwnerInvitationService(passThroughMembershipTransaction({
+        service: new SquadOwnerInvitationService(passThroughMembershipTransaction({ now: () => new Date(),
           squadOwnerInvitations: invitationRepo,
           leagueMemberships: createMembershipRepo(),
           squads: createSquadRepo(),
@@ -461,7 +461,7 @@ describe('SquadOwnerInvitationService', () => {
     const membershipRepo = createMembershipRepo({
       findByLeagueAndUser: jest.fn().mockResolvedValue(null),
     });
-    const service = new SquadOwnerInvitationService(passThroughMembershipTransaction({
+    const service = new SquadOwnerInvitationService(passThroughMembershipTransaction({ now: () => new Date(),
       squadOwnerInvitations: invitationRepo,
       leagueMemberships: membershipRepo,
       squads: createSquadRepo(),
@@ -502,7 +502,7 @@ describe('SquadOwnerInvitationService', () => {
         { ...BEER_BELLIES, id: 'squad-2', name: 'Weekend Hackers', isActive: false },
       ]),
     });
-    const service = new SquadOwnerInvitationService(passThroughMembershipTransaction({
+    const service = new SquadOwnerInvitationService(passThroughMembershipTransaction({ now: () => new Date(),
       squadOwnerInvitations: createInvitationRepo({
         findByLeague: jest.fn().mockResolvedValue([
           invitation('invite-1', 'squad-1'),
@@ -545,7 +545,7 @@ describe('SquadOwnerInvitationService', () => {
         updatedAt: new Date(),
       }),
     });
-    const service = new SquadOwnerInvitationService(passThroughMembershipTransaction({
+    const service = new SquadOwnerInvitationService(passThroughMembershipTransaction({ now: () => new Date(),
       squadOwnerInvitations: createInvitationRepo(),
       leagueMemberships: membershipRepo,
       squads: createSquadRepo(),

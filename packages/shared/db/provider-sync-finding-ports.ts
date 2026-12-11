@@ -53,6 +53,13 @@ export interface ProviderSyncFindingOpenCount {
 }
 
 /** The sync findings table (#1999): one row per kind and subject. */
+/** A finding's subject by its event, the Provider row it is at, and that Provider's value (#3066). */
+export interface WaivedSubject {
+  sportEventId: string;
+  providerId: string;
+  providerValue: string;
+}
+
 export interface ProviderSyncFindingRepository {
   /**
    * Raises each finding in a fixed number of statements, however many: a new subject gets a row,
@@ -66,6 +73,12 @@ export interface ProviderSyncFindingRepository {
    * subjects a root admin set aside, which the sync then leaves as the admin left them. One read.
    */
   findWaivedValues(filter: { kind: ProviderSyncFindingKind; sportEventId: string; providerId: string; providerValues: readonly string[] }): Promise<Set<string>>;
+  /**
+   * Which of these subjects (an event, a Provider row and its value) hold a WAIVED finding of the
+   * kind (#3066): `findWaivedValues` for many events and Providers at once. One read, none for no
+   * subjects.
+   */
+  findWaivedSubjects(filter: { kind: ProviderSyncFindingKind; subjects: readonly WaivedSubject[] }): Promise<WaivedSubject[]>;
   /** How many OPEN findings of this severity a sport league has (#2032): one count. */
   countOpen(filter: { sportLeagueId: string; severity: ProviderSyncFindingSeverity }): Promise<number>;
   /**
@@ -89,6 +102,12 @@ export interface ProviderSyncFindingRepository {
    * list empty or not: missing data never resolves a finding (#2997).
    */
   resolveOpenOfEventAtProviderExceptValues(question: OfEventAtProvider & { exceptProviderValues: readonly string[] }, resolvedAt: Date): Promise<number>;
+  /**
+   * An event's WAIVED findings of the kind against a Provider about one of these provider values
+   * (#3066): a hold a root admin's entry left, which the feed's own value now ends. One statement,
+   * and none for no values.
+   */
+  resolveWaivedOfEventValues(question: OpenOfKind & { sportEventId: string; providerId: string; providerValues: readonly string[] }, resolvedAt: Date): Promise<number>;
   /** An event's findings naming a Provider about one of these provider values (#2476): the subjects a sync found fixed. */
   resolveOpenOfEventValues(question: OfEventAtProvider & { providerValues: readonly string[] }, resolvedAt: Date): Promise<number>;
   /** The findings of one sync's subject (#2092): its league, its event (null for a league's events sync), Provider and sync kind. */

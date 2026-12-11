@@ -68,7 +68,7 @@ function setup(options: {
   const email = emailServiceOver(options.mail ?? recordingMail().provider, outbox);
   const appBaseUrl = options.appBaseUrl ?? 'http://localhost:5173';
 
-  const service = new InvitationService({
+  const service = new InvitationService({ now: () => new Date(),
     invitations: world.leagueInvitations,
     memberships: world.memberships,
     leagues: world.leagues,
@@ -89,7 +89,7 @@ function setup(options: {
         squadMemberships: world.squadMemberships,
         users: world.users,
         email,
-        jobs: new BackgroundJobQueue({ jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart }),
+        jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart }),
         readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),
         appBaseUrl,
       })

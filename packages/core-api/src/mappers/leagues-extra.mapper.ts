@@ -39,6 +39,7 @@ export function mapLeagueMembershipToDto(
 export function mapLeagueInvitationToDto(
   invitation: LeagueInvitation,
   emailState: EmailMessageState | null,
+  now: Date,
 ): LeagueInvitationDto {
   return {
     id: invitation.id,
@@ -47,7 +48,7 @@ export function mapLeagueInvitationToDto(
     inviteCode: invitation.inviteCode,
     inviteType: invitation.inviteType,
     // Where it stands as it is read, expiry included (#2411): the web app shows this, never the clock.
-    status: invitationStateOf(invitation, new Date()),
+    status: invitationStateOf(invitation, now),
     maxUses: invitation.maxUses,
     currentUses: invitation.currentUses,
     invitedBy: invitation.invitedBy,

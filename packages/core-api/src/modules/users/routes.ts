@@ -12,6 +12,7 @@
  * None of these responses carries viewer context — who is asking is not a property of the user
  * being read (access rule A8).
  */
+import { systemClock } from '../../core/clock';
 import type { FastifyInstance } from 'fastify';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
@@ -82,11 +83,11 @@ export function usersModule(fastify: FastifyInstance, opts: UsersModuleOptions):
     users,
     prisma,
     new PasswordChangedNotifier(users, opts.email, appBaseUrl, fastify.log),
-    new EmailChangeUndoService({ users, prisma, emailChanges: new PrismaEmailChangeTransaction(prisma), email: opts.email, appBaseUrl, logger: fastify.log }),
-    new PasswordResetService({ users, prisma, email: opts.email, appBaseUrl, logger: fastify.log }),
-    fastify.log,
+    new EmailChangeUndoService({ now: systemClock, users, prisma, emailChanges: new PrismaEmailChangeTransaction(prisma), email: opts.email, appBaseUrl, logger: fastify.log }),
+    new PasswordResetService({ now: systemClock, users, prisma, email: opts.email, appBaseUrl, logger: fastify.log }),
+    systemClock, fastify.log,
   );
-  const authService = new AuthService(users, prisma, fastify.log);
+  const authService = new AuthService(users, prisma, systemClock, fastify.log);
   const payments = new PaymentHistoryService({ payments: new PrismaLeaguePaymentRepository(prisma), logger: fastify.log });
   const handlers = createUserHandlers(service, authService, opts.emailPreferences, payments);
 

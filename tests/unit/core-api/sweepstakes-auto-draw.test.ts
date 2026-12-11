@@ -28,11 +28,11 @@ function autoDraws(due: string[], drawWhenDue: (contestId: string) => Promise<Sw
   const scheduler = runnableSweep((sweeps) => new SweepstakesAutoDrawScheduler({ sweeps,
     unitOfWork: passThroughUnitOfWork,
     contests: { findSweepstakesDueForDraw },
-    jobs: new BackgroundJobQueue({ jobs: jobRows, currentStart: testCurrentJobStart }),
+    jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
     jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
     now: () => NOW,
   }));
-  const runner = new BackgroundJobRunner({
+  const runner = new BackgroundJobRunner({ now: () => new Date(),
     unitOfWork: passThroughUnitOfWork,
     jobs: jobRows,
     handlers: jobHandlers({ DRAW_SWEEPSTAKES: drawSweepstakesJobHandler({ drawWhenDue }, { raise, resolveOfEvent }, fakeLogger()) }),
@@ -61,7 +61,7 @@ describe('SweepstakesAutoDrawScheduler', () => {
       const scheduler = runnableSweep((sweeps) => new SweepstakesAutoDrawScheduler({ sweeps, now: () => new Date(),
         unitOfWork: passThroughUnitOfWork,
         contests: { findSweepstakesDueForDraw },
-        jobs: new BackgroundJobQueue({ jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart }),
+        jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart }),
         jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
         logger,
       }));
@@ -82,7 +82,7 @@ describe('SweepstakesAutoDrawScheduler', () => {
     const scheduler = runnableSweep((sweeps) => new SweepstakesAutoDrawScheduler({ sweeps, now: () => new Date(),
       unitOfWork: passThroughUnitOfWork,
       contests: { findSweepstakesDueForDraw },
-      jobs: new BackgroundJobQueue({ jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart }),
+      jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart }),
       jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
     }));
     const before = Date.now();

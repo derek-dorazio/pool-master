@@ -12,6 +12,7 @@
  * the old hours, so one added earlier than those stored would otherwise never be sent.
  */
 
+import type { Clock } from '../../core/clock';
 import { z } from 'zod';
 import { BackgroundJobType, type BackgroundJobOutcome, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import type { ContestRepository } from '@poolmaster/shared/db';
@@ -60,7 +61,7 @@ export const recheckRemindersOnGameDecidedHandler: DomainEventHandler<typeof Dom
  * The RECHECK_EVENT_REMINDERS job's handler: marks the event's open and live contests due for the
  * reminder sweep now. It reports no count: the sweep, not the job, decides what is sent.
  */
-export function recheckEventRemindersJobHandler(contests: Pick<ContestRepository, 'recheckReminders'>, now: () => Date = () => new Date()) {
+export function recheckEventRemindersJobHandler(contests: Pick<ContestRepository, 'recheckReminders'>, now: Clock) {
   return async (payload: RecheckEventRemindersJobPayload): Promise<BackgroundJobOutcome> => {
     await contests.recheckReminders({ sportEventId: payload.sportEventId }, now());
     return { changedCount: 0 };
@@ -82,7 +83,7 @@ export const recheckAllRemindersHandler: DomainEventHandler<typeof DomainEventTy
  * The RECHECK_ALL_REMINDERS job's handler: marks every open and live contest due for the reminder
  * sweep now, in one statement. The sweep works each one's next reminder out from the new hours.
  */
-export function recheckAllRemindersJobHandler(contests: Pick<ContestRepository, 'recheckReminders'>, now: () => Date = () => new Date()) {
+export function recheckAllRemindersJobHandler(contests: Pick<ContestRepository, 'recheckReminders'>, now: Clock) {
   return async (): Promise<BackgroundJobOutcome> => {
     await contests.recheckReminders({ everyOpenContest: true }, now());
     return { changedCount: 0 };

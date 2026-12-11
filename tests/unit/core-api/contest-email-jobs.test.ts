@@ -143,7 +143,7 @@ describe('ContestEmailJobs', () => {
 });
 
 describe('contest email job requests', () => {
-  const queue = new BackgroundJobQueue({ jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
+  const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
 
   it('keys each job by its type and contest, so a second move before it runs queues nothing more', () => {
     expect(contestStartedEmailsJob(queue, 'contest-1', 'sport-event-1')).toEqual({
@@ -198,7 +198,7 @@ describe('contest email job requests', () => {
     });
 
     it('builds a job keyed by the contest and the change, and refuses a change with no start', () => {
-      const queue = new BackgroundJobQueue({ jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
+      const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
 
       expect(contestEventChangedEmailsJob(queue, 'contest-1', { id: 'sport-event-1', startDate: new Date('2026-04-16T11:40:00.000Z') }, { kind: 'CANCELLED' })).toEqual({
         type: BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS,
@@ -259,7 +259,7 @@ describe('contest email job requests', () => {
     });
 
     it('builds a job keyed by the contest, the event and the new start, so a later reopen is its own job', () => {
-      const queue = new BackgroundJobQueue({ jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
+      const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
 
       expect(contestReopenedEmailsJob(queue, 'contest-1', 'sport-event-1', new Date(reopen.startsAt))).toEqual({
         type: BackgroundJobType.CONTEST_REOPENED_EMAILS,

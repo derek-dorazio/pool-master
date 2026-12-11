@@ -8,6 +8,7 @@
  * Each access rule from docs/DOMAIN-OPERATIONS.md that motivated a method is asserted
  * here, because "the port exists" was exactly the state that produced the problem.
  */
+import { leagueMembershipCache } from '../../../packages/core-api/src/core/wiring';
 import { randomUUID } from 'node:crypto';
 import {
   getAppPrisma,
@@ -430,7 +431,7 @@ describe('identity cluster repositories (#202)', () => {
   describe('LeagueMembershipRepository.countActiveByLeagues', () => {
     it('counts active members per league and omits leagues with none', async () => {
       const prisma = getPrisma();
-      const repo = new PrismaLeagueMembershipRepository(getAppPrisma());
+      const repo = new PrismaLeagueMembershipRepository(getAppPrisma(), leagueMembershipCache);
 
       const busy = await createLeague(prisma, `${LEAGUE_CODE_PREFIX}D1`, 'Busy');
       const quiet = await createLeague(prisma, `${LEAGUE_CODE_PREFIX}D2`, 'Quiet');
@@ -469,7 +470,7 @@ describe('identity cluster repositories (#202)', () => {
     });
 
     it('returns an empty map for no league ids, without querying', async () => {
-      const repo = new PrismaLeagueMembershipRepository(getAppPrisma());
+      const repo = new PrismaLeagueMembershipRepository(getAppPrisma(), leagueMembershipCache);
 
       await expect(repo.countActiveByLeagues([])).resolves.toEqual(new Map());
     });
@@ -478,7 +479,7 @@ describe('identity cluster repositories (#202)', () => {
   describe('LeagueMembershipRepository.findActiveJoinedSince (#903)', () => {
     it("finds every league's active memberships joined at or after the time, in the order they joined, leaving out earlier and inactive ones", async () => {
       const prisma = getPrisma();
-      const repo = new PrismaLeagueMembershipRepository(getAppPrisma());
+      const repo = new PrismaLeagueMembershipRepository(getAppPrisma(), leagueMembershipCache);
       const first = await createLeague(prisma, `${LEAGUE_CODE_PREFIX}J1`, 'Joins One');
       const second = await createLeague(prisma, `${LEAGUE_CODE_PREFIX}J2`, 'Joins Two');
       const [early, late, left, before] = await Promise.all([
@@ -543,7 +544,7 @@ describe('identity cluster repositories (#202)', () => {
   describe('LeagueMembershipRepository.findByUser', () => {
     it('lists a user\'s ACTIVE memberships, most recently joined first', async () => {
       const prisma = getPrisma();
-      const repo = new PrismaLeagueMembershipRepository(getAppPrisma());
+      const repo = new PrismaLeagueMembershipRepository(getAppPrisma(), leagueMembershipCache);
       const { user } = await createTestUser({ lastName: 'Joiner' });
       const [older, newer, left] = await Promise.all([
         createLeague(prisma, `${LEAGUE_CODE_PREFIX}E1`, 'Joined First'),

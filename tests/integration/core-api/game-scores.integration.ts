@@ -1,3 +1,4 @@
+import { leagueMembershipCache } from '../../../packages/core-api/src/core/wiring';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { whileTableRefuses } from '../refused-writes';
 import { expect } from '@jest/globals';
@@ -235,7 +236,7 @@ async function publish(externalId: string, games: GameScoreUpdate[], scope?: { s
 
 /** A scores job queued by the system for the event, as the scores sweep queues one. */
 function queuedScoresJob(sportEventId: string) {
-  return enqueueOneReturning(new BackgroundJobQueue({ jobs: new PrismaBackgroundJobRepository(getAppPrisma()), currentStart: testCurrentJobStart }), BackgroundJobType.SYNC_EVENT_SCORES, { of: EventSyncOf.OWN_RUN, sportEventId }, { start: { trigger: JobTrigger.SYSTEM } });
+  return enqueueOneReturning(new BackgroundJobQueue({ now: () => new Date(), jobs: new PrismaBackgroundJobRepository(getAppPrisma()), currentStart: testCurrentJobStart }), BackgroundJobType.SYNC_EVENT_SCORES, { of: EventSyncOf.OWN_RUN, sportEventId }, { start: { trigger: JobTrigger.SYSTEM } });
 }
 
 /** A provider's live scores written as the app writes them, for the event a scores job is about. */
@@ -246,6 +247,7 @@ async function publishResult(result: LiveScoreResult, scope: { sportEventId: str
     result,
     scope,
     {
+      now: () => new Date(),
       prisma: getAppPrisma(),
       providerId: PROVIDER,
       domainEvents,
@@ -888,7 +890,7 @@ describe('period scores from the feed (#2476)', () => {
         contests: new PrismaContestRepository(prisma),
         configurations: new PrismaContestConfigurationRepository(prisma),
         entries: new PrismaContestEntryRepository(prisma),
-        memberships: new PrismaLeagueMembershipRepository(prisma),
+        memberships: new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache),
         squadMemberships: new PrismaSquadMembershipRepository(prisma),
         sportEvents: new PrismaSportEventRepository(prisma),
         matches: new PrismaSportEventRoundMatchRepository(prisma),

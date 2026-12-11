@@ -29,6 +29,7 @@
  * api.balldontlie.io, which agent containers may not have.
  */
 
+import { systemClock } from '../src/core/clock';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -143,6 +144,7 @@ async function checkLiveApi(apiKey: string): Promise<boolean> {
     apiKey,
     // Every league the adapter reads, as the seeded Provider rows list them.
     leagues: BALLDONTLIE_CONTRACT_CHECK_LEAGUES,
+    now: systemClock,
   });
   const season = values.season;
   // One events read per league, by its code (#2005) and the season named, and one participants read per sport.
@@ -208,7 +210,8 @@ async function printDistinct(apiKey: string, path: string, query: string | undef
     providerId: 'balldontlie-contract-check',
     connection: () => ({ baseUrl: 'https://api.balldontlie.io', requestsPerMinute: Number(values['requests-per-minute']) }),
     apiKey,
-    payloads: new ProviderPayloadRecorder('balldontlie.contractCheck'),
+    payloads: new ProviderPayloadRecorder('balldontlie.contractCheck', systemClock),
+    now: systemClock,
   });
   const params = new Map<string, string[]>();
   for (const pair of query?.split(',') ?? []) {

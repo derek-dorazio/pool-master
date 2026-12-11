@@ -71,13 +71,13 @@ function repository() {
 describe('background job table (#1440)', () => {
   it('runs each of many jobs exactly once when two runners drain the table at the same time', async () => {
     const jobs = repository();
-    const queue = new BackgroundJobQueue({ jobs, currentStart: testCurrentJobStart });
+    const queue = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart });
     const eventIds = Array.from({ length: 8 }, (_, index) => `two-runners-${String(index)}`);
     for (const eventId of eventIds) {
       await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload(eventId));
     }
     const ran: string[] = [];
-    const runner = () => new BackgroundJobRunner({
+    const runner = () => new BackgroundJobRunner({ now: () => new Date(),
       unitOfWork: passThroughUnitOfWork,
       jobs: repository(),
       handlers: jobHandlers({
@@ -304,8 +304,8 @@ describe('background job table (#1440)', () => {
     ];
     const heldEventId = randomUUID();
     const jobs = repository();
-    const queue = new BackgroundJobQueue({ jobs, currentStart: testCurrentJobStart });
-    const runner = new BackgroundJobRunner({
+    const queue = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart });
+    const runner = new BackgroundJobRunner({ now: () => new Date(),
       unitOfWork: passThroughUnitOfWork,
       jobs,
       handlers: jobHandlers({ RELEASE_SPORT_EVENT: releaseSportEventJobHandler({ autoReleaseEvent: async () => expectDefined(attempts.shift()) }) }),
@@ -367,7 +367,7 @@ describe('Activity reads and job results (#1819)', () => {
 
   it('writes each job\'s scope to its own columns when it is queued, alone or in a batch', async () => {
     const { sportLeague, event } = await leagueWithEvent();
-    const queue = new BackgroundJobQueue({ jobs: repository(), currentStart: testCurrentJobStart });
+    const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: repository(), currentStart: testCurrentJobStart });
 
     await enqueueOne(queue, BackgroundJobType.SYNC_LEAGUE_EVENTS, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: sportLeague.id });
     await queue.enqueueAll([queue.request(BackgroundJobType.SETTLE_SLOT_CONTESTS, { seasonSlotId: randomUUID(), sportEventId: event.id, settleAt: new Date().toISOString() })]);
@@ -512,7 +512,7 @@ describe('Activity reads and job results (#1819)', () => {
     const at = (hoursAgo: number) => new Date(now - hoursAgo * HOUR);
     const prisma = getPrisma();
     // Each queued as its handler queues it (its scope worked out from its payload), then dated.
-    const queue = new BackgroundJobQueue({ jobs: repository(), currentStart: testCurrentJobStart });
+    const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: repository(), currentStart: testCurrentJobStart });
     const queuedAt = async (queued: Promise<{ id: string }>, createdAt: Date, finished = false) => {
       const { id } = await queued;
       await prisma.backgroundJob.update({ where: { id }, data: { createdAt, ...(finished ? { status: BackgroundJobStatus.SUCCEEDED, completedAt: createdAt } : {}) } });
@@ -544,7 +544,7 @@ describe('Activity reads and job results (#1819)', () => {
       update: {},
     });
     const empty = await prisma.sportLeague.create({ data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: `Activity Jobs Empty ${randomUUID().slice(0, 8)}` } });
-    const job = await enqueueOneReturning(new BackgroundJobQueue({ jobs: repository(), currentStart: testCurrentJobStart }), BackgroundJobType.SYNC_LEAGUE_EVENTS, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: empty.id }, { start: TEST_JOB_START });
+    const job = await enqueueOneReturning(new BackgroundJobQueue({ now: () => new Date(), jobs: repository(), currentStart: testCurrentJobStart }), BackgroundJobType.SYNC_LEAGUE_EVENTS, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: empty.id }, { start: TEST_JOB_START });
 
     await expect(repository().findActivity({ sportLeagueId: empty.id, createdFrom: new Date(Date.now() - HOUR), createdTo: new Date(Date.now() + HOUR) }))
       .resolves.toEqual([expect.objectContaining({ id: job.id, sportLeagueId: empty.id })]);
@@ -585,7 +585,7 @@ describe('manual sync runs and their job (#1441)', () => {
 
   it('writes the runs, in the order given, and the job naming them in one transaction', async () => {
     const sportEventId = randomUUID();
-    const queue = new BackgroundJobQueue({ jobs: repository(), currentStart: testCurrentJobStart });
+    const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: repository(), currentStart: testCurrentJobStart });
 
     const runs = await new PrismaProviderSyncRunRepository(getAppPrisma()).createWithJob(
       [run(1), run(2)],
@@ -601,7 +601,7 @@ describe('manual sync runs and their job (#1441)', () => {
   });
 
   it('writes neither the runs nor a job when the job cannot be built', async () => {
-    const queue = new BackgroundJobQueue({ jobs: repository(), currentStart: testCurrentJobStart });
+    const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: repository(), currentStart: testCurrentJobStart });
 
     await expect(new PrismaProviderSyncRunRepository(getAppPrisma()).createWithJob(
       [run(1)],

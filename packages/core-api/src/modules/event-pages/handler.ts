@@ -1,3 +1,4 @@
+import type { Clock } from '../../core/clock';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { EventPageLookup } from '@poolmaster/shared/domain';
 import type { EventPageListQuery, EventPageListResponse } from '@poolmaster/shared/dto';
@@ -17,8 +18,8 @@ export interface EventPageReadCaches {
  * The value `cache` keeps for `key`, unless an offer in it has closed since it was computed: then
  * it is read afresh, so no task shows a closed contest as open (#1181).
  */
-async function current<T>(cache: ReadCache<T>, key: string, views: (value: T) => EventPageView[], compute: () => Promise<T>): Promise<T> {
-  const now = new Date();
+async function current<T>(cache: ReadCache<T>, key: string, views: (value: T) => EventPageView[], compute: () => Promise<T>, clock: Clock): Promise<T> {
+  const now = clock();
   const kept = await cache.get(key, now, compute);
   const changeAt = eventPagesChangeAt(views(kept));
   if (changeAt === null || changeAt > now) return kept;
@@ -27,7 +28,7 @@ async function current<T>(cache: ReadCache<T>, key: string, views: (value: T) =>
 }
 
 /** The event page route handlers; each calls `EventPageService`. */
-export function createEventPageHandlers(service: EventPageService, caches: EventPageReadCaches) {
+export function createEventPageHandlers(service: EventPageService, caches: EventPageReadCaches, now: Clock) {
   return { listEventPages, getEventPage, getEventPageAtSportAddress };
 
   async function listEventPages(
@@ -38,7 +39,7 @@ export function createEventPageHandlers(service: EventPageService, caches: Event
     const upcoming = request.query.upcoming ?? false;
     // Only a cache key: nothing ever parses it back.
     const key = [sport ?? '', String(upcoming), contestType ?? ''].join('/');
-    const pages = await current(caches.lists, key, (views) => views, () => service.listPages(sport, upcoming, contestType));
+    const pages = await current(caches.lists, key, (views) => views, () => service.listPages(sport, upcoming, contestType), now);
     keepPublicUntil(reply, eventPagesChangeAt(pages));
     return { eventPages: pages.map(toEventPageDto) };
   }
@@ -62,7 +63,7 @@ export function createEventPageHandlers(service: EventPageService, caches: Event
     try {
       // Only a cache key: nothing ever parses it back into segments.
       const key = [lookup.sportUrlSegment, lookup.sportLeagueUrlSegment ?? '', lookup.urlSegment].join('/');
-      const page = await current(caches.pages, key, (view) => [view], () => service.getPage(lookup));
+      const page = await current(caches.pages, key, (view) => [view], () => service.getPage(lookup), now);
       keepPublicUntil(reply, eventPagesChangeAt([page]));
       return reply.send({ eventPage: toEventPageDto(page) });
     } catch (error) {

@@ -28,7 +28,7 @@ const GAME_SELECT = {
   scheduledDatePrecision: true,
   status: true,
   sportEventId: true,
-  providerMappings: { select: { sportLeagueProviderMappingId: true, externalId: true } },
+  providerMappings: { select: { sportLeagueProviderMappingId: true, externalId: true, sportLeagueProviderMapping: { select: { providerLeague: { select: { providerId: true } } } } } },
   match: {
     select: {
       matchNumber: true,
@@ -125,6 +125,8 @@ export class PrismaUpcomingStartsReader implements UpcomingStartsReader {
           openFindings: gameFindings
             .filter((finding) => finding.sportEventId === game.sportEventId && game.providerMappings.some((mapping) => mapping.sportLeagueProviderMappingId === finding.sportLeagueProviderMappingId && mapping.externalId === finding.externalId))
             .map((finding) => ({ id: finding.id, kind: finding.kind })),
+          sportEventId: game.sportEventId,
+          providerMappings: game.providerMappings.map((mapping) => ({ providerId: mapping.sportLeagueProviderMapping.providerLeague.providerId, externalId: mapping.externalId })),
         };
       }).sort(byStart((game) => game.kickoff));
       const openFindings = findingsOfSlot.get(slot.id) ?? [];

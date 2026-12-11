@@ -49,8 +49,8 @@ describe('PlanPreviewNotices', () => {
       leagues: overrides.findPlansEndingFails
         ? { findPlansEndingBetween: async () => { throw new Error('connection reset'); } }
         : world.leagues,
-      jobs: new BackgroundJobQueue({ jobs: jobRows, currentStart: testCurrentJobStart }),
-      plans: new LeaguePlanService({ leagues: world.leagues, planEntitlements }),
+      jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
+      plans: new LeaguePlanService({ now: () => new Date(), leagues: world.leagues, planEntitlements }),
       planEntitlements,
       memberships: world.memberships,
       users: overrides.commissionerReadFails ? { ...world.users, findActiveByLeagues: async () => { throw new Error('connection reset'); } } : world.users,
@@ -65,7 +65,7 @@ describe('PlanPreviewNotices', () => {
      */
     const sweep = async (now: Date): Promise<void> => {
       await service.queueDue(now);
-      await new BackgroundJobRunner({
+      await new BackgroundJobRunner({ now: () => new Date(),
         unitOfWork: passThroughUnitOfWork,
         jobs: jobRows,
         handlers: jobHandlers({ LEAGUE_PLAN_PREVIEW_ENDING_EMAILS: planPreviewEndingJobHandler(service, () => now) }),

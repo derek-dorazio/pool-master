@@ -7,6 +7,7 @@
 import { systemClock, type Clock } from '../../core/clock';
 import { ProviderSeasonScheduleReader } from './provider-season-schedule-reader';
 import type { PrismaClient } from '@prisma/client';
+import { RootAdminKickoffEntry } from './root-admin-kickoff-entry';
 import { RootAdminPeriodEntry } from './root-admin-period-entry';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { GamePlayerStatWriter } from '../ingestion/stats/game-player-stat-writer';
@@ -102,7 +103,7 @@ export function createPlayerTierSetService(
 ): PlayerTierSetService {
   const stats = new PrismaGamePlayerStatRepository(prisma);
   return new PlayerTierSetService({
-    finalBoxScores: new FinalBoxScoreWait({ stats, jobs: options.jobs, findings: options.findings }),
+    finalBoxScores: new FinalBoxScoreWait({ now: systemClock, stats, jobs: options.jobs, findings: options.findings }),
     stats,
     sportLeagues: new PrismaSportLeagueRepository(prisma),
     platformTierProfiles: new PrismaPlatformTierProfileRepository(prisma),
@@ -203,6 +204,8 @@ export interface SportEventServices {
   matchResults: MatchResultService;
   /** A root admin's score at the end of a period, on a test event or as one-off remediation on a synced one (#2476). */
   periodEntries: RootAdminPeriodEntry;
+  /** A root admin's kickoff for a synced Game whose feed sent none, or its day only (#3066). */
+  kickoffEntries: RootAdminKickoffEntry;
   sportLeagues: SportLeagueService;
   /** A synced league's event's games from its provider (#1728). */
   providerGames: ProviderGameSlateService;
@@ -310,7 +313,7 @@ export function createSportEventServices(
   /** What follows each results, field or game write (#1946): the app's one map, built in index.ts. */
   domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>,
   /** Where an event's bracket seat findings are raised (#2182): the app's one findings service. */
-  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent' | 'resolveLeagueValuesOfProvider' | 'holdGamePeriodsForRootAdmin' | 'raiseOfSource' | 'raiseUnmappedParticipants' | 'resolveMovedSubjectsOfSource' | 'resolveOfEventValuesOfSource'>,
+  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent' | 'resolveLeagueValuesOfProvider' | 'holdGamePeriodsForRootAdmin' | 'holdGameKickoffForRootAdmin' | 'enteredKickoffsOf' | 'enteredKickoffValuesOfSource' | 'releaseEnteredKickoffsOfSource' | 'raiseOfSource' | 'raiseUnmappedParticipants' | 'resolveMovedSubjectsOfSource' | 'resolveOfEventValuesOfSource'>,
   /** EMAIL_CONFIG as it stands: how long a feed's next move of an event waits to tell members again (#1735). */
   readEmailConfig: () => Pick<EmailConfig, 'rescheduleNoticeGapHours'>,
   /**
@@ -378,6 +381,7 @@ export function createSportEventServices(
       seats,
       bracket,
       rounds,
+      findings,
       domainEvents,
       logger,
     }),
@@ -390,6 +394,15 @@ export function createSportEventServices(
       results: matchResults,
       games: new PrismaSportEventRoundMatchGameRepository(prisma),
       findings,
+      logger,
+    }),
+    kickoffEntries: new RootAdminKickoffEntry({
+      sportEvents: events,
+      matches: new PrismaSportEventRoundMatchRepository(prisma),
+      bracket,
+      games: new PrismaSportEventRoundMatchGameRepository(prisma),
+      findings,
+      domainEvents,
       logger,
     }),
     sportLeagues: buildSportLeagueService(prisma, logger, providers),
@@ -415,7 +428,7 @@ export function buildSportLeagueService(
   /** The provider leagues a sport league's event sync may name (domain-model-concepts §1 *The sync owns events*, #1997). */
   providers: SportDataProviderLookup,
 ): SportLeagueService {
-  return new SportLeagueService({
+  return new SportLeagueService({ now: systemClock,
     sports: new PrismaSportRepository(prisma),
     sportLeagues: new PrismaSportLeagueRepository(prisma),
     sportEvents: new PrismaSportEventRepository(prisma),

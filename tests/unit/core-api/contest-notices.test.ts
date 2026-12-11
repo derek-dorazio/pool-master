@@ -69,7 +69,7 @@ describe('ContestNotices', () => {
 
   function notices(overrides: Partial<ContestNoticeDeps> = {}): ContestNotices {
     const config = EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
-    const email = new EmailService({
+    const email = new EmailService({ now: () => new Date(),
       messages: outbox,
       providerName: 'smtp',
       readConfig: () => config,
@@ -123,7 +123,7 @@ describe('ContestNotices', () => {
       squadMemberships: world.squadMembershipRepo(),
       users: world.userRepo(),
       email,
-      jobs: new BackgroundJobQueue({ jobs: jobRows, currentStart: testCurrentJobStart }),
+      jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
       appBaseUrl: 'https://app.example.test/',
       logger,
       now: () => NOW,
@@ -133,7 +133,7 @@ describe('ContestNotices', () => {
 
   /** The event changed jobs queued and not yet run, each run once, as the job runner would (#1458). */
   async function runEventChangedJobs(): Promise<void> {
-    const jobs = new ContestEmailJobs({
+    const jobs = new ContestEmailJobs({ now: () => new Date(),
       contests: world.contestRepo(),
       sportEvents: world.sportEventRepo(),
       finalStandings: { configurations: world.configurationRepo(), standings: world.standingRepo(), entries: world.entryRepo() },
@@ -835,7 +835,7 @@ describe('ContestNotices', () => {
       await writeChangedJobs(masters, { kind: ContestEventChangeKind.RESCHEDULED, previousStart: EARLIER });
       const [job] = jobRows.rows;
       const payload = ContestEventChangedEmailsJobPayloadSchema.parse(job.payload);
-      const jobs = new ContestEmailJobs({ contests: world.contestRepo(), sportEvents: world.sportEventRepo(), finalStandings: { configurations: world.configurationRepo(), standings: world.standingRepo(), entries: world.entryRepo() }, matches: { findBySportEvent: async () => [] }, notices: notices(), logger });
+      const jobs = new ContestEmailJobs({ now: () => new Date(), contests: world.contestRepo(), sportEvents: world.sportEventRepo(), finalStandings: { configurations: world.configurationRepo(), standings: world.standingRepo(), entries: world.entryRepo() }, matches: { findBySportEvent: async () => [] }, notices: notices(), logger });
       jest.spyOn(outbox, 'recordMany').mockRejectedValueOnce(new Error('outbox unavailable'));
 
       await expect(jobs.contestEventChanged(payload)).rejects.toThrow('outbox unavailable');

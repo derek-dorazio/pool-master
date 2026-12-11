@@ -7,6 +7,7 @@
  * order satisfies every foreign key, so this suite drives the route end to end and reads
  * what is left.
  */
+import { leagueMembershipCache } from '../../../packages/core-api/src/core/wiring';
 import { randomUUID } from 'node:crypto';
 import { API_ROUTES } from '@poolmaster/shared/api-routes';
 import { ParticipantType } from '@poolmaster/shared/domain';
@@ -221,13 +222,13 @@ describe('Permanently deleting an inactive team', () => {
 describe('SquadService.deleteInactiveSquad', () => {
   function squadService() {
     const prisma = getAppPrisma();
-    return new SquadService({
+    return new SquadService({ now: () => new Date(),
       squads: new PrismaSquadRepository(prisma),
       squadMemberships: new PrismaSquadMembershipRepository(prisma),
-      leagueMemberships: new PrismaLeagueMembershipRepository(prisma),
+      leagueMemberships: new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache),
       users: new PrismaUserRepository(prisma),
       prisma,
-      membershipTransaction: new PrismaMembershipTransaction(prisma),
+      membershipTransaction: new PrismaMembershipTransaction(prisma, leagueMembershipCache),
     });
   }
 

@@ -10,6 +10,7 @@
  * held in memory by each task: a task that restarts begins a new one, and resolves what an
  * earlier task left open at the first answer it hears.
  */
+import type { Clock } from '../../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import {
   ProviderSyncFindingSeverity,
@@ -34,7 +35,7 @@ export interface ProviderRateLimitWatchDeps {
   };
   /** The sport leagues a provider's sync creates events for, with the mapping each syncs from. */
   syncedLeagues: () => Promise<readonly Pick<SportLeague, 'id' | 'selectedProviderMapping'>[]>;
-  now?: () => number;
+  now: Clock;
   logger?: FastifyBaseLogger;
 }
 
@@ -79,7 +80,7 @@ export class ProviderRateLimitWatch {
   }
 
   private now(): number {
-    return this.deps.now?.() ?? Date.now();
+    return this.deps.now().getTime();
   }
 
   private refused(code: ProviderCode): void {

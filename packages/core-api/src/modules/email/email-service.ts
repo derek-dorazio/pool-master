@@ -7,6 +7,7 @@
  * render or call a transport themselves.
  */
 
+import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type { EmailConfig } from '@poolmaster/shared/dto';
 import type {
@@ -153,7 +154,7 @@ export interface EmailServiceOptions {
   /** Called once an email is queued, to wake the sender. */
   onQueued?: () => void;
   logger?: FastifyBaseLogger;
-  now?: () => Date;
+  now: Clock;
 }
 
 /** The one way core-api sends a system email; never render or send one any other way. */
@@ -219,7 +220,7 @@ export class EmailService {
         subject: source.subject,
         textBody: source.textBody,
         htmlBody: source.htmlBody,
-        dueAt: this.options.now?.() ?? new Date(),
+        dueAt: this.options.now(),
       };
     const { message, created } = await this.options.messages.record(record);
     this.logRecorded(refs, message, created);
@@ -317,7 +318,7 @@ export class EmailService {
       textBody: content.text,
       htmlBody: content.html,
       listUnsubscribeUrl: unsubscribe?.oneClickUrl,
-      dueAt: this.options.now?.() ?? new Date(),
+      dueAt: this.options.now(),
     };
   }
 

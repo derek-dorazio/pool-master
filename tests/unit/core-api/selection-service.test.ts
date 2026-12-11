@@ -275,7 +275,7 @@ function setup(options: SetupOptions = {}) {
   });
   // The follow-up jobs each write committed with it: a status write's only when the status moved.
   const writtenJobs: BackgroundJobRequest[] = [];
-  const jobQueue = new BackgroundJobQueue({ jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
+  const jobQueue = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
   const wakes = jest.spyOn(jobQueue, 'queued');
   const settled = (entryId: string, sportEventId: string, contestSeasonSlotId: string, next: ContestEntryStatus | null, at: Date, picksChanged: boolean, jobs: readonly BackgroundJobRequest[] = []) => {
     const { status } = lockedEvent(entryId, sportEventId, contestSeasonSlotId);

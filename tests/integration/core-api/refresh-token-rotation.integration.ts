@@ -29,7 +29,7 @@ beforeAll(() => setupIntegrationTests());
 afterAll(() => teardownIntegrationTests());
 
 function buildAuthService(): AuthService {
-  return new AuthService(new PrismaUserRepository(getAppPrisma()), getAppPrisma());
+  return new AuthService(new PrismaUserRepository(getAppPrisma()), getAppPrisma(), () => new Date());
 }
 
 function buildUserService(): UserService {
@@ -40,8 +40,8 @@ function buildUserService(): UserService {
     users,
     getAppPrisma(),
     new PasswordChangedNotifier(users, email, appBaseUrl),
-    new EmailChangeUndoService({ users, prisma: getAppPrisma(), emailChanges: new PrismaEmailChangeTransaction(getAppPrisma()), email, appBaseUrl }),
-    new PasswordResetService({ users, prisma: getAppPrisma(), email, appBaseUrl }),
+    new EmailChangeUndoService({ now: () => new Date(), users, prisma: getAppPrisma(), emailChanges: new PrismaEmailChangeTransaction(getAppPrisma()), email, appBaseUrl }),
+    new PasswordResetService({ now: () => new Date(), users, prisma: getAppPrisma(), email, appBaseUrl }), () => new Date(),
   );
 }
 

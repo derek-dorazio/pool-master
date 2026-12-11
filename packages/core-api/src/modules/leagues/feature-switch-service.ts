@@ -5,6 +5,7 @@
  * What a switch takes away is PlanEntitlementsService's to work out; this only saves them.
  */
 
+import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type { LeagueFeatureSwitchRepository, LeagueRepository } from '@poolmaster/shared/db';
 import type { League } from '@poolmaster/shared/domain';
@@ -15,15 +16,15 @@ export interface LeagueFeatureSwitchServiceDeps {
   leagues: Pick<LeagueRepository, 'findById'>;
   switches: LeagueFeatureSwitchRepository;
   logger?: FastifyBaseLogger;
-  now?: () => Date;
+  now: Clock;
 }
 
 /** Owns a league's championship and cups switches. */
 export class LeagueFeatureSwitchService {
-  private readonly now: () => Date;
+  private readonly now: Clock;
 
   constructor(private readonly deps: LeagueFeatureSwitchServiceDeps) {
-    this.now = deps.now ?? (() => new Date());
+    this.now = deps.now;
   }
 
   /** Saves both switches of an active league, and the setup guide's step the first time; answers the league. */

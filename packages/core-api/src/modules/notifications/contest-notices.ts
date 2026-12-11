@@ -14,6 +14,7 @@
  * job to retry; D1 is built in the request, and logs its own.
  */
 
+import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type { ContestEntryRepository, ContestRepository, LeagueRepository, SquadMembershipRepository } from '@poolmaster/shared/db';
 import {
@@ -81,7 +82,7 @@ export interface ContestNoticeDeps extends ContestSummaryDeps, LeagueMemberDeps 
   appBaseUrl: string;
   logger?: FastifyBaseLogger;
   /** The clock that says whether an event's picks are still open; the real one by default. */
-  now?: () => Date;
+  now: Clock;
 }
 
 /** The contest-opened seam ContestManagementService calls. */
@@ -371,7 +372,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
       case ContestEventChangeKind.CANCELLED:
       case ContestEventChangeKind.RESCHEDULED: {
         const entrants = await this.entrantsOf(contest);
-        const now = this.deps.now?.() ?? new Date();
+        const now = this.deps.now();
         return {
           change: change.kind === ContestEventChangeKind.CANCELLED
             ? { kind: change.kind }

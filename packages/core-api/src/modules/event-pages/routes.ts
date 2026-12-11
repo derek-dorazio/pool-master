@@ -3,6 +3,7 @@
  * would name ("Championship Weekend") and its ways to play. Both reads are public: the pages are
  * platform reference data, identical for every viewer and tied to no league or user.
  */
+import { systemClock } from '../../core/clock';
 import type { FastifyInstance } from 'fastify';
 import { URL_SEGMENT_PATTERN } from '@poolmaster/shared/domain';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
@@ -48,7 +49,7 @@ export function eventPagesModule(fastify: FastifyInstance): void {
   const handlers = createEventPageHandlers(createEventPageService(getAppPrisma(fastify), fastify.log), {
     lists: new ReadCache<EventPageView[]>(ttlMs),
     pages: new ReadCache<EventPageView>(ttlMs),
-  });
+  }, systemClock);
 
   fastify.get('/', {
     schema: {

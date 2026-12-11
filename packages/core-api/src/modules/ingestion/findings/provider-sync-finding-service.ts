@@ -5,6 +5,7 @@
  * a CloudWatch metric filter counts and alarms on (`infrastructure/terraform/monitoring.tf`).
  */
 import type { FastifyBaseLogger } from 'fastify';
+import type { Clock } from '../../../core/clock';
 import type { ProviderSyncFindingRepository, SlotNamePatternChoice, SlotNamePatternChoices, SlotNamePatternRepository } from '@poolmaster/shared/db';
 import {
   PROVIDER_SYNC_FINDING_STATUS_ACTIONS,
@@ -69,7 +70,7 @@ export interface ProviderSyncFindingServiceDeps {
   jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
   /** A correction to a settled slot's follow-ups (#3060), written with its finding. */
   domainEvents: Pick<DomainEvents, 'collectAll'>;
-  now?: () => Date;
+  now: Clock;
   logger?: FastifyBaseLogger;
 }
 
@@ -88,6 +89,9 @@ export type SlotFindingKind = typeof ProviderSyncFindingKind.SLOT_HAS_NO_GAMES |
  * waives (#2476): a waive needs a note, and this one is the system's, stored like any admin's note.
  */
 const PERIODS_HELD_BY_ROOT_ADMIN = 'Periods entered by a root admin: the scores sync leaves them while this finding stays waived.';
+
+/** The note on a Game's GAME_KICKOFF_MISSING a root admin's kickoff waives (#3066): the system's, stored like an admin's. */
+const KICKOFF_ENTERED_BY_ROOT_ADMIN = 'Kickoff entered by a root admin: the sync keeps it while the feed sends none, and the feed\'s own kickoff replaces it.';
 
 /** The findings that say a settled slot's result or stats changed: each raise is a new change (#3060). */
 const SETTLED_SLOT_CORRECTION_KINDS: ReadonlySet<ProviderSyncFindingKind> = new Set([
@@ -114,7 +118,7 @@ export class ProviderSyncFindingService {
   constructor(private readonly deps: ProviderSyncFindingServiceDeps) {}
 
   private now(): Date {
-    return this.deps.now?.() ?? new Date();
+    return this.deps.now();
   }
 
   /**
@@ -583,6 +587,72 @@ export class ProviderSyncFindingService {
       { waiveNote: PERIODS_HELD_BY_ROOT_ADMIN, changedByUserId: input.userId, changedAt: now },
     );
     this.deps.logger?.info({ action: 'ingestion.syncFinding.periodsHeldByRootAdmin', sportEventId: input.sportEventId, userId: input.userId }, 'A root admin took a synced Game\'s periods over from the feed');
+  }
+
+  /**
+   * A root admin enters a synced Game's kickoff the feed has not sent (#3066, option A): its
+   * GAME_KICKOFF_MISSING at each Provider that maps the Game is raised and waived in their name, with
+   * a note saying so. While it stays waived the kickoff is the admin's (`enteredKickoffValuesOfSource`):
+   * the sync keeps it while the feed sends none, and the feed's first kickoff with its time replaces
+   * it and resolves the finding (`releaseEnteredKickoffsOfSource`). The one-off remediation
+   * domain-model-concepts §4 *Not in the model* allows. Two statements, and none for no mapping.
+   */
+  async holdGameKickoffForRootAdmin(input: {
+    sportLeagueId: string;
+    sportEventId: string;
+    mappings: readonly { providerId: string; externalId: string }[];
+    userId: string;
+  }): Promise<void> {
+    if (input.mappings.length === 0) return;
+    const now = this.now();
+    const kind = ProviderSyncFindingKind.GAME_KICKOFF_MISSING;
+    await this.deps.repository.raise(input.mappings.map(({ providerId, externalId }) => ({
+      kind,
+      severity: ProviderSyncFindingSeverity.WARNING,
+      sportLeagueId: input.sportLeagueId,
+      sportEventId: input.sportEventId,
+      providerId,
+      providerValue: externalId,
+      providerValueName: null,
+    })), now, []);
+    await this.deps.repository.waiveOpenOfEventValues(
+      { kind, sportEventId: input.sportEventId, providerValues: input.mappings.map((mapping) => mapping.externalId) },
+      { waiveNote: KICKOFF_ENTERED_BY_ROOT_ADMIN, changedByUserId: input.userId, changedAt: now },
+    );
+    this.deps.logger?.info({ action: 'ingestion.syncFinding.kickoffEnteredByRootAdmin', sportEventId: input.sportEventId, userId: input.userId }, 'A root admin entered a synced Game\'s kickoff the feed has not sent');
+  }
+
+  /**
+   * Which of these Games, by their ids at a Provider (named by its source id), have a kickoff a root
+   * admin entered (#3066): the one answer to "was this kickoff entered", a waived GAME_KICKOFF_MISSING.
+   */
+  async enteredKickoffValuesOfSource(providerSourceId: string, input: { sportEventId: string; providerValues: readonly string[] }): Promise<Set<string>> {
+    return this.waivedValuesOfSource(providerSourceId, { kind: ProviderSyncFindingKind.GAME_KICKOFF_MISSING, ...input });
+  }
+
+  /**
+   * Which of these Games have a kickoff a root admin entered (#3066), each by the Provider rows that
+   * map it: the one answer for a Game, a waived GAME_KICKOFF_MISSING at any of them. Answers the
+   * Games' ids. One statement however many Games, none for no mapped Game.
+   */
+  async enteredKickoffsOf(games: readonly { id: string; sportEventId: string; mappings: readonly { providerId: string; externalId: string }[] }[]): Promise<Set<string>> {
+    const held = await this.deps.repository.findWaivedSubjects({
+      kind: ProviderSyncFindingKind.GAME_KICKOFF_MISSING,
+      subjects: games.flatMap((game) => game.mappings.map(({ providerId, externalId }) => ({ sportEventId: game.sportEventId, providerId, providerValue: externalId }))),
+    });
+    return new Set(games
+      .filter((game) => game.mappings.some((mapping) => held.some((subject) => subject.sportEventId === game.sportEventId && subject.providerId === mapping.providerId && subject.providerValue === mapping.externalId)))
+      .map((game) => game.id));
+  }
+
+  /**
+   * The feed's own kickoff replaced these Games' entered kickoffs (#3066): their waived
+   * GAME_KICKOFF_MISSING resolves. Returns how many did; none for a source with no Provider row.
+   */
+  async releaseEnteredKickoffsOfSource(providerSourceId: string, input: { sportEventId: string; providerValues: readonly string[] }): Promise<number> {
+    const provider = this.providerOfSourceId(providerSourceId);
+    if (provider === undefined) return 0;
+    return this.deps.repository.resolveWaivedOfEventValues({ kind: ProviderSyncFindingKind.GAME_KICKOFF_MISSING, providerId: provider.id, ...input }, this.now());
   }
 
   /**

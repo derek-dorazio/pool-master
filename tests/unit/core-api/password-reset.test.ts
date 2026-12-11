@@ -77,7 +77,7 @@ function buildService(overrides: {
   const service = new PasswordResetService({
     users: fakeUserRepo({ findByIdentifier: jest.fn().mockResolvedValue(overrides.user === undefined ? USER : overrides.user), findById: jest.fn().mockResolvedValue(USER) }),
     prisma: asPrismaClient(prisma),
-    email: new EmailService({
+    email: new EmailService({ now: () => new Date(),
       messages: outbox,
       suppressions: inMemoryEmailSuppressions(),
       optOuts: inMemoryEmailOptOuts(),
@@ -89,7 +89,7 @@ function buildService(overrides: {
     }),
     appBaseUrl: 'https://app.example.test',
     logger,
-    now: overrides.now,
+    now: overrides.now ?? (() => new Date()),
     ...overrides.limits,
   });
   return { service, prisma, tx, outbox, logger };
@@ -315,7 +315,7 @@ describe('password reset request handler', () => {
         return Promise.resolve();
       }),
     });
-    const handlers = createAuthHandlers(stubInstance(AuthService, {}), passwordResets, stubInstance(EmailChangeUndoService, {}), new SignInRateLimit());
+    const handlers = createAuthHandlers(stubInstance(AuthService, {}), passwordResets, stubInstance(EmailChangeUndoService, {}), new SignInRateLimit({ now: () => new Date() }));
     const reply = createReply(order);
 
     await handlers.requestPasswordReset(createRequest(), reply);
@@ -394,7 +394,7 @@ describe('PasswordChangedNotifier', () => {
     const outbox = inMemoryEmailMessages();
     const notifier = new PasswordChangedNotifier(
       fakeUserRepo({ findById: jest.fn().mockResolvedValue(user) }),
-      new EmailService({
+      new EmailService({ now: () => new Date(),
         messages: outbox,
         suppressions: inMemoryEmailSuppressions(),
         optOuts: inMemoryEmailOptOuts(),

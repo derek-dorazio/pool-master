@@ -44,7 +44,7 @@ function leagueWithTwoTeams(prisma = asPrismaClient({})): TwoTeamLeague {
   const owner = world.addUser({ firstName: 'Olive', lastName: 'Owner' });
   const { squad: commissionerSquad } = world.addMember({ league, user: commissioner, role: LeagueRole.COMMISSIONER });
   const { squad: ownerSquad } = world.addMember({ league, user: owner });
-  const service = new SquadService({
+  const service = new SquadService({ now: () => new Date(),
     squads: world.squads,
     squadMemberships: world.squadMemberships,
     membershipTransaction: world.transaction,

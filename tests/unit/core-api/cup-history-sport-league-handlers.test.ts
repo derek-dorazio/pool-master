@@ -247,7 +247,7 @@ describe('sport league handlers', () => {
     id: 'sl1', sport: Sport.GOLF, isActive: true, syncProviderId: 'balldontlie', autoReleaseDaysBeforeStart: null, tierSources: [FieldOrderBasis.ODDS],
   };
   const known = <T>(sportLeagueId: string, facts: T) => Promise.resolve(sportLeagueId === 'sl1' ? facts : null);
-  const page = new SportLeaguePageService({
+  const page = new SportLeaguePageService({ now: () => new Date(),
     reader: {
       readSyncFacts: (sportLeagueId) => known(sportLeagueId, { league: pageLeague, latestRuns: [], syncsRoster: false, readsBoxScores: false }),
       readEventPageFacts: () => Promise.resolve(null),
@@ -291,7 +291,7 @@ describe('sport league handlers', () => {
     create: jest.fn((..._args: unknown[]) => Promise.resolve('season-new')),
     addProviderSeasonId: jest.fn((..._args: unknown[]) => Promise.resolve('season-mapping-new')),
   } satisfies Partial<SeasonAdminService>;
-  const handlers = buildSportLeagueHandlers(stubInstance(SportLeagueService, service), new ReadCache<SportLeagueListResponse>(60_000), overviews, page, stubInstance(SeasonAdminService, seasonAdmin));
+  const handlers = buildSportLeagueHandlers(stubInstance(SportLeagueService, service), new ReadCache<SportLeagueListResponse>(60_000), overviews, page, stubInstance(SeasonAdminService, seasonAdmin), () => new Date());
   const params = { sportLeagueId: 'sl1' };
 
   it('answers the root admin\'s overview with every sport league mapped to its row', async () => {

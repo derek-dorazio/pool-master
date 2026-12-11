@@ -101,7 +101,7 @@ describe('CommissionerNotices', () => {
   function notices(overrides: Partial<CommissionerNoticeDeps> = {}, wrapEmail: (email: EmailService) => CommissionerNoticeDeps['email'] = (email) => email) {
     const config = EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
     const logger = fakeLogger();
-    const email = new EmailService({
+    const email = new EmailService({ now: () => new Date(),
       messages: outbox,
       providerName: 'smtp',
       readConfig: () => config,
@@ -114,7 +114,7 @@ describe('CommissionerNotices', () => {
     });
     const jobRows = inMemoryBackgroundJobs();
     const service = new CommissionerNotices({
-      jobs: new BackgroundJobQueue({ jobs: jobRows, currentStart: testCurrentJobStart }),
+      jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
       sportEvents: world.sportEventRepo(),
       contests: world.contestRepo(),
       configurations: world.configurationRepo(),
@@ -144,7 +144,7 @@ describe('CommissionerNotices', () => {
       logger,
       /** Runs every job queued, at `now`. */
       async runJobs(now: Date): Promise<void> {
-        await new BackgroundJobRunner({
+        await new BackgroundJobRunner({ now: () => new Date(),
           unitOfWork: passThroughUnitOfWork,
           jobs: jobRows,
           handlers: jobHandlers({ LEAGUE_COMMISSIONER_NOTICES: commissionerNoticesJobHandler(service, () => now) }),

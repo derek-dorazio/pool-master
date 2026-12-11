@@ -89,7 +89,7 @@ function build(options: {
     rosterSource: { listSeasonRoster },
     rosters,
     findings,
-    runLedger: new ProviderSyncRunLedger(syncRuns, undefined, { ...findings, checkEvent: jest.fn(async () => undefined) }, () => NOW),
+    runLedger: new ProviderSyncRunLedger(syncRuns, () => NOW, undefined, { ...findings, checkEvent: jest.fn(async () => undefined) }),
     domainEvents: { collect },
     now: () => NOW,
   });

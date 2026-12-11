@@ -20,6 +20,7 @@ export async function participantsOfRecording(
   };
   try {
     const adapter = new BalldontlieAdapter({
+      now: () => new Date(),
       connection: () => ({ baseUrl: 'https://api.balldontlie.io', requestsPerMinute: 600 }),
       apiKey: 'test-api-key',
       leagues: [league],

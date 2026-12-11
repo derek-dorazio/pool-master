@@ -5,6 +5,7 @@
  */
 import { z } from 'zod';
 import { HomeAway, MatchEnding, MatchSideOutcome, MatchStatus, PeriodKind, PeriodUnit, SlotKind } from '@poolmaster/shared/domain';
+import { DateTimeSchema } from './common.dto';
 import { registerSchema } from './schema-registry';
 
 /** The most matches one bracket holds: a 128-place draw has 127. */
@@ -177,6 +178,11 @@ export const RecordSportEventMatchPeriodScoreRequestSchema = z.object({
 }).describe('Both sides\' score at the end of one period, as the scoreboard shows it. Neither may be below its score at an earlier period\'s end, or above its score at a later one\'s or its final score.');
 export type RecordSportEventMatchPeriodScoreRequest = z.infer<typeof RecordSportEventMatchPeriodScoreRequestSchema>;
 
+const EnterGameKickoffRequestSchema = z.object({
+  kickoff: DateTimeSchema.describe('The Game\'s kickoff, a time of day: the league\'s published start.'),
+}).describe('A root admin\'s kickoff for a synced Game whose feed has sent none, or its day only (#3066).');
+export type EnterGameKickoffRequest = z.infer<typeof EnterGameKickoffRequestSchema>;
+
 export const RoundMatchupDtoSchema = z.object({
   matchNumber: z.number().int().min(1).describe('A match of the round, numbered within it.'),
   sides: bothSides(z.object({
@@ -219,6 +225,7 @@ registerSchema('LoadSportEventBracketRequest', LoadSportEventBracketRequestSchem
 registerSchema('UpdateSportEventRoundMatchRequest', UpdateSportEventRoundMatchRequestSchema);
 registerSchema('RecordSportEventRoundMatchResultRequest', RecordSportEventRoundMatchResultRequestSchema);
 registerSchema('RecordSportEventMatchPeriodScoreRequest', RecordSportEventMatchPeriodScoreRequestSchema);
+registerSchema('EnterGameKickoffRequest', EnterGameKickoffRequestSchema);
 registerSchema('RoundMatchupDto', RoundMatchupDtoSchema);
 registerSchema('SportEventRoundMatchupsResponse', SportEventRoundMatchupsResponseSchema);
 registerSchema('SetSportEventRoundMatchupsRequest', SetSportEventRoundMatchupsRequestSchema);

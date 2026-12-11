@@ -2,6 +2,7 @@
  * League route handlers — league CRUD and lifecycle management.
  */
 
+import type { Clock } from '../../core/clock';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type {
   ExtendPlanRenewalRequest,
@@ -35,10 +36,11 @@ export function createLeagueHandlers(
   userRepo: UserRepository,
   planEntitlements: PlanEntitlementsService,
   leaguePlanService: LeaguePlanService,
+  now: Clock,
 ) {
   /** A league as the API returns it, with what its plan allows under the current plan settings. */
   const leagueDto = (league: League, counts: LeagueActivityCounts) =>
-    toLeagueDto(league, planEntitlements.forLeagueRow(league), counts, leagueGiftEndsAt(league, new Date()));
+    toLeagueDto(league, planEntitlements.forLeagueRow(league), counts, leagueGiftEndsAt(league, now()));
   /** A league a write just changed, with its counts read back rather than left at zero (#1208). */
   const changedLeagueDto = async (league: League) =>
     leagueDto(league, await leagueService.countActivityFor(league.id));

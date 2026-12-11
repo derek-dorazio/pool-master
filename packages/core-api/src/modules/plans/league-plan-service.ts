@@ -13,6 +13,7 @@
  * each move is logged as a plan change made by no one.
  */
 
+import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type { LeagueRepository } from '@poolmaster/shared/db';
 import { giftEndsAt, LeaguePlan, type League } from '@poolmaster/shared/domain';
@@ -43,7 +44,7 @@ export interface LeaguePlanServiceDeps {
   leagues: Pick<LeagueRepository, 'findById' | 'changePlan' | 'extendPlanRenewal' | 'extendRunningPlanRenewals' | 'moveEndedPlansToFree'>;
   planEntitlements: Pick<PlanEntitlementsService, 'forPlan'>;
   logger?: FastifyBaseLogger;
-  now?: () => Date;
+  now: Clock;
 }
 
 /** Who is changing a plan: a commissioner of the league, or a root admin. */
@@ -140,7 +141,7 @@ export class LeaguePlanService {
   }
 
   private now(): Date {
-    return this.deps.now?.() ?? new Date();
+    return this.deps.now();
   }
 }
 

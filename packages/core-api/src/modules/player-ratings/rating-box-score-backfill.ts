@@ -22,6 +22,7 @@
  * job's do.
  */
 
+import type { Clock } from '../../core/clock';
 import type { BackgroundJobRepository, SportLeagueRepository, SyncDueWorkReader } from '@poolmaster/shared/db';
 import {
   BackgroundJobKind,
@@ -64,7 +65,7 @@ export interface RatingBoxScoreBackfillDeps {
   providerIdOf: (code: ProviderCode) => string | undefined;
   boxScores: Pick<GameBoxScoreSync, 'syncGames'>;
   jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
-  now?: () => Date;
+  now: Clock;
 }
 
 /** What one run did, for the job's record. */
@@ -133,6 +134,6 @@ export class RatingBoxScoreBackfill {
   }
 
   private now(): Date {
-    return this.deps.now?.() ?? new Date();
+    return this.deps.now();
   }
 }

@@ -68,7 +68,7 @@ describe('league member lifecycle helpers', () => {
       findByLeagueAndUser: jest.fn().mockResolvedValue(null),
       create: jest.fn().mockResolvedValue(undefined),
     });
-    const squad = await ensureDefaultSquadForLeagueMember({
+    const squad = await ensureDefaultSquadForLeagueMember({ now: new Date(),
       leagueId: 'league-1',
       userId: 'user-1',
       squadRepo,
@@ -122,7 +122,7 @@ describe('league member lifecycle helpers', () => {
       }),
     });
 
-    const squad = await ensureDefaultSquadForLeagueMember({
+    const squad = await ensureDefaultSquadForLeagueMember({ now: new Date(),
       leagueId: 'league-1',
       userId: 'user-1',
       squadRepo,

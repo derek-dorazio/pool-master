@@ -3,7 +3,9 @@
  * holding an open start finding, with where each stands against its posted start and what a root
  * admin can do about it. The rules are the domain's (`start-watch.ts`); this only applies them.
  */
+import type { Clock } from '../../core/clock';
 import type { UpcomingStartFindingView, UpcomingStartGameView, UpcomingStartSlotView, UpcomingStartsReader } from '@poolmaster/shared/db';
+import type { ProviderSyncFindingService } from './findings/provider-sync-finding-service';
 import {
   gameStartWatchActionsOf,
   slotStartWatchActionsOf,
@@ -25,7 +27,10 @@ interface StartWatchRow {
   actions: StartWatchAction[];
 }
 
-export type UpcomingStartGame = UpcomingStartGameView & StartWatchRow;
+export type UpcomingStartGame = UpcomingStartGameView & StartWatchRow & {
+  /** Whether a root admin entered its kickoff (#3066), as `ProviderSyncFindingService.enteredKickoffsOf` answers it. */
+  kickoffEntered: boolean;
+};
 
 export interface UpcomingStartSlot extends Omit<UpcomingStartSlotView, 'games'>, StartWatchRow {
   games: UpcomingStartGame[];
@@ -41,25 +46,28 @@ export interface UpcomingStarts {
 
 export interface UpcomingStartsServiceOptions {
   reader: UpcomingStartsReader;
-  now?: () => Date;
+  /** Which Games' kickoffs a root admin entered (#3066): the findings service's one answer. */
+  findings: Pick<ProviderSyncFindingService, 'enteredKickoffsOf'>;
+  now: Clock;
 }
 
 export class UpcomingStartsService {
-  private readonly now: () => Date;
+  private readonly now: Clock;
 
   constructor(private readonly options: UpcomingStartsServiceOptions) {
-    this.now = options.now ?? (() => new Date());
+    this.now = options.now;
   }
 
   async list(): Promise<UpcomingStarts> {
     const asOf = this.now();
     const window = startWatchWindowOf(asOf);
     const views = await this.options.reader.findUpcomingStarts(window);
-    return { asOf, window, slots: views.map((view) => slotRowOf(view, asOf)) };
+    const entered = await this.options.findings.enteredKickoffsOf(views.flatMap((view) => view.games.map((game) => ({ id: game.id, sportEventId: game.sportEventId, mappings: game.providerMappings }))));
+    return { asOf, window, slots: views.map((view) => slotRowOf(view, asOf, entered)) };
   }
 }
 
-function slotRowOf(view: UpcomingStartSlotView, asOf: Date): UpcomingStartSlot {
+function slotRowOf(view: UpcomingStartSlotView, asOf: Date, entered: ReadonlySet<string>): UpcomingStartSlot {
   const eventStatus = view.event?.status ?? null;
   // Interim until #3097: a slot stores no precision, so a posted start counts as a time of day even
   // when it was copied from a date-only Game (that slot then reads as starting at 00:00 UTC).
@@ -75,13 +83,13 @@ function slotRowOf(view: UpcomingStartSlotView, asOf: Date): UpcomingStartSlot {
       placedByConfirmedGames: view.placedByConfirmedGames,
       openFindingKinds: kindsOf(view.openFindings),
     }),
-    games: view.games.map((game) => gameRowOf(game, eventStatus, asOf)),
+    games: view.games.map((game) => gameRowOf(game, eventStatus, asOf, entered.has(game.id))),
   };
 }
 
-function gameRowOf(game: UpcomingStartGameView, eventStatus: SportEventStatus | null, asOf: Date): UpcomingStartGame {
+function gameRowOf(game: UpcomingStartGameView, eventStatus: SportEventStatus | null, asOf: Date, kickoffEntered: boolean): UpcomingStartGame {
   const watchState = startWatchStateOf({ start: game.kickoff, startPrecision: game.kickoffPrecision, status: game.status, eventStatus }, asOf);
-  return { ...game, watchState, minutesToStart: minutesTo(game.kickoff, asOf), actions: gameStartWatchActionsOf({ state: watchState }) };
+  return { ...game, kickoffEntered, watchState, minutesToStart: minutesTo(game.kickoff, asOf), actions: gameStartWatchActionsOf({ state: watchState, kickoffEntered }) };
 }
 
 function minutesTo(start: Date | null, asOf: Date): number | null {

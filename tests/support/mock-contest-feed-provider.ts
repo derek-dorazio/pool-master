@@ -81,7 +81,7 @@ export class MockContestFeedAdapter implements SportDataProvider, ProviderPayloa
   readonly providerId = 'balldontlie';
   readonly providerCode = ProviderCode.BALLDONTLIE;
   readonly providerName = 'Mock Contest Feed Provider';
-  private readonly payloads = new ProviderPayloadRecorder('mock-contest-feed.request');
+  private readonly payloads = new ProviderPayloadRecorder('mock-contest-feed.request', () => new Date());
   private readonly scenarioIdByEventId = new Map<string, string>();
   private readonly scenarioIdByExternalId = new Map<string, string>();
 

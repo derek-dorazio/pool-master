@@ -69,7 +69,7 @@ export interface EventsModuleOptions {
   /** A root admin's Re-settle of a slot (18.B), on the app's one settlement and findings. */
   slotResettles: Pick<SlotResettleService, 'preview' | 'resettle'>;
   /** The app's findings, for the event services the module builds when none are passed. */
-  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent' | 'resolveLeagueValuesOfProvider' | 'holdGamePeriodsForRootAdmin' | 'raiseOfSource' | 'raiseUnmappedParticipants' | 'resolveMovedSubjectsOfSource' | 'resolveOfEventValuesOfSource'>;
+  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent' | 'resolveLeagueValuesOfProvider' | 'holdGamePeriodsForRootAdmin' | 'holdGameKickoffForRootAdmin' | 'enteredKickoffsOf' | 'enteredKickoffValuesOfSource' | 'releaseEnteredKickoffsOfSource' | 'raiseOfSource' | 'raiseUnmappedParticipants' | 'resolveMovedSubjectsOfSource' | 'resolveOfEventValuesOfSource'>;
   /** EMAIL_CONFIG as it stands, for the event services the module builds when none are passed (#1735). */
   readEmailConfig: () => Pick<EmailConfig, 'rescheduleNoticeGapHours'>;
 }
@@ -107,7 +107,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       new ProviderSeasonScheduleReader(prisma, opts.providerRegistry),
     ),
     ingestion: opts.ingestionService,
-    eventOverviews: new SportLeaguePageService({
+    eventOverviews: new SportLeaguePageService({ now: systemClock,
       reader: new PrismaSportLeaguePageReader(prisma),
         webhookProviderIds: opts.webhookProviderIds,
     }),
@@ -1040,6 +1040,24 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       response: { 200: schemaRef('SportEventBracketResponse'), ...errors(400, 401, 403, 404, 409, 422) },
     },
     handler: handler.recordEventMatchPeriodScore,
+  });
+
+  fastify.put('/:eventId/games/:gameId/kickoff', {
+    ...write,
+    schema: {
+      tags: TAGS,
+      summary: 'Enter a synced game\'s missing kickoff',
+      description: 'One-off remediation (#3066) for a synced Game whose feed has sent no kickoff, or its day only: the Upcoming starts row\'s ENTER_KICKOFF action. '
+        + 'The kickoff is written through its owner (Game 1\'s is its match\'s) and its slot is dated again, as after any Game write. The Game\'s GAME_KICKOFF_MISSING finding is raised and waived in the admin\'s name: '
+        + 'while it stays waived the sync keeps the entered kickoff where the feed sends none or a day only, and the feed\'s first timed kickoff replaces it and resolves the finding. Entering it again corrects it. '
+        + '404 EVENT_NOT_FOUND. 404 GAME_KICKOFF_GAME_NOT_FOUND for a Game not in the event. 409 GAME_KICKOFF_TEST_EVENT for a test event, whose kickoffs are set in its bracket. '
+        + '409 GAME_KICKOFF_FED when the feed sent the Game\'s kickoff with its time. Returns the bracket. Root admin only.',
+      operationId: 'enterGameKickoff',
+      params: { type: 'object', required: ['eventId', 'gameId'], properties: { eventId: uuid, gameId: uuid } },
+      body: schemaRef('EnterGameKickoffRequest'),
+      response: { 200: schemaRef('SportEventBracketResponse'), ...errors(400, 401, 403, 404, 409) },
+    },
+    handler: handler.enterGameKickoff,
   });
 
   fastify.post('/:eventId/bracket/rounds/:roundNumber/matches/:matchNumber/cancel', {

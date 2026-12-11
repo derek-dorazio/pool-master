@@ -1,4 +1,4 @@
-import { gameKickoffOf, slotDatesFromKickoffs, placePlaysByBracket, ProviderSeasonType, seasonPlace, EventGrouping, MatchFormat, SeasonSlotStatus, eventGroupOf, matchProviderSlots, placeSlotsByName, playsOutsideSeason, slotDatesChange, SlotKind, SlotWindowStatus, type ProviderPlace, type SyncSeasonSlot } from '@poolmaster/shared/domain';
+import { fedKickoffWriteOf, StartPrecision, gameKickoffOf, slotDatesFromKickoffs, placePlaysByBracket, ProviderSeasonType, seasonPlace, EventGrouping, MatchFormat, SeasonSlotStatus, eventGroupOf, matchProviderSlots, placeSlotsByName, playsOutsideSeason, slotDatesChange, SlotKind, SlotWindowStatus, type ProviderPlace, type SyncSeasonSlot } from '@poolmaster/shared/domain';
 import { post, reg, vendor } from '../../support/provider-places';
 
 // The one matcher of a provider's codes and dates to Season slots (league model slices 8 and 13, #2005, #2012).
@@ -528,5 +528,29 @@ describe('a slot\'s dates from its placed Games (#2689)', () => {
 
     expect(gameKickoffOf({ gameNumber: 1, scheduledDate: new Date('2027-04-19T23:00:00Z') }, match)).toEqual(match.scheduledDate);
     expect(gameKickoffOf({ gameNumber: 2, scheduledDate: new Date('2027-04-22T23:00:00Z') }, match)).toEqual(new Date('2027-04-22T23:00:00Z'));
+  });
+});
+
+describe('fedKickoffWriteOf', () => {
+  const at = new Date('2027-01-12T01:30:00Z');
+  const day = new Date('2027-01-12T00:00:00Z');
+  const stored = { scheduledDate: at, scheduledDatePrecision: StartPrecision.DATE_TIME };
+  const timedAt = (when: Date) => ({ at: when, precision: StartPrecision.DATE_TIME });
+  const dayOnly = { at: day, precision: StartPrecision.DATE };
+
+  it('changes nothing when the feed sends no kickoff, entered or not', () => {
+    expect([fedKickoffWriteOf(stored, null, false), fedKickoffWriteOf(stored, undefined, true)]).toEqual([{ write: false, release: false }, { write: false, release: false }]);
+  });
+
+  it('takes a fed kickoff that differs, a day only too, when no root admin entered one, and writes nothing for the same one', () => {
+    expect(fedKickoffWriteOf(stored, dayOnly, false)).toEqual({ write: true, release: false });
+    expect(fedKickoffWriteOf(stored, timedAt(new Date('2027-01-12T03:00:00Z')), false)).toEqual({ write: true, release: false });
+    expect(fedKickoffWriteOf(stored, timedAt(at), false)).toEqual({ write: false, release: false });
+  });
+
+  it('keeps an entered kickoff against a fed day only, and releases it for the feed\'s timed one, writing only where it differs', () => {
+    expect(fedKickoffWriteOf(stored, dayOnly, true)).toEqual({ write: false, release: false });
+    expect(fedKickoffWriteOf(stored, timedAt(new Date('2027-01-12T03:00:00Z')), true)).toEqual({ write: true, release: true });
+    expect(fedKickoffWriteOf(stored, timedAt(at), true)).toEqual({ write: false, release: true });
   });
 });

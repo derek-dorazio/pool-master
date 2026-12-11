@@ -83,9 +83,10 @@ function setup(options: {
     findFeedScope: async () => options.feedScope ?? null,
   });
   const checkRunOutcome = jest.fn(async (_run: unknown, _status: ProviderSyncRunStatus) => undefined);
-  const ledger = new ProviderSyncRunLedger(runs, undefined, { checkRunOutcome, checkEvent: async () => undefined });
+  const ledger = new ProviderSyncRunLedger(runs, () => new Date(), undefined, { checkRunOutcome, checkEvent: async () => undefined });
   const defaults = INGESTION_SCHEDULE_SETTINGS.defaults({});
   const eventSyncJobs = new EventSyncJobs({
+    now: () => new Date(),
     sportEvents,
     feeds: { runEventSync },
     syncRuns: runs,
@@ -94,8 +95,9 @@ function setup(options: {
     schedule: { getConfig: () => Promise.resolve({ ...defaults, SCORES: { ...defaults.SCORES, enabled: options.scoresOn ?? true } }) },
     logger: fakeLogger(),
   });
-  const queue = new BackgroundJobQueue({ jobs: runs.jobs, currentStart: testCurrentJobStart });
+  const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: runs.jobs, currentStart: testCurrentJobStart });
   const ingestion = new IngestionService({
+    now: () => new Date(),
     registry,
     sportEvents,
     syncRuns: runs,
@@ -107,7 +109,7 @@ function setup(options: {
     jobs: queue,
     logger: fakeLogger(),
   });
-  const runner = new BackgroundJobRunner({
+  const runner = new BackgroundJobRunner({ now: () => new Date(),
     unitOfWork: passThroughUnitOfWork,
     jobs: runs.jobs,
     handlers: jobHandlers({

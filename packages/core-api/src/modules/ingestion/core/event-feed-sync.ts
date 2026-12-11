@@ -6,6 +6,7 @@
  * the feed here, recorded as a sync run by the job (`EventSyncJobs`).
  */
 
+import type { Clock } from '../../../core/clock';
 import { ProviderSyncFindingKind, ProviderSyncKind, type IngestionJobStatus, type ProviderEventScope, type Sport } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import type { ProviderRegistry } from './provider-registry';
@@ -111,6 +112,7 @@ export class EventFeedSync {
   constructor(
     private readonly registry: ProviderRegistry,
     private readonly callbacks: IngestionCallbacks,
+    private readonly now: Clock,
     private readonly logger?: FastifyBaseLogger,
   ) {}
 
@@ -154,7 +156,7 @@ export class EventFeedSync {
     const provider = this.providerServing(providerId);
     if (!provider) {
       this.logger?.warn({ sport, providerId, eventId }, 'No provider registered for live score polling');
-      return createFailedJob('EVENT_LIVE_SCORES_SYNC', providerId, sport, 'No provider registered', eventId);
+      return createFailedJob('EVENT_LIVE_SCORES_SYNC', providerId, sport, 'No provider registered', eventId, this.now());
     }
 
     return this.runJob('EVENT_LIVE_SCORES_SYNC', provider.providerId, sport, provider, async () => {
@@ -210,7 +212,7 @@ export class EventFeedSync {
     const provider = this.providerServing(providerId);
     if (!provider) {
       this.logger?.warn({ sport, providerId, eventId }, 'No provider registered for event participant sync');
-      return createFailedJob('EVENT_PARTICIPANTS_SYNC', providerId, sport, 'No provider registered', eventId);
+      return createFailedJob('EVENT_PARTICIPANTS_SYNC', providerId, sport, 'No provider registered', eventId, this.now());
     }
 
     return this.runJob('EVENT_PARTICIPANTS_SYNC', provider.providerId, sport, provider, async () => {
@@ -254,7 +256,7 @@ export class EventFeedSync {
     work: () => Promise<IngestionJobWorkResult>,
     eventExternalId: string,
   ): Promise<IngestionJobRecord> {
-    const startedAt = new Date();
+    const startedAt = this.now();
     // The record as it runs: it gets its completedAt when the work ends, either way.
     const job: Omit<IngestionJobRecord, 'completedAt'> = {
       jobType,
@@ -305,9 +307,9 @@ export class EventFeedSync {
       }, 'Ingestion job failed');
       job.status = 'FAILED';
       job.errors = 1;
-      job.errorLog = [{ error: failure.errorMessage, at: new Date() }];
+      job.errorLog = [{ error: failure.errorMessage, at: this.now() }];
     }
-    const finished: IngestionJobRecord = { ...job, completedAt: new Date() };
+    const finished: IngestionJobRecord = { ...job, completedAt: this.now() };
 
     this.logger?.info({
       ...toJobLogPayload(finished),
@@ -331,6 +333,7 @@ function createFailedJob(
   sport: Sport,
   error: string,
   eventExternalId: string,
+  at: Date,
 ): IngestionJobRecord {
   return {
     jobType,
@@ -338,11 +341,11 @@ function createFailedJob(
     sport,
     eventExternalId,
     status: 'FAILED',
-    startedAt: new Date(),
-    completedAt: new Date(),
+    startedAt: at,
+    completedAt: at,
     recordsProcessed: 0,
     errors: 1,
-    errorLog: [{ error, at: new Date() }],
+    errorLog: [{ error, at }],
     warnings: [],
   };
 }

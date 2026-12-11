@@ -98,7 +98,7 @@ function createUserWorld(seed: User[]) {
   };
 
   return {
-    service: new UserService(users, asPrismaClient(prisma), quietNotifier(), quietEmailChanged(), { sendResetLink: jest.fn() }),
+    service: new UserService(users, asPrismaClient(prisma), quietNotifier(), quietEmailChanged(), { sendResetLink: jest.fn() }, () => new Date()),
     row: (id: string) => rows.get(id),
   };
 }

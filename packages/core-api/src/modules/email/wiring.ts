@@ -4,6 +4,7 @@
  * the integration app starts none, but a queued email still wakes the sender, so it is sent.
  */
 
+import { systemClock } from '../../core/clock';
 import type { PrismaClient } from '@prisma/client';
 import type { FastifyBaseLogger } from 'fastify';
 import type { EmailConfig } from '@poolmaster/shared/dto';
@@ -62,7 +63,7 @@ export function createEmailOutbox(options: {
   const suppressions = new PrismaEmailSuppressionRepository(options.prisma);
   const optOuts = new PrismaEmailOptOutRepository(options.prisma);
   const unsubscribeTokens = new UnsubscribeTokens(readJwtSecret());
-  const sender = new EmailSender({
+  const sender = new EmailSender({ now: systemClock,
     messages,
     transport,
     readConfig: options.readConfig,
@@ -70,7 +71,7 @@ export function createEmailOutbox(options: {
     tickMs: options.senderTickMs,
   });
   const wakesSender = options.wakesSender ?? true;
-  const email = new EmailService({
+  const email = new EmailService({ now: systemClock,
     messages,
     suppressions,
     optOuts,
@@ -91,7 +92,7 @@ export function createEmailOutbox(options: {
     tokens: unsubscribeTokens,
     logger: options.logger,
   });
-  const test = new EmailTestService({
+  const test = new EmailTestService({ now: systemClock,
     email,
     sender: wakesSender ? sender : undefined,
     messages,
@@ -100,7 +101,7 @@ export function createEmailOutbox(options: {
     unitOfWork: new PrismaUnitOfWork(options.prisma, ROUTE_UNIT_OF_WORK),
   });
   const retention = new EmailMessageRetention(messages);
-  const systemEmails = new SystemEmailAdminService({
+  const systemEmails = new SystemEmailAdminService({ now: systemClock,
     messages,
     users,
     email,

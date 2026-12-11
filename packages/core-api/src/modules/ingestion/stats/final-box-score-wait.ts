@@ -17,6 +17,7 @@
  */
 
 import type { FinalBoxScoreAwaitedGame, GamePlayerStatRepository } from '@poolmaster/shared/db';
+import type { Clock } from '../../../core/clock';
 import { ProviderSyncFindingKind, ProviderSyncFindingSeverity, type BackgroundJobRequest, type ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
 import type { BackgroundJobQueue } from '../../background-jobs/background-job-queue';
 import type { ProviderSyncFindingService } from '../findings/provider-sync-finding-service';
@@ -34,7 +35,7 @@ export interface FinalBoxScoreWaitDeps {
   stats: Pick<GamePlayerStatRepository, 'findFinalBoxScoreAwaitedGames'>;
   jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
   findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfSeasonSlots'>;
-  now?: () => Date;
+  now: Clock;
 }
 
 /** What a contest still waits on: how many Games, and when to look again. */
@@ -62,7 +63,7 @@ export class FinalBoxScoreWait {
       await this.deps.findings.resolveOfSeasonSlots({ kind: ProviderSyncFindingKind.FINAL_BOX_SCORE_MISSING, seasonSlotIds });
       return null;
     }
-    const now = this.deps.now?.() ?? new Date();
+    const now = this.deps.now();
     // poolmaster-allow-direct-job: a waiting settlement asks for the box score read it waits on; no change was written
     await this.deps.jobs.enqueueAll(this.readJobs(games));
     const overdue = games.filter((game) => isOverdue(game, now));

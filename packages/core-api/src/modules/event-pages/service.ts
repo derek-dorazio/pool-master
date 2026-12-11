@@ -4,6 +4,7 @@
  * slot that can still take the contest (#2010), and whether it takes it now; an offer with no such
  * slot is left out.
  */
+import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type { ClutchCardOfferingReader, EventPageRepository, PlatformScoringProfileRepository, PollRankReader, SportLeagueScoringProfile } from '@poolmaster/shared/db';
 import {
@@ -57,13 +58,16 @@ export interface EventPageView {
 /** Whether Create contest would take the setup on the event now, and its cutoff (`contestOpening`). */
 export type ContestOpeningAsk = (sportEventId: string, setup: ContestOpeningSetup) => Promise<ContestOpeningWindow>;
 
+/** Where a contest of `setup` stands on the event as of `now`. */
+export type ContestOpeningAskAt = (sportEventId: string, setup: ContestOpeningSetup, now: Date) => Promise<ContestOpeningWindow>;
+
 export interface EventPageServiceDeps {
   pages: EventPageRepository;
   /**
    * The opening question for one page read (#1316): the events it is asked about together are
    * read together, so a page costs the same statements for 2 offers as for 20.
    */
-  openings: () => ContestOpeningAsk;
+  openings: () => ContestOpeningAskAt;
   /** Which leagues offer the Clutch Card (#2030): a player-pick offer of any other is not shown (#2507). */
   clutchCardOffering: Pick<ClutchCardOfferingReader, 'findOfferingLeagueIds'>;
   /** Each league's scoring profile, for the offers that score players by it (#2507). */
@@ -71,7 +75,7 @@ export interface EventPageServiceDeps {
   /** How many teams each league's weekly poll ranks (#2165), for the offers' rules bounds. */
   polls: Pick<PollRankReader, 'findPollRankCounts'>;
   /** The clock a slot is started or not by (#2623). */
-  now?: () => Date;
+  now: Clock;
   logger?: EventPageLogger;
 }
 
@@ -82,7 +86,7 @@ export class EventPageService {
   private readonly clutchCardOffering: Pick<ClutchCardOfferingReader, 'findOfferingLeagueIds'>;
   private readonly scoringProfiles: EventPageServiceDeps['scoringProfiles'];
   private readonly polls: EventPageServiceDeps['polls'];
-  private readonly now: () => Date;
+  private readonly now: Clock;
   private readonly logger: EventPageLogger | undefined;
 
   constructor(deps: EventPageServiceDeps) {
@@ -91,7 +95,7 @@ export class EventPageService {
     this.clutchCardOffering = deps.clutchCardOffering;
     this.scoringProfiles = deps.scoringProfiles;
     this.polls = deps.polls;
-    this.now = deps.now ?? (() => new Date());
+    this.now = deps.now;
     this.logger = deps.logger;
   }
 
@@ -173,9 +177,11 @@ export class EventPageService {
    */
   private async showOffers(pages: readonly EventPage[], offers: readonly EventPageOffer[]): Promise<EventPageOfferView[]> {
     // Each offer is shown with its page's slot definition (#2050).
-    const slots = await this.pages.findSlotsNotOver(pages.map((page) => page.sportLeagueCompetitionSlotId), this.now());
+    const now = this.now();
+    const slots = await this.pages.findSlotsNotOver(pages.map((page) => page.sportLeagueCompetitionSlotId), now);
     const slotsByPage = new Map(pages.map((page, index) => [page.id, slots[index] ?? []]));
-    const askOpening = this.openings();
+    const openingAt = this.openings();
+    const askOpening: ContestOpeningAsk = (sportEventId, setup) => openingAt(sportEventId, setup, now);
     const definitionByPage = new Map(pages.map((page) => [page.id, page.sportLeagueCompetitionSlotId]));
     // A setup scoring players by a composite shows its league's, read for every league at once.
     const compositeLeagueIds = offers
