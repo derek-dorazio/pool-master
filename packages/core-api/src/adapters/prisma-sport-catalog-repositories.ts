@@ -9,7 +9,6 @@
  * every extension at once, mapped by those adapters' own mappers.
  */
 
-import { randomUUID } from 'node:crypto';
 import { PrismaSlotProviderMatchType, type Prisma, type PrismaClient } from '@prisma/client';
 import { seasonSlotStartingWithinWhere, sportEventSlotStartedWhere } from './prisma-season-slot-started';
 import { slotLockedWhere } from './prisma-lock';
@@ -498,10 +497,12 @@ export class PrismaSportEventRepository implements SportEventRepository {
     return [...new Set(slots.flatMap((slot) => (slot.eventSlot === null ? [] : [slot.eventSlot.sportEventId])))].sort();
   }
 
-  async createMany(inputs: readonly SportEventCreate[]): Promise<SportEvent[]> {
+  async createMany(inputs: readonly SportEventCreate[], written: { ids: readonly string[]; jobs: readonly BackgroundJobRequest[] }): Promise<SportEvent[]> {
     if (inputs.length === 0) return [];
-    // Each event is given its id here, so the rows read back can be put back in the order given.
-    const ids = inputs.map(() => randomUUID());
+    if (written.ids.length !== inputs.length) throw new Error(`Sport events to create: ${String(inputs.length)}, ids given: ${String(written.ids.length)}.`);
+    // The caller names each event's id, having written its jobs for it, so the rows read back can
+    // be put back in the order given.
+    const { ids } = written;
     const mappings = await this.providerMappingRows(inputs, ids);
     await this.prisma.$transaction(async (tx) => {
       await tx.sportEvent.createMany({
@@ -526,8 +527,9 @@ export class PrismaSportEventRepository implements SportEventRepository {
         sportLeagueSeasonCompetitionSlotId,
       })));
       if (slots.length > 0) await tx.sportEventSlot.createMany({ data: slots });
+      if (written.jobs.length > 0) await insertBackgroundJobs(tx, written.jobs);
     });
-    const rows = await this.prisma.sportEvent.findMany({ where: { id: { in: ids } }, include: SPORT_EVENT_INCLUDE });
+    const rows = await this.prisma.sportEvent.findMany({ where: { id: { in: [...ids] } }, include: SPORT_EVENT_INCLUDE });
     const rowById = new Map(rows.map((row) => [row.id, row]));
     return ids.map((id) => {
       const row = rowById.get(id);

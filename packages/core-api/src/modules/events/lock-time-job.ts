@@ -57,3 +57,10 @@ export const refreshWindowSetLocksHandler: DomainEventHandler<typeof DomainEvent
   queues: [BackgroundJobType.REFRESH_EVENT_LOCKS],
   jobs: (event, context) => (event.sportEventId === null ? [] : refreshLocks(event.sportEventId, context)),
 };
+
+/** A new event's slots and Games have no lock yet: the job works them out from its slots' starts or windows. */
+export const refreshCreatedEventLocksHandler: DomainEventHandler<typeof DomainEventType.SPORT_EVENTS_CREATED> = {
+  key: 'refresh-created-event-locks',
+  queues: [BackgroundJobType.REFRESH_EVENT_LOCKS],
+  jobs: (event, context) => event.sportEventIds.flatMap((sportEventId) => refreshLocks(sportEventId, context)),
+};

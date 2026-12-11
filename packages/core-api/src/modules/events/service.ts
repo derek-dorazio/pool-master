@@ -14,6 +14,7 @@
  * the event is ready first.
  */
 
+import { randomUUID } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import type {
@@ -1264,12 +1265,17 @@ export class SportEventService {
   ): Promise<SportEventAdminSummary[]> {
     if (editions.length === 0) return [];
     let events: SportEvent[];
+    // Each new event's slots and Games lock once the lock-time job works them out (#3078): its job
+    // is written with the events, so it needs their ids first.
+    const ids = editions.map(() => randomUUID());
+    const created = await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENTS_CREATED, sportEventIds: ids });
     try {
-      events = await this.deps.sportEvents.createMany(editions.map((edition) => edition.event));
+      events = await this.deps.sportEvents.createMany(editions.map((edition) => edition.event), { ids, jobs: created.jobs });
     } catch (error) {
       if (isSlotConflict(error)) throw new SportEventError('That slot already has an event.', 'SEASON_SLOT_TAKEN', 409);
       throw error;
     }
+    created.queued();
     // Each event's rounds are played in its slots, read back in play order (#2006): one read for them all.
     const slotsByEvent = await this.deps.sportEvents.findSlots(events.map((event) => event.id));
     const schedules = events.map((event, index) => ({

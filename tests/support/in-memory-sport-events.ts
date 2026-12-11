@@ -726,7 +726,7 @@ export class InMemorySportEvents {
       // No event here has Season slot starts: the due read is the repository's, tested on Postgres.
       findDraftsWithSlotStartingWithin: async () => [],
       findPreviousEditionIds: async (id) => previousEditionIdsAmong(this.events, id),
-      createMany: async (inputs: readonly SportEventCreate[]) => {
+      createMany: async (inputs: readonly SportEventCreate[], written: { ids: readonly string[]; jobs: readonly BackgroundJobRequest[] }) => {
         // A Season slot belongs to at most one event: its unique key, raised the same way.
         const taken = new Set([...this.slotsByEvent.values()].flat().map((slot) => slot.id));
         for (const slotId of inputs.flatMap((input) => input.seasonSlotIds ?? [])) {
@@ -738,8 +738,9 @@ export class InMemorySportEvents {
           }
           taken.add(slotId);
         }
-        return inputs.map(({ seasonSlotIds, ...input }) => {
-          const event = this.addEvent(input);
+        this.backgroundJobs.push(...written.jobs);
+        return inputs.map(({ seasonSlotIds, ...input }, index) => {
+          const event = this.addEvent({ ...input, id: written.ids[index] });
           const slots = this.seasonSlots.filter((slot) => seasonSlotIds?.includes(slot.id));
           if (slots.length > 0) this.slotsByEvent.set(event.id, slots);
           // A week event stores no name (#2314): read back by its league and week, as the adapter's read does.

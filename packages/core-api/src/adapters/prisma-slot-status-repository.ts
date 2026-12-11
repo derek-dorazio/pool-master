@@ -4,7 +4,7 @@
  * slot's status, keeping the root admin who set it by hand (#2013).
  */
 
-import { PrismaSeasonSlotStatus, type Prisma, type PrismaClient } from '@prisma/client';
+import { PrismaSeasonSlotStatus, PrismaStartPrecision, type Prisma, type PrismaClient } from '@prisma/client';
 import type { SlotStatusRepository, SlotStatusSetBy, SlotStatusState, UnplayedSlotCandidate } from '@poolmaster/shared/db';
 import type { BackgroundJobRequest, SeasonSlotStatus } from '@poolmaster/shared/domain';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
@@ -38,7 +38,7 @@ export class PrismaSlotStatusRepository implements SlotStatusRepository {
 
   async transitionStatus(
     seasonSlotId: string,
-    { from, to, setBy }: { from: SeasonSlotStatus; to: SeasonSlotStatus; setBy?: SlotStatusSetBy },
+    { from, to, setBy, startsNow }: { from: SeasonSlotStatus; to: SeasonSlotStatus; setBy?: SlotStatusSetBy; startsNow?: Date },
     jobs: readonly BackgroundJobRequest[],
   ): Promise<boolean> {
     return this.prisma.$transaction(async (tx) => {
@@ -47,6 +47,7 @@ export class PrismaSlotStatusRepository implements SlotStatusRepository {
         data: { status: to, statusSetAt: setBy?.at ?? null, statusSetByUserId: setBy?.userId ?? null },
       });
       if (moved.count === 0) return false;
+      if (startsNow !== undefined) await startTestSlotNow(tx, seasonSlotId, startsNow);
       await insertBackgroundJobs(tx, jobs);
       return true;
     });
@@ -75,6 +76,27 @@ export class PrismaSlotStatusRepository implements SlotStatusRepository {
       return true;
     });
   }
+}
+
+/**
+ * A test slot a root admin started begins at `startsNow` (#3078): its posted start, and its Matches'
+ * and Games' kickoffs, that are still ahead move to it, so its lock passes as a real slot's does
+ * when its games kick off. A real slot is left alone: its starts are the feed's.
+ * Due: the starts still ahead of the moment a root admin starts a test slot, which move to it.
+ */
+async function startTestSlotNow(tx: Prisma.TransactionClient, seasonSlotId: string, startsNow: Date): Promise<void> {
+  const slot = await tx.sportLeagueSeasonCompetitionSlot.findUnique({
+    where: { id: seasonSlotId, isTestData: true },
+    select: { eventSlot: { select: { id: true, sportEventId: true, rounds: { select: { id: true } } } } },
+  });
+  if (slot === null) return;
+  const { eventSlot } = slot;
+  if (eventSlot === null) return;
+  const ahead = { gt: startsNow };
+  const kickoff = { scheduledDate: startsNow, scheduledDatePrecision: PrismaStartPrecision.DATE_TIME };
+  await tx.sportLeagueSeasonCompetitionSlot.updateMany({ where: { id: seasonSlotId, startsAt: ahead }, data: { startsAt: startsNow } });
+  await tx.sportEventRoundMatch.updateMany({ where: { sportEventRoundId: { in: eventSlot.rounds.map((round) => round.id) }, scheduledDate: ahead }, data: kickoff });
+  await tx.sportEventRoundMatchGame.updateMany({ where: { sportEventId: eventSlot.sportEventId, sportEventSlotId: eventSlot.id, scheduledDate: ahead }, data: kickoff });
 }
 
 /** A real, SCHEDULED Season slot no event plays and no contest covers: one the feed may cancel as unplayed (26.4c). */

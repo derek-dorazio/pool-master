@@ -5,6 +5,7 @@
  * (a sport's events) is asserted on the case's rows.
  */
 import { randomUUID } from 'node:crypto';
+import { newEventIds } from '../../support/sport-event-rows';
 import { ProviderCode, SeasonSlotStatus, Sport, SportEventParticipantStatus, SportEventStatus } from '@poolmaster/shared/domain';
 import { TEST_PROVIDER_ROWS } from '../../support/balldontlie-provider-rows';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';
@@ -296,7 +297,7 @@ describeRepositoryContract<SportEventsWorld>(
         const first = await w.event(league, { name: 'First', startsAt: at(5) });
         const second = await w.event(league, { name: 'Second', startsAt: at(12) });
         expect((await w.events.findByIds([first, second])).map((event) => event.name ?? '').sort(byText)).toEqual(['First', 'Second']);
-        expect(await w.events.createMany([])).toEqual([]);
+        expect(await w.events.createMany([], newEventIds(0))).toEqual([]);
       });
     });
 

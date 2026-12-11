@@ -195,8 +195,9 @@ describe('Creating one event (#1253)', () => {
     // whether a tiered or budget template lists each (#2044). The read counts the event's Round rows
     // by event id (#2008). The summary reads the contest types its league's templates offer once (#2020).
     // Its tier slots' read takes their event's status, one read of sport_events more (#2248).
+    // Its lock-time job is written with it (#3078).
     expect(statementCounts(statements)).toEqual([
-      ['INSERT sport_event_rounds', 1], ['INSERT sport_event_slot_tiers', 1], ['INSERT sport_event_slots', 1], ['INSERT sport_events', 1],
+      ['INSERT background_jobs', 1], ['INSERT sport_event_rounds', 1], ['INSERT sport_event_slot_tiers', 1], ['INSERT sport_event_slots', 1], ['INSERT sport_events', 1],
       ['SELECT contest_config_template_slots', 1], ['SELECT contest_config_templates', 1], ['SELECT platform_tier_profile_ranges', 1], ['SELECT platform_tier_profile_sources', 1],
       ['SELECT platform_tier_profiles', 1],
       ['SELECT sport_event_provider_mappings', 1], ['SELECT sport_event_rounds', 1], ['SELECT sport_event_slots', 4], ['SELECT sport_events', 2], ['SELECT sport_league_competition_slots', 4],

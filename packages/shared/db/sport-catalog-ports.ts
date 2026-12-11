@@ -328,8 +328,10 @@ export interface SportEventRepository {
   /**
    * Creates the events in one insert, all or none, answering them in the order given (#1253).
    * An event's Season must be its own sport league's: the composite key refuses another's (#2010).
+   * `written` names each event's id in the order given and the jobs written in the same
+   * transaction, such as each new event's lock-time job (#3078): an insert that fails queues nothing.
    */
-  createMany(inputs: readonly SportEventCreate[]): Promise<SportEvent[]>;
+  createMany(inputs: readonly SportEventCreate[], written: { ids: readonly string[]; jobs: readonly BackgroundJobRequest[] }): Promise<SportEvent[]>;
   /**
    * `jobs`, when given, are written in the same transaction as the edit, such as a moved start's
    * "event changed" email jobs (#1464): an edit that fails queues nothing.

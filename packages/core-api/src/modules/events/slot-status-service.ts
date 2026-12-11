@@ -18,25 +18,28 @@ import {
   isDeclaredSportEventTransition,
   isSlotChangedAfterCompleted,
   ProviderSyncFindingKind,
+  SeasonSlotStatus,
   ProviderSyncFindingSeverity,
   seasonSlotStatusOf,
   sportEventStatusOfSlots,
   SportEventStatus,
-  type SeasonSlotStatus,
 } from '@poolmaster/shared/domain';
 import type { DomainEvents } from '../domain-events';
 import { DomainEventType } from '../domain-events/domain-event';
 import { SportEventError } from './errors';
 import type { EventLifecycleService, SportEventStatusTransitionActor } from './event-lifecycle-service';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
+import type { LockTimeService } from './lock-time-service';
 
 export interface SlotStatusServiceDeps {
   slots: SlotStatusRepository;
   sportEvents: Pick<SportEventRepository, 'findById'>;
   eventLifecycle: Pick<EventLifecycleService, 'applySportEventStatusTransition'>;
-  domainEvents: Pick<DomainEvents, 'collect'>;
+  domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>;
   /** A completed slot changed after it completed (#2013): the finding a root admin sees. */
   findings: Pick<ProviderSyncFindingService, 'raise'>;
+  /** The one writer of lock times (#3077): a test slot started by hand locks in the same request (#3078). */
+  locks: Pick<LockTimeService, 'refreshEventLocks'>;
   logger?: FastifyBaseLogger;
   now: Clock;
 }
@@ -120,6 +123,11 @@ export class SlotStatusService {
    * SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED for a status the slot cannot be set to now
    * (`adminSlotStatusMoves`), or when it moved elsewhere while this ran. Setting the status it
    * already has changes nothing.
+   *
+   * A test slot has no feed, so a root admin who starts it is its start (#3078): its posted start
+   * and its Games' kickoffs still ahead move to now with the status, and its locks are worked out
+   * again in the same request, so the lock passes and its contests go live as a real slot's do at
+   * its lock. A real slot's status never locks it: its lock follows the feed's starts.
    */
   async setSlotStatus(input: { sportEventId: string; seasonSlotId: string; toStatus: SeasonSlotStatus; actorUserId: string }): Promise<StatusRefreshResult> {
     const { sportEventId, seasonSlotId, toStatus, actorUserId } = input;
@@ -133,21 +141,26 @@ export class SlotStatusService {
       throw new SportEventError(`Season slot ${seasonSlotId} cannot be set from ${slot.status} to ${toStatus}.`, 'SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED', 409);
     }
     const setBy = { userId: actorUserId, at: this.deps.now() };
-    const followUps = await this.deps.domainEvents.collect({
-      type: DomainEventType.SEASON_SLOT_STATUS_CHANGED,
-      sportEventId,
-      sportLeagueId: slot.sportLeagueId,
-      isTestSlot: slot.isTestData,
-      seasonSlotId,
-      seasonCompetitionId: slot.seasonCompetitionId,
-      from: slot.status,
-      to: toStatus,
-      changedAt: setBy.at,
-    });
-    const moved = await this.deps.slots.transitionStatus(seasonSlotId, { from: slot.status, to: toStatus, setBy }, followUps.jobs);
+    const startsNow = slot.isTestData && toStatus === SeasonSlotStatus.IN_PROGRESS;
+    const followUps = await this.deps.domainEvents.collectAll([
+      {
+        type: DomainEventType.SEASON_SLOT_STATUS_CHANGED,
+        sportEventId,
+        sportLeagueId: slot.sportLeagueId,
+        isTestSlot: slot.isTestData,
+        seasonSlotId,
+        seasonCompetitionId: slot.seasonCompetitionId,
+        from: slot.status,
+        to: toStatus,
+        changedAt: setBy.at,
+      },
+      ...(startsNow ? [{ type: DomainEventType.SEASON_SLOTS_RESCHEDULED, events: [{ sportEventId, movedLater: false }] } as const] : []),
+    ]);
+    const moved = await this.deps.slots.transitionStatus(seasonSlotId, { from: slot.status, to: toStatus, setBy, ...(startsNow && { startsNow: setBy.at }) }, followUps.jobs);
     if (!moved) {
       throw new SportEventError(`Season slot ${seasonSlotId} moved on while it was set to ${toStatus}.`, 'SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED', 409);
     }
+    if (startsNow) await this.deps.locks.refreshEventLocks(sportEventId);
     followUps.queued();
     this.deps.logger?.info(
       { action: 'events.slotStatus.setByAdmin', userId: actorUserId, data: { sportEventId, seasonSlotId, from: slot.status, to: toStatus } },

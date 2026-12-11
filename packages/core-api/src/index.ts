@@ -362,6 +362,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     eventLifecycle: eventLifecycleService,
     domainEvents,
     findings: syncFindings,
+    locks: lockTimes,
     logger: app.log,
   });
   // Season competition and phase status, and the champion (#2158): the slots' status bubbles on up.

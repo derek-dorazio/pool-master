@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type {
   SportEventCreate,
   SportEventRepository,
@@ -15,8 +16,16 @@ import { linkTestSlot } from './test-slots';
 
 /** One event, created through the repository's batch insert. */
 export async function createSportEventRow(events: SportEventRepository, input: SportEventCreate): Promise<SportEvent> {
-  const [event] = await events.createMany([input]);
+  const [event] = await events.createMany([input], newEventIds(1));
   return expectDefined(event, 'created sport event');
+}
+
+/**
+ * New ids for events test data creates below the API, with no follow-up jobs: a test that needs an
+ * event's locks runs the lock-time job itself (`tests/support/lock-rows.ts`).
+ */
+export function newEventIds(count: number): { ids: string[]; jobs: [] } {
+  return { ids: Array.from({ length: count }, () => randomUUID()), jobs: [] };
 }
 
 /**

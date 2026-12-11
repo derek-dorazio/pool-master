@@ -99,6 +99,11 @@ export const DomainEventType = {
    */
   SEASON_SLOT_WINDOW_SET: 'SEASON_SLOT_WINDOW_SET',
   /**
+   * Sport events were made on their Season slots (#3078): a root admin's test event, or the events
+   * sync's new editions. Their slots and Games have no lock until the lock-time job works them out.
+   */
+  SPORT_EVENTS_CREATED: 'SPORT_EVENTS_CREATED',
+  /**
    * A Season slot no event plays and no contest covers was cancelled because its feed lists no game
    * in it (#2030, 26.4c): a rating window's calendar week the read found empty, such as a week after
    * the regular season ends. Said by `SlotStatusService.cancelUnplayedWeek`. Unlike
@@ -338,6 +343,12 @@ export interface SeasonSlotWindowSet {
   sportEventId: string | null;
 }
 
+/** New sport events, each on its Season slots. */
+export interface SportEventsCreated {
+  type: typeof DomainEventType.SPORT_EVENTS_CREATED;
+  sportEventIds: readonly string[];
+}
+
 /** Every domain event: one member per entity change, discriminated by `type`. */
 /**
  * Season slots whose dates changed (#2015, #2689): first set, moved earlier or moved later, by the
@@ -463,7 +474,7 @@ export interface LeagueChampionshipYearClosed {
   championshipYear: number;
 }
 
-export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | SportEventResultsChanged | SportEventGamesChanged | GameDecided | MatchGameDecided | GamePeriodScored | ContestEntrySlotStatusChanged | ContestStatusChanged | SportEventFieldSynced | ParticipantProviderMapped | MatchStatusChanged | GamesPostponedOrMoved | SeasonSlotWindowSet | GamePicksVoided | SlotTiebreakerGamesChanged | SeasonSlotStatusChanged | SeasonCompetitionStatusChanged | SeasonSlotsRescheduled | SeasonSlotFoundUnplayed | SportEventAutoLifecycleSwitchedOn | GamePlayerStatsChanged | GamePlayerScoresWritten | PlayerFieldRowsWritten | PlayerRatingsWritten | ContestResultsCorrected | SettledSlotCorrected | SportLeagueSeasonCreated | EntryReminderHoursChanged | LeagueChampionshipYearClosed;
+export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | SportEventResultsChanged | SportEventGamesChanged | GameDecided | MatchGameDecided | GamePeriodScored | ContestEntrySlotStatusChanged | ContestStatusChanged | SportEventFieldSynced | ParticipantProviderMapped | MatchStatusChanged | GamesPostponedOrMoved | SeasonSlotWindowSet | SportEventsCreated | GamePicksVoided | SlotTiebreakerGamesChanged | SeasonSlotStatusChanged | SeasonCompetitionStatusChanged | SeasonSlotsRescheduled | SeasonSlotFoundUnplayed | SportEventAutoLifecycleSwitchedOn | GamePlayerStatsChanged | GamePlayerScoresWritten | PlayerFieldRowsWritten | PlayerRatingsWritten | ContestResultsCorrected | SettledSlotCorrected | SportLeagueSeasonCreated | EntryReminderHoursChanged | LeagueChampionshipYearClosed;
 
 /** The member of `DomainEvent` whose type is `T`. */
 export type DomainEventOf<T extends DomainEventType> = Extract<DomainEvent, { type: T }>;

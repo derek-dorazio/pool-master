@@ -162,6 +162,14 @@ describe('SportEventService.createEvent', () => {
     expect(created.tierCount).toBe(6);
   });
 
+  it('writes the new event\'s lock-time job with it, so its slot locks once the job runs (#3078)', async () => {
+    const { store, service, sportLeague } = setup();
+
+    const created = await service.createEvent({ seasonSlotIds: [store.addTestSlot(sportLeague, MANUAL_INPUT.startDate)], name: MANUAL_INPUT.name });
+
+    expect(store.backgroundJobs.filter((job) => job.type === BackgroundJobType.REFRESH_EVENT_LOCKS).map((job) => job.payload)).toEqual([{ sportEventId: created.event.id }]);
+  });
+
   it('puts each event in its sport league\'s current Season, the league\'s own, so a year later the same event goes in the new Season', async () => {
     const { store, service, sportLeague } = setup();
 

@@ -48,7 +48,7 @@ import { syncGamesThenTierFieldHandler } from '../events/synced-field-follow-up-
 import { resolveMappedParticipantFindingsHandler } from '../ingestion/findings/mapped-participant-findings-job';
 import { refreshDecidedGameSlotTiebreakersHandler, refreshRescheduledSlotTiebreakersHandler, refreshSlotTiebreakersHandler } from '../events/slot-tiebreaker-job';
 import { refreshSeasonSlotDatesHandler } from '../events/season-slot-dates-job';
-import { refreshGamesChangedLocksHandler, refreshPostponedOrMovedLocksHandler, refreshRescheduledSlotLocksHandler, refreshStatusChangedLocksHandler, refreshWindowSetLocksHandler } from '../events/lock-time-job';
+import { refreshGamesChangedLocksHandler, refreshPostponedOrMovedLocksHandler, refreshRescheduledSlotLocksHandler, refreshStatusChangedLocksHandler, refreshWindowSetLocksHandler, refreshCreatedEventLocksHandler } from '../events/lock-time-job';
 import { recheckAllRemindersHandler, recheckRemindersOnGameDecidedHandler, recheckRemindersOnGamesChangedHandler, recheckRemindersOnSlotsRescheduledHandler } from '../notifications/recheck-reminders-job';
 import { reopenVoidedEntryWeeksHandler, voidUnplayedGamePicksHandler } from '../selections/void-game-picks-job';
 import { tellLiveStandingsOnGameDecidedHandler, tellLiveStandingsOnResultsChangedHandler } from '../notifications/live-standings-job-requests';
@@ -118,6 +118,8 @@ export const DOMAIN_EVENT_HANDLERS = {
   [DomainEventType.SEASON_SLOTS_RESCHEDULED]: [recheckRemindersOnSlotsRescheduledHandler, refreshRescheduledSlotTiebreakersHandler, timeRescheduledSlotsGoLiveHandler, refreshRescheduledSlotLocksHandler],
   // A root admin's window moves the fallback lock of a slot locked by it (#3078).
   [DomainEventType.SEASON_SLOT_WINDOW_SET]: [refreshWindowSetLocksHandler],
+  // A new event's slots and Games lock once the lock-time job works them out (#3078).
+  [DomainEventType.SPORT_EVENTS_CREATED]: [refreshCreatedEventLocksHandler],
   // An eventless, uncovered week the feed lists no game in is cancelled (26.4c): its competition follows.
   [DomainEventType.SEASON_SLOT_FOUND_UNPLAYED]: [refreshUnplayedSlotCompetitionHandler],
   [DomainEventType.SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON]: [catchUpEventStatusHandler],
