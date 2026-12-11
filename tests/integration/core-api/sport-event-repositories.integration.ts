@@ -34,6 +34,7 @@ import { createRoundRows, createSportEventRow, createTierRows } from '../../supp
 import { freshEventEdition, mapEventToProvider, fixtureSeasonId } from '../../support/event-edition';
 import { standardPricingIn } from '../../support/budget-pricing';
 import { tierSetSlot } from '../../support/event-tier-sets';
+import { refreshEventLocks } from '../event-locks';
 import { expectDefined } from '../../support/expect-defined';
 import { linkTestSlot, testSlotIdIn } from '../../support/test-slots';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
@@ -265,7 +266,7 @@ describe('SportEventRepository — writes', () => {
     expect(statements).toHaveLength(1);
     await expect(findUnindexedScans(getPrisma(), statements.map(({ sql }) => ({ sql, test: 'findIdsWithContestsAtCutoff' })))).resolves.toEqual([]);
   });
-  it('finds a scheduled event for its go-live job by its covered slots, not its computed start: not while its slot starts later', async () => {
+  it('finds a scheduled event for its go-live job by its covered slots\' locks, not its computed start: not while its slot locks later', async () => {
     const { events } = repos();
     const now = new Date('2026-06-05T12:00:00.000Z');
     const slotOfEventWhere = (sportEventId: string) => ({ eventSlot: { sportEventId } });
@@ -274,6 +275,8 @@ describe('SportEventRepository — writes', () => {
     await createContestFixture(startLater.id);
     // poolmaster-allow-computed-write: the slot's start, later than the event's, is the case under test; its games are not
     await getPrisma().sportLeagueSeasonCompetitionSlot.updateMany({ where: slotOfEventWhere(startLater.id), data: { startsAt: new Date('2026-06-08T12:00:00.000Z') } });
+    // Its lock follows its start, as the lock-time job the sync's write queues moves it (#3078).
+    await refreshEventLocks([startLater.id]);
 
     const found = await events.findIdsWithContestsAtCutoff(now, [ContestStatus.OPEN, ContestStatus.DRAFT], [ContestStatus.OPEN]);
 

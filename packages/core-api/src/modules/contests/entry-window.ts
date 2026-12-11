@@ -107,7 +107,7 @@ export function cutoffTiming(
 }
 
 /** Whether a window has its lock (#3078): one with none, a slot not yet dated or windowed, takes no entries or picks. */
-export function hasWindowLock(window: EventTiming): boolean {
+function hasWindowLock(window: EventTiming): boolean {
   return window.startDate !== null;
 }
 
@@ -224,12 +224,12 @@ export function areEventPicksRevealed(
 }
 
 /** A match's lock: its Game 1's (#3078); null while it has none, a later round's game not yet timed. */
-export function matchLocksAt(match: MatchLock): Date | null {
+function matchLocksAt(match: MatchLock): Date | null {
   return match.games.find((game) => game.gameNumber === 1)?.locksAt ?? null;
 }
 
 /** Whether a match's picks have locked: its Game 1's lock has passed. Its feed status is not read. */
-export function isMatchLocked(match: MatchLock, now: Date): boolean {
+function isMatchLocked(match: MatchLock, now: Date): boolean {
   const locksAt = matchLocksAt(match);
   return locksAt !== null && locksAt.getTime() <= now.getTime();
 }

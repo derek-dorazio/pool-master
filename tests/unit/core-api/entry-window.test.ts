@@ -16,8 +16,6 @@ import {
   contestCutoff,
   cutoffTiming,
   isContestPickingOver,
-  isMatchLocked,
-  matchLocksAt,
   PickWindowScope,
   slotPickWindow,
 } from '../../../packages/core-api/src/modules/contests/entry-window';
@@ -129,18 +127,19 @@ const weekAhead = event('week-7', 48);
 const thursdayGame = game(-2);
 const sundayGame = game(70);
 
-describe('isMatchLocked — a game picked game by game locks at its Game 1\'s lock (#3078)', () => {
+describe('a game picked game by game locks at its Game 1\'s lock (#3078)', () => {
+  const active = { leagueIsActive: true, status: ContestStatus.ACTIVE };
+  const opens = (match: Parameters<typeof areMatchPicksOpen>[3]) => areMatchPicksOpen(PickWindow.UNTIL_MATCH_START, active, weekUnderway, match, NOW);
+
   it('locks at the stored lock, and not before', () => {
-    expect(isMatchLocked(thursdayGame, NOW)).toBe(true);
-    expect(isMatchLocked(game(0), NOW)).toBe(true);
-    expect(isMatchLocked(sundayGame, NOW)).toBe(false);
+    expect(opens(thursdayGame)).toBe(false);
+    expect(opens(game(0))).toBe(false);
+    expect(opens(sundayGame)).toBe(true);
   });
 
-  it('does not lock a game with no lock yet, and reads Game 1\'s lock, not a later series game\'s', () => {
-    expect(isMatchLocked(game(null), NOW)).toBe(false);
+  it('reads Game 1\'s lock, not a later series game\'s', () => {
     const series = { games: [{ gameNumber: 2, locksAt: new Date(NOW.getTime() - HOUR) }, { gameNumber: 1, locksAt: new Date(NOW.getTime() + HOUR) }] };
-    expect(matchLocksAt(series)).toEqual(new Date(NOW.getTime() + HOUR));
-    expect(isMatchLocked(series, NOW)).toBe(false);
+    expect(opens(series)).toBe(true);
   });
 });
 

@@ -690,7 +690,9 @@ export class SelectionService {
     // The automatic draw runs at the contest's lock (#3078), the moment its picks close: the closed
     // window that refuses a commissioner's draw is the one this draw waits for. An inactive league's
     // contest is never drawn for it (#2692).
-    const waitsForLock = refusal === null || refusal.code === 'CONTEST_EVENT_ALREADY_STARTED' || refusal.code === 'CONTEST_DRAW_NO_ENTRIES';
+    // At the lock the go-live job can take the contest live first: a live one undrawn is still dealt.
+    const liveUndrawn = refusal?.code === 'CONTEST_DRAW_NOT_OPEN' && context.contest.status === ContestStatus.ACTIVE;
+    const waitsForLock = refusal === null || liveUndrawn || refusal.code === 'CONTEST_EVENT_ALREADY_STARTED' || refusal.code === 'CONTEST_DRAW_NO_ENTRIES';
     if (!waitsForLock || !context.contest.leagueIsActive) return { outcome: 'closed' };
     // The contest's window on its event (`contestEventWindow`): its covered slot's lock, never the event's start.
     if (!hasSportEventStarted(context.pickWindow, this.now())) return { outcome: 'notDue' };

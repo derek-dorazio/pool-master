@@ -1003,7 +1003,7 @@ export const NOT_OVER_SPORT_EVENT_STATUSES: readonly SportEventStatus[] = Object
   .filter((status) => !FINISHED_SPORT_EVENT_STATUSES.includes(status));
 
 /** Whether the status says the event has started: under way, finished or called off. */
-export function isSportEventStatusStarted(status: SportEventStatus): boolean {
+function isSportEventStatusStarted(status: SportEventStatus): boolean {
   return STARTED_SPORT_EVENT_STATUSES.includes(status);
 }
 
@@ -1026,19 +1026,6 @@ export function hasSportEventStarted(
   if (event.startDate === null) return false;
   const startsAt = typeof event.startDate === 'string' ? Date.parse(event.startDate) : event.startDate.getTime();
   return startsAt <= now.getTime();
-}
-
-/**
- * The Season slot statuses that say the feed saw a game of the slot start: in progress or complete,
- * never cancelled. For scoring and display only: whether a slot has started, and its picks lock, is
- * `hasSeasonSlotStarted` (#3010), by its posted start.
- */
-const STARTED_SEASON_SLOT_STATUSES: readonly SeasonSlotStatus[] = [SeasonSlotStatus.IN_PROGRESS, SeasonSlotStatus.COMPLETED];
-
-
-/** Whether a Season slot's status says the feed saw a game of it start (`STARTED_SEASON_SLOT_STATUSES`): never whether it has started for picks. */
-export function isSeasonSlotStatusStarted(status: SeasonSlotStatus): boolean {
-  return STARTED_SEASON_SLOT_STATUSES.includes(status);
 }
 
 /** A Season slot as the "has it started" rule reads it: its status (only to leave out a cancelled one), its posted start (null before the sync places one), and whether it is test data. */

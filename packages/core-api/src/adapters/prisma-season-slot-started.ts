@@ -23,19 +23,6 @@ export function seasonSlotStartingWithinWhere(after: Date, by: Date): Prisma.Spo
 }
 
 /**
- * The two ways a slot of any kind has started by `now`, one filter each: a synced slot by
- * `seasonSlotStartedWhere`, a test slot by its event, past its start or under way, since no sync
- * schedules it. A read that tests each way in its own `some` (a contest's covered slots, scoped per
- * way) maps over these; any other takes `anySeasonSlotStartedWhere`.
- */
-export function seasonSlotStartedWays(now: Date): Prisma.SportLeagueSeasonCompetitionSlotWhereInput[] {
-  return [
-    { isTestData: false, ...seasonSlotStartedWhere(now) },
-    { isTestData: true, eventSlot: { sportEvent: { OR: [{ startDate: { lte: now } }, { status: SportEventStatus.IN_PROGRESS }] } } },
-  ];
-}
-
-/**
  * A sport event one of whose slots has started by `now`: a synced slot by the one rule, or a test
  * slot by the event's own timing, past its start or under way, since no sync schedules a test slot.
  * The test way reads the event itself rather than walking from its slot back to it: that walk joins
@@ -50,12 +37,3 @@ export function sportEventSlotStartedWhere(now: Date): Prisma.SportEventWhereInp
   };
 }
 
-/**
- * An event slot whose start matches `start` (#2985): a synced slot by its posted start (its first
- * game's), a test slot by its event's, since no sync schedules a test slot. Never the event's
- * computed start, which on an event of many slots is its first slot's. A Game with no kickoff of
- * its own goes by this.
- */
-export function eventSlotStartsWhere(start: Prisma.DateTimeFilter): Prisma.SportEventSlotWhereInput {
-  return { seasonSlot: { OR: [{ isTestData: false, startsAt: start }, { isTestData: true, eventSlot: { sportEvent: { startDate: start } } }] } };
-}

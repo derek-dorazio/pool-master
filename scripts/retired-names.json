@@ -454,7 +454,16 @@
     "reopenRescheduledEventContestsHandler": "epic #3074: #3078: none: a passed lock is frozen, so a live contest never reopens",
     "reopenRescheduledSlotContestsHandler": "epic #3074: #3078: none: a passed lock is frozen, so a live contest never reopens",
     "reopeningContestIds": "epic #3074: #3078: none: nothing reopens, so the event-moved email tells every contest",
-    "SportEventChangeContext": "epic #3074: #3078: none: nothing reopens, so the event-moved email tells every contest"
+    "SportEventChangeContext": "epic #3074: #3078: none: nothing reopens, so the event-moved email tells every contest",
+    "seasonSlotStartedWays": "epic #3074: #3078: none: a slot's contests lock by its stored lock (slotLockedWhere)",
+    "findDraftsStartingBy": "epic #3074: #3078: findDraftsLockingBy: drafts whose slot locks in the window",
+    "findLeagueDraftsStartingBy": "epic #3074: #3078: findLeagueDraftsLockingBy: drafts whose slot locks in the window",
+    "draftsStartingByWhere": "epic #3074: #3078: draftsLockingByWhere (slotLockingWithinWhere)",
+    "nextSquaresKickoff": "epic #3074: #3078: nextSquaresLock: the squares Game's stored lock",
+    "AUTO_DRAW_LEAD_MS": "epic #3074: #3078: AUTO_DRAW_WINDOW_MS: a Sweepstakes draws at its slot's lock",
+    "EVENT_STILL_TO_START": "epic #3074: #3078: none: the slot's lock alone says a draw is due",
+    "eventSlotStartsWhere": "epic #3074: #3078: the Game's stored lock (lockedWhere)",
+    "isSeasonSlotStatusStarted": "epic #3074: #3078: none: the feed status never says a slot started for picks; its lock does"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -909,5 +918,14 @@
   "reopenRescheduledEventContestsHandler": 0,
   "reopenRescheduledSlotContestsHandler": 0,
   "reopeningContestIds": 0,
-  "SportEventChangeContext": 0
+  "SportEventChangeContext": 0,
+  "seasonSlotStartedWays": 0,
+  "findDraftsStartingBy": 0,
+  "findLeagueDraftsStartingBy": 0,
+  "draftsStartingByWhere": 0,
+  "nextSquaresKickoff": 0,
+  "AUTO_DRAW_LEAD_MS": 0,
+  "EVENT_STILL_TO_START": 0,
+  "eventSlotStartsWhere": 0,
+  "isSeasonSlotStatusStarted": 0
 }

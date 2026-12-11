@@ -1,7 +1,7 @@
 /**
- * The automatic draws' shared timing: how long before its cutoff a contest nobody has drawn is
- * drawn for it. A squares board draws its numbers this long before its game's kickoff (#1760), and
- * a Sweepstakes deals its entries this long before its covered slot starts (#2700), so a draw
- * whose first try fails is tried again by the next minute's sweep before the cutoff.
+ * The automatic Sweepstakes draw's window (#2700, #3078): the draw is due from its contest's lock,
+ * and stays due this long after it, so a draw whose first try fails (a field short of golfers) is
+ * tried again by each minute's sweep, and then no more: a contest still undrawn after it is left
+ * to the commissioner, as a board the field cannot deal raises SWEEPSTAKES_CANNOT_DRAW for.
  */
-export const AUTO_DRAW_LEAD_MS = 5 * 60 * 1000;
+export const AUTO_DRAW_WINDOW_MS = 5 * 60 * 1000;

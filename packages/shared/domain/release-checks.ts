@@ -42,7 +42,7 @@ export function pairingNeedsSeeds(pairing: SlotPairing): boolean {
  * first of them in play order on a tie, so callers pass the slots in play order. A cancelled slot,
  * and one with no start yet (a playoff round the sync has not placed), is no next slot.
  */
-export function slotToStartNext<Slot extends SeasonSlotStartTiming>(
+function slotToStartNext<Slot extends SeasonSlotStartTiming>(
   slots: readonly Slot[],
   event: { status: SportEventStatus; startDate: Date | string | null },
   now: Date,

@@ -473,15 +473,11 @@ export class InMemoryContestWorld {
   }
 
 
-  /** The drafts `findDraftsStartingBy` reads, as the adapter reads them. */
-  private draftsStartingBy({ startsAfter, startsBy, createdBy, eventStatuses }: Parameters<ContestRepository['findDraftsStartingBy']>[0]): Contest[] {
+  /** As the Prisma read: drafts made by `createdBy` with a covered slot, not cancelled, locking after `locksAfter` and by `locksBy` (#3078). */
+  private draftsLockingBy({ locksAfter, locksBy, createdBy }: Parameters<ContestRepository['findDraftsLockingBy']>[0]): Contest[] {
     return [...this.contests.values()].filter((contest) =>
       contest.status === ContestStatus.DRAFT && contest.createdAt <= createdBy
-      && contest.coveredSlots.some((slot) => {
-        if (!slot.isTestData) return slot.status !== SeasonSlotStatus.CANCELLED && slot.startsAt !== null && slot.startsAt > startsAfter && slot.startsAt <= startsBy;
-        const event = this.sportEvents.get(slot.sportEventId ?? '');
-        return event !== undefined && event.startDate <= startsBy && eventStatuses.includes(event.status);
-      }));
+      && contest.coveredSlots.some((slot) => slot.status !== SeasonSlotStatus.CANCELLED && slot.locksAt !== null && slot.locksAt > locksAfter && slot.locksAt <= locksBy));
   }
   contestRepo(): ContestRepository {
     return {
@@ -514,8 +510,8 @@ export class InMemoryContestWorld {
         [...this.contests.values()].filter((contest) => contest.sportEventIds.some((sportEventId) => sportEventIds.includes(sportEventId))).sort(oldestFirst),
       findLeagueContestsOnSportEvents: async (leagueId, sportEventIds) =>
         [...this.contests.values()].filter((contest) => contest.leagueId === leagueId && contest.sportEventIds.some((sportEventId) => sportEventIds.includes(sportEventId))).sort(oldestFirst),
-      findDraftsStartingBy: async (query) => this.draftsStartingBy(query).sort(oldestFirst),
-      findLeagueDraftsStartingBy: async (leagueId, query) => this.draftsStartingBy(query).filter((contest) => contest.leagueId === leagueId).sort(oldestFirst),
+      findDraftsLockingBy: async (query) => this.draftsLockingBy(query).sort(oldestFirst),
+      findLeagueDraftsLockingBy: async (leagueId, query) => this.draftsLockingBy(query).filter((contest) => contest.leagueId === leagueId).sort(oldestFirst),
       findSweepstakesDueForDraw: unexercised('ContestRepository.findSweepstakesDueForDraw'),
       findReminderCheckIdsDue: async (now) => [...this.reminderChecks]
         .flatMap(([contestId, at]) => (at !== null && at <= now && this.contests.has(contestId) ? [{ contestId, at }] : []))

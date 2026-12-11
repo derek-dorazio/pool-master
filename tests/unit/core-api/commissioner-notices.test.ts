@@ -962,8 +962,8 @@ describe('CommissionerNotices', () => {
       const users = world.userRepo();
       const contests = world.contestRepo();
       const reads = {
-        drafts: jest.spyOn(contests, 'findDraftsStartingBy'),
-        leagueDrafts: jest.spyOn(contests, 'findLeagueDraftsStartingBy'),
+        drafts: jest.spyOn(contests, 'findDraftsLockingBy'),
+        leagueDrafts: jest.spyOn(contests, 'findLeagueDraftsLockingBy'),
         rules: jest.spyOn(configurations, 'findByContests'),
         rulesOfOne: jest.spyOn(configurations, 'findByContest'),
         leagues: jest.spyOn(leagueRepo, 'findByIds'),

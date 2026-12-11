@@ -5,6 +5,7 @@
  * migrations; a league a test made through the API has neither, so this adds one TOURNAMENT
  * definition (key TEST_EVENT) in a REGULAR competition for it. Test code only.
  */
+import { refreshEventLockRows, refreshSlotLockRows } from './lock-rows';
 import { randomInt } from 'node:crypto';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { LEAGUE_PLAY_BY_SCORING_FAMILY, type PeriodUnit } from '@poolmaster/shared/domain';
@@ -180,12 +181,14 @@ export async function dateSyncedSlot(
       // poolmaster-allow-computed-write: a start with its end still open; the sync's write dates both ends from its games' kickoffs, and tests read the open end
       data: { startsAt: dates.startsAt, endsAt: null },
     });
-    return;
+  } else {
+    if (!('$transaction' in prisma)) throw new Error('A synced slot is dated on the client, not in a transaction.');
+    await new PrismaSportLeagueSeasonRepository(prisma).recordSyncedSlots({
+      eventSlots: [], slotDates: [{ seasonSlotId, startsAt: dates.startsAt, endsAt: dates.endsAt }], confirmedWindows: [],
+    });
   }
-  if (!('$transaction' in prisma)) throw new Error('A synced slot is dated on the client, not in a transaction.');
-  await new PrismaSportLeagueSeasonRepository(prisma).recordSyncedSlots({
-    eventSlots: [], slotDates: [{ seasonSlotId, startsAt: dates.startsAt, endsAt: dates.endsAt }], confirmedWindows: [],
-  });
+  // Its lock follows its start, as the lock-time job the sync's write queues locks it (#3078).
+  await refreshSlotLockRows(prisma, seasonSlotId);
 }
 
 /**
@@ -238,6 +241,8 @@ export async function linkTestSlot(
     data: { sportEventId: event.id, sportLeagueSeasonId: event.sportLeagueSeasonId, sportLeagueSeasonCompetitionSlotId: slotId },
     select: { id: true },
   });
+  // The slot locks from its start, as the lock-time job its event's write queues locks it (#3078).
+  await refreshEventLockRows(prisma, [event.id]);
   return slotId;
 }
 

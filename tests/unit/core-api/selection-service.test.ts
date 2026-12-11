@@ -1541,6 +1541,13 @@ describe('SelectionService.drawWhenDue — the automatic draw deals a Sweepstake
     expect(recorded.entries.every((dealt) => dealt.sportEventParticipantIds.length === 2)).toBe(true);
   });
 
+  it('still deals a Sweepstakes the go-live job took live at its lock before the draw ran, since the two run at the same moment', async () => {
+    const { service, recordDraw } = setup({ ...DRAW, contest: { ...DRAW.contest, status: ContestStatus.ACTIVE }, entries: [...DRAW.entries], sportEvent: lockedIn(-1) });
+
+    expect((await service.drawWhenDue(CONTEST_ID)).outcome).toBe('drawn');
+    expect(recordDraw).toHaveBeenCalledTimes(1);
+  });
+
   it('draws nothing while its lock is still ahead, however close', async () => {
     const { service, recordDraw } = setup({ ...DRAW, entries: [...DRAW.entries], sportEvent: lockedIn(1) });
 
@@ -1552,6 +1559,7 @@ describe('SelectionService.drawWhenDue — the automatic draw deals a Sweepstake
     ['alreadyDrawn for a Sweepstakes its commissioner already drew', { contest: { ...DRAW.contest, drawnAt: new Date('2026-04-01T12:00:00.000Z') } }, 'alreadyDrawn'],
     ['closed for a contest of another type', { contest: { contestType: ContestType.TIERED }, configuration: {} }, 'closed'],
     ['closed for a draft', { contest: { ...DRAW.contest, status: ContestStatus.DRAFT } }, 'closed'],
+    ['closed for a Sweepstakes already final', { contest: { ...DRAW.contest, status: ContestStatus.COMPLETED } }, 'closed'],
     ['noEntries for a Sweepstakes nobody entered', { entries: [] }, 'noEntries'],
   ])('answers %s, drawing nothing', async (_name, overrides, outcome) => {
     const { service, recordDraw } = setup({ ...DRAW, entries: [...DRAW.entries], sportEvent: lockedIn(-1), ...overrides });

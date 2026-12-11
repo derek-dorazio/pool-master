@@ -17,6 +17,7 @@ import { squaresGameCreate } from '../../support/squares-game-row';
 import { cleanupTestData, drainBackgroundJobs, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationEventLifecycle, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { HOUR, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { enqueueOne } from '../../support/enqueue-one';
+import { gameLocksAt } from '../event-locks';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -141,9 +142,11 @@ describe('a saved result or quarter score takes contests past cutoff live throug
 });
 
 describe('the go-live job waits for a contest\'s cutoff and takes it live then, with no sweep (#2927)', () => {
-  it('queues itself for the squares game\'s kickoff when run before it, and at that time takes the contest live with its "Contest is live" job', async () => {
+  it('queues itself for the squares game\'s lock, five minutes before its kickoff, when run before it, and at that time takes the contest live with its "Contest is live" job (#3078)', async () => {
     const kickoff = new Date(Date.now() + HOUR);
-    const { event, contest } = await seedSquaresPastKickoff(kickoff);
+    const { event, game, contest } = await seedSquaresPastKickoff(kickoff);
+    const lock = expectDefined(await gameLocksAt(expectDefined(game.games[0]).id));
+    expect(lock).toEqual(new Date(kickoff.getTime() - 5 * 60_000));
 
     // The job a cutoff being set queues to run now: nothing is due yet.
     await integrationEventLifecycle().activateEventContests({ sportEventId: event.id });
@@ -153,10 +156,10 @@ describe('the go-live job waits for a contest\'s cutoff and takes it live then, 
       where: { type: BackgroundJobType.ACTIVATE_EVENT_CONTESTS, sportEventId: event.id },
       select: { runAt: true, dedupeKey: true, status: true },
     });
-    expect(waiting).toEqual([{ runAt: kickoff, dedupeKey: `ACTIVATE_EVENT_CONTESTS:${event.id}:${kickoff.toISOString()}`, status: 'QUEUED' }]);
+    expect(waiting).toEqual([{ runAt: lock, dedupeKey: `ACTIVATE_EVENT_CONTESTS:${event.id}:${lock.toISOString()}`, status: 'QUEUED' }]);
 
     // The runner runs the waiting job at its time.
-    await integrationEventLifecycle(undefined, () => kickoff).activateEventContests({ sportEventId: event.id });
+    await integrationEventLifecycle(undefined, () => lock).activateEventContests({ sportEventId: event.id });
 
     expect(await contestStatus(contest.id)).toBe(ContestStatus.ACTIVE);
     await expect(getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.CONTEST_STARTED_EMAILS, payload: { path: ['contestId'], equals: contest.id } } })).resolves.toBe(1);

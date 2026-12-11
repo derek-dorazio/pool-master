@@ -6,7 +6,7 @@
  *
  * Test code only.
  */
-import type { PrismaClient } from '@prisma/client';
+import type { Prisma, PrismaClient } from '@prisma/client';
 import { PrismaSportLeagueSeasonRepository } from '../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { LockTimeService } from '../../packages/core-api/src/modules/events/lock-time-service';
 
@@ -14,7 +14,8 @@ import { LockTimeService } from '../../packages/core-api/src/modules/events/lock
 export const BEFORE_EVERY_LOCK = new Date('2000-01-01T00:00:00.000Z');
 
 /** Runs the lock-time job for each event at `now` (by default before any lock has passed), as a write to its starts queues it. */
-export async function refreshEventLockRows(prisma: PrismaClient, sportEventIds: readonly string[], now: Date = BEFORE_EVERY_LOCK): Promise<void> {
+export async function refreshEventLockRows(prisma: PrismaClient | Prisma.TransactionClient, sportEventIds: readonly string[], now: Date = BEFORE_EVERY_LOCK): Promise<void> {
+  if (!('$transaction' in prisma)) throw new Error('Lock times are worked out on the client, as the job runs, not inside a transaction.');
   const service = new LockTimeService({ seasons: new PrismaSportLeagueSeasonRepository(prisma), now: () => now });
   for (const sportEventId of sportEventIds) await service.refreshEventLocks(sportEventId);
 }
@@ -25,4 +26,10 @@ export async function eventLocksAt(prisma: PrismaClient, sportEventId: string): 
   const locksAt = slots[0]?.locksAt;
   if (locksAt == null) throw new Error(`Event ${sportEventId} has no slot lock: run refreshEventLockRows after seeding its starts.`);
   return locksAt;
+}
+
+/** Runs the lock-time job for the events a Season slot is played in, after a test dates it. */
+export async function refreshSlotLockRows(prisma: PrismaClient | Prisma.TransactionClient, seasonSlotId: string): Promise<void> {
+  const events = await prisma.sportEventSlot.findMany({ where: { sportLeagueSeasonCompetitionSlotId: seasonSlotId }, select: { sportEventId: true } });
+  await refreshEventLockRows(prisma, events.map((event) => event.sportEventId));
 }

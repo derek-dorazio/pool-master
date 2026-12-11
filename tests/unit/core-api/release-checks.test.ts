@@ -12,7 +12,6 @@ import {
   ReleaseCheckKey,
   SeasonSlotStatus,
   SlotPairing,
-  slotToStartNext,
   SportEventStatus,
   type ReleaseCheck,
 } from '@poolmaster/shared/domain';
@@ -276,16 +275,16 @@ describe('nextSlotToStart (#2049)', () => {
   });
 });
 
-describe('slotToStartNext (#2020)', () => {
+describe('nextSlotToStart: the slot that starts earliest (#2020)', () => {
   const event = { status: SportEventStatus.SCHEDULED, startDate: new Date(NOW.getTime() + DAY) };
-  const slot = (key: string, startsAt: Date | null) => ({ key, status: SeasonSlotStatus.SCHEDULED, startsAt, isTestData: false });
+  const slot = (startsAt: Date | null) => ({ status: SeasonSlotStatus.SCHEDULED, startsAt, isTestData: false });
 
-  it('is the slot itself that starts earliest, and the first given of two starting together', () => {
-    const together = new Date(NOW.getTime() + 2 * DAY);
-    expect(slotToStartNext([slot('later', new Date(NOW.getTime() + 4 * DAY)), slot('first', together), slot('second', together)], event, NOW)?.key).toBe('first');
+  it('is the start of the slot that starts earliest, whatever order the slots come in', () => {
+    const first = new Date(NOW.getTime() + 2 * DAY);
+    expect(nextSlotToStart([slot(new Date(NOW.getTime() + 4 * DAY)), slot(first), slot(new Date(NOW.getTime() + 3 * DAY))], event, NOW)).toEqual(first);
   });
 
   it('is null with no slot ahead', () => {
-    expect(slotToStartNext([slot('unscheduled', null)], event, NOW)).toBeNull();
+    expect(nextSlotToStart([slot(null)], event, NOW)).toBeNull();
   });
 });

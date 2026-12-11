@@ -12,6 +12,7 @@
 import { randomUUID } from 'node:crypto';
 import { PrismaSlotProviderMatchType, type Prisma, type PrismaClient } from '@prisma/client';
 import { seasonSlotStartingWithinWhere, sportEventSlotStartedWhere } from './prisma-season-slot-started';
+import { slotLockedWhere } from './prisma-lock';
 import { readSeatSeeds, seededBySeat } from './seat-seeds';
 import { PLAY_IN_LINK_SELECT, toPlayInLink } from './prisma-bracket-seat-repository';
 import { FIELD_ROWS, forgettingFieldRows } from './field-rows';
@@ -955,8 +956,9 @@ export class PrismaSportEventRepository implements SportEventRepository {
         // Held events too (#2642): a hold stops only the event's own status, never its contests going live.
         OR: [
           { status: SportEventStatus.IN_PROGRESS, ...coveredBy(contestStatuses) },
-          // Scheduled, with a slot started by the one rule: the event's computed start is never read (#2985).
-          { status: SportEventStatus.SCHEDULED, AND: [sportEventSlotStartedWhere(now)], ...coveredBy(contestStatuses) },
+          // Scheduled, with a slot whose lock has passed (#3078): never the event's computed start
+          // (#2985), its slots' starts or the feed's status.
+          { status: SportEventStatus.SCHEDULED, AND: [{ slots: { some: { seasonSlot: slotLockedWhere(now) } } }], ...coveredBy(contestStatuses) },
           // A finished event whose contest never went live (#2927): its go-live job was lost.
           { status: SportEventStatus.COMPLETED, ...coveredBy(finishedEventContestStatuses) },
         ],

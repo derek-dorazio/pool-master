@@ -57,7 +57,6 @@ import {
   type SportEvent,
   type SportEventRoundMatch,
   SlotKind,
-  SportEventStatus,
   sportVocabulary,
   type User,
   EmailSubjectKind,
@@ -110,9 +109,6 @@ const JUST_CREATED_MS = 6 * HOUR_MS;
 const DIGEST_WINDOW_MS = 14 * DAY_MS;
 const DIGEST_WEEK_MS = 7 * DAY_MS;
 
-/** The events a draft contest's C4 is about: not yet started, and not called off or on hold. */
-const UPCOMING_STATUSES: readonly SportEventStatus[] = [SportEventStatus.DRAFT, SportEventStatus.SCHEDULED];
-
 /** Whether a league hears about a sport league's events (#2709): its favorites while it has any, else every one. */
 function hearsAbout(favorites: ReadonlyMap<string, ReadonlySet<string>>, leagueId: string, sportLeagueId: string): boolean {
   const favored = favorites.get(leagueId);
@@ -124,7 +120,7 @@ export interface CommissionerNoticeDeps extends LeagueMemberDeps {
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvents'>;
   sportEvents: Pick<SportEventRepository, 'findByIds' | 'countParticipants' | 'findPreviousEditionIds'>;
   /** The sweep reads every league's; a league's job reads its own league's only (#2850). */
-  contests: Pick<ContestRepository, 'findBySportEvents' | 'findLeagueContestsOnSportEvents' | 'findDraftsStartingBy' | 'findLeagueDraftsStartingBy'>;
+  contests: Pick<ContestRepository, 'findBySportEvents' | 'findLeagueContestsOnSportEvents' | 'findDraftsLockingBy' | 'findLeagueDraftsLockingBy'>;
   /** A draft contest's rules, for when its picks close. */
   configurations: Pick<ContestConfigurationRepository, 'findByContests'>;
   /** The leagues' offerings, which C1, C2 and the digest are about: the read Create contest offers from. */
@@ -674,17 +670,16 @@ export class CommissionerNotices implements DueNotifications {
    */
   private async queueContestsNotOpen(run: NoticeRun): Promise<string[]> {
     const { now } = run;
-    // Only the drafts past their first hour covering a slot that starts within 48 hours are read
-    // (#1170, #2694), never every draft ever left unopened.
+    // Only the drafts past their first hour covering a slot that locks within 48 hours are read
+    // (#1170, #2694, #3078), never every draft ever left unopened.
     const query = {
-      startsAfter: now,
-      startsBy: new Date(now.getTime() + NOT_OPEN_MS),
+      locksAfter: now,
+      locksBy: new Date(now.getTime() + NOT_OPEN_MS),
       createdBy: new Date(now.getTime() - JUST_CREATED_MS),
-      eventStatuses: UPCOMING_STATUSES,
     };
     const drafts = run.leagueId === null
-      ? await this.deps.contests.findDraftsStartingBy(query)
-      : await this.deps.contests.findLeagueDraftsStartingBy(run.leagueId, query);
+      ? await this.deps.contests.findDraftsLockingBy(query)
+      : await this.deps.contests.findLeagueDraftsLockingBy(run.leagueId, query);
     if (drafts.length === 0) return [];
     const sportEvents = new Map((await this.deps.sportEvents.findByIds(
       [...new Set(drafts.flatMap((contest) => contest.sportEventIds.slice(0, 1)))],

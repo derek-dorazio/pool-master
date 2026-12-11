@@ -2993,6 +2993,60 @@
       "key": "SportEventChangeContext",
       "now": 0,
       "reason": "retired by #3078"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "seasonSlotStartedWays",
+      "now": 0,
+      "reason": "retired by #3078"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findDraftsStartingBy",
+      "now": 0,
+      "reason": "retired by #3078"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findLeagueDraftsStartingBy",
+      "now": 0,
+      "reason": "retired by #3078"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "draftsStartingByWhere",
+      "now": 0,
+      "reason": "retired by #3078"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "nextSquaresKickoff",
+      "now": 0,
+      "reason": "retired by #3078"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "AUTO_DRAW_LEAD_MS",
+      "now": 0,
+      "reason": "retired by #3078"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "EVENT_STILL_TO_START",
+      "now": 0,
+      "reason": "retired by #3078"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "eventSlotStartsWhere",
+      "now": 0,
+      "reason": "retired by #3078"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "isSeasonSlotStatusStarted",
+      "now": 0,
+      "reason": "retired by #3078"
     }
   ]
 }

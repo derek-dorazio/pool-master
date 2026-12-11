@@ -1,9 +1,11 @@
 /**
  * The Prisma twin of the one "locked" rule, `isLocked` in `@poolmaster/shared/domain` (#3078): a
  * Season slot or Game is locked once its stored `locksAt` has passed. Every database read that
- * asks whether entries or picks have closed filters through these two, and nothing else reads a
- * start, a kickoff or a feed status for it.
+ * asks whether entries or picks have closed filters through these, and nothing else reads a start,
+ * a kickoff or a feed status for it.
  */
+import type { Prisma } from '@prisma/client';
+import { SeasonSlotStatus } from '@poolmaster/shared/domain';
 
 /** A slot or Game whose stored lock has passed by `now`. One with no lock yet is not locked. */
 export function lockedWhere(now: Date): { locksAt: { lte: Date } } {
@@ -13,4 +15,18 @@ export function lockedWhere(now: Date): { locksAt: { lte: Date } } {
 /** A slot or Game not locked at `now`: no lock yet, or one still ahead. */
 export function notLockedWhere(now: Date): { OR: [{ locksAt: null }, { locksAt: { gt: Date } }] } {
   return { OR: [{ locksAt: null }, { locksAt: { gt: now } }] };
+}
+
+/**
+ * A covered Season slot that has closed a contest's entries by `now`: not cancelled, its lock
+ * passed. The Prisma twin of a contest's cutoff (`cutoffTiming`), which leaves a cancelled slot out.
+ * A test slot locks the same way, from its own start (#3074).
+ */
+export function slotLockedWhere(now: Date): Prisma.SportLeagueSeasonCompetitionSlotWhereInput {
+  return { status: { not: SeasonSlotStatus.CANCELLED }, ...lockedWhere(now) };
+}
+
+/** A covered Season slot, not cancelled, whose lock falls after `after` and by `by`: one closing a contest within that window. */
+export function slotLockingWithinWhere(after: Date, by: Date): Prisma.SportLeagueSeasonCompetitionSlotWhereInput {
+  return { status: { not: SeasonSlotStatus.CANCELLED }, locksAt: { gt: after, lte: by } };
 }
