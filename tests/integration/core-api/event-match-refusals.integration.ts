@@ -124,6 +124,17 @@ describe('a root admin\'s round and match saves refused (#2683)', () => {
     expect(await matchStatuses(event.id)).toEqual([{ matchNumber: 1, status: MatchStatus.CANCELLED }, { matchNumber: 2, status: MatchStatus.SCHEDULED }]);
   });
 
+  it('refuses a game the feed calls under way as the slot\'s tiebreaker game with 409 TIEBREAKER_GAME_STARTED, though the slot\'s lock is still ahead, choosing nothing', async () => {
+    const { event, seasonSlotId, gameOf, rootAdmin } = await footballEvent({ rounds: 1 });
+    // The feed calls the first game under way early, ahead of its kickoff and the slot's lock.
+    await getPrisma().sportEventRoundMatchGame.update({ where: { id: await gameOf(0) }, data: { status: MatchStatus.IN_PROGRESS } });
+
+    const refused = await getApp().inject({ method: 'PUT', url: `/api/v1/events/${event.id}/slots/${seasonSlotId}/tiebreaker-game`, headers: rootAdmin.headers, payload: { gameId: await gameOf(0) } });
+
+    expect(errorOf(refused)).toEqual([409, 'TIEBREAKER_GAME_STARTED']);
+    await expect(getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { tiebreakerGameChosenAt: true } })).resolves.toEqual({ tiebreakerGameChosenAt: null });
+  });
+
   it('refuses the bracket of an event played as a field with 422 SPORT_EVENT_NOT_BRACKET', async () => {
     const prisma = getPrisma();
     const rootAdmin = await createTestUser({ isRootAdmin: true });

@@ -21477,7 +21477,7 @@ export type ContestDto = {
         isRevealed?: boolean;
     }>;
     /**
-     * The covered slot the contest's pages open on when none is named (#2014): its first covered slot that has not started, the one being picked, else its last. A slot has started by the one rule, hasSeasonSlotStarted (#3010): a synced slot once it is not cancelled and its posted start (its first game's) has passed, whatever the feed's status says; a test slot by its event; a slot with no start yet, or no event, has not. Null only for a contest that covers no slot.
+     * The covered slot the contest's pages open on when none is named (#2014): its first covered slot, not cancelled, whose lock has not passed (the one being picked), else its last. A slot has locked by the one rule, isLocked (#3078): its lock time has passed, whatever the feed's start or status says; a slot with no lock yet has not. Null only for a contest that covers no slot.
      */
     currentSlotId: string | null;
     /**
@@ -22655,7 +22655,7 @@ export type ContestResponse = {
             isRevealed?: boolean;
         }>;
         /**
-         * The covered slot the contest's pages open on when none is named (#2014): its first covered slot that has not started, the one being picked, else its last. A slot has started by the one rule, hasSeasonSlotStarted (#3010): a synced slot once it is not cancelled and its posted start (its first game's) has passed, whatever the feed's status says; a test slot by its event; a slot with no start yet, or no event, has not. Null only for a contest that covers no slot.
+         * The covered slot the contest's pages open on when none is named (#2014): its first covered slot, not cancelled, whose lock has not passed (the one being picked), else its last. A slot has locked by the one rule, isLocked (#3078): its lock time has passed, whatever the feed's start or status says; a slot with no lock yet has not. Null only for a contest that covers no slot.
          */
         currentSlotId: string | null;
         /**
@@ -22888,7 +22888,7 @@ export type ContestListResponse = {
             isRevealed?: boolean;
         }>;
         /**
-         * The covered slot the contest's pages open on when none is named (#2014): its first covered slot that has not started, the one being picked, else its last. A slot has started by the one rule, hasSeasonSlotStarted (#3010): a synced slot once it is not cancelled and its posted start (its first game's) has passed, whatever the feed's status says; a test slot by its event; a slot with no start yet, or no event, has not. Null only for a contest that covers no slot.
+         * The covered slot the contest's pages open on when none is named (#2014): its first covered slot, not cancelled, whose lock has not passed (the one being picked), else its last. A slot has locked by the one rule, isLocked (#3078): its lock time has passed, whatever the feed's start or status says; a slot with no lock yet has not. Null only for a contest that covers no slot.
          */
         currentSlotId: string | null;
         /**

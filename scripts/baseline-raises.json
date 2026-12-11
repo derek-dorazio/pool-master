@@ -3053,6 +3053,66 @@
       "key": "own:packages/core-api/src/modules/ingestion/core/provider-wiring.ts",
       "now": 1,
       "reason": "#3082: provider-bindings.ts renamed to provider-wiring.ts so it is a composition root; same export count as before the rename"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "activateEventContestsHandler",
+      "now": 0,
+      "reason": "retired by #3078"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "activateSlotContestsHandler",
+      "now": 0,
+      "reason": "retired by #3078"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "activateDecidedGameContestsHandler",
+      "now": 0,
+      "reason": "retired by #3078"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "activatePeriodScoredContestsHandler",
+      "now": 0,
+      "reason": "retired by #3078"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "timeRescheduledSlotsGoLiveHandler",
+      "now": 0,
+      "reason": "retired by #3078"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "timeMovedGamesGoLiveHandler",
+      "now": 0,
+      "reason": "retired by #3078"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "recheckRemindersOnSlotsRescheduledHandler",
+      "now": 0,
+      "reason": "retired by #3078"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "GAME_PERIOD_SCORED",
+      "now": 0,
+      "reason": "retired by #3078"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "GamePeriodScored",
+      "now": 0,
+      "reason": "retired by #3078"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "movedLater",
+      "now": 0,
+      "reason": "retired by #3078"
     }
   ]
 }
