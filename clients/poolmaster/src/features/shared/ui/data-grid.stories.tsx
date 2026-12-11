@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useState } from "react";
-import { DataGrid } from "./data-grid";
+import { DataGrid, type DataGridRowTone } from "./data-grid";
 import { optionsFromLabels } from "../../../test/data-grid-options";
 
 type Member = { id: string; name: string; memberLabel: string; entries: number };
@@ -169,4 +169,29 @@ const QUEUED_JOB_COLUMNS: ColumnDef<QueuedJob>[] = [
  */
 export const DateColumnOpensOnSpan: StoryObj = {
   render: () => <DataGrid columns={QUEUED_JOB_COLUMNS} data={QUEUED_JOBS} emptyMessage="No jobs match." getRowId={(job) => job.id} />,
+};
+
+type Start = { id: string; name: string; tone: DataGridRowTone | undefined };
+
+const TONED_STARTS: Start[] = [
+  { id: "danger", name: "Not live after start", tone: "danger" },
+  { id: "warning", name: "Within the hour", tone: "warning" },
+  { id: "active", name: "Live", tone: "active" },
+  { id: "info", name: "Postponed", tone: "info" },
+  { id: "plain", name: "Upcoming", tone: undefined },
+  { id: "muted", name: "Final", tone: "muted" },
+];
+
+/** Rows highlighted by where each stands (`rowTone`), such as Upcoming starts: one row in each tone, and one plain. */
+export const RowTones: StoryObj = {
+  render: () => (
+    <DataGrid
+      columns={[{ accessorKey: "name", header: "Watch", meta: { type: { kind: "text" } } }] satisfies ColumnDef<Start>[]}
+      data={TONED_STARTS}
+      emptyMessage="Nothing to watch."
+      getRowId={(start) => start.id}
+      rowTone={(start) => start.tone}
+      showColumnFilters={false}
+    />
+  ),
 };

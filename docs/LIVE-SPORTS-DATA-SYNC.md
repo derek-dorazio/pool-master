@@ -805,6 +805,15 @@ field it read; nothing infers it from midnight. The game slate writes it with th
 feed's real time replaces a day the next time it is sent. Upcoming starts shows a day-only Game as
 `START_MISSING`.
 
+**Watching starts (#3067).** Manage › Sports › Upcoming starts (`/manage/sports/upcoming-starts`)
+shows `listUpcomingStarts` as one grid: each synced Season slot with its Games under it, highlighted
+by the API's `watchState` (red for `NOT_LIVE_AFTER_START` and `START_MISSING`, pinned to the top with
+their slot; amber within the hour; green live; grey once over), with counts above it and a fresh
+read every minute. Each line's ⋯ offers exactly the API's `actions`: Sync scores and Sync schedule
+queue the event's live scores sync and the league's events sync; Enter kickoff writes
+`enterGameKickoff`; Set window and Confirm games open the Structure tab's own slot dialogs; Waive
+finding waives the line's start finding with a note; Open event goes to the event's page.
+
 Each resolves on the next run once its slot or Game no longer holds it.
 
 **Changed after completed (#2013).** A COMPLETED Season slot is final. When a slot refresh finds

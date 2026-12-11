@@ -343,6 +343,7 @@ export const router = createBrowserRouter([
                   },
                   { path: 'sports/profiles', lazy: () => import('@/features/root-admin/root-admin-profiles-page').then((module) => ({ Component: module.RootAdminProfilesPage })) },
                   { path: 'sports/championship-years', lazy: () => import('@/features/root-admin/root-admin-championship-years-page').then((module) => ({ Component: module.RootAdminChampionshipYearsPage })) },
+                  { path: 'sports/upcoming-starts', lazy: () => import('@/features/root-admin/root-admin-upcoming-starts-page').then((module) => ({ Component: module.RootAdminUpcomingStartsPage })) },
                   {
                     path: 'sports/:sport',
                     lazy: () => import('@/features/root-admin/manage-sport-route').then((module) => ({ Component: module.ManageSportRoute })),

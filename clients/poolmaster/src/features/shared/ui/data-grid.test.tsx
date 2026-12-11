@@ -710,6 +710,23 @@ describe("pool-master-dn4.1: shared DataGrid primitive", () => {
     expect(screen.getAllByRole("row").map((row) => row.getAttribute("data-testid")).filter(Boolean)).toEqual(["row-row-1", "detail-1", "row-row-2"]);
   });
 
+  it("tints each row in the tone the caller gives it and leaves a row with none plain", () => {
+    render(
+      <DataGrid
+        columns={columns}
+        data={[{ id: "row-1", lifecycle: "Active", name: "Alpha" }, { id: "row-2", lifecycle: "Inactive", name: "Beta" }]}
+        emptyMessage="No rows."
+        getRowId={(row) => row.id}
+        rowTestId={(row) => `row-${row.id}`}
+        rowTone={(row) => (row.id === "row-1" ? "danger" : undefined)}
+      />,
+    );
+
+    expect(screen.getByTestId("row-row-1")).toHaveAttribute("data-row-tone", "danger");
+    expect(screen.getByTestId("row-row-1")).toHaveClass("bg-[var(--status-danger-surface)]");
+    expect(screen.getByTestId("row-row-2")).not.toHaveAttribute("data-row-tone");
+  });
+
   it("spans a detail row's line across every column from the one it names to the end", () => {
     const threeColumns = [
       ...columns,

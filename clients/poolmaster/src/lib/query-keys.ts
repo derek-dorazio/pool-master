@@ -353,6 +353,8 @@ export const QueryKeys = {
     // The sync findings (#1999); one finding sits under the list's prefix, so a change refreshes both.
     syncFindings: ['poolmaster', 'root-admin', 'sync-findings'] as const,
     syncFinding: (findingId: QueryKeyId) => ['poolmaster', 'root-admin', 'sync-findings', findingId] as const,
+    // Upcoming starts (#3067): every synced slot and Game starting soon, read whole each minute.
+    upcomingStarts: ['poolmaster', 'root-admin', 'upcoming-starts'] as const,
     // The slots a tournament name finding can be linked to (#2011), under its finding.
     syncFindingSlotChoices: (findingId: QueryKeyId) => ['poolmaster', 'root-admin', 'sync-findings', findingId, 'slot-choices'] as const,
     // The contests a Re-settle of a Season slot would reach (18.B), by slot: every finding on it shares it.

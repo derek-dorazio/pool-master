@@ -101,6 +101,21 @@ export type DataGridDetailRow = {
   testId?: string;
 };
 
+/**
+ * A row's highlight: its background tinted and a bar at its left edge in the status colour, for a
+ * list whose rows each stand somewhere (a start passed with no change: `danger`). `muted` greys a
+ * row that needs nothing more.
+ */
+export type DataGridRowTone = "danger" | "warning" | "active" | "info" | "muted";
+
+const ROW_TONE_CLASS: Record<DataGridRowTone, string> = {
+  danger: "bg-[var(--status-danger-surface)] [box-shadow:inset_4px_0_0_var(--status-danger-border)]",
+  warning: "bg-[var(--status-warning-surface)] [box-shadow:inset_4px_0_0_var(--status-warning-border)]",
+  active: "[box-shadow:inset_4px_0_0_var(--status-active-border)]",
+  info: "[box-shadow:inset_4px_0_0_var(--status-info-border)]",
+  muted: "text-muted-foreground",
+};
+
 export type DataGridProps<TData> = {
   // TanStack's ColumnDef<TData, TValue> is invariant in TValue, so a heterogeneous column
   // array cannot name a single TValue -- `unknown` rejects ColumnDef<Row, string>. `any` is
@@ -122,6 +137,8 @@ export type DataGridProps<TData> = {
    * reach on a phone without scrolling to it.
    */
   rowActions?: (row: TData) => ReactNode;
+  /** Each row's highlight (`DataGridRowTone`), or none. */
+  rowTone?: (row: TData) => DataGridRowTone | undefined;
   tableTestId?: string;
   /**
    * Forwarded to `useReactTable({ meta })`. Lets a caller keep its column
@@ -346,6 +363,7 @@ function DataGridBody<TData>({
   openRowDialog,
   rowTestId,
   rowActions,
+  rowTone,
   tableTestId,
   meta,
   search,
@@ -655,6 +673,7 @@ function DataGridBody<TData>({
                     "inline-flex text-left hover:underline",
                     linkProps?.className,
                   );
+                  const tone = rowTone?.(row.original);
 
                   return (
                     <Fragment key={row.id}>
@@ -663,9 +682,11 @@ function DataGridBody<TData>({
                         className={cn(
                           "group border-b border-border/70 align-top text-foreground transition hover:bg-[var(--table-row-hover-surface)]",
                           link && "cursor-pointer",
+                          tone !== undefined && ROW_TONE_CLASS[tone],
                           row.id === jumpedRowId && "bg-[var(--status-active-surface)]",
                         )}
                         data-row-id={row.id}
+                        data-row-tone={tone}
                         data-testid={rowTestId?.(row.original, index)}
                         onClick={link || openRowDialog ? openRowFromClick : undefined}
                       >
