@@ -25,6 +25,7 @@ import {
 } from '@poolmaster/shared/domain';
 import { attachContestEvent, buildLeagueWithCommissioner, buildRegisteredUser, rootAdminUserId, seedContestFixture, placedTemplate } from './builders';
 import { setEventSlotsStatusByHand } from '../support/slot-status-by-hand';
+import { refreshEventLockRows } from '../support/lock-rows';
 import {
   cleanupFunctionalData,
   disconnectFunctionalPrisma,
@@ -1255,6 +1256,8 @@ describe('SDK Functional: Contests and Entries', () => {
     await setEventSlotsStatusByHand(prisma, sportEvent.id, 'IN_PROGRESS', await rootAdminUserId());
     // poolmaster-allow-computed-write: the slot's posted start passing is what starts it (#3010); its status alone no longer does
     await prisma.sportLeagueSeasonCompetitionSlot.updateMany({ where: { eventSlot: { sportEventId: sportEvent.id } }, data: { startsAt: new Date(Date.now() - 60_000) } });
+    // Picks show once the slot's lock passes (#3078), which the lock-time job works out from that start.
+    await refreshEventLockRows(prisma, [sportEvent.id]);
     await prisma.contest.update({
       where: { id: contestId },
       data: { status: ContestStatus.ACTIVE },
@@ -1399,6 +1402,8 @@ describe('SDK Functional: Contests and Entries', () => {
     await setEventSlotsStatusByHand(prisma, sportEvent.id, 'IN_PROGRESS', await rootAdminUserId());
     // poolmaster-allow-computed-write: the slot's posted start passing is what starts it (#3010); its status alone no longer does
     await prisma.sportLeagueSeasonCompetitionSlot.updateMany({ where: { eventSlot: { sportEventId: sportEvent.id } }, data: { startsAt: new Date(Date.now() - 60_000) } });
+    // Picks show once the slot's lock passes (#3078), which the lock-time job works out from that start.
+    await refreshEventLockRows(prisma, [sportEvent.id]);
     await prisma.contest.update({
       where: { id: contestId },
       data: { status: ContestStatus.ACTIVE },

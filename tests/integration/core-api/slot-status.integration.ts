@@ -284,9 +284,13 @@ describe('a root admin setting a slot\'s status (#2013)', () => {
     expect(await statusSet(seasonSlotId)).toEqual({ status: SeasonSlotStatus.COMPLETED, statusSetAt: null, statusSetByUserId: null });
   });
 
-  it('[leaves-others] startTestSlotNow: a root admin starting a test slot moves its posted start and its game\'s kickoff to then and passes both locks in the same request, while another event\'s real slot started the same way keeps its starts and its locks', async () => {
+  it('[leaves-others] startTestSlotNow: a root admin starting a test slot moves its posted start and its first game\'s kickoff to then and passes both locks in the same request, leaving its later game\'s kickoff, while another event\'s real slot started the same way keeps its starts and its locks', async () => {
     const admin = await createTestUser({ displayName: 'Test Slot Start Admin', isRootAdmin: true });
-    const test = await week(1, 'SCHEDULED', { testSlot: true });
+    const test = await week(2, 'SCHEDULED', { testSlot: true });
+    const LATER = new Date(KICKOFF.getTime() + 24 * 60 * 60_000);
+    const laterMatchId = expectDefined(test.matchIds[1], 'later match');
+    await getPrisma().sportEventRoundMatch.update({ where: { id: laterMatchId }, data: { scheduledDate: LATER } });
+    await refreshEventLockRows(getPrisma(), [test.event.id]);
     const real = await week(1);
     const starts = async (seasonSlotId: string, matchId: string) => ({
       slot: await getPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: seasonSlotId }, select: { startsAt: true, locksAt: true } }),
@@ -306,6 +310,7 @@ describe('a root admin setting a slot\'s status (#2013)', () => {
     expect(started.slot.locksAt?.getTime()).toBeLessThanOrEqual(after.getTime());
     expect(started.games.length).toBeGreaterThan(0);
     for (const game of started.games) expect(game.locksAt?.getTime()).toBeLessThanOrEqual(after.getTime());
+    expect((await getPrisma().sportEventRoundMatch.findUniqueOrThrow({ where: { id: laterMatchId }, select: { scheduledDate: true } })).scheduledDate).toEqual(LATER);
     expect(await starts(real.seasonSlotId, expectDefined(real.matchIds[0], 'match'))).toEqual(realBefore);
   });
 

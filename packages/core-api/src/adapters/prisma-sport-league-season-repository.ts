@@ -737,16 +737,18 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
     if (input.slots.length === 0 && input.games.length === 0) return;
     // A lock that has passed is never rewritten, whoever asks (#3077).
     const notPassed = notLockedWhere(input.now);
+    // Rows moving to the same lock are written together: the Games kicking off at one time, and a
+    // test slot's first games started by hand (#3078), cost one update, not one each.
     await this.prisma.$transaction([
-      // poolmaster-allow-query-in-loop: one update per slot whose lock moved, each to its own time; only the slots of one event whose start changed
-      ...input.slots.map((slot) => this.prisma.sportLeagueSeasonCompetitionSlot.updateMany({
-        where: { id: slot.seasonSlotId, ...notPassed },
-        data: { locksAt: slot.locksAt, lockSource: slot.lockSource },
+      // poolmaster-allow-query-in-loop: one update per distinct lock the event's slots move to
+      ...sameLockGroups(input.slots, (slot) => slot.seasonSlotId).map(({ ids, lock }) => this.prisma.sportLeagueSeasonCompetitionSlot.updateMany({
+        where: { id: { in: ids }, ...notPassed },
+        data: lock,
       })),
-      // poolmaster-allow-query-in-loop: one update per Game whose lock moved, each to its own time; only the Games of one event whose kickoff changed
-      ...input.games.map((game) => this.prisma.sportEventRoundMatchGame.updateMany({
-        where: { id: game.gameId, ...notPassed },
-        data: { locksAt: game.locksAt, lockSource: game.lockSource },
+      // poolmaster-allow-query-in-loop: one update per distinct lock the event's Games move to
+      ...sameLockGroups(input.games, (game) => game.gameId).map(({ ids, lock }) => this.prisma.sportEventRoundMatchGame.updateMany({
+        where: { id: { in: ids }, ...notPassed },
+        data: lock,
       })),
     ]);
   }
@@ -898,4 +900,16 @@ async function copyPlayInLinks(
 /** A row's stored lock (#3077): its time and source, set together (database check), or none. */
 function lockOf(row: { locksAt: Date | null; lockSource: LockTime['lockSource'] | null }): LockTime | null {
   return row.locksAt === null || row.lockSource === null ? null : { locksAt: row.locksAt, lockSource: row.lockSource };
+}
+
+/** Rows grouped by the lock each moves to (its time and source), with their ids: one write per group. */
+function sameLockGroups<Row extends LockTime>(rows: readonly Row[], idOf: (row: Row) => string): Array<{ ids: string[]; lock: LockTime }> {
+  const groups = new Map<string, { ids: string[]; lock: LockTime }>();
+  for (const row of rows) {
+    const key = `${String(row.locksAt.getTime())}:${row.lockSource}`;
+    const group = groups.get(key) ?? { ids: [], lock: { locksAt: row.locksAt, lockSource: row.lockSource } };
+    group.ids.push(idOf(row));
+    groups.set(key, group);
+  }
+  return [...groups.values()];
 }

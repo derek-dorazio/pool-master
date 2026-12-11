@@ -141,7 +141,8 @@ async function releasedWeek(a: Client, sportLeagueId: string, teamIds: readonly 
         homeSportEventParticipantId: rowOf(expectDefined(TEAMS[index * 2])),
         awaySportEventParticipantId: rowOf(expectDefined(TEAMS[index * 2 + 1])),
         isNeutralSite: false,
-        scheduledDate: startDate,
+        // The week's games tip off an hour apart, game 1 first.
+        scheduledDate: new Date(new Date(startDate).getTime() + index * 60 * 60_000).toISOString(),
         advancesTo: null,
       })),
     },

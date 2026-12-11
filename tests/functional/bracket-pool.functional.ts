@@ -4,6 +4,7 @@ import {
   addEventParticipants,
   autoAssignEventSlotPrices,
   autoAssignEventSlotTiers,
+  setEventSlotStatus,
   createContest,
   createParticipant,
   enterContest,
@@ -606,9 +607,10 @@ describe('SDK Functional: a bracket pool (#721)', () => {
     const db = getFunctionalPrisma();
     const eventSlots = await db.sportEventSlot.findMany({
       where: { sportEventId: eventId },
-      select: { seasonSlot: { select: { sportLeagueCompetitionSlotId: true, definition: { select: { slotKind: true } } } } },
+      select: { seasonSlot: { select: { id: true, sportLeagueCompetitionSlotId: true, definition: { select: { slotKind: true } } } } },
     });
-    const definitionOf = (slotKind: string) => expectDefined(eventSlots.find((slot) => slot.seasonSlot.definition.slotKind === slotKind), slotKind).seasonSlot.sportLeagueCompetitionSlotId;
+    const seasonSlotOf = (slotKind: string) => expectDefined(eventSlots.find((slot) => slot.seasonSlot.definition.slotKind === slotKind), slotKind).seasonSlot;
+    const definitionOf = (slotKind: string) => seasonSlotOf(slotKind).sportLeagueCompetitionSlotId;
     // Like every seeded bracket template, it takes a guess at the tiebreaker game's total points.
     const template = await db.contestConfigTemplate.create({
       data: {
@@ -664,6 +666,9 @@ describe('SDK Functional: a bracket pool (#721)', () => {
     expect((await submitGamePicks({ client: commissioner.client, path })).data?.status).toBe(ContestEntryStatus.SUBMITTED);
 
     expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
+    // The semi-finals start, by hand on this test event: the contest's first covered slot locks there (#3078).
+    const semisStarted = await setEventSlotStatus({ client: a, path: { eventId, seasonSlotId: seasonSlotOf('SEMIFINAL').id }, body: { toStatus: 'IN_PROGRESS' } });
+    expect([semisStarted.error, semisStarted.response?.status]).toEqual([undefined, 200]);
     await win(at(2, 1), MatchSide.HOME);
     await win(at(2, 2), MatchSide.HOME);
     await win(at(3, 1), MatchSide.HOME);

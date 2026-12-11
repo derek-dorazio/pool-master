@@ -66,3 +66,17 @@ export async function passSlotKickoffs(prisma: PrismaClient, sportEventId: strin
   });
   await refreshEventLockRows(prisma, [sportEventId]);
 }
+
+/**
+ * The clock passing one game's kickoff (#3078), as before its result comes in: the Match is fed
+ * kicked off a minute before now, unless its kickoff has passed already, and the lock-time job locks
+ * it there. The event's other games keep their kickoffs.
+ */
+export async function passMatchKickoff(prisma: PrismaClient, sportEventId: string, sportEventRoundMatchId: string): Promise<void> {
+  const now = new Date();
+  await prisma.sportEventRoundMatch.updateMany({
+    where: { sportEventId, id: sportEventRoundMatchId, scheduledDate: { gt: now } },
+    data: { scheduledDate: new Date(now.getTime() - 60_000), scheduledDatePrecision: StartPrecision.DATE_TIME },
+  });
+  await refreshEventLockRows(prisma, [sportEventId]);
+}

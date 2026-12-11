@@ -1,4 +1,5 @@
 import { deleteTestSportLeagues } from '../support/test-slots';
+import { passMatchKickoff } from '../support/clock-passes';
 import { PrismaSportEventRoundMatchRepository } from '../../packages/core-api/src/adapters';
 import { readMatchById, singleGameResult } from '../support/match-rows';
 import {
@@ -171,8 +172,9 @@ async function releasedWeek(a: Client, sportLeagueId: string, teamIds: readonly 
     sportEventParticipantId: expectDefined(dtoSideTeam(game(matchNumber), side === 'home' ? 2 : 1)),
     confidence,
   });
-  /** The admin enters game `matchNumber`'s result: `side` wins it, by `winnerScore` to `loserScore`. */
+  /** The admin enters game `matchNumber`'s result, once it has kicked off: `side` wins it, by `winnerScore` to `loserScore`. */
   const result = async (matchNumber: number, side: Side, winnerScore = 70, loserScore = 60) => {
+    await passMatchKickoff(getFunctionalPrisma(), eventId, game(matchNumber).id);
     const winnerSide = side === 'home' ? MatchSide.HOME : MatchSide.AWAY;
     const [homeScore, awayScore] = side === 'home' ? [winnerScore, loserScore] : [loserScore, winnerScore];
     const recorded = await recordEventMatchResult({ client: a, path: { eventId, roundNumber: 1, matchNumber }, body: resultBody({ winnerSide, homeScore, awayScore }) });
@@ -388,6 +390,7 @@ describe('SDK Functional: a pick\'em season (#717)', () => {
     // wins game 4, 60 to 50, a total of 110.
     await week2.result(1, 'home');
     const matches = new PrismaSportEventRoundMatchRepository(db);
+    await passMatchKickoff(db, week2.eventId, week2.gameId(2));
     await matches.applyResult({ result: singleGameResult(expectDefined(await readMatchById(db, matches, week2.gameId(2))), { winnerSideNumber: null, scores: [75, 75] }), sideFills: [], standings: [] });
     await week2.result(3, 'home');
     await week2.result(4, 'away', 60, 50);
