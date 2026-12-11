@@ -512,20 +512,19 @@ describe('ContestService', () => {
   });
 
   describe('findCurrentSlotIds', () => {
-    it('gives each contest the covered slot its pages open on at the service\'s clock, and leaves out a contest that covers none (#2014)', () => {
+    it('gives each contest the covered slot its pages open on at the service\'s clock, its first not yet locked, and leaves out a contest that covers none (#2014, #3078)', () => {
       const now = new Date('2026-12-10T12:00:00.000Z');
       const service = buildService({ now: () => now });
-      const played = { status: SharedDomainEnums.SportEventStatus.COMPLETED, startDate: new Date('2026-12-03T18:00:00.000Z') };
-      const coming = { status: SharedDomainEnums.SportEventStatus.SCHEDULED, startDate: new Date('2026-12-17T18:00:00.000Z') };
       const weeks = [
-        buildCoveredSlot({ seasonSlotId: 'week-14', sportEventId: 'event-14', status: SharedDomainEnums.SeasonSlotStatus.COMPLETED, startsAt: played.startDate }),
-        buildCoveredSlot({ seasonSlotId: 'week-15', sportEventId: 'event-15', startsAt: coming.startDate }),
+        buildCoveredSlot({ seasonSlotId: 'week-14', sportEventId: 'event-14', status: SharedDomainEnums.SeasonSlotStatus.COMPLETED, locksAt: new Date('2026-12-03T18:00:00.000Z') }),
+        // Its posted start is ahead, but its lock has passed: it is no longer the one being picked.
+        buildCoveredSlot({ seasonSlotId: 'week-15', sportEventId: 'event-15', startsAt: new Date('2026-12-10T18:00:00.000Z'), locksAt: new Date('2026-12-10T11:00:00.000Z') }),
+        buildCoveredSlot({ seasonSlotId: 'week-16', sportEventId: 'event-16', locksAt: new Date('2026-12-17T18:00:00.000Z') }),
       ];
-      const eventsById = new Map<string, unknown>([['event-14', played], ['event-15', coming]]) as Parameters<typeof service.findCurrentSlotIds>[1];
 
-      const current = service.findCurrentSlotIds([buildContest({ id: 'pickem', coveredSlots: weeks }), buildContest({ id: 'empty', coveredSlots: [] })], eventsById);
+      const current = service.findCurrentSlotIds([buildContest({ id: 'pickem', coveredSlots: weeks }), buildContest({ id: 'empty', coveredSlots: [] })]);
 
-      expect(current).toEqual(new Map([['pickem', 'week-15']]));
+      expect(current).toEqual(new Map([['pickem', 'week-16']]));
     });
   });
 

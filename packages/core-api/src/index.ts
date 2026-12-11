@@ -322,7 +322,6 @@ export function buildApp(options: BuildAppOptions = {}) {
   // Voids the picks on games postponed or moved away (#2016): the void job's handler.
   const gamePickVoids = createPredictionService(prisma, app.log, { domainEvents });
   const seasonSlotDates = new SeasonSlotDatesService({
-    now: systemClock,
     seasons: new PrismaSportLeagueSeasonRepository(prisma),
     domainEvents,
     logger: app.log,

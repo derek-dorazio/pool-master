@@ -164,59 +164,42 @@ describe('playsOutsideSeason', () => {
   });
 });
 
-/** A clock before every date here: no posted start has passed. */
-const BEFORE_ANY = new Date('2027-01-01T00:00:00Z');
-
 describe('slotDatesChange', () => {
   it('gives the play\'s first and last game starts to a slot with no dates or other dates', () => {
     const { startsAt, endsAt } = play(post(1));
-    expect(slotDatesChange(slot('a', post(1)), play(post(1)), BEFORE_ANY)).toEqual({ kind: 'MOVE', startsAt, endsAt });
-    expect(slotDatesChange(slot('a', post(1), { startsAt, endsAt: new Date('2027-01-12T01:00:00Z') }), play(post(1)), BEFORE_ANY)).toEqual({ kind: 'MOVE', startsAt, endsAt });
+    expect(slotDatesChange(slot('a', post(1)), play(post(1)))).toEqual({ kind: 'MOVE', startsAt, endsAt });
+    expect(slotDatesChange(slot('a', post(1), { startsAt, endsAt: new Date('2027-01-12T01:00:00Z') }), play(post(1)))).toEqual({ kind: 'MOVE', startsAt, endsAt });
   });
 
   it('changes nothing on a slot that already has the play\'s dates', () => {
     const { startsAt, endsAt } = play(post(1));
-    expect(slotDatesChange(slot('a', post(1), { startsAt, endsAt }), play(post(1)), BEFORE_ANY)).toBeNull();
+    expect(slotDatesChange(slot('a', post(1), { startsAt, endsAt }), play(post(1)))).toBeNull();
   });
 
   it('keeps a COMPLETED slot\'s dates when a late game still carries its code, and reports it as changed after completed', () => {
     const completed = slot('week-5', reg(5), { startsAt: new Date('2027-01-08T18:00:00Z'), endsAt: new Date('2027-01-10T01:00:00Z'), status: SeasonSlotStatus.COMPLETED });
 
-    expect(slotDatesChange(completed, play(reg(5)), BEFORE_ANY)).toEqual({ kind: 'CHANGED_AFTER_COMPLETED' });
+    expect(slotDatesChange(completed, play(reg(5)))).toEqual({ kind: 'CHANGED_AFTER_COMPLETED' });
   });
 
   it('changes nothing and reports nothing for a COMPLETED slot whose games all fall inside its span', () => {
     const completed = slot('week-5', reg(5), { startsAt: new Date('2027-01-10T00:00:00Z'), endsAt: new Date('2027-01-12T00:00:00Z'), status: SeasonSlotStatus.COMPLETED });
 
-    expect(slotDatesChange(completed, play(reg(5)), BEFORE_ANY)).toBeNull();
+    expect(slotDatesChange(completed, play(reg(5)))).toBeNull();
   });
 
-  it('keeps a posted start that has already passed when the games move later, so a started slot never un-starts, and still moves its end', () => {
-    const started = slot('a', post(1), { startsAt: new Date('2027-01-10T15:00:00Z'), endsAt: new Date('2027-01-10T20:00:00Z') });
-    const { endsAt } = play(post(1));
-
-    expect(slotDatesChange(started, play(post(1)), new Date('2027-01-10T16:00:00Z'))).toEqual({ kind: 'MOVE', startsAt: new Date('2027-01-10T15:00:00Z'), endsAt });
-  });
-
-  it('keeps a passed posted start and moves nothing when only the start moved later and the end is the same', () => {
-    const { endsAt } = play(post(1));
+  it('moves a posted start later with the games though it has passed, since the slot\'s lock, not its start, closes its picks (#3078)', () => {
+    const { startsAt, endsAt } = play(post(1));
     const started = slot('a', post(1), { startsAt: new Date('2027-01-10T15:00:00Z'), endsAt });
 
-    expect(slotDatesChange(started, play(post(1)), new Date('2027-01-10T15:00:00Z'))).toBeNull();
+    expect(slotDatesChange(started, play(post(1)))).toEqual({ kind: 'MOVE', startsAt, endsAt });
   });
 
-  it('moves a posted start earlier even after it has passed', () => {
+  it('moves a posted start earlier', () => {
     const { startsAt, endsAt } = play(post(1));
-    const started = slot('a', post(1), { startsAt: new Date('2027-01-10T19:00:00Z'), endsAt });
+    const later = slot('a', post(1), { startsAt: new Date('2027-01-10T19:00:00Z'), endsAt });
 
-    expect(slotDatesChange(started, play(post(1)), new Date('2027-01-10T19:30:00Z'))).toEqual({ kind: 'MOVE', startsAt, endsAt });
-  });
-
-  it('moves a posted start that has not passed yet later', () => {
-    const { startsAt, endsAt } = play(post(1));
-    const scheduled = slot('a', post(1), { startsAt: new Date('2027-01-10T15:00:00Z'), endsAt });
-
-    expect(slotDatesChange(scheduled, play(post(1)), new Date('2027-01-10T14:59:59Z'))).toEqual({ kind: 'MOVE', startsAt, endsAt });
+    expect(slotDatesChange(later, play(post(1)))).toEqual({ kind: 'MOVE', startsAt, endsAt });
   });
 });
 

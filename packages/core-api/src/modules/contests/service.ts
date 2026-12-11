@@ -543,13 +543,13 @@ export class ContestService {
 
   /**
    * Each contest's current covered slot (#2014), by contest id: the one its pages open on, by
-   * `currentCoveredSlot` at this service's clock. `eventsById` holds the contests' events, already
-   * read; a contest covering no slot is left out.
+   * `currentCoveredSlot` at this service's clock, by the covered slots' locks; a contest covering
+   * no slot is left out.
    */
-  findCurrentSlotIds(contests: readonly Contest[], eventsById: ReadonlyMap<string, SportEvent>): Map<string, string> {
+  findCurrentSlotIds(contests: readonly Contest[]): Map<string, string> {
     const now = this.now();
     return new Map(contests.flatMap((contest) => {
-      const current = currentCoveredSlot(contest.coveredSlots, eventsById, now);
+      const current = currentCoveredSlot(contest.coveredSlots, now);
       return current ? [[contest.id, current.seasonSlotId] as const] : [];
     }));
   }

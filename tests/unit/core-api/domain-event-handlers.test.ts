@@ -587,7 +587,7 @@ describe('Rescheduled slot handlers (#2689)', () => {
 
   it('any change of a slot\'s dates rechecks its event\'s tiebreakers and works out its locks again, one job of each per event however many of its slots moved; its reminders and go-live wait for the locks to move (#3078)', async () => {
     const { events } = domainEvents();
-    const event = { type: DomainEventType.SEASON_SLOTS_RESCHEDULED, events: [{ sportEventId: 'event-1', movedLater: false }] } as const;
+    const event = { type: DomainEventType.SEASON_SLOTS_RESCHEDULED, events: [{ sportEventId: 'event-1' }] } as const;
 
     const { jobs } = await events.collect(event);
 
@@ -619,7 +619,7 @@ describe('Rescheduled slot handlers (#2689)', () => {
 
   it('new slot dates queue one lock-time refresh per event whose slots moved, earlier or later (#3077)', async () => {
     const locks = expectDefined(DOMAIN_EVENT_HANDLERS.SEASON_SLOTS_RESCHEDULED.find((handler) => handler.key === 'refresh-rescheduled-slot-locks'), 'handler');
-    const event = { type: DomainEventType.SEASON_SLOTS_RESCHEDULED, events: [{ sportEventId: 'event-1', movedLater: false }, { sportEventId: 'event-2', movedLater: true }] } as const;
+    const event = { type: DomainEventType.SEASON_SLOTS_RESCHEDULED, events: [{ sportEventId: 'event-1' }, { sportEventId: 'event-2' }] } as const;
 
     const jobs = await locks.jobs(event, context());
 

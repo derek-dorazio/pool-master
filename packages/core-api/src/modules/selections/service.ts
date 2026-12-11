@@ -845,7 +845,7 @@ export class SelectionService {
       throw selectionErrors.eventNotInContest(requestedSportEventId, contestId);
     }
     // With none named, the event of the slot the contest's pages open on (#2014).
-    const currentSlotEventId = currentCoveredSlot(contest.coveredSlots, eventsById, now)?.sportEventId;
+    const currentSlotEventId = currentCoveredSlot(contest.coveredSlots, now)?.sportEventId;
     const sportEvent = requested ?? (currentSlotEventId ? eventsById.get(currentSlotEventId) : undefined);
     if (!sportEvent || entrySlotId === null) {
       throw selectionErrors.contestHasNoEvent(contestId);

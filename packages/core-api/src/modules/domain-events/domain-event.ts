@@ -367,11 +367,6 @@ export interface SeasonSlotsRescheduled {
 /** An event whose slots' dates changed. */
 export interface RescheduledSlotsEvent {
   sportEventId: string;
-  /**
-   * Whether a slot of it that already had a start now starts later: only that can move a live
-   * contest's cutoff back past now (#2015). A slot dated for the first time is not later.
-   */
-  movedLater: boolean;
 }
 
 /** A Season slot no event plays and no contest covers, cancelled as its feed lists no game in it (26.4c). */

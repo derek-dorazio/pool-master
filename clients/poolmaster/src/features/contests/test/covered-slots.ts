@@ -5,24 +5,22 @@ type ContestEvents = { sportEvents: readonly ContestDto['sportEvents'][number][]
 type CoveredSlot = ContestDto['coveredSlots'][number];
 
 /**
- * What the shared "slot started" rule reads of a fixture's covered slot. The DTO carries no test
- * flag, so a slot the fixture gave no start goes by its event, as a test slot does; one with a
- * start goes by it, as a synced slot does.
+ * What the shared "current slot" rule reads of a fixture's covered slot. The DTO carries no lock
+ * yet (#3079), so a fixture's slot locks at its own start, or its event's when it has none.
  */
-function timingOf(slot: CoveredSlot): CoveredSlotTiming & { seasonSlotId: string } {
+function timingOf(slot: CoveredSlot, sportEvents: ContestEvents['sportEvents']): CoveredSlotTiming & { seasonSlotId: string } {
+  const eventStart = sportEvents.find((sportEvent) => sportEvent.sportEventId === slot.sportEventId)?.startDate;
+  const locksAt = slot.startsAt ?? eventStart ?? null;
   return {
     seasonSlotId: slot.seasonSlotId,
-    sportEventId: slot.sportEventId,
     status: slot.status,
-    startsAt: slot.startsAt === null ? null : new Date(slot.startsAt),
-    isTestData: slot.startsAt === null,
+    locksAt: locksAt === null ? null : new Date(locksAt),
   };
 }
 
 /** The fixture's current slot by the shared rule (#2014), at `now`. */
 function currentSlotIdOf(coveredSlots: readonly CoveredSlot[], sportEvents: ContestEvents['sportEvents'], now: Date): string | null {
-  const eventsById = new Map(sportEvents.map((sportEvent) => [sportEvent.sportEventId, { status: sportEvent.status, startDate: new Date(sportEvent.startDate) }]));
-  return currentCoveredSlot(coveredSlots.map(timingOf), eventsById, now)?.seasonSlotId ?? null;
+  return currentCoveredSlot(coveredSlots.map((slot) => timingOf(slot, sportEvents)), now)?.seasonSlotId ?? null;
 }
 
 /** The covered slot a fixture gives an event (#2016), which its entries pick and submit on. */
