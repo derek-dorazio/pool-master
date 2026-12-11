@@ -1,0 +1,68 @@
+# Data-access scan
+
+Part of the `wide-scan` suite: run it through that skill, which gives Step 0, the finding
+form and the report. This file is what the scan looks for and where to start.
+
+## What it finds
+
+How core-api reads and writes the database, against the decisions listed in
+`rules/data-access-rules.md` §1 *The rules and their checks*. The checks there fail the clear
+cases at zero on every PR; this scan reads the rest, which only a person reading the whole tree
+can judge:
+
+1. **One method, several questions.** A repository method whose production callers send many
+   different argument shapes, or whose cases are not refinements of one question
+   (`rules/architecture-rules.md` §5 *One function per question*).
+2. **Dead inputs and methods.** An optional input, a case or a whole port method that only tests
+   send, which the caller check counted as sent because a call passed an object it did not write
+   out (`rules/testing-rules.md` §9C *Every case has a production caller.*).
+3. **A `findFirst` that uses the row it gets.** With no `orderBy`, which of several matching rows
+   answers is up to Postgres. A read by a unique key is already a lint error; an "is there any"
+   read is fine.
+4. **Writes split or held too long.** A function that writes through several repository methods
+   and commits them one by one (`writesCommitOneByOne`, `storeFromRead`, `afterCommit`,
+   `afterRollback`), or that calls out of the process between its writes
+   (`rules/architecture-rules.md` §5 *What shares a transaction*).
+5. **Time and computed dates.** A `Due:` read whose comparison is not a due moment or a window, or
+   a where handed in from another file that compares a time or an event date the due-read check
+   could not follow (`rules/domain-model-conventions-rules.md` §17 *The model, not the clock,
+   says what happened*).
+6. **A rule with no check.** A data-access decision written in a rule, a plan or a review that
+   has no row on the rules page, or a row whose `Review holds it` reason a check could now hold.
+
+A finding is a **Logic/API** question unless it shows the model itself is wrong (a missing key
+or status a query works around). The fix names the named method, the check or the row it adds.
+
+## Step 1 — searches
+
+Generate the report, then read it top to bottom:
+
+```bash
+node scripts/data-access-scan/index.mjs > /tmp/data-access-scan.md
+```
+
+It holds, in order: every port method only tests call, and every method with optional inputs
+ranked by how many distinct argument shapes production sends (`port-calls.mjs`); each
+`findFirst` with no `orderBy` (`find-first.mjs`); each service or job function with two or more
+repository writes, marked when they commit outside the request's or job's unit of work
+(`multi-writes.mjs`); and the `--list` output of the query-case, query-caller and due-read checks.
+Each part runs alone too (`node scripts/data-access-scan/<part>.mjs`; `port-calls.mjs --json`
+gives every call with its file, caller and argument shape).
+
+Then:
+
+- For each method with three or more distinct production shapes, read its callers and decide
+  whether they ask one question.
+- Read each `Review holds it` and `Pending:` row of the rules page against the code it covers.
+- Search for wheres built in one file and passed to a query in another, which the checks read as
+  given: `rg -n "where: \w+[,}]" packages/core-api/src/adapters`.
+
+## Traps
+
+- **A many-shaped method is not a defect by itself.** Distinct shapes are a place to read; the
+  finding is two questions behind one name, shown by two callers who need different rows.
+- **The scan reads production callers through the port.** A call through a concrete class that
+  implements no port is not counted; a method with no port shows in the check lists instead.
+- **Findings are a report, not tickets.** The owner picks which become tickets
+  (`rules/workflow-rules.md` §1 *Wide scans report; they file nothing*); a picked finding's ticket
+  names the method's question and its cases, as any new repository method's does.

@@ -1,6 +1,6 @@
 ---
 name: wide-scan
-description: A suite of periodic whole-codebase scans that find what one-diff reviews let through — model drift (facts derived, copied or recomputed instead of read from their definitive table), redundancy (logic or computation written more than once that belongs in one shared module) and feed fit (facts read from the wrong feed, or derived where no feed states them) — each reported as a findings document labelled Model, Logic/API, Feed or Timing, with a fix in the same kind, and no tickets filed. Use monthly, when an epic closes, or when the owner asks for a wide scan.
+description: A suite of periodic whole-codebase scans that find what one-diff reviews let through — model drift (facts derived, copied or recomputed instead of read from their definitive table), redundancy (logic or computation written more than once that belongs in one shared module), feed fit (facts read from the wrong feed, or derived where no feed states them) and data access (repository methods, writes and time reads against the data-access rules) — each reported as a findings document labelled Model, Logic/API, Feed or Timing, with a fix in the same kind, and no tickets filed. Use monthly, when an epic closes, or when the owner asks for a wide scan.
 user-invocable: true
 allowed-tools: [Read, Grep, Glob, Bash, Write]
 ---
@@ -24,6 +24,7 @@ traps. Run the one asked for, or all of them in turn.
 | Model drift | `model-drift.md` | A fact the model holds (or should) that code derives, copies, recomputes or takes from somewhere other than its definitive table |
 | Redundancy | `redundancy.md` | The same logic or computation written in more than one place, which belongs in one shared module |
 | Feed fit | `feed-fit.md` | A fact read from a feed endpoint meant for another fact, polled for when it happens once a year, or derived because no feed states it; code that bends the feed's shape to fit the model |
+| Data access | `data-access.md` | A repository method asking several questions, a dead input or method, a `findFirst` whose row is up to Postgres, writes split or held across an outside call, a time read the checks could not follow, and a data-access rule with no check |
 | Hard-coded rules | the `scan-hard-coded-rules` skill | Per-league facts in constants and branches, name and id-string matching, picking by position |
 
 To add a scan, add a file here with the same three parts (what it finds, Step 1 searches,

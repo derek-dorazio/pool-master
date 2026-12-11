@@ -48,6 +48,7 @@ The **Non-Negotiables** above apply to every slice regardless of what it touches
 | Adds a follow-up to a change, or a new kind of change | `architecture-rules.md` §4 *Follow-up work is a domain event handler*; `testing-rules.md` §8 *Domain Event Handler Testing* |
 | Defines product behavior, use cases, or screens | `poolmaster-webapp-rules.md`, `ux-rules.md` |
 | Changes process, plans, tracker state, or rules themselves | `workflow-rules.md` — §0 *Document Lifecycle*, §6 *Branching, Review, Merge*; `working-style.md`; a plan that moves facts into the model, the `plan-an-epic` skill and `workflow-rules.md` §1 *Grounding a plan in code before it is reviewed* |
+| Adds or changes a repository adapter or port, a query, or a service or job's writes | `data-access-rules.md` §1 *The rules and their checks* (each data-access rule, where it is stated and what checks it); `architecture-rules.md` §5 *One function per question* and *What shares a transaction*; `testing-rules.md` §9C *Every Query Runs In A Repository Test* |
 | Reads a provider feed: adds or changes an adapter, a sync, or code that needs a real-world fact | `domain-model-conventions-rules.md` §17 *Feed fit: right source or none, and a mismatch is raised, not bridged* and *Real-world facts are fed or entered, never inferred* |
 | Raises a question to the owner, claims a settled plan or model decision cannot express a real case, or reviews such a claim | `workflow-rules.md` §1 *Name the kind of every question* and *Raising a gap in a settled plan or model*; a gap about seeds, matchups or results, `domain-model-conventions-rules.md` §17 *Real-world facts are fed or entered, never inferred* |
 | Touches CI, deployment, or infrastructure | `architecture-rules.md`, `workflow-rules.md` §3 *Required Local Validation Before Push*; a Terraform change also `workflow-rules.md` §6 *Applying Terraform* and the `apply-terraform` skill |
@@ -123,6 +124,7 @@ has the matching surface (the hard-coded-rules lens always applies to production
 - `review-triggers.md` §8 — UI conformance, for a diff that adds or changes a screen
 - `review-triggers.md` §9 — hard-coded rules, for **every** diff that touches production source
 - `review-triggers.md` §10 — the ticket against the whole branch (every checklist line, test layer and retired name), for **every** PR that implements a ticket
+- `review-triggers.md` §11 — data access, for a diff that touches an adapter, a port or a service or job's writes
 
 `/security-review` covers general security classes; §6 covers what is specific to this
 codebase. What a PR must *disclose* is `review-triggers.md` §1–§4, which is a different

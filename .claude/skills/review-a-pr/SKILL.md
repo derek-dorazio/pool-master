@@ -52,6 +52,7 @@ Apply each only when the diff has its surface; skipping is normal.
 | Touches a route, auth, a role, league isolation, secrets or a provider | `rules/review-triggers.md` §6 *Reviewing for security* |
 | Touches contracts, crosses a module, names a sport or league, or departs from its plan | `rules/review-triggers.md` §7 *Reviewing for architectural fit* |
 | Adds or changes a screen | `rules/review-triggers.md` §8 *Reviewing for UI conformance* |
+| Touches a repository adapter, a port, or a service or job that writes | `rules/review-triggers.md` §11 *Reviewing data access* |
 | Adds or changes tests | `rules/testing-rules.md` §1A *Test Self-Documentation* and §3 *Defect Verification Protocol* |
 
 ## Step 4 — the hard-coded-rules lens, always

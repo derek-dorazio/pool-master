@@ -3,7 +3,7 @@
 Every PR body carries a **Review triggers** section under `<!-- review:triggers -->`. It
 names what this slice touched that warrants a closer read than a file list gives.
 
-This file covers both halves of that: **§1–§4 are what an author discloses**, and **§5–§10
+This file covers both halves of that: **§1–§4 are what an author discloses**, and **§5–§11
 are what a reviewer looks for** on the axes where a repo-specific checklist beats general
 judgement. None of them is a separate pass with its own vote — each is a lens applied during
 the ordinary review, used when the diff has that surface and skipped when it does not.
@@ -59,6 +59,7 @@ Already enforced mechanically, and therefore **not** triggers:
 | A `$queryRaw` / `$executeRaw` without a `poolmaster-allow-raw-sql` reason, any `…Unsafe` raw query or `Prisma.raw`, or a new marker not declared in `scripts/baseline-raises.json` | `poolmaster/no-raw-sql` (ESLint, per-file marker count, shrink-only) |
 | A repository port taking `Partial<Entity>` (or `Partial<Omit<Entity, …>>`) instead of a named method per change | `poolmaster/no-catch-all-updates` (ESLint, no baseline) |
 | A write that sets a status column without the status it moves from in its `where`, and no `Unguarded:` reason in the method's JSDoc | `poolmaster/guarded-status-writes` (ESLint, no baseline; review holds the reason). It reads the `data` written inline at the Prisma call only, spreads of object literals included: a `data` built elsewhere or passed into a helper (a `written(id, data)` or `movedFrom(id, from, data)` style method) is not checked and stays a review trigger |
+| A data-access rule on `rules/data-access-rules.md` that names no check, or a check that no longer exists | `rules:check:data-access-rules` |
 | A Prisma `where` on `name` (plain or `equals`), or a `find`/`filter`/`some` callback or `a.name === b.name` comparing names or labels, without a `poolmaster-allow-name-match` reason | `poolmaster/no-name-match` (ESLint, shrink-only baseline) |
 
 Triggers cover only what needs **judgement** — things no scanner can infer and a file list
@@ -551,3 +552,30 @@ every review of a ticketed slice also reads the ticket against the whole branch:
 4. **The fact is not now held twice.** When the slice moves a fact into the model, search for
    the old computation by what it computes, not by its name (§9 item 5), so a copy under
    another name does not survive beside the new column.
+
+## 11. Reviewing data access
+
+Apply to every diff that touches a repository adapter (`packages/core-api/src/adapters`), a
+port (`packages/shared/db/*ports.ts`), or a service or job that writes. Each data-access
+decision is listed once in `rules/data-access-rules.md` §1 *The rules and their checks*, beside
+the check that holds it; do not repeat what those checks already fail. Read for what they cannot
+see:
+
+1. **The rows a review holds.** Every row whose Check says `Review holds it, because …` or
+   `Pending: …` is this lens's to read: one question or two behind a method's cases; a reader of
+   whether entries or picks are closed that reads a start in place of the lock; and, while their
+   checks are pending, a write reachable from a GET, a call that leaves the process inside a unit
+   of work, and Prisma outside the adapters.
+2. **The checks' blind spots.** A `where` passed in from another file, or a write's `data` built
+   elsewhere, is read as given by the query-case, due-read and guarded-status checks; a call that
+   passes an object it did not write out counts as sending every input to the caller check; a
+   query a test helper runs while seeding counts as tested. Where the diff does one of these, read
+   the shape the check could not.
+3. **A new decision lands with its check.** A diff, plan or review that settles a new way to read
+   or write adds its row to the page in the same PR, with a check or a stated reason why review
+   holds it (`rules/data-access-rules.md` §2 *Adding a decision*). A rule written only in prose is
+   a finding.
+4. **A new repository method states its question.** Its name says what it answers and for whom,
+   and a forked one lists its cases; a method whose name or cases would let a second caller's
+   question in is split before it merges (`rules/architecture-rules.md` §5 *One function per
+   question*).
