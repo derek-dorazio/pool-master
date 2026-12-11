@@ -18,6 +18,8 @@ const LATE = new Date('2027-01-12T01:15:00.000Z');
 const PAST = new Date('2027-01-09T18:00:00.000Z');
 const NEXT_WEEK = new Date('2027-01-17T18:00:00.000Z');
 const NEXT_WEEK_LATE = new Date('2027-01-18T01:15:00.000Z');
+/** A slot lock already passed at NOW, before any of its games kicks off. */
+const LOCK_PASSED = new Date('2027-01-10T11:00:00.000Z');
 
 function game(id: string, scheduledDate: Date | null, overrides: Partial<SlotTiebreakerGame> = {}): SlotTiebreakerGame {
   return { id, sportEventRoundMatchId: `match-${id}`, gameNumber: 1, scheduledDate, roundNumber: 1, status: MatchStatus.SCHEDULED, moved: false, ranked: false, ...overrides };
@@ -31,6 +33,7 @@ function slot(overrides: Partial<SlotTiebreakerState> = {}): SlotTiebreakerState
     pollStatus: SlotPollStatus.NOT_POLLED,
     tiebreakerGameId: null,
     chosen: null,
+    locksAt: null,
     games: [game('g-1', EARLY), game('g-2', LATE)],
     ...overrides,
   };
@@ -70,6 +73,21 @@ describe('SlotTiebreakerService.refresh', () => {
 
     expect(await service.refresh(EVENT_ID)).toEqual({ changedCount: 0, replacedCount: 0 });
     expect(saved).toEqual([]);
+  });
+
+  it('keeps the slot\'s game once the slot\'s lock has passed, though neither game has started and the rule would now choose another (#3078)', async () => {
+    const { service, saved } = setup([slot({ tiebreakerGameId: 'g-1', locksAt: LOCK_PASSED })]);
+
+    expect(await service.refresh(EVENT_ID)).toEqual({ changedCount: 0, replacedCount: 0 });
+    expect(saved).toEqual([]);
+  });
+
+  it('still replaces the game of a slot whose lock has passed when that game is cancelled, raising a finding (#3078)', async () => {
+    const { service, saved, raise } = setup([slot({ tiebreakerGameId: 'g-2', locksAt: LOCK_PASSED, games: [game('g-1', EARLY), game('g-2', LATE, { status: MatchStatus.CANCELLED })] })]);
+
+    expect(await service.refresh(EVENT_ID)).toEqual({ changedCount: 1, replacedCount: 1 });
+    expect(saved[0]?.writes).toEqual([{ sportEventSlotId: 'event-slot-1', tiebreakerGameId: 'g-1', chosen: null }]);
+    expect(raise).toHaveBeenCalledWith([expect.objectContaining({ kind: ProviderSyncFindingKind.TIEBREAKER_GAME_REPLACED, seasonSlotId: 'season-slot-1' })]);
   });
 
   it('replaces a cancelled game, though it had started, and a root admin\'s moved choice, clearing the choice and raising a finding for each', async () => {
@@ -180,6 +198,13 @@ describe('SlotTiebreakerService.chooseTiebreakerGame', () => {
     await expect(choose('season-slot-2', 'g-1')).rejects.toMatchObject({ code: 'TIEBREAKER_GAME_STARTED', statusCode: 409 });
     await expect(choose('season-slot-1', 'g-none')).resolves.toMatchObject({ tiebreakerGameId: 'g-none' });
   });
+
+  it('refuses any change with SEASON_SLOT_LOCK_PASSED once the slot\'s lock has passed, though no game has started (#3078)', async () => {
+    const { service, saved } = setup([slot({ tiebreakerGameId: 'g-2', locksAt: LOCK_PASSED })]);
+
+    await expect(service.chooseTiebreakerGame(EVENT_ID, 'season-slot-1', 'g-1', 'admin-1')).rejects.toMatchObject({ code: 'SEASON_SLOT_LOCK_PASSED', statusCode: 409 });
+    expect(saved).toEqual([]);
+  });
 });
 
 describe('SlotTiebreakerService.listSlotTiebreakers, as the mapper sends it', () => {
@@ -191,6 +216,15 @@ describe('SlotTiebreakerService.listSlotTiebreakers, as the mapper sends it', ()
     expect(dto).toMatchObject({ seasonSlotId: 'season-slot-1', tiebreakerGameId: 'g-2', chosenAt: null, chosenByUserId: null, editable: true });
     expect(dto.games.map((each) => [each.id, each.choosable])).toEqual([['g-1', true], ['g-2', true], ['g-past', false], ['g-off', false]]);
     expect(dto.games[0]).toMatchObject({ scheduledDate: EARLY.toISOString(), sportEventRoundMatchId: 'match-g-1', gameNumber: 1, moved: false });
+  });
+
+  it('offers nothing once the slot\'s lock has passed, though no game has started (#3078)', async () => {
+    const { service } = setup([slot({ tiebreakerGameId: 'g-2', locksAt: LOCK_PASSED })]);
+
+    const dto = expectDefined((await service.listSlotTiebreakers(EVENT_ID)).map(toSportEventSlotTiebreakerDto)[0]);
+
+    expect(dto.editable).toBe(false);
+    expect(dto.games.map((each) => [each.id, each.choosable])).toEqual([['g-1', false], ['g-2', false]]);
   });
 
   it('offers nothing once the slot\'s game has started, and names who chose it and when', async () => {

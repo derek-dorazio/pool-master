@@ -26,6 +26,11 @@ export interface SlotTiebreakerState {
   tiebreakerGameId: string | null;
   /** Set while a root admin's choice stands; null while the rule's does. */
   chosen: { at: Date; byUserId: string | null } | null;
+  /**
+   * The Season slot's lock (#3078): once it passes, the slot's tiebreaker game is fixed, as its
+   * guesses are, unless that game is cancelled or moved out of the slot.
+   */
+  locksAt: Date | null;
   /** The slot's Games, by match and game number. */
   games: SlotTiebreakerGame[];
 }

@@ -25,6 +25,7 @@ export class PrismaSlotTiebreakerRepository implements SlotTiebreakerRepository 
           seasonSlot: {
             select: {
               sportLeagueId: true,
+              locksAt: true,
               // A week of a league whose feed sends a poll takes one (#2165): its stored rows, if any.
               definition: { select: { slotKind: true } },
               season: { select: { sportLeague: { select: { selectedProviderMapping: { select: { providerLeague: { select: { pollRankCount: true } } } } } } } },
@@ -75,6 +76,7 @@ export class PrismaSlotTiebreakerRepository implements SlotTiebreakerRepository 
       pollStatus: pollStatusOf(slot.seasonSlot),
       tiebreakerGameId: slot.tiebreakerGameId,
       chosen: slot.tiebreakerGameChosenAt === null ? null : { at: slot.tiebreakerGameChosenAt, byUserId: slot.tiebreakerGameChosenByUserId },
+      locksAt: slot.seasonSlot.locksAt,
       games: gamesBySlot.get(slot.id) ?? [],
     }));
   }

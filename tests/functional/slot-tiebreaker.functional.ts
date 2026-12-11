@@ -18,10 +18,11 @@ import { insertTestSportLeague } from '../support/test-sport-league';
 import { deleteTestSportLeagues } from '../support/test-slots';
 import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
 import { bracketMatch } from '../support/match-requests';
+import { passMatchKickoff } from '../support/clock-passes';
 
 // A root admin chooses a slot's tiebreaker game over HTTP (#2048): the choice is kept with who
-// made it and when, a game that has started is refused, and the Slots tab's read names every Game
-// of the slot with whether it can be chosen.
+// made it and when, a change once the slot's lock has passed is refused (#3078), and the Slots
+// tab's read names every Game of the slot with whether it can be chosen.
 
 const RUN = `slot-tiebreaker-${Date.now()}`;
 const TEAMS = ['Owls', 'Hawks', 'Crows', 'Doves'];
@@ -45,7 +46,7 @@ afterAll(async () => {
 });
 
 describe('SDK Functional: a slot\'s tiebreaker game', () => {
-  it('lets a root admin choose a game before it starts, keeps who chose it and when, and refuses a started game, a game of no slot of the event and a slot the event does not cover', async () => {
+  it('lets a root admin choose a game before the slot locks, keeps who chose it and when, and refuses a game of no slot of the event and a slot the event does not cover', async () => {
     const db = getFunctionalPrisma();
     await db.sport.upsert({ where: { sport: Sport.FOOTBALL }, create: { sport: Sport.FOOTBALL, ...sportRowKeys(Sport.FOOTBALL) }, update: {} });
     const admin = await buildRegisteredUser({ displayName: 'Tiebreaker Admin' });
@@ -70,8 +71,8 @@ describe('SDK Functional: a slot\'s tiebreaker game', () => {
     await addEventParticipants({ client: a, path: { eventId }, body: { participantIds: teamIds } });
     const field = expectDefined((await listEventParticipants({ client: a, path: { eventId } })).data).participants;
     const rowOf = (team: string) => expectDefined(field.find((row) => row.participant.name === `${team} ${RUN}`), team).id;
-    // One game long past, so it has started, and one far ahead.
-    const kickoffs = ['2020-09-13T17:00:00.000Z', '2099-09-14T00:20:00.000Z'];
+    // Two games far ahead, so the slot has not locked.
+    const kickoffs = ['2099-09-13T17:00:00.000Z', '2099-09-14T00:20:00.000Z'];
     const loaded = await loadEventBracket({
       client: a,
       path: { eventId },
@@ -88,15 +89,15 @@ describe('SDK Functional: a slot\'s tiebreaker game', () => {
       },
     });
     const matches = expectDefined(loaded.data, JSON.stringify(loaded.error)).matches;
-    const pastMatchId = expectDefined(matches.find((match) => match.matchNumber === 1)).id;
+    const earlyMatchId = expectDefined(matches.find((match) => match.matchNumber === 1)).id;
     const futureMatchId = expectDefined(matches.find((match) => match.matchNumber === 2)).id;
 
     const listed = await listEventSlotTiebreakers({ client: a, path: { eventId } });
     expectMatchesSchema(SportEventSlotTiebreakersResponseSchema, listed.data);
     const slot = expectDefined(expectDefined(listed.data).slots.find((each) => each.seasonSlotId === seasonSlotId), 'listed slot');
-    const pastGame = expectDefined(slot.games.find((game) => game.sportEventRoundMatchId === pastMatchId));
+    const earlyGame = expectDefined(slot.games.find((game) => game.sportEventRoundMatchId === earlyMatchId));
     const futureGame = expectDefined(slot.games.find((game) => game.sportEventRoundMatchId === futureMatchId));
-    expect([pastGame.choosable, futureGame.choosable]).toEqual([false, true]);
+    expect([earlyGame.choosable, futureGame.choosable]).toEqual([true, true]);
 
     const chosen = await chooseEventSlotTiebreakerGame({ client: a, path: { eventId, seasonSlotId }, body: { gameId: futureGame.id } });
     expectMatchesSchema(SportEventSlotTiebreakerResponseSchema, chosen.data);
@@ -106,26 +107,21 @@ describe('SDK Functional: a slot\'s tiebreaker game', () => {
     expect(stored.tiebreakerGameChosenByUserId).toBe(admin.userId);
     expect(stored.tiebreakerGameChosenAt).toBeInstanceOf(Date);
 
-    expectFunctionalError(await chooseEventSlotTiebreakerGame({ client: a, path: { eventId, seasonSlotId }, body: { gameId: pastGame.id } }), { status: 409, code: 'TIEBREAKER_GAME_STARTED' });
     expectFunctionalError(await chooseEventSlotTiebreakerGame({ client: a, path: { eventId, seasonSlotId }, body: { gameId: randomUUID() } }), { status: 422, code: 'TIEBREAKER_GAME_NOT_IN_SLOT' });
     expectFunctionalError(await chooseEventSlotTiebreakerGame({ client: a, path: { eventId, seasonSlotId: randomUUID() }, body: { gameId: futureGame.id } }), { status: 404, code: 'SEASON_SLOT_NOT_FOUND' });
   });
 
-  it('refuses a change once the slot\'s tiebreaker game has started', async () => {
+  it('refuses any change with 409 SEASON_SLOT_LOCK_PASSED once the clock passes the slot\'s first kickoff, and the Slots tab offers no game (#3078)', async () => {
     const db = getFunctionalPrisma();
     const admin = await buildRegisteredUser({ displayName: 'Late Tiebreaker Admin' });
     await promoteToRootAdmin(admin);
     const eventId = expectDefined([...created.sportEventIds][0], 'the first test\'s event');
-    const slotRow = await db.sportEventSlot.findFirstOrThrow({ where: { sportEventId: eventId }, select: { id: true, sportLeagueSeasonCompetitionSlotId: true } });
-    const games = await db.sportEventRoundMatchGame.findMany({ where: { sportEventId: eventId }, select: { id: true, match: { select: { matchNumber: true } } } });
-    const startedGame = expectDefined(games.find((game) => game.match.matchNumber === 1), 'the game played in 2020');
+    const slotRow = await db.sportEventSlot.findFirstOrThrow({ where: { sportEventId: eventId }, select: { sportLeagueSeasonCompetitionSlotId: true } });
+    const games = await db.sportEventRoundMatchGame.findMany({ where: { sportEventId: eventId }, select: { id: true, sportEventRoundMatchId: true, match: { select: { matchNumber: true } } } });
+    const firstGame = expectDefined(games.find((game) => game.match.matchNumber === 1), 'the first game');
     const laterGame = expectDefined(games.find((game) => game.match.matchNumber === 2), 'the game ahead');
-    // The slot's game is the one already played, as the rule leaves it once it has started.
-    await db.sportEventSlot.update({
-      where: { id: slotRow.id },
-      // poolmaster-allow-computed-write: the rule's choice from before the later game was added, which the rule keeps once its game has started; a test cannot replay that order
-      data: { tiebreakerGameId: startedGame.id, tiebreakerGameChosenAt: null, tiebreakerGameChosenByUserId: null },
-    });
+    // The first game kicks off, so the slot's lock passes; the later game has not started.
+    await passMatchKickoff(db, eventId, firstGame.sportEventRoundMatchId);
 
     const refused = await chooseEventSlotTiebreakerGame({
       client: admin.client,
@@ -133,7 +129,11 @@ describe('SDK Functional: a slot\'s tiebreaker game', () => {
       body: { gameId: laterGame.id },
     });
 
-    expectFunctionalError(refused, { status: 409, code: 'TIEBREAKER_GAME_STARTED' });
+    expectFunctionalError(refused, { status: 409, code: 'SEASON_SLOT_LOCK_PASSED' });
+    const listed = expectDefined((await listEventSlotTiebreakers({ client: admin.client, path: { eventId } })).data);
+    const slot = expectDefined(listed.slots.find((each) => each.seasonSlotId === slotRow.sportLeagueSeasonCompetitionSlotId), 'listed slot');
+    expect(slot.editable).toBe(false);
+    expect(slot.games.map((game) => game.choosable)).toEqual([false, false]);
   });
 
   it('refuses a member who is not a root admin', async () => {

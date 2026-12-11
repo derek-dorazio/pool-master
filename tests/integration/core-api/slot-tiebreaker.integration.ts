@@ -17,7 +17,7 @@ import { recordStatements, statementCounts } from '../statement-log';
 import { cancelMatches } from '../../support/match-rows';
 
 // An event slot's tiebreaker game (#2048) against real Postgres: the rule over a week's Games, run
-// again on a schedule change until the chosen game starts, and a cancelled or moved game replaced
+// again on a schedule change until the slot locks (#3078) or the chosen game starts, and a cancelled or moved game replaced
 // with a finding. No mocks.
 
 beforeAll(() => setupIntegrationTests());
@@ -27,6 +27,8 @@ afterAll(async () => {
 });
 beforeEach(() => cleanupTestData());
 
+/** The day before the week, before the slot's lock: the slot locks at its first kickoff, Sunday early. */
+const SATURDAY = new Date('2027-01-09T18:00:00.000Z');
 const SUNDAY_EARLY = new Date('2027-01-10T18:00:00.000Z');
 const SUNDAY_LATE = new Date('2027-01-10T21:25:00.000Z');
 const MONDAY_NIGHT = new Date('2027-01-12T01:15:00.000Z');
@@ -128,14 +130,24 @@ describe('SlotTiebreakerService.refresh', () => {
     ]);
   });
 
-  it('moves to the new last kickoff when the schedule changes before the chosen game starts', async () => {
+  it('moves to the new last kickoff when the schedule changes before the slot locks', async () => {
     const { event, matchIds, gameOf, slot, matches } = await week();
-    await service(SUNDAY_EARLY).refresh(event.id);
+    await service(SATURDAY).refresh(event.id);
 
     await matches.update(expectDefined(matchIds[1]), { scheduled: { scheduledDate: new Date('2027-01-12T03:00:00.000Z'), scheduledDatePrecision: StartPrecision.DATE_TIME } }, new Date());
-    await service(SUNDAY_EARLY).refresh(event.id);
+    await service(SATURDAY).refresh(event.id);
 
     expect(await storedTiebreaker(slot.id)).toBe(gameOf(1));
+  });
+
+  it('keeps the slot\'s game once the slot\'s lock has passed, though that game has not started and the schedule now makes another the last (#3078)', async () => {
+    const { event, matchIds, gameOf, slot, matches } = await week();
+    await service(SATURDAY).refresh(event.id);
+
+    await matches.update(expectDefined(matchIds[1]), { scheduled: { scheduledDate: new Date('2027-01-12T03:00:00.000Z'), scheduledDatePrecision: StartPrecision.DATE_TIME } }, new Date());
+    expect(await service(SUNDAY_EARLY).refresh(event.id)).toEqual({ changedCount: 0, replacedCount: 0 });
+
+    expect(await storedTiebreaker(slot.id)).toBe(gameOf(2));
   });
 
   it('keeps the chosen game once it has started, whatever the schedule does next', async () => {
@@ -163,7 +175,7 @@ describe('SlotTiebreakerService.refresh', () => {
 
   it('replaces a game a root admin chose once it is moved out of the slot, clearing the choice and leaving every entry\'s guess untouched', async () => {
     const { event, gameOf, slot } = await week();
-    const tiebreakers = service(SUNDAY_EARLY);
+    const tiebreakers = service(SATURDAY);
     await tiebreakers.refresh(event.id);
     const admin = await rootAdmin();
     await tiebreakers.chooseTiebreakerGame(event.id, slot.sportLeagueSeasonCompetitionSlotId, gameOf(1), admin.id);
