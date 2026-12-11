@@ -298,12 +298,12 @@ domain event queues the next step's refresh job:
   once, through the same lifecycle writer with the `ROOT_ADMIN` actor. Switching it back on raises
   `SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON`, which queues both refreshes to catch up. There is no
   other way to set an event's status: `/transition` is gone, and an event follows its slots.
-- **Season slot → contests**: a contest's window is its first covered Game, not its event's
-  start (`cutoffTiming`'s `FIRST_COVERED_GAME`: the earliest start of the slots it covers on the
-  event, and started once any of them is under way). So a slot that starts also queues
-  `ACTIVATE_EVENT_CONTESTS`, and a contest on a later slot of an event already under way still
-  takes entries until that slot starts. A contest not made yet has no covered slot, so contest
-  setup still goes by the event's start.
+- **Season slot → contests**: a contest's window closes at its first covered slot's lock
+  (`cutoffTiming`'s `FIRST_COVERED_GAME`: the earliest lock of the slots it covers on the event,
+  #3078), never at a status. No status change queues `ACTIVATE_EVENT_CONTESTS`: the lock-time job
+  says `CONTEST_LOCKS_MOVED` when it sets or moves a lock, and the go-live job then times itself for
+  the next lock. A contest on a later slot of an event already under way still takes entries until
+  that slot's lock.
 
 An event covering a slot starts and completes when its slots do, never on the clock. A live
 score is therefore accepted for a scheduled event too: the feed's first score is what starts its
