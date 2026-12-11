@@ -94,7 +94,7 @@ export function createContestHandlers(contestService: ContestService) {
       contestCount: contests.length,
       entryCount: Array.from(entryCounts.values()).reduce((sum, count) => sum + count, 0),
     }, 'contest list route completed');
-    const currentSlotIds = contestService.findCurrentSlotIds(contests, eventsById);
+    const currentSlotIds = contestService.findCurrentSlotIds(contests);
     // Which contests take entries now (#2881), read once: each contest says so, and canEnter starts from it.
     const open = await contestService.filterEntriesOpen(contests);
     const [starts, openPickSlotIds, canEnter] = await Promise.all([
@@ -151,7 +151,7 @@ export function createContestHandlers(contestService: ContestService) {
       entryCount: entrySummary.totals.allEntryCount,
       myEntryCount: entrySummary.myEntryIds.length,
     }, 'contest get route completed');
-    const currentSlotId = contestService.findCurrentSlotIds([contest], eventsById).get(contest.id) ?? null;
+    const currentSlotId = contestService.findCurrentSlotIds([contest]).get(contest.id) ?? null;
     // The start is derived from the cutoff, never stored (#2015): get, update and create each compute it.
     const [starts, picking, { entriesOpen, canEnter, canWithdraw, canEditPicks }, canManage] = await Promise.all([
       contestService.findContestStarts([contest], eventsById),
@@ -535,7 +535,7 @@ export function createCreateContestHandler(
         contestService.findEventsForContests([created]),
         contestService.findEntryCaps([created]),
       ]);
-      return reply.status(201).send(toContestResponse(created, eventsById, { entriesPerContest: entryCaps.get(created.id) ?? null, currentSlotId: contestService.findCurrentSlotIds([created], eventsById).get(created.id) ?? null, startsAt: (await contestService.findContestStarts([created], eventsById)).get(created.id) ?? null }));
+      return reply.status(201).send(toContestResponse(created, eventsById, { entriesPerContest: entryCaps.get(created.id) ?? null, currentSlotId: contestService.findCurrentSlotIds([created]).get(created.id) ?? null, startsAt: (await contestService.findContestStarts([created], eventsById)).get(created.id) ?? null }));
     } catch (error) {
       logger.error({ leagueId: request.params.id, err: error }, 'contest create route failed');
       throw error;

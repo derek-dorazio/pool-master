@@ -9,7 +9,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { fakeLogger } from '../../support/fake-logger';
 import { testDomainEvents } from '../../support/domain-events';
 import { homeAwayResult, withHomeAway, type HomeAwayFields } from '../../support/match-sides';
-import { eventContestsActivationJob, eventLocksRefreshJob, finalChampionRefreshJob, slotStatusRefreshJob, voidUnplayedGamePicksJob } from '../../support/slot-tiebreaker-jobs';
+import { eventLocksRefreshJob, finalChampionRefreshJob, slotStatusRefreshJob, voidUnplayedGamePicksJob } from '../../support/slot-tiebreaker-jobs';
 import { buildSportEventParticipant } from '../../factories';
 
 // A provider's final for a match's Game is written through the admin's result path (#1496); a
@@ -247,7 +247,7 @@ describe('writeGameScores', () => {
     ]);
     // Each status write carries the refresh of the event's slot statuses (#2013); the postponement
     // also voids the picks on the game (#2016), and the reschedule voids nothing more.
-    expect(statusJobs).toEqual([[slotStatusRefreshJob(EVENT_ID), finalChampionRefreshJob(EVENT_ID), eventLocksRefreshJob(EVENT_ID), voidUnplayedGamePicksJob(EVENT_ID), eventContestsActivationJob(EVENT_ID), eventLocksRefreshJob(EVENT_ID)], [slotStatusRefreshJob(EVENT_ID), finalChampionRefreshJob(EVENT_ID), eventLocksRefreshJob(EVENT_ID)]]);
+    expect(statusJobs).toEqual([[slotStatusRefreshJob(EVENT_ID), finalChampionRefreshJob(EVENT_ID), eventLocksRefreshJob(EVENT_ID), voidUnplayedGamePicksJob(EVENT_ID), eventLocksRefreshJob(EVENT_ID)], [slotStatusRefreshJob(EVENT_ID), finalChampionRefreshJob(EVENT_ID), eventLocksRefreshJob(EVENT_ID)]]);
   });
 
   it('carries no slot status refresh on a sync that moves no match status', async () => {
@@ -357,7 +357,6 @@ describe('writeGameScores', () => {
       [BackgroundJobType.REFRESH_SEASON_SLOT_DATES, { sportEventId: 'week-11' }],
       [BackgroundJobType.REFRESH_EVENT_LOCKS, { sportEventId: 'week-11' }],
       [BackgroundJobType.VOID_UNPLAYED_GAME_PICKS, { sportEventId: 'week-11' }],
-      [BackgroundJobType.ACTIVATE_EVENT_CONTESTS, { sportEventId: 'week-11' }],
       [BackgroundJobType.REFRESH_EVENT_LOCKS, { sportEventId: 'week-11' }],
     ]);
     expect(still.applySync.mock.calls.flatMap(([, jobs]) => jobs ?? [])).toEqual([]);

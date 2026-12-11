@@ -257,7 +257,7 @@ export class SportEventParticipantService implements EventFieldReads {
     if (!updates.some((update) => update.price !== undefined || update.tierKey !== undefined)) return null;
     const slot = requireTierSetSlot(event.id, tierSetSlotOf((await this.deps.tiers.findTierSlots([event.id])).get(event.id) ?? []));
     try {
-      assertTierSetEditable(event, slot);
+      assertTierSetEditable(event, slot, this.deps.now());
     } catch (error) {
       this.deps.logger?.warn({ sportEventId: event.id, sportEventSlotId: slot.id, status: event.status }, 'Refused a tier or price change on a locked tier set');
       throw error;

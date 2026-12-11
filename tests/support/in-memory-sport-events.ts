@@ -589,6 +589,7 @@ export class InMemorySportEvents {
         seasonSlotId: slot.id,
         slotDefinitionId: slot.slotDefinitionId,
         seasonSlotStatus: slot.status,
+        locksAt: slot.locksAt,
         holdsTierSet: holding.includes(entry),
         isTierSetSlot: entry === tierSetSlot,
         // The store lists no player-pick template, so no slot holds a player set.

@@ -44,7 +44,7 @@ const PROFILE: PlatformTierProfile = {
 const EVENT = { id: 'event-1', sportLeagueId: 'league-1', status: SportEventStatus.SCHEDULED } as SportEvent;
 
 function slot(id: string, seasonSlotStatus: SeasonSlotStatus, holdsPlayerSet = true): SportEventTierSlot {
-  return { id, sportEventId: EVENT.id, seasonSlotId: `season-${id}`, slotDefinitionId: `definition-${id}`, seasonSlotStatus, holdsTierSet: false, isTierSetSlot: false, holdsPlayerSet, tierLayout: null, pricing: null };
+  return { id, sportEventId: EVENT.id, seasonSlotId: `season-${id}`, slotDefinitionId: `definition-${id}`, seasonSlotStatus, locksAt: null, holdsTierSet: false, isTierSetSlot: false, holdsPlayerSet, tierLayout: null, pricing: null };
 }
 
 /** A player of a team, as the event's field holds them. */
@@ -94,9 +94,12 @@ interface Setup {
   lastFinalBoxScoreAt?: Date | null;
 }
 
+const NOW = new Date('2027-01-10T18:00:00.000Z');
+
 function serviceOver(setup: Setup = {}) {
   const written: Array<{ slot: ValuedSlot; tiers: readonly SportEventSlotTierDefinition[]; placements: readonly PlayerSetPlacement[] }> = [];
   const deps: PlayerTierSetServiceDeps = {
+    now: () => NOW,
     sportLeagues: { findById: async () => (setup.league === 'missing' ? null : buildSportLeague({ id: 'league-1', playerPlatformTierProfileId: setup.profileId === undefined ? PROFILE.id : setup.profileId })) },
     platformTierProfiles: { findById: async (id) => (id === PROFILE.id ? { ...PROFILE, sources: setup.sources ?? PROFILE.sources } : null) },
     sportEvents: { findBySportLeague: async () => [EVENT] },

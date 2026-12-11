@@ -734,7 +734,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
   }
 
   async writeLocks(input: LockWrites): Promise<void> {
-    if (input.slots.length === 0 && input.games.length === 0) return;
+    if (input.slots.length === 0 && input.games.length === 0 && input.jobs.length === 0) return;
     // A lock that has passed is never rewritten, whoever asks (#3077).
     const notPassed = notLockedWhere(input.now);
     // Rows moving to the same lock are written together: the Games kicking off at one time, and a
@@ -750,6 +750,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
         where: { id: { in: ids }, ...notPassed },
         data: lock,
       })),
+      ...(input.jobs.length === 0 ? [] : [backgroundJobsInsert(this.prisma, input.jobs)]),
     ]);
   }
 

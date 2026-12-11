@@ -156,7 +156,7 @@ export class SlotStatusService {
         to: toStatus,
         changedAt: setBy.at,
       },
-      ...(startsNow ? [{ type: DomainEventType.SEASON_SLOTS_RESCHEDULED, events: [{ sportEventId, movedLater: false }] } as const] : []),
+      ...(startsNow ? [{ type: DomainEventType.SEASON_SLOTS_RESCHEDULED, events: [{ sportEventId }] } as const] : []),
     ]);
     const moved = await this.deps.slots.transitionStatus(seasonSlotId, { from: slot.status, to: toStatus, setBy, ...(startsNow && { startsNow: setBy.at }) }, followUps.jobs);
     if (!moved) {

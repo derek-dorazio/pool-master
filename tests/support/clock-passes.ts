@@ -10,7 +10,7 @@
 import type { PrismaClient } from '@prisma/client';
 import { eventDatesFromSlots, StartPrecision } from '@poolmaster/shared/domain';
 import { PrismaSportEventRepository } from '../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
-import { refreshEventLockRows } from './lock-rows';
+import { BEFORE_EVERY_LOCK, refreshEventLockRows } from './lock-rows';
 import { PrismaSportLeagueSeasonRepository } from '../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 
 /**
@@ -48,15 +48,15 @@ export async function moveEventStart(prisma: PrismaClient, sportEventId: string,
   await new PrismaSportEventRepository(prisma).update(sportEventId, { startDate: after.startDate, endDate: after.endDate });
   // The locks move with the starts (#3078): the clock standing in for a test's, no lock has passed
   // until the dates move past it, so each follows its start as the lock-time job moves a lock ahead.
-  await refreshEventLockRows(prisma, [sportEventId]);
+  await refreshEventLockRows(prisma, [sportEventId], BEFORE_EVERY_LOCK, 'queued');
   return after;
 }
 
 /**
  * The clock passing a Season slot's kickoffs (#3078): its Games' matches are fed kicked off a
  * minute before `at` (now by default), as the feed reports a kickoff, and the lock-time job locks
- * them and the slot there. Its contests then go live at that lock, as they would once the clock
- * reached it. The slot's own posted start is left as it was.
+ * them and the slot there, queuing the go-live its moved lock asks for. Its contests then go live
+ * at that lock, as they would once the clock reached it. The slot's own posted start is left as it was.
  */
 export async function passSlotKickoffs(prisma: PrismaClient, sportEventId: string, seasonSlotId: string, at: Date = new Date()): Promise<void> {
   const kickedOff = new Date(at.getTime() - 60_000);
@@ -64,7 +64,7 @@ export async function passSlotKickoffs(prisma: PrismaClient, sportEventId: strin
     where: { sportEventId, sportEventRound: { eventSlot: { sportLeagueSeasonCompetitionSlotId: seasonSlotId } } },
     data: { scheduledDate: kickedOff, scheduledDatePrecision: StartPrecision.DATE_TIME },
   });
-  await refreshEventLockRows(prisma, [sportEventId]);
+  await refreshEventLockRows(prisma, [sportEventId], BEFORE_EVERY_LOCK, 'queued');
 }
 
 /**
@@ -78,5 +78,5 @@ export async function passMatchKickoff(prisma: PrismaClient, sportEventId: strin
     where: { sportEventId, id: sportEventRoundMatchId, scheduledDate: { gt: now } },
     data: { scheduledDate: new Date(now.getTime() - 60_000), scheduledDatePrecision: StartPrecision.DATE_TIME },
   });
-  await refreshEventLockRows(prisma, [sportEventId]);
+  await refreshEventLockRows(prisma, [sportEventId], BEFORE_EVERY_LOCK, 'queued');
 }

@@ -32,6 +32,7 @@ import {
   canBeSlotTiebreaker,
   chooseSlotTiebreakerGame,
   hasTiebreakerGameStarted,
+  isLocked,
   slotTiebreakerCandidates,
   type ProviderSyncFindingRaise,
 } from '@poolmaster/shared/domain';
@@ -59,7 +60,7 @@ export interface SlotTiebreakerView {
   tiebreakerGameId: string | null;
   /** Set while a root admin's choice stands. */
   chosen: SlotTiebreakerState['chosen'];
-  /** Whether it can be changed: no game is chosen yet, or the chosen one has not started. */
+  /** Whether it can be changed: the slot's lock has not passed, and no game is chosen yet or the chosen one has not started. */
   editable: boolean;
   games: SlotTiebreakerOption[];
 }
@@ -90,8 +91,8 @@ export class SlotTiebreakerService {
 
   /**
    * Runs the rule for each slot of the event and writes what changed: the job's handler. A slot
-   * whose game has started, or whose game a root admin chose, keeps it, unless it was cancelled or
-   * moved out of the slot.
+   * whose lock has passed (#3078), whose game has started, or whose game a root admin chose, keeps
+   * it, unless it was cancelled or moved out of the slot.
    */
   async refresh(sportEventId: string): Promise<SlotTiebreakerRefresh> {
     const now = this.now();
@@ -102,7 +103,7 @@ export class SlotTiebreakerService {
     for (const slot of slots) {
       const current = slot.games.find((game) => game.id === slot.tiebreakerGameId) ?? null;
       const lost = current !== null && (current.moved || current.status === MatchStatus.CANCELLED);
-      if (!lost && current !== null && (hasTiebreakerGameStarted(current, now) || slot.chosen !== null)) continue;
+      if (!lost && current !== null && (isLocked(slot, now) || hasTiebreakerGameStarted(current, now) || slot.chosen !== null)) continue;
       // A polled week chooses among its ranked games, once its poll is in (#2165).
       const next = chooseSlotTiebreakerGame(slotTiebreakerCandidates(slot.pollStatus, slot.games, now));
       if (!lost && (next?.id ?? null) === slot.tiebreakerGameId) continue;
@@ -123,7 +124,8 @@ export class SlotTiebreakerService {
    * A root admin chooses the slot's tiebreaker game. 404 SEASON_SLOT_NOT_FOUND for a slot the
    * event does not cover; 422 TIEBREAKER_GAME_NOT_IN_SLOT for a Game played elsewhere, and
    * TIEBREAKER_GAME_NOT_ELIGIBLE for one cancelled, moved or with no start; 409
-   * TIEBREAKER_GAME_STARTED once the slot's game, or the one asked for, has started. Choosing the
+   * SEASON_SLOT_LOCK_PASSED once the slot's lock has passed (#3078), and TIEBREAKER_GAME_STARTED
+   * once the slot's game, or the one asked for, has started. Choosing the
    * game already chosen still records the choice.
    */
   async chooseTiebreakerGame(sportEventId: string, seasonSlotId: string, gameId: string, actorUserId: string): Promise<SlotTiebreakerView> {
@@ -139,6 +141,9 @@ export class SlotTiebreakerService {
     }
     if (!canBeSlotTiebreaker(game)) {
       throw new SportEventError(`Game ${gameId} is cancelled or moved.`, 'TIEBREAKER_GAME_NOT_ELIGIBLE', 422);
+    }
+    if (isLocked(slot, now)) {
+      throw new SportEventError('The slot has locked, so its tiebreaker game is fixed.', 'SEASON_SLOT_LOCK_PASSED', 409);
     }
     const current = slot.games.find((each) => each.id === slot.tiebreakerGameId) ?? null;
     if ((current !== null && hasTiebreakerGameStarted(current, now)) || hasTiebreakerGameStarted(game, now)) {
@@ -175,7 +180,7 @@ function gameChange(slot: SlotTiebreakerState, game: SlotTiebreakerGame): SlotTi
 
 function viewOf(slot: SlotTiebreakerState, now: Date): SlotTiebreakerView {
   const current = slot.games.find((game) => game.id === slot.tiebreakerGameId) ?? null;
-  const editable = current === null || !hasTiebreakerGameStarted(current, now);
+  const editable = !isLocked(slot, now) && (current === null || !hasTiebreakerGameStarted(current, now));
   return {
     seasonSlotId: slot.seasonSlotId,
     tiebreakerGameId: slot.tiebreakerGameId,

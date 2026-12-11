@@ -75,7 +75,7 @@ function service(slots: SlotStatusState[], event: SportEvent | null = eventOf(),
 }
 
 describe('SlotStatusService.refreshSlots', () => {
-  it('moves each slot its Matches have moved, with the refresh of its event\'s status, its contests\' activation and its Season competition\'s status written in the same write, and leaves the rest alone', async () => {
+  it('moves each slot its Matches have moved, with the refresh of its event\'s status and its Season competition\'s status written in the same write, and leaves the rest alone', async () => {
     const { slotStatuses, store } = service([
       slot('slot-started', SeasonSlotStatus.SCHEDULED, [MatchStatus.IN_PROGRESS, MatchStatus.SCHEDULED]),
       slot('slot-waiting', SeasonSlotStatus.SCHEDULED, [MatchStatus.SCHEDULED]),
@@ -89,7 +89,6 @@ describe('SlotStatusService.refreshSlots', () => {
       to: SeasonSlotStatus.IN_PROGRESS,
       jobs: [
         expect.objectContaining({ type: BackgroundJobType.REFRESH_EVENT_STATUS, payload: { sportEventId: EVENT_ID }, dedupeKey: `REFRESH_EVENT_STATUS:${EVENT_ID}` }),
-        expect.objectContaining({ type: BackgroundJobType.ACTIVATE_EVENT_CONTESTS, payload: { sportEventId: EVENT_ID }, dedupeKey: `ACTIVATE_EVENT_CONTESTS:${EVENT_ID}` }),
         expect.objectContaining({
           type: BackgroundJobType.REFRESH_SEASON_COMPETITION_STATUS,
           payload: { of: 'COMPETITION', sportLeagueId: 'league-1', seasonCompetitionId: 'competition-1' },
@@ -249,13 +248,13 @@ describe('SlotStatusService.setSlotStatus', () => {
     expect(draft.transitions).toEqual([]);
   });
 
-  it.each([SeasonSlotStatus.IN_PROGRESS, SeasonSlotStatus.COMPLETED])('starts a scheduled test slot at the moment a root admin sets it %s: its starts move to then in the status write, with the lock refresh and go-live retiming jobs, and its locks are worked out again in the same request', async (toStatus) => {
+  it.each([SeasonSlotStatus.IN_PROGRESS, SeasonSlotStatus.COMPLETED])('starts a scheduled test slot at the moment a root admin sets it %s: its starts move to then in the status write, with the lock refresh job, and its locks are worked out again in the same request (which re-times go-live)', async (toStatus) => {
     const test = service([{ ...slot('slot-1', SeasonSlotStatus.SCHEDULED, []), isTestData: true }], undefined, () => SET_AT);
 
     await set(test.slotStatuses, 'slot-1', toStatus);
 
     expect(test.store.written[0].startsNow).toEqual(SET_AT);
-    expect(test.store.written[0].jobs.map((job) => job.type)).toEqual(expect.arrayContaining([BackgroundJobType.REFRESH_EVENT_LOCKS, BackgroundJobType.ACTIVATE_EVENT_CONTESTS]));
+    expect(test.store.written[0].jobs.map((job) => job.type)).toEqual(expect.arrayContaining([BackgroundJobType.REFRESH_EVENT_LOCKS]));
     expect(test.locks.refreshEventLocks).toHaveBeenCalledWith(EVENT_ID);
   });
 

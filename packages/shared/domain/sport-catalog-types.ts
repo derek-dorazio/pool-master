@@ -197,6 +197,8 @@ export interface SportEventTierSlot {
   seasonSlotId: string;
   slotDefinitionId: string;
   seasonSlotStatus: SeasonSlotStatus;
+  /** The Season slot's lock (#3078): its set is fixed once it passes. Null while it has none. */
+  locksAt: Date | null;
   /**
    * Whether the slot holds a tier set (`chooseTierSetSlots`): a contest of a tiered or budget template may start there,
    * or it is the event's first slot and none lists any. A slot holding none has no tiers or prices.

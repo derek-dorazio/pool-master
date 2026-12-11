@@ -124,14 +124,15 @@ async function golfContest({ tiebreaker = true, countsInCups = false }: { tiebre
   };
   /**
    * The root admin moves the event's slot, as the slot actions do, and its jobs run. Play has begun
-   * by then, so the slot's posted start has passed: a slot starts, and its contest goes live, by
-   * that start alone, never by its status (#3010).
+   * by then, so the slot's posted start, and its lock, have passed: its contest goes live by that
+   * lock alone, never by its status (#3010, #3078).
    */
   const moveSlot = async (toStatus: SeasonSlotStatus) => {
     // poolmaster-allow-computed-write: the clock reaching the slot's posted start, which a test cannot wait a week for
     await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: seasonSlotId }, data: { startsAt: new Date(Date.now() - 60_000) } });
-    // Its lock follows its start, as the lock-time job the sync's move queues moves a lock ahead (#3078).
-    await refreshEventLocks([event.id]);
+    // Its lock follows its start, as the lock-time job the sync's move queues moves a lock ahead,
+    // and queues the contest's go-live for that lock (#3078).
+    await refreshEventLocks([event.id], undefined, 'queued');
     await integrationSlotStatuses().setSlotStatus({ sportEventId: event.id, seasonSlotId, toStatus, actorUserId: rootAdmin.user.id });
     await drainBackgroundJobs();
   };

@@ -19,6 +19,7 @@
  * picked.
  */
 
+import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
   ParticipantRepository,
@@ -124,12 +125,12 @@ export type SyncedFieldValuation =
  * Refuses a tier or price change once the slot's set is locked (#431, #2044: `isTierSetEditable`).
  * The field grid's price column goes through this too, so there is one lock rule.
  */
-export function assertTierSetEditable(event: SportEvent, slot: Pick<SportEventTierSlot, 'isTierSetSlot' | 'seasonSlotStatus'>): void {
-  if (!isTierSetEditable(event, slot)) {
+export function assertTierSetEditable(event: SportEvent, slot: Pick<SportEventTierSlot, 'isTierSetSlot' | 'locksAt'>, now: Date): void {
+  if (!isTierSetEditable(event, slot, now)) {
     throw new SportEventError(
       slot.isTierSetSlot
         ? `Sport event ${event.id} has been released for contests, so its tiers and prices are locked.`
-        : `Sport event ${event.id}'s slot has started, so its tiers and prices are locked.`,
+        : `Sport event ${event.id}'s slot has locked, so its tiers and prices are fixed.`,
       'SPORT_EVENT_TIERS_LOCKED',
       409,
     );
@@ -178,6 +179,8 @@ export interface SportEventTierServiceDeps {
   platformTierProfiles: Pick<PlatformTierProfileRepository, 'findBySportLeague' | 'findById'>;
   /** The event's sport league's pricing profile (#1844), which prices a synced field never priced before. */
   platformPricingProfiles: Pick<PlatformPricingProfileRepository, 'findBySportLeague' | 'findById'>;
+  /** The clock a slot's lock is judged passed by (#3078): a locked slot's set is fixed. */
+  now: Clock;
   logger?: FastifyBaseLogger;
 }
 
@@ -635,17 +638,18 @@ export class SportEventTierService {
   async valueSyncedField(event: SportEvent): Promise<SyncedFieldValuation> {
     const slots = (await this.deps.tiers.findTierSlots([event.id])).get(event.id) ?? [];
     const slot = tierSetSlotOf(slots);
+    const now = this.deps.now();
     if (slot === undefined) {
       return { outcome: 'SKIPPED', reason: 'NO_SLOT' };
     }
     // A later slot's set (#2044) is made from the field still in when it starts, so each sync
     // before then makes it again from the field the provider now sends. Only the tier-set slot's
     // outcome is reported: it is the one every event has.
-    for (const later of slots.filter((candidate) => candidate.holdsTierSet && !candidate.isTierSetSlot && isTierSetEditable(event, candidate))) {
+    for (const later of slots.filter((candidate) => candidate.holdsTierSet && !candidate.isTierSetSlot && isTierSetEditable(event, candidate, now))) {
       const outcome = await this.valueSlot(event, later);
       this.deps.logger?.info({ sportEventId: event.id, sportEventSlotId: later.id, outcome: outcome.outcome }, 'Valued a later slot\'s tier set from a synced field');
     }
-    if (!isTierSetEditable(event, slot)) {
+    if (!isTierSetEditable(event, slot, now)) {
       return { outcome: 'SKIPPED', reason: 'LOCKED' };
     }
     return this.valueSlot(event, slot);
@@ -797,7 +801,7 @@ export class SportEventTierService {
   private async requireEditableSet(sportEventId: string, seasonSlotId?: string): Promise<{ event: SportEvent; slot: SportEventTierSlot }> {
     const { event, slot } = await this.requireSet(sportEventId, seasonSlotId);
     try {
-      assertTierSetEditable(event, slot);
+      assertTierSetEditable(event, slot, this.deps.now());
     } catch (error) {
       this.deps.logger?.warn({ sportEventId, sportEventSlotId: slot.id, status: event.status }, 'Refused a tier or price change on a locked tier set');
       throw error;

@@ -41,13 +41,13 @@ export const recheckRemindersOnGamesChangedHandler: DomainEventHandler<typeof Do
 };
 
 /**
- * A slot dated, or moved earlier or later (#2689): its contests' next reminder is worked out from
- * its start, and a slot with no start had none. One job per event, however many of its slots moved.
+ * Locks set or moved (#3078): a contest's next reminder counts down to its lock, so it is worked
+ * out again once the lock-time job has written the new lock, never from a start before it has.
  */
-export const recheckRemindersOnSlotsRescheduledHandler: DomainEventHandler<typeof DomainEventType.SEASON_SLOTS_RESCHEDULED> = {
-  key: 'recheck-event-reminders-for-rescheduled-slots',
+export const recheckRemindersOnLocksMovedHandler: DomainEventHandler<typeof DomainEventType.CONTEST_LOCKS_MOVED> = {
+  key: 'recheck-event-reminders-for-moved-locks',
   queues: [BackgroundJobType.RECHECK_EVENT_REMINDERS],
-  jobs: (event, { queue }) => event.events.map(({ sportEventId }) => recheckEventRemindersJob(queue, sportEventId)),
+  jobs: (event, { queue }) => [recheckEventRemindersJob(queue, event.sportEventId)],
 };
 
 /** A decided game sends its winner on, which can fill the last side of a later slot's game. */

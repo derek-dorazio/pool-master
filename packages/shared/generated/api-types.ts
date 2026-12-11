@@ -2609,7 +2609,7 @@ export interface paths {
         get?: never;
         /**
          * Choose a slot's tiebreaker game
-         * @description A root admin chooses which of the slot's Games every contest covering it guesses the combined score of (#2048), on a synced or a test event alike. The choice and who made it are kept and logged, and the rule leaves it alone until it starts; a cancelled or moved game is replaced by the rule's choice with a finding. Choosing the game already chosen records the choice. 404 EVENT_NOT_FOUND, and SEASON_SLOT_NOT_FOUND for a slot the event does not cover. 422 TIEBREAKER_GAME_NOT_IN_SLOT for a Game played elsewhere, TIEBREAKER_GAME_NOT_ELIGIBLE for one cancelled, moved or with no start. 409 TIEBREAKER_GAME_STARTED once the slot's game, or the one asked for, has started. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
+         * @description A root admin chooses which of the slot's Games every contest covering it guesses the combined score of (#2048), on a synced or a test event alike. The choice and who made it are kept and logged, and the rule leaves it alone; once the slot locks the game is fixed, and a cancelled or moved game is replaced by the rule's choice with a finding. Choosing the game already chosen records the choice. 404 EVENT_NOT_FOUND, and SEASON_SLOT_NOT_FOUND for a slot the event does not cover. 422 TIEBREAKER_GAME_NOT_IN_SLOT for a Game played elsewhere, TIEBREAKER_GAME_NOT_ELIGIBLE for one cancelled, moved or with no start. 409 SEASON_SLOT_LOCK_PASSED once the slot's lock has passed, its game then fixed (#3078), and TIEBREAKER_GAME_STARTED once the slot's game, or the one asked for, has started. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         put: operations["chooseEventSlotTiebreakerGame"];
         post?: never;
@@ -20433,7 +20433,7 @@ export interface components {
             }[];
             /**
              * Format: uuid
-             * @description The covered slot the contest's pages open on when none is named (#2014): its first covered slot that has not started, the one being picked, else its last. A slot has started by the one rule, hasSeasonSlotStarted (#3010): a synced slot once it is not cancelled and its posted start (its first game's) has passed, whatever the feed's status says; a test slot by its event; a slot with no start yet, or no event, has not. Null only for a contest that covers no slot.
+             * @description The covered slot the contest's pages open on when none is named (#2014): its first covered slot, not cancelled, whose lock has not passed (the one being picked), else its last. A slot has locked by the one rule, isLocked (#3078): its lock time has passed, whatever the feed's start or status says; a slot with no lock yet has not. Null only for a contest that covers no slot.
              */
             currentSlotId: string | null;
             /**
@@ -21253,7 +21253,7 @@ export interface components {
                 }[];
                 /**
                  * Format: uuid
-                 * @description The covered slot the contest's pages open on when none is named (#2014): its first covered slot that has not started, the one being picked, else its last. A slot has started by the one rule, hasSeasonSlotStarted (#3010): a synced slot once it is not cancelled and its posted start (its first game's) has passed, whatever the feed's status says; a test slot by its event; a slot with no start yet, or no event, has not. Null only for a contest that covers no slot.
+                 * @description The covered slot the contest's pages open on when none is named (#2014): its first covered slot, not cancelled, whose lock has not passed (the one being picked), else its last. A slot has locked by the one rule, isLocked (#3078): its lock time has passed, whatever the feed's start or status says; a slot with no lock yet has not. Null only for a contest that covers no slot.
                  */
                 currentSlotId: string | null;
                 /**
@@ -21449,7 +21449,7 @@ export interface components {
                 }[];
                 /**
                  * Format: uuid
-                 * @description The covered slot the contest's pages open on when none is named (#2014): its first covered slot that has not started, the one being picked, else its last. A slot has started by the one rule, hasSeasonSlotStarted (#3010): a synced slot once it is not cancelled and its posted start (its first game's) has passed, whatever the feed's status says; a test slot by its event; a slot with no start yet, or no event, has not. Null only for a contest that covers no slot.
+                 * @description The covered slot the contest's pages open on when none is named (#2014): its first covered slot, not cancelled, whose lock has not passed (the one being picked), else its last. A slot has locked by the one rule, isLocked (#3078): its lock time has passed, whatever the feed's start or status says; a slot with no lock yet has not. Null only for a contest that covers no slot.
                  */
                 currentSlotId: string | null;
                 /**

@@ -1466,6 +1466,7 @@ function toTierSlot(row: TierSlotRow, seasonSlot: SportLeagueSeasonSlot, set: { 
     seasonSlotId: seasonSlot.id,
     slotDefinitionId: seasonSlot.slotDefinitionId,
     seasonSlotStatus: seasonSlot.status,
+    locksAt: seasonSlot.locksAt,
     ...set,
     tierLayout: row.platformTierProfile === null ? null : slotTierLayoutOf(toPlatformTierProfile(row.platformTierProfile), row.tierSize, row.tierSpread),
     pricing: toSlotPricing(row),

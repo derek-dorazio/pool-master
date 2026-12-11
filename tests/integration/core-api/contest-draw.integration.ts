@@ -31,6 +31,7 @@ import { createDrawReceipts, createSelectionService } from '../../../packages/co
 import { SweepstakesAutoDrawScheduler } from '../../../packages/core-api/src/modules/selections/sweepstakes-auto-draw-scheduler';
 import { drawSweepstakesJobHandler } from '../../../packages/core-api/src/modules/selections/sweepstakes-draw-job-handler';
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
+import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
 import { recordStatements, statementCounts, StatementVerb, statementsOn } from '../statement-log';
 import { freshEventEdition } from '../../support/event-edition';
 import { fakeLogger } from '../../support/fake-logger';
@@ -641,6 +642,30 @@ describe('the automatic Sweepstakes draw at cutoff (#2700)', () => {
     expect(picks.map((row) => row._count._all)).toEqual([2, 2]);
     const slots = await prisma.contestEntrySlot.findMany({ where: { contestId: fixture.contestId } });
     expect(slots.map((slot) => slot.status)).toEqual(['SUBMITTED', 'SUBMITTED']);
+  });
+
+  it('[late-data] a last-second entry being written as the draw runs at the lock refuses that draw in its one transaction, dealing nothing, and the sweep\'s next job deals every entry, the late one too, leaving none undealt (#3078)', async () => {
+    const prisma = getPrisma();
+    const fixture = await seedDueDraw(3, 1);
+    const firstEntry = await prisma.contestEntry.findUniqueOrThrow({ where: { id: fixture.entryIds[0] } });
+    // The entry, written a moment before the lock on another connection, holds the contest's lock as the draw job starts.
+    const holder = holdContestLocks(prisma, [fixture.contestId], (tx) => tx.contestEntry.create({
+      data: { contestId: fixture.contestId, squadId: firstEntry.squadId, entryNumber: 2, name: 'Last-second Entry', slots: { create: { contestSeasonSlotId: fixture.contestSeasonSlotId } } },
+    }));
+    const holderPid = await holder.ready;
+    const first = handler()({ contestId: fixture.contestId }).then(() => 'drawn', (error: unknown) => error);
+    await waitUntilBlockedBy(prisma, holderPid).finally(() => holder.release());
+
+    expect(await first).toBeInstanceOf(PermanentBackgroundJobError);
+    expect(await prisma.contestDraw.count({ where: { contestId: fixture.contestId } })).toBe(0);
+    expect(await prisma.contestEntryPick.count({ where: { entry: { contestId: fixture.contestId } } })).toBe(0);
+
+    // The sweep's next job, a minute later and still within the draw window.
+    await expect(handler()({ contestId: fixture.contestId })).resolves.toMatchObject({ changedCount: 1 });
+    const picks = await prisma.contestEntryPick.groupBy({ by: ['entryId'], where: { entry: { contestId: fixture.contestId } }, _count: { _all: true } });
+    expect(picks.map((row) => row._count._all)).toEqual([1, 1, 1]);
+    const slots = await prisma.contestEntrySlot.findMany({ where: { contestId: fixture.contestId } });
+    expect(slots.map((slot) => slot.status)).toEqual(['SUBMITTED', 'SUBMITTED', 'SUBMITTED']);
   });
 
   describe('DRAW_SWEEPSTAKES job', () => {

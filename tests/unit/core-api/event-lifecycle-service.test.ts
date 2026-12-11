@@ -1,5 +1,4 @@
 import { legacyMatch, squaresGameOf } from '../../support/match-sides';
-import { eventContestsActivationJob } from '../../support/slot-tiebreaker-jobs';
 import { activateEventContestsJob } from '../../../packages/core-api/src/modules/events/event-contests-job-requests';
 import { DISCARD_BACKGROUND_JOB, RunAgainLater } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import type { ContestRepository, ContestStatusTransition } from '@poolmaster/shared/db';
@@ -138,7 +137,7 @@ function contestRebuildJob(contestId: string) {
   };
 }
 
-/** The job an event's start writes with its status, which takes its contests live (#1952). */
+/** The go-live job (#1952): an event's start no longer writes it (#3078). */
 const activateJob = {
   type: BackgroundJobType.ACTIVATE_EVENT_CONTESTS,
   payload: { sportEventId: 'sport-event-1' },
@@ -262,7 +261,6 @@ describe('EventLifecycleService release guard (#431)', () => {
       [BackgroundJobType.REBUILD_LEADERBOARDS, { subject: 'EVENT', id: 'sport-event-1' }],
       [BackgroundJobType.REFRESH_EVENT_STATUS, { sportEventId: 'sport-event-1' }],
       [BackgroundJobType.BUILD_PLAYER_TIER_SETS, { of: 'FIRST_SLOTS' as const, sportLeagueId: event.sportLeagueId }],
-      [BackgroundJobType.ACTIVATE_EVENT_CONTESTS, { sportEventId: 'sport-event-1' }],
       [BackgroundJobType.REBUILD_LEADERBOARDS, { subject: 'EVENT', id: 'sport-event-1' }],
     ]);
     expect(jobs.queued).toHaveBeenCalledTimes(2);
@@ -574,7 +572,7 @@ describe('EventLifecycleService — the job that settles a finished slot\'s cont
 
 describe('EventLifecycleService taking contests live', () => {
   // pool-master-9ya — relocated from ingestion-persistence.test.ts.
-  it('pool-master-9ya writes the job that takes an event\'s open contests live with its start, and the job activates them with each one\'s contest-started email job, building no email itself', async () => {
+  it('pool-master-9ya writes no go-live job with an event\'s start (contests go live at their locks, #3078), and the go-live job activates its open contests with each one\'s contest-started email job, building no email itself', async () => {
     const { sportEvents, statusJobs } = seededEvents({ status: SportEventStatus.SCHEDULED });
     const written: unknown[] = [];
     const contests = contestDeps({ startedContest: true, written });
@@ -589,7 +587,7 @@ describe('EventLifecycleService taking contests live', () => {
 
     // The status change moves no contest itself: its job does, once the change has committed (#1952).
     expect(contests.contests.transitionStatuses).not.toHaveBeenCalled();
-    expect(statusJobs()).toContainEqual(activateJob);
+    expect(statusJobs()).not.toContainEqual(activateJob);
     expect(await service.activateEventContests({ sportEventId: 'sport-event-1' })).toEqual({ changedCount: 1 });
 
     expect(contests.contests.findBySportEvent).toHaveBeenCalledWith('sport-event-1', [ContestStatus.OPEN, ContestStatus.DRAFT]);
@@ -959,19 +957,19 @@ describe('EventLifecycleService event change emails (#845 C6, C7)', () => {
       .sportEventRescheduledJobs({ ...moved, status: SportEventStatus.SCHEDULED }, previousStart, { membersToldRecently: false });
 
     expect(notice.sportEventChangedJobs).toHaveBeenCalledWith(moved, { kind: 'RESCHEDULED', previousStart });
-    expect(told.jobs).toEqual([eventChangedJob('sport-event-1', 'RESCHEDULED'), eventContestsActivationJob('sport-event-1')]);
+    expect(told.jobs).toEqual([eventChangedJob('sport-event-1', 'RESCHEDULED')]);
     expect(jobs.queued).not.toHaveBeenCalled();
     told.queued();
     expect(jobs.queued).toHaveBeenCalledTimes(1);
   });
 
-  it('hands a moved event\'s edit only the go-live job that times its contests again when the service has no event-changed notice', async () => {
+  it('hands a moved event\'s edit no job when the service has no event-changed notice: go-live follows the lock the move refreshes, not the event\'s start (#3078)', async () => {
     const { sportEvents } = seededEvents();
 
     const told = await lifecycleService(contestDeps(), sportEvents, fakeLogger())
       .sportEventRescheduledJobs({ id: 'sport-event-1', startDate: STARTED_EVENT_START, status: SportEventStatus.SCHEDULED }, new Date('2026-04-25T20:00:00.000Z'), { membersToldRecently: false });
 
-    expect(told.jobs).toEqual([eventContestsActivationJob('sport-event-1')]);
+    expect(told.jobs).toEqual([]);
     told.queued();
   });
 
@@ -1088,7 +1086,7 @@ describe('EventLifecycleService — leaderboard rebuild (#1466)', () => {
 
     await service.applySportEventStatusTransition({ sportEventId: 'sport-event-1', toStatus: SportEventStatus.IN_PROGRESS, actor: { type: 'ROOT_ADMIN' } });
 
-    expect(store.backgroundJobs).toEqual([activateJob, rebuildJob()]);
+    expect(store.backgroundJobs).toEqual([rebuildJob()]);
     expect(jobs.queued).toHaveBeenCalledTimes(1);
   });
 

@@ -72,13 +72,13 @@ export function mapSportEventToDto({
     contestEligible: operationalState.contestEligible,
     contestOpenings: eventContestOpenings({ ...event, participantCount, slots }, offeredContestTypes, now),
     // An event covering no slot has no set to edit.
-    tiersLocked: tierSetSlot === null || !isTierSetEditable(event, tierSetSlot),
+    tiersLocked: tierSetSlot === null || !isTierSetEditable(event, tierSetSlot, now),
     tierSets: tierSets.map(({ slot, setKind, tierCount: count, tierSizes: setTierSizes }) => ({
       seasonSlotId: slot.seasonSlotId,
       setKind,
       // The event's tier-set slot is its first team set's (#2044); a player set is never it.
       isTierSetSlot: setKind === TierSetKind.FIELD && slot.isTierSetSlot,
-      tiersLocked: !isSlotSetEditable(event, slot, setKind),
+      tiersLocked: !isSlotSetEditable(event, slot, setKind, now),
       tierCount: count,
       pricing: slot.pricing,
       tierLayout: slot.tierLayout,

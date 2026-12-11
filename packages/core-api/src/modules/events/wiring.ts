@@ -86,6 +86,7 @@ export function createSportEventTierService(prisma: PrismaClient, logger?: Fasti
     platformTierProfiles: new PrismaPlatformTierProfileRepository(prisma),
     platformPricingProfiles: new PrismaPlatformPricingProfileRepository(prisma),
     ratings: new PrismaPlayerRatingRepository(prisma),
+    now: systemClock,
     logger,
   });
 }
@@ -113,6 +114,7 @@ export function createPlayerTierSetService(
     matches: new PrismaSportEventRoundMatchRepository(prisma),
     participants: new PrismaParticipantRepository(prisma),
     ratings: new PrismaPlayerRatingRepository(prisma),
+    now: systemClock,
     logger,
   });
 }

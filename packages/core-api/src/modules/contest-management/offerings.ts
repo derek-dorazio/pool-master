@@ -19,7 +19,7 @@ import {
   type SportLeagueSeasonSlot,
   slotToLockNext,
   NOT_OVER_SEASON_SLOT_STATUSES,
-  hasSeasonSlotStarted,
+  isLocked,
 } from '@poolmaster/shared/domain';
 import type { SeasonSlotTeam } from '@poolmaster/shared/db';
 import { displayString, testSlotName } from '@poolmaster/shared/display-strings';
@@ -77,12 +77,12 @@ export interface OfferingEvent {
 }
 
 /**
- * Whether an offering can start at the slot: not finished, and for FROM_SLOT not started either, by
- * the one rule (`hasSeasonSlotStarted`, #3010): its posted start has not passed.
+ * Whether an offering can start at the slot: not finished, and for FROM_SLOT not locked either, by
+ * the one rule (`isLocked`, #3078): its lock has not passed, whatever its start says.
  */
-function canStartAt(coverageMode: TemplateCoverageMode, slot: SportLeagueSeasonSlot, event: OfferableEvent, now: Date): boolean {
+function canStartAt(coverageMode: TemplateCoverageMode, slot: SportLeagueSeasonSlot, now: Date): boolean {
   if (!NOT_OVER_SEASON_SLOT_STATUSES.includes(slot.status)) return false;
-  return coverageMode !== TemplateCoverageMode.FROM_SLOT || !hasSeasonSlotStarted(slot, event, now);
+  return coverageMode !== TemplateCoverageMode.FROM_SLOT || !isLocked(slot, now);
 }
 
 /** What the covered slots are called together: one slot's name, a run of weeks, or first to last. */
@@ -135,7 +135,7 @@ function coverableSlots(template: ContestConfigTemplate, seasonSlots: readonly O
 /**
  * Every offering of the templates on the slots, leaving out any that can no longer open: under
  * ONE_SLOT one per listed slot not finished, under ALL_LISTED one per event holding a listed slot
- * not finished, under FROM_SLOT one per listed slot not started. Ordered by start, then by the
+ * not finished, under FROM_SLOT one per listed slot not locked. Ordered by start, then by the
  * templates' own order (the order they are given in).
  */
 export function offeringsOf(
@@ -151,7 +151,7 @@ export function offeringsOf(
     const starts = coverable.filter((slot) => {
       const row = slotsById.get(slot.id);
       const event = slot.sportEventId === null ? undefined : events.get(slot.sportEventId);
-      return row !== undefined && event !== undefined && canStartAt(template.coverageMode, row.slot, event, now);
+      return row !== undefined && event !== undefined && canStartAt(template.coverageMode, row.slot, now);
     });
     // ALL_LISTED covers an event's listed slots whichever one it starts from: one offering per event.
     const candidates = template.coverageMode === TemplateCoverageMode.ALL_LISTED

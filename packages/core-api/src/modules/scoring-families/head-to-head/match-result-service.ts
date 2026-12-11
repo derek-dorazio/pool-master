@@ -457,12 +457,10 @@ export class MatchResultService {
     if (match.status === MatchStatus.COMPLETED) {
       await this.deps.settledSlots.raiseIfSettled(sportEventId, [], [{ id: write.gameId, seasonSlotId: match.slot.seasonSlotId }]);
     }
-    // A scored period means the game is under way: a squares contest on it goes live (#711), by the
-    // GAME_PERIOD_SCORED handler's job, written with the score (#2914).
-    const scored: DomainEvent = { type: DomainEventType.GAME_PERIOD_SCORED, sportEventId };
+    // A scored period takes no contest live: a squares contest goes live at its Game's lock (#3078).
     const jobs = await this.deps.domainEvents.collectAll(match.status === MatchStatus.COMPLETED
-      ? [...decidedEvents(sportEventId, match.id, [write.gameId], now), scored]
-      : [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }, scored]);
+      ? decidedEvents(sportEventId, match.id, [write.gameId], now)
+      : [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }]);
     await this.deps.matches.saveGamePeriodScores(write, jobs.jobs);
     jobs.queued();
     this.deps.logger?.info({ sportEventId, ...place, periodNumber }, 'Saved a period score');

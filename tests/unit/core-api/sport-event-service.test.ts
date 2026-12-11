@@ -1,5 +1,4 @@
 import { SlotTiebreakerService } from '../../../packages/core-api/src/modules/events/slot-tiebreaker-service';
-import { eventContestsActivationJob } from '../../support/slot-tiebreaker-jobs';
 import { SlotStatusService } from '../../../packages/core-api/src/modules/events/slot-status-service';
 import { SlotResettleService } from '../../../packages/core-api/src/modules/events/slot-resettle-service';
 import { expect, jest } from '@jest/globals';
@@ -89,7 +88,7 @@ function setup(sportName: Sport = Sport.GOLF, sportEventChanged?: SportEventChan
     templates: { findOfferedContestTypes: async () => new Map() },
     seasons: seasons?.(store) ?? store.seasonRepo(),
     rounds: new SportEventRoundService({ rounds: store.roundRepo() }),
-    tiers: new SportEventTierService({ sportEvents, tiers: store.tierRepo(), valuations: store.valuationRepo(), field: store.fieldRepo(), matches: store.matchRepo(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo() }),
+    tiers: new SportEventTierService({ sportEvents, tiers: store.tierRepo(), valuations: store.valuationRepo(), field: store.fieldRepo(), matches: store.matchRepo(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo(), now: () => new Date() }),
     bracket: new SportEventBracketService({ now: () => new Date(), ...NO_BRACKET_SEATS, domainEvents: testDomainEvents(),
       sportEvents,
       rounds: store.roundRepo(),
@@ -1682,7 +1681,7 @@ describe('SportEventService — a start the feed moves keeps the round schedule 
     await built.service.updateEvent(built.eventId, { name: 'Renamed Open' });
     await feedMovesStart(built, 1);
 
-    expect(built.store.backgroundJobs).toEqual([eventRebuildJob(built.eventId), eventLiveStandingsJob(built.eventId), eventChangedJob(built.eventId, 'RESCHEDULED'), eventContestsActivationJob(built.eventId), eventRebuildJob(built.eventId), eventLiveStandingsJob(built.eventId)]);
+    expect(built.store.backgroundJobs).toEqual([eventRebuildJob(built.eventId), eventLiveStandingsJob(built.eventId), eventChangedJob(built.eventId, 'RESCHEDULED'), eventRebuildJob(built.eventId), eventLiveStandingsJob(built.eventId)]);
     expect(domainEvents.changedSportEventIds).toEqual([built.eventId, built.eventId]);
   });
 });

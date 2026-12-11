@@ -35,21 +35,15 @@ import {
   tellTiebreakerGameChangedHandler,
 } from '../notifications/contest-email-job-requests';
 import {
-  activateDecidedGameContestsHandler,
-  activateEventContestsHandler,
+  timeMovedLocksGoLiveHandler,
   timeOpenedContestGoLiveHandler,
-  timeRescheduledSlotsGoLiveHandler,
-  timeRescheduledEventGoLiveHandler,
-  timeMovedGamesGoLiveHandler,
-  activatePeriodScoredContestsHandler,
-  activateSlotContestsHandler,
 } from '../events/event-contests-job-requests';
 import { syncGamesThenTierFieldHandler } from '../events/synced-field-follow-up-job';
 import { resolveMappedParticipantFindingsHandler } from '../ingestion/findings/mapped-participant-findings-job';
 import { refreshDecidedGameSlotTiebreakersHandler, refreshRescheduledSlotTiebreakersHandler, refreshSlotTiebreakersHandler } from '../events/slot-tiebreaker-job';
 import { refreshSeasonSlotDatesHandler } from '../events/season-slot-dates-job';
 import { refreshGamesChangedLocksHandler, refreshPostponedOrMovedLocksHandler, refreshRescheduledSlotLocksHandler, refreshStatusChangedLocksHandler, refreshWindowSetLocksHandler, refreshCreatedEventLocksHandler } from '../events/lock-time-job';
-import { recheckAllRemindersHandler, recheckRemindersOnGameDecidedHandler, recheckRemindersOnGamesChangedHandler, recheckRemindersOnSlotsRescheduledHandler } from '../notifications/recheck-reminders-job';
+import { recheckAllRemindersHandler, recheckRemindersOnGameDecidedHandler, recheckRemindersOnGamesChangedHandler, recheckRemindersOnLocksMovedHandler } from '../notifications/recheck-reminders-job';
 import { reopenVoidedEntryWeeksHandler, voidUnplayedGamePicksHandler } from '../selections/void-game-picks-job';
 import { tellLiveStandingsOnGameDecidedHandler, tellLiveStandingsOnResultsChangedHandler } from '../notifications/live-standings-job-requests';
 import { refreshFinalChampionHandler, refreshSeasonCompetitionStatusHandler, refreshSeasonPhaseStatusHandler, refreshUnplayedSlotCompetitionHandler } from '../events/season-competition-status-job-requests';
@@ -64,26 +58,23 @@ import { DomainEventType } from './domain-event';
 import type { DomainEventHandlerMap } from './domain-event-handler';
 
 export const DOMAIN_EVENT_HANDLERS = {
+  // An event's status takes no contest live: contests go live at their locks (#3078).
   [DomainEventType.SPORT_EVENT_STATUS_CHANGED]: [
-    activateEventContestsHandler,
     tellLeaguesEventCancelledHandler,
     rebuildEventLeaderboardsHandler,
     releasedEventStatusHandler,
     // A released event's first slot gets its player tier set (#2030).
     buildPlayerTierSetsOnReleaseHandler,
   ],
-  [DomainEventType.SPORT_EVENT_RESCHEDULED]: [tellLeaguesEventRescheduledHandler, timeRescheduledEventGoLiveHandler],
+  [DomainEventType.SPORT_EVENT_RESCHEDULED]: [tellLeaguesEventRescheduledHandler],
   // A results write can finish a round or settle an event or week: its live contests hear their standings (#2849).
   [DomainEventType.SPORT_EVENT_RESULTS_CHANGED]: [rebuildChangedResultsLeaderboardsHandler, tellLiveStandingsOnResultsChangedHandler],
   // A games write also dates the event's slots from their Games (#2689) and refreshes their lock times (#3077),
   // which become contests' cutoffs in #3078 in place of the slot dates.
   [DomainEventType.SPORT_EVENT_GAMES_CHANGED]: [refreshSlotTiebreakersHandler, recheckRemindersOnGamesChangedHandler, refreshSeasonSlotDatesHandler, refreshGamesChangedLocksHandler],
-  // A game decided was played, so its event's contests past their cutoff go live (#2914).
-  [DomainEventType.GAME_DECIDED]: [rebuildDecidedGameLeaderboardsHandler, refreshDecidedGameSlotTiebreakersHandler, recheckRemindersOnGameDecidedHandler, activateDecidedGameContestsHandler, tellLiveStandingsOnGameDecidedHandler],
+  [DomainEventType.GAME_DECIDED]: [rebuildDecidedGameLeaderboardsHandler, refreshDecidedGameSlotTiebreakersHandler, recheckRemindersOnGameDecidedHandler, tellLiveStandingsOnGameDecidedHandler],
   // A Game decided settles the squares contests played on it (#2019), a Saturday Wild Card game while its round plays on.
   [DomainEventType.MATCH_GAME_DECIDED]: [settleDecidedGameContestsHandler],
-  // A scored period means the game is under way: a squares contest on it goes live (#711, #2914).
-  [DomainEventType.GAME_PERIOD_SCORED]: [activatePeriodScoredContestsHandler],
   [DomainEventType.CONTEST_ENTRY_SLOT_STATUS_CHANGED]: [rebuildContestLeaderboardsHandler],
   // A contest opened by its commissioner (DRAFT to OPEN) has no email handler: its entry reminders
   // start from the `nextReminderAt` the move sets, and its "New contest open" email is told by
@@ -101,7 +92,7 @@ export const DOMAIN_EVENT_HANDLERS = {
   // Status bubbles up (#2013): a Match that moved refreshes its event's slots, and a slot that moved
   // its event; a result written in a FINAL slot moves its competition's champion (#2158).
   [DomainEventType.MATCH_STATUS_CHANGED]: [refreshSlotStatusHandler, refreshFinalChampionHandler, refreshStatusChangedLocksHandler],
-  [DomainEventType.GAMES_POSTPONED_OR_MOVED]: [voidUnplayedGamePicksHandler, timeMovedGamesGoLiveHandler, refreshPostponedOrMovedLocksHandler],
+  [DomainEventType.GAMES_POSTPONED_OR_MOVED]: [voidUnplayedGamePicksHandler, refreshPostponedOrMovedLocksHandler],
   // Each contest the void reached reopens its own weeks in a job of its own (#2916).
   [DomainEventType.GAME_PICKS_VOIDED]: [reopenVoidedEntryWeeksHandler],
   // The entries that guessed a replaced tiebreaker game are told; their guess stays (#2016).
@@ -111,15 +102,17 @@ export const DOMAIN_EVENT_HANDLERS = {
   // A slot that moved refreshes its Season competition, which refreshes its phase (#2158); a
   // A finished slot can crown the cups that cover it (#2036). A championship year closes after its
   // settle date, by the hourly year check (#2666), never on an event.
-  [DomainEventType.SEASON_SLOT_STATUS_CHANGED]: [refreshEventStatusHandler, activateSlotContestsHandler, settleFinishedSlotContestsHandler, refreshSeasonCompetitionStatusHandler, rateLeagueOnSlotCompletedHandler, crownSlotCupsHandler],
+  [DomainEventType.SEASON_SLOT_STATUS_CHANGED]: [refreshEventStatusHandler, settleFinishedSlotContestsHandler, refreshSeasonCompetitionStatusHandler, rateLeagueOnSlotCompletedHandler, crownSlotCupsHandler],
   [DomainEventType.SEASON_COMPETITION_STATUS_CHANGED]: [refreshSeasonPhaseStatusHandler],
   // A slot that moves reopens no contest: a passed lock stays (#3078). Any change of a slot's dates
-  // rechecks its event's reminders and tiebreakers (#2689) and its lock, while that lock is ahead.
-  [DomainEventType.SEASON_SLOTS_RESCHEDULED]: [recheckRemindersOnSlotsRescheduledHandler, refreshRescheduledSlotTiebreakersHandler, timeRescheduledSlotsGoLiveHandler, refreshRescheduledSlotLocksHandler],
+  // rechecks its event's tiebreakers (#2689) and its lock, while that lock is ahead.
+  [DomainEventType.SEASON_SLOTS_RESCHEDULED]: [refreshRescheduledSlotTiebreakersHandler, refreshRescheduledSlotLocksHandler],
   // A root admin's window moves the fallback lock of a slot locked by it (#3078).
   [DomainEventType.SEASON_SLOT_WINDOW_SET]: [refreshWindowSetLocksHandler],
   // A new event's slots and Games lock once the lock-time job works them out (#3078).
   [DomainEventType.SPORT_EVENTS_CREATED]: [refreshCreatedEventLocksHandler],
+  // Locks set or moved: contests go live and are reminded by them (#3078).
+  [DomainEventType.CONTEST_LOCKS_MOVED]: [timeMovedLocksGoLiveHandler, recheckRemindersOnLocksMovedHandler],
   // An eventless, uncovered week the feed lists no game in is cancelled (26.4c): its competition follows.
   [DomainEventType.SEASON_SLOT_FOUND_UNPLAYED]: [refreshUnplayedSlotCompetitionHandler],
   [DomainEventType.SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON]: [catchUpEventStatusHandler],

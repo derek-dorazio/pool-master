@@ -17,7 +17,7 @@
  *
  * The sweep takes nothing live itself (#2913): it finds the events under way (or scheduled with a
  * start passed) that a contest at its cutoff covers, and queues one ACTIVATE_EVENT_CONTESTS job per
- * event in one insert, the job an event's or a slot's start queues. Each job reads its event again
+ * event in one insert, the job the lock-time job's CONTEST_LOCKS_MOVED queues (#3078). Each job reads its event again
  * and works out which contests are past their cutoff, so one slow event holds up no other, and a
  * job that fails is retried by the runner. A job's dedupe key keeps one waiting job per event, so
  * a sweep that finds an event whose job has not run yet queues nothing more.

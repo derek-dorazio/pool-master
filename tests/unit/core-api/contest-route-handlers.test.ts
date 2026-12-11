@@ -108,7 +108,7 @@ describe('contest read handlers', () => {
     // canEnter starts from the same read of which contests take entries (#2881).
     expect(fake.findCanEnter).toHaveBeenCalledWith([contest], 'user-1', expect.anything(), [contest]);
     expect(fake.findOpenPickSlots).toHaveBeenCalledWith([contest], new Map([['event-1', masters]]));
-    expect(fake.findCurrentSlotIds).toHaveBeenCalledWith([contest], new Map([['event-1', masters]]));
+    expect(fake.findCurrentSlotIds).toHaveBeenCalledWith([contest]);
     expect(fake.findContestStarts).toHaveBeenCalledWith([contest], new Map([['event-1', masters]]));
     expect(fake.findLiveProgress).toHaveBeenCalledWith([contest]);
   });

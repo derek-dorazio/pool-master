@@ -279,7 +279,7 @@ describe('MatchResultService.recordResult', () => {
     expect(bracket.find((match) => isAtPlace(match, { roundNumber: 2, matchNumber: 1 }))?.homeSportEventParticipantId).toBe(vermont.id);
   });
 
-  it('takes no contest live inside the write: a result carries the job that takes its event\'s contests past their cutoff live, written with it, for a scheduled event as for one under way (#2914, #2013)', async () => {
+  it('takes no contest live with a result, inside the write or by a job: contests go live at their locks, for a scheduled event as for one under way (#3078)', async () => {
     for (const status of [SportEventStatus.IN_PROGRESS, SportEventStatus.SCHEDULED]) {
       const { store, event } = await setup({ status });
       const matches = store.matchRepo();
@@ -288,7 +288,7 @@ describe('MatchResultService.recordResult', () => {
 
       await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, homeWins);
 
-      expect(applyResult).toHaveBeenCalledWith(expect.objectContaining({ jobs: expect.arrayContaining([eventContestsActivationJob(event.id)]) }));
+      expect(applyResult).toHaveBeenCalledWith(expect.objectContaining({ jobs: expect.not.arrayContaining([eventContestsActivationJob(event.id)]) }));
     }
   });
 
@@ -307,7 +307,7 @@ describe('MatchResultService.recordResult', () => {
     await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, homeWins);
 
     expect(settlement.decided(event.id, 'match-1')).toHaveLength(1);
-    expect(applyResult).toHaveBeenCalledWith(expect.objectContaining({ jobs: [eventRebuildJob(event.id), slotTiebreakersRefreshJob(event.id), remindersRecheckJob(event.id), eventContestsActivationJob(event.id), eventLiveStandingsJob(event.id), settleGameJob(event.id, 'match-1'), slotStatusRefreshJob(event.id), finalChampionRefreshJob(event.id), eventLocksRefreshJob(event.id)] }));
+    expect(applyResult).toHaveBeenCalledWith(expect.objectContaining({ jobs: [eventRebuildJob(event.id), slotTiebreakersRefreshJob(event.id), remindersRecheckJob(event.id), eventLiveStandingsJob(event.id), settleGameJob(event.id, 'match-1'), slotStatusRefreshJob(event.id), finalChampionRefreshJob(event.id), eventLocksRefreshJob(event.id)] }));
     expect(settlement.queued).toHaveBeenCalledTimes(1);
     expect(applyResult.mock.invocationCallOrder[0]).toBeLessThan(expectDefined(settlement.queued.mock.invocationCallOrder[0]));
   });
@@ -727,7 +727,7 @@ describe('MatchResultService.cancelMatch', () => {
     await service.cancelMatch(event.id, { roundNumber: 1, matchNumber: 1 });
 
     expect(settlement.decided(event.id, 'game-1')).toHaveLength(1);
-    expect(applyResult).toHaveBeenCalledWith(expect.objectContaining({ result: expect.objectContaining({ status: MatchStatus.CANCELLED }), jobs: [eventRebuildJob(event.id), slotTiebreakersRefreshJob(event.id), remindersRecheckJob(event.id), eventContestsActivationJob(event.id), eventLiveStandingsJob(event.id), settleGameJob(event.id, 'game-1'), slotStatusRefreshJob(event.id), finalChampionRefreshJob(event.id), eventLocksRefreshJob(event.id)] }));
+    expect(applyResult).toHaveBeenCalledWith(expect.objectContaining({ result: expect.objectContaining({ status: MatchStatus.CANCELLED }), jobs: [eventRebuildJob(event.id), slotTiebreakersRefreshJob(event.id), remindersRecheckJob(event.id), eventLiveStandingsJob(event.id), settleGameJob(event.id, 'game-1'), slotStatusRefreshJob(event.id), finalChampionRefreshJob(event.id), eventLocksRefreshJob(event.id)] }));
     expect(settlement.queued).toHaveBeenCalledTimes(1);
   });
 
@@ -800,7 +800,7 @@ describe('MatchResultService period scores', () => {
       now: () => AS_OF,
     });
     await service.recordPeriodScore(event.id, { roundNumber: 1, matchNumber: 1 }, 1, { homeScore: 7, awayScore: 0 });
-    expect(saveGamePeriodScores).toHaveBeenLastCalledWith(gamePeriods([[1, 7, 0]]), [eventRebuildJob(event.id), eventLiveStandingsJob(event.id), eventContestsActivationJob(event.id)]);
+    expect(saveGamePeriodScores).toHaveBeenLastCalledWith(gamePeriods([[1, 7, 0]]), [eventRebuildJob(event.id), eventLiveStandingsJob(event.id)]);
     expect(settlement.decided(event.id, 'game-1')).toHaveLength(0);
     await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, { winnerSide: MatchSide.HOME, homeScore: 24, awayScore: 10 });
     settlement.queued.mockClear();
@@ -810,7 +810,7 @@ describe('MatchResultService period scores', () => {
     // Decided twice: by its result, then by the quarter entered after it.
     expect(settlement.decided(event.id, 'game-1')).toHaveLength(2);
     // Each side's own points per quarter: the third's are its running score less the first's.
-    expect(saveGamePeriodScores).toHaveBeenLastCalledWith(gamePeriods([[1, 7, 0], [3, 10, 3]]), [eventRebuildJob(event.id), slotTiebreakersRefreshJob(event.id), remindersRecheckJob(event.id), eventContestsActivationJob(event.id), eventLiveStandingsJob(event.id), settleGameJob(event.id, 'game-1')]);
+    expect(saveGamePeriodScores).toHaveBeenLastCalledWith(gamePeriods([[1, 7, 0], [3, 10, 3]]), [eventRebuildJob(event.id), slotTiebreakersRefreshJob(event.id), remindersRecheckJob(event.id), eventLiveStandingsJob(event.id), settleGameJob(event.id, 'game-1')]);
     expect(settlement.queued).toHaveBeenCalledTimes(1);
   });
 
@@ -1133,7 +1133,7 @@ describe('MatchResultService — leaderboard rebuild (#1466)', () => {
 
     await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, homeWins);
 
-    expect(store.backgroundJobs).toEqual([eventRebuildJob(event.id), slotTiebreakersRefreshJob(event.id), remindersRecheckJob(event.id), eventContestsActivationJob(event.id), eventLiveStandingsJob(event.id), settleGameJob(event.id, 'match-1'), slotStatusRefreshJob(event.id), finalChampionRefreshJob(event.id), eventLocksRefreshJob(event.id)]);
+    expect(store.backgroundJobs).toEqual([eventRebuildJob(event.id), slotTiebreakersRefreshJob(event.id), remindersRecheckJob(event.id), eventLiveStandingsJob(event.id), settleGameJob(event.id, 'match-1'), slotStatusRefreshJob(event.id), finalChampionRefreshJob(event.id), eventLocksRefreshJob(event.id)]);
     expect(domainEvents.changedSportEventIds).toEqual([event.id]);
   });
 
@@ -1146,9 +1146,9 @@ describe('MatchResultService — leaderboard rebuild (#1466)', () => {
     await weekly.service.cancelMatch(games.event.id, { roundNumber: 1, matchNumber: 1 });
 
     // The result and the cancellation decide their games, so each also settles the game's squares contests.
-    expect(context.store.backgroundJobs).toEqual([eventRebuildJob(context.event.id), slotTiebreakersRefreshJob(context.event.id), remindersRecheckJob(context.event.id), eventContestsActivationJob(context.event.id), eventLiveStandingsJob(context.event.id), settleGameJob(context.event.id, 'match-1'), slotStatusRefreshJob(context.event.id), finalChampionRefreshJob(context.event.id), eventLocksRefreshJob(context.event.id)]);
+    expect(context.store.backgroundJobs).toEqual([eventRebuildJob(context.event.id), slotTiebreakersRefreshJob(context.event.id), remindersRecheckJob(context.event.id), eventLiveStandingsJob(context.event.id), settleGameJob(context.event.id, 'match-1'), slotStatusRefreshJob(context.event.id), finalChampionRefreshJob(context.event.id), eventLocksRefreshJob(context.event.id)]);
     expect(domainEvents.changedSportEventIds).toEqual([context.event.id]);
-    expect(games.store.backgroundJobs).toEqual([eventRebuildJob(games.event.id), slotTiebreakersRefreshJob(games.event.id), remindersRecheckJob(games.event.id), eventContestsActivationJob(games.event.id), eventLiveStandingsJob(games.event.id), settleGameJob(games.event.id, 'game-1'), slotStatusRefreshJob(games.event.id), finalChampionRefreshJob(games.event.id), eventLocksRefreshJob(games.event.id)]);
+    expect(games.store.backgroundJobs).toEqual([eventRebuildJob(games.event.id), slotTiebreakersRefreshJob(games.event.id), remindersRecheckJob(games.event.id), eventLiveStandingsJob(games.event.id), settleGameJob(games.event.id, 'game-1'), slotStatusRefreshJob(games.event.id), finalChampionRefreshJob(games.event.id), eventLocksRefreshJob(games.event.id)]);
     expect(weekly.domainEvents.changedSportEventIds).toEqual([games.event.id]);
   });
 
@@ -1158,7 +1158,7 @@ describe('MatchResultService — leaderboard rebuild (#1466)', () => {
 
     await service.recordPeriodScore(event.id, { roundNumber: 1, matchNumber: 1 }, 1, { homeScore: 7, awayScore: 0 });
 
-    expect(store.backgroundJobs).toEqual([eventRebuildJob(event.id), eventLiveStandingsJob(event.id), eventContestsActivationJob(event.id)]);
+    expect(store.backgroundJobs).toEqual([eventRebuildJob(event.id), eventLiveStandingsJob(event.id)]);
     expect(domainEvents.changedSportEventIds).toEqual([event.id]);
   });
 

@@ -463,7 +463,18 @@
     "AUTO_DRAW_LEAD_MS": "epic #3074: #3078: AUTO_DRAW_WINDOW_MS: a Sweepstakes draws at its slot's lock",
     "EVENT_STILL_TO_START": "epic #3074: #3078: none: the slot's lock alone says a draw is due",
     "eventSlotStartsWhere": "epic #3074: #3078: the Game's stored lock (lockedWhere)",
-    "isSeasonSlotStatusStarted": "epic #3074: #3078: none: the feed status never says a slot started for picks; its lock does"
+    "isSeasonSlotStatusStarted": "epic #3074: #3078: none: the feed status never says a slot started for picks; its lock does",
+    "activateEventContestsHandler": "epic #3074: #3078: timeMovedLocksGoLiveHandler: go-live is timed by CONTEST_LOCKS_MOVED, never a feed status",
+    "activateSlotContestsHandler": "epic #3074: #3078: timeMovedLocksGoLiveHandler: go-live is timed by CONTEST_LOCKS_MOVED, never a feed status",
+    "activateDecidedGameContestsHandler": "epic #3074: #3078: timeMovedLocksGoLiveHandler: a result never takes a contest live; its lock does",
+    "activatePeriodScoredContestsHandler": "epic #3074: #3078: timeMovedLocksGoLiveHandler: a period score never takes a contest live; its lock does",
+    "timeRescheduledSlotsGoLiveHandler": "epic #3074: #3078: timeMovedLocksGoLiveHandler, after the slot's lock refresh",
+    "timeMovedGamesGoLiveHandler": "epic #3074: #3078: timeMovedLocksGoLiveHandler, after the Game's lock refresh",
+    "recheckRemindersOnSlotsRescheduledHandler": "epic #3074: #3078: recheckRemindersOnLocksMovedHandler: reminders count from the lock",
+    "GAME_PERIOD_SCORED": "epic #3074: #3078: none: a period score is SPORT_EVENT_RESULTS_CHANGED; nothing else followed it",
+    "GamePeriodScored": "epic #3074: #3078: none: a period score is SPORT_EVENT_RESULTS_CHANGED",
+    "movedLater": "epic #3074: #3078: none: nothing reopens, so no follow-up needs to know a slot moved later",
+    "timeRescheduledEventGoLiveHandler": "epic #3074: #3078: timeMovedLocksGoLiveHandler: a moved start that matters moves a lock"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -927,5 +938,16 @@
   "AUTO_DRAW_LEAD_MS": 0,
   "EVENT_STILL_TO_START": 0,
   "eventSlotStartsWhere": 0,
-  "isSeasonSlotStatusStarted": 0
+  "isSeasonSlotStatusStarted": 0,
+  "activateEventContestsHandler": 0,
+  "activateSlotContestsHandler": 0,
+  "activateDecidedGameContestsHandler": 0,
+  "activatePeriodScoredContestsHandler": 0,
+  "timeRescheduledSlotsGoLiveHandler": 0,
+  "timeMovedGamesGoLiveHandler": 0,
+  "recheckRemindersOnSlotsRescheduledHandler": 0,
+  "GAME_PERIOD_SCORED": 0,
+  "GamePeriodScored": 0,
+  "movedLater": 0,
+  "timeRescheduledEventGoLiveHandler": 0
 }

@@ -558,8 +558,6 @@ describe('Settling a squares contest with its game (#1355, #1460)', () => {
       // Ordered as the job types are declared.
       { type: 'SETTLE_GAME_CONTESTS', payload: { sportEventId: eventId, sportEventRoundMatchGameId: gameOneId, completedAt: expect.any(String) } },
       { type: 'REBUILD_LEADERBOARDS', payload: { subject: 'EVENT', id: eventId } },
-      // A decided game takes its event's contests past cutoff live in a job, not in the request (#2914).
-      { type: 'ACTIVATE_EVENT_CONTESTS', payload: { sportEventId: eventId } },
       // A decided game runs its event's slots' tiebreaker rule again (#2048).
       { type: 'REFRESH_SLOT_TIEBREAKERS', payload: { sportEventId: eventId } },
       // A decided game moves its Match, and its slot's status is refreshed (#2013).
@@ -658,10 +656,9 @@ describe('Finishing an event (#1355, #1448, 18.A)', () => {
     expect((await getPrisma().contest.findUniqueOrThrow({ where: { id: contestId } })).status).toBe(ContestStatus.ACTIVE);
     expect(requestCounts(statements)).toEqual(PINNED_TRANSITION_COUNTS);
     await expect(getPrisma().backgroundJob.findMany({ select: { type: true, payload: true }, orderBy: { type: 'asc' } })).resolves.toEqual([
-      // Ordered as the job types are declared: the event's, then the slot's, which finished before
-      // it was seen to start, so its contests are taken live first (#2013), and settled (18.A).
+      // Ordered as the job types are declared: the event's, then the slot's, which is settled
+      // (18.A). Its contests went live at their lock, never at a status (#3078).
       { type: 'REBUILD_LEADERBOARDS', payload: { subject: 'EVENT', id: eventId } },
-      { type: 'ACTIVATE_EVENT_CONTESTS', payload: { sportEventId: eventId } },
       { type: 'REFRESH_EVENT_STATUS', payload: { sportEventId: eventId } },
       // The completed slot asks for its league's player ratings again (#2028).
       { type: 'RATE_LEAGUE_PLAYERS', payload: { sportLeagueId: expect.any(String) } },
@@ -687,8 +684,7 @@ describe('Finishing an event (#1355, #1448, 18.A)', () => {
       { type: 'REBUILD_LEADERBOARDS', status: 'SUCCEEDED' },
       { type: 'REBUILD_LEADERBOARDS', status: 'SUCCEEDED' },
       { type: 'REBUILD_LEADERBOARDS', status: 'SUCCEEDED' },
-      // The slot's activation finds its contests live, moves none and leaves no row (#1865). Its
-      // event already stands where its slots put it, and this app runs no status refresh, so that job waits.
+      // The event already stands where its slots put it, and this app runs no status refresh, so that job waits.
       { type: 'REFRESH_EVENT_STATUS', status: 'QUEUED' },
       // This app runs no rating either, so the completed slot's rating of its league waits.
       { type: 'RATE_LEAGUE_PLAYERS', status: 'QUEUED' },
