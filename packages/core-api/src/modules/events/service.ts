@@ -356,6 +356,7 @@ const TEST_EVENT_SLOT_REFUSALS: Readonly<Record<TestEventSlotRefusal, (seasonSlo
   SEASON_SLOT_NOT_CURRENT: (seasonSlotId, sportLeagueName) =>
     new SportEventError(`Season slot ${seasonSlotId} is not in ${sportLeagueName}'s current Season.`, 'SEASON_SLOT_NOT_CURRENT', 422),
   SEASON_SLOT_TAKEN: (seasonSlotId) => new SportEventError(`Season slot ${seasonSlotId} already has an event.`, 'SEASON_SLOT_TAKEN', 409),
+  SEASON_SLOT_LOCK_PASSED: (seasonSlotId) => new SportEventError(`Season slot ${seasonSlotId} already locked, so an event made on it could never open.`, 'SEASON_SLOT_LOCK_PASSED', 409),
 };
 
 /** What a root admin may change on an event: never its dates, which are its slots' (#2004). */
@@ -450,8 +451,9 @@ export class SportEventService {
     const { sportLeague } = await this.resolveSportLeague(first.sportLeagueId);
     for (const found of founds) {
       const refusal = testEventSlotRefusal(
-        { isTestData: found.slot.isTestData, sportEventId: found.sportEventId },
+        { isTestData: found.slot.isTestData, sportEventId: found.sportEventId, locksAt: found.slot.locksAt },
         found.sportLeagueSeasonId === sportLeague.currentSeasonId,
+        this.deps.now(),
       );
       if (refusal !== null) throw TEST_EVENT_SLOT_REFUSALS[refusal](found.slot.id, sportLeague.name);
     }

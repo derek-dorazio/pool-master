@@ -108,7 +108,8 @@ export function buildSportLeagueHandlers(
     listSeasons: async (request: FastifyRequest<SportLeagueParams>, reply: FastifyReply) => {
       const seasons = await page.listSeasons(request.params.sportLeagueId);
       if (seasons === null) return notFound(reply, request.params.sportLeagueId);
-      return { seasons: seasons.map(mapSportLeagueSeasonToDto) } satisfies SportLeagueSeasonListResponse;
+      const at = now();
+      return { seasons: seasons.map((season) => mapSportLeagueSeasonToDto(season, at)) } satisfies SportLeagueSeasonListResponse;
     },
 
     getNextSeasonProposal: async (request: FastifyRequest<SportLeagueParams>): Promise<NextSportLeagueSeasonProposalResponse> => {

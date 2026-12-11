@@ -321,14 +321,14 @@ export function mapSportLeagueStructureToDto(structure: SportLeagueStructure): S
   };
 }
 
-/** One Season with its provider ids, phases, competitions and slots (#2003, #2153), in the order the domain gave them. */
-export function mapSportLeagueSeasonToDto(season: SportLeagueSeasonDetail): SportLeagueSeasonDto {
+/** One Season with its provider ids, phases, competitions and slots (#2003, #2153), in the order the domain gave them; whether a slot takes a test event as of `now`. */
+export function mapSportLeagueSeasonToDto(season: SportLeagueSeasonDetail, now: Date): SportLeagueSeasonDto {
   const phases = season.phases.map((phase) => {
     const competitions = phase.competitions.map((competition) => {
       const slots = competition.slots.map((slot) => ({
         ...mapSportLeagueSeasonSlotToDto(slot),
         sportEventId: slot.sportEventId,
-        takesTestEvent: testEventSlotRefusal(slot, season.isCurrent) === null,
+        takesTestEvent: testEventSlotRefusal(slot, season.isCurrent, now) === null,
         placedByWindow: slot.placedByWindow,
         placedByConfirmedGames: slot.placedByConfirmedGames,
         // The one rule (#1924), for the Seasons the sync reads.

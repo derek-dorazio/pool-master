@@ -324,12 +324,13 @@ export function testEventTransitions(
 }
 
 /**
- * The labelled test slot a file event can be made on again: one no event holds and not yet
- * started. A slot an earlier event played to the end, or cancelled, stays so (#2013), so a new
- * event on it would never start; the loader makes it a slot of its own instead.
+ * The labelled test slot a file event can be made on again: one that takes a test event now (the
+ * API's `takesTestEvent`: free, and its lock not passed) and not yet started. A slot an earlier event
+ * played to the end, or cancelled, stays so (#2013), and a passed lock never moves again (#3078), so
+ * a new event on it would never start or never open; the loader makes it a slot of its own instead.
  */
-export function reusableTestSlot<Slot extends { sportEventId: string | null; status: SeasonSlotStatus }>(slots: readonly Slot[]): Slot | undefined {
-  return slots.find((slot) => slot.sportEventId === null && slot.status === SeasonSlotStatus.SCHEDULED);
+export function reusableTestSlot<Slot extends { takesTestEvent: boolean; status: SeasonSlotStatus }>(slots: readonly Slot[]): Slot | undefined {
+  return slots.find((slot) => slot.takesTestEvent && slot.status === SeasonSlotStatus.SCHEDULED);
 }
 
 /**

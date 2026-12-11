@@ -2082,7 +2082,7 @@ export interface paths {
         put?: never;
         /**
          * Create a test event on a test slot
-         * @description A test event (QA only, #2004), DRAFT, on a free test slot of its league's current Season: the sync makes every other event. Its league, Season and dates are the slot's, with its league's tiers, and its rounds are the body's `rounds` in one slot or one in each of several. 404 SEASON_SLOT_NOT_FOUND; 422 SEASON_SLOT_NOT_TEST for a slot the sync keeps, SEASON_SLOT_NOT_CURRENT outside the current Season, EVENT_ROUNDS_FROM_SLOTS for `rounds` with several slots; 409 SEASON_SLOT_TAKEN when it has an event. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
+         * @description A test event (QA only, #2004), DRAFT, on a free test slot of its league's current Season: the sync makes every other event. Its league, Season and dates are the slot's, with its league's tiers, and its rounds are the body's `rounds` in one slot or one in each of several. 404 SEASON_SLOT_NOT_FOUND; 422 SEASON_SLOT_NOT_TEST for a slot the sync keeps, SEASON_SLOT_NOT_CURRENT outside the current Season, EVENT_ROUNDS_FROM_SLOTS for `rounds` with several slots; 409 SEASON_SLOT_TAKEN when it has an event, SEASON_SLOT_LOCK_PASSED when its lock has passed (a freed test slot an earlier event played). Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         post: operations["createEvent"];
         delete?: never;
@@ -12475,7 +12475,7 @@ export interface components {
              * @description The event covering it; null while it is free, as a test slot is before its test event is made on it.
              */
             sportEventId: string | null;
-            /** @description Whether a test event can be made on it now (createEvent): a free test slot of its league's current Season. */
+            /** @description Whether a test event can be made on it now (createEvent): a free test slot of its league's current Season whose lock has not passed (#3078). */
             takesTestEvent: boolean;
             /** @description Whether the league's selected provider places its games by date window (DATE_WINDOW). */
             placedByWindow: boolean;
@@ -12742,7 +12742,7 @@ export interface components {
                  * @description The event covering it; null while it is free, as a test slot is before its test event is made on it.
                  */
                 sportEventId: string | null;
-                /** @description Whether a test event can be made on it now (createEvent): a free test slot of its league's current Season. */
+                /** @description Whether a test event can be made on it now (createEvent): a free test slot of its league's current Season whose lock has not passed (#3078). */
                 takesTestEvent: boolean;
                 /** @description Whether the league's selected provider places its games by date window (DATE_WINDOW). */
                 placedByWindow: boolean;
@@ -12864,7 +12864,7 @@ export interface components {
                      * @description The event covering it; null while it is free, as a test slot is before its test event is made on it.
                      */
                     sportEventId: string | null;
-                    /** @description Whether a test event can be made on it now (createEvent): a free test slot of its league's current Season. */
+                    /** @description Whether a test event can be made on it now (createEvent): a free test slot of its league's current Season whose lock has not passed (#3078). */
                     takesTestEvent: boolean;
                     /** @description Whether the league's selected provider places its games by date window (DATE_WINDOW). */
                     placedByWindow: boolean;
@@ -13024,7 +13024,7 @@ export interface components {
                          * @description The event covering it; null while it is free, as a test slot is before its test event is made on it.
                          */
                         sportEventId: string | null;
-                        /** @description Whether a test event can be made on it now (createEvent): a free test slot of its league's current Season. */
+                        /** @description Whether a test event can be made on it now (createEvent): a free test slot of its league's current Season whose lock has not passed (#3078). */
                         takesTestEvent: boolean;
                         /** @description Whether the league's selected provider places its games by date window (DATE_WINDOW). */
                         placedByWindow: boolean;
@@ -13189,7 +13189,7 @@ export interface components {
                              * @description The event covering it; null while it is free, as a test slot is before its test event is made on it.
                              */
                             sportEventId: string | null;
-                            /** @description Whether a test event can be made on it now (createEvent): a free test slot of its league's current Season. */
+                            /** @description Whether a test event can be made on it now (createEvent): a free test slot of its league's current Season whose lock has not passed (#3078). */
                             takesTestEvent: boolean;
                             /** @description Whether the league's selected provider places its games by date window (DATE_WINDOW). */
                             placedByWindow: boolean;

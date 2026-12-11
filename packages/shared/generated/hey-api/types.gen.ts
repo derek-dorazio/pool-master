@@ -10571,7 +10571,7 @@ export type SportLeagueSeasonCompetitionSlotDto = {
      */
     sportEventId: string | null;
     /**
-     * Whether a test event can be made on it now (createEvent): a free test slot of its league's current Season.
+     * Whether a test event can be made on it now (createEvent): a free test slot of its league's current Season whose lock has not passed (#3078).
      */
     takesTestEvent: boolean;
     /**
@@ -10885,7 +10885,7 @@ export type SportLeagueSeasonCompetitionDto = {
          */
         sportEventId: string | null;
         /**
-         * Whether a test event can be made on it now (createEvent): a free test slot of its league's current Season.
+         * Whether a test event can be made on it now (createEvent): a free test slot of its league's current Season whose lock has not passed (#3078).
          */
         takesTestEvent: boolean;
         /**
@@ -11026,7 +11026,7 @@ export type SportLeagueSeasonPhaseDto = {
              */
             sportEventId: string | null;
             /**
-             * Whether a test event can be made on it now (createEvent): a free test slot of its league's current Season.
+             * Whether a test event can be made on it now (createEvent): a free test slot of its league's current Season whose lock has not passed (#3078).
              */
             takesTestEvent: boolean;
             /**
@@ -11213,7 +11213,7 @@ export type SportLeagueSeasonDto = {
                  */
                 sportEventId: string | null;
                 /**
-                 * Whether a test event can be made on it now (createEvent): a free test slot of its league's current Season.
+                 * Whether a test event can be made on it now (createEvent): a free test slot of its league's current Season whose lock has not passed (#3078).
                  */
                 takesTestEvent: boolean;
                 /**
@@ -11409,7 +11409,7 @@ export type SportLeagueSeasonListResponse = {
                      */
                     sportEventId: string | null;
                     /**
-                     * Whether a test event can be made on it now (createEvent): a free test slot of its league's current Season.
+                     * Whether a test event can be made on it now (createEvent): a free test slot of its league's current Season whose lock has not passed (#3078).
                      */
                     takesTestEvent: boolean;
                     /**

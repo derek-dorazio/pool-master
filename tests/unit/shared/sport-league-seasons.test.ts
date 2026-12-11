@@ -83,6 +83,8 @@ describe('seasonsToSync', () => {
   });
 });
 
+const NOW = new Date('2027-01-10T18:00:00.000Z');
+
 function slot(key: string, overrides: Partial<SportLeagueSeasonCompetitionSlot> = {}): SportLeagueSeasonCompetitionSlot {
   return {
     id: `slot-${key}`, slotDefinitionId: `def-${key}`, key, slotKind: SlotKind.WEEK, weekNumber: null, name: null,
@@ -223,7 +225,7 @@ describe('mapSportLeagueSeasonToDto', () => {
           { ...slot('week-1', { weekNumber: 1, startsAt: at('2026-09-10T00:00:00Z'), endsAt: at('2026-09-15T00:00:00Z') }), id: id(6), slotDefinitionId: id(7) },
           { ...slot('week-2', { id: 'week-2', weekNumber: 2 }), id: id(8), slotDefinitionId: id(9) },
         ], 1, id(10))])],
-    }));
+    }), NOW);
 
     expect(SportLeagueSeasonListResponseSchema.parse({ seasons: [dto] })).toEqual({ seasons: [dto] });
     expect(dto).toMatchObject({
@@ -258,14 +260,14 @@ describe('the slots that still need dates (#2012, #1924)', () => {
         ], 1, id(10))])],
     });
 
-    const open = mapSportLeagueSeasonToDto(playoff(true));
+    const open = mapSportLeagueSeasonToDto(playoff(true), NOW);
     expect(SportLeagueSeasonListResponseSchema.parse({ seasons: [open] })).toEqual({ seasons: [open] });
     expect(open.slotsNeedingDates).toBe(2);
     expect(open.phases[0].competitions[0].slotsNeedingDates).toBe(2);
     expect(open.phases[0].competitions[0].slots.map((each) => [each.key, each.needsDates])).toEqual([['ROUND_OF_16', true], ['QUARTERFINAL', false], ['FINAL', true]]);
     expect(open.phases[0].competitions[0].slots[0].window).toEqual({ startsAt: '2026-12-30T10:00:00.000Z', endsAt: '2027-01-02T12:00:00.000Z', status: SlotWindowStatus.TENTATIVE });
 
-    const ended = mapSportLeagueSeasonToDto(playoff(false));
+    const ended = mapSportLeagueSeasonToDto(playoff(false), NOW);
     expect(ended.slotsNeedingDates).toBe(0);
     expect(ended.phases[0].competitions[0].slots.some((each) => each.needsDates)).toBe(false);
   });
@@ -281,7 +283,7 @@ describe('the slots that still need dates, across competitions', () => {
         competition('BOWLS', [needing('ROSE', 3)], 1, id(4)),
         competition('CFP', [needing('SEMIFINAL', 5), needing('FINAL', 6)], 2, id(7)),
       ])],
-    }));
+    }), NOW);
 
     expect(SportLeagueSeasonListResponseSchema.parse({ seasons: [dto] })).toEqual({ seasons: [dto] });
     expect(dto.phases[0].competitions.map((each) => [each.code, each.slotsNeedingDates])).toEqual([['BOWLS', 1], ['CFP', 2]]);
@@ -317,32 +319,37 @@ describe('eventDatesFromSlots', () => {
 });
 
 describe('testEventSlotRefusal', () => {
-  it('lets a free test slot of the current Season take a test event', () => {
-    expect(testEventSlotRefusal({ isTestData: true, sportEventId: null }, true)).toBeNull();
+  it('lets a free test slot of the current Season take a test event while its lock, if any, is still ahead', () => {
+    expect(testEventSlotRefusal({ isTestData: true, sportEventId: null, locksAt: null }, true, NOW)).toBeNull();
+    expect(testEventSlotRefusal({ isTestData: true, sportEventId: null, locksAt: new Date(NOW.getTime() + 1) }, true, NOW)).toBeNull();
   });
 
-  it('refuses a slot the sync keeps first, then a test slot outside the current Season, then one already taken', () => {
-    expect(testEventSlotRefusal({ isTestData: false, sportEventId: 'event-1' }, false)).toBe('SEASON_SLOT_NOT_TEST');
-    expect(testEventSlotRefusal({ isTestData: true, sportEventId: 'event-1' }, false)).toBe('SEASON_SLOT_NOT_CURRENT');
-    expect(testEventSlotRefusal({ isTestData: true, sportEventId: 'event-1' }, true)).toBe('SEASON_SLOT_TAKEN');
+  it('refuses a slot the sync keeps first, then a test slot outside the current Season, then one already taken, then a free one whose lock has passed, at the lock itself too', () => {
+    const passed = new Date(NOW.getTime() - 1);
+    expect(testEventSlotRefusal({ isTestData: false, sportEventId: 'event-1', locksAt: passed }, false, NOW)).toBe('SEASON_SLOT_NOT_TEST');
+    expect(testEventSlotRefusal({ isTestData: true, sportEventId: 'event-1', locksAt: passed }, false, NOW)).toBe('SEASON_SLOT_NOT_CURRENT');
+    expect(testEventSlotRefusal({ isTestData: true, sportEventId: 'event-1', locksAt: passed }, true, NOW)).toBe('SEASON_SLOT_TAKEN');
+    expect(testEventSlotRefusal({ isTestData: true, sportEventId: null, locksAt: passed }, true, NOW)).toBe('SEASON_SLOT_LOCK_PASSED');
+    expect(testEventSlotRefusal({ isTestData: true, sportEventId: null, locksAt: NOW }, true, NOW)).toBe('SEASON_SLOT_LOCK_PASSED');
   });
 });
 
 describe('mapSportLeagueSeasonToDto: which slots take a test event', () => {
-  it('says a free test slot of the current Season takes one, and a taken, synced or past-Season slot does not', () => {
+  it('says a free test slot of the current Season takes one, and a taken, locked, synced or past-Season slot does not', () => {
     const regularOf = (slots: SportLeagueSeasonCompetitionSlot[]) => [phaseOf('p', LeaguePhase.REGULAR, slots)];
     const current = mapSportLeagueSeasonToDto(season('s-now', 2026, {
       isCurrent: true,
       phases: regularOf([
         slot('free', { isTestData: true, label: 'QA 1' }),
         slot('taken', { isTestData: true, label: 'QA 2', sportEventId: 'event-1' }),
+        slot('locked', { isTestData: true, label: 'QA 4', locksAt: new Date(NOW.getTime() - 60_000) }),
         slot('synced'),
       ]),
-    }));
-    const past = mapSportLeagueSeasonToDto(season('s-past', 2025, { phases: regularOf([slot('old', { isTestData: true, label: 'QA 3' })]) }));
+    }), NOW);
+    const past = mapSportLeagueSeasonToDto(season('s-past', 2025, { phases: regularOf([slot('old', { isTestData: true, label: 'QA 3' })]) }), NOW);
 
     expect(current.phases.flatMap((phase) => phase.competitions).flatMap((each) => each.slots).map((each) => [each.key, each.takesTestEvent])).toEqual([
-      ['free', true], ['taken', false], ['synced', false],
+      ['free', true], ['taken', false], ['locked', false], ['synced', false],
     ]);
     expect(past.phases.flatMap((phase) => phase.competitions).flatMap((each) => each.slots).map((each) => each.takesTestEvent)).toEqual([false]);
   });
