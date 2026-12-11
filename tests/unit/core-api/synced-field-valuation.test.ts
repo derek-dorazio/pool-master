@@ -28,6 +28,7 @@ async function setup(options: { status?: SportEventStatus; fieldSize?: number; t
     store.addToField(event.id, `p-${String(index).padStart(2, '0')}`, { oddsToWin: index * 5 });
   }
   const tiers = new SportEventTierService({
+    now: () => new Date(),
     sportEvents: store.sportEventRepo(),
     tiers: store.tierRepo(),
     valuations: store.valuationRepo(),
@@ -85,6 +86,7 @@ describe('SyncedFieldValuationService — a field sync makes tiers and prices on
     const assignTiers = jest.spyOn(valuations, 'assignSlotTiers');
     const assignEventPrices = jest.spyOn(valuations, 'assignSlotPrices');
     const watched = new SportEventTierService({
+      now: () => new Date(),
       sportEvents: store.sportEventRepo(),
       tiers: store.tierRepo(),
       valuations,

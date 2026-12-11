@@ -1,4 +1,5 @@
 import { SeasonSlotStatus, ContestType, SportEventStatus, TemplateCoverageMode, TierSetKind } from './enums';
+import { isLocked } from './lock-time';
 import type { SportEventTierSlot } from './sport-catalog-types';
 
 /**
@@ -160,10 +161,11 @@ export function chooseTierSetSlot<Slot extends TierSetSlotChoice>(slotsInPlayOrd
 
 /**
  * Whether a slot's set may still change (#431, #2044): the event's tier-set slot only while the
- * event is a draft, since it is released with it; another slot until that slot starts. The one lock rule.
+ * event is a draft, since it is released with it; another slot until its lock passes at `now`
+ * (#3043, #3078), whatever the feed calls the slot. The one lock rule.
  */
-export function isTierSetEditable(event: { status: SportEventStatus }, slot: Pick<SportEventTierSlot, 'isTierSetSlot' | 'seasonSlotStatus'>): boolean {
-  return slot.isTierSetSlot ? !isEventReleased(event) : slot.seasonSlotStatus === SeasonSlotStatus.SCHEDULED;
+export function isTierSetEditable(event: { status: SportEventStatus }, slot: Pick<SportEventTierSlot, 'isTierSetSlot' | 'locksAt'>, now: Date): boolean {
+  return slot.isTierSetSlot ? !isEventReleased(event) : !isLocked(slot, now);
 }
 
 /**
@@ -171,8 +173,8 @@ export function isTierSetEditable(event: { status: SportEventStatus }, slot: Pic
  * (`isTierSetEditable`); a player set never, since it is built from the players' ratings and kept
  * as it is (#2030), with no hand edit.
  */
-export function isSlotSetEditable(event: { status: SportEventStatus }, slot: Pick<SportEventTierSlot, 'isTierSetSlot' | 'seasonSlotStatus'>, setKind: TierSetKind): boolean {
-  return setKind === TierSetKind.FIELD && isTierSetEditable(event, slot);
+export function isSlotSetEditable(event: { status: SportEventStatus }, slot: Pick<SportEventTierSlot, 'isTierSetSlot' | 'locksAt'>, setKind: TierSetKind, now: Date): boolean {
+  return setKind === TierSetKind.FIELD && isTierSetEditable(event, slot, now);
 }
 
 /** An event's tier-set slot among its slots as `SportEventTierSlot` reads them (#2044); undefined for an event covering none. */
@@ -211,8 +213,8 @@ export const PLAYER_SET_EVENT_STATUSES: readonly SportEventStatus[] = [SportEven
 
 /**
  * Which of an event's player-set slots (`holdsPlayerSet`), in play order, are due a player set
- * now (#2030, plan §7, §8): the event is released and still to finish, the slot has not started and
- * has no set yet (`built`, the slots that hold one), and the players' ratings are as of the slot
+ * now (#2030, plan §7, §8): the event is released and still to finish, the slot is not cancelled,
+ * its lock has not passed at `now` (#3078) and it has no set yet (`built`, the slots that hold one), and the players' ratings are as of the slot
  * before it. The event's first slot is due on any build, its ratings as of the regular season; a
  * later slot only once the slot just before it has COMPLETED and the league's ratings are as of
  * that slot (`ratedAsOfSeasonSlotId`: null at release, which builds first slots only). So one
@@ -220,11 +222,12 @@ export const PLAYER_SET_EVENT_STATUSES: readonly SportEventStatus[] = [SportEven
  * set once built is kept as it is, so a slot that holds one is never due again. The one rule for
  * when a player set is built.
  */
-export function duePlayerSetSlots<Slot extends Pick<SportEventTierSlot, 'id' | 'seasonSlotId' | 'holdsPlayerSet' | 'seasonSlotStatus'>>(
+export function duePlayerSetSlots<Slot extends Pick<SportEventTierSlot, 'id' | 'seasonSlotId' | 'holdsPlayerSet' | 'seasonSlotStatus' | 'locksAt'>>(
   event: { status: SportEventStatus },
   slotsInPlayOrder: readonly Slot[],
   built: ReadonlySet<string>,
   ratedAsOfSeasonSlotId: string | null,
+  now: Date,
 ): Slot[] {
   if (!PLAYER_SET_EVENT_STATUSES.includes(event.status)) return [];
   const due: Slot[] = [];
@@ -232,7 +235,8 @@ export function duePlayerSetSlots<Slot extends Pick<SportEventTierSlot, 'id' | '
   for (const slot of slotsInPlayOrder) {
     const ratedForIt = before === undefined
       || (before.seasonSlotStatus === SeasonSlotStatus.COMPLETED && before.seasonSlotId === ratedAsOfSeasonSlotId);
-    if (slot.holdsPlayerSet && !built.has(slot.id) && slot.seasonSlotStatus === SeasonSlotStatus.SCHEDULED && ratedForIt) due.push(slot);
+    const open = slot.seasonSlotStatus !== SeasonSlotStatus.CANCELLED && !isLocked(slot, now);
+    if (slot.holdsPlayerSet && !built.has(slot.id) && open && ratedForIt) due.push(slot);
     before = slot;
   }
   return due;

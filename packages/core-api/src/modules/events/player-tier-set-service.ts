@@ -14,6 +14,7 @@
  * from a rating run after those box scores were scored; an earlier run's build leaves it to the
  * rating their scoring set off.
  */
+import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
   GamePlayerStatRepository,
@@ -56,6 +57,8 @@ export interface PlayerTierSetServiceDeps {
   participants: Pick<ParticipantRepository, 'findByIds'>;
   /** The players' stored ratings (#2028): the order. */
   ratings: Pick<PlayerRatingRepository, 'findFieldRatings'>;
+  /** The clock a slot's lock is judged passed by (#3078): a slot locked takes no new player set. */
+  now: Clock;
   /** What a build from ratings as of a slot waits on (#2688): the slot's Games' final box scores. */
   finalBoxScores: Pick<FinalBoxScoreWait, 'waitingOn'>;
   /** When the rated slot's last final box score was scored (#2688). */
@@ -110,7 +113,7 @@ export class PlayerTierSetService {
     const written: string[] = [];
     for (const event of events) {
       const slots = slotsByEvent.get(event.id) ?? [];
-      for (const slot of duePlayerSetSlots(event, slots, built, ratedAsOfSeasonSlotId)) {
+      for (const slot of duePlayerSetSlots(event, slots, built, ratedAsOfSeasonSlotId, this.deps.now())) {
         // One set per due slot, a few in a playoff round at most.
         if (await this.build(event, slots, slot, profile)) written.push(slot.id);
       }

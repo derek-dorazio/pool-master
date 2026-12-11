@@ -945,7 +945,7 @@ the set of the first slot it covers that holds one (`contestTierSetSlot`; the on
 names it as `tierSetSeasonSlotId`). The tier and price routes take the Season slot
 (`/events/{eventId}/slots/{seasonSlotId}/...`): 404 `SPORT_EVENT_SLOT_NOT_FOUND` for a slot the
 event is not played in, 409 `SLOT_HOLDS_NO_TIER_SET` for one holding no set. The tier-set slot's
-set locks when the event is released; a later slot's stays editable until that slot starts, and
+set locks when the event is released; a later slot's stays editable until that slot's lock passes (#3078), and
 covers the field still in going into it: everyone but the losers of decided matches in earlier
 slots (`knockedOutBefore`), so a team with a bye is in.
 
