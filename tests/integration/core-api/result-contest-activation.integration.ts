@@ -1,7 +1,7 @@
 /**
- * A saved result or quarter score takes the contests past their cutoff live through a job, not in
- * the request that saved it (#2914): the write commits with an ACTIVATE_EVENT_CONTESTS job queued
- * and no contest moved, and the job, once run, takes the squares contest on the game live.
+ * A saved result or quarter score never takes a contest live (#2914, #3078): the write commits with
+ * no contest moved and no go-live job of its own. The contest goes live by its lock, through the
+ * ACTIVATE_EVENT_CONTESTS job its lock time queued; a settle that finds that job lost raises a finding.
  */
 import { expect } from '@jest/globals';
 import { BackgroundJobStatus, BackgroundJobType, ContestStatus, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ContestType, MatchStatus, SportEventStatus, matchPlaceOf } from '@poolmaster/shared/domain';
@@ -69,27 +69,27 @@ function activationJobs(sportEventId: string) {
   return getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.ACTIVATE_EVENT_CONTESTS, payload: { path: ['sportEventId'], equals: sportEventId } }, select: { payload: true } });
 }
 
-describe('a saved result or quarter score takes contests past cutoff live through a job (#2914)', () => {
-  it('commits a quarter score with one go-live job queued and the squares contest still open, and the job takes it live', async () => {
+describe('a saved result or quarter score takes no contest live; its lock does (#2914, #3078)', () => {
+  it('commits a quarter score with the squares contest still open and no go-live job of its own, and the go-live job its lock queued takes it live (#3078)', async () => {
     const { event, game, contest } = await seedSquaresPastKickoff();
 
     await matchResults().recordPeriodScore(event.id, matchPlaceOf(game), 1, [{ sideNumber: AWAY_SIDE, score: 3 }, { sideNumber: HOME_SIDE, score: 7 }]);
 
     expect(await contestStatus(contest.id)).toBe(ContestStatus.OPEN);
-    expect(await activationJobs(event.id)).toEqual([{ payload: { sportEventId: event.id } }]);
-    // The job, run as the runner runs it.
+    expect(await activationJobs(event.id)).toEqual([]);
+    // The go-live job the lock time queued, run as the runner runs it.
     await integrationEventLifecycle().activateEventContests({ sportEventId: event.id });
     expect(await contestStatus(contest.id)).toBe(ContestStatus.ACTIVE);
   });
 
-  it('commits a game\'s result with one go-live job queued and the squares contest still open, and the job takes it live', async () => {
+  it('commits a game\'s result with the squares contest still open and no go-live job of its own, and the go-live job its lock queued takes it live (#3078)', async () => {
     const { event, game, contest } = await seedSquaresPastKickoff();
 
     await matchResults().recordResult(event.id, matchPlaceOf(game), { winnerSideNumber: HOME_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: 17 }, { sideNumber: HOME_SIDE, score: 20 }] });
 
     expect(await contestStatus(contest.id)).toBe(ContestStatus.OPEN);
-    expect(await activationJobs(event.id)).toEqual([{ payload: { sportEventId: event.id } }]);
-    // The job, run as the runner runs it.
+    expect(await activationJobs(event.id)).toEqual([]);
+    // The go-live job the lock time queued, run as the runner runs it.
     await integrationEventLifecycle().activateEventContests({ sportEventId: event.id });
     expect(await contestStatus(contest.id)).toBe(ContestStatus.ACTIVE);
   });

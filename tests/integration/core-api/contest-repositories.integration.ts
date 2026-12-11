@@ -2186,8 +2186,8 @@ describe('EventLifecycleService — starting an event\'s contests on the ports (
       }),
       logger: fakeLogger(),
     });
-    // Held until the transition has returned, so the contest is seen to go live in the job written
-    // with the start (#1952), and the good luck emails to come from the job that move writes.
+    // Held until the transition has returned, so the contest is seen to go live in the go-live job
+    // (#1952), and the good luck emails to come from the job that move writes.
     // The start also rebuilds the event's boards (#1466), which this test of the emails does not follow.
     const runner = integrationBackgroundJobs().runWith({
       ACTIVATE_EVENT_CONTESTS: (payload) => lifecycle.activateEventContests(payload),
@@ -2200,13 +2200,13 @@ describe('EventLifecycleService — starting an event\'s contests on the ports (
     });
     await deliverQueuedEmail();
     expect(send).not.toHaveBeenCalled();
-    const queued = await prisma.backgroundJob.findMany({ select: { type: true, payload: true, status: true } });
-    expect(queued).toHaveLength(2);
-    expect(queued).toEqual(expect.arrayContaining([
-      { type: 'ACTIVATE_EVENT_CONTESTS', payload: { sportEventId: event.id }, status: 'QUEUED' },
+    // The event's status takes no contest live (#3078): the start queues only its boards' rebuild.
+    await expect(prisma.backgroundJob.findMany({ select: { type: true, payload: true, status: true } })).resolves.toEqual([
       { type: 'REBUILD_LEADERBOARDS', payload: { subject: 'EVENT', id: event.id }, status: 'QUEUED' },
-    ]));
+    ]);
     await expect(repos().contests.findById(open.id)).resolves.toEqual(expect.objectContaining({ status: ContestStatus.OPEN }));
+    // The go-live job the contest's lock queued, run by the runner.
+    await enqueueOne(jobs.queue, BackgroundJobType.ACTIVATE_EVENT_CONTESTS, { sportEventId: event.id });
     await runner.drain();
 
     const [started, untouched] = await Promise.all([

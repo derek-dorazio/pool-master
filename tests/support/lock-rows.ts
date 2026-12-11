@@ -3,21 +3,26 @@
  * REFRESH_EVENT_LOCKS job's own `LockTimeService` over the Prisma repository. Test data seeds the
  * starts, which are inputs, and lets the real computation fill each slot's and Game's lock; it never
  * writes a lock by hand (rules/testing-rules.md §1B *Test data sets inputs, never computed values*).
+ * Seeding writes the locks only: the go-live and reminder jobs a moved lock asks for
+ * (CONTEST_LOCKS_MOVED) are left out, so a test's job table holds only the jobs its own steps queue.
  *
  * Test code only.
  */
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { PrismaSportLeagueSeasonRepository } from '../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { LockTimeService } from '../../packages/core-api/src/modules/events/lock-time-service';
-import { testDomainEvents } from './domain-events';
+import { NO_JOBS_FOR_WRITE } from '../../packages/core-api/src/modules/background-jobs/background-job-queue';
 
 /** A time before every start test data posts, so no lock has passed when the job runs. */
 export const BEFORE_EVERY_LOCK = new Date('2000-01-01T00:00:00.000Z');
 
+/** Test data's locks are inputs to the test, not a change it watches: no follow-up jobs. */
+const SEEDING_QUEUES_NO_FOLLOW_UPS = { collect: async () => NO_JOBS_FOR_WRITE };
+
 /** Runs the lock-time job for each event at `now` (by default before any lock has passed), as a write to its starts queues it. */
 export async function refreshEventLockRows(prisma: PrismaClient | Prisma.TransactionClient, sportEventIds: readonly string[], now: Date = BEFORE_EVERY_LOCK): Promise<void> {
   if (!('$transaction' in prisma)) throw new Error('Lock times are worked out on the client, as the job runs, not inside a transaction.');
-  const service = new LockTimeService({ seasons: new PrismaSportLeagueSeasonRepository(prisma), domainEvents: testDomainEvents(), now: () => now });
+  const service = new LockTimeService({ seasons: new PrismaSportLeagueSeasonRepository(prisma), domainEvents: SEEDING_QUEUES_NO_FOLLOW_UPS, now: () => now });
   for (const sportEventId of sportEventIds) await service.refreshEventLocks(sportEventId);
 }
 
