@@ -18,7 +18,6 @@ import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/b
 import { fakeLogger } from '../../support/fake-logger';
 import { publishLiveScoreUpdate } from '../../../packages/core-api/src/modules/ingestion/core/score-publisher';
 import { headToHeadScoringFamily } from '../../../packages/core-api/src/modules/scoring-families/head-to-head';
-import { refreshEventLocks } from '../event-locks';
 import { expectDefined } from '../../support/expect-defined';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
 import { integrationLockTimes, cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, holdingBackgroundJobs, integrationBackgroundJobs, integrationEventLifecycle, integrationEventSyncJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
@@ -199,13 +198,11 @@ async function gamesOf(sportEventId: string) {
 /**
  * An OPEN squares contest played on one of the event's games, in a league of its own. A squares
  * Game locks at its kickoff and goes live only once that lock passes, never on the feed's status
- * (#3078): the game these tests score kicked off an hour ago, and takes its lock from the lock-time
- * job.
+ * (#3078): the game these tests score kicked off an hour ago, and takes its lock, and the contest
+ * its go-live job, from the lock-time job.
  */
 async function squaresContestOn(sportEventId: string, sportEventRoundMatchId: string): Promise<string> {
   const prisma = getPrisma();
-  await prisma.sportEventRoundMatch.update({ where: { id: sportEventRoundMatchId }, data: { scheduledDate: new Date(Date.now() - 60 * 60 * 1000), scheduledDatePrecision: StartPrecision.DATE_TIME } });
-  await refreshEventLocks([sportEventId]);
   const suffix = randomUUID().slice(0, 8);
   const league = await prisma.league.create({
     data: { cupName: 'Test Cup', leagueCode: `GSQ${suffix.toUpperCase()}`, name: `Game Squares ${suffix}`, iconKey: 'TROPHY' },
@@ -223,6 +220,10 @@ async function squaresContestOn(sportEventId: string, sportEventRoundMatchId: st
   await prisma.contestConfiguration.create({
     data: { scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, contest.id)), contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 })},
   });
+  // The feed moves the kickoff an hour back, and the lock-time job its write queues moves the
+  // Game's lock with it and queues the contest's go-live for that lock (CONTEST_LOCKS_MOVED).
+  await prisma.sportEventRoundMatch.update({ where: { id: sportEventRoundMatchId }, data: { scheduledDate: new Date(Date.now() - 60 * 60 * 1000), scheduledDatePrecision: StartPrecision.DATE_TIME } });
+  await integrationLockTimes().refreshEventLocks(sportEventId);
   return contest.id;
 }
 
@@ -291,7 +292,7 @@ describe('game scores from a provider', () => {
     expect(final.homeSportEventParticipantId).toBe(entryOf('Duke').id);
   });
 
-  it('takes a squares contest on a game the provider calls final live through the go-live job the result queues, with its "Contest is live" job, and writes the job that settles it, as an admin\'s result does', async () => {
+  it('takes a squares contest on a game the provider calls final live through the go-live job its lock queued, with its "Contest is live" job, and writes the job that settles it, as an admin\'s result does', async () => {
     const { event, externalId, teamId, matches } = await linkedBracket();
     const [game] = await viewsOf(matches, event.id);
     const contestId = await squaresContestOn(event.id, expectDefined(game, 'g1').id);
@@ -301,7 +302,7 @@ describe('game scores from a provider', () => {
       { providerGameId: 'g1', homeTeamExternalId: teamId('Duke'), awayTeamExternalId: teamId('Houston'), state: ProviderGameState.FINAL, homeScore: 70, awayScore: 67 },
     ]);
 
-    // The result commits with the go-live job, and moves no contest itself.
+    // The result moves no contest itself: the go-live job its lock queued waits for the runner.
     expect(await statusOf()).toBe(ContestStatus.OPEN);
     const followUps = () => getPrisma().backgroundJob.findMany({ where: { type: { in: [BackgroundJobType.ACTIVATE_EVENT_CONTESTS, BackgroundJobType.CONTEST_STARTED_EMAILS, BackgroundJobType.SETTLE_GAME_CONTESTS] } }, select: { type: true, payload: true } });
     expect(await followUps()).toEqual(expect.arrayContaining([
