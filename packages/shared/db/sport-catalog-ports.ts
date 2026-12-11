@@ -1200,7 +1200,8 @@ export interface SportLeagueSeasonRepository {
   findEventLocks(sportEventId: string): Promise<EventLocks | null>;
   /**
    * Writes new lock times (#3077), each only while the row's lock has not passed at `now`: a lock
-   * that has passed is never rewritten, whoever asks. One transaction.
+   * that has passed is never rewritten, whoever asks, with the follow-up jobs of the move
+   * (`CONTEST_LOCKS_MOVED`, #3078). One transaction.
    */
   writeLocks(input: LockWrites): Promise<void>;
   /**
@@ -1353,6 +1354,8 @@ export interface LockWrites {
   slots: ReadonlyArray<{ seasonSlotId: string } & LockTime>;
   games: ReadonlyArray<{ gameId: string } & LockTime>;
   now: Date;
+  /** Written in the same transaction: what follows the locks moving. */
+  jobs: readonly BackgroundJobRequest[];
 }
 
 /** The slots synced events now play, and slot dates from their games, for `recordSyncedSlots`. */

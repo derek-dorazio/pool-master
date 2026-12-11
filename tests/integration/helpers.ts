@@ -324,7 +324,7 @@ export function integrationSlotStatuses(
 
 /** The lock time service (#3077) as index.ts builds it: the one writer of slot and Game locks. */
 export function integrationLockTimes(prisma: PrismaClient = getAppPrisma()): LockTimeService {
-  return new LockTimeService({ seasons: new PrismaSportLeagueSeasonRepository(prisma), now: () => new Date() });
+  return new LockTimeService({ seasons: new PrismaSportLeagueSeasonRepository(prisma), domainEvents: testDomainEvents(), now: () => new Date() });
 }
 
 /**

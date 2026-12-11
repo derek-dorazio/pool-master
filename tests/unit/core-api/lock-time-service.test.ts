@@ -5,8 +5,13 @@
  */
 import { expect } from '@jest/globals';
 import type { EventLockGame, EventLockSlot, EventLocks, LockWrites } from '@poolmaster/shared/db';
-import { LockSource, MatchStatus, SeasonSlotStatus, StartPrecision, type LockTime, type StartWithPrecision } from '@poolmaster/shared/domain';
+import { BackgroundJobType, LockSource, MatchStatus, SeasonSlotStatus, StartPrecision, type BackgroundJobRequest, type LockTime, type StartWithPrecision } from '@poolmaster/shared/domain';
 import { LockTimeService } from '../../../packages/core-api/src/modules/events/lock-time-service';
+import { DomainEventType, type DomainEvent } from '../../../packages/core-api/src/modules/domain-events/domain-event';
+import { testCurrentJobStart } from '../../support/in-memory-background-jobs';
+
+/** The follow-up job the fake domain events give for CONTEST_LOCKS_MOVED, written with the locks. */
+const MOVED_JOB: BackgroundJobRequest = { type: BackgroundJobType.ACTIVATE_EVENT_CONTESTS, payload: { sportEventId: 'event-1' }, start: testCurrentJobStart() };
 
 const at = (iso: string) => new Date(iso);
 const timed = (iso: string): LockTime => ({ locksAt: at(iso), lockSource: LockSource.START_TIME });
@@ -31,19 +36,21 @@ function serviceOver(slots: EventLockSlot[] | null, now = BEFORE_ALL) {
     profile: { leadMinutes: 5, fallbackDaysBefore: 0, fallbackMinuteOfDay: 12 * 60 },
     slots,
   };
+  const said: DomainEvent[] = [];
   const service = new LockTimeService({
     seasons: {
       findEventLocks: async () => event,
       writeLocks: async (writes) => { written.push(writes); },
     },
+    domainEvents: { collect: async (domainEvent) => { said.push(domainEvent); return { jobs: [MOVED_JOB], jobsFor: () => [], queued: () => undefined }; } },
     now: () => now,
   });
-  return { service, written };
+  return { service, written, said };
 }
 
 describe('LockTimeService.refreshEventLocks', () => {
-  it('locks each Game five minutes before its kickoff and the slot at its earliest Game lock', async () => {
-    const { service, written } = serviceOver([slot({
+  it('locks each Game five minutes before its kickoff and the slot at its earliest Game lock, saying CONTEST_LOCKS_MOVED (set first: earlier) with its follow-ups in the same write', async () => {
+    const { service, written, said } = serviceOver([slot({
       startsAt: at('2027-10-08T00:15:00Z'),
       games: [game(), game({ gameId: 'game-sun', kickoff: kick('2027-10-10T17:00:00Z') })],
     })]);
@@ -53,14 +60,30 @@ describe('LockTimeService.refreshEventLocks', () => {
       games: [{ gameId: 'game-thu', ...timed('2027-10-08T00:10:00Z') }, { gameId: 'game-sun', ...timed('2027-10-10T16:55:00Z') }],
       slots: [{ seasonSlotId: 'week-5', ...timed('2027-10-08T00:10:00Z') }],
       now: BEFORE_ALL,
+      jobs: [MOVED_JOB],
     }]);
+    expect(said).toEqual([{ type: DomainEventType.CONTEST_LOCKS_MOVED, sportEventId: 'event-week-5', earlier: true, later: false }]);
+  });
+
+  it('says CONTEST_LOCKS_MOVED moved later when the feed moves a kickoff later before the lock, and says nothing when no lock moves', async () => {
+    const moved = serviceOver([slot({
+      lock: timed('2027-10-08T00:10:00Z'),
+      games: [game({ kickoff: kick('2027-10-09T00:15:00Z'), lock: timed('2027-10-08T00:10:00Z') })],
+    })]);
+    const still = serviceOver([slot({ lock: timed('2027-10-08T00:10:00Z'), games: [game({ lock: timed('2027-10-08T00:10:00Z') })] })]);
+
+    await moved.service.refreshEventLocks('event-week-5');
+    await still.service.refreshEventLocks('event-week-5');
+
+    expect(moved.said).toEqual([{ type: DomainEventType.CONTEST_LOCKS_MOVED, sportEventId: 'event-week-5', earlier: false, later: true }]);
+    expect(still.said).toEqual([]);
   });
 
   it('[run-twice] writes no lock when every lock is already the one its start gives', async () => {
     const { service, written } = serviceOver([slot({ lock: timed('2027-10-08T00:10:00Z'), games: [game({ lock: timed('2027-10-08T00:10:00Z') })] })]);
 
     await expect(service.refreshEventLocks('event-week-5')).resolves.toEqual({ changedCount: 0 });
-    expect(written[0]).toEqual({ slots: [], games: [], now: BEFORE_ALL });
+    expect(written).toEqual([]);
   });
 
   it('[late-data] keeps a Game\'s and its slot\'s locks once passed when the feed then moves the kickoff later (a postponement after the lock)', async () => {
@@ -70,7 +93,7 @@ describe('LockTimeService.refreshEventLocks', () => {
     })], at('2027-10-08T00:12:00Z'));
 
     await expect(service.refreshEventLocks('event-week-5')).resolves.toEqual({ changedCount: 0 });
-    expect(written[0]).toEqual({ slots: [], games: [], now: at('2027-10-08T00:12:00Z') });
+    expect(written).toEqual([]);
   });
 
   it('[late-data] keeps the last lock when the feed drops a kickoff before the lock (a postponement with no new date locks at the old time)', async () => {
@@ -80,7 +103,7 @@ describe('LockTimeService.refreshEventLocks', () => {
     })]);
 
     await expect(service.refreshEventLocks('event-week-5')).resolves.toEqual({ changedCount: 0 });
-    expect(written[0]?.slots).toEqual([]);
+    expect(written).toEqual([]);
   });
 
   it('moves a Game\'s and its slot\'s lock earlier when the feed moves the kickoff earlier before the lock', async () => {
@@ -147,14 +170,14 @@ describe('LockTimeService.refreshEventLocks', () => {
     const { service, written } = serviceOver([slot({ seasonSlotId: 'round-2' })]);
 
     await expect(service.refreshEventLocks('event-playoffs')).resolves.toEqual({ changedCount: 0 });
-    expect(written[0]?.slots).toEqual([]);
+    expect(written).toEqual([]);
   });
 
   it('leaves a cancelled slot\'s lock as it was', async () => {
     const { service, written } = serviceOver([slot({ status: SeasonSlotStatus.CANCELLED, lock: timed('2027-10-08T00:10:00Z'), games: [game({ kickoff: kick('2027-10-09T00:15:00Z') })] })]);
 
     await expect(service.refreshEventLocks('event-week-5')).resolves.toEqual({ changedCount: 0 });
-    expect(written[0]).toEqual({ slots: [], games: [], now: BEFORE_ALL });
+    expect(written).toEqual([]);
   });
 
   it('writes nothing for an event that is gone', async () => {

@@ -71,7 +71,6 @@ so on purpose.
 <!-- domain-event-handlers:start (generated from DOMAIN_EVENT_HANDLERS by `npm run docs:domain-events`; edit the map, not this table) -->
 | Domain event | Handler | Queues |
 |---|---|---|
-| `SPORT_EVENT_STATUS_CHANGED` | `activate-event-contests` | `ACTIVATE_EVENT_CONTESTS` |
 | `SPORT_EVENT_STATUS_CHANGED` | `tell-leagues-event-cancelled` | `CONTEST_EVENT_CHANGED_EMAILS` |
 | `SPORT_EVENT_STATUS_CHANGED` | `rebuild-event-leaderboards` | `REBUILD_LEADERBOARDS` |
 | `SPORT_EVENT_STATUS_CHANGED` | `refresh-released-event-status` | `REFRESH_EVENT_STATUS` |
@@ -87,10 +86,9 @@ so on purpose.
 | `GAME_DECIDED` | `rebuild-leaderboards-for-decided-game` | `REBUILD_LEADERBOARDS` |
 | `GAME_DECIDED` | `refresh-slot-tiebreakers-for-decided-game` | `REFRESH_SLOT_TIEBREAKERS` |
 | `GAME_DECIDED` | `recheck-event-reminders-for-decided-game` | `RECHECK_EVENT_REMINDERS` |
-| `GAME_DECIDED` | `activate-decided-game-contests` | `ACTIVATE_EVENT_CONTESTS` |
 | `GAME_DECIDED` | `tell-live-standings-for-decided-game` | `SPORT_EVENT_LIVE_STANDINGS` |
 | `MATCH_GAME_DECIDED` | `settle-decided-game-contests` | `SETTLE_GAME_CONTESTS` |
-| `GAME_PERIOD_SCORED` | `activate-period-scored-contests` | `ACTIVATE_EVENT_CONTESTS` |
+| `GAME_PERIOD_SCORED` | none | none |
 | `CONTEST_ENTRY_SLOT_STATUS_CHANGED` | `rebuild-contest-leaderboards` | `REBUILD_LEADERBOARDS` |
 | `CONTEST_STATUS_CHANGED` | `tell-league-contest-started` | `CONTEST_STARTED_EMAILS` |
 | `CONTEST_STATUS_CHANGED` | `tell-league-contest-reopened` | `CONTEST_REOPENED_EMAILS` |
@@ -104,23 +102,21 @@ so on purpose.
 | `MATCH_STATUS_CHANGED` | `refresh-final-champion` | `REFRESH_SEASON_COMPETITION_STATUS` |
 | `MATCH_STATUS_CHANGED` | `refresh-status-changed-locks` | `REFRESH_EVENT_LOCKS` |
 | `GAMES_POSTPONED_OR_MOVED` | `void-unplayed-game-picks` | `VOID_UNPLAYED_GAME_PICKS` |
-| `GAMES_POSTPONED_OR_MOVED` | `time-moved-games-go-live` | `ACTIVATE_EVENT_CONTESTS` |
 | `GAMES_POSTPONED_OR_MOVED` | `refresh-postponed-or-moved-locks` | `REFRESH_EVENT_LOCKS` |
 | `GAME_PICKS_VOIDED` | `reopen-voided-entry-weeks` | `REOPEN_VOIDED_ENTRY_WEEKS` |
 | `SLOT_TIEBREAKER_GAMES_CHANGED` | `tell-tiebreaker-game-changed` | `CONTEST_EVENT_CHANGED_EMAILS` |
 | `SEASON_SLOT_STATUS_CHANGED` | `refresh-event-status` | `REFRESH_EVENT_STATUS` |
-| `SEASON_SLOT_STATUS_CHANGED` | `activate-slot-contests` | `ACTIVATE_EVENT_CONTESTS` |
 | `SEASON_SLOT_STATUS_CHANGED` | `settle-finished-slot-contests` | `SETTLE_SLOT_CONTESTS` |
 | `SEASON_SLOT_STATUS_CHANGED` | `refresh-season-competition-status` | `REFRESH_SEASON_COMPETITION_STATUS` |
 | `SEASON_SLOT_STATUS_CHANGED` | `rate-league-on-slot-completed` | `RATE_LEAGUE_PLAYERS` |
 | `SEASON_SLOT_STATUS_CHANGED` | `crown-slot-cups` | `CROWN_DUE_CUPS` |
 | `SEASON_COMPETITION_STATUS_CHANGED` | `refresh-season-phase-status` | `REFRESH_SEASON_PHASE_STATUS` |
-| `SEASON_SLOTS_RESCHEDULED` | `recheck-event-reminders-for-rescheduled-slots` | `RECHECK_EVENT_REMINDERS` |
 | `SEASON_SLOTS_RESCHEDULED` | `refresh-slot-tiebreakers-for-rescheduled-slots` | `REFRESH_SLOT_TIEBREAKERS` |
-| `SEASON_SLOTS_RESCHEDULED` | `time-rescheduled-slots-go-live` | `ACTIVATE_EVENT_CONTESTS` |
 | `SEASON_SLOTS_RESCHEDULED` | `refresh-rescheduled-slot-locks` | `REFRESH_EVENT_LOCKS` |
 | `SEASON_SLOT_WINDOW_SET` | `refresh-window-set-locks` | `REFRESH_EVENT_LOCKS` |
 | `SPORT_EVENTS_CREATED` | `refresh-created-event-locks` | `REFRESH_EVENT_LOCKS` |
+| `CONTEST_LOCKS_MOVED` | `time-moved-locks-go-live` | `ACTIVATE_EVENT_CONTESTS` |
+| `CONTEST_LOCKS_MOVED` | `recheck-event-reminders-for-moved-locks` | `RECHECK_EVENT_REMINDERS` |
 | `SEASON_SLOT_FOUND_UNPLAYED` | `refresh-unplayed-slot-competition` | `REFRESH_SEASON_COMPETITION_STATUS` |
 | `SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON` | `catch-up-event-status` | `REFRESH_SLOT_STATUS`, `REFRESH_EVENT_STATUS` |
 | `GAME_PLAYER_STATS_CHANGED` | `score-changed-game-players` | `SCORE_GAME_PLAYERS` |

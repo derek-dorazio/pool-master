@@ -35,7 +35,7 @@ describe('SeasonSlotDatesService.refreshFromGames', () => {
 
     await expect(service.refreshFromGames('event-week-14')).resolves.toEqual({ changedCount: 1 });
     expect(written.map((record) => record.slotDates)).toEqual([[{ seasonSlotId: 'slot-week-14', startsAt: at(20), endsAt: at(23) }]]);
-    expect(jobTypesOf(written[0])).toEqual([BackgroundJobType.RECHECK_EVENT_REMINDERS, BackgroundJobType.REFRESH_SLOT_TIEBREAKERS, BackgroundJobType.ACTIVATE_EVENT_CONTESTS, BackgroundJobType.REFRESH_EVENT_LOCKS].sort());
+    expect(jobTypesOf(written[0])).toEqual([BackgroundJobType.REFRESH_SLOT_TIEBREAKERS, BackgroundJobType.REFRESH_EVENT_LOCKS].sort());
   });
 
   it('keeps a slot\'s posted start once it has passed when its earliest kickoff moves later, moving only its end', async () => {
@@ -43,14 +43,14 @@ describe('SeasonSlotDatesService.refreshFromGames', () => {
 
     await expect(service.refreshFromGames('event-week-14')).resolves.toEqual({ changedCount: 1 });
     expect(written.map((record) => record.slotDates)).toEqual([[{ seasonSlotId: 'slot-week-14', startsAt: at(18), endsAt: at(23) }]]);
-    expect(jobTypesOf(written[0])).toEqual([BackgroundJobType.RECHECK_EVENT_REMINDERS, BackgroundJobType.REFRESH_SLOT_TIEBREAKERS, BackgroundJobType.ACTIVATE_EVENT_CONTESTS, BackgroundJobType.REFRESH_EVENT_LOCKS].sort());
+    expect(jobTypesOf(written[0])).toEqual([BackgroundJobType.REFRESH_SLOT_TIEBREAKERS, BackgroundJobType.REFRESH_EVENT_LOCKS].sort());
   });
 
   it('moves a slot whose kickoff came earlier, rechecking reminders and tiebreakers, timing the go-live again and working out its locks again', async () => {
     const { service, written } = serviceOver([slot({ kickoffs: [at(16), at(21)] })]);
 
     await expect(service.refreshFromGames('event-week-14')).resolves.toEqual({ changedCount: 1 });
-    expect(jobTypesOf(written[0])).toEqual([BackgroundJobType.RECHECK_EVENT_REMINDERS, BackgroundJobType.REFRESH_SLOT_TIEBREAKERS, BackgroundJobType.ACTIVATE_EVENT_CONTESTS, BackgroundJobType.REFRESH_EVENT_LOCKS].sort());
+    expect(jobTypesOf(written[0])).toEqual([BackgroundJobType.REFRESH_SLOT_TIEBREAKERS, BackgroundJobType.REFRESH_EVENT_LOCKS].sort());
   });
 
   it('writes nothing when every slot already has its Games\' dates, has no kickoff yet, or is completed', async () => {
@@ -69,6 +69,6 @@ describe('SeasonSlotDatesService.refreshFromGames', () => {
 
     await expect(service.refreshFromGames('event-week-14')).resolves.toEqual({ changedCount: 1 });
     expect(written[0]?.slotDates).toEqual([{ seasonSlotId: 'slot-week-14', startsAt: at(18), endsAt: at(18) }]);
-    expect(jobTypesOf(written[0])).toEqual([BackgroundJobType.RECHECK_EVENT_REMINDERS, BackgroundJobType.REFRESH_SLOT_TIEBREAKERS, BackgroundJobType.ACTIVATE_EVENT_CONTESTS, BackgroundJobType.REFRESH_EVENT_LOCKS].sort());
+    expect(jobTypesOf(written[0])).toEqual([BackgroundJobType.REFRESH_SLOT_TIEBREAKERS, BackgroundJobType.REFRESH_EVENT_LOCKS].sort());
   });
 });

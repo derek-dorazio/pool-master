@@ -9,6 +9,7 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { PrismaSportLeagueSeasonRepository } from '../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { LockTimeService } from '../../packages/core-api/src/modules/events/lock-time-service';
+import { testDomainEvents } from './domain-events';
 
 /** A time before every start test data posts, so no lock has passed when the job runs. */
 export const BEFORE_EVERY_LOCK = new Date('2000-01-01T00:00:00.000Z');
@@ -16,7 +17,7 @@ export const BEFORE_EVERY_LOCK = new Date('2000-01-01T00:00:00.000Z');
 /** Runs the lock-time job for each event at `now` (by default before any lock has passed), as a write to its starts queues it. */
 export async function refreshEventLockRows(prisma: PrismaClient | Prisma.TransactionClient, sportEventIds: readonly string[], now: Date = BEFORE_EVERY_LOCK): Promise<void> {
   if (!('$transaction' in prisma)) throw new Error('Lock times are worked out on the client, as the job runs, not inside a transaction.');
-  const service = new LockTimeService({ seasons: new PrismaSportLeagueSeasonRepository(prisma), now: () => now });
+  const service = new LockTimeService({ seasons: new PrismaSportLeagueSeasonRepository(prisma), domainEvents: testDomainEvents(), now: () => now });
   for (const sportEventId of sportEventIds) await service.refreshEventLocks(sportEventId);
 }
 

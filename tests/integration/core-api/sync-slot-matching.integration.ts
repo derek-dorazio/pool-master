@@ -327,7 +327,7 @@ describe('The events sync matches games to Season slots by provider code (#2005)
       const game = await getPrisma().sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: match.id, gameNumber: 1 }, select: { id: true } });
       return { slotId, sportEventId: eventSlot.sportEventId, match, gameId: game.id };
     }
-    const lockTimes = (now: Date) => new LockTimeService({ seasons: new PrismaSportLeagueSeasonRepository(getAppPrisma()), now: () => now });
+    const lockTimes = (now: Date) => new LockTimeService({ seasons: new PrismaSportLeagueSeasonRepository(getAppPrisma()), domainEvents: testDomainEvents(), now: () => now });
     const locksOf = async (slotId: string, gameId: string) => {
       const [slot, game] = await Promise.all([
         getPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: slotId }, select: { locksAt: true, lockSource: true } }),
@@ -373,6 +373,7 @@ describe('The events sync matches games to Season slots by provider code (#2005)
         slots: [{ seasonSlotId: passed.slotId, ...later }],
         games: [{ gameId: passed.gameId, ...later }],
         now: new Date('2027-10-07T00:12:00Z'),
+        jobs: [],
       });
 
       const kept = { locksAt: new Date('2027-10-07T00:10:00Z'), lockSource: LockSource.START_TIME };
