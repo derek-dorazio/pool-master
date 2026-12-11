@@ -556,7 +556,7 @@ on an action. Each kind of clock-driven email sweeps every 5 minutes on a timer 
 its own (`DueNotificationsScheduler`), apart from the lifecycle sweep, so a slow kind never holds
 up another or a contest going live. The kinds' sweeps fall 30 seconds apart within each interval,
 after the lifecycle sweep's, so they don't all reach the database at once. The reminders' sweep queues the reminder whose time has come, at the `entryReminderHours` offsets before
-each event's cutoff (the event's start, or a squares game's kickoff). Everyone gets a reminder at the same moment, one email per person however many
+each event's cutoff (the contest's lock, or a squares Game's lock, #3078). Everyone gets a reminder at the same moment, one email per person however many
 squads they own. Only the latest reminder whose time has passed is sent, and none more than an
 hour late, so a contest opened after a reminder's time skips it, and none within 6 hours of the
 contest opening. Its subject (contest, event, hours before; per person) keeps a second sweep or
