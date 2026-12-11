@@ -21,10 +21,7 @@ export type UpcomingStartRow = {
   openFindings: UpcomingStartSlot['openFindings'];
 };
 
-/** The states the page shows in red, pinned to the top: a start missing, or passed with no change. */
-const ALARM_STATES: ReadonlySet<StartWatchState> = new Set([StartWatchState.NOT_LIVE_AFTER_START, StartWatchState.START_MISSING]);
-
-/** Each state's highlight on its line (the epic's screen): red for the alarms, amber within the hour, green live, blue postponed, grey once over. */
+/** Each state's highlight on its line (the epic's screen): red for the alarms, which are also pinned to the top, amber within the hour, green live, blue postponed, grey once over. */
 export const START_WATCH_ROW_TONES: Record<StartWatchState, DataGridRowTone | undefined> = {
   [StartWatchState.START_MISSING]: 'danger',
   [StartWatchState.NOT_LIVE_AFTER_START]: 'danger',
@@ -89,7 +86,7 @@ function gameRow(slot: UpcomingStartSlot, game: UpcomingStartGame): UpcomingStar
  */
 export function upcomingStartRowsOf(slots: readonly UpcomingStartSlot[]): UpcomingStartRow[] {
   const groups = slots.map((slot) => [slotRow(slot), ...slot.games.map((game) => gameRow(slot, game))]);
-  const alarming = (group: UpcomingStartRow[]) => group.some((row) => ALARM_STATES.has(row.watchState));
+  const alarming = (group: UpcomingStartRow[]) => group.some((row) => START_WATCH_ROW_TONES[row.watchState] === 'danger');
   return [...groups.filter(alarming), ...groups.filter((group) => !alarming(group))].flat();
 }
 

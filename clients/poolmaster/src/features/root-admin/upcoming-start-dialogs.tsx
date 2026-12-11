@@ -130,7 +130,7 @@ export function UpcomingSlotDialog({ kind, onClose, slot }: { kind: 'window' | '
   };
   return (
     <QueryState
-      error={extractErrorMessage(seasons.error ?? league.error, { fallback: 'We could not load the slot.' })}
+      error={extractErrorMessage(seasons.error, { fallback: 'We could not load the slot.' })}
       loading="Loading the slot..."
       query={seasons}
       testId="root-admin-upcoming-start-slot"
@@ -141,9 +141,17 @@ export function UpcomingSlotDialog({ kind, onClose, slot }: { kind: 'window' | '
           return <Notice data-testid="root-admin-upcoming-start-slot-missing" tone="danger">The slot is not among its league&apos;s Seasons.</Notice>;
         }
         if (kind === 'games') return <SeasonSlotGamesDialog onClose={close} slot={row} sportLeagueId={sportLeagueId} />;
-        return league.data === undefined
-          ? null
-          : <SeasonSlotDialog onClose={close} slot={row} sportLeagueId={sportLeagueId} timeZone={league.data.timeZone} />;
+        // Set window reads and types its times in the league's zone, so it waits on the league too.
+        return (
+          <QueryState
+            error={extractErrorMessage(league.error, { fallback: 'We could not load the slot\'s league.' })}
+            loading="Loading the slot..."
+            query={league}
+            testId="root-admin-upcoming-start-slot-league"
+          >
+            {(sportLeague) => <SeasonSlotDialog onClose={close} slot={row} sportLeagueId={sportLeagueId} timeZone={sportLeague.timeZone} />}
+          </QueryState>
+        );
       }}
     </QueryState>
   );

@@ -309,7 +309,6 @@ describe('RootAdminUpcomingStartsPage', () => {
 
   it('says so when the slot\'s league cannot be read for its time zone', async () => {
     mocks.getSportLeague.mockResolvedValue({ error: { error: { code: 'EVENT_NOT_FOUND', message: 'nope' } } });
-    mocks.listSportLeagueSeasons.mockResolvedValue({ error: { error: { code: 'EVENT_NOT_FOUND', message: 'nope' } } });
     renderPage();
 
     await screen.findByTestId('root-admin-upcoming-start-slot-bowl');
@@ -373,7 +372,7 @@ describe('RootAdminUpcomingStartsPage', () => {
     mocks.listUpcomingStarts.mockResolvedValue({ data: { ...STARTS, slots: [] } });
     renderPage();
 
-    expect(await screen.findByText('Nothing synced starts in the next two days, and no start finding is open.')).toBeInTheDocument();
+    expect(await screen.findByText('Nothing synced starts soon, and no start finding is open.')).toBeInTheDocument();
     expect(screen.getByTestId('root-admin-upcoming-starts-chip-NOT_LIVE_AFTER_START')).toHaveTextContent('0 not live after start');
   });
 });

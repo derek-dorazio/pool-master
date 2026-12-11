@@ -85,8 +85,8 @@ export function RootAdminUpcomingStartsPage() {
         title="Sports"
         titleAside={(
           <HelpTip label="About upcoming starts" testId="root-admin-upcoming-starts-help">
-            Every synced Season slot and Game posted to start in the next two days, the last half
-            day&apos;s, and anything holding an open start finding whatever its start. Red lines, pinned to
+            Every synced Season slot and Game posted to start soon or started lately, and anything
+            holding an open start finding whatever its start. Red lines, pinned to
             the top, need a look now: no start time posted, or a start passed with the feed still
             saying scheduled. Each line&apos;s ⋯ holds what can be done about it. The page reads it again
             every minute.
@@ -119,7 +119,7 @@ export function RootAdminUpcomingStartsPage() {
               <DataGrid
                 columns={columns}
                 data={rows}
-                emptyMessage="Nothing synced starts in the next two days, and no start finding is open."
+                emptyMessage="Nothing synced starts soon, and no start finding is open."
                 filterTestIdPrefix="root-admin-upcoming-starts-filter"
                 getRowId={(row) => row.id}
                 rowActions={(row) => (
