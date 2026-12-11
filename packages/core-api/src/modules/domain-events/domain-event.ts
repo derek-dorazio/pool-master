@@ -347,10 +347,6 @@ export interface SportEventsCreated {
 export interface ContestLocksMoved {
   type: typeof DomainEventType.CONTEST_LOCKS_MOVED;
   sportEventId: string;
-  /** Whether some lock was set first or moved earlier. */
-  earlier: boolean;
-  /** Whether some lock moved later. */
-  later: boolean;
 }
 
 /** Every domain event: one member per entity change, discriminated by `type`. */

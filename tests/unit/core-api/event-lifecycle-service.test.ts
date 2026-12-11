@@ -1,5 +1,4 @@
 import { legacyMatch, squaresGameOf } from '../../support/match-sides';
-import { eventContestsActivationJob } from '../../support/slot-tiebreaker-jobs';
 import { activateEventContestsJob } from '../../../packages/core-api/src/modules/events/event-contests-job-requests';
 import { DISCARD_BACKGROUND_JOB, RunAgainLater } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import type { ContestRepository, ContestStatusTransition } from '@poolmaster/shared/db';
@@ -958,19 +957,19 @@ describe('EventLifecycleService event change emails (#845 C6, C7)', () => {
       .sportEventRescheduledJobs({ ...moved, status: SportEventStatus.SCHEDULED }, previousStart, { membersToldRecently: false });
 
     expect(notice.sportEventChangedJobs).toHaveBeenCalledWith(moved, { kind: 'RESCHEDULED', previousStart });
-    expect(told.jobs).toEqual([eventChangedJob('sport-event-1', 'RESCHEDULED'), eventContestsActivationJob('sport-event-1')]);
+    expect(told.jobs).toEqual([eventChangedJob('sport-event-1', 'RESCHEDULED')]);
     expect(jobs.queued).not.toHaveBeenCalled();
     told.queued();
     expect(jobs.queued).toHaveBeenCalledTimes(1);
   });
 
-  it('hands a moved event\'s edit only the go-live job that times its contests again when the service has no event-changed notice', async () => {
+  it('hands a moved event\'s edit no job when the service has no event-changed notice: go-live follows the lock the move refreshes, not the event\'s start (#3078)', async () => {
     const { sportEvents } = seededEvents();
 
     const told = await lifecycleService(contestDeps(), sportEvents, fakeLogger())
       .sportEventRescheduledJobs({ id: 'sport-event-1', startDate: STARTED_EVENT_START, status: SportEventStatus.SCHEDULED }, new Date('2026-04-25T20:00:00.000Z'), { membersToldRecently: false });
 
-    expect(told.jobs).toEqual([eventContestsActivationJob('sport-event-1')]);
+    expect(told.jobs).toEqual([]);
     told.queued();
   });
 

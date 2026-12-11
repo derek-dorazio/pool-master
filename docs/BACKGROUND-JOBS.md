@@ -76,7 +76,6 @@ so on purpose.
 | `SPORT_EVENT_STATUS_CHANGED` | `refresh-released-event-status` | `REFRESH_EVENT_STATUS` |
 | `SPORT_EVENT_STATUS_CHANGED` | `build-player-tier-sets-on-release` | `BUILD_PLAYER_TIER_SETS` |
 | `SPORT_EVENT_RESCHEDULED` | `tell-leagues-event-rescheduled` | `CONTEST_EVENT_CHANGED_EMAILS` |
-| `SPORT_EVENT_RESCHEDULED` | `time-rescheduled-event-go-live` | `ACTIVATE_EVENT_CONTESTS` |
 | `SPORT_EVENT_RESULTS_CHANGED` | `rebuild-leaderboards-for-changed-results` | `REBUILD_LEADERBOARDS` |
 | `SPORT_EVENT_RESULTS_CHANGED` | `tell-live-standings-for-changed-results` | `SPORT_EVENT_LIVE_STANDINGS` |
 | `SPORT_EVENT_GAMES_CHANGED` | `refresh-slot-tiebreakers` | `REFRESH_SLOT_TIEBREAKERS` |

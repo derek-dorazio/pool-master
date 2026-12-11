@@ -473,7 +473,8 @@
     "recheckRemindersOnSlotsRescheduledHandler": "epic #3074: #3078: recheckRemindersOnLocksMovedHandler: reminders count from the lock",
     "GAME_PERIOD_SCORED": "epic #3074: #3078: none: a period score is SPORT_EVENT_RESULTS_CHANGED; nothing else followed it",
     "GamePeriodScored": "epic #3074: #3078: none: a period score is SPORT_EVENT_RESULTS_CHANGED",
-    "movedLater": "epic #3074: #3078: none: nothing reopens, so no follow-up needs to know a slot moved later"
+    "movedLater": "epic #3074: #3078: none: nothing reopens, so no follow-up needs to know a slot moved later",
+    "timeRescheduledEventGoLiveHandler": "epic #3074: #3078: timeMovedLocksGoLiveHandler: a moved start that matters moves a lock"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -947,5 +948,6 @@
   "recheckRemindersOnSlotsRescheduledHandler": 0,
   "GAME_PERIOD_SCORED": 0,
   "GamePeriodScored": 0,
-  "movedLater": 0
+  "movedLater": 0,
+  "timeRescheduledEventGoLiveHandler": 0
 }

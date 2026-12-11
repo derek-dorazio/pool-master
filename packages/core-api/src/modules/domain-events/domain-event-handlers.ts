@@ -37,7 +37,6 @@ import {
 import {
   timeMovedLocksGoLiveHandler,
   timeOpenedContestGoLiveHandler,
-  timeRescheduledEventGoLiveHandler,
 } from '../events/event-contests-job-requests';
 import { syncGamesThenTierFieldHandler } from '../events/synced-field-follow-up-job';
 import { resolveMappedParticipantFindingsHandler } from '../ingestion/findings/mapped-participant-findings-job';
@@ -67,7 +66,7 @@ export const DOMAIN_EVENT_HANDLERS = {
     // A released event's first slot gets its player tier set (#2030).
     buildPlayerTierSetsOnReleaseHandler,
   ],
-  [DomainEventType.SPORT_EVENT_RESCHEDULED]: [tellLeaguesEventRescheduledHandler, timeRescheduledEventGoLiveHandler],
+  [DomainEventType.SPORT_EVENT_RESCHEDULED]: [tellLeaguesEventRescheduledHandler],
   // A results write can finish a round or settle an event or week: its live contests hear their standings (#2849).
   [DomainEventType.SPORT_EVENT_RESULTS_CHANGED]: [rebuildChangedResultsLeaderboardsHandler, tellLiveStandingsOnResultsChangedHandler],
   // A games write also dates the event's slots from their Games (#2689) and refreshes their lock times (#3077),

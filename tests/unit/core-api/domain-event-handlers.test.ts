@@ -154,7 +154,7 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
         'refresh-released-event-status',
         'build-player-tier-sets-on-release',
       ],
-      SPORT_EVENT_RESCHEDULED: ['tell-leagues-event-rescheduled', 'time-rescheduled-event-go-live'],
+      SPORT_EVENT_RESCHEDULED: ['tell-leagues-event-rescheduled'],
       SPORT_EVENT_RESULTS_CHANGED: ['rebuild-leaderboards-for-changed-results', 'tell-live-standings-for-changed-results'],
       SPORT_EVENT_GAMES_CHANGED: ['refresh-slot-tiebreakers', 'recheck-event-reminders', 'refresh-season-slot-dates', 'refresh-games-changed-locks'],
       GAME_DECIDED: ['rebuild-leaderboards-for-decided-game', 'refresh-slot-tiebreakers-for-decided-game', 'recheck-event-reminders-for-decided-game', 'tell-live-standings-for-decided-game'],
@@ -599,7 +599,7 @@ describe('Rescheduled slot handlers (#2689)', () => {
 
   it('locks set or moved queue the go-live job to work out its time again and recheck the event\'s reminders from the new lock, one of each waiting per event (#3078)', async () => {
     const { events } = domainEvents();
-    const moved = { type: DomainEventType.CONTEST_LOCKS_MOVED, sportEventId: 'event-1', earlier: true, later: false } as const;
+    const moved = { type: DomainEventType.CONTEST_LOCKS_MOVED, sportEventId: 'event-1' } as const;
 
     expect((await events.collectAll([moved, moved])).jobs.map((job) => [job.type, job.payload, job.dedupeKey])).toEqual([
       [BackgroundJobType.ACTIVATE_EVENT_CONTESTS, { sportEventId: 'event-1' }, 'ACTIVATE_EVENT_CONTESTS:event-1'],
@@ -985,7 +985,7 @@ describe('DomainEvents.collectEach, for a guarded batch write', () => {
 
     const batch = await domain.collectEach(events, (event) => event.sportEvent.id);
 
-    expect(batch.jobsFor(['event-b'])).toEqual([eventChangedJob('event-b', 'RESCHEDULED'), eventContestsActivationJob('event-b')]);
+    expect(batch.jobsFor(['event-b'])).toEqual([eventChangedJob('event-b', 'RESCHEDULED')]);
     batch.queued();
     expect(queue.queued).toHaveBeenCalledTimes(1);
   });
@@ -995,7 +995,7 @@ describe('DomainEvents.collectEach, for a guarded batch write', () => {
 
     const batch = await domain.collectEach(events, (event) => event.sportEvent.id);
 
-    expect(batch.jobsFor(['event-c', 'event-a'])).toEqual([eventChangedJob('event-a', 'RESCHEDULED'), eventContestsActivationJob('event-a')]);
+    expect(batch.jobsFor(['event-c', 'event-a'])).toEqual([eventChangedJob('event-a', 'RESCHEDULED')]);
   });
 
   it('wakes nothing when the write moved none of its subjects', async () => {
@@ -1014,7 +1014,7 @@ describe('DomainEvents.collectEach, for a guarded batch write', () => {
 
     const batch = await domain.collectEach(twice, (event) => event.sportEvent.id);
 
-    expect(batch.jobsFor(['event-a'])).toHaveLength(4);
+    expect(batch.jobsFor(['event-a'])).toHaveLength(2);
   });
 });
 
@@ -1029,7 +1029,6 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
       '| `SPORT_EVENT_STATUS_CHANGED` | `refresh-released-event-status` | `REFRESH_EVENT_STATUS` |',
       '| `SPORT_EVENT_STATUS_CHANGED` | `build-player-tier-sets-on-release` | `BUILD_PLAYER_TIER_SETS` |',
       '| `SPORT_EVENT_RESCHEDULED` | `tell-leagues-event-rescheduled` | `CONTEST_EVENT_CHANGED_EMAILS` |',
-      '| `SPORT_EVENT_RESCHEDULED` | `time-rescheduled-event-go-live` | `ACTIVATE_EVENT_CONTESTS` |',
       '| `SPORT_EVENT_RESULTS_CHANGED` | `rebuild-leaderboards-for-changed-results` | `REBUILD_LEADERBOARDS` |',
       '| `SPORT_EVENT_RESULTS_CHANGED` | `tell-live-standings-for-changed-results` | `SPORT_EVENT_LIVE_STANDINGS` |',
       '| `SPORT_EVENT_GAMES_CHANGED` | `refresh-slot-tiebreakers` | `REFRESH_SLOT_TIEBREAKERS` |',

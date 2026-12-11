@@ -5,7 +5,7 @@
  */
 
 import { z } from 'zod';
-import { BackgroundJobType, ContestStatus, SportEventStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
 import type { DomainEventType } from '../domain-events/domain-event';
 import type { DomainEventHandler } from '../domain-events/domain-event-handler';
@@ -76,14 +76,5 @@ export const timeMovedLocksGoLiveHandler: DomainEventHandler<typeof DomainEventT
   key: 'time-moved-locks-go-live',
   queues: [BackgroundJobType.ACTIVATE_EVENT_CONTESTS],
   jobs: (event, { queue }) => goLiveTimeJobs(queue, [event.sportEventId]),
-};
-
-/** An event moved (#2927): a contest on its own timing closes at the event's start, so the go-live job works out its time again. */
-export const timeRescheduledEventGoLiveHandler: DomainEventHandler<typeof DomainEventType.SPORT_EVENT_RESCHEDULED> = {
-  key: 'time-rescheduled-event-go-live',
-  queues: [BackgroundJobType.ACTIVATE_EVENT_CONTESTS],
-  // Only an event still to finish has a cutoff ahead; a draft's contests cannot open yet.
-  when: (event) => event.sportEvent.status === SportEventStatus.SCHEDULED || event.sportEvent.status === SportEventStatus.IN_PROGRESS,
-  jobs: (event, { queue }) => goLiveTimeJobs(queue, [event.sportEvent.id]),
 };
 

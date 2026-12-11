@@ -49,7 +49,7 @@ function serviceOver(slots: EventLockSlot[] | null, now = BEFORE_ALL) {
 }
 
 describe('LockTimeService.refreshEventLocks', () => {
-  it('locks each Game five minutes before its kickoff and the slot at its earliest Game lock, saying CONTEST_LOCKS_MOVED (set first: earlier) with its follow-ups in the same write', async () => {
+  it('locks each Game five minutes before its kickoff and the slot at its earliest Game lock, saying CONTEST_LOCKS_MOVED with its follow-ups in the same write', async () => {
     const { service, written, said } = serviceOver([slot({
       startsAt: at('2027-10-08T00:15:00Z'),
       games: [game(), game({ gameId: 'game-sun', kickoff: kick('2027-10-10T17:00:00Z') })],
@@ -62,10 +62,10 @@ describe('LockTimeService.refreshEventLocks', () => {
       now: BEFORE_ALL,
       jobs: [MOVED_JOB],
     }]);
-    expect(said).toEqual([{ type: DomainEventType.CONTEST_LOCKS_MOVED, sportEventId: 'event-week-5', earlier: true, later: false }]);
+    expect(said).toEqual([{ type: DomainEventType.CONTEST_LOCKS_MOVED, sportEventId: 'event-week-5' }]);
   });
 
-  it('says CONTEST_LOCKS_MOVED moved later when the feed moves a kickoff later before the lock, and says nothing when no lock moves', async () => {
+  it('says CONTEST_LOCKS_MOVED when the feed moves a kickoff later before the lock, and says nothing when no lock moves', async () => {
     const moved = serviceOver([slot({
       lock: timed('2027-10-08T00:10:00Z'),
       games: [game({ kickoff: kick('2027-10-09T00:15:00Z'), lock: timed('2027-10-08T00:10:00Z') })],
@@ -75,7 +75,7 @@ describe('LockTimeService.refreshEventLocks', () => {
     await moved.service.refreshEventLocks('event-week-5');
     await still.service.refreshEventLocks('event-week-5');
 
-    expect(moved.said).toEqual([{ type: DomainEventType.CONTEST_LOCKS_MOVED, sportEventId: 'event-week-5', earlier: false, later: true }]);
+    expect(moved.said).toEqual([{ type: DomainEventType.CONTEST_LOCKS_MOVED, sportEventId: 'event-week-5' }]);
     expect(still.said).toEqual([]);
   });
 

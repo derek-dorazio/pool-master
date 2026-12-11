@@ -3113,6 +3113,12 @@
       "key": "movedLater",
       "now": 0,
       "reason": "retired by #3078"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "timeRescheduledEventGoLiveHandler",
+      "now": 0,
+      "reason": "retired by #3078"
     }
   ]
 }
