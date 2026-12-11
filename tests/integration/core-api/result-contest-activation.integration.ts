@@ -18,6 +18,7 @@ import { cleanupTestData, drainBackgroundJobs, getAppPrisma, getPrisma, integrat
 import { HOUR, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { enqueueOne } from '../../support/enqueue-one';
 import { gameLocksAt } from '../event-locks';
+import { expectSecondRunWritesNothing } from '../run-twice';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -160,6 +161,20 @@ describe('the go-live job waits for a contest\'s cutoff and takes it live then, 
 
     // The runner runs the waiting job at its time.
     await integrationEventLifecycle(undefined, () => lock).activateEventContests({ sportEventId: event.id });
+
+    expect(await contestStatus(contest.id)).toBe(ContestStatus.ACTIVE);
+    await expect(getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.CONTEST_STARTED_EMAILS, payload: { path: ['contestId'], equals: contest.id } } })).resolves.toBe(1);
+  });
+
+  it('[run-twice] takes the contest live once at its lock: the go-live job run again, as a second lock move\'s job would, moves no contest and queues no second "Contest is live" job (#3078)', async () => {
+    const kickoff = new Date(Date.now() + HOUR);
+    const { event, game, contest } = await seedSquaresPastKickoff(kickoff);
+    const lock = expectDefined(await gameLocksAt(expectDefined(game.games[0]).id));
+    const atLock = () => integrationEventLifecycle(undefined, () => lock).activateEventContests({ sportEventId: event.id });
+    await atLock();
+    expect(await contestStatus(contest.id)).toBe(ContestStatus.ACTIVE);
+
+    await expectSecondRunWritesNothing(atLock);
 
     expect(await contestStatus(contest.id)).toBe(ContestStatus.ACTIVE);
     await expect(getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.CONTEST_STARTED_EMAILS, payload: { path: ['contestId'], equals: contest.id } } })).resolves.toBe(1);
