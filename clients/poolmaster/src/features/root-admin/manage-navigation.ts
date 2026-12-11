@@ -58,6 +58,9 @@ export const PROFILES_PATH = `${SPORTS_PATH}/profiles`;
 /** The global championship years (#2666), the Sports page's third tab. */
 export const CHAMPIONSHIP_YEARS_PATH = `${SPORTS_PATH}/championship-years`;
 
+/** Every synced slot and Game starting soon, or holding an open start finding (#3067), the Sports page's fourth tab. */
+export const UPCOMING_STARTS_PATH = `${SPORTS_PATH}/upcoming-starts`;
+
 /** Every system email and the email settings (#1872). */
 export const NOTIFICATIONS_PATH = '/manage/notifications';
 
@@ -155,6 +158,7 @@ const STATIC_BREADCRUMB_LABELS: Record<string, string> = {
   schedule: 'Schedule',
   profiles: 'Profiles',
   'championship-years': 'Championship years',
+  'upcoming-starts': 'Upcoming starts',
 };
 
 /** A sport's two lists, labelled in the sport's own words: "Tournaments", "Golfers". */
