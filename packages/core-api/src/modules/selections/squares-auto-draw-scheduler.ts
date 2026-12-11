@@ -1,11 +1,11 @@
 /**
- * SquaresAutoDrawScheduler — draws a squares board's numbers five minutes before its game kicks
- * off when nobody has drawn them yet (#1760). A board that fills draws at the claim that fills it
+ * SquaresAutoDrawScheduler — draws a squares board's numbers at its Game's lock (#3078) when
+ * nobody has drawn them yet (#1760). A board that fills draws at the claim that fills it
  * (`SquaresService.claim`), and the commissioner may still draw early by hand; this sweep catches
- * every board that reaches kickoff undrawn.
+ * every board that reaches its lock undrawn.
  *
- * Each sweep reads the boards whose game kicks off within the lead time, or is under way, as the
- * game stands now, so a moved kickoff needs no rescheduling: the next sweep reads the new time.
+ * Each sweep reads the boards whose Game's stored lock has passed, as the lock stands now, so a
+ * moved kickoff needs no rescheduling: the lock-time job moves the lock and the next sweep reads it.
  * It draws none itself (#1773): it queues one DRAW_SQUARES_BOARD job per due board, in one insert,
  * so a slate of boards kicking off in the same minute draws in parallel on the job runners, and
  * one slow or failing board holds up no other. Each job draws through `SquaresService.drawWhenDue`,

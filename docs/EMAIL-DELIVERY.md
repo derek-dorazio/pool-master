@@ -317,7 +317,7 @@ holds:
   correction lands first.
 - `rescheduleNoticeGapHours` ("Moved start emails"): how many hours after members are told an
   event's start moved before the feed's next move of it tells them again, 24 by default, from 1 to
-  168 (#1735). A move inside the gap is still written and reopens contests, but sends no email; it
+  168 (#1735). A move inside the gap is still written and moves the locks still ahead, but sends no email; it
   raises an `EVENT_START_FLAPPING` sync finding instead; once the feed leaves the start where it
   is, members are told the start it settled on, once. A root admin's own move always tells
   members. The sync reads whether they were told, and which start, from the reschedule emails'
@@ -495,7 +495,7 @@ sends a new receipt. The two formats nobody submits get theirs once their draw r
 contest's draw sends every entry its dealt picks ("Your sweepstakes picks"), and a squares draw sends
 every entry holding a box its boxes with their numbers, the away team's digit for the row and
 the home team's for the column ("Your numbers"), whether the commissioner drew or the numbers
-were drawn automatically when the grid filled or five minutes before kickoff (#1760). Claiming a
+were drawn automatically when the grid filled or at the game's lock (#1760, #3078). Claiming a
 box sends nothing, except the claim that fills the grid, which draws. A squares draw
 queues its receipts in one batch as it answers. A sweepstakes draw only marks itself as owing them,
 recording the event it dealt (`contest_draws.receipts_pending_sport_event_id`, #1171): the next
@@ -666,7 +666,7 @@ Event changed emails (`CONTEST_EVENT_CHANGED`, #845 C6 and C7) are queued when a
 `CANCELLED` (a root admin's transition, or its slots all cancelled), and when the start of a
 released (`SCHEDULED`) event moves. A postponement is a Game's, from the feed (#2013), and sends no
 event changed email. Each open or live
-contest on the event (not a draft one, nor a live one the change reopens, below) tells its league's active commissioners and the
+contest on the event (not a draft one) tells its league's active commissioners and the
 members owning an entry submitted for any of its events, one email per contest. The change
 only decides which contests are told and writes one `CONTEST_EVENT_CHANGED_EMAILS` background
 job per contest, in one insert (#1458); each job builds its contest's emails seconds later,
@@ -686,21 +686,10 @@ a job, and it emails only the owners of the entries with a tiebreaker guess on t
 tiebreaker game: Week 14"), saying the guess stays and can be changed until the new game starts.
 Its subject names the slot and its new game, so a later replacement is told again.
 
-Event postponed, picks are open again (`CONTEST_REOPENED`, #1808, #1910) goes when a postponement takes a live contest
-back to `OPEN` because its event's start is ahead again (#1792). Nothing reopens a contest while
-event-level `POSTPONED` is gone (#2013): #2015 reopens one whose cutoff moves back past now, and
-sends this email from the same write. The guarded write that reopens the
-contests writes one `CONTEST_REOPENED_EMAILS` job per contest it moved, as going live writes
-"Contest is live". The job tells every active league member, entered or not, in one email, that the event was
-postponed to its new day and the contest is open again, when picks close and a link to the
-contest. A
-contest that went live again, or reopened to another start, before the job ran is told nothing.
-It is in the Contest updates category and under the same plan feature as "New contest open". Its
-subject is the contest, the event and the start it reopened to, so a second
-postponement to a later start tells the league again. It is the only email about that change
-for the contests it reopens: the postponement, or the postponed event's moved start, writes no
-event changed job for them (#1910). Which contests reopen is decided once, in
-`EventLifecycleService`, for both.
+Event postponed, picks are open again (`CONTEST_REOPENED`, #1808, #1910) has no case left: since
+#3078 a contest's lock is frozen once it passes, so nothing takes a live contest back to `OPEN`,
+and nothing queues its `CONTEST_REOPENED_EMAILS` job. A job left queued from before still runs and
+tells a contest still open to that start. The email and its job retire in #3105.
 
 Results corrected (`CONTEST_RESULTS_CORRECTED`, 18.B) goes when a Season slot is re-settled
 after a result in it was corrected, by itself (#3060) or by a root admin: each `RESETTLE_CONTEST` job writes one
