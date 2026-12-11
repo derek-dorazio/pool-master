@@ -7,7 +7,6 @@ import {
   FINISHED_SPORT_EVENT_STATUSES,
   hasSportEventStarted,
   isSportEventStatusFinished,
-  isSportEventStatusStarted,
   NOT_OVER_SPORT_EVENT_STATUSES,
   SportEventStatus,
   STARTED_SPORT_EVENT_STATUSES,
@@ -17,7 +16,6 @@ const ALL = Object.values(SportEventStatus);
 
 describe('sport event status sets', () => {
   it('counts an event under way, completed or cancelled as started, and a draft, scheduled or postponed one as not', () => {
-    expect(ALL.filter(isSportEventStatusStarted).sort()).toEqual(['CANCELLED', 'COMPLETED', 'IN_PROGRESS']);
     expect([...STARTED_SPORT_EVENT_STATUSES].sort()).toEqual(['CANCELLED', 'COMPLETED', 'IN_PROGRESS']);
   });
 

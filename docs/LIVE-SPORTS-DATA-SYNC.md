@@ -451,8 +451,8 @@ For each provider event:
     its **status** only: its start, end, rounds and Game times still follow the feed through its
     slots, the one computation of its dates (domain-model-concepts §4 *Not in the model*). Skipping the dates under a hold would make
     the event disagree with its own slots.
-  - **A feed that keeps moving a start (#1735).** Every move is written, and reopens a contest a
-    later start moves back past its cutoff, as any move does. Only the members' change email waits:
+  - **A feed that keeps moving a start (#1735).** Every move is written, and moves the locks still
+    ahead with it; a lock that has passed stays (#3078), so no move reopens a contest. Only the members' change email waits:
     once they were told of a move (an event-changed email of kind RESCHEDULED on the outbox row,
     queued, sent or skipped), a feed's next move inside EMAIL_CONFIG's `rescheduleNoticeGapHours`
     (24 by default) sends none and raises `EVENT_START_FLAPPING` (WARNING) on the league, Provider

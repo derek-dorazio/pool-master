@@ -306,6 +306,8 @@ export interface SportEventRoundMatchGame extends DomainEntity {
   scheduledDate: Date | null;
   /** How precise `scheduledDate` is, as the feed sent it (#3068); null when it is null. */
   scheduledDatePrecision: StartPrecision | null;
+  /** When picks on the Game close (#3074): its own lock, kept apart from its kickoff; null with no kickoff yet. */
+  locksAt: Date | null;
   /** Neither side plays at home (#2047); its side results then say NONE for home or away. */
   isNeutralSite: boolean;
   status: MatchStatus;

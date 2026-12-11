@@ -1745,11 +1745,15 @@ describe('Contract verification (root admin)', () => {
         expect(res.statusCode).toBe(200);
         return ActivityListResponseSchema.parse(res.json()).jobs;
       };
-      let jobs = await readActivity();
-      for (let tries = 0; jobs[0]?.status !== 'SUCCEEDED' && tries < 50; tries += 1) {
+      // The sync, and a lock-time job queued with each event it created (#3078).
+      const syncOf = (read: readonly { type: string; status: string }[]) => read.find((each) => each.type === 'SYNC_LEAGUE_EVENTS');
+      let all = await readActivity();
+      for (let tries = 0; syncOf(all)?.status !== 'SUCCEEDED' && tries < 50; tries += 1) {
         await new Promise((resolve) => { setTimeout(resolve, 100); });
-        jobs = await readActivity();
+        all = await readActivity();
       }
+      expect(new Set(all.filter((each) => each.type === 'REFRESH_EVENT_LOCKS').map((each) => each.sportEventId)).size).toBe(2);
+      const jobs = all.filter((each) => each.type === 'SYNC_LEAGUE_EVENTS');
       expect(jobs).toHaveLength(1);
       const [job] = jobs;
       expect(job).toMatchObject({ id: queued.id, status: 'SUCCEEDED', result: { sportLeagueSeasonIds: [seasonId], created: 2, updated: 0, skipped: 0 } });

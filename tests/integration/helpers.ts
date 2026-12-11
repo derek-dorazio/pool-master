@@ -175,6 +175,7 @@ import { SeasonCompetitionStatusService } from '../../packages/core-api/src/modu
 import { PrismaSeasonCompetitionStatusRepository } from '../../packages/core-api/src/adapters/prisma-season-competition-status-repository';
 import { PrismaProviderSyncFindingRepository } from '../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
 import { PrismaSportLeagueSeasonRepository } from '../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
+import { LockTimeService } from '../../packages/core-api/src/modules/events/lock-time-service';
 import { ParticipantService } from '../../packages/core-api/src/modules/participants/service';
 import { ActivityService } from '../../packages/core-api/src/modules/activity/activity-service';
 import { customersModule } from '../../packages/core-api/src/modules/customers/routes';
@@ -317,7 +318,13 @@ export function integrationSlotStatuses(
     eventLifecycle: wiring.eventLifecycle ?? integrationEventLifecycle(prisma),
     domainEvents: wiring.domainEvents ?? testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue }),
     findings: integrationSyncFindings(prisma),
+    locks: integrationLockTimes(prisma),
   });
+}
+
+/** The lock time service (#3077) as index.ts builds it: the one writer of slot and Game locks. */
+export function integrationLockTimes(prisma: PrismaClient = getAppPrisma()): LockTimeService {
+  return new LockTimeService({ seasons: new PrismaSportLeagueSeasonRepository(prisma), now: () => new Date() });
 }
 
 /**
@@ -598,6 +605,8 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   const liveStandings = createLiveStandings(prisma, { email, jobs: backgroundJobs.queue, readConfig: () => settings.get(EMAIL_SETTINGS), appBaseUrl: readApplicationBaseUrl(process.env), logger: testApp.log, planEntitlements });
   const runner = backgroundJobs.runWith({
     SYNC_LEAGUE_EVENTS: (payload, context) => leagueEventsSync.run(payload, context),
+    // Each new or moved event's locks (#3077, #3078), as index.ts wires it.
+    REFRESH_EVENT_LOCKS: (payload) => integrationLockTimes(prisma).refreshEventLocks(payload.sportEventId),
     SPORT_EVENT_LIVE_STANDINGS: sportEventLiveStandingsJobHandler(liveStandings, () => new Date()),
     CONTEST_LIVE_STANDINGS: contestLiveStandingsJobHandler(liveStandings, () => new Date()),
     CONTEST_STARTED_EMAILS: (payload) => contestEmailJobs.contestStarted(payload),

@@ -7,6 +7,7 @@ import { NO_JOBS_FOR_WRITE } from '../../packages/core-api/src/modules/backgroun
 import type { MatchResultWrite, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
 import { HomeAway, MatchEnding, MatchSideOutcome, MatchStatus, PeriodKind, gameNumbered, type ProviderCode } from '@poolmaster/shared/domain';
 import { mapGameAtProvider } from './game-provider-mappings';
+import { refreshEventLockRows } from './lock-rows';
 import { timedPrecisionOf } from './timed-starts';
 import type { SportEventRoundMatch } from '@poolmaster/shared/domain';
 
@@ -38,6 +39,11 @@ export interface MatchRowCreate {
   /** Created on Game 1 with it: a provider's id for the game. */
   /** The Game's id at a provider, under its league's mapping of the provider (#2678). */
   providerMapping?: { providerCode: ProviderCode; externalId: string };
+  /**
+   * `'queued'` leaves the lock-time job queued rather than run, so the Game and its slot hold no
+   * lock yet: for a test of that job's first run. Left out, the job runs and they lock.
+   */
+  locks?: 'queued';
 }
 
 /** A match row with its two sides, by side number, as a raw seed reads it. */
@@ -66,7 +72,7 @@ export function rowSideId(match: { sides: readonly { id: string; sideNumber: num
  * standings. A result needs a released event and both teams.
  */
 export async function createMatchRow(prisma: PrismaClient, input: MatchRowCreate) {
-  const { sportEventId, sportEventRoundId, matchNumber, teams, isNeutralSite, scheduledDate = null, result, inProgress = false, periods = [], providerMapping } = input;
+  const { sportEventId, sportEventRoundId, matchNumber, teams, isNeutralSite, scheduledDate = null, result, inProgress = false, periods = [], providerMapping, locks } = input;
   const homeAwayOf = (sideNumber: number) => {
     if (isNeutralSite) return HomeAway.NONE;
     return sideNumber === 1 ? HomeAway.AWAY : HomeAway.HOME;
@@ -90,6 +96,8 @@ export async function createMatchRow(prisma: PrismaClient, input: MatchRowCreate
   }]);
   const game = await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: id, gameNumber: 1 } });
   if (providerMapping) await mapGameAtProvider(prisma, game, providerMapping.externalId, providerMapping.providerCode);
+  // The Game and its slot lock from its kickoff, as the lock-time job a Game write queues locks them (#3078).
+  if (locks !== 'queued') await refreshEventLockRows(prisma, [sportEventId]);
   if (inProgress && !result) {
     await matches.applyStatuses([{ id, status: MatchStatus.IN_PROGRESS }]);
     await prisma.sportEventRoundMatchGame.update({ where: { id: game.id }, data: { status: MatchStatus.IN_PROGRESS } });

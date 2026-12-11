@@ -15,7 +15,6 @@ import type {
 } from '@poolmaster/shared/db';
 import {
   ContestEntryStatus,
-  MatchStatus,
   SeasonSlotStatus,
   contestEntrySlotStatus,
   entrySlotOfCoveredSlot,
@@ -24,13 +23,12 @@ import {
   type ContestEntry,
   type SportEvent,
   type SportEventRoundMatch,
-  hasSportEventStarted,
+  isLocked,
   isSportEventStatusFinished,
   rankTallies,
   openingRoundNumber,
 } from '@poolmaster/shared/domain';
 import { contestWeeksOf } from './contest-weeks';
-import { hasRoundMatchStarted } from './entry-window';
 import { survivorRun, type SurvivorRun, type SurvivorWeek } from '../scoring-families/head-to-head/survivor';
 import { weeklySeasonTeamPicks, type TeamPick } from '../scoring-families/head-to-head/game-picks';
 
@@ -119,14 +117,7 @@ export async function loadSurvivorWeeks(
   const matches = own ? [...otherMatches, ...own.matches] : otherMatches;
   const played = contestWeeksOf(contest, eventsById);
   const weeks: Omit<SurvivorSeasonWeek, 'weekNumber'>[] = played.map(({ slot, event, roundOfEvent, name, startDate }) => {
-    const eventGames = matches.filter((match) => match.sportEventId === event.id);
-    const games = eventGames.filter((match) => match.slot.seasonSlotId === slot.seasonSlotId);
-    const openingRound = openingRoundNumber(eventGames);
-    // The slot playing the event's opening round. An event with no games yet opens with the first
-    // of its slots in play order, which then starts with the event.
-    const opensEvent = eventGames.length === 0
-      ? played.find((each) => each.event.id === event.id)?.slot === slot
-      : games.some((match) => match.roundNumber === openingRound);
+    const games = matches.filter((match) => match.sportEventId === event.id && match.slot.seasonSlotId === slot.seasonSlotId);
     const roundNumber = openingRoundNumber(games);
     return {
       contestSeasonSlotId: slot.contestSeasonSlotId,
@@ -136,13 +127,9 @@ export async function loadSurvivorWeeks(
       roundOfEvent,
       name,
       startDate,
-      // The slot playing the event's opening round starts with the event; any other slot (a later
-      // round, or the first covered one after a play-in the contest leaves out) at its first game,
-      // its games with no time yet waiting on theirs (#785, #2016).
-      started: opensEvent
-        ? hasSportEventStarted(event, now)
-        : isSportEventStatusFinished(event.status)
-          || games.some((match) => match.status !== MatchStatus.CANCELLED && hasRoundMatchStarted(match, event, openingRound, now)),
+      // A week starts at its slot's lock (#3078): the stored lock, never the feed's start or status.
+      // A slot with no lock yet has not started; a finished event's weeks all have.
+      started: isSportEventStatusFinished(event.status) || isLocked(slot, now),
       // A cancelled slot counts for nothing (#743), decided on the slot (18.A).
       cancelled: slot.status === SeasonSlotStatus.CANCELLED,
       games,

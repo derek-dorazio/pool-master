@@ -131,7 +131,7 @@ describe('SDK Functional: a contest\'s event changes only in Set up', () => {
     expect(await coverageOf()).toEqual([rightRace]);
   });
 
-  it('shows each covered slot\'s pick window on the contest read: closed in Set up, open once the contest opens, closing at the race\'s start and hidden until then (#2016)', async () => {
+  it('shows each covered slot\'s pick window on the contest read: closed in Set up, open once the contest opens, closing at the race\'s lock and hidden until then (#2016, #3078)', async () => {
     const admin = await buildRegisteredUser({ displayName: 'Race Steward' });
     await promoteToRootAdmin(admin);
     const a = admin.client;
@@ -145,6 +145,8 @@ describe('SDK Functional: a contest\'s event changes only in Set up', () => {
       driverIds.push(id);
     }
     const raceStart = '2099-03-01T19:30:00.000Z';
+    // Picks close at the race's lock: its league's lock profile locks five minutes before the start (#3078).
+    const raceLock = '2099-03-01T19:25:00.000Z';
     const race = await releasedRace(a, nascar.id, driverIds, 'Window 300', raceStart, `window ${RUN}`);
     const { commissioner, league } = await buildLeagueWithCommissioner({ displayName: 'Window Chief', leagueName: `Window Row ${RUN}` });
     const c = commissioner.client;
@@ -161,9 +163,9 @@ describe('SDK Functional: a contest\'s event changes only in Set up', () => {
       return { isPickingOver: contest.isPickingOver, slots: contest.coveredSlots.map(({ closesAt, isOpen, isRevealed }) => ({ closesAt, isOpen, isRevealed })) };
     };
 
-    expect(await windowOf()).toEqual({ isPickingOver: false, slots: [{ closesAt: raceStart, isOpen: false, isRevealed: false }] });
+    expect(await windowOf()).toEqual({ isPickingOver: false, slots: [{ closesAt: raceLock, isOpen: false, isRevealed: false }] });
 
     expect((await openContest({ client: c, path: { id: league.id, contestId } })).data?.contest.status).toBe(ContestStatus.OPEN);
-    expect(await windowOf()).toEqual({ isPickingOver: false, slots: [{ closesAt: raceStart, isOpen: true, isRevealed: false }] });
+    expect(await windowOf()).toEqual({ isPickingOver: false, slots: [{ closesAt: raceLock, isOpen: true, isRevealed: false }] });
   });
 });

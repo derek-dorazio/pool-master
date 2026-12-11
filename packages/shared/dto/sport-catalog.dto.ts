@@ -549,7 +549,7 @@ export type SportLeagueSeasonSlotResponse = z.infer<typeof SportLeagueSeasonSlot
 
 const SportLeagueSeasonCompetitionSlotDtoSchema = SportLeagueSeasonSlotDtoSchema.extend({
   sportEventId: z.uuid().nullable().describe('The event covering it; null while it is free, as a test slot is before its test event is made on it.'),
-  takesTestEvent: z.boolean().describe('Whether a test event can be made on it now (createEvent): a free test slot of its league\'s current Season.'),
+  takesTestEvent: z.boolean().describe('Whether a test event can be made on it now (createEvent): a free test slot of its league\'s current Season whose lock has not passed (#3078).'),
   placedByWindow: z.boolean().describe('Whether the league\'s selected provider places its games by date window (DATE_WINDOW).'),
   placedByConfirmedGames: z.boolean().describe('Whether the league\'s selected provider places its games by confirmation (REST_OF_PHASE, #2349): a root admin confirms them through getSeasonSlotGames and setSeasonSlotGames (#2375).'),
   needsDates: z.boolean().describe('Whether it still needs its dates (#1924): placed by date window, with no window or only a tentative one, in a Season the sync reads (the current one or a later one).'),

@@ -162,6 +162,14 @@ describe('SportEventService.createEvent', () => {
     expect(created.tierCount).toBe(6);
   });
 
+  it('writes the new event\'s lock-time job with it, so its slot locks once the job runs (#3078)', async () => {
+    const { store, service, sportLeague } = setup();
+
+    const created = await service.createEvent({ seasonSlotIds: [store.addTestSlot(sportLeague, MANUAL_INPUT.startDate)], name: MANUAL_INPUT.name });
+
+    expect(store.backgroundJobs.filter((job) => job.type === BackgroundJobType.REFRESH_EVENT_LOCKS).map((job) => job.payload)).toEqual([{ sportEventId: created.event.id }]);
+  });
+
   it('puts each event in its sport league\'s current Season, the league\'s own, so a year later the same event goes in the new Season', async () => {
     const { store, service, sportLeague } = setup();
 
@@ -1055,7 +1063,7 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
 
     expect(changes).toEqual([{ sportEventId: eventId, externalId: 'pga-2026-a', changed: ['name', 'venue', 'startDate', 'endDate'], membersToldRecently: false }]);
     expect(await sportEvents.findById(eventId)).toEqual(expect.objectContaining({ name: 'Alpha Invitational', venue: 'B Links', startDate: moved.startDate, endDate: moved.endDate }));
-    expect(notice.sportEventChangedJobs).toHaveBeenCalledWith({ id: eventId, startDate: moved.startDate }, { kind: 'RESCHEDULED', previousStart: listed.startDate }, { reopening: new Set() });
+    expect(notice.sportEventChangedJobs).toHaveBeenCalledWith({ id: eventId, startDate: moved.startDate }, { kind: 'RESCHEDULED', previousStart: listed.startDate });
   });
 
   it('moves a start the feed moved again inside the gap after members were told, but tells nobody and says so; it asks only of the events whose start moved (#1735)', async () => {
@@ -1085,7 +1093,7 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
     expect(changes).toEqual([]);
     expect(lastToldStarts).toHaveBeenCalledWith([eventId]);
     expect(notice.sportEventChangedJobs).toHaveBeenCalledTimes(1);
-    expect(notice.sportEventChangedJobs).toHaveBeenCalledWith({ id: eventId, startDate: listed.startDate }, { kind: 'RESCHEDULED', previousStart: told }, { reopening: new Set() });
+    expect(notice.sportEventChangedJobs).toHaveBeenCalledWith({ id: eventId, startDate: listed.startDate }, { kind: 'RESCHEDULED', previousStart: told });
   });
 
   it('tells nothing more of an event whose start members were told, or were never told of a move, and asks nothing of one the feed moved this run (#1735)', async () => {

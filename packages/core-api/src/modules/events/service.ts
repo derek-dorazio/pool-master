@@ -14,6 +14,7 @@
  * the event is ready first.
  */
 
+import { randomUUID } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import type {
@@ -355,6 +356,7 @@ const TEST_EVENT_SLOT_REFUSALS: Readonly<Record<TestEventSlotRefusal, (seasonSlo
   SEASON_SLOT_NOT_CURRENT: (seasonSlotId, sportLeagueName) =>
     new SportEventError(`Season slot ${seasonSlotId} is not in ${sportLeagueName}'s current Season.`, 'SEASON_SLOT_NOT_CURRENT', 422),
   SEASON_SLOT_TAKEN: (seasonSlotId) => new SportEventError(`Season slot ${seasonSlotId} already has an event.`, 'SEASON_SLOT_TAKEN', 409),
+  SEASON_SLOT_LOCK_PASSED: (seasonSlotId) => new SportEventError(`Season slot ${seasonSlotId} already locked, so an event made on it could never open.`, 'SEASON_SLOT_LOCK_PASSED', 409),
 };
 
 /** What a root admin may change on an event: never its dates, which are its slots' (#2004). */
@@ -449,8 +451,9 @@ export class SportEventService {
     const { sportLeague } = await this.resolveSportLeague(first.sportLeagueId);
     for (const found of founds) {
       const refusal = testEventSlotRefusal(
-        { isTestData: found.slot.isTestData, sportEventId: found.sportEventId },
+        { isTestData: found.slot.isTestData, sportEventId: found.sportEventId, locksAt: found.slot.locksAt },
         found.sportLeagueSeasonId === sportLeague.currentSeasonId,
+        this.deps.now(),
       );
       if (refusal !== null) throw TEST_EVENT_SLOT_REFUSALS[refusal](found.slot.id, sportLeague.name);
     }
@@ -1264,12 +1267,17 @@ export class SportEventService {
   ): Promise<SportEventAdminSummary[]> {
     if (editions.length === 0) return [];
     let events: SportEvent[];
+    // Each new event's slots and Games lock once the lock-time job works them out (#3078): its job
+    // is written with the events, so it needs their ids first.
+    const ids = editions.map(() => randomUUID());
+    const created = await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENTS_CREATED, sportEventIds: ids });
     try {
-      events = await this.deps.sportEvents.createMany(editions.map((edition) => edition.event));
+      events = await this.deps.sportEvents.createMany(editions.map((edition) => edition.event), { ids, jobs: created.jobs });
     } catch (error) {
       if (isSlotConflict(error)) throw new SportEventError('That slot already has an event.', 'SEASON_SLOT_TAKEN', 409);
       throw error;
     }
+    created.queued();
     // Each event's rounds are played in its slots, read back in play order (#2006): one read for them all.
     const slotsByEvent = await this.deps.sportEvents.findSlots(events.map((event) => event.id));
     const schedules = events.map((event, index) => ({

@@ -23,6 +23,7 @@ import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportPlay } from '../../support/sport-play';
 import { createMatchRow } from '../../support/match-rows';
 import { participantLeagueIdForSport } from '../../support/participant-league';
+import { gameLocksAt } from '../event-locks';
 import { expectDefined } from '../../support/expect-defined';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { copiedRulesConfigurationId } from '../../support/rules-configuration';
@@ -285,8 +286,8 @@ describe('PrismaEventPageRepository.findSlotsNotOver dates a slot by its own dat
   });
 });
 
-describe('createContestOpeningReader.nextSquaresKickoff', () => {
-  it('gives the kickoff of the next game a squares contest could still be played on, and none once the last is cancelled', async () => {
+describe('createContestOpeningReader.nextSquaresLock', () => {
+  it('gives the lock of the next game a squares contest could still be played on, the job\'s lock before its kickoff, and none once the last is cancelled', async () => {
     const prisma = getPrisma();
     const edition = await freshEventEdition(prisma, { sport: Sport.FOOTBALL });
     // A slot whose Games take squares (#2050).
@@ -308,8 +309,11 @@ describe('createContestOpeningReader.nextSquaresKickoff', () => {
     const state = await reader.findById(sportEvent.id);
     if (state === null) throw new Error('The event was not read back.');
 
-    expect(await reader.nextSquaresKickoff(state, NOW)).toEqual(new Date('2030-01-24T20:00:00.000Z'));
+    const aheadGame = await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: ahead.id, gameNumber: 1 }, select: { id: true } });
+    const aheadLock = expectDefined(await gameLocksAt(aheadGame.id), 'lock');
+    expect(aheadLock.getTime()).toBeLessThan(new Date('2030-01-24T20:00:00.000Z').getTime());
+    expect(await reader.nextSquaresLock(state, NOW)).toEqual(aheadLock);
     await prisma.sportEventRoundMatchGame.updateMany({ where: { sportEventRoundMatchId: ahead.id }, data: { status: 'CANCELLED' } });
-    expect(await reader.nextSquaresKickoff(state, NOW)).toBeNull();
+    expect(await reader.nextSquaresLock(state, NOW)).toBeNull();
   });
 });

@@ -94,6 +94,16 @@ export const DomainEventType = {
    */
   SEASON_SLOTS_RESCHEDULED: 'SEASON_SLOTS_RESCHEDULED',
   /**
+   * A root admin set a Season slot's date window (#2149): the window service's write. A slot with no
+   * Game lock or start locks by its window (#3078), so its event's locks are worked out again.
+   */
+  SEASON_SLOT_WINDOW_SET: 'SEASON_SLOT_WINDOW_SET',
+  /**
+   * Sport events were made on their Season slots (#3078): a root admin's test event, or the events
+   * sync's new editions. Their slots and Games have no lock until the lock-time job works them out.
+   */
+  SPORT_EVENTS_CREATED: 'SPORT_EVENTS_CREATED',
+  /**
    * A Season slot no event plays and no contest covers was cancelled because its feed lists no game
    * in it (#2030, 26.4c): a rating window's calendar week the read found empty, such as a week after
    * the regular season ends. Said by `SlotStatusService.cancelUnplayedWeek`. Unlike
@@ -166,11 +176,6 @@ export interface SportEventRescheduled {
   /** The event with its new start. */
   sportEvent: Pick<SportEvent, 'id' | 'startDate' | 'status'>;
   previousStart: Date;
-  /**
-   * The live contests the new start reopens, told by their reopen's email instead (#1910): those
-   * whose cutoff the new start moves back past now (#2015), as the reopen job will find them.
-   */
-  reopeningContestIds: ReadonlySet<string>;
   /**
    * The feed moved the start again within the email settings' gap of the members being told of an
    * earlier move (#1735): the change email waits, but every other follow-up (a reopen) still runs.
@@ -330,6 +335,20 @@ export interface SportEventAutoLifecycleSwitchedOn {
   sportEventId: string;
 }
 
+/** A Season slot's window, as a root admin set it. */
+export interface SeasonSlotWindowSet {
+  type: typeof DomainEventType.SEASON_SLOT_WINDOW_SET;
+  seasonSlotId: string;
+  /** The event playing the slot; null while no event plays it, when no lock hangs on the window yet. */
+  sportEventId: string | null;
+}
+
+/** New sport events, each on its Season slots. */
+export interface SportEventsCreated {
+  type: typeof DomainEventType.SPORT_EVENTS_CREATED;
+  sportEventIds: readonly string[];
+}
+
 /** Every domain event: one member per entity change, discriminated by `type`. */
 /**
  * Season slots whose dates changed (#2015, #2689): first set, moved earlier or moved later, by the
@@ -455,7 +474,7 @@ export interface LeagueChampionshipYearClosed {
   championshipYear: number;
 }
 
-export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | SportEventResultsChanged | SportEventGamesChanged | GameDecided | MatchGameDecided | GamePeriodScored | ContestEntrySlotStatusChanged | ContestStatusChanged | SportEventFieldSynced | ParticipantProviderMapped | MatchStatusChanged | GamesPostponedOrMoved | GamePicksVoided | SlotTiebreakerGamesChanged | SeasonSlotStatusChanged | SeasonCompetitionStatusChanged | SeasonSlotsRescheduled | SeasonSlotFoundUnplayed | SportEventAutoLifecycleSwitchedOn | GamePlayerStatsChanged | GamePlayerScoresWritten | PlayerFieldRowsWritten | PlayerRatingsWritten | ContestResultsCorrected | SettledSlotCorrected | SportLeagueSeasonCreated | EntryReminderHoursChanged | LeagueChampionshipYearClosed;
+export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | SportEventResultsChanged | SportEventGamesChanged | GameDecided | MatchGameDecided | GamePeriodScored | ContestEntrySlotStatusChanged | ContestStatusChanged | SportEventFieldSynced | ParticipantProviderMapped | MatchStatusChanged | GamesPostponedOrMoved | SeasonSlotWindowSet | SportEventsCreated | GamePicksVoided | SlotTiebreakerGamesChanged | SeasonSlotStatusChanged | SeasonCompetitionStatusChanged | SeasonSlotsRescheduled | SeasonSlotFoundUnplayed | SportEventAutoLifecycleSwitchedOn | GamePlayerStatsChanged | GamePlayerScoresWritten | PlayerFieldRowsWritten | PlayerRatingsWritten | ContestResultsCorrected | SettledSlotCorrected | SportLeagueSeasonCreated | EntryReminderHoursChanged | LeagueChampionshipYearClosed;
 
 /** The member of `DomainEvent` whose type is `T`. */
 export type DomainEventOf<T extends DomainEventType> = Extract<DomainEvent, { type: T }>;

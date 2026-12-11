@@ -7,6 +7,7 @@
  * a roster row's window is short. No mocks.
  */
 import { expect } from '@jest/globals';
+import { newEventIds } from '../../support/sport-event-rows';
 import { randomUUID } from 'node:crypto';
 import { calendarWeek, ParticipantType, Sport, SeasonSlotStatus, SportEventStatus } from '@poolmaster/shared/domain';
 import { PrismaPlayerRatingRepository, PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
@@ -30,7 +31,7 @@ async function eventOn(sportLeagueId: string, sportLeagueSeasonId: string, seaso
   const prisma = getPrisma();
   const edition = await freshEventEdition(prisma, { sport: Sport.BASKETBALL, sportLeagueId, championshipYear: 2027 });
   // Made as the events sync makes one on a week the feed has not dated yet: its start is the feed's.
-  const [event] = await new PrismaSportEventRepository(prisma).createMany([{ ...edition, sportLeagueSeasonId, name: `Week ${randomUUID().slice(0, 8)}`, startDate: OPENER_2027, status: SportEventStatus.SCHEDULED, autoLifecycleEnabled: true, seasonSlotIds: [seasonSlotId] }]);
+  const [event] = await new PrismaSportEventRepository(prisma).createMany([{ ...edition, sportLeagueSeasonId, name: `Week ${randomUUID().slice(0, 8)}`, startDate: OPENER_2027, status: SportEventStatus.SCHEDULED, autoLifecycleEnabled: true, seasonSlotIds: [seasonSlotId] }], newEventIds(1));
   return event.id;
 }
 

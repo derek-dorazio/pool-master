@@ -11,7 +11,8 @@ import {
 import { PrismaSlotStatusRepository } from '../../../packages/core-api/src/adapters/prisma-slot-status-repository';
 import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events';
 import { SlotStatusService } from '../../../packages/core-api/src/modules/events/slot-status-service';
-import { uniqueTestSlotLabel } from '../../support/test-slots';
+import { linkTestSlot, uniqueTestSlotLabel } from '../../support/test-slots';
+import { refreshEventLockRows } from '../../support/lock-rows';
 import { testDomainEvents } from '../../support/domain-events';
 import { expectDefined } from '../../support/expect-defined';
 import { fixtureSeasonId } from '../../support/event-edition';
@@ -19,7 +20,7 @@ import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
-import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationEventLifecycle, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { integrationLockTimes, cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationEventLifecycle, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { ErrorEnvelopeSchema, SportEventResponseSchema } from '@poolmaster/shared/dto';
 import { recordStatements, statementCounts } from '../statement-log';
 import { expectSecondRunWritesNothing } from '../run-twice';
@@ -38,7 +39,7 @@ beforeEach(() => cleanupTestData());
 const KICKOFF = new Date('2027-01-10T18:00:00.000Z');
 
 /** A football week of `games` single games in one slot, scheduled unless `status` says otherwise, its lifecycle automatic. */
-async function week(games: number, status: 'SCHEDULED' | 'DRAFT' = 'SCHEDULED') {
+async function week(games: number, status: 'SCHEDULED' | 'DRAFT' = 'SCHEDULED', options: { testSlot?: boolean } = {}) {
   const prisma = getPrisma();
   const sport = await prisma.sport.upsert({
     where: { sport: Sport.FOOTBALL },
@@ -56,6 +57,7 @@ async function week(games: number, status: 'SCHEDULED' | 'DRAFT' = 'SCHEDULED') 
     status,
     autoLifecycleEnabled: true,
   });
+  if (options.testSlot === true) await linkTestSlot(prisma, event);
   await createRoundRows(prisma, new PrismaSportEventRoundRepository(getAppPrisma()), event, [{ roundNumber: 1, scheduledDate: KICKOFF }]);
   const teams = await Promise.all(Array.from({ length: games * 2 }, (_, index) => prisma.participant.create({ data: { sportLeagueId: sportLeague.id, name: `Team ${index}`, participantType: 'TEAM' } })));
   const field = new PrismaSportEventParticipantRepository(getAppPrisma());
@@ -72,6 +74,8 @@ async function week(games: number, status: 'SCHEDULED' | 'DRAFT' = 'SCHEDULED') 
     ],
     isNeutralSite: false, scheduledDate: KICKOFF, scheduledDatePrecision: StartPrecision.DATE_TIME, advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null,
   })));
+  // The Games lock from their kickoffs, as the job the bracket's write queues locks them (#3078).
+  await refreshEventLockRows(prisma, [event.id]);
   const slot = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
   return { event, matchIds, seasonSlotId: slot.sportLeagueSeasonCompetitionSlotId };
 }
@@ -84,6 +88,7 @@ function service() {
     eventLifecycle: integrationEventLifecycle(),
     domainEvents: testDomainEvents(),
     findings: integrationSyncFindings(),
+    locks: integrationLockTimes(),
   });
 }
 
@@ -108,11 +113,12 @@ describe('status bubbling from Matches to the Season slot to the event (#2013)',
 
     await moveMatches(event.id, [{ id: expectDefined(matchIds[0], 'match'), status: MatchStatus.IN_PROGRESS }]);
     await moveMatches(event.id, [{ id: expectDefined(matchIds[0], 'match'), status: MatchStatus.IN_PROGRESS }]);
-    expect(await queuedTypes(event.id)).toEqual([BackgroundJobType.REFRESH_SEASON_COMPETITION_STATUS, BackgroundJobType.REFRESH_SLOT_STATUS]);
+    // A cancelled Game takes no lock, so any status change refreshes the event's locks too (#3078).
+    expect(await queuedTypes(event.id)).toEqual([BackgroundJobType.REFRESH_EVENT_LOCKS, BackgroundJobType.REFRESH_SEASON_COMPETITION_STATUS, BackgroundJobType.REFRESH_SLOT_STATUS]);
 
     await expect(service().refreshSlots(event.id)).resolves.toEqual({ changedCount: 1 });
     expect(await seasonSlotStatus(seasonSlotId)).toBe(SeasonSlotStatus.IN_PROGRESS);
-    expect(await queuedTypes(event.id)).toEqual([BackgroundJobType.ACTIVATE_EVENT_CONTESTS, BackgroundJobType.REFRESH_EVENT_STATUS, BackgroundJobType.REFRESH_SEASON_COMPETITION_STATUS, BackgroundJobType.REFRESH_SLOT_STATUS]);
+    expect(await queuedTypes(event.id)).toEqual([BackgroundJobType.ACTIVATE_EVENT_CONTESTS, BackgroundJobType.REFRESH_EVENT_LOCKS, BackgroundJobType.REFRESH_EVENT_STATUS, BackgroundJobType.REFRESH_SEASON_COMPETITION_STATUS, BackgroundJobType.REFRESH_SLOT_STATUS]);
 
     await expect(service().refreshEvent(event.id)).resolves.toEqual({ changedCount: 1 });
     expect(await eventStatus(event.id)).toBe(SportEventStatus.IN_PROGRESS);
@@ -184,6 +190,49 @@ describe('status bubbling from Matches to the Season slot to the event (#2013)',
     expect(moved).toBe(false);
     expect(await seasonSlotStatus(seasonSlotId)).toBe(SeasonSlotStatus.SCHEDULED);
     expect(await queuedTypes(event.id)).toEqual([]);
+  });
+
+  it('[leaves-others] PrismaSlotStatusRepository.transitionStatus with startsNow moves a test slot\'s posted start and its first Match and its Games to that moment as a timed kickoff, leaving its later Match and Games', async () => {
+    const test = await week(2, 'SCHEDULED', { testSlot: true });
+    const LATER = new Date(KICKOFF.getTime() + 24 * 60 * 60_000);
+    const [firstMatchId, laterMatchId] = [expectDefined(test.matchIds[0], 'first match'), expectDefined(test.matchIds[1], 'later match')];
+    await getPrisma().sportEventRoundMatch.update({ where: { id: laterMatchId }, data: { scheduledDate: LATER } });
+    await getPrisma().sportEventRoundMatchGame.updateMany({ where: { sportEventRoundMatchId: laterMatchId }, data: { scheduledDate: LATER } });
+    const kickoffs = async (matchId: string) => ({
+      match: await getPrisma().sportEventRoundMatch.findUniqueOrThrow({ where: { id: matchId }, select: { scheduledDate: true, scheduledDatePrecision: true } }),
+      games: await getPrisma().sportEventRoundMatchGame.findMany({ where: { sportEventRoundMatchId: matchId }, select: { scheduledDate: true } }),
+    });
+    const laterBefore = await kickoffs(laterMatchId);
+    const now = new Date();
+
+    expect(await new PrismaSlotStatusRepository(getAppPrisma()).transitionStatus(test.seasonSlotId, { from: SeasonSlotStatus.SCHEDULED, to: SeasonSlotStatus.IN_PROGRESS, startsNow: now }, [])).toBe(true);
+
+    expect((await getPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: test.seasonSlotId }, select: { startsAt: true } })).startsAt).toEqual(now);
+    const first = await kickoffs(firstMatchId);
+    expect(first.match).toEqual({ scheduledDate: now, scheduledDatePrecision: StartPrecision.DATE_TIME });
+    expect(first.games.length).toBeGreaterThan(0);
+    for (const game of first.games) expect(game.scheduledDate).toEqual(now);
+    expect(await kickoffs(laterMatchId)).toEqual(laterBefore);
+  });
+
+  it('PrismaSlotStatusRepository.transitionStatus with startsNow moves no start of a real slot, nor a test slot\'s kickoff or posted start already behind that moment', async () => {
+    const real = await week(1);
+    const test = await week(1, 'SCHEDULED', { testSlot: true });
+    const slots = new PrismaSlotStatusRepository(getAppPrisma());
+    const now = new Date(KICKOFF.getTime() + 60 * 60_000);
+    const starts = async (seasonSlotId: string, matchId: string) => ({
+      slot: (await getPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: seasonSlotId }, select: { startsAt: true } })).startsAt,
+      match: (await getPrisma().sportEventRoundMatch.findUniqueOrThrow({ where: { id: matchId }, select: { scheduledDate: true } })).scheduledDate,
+    });
+    const realBefore = await starts(real.seasonSlotId, expectDefined(real.matchIds[0], 'match'));
+    const testBefore = await starts(test.seasonSlotId, expectDefined(test.matchIds[0], 'match'));
+
+    expect(await slots.transitionStatus(real.seasonSlotId, { from: SeasonSlotStatus.SCHEDULED, to: SeasonSlotStatus.IN_PROGRESS, startsNow: new Date() }, [])).toBe(true);
+    expect(await slots.transitionStatus(test.seasonSlotId, { from: SeasonSlotStatus.SCHEDULED, to: SeasonSlotStatus.COMPLETED, startsNow: now }, [])).toBe(true);
+
+    expect(await starts(real.seasonSlotId, expectDefined(real.matchIds[0], 'match'))).toEqual(realBefore);
+    expect(testBefore.match).toEqual(KICKOFF);
+    expect(await starts(test.seasonSlotId, expectDefined(test.matchIds[0], 'match'))).toEqual(testBefore);
   });
 
   it('[leaves-others] PrismaSlotStatusRepository.transitionStatus moves its own slot from the status it was read in, leaving another event\'s slot', async () => {
@@ -276,6 +325,36 @@ describe('a root admin setting a slot\'s status (#2013)', () => {
     await service().refreshSlots(event.id);
 
     expect(await statusSet(seasonSlotId)).toEqual({ status: SeasonSlotStatus.COMPLETED, statusSetAt: null, statusSetByUserId: null });
+  });
+
+  it('[leaves-others] startTestSlotNow: a root admin starting a test slot moves its posted start and its first game\'s kickoff to then and passes both locks in the same request, leaving its later game\'s kickoff, while another event\'s real slot started the same way keeps its starts and its locks', async () => {
+    const admin = await createTestUser({ displayName: 'Test Slot Start Admin', isRootAdmin: true });
+    const test = await week(2, 'SCHEDULED', { testSlot: true });
+    const LATER = new Date(KICKOFF.getTime() + 24 * 60 * 60_000);
+    const laterMatchId = expectDefined(test.matchIds[1], 'later match');
+    await getPrisma().sportEventRoundMatch.update({ where: { id: laterMatchId }, data: { scheduledDate: LATER } });
+    await refreshEventLockRows(getPrisma(), [test.event.id]);
+    const real = await week(1);
+    const starts = async (seasonSlotId: string, matchId: string) => ({
+      slot: await getPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: seasonSlotId }, select: { startsAt: true, locksAt: true } }),
+      match: await getPrisma().sportEventRoundMatch.findUniqueOrThrow({ where: { id: matchId }, select: { scheduledDate: true, scheduledDatePrecision: true } }),
+      games: await getPrisma().sportEventRoundMatchGame.findMany({ where: { sportEventRoundMatchId: matchId }, select: { locksAt: true } }),
+    });
+    const realBefore = await starts(real.seasonSlotId, expectDefined(real.matchIds[0], 'match'));
+    const before = new Date();
+
+    expect((await setStatus(test.event.id, test.seasonSlotId, SeasonSlotStatus.IN_PROGRESS, admin.headers)).statusCode).toBe(200);
+    expect((await setStatus(real.event.id, real.seasonSlotId, SeasonSlotStatus.IN_PROGRESS, admin.headers)).statusCode).toBe(200);
+
+    const after = new Date();
+    const started = await starts(test.seasonSlotId, expectDefined(test.matchIds[0], 'match'));
+    expect(started.slot.startsAt?.getTime()).toBeGreaterThanOrEqual(before.getTime());
+    expect(started.match).toEqual({ scheduledDate: started.slot.startsAt, scheduledDatePrecision: StartPrecision.DATE_TIME });
+    expect(started.slot.locksAt?.getTime()).toBeLessThanOrEqual(after.getTime());
+    expect(started.games.length).toBeGreaterThan(0);
+    for (const game of started.games) expect(game.locksAt?.getTime()).toBeLessThanOrEqual(after.getTime());
+    expect((await getPrisma().sportEventRoundMatch.findUniqueOrThrow({ where: { id: laterMatchId }, select: { scheduledDate: true } })).scheduledDate).toEqual(LATER);
+    expect(await starts(real.seasonSlotId, expectDefined(real.matchIds[0], 'match'))).toEqual(realBefore);
   });
 
   it('cancels the event once its one slot is cancelled, then refuses any further status with 409, a slot the event does not cover with 404, and a member with 403', async () => {

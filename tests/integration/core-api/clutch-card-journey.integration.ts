@@ -16,6 +16,7 @@ import { ErrorEnvelopeSchema, type ContestResponse, type ContestEntryResponse, t
 import { PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters/prisma-match-repositories';
 import { createPlayerTierSetService } from '../../../packages/core-api/src/modules/events/wiring';
 import { createEventOnRoundSlots, freshEventEdition } from '../../support/event-edition';
+import { passSlotKickoffs } from '../../support/clock-passes';
 import { expectDefined } from '../../support/expect-defined';
 import { syncLeagueTo } from '../../support/league-sync';
 import { createMatchRow } from '../../support/match-rows';
@@ -246,6 +247,8 @@ async function openedCard(playoff: Playoff, startingSlotId = playoff.semifinalSe
     },
     /** Moves a Season slot of the playoff on, as the feed's slot status would, then the app's jobs run. */
     async moveSlot(seasonSlotId: string, toStatus: SeasonSlotStatus) {
+      // Play begins once the clock passes the slot's kickoffs: its card goes live at their lock (#3078).
+      if (toStatus === SeasonSlotStatus.IN_PROGRESS) await passSlotKickoffs(getPrisma(), playoff.event.id, seasonSlotId);
       await integrationSlotStatuses().setSlotStatus({ sportEventId: playoff.event.id, seasonSlotId, toStatus, actorUserId: rootAdmin.user.id });
       await drainBackgroundJobs();
     },

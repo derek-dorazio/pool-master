@@ -7,7 +7,7 @@
  * (from a timed start). `LockTimeService` is the one writer; every reader asks `isLocked`.
  */
 import { calendarDayIn, wallClockInstant } from './calendar-weeks';
-import { LockSource, LockSourceOrder } from './enums';
+import { LockSource, LockSourceOrder, SeasonSlotStatus, StartPrecision } from './enums';
 
 const MINUTE_MS = 60 * 1000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
@@ -30,27 +30,41 @@ export interface LockTime {
 
 /**
  * What a lock is worked out from: a start fed with its time of day (a Game's kickoff, a slot's
- * posted start), or the first instant of a slot's date window when nothing else dates it. A start
- * fed as a day only (`LockSource.START_DATE`) is read once its precision is stored (#3068).
+ * posted start); a start fed as a day only (`StartPrecision.DATE`, #3068), stored at 00:00 UTC of
+ * that day; or the first instant of a slot's date window when nothing else dates it.
  */
 export type LockStart =
   | { kind: typeof LockSource.START_TIME; startsAt: Date }
+  | { kind: typeof LockSource.START_DATE; startsOn: Date }
   | { kind: typeof LockSource.WINDOW; windowStartsAt: Date };
+
+/** The lock start a fed start gives: by its time with DATE_TIME, by its day alone with DATE (#3068). */
+export function lockStartOf(start: { at: Date; precision: StartPrecision }): LockStart {
+  return start.precision === StartPrecision.DATE
+    ? { kind: LockSource.START_DATE, startsOn: start.at }
+    : { kind: LockSource.START_TIME, startsAt: start.at };
+}
 
 /**
  * The lock a start gives under a profile, in the sport league's time zone: a timed start less the
- * lead; a window's first day (as the league's calendar reads it), less the fallback days, at the
- * fallback time of day.
+ * lead; a day-only start's day, or a window's first day (as the league's calendar reads it), less the
+ * fallback days, at the fallback time of day. A day-only start is that calendar day as fed, never a
+ * midnight UTC instant read in the league's zone.
  */
 export function lockTimeOf(start: LockStart, profile: LockProfile, timeZone: string): LockTime {
   switch (start.kind) {
     case LockSource.START_TIME:
       return { locksAt: new Date(start.startsAt.getTime() - profile.leadMinutes * MINUTE_MS), lockSource: LockSource.START_TIME };
-    case LockSource.WINDOW: {
-      const day = calendarDayIn(start.windowStartsAt, timeZone) - profile.fallbackDaysBefore * DAY_MS;
-      return { locksAt: wallClockInstant(day + profile.fallbackMinuteOfDay * MINUTE_MS, timeZone), lockSource: LockSource.WINDOW };
-    }
+    case LockSource.START_DATE:
+      return { locksAt: fallbackLock(calendarDayIn(start.startsOn, 'UTC'), profile, timeZone), lockSource: LockSource.START_DATE };
+    case LockSource.WINDOW:
+      return { locksAt: fallbackLock(calendarDayIn(start.windowStartsAt, timeZone), profile, timeZone), lockSource: LockSource.WINDOW };
   }
+}
+
+/** The profile's fallback lock for a first day (a calendar date as UTC midnight): that many days before, at that time of day in the zone. */
+function fallbackLock(firstDay: number, profile: LockProfile, timeZone: string): Date {
+  return wallClockInstant(firstDay - profile.fallbackDaysBefore * DAY_MS + profile.fallbackMinuteOfDay * MINUTE_MS, timeZone);
 }
 
 /** The one "locked" rule: a lock that is set and at or before `now`. With no lock yet, nothing is locked (and nothing takes entries, #3078). */
@@ -83,4 +97,19 @@ export function nextLock(current: LockTime | null, candidate: LockTime | null, n
 /** The earliest of some locks, or null for none: a slot's lock from its Games' (`LockTimeService`). */
 export function earliestLock(locks: readonly LockTime[]): LockTime | null {
   return locks.reduce<LockTime | null>((earliest, lock) => (earliest === null || lock.locksAt.getTime() < earliest.locksAt.getTime() ? lock : earliest), null);
+}
+
+/**
+ * The next slot still to lock (#3078), or null when none is ahead: of the slots whose lock has not
+ * passed, the one locking earliest, the first in play order on a tie, so callers pass the slots in
+ * play order. A cancelled slot, and one with no lock yet, is no next slot: a contest made now starts
+ * at the slot this names. The start-time twin for auto release is `slotToStartNext`.
+ */
+export function slotToLockNext<Slot extends { status: SeasonSlotStatus; locksAt: Date | null }>(slots: readonly Slot[], now: Date): Slot | null {
+  return slots.reduce<Slot | null>((soonest, slot) => (
+    slot.status === SeasonSlotStatus.CANCELLED || slot.locksAt === null || isLocked(slot, now)
+      || (soonest?.locksAt != null && soonest.locksAt.getTime() <= slot.locksAt.getTime())
+      ? soonest
+      : slot
+  ), null);
 }

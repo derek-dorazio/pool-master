@@ -362,6 +362,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     eventLifecycle: eventLifecycleService,
     domainEvents,
     findings: syncFindings,
+    locks: lockTimes,
     logger: app.log,
   });
   // Season competition and phase status, and the champion (#2158): the slots' status bubbles on up.
@@ -792,7 +793,6 @@ export function buildApp(options: BuildAppOptions = {}) {
       CONTEST_LIVE_STANDINGS: contestLiveStandingsJobHandler(liveStandings, systemClock),
       SPORT_EVENT_STILL_DRAFT_EMAILS: sportEventStillDraftEmailsJobHandler(draftEventNotices, systemClock),
       DRAW_SWEEPSTAKES: drawSweepstakesJobHandler(sweepstakesAutoDraws, syncFindings, app.log.child({ module: 'sweepstakes.autoDraw' })),
-      REOPEN_EVENT_CONTESTS: (payload) => eventLifecycleService.reopenEventContests(payload),
       SCORE_GAME_PLAYERS: async (payload) => {
         const counts = await gamePlayerScores.scoreGames(payload);
         return { changedCount: counts.rowsWritten, result: { ...counts } };

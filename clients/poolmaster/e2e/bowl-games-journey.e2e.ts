@@ -221,10 +221,11 @@ test('act 2: a new commissioner creates a bowls Pick\'em from the straight-up pr
     await page.goto(`/league/${run.leagueCode}/admin/contests/new`);
     await expect(page.getByTestId('create-contest-page')).toBeVisible();
     await page.getByTestId('contest-sport-FOOTBALL').click();
-    await page.getByTestId('contest-format-SQUARES').click();
+    // The event first: choosing one sets the format to its first, so the format follows it.
     const bowls = page.getByTestId(`contest-event-${state.eventId}`);
     await bowls.click();
     await expect(bowls).toBeChecked();
+    await page.getByTestId('contest-format-SQUARES').click();
     const game = page.getByTestId('contest-squares-game');
     await game.selectOption(state.gameIds[0]);
     await expect(game).toHaveValue(state.gameIds[0]);

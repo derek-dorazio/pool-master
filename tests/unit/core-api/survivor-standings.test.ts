@@ -87,17 +87,30 @@ describe('loadSurvivorWeeks', () => {
 
     expect(weeks.map((each) => each.contestSeasonSlotId)).toEqual([slotOfWeek('week-a')]);
   });
-  it('starts the first covered slot at its own first game when the contest leaves out the play-in before it, and a slot playing the opening round with the event', async () => {
+  it('starts each week at its own slot\'s stored lock, whatever its event\'s start or status (#3078)', async () => {
     const playIn = { ...game('play-in', 'playoffs', 1), slot: { ...game('play-in', 'playoffs', 1).slot, seasonSlotId: 'season-slot-play-in' } };
-    const roundOf16 = { ...game('r16', 'playoffs', 2), scheduledDate: new Date('2026-09-27T17:00:00.000Z') };
-    const underWay = week('playoffs', new Date('2026-09-13T17:00:00.000Z'), { status: SportEventStatus.IN_PROGRESS });
+    const roundOf16 = game('r16', 'playoffs', 2);
+    const underWay = week('playoffs', new Date(NOW.getTime() - 14 * 86_400_000), { status: SportEventStatus.IN_PROGRESS });
+    const contest = {
+      ...survivorContest(['playoffs']),
+      coveredSlots: [
+        buildCoveredSlot({ seasonSlotId: 'season-slot-play-in', sportEventId: 'playoffs', locksAt: new Date(NOW.getTime() - 60_000) }),
+        buildCoveredSlot({ seasonSlotId: 'season-slot-playoffs', sportEventId: 'playoffs', locksAt: new Date(NOW.getTime() + 60_000) }),
+      ],
+    };
 
-    const [leftOut] = await loadSurvivorWeeks(deps([underWay], [playIn, roundOf16]), survivorContest(['playoffs']), NOW);
-    const playInContest = { ...survivorContest(['playoffs']), coveredSlots: [buildCoveredSlot({ seasonSlotId: 'season-slot-play-in', sportEventId: 'playoffs' })] };
-    const [opening] = await loadSurvivorWeeks(deps([underWay], [playIn, roundOf16]), playInContest, NOW);
+    const weeks = await loadSurvivorWeeks(deps([underWay], [playIn, roundOf16]), contest, NOW);
 
-    expect([leftOut.roundNumber, leftOut.started]).toEqual([2, false]);
-    expect([opening.roundNumber, opening.started]).toEqual([1, true]);
+    expect(weeks.map((each) => [each.roundNumber, each.started])).toEqual([[1, true], [2, false]]);
+  });
+
+  it('does not start a week whose slot has no lock yet, and starts every week of a finished event', async () => {
+    const noLock = { ...survivorContest(['playoffs']), coveredSlots: [buildCoveredSlot({ seasonSlotId: 'season-slot-playoffs', sportEventId: 'playoffs', locksAt: null })] };
+
+    const [ahead] = await loadSurvivorWeeks(deps([week('playoffs', NOW, { status: SportEventStatus.IN_PROGRESS })], [game('r16', 'playoffs', 2)]), noLock, NOW);
+    const [finished] = await loadSurvivorWeeks(deps([week('playoffs', NOW, { status: SportEventStatus.COMPLETED })], [game('r16', 'playoffs', 2)]), noLock, NOW);
+
+    expect([ahead.started, finished.started]).toEqual([false, true]);
   });
 });
 

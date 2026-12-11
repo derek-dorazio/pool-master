@@ -25,7 +25,9 @@ import { recordStatements } from '../statement-log';
 import { PrismaContestResettleRepository } from '../../../packages/core-api/src/adapters/prisma-contest-resettle-repository';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { entrySlotIdsOfRow } from '../../support/contest-rows';
-import { seedSquaresContest, type SquaresFixture } from '../squares-fixture';
+import { seedSquaresContest, SQUARES_KICKOFF, type SquaresFixture } from '../squares-fixture';
+import { gameLocksAt, refreshEventLocks } from '../event-locks';
+import { expectDefined } from '../../support/expect-defined';
 import { runnableSweep } from '../../support/runnable-sweep';
 
 beforeAll(() => setupIntegrationTests());
@@ -265,76 +267,51 @@ describe('withdrawing a squares entry', () => {
 });
 
 describe('PrismaSquaresRepository finding the boards the automatic draw is due on', () => {
-  const KICKOFF = new Date('2030-02-03T23:30:00.000Z');
-  const justBefore = new Date(KICKOFF.getTime() - 1);
-  /** The sweep's own time, an hour before kickoff: the read finds what kicks off by the later time it is given. */
-  const EARLIER = new Date(KICKOFF.getTime() - 60 * 60 * 1000);
+  const HOUR = 60 * 60 * 1000;
+  const justBefore = (at: Date) => new Date(at.getTime() - 1);
 
-  it('finds an undrawn open board once its event\'s start is reached, its game having no time of its own', async () => {
+  it('finds an undrawn open board at its Game\'s stored lock, and not a moment before (#3078)', async () => {
     const fixture = await seedSquaresContest();
     const squares = new PrismaSquaresRepository(getAppPrisma());
 
-    expect(await squares.findDueForAutoDraw(EARLIER, justBefore)).not.toContain(fixture.contestId);
-    expect(await squares.findDueForAutoDraw(EARLIER, KICKOFF)).toContain(fixture.contestId);
+    expect(await squares.findDueForAutoDraw(justBefore(fixture.locksAt))).not.toContain(fixture.contestId);
+    expect(await squares.findDueForAutoDraw(fixture.locksAt)).toContain(fixture.contestId);
   });
 
-  it('goes by its slot\'s start, not its event\'s, for a game with no time of its own on a later slot of a long event', async () => {
+  it('follows a kickoff the feed moves before the lock has passed, so a moved game draws at its new lock', async () => {
     const fixture = await seedSquaresContest();
-    // The event's computed start is its first slot's, weeks before this game's slot starts.
-    // poolmaster-allow-computed-write: an event's start earlier than this game's slot is the case under test; no sync runs here
-    await getPrisma().sportEvent.update({ where: { id: fixture.sportEventId }, data: { startDate: new Date(KICKOFF.getTime() - 30 * 24 * 60 * 60 * 1000) } });
-    const squares = new PrismaSquaresRepository(getAppPrisma());
-
-    expect(await squares.findDueForAutoDraw(EARLIER, justBefore)).not.toContain(fixture.contestId);
-    expect(await squares.findDueForAutoDraw(EARLIER, KICKOFF)).toContain(fixture.contestId);
-  });
-
-  it('follows the game\'s own kickoff over its event\'s start, so a moved game is found at its new time', async () => {
-    const fixture = await seedSquaresContest();
-    const moved = new Date(KICKOFF.getTime() + 2 * 60 * 60 * 1000);
-    // The Game's kickoff moves (#2050): the squares contest is on Game 1, whose kickoff is its match's (#2923).
+    const moved = new Date(SQUARES_KICKOFF.getTime() + 2 * HOUR);
     await getPrisma().sportEventRoundMatch.update({ where: { id: fixture.gameId }, data: { scheduledDate: moved, scheduledDatePrecision: StartPrecision.DATE_TIME } });
+    await refreshEventLocks([fixture.sportEventId]);
+    const newLock = expectDefined(await gameLocksAt(fixture.gameOneId), 'moved lock');
     const squares = new PrismaSquaresRepository(getAppPrisma());
 
-    expect(await squares.findDueForAutoDraw(EARLIER, KICKOFF)).not.toContain(fixture.contestId);
-    expect(await squares.findDueForAutoDraw(EARLIER, moved)).toContain(fixture.contestId);
+    expect(newLock.getTime()).toBe(fixture.locksAt.getTime() + 2 * HOUR);
+    expect(await squares.findDueForAutoDraw(fixture.locksAt)).not.toContain(fixture.contestId);
+    expect(await squares.findDueForAutoDraw(newLock)).toContain(fixture.contestId);
   });
 
-  it('finds a board on a later round\'s Game 1 at its match\'s kickoff, not at its event\'s start, though the Game holds no time of its own (#2923)', async () => {
+  it('keeps a board due at its passed lock when the game then moves later, since a passed lock stays (#3074)', async () => {
     const fixture = await seedSquaresContest();
-    const later = new Date(KICKOFF.getTime() + 3 * 24 * 60 * 60 * 1000);
-    await getPrisma().sportEventRoundMatchGame.update({ where: { id: fixture.gameOneId }, data: { scheduledDate: null, scheduledDatePrecision: null } });
-    await getPrisma().sportEventRoundMatch.update({ where: { id: fixture.gameId }, data: { scheduledDate: later, scheduledDatePrecision: StartPrecision.DATE_TIME } });
-    const squares = new PrismaSquaresRepository(getAppPrisma());
+    await getPrisma().sportEventRoundMatch.update({ where: { id: fixture.gameId }, data: { scheduledDate: new Date(SQUARES_KICKOFF.getTime() + 24 * HOUR), scheduledDatePrecision: StartPrecision.DATE_TIME } });
+    await refreshEventLocks([fixture.sportEventId], fixture.locksAt);
 
-    expect(await squares.findDueForAutoDraw(EARLIER, KICKOFF)).not.toContain(fixture.contestId);
-    expect(await squares.findDueForAutoDraw(EARLIER, later)).toContain(fixture.contestId);
+    expect(await gameLocksAt(fixture.gameOneId)).toEqual(fixture.locksAt);
+    expect(await new PrismaSquaresRepository(getAppPrisma()).findDueForAutoDraw(fixture.locksAt)).toContain(fixture.contestId);
   });
 
-  it('finds a postponed game\'s board before its kickoff while that kickoff is ahead, and none once it has passed with no new date', async () => {
-    const [ahead, passed] = await Promise.all([seedSquaresContest(), seedSquaresContest()]);
+  it('keeps a board due at its lock when its game is postponed with no new date, the lock staying as it was (#2701 reversed)', async () => {
+    const fixture = await seedSquaresContest();
     const prisma = getPrisma();
-    await prisma.sportEventRoundMatchGame.updateMany({ where: { sportEventRoundMatchId: { in: [ahead.gameId, passed.gameId] } }, data: { status: 'POSTPONED' } });
-    await prisma.sportEventRoundMatch.update({ where: { id: ahead.gameId }, data: { scheduledDate: KICKOFF, scheduledDatePrecision: StartPrecision.DATE_TIME } });
-    await prisma.sportEventRoundMatch.update({ where: { id: passed.gameId }, data: { scheduledDate: EARLIER, scheduledDatePrecision: StartPrecision.DATE_TIME } });
-    const squares = new PrismaSquaresRepository(getAppPrisma());
+    await prisma.sportEventRoundMatchGame.updateMany({ where: { sportEventRoundMatchId: fixture.gameId }, data: { status: 'POSTPONED' } });
+    await prisma.sportEventRoundMatch.update({ where: { id: fixture.gameId }, data: { scheduledDate: null, scheduledDatePrecision: null } });
+    await refreshEventLocks([fixture.sportEventId]);
 
-    const due = await squares.findDueForAutoDraw(justBefore, KICKOFF);
-
-    expect(due).toContain(ahead.contestId);
-    expect(due).not.toContain(passed.contestId);
+    expect(await gameLocksAt(fixture.gameOneId)).toEqual(fixture.locksAt);
+    expect(await new PrismaSquaresRepository(getAppPrisma()).findDueForAutoDraw(fixture.locksAt)).toContain(fixture.contestId);
   });
 
-  it('finds no board on a postponed game with no time of its own once its event\'s start has passed', async () => {
-    const fixture = await seedSquaresContest();
-    await getPrisma().sportEventRoundMatchGame.updateMany({ where: { sportEventRoundMatchId: fixture.gameId }, data: { status: 'POSTPONED' } });
-    const squares = new PrismaSquaresRepository(getAppPrisma());
-
-    expect(await squares.findDueForAutoDraw(EARLIER, KICKOFF)).toContain(fixture.contestId);
-    expect(await squares.findDueForAutoDraw(KICKOFF, new Date(KICKOFF.getTime() + 5 * 60 * 1000))).not.toContain(fixture.contestId);
-  });
-
-  it('finds a board whose game is under way before its time, and none whose game is over or cancelled', async () => {
+  it('finds a board whose game is under way at its lock, and none whose game is over or cancelled', async () => {
     const [underWay, over, cancelled] = await Promise.all([seedSquaresContest(), seedSquaresContest(), seedSquaresContest()]);
     const prisma = getPrisma();
     // Each Game's status, as the result writer sets it, read by the squares contest's Game (#2050).
@@ -342,7 +319,7 @@ describe('PrismaSquaresRepository finding the boards the automatic draw is due o
     await prisma.sportEventRoundMatchGame.updateMany({ where: { sportEventRoundMatchId: over.gameId }, data: { status: 'COMPLETED', completedAt: new Date() } });
     await prisma.sportEventRoundMatchGame.updateMany({ where: { sportEventRoundMatchId: cancelled.gameId }, data: { status: 'CANCELLED' } });
 
-    const due = await new PrismaSquaresRepository(getAppPrisma()).findDueForAutoDraw(EARLIER, KICKOFF);
+    const due = await new PrismaSquaresRepository(getAppPrisma()).findDueForAutoDraw(SQUARES_KICKOFF);
 
     expect(due).toContain(underWay.contestId);
     expect(due).not.toContain(over.contestId);
@@ -355,19 +332,19 @@ describe('PrismaSquaresRepository finding the boards the automatic draw is due o
     await squares.recordDraw(drawOf(drawn));
     await getPrisma().contest.update({ where: { id: draft.contestId }, data: { status: 'DRAFT' } });
 
-    const due = await squares.findDueForAutoDraw(EARLIER, KICKOFF);
+    const due = await squares.findDueForAutoDraw(SQUARES_KICKOFF);
 
     expect(due).not.toContain(drawn.contestId);
     expect(due).not.toContain(draft.contestId);
   });
 
-  it('finds a full board long before kickoff, for a draw that failed at the claim that filled it, and not one box short', async () => {
+  it('finds a full board long before its lock, for a draw that failed at the claim that filled it, and not one box short', async () => {
     const [full, oneShort] = await Promise.all([seedSquaresContest(), seedSquaresContest()]);
     const cells = Array.from({ length: 100 }, (_, cell) => ({ rowIndex: Math.floor(cell / 10), columnIndex: cell % 10 }));
     await getPrisma().contestEntrySquare.createMany({ data: cells.map((cell) => ({ ...cell, contestId: full.contestId, contestEntryId: full.entryIds[0] })) });
     await getPrisma().contestEntrySquare.createMany({ data: cells.slice(1).map((cell) => ({ ...cell, contestId: oneShort.contestId, contestEntryId: oneShort.entryIds[0] })) });
 
-    const due = await new PrismaSquaresRepository(getAppPrisma()).findDueForAutoDraw(EARLIER, justBefore);
+    const due = await new PrismaSquaresRepository(getAppPrisma()).findDueForAutoDraw(new Date(full.locksAt.getTime() - HOUR));
 
     expect(due).toContain(full.contestId);
     expect(due).not.toContain(oneShort.contestId);
@@ -383,7 +360,7 @@ describe('PrismaSquaresRepository finding the boards the automatic draw is due o
     await prisma.contestEntrySquare.createMany({ data: cells.map((cell) => ({ ...cell, contestId: fullOver.contestId, contestEntryId: fullOver.entryIds[0] })) });
     await prisma.sportEventRoundMatchGame.update({ where: { id: fullOver.gameOneId }, data: { status: 'COMPLETED', completedAt: new Date() } });
 
-    const due = await new PrismaSquaresRepository(getAppPrisma()).findDueForAutoDraw(EARLIER, KICKOFF);
+    const due = await new PrismaSquaresRepository(getAppPrisma()).findDueForAutoDraw(SQUARES_KICKOFF);
 
     expect(due).not.toContain(scored.contestId);
     expect(due).not.toContain(fullOver.contestId);
@@ -393,10 +370,10 @@ describe('PrismaSquaresRepository finding the boards the automatic draw is due o
     const fixtures = await Promise.all([seedSquaresContest(), seedSquaresContest(), seedSquaresContest()]);
     const squares = new PrismaSquaresRepository(getAppPrisma());
 
-    const { result, statements } = await recordStatements(() => squares.findDueForAutoDraw(EARLIER, KICKOFF));
+    const { result, statements } = await recordStatements(() => squares.findDueForAutoDraw(SQUARES_KICKOFF));
 
     expect(result).toEqual(expect.arrayContaining(fixtures.map((fixture) => fixture.contestId)));
-    // One for the boards due by kickoff, one for the full boards.
+    // One for the boards whose lock has passed, one for the full boards.
     expect(statements).toHaveLength(2);
   });
 });

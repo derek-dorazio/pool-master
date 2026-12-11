@@ -144,6 +144,8 @@ function gamesOf(
     gameNumber,
     scheduledDate: gameNumber === 1 ? match.scheduledDate : null,
     scheduledDatePrecision: gameNumber === 1 ? match.scheduledDatePrecision : null,
+    // Locked at its kickoff, as a lock profile with no lead places it (#3078).
+    locksAt: gameNumber === 1 ? match.scheduledDate : null,
     isNeutralSite: match.isNeutralSite,
     status,
     completedAt,

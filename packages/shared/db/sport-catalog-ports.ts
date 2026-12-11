@@ -10,6 +10,7 @@ import type {
   ContestStatus,
   LockProfile,
   LockTime,
+  StartWithPrecision,
   TierSetKind,
   SeasonSlotStartTiming,
   SlotWindow,
@@ -327,8 +328,10 @@ export interface SportEventRepository {
   /**
    * Creates the events in one insert, all or none, answering them in the order given (#1253).
    * An event's Season must be its own sport league's: the composite key refuses another's (#2010).
+   * `written` names each event's id in the order given and the jobs written in the same
+   * transaction, such as each new event's lock-time job (#3078): an insert that fails queues nothing.
    */
-  createMany(inputs: readonly SportEventCreate[]): Promise<SportEvent[]>;
+  createMany(inputs: readonly SportEventCreate[], written: { ids: readonly string[]; jobs: readonly BackgroundJobRequest[] }): Promise<SportEvent[]>;
   /**
    * `jobs`, when given, are written in the same transaction as the edit, such as a moved start's
    * "event changed" email jobs (#1464): an edit that fails queues nothing.
@@ -1058,8 +1061,10 @@ export interface CoverableSeasonSlotRow {
   seasonCompetitionId: string;
   sportEventId: string | null;
   isTestData: boolean;
-  /** Its status and first game's start, which a new contest's window on it runs on (#2639). */
+  /** Its status and lock, which a new contest's window on it runs on (#2639, #3078). */
   status: SeasonSlotStatus;
+  locksAt: Date | null;
+  /** Its first game's start, which orders slots of one definition (`CoverableSeasonSlot`, #2855). */
   startsAt: Date | null;
 }
 
@@ -1224,9 +1229,10 @@ export interface SportLeagueSeasonRepository {
   findSlotWindowTarget(seasonSlotId: string): Promise<SeasonSlotWindowTarget | null>;
   /**
    * A root admin's date window for a Season slot (#2149): its three columns written together, as the
-   * database check holds them. The next events sync places by it; nothing runs on the write.
+   * database check holds them, with the jobs that follow (`SEASON_SLOT_WINDOW_SET`'s lock refresh,
+   * #3078) in the same transaction. The next events sync places by it.
    */
-  setSlotWindow(seasonSlotId: string, window: SlotWindow): Promise<void>;
+  setSlotWindow(seasonSlotId: string, window: SlotWindow, jobs: readonly BackgroundJobRequest[]): Promise<void>;
 }
 
 /**
@@ -1275,6 +1281,8 @@ export interface SeasonSlotWindowTarget {
   /** Whether the league's selected provider mapping places the slot by date window. */
   placedByWindow: boolean;
   status: SeasonSlotStatus;
+  /** The event playing the slot, whose locks the window can move; null while no event plays it. */
+  sportEventId: string | null;
   /**
    * The windows set on the other slots of the same Season competition that the mapping places by
    * window: the sync places a game in the first window holding it, so these must not overlap.
@@ -1335,8 +1343,8 @@ export interface EventLockGame {
   status: MatchStatus;
   /** The Game was moved to another (`movedToGameId`): it takes no lock of its own. */
   moved: boolean;
-  /** Its kickoff (`gameKickoffOf`). */
-  kickoff: Date | null;
+  /** Its kickoff and how precise the feed sent it (`gameKickoffWithPrecisionOf`, #3068). */
+  kickoff: StartWithPrecision | null;
   lock: LockTime | null;
 }
 

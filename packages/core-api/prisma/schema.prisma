@@ -254,7 +254,6 @@ enum PrismaBackgroundJobType {
   REFRESH_SEASON_PHASE_STATUS
   CLOSE_LEAGUE_CHAMPIONSHIP_YEAR
   YEAR_IN_REVIEW_EMAILS
-  REOPEN_EVENT_CONTESTS
   SCORE_GAME_PLAYERS
   SYNC_EVENT_BOX_SCORES
   RATE_LEAGUE_PLAYERS
@@ -5149,6 +5148,8 @@ model SportEventRoundMatchGame {
   @@index([movedToGameId])
   /// The sync tick's Games in play and Games that may be overdue, read every minute (#2013).
   @@index([status, scheduledDate])
+  /// The squares draw sweep's Games whose lock has passed, read every minute (#3078).
+  @@index([locksAt])
   @@map("sport_event_round_match_games")
 }
 
@@ -6615,7 +6616,7 @@ model SportLeagueSeasonCompetitionSlot {
   /// until a Game is matched. Once its event has placed a Game with a kickoff in it, its placed
   /// Games are its one source, dated again after every write to them (#2689); before that the
   /// events sync dates it from the provider's games for it.
-  /// Source: COMPUTED (`SeasonSlotDatesService` from its placed Games' kickoffs, or the events sync from the provider's games while it has none) | ADMIN (a test slot's dates). Write: SYNCED.
+  /// Source: COMPUTED (`SeasonSlotDatesService` from its placed Games' kickoffs, or the events sync from the provider's games while it has none) | ADMIN (a test slot's dates; now, when a root admin starts it or completes it before it started). Write: SYNCED.
   startsAt                       DateTime?               @map("starts_at") @db.Timestamptz
   /// Source: COMPUTED (`SeasonSlotDatesService` from its placed Games' kickoffs, or the events sync from the provider's games while it has none) | ADMIN (a test slot's dates). Write: SYNCED.
   endsAt                         DateTime?               @map("ends_at") @db.Timestamptz
@@ -6708,6 +6709,8 @@ model SportLeagueSeasonCompetitionSlot {
   @@index([statusSetByUserId], map: "sport_league_season_competition_slots_status_set_by_idx")
   /// Upcoming starts (#3065) reads the slots whose posted span meets its window, from their end.
   @@index([endsAt], map: "sport_league_season_competition_slots_ends_at_idx")
+  /// The go-live, draft and draw sweeps' slots whose lock has passed (#3078).
+  @@index([locksAt], map: "sport_league_season_competition_slots_locks_at_idx")
   @@map("sport_league_season_competition_slots")
 }
 

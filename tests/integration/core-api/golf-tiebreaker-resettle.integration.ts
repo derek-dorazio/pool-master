@@ -15,6 +15,7 @@ import { PrismaCupRepository } from '../../../packages/core-api/src/adapters';
 import { STANDARD_PROFILE } from '../../support/points-profiles';
 import { COVERING_TEMPLATE_KEY } from '../../support/sync-slots';
 import { contestOnEvents, contestTemplateId, entrySlotsCreate } from '../../support/contest-rows';
+import { refreshEventLocks } from '../event-locks';
 import { expectDefined } from '../../support/expect-defined';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { newScoringConfigurationId, scoringConfigurationIdWithTiebreaker } from '../../support/scoring-configuration';
@@ -129,6 +130,8 @@ async function golfContest({ tiebreaker = true, countsInCups = false }: { tiebre
   const moveSlot = async (toStatus: SeasonSlotStatus) => {
     // poolmaster-allow-computed-write: the clock reaching the slot's posted start, which a test cannot wait a week for
     await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: seasonSlotId }, data: { startsAt: new Date(Date.now() - 60_000) } });
+    // Its lock follows its start, as the lock-time job the sync's move queues moves a lock ahead (#3078).
+    await refreshEventLocks([event.id]);
     await integrationSlotStatuses().setSlotStatus({ sportEventId: event.id, seasonSlotId, toStatus, actorUserId: rootAdmin.user.id });
     await drainBackgroundJobs();
   };

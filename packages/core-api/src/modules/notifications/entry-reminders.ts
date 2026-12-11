@@ -241,7 +241,7 @@ export class EntryReminders implements DueNotifications {
       const deps = this.contestReads(sportEvents);
       const { due, next } = await this.remindersOf(deps, contest, sportEvents, reminderHours, now);
       for (const reminder of due) {
-        await this.queueReminder(deps, reminder, now);
+        await this.queueReminder(deps, reminder);
       }
       await this.deps.contests.scheduleReminderCheck({ contestId, at: next }, now);
       return { changedCount: due.length, result: { remindersDue: due.length, nextCheckAt: next?.toISOString() ?? null } };
@@ -305,7 +305,7 @@ export class EntryReminders implements DueNotifications {
       : await deps.matches.findBySportEvents(contestEvents.map((sportEvent) => sportEvent.id));
     const windows = scopes.map((scope) => ({
       ...scope,
-      window: cutoffTiming(scope.cutoff, scope.sportEvent, games.filter((game) => game.sportEventId === scope.sportEvent.id), now),
+      window: cutoffTiming(scope.cutoff, scope.sportEvent, games.filter((game) => game.sportEventId === scope.sportEvent.id)),
     }));
     const entriesOpen = areContestEntriesOpen(contest, windows.map(({ window }) => window), now);
     // A window with no start yet (its slot not scheduled, #2013) has no reminder until it has one.
@@ -339,11 +339,11 @@ export class EntryReminders implements DueNotifications {
     return { due, next: ahead.length === 0 ? null : new Date(Math.min(...ahead)) };
   }
 
-  private async queueReminder(deps: EntryReminderDeps, due: DueReminder, now: Date): Promise<void> {
+  private async queueReminder(deps: EntryReminderDeps, due: DueReminder): Promise<void> {
     const { contest, sportEvent } = due;
     const [league, summary, entries] = await Promise.all([
       this.deps.leagues.findById(contest.leagueId),
-      summarizeContest(deps, contest, now),
+      summarizeContest(deps, contest),
       this.deps.entries.findByContest(contest.id),
     ]);
     if (!league) return;

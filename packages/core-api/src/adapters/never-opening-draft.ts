@@ -6,12 +6,12 @@
 
 import type { Prisma } from '@prisma/client';
 import { ContestStatus, FINISHED_SPORT_EVENT_STATUSES, ContestType } from '@poolmaster/shared/domain';
-import { seasonSlotStartedWays } from './prisma-season-slot-started';
+import { slotLockedWhere } from './prisma-lock';
 
 /**
  * A draft past every cutoff: one with an event finished or cancelled, which is past every cutoff,
- * and one closing at its first covered Game once a slot it covers has started (#2013), since a
- * started slot cannot be removed. Only a squares contest with its game closes later, as
+ * and one whose covered slot's lock has passed (#2013, #3078), since a locked slot cannot be
+ * removed. Only a squares contest with its game closes later, as
  * `contestCutoff` says.
  *
  * Every reader asks for one league's contests, and each slot test names that league again (#2272).
@@ -26,12 +26,12 @@ export function neverOpeningDraft(now: Date, leagueId: string): Prisma.ContestWh
     status: ContestStatus.DRAFT,
     OR: [
       { seasonSlots: { some: { ...ofLeague, seasonSlot: { eventSlot: { sportEvent: { status: { in: [...FINISHED_SPORT_EVENT_STATUSES] } } } } } } },
-      // Started by the one slot rule (`hasSeasonSlotStarted`, #3010): a synced slot not cancelled
-      // and past its posted start, whatever the feed says of its status; a test slot by its event.
-      ...seasonSlotStartedWays(now).map((started) => ({
-        seasonSlots: { some: { ...ofLeague, seasonSlot: started } },
+      // A covered slot locked (#3078): not cancelled and past its stored lock, whatever the feed
+      // says of its status or start. A test slot locks the same way, from its own start.
+      {
+        seasonSlots: { some: { ...ofLeague, seasonSlot: slotLockedWhere(now) } },
         NOT: { contestType: ContestType.SQUARES, squaresGame: { isNot: null } },
-      })),
+      },
     ],
   };
 }

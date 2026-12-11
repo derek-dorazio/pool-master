@@ -4,7 +4,7 @@
  * slot's status, keeping the root admin who set it by hand (#2013).
  */
 
-import { PrismaSeasonSlotStatus, type Prisma, type PrismaClient } from '@prisma/client';
+import { PrismaSeasonSlotStatus, PrismaStartPrecision, type Prisma, type PrismaClient } from '@prisma/client';
 import type { SlotStatusRepository, SlotStatusSetBy, SlotStatusState, UnplayedSlotCandidate } from '@poolmaster/shared/db';
 import type { BackgroundJobRequest, SeasonSlotStatus } from '@poolmaster/shared/domain';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
@@ -38,7 +38,7 @@ export class PrismaSlotStatusRepository implements SlotStatusRepository {
 
   async transitionStatus(
     seasonSlotId: string,
-    { from, to, setBy }: { from: SeasonSlotStatus; to: SeasonSlotStatus; setBy?: SlotStatusSetBy },
+    { from, to, setBy, startsNow }: { from: SeasonSlotStatus; to: SeasonSlotStatus; setBy?: SlotStatusSetBy; startsNow?: Date },
     jobs: readonly BackgroundJobRequest[],
   ): Promise<boolean> {
     return this.prisma.$transaction(async (tx) => {
@@ -47,6 +47,7 @@ export class PrismaSlotStatusRepository implements SlotStatusRepository {
         data: { status: to, statusSetAt: setBy?.at ?? null, statusSetByUserId: setBy?.userId ?? null },
       });
       if (moved.count === 0) return false;
+      if (startsNow !== undefined) await startTestSlotNow(tx, seasonSlotId, startsNow);
       await insertBackgroundJobs(tx, jobs);
       return true;
     });
@@ -75,6 +76,50 @@ export class PrismaSlotStatusRepository implements SlotStatusRepository {
       return true;
     });
   }
+}
+
+/**
+ * A test slot a root admin started begins at `startsNow` (#3078): its posted start, and its first
+ * kickoff (every Match and Game kicking off at the earliest time any of them does), move to it while
+ * still ahead, so its lock passes as a real slot's does when its first game kicks off. Its later
+ * games keep their kickoffs, and their picks stay open until them. A real slot is left alone: its
+ * starts are the feed's.
+ * Due: a test slot's posted start still ahead of the moment a root admin starts it, which moves to it.
+ */
+async function startTestSlotNow(tx: Prisma.TransactionClient, seasonSlotId: string, startsNow: Date): Promise<void> {
+  const slot = await tx.sportLeagueSeasonCompetitionSlot.findUnique({
+    where: { id: seasonSlotId, isTestData: true },
+    select: {
+      eventSlot: {
+        select: {
+          sportEventId: true,
+          rounds: { select: { matches: { select: { id: true, scheduledDate: true } } } },
+          games: { select: { id: true, scheduledDate: true } },
+        },
+      },
+    },
+  });
+  if (slot === null) return;
+  const { eventSlot } = slot;
+  if (eventSlot === null) return;
+  await tx.sportLeagueSeasonCompetitionSlot.updateMany({ where: { id: seasonSlotId, startsAt: { gt: startsNow } }, data: { startsAt: startsNow } });
+  const matches = eventSlot.rounds.flatMap((round) => round.matches);
+  const first = firstKickoffAhead([...matches, ...eventSlot.games], startsNow);
+  if (first === null) return;
+  const kickoff = { scheduledDate: startsNow, scheduledDatePrecision: PrismaStartPrecision.DATE_TIME };
+  const kickingOffFirst = (rows: ReadonlyArray<{ id: string; scheduledDate: Date | null }>) => rows.filter((row) => row.scheduledDate?.getTime() === first).map((row) => row.id);
+  const firstMatchIds = kickingOffFirst(matches);
+  const firstGameIds = kickingOffFirst(eventSlot.games);
+  if (firstMatchIds.length > 0) await tx.sportEventRoundMatch.updateMany({ where: { sportEventId: eventSlot.sportEventId, id: { in: firstMatchIds } }, data: kickoff });
+  if (firstGameIds.length > 0) await tx.sportEventRoundMatchGame.updateMany({ where: { sportEventId: eventSlot.sportEventId, id: { in: firstGameIds } }, data: kickoff });
+}
+
+/** The earliest kickoff of the rows, as epoch milliseconds, when it is still after `now`; null otherwise or with none. */
+function firstKickoffAhead(rows: ReadonlyArray<{ scheduledDate: Date | null }>, now: Date): number | null {
+  const kickoffs = rows.flatMap((row) => (row.scheduledDate === null ? [] : [row.scheduledDate.getTime()]));
+  if (kickoffs.length === 0) return null;
+  const first = Math.min(...kickoffs);
+  return first > now.getTime() ? first : null;
 }
 
 /** A real, SCHEDULED Season slot no event plays and no contest covers: one the feed may cancel as unplayed (26.4c). */

@@ -1,12 +1,12 @@
 /**
- * SweepstakesAutoDrawScheduler — deals a Sweepstakes its draw five minutes before its cutoff when
- * nobody has drawn it yet (#2700), as `SquaresAutoDrawScheduler` draws a squares board's numbers.
- * The commissioner may still draw early by hand; this sweep catches every Sweepstakes that
- * reaches its cutoff undrawn, so none goes live with nobody dealt a pick.
+ * SweepstakesAutoDrawScheduler — deals a Sweepstakes its draw at its lock when nobody has drawn it
+ * yet (#2700, #3078), as `SquaresAutoDrawScheduler` draws a squares board's numbers. The
+ * commissioner may still draw early by hand; this sweep catches every Sweepstakes that reaches its
+ * lock undrawn, so none plays with nobody dealt a pick.
  *
- * Each sweep reads the open, undrawn Sweepstakes with an entry whose covered slot starts within the
- * lead time (its own start, never its event's, #2694), as the slot stands now, so a moved start
- * needs no rescheduling. It draws none itself: it queues one DRAW_SWEEPSTAKES job per due contest,
+ * Each sweep reads the open or live, undrawn Sweepstakes with an entry whose covered slot's stored
+ * lock has passed within the draw's window (`AUTO_DRAW_WINDOW_MS`; never a start, #2694), as the
+ * slot stands now, so a moved lock needs no rescheduling. It draws none itself: it queues one DRAW_SWEEPSTAKES job per due contest,
  * in one insert, and each job draws through `SelectionService.drawWhenDue`, the draw a
  * commissioner's `runDraw` makes. A draw that throws fails its job, and the next sweep queues a
  * fresh one while the contest is still due: the sweep is the retry. A job's dedupe key keeps one
@@ -16,21 +16,18 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
-import { SportEventStatus } from '@poolmaster/shared/domain';
 import type { ContestRepository, UnitOfWork } from '@poolmaster/shared/db';
 import type { JobLock } from '../../core/job-lock';
 import type { Sweep, SweepFactory } from '../../core/locked-sweep';
 import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
-import { AUTO_DRAW_LEAD_MS } from './auto-draw';
+import { AUTO_DRAW_WINDOW_MS } from './auto-draw';
 import { drawSweepstakesJob } from './sweepstakes-draw-job';
 
-/** Every minute, so a Sweepstakes draws within a minute of its moment, five minutes before its cutoff. */
+/** Every minute, so a Sweepstakes draws within a minute of its lock. */
 const SWEEP_INTERVAL_MS = 60 * 1000;
 /** Off the minute the other sweeps start on, so they don't all reach the database together. */
 const FIRST_SWEEP_AFTER_MS = 43 * 1000;
 const SWEEP_LOCK_KEY = 'sweepstakes-auto-draw';
-/** A test slot's event still to start: a started one has closed the contest's picks, so its draw is refused. */
-const EVENT_STILL_TO_START = [SportEventStatus.DRAFT, SportEventStatus.SCHEDULED] as const;
 
 export interface SweepstakesAutoDrawSchedulerOptions {
   contests: Pick<ContestRepository, 'findSweepstakesDueForDraw'>;
@@ -74,13 +71,7 @@ export class SweepstakesAutoDrawScheduler {
 
   private async sweep(): Promise<void> {
     const now = this.now();
-    const contestIds = await this.options.contests.findSweepstakesDueForDraw({
-      // A synced slot still to start, by its posted start (#3010): a started one has closed the
-      // contest's picks, so its draw is refused.
-      startsAfter: now,
-      startsBy: new Date(now.getTime() + AUTO_DRAW_LEAD_MS),
-      eventStatuses: EVENT_STILL_TO_START,
-    });
+    const contestIds = await this.options.contests.findSweepstakesDueForDraw({ lockedAfter: new Date(now.getTime() - AUTO_DRAW_WINDOW_MS), now });
     if (contestIds.length === 0) return;
     // poolmaster-allow-direct-job: the Sweepstakes automatic draw sweep's timer starts each contest's draw
     const queuedCount = await this.options.jobs.enqueueAll(contestIds.map((contestId) => drawSweepstakesJob(this.options.jobs, contestId)));

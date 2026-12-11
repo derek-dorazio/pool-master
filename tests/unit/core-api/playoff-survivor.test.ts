@@ -288,13 +288,12 @@ describe('PredictionService — a playoff survivor pool, each round a week', () 
 });
 
 describe('Playoff survivor rounds whose games have no time yet', () => {
-  it('keeps a later round open while its games have no time: no entry goes out at the playoffs\' start, and the round takes its pick once its teams are placed', async () => {
+  it('takes no pick on a later round while its games have no lock, and puts no entry out for it at the playoffs\' start (#3078)', async () => {
     const context = setup({ untimedLaterRounds: true });
     await context.playRound1();
 
-    const view = await context.save('Alice', 5, 'T1');
-    expect(view.games.filter((game) => game.match.roundNumber === 2).map((game) => game.locked)).toEqual([false, false]);
-    expect(context.storedPicks('Alice')).toEqual(['game-2', 'game-5']);
+    await expect(context.save('Alice', 5, 'T1')).rejects.toMatchObject({ code: 'PREDICTION_GAME_STARTED' });
+    expect(context.storedPicks('Alice')).toEqual(['game-2']);
     const rows = Object.fromEntries((await context.leaderboard()).entries.map((entry) => [entry.entryName, [entry.alive, entry.eliminatedInSlotId]]));
     expect(rows).toEqual({ Alice: [true, null], Bob: [true, null], Dan: [true, null], Cara: [false, context.roundSlot(1)] });
   });

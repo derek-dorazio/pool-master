@@ -30,6 +30,7 @@ import { createEventOnRoundSlots, freshEventEdition } from '../../support/event-
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters/prisma-match-repositories';
 import { createMatchRow } from '../../support/match-rows';
+import { passSlotKickoffs } from '../../support/clock-passes';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -119,11 +120,10 @@ describe('the lifecycle\'s finding for a field contest that can never open, agai
         seasonSlots: { create: { sportLeagueSeasonCompetitionSlotId: ready.finalSlot } },
       },
     });
-    // The final is under way: its slot reached its posted start with one of its teams still undecided (#3010).
+    // The final is under way: its kickoff passed, locking its slot, with one of its teams still undecided (#3010, #3078).
     const rootAdmin = await createTestUser({ isRootAdmin: true });
     await setSlotStatusByHand(prisma, [ready.finalSlot], SeasonSlotStatus.IN_PROGRESS, rootAdmin.user.id);
-    // poolmaster-allow-computed-write: the slot's posted start is the subject here: a slot starts, and its picks lock, by it alone (#3010)
-    await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: ready.finalSlot }, data: { startsAt: new Date(Date.now() - 60_000) } });
+    await passSlotKickoffs(prisma, ready.event.id, ready.finalSlot);
     await integrationEventLifecycle().applySportEventStatusTransition({ sportEventId: ready.event.id, toStatus: SportEventStatus.IN_PROGRESS, actor: { type: 'ROOT_ADMIN' } });
     return ready;
   }

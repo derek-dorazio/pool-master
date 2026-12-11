@@ -99,26 +99,16 @@ export type SportEventChange =
   | { kind: typeof ContestEventChangeKind.RESCHEDULED; previousStart: Date }
   | { kind: typeof ContestEventChangeKind.CANCELLED };
 
-/**
- * What the caller already knows about the change: `reopening`, the live contests it takes back to
- * OPEN, which hear of it from "Event postponed, picks are open again" instead (#1910).
- */
-export interface SportEventChangeContext {
-  reopening: ReadonlySet<string>;
-}
-
 /** The event-changed seam EventLifecycleService calls. */
 export interface SportEventChangedNotice {
   /**
    * C6's job for each contest the change tells, for the caller to write with the change itself
    * (#1464): a postponement or a moved start that fails, or loses a race, queues nothing, and
-   * one that lands always has its jobs. Only `sportEvent`'s id and start are read. A contest in
-   * `context.reopening` gets no job: its reopen's email is the one its members get (#1910).
+   * one that lands always has its jobs. Only `sportEvent`'s id and start are read.
    */
   sportEventChangedJobs(
     sportEvent: Pick<SportEvent, 'id' | 'startDate'>,
     change: SportEventChange,
-    context?: SportEventChangeContext,
   ): Promise<BackgroundJobRequest[]>;
   /**
    * The change email's job for each open or live contest on the event covering a slot whose
@@ -160,7 +150,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
     if (!contest) return;
     const [league, summary] = await Promise.all([
       this.deps.leagues.findById(contest.leagueId),
-      summarizeContest(this.deps, contest, this.deps.now()),
+      summarizeContest(this.deps, contest),
     ]);
     if (!league || !summary) {
       this.skipped('email.contestOpened.skipped', contest, 'Skipped the new contest email because its league, rules or events are gone');
@@ -195,7 +185,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
     const shared = shareSummaryReads(this.deps, [sportEvent]);
     const [league, summary, entries] = await Promise.all([
       this.deps.leagues.findById(contest.leagueId),
-      summarizeContest(shared, contest, this.deps.now()),
+      summarizeContest(shared, contest),
       this.deps.entries.findByContest(contest.id),
     ]);
     if (!league || !summary) {
@@ -313,11 +303,9 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
   async sportEventChangedJobs(
     sportEvent: Pick<SportEvent, 'id' | 'startDate'>,
     change: SportEventChange,
-    context?: SportEventChangeContext,
   ): Promise<BackgroundJobRequest[]> {
     const jobs = this.requireJobs();
-    const onEvent = (await this.deps.contests.findBySportEvent(sportEvent.id, TOLD_OF_EVENT_CHANGES))
-      .filter((contest) => !context?.reopening.has(contest.id));
+    const onEvent = await this.deps.contests.findBySportEvent(sportEvent.id, TOLD_OF_EVENT_CHANGES);
     const contests = change.kind === ContestEventChangeKind.CANCELLED
       ? await this.stillToPlay(onEvent, sportEvent.id)
       : onEvent;
@@ -392,7 +380,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
             // No games are read here, so a test slot under way stands on its event's timing. A
             // squares board closes at its own Game's kickoff, which a new event start does not
             // decide, so the email says nothing of its picks.
-            : { kind: change.kind, previousStart: new Date(change.previousStart), newStart: sportEvent.startDate, picksOpen: contest.contestType !== ContestType.SQUARES && areEventPicksOpen(contest, contestEventWindow(contest, undefined, sportEvent, [], now), now) },
+            : { kind: change.kind, previousStart: new Date(change.previousStart), newStart: sportEvent.startDate, picksOpen: contest.contestType !== ContestType.SQUARES && areEventPicksOpen(contest, contestEventWindow(contest, undefined, sportEvent, []), now) },
           recipient: (userId, role) => isCommissionerOrEntrant(userId, role, entrants),
         };
       }

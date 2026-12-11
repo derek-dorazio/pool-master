@@ -1,6 +1,6 @@
 import { testDomainEvents } from '../../support/domain-events';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobType, ContestStatus, entrySlotIdsOf, eventOfCoveredSlot, type ContestEntry, LeaguePaymentKind, ContestType, ScoringDefinition, SeasonSlotStatus, Sport, SportEventStatus, TemplateCoverageMode, SportEventParticipantStatus, type ContestScoring, EmailSubjectKind, emailSlotSet, type EmailSubject } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestStatus, entrySlotIdsOf, eventOfCoveredSlot, type ContestEntry, LeaguePaymentKind, ContestType, ScoringDefinition, SeasonSlotStatus, Sport, TemplateCoverageMode, SportEventParticipantStatus, type ContestScoring, EmailSubjectKind, emailSlotSet, type EmailSubject } from '@poolmaster/shared/domain';
 import type { ContestCreate, EmailMessageRecord } from '@poolmaster/shared/db';
 import {
   PrismaContestConfigTemplateRepository,
@@ -29,6 +29,8 @@ import { integrationSettlementWiring,
 } from '../helpers';
 import { fixtureSeasonId, freshEventEdition, keyedSlotDefinitionId } from '../../support/event-edition';
 import { mockFn } from '../../support/mock-fn';
+import { eventLocksAt } from '../../support/lock-rows';
+import { refreshEventLocks } from '../event-locks';
 import { expectDefined } from '../../support/expect-defined';
 import type { MailDeliveryProvider } from '../../../packages/core-api/src/modules/email/mail-delivery';
 import { deliverQueuedEmail, emailServiceOver } from '../../support/email-service';
@@ -331,7 +333,7 @@ describe('ContestRepository', () => {
     });
   });
 
-  it('finds only the drafts past their first hours whose first event starts by the time asked and has not started or finished, never other drafts (#1170)', async () => {
+  it('finds only the drafts past their first hours with a covered slot locking by the time asked and not locked yet, never other drafts (#1170, #3078)', async () => {
     const { league, event, suffix } = await createLeagueAndEvent();
     const later = await createLaterEvent(suffix);
     const soon = await createContest(league.id, [event.id, later.event.id], 'Soon', ContestStatus.DRAFT);
@@ -348,28 +350,26 @@ describe('ContestRepository', () => {
     const abandoned = await createContest(league.id, finishedEvent.event.id, 'Abandoned', ContestStatus.DRAFT);
     await getPrisma().contest.update({ where: { id: abandoned.id }, data: { createdAt: new Date('2026-04-01T00:00:00.000Z') } });
 
-    const drafts = await repos().contests.findDraftsStartingBy({
-      startsAfter: new Date('2026-06-03T00:00:00.000Z'),
-      startsBy: new Date('2026-06-05T00:00:00.000Z'),
+    const drafts = await repos().contests.findDraftsLockingBy({
+      locksAfter: new Date('2026-06-03T00:00:00.000Z'),
+      locksBy: new Date('2026-06-05T00:00:00.000Z'),
       createdBy: new Date('2026-06-02T00:00:00.000Z'),
-      eventStatuses: [SportEventStatus.DRAFT, SportEventStatus.SCHEDULED],
     });
 
     expect(drafts.filter((contest) => contest.leagueId === league.id).map((contest) => contest.id)).toEqual([soon.id]);
   });
 
-  it('finds one league\'s drafts starting by the time asked, as the every-league read does, and never another league\'s (#2850)', async () => {
+  it('finds one league\'s drafts locking by the time asked, as the every-league read does, and never another league\'s (#2850)', async () => {
     const { league, event } = await createLeagueAndEvent();
     const other = await createLeagueAndEvent();
     const mine = await createContest(league.id, event.id, 'Mine', ContestStatus.DRAFT);
     const theirs = await createContest(other.league.id, event.id, 'Theirs', ContestStatus.DRAFT);
     await getPrisma().contest.updateMany({ where: { id: { in: [mine.id, theirs.id] } }, data: { createdAt: new Date('2026-06-01T00:00:00.000Z') } });
 
-    const drafts = await repos().contests.findLeagueDraftsStartingBy(league.id, {
-      startsAfter: new Date('2026-06-03T00:00:00.000Z'),
-      startsBy: new Date('2026-06-05T00:00:00.000Z'),
+    const drafts = await repos().contests.findLeagueDraftsLockingBy(league.id, {
+      locksAfter: new Date('2026-06-03T00:00:00.000Z'),
+      locksBy: new Date('2026-06-05T00:00:00.000Z'),
       createdBy: new Date('2026-06-02T00:00:00.000Z'),
-      eventStatuses: [SportEventStatus.DRAFT, SportEventStatus.SCHEDULED],
     });
 
     expect(drafts.map((contest) => contest.id)).toEqual([mine.id]);
@@ -390,7 +390,7 @@ describe('ContestRepository', () => {
     await expect(repos().contests.findLeagueContestsOnSportEvents(league.id, [])).resolves.toEqual([]);
   });
 
-  it('finds a draft on a synced slot whose posted start falls in the window, whatever the feed says of its status or its event, and not one past its posted start, cancelled or starting later (#3010)', async () => {
+  it('finds a draft on a synced slot whose lock falls in the window, whatever the feed says of its status or its event, and not one past its lock, cancelled or locking later (#3010, #3078)', async () => {
     const prisma = getPrisma();
     const { league, event, suffix } = await createLeagueAndEvent();
     const eventIds = [event.id];
@@ -410,25 +410,25 @@ describe('ContestRepository', () => {
       await prisma.sportLeagueSeasonCompetitionSlot.updateMany({ where: { id: { in: rows.map((row) => row.sportLeagueSeasonCompetitionSlotId) } }, data: { ...data, isTestData: false } });
     };
     await syncSlotOf(due.id, { startsAt: new Date('2026-06-04T20:00:00.000Z'), status: SeasonSlotStatus.SCHEDULED });
-    // The feed calls it under way before its posted start: it has not started, so its draft is still due a notice.
+    // The feed calls it under way before its lock: it has not locked, so its draft is still due a notice.
     await syncSlotOf(earlyFeed.id, { startsAt: new Date('2026-06-04T10:00:00.000Z'), status: SeasonSlotStatus.IN_PROGRESS });
-    // Past its posted start with the feed silent: started.
+    // Past its lock with the feed silent: locked.
     await syncSlotOf(started.id, { startsAt: new Date('2026-06-02T20:00:00.000Z'), status: SeasonSlotStatus.SCHEDULED });
     await syncSlotOf(cancelled.id, { startsAt: new Date('2026-06-04T12:00:00.000Z'), status: SeasonSlotStatus.CANCELLED });
     await syncSlotOf(later.id, { startsAt: new Date('2026-06-06T12:00:00.000Z'), status: SeasonSlotStatus.SCHEDULED });
+    // Each slot's lock follows its start, as the lock-time job the sync's write queues moves it.
+    await refreshEventLocks(eventIds);
     await prisma.contest.updateMany({ where: { id: { in: [due, earlyFeed, started, cancelled, later].map((contest) => contest.id) } }, data: { createdAt: new Date('2026-06-01T00:00:00.000Z') } });
 
-    const drafts = await repos().contests.findDraftsStartingBy({
-      startsAfter: new Date('2026-06-03T00:00:00.000Z'),
-      startsBy: new Date('2026-06-05T00:00:00.000Z'),
+    const drafts = await repos().contests.findDraftsLockingBy({
+      locksAfter: new Date('2026-06-03T00:00:00.000Z'),
+      locksBy: new Date('2026-06-05T00:00:00.000Z'),
       createdBy: new Date('2026-06-02T00:00:00.000Z'),
-      eventStatuses: [SportEventStatus.DRAFT, SportEventStatus.SCHEDULED],
     });
-    const notYet = await repos().contests.findDraftsStartingBy({
-      startsAfter: new Date('2026-06-03T00:00:00.000Z'),
-      startsBy: new Date('2026-06-04T00:00:00.000Z'),
+    const notYet = await repos().contests.findDraftsLockingBy({
+      locksAfter: new Date('2026-06-03T00:00:00.000Z'),
+      locksBy: new Date('2026-06-04T00:00:00.000Z'),
       createdBy: new Date('2026-06-02T00:00:00.000Z'),
-      eventStatuses: [SportEventStatus.DRAFT, SportEventStatus.SCHEDULED],
     });
 
     expect(new Set(drafts.filter((contest) => contest.leagueId === league.id).map((contest) => contest.id))).toEqual(new Set([due.id, earlyFeed.id]));
@@ -528,37 +528,38 @@ describe('ContestRepository', () => {
     expect(after.map((contest) => contest.id)).toEqual([drafts.withGame.id]);
   });
 
-  it('keeps a draft on an event under way whose covered slot is still to start: its window is that slot\'s (#2013)', async () => {
+  it('keeps a draft on an event under way whose covered slot is still to lock: its window is that slot\'s (#2013, #3078)', async () => {
     const { league, event } = await createLeagueAndEvent();
     const now = new Date('2026-06-05T12:00:00.000Z');
     await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status: 'IN_PROGRESS' } });
     const draft = await createContest(league.id, event.id, 'Draft On A Later Slot', ContestStatus.DRAFT);
     // poolmaster-allow-computed-write: a covered slot still to start on an event under way, a state the read must handle
     await getPrisma().sportLeagueSeasonCompetitionSlot.updateMany({ where: { eventSlot: { sportEventId: event.id } }, data: { status: 'SCHEDULED', startsAt: new Date('2026-06-06T12:00:00.000Z') } });
+    // Its lock follows its start, as the lock-time job the sync's write queues moves it (#3078).
+    await refreshEventLocks([event.id]);
 
     expect((await repos().contests.findCurrentByLeague(league.id, now)).map((contest) => contest.id)).toContain(draft.id);
     expect((await repos().contests.findCurrentByLeague(league.id, new Date('2026-06-06T13:00:00.000Z'))).map((contest) => contest.id)).not.toContain(draft.id);
   });
 
-  it('keeps a draft on an event under way whose covered slot is not scheduled yet or is cancelled, and leaves out one on a test slot, which stands on its event\'s start (#2013)', async () => {
+  it('keeps a draft on an event under way whose covered slot is cancelled though its lock passed, and leaves it out once the slot is played again, a test slot locking the same way (#2013, #3078)', async () => {
     const { league, event } = await createLeagueAndEvent();
     const now = new Date('2026-06-05T12:00:00.000Z');
     // poolmaster-allow-computed-write: the event's state the read checks each slot state against
     await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status: 'IN_PROGRESS', startDate: new Date('2026-06-04T12:00:00.000Z') } });
-    const draft = await createContest(league.id, event.id, 'Draft On A Round To Come', ContestStatus.DRAFT);
+    const draft = await createContest(league.id, event.id, 'Draft On A Cancelled Round', ContestStatus.DRAFT);
     const slots = { eventSlot: { sportEventId: event.id } };
     const currentIds = async () => (await repos().contests.findCurrentByLeague(league.id, now)).map((contest) => contest.id);
+    // poolmaster-allow-computed-write: the slot's start a day before now, which its lock follows
+    await getPrisma().sportLeagueSeasonCompetitionSlot.updateMany({ where: slots, data: { startsAt: new Date('2026-06-04T12:00:00.000Z') } });
+    await refreshEventLocks([event.id]);
 
     // poolmaster-allow-computed-write: each slot state in turn, as the sync or a root admin leaves it, against one event
-    await getPrisma().sportLeagueSeasonCompetitionSlot.updateMany({ where: slots, data: { status: 'SCHEDULED', startsAt: null, endsAt: null, isTestData: false, label: null } });
+    await getPrisma().sportLeagueSeasonCompetitionSlot.updateMany({ where: slots, data: { status: 'CANCELLED' } });
     expect(await currentIds()).toContain(draft.id);
 
     // poolmaster-allow-computed-write: each slot state in turn against one event
-    await getPrisma().sportLeagueSeasonCompetitionSlot.updateMany({ where: slots, data: { status: 'CANCELLED', startsAt: new Date('2026-06-04T12:00:00.000Z') } });
-    expect(await currentIds()).toContain(draft.id);
-
-    // poolmaster-allow-computed-write: each slot state in turn against one event
-    await getPrisma().sportLeagueSeasonCompetitionSlot.updateMany({ where: slots, data: { status: 'SCHEDULED', startsAt: null, isTestData: true, label: 'Test slot' } });
+    await getPrisma().sportLeagueSeasonCompetitionSlot.updateMany({ where: slots, data: { status: 'SCHEDULED', isTestData: true, label: 'Test slot' } });
     expect(await currentIds()).not.toContain(draft.id);
   });
 
@@ -2389,7 +2390,9 @@ describe('Entry reminders on the Prisma adapters (#845)', () => {
       email: emailServiceOver({ providerName: 'smtp', send }),
       readConfig: () => ({ ...EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }), entryReminderHours: settings.hours }),
     });
-    const before = (hours: number, minutes = 0) => new Date(event.startDate.getTime() - hours * HOUR_MS + minutes * 60_000);
+    // Reminders count back from the contest's lock, not the event's start (#3078).
+    const locksAt = await eventLocksAt(prisma, event.id);
+    const before = (hours: number, minutes = 0) => new Date(locksAt.getTime() - hours * HOUR_MS + minutes * 60_000);
     // Other suites' contests may be due too; only this league's emails are this test's.
     const sentHere = () => send.mock.calls.map(([message]) => message).filter((message) => message.from.name === league.name);
     return { open, settings, reminders, before, sentHere };
@@ -2538,7 +2541,8 @@ describe('Entry reminders on the Prisma adapters (#845)', () => {
       email: emailServiceOver({ providerName: 'smtp', send }),
       readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),
     });
-    const dayBefore = new Date(event.startDate.getTime() - 24 * 60 * 60_000 + 60_000);
+    const locksAt = await eventLocksAt(prisma, event.id);
+    const dayBefore = new Date(locksAt.getTime() - 24 * 60 * 60_000 + 60_000);
     // Made OPEN directly, so the sweep is told to look at it, as opening it would (#1170).
     await setReminderCheck([open.id], dayBefore);
 
@@ -2548,7 +2552,7 @@ describe('Entry reminders on the Prisma adapters (#845)', () => {
 
     // The sweep moved the check on to the 3-hour reminder.
     await expect(getPrisma().contest.findUniqueOrThrow({ where: { id: open.id }, select: { nextReminderAt: true } }))
-      .resolves.toEqual({ nextReminderAt: new Date(event.startDate.getTime() - 3 * 60 * 60_000) });
+      .resolves.toEqual({ nextReminderAt: new Date(locksAt.getTime() - 3 * 60 * 60_000) });
 
     // Other suites' contests may be due too; only this league's emails are this test's.
     const ours = send.mock.calls.map(([message]) => message).filter((message) => message.from.name === league.name);

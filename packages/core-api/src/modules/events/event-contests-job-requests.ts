@@ -30,7 +30,7 @@ export const CONTEST_STATUSES_AT_CUTOFF: readonly ContestStatus[] = [...CONTEST_
  */
 function eventContestsJob(
   jobs: Pick<BackgroundJobQueue, 'request'>,
-  type: typeof BackgroundJobType.ACTIVATE_EVENT_CONTESTS | typeof BackgroundJobType.REOPEN_EVENT_CONTESTS,
+  type: typeof BackgroundJobType.ACTIVATE_EVENT_CONTESTS,
   sportEventId: string,
 ): BackgroundJobRequest {
   return jobs.request(type, { sportEventId }, { dedupeKey: `${type}:${sportEventId}` });
@@ -95,33 +95,7 @@ export const activatePeriodScoredContestsHandler: DomainEventHandler<typeof Doma
 };
 
 /**
- * Slots moved to a later start reopen the live contests whose cutoff moved back past now (#2015):
- * one job per event with a slot moved later, which reads the event and its contests as they then
- * stand. A slot dated for the first time or moved earlier reopens nothing.
- */
-export const reopenRescheduledSlotContestsHandler: DomainEventHandler<typeof DomainEventType.SEASON_SLOTS_RESCHEDULED> = {
-  key: 'reopen-rescheduled-slot-contests',
-  queues: [BackgroundJobType.REOPEN_EVENT_CONTESTS],
-  when: (event) => event.events.some((each) => each.movedLater),
-  jobs: (event, { queue }) => event.events
-    .filter((each) => each.movedLater)
-    .map(({ sportEventId }) => eventContestsJob(queue, BackgroundJobType.REOPEN_EVENT_CONTESTS, sportEventId)),
-};
-
-/**
- * An event an admin moved to a later start reopens the same way (#2015): a contest on its own
- * timing (no covered slot, or a test slot) closes at the event's start. Its leagues' "Event moved"
- * email leaves out the contests the reopen tells instead (`reopeningContestIds`).
- */
-export const reopenRescheduledEventContestsHandler: DomainEventHandler<typeof DomainEventType.SPORT_EVENT_RESCHEDULED> = {
-  key: 'reopen-rescheduled-event-contests',
-  queues: [BackgroundJobType.REOPEN_EVENT_CONTESTS],
-  when: (event) => event.reopeningContestIds.size > 0,
-  jobs: (event, { queue }) => [eventContestsJob(queue, BackgroundJobType.REOPEN_EVENT_CONTESTS, event.sportEvent.id)],
-};
-
-/**
- * A contest moved to OPEN, by its commissioner or by a reopen (#2927): its cutoff is now one the
+ * A contest moved to OPEN by its commissioner (#2927): its cutoff is now one the
  * go-live job must wait for, so the job runs now on the event that cutoff is on (`sportEventId`),
  * works out the time, and queues itself for it.
  */

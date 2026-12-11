@@ -3,16 +3,21 @@
  * games (college football's playoff rounds) has them placed by each Season slot's window: the
  * schedule's own published dates for that Season. A root admin reads them off the published
  * schedule and sets them here, rather than a migration per Season. The next events sync places by
- * the new window; nothing runs on the write.
+ * the new window; the write raises `SEASON_SLOT_WINDOW_SET`, whose handler works out the event's
+ * lock times again (#3078): a slot with no Game lock or start locks by its window.
  */
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { SportLeagueSeasonRepository } from '@poolmaster/shared/db';
 import { SeasonSlotStatus, type SlotWindow } from '@poolmaster/shared/domain';
 import { SportEventError } from './errors';
+import { DomainEventType } from '../domain-events/domain-event';
+import type { DomainEvents } from '../domain-events/domain-events';
 
 export interface SeasonSlotWindowServiceDeps {
   seasons: Pick<SportLeagueSeasonRepository, 'findSlotWindowTarget' | 'setSlotWindow'>;
+  /** What follows a new window (`SEASON_SLOT_WINDOW_SET`): written with it. */
+  domainEvents: Pick<DomainEvents, 'collect'>;
   logger?: FastifyBaseLogger;
 }
 
@@ -50,7 +55,9 @@ export class SeasonSlotWindowService {
         422,
       );
     }
-    await this.deps.seasons.setSlotWindow(seasonSlotId, window);
+    const followUps = await this.deps.domainEvents.collect({ type: DomainEventType.SEASON_SLOT_WINDOW_SET, seasonSlotId, sportEventId: target.sportEventId });
+    await this.deps.seasons.setSlotWindow(seasonSlotId, window, followUps.jobs);
+    followUps.queued();
     this.deps.logger?.info(
       { action: 'events.seasonSlotWindow.set', seasonSlotId, userId, startsAt: window.startsAt.toISOString(), endsAt: window.endsAt.toISOString(), status: window.status },
       'A root admin set a Season slot\'s date window',

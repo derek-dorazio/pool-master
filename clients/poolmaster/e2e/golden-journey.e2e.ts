@@ -396,7 +396,10 @@ test.describe('the member journey, acts 1-3', { tag: '@smoke' }, () => {
       await expect(eventChoice).toContainText(run.tournamentName);
       await eventChoice.click();
       await expect(eventChoice).toBeChecked();
+      // The page names the contest for the event once it is chosen; the run's name replaces that.
+      await expect(page.getByTestId('contest-name')).not.toHaveValue('');
       await page.getByTestId('contest-name').fill(run.contestName);
+      await expect(page.getByTestId('contest-name')).toHaveValue(run.contestName);
       await page.getByTestId('contest-max-entries-unlimited').uncheck();
       await page.getByTestId('contest-max-entries').fill('1');
       await page.getByTestId('contest-tiered-picks-per-tier').fill('1');

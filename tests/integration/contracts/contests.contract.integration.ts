@@ -200,8 +200,8 @@ describeRepositoryContract<ContestsWorld>(
       });
     });
 
-    describe('ContestRepository.findDraftsStartingBy', () => {
-      it('answers the drafts made by the time with a slot not cancelled whose posted start falls in the window, oldest first', async () => {
+    describe('ContestRepository.findDraftsLockingBy', () => {
+      it('answers the drafts made by the time with a slot not cancelled whose lock falls in the window, oldest first', async () => {
         const w = world();
         const league = await w.league();
         const inWindow = await w.event({ startDate: at(2) });
@@ -215,21 +215,21 @@ describeRepositoryContract<ContestsWorld>(
           await w.contest(league, [before.id], { status: ContestStatus.DRAFT }),
           await w.contest(league, [cancelled.id], { status: ContestStatus.DRAFT }),
           await w.contest(league, [inWindow.id])];
-        const query = { startsAfter: NOW, startsBy: at(4), createdBy: new Date(Date.now() + HOUR), eventStatuses: [SportEventStatus.SCHEDULED] };
-        expect(among(ids(await w.contests.findDraftsStartingBy(query)), mine)).toEqual([due, alsoDue]);
-        expect(among(ids(await w.contests.findDraftsStartingBy({ ...query, createdBy: new Date('2000-01-01T00:00:00.000Z') })), mine)).toEqual([]);
+        const query = { locksAfter: NOW, locksBy: at(4), createdBy: new Date(Date.now() + HOUR) };
+        expect(among(ids(await w.contests.findDraftsLockingBy(query)), mine)).toEqual([due, alsoDue]);
+        expect(among(ids(await w.contests.findDraftsLockingBy({ ...query, createdBy: new Date('2000-01-01T00:00:00.000Z') })), mine)).toEqual([]);
       });
     });
 
-    describe('ContestRepository.findLeagueDraftsStartingBy', () => {
-      it('answers the league\'s drafts with a slot starting in the window, not another league\'s', async () => {
+    describe('ContestRepository.findLeagueDraftsLockingBy', () => {
+      it('answers the league\'s drafts with a slot locking in the window, not another league\'s', async () => {
         const w = world();
         const league = await w.league();
         const inWindow = await w.event({ startDate: at(2) });
         const due = await w.contest(league, [inWindow.id], { status: ContestStatus.DRAFT });
         await w.contest(await w.league(), [inWindow.id], { status: ContestStatus.DRAFT });
-        const query = { startsAfter: NOW, startsBy: at(4), createdBy: new Date(Date.now() + HOUR), eventStatuses: [SportEventStatus.SCHEDULED] };
-        expect(ids(await w.contests.findLeagueDraftsStartingBy(league, query))).toEqual([due]);
+        const query = { locksAfter: NOW, locksBy: at(4), createdBy: new Date(Date.now() + HOUR) };
+        expect(ids(await w.contests.findLeagueDraftsLockingBy(league, query))).toEqual([due]);
       });
     });
 

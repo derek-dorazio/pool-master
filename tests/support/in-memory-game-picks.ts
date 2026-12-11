@@ -114,8 +114,11 @@ export class InMemoryGamePicks {
       createdAt: T0,
       updatedAt: T0,
     });
-    this.matches.set(match.id, match);
-    return match;
+    // A game with no kickoff yet locks with its week's window, at its event's start (#3078).
+    const locksAt = kickoff ?? this.world.sportEvents.get(sportEventId)?.startDate ?? null;
+    const locked = { ...match, games: match.games.map((game) => (game.gameNumber === 1 ? { ...game, locksAt } : game)) };
+    this.matches.set(locked.id, locked);
+    return locked;
   }
 
   /** Stores games as they are, replacing any with the same id: a bracket, or its results. */
@@ -125,8 +128,20 @@ export class InMemoryGamePicks {
       // A game's slot is a Season slot of its event, so a contest added on the event covers it.
       // A slot already there keeps its own start and status.
       const existing = this.world.seasonSlots.get(match.slot.seasonSlotId);
-      this.world.seasonSlots.set(match.slot.seasonSlotId, { ...existing, sportEventId: match.sportEventId, slotDefinitionId: match.slot.slotDefinitionId, status: existing?.status ?? SeasonSlotStatus.SCHEDULED });
+      this.world.seasonSlots.set(match.slot.seasonSlotId, {
+        ...existing, sportEventId: match.sportEventId, slotDefinitionId: match.slot.slotDefinitionId, status: existing?.status ?? SeasonSlotStatus.SCHEDULED,
+        // A slot with no lock of its own locks at its Games' earliest lock (#3078), none while they have none.
+        ...(existing?.locksAt !== undefined || existing?.startsAt !== undefined ? {} : { locksAt: this.earliestLockOf(match.slot.seasonSlotId, match) }),
+      });
     }
+  }
+
+  /** The earliest Game 1 lock among the slot's stored games and `match`, or null while none has one. */
+  private earliestLockOf(seasonSlotId: string, match: SportEventRoundMatch): Date | null {
+    const locks = [...this.matches.values(), match]
+      .filter((each) => each.slot.seasonSlotId === seasonSlotId)
+      .flatMap((each) => each.games.flatMap((game) => (game.gameNumber === 1 && game.locksAt !== null ? [game.locksAt.getTime()] : [])));
+    return locks.length === 0 ? null : new Date(Math.min(...locks));
   }
 
   /**

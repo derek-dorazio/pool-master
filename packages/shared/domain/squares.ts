@@ -2,7 +2,7 @@ import { MatchStatus, PeriodKind, SlotKind } from './enums';
 import { gameScoreOf, hasPeriodScores, runningPeriodScores } from './match-sides';
 import { SQUARES_GRID_SIZE } from './contest-rules';
 import { isMatchUnplayed } from './match-status';
-import { gameKickoffOf } from './slot-matching';
+import { isLocked } from './lock-time';
 import type { SportEventRoundMatch, SportEventRoundMatchGame } from './sport-catalog-types';
 
 /**
@@ -186,21 +186,23 @@ export interface SquaresGameChoice {
 /**
  * The Games a squares contest can be played on (#711, #2050), from an event's head-to-head
  * matches: a Game of a slot that takes squares (`squaresEligible`: a two-legged tie or a short
- * series says no), still to kick off (a postponed Game too), with no period score in. The final's
- * Games come first, then by kickoff, round, match and game number, so the first is the default:
- * Game 1 of the soonest match. Create contest lists these, and create accepts only one of them.
+ * series says no), with a lock still ahead (#3078), with no period score in. The final's Games come
+ * first, then by lock, round, match and game number, so the first is the default: Game 1 of the
+ * soonest match. Create contest lists these, and create accepts only one of them.
  */
 export function squaresGameChoices(matches: readonly SportEventRoundMatch[], now: Date): SquaresGameChoice[] {
-  const kickoff = ({ game, match }: SquaresGameChoice) => gameKickoffOf(game, match)?.getTime() ?? Number.POSITIVE_INFINITY;
+  const lock = ({ game }: SquaresGameChoice) => game.locksAt?.getTime() ?? Number.POSITIVE_INFINITY;
   const isFinal = ({ match }: SquaresGameChoice) => Number(match.slot.slotKind === SlotKind.FINAL);
   return matches
     .filter((match) => match.slot.squaresEligible)
     .flatMap((match) => match.games.map((game) => ({ game, match })))
-    .filter(({ game, match }) => isMatchUnplayed(game.status)
+    // No grid on a Game with no lock yet, or one whose lock has passed (#3078).
+    .filter(({ game }) => isMatchUnplayed(game.status)
       && !hasPeriodScores({ games: [game] })
-      && (gameKickoffOf(game, match)?.getTime() ?? Number.POSITIVE_INFINITY) > now.getTime())
+      && game.locksAt !== null
+      && !isLocked(game, now))
     .sort((left, right) => isFinal(right) - isFinal(left)
-      || kickoff(left) - kickoff(right)
+      || lock(left) - lock(right)
       || left.match.roundNumber - right.match.roundNumber
       || left.match.matchNumber - right.match.matchNumber
       || left.game.gameNumber - right.game.gameNumber);

@@ -33,11 +33,13 @@ export interface SlotStatusRepository {
   /**
    * Moves one Season slot from `from` to `to` with the jobs that follow it, only while it is still
    * `from`; answers whether it moved. A root admin's move records `setBy`; a move its Matches made
-   * clears whoever set it last.
+   * clears whoever set it last. With `startsNow`, a test slot a root admin starts begins then
+   * (#3078): its posted start and its Games' kickoffs still ahead of it move to it, in the same
+   * write; a real slot's starts are the feed's and never move here.
    */
   transitionStatus(
     seasonSlotId: string,
-    change: { from: SeasonSlotStatus; to: SeasonSlotStatus; setBy?: SlotStatusSetBy },
+    change: { from: SeasonSlotStatus; to: SeasonSlotStatus; setBy?: SlotStatusSetBy; startsNow?: Date },
     jobs: readonly BackgroundJobRequest[],
   ): Promise<boolean>;
   /**

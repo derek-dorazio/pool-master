@@ -223,10 +223,11 @@ test('act 2: a new commissioner creates a Squares contest on the game, opens it,
     await page.goto(`/league/${run.leagueCode}/admin/contests/new`);
     await expect(page.getByTestId('create-contest-page')).toBeVisible();
     await page.getByTestId('contest-sport-FOOTBALL').click();
-    await page.getByTestId('contest-format-SQUARES').click();
+    // The event first: choosing one sets the format to its first, so the format follows it.
     const event = page.getByTestId(`contest-event-${state.eventId}`);
     await event.click();
     await expect(event).toBeChecked();
+    await page.getByTestId('contest-format-SQUARES').click();
     await expect(page.getByTestId('contest-squares-game')).toHaveValue(state.gameId);
     await expect(page.getByTestId('contest-squares-game')).toContainText(`${teamName(run, TEAMS.away)} vs ${teamName(run, TEAMS.home)}`);
     await page.getByTestId('contest-name').fill(run.contestName);

@@ -7,7 +7,7 @@ import { bracketInput, homeAwayOf, homeAwayPeriod, homeAwayResult, legacyMatch, 
 import { InMemorySportEvents, NO_BRACKET_SEATS, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
 import { expectDefined } from '../../support/expect-defined';
 import { eventRebuildJob, eventLiveStandingsJob } from '../../support/recording-leaderboard-rebuilds';
-import { eventContestsActivationJob, finalChampionRefreshJob, remindersRecheckJob, slotStatusRefreshJob, slotTiebreakersRefreshJob } from '../../support/slot-tiebreaker-jobs';
+import { eventContestsActivationJob, eventLocksRefreshJob, finalChampionRefreshJob, remindersRecheckJob, slotStatusRefreshJob, slotTiebreakersRefreshJob } from '../../support/slot-tiebreaker-jobs';
 import { RecordingDomainEvents } from '../../support/recording-domain-events';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events';
@@ -307,7 +307,7 @@ describe('MatchResultService.recordResult', () => {
     await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, homeWins);
 
     expect(settlement.decided(event.id, 'match-1')).toHaveLength(1);
-    expect(applyResult).toHaveBeenCalledWith(expect.objectContaining({ jobs: [eventRebuildJob(event.id), slotTiebreakersRefreshJob(event.id), remindersRecheckJob(event.id), eventContestsActivationJob(event.id), eventLiveStandingsJob(event.id), settleGameJob(event.id, 'match-1'), slotStatusRefreshJob(event.id), finalChampionRefreshJob(event.id)] }));
+    expect(applyResult).toHaveBeenCalledWith(expect.objectContaining({ jobs: [eventRebuildJob(event.id), slotTiebreakersRefreshJob(event.id), remindersRecheckJob(event.id), eventContestsActivationJob(event.id), eventLiveStandingsJob(event.id), settleGameJob(event.id, 'match-1'), slotStatusRefreshJob(event.id), finalChampionRefreshJob(event.id), eventLocksRefreshJob(event.id)] }));
     expect(settlement.queued).toHaveBeenCalledTimes(1);
     expect(applyResult.mock.invocationCallOrder[0]).toBeLessThan(expectDefined(settlement.queued.mock.invocationCallOrder[0]));
   });
@@ -727,7 +727,7 @@ describe('MatchResultService.cancelMatch', () => {
     await service.cancelMatch(event.id, { roundNumber: 1, matchNumber: 1 });
 
     expect(settlement.decided(event.id, 'game-1')).toHaveLength(1);
-    expect(applyResult).toHaveBeenCalledWith(expect.objectContaining({ result: expect.objectContaining({ status: MatchStatus.CANCELLED }), jobs: [eventRebuildJob(event.id), slotTiebreakersRefreshJob(event.id), remindersRecheckJob(event.id), eventContestsActivationJob(event.id), eventLiveStandingsJob(event.id), settleGameJob(event.id, 'game-1'), slotStatusRefreshJob(event.id), finalChampionRefreshJob(event.id)] }));
+    expect(applyResult).toHaveBeenCalledWith(expect.objectContaining({ result: expect.objectContaining({ status: MatchStatus.CANCELLED }), jobs: [eventRebuildJob(event.id), slotTiebreakersRefreshJob(event.id), remindersRecheckJob(event.id), eventContestsActivationJob(event.id), eventLiveStandingsJob(event.id), settleGameJob(event.id, 'game-1'), slotStatusRefreshJob(event.id), finalChampionRefreshJob(event.id), eventLocksRefreshJob(event.id)] }));
     expect(settlement.queued).toHaveBeenCalledTimes(1);
   });
 
@@ -1133,7 +1133,7 @@ describe('MatchResultService — leaderboard rebuild (#1466)', () => {
 
     await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, homeWins);
 
-    expect(store.backgroundJobs).toEqual([eventRebuildJob(event.id), slotTiebreakersRefreshJob(event.id), remindersRecheckJob(event.id), eventContestsActivationJob(event.id), eventLiveStandingsJob(event.id), settleGameJob(event.id, 'match-1'), slotStatusRefreshJob(event.id), finalChampionRefreshJob(event.id)]);
+    expect(store.backgroundJobs).toEqual([eventRebuildJob(event.id), slotTiebreakersRefreshJob(event.id), remindersRecheckJob(event.id), eventContestsActivationJob(event.id), eventLiveStandingsJob(event.id), settleGameJob(event.id, 'match-1'), slotStatusRefreshJob(event.id), finalChampionRefreshJob(event.id), eventLocksRefreshJob(event.id)]);
     expect(domainEvents.changedSportEventIds).toEqual([event.id]);
   });
 
@@ -1146,9 +1146,9 @@ describe('MatchResultService — leaderboard rebuild (#1466)', () => {
     await weekly.service.cancelMatch(games.event.id, { roundNumber: 1, matchNumber: 1 });
 
     // The result and the cancellation decide their games, so each also settles the game's squares contests.
-    expect(context.store.backgroundJobs).toEqual([eventRebuildJob(context.event.id), slotTiebreakersRefreshJob(context.event.id), remindersRecheckJob(context.event.id), eventContestsActivationJob(context.event.id), eventLiveStandingsJob(context.event.id), settleGameJob(context.event.id, 'match-1'), slotStatusRefreshJob(context.event.id), finalChampionRefreshJob(context.event.id)]);
+    expect(context.store.backgroundJobs).toEqual([eventRebuildJob(context.event.id), slotTiebreakersRefreshJob(context.event.id), remindersRecheckJob(context.event.id), eventContestsActivationJob(context.event.id), eventLiveStandingsJob(context.event.id), settleGameJob(context.event.id, 'match-1'), slotStatusRefreshJob(context.event.id), finalChampionRefreshJob(context.event.id), eventLocksRefreshJob(context.event.id)]);
     expect(domainEvents.changedSportEventIds).toEqual([context.event.id]);
-    expect(games.store.backgroundJobs).toEqual([eventRebuildJob(games.event.id), slotTiebreakersRefreshJob(games.event.id), remindersRecheckJob(games.event.id), eventContestsActivationJob(games.event.id), eventLiveStandingsJob(games.event.id), settleGameJob(games.event.id, 'game-1'), slotStatusRefreshJob(games.event.id), finalChampionRefreshJob(games.event.id)]);
+    expect(games.store.backgroundJobs).toEqual([eventRebuildJob(games.event.id), slotTiebreakersRefreshJob(games.event.id), remindersRecheckJob(games.event.id), eventContestsActivationJob(games.event.id), eventLiveStandingsJob(games.event.id), settleGameJob(games.event.id, 'game-1'), slotStatusRefreshJob(games.event.id), finalChampionRefreshJob(games.event.id), eventLocksRefreshJob(games.event.id)]);
     expect(weekly.domainEvents.changedSportEventIds).toEqual([games.event.id]);
   });
 

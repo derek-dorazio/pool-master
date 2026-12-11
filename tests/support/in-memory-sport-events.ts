@@ -213,7 +213,8 @@ export class InMemorySportEvents {
     const id = this.id('season-slot');
     this.seasonSlots.push({
       id, slotDefinitionId: 'slot-definition', key: 'TEST_EVENT', slotKind: SlotKind.TOURNAMENT, weekNumber: null, name: null,
-      startsAt, endsAt: null, status: SeasonSlotStatus.SCHEDULED, statusSetAt: null, seriesFormat: SeriesFormat.SINGLE_GAME, seriesGames: 1, pairing: SlotPairing.FIXED,
+      // Locked at its start, as a lock profile with no lead would place it.
+      startsAt, endsAt: null, locksAt: startsAt, status: SeasonSlotStatus.SCHEDULED, statusSetAt: null, seriesFormat: SeriesFormat.SINGLE_GAME, seriesGames: 1, pairing: SlotPairing.FIXED,
       isTestData: true, label: id, window: null, sportLeagueId: sportLeague.id, sportLeagueSeasonId: sportLeague.currentSeasonId ?? IN_MEMORY_SEASON_ID,
       ...overrides,
     });
@@ -725,7 +726,7 @@ export class InMemorySportEvents {
       // No event here has Season slot starts: the due read is the repository's, tested on Postgres.
       findDraftsWithSlotStartingWithin: async () => [],
       findPreviousEditionIds: async (id) => previousEditionIdsAmong(this.events, id),
-      createMany: async (inputs: readonly SportEventCreate[]) => {
+      createMany: async (inputs: readonly SportEventCreate[], written: { ids: readonly string[]; jobs: readonly BackgroundJobRequest[] }) => {
         // A Season slot belongs to at most one event: its unique key, raised the same way.
         const taken = new Set([...this.slotsByEvent.values()].flat().map((slot) => slot.id));
         for (const slotId of inputs.flatMap((input) => input.seasonSlotIds ?? [])) {
@@ -737,8 +738,9 @@ export class InMemorySportEvents {
           }
           taken.add(slotId);
         }
-        return inputs.map(({ seasonSlotIds, ...input }) => {
-          const event = this.addEvent(input);
+        this.backgroundJobs.push(...written.jobs);
+        return inputs.map(({ seasonSlotIds, ...input }, index) => {
+          const event = this.addEvent({ ...input, id: written.ids[index] });
           const slots = this.seasonSlots.filter((slot) => seasonSlotIds?.includes(slot.id));
           if (slots.length > 0) this.slotsByEvent.set(event.id, slots);
           // A week event stores no name (#2314): read back by its league and week, as the adapter's read does.
@@ -1174,7 +1176,7 @@ export class InMemorySportEvents {
         for (const game of created) {
           const match = this.matchRows.find((row) => row.id === game.sportEventRoundMatchId);
           if (!match) throw new Error('unknown match');
-          this.putGame(match, stamp({ ...game, status: MatchStatus.SCHEDULED, completedAt: null, movedToGameId: null, lastProviderNotificationAt: null, sideResults: [] }));
+          this.putGame(match, stamp({ ...game, locksAt: game.scheduledDate ?? (game.gameNumber === 1 ? match.scheduledDate : null), status: MatchStatus.SCHEDULED, completedAt: null, movedToGameId: null, lastProviderNotificationAt: null, sideResults: [] }));
         }
         const ids = new Set(maps.map((each) => each.externalId));
         const games = new Set(maps.map((each) => each.sportEventRoundMatchGameId));
@@ -1265,7 +1267,7 @@ export class InMemorySportEvents {
               sides: stored,
               games: [stamp({
                 id: `${match.id}-g1`, sportEventId, sportEventRoundMatchId: match.id, sportEventSlotId: `event-slot-${String(match.roundNumber)}`, gameNumber: 1,
-                scheduledDate: match.scheduledDate, scheduledDatePrecision: match.scheduledDatePrecision, isNeutralSite, status: MatchStatus.SCHEDULED, completedAt: null, movedToGameId: null, lastProviderNotificationAt: null,
+                scheduledDate: match.scheduledDate, scheduledDatePrecision: match.scheduledDatePrecision, locksAt: match.scheduledDate, isNeutralSite, status: MatchStatus.SCHEDULED, completedAt: null, movedToGameId: null, lastProviderNotificationAt: null,
                 sideResults: sides.map((side, index) => ({ sportEventRoundMatchSideId: stored[index].id, sideNumber: side.sideNumber, score: null, homeAway: side.homeAway, position: null, startPosition: null, scoreToPar: null, periodsCompleted: null, status: null, periodScores: [] })),
               })],
             });

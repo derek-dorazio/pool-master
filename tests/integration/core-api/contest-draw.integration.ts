@@ -17,6 +17,7 @@ import {
   integrationEventLifecycle,
 } from '../helpers';
 import { moveEventStart } from '../../support/clock-passes';
+import { refreshSlotLockRows } from '../../support/lock-rows';
 import { holdContestLocks, waitUntilBlockedBy } from '../contest-lock';
 import { BackgroundJobStatus, BackgroundJobType, ParticipantType, ContestType, ProviderSyncFindingKind, SeasonSlotStatus, SportEventStatus } from '@poolmaster/shared/domain';
 import {
@@ -606,11 +607,14 @@ describe('the automatic Sweepstakes draw at cutoff (#2700)', () => {
     expect(jobs).toEqual([{ status: BackgroundJobStatus.QUEUED, payload: { contestId: due.contestId } }]);
   });
 
-  it('queues a draw for a Sweepstakes on a synced slot by its posted start alone: one the feed calls under way early still draws, one past its posted start with the feed silent does not (#3010)', async () => {
+  it('queues a draw for a Sweepstakes on a synced slot by its lock alone: one the feed calls under way early still draws, one locked more than five minutes ago with the feed silent does not, nor one on a cancelled slot (#3010, #3078)', async () => {
     const prisma = getPrisma();
     const syncedSlot = async (contestId: string, data: { startsAt: Date; status: SeasonSlotStatus }) => {
       const rows = await prisma.contestSeasonSlot.findMany({ where: { contestId }, select: { sportLeagueSeasonCompetitionSlotId: true } });
       await prisma.sportLeagueSeasonCompetitionSlot.updateMany({ where: { id: { in: rows.map((row) => row.sportLeagueSeasonCompetitionSlotId) } }, data: { ...data, isTestData: false } });
+      // The slot locks five minutes before its posted start, as the lock-time job a moved start queues locks it.
+      // poolmaster-allow-query-in-loop: the contest's one slot
+      for (const row of rows) await refreshSlotLockRows(prisma, row.sportLeagueSeasonCompetitionSlotId);
     };
     const earlyFeed = await seedDueDraw(60);
     await syncedSlot(earlyFeed.contestId, { startsAt: new Date(Date.now() + 3 * 60_000), status: SeasonSlotStatus.IN_PROGRESS });

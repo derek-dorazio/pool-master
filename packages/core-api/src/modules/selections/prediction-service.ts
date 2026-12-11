@@ -553,7 +553,7 @@ function gameRow(
         pollRank: setup.slate === null ? null : pollRankOf(setup.slate.polls, match, side.sportEventParticipantId),
       };
     }),
-    locked: !areMatchPicksOpen(setup.engine.pickWindow, contest, setup.window, match, setup.openingRound, now),
+    locked: !areMatchPicksOpen(setup.engine.pickWindow, contest, setup.window, match, now),
     inSlate: setup.games.some((game) => game.id === match.id),
   };
 }
@@ -965,13 +965,13 @@ export class PredictionService {
   /** The tiebreaker can change while its game's pick can: until a week's last game kicks off, until a bracket starts. */
   private isTiebreakerOpen(context: WeekContext): boolean {
     const game = context.tiebreakerGame;
-    return game !== null && areMatchPicksOpen(context.engine.pickWindow, context.contest, context.window, game, context.openingRound, context.now);
+    return game !== null && areMatchPicksOpen(context.engine.pickWindow, context.contest, context.window, game, context.now);
   }
 
   /** Another team's tiebreaker shows once its game's picks are revealed. */
   private isTiebreakerRevealed(context: WeekContext): boolean {
     const game = context.tiebreakerGame;
-    return game !== null && areMatchPicksRevealed(context.engine.pickWindow, context.contest, context.window, game, context.openingRound, context.now);
+    return game !== null && areMatchPicksRevealed(context.engine.pickWindow, context.contest, context.window, game, context.now);
   }
 
   /**
@@ -1053,7 +1053,7 @@ export class PredictionService {
   }
 
   private assertGameOpen(context: WeekContext, game: SportEventRoundMatch): void {
-    if (!areMatchPicksOpen(context.engine.pickWindow, context.contest, context.window, game, context.openingRound, context.now)) {
+    if (!areMatchPicksOpen(context.engine.pickWindow, context.contest, context.window, game, context.now)) {
       this.deps.logger?.warn(
         { action: 'prediction.gameStarted', data: { entryId: context.entry.id, sportEventRoundMatchId: game.id } },
         'Refused a pick change on a game that has started',
@@ -1176,7 +1176,7 @@ export class PredictionService {
       againstTheSpread: pickBasis === GamePickBasis.AGAINST_THE_SPREAD,
       sportEvent,
       // The week's own covered slots close it (#2016, 18.A0): a later week of an event under way is still open.
-      window: cutoffTiming(contestCutoff(rules, { coveredSlots }), sportEvent, matches, this.now()),
+      window: cutoffTiming(contestCutoff(rules, { coveredSlots }), sportEvent, matches),
       openingRound: openingRoundNumber(matches),
       field,
       seedOf: knockoutSeeds(field),
@@ -1259,7 +1259,7 @@ export class PredictionService {
     const status = contestEntrySlotStatus(entry, context.entrySlotId);
     // A ranked pick'em shows the whole week, each game marked in or out of its slate (#2165).
     const viewGames = weekGames.map((match): GamePickGame => {
-      const revealed = areMatchPicksRevealed(engine.pickWindow, contest, window, match, openingRound, now);
+      const revealed = areMatchPicksRevealed(engine.pickWindow, contest, window, match, now);
       const shown = ownEntry || revealed;
       const prediction = predictionByMatchId.get(match.id) ?? null;
       // Another team's predicted sides would show its picks, so until they are revealed it sees the game's own.

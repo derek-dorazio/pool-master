@@ -4,7 +4,7 @@
  * itself deals is `selection-service.test.ts`'s; here, what the sweep asks for and what each
  * outcome leaves on the job.
  */
-import { BackgroundJobStatus, BackgroundJobType, JobErrorType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SportEventStatus, type SportEvent } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, JobErrorType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, type SportEvent } from '@poolmaster/shared/domain';
 import { BackgroundJobQueue, BackgroundJobRunner } from '../../../packages/core-api/src/modules/background-jobs';
 import { SweepstakesAutoDrawScheduler } from '../../../packages/core-api/src/modules/selections/sweepstakes-auto-draw-scheduler';
 import { drawSweepstakesJobHandler } from '../../../packages/core-api/src/modules/selections/sweepstakes-draw-job-handler';
@@ -43,17 +43,13 @@ function autoDraws(due: string[], drawWhenDue: (contestId: string) => Promise<Sw
 }
 
 describe('SweepstakesAutoDrawScheduler', () => {
-  it('asks for the Sweepstakes whose covered slot, not started by its posted start, starts within five minutes, and queues one job each, none more while they wait', async () => {
+  it('asks for the Sweepstakes whose covered slot locked within the last five minutes, and queues one job each, none more while they wait (#3078)', async () => {
     const draws = autoDraws(['contest-1', 'contest-2'], async () => ({ outcome: 'drawn', sportEvent: EVENT }));
 
     await draws.scheduler.runSweep();
     await draws.scheduler.runSweep();
 
-    expect(draws.findSweepstakesDueForDraw).toHaveBeenCalledWith({
-      startsAfter: NOW,
-      startsBy: new Date(NOW.getTime() + 5 * 60_000),
-      eventStatuses: [SportEventStatus.DRAFT, SportEventStatus.SCHEDULED],
-    });
+    expect(draws.findSweepstakesDueForDraw).toHaveBeenCalledWith({ lockedAfter: new Date(NOW.getTime() - 5 * 60_000), now: NOW });
     expect(draws.drawJobs().map((row) => row.payload)).toEqual([{ contestId: 'contest-1' }, { contestId: 'contest-2' }]);
   });
 
@@ -81,7 +77,7 @@ describe('SweepstakesAutoDrawScheduler', () => {
     }
   });
 
-  it('reads the real clock when given none, asking five minutes ahead of now', async () => {
+  it('reads the real clock when given none, asking for locks passed in the five minutes up to now', async () => {
     const findSweepstakesDueForDraw = mockFn<ContestRepository['findSweepstakesDueForDraw']>(async () => []);
     const scheduler = runnableSweep((sweeps) => new SweepstakesAutoDrawScheduler({ sweeps, now: () => new Date(),
       unitOfWork: passThroughUnitOfWork,
@@ -93,8 +89,9 @@ describe('SweepstakesAutoDrawScheduler', () => {
 
     await scheduler.runSweep();
 
-    const [{ startsBy }] = expectDefined(findSweepstakesDueForDraw.mock.calls[0]);
-    expect(startsBy.getTime()).toBeGreaterThanOrEqual(before + 5 * 60_000);
+    const [{ lockedAfter, now }] = expectDefined(findSweepstakesDueForDraw.mock.calls[0]);
+    expect(now.getTime()).toBeGreaterThanOrEqual(before);
+    expect(now.getTime() - lockedAfter.getTime()).toBe(5 * 60_000);
   });
 
   it('queues nothing when no Sweepstakes is due', async () => {

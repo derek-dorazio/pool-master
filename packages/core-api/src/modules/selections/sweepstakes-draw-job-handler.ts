@@ -17,8 +17,8 @@ import type { SelectionService, SweepstakesAutoDrawOutcome } from './service';
  * cannot be dealt, its own job raises it again on the next sweep). One drawn already, closed, not yet due or with
  * no entry leaves no row: nothing happened. One the field cannot deal raises a
  * SWEEPSTAKES_CANNOT_DRAW error for its event and keeps its row, since its entries were dealt
- * nothing; the sweep queues a fresh job each minute it stays due (up to the five minutes of
- * AUTO_DRAW_LEAD_MS), in case the field fills in, so the contest can leave a few such rows. A
+ * nothing; the sweep queues a fresh job each minute it stays due (for the five minutes after its
+ * lock, AUTO_DRAW_WINDOW_MS), in case the field fills in, so the contest can leave a few such rows. A
  * draw that throws fails its job for good, with no runner retry: the sweep is the retry,
  * queueing a fresh job a minute later while the contest is still due.
  */

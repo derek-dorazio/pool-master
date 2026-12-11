@@ -54,7 +54,6 @@ import {
   isPicksByTierRules,
   hasSportEventStarted,
 } from '@poolmaster/shared/domain';
-import { AUTO_DRAW_LEAD_MS } from './auto-draw';
 import type {
   ContestConfigurationRepository,
   ContestEntryPickRepository,
@@ -78,7 +77,7 @@ import {
   type LockedEntryPick,
 } from '../contest-entry-picks';
 import type { ContestService, EntrySubmittedReceiptInput } from '../contests/service';
-import { areEventPicksOpen, areEventPicksRevealed, contestEventWindow, contestWindowReadsGames } from '../contests/entry-window';
+import { areEventPicksOpen, areEventPicksRevealed, contestEventWindow } from '../contests/entry-window';
 import type { SportEventTierGroup, SportEventTierService, TierSetChoice } from '../events/sport-event-tier-service';
 import { selectionErrors, type SelectionError } from './selection-errors';
 import {
@@ -677,8 +676,7 @@ export class SelectionService {
   }
 
   /**
-   * The automatic draw (#2700): draws a Sweepstakes still undrawn when its cutoff is within
-   * `AUTO_DRAW_LEAD_MS`, by the draw a commissioner's `runDraw` makes, with no one as its drawer.
+   * The automatic draw (#2700): draws a Sweepstakes still undrawn once its lock passes (#3078), by the draw a commissioner's `runDraw` makes, with no one as its drawer.
    * The contest is read again here, so one drawn meanwhile by its commissioner, closed, or whose
    * cutoff moved later draws nothing. One the field cannot deal answers `fieldTooSmall` with its
    * event, for the job to raise a finding.
@@ -689,11 +687,16 @@ export class SelectionService {
     // Sweepstakes taking picks, draws nothing; one with no entry is reported once it is due.
     const refusal = randomDrawRefusal(context);
     if (refusal?.code === 'CONTEST_DRAW_ALREADY_RUN') return { outcome: 'alreadyDrawn' };
-    if (refusal && refusal.code !== 'CONTEST_DRAW_NO_ENTRIES') return { outcome: 'closed' };
-    const now = this.now();
-    // The contest's window on its event (`contestEventWindow`): its covered slot's start, never the event's (#2694).
-    if (!hasSportEventStarted(context.pickWindow, new Date(now.getTime() + AUTO_DRAW_LEAD_MS))) return { outcome: 'notDue' };
-    if (refusal) return { outcome: 'noEntries' };
+    // The automatic draw runs at the contest's lock (#3078), the moment its picks close: the closed
+    // window that refuses a commissioner's draw is the one this draw waits for. An inactive league's
+    // contest is never drawn for it (#2692).
+    // At the lock the go-live job can take the contest live first: a live one undrawn is still dealt.
+    const liveUndrawn = refusal?.code === 'CONTEST_DRAW_NOT_OPEN' && context.contest.status === ContestStatus.ACTIVE;
+    const waitsForLock = refusal === null || liveUndrawn || refusal.code === 'CONTEST_EVENT_ALREADY_STARTED' || refusal.code === 'CONTEST_DRAW_NO_ENTRIES';
+    if (!waitsForLock || !context.contest.leagueIsActive) return { outcome: 'closed' };
+    // The contest's window on its event (`contestEventWindow`): its covered slot's lock, never the event's start.
+    if (!hasSportEventStarted(context.pickWindow, this.now())) return { outcome: 'notDue' };
+    if (context.entries.length === 0) return { outcome: 'noEntries' };
     const dealt = await this.recordDraw(context, null);
     if (dealt.outcome === 'fieldTooSmall') {
       return { outcome: 'fieldTooSmall', sportEvent: context.sportEvent, fieldSize: dealt.fieldSize, entryCount: context.entries.length, picksPerEntry: dealt.picksPerEntry };
@@ -849,8 +852,8 @@ export class SelectionService {
     }
 
     const sportEventId = sportEvent.id;
-    // The window reads the event's games only where it runs on them (`contestWindowReadsGames`).
-    const windowReadsGames = contestWindowReadsGames(contest, sportEvent);
+    // The window reads the event's games only where it closes at one Game's lock: a squares grid's.
+    const windowReadsGames = contest.contestType === ContestType.SQUARES && contest.squaresGame !== undefined;
     const [configuration, entries, field, matches] = await Promise.all([
       this.deps.configurations.findByContest(contestId),
       this.deps.entries.findByContest(contestId),
@@ -860,7 +863,7 @@ export class SelectionService {
     ]);
     // The contest's own window on the event (#2615): its covered slots', not the event's start, so
     // a play-in under way does not lock a contest on the rounds after it.
-    const pickWindow = contestEventWindow(contest, configuration?.rules, sportEvent, matches, now);
+    const pickWindow = contestEventWindow(contest, configuration?.rules, sportEvent, matches);
 
     const squadIds = Array.from(new Set(entries.map((entry) => entry.squadId)));
     const [squadMemberships, { selectionParticipants, tierGroups, valuations, salaryCap }] = await Promise.all([

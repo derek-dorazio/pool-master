@@ -58,6 +58,8 @@ export interface SportLeagueSeasonSlot {
   /** The earliest start and latest end of its Games; null until the sync has matched one. */
   startsAt: Date | null;
   endsAt: Date | null;
+  /** When entries and picks on the slot close (#3074, `LockTimeService`); null with no Game lock, start or window yet. */
+  locksAt: Date | null;
   status: SeasonSlotStatus;
   /** When a root admin last set the status by hand (#2013); null while its Matches set it. */
   statusSetAt: Date | null;
@@ -266,20 +268,24 @@ export function isTestEvent(slots: ReadonlyArray<Pick<SportLeagueSeasonSlot, 'is
 }
 
 /** Why a Season slot cannot take a test event made by hand (#2004): the error code each answers with. */
-export type TestEventSlotRefusal = 'SEASON_SLOT_NOT_TEST' | 'SEASON_SLOT_NOT_CURRENT' | 'SEASON_SLOT_TAKEN';
+export type TestEventSlotRefusal = 'SEASON_SLOT_NOT_TEST' | 'SEASON_SLOT_NOT_CURRENT' | 'SEASON_SLOT_TAKEN' | 'SEASON_SLOT_LOCK_PASSED';
 
 /**
  * Whether a Season slot takes a test event, and if not why (#2004, plan §2): only a test slot does,
- * since the sync makes every other event; it must be in its league's current Season and free. Null
- * when it takes one. The one rule: `createEvent` refuses by it, and a slot's `takesTestEvent` says it.
+ * since the sync makes every other event; it must be in its league's current Season and free, and
+ * its lock must not have passed by `now`: a passed lock never moves again (#3078), so an event made
+ * on it could never open. Null when it takes one. The one rule: `createEvent` refuses by it, and a
+ * slot's `takesTestEvent` says it.
  */
 export function testEventSlotRefusal(
-  slot: Pick<SportLeagueSeasonCompetitionSlot, 'isTestData' | 'sportEventId'>,
+  slot: Pick<SportLeagueSeasonCompetitionSlot, 'isTestData' | 'sportEventId' | 'locksAt'>,
   inCurrentSeason: boolean,
+  now: Date,
 ): TestEventSlotRefusal | null {
   if (!slot.isTestData) return 'SEASON_SLOT_NOT_TEST';
   if (!inCurrentSeason) return 'SEASON_SLOT_NOT_CURRENT';
   if (slot.sportEventId !== null) return 'SEASON_SLOT_TAKEN';
+  if (slot.locksAt !== null && slot.locksAt.getTime() <= now.getTime()) return 'SEASON_SLOT_LOCK_PASSED';
   return null;
 }
 

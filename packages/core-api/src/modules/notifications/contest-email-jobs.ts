@@ -122,7 +122,7 @@ export class ContestEmailJobs {
       return NOTHING_SENT;
     }
     const rules = contest.status === ContestStatus.OPEN ? (await this.deps.finalStandings.configurations.findByContest(contest.id))?.rules : undefined;
-    const closesAt = rules === undefined ? null : await contestClosesAt(this.deps, contest, rules, sportEvent, this.deps.now());
+    const closesAt = rules === undefined ? null : await contestClosesAt(this.deps, contest, rules, sportEvent);
     if (closesAt?.getTime() !== new Date(payload.startsAt).getTime()) {
       this.skipped('email.contestReopened.skipped', payload.contestId, 'Skipped the picks are open again email because the contest is no longer open to that start');
       return NOTHING_SENT;

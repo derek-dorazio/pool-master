@@ -94,7 +94,6 @@ import {
   ACTIVE_LEAGUE_CONTEST_STATUSES,
   scoreRankOf,
   squadHasEntryRoom,
-  openingRoundNumber,
 } from '@poolmaster/shared/domain';
 import {
   CONTEST_EVENT_NOT_IN_CONTEST,
@@ -168,7 +167,6 @@ import {
   areEventPicksRevealed,
   areMatchPicksRevealed,
   contestCutoff,
-  contestWindowReadsGames,
   cutoffTiming,
   type ContestCutoff,
   type EventTiming,
@@ -455,10 +453,10 @@ export class ContestService {
    * Each event's timing as the contest's window runs on it (#721): its first covered Game's
    * (#2013), or for squares its Game's kickoff (#711). Only squares reads its rules for it.
    */
-  private async findContestWindows<Event extends SportEvent>(contest: Contest, events: readonly Event[], now: Date): Promise<Array<{ event: Event; window: EventTiming }>> {
+  private async findContestWindows<Event extends SportEvent>(contest: Contest, events: readonly Event[]): Promise<Array<{ event: Event; window: EventTiming }>> {
     const cutoff = (await this.findCutoffs([contest])).get(contest.id);
     const games = cutoff === undefined || events.length === 0 ? [] : await this.deps.matches.findBySportEvents(events.map((event) => event.id));
-    return eventWindows(events, cutoff ?? contestCutoff(undefined, contest), games, now);
+    return eventWindows(events, cutoff ?? contestCutoff(undefined, contest), games);
   }
 
   /**
@@ -469,12 +467,11 @@ export class ContestService {
   private async findWindowsOfContests<Event extends SportEvent>(
     contests: readonly Contest[],
     eventsOf: (contest: Contest) => readonly Event[],
-    now: Date,
   ): Promise<Map<string, Array<{ event: Event; window: EventTiming }>>> {
     const cutoffs = await this.findCutoffs(contests);
     const gameEventIds = contests.filter((contest) => cutoffs.has(contest.id)).flatMap((contest) => eventsOf(contest).map((event) => event.id));
     const games = gameEventIds.length === 0 ? [] : await this.deps.matches.findBySportEvents([...new Set(gameEventIds)]);
-    return new Map(contests.map((contest) => [contest.id, eventWindows(eventsOf(contest), cutoffs.get(contest.id) ?? contestCutoff(undefined, contest), games, now)]));
+    return new Map(contests.map((contest) => [contest.id, eventWindows(eventsOf(contest), cutoffs.get(contest.id) ?? contestCutoff(undefined, contest), games)]));
   }
 
   /**
@@ -496,7 +493,7 @@ export class ContestService {
   /** The ids of the contest's events whose picks everyone may see as of now (#713). */
   private async findRevealedEventIds(contest: Contest): Promise<Set<string>> {
     const now = this.now();
-    const windows = await this.findContestWindows(contest, await this.findContestEvents(contest), now);
+    const windows = await this.findContestWindows(contest, await this.findContestEvents(contest));
     return new Set(windows.filter(({ window }) => areEventPicksRevealed(contest, window, now)).map(({ event }) => event.id));
   }
 
@@ -540,7 +537,7 @@ export class ContestService {
    * cutoff; do not add one back. The same few reads however many contests (`findWindowsOfContests`).
    */
   async findContestStarts(contests: readonly Contest[], eventsById: ReadonlyMap<string, SportEvent>): Promise<Map<string, Date | null>> {
-    const windows = await this.findWindowsOfContests(contests, (contest) => contest.sportEventIds.flatMap((sportEventId) => eventsById.get(sportEventId) ?? []), this.now());
+    const windows = await this.findWindowsOfContests(contests, (contest) => contest.sportEventIds.flatMap((sportEventId) => eventsById.get(sportEventId) ?? []));
     return new Map(contests.map((contest) => [contest.id, windows.get(contest.id)?.at(0)?.window.startDate ?? null]));
   }
 
@@ -1260,7 +1257,7 @@ export class ContestService {
     }
     const now = this.now();
     const event = (await this.findContestEvents(contest)).at(0);
-    const window = event ? (await this.findContestWindows(contest, [event], now)).at(0)?.window : undefined;
+    const window = event ? (await this.findContestWindows(contest, [event])).at(0)?.window : undefined;
     if (!event || !window || !areEventPicksRevealed(contest, window, now)) {
       throw new ContestOperationError(
         'The leaderboard is not available until contest picks are revealed.',
@@ -1391,7 +1388,7 @@ export class ContestService {
     const eventsById = new Map(events.map((event) => [event.id, event]));
     const contestWeeks = contestWeeksOf(contest, eventsById).map((week) => {
       const eventMatches = matchesByEvent.get(week.event.id) ?? [];
-      const window = cutoffTiming(contestCutoff(undefined, { coveredSlots: [week.slot] }), week.event, eventMatches, now);
+      const window = cutoffTiming(contestCutoff(undefined, { coveredSlots: [week.slot] }), week.event, eventMatches);
       return { ...week, eventMatches, started: areEventPicksRevealed(contest, window, now) };
     });
     const weekOfMatch = new Map<string, string>();
@@ -1531,7 +1528,7 @@ export class ContestService {
           currentWeek,
           entryWeekPicks(entry.id, currentWeek.weekId),
           scoreOf(entry.id, currentWeek.weekId),
-          (game) => areMatchPicksRevealed(PickWindow.UNTIL_MATCH_START, contest, currentWeek.event, game, openingRoundNumber(currentWeek.eventMatches), now),
+          (game) => areMatchPicksRevealed(PickWindow.UNTIL_MATCH_START, contest, currentWeek.event, game, now),
         ) : [],
       };
     }).sort((left, right) =>
@@ -1591,18 +1588,11 @@ export class ContestService {
     const now = this.now();
     const configuration = await this.deps.configurations.findByContest(contestId);
     const season = await loadSurvivorSeason(this.deps, contest, now, survivorLivesOf(configuration?.rules));
-    const weeksOf = new Map<string, (typeof season.weeks)[number][]>();
-    for (const week of season.weeks) {
-      const weeks = weeksOf.get(week.event.id);
-      if (weeks) weeks.push(week);
-      else weeksOf.set(week.event.id, [week]);
-    }
-    const openingRoundOf = new Map([...weeksOf].map(([eventId, weeks]) => [eventId, openingRoundNumber(weeks)]));
     const gameById = new Map(season.weeks.flatMap(({ event, games }) => games.map((game) => [game.id, { event, game }] as const)));
     const isRevealed = (sportEventRoundMatchId: string) => {
       const found = gameById.get(sportEventRoundMatchId);
       return found !== undefined
-        && areMatchPicksRevealed(PickWindow.UNTIL_MATCH_START, contest, found.event, found.game, openingRoundOf.get(found.event.id) ?? found.game.roundNumber, now);
+        && areMatchPicksRevealed(PickWindow.UNTIL_MATCH_START, contest, found.event, found.game, now);
     };
     // Only a submitted week's pick is shown, from its game's kickoff: a draft one never counted,
     // and the entry is out for not submitting.
@@ -1940,12 +1930,12 @@ export class ContestService {
     if (entryIds.length === 0) return;
     const email = this.deps.email;
 
-    // The event's games place the receipt's change-until on a later round of a test event under way,
-    // read only when the contest's window runs on them (`contestWindowReadsGames`).
+    // The event's games are read only when the receipt's change-until is one Game's lock.
+    const cutoff = contestCutoff(input.configuration?.rules, contest);
     const [league, sportLeague, eventGames] = await Promise.all([
       this.deps.leagues.findById(contest.leagueId),
       this.deps.sportLeagues.findById(sportEvent.sportLeagueId),
-      contestWindowReadsGames(contest, sportEvent) ? this.deps.matches.findBySportEvent(sportEvent.id) : Promise.resolve([]),
+      cutoff.kind === ContestCutoffKind.GAME_START ? this.deps.matches.findBySportEvent(sportEvent.id) : Promise.resolve([]),
     ]);
     const tiebreaker = input.configuration?.tiebreaker ?? null;
     if (!league) {
@@ -2026,7 +2016,7 @@ export class ContestService {
             ...(rules?.contestType === ContestType.BUDGET_PICK && input.salaryCap !== null && { budget: { spent: lineup.spent, salaryCap: input.salaryCap } }),
             // A roster contest's picks close at its cutoff: its first covered slot's first game
             // (#2694), the window every other entry check reads, not its event's start.
-            changeUntil: cutoffTiming(contestCutoff(rules, contest), sportEvent, eventGames, this.now()).startDate,
+            changeUntil: cutoffTiming(cutoff, sportEvent, eventGames).startDate,
           },
       } satisfies Omit<ContestEntryCompletedEmailData, 'userName'>;
       const owners = input.squadMemberships
@@ -2165,7 +2155,7 @@ export class ContestService {
     const open = contests.filter((contest) => contest.status === ContestStatus.OPEN);
     const eventsById = open.length === 0 ? new Map<string, SportEvent>() : await this.findEventsForContests(open);
     const now = this.now();
-    const windows = await this.findWindowsOfContests(open, (contest) => contest.sportEventIds.flatMap((sportEventId) => eventsById.get(sportEventId) ?? []), now);
+    const windows = await this.findWindowsOfContests(open, (contest) => contest.sportEventIds.flatMap((sportEventId) => eventsById.get(sportEventId) ?? []));
     return contests.filter((contest) => areContestEntriesOpen(contest, (windows.get(contest.id) ?? []).map(({ window }) => window), now));
   }
 
@@ -2320,11 +2310,10 @@ function eventWindows<Event extends SportEvent>(
   events: readonly Event[],
   cutoff: ContestCutoff,
   games: readonly SportEventRoundMatch[],
-  now: Date,
 ): Array<{ event: Event; window: EventTiming }> {
   return events.map((event) => ({
     event,
-    window: cutoffTiming(cutoff, event, games.filter((game) => game.sportEventId === event.id), now),
+    window: cutoffTiming(cutoff, event, games.filter((game) => game.sportEventId === event.id)),
   }));
 }
 

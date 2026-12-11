@@ -107,6 +107,8 @@ function seasonSlot(slotDefinition: ContestTemplateSlot, sportEventId: string | 
       label: null,
       window: null,
       ...overrides,
+      // Locked at its start unless the test says otherwise, as a profile with no lead places it.
+      locksAt: overrides.locksAt !== undefined ? overrides.locksAt : overrides.startsAt ?? null,
     },
     sportLeagueId: LEAGUE,
     sportLeagueSeasonId: SEASON,

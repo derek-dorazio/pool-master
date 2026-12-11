@@ -19,7 +19,7 @@ function slot(overrides: Partial<SportLeagueSeasonSlot> = {}): SeasonSlotWithEve
   return {
     slot: {
       id: 'slot-1', slotDefinitionId: 'def-1', key: 'WEEK_12', slotKind: SlotKind.WEEK, weekNumber: 12, name: null,
-      startsAt: null, endsAt: null, status: SeasonSlotStatus.COMPLETED, statusSetAt: null,
+      startsAt: null, endsAt: null, locksAt: null, status: SeasonSlotStatus.COMPLETED, statusSetAt: null,
       seriesFormat: SeriesFormat.SINGLE_GAME, seriesGames: 1, pairing: SlotPairing.FIXED, isTestData: false, label: null, window: null,
       ...overrides,
     },

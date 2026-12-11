@@ -18,7 +18,7 @@ import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
 import { nameSlotDefinitionFor } from '../../support/sync-slots';
 import { vendor } from '../../support/provider-places';
-import {
+import { integrationLockTimes,
   cleanupTestData,
   getAppPrisma,
   getPrisma,
@@ -225,6 +225,7 @@ describe('Formula 1 race results from the feed (#2045)', () => {
       eventLifecycle: integrationEventLifecycle(),
       domainEvents: testDomainEvents(),
       findings: integrationSyncFindings(),
+      locks: integrationLockTimes(),
     }).refreshSlots(event.id);
     const slot = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { seasonSlot: { select: { status: true } } } });
     expect(slot.seasonSlot.status).toBe(SeasonSlotStatus.COMPLETED);

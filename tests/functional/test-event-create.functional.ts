@@ -6,6 +6,7 @@ import { addRunSportLeague, buildRegisteredUser, promoteToRootAdmin } from './bu
 import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
 import { fixtureSeasonId } from '../support/event-edition';
+import { refreshEventLockRows } from '../support/lock-rows';
 import { deleteTestSportLeagues, testSlotDefinitionId, testSlotIdIn, uniqueTestSlotLabel } from '../support/test-slots';
 
 // #2004 — a test event is made by hand only on a free test slot of its league's current Season,
@@ -183,11 +184,22 @@ describe('createEvent on a season slot', () => {
   });
 
   it('frees the test slot when its event is deleted, so another event can be made on it', async () => {
-    const seasonSlotId = await newTestSlot('2026-09-03T12:00:00.000Z');
+    const seasonSlotId = await newTestSlot('2099-09-03T12:00:00.000Z');
     const first = expectDefined((await createEvent({ client, body: { seasonSlotIds: [seasonSlotId], name: `Freed Open ${RUN}` } })).data).event;
     expect((await deleteEvent({ client, path: { eventId: first.id } })).response?.status).toBe(204);
     const second = await createEvent({ client, body: { seasonSlotIds: [seasonSlotId], name: `Freed Open ${RUN}` } });
     expect(second.response?.status).toBe(201);
     created.sportEventIds.add(expectDefined(second.data).event.id);
+  });
+
+  it('refuses a freed test slot whose lock passed while an earlier event held it with 409 SEASON_SLOT_LOCK_PASSED: a passed lock never moves, so an event on it could never open', async () => {
+    const seasonSlotId = await newTestSlot('2026-09-04T12:00:00.000Z');
+    const first = expectDefined((await createEvent({ client, body: { seasonSlotIds: [seasonSlotId], name: `Played Open ${RUN}` } })).data).event;
+    created.sportEventIds.add(first.id);
+    await refreshEventLockRows(getFunctionalPrisma(), [first.id]);
+    expect((await deleteEvent({ client, path: { eventId: first.id } })).response?.status).toBe(204);
+
+    expectFunctionalError(await createEvent({ client, body: { seasonSlotIds: [seasonSlotId], name: `Played Again Open ${RUN}` } }), { status: 409, code: 'SEASON_SLOT_LOCK_PASSED' });
+    expect(enUS.error.SEASON_SLOT_LOCK_PASSED).toBeTruthy();
   });
 });

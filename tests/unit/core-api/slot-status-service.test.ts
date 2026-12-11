@@ -18,7 +18,7 @@ const EVENT_ID = 'event-1';
 
 /** Slots in memory, with a guarded write that can be told another writer moved a slot first. */
 function slotStore(slots: SlotStatusState[]) {
-  const written: Array<{ seasonSlotId: string; from: SeasonSlotStatus; to: SeasonSlotStatus; jobs: BackgroundJobRequest[]; setBy?: SlotStatusSetBy }> = [];
+  const written: Array<{ seasonSlotId: string; from: SeasonSlotStatus; to: SeasonSlotStatus; jobs: BackgroundJobRequest[]; setBy?: SlotStatusSetBy; startsNow?: Date }> = [];
   const movedElsewhere = new Set<string>();
   /** Slots no event plays and no contest covers, by id: the ones the feed may cancel as unplayed. */
   const unplayed = new Map<string, UnplayedSlotCandidate>();
@@ -32,11 +32,11 @@ function slotStore(slots: SlotStatusState[]) {
       cancelled.push({ seasonSlotId, jobs: [...jobs] });
       return true;
     },
-    transitionStatus: async (seasonSlotId, { from, to, setBy }, jobs) => {
+    transitionStatus: async (seasonSlotId, { from, to, setBy, startsNow }, jobs) => {
       const slot = slots.find((each) => each.seasonSlotId === seasonSlotId);
       if (!slot || slot.status !== from || movedElsewhere.has(seasonSlotId)) return false;
       slot.status = to;
-      written.push({ seasonSlotId, from, to, jobs: [...jobs], ...(setBy && { setBy }) });
+      written.push({ seasonSlotId, from, to, jobs: [...jobs], ...(setBy && { setBy }), ...(startsNow && { startsNow }) });
       return true;
     },
   };
@@ -61,6 +61,7 @@ function service(slots: SlotStatusState[], event: SportEvent | null = eventOf(),
     }),
   };
   const findings = { raise: jest.fn(async (_raises: readonly ProviderSyncFindingRaise[]) => undefined) };
+  const locks = { refreshEventLocks: jest.fn(async (_sportEventId: string) => ({ changedCount: 1 })) };
   const slotStatuses = new SlotStatusService({
     now,
     slots: store.repo,
@@ -68,8 +69,9 @@ function service(slots: SlotStatusState[], event: SportEvent | null = eventOf(),
     eventLifecycle,
     domainEvents: testDomainEvents(),
     findings,
+    locks,
   });
-  return { slotStatuses, store, transitions, eventLifecycle, findings };
+  return { slotStatuses, store, transitions, eventLifecycle, findings, locks };
 }
 
 describe('SlotStatusService.refreshSlots', () => {
@@ -245,6 +247,34 @@ describe('SlotStatusService.setSlotStatus', () => {
     const draft = service([slot('slot-1', SeasonSlotStatus.SCHEDULED, [])], eventOf({ status: SportEventStatus.DRAFT }), () => SET_AT);
     await set(draft.slotStatuses, 'slot-1', SeasonSlotStatus.IN_PROGRESS);
     expect(draft.transitions).toEqual([]);
+  });
+
+  it.each([SeasonSlotStatus.IN_PROGRESS, SeasonSlotStatus.COMPLETED])('starts a scheduled test slot at the moment a root admin sets it %s: its starts move to then in the status write, with the lock refresh and go-live retiming jobs, and its locks are worked out again in the same request', async (toStatus) => {
+    const test = service([{ ...slot('slot-1', SeasonSlotStatus.SCHEDULED, []), isTestData: true }], undefined, () => SET_AT);
+
+    await set(test.slotStatuses, 'slot-1', toStatus);
+
+    expect(test.store.written[0].startsNow).toEqual(SET_AT);
+    expect(test.store.written[0].jobs.map((job) => job.type)).toEqual(expect.arrayContaining([BackgroundJobType.REFRESH_EVENT_LOCKS, BackgroundJobType.ACTIVATE_EVENT_CONTESTS]));
+    expect(test.locks.refreshEventLocks).toHaveBeenCalledWith(EVENT_ID);
+  });
+
+  it('never moves a real slot\'s starts or locks when a root admin starts it, nor a test slot\'s when it is cancelled or completed after it started: the feed\'s starts lock a real slot', async () => {
+    const real = service([slot('slot-1', SeasonSlotStatus.SCHEDULED, [])], undefined, () => SET_AT);
+    await set(real.slotStatuses, 'slot-1', SeasonSlotStatus.IN_PROGRESS);
+    expect(real.store.written[0].startsNow).toBeUndefined();
+    expect(real.store.written[0].jobs.map((job) => job.type)).not.toContain(BackgroundJobType.REFRESH_EVENT_LOCKS);
+    expect(real.locks.refreshEventLocks).not.toHaveBeenCalled();
+
+    const cancelled = service([{ ...slot('slot-1', SeasonSlotStatus.SCHEDULED, []), isTestData: true }], undefined, () => SET_AT);
+    await set(cancelled.slotStatuses, 'slot-1', SeasonSlotStatus.CANCELLED);
+    expect(cancelled.store.written[0].startsNow).toBeUndefined();
+    expect(cancelled.locks.refreshEventLocks).not.toHaveBeenCalled();
+
+    const started = service([{ ...slot('slot-1', SeasonSlotStatus.IN_PROGRESS, []), isTestData: true }], undefined, () => SET_AT);
+    await set(started.slotStatuses, 'slot-1', SeasonSlotStatus.COMPLETED);
+    expect(started.store.written[0].startsNow).toBeUndefined();
+    expect(started.locks.refreshEventLocks).not.toHaveBeenCalled();
   });
 
   it('changes nothing when the slot already has the status', async () => {

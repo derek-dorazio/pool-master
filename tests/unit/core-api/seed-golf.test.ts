@@ -1045,9 +1045,9 @@ describe('test seed results as games are played', () => {
       expect(testSlotsToSet([slot('r1', SeasonSlotStatus.COMPLETED), slot('r2', SeasonSlotStatus.IN_PROGRESS), slot('r3', SeasonSlotStatus.SCHEDULED), slot('r4', SeasonSlotStatus.CANCELLED)], 'COMPLETED').map((each) => each.id)).toEqual(['r2', 'r3']);
     });
 
-    it('makes a file event again only on a free test slot not yet started, never on one an earlier event completed or cancelled', () => {
-      const free = (id: string, status: SeasonSlotStatus, sportEventId: string | null = null) => ({ id, status, sportEventId });
-      expect(reusableTestSlot([free('done', SeasonSlotStatus.COMPLETED), free('gone', SeasonSlotStatus.CANCELLED), free('held', SeasonSlotStatus.SCHEDULED, 'event-1'), free('open', SeasonSlotStatus.SCHEDULED)])?.id).toBe('open');
+    it('makes a file event again only on a test slot that takes one and is not yet started, never on one an earlier event completed or cancelled, one held or one whose lock passed', () => {
+      const free = (id: string, status: SeasonSlotStatus, takesTestEvent = true) => ({ id, status, takesTestEvent });
+      expect(reusableTestSlot([free('done', SeasonSlotStatus.COMPLETED), free('gone', SeasonSlotStatus.CANCELLED), free('held or locked', SeasonSlotStatus.SCHEDULED, false), free('open', SeasonSlotStatus.SCHEDULED)])?.id).toBe('open');
       expect(reusableTestSlot([free('done', SeasonSlotStatus.COMPLETED)])).toBeUndefined();
     });
   });

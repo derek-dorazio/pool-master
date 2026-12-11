@@ -11,7 +11,6 @@ import type {
   ProviderCode,
   BackgroundJobRequest,
   Contest,
-  SportEventStatus,
   ContestEntry,
   ContestEntrySlotStatus,
   ContestEntryRoundMatchPrediction,
@@ -724,9 +723,11 @@ export interface ContestRepository {
   findByLeague(leagueId: string, statuses: readonly Contest['status'][]): Promise<Contest[]>;
   /**
    * The league's current contests (#1161), newest first: DRAFT, OPEN and ACTIVE, less any DRAFT
-   * that can never open (#1217): one with an event COMPLETED or CANCELLED, and one whose cutoff is
-   * its event's start once an event has started by `now`. A DRAFT with no events stays, and so
-   * does a bracket starting after round 1 or a squares draft with its game, which close later.
+   * that can never open (#1217): one with an event COMPLETED or CANCELLED, and one with a covered
+   * slot whose lock has passed by `now` (#3078). A DRAFT with no events stays, and so does a
+   * squares draft with its game, which closes later.
+   *
+   * Due: a draft's covered slot lock passes: the lock is a time no status holds, and the draft leaves the current list then.
    */
   findCurrentByLeague(leagueId: string, now: Date): Promise<Contest[]>;
   /** The league's COMPLETED contests of one championship year, however late they went final, latest finish first (#1161, #2021). */
@@ -765,28 +766,26 @@ export interface ContestRepository {
    */
   findLeagueContestsOnSportEvents(leagueId: string, sportEventIds: readonly string[]): Promise<Contest[]>;
   /**
-   * The draft contests created by `createdBy` covering a Season slot that starts by `startsBy`
-   * (#1170, #2694), oldest first, across leagues: a synced slot by its own posted start, after
-   * `startsAfter` and not cancelled, never by the feed's status (#3010), a test slot (which has no start of its own) by its event's start while the
-   * event is in one of `eventStatuses`. The "contest not open" sweep reads them, never every
-   * draft; a draft on a later slot of an event already under way is read by that slot.
-   * Due: a draft whose covered slot starts within the window: the draft-event notice tells its commissioner.
+   * The draft contests created by `createdBy` covering a Season slot, not cancelled, whose stored
+   * lock falls after `locksAfter` and by `locksBy` (#1170, #2694, #3078), oldest first, across
+   * leagues: never a start or the feed's status. The "contest not open" sweep reads them, never
+   * every draft; a draft on a later slot of an event already under way is read by that slot.
+   * Due: a draft whose covered slot locks within the window: the draft-event notice tells its commissioner.
    */
-  findDraftsStartingBy(query: { startsAfter: Date; startsBy: Date; createdBy: Date; eventStatuses: readonly SportEventStatus[] }): Promise<Contest[]>;
+  findDraftsLockingBy(query: { locksAfter: Date; locksBy: Date; createdBy: Date }): Promise<Contest[]>;
   /**
    * The same drafts of one league (#2850): a league's commissioner notices job reads only its own.
-   * Due: a draft whose covered slot starts within the window: the draft-event notice tells its commissioner.
+   * Due: a draft whose covered slot locks within the window: the draft-event notice tells its commissioner.
    */
-  findLeagueDraftsStartingBy(leagueId: string, query: { startsAfter: Date; startsBy: Date; createdBy: Date; eventStatuses: readonly SportEventStatus[] }): Promise<Contest[]>;
+  findLeagueDraftsLockingBy(leagueId: string, query: { locksAfter: Date; locksBy: Date; createdBy: Date }): Promise<Contest[]>;
   /**
-   * The ids of the open Sweepstakes (random draw) contests still undrawn, with an entry, that a
-   * covered slot starts by `startsBy` (#2700): a synced slot by its own posted start, after
-   * `startsAfter` and not cancelled (#3010), a test slot by its event's start while the event is in one of `eventStatuses`,
-   * as `findDraftsStartingBy` reads them. The automatic draw sweep reads only these; its job works
-   * out each contest's own cutoff again before it draws.
-   * Due: a sweepstakes whose covered slot starts by the time: the draw runs.
+   * The ids of the open or live Sweepstakes (random draw) contests still undrawn, with an entry,
+   * a covered slot of which (not cancelled) locked after `lockedAfter` and by `now` (#2700, #3078).
+   * The automatic draw sweep reads only these; its job works out each contest's own cutoff again
+   * before it draws.
+   * Due: a sweepstakes whose covered slot's lock has passed, within the draw's window: the draw runs.
    */
-  findSweepstakesDueForDraw(query: { startsAfter: Date; startsBy: Date; eventStatuses: readonly SportEventStatus[] }): Promise<string[]>;
+  findSweepstakesDueForDraw(query: { lockedAfter: Date; now: Date }): Promise<string[]>;
   /**
    * The ids of the contests whose next reminder check has come (#1170), any status, oldest check
    * first: the entry reminder sweep reads only these, and queues one job per contest (#2848).

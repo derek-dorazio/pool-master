@@ -22,6 +22,7 @@ import {
   HomeAway,
   PeriodKind,
   hasEverySquaresScoringMoment,
+  isLocked,
   squaresLiveBox,
   squaresScoreLines,
   squaresScoringMoments,
@@ -142,11 +143,15 @@ function setup(options: { status?: ContestStatus; maxSquaresPerEntry?: number } 
   const settlement = new ContestSettlementService({ finalBoxScores: NO_FINAL_BOX_SCORE_WAIT, domainEvents: testDomainEvents(), ...deps, matches: games.matchRepo(), contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: squares.repo(), championship: { recordContestFinishes: async () => 0 } });
 
   const actor = (name: string, isRootAdmin = false): SquaresActor => ({ userId: expectDefined(users.get(name)), isRootAdmin });
-  /** Changes the match and its Game 1, the Game the contest is played on: a kickoff moved moves the Game's too. */
+  /**
+   * Changes the match and its Game 1, the Game the contest is played on: a kickoff moved moves the
+   * Game's too, and its lock with it while that lock is still ahead, as the lock writer does (#3078).
+   */
   const updateGame = (changes: HomeAwayFields & Partial<SportEventRoundMatch>) => {
     const changed = withHomeAway(expectDefined(games.matches.get(game.id)), changes);
     const { scheduledDate } = changes;
-    games.putMatches([scheduledDate === undefined ? changed : { ...changed, games: changed.games.map((each) => (each.gameNumber === 1 ? { ...each, scheduledDate } : each)) }]);
+    const moved = (each: SportEventRoundMatchGame) => ({ ...each, scheduledDate: scheduledDate ?? null, locksAt: isLocked(each, now) ? each.locksAt : scheduledDate ?? each.locksAt });
+    games.putMatches([scheduledDate === undefined ? changed : { ...changed, games: changed.games.map((each) => (each.gameNumber === 1 ? moved(each) : each)) }]);
   };
   /** Draws digits in order, as if the shuffle had left them unmoved, so a score's last digits name its box. */
   const drawInOrder = () => {
@@ -193,7 +198,7 @@ function gameOf(options: { status?: MatchStatus; periods: readonly PeriodPoints[
   };
   return {
     id: of === undefined ? 'game-3' : squaresGameOf(of.id, gameNumber).sportEventRoundMatchGameId,
-    sportEventId: of?.sportEventId ?? 'event', sportEventRoundMatchId: of?.id ?? 'series', sportEventSlotId: 'event-slot', gameNumber, scheduledDate: KICKOFF, scheduledDatePrecision: StartPrecision.DATE_TIME,
+    sportEventId: of?.sportEventId ?? 'event', sportEventRoundMatchId: of?.id ?? 'series', sportEventSlotId: 'event-slot', gameNumber, scheduledDate: KICKOFF, scheduledDatePrecision: StartPrecision.DATE_TIME, locksAt: null,
     isNeutralSite: neutral, status, completedAt: status === MatchStatus.COMPLETED ? KICKOFF : null, movedToGameId: null, lastProviderNotificationAt: null,
     createdAt: T0, updatedAt: T0, sideResults: [sideOf(0), sideOf(1)],
   };
@@ -626,10 +631,10 @@ describe('SquaresService drawing the numbers automatically', () => {
     expect(context.receipts).toEqual([]);
   });
 
-  it('draws the numbers five minutes before kickoff on a board that is not full', async () => {
+  it('draws the numbers at the Game\'s lock on a board that is not full (#3078)', async () => {
     const context = setup();
     context.squares.addBox(context.contest.id, context.alice.id, 0, 0);
-    context.setNow(new Date(KICKOFF.getTime() - 5 * 60 * 1000));
+    context.setNow(KICKOFF);
 
     await expect(context.service.drawWhenDue(context.contest.id)).resolves.toBe('drawn');
 
@@ -640,50 +645,45 @@ describe('SquaresService drawing the numbers automatically', () => {
     await expectRefused(context.service.clear(context.contest.id, 0, 0, context.actor('Carol')), 'SQUARES_CLAIMING_CLOSED', 409);
   });
 
-  it('draws nothing more than five minutes before kickoff', async () => {
+  it('draws nothing while the Game\'s lock is still ahead, however close', async () => {
     const context = setup();
-    context.setNow(new Date(KICKOFF.getTime() - 6 * 60 * 1000));
+    context.setNow(new Date(KICKOFF.getTime() - 1000));
     await expect(context.service.drawWhenDue(context.contest.id)).resolves.toBe('notDue');
     expect(context.squares.draws.has(context.contest.id)).toBe(false);
   });
 
-  it('follows a kickoff moved later, drawing nothing until five minutes before the new time', async () => {
+  it('follows a kickoff moved later before the lock, drawing nothing until the new lock', async () => {
     const context = setup();
     const moved = later(KICKOFF, 2);
     context.updateGame({ scheduledDate: moved });
-    context.setNow(new Date(KICKOFF.getTime() - 5 * 60 * 1000));
+    context.setNow(KICKOFF);
     await expect(context.service.drawWhenDue(context.contest.id)).resolves.toBe('notDue');
-    context.setNow(new Date(moved.getTime() - 5 * 60 * 1000));
+    context.setNow(moved);
     await expect(context.service.drawWhenDue(context.contest.id)).resolves.toBe('drawn');
   });
 
-  it('holds claims open and draws nothing on a game postponed past its kickoff with no new date, then draws five minutes before the new kickoff once one is sent', async () => {
+  it('locks a game postponed with no new date at its old lock: claims close and the numbers draw, as the lock is never cleared (#3078, #2701 reversed)', async () => {
     const context = setup();
+    await context.service.claim(context.contest.id, 0, 0, context.alice.id, context.actor('Alice'));
     context.updateGame({ status: MatchStatus.POSTPONED });
     context.setNow(later(KICKOFF, 2));
 
-    await expect(context.service.drawWhenDue(context.contest.id)).resolves.toBe('notDue');
-    await expect(context.repos.squares.findDueForAutoDraw(later(KICKOFF, 2), new Date(later(KICKOFF, 2).getTime() + 5 * 60 * 1000))).resolves.toEqual([]);
-    await context.service.claim(context.contest.id, 0, 0, context.alice.id, context.actor('Alice'));
-    expect((await context.service.getBoard(context.contest.id, context.actor('Alice'))).claimsOpen).toBe(true);
-    expect(context.squares.draws.has(context.contest.id)).toBe(false);
-
-    const newKickoff = later(KICKOFF, 48);
-    context.updateGame({ scheduledDate: newKickoff });
-    await expect(context.service.drawWhenDue(context.contest.id)).resolves.toBe('notDue');
-    const fiveBefore = new Date(newKickoff.getTime() - 5 * 60 * 1000);
-    context.setNow(fiveBefore);
-    await expect(context.repos.squares.findDueForAutoDraw(fiveBefore, newKickoff)).resolves.toEqual([context.contest.id]);
+    await expect(context.repos.squares.findDueForAutoDraw(later(KICKOFF, 2))).resolves.toEqual([context.contest.id]);
+    expect((await context.service.getBoard(context.contest.id, context.actor('Alice'))).claimsOpen).toBe(false);
+    await expectRefused(context.service.claim(context.contest.id, 1, 1, context.alice.id, context.actor('Alice')), 'SQUARES_CLAIMING_CLOSED', 409);
     await expect(context.service.drawWhenDue(context.contest.id)).resolves.toBe('drawn');
+
+    // A new date sent after the lock passed moves nothing: the lock stays where it froze.
+    context.updateGame({ scheduledDate: later(KICKOFF, 48) });
+    expect(expectDefined(context.games.matches.get(context.game.id)).games.find((each) => each.gameNumber === 1)?.locksAt).toEqual(KICKOFF);
   });
 
-  it('draws a postponed game five minutes before its kickoff while that kickoff is still ahead, as a scheduled one', async () => {
+  it('draws a game postponed before its lock at that lock, as a scheduled one', async () => {
     const context = setup();
     context.updateGame({ status: MatchStatus.POSTPONED });
-    const fiveBefore = new Date(KICKOFF.getTime() - 5 * 60 * 1000);
-    context.setNow(fiveBefore);
+    context.setNow(KICKOFF);
 
-    await expect(context.repos.squares.findDueForAutoDraw(fiveBefore, KICKOFF)).resolves.toEqual([context.contest.id]);
+    await expect(context.repos.squares.findDueForAutoDraw(KICKOFF)).resolves.toEqual([context.contest.id]);
     await expect(context.service.drawWhenDue(context.contest.id)).resolves.toBe('drawn');
   });
 
@@ -751,11 +751,11 @@ describe('SquaresAutoDrawScheduler', () => {
     return contest;
   };
 
-  it('queues one draw job per board due within five minutes of kickoff, and a board whose draw throws holds up none of the others', async () => {
+  it('queues one draw job per board whose Game\'s lock has passed, and a board whose draw throws holds up none of the others', async () => {
     const context = setup();
     const failing = addSquaresContest(context, KICKOFF, 2);
     const notDue = addSquaresContest(context, later(KICKOFF, 3), 3);
-    const now = new Date(KICKOFF.getTime() - 4 * 60 * 1000);
+    const now = KICKOFF;
     context.setNow(now);
     const recordDraw = context.repos.squares.recordDraw.bind(context.repos.squares);
     jest.spyOn(context.repos.squares, 'recordDraw').mockImplementation(async (write) => {
@@ -857,7 +857,7 @@ describe('SquaresAutoDrawScheduler', () => {
       scheduler.start();
       await jest.advanceTimersByTimeAsync(60 * 1000);
       const swept = new Date(KICKOFF.getTime() + 37 * 1000);
-      expect(reads).toHaveBeenCalledWith(swept, new Date(swept.getTime() + 5 * 60 * 1000));
+      expect(reads).toHaveBeenCalledWith(swept);
       expect(jobRows.rows.map((row) => row.payload)).toEqual([{ contestId: context.contest.id }]);
 
       scheduler.stop();
@@ -886,7 +886,7 @@ describe('SquaresAutoDrawScheduler', () => {
     expect(jobRows.rows).toEqual([]);
   });
 
-  it('asks only for released boards not yet drawn whose game kicks off by the given time or is under way', async () => {
+  it('asks only for released boards not yet drawn whose Game\'s lock has passed, or whose board is full, never by the feed\'s status', async () => {
     const context = setup();
     const drawn = addSquaresContest(context, KICKOFF, 2);
     context.squares.draws.set(drawn.id, { contestId: drawn.id, seed: 'seed', rowDigits: IN_ORDER, columnDigits: IN_ORDER, drawnByUserId: null, drawnAt: T0 });
@@ -895,13 +895,15 @@ describe('SquaresAutoDrawScheduler', () => {
     const underWay = addSquaresContest(context, later(KICKOFF, 5), 4);
     const underWayGame = expectDefined([...context.games.matches.values()].find((game) => game.matchNumber === 4));
     context.games.putMatches([withHomeAway(underWayGame, { status: MatchStatus.IN_PROGRESS })]);
+    const before = new Date(KICKOFF.getTime() - 1);
 
-    await expect(context.repos.squares.findDueForAutoDraw(T0, new Date(KICKOFF.getTime() - 1))).resolves.toEqual([underWay.id]);
+    await expect(context.repos.squares.findDueForAutoDraw(before)).resolves.toEqual([]);
     const full = addSquaresContest(context, later(KICKOFF, 24), 5);
     for (let cell = 0; cell < 100; cell += 1) context.squares.addBox(full.id, context.alice.id, Math.floor(cell / 10), cell % 10);
-    await expect(context.repos.squares.findDueForAutoDraw(T0, new Date(KICKOFF.getTime() - 1))).resolves.toEqual([underWay.id, full.id]);
+    await expect(context.repos.squares.findDueForAutoDraw(before)).resolves.toEqual([full.id]);
     for (let cell = 0; cell < 100; cell += 1) context.squares.boxes.delete(`${full.id}:${Math.floor(cell / 10)}:${cell % 10}`);
-    await expect(context.repos.squares.findDueForAutoDraw(T0, KICKOFF)).resolves.toEqual([context.contest.id, underWay.id]);
+    await expect(context.repos.squares.findDueForAutoDraw(KICKOFF)).resolves.toEqual([context.contest.id]);
+    await expect(context.repos.squares.findDueForAutoDraw(later(KICKOFF, 5))).resolves.toEqual([context.contest.id, underWay.id]);
   });
 });
 

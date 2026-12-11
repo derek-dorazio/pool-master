@@ -570,13 +570,16 @@ describe('Settling a squares contest with its game (#1355, #1460)', () => {
       { type: 'REFRESH_SEASON_COMPETITION_STATUS', payload: { of: 'EVENT_FINALS', sportEventId: eventId } },
       // A decided game tells its event's live contests their standings, in a job, not in the request (#2849).
       { type: 'SPORT_EVENT_LIVE_STANDINGS', payload: { sportEventId: eventId } },
+      // A Match whose status moved refreshes its event's locks: a cancelled Game takes none (#3078).
+      { type: 'REFRESH_EVENT_LOCKS', payload: { sportEventId: eventId } },
     ]);
 
     const { statements: jobStatements } = await recordStatements(() => drainBackgroundJobs());
 
     expect((await getPrisma().contest.findUniqueOrThrow({ where: { id: contestId } })).status).toBe(ContestStatus.COMPLETED);
-    // The game's job reads the decided game once to find its contests, and the contest's own job (#2691) once to settle it.
-    expect(statementsOn(jobStatements, StatementVerb.SELECT, 'sport_event_round_matches')).toHaveLength(2);
+    // The game's job reads the decided game once to find its contests, the contest's own job (#2691)
+    // once to settle it, and the event's lock-time job (#3078) once for its Games' kickoffs.
+    expect(statementsOn(jobStatements, StatementVerb.SELECT, 'sport_event_round_matches')).toHaveLength(3);
     // Once by settlement for its championship finishes, and once by the results email job it queued.
     expect(finalPlaceReads(jobStatements, contestId)).toBe(2);
     await expect(contestEmails(contestId)).resolves.toEqual([{ templateKey: 'CONTEST_RESULTS', recipientUserId: commissionerId }]);

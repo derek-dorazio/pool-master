@@ -9,9 +9,9 @@
  * every extension at once, mapped by those adapters' own mappers.
  */
 
-import { randomUUID } from 'node:crypto';
 import { PrismaSlotProviderMatchType, type Prisma, type PrismaClient } from '@prisma/client';
 import { seasonSlotStartingWithinWhere, sportEventSlotStartedWhere } from './prisma-season-slot-started';
+import { slotLockedWhere } from './prisma-lock';
 import { readSeatSeeds, seededBySeat } from './seat-seeds';
 import { PLAY_IN_LINK_SELECT, toPlayInLink } from './prisma-bracket-seat-repository';
 import { FIELD_ROWS, forgettingFieldRows } from './field-rows';
@@ -497,10 +497,12 @@ export class PrismaSportEventRepository implements SportEventRepository {
     return [...new Set(slots.flatMap((slot) => (slot.eventSlot === null ? [] : [slot.eventSlot.sportEventId])))].sort();
   }
 
-  async createMany(inputs: readonly SportEventCreate[]): Promise<SportEvent[]> {
+  async createMany(inputs: readonly SportEventCreate[], written: { ids: readonly string[]; jobs: readonly BackgroundJobRequest[] }): Promise<SportEvent[]> {
     if (inputs.length === 0) return [];
-    // Each event is given its id here, so the rows read back can be put back in the order given.
-    const ids = inputs.map(() => randomUUID());
+    if (written.ids.length !== inputs.length) throw new Error(`Sport events to create: ${String(inputs.length)}, ids given: ${String(written.ids.length)}.`);
+    // The caller names each event's id, having written its jobs for it, so the rows read back can
+    // be put back in the order given.
+    const { ids } = written;
     const mappings = await this.providerMappingRows(inputs, ids);
     await this.prisma.$transaction(async (tx) => {
       await tx.sportEvent.createMany({
@@ -525,8 +527,9 @@ export class PrismaSportEventRepository implements SportEventRepository {
         sportLeagueSeasonCompetitionSlotId,
       })));
       if (slots.length > 0) await tx.sportEventSlot.createMany({ data: slots });
+      if (written.jobs.length > 0) await insertBackgroundJobs(tx, written.jobs);
     });
-    const rows = await this.prisma.sportEvent.findMany({ where: { id: { in: ids } }, include: SPORT_EVENT_INCLUDE });
+    const rows = await this.prisma.sportEvent.findMany({ where: { id: { in: [...ids] } }, include: SPORT_EVENT_INCLUDE });
     const rowById = new Map(rows.map((row) => [row.id, row]));
     return ids.map((id) => {
       const row = rowById.get(id);
@@ -955,8 +958,9 @@ export class PrismaSportEventRepository implements SportEventRepository {
         // Held events too (#2642): a hold stops only the event's own status, never its contests going live.
         OR: [
           { status: SportEventStatus.IN_PROGRESS, ...coveredBy(contestStatuses) },
-          // Scheduled, with a slot started by the one rule: the event's computed start is never read (#2985).
-          { status: SportEventStatus.SCHEDULED, AND: [sportEventSlotStartedWhere(now)], ...coveredBy(contestStatuses) },
+          // Scheduled, with a slot whose lock has passed (#3078): never the event's computed start
+          // (#2985), its slots' starts or the feed's status.
+          { status: SportEventStatus.SCHEDULED, AND: [{ slots: { some: { seasonSlot: slotLockedWhere(now) } } }], ...coveredBy(contestStatuses) },
           // A finished event whose contest never went live (#2927): its go-live job was lost.
           { status: SportEventStatus.COMPLETED, ...coveredBy(finishedEventContestStatuses) },
         ],

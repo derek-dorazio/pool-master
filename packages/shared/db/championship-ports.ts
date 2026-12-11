@@ -141,12 +141,19 @@ export interface LeagueChampionshipYearKey {
 export interface LeagueChampionshipYearRepository {
   findClosedYears(leagueId: string): Promise<ClosedChampionshipYear[]>;
   isClosed(key: LeagueChampionshipYearKey): Promise<boolean>;
+  /**
+   * The year's state, drafts that can never open aside.
+   *
+   * Due: a draft's covered slot lock passes (#3078): the lock is a time no status holds, and the draft stops holding the year open then.
+   */
   readYearState(key: LeagueChampionshipYearKey, now: Date): Promise<ChampionshipYearState>;
   /**
    * What the league's championship calendar is read from: its counted contests by year (drafts
    * that can never open aside), its closed years, the slots still to finish in its open years (the
    * ones whose phases hold the year open in `readYearState`) and the current Season year of every active sport league, not
    * only the league's own: a league with no contests has none of its own.
+   *
+   * Due: a draft's covered slot lock passes (#3078): the lock is a time no status holds, and the draft stops counting then.
    */
   readCalendarInput(leagueId: string, now: Date): Promise<ChampionshipCalendarInput>;
   /**

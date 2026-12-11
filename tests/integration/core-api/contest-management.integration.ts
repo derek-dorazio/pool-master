@@ -27,6 +27,7 @@ import type {
 } from '@poolmaster/shared/dto';
 import { BackgroundJobStatus, BackgroundJobType, ContestStatus, ContestType, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import { randomUUID } from 'node:crypto';
+import { eventLocksAt } from '../../support/lock-rows';
 import { expectDefined } from '../../support/expect-defined';
 import { TEST_SCORING } from '../../support/scoring-fixtures';
 import { PrismaContestRepository } from '../../../packages/core-api/src/adapters/prisma-contest-repository';
@@ -256,9 +257,9 @@ describe('Contest management integration', () => {
     expect(openRes.statusCode).toBe(200);
     expect(openRes.json<ContestManagementResponse>().contest.status).toBe(ContestStatus.OPEN);
     // Opening times its go-live (#2927): the go-live job runs now, finds the cutoff ahead, and
-    // waits for it as a job of its own at the event's start.
+    // waits for it as a job of its own at the contest's lock (#3078).
     await drainBackgroundJobs();
-    const { startDate: cutoff } = await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: sportEventId }, select: { startDate: true } });
+    const cutoff = await eventLocksAt(getPrisma(), sportEventId);
     await expect(getPrisma().backgroundJob.findMany({
       where: { type: BackgroundJobType.ACTIVATE_EVENT_CONTESTS, sportEventId, status: BackgroundJobStatus.QUEUED },
       select: { runAt: true, dedupeKey: true },

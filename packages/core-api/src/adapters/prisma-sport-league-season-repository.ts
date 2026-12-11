@@ -5,6 +5,7 @@
  * (#2004).
  */
 import { Prisma, PrismaParticipantType, PrismaSlotProviderMatchType, PrismaSlotWindowStatus, type PrismaClient } from '@prisma/client';
+import { notLockedWhere } from './prisma-lock';
 import type {
   CoverableSeasonSlotRow,
   CurrentSeasonSlot,
@@ -31,7 +32,7 @@ import type {
   SeasonProviderIdFacts,
   SeasonProviderIdLookup,
 } from '@poolmaster/shared/db';
-import { gameKickoffOf, ratingWindowSeasonIds, type LockTime, SportEventStatus, type BackgroundJobRequest, type CompetitionFormat, type SlotNamePattern, type SlotWindow, type SyncSeasonSlot } from '@poolmaster/shared/domain';
+import { gameKickoffOf, gameKickoffWithPrecisionOf, ratingWindowSeasonIds, type LockTime, SportEventStatus, type BackgroundJobRequest, type CompetitionFormat, type SlotNamePattern, type SlotWindow, type SyncSeasonSlot } from '@poolmaster/shared/domain';
 import { SEASON_SLOT_SELECT, toSeasonSlot, type SeasonSlotRow } from './season-slot-select';
 import { calendarWeekOf, PLACE_MATCH_TYPES, placeOfMappingRow, SLOT_PROVIDER_PLACE_SELECT } from './prisma-slot-provider-place';
 import { backgroundJobsInsert } from './prisma-background-job-repository';
@@ -295,7 +296,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
     if (slotDefinitionIds.length === 0) return [];
     const rows = await this.prisma.sportLeagueSeasonCompetitionSlot.findMany({
       where: { sportLeagueSeasonId, sportLeagueCompetitionSlotId: { in: [...slotDefinitionIds] } },
-      select: { id: true, sportLeagueCompetitionSlotId: true, sportLeagueSeasonCompetitionId: true, isTestData: true, status: true, startsAt: true, eventSlot: { select: { sportEventId: true } } },
+      select: { id: true, sportLeagueCompetitionSlotId: true, sportLeagueSeasonCompetitionId: true, isTestData: true, status: true, locksAt: true, startsAt: true, eventSlot: { select: { sportEventId: true } } },
     });
     return rows.map((row) => ({
       id: row.id,
@@ -304,6 +305,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
       sportEventId: row.eventSlot?.sportEventId ?? null,
       isTestData: row.isTestData,
       status: row.status,
+      locksAt: row.locksAt,
       startsAt: row.startsAt,
     }));
   }
@@ -634,6 +636,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
       where: { id: seasonSlotId },
       select: {
         status: true,
+        eventSlot: { select: { sportEventId: true } },
         season: { select: { sportLeague: { select: { selectedProviderMappingId: true } } } },
         definition: { select: { providerMappings: windowMappings } },
         // The windows already set on its competition's other slots, which the new one must not overlap.
@@ -649,6 +652,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
       seasonSlotId,
       placedByWindow: placedByWindowUnder(selected, slot.definition.providerMappings),
       status: slot.status,
+      sportEventId: slot.eventSlot?.sportEventId ?? null,
       otherWindows: windowsPlacedUnder(selected, slot.seasonCompetition.slots),
     };
   }
@@ -657,12 +661,15 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
    * Unguarded: the window's status comes with the window the feed or the root admin sets, and
    * replaces the last one with it.
    */
-  async setSlotWindow(seasonSlotId: string, window: SlotWindow): Promise<void> {
-    await this.prisma.sportLeagueSeasonCompetitionSlot.update({
-      where: { id: seasonSlotId },
-      data: { windowStartsAt: window.startsAt, windowEndsAt: window.endsAt, windowStatus: window.status },
-      select: { id: true },
-    });
+  async setSlotWindow(seasonSlotId: string, window: SlotWindow, jobs: readonly BackgroundJobRequest[]): Promise<void> {
+    await this.prisma.$transaction([
+      this.prisma.sportLeagueSeasonCompetitionSlot.update({
+        where: { id: seasonSlotId },
+        data: { windowStartsAt: window.startsAt, windowEndsAt: window.endsAt, windowStatus: window.status },
+        select: { id: true },
+      }),
+      ...(jobs.length === 0 ? [] : [backgroundJobsInsert(this.prisma, jobs)]),
+    ]);
   }
 
   async findEventSlotKickoffs(sportEventId: string): Promise<EventSlotKickoffs[]> {
@@ -697,7 +704,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
           select: {
             seasonSlot: { select: { id: true, status: true, startsAt: true, windowStartsAt: true, locksAt: true, lockSource: true } },
             games: {
-              select: { id: true, gameNumber: true, status: true, movedToGameId: true, scheduledDate: true, locksAt: true, lockSource: true, match: { select: { scheduledDate: true } } },
+              select: { id: true, gameNumber: true, status: true, movedToGameId: true, scheduledDate: true, scheduledDatePrecision: true, locksAt: true, lockSource: true, match: { select: { scheduledDate: true, scheduledDatePrecision: true } } },
               orderBy: { id: 'asc' },
             },
           },
@@ -719,7 +726,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
           gameId: game.id,
           status: game.status,
           moved: game.movedToGameId !== null,
-          kickoff: gameKickoffOf(game, game.match),
+          kickoff: gameKickoffWithPrecisionOf(game, game.match),
           lock: lockOf(game),
         })),
       })),
@@ -729,17 +736,19 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
   async writeLocks(input: LockWrites): Promise<void> {
     if (input.slots.length === 0 && input.games.length === 0) return;
     // A lock that has passed is never rewritten, whoever asks (#3077).
-    const notPassed = { OR: [{ locksAt: null }, { locksAt: { gt: input.now } }] };
+    const notPassed = notLockedWhere(input.now);
+    // Rows moving to the same lock are written together: the Games kicking off at one time, and a
+    // test slot's first games started by hand (#3078), cost one update, not one each.
     await this.prisma.$transaction([
-      // poolmaster-allow-query-in-loop: one update per slot whose lock moved, each to its own time; only the slots of one event whose start changed
-      ...input.slots.map((slot) => this.prisma.sportLeagueSeasonCompetitionSlot.updateMany({
-        where: { id: slot.seasonSlotId, ...notPassed },
-        data: { locksAt: slot.locksAt, lockSource: slot.lockSource },
+      // poolmaster-allow-query-in-loop: one update per distinct lock the event's slots move to
+      ...sameLockGroups(input.slots, (slot) => slot.seasonSlotId).map(({ ids, lock }) => this.prisma.sportLeagueSeasonCompetitionSlot.updateMany({
+        where: { id: { in: ids }, ...notPassed },
+        data: lock,
       })),
-      // poolmaster-allow-query-in-loop: one update per Game whose lock moved, each to its own time; only the Games of one event whose kickoff changed
-      ...input.games.map((game) => this.prisma.sportEventRoundMatchGame.updateMany({
-        where: { id: game.gameId, ...notPassed },
-        data: { locksAt: game.locksAt, lockSource: game.lockSource },
+      // poolmaster-allow-query-in-loop: one update per distinct lock the event's Games move to
+      ...sameLockGroups(input.games, (game) => game.gameId).map(({ ids, lock }) => this.prisma.sportEventRoundMatchGame.updateMany({
+        where: { id: { in: ids }, ...notPassed },
+        data: lock,
       })),
     ]);
   }
@@ -891,4 +900,16 @@ async function copyPlayInLinks(
 /** A row's stored lock (#3077): its time and source, set together (database check), or none. */
 function lockOf(row: { locksAt: Date | null; lockSource: LockTime['lockSource'] | null }): LockTime | null {
   return row.locksAt === null || row.lockSource === null ? null : { locksAt: row.locksAt, lockSource: row.lockSource };
+}
+
+/** Rows grouped by the lock each moves to (its time and source), with their ids: one write per group. */
+function sameLockGroups<Row extends LockTime>(rows: readonly Row[], idOf: (row: Row) => string): Array<{ ids: string[]; lock: LockTime }> {
+  const groups = new Map<string, { ids: string[]; lock: LockTime }>();
+  for (const row of rows) {
+    const key = `${String(row.locksAt.getTime())}:${row.lockSource}`;
+    const group = groups.get(key) ?? { ids: [], lock: { locksAt: row.locksAt, lockSource: row.lockSource } };
+    group.ids.push(idOf(row));
+    groups.set(key, group);
+  }
+  return [...groups.values()];
 }

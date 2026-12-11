@@ -227,6 +227,8 @@ export function buildCoveredSlot(overrides: Partial<ContestCoveredSlot> = {}): C
     competitionCode: 'REGULAR',
     competitionName: null,
     ...overrides,
+    // Locked at its start unless the test says otherwise, as a lock profile with no lead places it (#3078).
+    locksAt: overrides.locksAt !== undefined ? overrides.locksAt : overrides.startsAt ?? null,
   };
 }
 
