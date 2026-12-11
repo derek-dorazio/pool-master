@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { passMatchKickoff } from '../support/clock-passes';
 import { join } from 'node:path';
 import {
   acceptInvitation,
@@ -222,6 +223,8 @@ describe('SDK Functional: Super Bowl squares', () => {
     ];
     const final = { homeScore: 30 + homeFor(7), awayScore: 40 + awayFor(0) };
     expect((await setEventSlotsStatus(a, event.id, 'IN_PROGRESS')).response?.status).toBe(200);
+    // The Super Bowl kicks off: its lock passes, which closes the board's cutoff (#3078).
+    await passMatchKickoff(getFunctionalPrisma(), event.id, superBowl.id);
     for (const { periodNumber, ...score } of quarters) {
       expect((await recordEventMatchPeriodScore({ client: a, path: { eventId: event.id, ...SUPER_BOWL, periodNumber }, body: periodBody(score) })).response?.status).toBe(200);
     }
@@ -338,6 +341,8 @@ describe('SDK Functional: squares on each league\'s final, scored at the end of 
       // Every moment lands in the top row: the away score's last digit is row 0's, each period in a new column.
       const { count } = row.periods;
       expect((await setEventSlotsStatus(a, final.sportEventId, 'IN_PROGRESS')).response?.status).toBe(200);
+      // The final tips off: its lock passes, and the board goes live with its first period score (#3078).
+      await passMatchKickoff(getFunctionalPrisma(), final.sportEventId, final.id);
       for (let periodNumber = 1; periodNumber < count; periodNumber += 1) {
         const score = { homeScore: 10 * periodNumber + homeFor(periodNumber), awayScore: 10 * periodNumber + awayFor(0) };
         expect((await recordEventMatchPeriodScore({ client: a, path: { eventId: final.sportEventId, ...finalPlace, periodNumber }, body: periodBody(score) })).response?.status).toBe(200);

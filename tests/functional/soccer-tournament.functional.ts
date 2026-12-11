@@ -55,6 +55,8 @@ const WORLD_CUP = 'world-cup';
 const TEAMS = ['Atlas', 'Borealis', 'Cobalt', 'Dune'] as const;
 type Team = (typeof TEAMS)[number];
 
+// The group matchday's games kick off together, at the tournament's start: a game with no kickoff takes no pick (#3078).
+const GROUP_KICKOFF = '2099-06-11T16:00:00.000Z';
 const GROUP_ROUND = 1;
 const SEMIFINAL_ROUND = 2;
 const FINAL_ROUND = 3;
@@ -139,8 +141,8 @@ async function releasedTournament(admin: RegisteredUserContext) {
     path: { eventId },
     body: {
       matches: [
-        bracketMatch({ matchNumber: 1, roundNumber: GROUP_ROUND, homeSportEventParticipantId: rowOf('Atlas'), awaySportEventParticipantId: rowOf('Borealis'), isNeutralSite: true, scheduledDate: null, advancesTo: null }),
-        bracketMatch({ matchNumber: 2, roundNumber: GROUP_ROUND, homeSportEventParticipantId: rowOf('Cobalt'), awaySportEventParticipantId: rowOf('Dune'), isNeutralSite: true, scheduledDate: null, advancesTo: null }),
+        bracketMatch({ matchNumber: 1, roundNumber: GROUP_ROUND, homeSportEventParticipantId: rowOf('Atlas'), awaySportEventParticipantId: rowOf('Borealis'), isNeutralSite: true, scheduledDate: GROUP_KICKOFF, advancesTo: null }),
+        bracketMatch({ matchNumber: 2, roundNumber: GROUP_ROUND, homeSportEventParticipantId: rowOf('Cobalt'), awaySportEventParticipantId: rowOf('Dune'), isNeutralSite: true, scheduledDate: GROUP_KICKOFF, advancesTo: null }),
         bracketMatch({ matchNumber: 1, roundNumber: SEMIFINAL_ROUND, homeSportEventParticipantId: rowOf('Atlas'), awaySportEventParticipantId: rowOf('Dune'), isNeutralSite: true, scheduledDate: null, advancesTo: { roundNumber: FINAL_ROUND, matchNumber: 1, side: MatchSide.HOME } }),
         bracketMatch({ matchNumber: 2, roundNumber: SEMIFINAL_ROUND, homeSportEventParticipantId: rowOf('Cobalt'), awaySportEventParticipantId: rowOf('Borealis'), isNeutralSite: true, scheduledDate: null, advancesTo: { roundNumber: FINAL_ROUND, matchNumber: 1, side: MatchSide.AWAY } }),
         bracketMatch({ matchNumber: 1, roundNumber: FINAL_ROUND, homeSportEventParticipantId: null, awaySportEventParticipantId: null, isNeutralSite: true, scheduledDate: null, advancesTo: null }),
