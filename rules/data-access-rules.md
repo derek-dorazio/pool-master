@@ -1,0 +1,71 @@
+# PoolMaster — Data-Access Rules
+
+How core-api reads and writes the database: one line per decision, where it is stated, and what
+holds it. This page is an index. It restates nothing: each rule is stated once, in the section the
+**Stated in** column cites, and that text wins if this summary ever disagrees.
+
+Why the page exists: every data-access defect the 12-09 repository scan found broke a rule that was
+already written down in prose with no check, slipped past a check with a blind spot, or took
+Prisma's easy default (`undefined` means "no filter", `findFirst` on a key). A rule nobody checks
+drifts. So every row names what fails when the rule is broken.
+
+## 1. The rules and their checks
+
+The **Check** column names at least one of:
+
+- a script or test file (`scripts/…`, `tests/…`) that fails when the rule is broken;
+- an ESLint rule (`poolmaster/<name>`, registered in `eslint-rules/index.mjs`);
+- an npm script (`npm run <script>`);
+- `Review holds it, because <reason>`, where no check can see the rule;
+- `Pending: #<issue> <what>`, a check a ticket is building. The row stays until the ticket lands
+  and the check takes its place.
+
+`npm run rules:check:data-access-rules` (`scripts/check-data-access-rules.mjs`) fails a row with
+none of these, a file, lint rule or npm script that does not exist, and a **Stated in** citation
+whose file, `§` number or section name does not resolve. It lists the pending rows.
+
+### Queries
+
+| Rule | Stated in | Check |
+|---|---|---|
+| One repository method answers one question; a method that serves different callers' questions splits into named methods | `rules/architecture-rules.md` §5 *One function per question* | `npm run rules:check:query-cases`; Review holds it, because whether two cases are one question or two is a judgement the check cannot make |
+| At most two optional selectors per query method (R1) | `rules/architecture-rules.md` §5 *One function per question* | `npm run rules:check:query-cases` |
+| Forks are visible: no fork inside a where-builder helper | `rules/architecture-rules.md` §5 *One function per question* | `npm run rules:check:query-cases` |
+| No value that may be undefined in a query | `rules/architecture-rules.md` §5 *One function per question* | `npm run rules:check:query-cases`; `tests/unit/core-api/prisma-strict-undefined.test.ts` (Prisma's `strictUndefinedChecks` stays on) |
+| A read by a unique key is a `findUnique` | `rules/architecture-rules.md` §5 *One function per question* | `poolmaster/no-find-first-by-unique-key` |
+| A forked query names each case, and a repository test names each case | `rules/testing-rules.md` §9C *Name each case of a query.* | `npm run rules:check:query-cases` |
+| Every query call runs in a repository test | `rules/testing-rules.md` §9C *Every query call runs in a repository test.* | `scripts/check-query-call-sites.mjs` (CI `service-integration-tests`; locally `npm run queries:check`) |
+| Every case and every route query parameter has a production caller (R2) | `rules/testing-rules.md` §9C *Every case has a production caller.* | `npm run rules:check:query-callers` |
+| Every job payload case and enum value is queued by production code | `rules/testing-rules.md` §9C *Every case has a production caller.* | `npm run rules:check:job-cases` |
+| Every public method of a core-api class has a production caller | `rules/testing-rules.md` §9C *Every case has a production caller.* | `npm run rules:check:query-callers` |
+| A query compares a time only in a `Due:` read, and never compares a computed event date (R3) | `rules/domain-model-conventions-rules.md` §17 *The model, not the clock, says what happened* | `npm run rules:check:due-reads` |
+| Entries and picks close at the lock time Poolmaster owns, never at the feed's start or status | `rules/domain-model-concepts.md` §4 *lock a contest* | `tests/integration/core-api/contest-cutoff-agreement.integration.ts`; Review holds it, because code that reads a Game's start in place of its `locksAt` looks like any other read |
+| A list GET's statement count does not grow with its rows | `rules/testing-rules.md` §9B *Query Scaling Tests* | `npm run rules:check:query-scaling` |
+| No query per loop row where one batched read would do | `rules/review-triggers.md` §5 *Reviewing for performance cost* | `poolmaster/no-query-in-loop` |
+| An index serves every read and every foreign key | `rules/model-change-rules.md` *Indexes Follow The Reads And The Foreign Keys* | `tests/integration/index-check.ts` |
+| No raw SQL beyond what Prisma cannot express, each marked | `rules/service-rules.md` §5 *Prisma and Persistence* | `poolmaster/no-raw-sql` |
+
+### Writes
+
+| Rule | Stated in | Check |
+|---|---|---|
+| One named port method per change; no `Partial<Entity>` update | `rules/architecture-rules.md` §5 *One function per question* | `poolmaster/no-catch-all-updates` |
+| A status moves only through a write guarded by the status it moves from | `rules/architecture-rules.md` §5 *One function per question* | `poolmaster/guarded-status-writes` |
+| A filtered write has a `[leaves-others]` test | `rules/testing-rules.md` §9C *A filtered write leaves other rows alone.* | `npm run rules:check:query-cases` |
+| Every write route and every job is one unit of work; a write outside one throws | `rules/architecture-rules.md` §5 *What shares a transaction* | `tests/integration/core-api/unit-of-work.integration.ts`; Pending: #3005 part 3 lint that no repository write is reachable from a GET |
+| Nothing leaves the process inside a unit of work | `rules/architecture-rules.md` §5 *What shares a transaction* | Pending: #3005 part 3 lint that no provider or email call runs inside a write handler |
+| "Now" comes from the injected clock, read once per job | `rules/architecture-rules.md` §5 *One clock* | `poolmaster/one-clock` |
+
+### Layers and doubles
+
+| Rule | Stated in | Check |
+|---|---|---|
+| Prisma is used only in repository adapters | `rules/architecture-rules.md` §5 *The service, layer by layer* | Pending: #3004 move the service queries and lint it |
+| An in-memory fake passes the contract suite its Prisma adapter passes | `rules/testing-rules.md` §2 *In-memory fakes* | `npm run rules:check:fake-contracts` |
+
+## 2. Adding a decision
+
+A new data-access decision gets its statement in the section that owns its layer, a row here
+citing it, and its check in the same PR. A rule that no check can hold says why in its row
+(`Review holds it, because …`); the review lens (`rules/review-triggers.md` §11 *Reviewing data
+access*) reads those rows. A ticket that will build the check is a `Pending:` row until it lands.

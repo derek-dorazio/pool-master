@@ -48,6 +48,11 @@ summarised), Tests (the test types each scope line needs, from the table in `rul
 *Which tests a change needs*, plus query-count cases and failing tests first for defects), Blocked
 by and Done when. A ticket that says only "see the plan, section N" is not written yet.
 
+A scope line that adds or changes a repository method names its question (the method's name),
+its cases if its query forks, and which production code sends each case. A method no caller
+needs yet is not planned, and a case only a test would send is not a case
+(`rules/data-access-rules.md` §1 *The rules and their checks*).
+
 ## Step 4 — register the retired names
 
 Add each retired name to `scripts/retired-names.json` with its epic and owner ticket under

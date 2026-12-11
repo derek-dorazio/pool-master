@@ -232,6 +232,10 @@ comments that override it, because an implementer reads the body. The body has t
 sections, each a list of lines the PR can tick:
 
 - **Scope** — each change, with the model home for each fact it moves.
+  A line that adds or changes a repository method names the question it answers and for whom
+  (its name), its cases when its query forks, and the production caller of each case, so the
+  plan is checked against `data-access-rules.md` §1 *The rules and their checks* before the
+  code is (`architecture-rules.md` §5 *One function per question*).
 - **Retires** — each name the slice deletes, and **Readers**, the generated hits for each
   (above). The slice is done when none is left, or each one left is a line with a linked
   deferral ticket.
