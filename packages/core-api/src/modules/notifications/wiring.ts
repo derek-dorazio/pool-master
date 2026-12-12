@@ -30,6 +30,7 @@ import {
   PrismaUserRepository,
 } from '../../adapters';
 import { PrismaSportLeagueSeasonRepository } from '../../adapters/prisma-sport-league-season-repository';
+import { PrismaSlotTiebreakerRepository } from '../../adapters/prisma-slot-tiebreaker-repository';
 import { createContestService } from '../contests/wiring';
 import { createContestOfferingsReader } from '../contest-management/wiring';
 import { createEventPageService } from '../event-pages/wiring';
@@ -115,6 +116,7 @@ export function createContestEmailJobs(prisma: PrismaClient, options: {
       entries: new PrismaContestEntryRepository(prisma),
     },
     matches: new PrismaSportEventRoundMatchRepository(prisma),
+    slots: new PrismaSlotTiebreakerRepository(prisma),
     ...options,
   });
 }

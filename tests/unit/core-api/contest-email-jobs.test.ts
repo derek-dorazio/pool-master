@@ -2,8 +2,8 @@
  * The contest started and final results email jobs (#1387): each reads again what the request
  * that moved the contest no longer hands over, and asks the notices for the same emails.
  */
-import type { ContestEntryStandingResult, ContestEntryWithSquad } from '@poolmaster/shared/db';
-import { BackgroundJobType, ContestStatus, ContestType, SportEventStatus, type SportEvent } from '@poolmaster/shared/domain';
+import type { ContestEntryStandingResult, ContestEntryWithSquad, SlotTiebreakerState } from '@poolmaster/shared/db';
+import { BackgroundJobType, ContestStatus, ContestType, SlotPollStatus, SportEventStatus, type SportEvent } from '@poolmaster/shared/domain';
 import {
   ContestEmailJobs,
   contestEventChangedEmailsJob,
@@ -27,7 +27,12 @@ const SPORT_EVENT = { id: 'sport-event-1', name: 'Masters Tournament', startDate
 /** The tiered rules a reopened contest's cutoff is computed with: at its event's start, since it covers no synced slot here. */
 const TIERED_RULES = { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 };
 
-function setup(options: { contest?: ReturnType<typeof buildContest> | null; sportEvent?: SportEvent | null } = {}) {
+/** One slot of the event as the tiebreaker read gives it, with its tiebreaker game. */
+function slotWithTiebreaker(seasonSlotId: string, tiebreakerGameId: string | null): SlotTiebreakerState {
+  return { sportEventSlotId: `event-${seasonSlotId}`, seasonSlotId, sportLeagueId: 'sport-league-1', pollStatus: SlotPollStatus.NOT_POLLED, tiebreakerGameId, chosen: null, locksAt: null, games: [] };
+}
+
+function setup(options: { contest?: ReturnType<typeof buildContest> | null; sportEvent?: SportEvent | null; slots?: SlotTiebreakerState[] } = {}) {
   const contest = options.contest === undefined ? buildContest({ id: 'contest-1', status: ContestStatus.COMPLETED, contestType: ContestType.SQUARES }) : options.contest;
   const sportEvent = options.sportEvent === undefined ? SPORT_EVENT : options.sportEvent;
   const logger = fakeLogger();
@@ -60,6 +65,7 @@ function setup(options: { contest?: ReturnType<typeof buildContest> | null; spor
       },
     },
     matches: { findBySportEvent: jest.fn(async () => []) },
+    slots: { findBySportEvent: jest.fn(async () => options.slots ?? []) },
     notices,
     logger,
     now: () => NOW,
@@ -68,8 +74,8 @@ function setup(options: { contest?: ReturnType<typeof buildContest> | null; spor
 }
 
 describe('ContestEmailJobs', () => {
-  it('asks for the good luck emails of the contest and the event its job names', async () => {
-    const { jobs, notices, contest } = setup();
+  it('asks for the good luck emails of a contest still live, with the event its job names', async () => {
+    const { jobs, notices, contest } = setup({ contest: buildContest({ id: 'contest-1', status: ContestStatus.ACTIVE }) });
 
     await expect(jobs.contestStarted({ contestId: 'contest-1', sportEventId: SPORT_EVENT.id })).resolves.toEqual({ changedCount: 2 });
 
@@ -79,6 +85,20 @@ describe('ContestEmailJobs', () => {
   it('skips the good luck emails, and says why, when the contest or its event is gone', async () => {
     for (const gone of [{ contest: null }, { sportEvent: null }]) {
       const { jobs, notices, logger } = setup(gone);
+
+      await expect(jobs.contestStarted({ contestId: 'contest-1', sportEventId: SPORT_EVENT.id })).resolves.toEqual({ changedCount: 0 });
+
+      expect(notices.contestStarted).not.toHaveBeenCalled();
+      expect(logger.warn).toHaveBeenCalledWith(
+        { action: 'email.contestStarted.skipped', data: { contestId: 'contest-1' } },
+        expect.any(String),
+      );
+    }
+  });
+
+  it('sends no good luck email, and says why, for a contest reopened or finished before the job ran (#3112)', async () => {
+    for (const status of [ContestStatus.OPEN, ContestStatus.COMPLETED]) {
+      const { jobs, notices, logger } = setup({ contest: buildContest({ id: 'contest-1', status }) });
 
       await expect(jobs.contestStarted({ contestId: 'contest-1', sportEventId: SPORT_EVENT.id })).resolves.toEqual({ changedCount: 0 });
 
@@ -188,6 +208,41 @@ describe('contest email job requests', () => {
         expect(notices.contestEventChanged).not.toHaveBeenCalled();
         expect(logger.warn).toHaveBeenCalledWith({ action: 'email.sportEventChanged.skipped', data: { contestId: 'contest-1' } }, expect.any(String));
       }
+    });
+
+    it('sends nothing, and says why, for an event moved and then moved back before the job ran (#3112)', async () => {
+      const { jobs, notices, logger } = setup({ sportEvent: { ...SPORT_EVENT, startDate: new Date(change.previousStart) } });
+
+      await expect(jobs.contestEventChanged({ contestId: 'contest-1', sportEventId: SPORT_EVENT.id, change })).resolves.toEqual({ changedCount: 0 });
+
+      expect(notices.contestEventChanged).not.toHaveBeenCalled();
+      expect(logger.warn).toHaveBeenCalledWith({ action: 'email.sportEventChanged.skipped', data: { contestId: 'contest-1' } }, expect.any(String));
+    });
+
+    it('tells a cancellation only while the event is still cancelled (#3112)', async () => {
+      const cancelled = { kind: 'CANCELLED', startsAt: '2026-04-23T11:40:00.000Z' } as const;
+      const stillCancelled = setup({ sportEvent: { ...SPORT_EVENT, status: SportEventStatus.CANCELLED } });
+      const scheduledAgain = setup({ sportEvent: { ...SPORT_EVENT, status: SportEventStatus.SCHEDULED } });
+
+      await expect(stillCancelled.jobs.contestEventChanged({ contestId: 'contest-1', sportEventId: SPORT_EVENT.id, change: cancelled })).resolves.toEqual({ changedCount: 2 });
+      await expect(scheduledAgain.jobs.contestEventChanged({ contestId: 'contest-1', sportEventId: SPORT_EVENT.id, change: cancelled })).resolves.toEqual({ changedCount: 0 });
+
+      expect(stillCancelled.notices.contestEventChanged).toHaveBeenCalled();
+      expect(scheduledAgain.notices.contestEventChanged).not.toHaveBeenCalled();
+      expect(scheduledAgain.logger.warn).toHaveBeenCalledWith({ action: 'email.sportEventChanged.skipped', data: { contestId: 'contest-1' } }, expect.any(String));
+    });
+
+    it('tells a replaced tiebreaker game only while it is still its slot\'s tiebreaker game (#3112)', async () => {
+      const replaced = { kind: 'TIEBREAKER_GAME_CHANGED', seasonSlotId: 'week-12', tiebreakerGameId: 'game-2', gameStartsAt: '2026-04-23T20:00:00.000Z' } as const;
+      const stands = setup({ slots: [slotWithTiebreaker('week-11', 'game-1'), slotWithTiebreaker('week-12', 'game-2')] });
+      const replacedAgain = setup({ slots: [slotWithTiebreaker('week-12', 'game-3')] });
+
+      await expect(stands.jobs.contestEventChanged({ contestId: 'contest-1', sportEventId: SPORT_EVENT.id, change: replaced })).resolves.toEqual({ changedCount: 2 });
+      await expect(replacedAgain.jobs.contestEventChanged({ contestId: 'contest-1', sportEventId: SPORT_EVENT.id, change: replaced })).resolves.toEqual({ changedCount: 0 });
+
+      expect(stands.notices.contestEventChanged).toHaveBeenCalledWith(stands.contest, SPORT_EVENT, replaced);
+      expect(replacedAgain.notices.contestEventChanged).not.toHaveBeenCalled();
+      expect(replacedAgain.logger.warn).toHaveBeenCalledWith({ action: 'email.sportEventChanged.skipped', data: { contestId: 'contest-1' } }, expect.any(String));
     });
 
     it('lets a failure to queue the emails throw, so the runner retries the job', async () => {
