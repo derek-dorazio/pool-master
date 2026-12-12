@@ -549,7 +549,8 @@ everyone", the event, the contest's rules, the number of entries and a link to t
 with a line telling a member without an entry they can still follow it. They list no entries.
 An already-active contest is not told again. The move writes a `CONTEST_STARTED_EMAILS`
 background job in its transaction, and the job builds the emails seconds later, outside the
-request (#1387, `docs/BACKGROUND-JOBS.md`).
+request (#1387, `docs/BACKGROUND-JOBS.md`). The job sends nothing if the contest is no longer live by
+then (a postponement reopened it, or it already finished, #3112).
 
 Entry reminders ("Picks close soon", #845) are the first email sent on the clock rather than
 on an action. Each kind of clock-driven email sweeps every 5 minutes on a timer and job lock of
@@ -678,7 +679,9 @@ event to play (its only one, or the last not already cancelled) is not told, sin
 no scores and its final results email says why. Which
 contests a cancellation tells is decided before the event's contests settle. Its
 subject names the change and its starts (a move, the start it left and the one it told), so a move
-back to an earlier new date is told again.
+back to an earlier new date is told again. Each job checks that its change still stands before it sends (#3112): a
+move whose event is back at the start it left, a cancellation whose event is no longer cancelled,
+or a tiebreaker game no longer its slot's, sends nothing.
 
 The same email tells a replaced tiebreaker game (#2016): when an event slot's tiebreaker game is
 replaced by another, by the rule or a root admin, each open or live contest covering the slot gets
