@@ -13,8 +13,8 @@
 
 import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
-import type { ContestRepository, SportEventRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
-import { ContestEventChangeKind, ContestStatus, type BackgroundJobOutcome } from '@poolmaster/shared/domain';
+import type { ContestRepository, SlotTiebreakerRepository, SportEventRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
+import { ContestEventChangeKind, ContestStatus, SportEventStatus, type BackgroundJobOutcome, type SportEvent } from '@poolmaster/shared/domain';
 import { readFinalStandings, type FinalStandingsReadDeps } from '../contests/final-standings';
 import type { ContestNotices } from './contest-notices';
 import { contestClosesAt } from './contest-summary';
@@ -33,6 +33,8 @@ export interface ContestEmailJobDeps {
   finalStandings: FinalStandingsReadDeps;
   /** The event's games, for a squares grid's cutoff: a reopened contest is checked against its computed start (#2015). */
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
+  /** The event's slots and their tiebreaker games, for whether a replaced tiebreaker game still stands (#3112). */
+  slots: Pick<SlotTiebreakerRepository, 'findBySportEvent'>;
   notices: Pick<ContestNotices, 'contestStarted' | 'contestSettled' | 'contestEventChanged' | 'contestReopened' | 'contestResultsCorrected'>;
   logger?: FastifyBaseLogger;
   /** The clock a reopened contest's close is judged at (`contestClosesAt`); the real one by default. */
@@ -46,7 +48,11 @@ const NOTHING_SENT: BackgroundJobOutcome = { changedCount: 0 };
 export class ContestEmailJobs {
   constructor(private readonly deps: ContestEmailJobDeps) {}
 
-  /** E1 for one contest that went live for one event. */
+  /**
+   * E1 for one contest that went live for one event. A contest no longer live by the time the job
+   * runs has nothing to announce (#3112): a postponement reopened it (its own email says picks are
+   * open again), or it already finished (its final results say so).
+   */
   async contestStarted(payload: ContestStartedEmailsJobPayload): Promise<BackgroundJobOutcome> {
     const [contest, sportEvent] = await Promise.all([
       this.deps.contests.findById(payload.contestId),
@@ -54,6 +60,10 @@ export class ContestEmailJobs {
     ]);
     if (!contest || !sportEvent) {
       this.skipped('email.contestStarted.skipped', payload.contestId, 'Skipped the contest is live email because its contest or event is gone');
+      return NOTHING_SENT;
+    }
+    if (contest.status !== ContestStatus.ACTIVE) {
+      this.skipped('email.contestStarted.skipped', payload.contestId, 'Skipped the contest is live email because the contest is no longer live');
       return NOTHING_SENT;
     }
     return { changedCount: await this.deps.notices.contestStarted(contest, sportEvent) };
@@ -91,6 +101,9 @@ export class ContestEmailJobs {
    * C6 or C7 for one contest on the event. The event is read again for its name and details, at
    * the start the change left it (a later move queues its own job). The contest's status is not
    * checked: a cancellation's job may run after settlement finished a contest that went on.
+   * The change itself is checked (#3112): a move is told only while the event's start still differs
+   * from the start it left, a cancellation only while the event is still cancelled, and a replaced
+   * tiebreaker game only while it is still its slot's.
    */
   async contestEventChanged(payload: ContestEventChangedEmailsJobPayload): Promise<BackgroundJobOutcome> {
     const [contest, sportEvent] = await Promise.all([
@@ -101,8 +114,12 @@ export class ContestEmailJobs {
       this.skipped('email.sportEventChanged.skipped', payload.contestId, 'Skipped the event changed email because its contest or event is gone');
       return NOTHING_SENT;
     }
-    // A move or a cancellation is told with the start it left; a replaced tiebreaker game left the start alone.
     const { change } = payload;
+    if (!(await this.changeStands(sportEvent, change))) {
+      this.skipped('email.sportEventChanged.skipped', payload.contestId, 'Skipped the event changed email because the change no longer stands');
+      return NOTHING_SENT;
+    }
+    // A move or a cancellation is told with the start it left; a replaced tiebreaker game left the start alone.
     const told = change.kind === ContestEventChangeKind.TIEBREAKER_GAME_CHANGED ? sportEvent : { ...sportEvent, startDate: new Date(change.startsAt) };
     return { changedCount: await this.deps.notices.contestEventChanged(contest, told, change) };
   }
@@ -128,6 +145,19 @@ export class ContestEmailJobs {
       return NOTHING_SENT;
     }
     return { changedCount: await this.deps.notices.contestReopened(contest, sportEvent, payload) };
+  }
+
+  /** Whether the event's change is still true as the job runs: undone changes are not told. */
+  private async changeStands(sportEvent: SportEvent, change: ContestEventChangedEmailsJobPayload['change']): Promise<boolean> {
+    switch (change.kind) {
+      case ContestEventChangeKind.RESCHEDULED:
+        return sportEvent.startDate.getTime() !== new Date(change.previousStart).getTime();
+      case ContestEventChangeKind.CANCELLED:
+        return sportEvent.status === SportEventStatus.CANCELLED;
+      case ContestEventChangeKind.TIEBREAKER_GAME_CHANGED:
+        return (await this.deps.slots.findBySportEvent(sportEvent.id))
+          .some((slot) => slot.seasonSlotId === change.seasonSlotId && slot.tiebreakerGameId === change.tiebreakerGameId);
+    }
   }
 
   private skipped(action: string, contestId: string, message: string): void {

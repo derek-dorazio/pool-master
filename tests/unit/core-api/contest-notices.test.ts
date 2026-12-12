@@ -15,6 +15,7 @@ import {
   LeagueMembershipStatus,
   LeagueRole,
   ContestType,
+  SlotPollStatus,
   Sport,
   SportEventStatus,
   type SportEvent,
@@ -53,6 +54,8 @@ describe('ContestNotices', () => {
   /** Each shared event read the notices made, as "<read>:<id>". */
   let eventReads: string[];
   let jobRows: InMemoryBackgroundJobs;
+  /** Each Season slot's tiebreaker game as it stands, which a tiebreaker change's job checks again (#3112). */
+  let tiebreakerGames: Map<string, string>;
 
   beforeEach(() => {
     world = new InMemoryContestWorld();
@@ -65,6 +68,7 @@ describe('ContestNotices', () => {
     logger = fakeLogger();
     eventReads = [];
     jobRows = inMemoryBackgroundJobs(() => NOW);
+    tiebreakerGames = new Map();
   });
 
   function notices(overrides: Partial<ContestNoticeDeps> = {}): ContestNotices {
@@ -131,16 +135,24 @@ describe('ContestNotices', () => {
     });
   }
 
-  /** The event changed jobs queued and not yet run, each run once, as the job runner would (#1458). */
-  async function runEventChangedJobs(): Promise<void> {
-    const jobs = new ContestEmailJobs({ now: () => new Date(),
+  /** The event changed jobs' handler, reading the world as it stands. */
+  function eventChangedJobs(): ContestEmailJobs {
+    return new ContestEmailJobs({ now: () => new Date(),
       contests: world.contestRepo(),
       sportEvents: world.sportEventRepo(),
       finalStandings: { configurations: world.configurationRepo(), standings: world.standingRepo(), entries: world.entryRepo() },
       matches: { findBySportEvent: async () => [] },
+      slots: { findBySportEvent: async () => [...tiebreakerGames].map(([seasonSlotId, tiebreakerGameId]) => ({
+        sportEventSlotId: `event-${seasonSlotId}`, seasonSlotId, sportLeagueId: 'sport-league-1', pollStatus: SlotPollStatus.NOT_POLLED, tiebreakerGameId, chosen: null, locksAt: null, games: [],
+      })) },
       notices: notices(),
       logger,
     });
+  }
+
+  /** The event changed jobs queued and not yet run, each run once, as the job runner would (#1458). */
+  async function runEventChangedJobs(): Promise<void> {
+    const jobs = eventChangedJobs();
     for (const row of jobRows.rows.filter((candidate) => candidate.status === 'QUEUED')) {
       Object.assign(row, { status: 'SUCCEEDED', dedupeKey: undefined });
       await jobs.contestEventChanged(ContestEventChangedEmailsJobPayloadSchema.parse(row.payload));
@@ -152,8 +164,9 @@ describe('ContestNotices', () => {
     await jobRows.enqueueAll(await notices(overrides).sportEventChangedJobs(sportEvent, change));
   }
 
-  /** C6 or C7 as an event change tells it: the change's write carries each contest's job, and the jobs run. */
+  /** C6 or C7 as an event change tells it: the event takes the change, its write carries each contest's job, and the jobs run. */
   async function tellChanged(sportEvent: SportEvent, change: SportEventChange): Promise<void> {
+    world.sportEvents.set(sportEvent.id, sportEvent);
     await writeChangedJobs(sportEvent, change);
     await runEventChangedJobs();
   }
@@ -379,6 +392,7 @@ describe('ContestNotices', () => {
       await enterGuessing(pickEm.id, guesser, 41);
       await enterGuessing(pickEm.id, silent, null);
 
+      tiebreakerGames.set(seasonSlotId, 'game-9');
       await jobRows.enqueueAll(await notices().tiebreakerGamesChangedJobs(week.id, [{ seasonSlotId, tiebreakerGameId: 'game-9', gameStartsAt: GAME_STARTS_AT }]));
 
       expect(jobRows.rows.map((row) => row.payload)).toEqual([{
@@ -404,6 +418,7 @@ describe('ContestNotices', () => {
       const guesser = member(league.id, 'Nora');
       await enterGuessing(pickEm.id, guesser, 41);
       const tell = async (tiebreakerGameId: string) => {
+        tiebreakerGames.set(seasonSlotId, tiebreakerGameId);
         await jobRows.enqueueAll(await notices().tiebreakerGamesChangedJobs(week.id, [{ seasonSlotId, tiebreakerGameId, gameStartsAt: null }]));
         await runEventChangedJobs();
       };
@@ -835,7 +850,7 @@ describe('ContestNotices', () => {
       await writeChangedJobs(masters, { kind: ContestEventChangeKind.RESCHEDULED, previousStart: EARLIER });
       const [job] = jobRows.rows;
       const payload = ContestEventChangedEmailsJobPayloadSchema.parse(job.payload);
-      const jobs = new ContestEmailJobs({ now: () => new Date(), contests: world.contestRepo(), sportEvents: world.sportEventRepo(), finalStandings: { configurations: world.configurationRepo(), standings: world.standingRepo(), entries: world.entryRepo() }, matches: { findBySportEvent: async () => [] }, notices: notices(), logger });
+      const jobs = eventChangedJobs();
       jest.spyOn(outbox, 'recordMany').mockRejectedValueOnce(new Error('outbox unavailable'));
 
       await expect(jobs.contestEventChanged(payload)).rejects.toThrow('outbox unavailable');
