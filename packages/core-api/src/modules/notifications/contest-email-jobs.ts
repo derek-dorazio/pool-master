@@ -50,8 +50,9 @@ export class ContestEmailJobs {
 
   /**
    * E1 for one contest that went live for one event. A contest no longer live by the time the job
-   * runs has nothing to announce (#3112): a postponement reopened it (its own email says picks are
-   * open again), or it already finished (its final results say so).
+   * runs has nothing to announce (#3112): it already finished, and its final results say so. (Since
+   * #3078 a passed lock is frozen, so no contest moves back to OPEN; only a job queued before then
+   * could still find one reopened.)
    */
   async contestStarted(payload: ContestStartedEmailsJobPayload): Promise<BackgroundJobOutcome> {
     const [contest, sportEvent] = await Promise.all([
@@ -63,7 +64,7 @@ export class ContestEmailJobs {
       return NOTHING_SENT;
     }
     if (contest.status !== ContestStatus.ACTIVE) {
-      this.skipped('email.contestStarted.skipped', payload.contestId, 'Skipped the contest is live email because the contest is no longer live');
+      this.skipped('email.contestStarted.skipped', payload.contestId, 'Skipped the contest is live email because the contest is no longer live (already finished)');
       return NOTHING_SENT;
     }
     return { changedCount: await this.deps.notices.contestStarted(contest, sportEvent) };

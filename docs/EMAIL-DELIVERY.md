@@ -550,7 +550,7 @@ with a line telling a member without an entry they can still follow it. They lis
 An already-active contest is not told again. The move writes a `CONTEST_STARTED_EMAILS`
 background job in its transaction, and the job builds the emails seconds later, outside the
 request (#1387, `docs/BACKGROUND-JOBS.md`). The job sends nothing if the contest is no longer live by
-then (a postponement reopened it, or it already finished, #3112).
+then (it already finished, #3112).
 
 Entry reminders ("Picks close soon", #845) are the first email sent on the clock rather than
 on an action. Each kind of clock-driven email sweeps every 5 minutes on a timer and job lock of
