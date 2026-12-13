@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { checkJobRepeatTests, hasRunTwiceTest, readJobTypes } from './check-job-repeat-tests.mjs';
+import { hasRunTwiceTest, readJobTypes, untestedJobTypes } from './check-job-repeat-tests.mjs';
 
 describe('readJobTypes', () => {
   it('reads every BackgroundJobType value', () => {
@@ -25,19 +25,8 @@ describe('hasRunTwiceTest', () => {
   });
 });
 
-describe('checkJobRepeatTests', () => {
-  it('fails a job type with no run-twice test that the baseline does not list', () => {
-    const result = checkJobRepeatTests({ types: ['A_JOB', 'B_JOB'], titlePaths: ['A_JOB > [run-twice] x'], baseline: {} });
-    assert.deepEqual(result.untestedNew, ['B_JOB']);
-  });
-
-  it('fails a baseline entry once its type has the test, so the baseline only shrinks', () => {
-    const result = checkJobRepeatTests({ types: ['A_JOB'], titlePaths: ['A_JOB > [run-twice] x'], baseline: { A_JOB: 'x' } });
-    assert.deepEqual(result.nowTested, ['A_JOB']);
-  });
-
-  it('fails a baseline entry that is no longer a job type', () => {
-    const result = checkJobRepeatTests({ types: [], titlePaths: [], baseline: { OLD_JOB: 'x' } });
-    assert.deepEqual(result.gone, ['OLD_JOB']);
+describe('untestedJobTypes', () => {
+  it('fails every job type with no run-twice test, with no list of types allowed to wait', () => {
+    assert.deepEqual(untestedJobTypes({ types: ['A_JOB', 'B_JOB'], titlePaths: ['A_JOB > [run-twice] x'] }), ['B_JOB']);
   });
 });

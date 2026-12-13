@@ -259,25 +259,49 @@ describe('Assigning an event slot\'s tiers and prices (#1252, #2044)', () => {
 });
 
 describe('Uploading a sport league\'s rankings (#1252)', () => {
-  it('ranks every player of the league in a fixed number of queries', async () => {
-    const counts = await queriesFor(async (size, measure) => {
-      const { sportLeagueId } = await golfEvent();
-      const golfers = await participants(sportLeagueId, size);
-      await getPrisma().participant.update({ where: { id: expectDefined(golfers[0]).id }, data: { ranking: 99 } });
+  it('reads the rankings once and writes only the changed ones, one update per new ranking value, leaving unchanged rankings unwritten', async () => {
+    const { sportLeagueId } = await golfEvent();
+    const golfers = await participants(sportLeagueId, 5);
+    const [kept, alsoKept, moved, newlyRanked, dropped] = golfers.map((golfer) => expectDefined(golfer));
+    const prisma = getPrisma();
+    await prisma.participant.update({ where: { id: kept.id }, data: { ranking: 1 } });
+    await prisma.participant.update({ where: { id: alsoKept.id }, data: { ranking: 2 } });
+    await prisma.participant.update({ where: { id: moved.id }, data: { ranking: 9 } });
+    await prisma.participant.update({ where: { id: dropped.id }, data: { ranking: 4 } });
+    const before = new Map((await prisma.participant.findMany({ where: { id: { in: [kept.id, alsoKept.id] } } })).map((row) => [row.id, row.updatedAt]));
 
-      await measure(() => new PrismaParticipantRepository(getAppPrisma()).updateRankings(sportLeagueId, golfers.map((golfer, index) => ({
-        participantId: golfer.id,
-        ranking: index + 1,
-      }))));
+    const { statements } = await recordStatements(() => new PrismaParticipantRepository(getAppPrisma()).updateRankings(sportLeagueId, [
+      { participantId: kept.id, ranking: 1 },
+      { participantId: alsoKept.id, ranking: 2 },
+      { participantId: moved.id, ranking: 3 },
+      { participantId: newlyRanked.id, ranking: 3 },
+      { participantId: dropped.id, ranking: null },
+    ]));
 
-      const rows = await getPrisma().participant.findMany({
-        where: { id: { in: golfers.map((golfer) => golfer.id) } },
-        orderBy: { ranking: 'asc' },
-      });
-      expect(rows.map((row) => [row.id, row.ranking])).toEqual(golfers.map((golfer, index) => [golfer.id, index + 1]));
-    });
+    // The tied 3s share one update; the dropped ranking is the other.
+    expect(statementCounts(statements)).toEqual([['SELECT participants', 1], ['UPDATE participants', 2]]);
+    const rows = new Map((await prisma.participant.findMany({ where: { id: { in: golfers.map((golfer) => golfer.id) } } })).map((row) => [row.id, row]));
+    expect([kept, alsoKept, moved, newlyRanked, dropped].map((golfer) => rows.get(golfer.id)?.ranking)).toEqual([1, 2, 3, 3, null]);
+    expect([kept, alsoKept].map((golfer) => rows.get(golfer.id)?.updatedAt)).toEqual([before.get(kept.id), before.get(alsoKept.id)]);
+  });
 
-    expect(counts[1]).toEqual(counts[0]);
+  it('[leaves-others] PrismaParticipantRepository.updateRankings re-ranks only the named participants of the league, leaving other leagues\' participants and the league\'s unnamed ones as they were', async () => {
+    const { sport, sportLeagueId } = await golfEvent();
+    const [named, unnamed] = (await participants(sportLeagueId, 2)).map((golfer) => expectDefined(golfer));
+    const [elsewhere] = (await participants(await participantLeagueId(getPrisma(), sport.id), 1)).map((golfer) => expectDefined(golfer));
+    const prisma = getPrisma();
+    await prisma.participant.updateMany({ where: { id: { in: [unnamed.id, elsewhere.id] } }, data: { ranking: 7 } });
+
+    await new PrismaParticipantRepository(getAppPrisma()).updateRankings(sportLeagueId, [{ participantId: named.id, ranking: 7 }]);
+
+    const rows = new Map((await prisma.participant.findMany({ where: { id: { in: [named.id, unnamed.id, elsewhere.id] } } })).map((row) => [row.id, row.ranking]));
+    expect([rows.get(named.id), rows.get(unnamed.id), rows.get(elsewhere.id)]).toEqual([7, 7, 7]);
+  });
+
+  it('writes nothing for an empty rankings save', async () => {
+    const { statements } = await recordStatements(() => new PrismaParticipantRepository(getAppPrisma()).updateRankings(randomUUID(), []));
+
+    expect(statementCounts(statements)).toEqual([]);
   });
 
   it('refuses to rank a participant of another sport league, writing none of the rankings', async () => {

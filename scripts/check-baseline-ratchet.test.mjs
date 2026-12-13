@@ -26,13 +26,6 @@ describe('check-baseline-ratchet (#1619)', () => {
     assert.deepEqual([...entries], [['a.tsx', 2]]);
   });
 
-  it('reads the duplicate baseline per pair of files, whichever order the pair is written in', () => {
-    const readPairs = read('scripts/duplicate-baseline.json');
-    const base = readPairs(JSON.stringify({ pairs: [{ files: ['b.ts', 'a.ts'], count: 1, reason: 'r' }] }));
-    const head = readPairs(JSON.stringify({ pairs: [{ files: ['a.ts', 'b.ts'], count: 2, reason: 'r' }] }));
-    assert.deepEqual(findRaises(base, head), [{ key: 'a.ts + b.ts', was: 1, now: 2 }]);
-  });
-
   it('reads the query-states list as one entry per listed file, so a file added back is caught', () => {
     const readList = read('eslint-rules/query-states-baseline.mjs');
     const base = readList("/**\n * 'not/a/file.tsx' in a comment\n */\nexport const X = [\n  'a.tsx',\n];\n");
@@ -86,11 +79,6 @@ describe('check-baseline-ratchet (#1619)', () => {
     for (const { file, read: readBaseline } of BASELINES) {
       const text = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
       const entries = readBaseline(text);
-      // The duplicate baseline can shrink to no pair at all; it must still read every pair it lists.
-      if (file === 'scripts/duplicate-baseline.json') {
-        assert.equal(entries.size, (JSON.parse(text).pairs ?? []).length, `${file} lost a pair`);
-        continue;
-      }
       // A baseline whose last grandfathered entry is gone lists only its comment, and reads as empty.
       if (file.endsWith('.json') && Object.keys(JSON.parse(text)).every((key) => key.startsWith('$'))) {
         assert.equal(entries.size, 0, `${file} lists no entry but read some`);

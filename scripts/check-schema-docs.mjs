@@ -14,11 +14,8 @@
  *   SOURCES and the write from WRITES. Relation fields are skipped (their foreign key carries the
  *   line), and so are the bookkeeping trio: `id` with `@id`, `createdAt` and `updatedAt`.
  *
- * A line still waiting is listed by name in `scripts/schema-docs-baseline.json`: `Model` for its
- * model line, `Model.field` for a field's. The check fails on any missing line not listed by name,
- * so a new field cannot hide behind one documented in the same diff, and on a listed line that is
- * no longer missing (run `--update`, which only removes names). `rules:check:baseline-ratchet`
- * refuses a name added.
+ * The check fails on any missing or malformed line. There is no list of lines allowed to wait
+ * (#2825): a model or field lands with its comment.
  *
  * It also fails a field whose definition changed against the base while its `///` block did not:
  * a changed type, optionality, default or relation is a changed fact, and its comment is re-read in
@@ -26,14 +23,13 @@
  * merge-base with `origin/main` locally, `BASELINE_BASE_REF` over both).
  */
 import { spawnSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { resolveBaseRef } from './check-baseline-ratchet.mjs';
 
 export const SCHEMA_FILE = 'packages/core-api/prisma/schema.prisma';
-export const BASELINE_FILE = 'scripts/schema-docs-baseline.json';
 
 /** Where a stored value comes from. The meaning of each is in the rule this file cites. */
 export const SOURCES = ['FEED', 'MIGRATION', 'ADMIN', 'MEMBER', 'COPY', 'COMPUTED', 'SYSTEM', 'FK', 'UNKNOWN'];
@@ -140,7 +136,7 @@ export function findDuplicateClaims(models) {
   return [...byConcept].filter(([, names]) => names.length > 1).map(([concept, names]) => ({ concept, models: names }));
 }
 
-/** The baseline key of a problem: `Model` for its model line, `Model.field` for a field's. */
+/** The name of a problem: `Model` for its model line, `Model.field` for a field's. */
 export function problemKey(problem) {
   return problem.field ? `${problem.model}.${problem.field}` : problem.model;
 }
@@ -161,15 +157,6 @@ export function findProblems(models) {
   return problems;
 }
 
-/** Missing lines not listed in the baseline (a new gap) and listed lines no longer missing (run `--update`). */
-export function compareWithBaseline(problems, listed) {
-  const missing = new Set(problems.map(problemKey));
-  return {
-    unlisted: problems.filter((problem) => !listed.has(problemKey(problem))),
-    fixed: [...listed].filter((key) => !missing.has(key)),
-  };
-}
-
 /** Fields present at both refs whose definition changed while their `///` block did not. */
 export function findStaleComments(baseModels, headModels) {
   const base = new Map(baseModels.flatMap((model) => model.fields.map((field) => [`${model.name}.${field.name}`, field])));
@@ -186,10 +173,6 @@ export function findStaleComments(baseModels, headModels) {
   return stale;
 }
 
-function readBaseline(path) {
-  return new Set(Object.keys(JSON.parse(readFileSync(path, 'utf8'))).filter((key) => !key.startsWith('$')));
-}
-
 function schemaAt(ref) {
   const result = spawnSync('git', ['show', `${ref}:${SCHEMA_FILE}`], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
   return result.status === 0 ? result.stdout : null;
@@ -199,26 +182,11 @@ function main() {
   const repoRoot = new URL('..', import.meta.url).pathname;
   const headModels = parseSchema(readFileSync(join(repoRoot, SCHEMA_FILE), 'utf8'));
   const problems = findProblems(headModels);
-  const baselinePath = join(repoRoot, BASELINE_FILE);
-
-  if (process.argv.includes('--update')) {
-    const text = JSON.parse(readFileSync(baselinePath, 'utf8'));
-    const missing = new Set(problems.map(problemKey));
-    const kept = Object.fromEntries(Object.entries(text).filter(([key]) => key.startsWith('$') || missing.has(key)));
-    writeFileSync(baselinePath, `${JSON.stringify(kept, null, 2)}\n`);
-    console.log(`${BASELINE_FILE}: names no longer missing removed.`);
-    return;
-  }
 
   let failed = false;
-  const { unlisted, fixed } = compareWithBaseline(problems, readBaseline(baselinePath));
-  for (const problem of unlisted) {
+  for (const problem of problems) {
     failed = true;
     console.error(`${problemKey(problem)} ${problem.problem}.`);
-  }
-  if (fixed.length > 0) {
-    failed = true;
-    console.error(`${fixed.join(', ')} now documented: run \`node scripts/check-schema-docs.mjs --update\` and commit the shorter baseline.`);
   }
   for (const { concept, models } of findDuplicateClaims(headModels)) {
     failed = true;
@@ -242,8 +210,7 @@ function main() {
     process.exit(1);
   }
   const unknown = headModels.flatMap((model) => model.fields.filter((field) => field.doc.some((text) => /^Source:.*\bUNKNOWN\b/.test(text))).map((field) => `${model.name}.${field.name}`));
-  const waiting = problems.length;
-  console.log(`Schema comments: ${headModels.length} models read, ${waiting} line(s) still waiting in ${BASELINE_FILE}, ${unknown.length} field(s) marked UNKNOWN.`);
+  console.log(`Schema comments: ${headModels.length} models read, ${unknown.length} field(s) marked UNKNOWN.`);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {

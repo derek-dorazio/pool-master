@@ -306,8 +306,7 @@ type-aware rules hold `tests/**` to this.
   leave COMPUTED fields to the code. `npm run rules:check:computed-test-writes`
   (`scripts/check-computed-test-writes.mjs`, in `rules:check`) fails a Prisma write in test code
   that sets one, unless the line before says why the real computation cannot run:
-  `// poolmaster-allow-computed-write: <why>`. Writes found when the check came in are counted
-  in `scripts/computed-test-writes-baseline.json`, which only goes down. The check reads the
+  `// poolmaster-allow-computed-write: <why>`. No list lets a file keep any. The check reads the
   object literal written as `data` (or `create`/`update`), so `const data = { seedGroupId };
   create({ data })` gets past it; review holds that.
 - Never clear a type error or lint finding with `as X`, `as unknown as T` or `as never` on a
@@ -1270,8 +1269,7 @@ one; a claim the docs make and no test checks is how a second email or a double 
   type and carries `[run-twice]`, e.g. `describe('SETTLE_CONTEST job') > it('[run-twice] a second
   run settles nothing more and queues no second results email')`. `npm run
   rules:check:job-repeat-tests` (`scripts/check-job-repeat-tests.mjs`, in `rules:check`) fails a type
-  with none; `scripts/job-repeat-baseline.json` lists the types without one when the check began,
-  and only shrinks. A new job type lands with its run-twice test.
+  with none, and no list lets one wait (#2825). A new job type lands with its run-twice test.
 - **Late data.** A job that reads what another job or a feed writes (a box score after a Game's
   final, a settlement an hour after the slot finished, a poll after its week's games) has a test
   where that data arrives late: the job runs before it, then again after it, and the outcome is
