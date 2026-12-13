@@ -20,6 +20,8 @@ import {
   updateLeagueCupSettings,
   updateLeagueDetails,
 } from '@poolmaster/shared/generated/hey-api';
+import { InvitationPreviewResponseSchema } from '@poolmaster/shared/dto';
+import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { ContestType } from '@poolmaster/shared/domain';
 import { ALL_CONTESTS_PROFILE, placesOf } from '../support/points-profiles';
 import { randomUUID } from 'node:crypto';
@@ -418,6 +420,7 @@ describe('SDK Functional: Leagues', () => {
       },
     });
 
+    expectMatchesSchema(InvitationPreviewResponseSchema, previewResponse.data);
     expect(previewResponse.data?.invitation.inviteCode).toBe(inviteCode);
     expect(previewResponse.data?.invitation.status).toBe('PENDING');
     expect(previewResponse.data?.invitation.league.id).toBe(leagueId);
