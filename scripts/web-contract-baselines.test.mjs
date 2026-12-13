@@ -8,7 +8,6 @@ import { ESLint } from 'eslint';
 import poolmaster from '../eslint-rules/index.mjs';
 
 const BASELINES = {
-  'poolmaster/no-enum-string-literals': 'enum-string-literal-baseline.json',
   'poolmaster/no-dto-shaped-local-types': 'dto-shape-baseline.json',
   'poolmaster/no-local-enums': 'local-enum-baseline.json',
 };

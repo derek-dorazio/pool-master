@@ -15,13 +15,11 @@
  * relation whose foreign key that column is, is a finding, unless the line before carries
  * `// poolmaster-allow-computed-write: <why the real computation cannot run here>`.
  *
- * The findings each file had when the check began are counted in
- * `scripts/computed-test-writes-baseline.json`, which only goes down.
+ * Every unmarked finding fails; there is no list of files allowed to keep some (#2825).
  *
- * Usage: `node scripts/check-computed-test-writes.mjs` (`--update` lowers the baseline to the
- * counts found; `--write-baseline` at setup only).
+ * Usage: `node scripts/check-computed-test-writes.mjs`.
  */
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
@@ -29,7 +27,6 @@ import ts from 'typescript';
 import { walkFiles } from './rule-check-utils.mjs';
 import { parseSchema, SCHEMA_FILE } from './check-schema-docs.mjs';
 
-export const COMPUTED_BASELINE_FILE = 'scripts/computed-test-writes-baseline.json';
 export const SCANNED_ROOTS = ['tests', 'packages/core-api/scripts/seed-golf'];
 const WRITE_OPERATIONS = new Set(['create', 'createMany', 'createManyAndReturn', 'update', 'updateMany', 'upsert']);
 /** The comment word that excuses a finding; scripts/check-allow-markers.mjs reads it here. */
@@ -151,7 +148,7 @@ export function findComputedWrites(text, fileName, models) {
   return findings;
 }
 
-function main(argv) {
+function main() {
   const models = readComputedColumns(readFileSync(SCHEMA_FILE, 'utf8'));
   const files = walkFiles(SCANNED_ROOTS, { extensions: SCANNED_EXTENSIONS });
   const counts = {};
@@ -168,35 +165,13 @@ function main(argv) {
       unmarked.get(path).push(finding);
     }
   }
-  const baseline = existsSync(COMPUTED_BASELINE_FILE) ? JSON.parse(readFileSync(COMPUTED_BASELINE_FILE, 'utf8')) : {};
-  const comment = baseline.$comment ??
-    'Hand-written computed columns each test file still has, by repo path. Read by scripts/check-computed-test-writes.mjs. Only goes down: set the inputs and let the code compute the column (rules/testing-rules.md §1B).';
-  if (argv.includes('--write-baseline') || argv.includes('--update')) {
-    const next = { $comment: comment };
-    for (const [path, count] of Object.entries(counts).sort(([a], [b]) => a.localeCompare(b))) {
-      next[path] = argv.includes('--update') ? Math.min(count, baseline[path] ?? 0) : count;
-      if (next[path] === 0) delete next[path];
-    }
-    writeFileSync(COMPUTED_BASELINE_FILE, `${JSON.stringify(next, null, 2)}\n`);
-    console.log(`Wrote ${COMPUTED_BASELINE_FILE}.`);
-    return 0;
-  }
   const total = Object.values(counts).reduce((sum, count) => sum + count, 0);
   console.log(`Computed columns in test data: ${total} hand-written in ${Object.keys(counts).length} files.`);
   let failed = false;
   for (const [path, findings] of unmarked) {
-    const allowed = baseline[path] ?? 0;
-    if (findings.length <= allowed) continue;
     failed = true;
-    console.error(`\n${path}: ${findings.length} hand-written computed columns, baseline allows ${allowed}:`);
+    console.error(`\n${path}: ${findings.length} hand-written computed columns:`);
     for (const finding of findings) console.error(`  line ${finding.line}: ${finding.model}.${finding.field}`);
-  }
-  for (const [path, allowed] of Object.entries(baseline)) {
-    if (path.startsWith('$')) continue;
-    if ((counts[path] ?? 0) < allowed) {
-      failed = true;
-      console.error(`\n${path}: baseline allows ${allowed} but the file has ${counts[path] ?? 0}; lower it (npm run rules:check:computed-test-writes -- --update).`);
-    }
   }
   for (const where of unreasoned) {
     failed = true;
@@ -212,5 +187,5 @@ function main(argv) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  process.exitCode = main(process.argv.slice(2));
+  process.exitCode = main();
 }

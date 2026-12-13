@@ -30,12 +30,6 @@ function countsPerFile(text) {
   return new Map(Object.entries(JSON.parse(text)).filter(([key]) => !key.startsWith('$')));
 }
 
-/** The duplicate check's allowed copies: a count per pair of files. */
-function countsPerPair(text) {
-  const { pairs = [] } = JSON.parse(text);
-  return new Map(pairs.map((pair) => [[...pair.files].sort().join(' + '), pair.count]));
-}
-
 /** A grandfathered list (files, or the frozen registry's entries): each quoted string on a line of its own counts one, in either quote. */
 function listedFiles(text) {
   return new Map([...text.matchAll(/^\s*(['"])([^'"]+)\1,?\s*$/gm)].map((match) => [match[2], 1]));
@@ -86,17 +80,13 @@ export const BASELINES = [
   { file: 'scripts/text-style-baseline.json', read: countsPerFile },
   { file: 'scripts/titled-tile-baseline.json', read: countsPerFile },
   { file: 'scripts/card-corner-baseline.json', read: countsPerFile },
-  { file: 'scripts/duplicate-baseline.json', read: countsPerPair },
   { file: 'eslint-rules/query-states-baseline.mjs', read: listedFiles },
   { file: 'eslint-rules/button-style-baseline.json', read: countsPerFile },
-  { file: 'eslint-rules/page-text-baseline.json', read: countsPerFile },
   { file: 'eslint-rules/clock-year-baseline.json', read: countsPerFile },
-  { file: 'eslint-rules/enum-string-literal-baseline.json', read: countsPerFile },
   { file: 'eslint-rules/dto-shape-baseline.json', read: countsPerFile },
   { file: 'eslint-rules/local-enum-baseline.json', read: countsPerFile },
   { file: 'eslint-rules/positional-pick-baseline.json', read: countsPerFile },
   { file: 'eslint-rules/raw-sql-baseline.json', read: countsPerFile },
-  { file: 'eslint-rules/name-match-baseline.json', read: countsPerFile },
   { file: 'scripts/page-sections-baseline.json', read: countsPerFile },
   { file: 'scripts/retired-names.json', read: countsPerFile },
   { file: 'scripts/sport-registry-frozen.json', read: listedFiles },
@@ -106,9 +96,6 @@ export const BASELINES = [
   { file: 'scripts/web-shared-imports-baseline.json', read: webSharedImports },
   { file: 'scripts/dead-exports.json', read: countsPerFile },
   { file: 'scripts/schema-shapes.json', read: listedEntries },
-  { file: 'scripts/schema-docs-baseline.json', read: listedEntries },
-  { file: 'scripts/job-repeat-baseline.json', read: listedEntries },
-  { file: 'scripts/computed-test-writes-baseline.json', read: countsPerFile },
 ];
 
 /**
