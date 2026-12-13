@@ -62,6 +62,10 @@ export interface UserProfileUpdate {
   firstName: string;
   lastName: string;
   email: string;
+  /** Left out, unchanged. */
+  username?: string;
+  /** Root admin only; left out, unchanged. */
+  isRootAdmin?: boolean;
 }
 
 export interface UserPreferencesUpdate {
@@ -108,16 +112,29 @@ export class UserService {
     return this.requireWritableUser(actor, targetUserId);
   }
 
+  /**
+   * Every field of one profile save (#3132): name and email, the username, and (root admin only)
+   * the root-admin role. The route's unit of work holds them, so a refused part leaves nothing
+   * written; each identifier is checked before the first write.
+   */
   async updateProfile(
     actor: UserWriteActor,
     targetUserId: string,
     updates: UserProfileUpdate,
   ): Promise<User> {
+    if (updates.isRootAdmin !== undefined) this.requireRootAdmin(actor, 'change a root-admin role');
     const user = await this.requireWritableUser(actor, targetUserId);
     const email = updates.email.trim().toLowerCase();
     await this.assertIdentifierAvailable(email, user.id, 'ACCOUNT_EMAIL_TAKEN');
+    const username = updates.username?.trim().toLowerCase();
+    const renames = username !== undefined && username !== user.username;
+    if (renames) await this.assertIdentifierAvailable(username, user.id, 'ACCOUNT_USERNAME_TAKEN');
 
-    const profile = { email, firstName: updates.firstName.trim(), lastName: updates.lastName.trim() };
+    // The role goes first: its last-root-admin check locks the root admins before this save
+    // writes the user's row, the same order a suspension takes, so the two cannot deadlock.
+    const changesRole = updates.isRootAdmin !== undefined && updates.isRootAdmin !== (user.isRootAdmin === true);
+    if (changesRole) await this.setRootAdmin(actor, user.id, updates.isRootAdmin === true);
+    const profile = { email, firstName: updates.firstName.trim(), lastName: updates.lastName.trim(), ...(renames ? { username } : {}) };
     // A new address is written with its undo link and the notice to the old one, or not at all (#2680).
     const updated = email === user.email
       ? await this.users.update(user.id, profile)
@@ -129,25 +146,8 @@ export class UserService {
       });
     this.logger?.info({
       action: 'userService.updateProfile.success',
-      data: { userId: updated.id, actorUserId: actor.userId },
+      data: { userId: updated.id, actorUserId: actor.userId, renamed: renames, roleChanged: changesRole },
     }, 'Updated user profile');
-    return updated;
-  }
-
-  async updateUsername(
-    actor: UserWriteActor,
-    targetUserId: string,
-    username: string,
-  ): Promise<User> {
-    const user = await this.requireWritableUser(actor, targetUserId);
-    const normalized = username.trim().toLowerCase();
-    await this.assertIdentifierAvailable(normalized, user.id, 'ACCOUNT_USERNAME_TAKEN');
-
-    const updated = await this.users.update(user.id, { username: normalized });
-    this.logger?.info({
-      action: 'userService.updateUsername.success',
-      data: { userId: updated.id, actorUserId: actor.userId },
-    }, 'Updated user username');
     return updated;
   }
 

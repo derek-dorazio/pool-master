@@ -65,6 +65,7 @@ export const ROUTE_TABLE_EXCEPTIONS: readonly RouteTableException[] = [
   ...bothCallers('createSquadOwnerInvitation', INVITATIONS_INACTIVE, { status: 400, code: 'LEAGUE_INACTIVE' }),
   ...bothCallers('replaceSquadOwner', INVITATIONS_INACTIVE, { status: 400, code: 'LEAGUE_INACTIVE' }),
   { operationId: 'extendLeaguePlanRenewal', check: 'inactiveWrite', reason: ROOT_ADMIN_ONLY, expect: { status: 403, code: 'ROOT_ADMIN_ACCESS_REQUIRED' } },
+  { operationId: 'updateCustomerLeaguePlan', check: 'inactiveWrite', reason: ROOT_ADMIN_ONLY, expect: { status: 403, code: 'ROOT_ADMIN_ACCESS_REQUIRED' } },
   { operationId: 'grantContestExpansion', check: 'inactiveWrite', reason: ROOT_ADMIN_ONLY, expect: { status: 403, code: 'ROOT_ADMIN_ACCESS_REQUIRED' } },
   { operationId: 'deleteLeagueSquad', check: 'inactiveWrite', reason: ROOT_ADMIN_ONLY, expect: { status: 403, code: 'ROOT_ADMIN_ACCESS_REQUIRED' } },
   { operationId: 'grantContestExpansion', check: 'inactiveWriteAsRootAdmin', reason: ROOT_ADMIN_BILLING },

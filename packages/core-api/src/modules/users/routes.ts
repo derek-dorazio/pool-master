@@ -109,27 +109,13 @@ export function usersModule(fastify: FastifyInstance, opts: UsersModuleOptions):
       tags: ['Users'],
       summary: 'Update a user profile',
       description:
-        'Updates email, first name and last name. One operation for either caller — the subject themselves or a root admin (A6). The email must be unique across account emails and usernames.',
+        'Updates every field of one profile save together (#3132): email, first name and last name, and optionally the login username and the root-admin role, written in one transaction so a refused part leaves nothing written. One operation for either caller — the subject themselves or a root admin (A6). The email and username must each be unique across account emails and usernames, because login accepts either (409 ACCOUNT_EMAIL_TAKEN, ACCOUNT_USERNAME_TAKEN). `isRootAdmin` is root admin only (403 ROOT_ADMIN_ACCESS_REQUIRED); self-demotion is permitted, the platform keeps an administrator (409 ACCOUNT_LAST_ROOT_ADMIN), and a demotion revokes the user\'s sessions so the removed authority cannot be used until re-login.',
       operationId: 'updateUserProfile',
       params: USER_ID_PARAMS,
       body: schemaRef('UserProfileUpdateRequest'),
       response: withUserErrorResponses({ 200: schemaRef('UserResponse') }, [400, 409]),
     },
     handler: handlers.updateProfile,
-  });
-
-  fastify.put('/:userId/username', {
-    schema: {
-      tags: ['Users'],
-      summary: 'Update a user login username',
-      description:
-        'Updates the login username after confirming it is unique across usernames AND emails, because login accepts either.',
-      operationId: 'updateUserUsername',
-      params: USER_ID_PARAMS,
-      body: schemaRef('UserUsernameUpdateRequest'),
-      response: withUserErrorResponses({ 200: schemaRef('UserResponse') }, [400, 409]),
-    },
-    handler: handlers.updateUsername,
   });
 
   fastify.put('/:userId/preferences', {
@@ -267,20 +253,5 @@ export function usersModule(fastify: FastifyInstance, opts: UsersModuleOptions):
       response: withUserErrorResponses({ 200: schemaRef('SuccessResponse') }, [400, 409]),
     },
     handler: handlers.deleteUser,
-  });
-
-  fastify.post('/:userId/root-admin', {
-    onRequest: requireRootAdmin,
-    schema: {
-      tags: ['Users'],
-      summary: 'Grant or revoke the root-admin role',
-      description:
-        'Root admin only (A6). Self-demotion is permitted: the only rule is that the platform keeps an administrator, which the last-root-admin guard enforces for every caller. A demotion also revokes the subject\'s sessions so the removed authority cannot be used until re-login.',
-      operationId: 'setUserRootAdmin',
-      params: USER_ID_PARAMS,
-      body: schemaRef('SetUserRootAdminRequest'),
-      response: withUserErrorResponses({ 200: schemaRef('SuccessResponse') }, [409]),
-    },
-    handler: handlers.setRootAdmin,
   });
 }

@@ -27,6 +27,7 @@ import {
   teardownIntegrationTests,
 } from '../helpers';
 import { holdTransaction, waitUntilBlockedBy } from '../contest-lock';
+import { whileTableRefuses } from '../refused-writes';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -257,6 +258,59 @@ describe('League plans', () => {
       toRenewsAt: new Date(parsed.planRenewsAt),
       changedById: rootAdmin.user.id,
     })]);
+  });
+
+  it('saves a root admin\'s plan change and gift extension in one request, logging both as theirs', async () => {
+    const { league } = await createLeague();
+    const rootAdmin = await createTestUser({ displayName: 'One Save Root Admin', isRootAdmin: true });
+    const before = await getPrisma().league.findUniqueOrThrow({ where: { id: league.id } });
+
+    const res = await getApp().inject({
+      method: 'PUT',
+      url: `${API_ROUTES.leagues.detail(league.id)}/customer-plan`,
+      headers: rootAdmin.headers,
+      payload: { plan: LeaguePlan.PLATINUM, extendRenewalMonths: 12 },
+    });
+
+    expect(res.statusCode).toBe(200);
+    const parsed = LeagueResponseSchema.parse(res.json()).league;
+    expect(parsed.planEntitlements.plan).toBe(LeaguePlan.PLATINUM);
+    expect(new Date(parsed.planRenewsAt).getTime()).toBeGreaterThan(before.planRenewsAt.getTime());
+    await expect(getPrisma().leaguePlanChange.findMany({ where: { leagueId: league.id }, select: { toPlan: true, changedById: true } }))
+      .resolves.toEqual([{ toPlan: LeaguePlan.PLATINUM, changedById: rootAdmin.user.id }]);
+    await expect(getPrisma().leaguePlanRenewalChange.count({ where: { leagueId: league.id, changedById: rootAdmin.user.id } })).resolves.toBe(1);
+  });
+
+  it('keeps neither part of a root admin\'s plan change and gift extension when the extension cannot be written, so the plan and its log stay as they were', async () => {
+    const { league } = await createLeague();
+    const rootAdmin = await createTestUser({ displayName: 'Refused Save Root Admin', isRootAdmin: true });
+    const before = await getPrisma().league.findUniqueOrThrow({ where: { id: league.id } });
+
+    const res = await whileTableRefuses(getPrisma(), 'league_plan_renewal_changes', 'INSERT', () => getApp().inject({
+      method: 'PUT',
+      url: `${API_ROUTES.leagues.detail(league.id)}/customer-plan`,
+      headers: rootAdmin.headers,
+      payload: { plan: LeaguePlan.PLATINUM, extendRenewalMonths: 12 },
+    }));
+
+    expect(res.statusCode).toBe(500);
+    const after = await getPrisma().league.findUniqueOrThrow({ where: { id: league.id } });
+    expect([after.plan, after.planRenewsAt]).toEqual([before.plan, before.planRenewsAt]);
+    await expect(getPrisma().leaguePlanChange.count({ where: { leagueId: league.id } })).resolves.toBe(0);
+  });
+
+  it('refuses the one-save plan route to a commissioner with 403, changing nothing', async () => {
+    const { commissioner, league } = await createLeague();
+
+    const res = await getApp().inject({
+      method: 'PUT',
+      url: `${API_ROUTES.leagues.detail(league.id)}/customer-plan`,
+      headers: commissioner.headers,
+      payload: { plan: LeaguePlan.FREE },
+    });
+
+    expect(res.statusCode).toBe(403);
+    await expect(getPrisma().leaguePlanChange.count({ where: { leagueId: league.id } })).resolves.toBe(0);
   });
 
   it('puts a league its ended preview period moved to Free back on the plan it had when a root admin extends its gift, logging the plan change as theirs', async () => {

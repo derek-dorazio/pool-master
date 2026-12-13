@@ -89,7 +89,6 @@ import {
   removeEventParticipant,
   setEventRoundMatchups,
   setEventSlotStatus,
-  setSeasonSeedGroupNames,
   setSeasonSlotBracketSeats,
   setSeasonSlotPlayInLinks,
   setSeasonTeams,
@@ -849,7 +848,7 @@ class Loader {
       const group = found(groups.find((each) => each.code === code), `${event.name}: seed group ${code}`);
       return group.seasonName === name ? [] : [{ seedGroupId: group.id, name }];
     });
-    if (writes.length > 0) await must(setSeasonSeedGroupNames({ client, path: { seasonSlotId: slot.id }, body: { names: writes } }), `Name the seed groups of ${event.name}`);
+    if (writes.length > 0) await must(setSeasonSlotBracketSeats({ client, path: { seasonSlotId: slot.id }, body: { seedGroupNames: writes } }), `Name the seed groups of ${event.name}`);
   }
 
   /** The event's Season slots that have bracket seats (10h.2c.5), with their seats; none for an unseated event. */

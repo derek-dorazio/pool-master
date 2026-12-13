@@ -50,7 +50,6 @@ export const ROUTE_AUTHORIZATION_OPT_OUTS = [
   ...[
     'GET /api/v1/users/:userId',
     'PUT /api/v1/users/:userId/profile',
-    'PUT /api/v1/users/:userId/username',
     'PUT /api/v1/users/:userId/preferences',
     'GET /api/v1/users/:userId/email-preferences',
     'PUT /api/v1/users/:userId/email-preferences',
