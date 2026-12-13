@@ -11,6 +11,8 @@ import {
 } from './invitation-service';
 import { sendError } from '../../core/error-handler';
 import type { UserRepository } from '@poolmaster/shared/db';
+import type { AcceptInvitationRequest } from '@poolmaster/shared/dto';
+import { SquadOperationError } from '../squads/errors';
 import type { LeagueInvitation } from '@poolmaster/shared/domain';
 import {
   mapLeagueInvitationToDto,
@@ -230,7 +232,7 @@ export function createInvitationHandlers(
   }
 
   async function acceptInvitation(
-    request: FastifyRequest<{ Body: { inviteCode: string } }>,
+    request: FastifyRequest<{ Body: AcceptInvitationRequest }>,
     reply: FastifyReply,
   ): Promise<void> {
     const logger = request.contextLogger ?? request.log;
@@ -249,6 +251,7 @@ export function createInvitationHandlers(
       const membership = await invitationService.acceptInvitation(
         request.body.inviteCode,
         userId,
+        { name: request.body.teamName, iconKey: request.body.teamIconKey },
       );
       logger.info({
         action: 'leagueInvitationRoute.accept.success',
@@ -276,6 +279,14 @@ export function createInvitationHandlers(
           action: 'leagueInvitationRoute.accept.invalid',
           data: { userId, errorCode: err.code },
         }, 'Rejected league invitation acceptance');
+        return sendError(reply, 400, err.code, err.message);
+      }
+      if (err instanceof SquadOperationError) {
+        // The chosen team name is blank or taken: nothing was written, the join included (#3131).
+        logger.warn({
+          action: 'leagueInvitationRoute.accept.teamRefused',
+          data: { userId, errorCode: err.code },
+        }, 'Rejected league invitation acceptance for its team choice');
         return sendError(reply, 400, err.code, err.message);
       }
       throw err;

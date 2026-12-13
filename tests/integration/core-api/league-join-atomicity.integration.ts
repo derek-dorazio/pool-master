@@ -2,7 +2,8 @@
  * Creating a league and accepting a league invitation each land whole or not at all (#2405): the
  * league, its commissioner and their team in one transaction; the membership, the team and the
  * invitation's use in another, the use counted in the database so two people cannot both take a
- * one-use link. Through the real routes, against real Postgres.
+ * one-use link. The joiner's chosen team name and icon are written in that same transaction (#3131),
+ * so a refused name refuses the join. Through the real routes, against real Postgres.
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
@@ -17,6 +18,7 @@ import {
   setupIntegrationTests,
   teardownIntegrationTests,
 } from '../helpers';
+import { whileTableRefuses } from '../refused-writes';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -36,8 +38,16 @@ async function leagueWithOneUseLink() {
   return { leagueId, link };
 }
 
-const accept = (headers: Record<string, string>, inviteCode: string) =>
-  getApp().inject({ method: 'POST', url: API_ROUTES.invitations.accept, headers, payload: { inviteCode } });
+const accept = (headers: Record<string, string>, inviteCode: string, team: { teamName?: string; teamIconKey?: string } = {}) =>
+  getApp().inject({ method: 'POST', url: API_ROUTES.invitations.accept, headers, payload: { inviteCode, ...team } });
+
+/** Nothing of the join stuck: no membership, no team, and the link's use still there to take. */
+async function expectNothingJoined(leagueId: string, userId: string, linkId: string) {
+  await expect(getPrisma().leagueMembership.count({ where: { leagueId, userId } })).resolves.toBe(0);
+  await expect(getPrisma().squad.count({ where: { leagueId, createdBy: userId } })).resolves.toBe(0);
+  await expect(getPrisma().leagueInvitation.findUniqueOrThrow({ where: { id: linkId }, select: { currentUses: true, status: true } }))
+    .resolves.toEqual({ currentUses: 0, status: 'PENDING' });
+}
 
 describe('joining a league happens whole or not at all', () => {
   it('seats exactly one of two people accepting a one-use link at the same moment, and refuses the other with LEAGUE_INVITATION_EXHAUSTED', async () => {
@@ -82,6 +92,41 @@ describe('joining a league happens whole or not at all', () => {
 
     await getPrisma().user.update({ where: { id: joiner.user.id }, data: { firstName: 'Named' } });
     expect((await accept(joiner.headers, link.inviteCode)).statusCode).toBe(201);
+  });
+
+  it('joins with the team name and icon the joiner chose, written with the membership in one request', async () => {
+    const { leagueId, link } = await leagueWithOneUseLink();
+    const joiner = await createTestUser({ displayName: 'Choosing Joiner' });
+
+    const joined = await accept(joiner.headers, link.inviteCode, { teamName: 'Beer Bellies', teamIconKey: 'TURBO_TURTLE_MIDNIGHT' });
+
+    expect(joined.statusCode).toBe(201);
+    await expect(getPrisma().squad.findFirstOrThrow({ where: { leagueId, createdBy: joiner.user.id }, select: { name: true, iconKey: true, isActive: true } }))
+      .resolves.toEqual({ name: 'Beer Bellies', iconKey: 'TURBO_TURTLE_MIDNIGHT', isActive: true });
+  });
+
+  it('refuses the whole join with SQUAD_NAME_TAKEN when the chosen team name is another team\'s, leaving no membership, no team and the link unused', async () => {
+    const { leagueId, link } = await leagueWithOneUseLink();
+    const joiner = await createTestUser({ displayName: 'Copying Joiner' });
+    const { name: takenName } = await getPrisma().squad.findFirstOrThrow({ where: { leagueId }, select: { name: true } });
+
+    const refused = await accept(joiner.headers, link.inviteCode, { teamName: takenName });
+
+    expect(refused.statusCode).toBe(400);
+    expect(refused.json<ErrorEnvelope>().error.code).toBe('SQUAD_NAME_TAKEN');
+    await expectNothingJoined(leagueId, joiner.user.id, link.id);
+    expect((await accept(joiner.headers, link.inviteCode, { teamName: 'Somebody Else' })).statusCode).toBe(201);
+  });
+
+  it('leaves no membership and the link unused when the database refuses the team made with the chosen name, a write after the membership\'s', async () => {
+    const { leagueId, link } = await leagueWithOneUseLink();
+    const joiner = await createTestUser({ displayName: 'Refused Joiner' });
+
+    const refused = await whileTableRefuses(getPrisma(), 'squads', 'INSERT', () =>
+      accept(joiner.headers, link.inviteCode, { teamName: 'Never Saved', teamIconKey: 'TURBO_TURTLE_MIDNIGHT' }), "NEW.name = 'Never Saved'");
+
+    expect(refused.statusCode).toBe(500);
+    await expectNothingJoined(leagueId, joiner.user.id, link.id);
   });
 
   it('leaves no league and no membership when the creator\'s team cannot be made', async () => {

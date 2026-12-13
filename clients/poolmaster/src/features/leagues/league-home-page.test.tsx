@@ -1,7 +1,7 @@
 import { coverageOfEvents } from '@/features/contests/test/covered-slots';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PlanFeature, Sport } from '@poolmaster/shared/domain';
 import { bindApiMocks } from '@/test/msw-api';
@@ -58,22 +58,8 @@ bindApiMocks({
 
 const NOW = new Date('2026-04-10T12:00:00.000Z');
 
-function HistoryStateProbe() {
-  return <div data-testid="history-state">{JSON.stringify(useLocation().state ?? null)}</div>;
-}
 
-function GoToOtherLeague() {
-  const navigate = useNavigate();
-  return (
-    <button onClick={() => {
-        void navigate('/league/NEWDOGS');
-      }} type="button">
-      Other league
-    </button>
-  );
-}
-
-function renderLeagueHome(initialEntry: string | { pathname: string; state: unknown } = '/league/BIGDAWGS') {
+function renderLeagueHome(initialEntry = '/league/BIGDAWGS') {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
@@ -81,13 +67,7 @@ function renderLeagueHome(initialEntry: string | { pathname: string; state: unkn
         <MemoryRouter initialEntries={[initialEntry]}>
           <Routes>
             <Route
-              element={(
-                <>
-                  <GoToOtherLeague />
-                  <HistoryStateProbe />
-                  <LeagueHomePage />
-                </>
-              )}
+              element={<LeagueHomePage />}
               path="/league/:leagueCode"
             />
           </Routes>
@@ -841,45 +821,3 @@ describe('League Home setup guide done facts and failures (issue 2705)', () => {
   });
 });
 
-describe('League Home after joining', () => {
-  const joinedWithFailedTeamSetup = { pathname: '/league/BIGDAWGS', state: { teamSetupFailed: true } };
-
-  it('tells a member who just joined that their team\'s name and icon did not save, linking to where they can set them', async () => {
-    primeMocks();
-
-    renderLeagueHome(joinedWithFailedTeamSetup);
-
-    const notice = await screen.findByTestId('league-team-setup-failed');
-    expect(notice).toHaveTextContent("we couldn't save your team's name and icon.");
-    expect(within(notice).getByRole('link', { name: 'Set up your team' })).toHaveAttribute('href', '/league/BIGDAWGS/team');
-  });
-
-  it('shows the team-setup notice once, clearing it from history so Back or a reload does not bring it back', async () => {
-    primeMocks();
-
-    renderLeagueHome(joinedWithFailedTeamSetup);
-
-    expect(await screen.findByTestId('league-team-setup-failed')).toBeInTheDocument();
-    expect(await screen.findByTestId('history-state')).toHaveTextContent('null');
-  });
-
-  it('does not carry the team-setup notice to another league', async () => {
-    primeMocks();
-
-    renderLeagueHome(joinedWithFailedTeamSetup);
-
-    expect(await screen.findByTestId('league-team-setup-failed')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Other league' }));
-    await screen.findByTestId('league-home');
-    expect(screen.queryByTestId('league-team-setup-failed')).not.toBeInTheDocument();
-  });
-
-  it('shows no team-setup notice on an ordinary visit', async () => {
-    primeMocks();
-
-    renderLeagueHome();
-
-    await screen.findByTestId('league-home');
-    expect(screen.queryByTestId('league-team-setup-failed')).not.toBeInTheDocument();
-  });
-});
