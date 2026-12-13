@@ -1,11 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createLogger, resolveConfiguredLogLevel, resolveDefaultLogLevel } from './logger';
 import type { LogSink } from './types';
-import { resetClientTraceIdForTests } from './client-trace-id';
 
 describe('logger', () => {
   beforeEach(() => {
-    resetClientTraceIdForTests();
     window.sessionStorage.clear();
   });
 
