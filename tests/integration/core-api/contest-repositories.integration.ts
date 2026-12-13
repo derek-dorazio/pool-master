@@ -1668,6 +1668,7 @@ describe('StandingsEmailPositionRepository (#877, #3122)', () => {
     let placed: () => void = () => undefined;
     const holding = new Promise<void>((resolve) => { placed = resolve; });
     const first = getPrisma().$transaction(async (tx) => {
+      // poolmaster-allow-computed-write: a record held open before its commit, which record() itself cannot be paused to show
       await tx.contestEntryStandingsEmailPosition.create({ data: { contestEntryId: leader.id, position: 1 } });
       placed();
       await released;
