@@ -227,32 +227,37 @@ async function isContestDrawn(tx: Prisma.TransactionClient, contestId: string): 
   return deals + digits > 0;
 }
 
-/** Prisma adapter for StandingsEmailPositionRepository: the place is a column on the entry (#877). */
+/**
+ * Prisma adapter for StandingsEmailPositionRepository: the place is its own row beside the entry
+ * (#877, #3122), so recording it leaves the entry, and the update time its receipts read, as it was.
+ */
 export class PrismaStandingsEmailPositionRepository implements StandingsEmailPositionRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
   async findByContest(contestId: string): Promise<Map<string, number>> {
-    const rows = await this.prisma.contestEntry.findMany({
-      where: { contestId, lastStandingsEmailPosition: { not: null } },
-      select: { id: true, lastStandingsEmailPosition: true },
+    const rows = await this.prisma.contestEntryStandingsEmailPosition.findMany({
+      where: { contestEntry: { contestId } },
+      select: { contestEntryId: true, position: true },
     });
-    return new Map(rows.flatMap((row) => row.lastStandingsEmailPosition === null ? [] : [[row.id, row.lastStandingsEmailPosition]]));
+    return new Map(rows.map((row) => [row.contestEntryId, row.position]));
   }
 
   /**
-   * One statement for the whole board, and raw so the entry's `updated_at` stays as it was: a
-   * standings email changes nothing about the entry, and its receipts read that time.
+   * Replaces the place of every entry named, in two statements whatever the board's size: the
+   * named entries' places go, and the placed ones are written again; an entry placed null keeps none.
    */
   async record(positions: readonly StandingsEmailPosition[]): Promise<void> {
     if (positions.length === 0) return;
-    const ids = positions.map((row) => row.contestEntryId);
-    const places = positions.map((row) => row.position);
-    // poolmaster-allow-raw-sql: a set-based update from unnest arrays: Prisma can't update many rows to different values in one statement
-    await this.prisma.$executeRaw`
-      UPDATE "contest_entries" AS entry
-      SET "last_standings_email_position" = placed.position
-      FROM unnest(${ids}::uuid[], ${places}::int[]) AS placed(id, position)
-      WHERE entry.id = placed.id`;
+    // A board names each entry once; were one named twice, the later place stands.
+    const latest = new Map(positions.map((row) => [row.contestEntryId, row.position]));
+    const placed = [...latest].flatMap(([contestEntryId, position]) => (position === null ? [] : [{ contestEntryId, position }]));
+    await this.prisma.$transaction(async (tx) => {
+      await tx.contestEntryStandingsEmailPosition.deleteMany({ where: { contestEntryId: { in: [...latest.keys()] } } });
+      // Two records of one contest at once: the second's delete waits on the first's rows and then
+      // finds none, so its inserts would meet the first's; skipping them keeps the first's places
+      // rather than failing after the emails are queued.
+      if (placed.length > 0) await tx.contestEntryStandingsEmailPosition.createMany({ data: placed, skipDuplicates: true });
+    });
   }
 }
 

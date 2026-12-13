@@ -78,26 +78,32 @@ export class PrismaParticipantRepository implements ParticipantRepository {
   }
 
   /**
-   * Every ranking in one statement, whatever the list's length (#1252), scoped to the sport league
-   * so a participant of another league is never re-ranked: a ranking for one is an error, as an
-   * update of a missing row is, and leaves every ranking as it was. Raw because Prisma has no
-   * update of many rows to different values, as the standings email positions' record is.
+   * Writes only the rankings that change, one update per ranking value, in one transaction (#3122,
+   * as the participants grid save does, #1308). Scoped to the sport league so a participant of
+   * another league is never re-ranked: a ranking for one is an error, read before anything is
+   * written, and leaves every ranking as it was.
    */
   async updateRankings(sportLeagueId: string, rankings: readonly ParticipantRanking[]): Promise<void> {
     // A participant ranked twice keeps the later ranking, as two updates in a row would leave it.
-    const latest = [...new Map(rankings.map((entry) => [entry.participantId, entry])).values()];
-    if (latest.length === 0) return;
-    const ids = latest.map((entry) => entry.participantId);
-    const ranks = latest.map((entry) => entry.ranking);
+    const latest = new Map(rankings.map((entry) => [entry.participantId, entry.ranking]));
+    if (latest.size === 0) return;
     await this.prisma.$transaction(async (tx) => {
-      // poolmaster-allow-raw-sql: a set-based update from unnest arrays: Prisma can't update many rows to different values in one statement
-      const updated = await tx.$executeRaw`
-        UPDATE "participants" AS participant
-        SET "ranking" = ranked.ranking, "updated_at" = now()
-        FROM unnest(${ids}::uuid[], ${ranks}::int[]) AS ranked(id, ranking)
-        WHERE participant.id = ranked.id AND participant.sport_league_id = ${sportLeagueId}::uuid`;
-      if (updated !== latest.length) {
-        throw new Error(`Only ${updated} of the ${latest.length} participants to rank are in sport league ${sportLeagueId}.`);
+      const stored = await tx.participant.findMany({
+        where: { id: { in: [...latest.keys()] }, sportLeagueId },
+        select: { id: true, ranking: true },
+      });
+      if (stored.length !== latest.size) {
+        throw new Error(`Only ${stored.length} of the ${latest.size} participants to rank are in sport league ${sportLeagueId}.`);
+      }
+      const current = new Map(stored.map((row) => [row.id, row.ranking]));
+      const idsByRanking = new Map<number | null, string[]>();
+      for (const [id, ranking] of latest) {
+        if (current.get(id) === ranking) continue;
+        idsByRanking.set(ranking, [...(idsByRanking.get(ranking) ?? []), id]);
+      }
+      for (const [ranking, ids] of idsByRanking) {
+        // poolmaster-allow-query-in-loop: one update per changed ranking value, in one transaction; different values per row in one statement need the Prisma upgrade (waits on #2837)
+        await tx.participant.updateMany({ where: { id: { in: ids }, sportLeagueId }, data: { ranking } });
       }
     });
   }
