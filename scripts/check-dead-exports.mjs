@@ -24,9 +24,8 @@
  * keeps nothing alive. The lookup is by name, so an export shadowed by a same-named identifier
  * elsewhere is missed, never wrongly reported. An enum's order list (`…Order = explicitOrder(…)`
  * or `alphabeticalOrder(…)`) is exempt, since the enum-order rule requires one, and so is a
- * default export, which a framework or tool loads. A test hook that must stay takes
- * `// poolmaster-allow-test-export: <reason>` on the line before; the default is to delete it and
- * test through the public surface.
+ * default export, which a framework or tool loads. There is no allow marker: a test-only export is
+ * deleted, or the test goes through the public surface (a fresh module per case for module state).
  *
  * `scripts/dead-exports.json` lists today's findings: `dead:<file>#<name>` for each unused or
  * tests-only export and `own:<file>` with the count of own-file-only exports. The check fails
@@ -46,18 +45,12 @@ const PRODUCTION_ROOTS = ['packages/core-api/src/', 'clients/poolmaster/src/', '
 const SOURCE = /\.(ts|tsx|mts|mjs|js|cjs)$/;
 const NEVER_READ = /(^|\/)(node_modules|dist|generated)\//;
 const TEST_LIKE = /(\.(test|spec|stories)\.[cm]?[jt]sx?$)|((^|\/)(__tests__|test|tests|e2e|fixtures)\/)|([/-]test-(fixtures?|context|helpers?)\.tsx?$)|([/-]fixtures?\.tsx?$)/;
-/** The comment word that keeps a test hook; scripts/check-allow-markers.mjs reads it here. */
-export const ALLOW_MARKER = 'poolmaster-allow-test-export';
-const MARKER = new RegExp(`${ALLOW_MARKER}(?![\\w-])\\s*:\\s*\\S`);
 const ORDER_BUILDERS = new Set(['explicitOrder', 'alphabeticalOrder']);
 
 /** Production source: under a production root, not a test, story, test folder or generated client. */
 export function isProduction(path) {
   return PRODUCTION_ROOTS.some((root) => path.startsWith(root)) && /\.tsx?$/.test(path) && !TEST_LIKE.test(path) && !NEVER_READ.test(path);
 }
-
-/** Whether the check reads a file's exports, so a marker there excuses something. */
-export const readsMarkersIn = isProduction;
 
 /** Whether a file that names an export counts as a test reading it. */
 export function isTestLike(path) {
@@ -80,34 +73,28 @@ function isEnumOrderList(declaration) {
   return Boolean(init && ts.isCallExpression(init) && ts.isIdentifier(init.expression) && ORDER_BUILDERS.has(init.expression.text));
 }
 
-function markedAsTestHook(sourceFile, node) {
-  const leading = ts.getLeadingCommentRanges(sourceFile.text, node.getFullStart()) ?? [];
-  return leading.some((range) => MARKER.test(sourceFile.text.slice(range.pos, range.end)));
-}
-
 /** The names a production file exports, by declaration or by a local `export { … }`, minus the exempt ones. */
 export function exportedNames(path, text) {
   const sourceFile = parse(path, text);
   const names = [];
-  const add = (name, node) => {
-    if (!name || markedAsTestHook(sourceFile, node)) return;
-    names.push(name);
+  const add = (name) => {
+    if (name) names.push(name);
   };
   for (const statement of sourceFile.statements) {
     if (ts.isExportDeclaration(statement)) {
       if (statement.moduleSpecifier || !statement.exportClause || !ts.isNamedExports(statement.exportClause)) continue;
-      for (const element of statement.exportClause.elements) add(element.name.text, statement);
+      for (const element of statement.exportClause.elements) add(element.name.text);
       continue;
     }
     if (!hasModifier(statement, ts.SyntaxKind.ExportKeyword) || hasModifier(statement, ts.SyntaxKind.DefaultKeyword)) continue;
     if (ts.isVariableStatement(statement)) {
       for (const declaration of statement.declarationList.declarations) {
-        if (ts.isIdentifier(declaration.name) && !isEnumOrderList(declaration)) add(declaration.name.text, statement);
+        if (ts.isIdentifier(declaration.name) && !isEnumOrderList(declaration)) add(declaration.name.text);
       }
     } else if (ts.isTypeAliasDeclaration(statement) || ts.isInterfaceDeclaration(statement)) {
       continue;
     } else if ('name' in statement && statement.name && ts.isIdentifier(statement.name)) {
-      add(statement.name.text, statement);
+      add(statement.name.text);
     }
   }
   return names;
@@ -277,7 +264,7 @@ function main() {
       console.error(`${key.slice(4)} has ${now} exports only its own file uses (baseline ${was}). Drop \`export\` from the new one.`);
     } else {
       const how = kindOf.get(key) === 'tests-only' ? 'only tests use it: test through the caller and un-export it, or delete it' : 'nothing uses it: delete it';
-      console.error(`${key.slice(5)} is exported and ${how} (rules/testing-rules.md §1B). A test hook that must stay takes "// poolmaster-allow-test-export: <reason>".`);
+      console.error(`${key.slice(5)} is exported and ${how} (rules/testing-rules.md §1B).`);
     }
   }
   for (const { key, now, allowed: was } of under) {

@@ -43,22 +43,3 @@ export function weightedStatPoints(weight: ScoringWeight, value: number): number
   return (value * weight.points) / weight.perUnits;
 }
 
-/** One player's score in one Game. */
-export interface PlayerGameScore {
-  participantId: string;
-  sportEventRoundMatchGameId: string;
-  value: number;
-}
-
-// poolmaster-allow-test-export: the Clutch Card (#2030) totals a card by it; this slice pins the rule (#2027 Tests) (waits on #3125)
-/**
- * Each player's total over the scores given: a card over several slots of one event sums by
- * player, since scores are keyed by player and Game, never by field row.
- */
-export function sumScoresByParticipant(scores: readonly PlayerGameScore[]): Map<string, number> {
-  const totals = new Map<string, number>();
-  for (const score of scores) {
-    totals.set(score.participantId, (totals.get(score.participantId) ?? 0) + score.value);
-  }
-  return totals;
-}

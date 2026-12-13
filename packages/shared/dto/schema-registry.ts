@@ -73,8 +73,3 @@ export function schemaRef(name: string): { $ref: string } {
   return { $ref: `${name}#` };
 }
 
-/** Test seam: drop all registrations. */
-// poolmaster-allow-test-export: the registry is process-wide module state; its tests clear it between cases (waits on #3125)
-export function resetRegistryForTests(): void {
-  registry.clear();
-}
