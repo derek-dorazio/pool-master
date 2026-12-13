@@ -361,3 +361,13 @@ export function toCents(dollars: number): number {
 export function squadHasEntryRoom(entryCount: number, maxEntriesPerSquad: number | null): boolean {
   return maxEntriesPerSquad === null || entryCount < maxEntriesPerSquad;
 }
+
+/**
+ * Whether a contest holding `allEntryCount` entries, every team's drafts included, takes another
+ * under its cap (`entriesPerContest`, null: no limit; #947, #987). The one rule the entry create
+ * applies under the contest's lock, `canEnter` starts from, and the contest reads answer as
+ * `isFull` (#3133).
+ */
+export function contestHasEntryRoom(allEntryCount: number, entriesPerContest: number | null): boolean {
+  return entriesPerContest === null || allEntryCount < entriesPerContest;
+}
