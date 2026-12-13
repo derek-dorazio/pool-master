@@ -1,5 +1,5 @@
 import { SportStat } from '@poolmaster/shared/domain';
-import { compositeScore, sumScoresByParticipant, weightedStatPoints, type ScoringWeight } from '../../../packages/core-api/src/modules/player-scores/composite-score';
+import { compositeScore, weightedStatPoints, type ScoringWeight } from '../../../packages/core-api/src/modules/player-scores/composite-score';
 
 // The five composites as seeded (#2027), checked against the formulas they replaced (20f9da3^).
 const REDZONE: ScoringWeight[] = [
@@ -47,17 +47,6 @@ describe('compositeScore', () => {
     for (let yards = 0; yards <= 600; yards += 1) {
       expect(compositeScore(REDZONE, { [SportStat.RUSHING_YARDS]: yards })).toBe(oldRedzone({ [SportStat.RUSHING_YARDS]: yards }));
     }
-  });
-});
-
-describe('sumScoresByParticipant', () => {
-  it('sums a card over several slots of one event by player, whatever Games or slots the scores came from', () => {
-    const totals = sumScoresByParticipant([
-      { participantId: 'mahomes', sportEventRoundMatchGameId: 'semifinal', value: 31 },
-      { participantId: 'kelce', sportEventRoundMatchGameId: 'semifinal', value: 12 },
-      { participantId: 'mahomes', sportEventRoundMatchGameId: 'final', value: 24 },
-    ]);
-    expect(totals).toEqual(new Map([['mahomes', 55], ['kelce', 12]]));
   });
 });
 

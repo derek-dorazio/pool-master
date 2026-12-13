@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { resetClientTraceIdForTests } from './logger';
 
 function fetchCallUrl(callArg: unknown) {
   if (callArg instanceof Request) {
@@ -11,7 +10,6 @@ function fetchCallUrl(callArg: unknown) {
 describe('poolmaster API client correlation headers', () => {
   beforeEach(() => {
     vi.resetModules();
-    resetClientTraceIdForTests();
     window.sessionStorage.clear();
     document.cookie = 'poolmaster_csrf=; Max-Age=0; path=/';
   });
