@@ -54,7 +54,7 @@ export function contestsModule(fastify: FastifyInstance, opts: MailModuleOptions
   const contestManagementService = createContestManagementService(prisma, fastify.log, opts.planEntitlements, { domainEvents: opts.domainEvents });
   const createContest = createCreateContestHandler(contestService, contestManagementService);
   const listSportLeaguesUsed = createListSportLeaguesUsedHandler(contestManagementService);
-  const getLeaguePlanUsage = createGetLeaguePlanUsageHandler(contestService, contestManagementService);
+  const getLeaguePlanUsage = createGetLeaguePlanUsageHandler(contestService, contestManagementService, opts.planEntitlements);
 
   // --- League-scoped contest routes (under /api/v1/leagues/:id/contests) ---
   // Note: These are registered under the leagues prefix, so :id = leagueId
@@ -166,7 +166,7 @@ export function contestsModule(fastify: FastifyInstance, opts: MailModuleOptions
       tags: ['Contests'],
       summary: 'Show what a league uses of its plan\'s caps',
       description:
-        'What the league uses of its plan\'s caps now (#972), for the commissioner Plan page: the different sports leagues of each championship year not yet closed, drafts included, and every contest still taking entries with its entries, drafts included, as the entry cap counts them. The page warns before a lower plan whose caps these are over. Commissioners of the league only.',
+        'What the league uses of its plan\'s caps now (#972), for the commissioner Plan page: the different sports leagues of each championship year not yet closed, drafts included, and every contest still taking entries with its entries, drafts included, as the entry cap counts them; the fullest open contest and the most it uses of each cap; and, for each other plan, what moving there would stop and hide and whether this viewer may pick it (#3134): a root admin any plan, a commissioner one offered now. The page shows these answers and works none of them out. Commissioners of the league only (root admins bypass).',
       operationId: 'getLeaguePlanUsage',
       response: {
         200: schemaRef('LeaguePlanUsageResponse'),

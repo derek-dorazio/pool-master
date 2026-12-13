@@ -2374,7 +2374,6 @@ export const enUS = {
       leaguePlanWhatTheLeague: 'What the league can do. Members never see which plan it is on.',
       leaguePlanPlan: 'Plan',
       leaguePlanPlanChangesAre: 'Plan changes are free for now, so this takes effect at once and costs nothing.',
-      leaguePlanWeCouldnT: "We couldn't check what this plan would stop. A lower plan never removes anything.",
       leaguePlanSaving: 'Saving...',
       leaguePlanYourPlan: 'Your plan',
       leaguePlanComingSoon: 'Coming soon',

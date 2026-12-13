@@ -496,19 +496,22 @@ describeRepositoryContract<LeaguePeople>(
     });
 
     describe('SquadRepository.findDetailsById', () => {
-      it('answers the squad with every member, earliest joiner first, each with their role in the squad\'s league', async () => {
+      it('answers the squad with every member, earliest joiner first, each with their role in the squad\'s league and that seat\'s status', async () => {
         const w = world();
         const home = await league(w);
         const boss = await user(w);
         const left = await user(w);
         await join(w, home, boss, { role: LeagueRole.COMMISSIONER });
-        await join(w, home, left);
+        await join(w, home, left, { status: LeagueMembershipStatus.INACTIVE });
         const mine = await squad(w, home, boss);
         await seat(w, mine, left, { joinedAt: day(2), status: SquadMembershipStatus.INACTIVE });
         await seat(w, mine, boss, { joinedAt: day(1) });
         const details = await w.squads.findDetailsById(mine.id);
-        expect(details?.members.map((member) => [member.user.id, member.leagueRole, member.membership.status]))
-          .toEqual([[boss.id, LeagueRole.COMMISSIONER, SquadMembershipStatus.ACTIVE], [left.id, LeagueRole.MEMBER, SquadMembershipStatus.INACTIVE]]);
+        expect(details?.members.map((member) => [member.user.id, member.leagueRole, member.leagueMembershipStatus, member.membership.status]))
+          .toEqual([
+            [boss.id, LeagueRole.COMMISSIONER, LeagueMembershipStatus.ACTIVE, SquadMembershipStatus.ACTIVE],
+            [left.id, LeagueRole.MEMBER, LeagueMembershipStatus.INACTIVE, SquadMembershipStatus.INACTIVE],
+          ]);
         expect(await w.squads.findDetailsById(randomUUID())).toBeNull();
       });
     });

@@ -47,8 +47,9 @@ function squadDetails(
   squad: Squad,
   members: Array<{ membership: SquadMembership; user: User }> = [],
   leagueRole: LeagueRole | null = LeagueRole.MEMBER,
+  leagueMembershipStatus: LeagueMembershipStatus | null = leagueRole === null ? null : LeagueMembershipStatus.ACTIVE,
 ): SquadDetails {
-  return { ...squad, members: members.map((member) => ({ ...member, leagueRole })) };
+  return { ...squad, members: members.map((member) => ({ ...member, leagueRole, leagueMembershipStatus })) };
 }
 
 function createLeagueMembershipRepo(
@@ -380,6 +381,26 @@ describe('SquadService', () => {
         [['user-1', LeagueRole.COMMISSIONER]],
         [['user-2', LeagueRole.MEMBER]],
         [['user-3', null]],
+      ]);
+    });
+
+    it('says which role change each owner\'s league seat takes: promote an active member, demote an active commissioner, neither for a seat that left or is missing (#3134)', async () => {
+      const squadRepo = createSquadRepo({
+        findDetailsByLeague: jest.fn().mockResolvedValue([
+          squadDetails(squadRow('squad-1'), [owner('squad-1', 'user-1')], LeagueRole.COMMISSIONER),
+          squadDetails(squadRow('squad-2'), [owner('squad-2', 'user-2')], LeagueRole.MEMBER),
+          squadDetails(squadRow('squad-3'), [owner('squad-3', 'user-3')], LeagueRole.MEMBER, LeagueMembershipStatus.INACTIVE),
+          squadDetails(squadRow('squad-4'), [owner('squad-4', 'user-4')], null),
+        ]),
+      });
+
+      const result = await buildService(squadRepo, createSquadMembershipRepo()).listSquads('league-1', 'user-1');
+
+      expect(result.map((squad) => squad.members.map((member) => [member.userId, member.canPromote, member.canDemote]))).toEqual([
+        [['user-1', false, true]],
+        [['user-2', true, false]],
+        [['user-3', false, false]],
+        [['user-4', false, false]],
       ]);
     });
 

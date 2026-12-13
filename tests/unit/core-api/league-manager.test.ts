@@ -1,5 +1,5 @@
 import { LeagueMembershipStatus, LeagueRole } from '@poolmaster/shared/domain';
-import { isActiveCommissioner, managesLeague } from '../../../packages/core-api/src/modules/leagues/league-manager';
+import { isActiveCommissioner, leagueRoleChanges, managesLeague } from '../../../packages/core-api/src/modules/leagues/league-manager';
 
 describe('managesLeague', () => {
   const member = { isRootAdmin: false };
@@ -26,5 +26,18 @@ describe('isActiveCommissioner', () => {
     expect(isActiveCommissioner({ status: LeagueMembershipStatus.INACTIVE, role: LeagueRole.COMMISSIONER })).toBe(false);
     expect(isActiveCommissioner({ status: LeagueMembershipStatus.ACTIVE, role: LeagueRole.MEMBER })).toBe(false);
     expect(isActiveCommissioner(null)).toBe(false);
+  });
+});
+
+describe('leagueRoleChanges', () => {
+  it('offers making an active member a commissioner and an active commissioner a member, and nothing else', () => {
+    expect(leagueRoleChanges({ status: LeagueMembershipStatus.ACTIVE, role: LeagueRole.MEMBER })).toEqual({ canPromote: true, canDemote: false });
+    expect(leagueRoleChanges({ status: LeagueMembershipStatus.ACTIVE, role: LeagueRole.COMMISSIONER })).toEqual({ canPromote: false, canDemote: true });
+  });
+
+  it('offers no role change for a seat that has left the league or does not exist, as the role write refuses both', () => {
+    expect(leagueRoleChanges({ status: LeagueMembershipStatus.INACTIVE, role: LeagueRole.MEMBER })).toEqual({ canPromote: false, canDemote: false });
+    expect(leagueRoleChanges({ status: LeagueMembershipStatus.INACTIVE, role: LeagueRole.COMMISSIONER })).toEqual({ canPromote: false, canDemote: false });
+    expect(leagueRoleChanges(null)).toEqual({ canPromote: false, canDemote: false });
   });
 });
