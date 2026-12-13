@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { requestMaxLength, requestWholeNumbers } from './request-bounds';
+import { requestMaxItems, requestMaxLength, requestMinLength, requestNumberRange, requestWholeNumbers } from './request-bounds';
 
 describe('request schema bounds', () => {
   it("reads a string field's longest allowed text from its schema", () => {
@@ -20,5 +20,20 @@ describe('request schema bounds', () => {
     expect(requestWholeNumbers(z.number().min(1))).toEqual([]);
     expect(requestWholeNumbers(z.number().int().max(4))).toEqual([]);
     expect(requestWholeNumbers(z.number().int().min(1))).toEqual([]);
+  });
+
+  it("reads a string field's shortest allowed text from its schema, and 0 when it sets none", () => {
+    expect(requestMinLength(z.string().min(8).max(128))).toBe(8);
+    expect(requestMinLength(z.string())).toBe(0);
+  });
+
+  it("reads a number field's lowest and highest value, leaving an open end infinite", () => {
+    expect(requestNumberRange(z.number().int().min(0).max(1_000_000).describe('cents'))).toEqual({ min: 0, max: 1_000_000 });
+    expect(requestNumberRange(z.number())).toEqual({ min: Number.NEGATIVE_INFINITY, max: Number.POSITIVE_INFINITY });
+  });
+
+  it("reads a list field's most items from its schema, and no limit when it sets none", () => {
+    expect(requestMaxItems(z.array(z.string()).max(10).describe('bands'))).toBe(10);
+    expect(requestMaxItems(z.array(z.string()).min(1))).toBe(Number.POSITIVE_INFINITY);
   });
 });
