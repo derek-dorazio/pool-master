@@ -180,6 +180,13 @@ export type SharedEnumName = keyof SharedEnums;
 /** An entry for every value of every shared enum. */
 export type EnumDisplayStrings = { readonly [E in SharedEnumName]: { readonly [V in SharedEnums[E]]: DisplayEntry } };
 
+/**
+ * One sentence about each value of a shared enum, apart from its name: what a sign-in method
+ * reads as in the account header, who a plan is for, what a plan feature does. An enum that has
+ * sentences has one for every value, so a screen never keeps its own map of them.
+ */
+export type EnumLineDisplayStrings = { readonly [E in SharedEnumName]?: { readonly [V in SharedEnums[E]]: string } };
+
 /** One message for every API error code. */
 export type ErrorDisplayStrings = { readonly [C in ApiErrorCode]: string };
 
@@ -207,6 +214,7 @@ export type ErrorContextDisplayStrings = {
  */
 export type DisplayStringsModule = {
   readonly enum: EnumDisplayStrings;
+  readonly enumLine: EnumLineDisplayStrings;
   readonly error: ErrorDisplayStrings;
   readonly errorContext: ErrorContextDisplayStrings;
   readonly word: { readonly [key: string]: DisplayEntry } & { readonly [K in SportWordEntryKey<GenericSportWordRole>]: DisplayEntry };

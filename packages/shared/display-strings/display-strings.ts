@@ -128,6 +128,9 @@ export function flattenDisplayStrings(module: DisplayStringsModule): Record<stri
   for (const [enumName, values] of Object.entries(module.enum)) {
     for (const [code, entry] of Object.entries(values as Record<string, DisplayEntry>)) add(`enum.${enumName}.${code}`, entry);
   }
+  for (const [enumName, values] of Object.entries(module.enumLine)) {
+    for (const [code, line] of Object.entries(values as Record<string, string>)) add(`enumLine.${enumName}.${code}`, line);
+  }
   for (const [code, message] of Object.entries(module.error)) add(`error.${code}`, message);
   for (const [code, contexts] of Object.entries(module.errorContext)) {
     for (const [context, message] of Object.entries(contexts)) add(`error.${code}.${context}`, message);
@@ -156,11 +159,15 @@ export function flattenDisplayStrings(module: DisplayStringsModule): Record<stri
   return flat;
 }
 
+/** The shared enums whose values each have a sentence in the source module's `enumLine`. */
+export type EnumWithLines = keyof (typeof enUS)['enumLine'] & SharedEnumName;
+
 export type DisplayStrings = {
   /** The locale tag of the module a locale reads: `en-GB` → `en-US`; unknown → `en-US`. */
   readonly moduleLocaleFor: (locale?: string | null) => string;
   readonly displayString: <K extends DisplayStringKey>(key: K, ...args: DisplayStringArgs<K>) => string;
   readonly enumLabel: <E extends SharedEnumName>(enumName: E, code: SharedEnums[E], options?: EnumLabelOptions) => string;
+  readonly enumLine: <E extends EnumWithLines>(enumName: E, code: SharedEnums[E], locale?: string | null) => string;
   /** Whether a key has words in the reader's language or the source language's. */
   readonly hasDisplayString: (key: string, locale?: string | null) => boolean;
   readonly sportWord: SportWordLookup;
@@ -248,6 +255,7 @@ export function createDisplayStrings(modules: Readonly<Record<string, DisplayStr
     moduleLocaleFor,
     displayString: (key, ...[values, locale, options]) => lookup(key, values as DisplayStringValues | undefined, locale, options?.form),
     enumLabel: (enumName, code, options) => lookup(`enum.${enumName}.${code}`, undefined, options?.locale, options?.form),
+    enumLine: (enumName, code, locale) => lookup(`enumLine.${enumName}.${code}`, undefined, locale, undefined),
     hasDisplayString: (key, locale) => instance.exists(key, { lng: moduleLocaleFor(locale) }),
     sportWord,
     profileWords: (section, profile, locale) => {
@@ -296,6 +304,14 @@ export const sportWord: SportWordLookup = ((source: SportWordSource, role: Sport
  */
 export function enumLabel<E extends SharedEnumName>(enumName: E, code: SharedEnums[E], options?: EnumLabelOptions): string {
   return appDisplayStrings.enumLabel(enumName, code, options);
+}
+
+/**
+ * The one sentence about a value of a shared enum, apart from its name:
+ * `enumLine('LeaguePlan', LeaguePlan.PRO)` is who the Pro plan is for.
+ */
+export function enumLine<E extends EnumWithLines>(enumName: E, code: SharedEnums[E], locale?: string | null): string {
+  return appDisplayStrings.enumLine(enumName, code, locale);
 }
 
 /**

@@ -1,10 +1,8 @@
 import { PlanCap, type PlanFeatureGroup } from '@poolmaster/shared/domain';
-import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
+import { enumLabel, enumLine, displayString } from '@poolmaster/shared/display-strings';
 import type { PlanEntitlementsDto, PlanFeatureGroupDto } from '@/lib/api';
 import {
   everyPlanIncludes,
-  PLAN_CAP_DESCRIPTION,
-  PLAN_FEATURE_DESCRIPTION,
   formatPlanLimit,
 } from './plan-labels';
 
@@ -48,7 +46,7 @@ export function buildPlanComparison(
       key: cap,
       cap,
       label: enumLabel('PlanCap', cap),
-      description: PLAN_CAP_DESCRIPTION[cap],
+      description: enumLine('PlanCap', cap),
       cells: plans.map((plan) => formatPlanLimit(plan.caps[cap], locale)),
     })),
   };
@@ -73,7 +71,7 @@ export function buildPlanComparison(
         key: feature,
         cap: null,
         label: enumLabel('PlanFeature', feature),
-        description: PLAN_FEATURE_DESCRIPTION[feature],
+        description: enumLine('PlanFeature', feature),
         cells: plans.map((plan) => plan.features.includes(feature)),
       })),
   }));

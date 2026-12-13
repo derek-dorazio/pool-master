@@ -867,9 +867,10 @@ sends codes and numbers, never these words.
 7. **No word maps anywhere else.** No `Record<SharedEnum | ApiErrorCode, string>` is declared
    outside `display-strings/`. `rules:check:display-strings` enforces it, together with an
    entry for every enum value and error code, no unused `word.` or `sport.` key or error context, and every
-   other language having exactly the `en-US` keys. Today's maps are on
-   `scripts/display-strings-allowlist.json`; the ticket that moves a map deletes its entry,
-   and the check fails an entry whose map is gone, so the list only shrinks.
+   other language having exactly the `en-US` keys. There is no allowlist: every map fails.
+   A sentence about each value of an enum, apart from its name (who a plan is for, what a
+   sign-in method reads as), goes in the module's `enumLine` section, one sentence for every
+   value, and is read with `enumLine('<Enum>', code)`.
 8. **Sport words are read by role.** The roles are one typed list, `SportWordRole`
    (`sport-word-roles.ts`). A sport has an entry for every role it uses; a role it leaves out
    reads the generic `word.<role>` (a sport that plays no bracket says "match"), and an
