@@ -34,6 +34,9 @@
  * Escape hatch, for a list that is on screen anyway (a hover detail, a picker's selected row):
  *   // poolmaster-allow-list-lookup: <reason>
  * on the line before. A missing reason is an error, and so is a marker that covers nothing.
+ *
+ * Why lint: `.find` on a list is legal TypeScript; whether the row should come from a keyed read
+ * is a design fact the compiler cannot see.
  */
 import { allowMarkers } from './allow-markers.mjs';
 

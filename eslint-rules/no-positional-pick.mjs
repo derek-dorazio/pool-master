@@ -16,6 +16,10 @@
  * excuses one pick, the first in its statement: a second pick there needs its own reason.
  *
  * Grandfathered files sit on a shrink-only count (`eslint-rules/positional-pick-baseline.json`).
+ *
+ * Why lint: `noUncheckedIndexedAccess` (#3153) makes `list[0]` possibly undefined, but whether a
+ * position is being used as identity (which round, which slot) is a meaning the compiler cannot
+ * see.
  */
 import { relative, sep } from 'node:path';
 

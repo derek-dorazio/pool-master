@@ -53,6 +53,11 @@ its cases if its query forks, and which production code sends each case. A metho
 needs yet is not planned, and a case only a test would send is not a case
 (`rules/data-access-rules.md` §1 *The rules and their checks*).
 
+A scope line that adds a lint rule, a check script or a guard first names the type, module
+boundary or startup refusal that could hold the rule instead, and why each cannot. Where one
+can, the ticket builds that and retires the lint (`rules/workflow-rules.md` §3 *Enforce by type
+first*).
+
 ## Step 4 — register the retired names
 
 Add each retired name to `scripts/retired-names.json` with its epic and owner ticket under

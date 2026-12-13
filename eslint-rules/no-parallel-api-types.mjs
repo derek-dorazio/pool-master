@@ -16,6 +16,9 @@
  * `npm run api:refresh` has no generated file, and a rule that throws there would
  * fail lint for a reason that has nothing to do with the code being linted --
  * `api:check` is the gate that owns generated-file freshness, and it is blocking.
+ *
+ * Why lint: structural typing accepts a hand-written copy of an API type wherever the generated
+ * one is used.
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';

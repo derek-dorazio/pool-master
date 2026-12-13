@@ -15,6 +15,9 @@
  * Allowed: `await sendError(...)`, `return sendError(...)`, an arrow returning it, or any use of
  * the value. Handlers are covered as well as hooks — returning the reply is the convention there,
  * and there is no case in which discarding it is the intent.
+ *
+ * Why lint until #3163: the standard type-aware `@typescript-eslint/no-floating-promises`
+ * replaces this rule; it is still lint, but off the shelf.
  */
 const NAME = 'sendError';
 

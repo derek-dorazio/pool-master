@@ -10,6 +10,9 @@
  *
  * Linted where ports are declared (`packages/shared/db/**ports.ts`), so a type alias declared
  * there is caught where it is written.
+ *
+ * Why lint: a port may legally declare `Partial<Entity>`; the rule bans that one type shape in
+ * ports, which no compiler setting can.
  */
 function typeName(node) {
   if (node?.type !== 'TSTypeReference') return null;

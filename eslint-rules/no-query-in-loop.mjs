@@ -28,6 +28,9 @@
  *   // poolmaster-allow-query-in-loop: <reason>
  * on the line before the call or before the statement holding it. A missing reason is an
  * error, and so is a marker that no longer covers a call — a fix removes its own comment.
+ *
+ * Why lint: whether a loop is bounded is a runtime property; a query inside a loop type-checks
+ * the same as one outside it.
  */
 import { allowMarkers } from './allow-markers.mjs';
 

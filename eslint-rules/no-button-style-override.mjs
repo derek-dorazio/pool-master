@@ -19,6 +19,9 @@
  * passes; one over it reports every override it has, so a listed file cannot add a new one. The
  * counts only go down (`rules:check:baseline-ratchet`), and
  * `scripts/button-style-baseline.test.mjs` fails a count above what the file has now.
+ *
+ * Why lint until #3163: Button and LinkButton will drop `className` for typed placement props;
+ * today `className` is a legal prop.
  */
 import { relative, sep } from 'node:path';
 

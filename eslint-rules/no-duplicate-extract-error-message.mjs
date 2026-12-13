@@ -11,6 +11,9 @@
  * paired this with `no-restricted-imports`; that half is inapplicable, because the
  * violation is a local definition and there is no non-canonical module to ban
  * importing from.
+ *
+ * Why lint: a second helper with the same body is legal; only the rule knows the shared one
+ * exists.
  */
 const NAME = 'extractErrorMessage';
 

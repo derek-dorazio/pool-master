@@ -35,6 +35,9 @@
  * prop carrying a display label ("Root admin") are all genuinely `string` until
  * something validates them. Those are opted out by path via `ignores` in
  * eslint.config.js, not by weakening the rule.
+ *
+ * Why lint until #3164: with branded enums a widened `string` field would not accept enum values
+ * without a cast; until the spike, `string` accepts them silently.
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';

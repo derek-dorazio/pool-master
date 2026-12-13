@@ -9,6 +9,9 @@
  * literal, after unwrapping `as const`, `satisfies`, parentheses and the legacy
  * `<T>x` assertion form. The property name may be an identifier or a quoted
  * string -- `{ 'queryKey': [...] }` is the same violation.
+ *
+ * Why lint until #3163: the key factory will return a branded `AppQueryKey` that the app's query
+ * hooks require; today a literal array type-checks as a key.
  */
 const UNWRAPPED = new Set([
   'TSAsExpression',

@@ -516,6 +516,11 @@ Read every added or changed line for these, and report each one found:
     API's order, to `DataGrid` for the user to sort and filter (`react-ui-rules.md` §3 *The
     web never reworks an API answer*). The model home is a DTO field, a list the API sends in
     display order, or a named read.
+14. **A new or widened lint rule, check or allow marker** — a diff that adds a rule to
+    `eslint-rules/`, a check script, a guard, or a marker, or widens one's reach. Read it against
+    `workflow-rules.md` §3 *Enforce by type first*: the PR names why a type, a module boundary and
+    a startup refusal cannot hold the rule. Blocking when one of them could; the fix is the type,
+    with the lint rule and its markers deleted.
 
 For each finding, state **the model home it belongs in** (a column on a definition, a
 reference row, a mapping table, a field the API returns, one shared predicate) — "hard-coded"

@@ -12,6 +12,9 @@
  * it says why:
  *   // No dedupe: <why a second job does no harm>
  * A marker without a reason is an error, and so is one that covers no request.
+ *
+ * Why lint until #3152: `dedupeKey` becomes required on every JobRequest type; today it is
+ * optional, so only lint sees a request without one.
  */
 import { allowMarkers } from './allow-markers.mjs';
 

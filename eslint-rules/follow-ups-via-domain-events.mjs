@@ -22,6 +22,10 @@
  *   // poolmaster-allow-direct-job: <what starts the work>
  * on the line before the call or before the statement holding it. A missing reason is an error,
  * and so is a marker that no longer covers a call.
+ *
+ * Why lint until #3152: a typed BACKGROUND_JOB_STARTS map and one queue per start way will make
+ * an inline follow-up impossible to write; until then a writer is handed the queue, so only lint
+ * sees the call.
  */
 import { allowMarkers } from './allow-markers.mjs';
 

@@ -25,6 +25,8 @@
  *
  * Complementary to `no-inline-theme-styles`, which checks literal values on theme-bearing
  * `style` props. This one checks class strings and colour literals wherever they appear.
+ *
+ * Why lint: a colour in a class string or style is just a string to the compiler.
  */
 const RAW_TAILWIND_COLOR =
   /\b(?:bg|text|border|ring|from|to|via|fill|stroke|accent|decoration)-(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|slate|gray|zinc|neutral|stone)-\d{2,3}(?:\/\d+)?\b/g;

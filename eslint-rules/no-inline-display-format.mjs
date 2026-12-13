@@ -13,6 +13,9 @@
  *
  * Reading the browser's own settings (`Intl.DateTimeFormat().resolvedOptions()`) is not
  * formatting; it lives in the shared time zone helpers, which the config leaves out.
+ *
+ * Why lint: `toLocaleString` and `Intl` are built-ins on every number and date; a type cannot
+ * hide them.
  */
 const METHODS = new Set(['toLocaleString', 'toLocaleDateString', 'toLocaleTimeString', 'toFixed', 'toPrecision']);
 const INTL_FORMATS = new Set(['NumberFormat', 'DateTimeFormat', 'PluralRules', 'RelativeTimeFormat', 'ListFormat']);

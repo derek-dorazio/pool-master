@@ -9,6 +9,9 @@
  * Follows the import, not the name: `Modal` imported under any local name from the shared UI
  * (or its `modal` module), and Radix's dialog parts used directly (`Dialog.Root`, or `Root`
  * or its alias `Dialog` imported from `@radix-ui/react-dialog`) are all caught.
+ *
+ * Why lint until #3163: shared/ui will stop exporting `Modal`, so a page cannot import it; today
+ * it is exported for the shared dialogs.
  */
 const SHARED_UI_SOURCE = /(?:^|\/)shared\/ui(?:\/modal)?$|^\.\/modal$/;
 const RADIX_DIALOG_SOURCE = '@radix-ui/react-dialog';

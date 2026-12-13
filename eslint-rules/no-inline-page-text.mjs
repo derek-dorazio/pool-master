@@ -18,6 +18,9 @@
  *
  * Root admin pages (`features/root-admin/**`) are not localized (Derek, 2026-12-04), so the
  * config leaves them out, with tests and stories.
+ *
+ * Why lint: JSX text is a string to the compiler; whether it is member-facing English is a
+ * meaning only the rule sees.
  */
 const WORD = /[A-Za-z]{2}/;
 

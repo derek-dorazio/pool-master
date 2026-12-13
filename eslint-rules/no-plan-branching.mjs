@@ -16,6 +16,9 @@
  *
  * Comparing two plan values (`a.plan === b.plan`, "did the plan change") is allowed. The
  * plans folder is exempt in eslint.config.js.
+ *
+ * Why lint: comparing a plan code is legal; only the rule knows which comparisons decide
+ * behaviour by plan.
  */
 const EQUALITY = new Set(['===', '!==', '==', '!=']);
 const ORDER = new Set(['<', '<=', '>', '>=']);

@@ -16,6 +16,9 @@
  * Where a payload is waiting on a decision, the line before the declaration says so:
  *   // poolmaster-allow-job-payload-shape: <the ticket that settles it>
  * A marker without a reason is an error, and so is one that excuses nothing.
+ *
+ * Why lint until #3152: a mapped payload type built only from ids, instants and the actor will
+ * refuse other fields; today the payload schema is a free zod object.
  */
 import { allowMarkers } from './allow-markers.mjs';
 

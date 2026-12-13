@@ -16,6 +16,9 @@
  *
  * Also carried over from the scanner: whole skipped FILES (`*.skip.test.ts`) and
  * `skipped/` directories, which are the same evasion at a coarser grain.
+ *
+ * Why lint: `.skip` and `.only` are ordinary calls on the test runner; their types cannot be
+ * narrowed per repository.
  */
 
 // `fixme` is Playwright's skip (#631) and `fail` its expected-failure marker (#634); the

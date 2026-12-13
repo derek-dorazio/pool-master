@@ -18,6 +18,9 @@
  * error's `.name`, and a DOM event target's `.name`. Code that compares a provider's name with
  * the stored one to update it, or any other comparison that is not a lookup, takes
  * `// poolmaster-allow-name-match: <reason>` on the line before.
+ *
+ * Why lint: comparing two strings type-checks; only the rule knows which strings are names (a
+ * branded display-name type is weighed in the #3164 spike).
  */
 import { allowMarkers } from './allow-markers.mjs';
 

@@ -12,6 +12,9 @@
  * A bare `<table>` is the same problem at a larger size: each one picked its own
  * header fill, padding and row rules, so feature code builds tables from
  * `SimpleTable` (or `DataGrid` when it needs search and sorting).
+ *
+ * Why lint: a raw `<button>` or `<input>` is an intrinsic element TypeScript always allows in
+ * JSX.
  */
 const BARE_CONTROLS = new Set(['button', 'input', 'textarea']);
 

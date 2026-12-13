@@ -15,6 +15,9 @@
  * inside a `Button` or `LinkButton`, and an `aria-label`. Out of scope: copy kept in `.ts` modules
  * (this rule reads `.tsx` feature code) and a mutation's own "could not load" refusal, which is a
  * save failing rather than a read.
+ *
+ * Why lint: a loading or error branch is ordinary JSX and conditionals; only the rule knows the
+ * shared QueryState exists for it.
  */
 const STATE_COMPONENTS = new Set([
   'AsyncPage',

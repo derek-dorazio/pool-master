@@ -16,6 +16,9 @@
  * Grandfathered files sit on a shrink-only count (`eslint-rules/dto-shape-baseline.json`).
  * The generated file is read once per lint process; a checkout without it reports nothing, since
  * `api:check` owns that failure.
+ *
+ * Why lint: a structurally identical local type is legal by design (structural typing), so the
+ * compiler accepts it in place of the DTO.
  */
 import { readFileSync } from 'node:fs';
 import { relative, resolve, sep } from 'node:path';

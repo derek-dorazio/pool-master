@@ -8,6 +8,9 @@
  * the AST, so a comment never matches. Every `text-[…]` is reported except a colour
  * (`text-[color:…]`, `text-[var(--x)]`), so `text-[length:12px]`, `text-[clamp(…)]` and
  * `text-[2vw]` are caught too.
+ *
+ * Why lint: Tailwind arbitrary values live inside class strings, which the compiler does not
+ * parse.
  */
 const ARBITRARY_TYPE_SIZE = /(?<![\w-])(?:[\w-]+:)*(?:tracking-\[[^\]\s]+\]|text-\[(?!color:|var\()[^\]\s]+\])/g;
 

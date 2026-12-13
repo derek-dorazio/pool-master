@@ -13,6 +13,9 @@
  * `// poolmaster-allow-local-enum: <reason>` on the line before.
  *
  * Grandfathered files sit on a shrink-only count (`eslint-rules/local-enum-baseline.json`).
+ *
+ * Why lint: a local union or const object with the same values is legal TypeScript; only the
+ * rule knows a shared enum exists for it.
  */
 import { relative, sep } from 'node:path';
 

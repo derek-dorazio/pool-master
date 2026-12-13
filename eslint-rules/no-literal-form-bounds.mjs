@@ -19,6 +19,9 @@
  * file is not followed: the rule reads one file at a time, so a reviewer still reads for it.
  *
  * Rule text: rules/react-ui-rules.md §5 *Form State Discipline*.
+ *
+ * Why lint: a bound read from the request schema and a number typed in the form are both
+ * `number`, so the compiler cannot tell where a bound came from.
  */
 const BOUND_METHODS = new Set(['min', 'max', 'length', 'gt', 'gte', 'lt', 'lte', 'minLength', 'maxLength']);
 

@@ -14,6 +14,9 @@
  *
  * A string that only happens to equal an enum value (a local tone, a CSS keyword) takes
  * `// poolmaster-allow-enum-literal: <reason>` on the line before.
+ *
+ * Why lint until #3164: branded enum values would refuse a bare string where an enum is due; the
+ * spike measures whether that holds across the SDK and zod.
  */
 import { sharedEnumValuesOnDisk } from '../scripts/check-web-shared-imports.mjs';
 import { allowMarkers } from './allow-markers.mjs';
