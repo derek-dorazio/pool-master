@@ -3,18 +3,10 @@
  * contest's one tournament, an NFL pick'em's weeks, a bracket's rounds of one tournament. These
  * read a contest's slots, their events and an entry's per-event status as the API gives them.
  */
-import { ContestEntryStatus, hasSportEventStarted } from '@poolmaster/shared/domain';
+import { ContestEntryStatus } from '@poolmaster/shared/domain';
 import type { ContestDto, ContestEntryDto } from '@/lib/api';
 
 export type ContestEvent = ContestDto['sportEvents'][number];
-
-/** Whether an event has started: its start time has passed, or its status says it is under way or over. */
-export function hasContestEventStarted(
-  sportEvent: Pick<ContestEvent, 'status' | 'startDate'>,
-  now: Date = new Date(),
-): boolean {
-  return hasSportEventStarted(sportEvent, now);
-}
 
 export type ContestCoveredSlot = ContestDto['coveredSlots'][number];
 
