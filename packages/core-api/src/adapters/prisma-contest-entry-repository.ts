@@ -253,7 +253,10 @@ export class PrismaStandingsEmailPositionRepository implements StandingsEmailPos
     const placed = [...latest].flatMap(([contestEntryId, position]) => (position === null ? [] : [{ contestEntryId, position }]));
     await this.prisma.$transaction(async (tx) => {
       await tx.contestEntryStandingsEmailPosition.deleteMany({ where: { contestEntryId: { in: [...latest.keys()] } } });
-      if (placed.length > 0) await tx.contestEntryStandingsEmailPosition.createMany({ data: placed });
+      // Two records of one contest at once: the second's delete waits on the first's rows and then
+      // finds none, so its inserts would meet the first's; skipping them keeps the first's places
+      // rather than failing after the emails are queued.
+      if (placed.length > 0) await tx.contestEntryStandingsEmailPosition.createMany({ data: placed, skipDuplicates: true });
     });
   }
 }
