@@ -18,11 +18,7 @@
  * error's `.name`, and a DOM event target's `.name`. Code that compares a provider's name with
  * the stored one to update it, or any other comparison that is not a lookup, takes
  * `// poolmaster-allow-name-match: <reason>` on the line before.
- *
- * Grandfathered files sit on a shrink-only count (`eslint-rules/name-match-baseline.json`).
  */
-import { relative, sep } from 'node:path';
-
 import { allowMarkers } from './allow-markers.mjs';
 
 const MARKER = 'poolmaster-allow-name-match';
@@ -71,24 +67,15 @@ export default {
     allowMarker: MARKER,
     type: 'problem',
     docs: { description: 'No domain row looked up by its name: find it by id, code or key.' },
-    schema: [{
-      type: 'object',
-      properties: { baseline: { type: 'object', additionalProperties: { type: 'integer', minimum: 0 } } },
-      additionalProperties: false,
-    }],
+    schema: [],
     messages: {
       nameMatch:
         '{{what}} finds a row by its name. A name is display text: find the row by its id, code or key (rules/domain-model-conventions-rules.md §17). A comparison that is not a lookup takes "// poolmaster-allow-name-match: <reason>".',
       missingReason: 'poolmaster-allow-name-match needs a reason: "// poolmaster-allow-name-match: <why this is not a lookup by name>".',
       unusedAllow: 'This poolmaster-allow-name-match marker excuses nothing; delete it.',
-      overBaseline:
-        '{{what}} — this file has {{found}} name matches and eslint-rules/name-match-baseline.json allows {{allowed}}. Remove the new one: find the row by its id, code or key.',
     },
   },
   create(context) {
-    const baseline = context.options[0]?.baseline ?? {};
-    const file = relative(context.cwd, context.filename).split(sep).join('/');
-    const allowed = baseline[file] ?? 0;
     const allow = allowMarkers(context, MARKER);
     const hits = [];
     const hit = (node) => {
@@ -118,10 +105,8 @@ export default {
       },
       'Program:exit'() {
         allow.reportUnused();
-        if (hits.length <= allowed) return;
         for (const { node, what } of hits) {
-          if (allowed === 0) context.report({ node, messageId: 'nameMatch', data: { what } });
-          else context.report({ node, messageId: 'overBaseline', data: { what, found: String(hits.length), allowed: String(allowed) } });
+          context.report({ node, messageId: 'nameMatch', data: { what } });
         }
       },
     };

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { compareWithBaseline, findDuplicateClaims, findProblems, findStaleComments, parseSchema, sourceLineProblem } from './check-schema-docs.mjs';
+import { findDuplicateClaims, findProblems, findStaleComments, parseSchema, sourceLineProblem } from './check-schema-docs.mjs';
 
 const schema = (body) => body.join('\n');
 
@@ -56,13 +56,6 @@ describe('check-schema-docs', () => {
     assert.match(sourceLineProblem(['Source: FEED. Write: SOMETIMES.']), /not one of/);
     assert.match(sourceLineProblem(['Source: FEED.']), /no `\. Write:/);
     assert.match(sourceLineProblem(['What it means.']), /has no `Source:/);
-  });
-
-  it('fails a missing line not listed by name, even when a listed line of the same model was documented in the same diff, and asks to drop a listed line no longer missing', () => {
-    const problems = [{ model: 'League', field: 'newThing', problem: 'has no `Source:` line' }];
-    const { unlisted, fixed } = compareWithBaseline(problems, new Set(['League.name']));
-    assert.deepEqual(unlisted.map(({ field }) => field), ['newThing']);
-    assert.deepEqual(fixed, ['League.name']);
   });
 
   it('keeps a model comment separated from its model by a blank line', () => {

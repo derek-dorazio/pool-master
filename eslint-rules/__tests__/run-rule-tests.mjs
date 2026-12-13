@@ -292,8 +292,6 @@ ruleTester.run('no-inline-page-text', noInlinePageText, {
     'const d = <Link className="text-sm font-medium" to="/leagues/new" data-testid="new-league" variant="secondary" id="league-name">{name}</Link>;',
     // A condition and a call argument are not shown.
     "const e = <div>{status === 'Open' && <Badge />}{format(date, 'short date')}</div>;",
-    // A grandfathered file at its count passes.
-    { code: 'const f = <p>No entries yet</p>;', filename: 'clients/poolmaster/src/features/contests/a.tsx', options: [{ baseline: { 'clients/poolmaster/src/features/contests/a.tsx': 1 } }] },
   ],
   invalid: [
     { code: 'const a = <p>No entries yet</p>;', errors: [{ messageId: 'typedText', data: { text: 'No entries yet' } }] },
@@ -301,13 +299,6 @@ ruleTester.run('no-inline-page-text', noInlinePageText, {
     { code: 'const c = <span>{`${n} picks`}</span>;', errors: [{ messageId: 'typedText', data: { text: 'picks' } }] },
     { code: 'const d = <input placeholder="Search leagues" aria-label="Search" />;', errors: [{ messageId: 'typedText' }, { messageId: 'typedText' }] },
     { code: "const e = <ConfirmDialog confirmLabel=\"Delete\" emptyMessage={none ?? 'Nothing here'} />;", errors: [{ messageId: 'typedText' }, { messageId: 'typedText' }] },
-    {
-      // Over its count, a grandfathered file reports every string it has.
-      code: 'const f = <p>No entries <b>yet</b></p>;',
-      filename: 'clients/poolmaster/src/features/contests/a.tsx',
-      options: [{ baseline: { 'clients/poolmaster/src/features/contests/a.tsx': 1 } }],
-      errors: [{ messageId: 'overBaseline' }, { messageId: 'overBaseline' }],
-    },
   ],
 });
 
@@ -1617,8 +1608,6 @@ ruleTester.run('no-enum-string-literals', noEnumStringLiterals, {
     "send({ status: 'OPEN' });",
     // A string that only happens to match takes a marker with its reason.
     "// poolmaster-allow-enum-literal: a CSS keyword, not the contest status\nif (value === 'OPEN') {}",
-    // A file on its baseline may keep the hits it has.
-    { code: "if (a === 'OPEN') {}", filename: 'legacy.ts', options: [{ baseline: { 'legacy.ts': 1 } }] },
   ],
   invalid: [
     { code: "if (contest.status === 'OPEN') {}", errors: [{ messageId: 'enumLiteral' }] },
@@ -1632,13 +1621,6 @@ ruleTester.run('no-enum-string-literals', noEnumStringLiterals, {
     { code: "type Role = 'MEMBER' | 'COMMISSIONER';", errors: [{ messageId: 'enumLiteral' }, { messageId: 'enumLiteral' }] },
     { code: "// poolmaster-allow-enum-literal\nif (a === 'OPEN') {}", errors: [{ messageId: 'missingReason' }] },
     { code: "// poolmaster-allow-enum-literal: nothing here\nconst x = 1;", errors: [{ messageId: 'unusedAllow' }] },
-    // A file over its baseline reports every hit, so it cannot add one.
-    {
-      code: "if (a === 'OPEN') {}\nif (b === 'DRAFT') {}",
-      filename: 'legacy.ts',
-      options: [{ baseline: { 'legacy.ts': 1 } }],
-      errors: [{ messageId: 'overBaseline' }, { messageId: 'overBaseline' }],
-    },
   ],
 });
 
@@ -1864,7 +1846,6 @@ ruleTester.run('no-name-match', noNameMatch, {
     'const missing = rows.filter((row) => row.name === undefined);',
     // A comparison that is not a lookup takes a marker with its reason.
     "// poolmaster-allow-name-match: the sync compares the feed's name with the stored one to update it\nconst changed = providerEvent.name !== event.name;",
-    { code: 'const p = profiles.find((row) => row.name === name);', filename: 'legacy.ts', options: [{ baseline: { 'legacy.ts': 1 } }] },
   ],
   invalid: [
     { code: "await prisma.participant.findFirst({ where: { name: { equals: name, mode: 'insensitive' } } });", errors: [{ messageId: 'nameMatch' }] },
@@ -1879,12 +1860,6 @@ ruleTester.run('no-name-match', noNameMatch, {
     { code: 'const same = left.name === right.name;', errors: [{ messageId: 'nameMatch' }] },
     { code: '// poolmaster-allow-name-match\nconst same = left.name === right.name;', errors: [{ messageId: 'missingReason' }] },
     { code: '// poolmaster-allow-name-match: nothing here\nconst x = 1;', errors: [{ messageId: 'unusedAllow' }] },
-    {
-      code: 'const a = rows.find((row) => row.name === x);\nconst b = rows.find((row) => row.name === y);',
-      filename: 'legacy.ts',
-      options: [{ baseline: { 'legacy.ts': 1 } }],
-      errors: [{ messageId: 'overBaseline' }, { messageId: 'overBaseline' }],
-    },
   ],
 });
 

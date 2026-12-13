@@ -465,9 +465,7 @@ before the first comma) mean two homes, and one of them is a copy, a mapping or 
 `rules:check:schema-docs` fails a model without its `Definitive for:` line, two models claiming
 one concept, a field without a well-formed source line, and a field whose definition changed
 while its comment did not. A blank line between a comment and its model or field does not detach
-it. Any line still waiting is listed by name (`Model`, `Model.field`) in
-`scripts/schema-docs-baseline.json`, so a new field cannot hide behind one documented in the same
-diff; the list only shrinks, and today it is empty.
+it. There is no list of lines allowed to wait: a model or field lands with its comment.
 
 ### No nullable either/or parents
 

@@ -50,7 +50,6 @@ const DOC_ONLY_FILES = [
   'scripts/text-style-baseline.json',
   'scripts/titled-tile-baseline.json',
   'scripts/card-corner-baseline.json',
-  'scripts/duplicate-baseline.json',
   // The same for the lint rule's grandfathered files (`poolmaster/no-hand-written-query-states`):
   // ESLint reads it, but it only shrinks, and a PR that cleans a file changes that file too, so
   // lint still runs on it. The rule itself (eslint-rules/*) stays a service change.
