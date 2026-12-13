@@ -735,13 +735,13 @@ describe('ContestEntryPage', () => {
     expect(screen.queryByText('Scoring live')).not.toBeInTheDocument();
   });
 
-  // The server refuses picks once the event's scheduled start passes, even while the contest
-  // still reads OPEN because the In Progress update is late.
-  it('shows a read-only saved lineup once the event\'s scheduled start has passed, though the contest still reads OPEN', async () => {
+  // The API stops taking picks once the covered slot's lock passes, even while the contest
+  // still reads OPEN because the In Progress update is late; the room follows `acceptsPicks`.
+  it('shows a read-only saved lineup once the API stops taking picks, though the contest still reads OPEN', async () => {
     const startedAt = new Date(Date.now() - 60 * 60_000).toISOString();
     primeCommonMocks({ eventStartDate: startedAt });
     getSelectionStateMock.mockResolvedValue({
-      data: buildSelectionState([
+      data: { ...buildSelectionState([
         {
           groupId: 'tier-1',
           groupName: 'Tier 1',
@@ -750,7 +750,7 @@ describe('ContestEntryPage', () => {
           selectedParticipantIds: ['sep-1'],
           participants: [buildGolfParticipant('sep-1', 'Scottie Scheffler', 1, true)],
         },
-      ]),
+      ]), acceptsPicks: false },
     });
 
     renderContestEntryPage();
@@ -1241,9 +1241,9 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
     expect(screen.queryByTestId('contest-entry-finish')).not.toBeInTheDocument();
   });
 
-  it('closes editing once the event has started, even while the contest still says open', async () => {
+  it('closes editing when the API says the event no longer takes picks, even while the contest still says open', async () => {
     primeCommonMocks({ eventStartDate: '2020-04-10T12:00:00.000Z' });
-    getSelectionStateMock.mockResolvedValue({ data: buildSelectionState([twoPickTier(['sep-1'])]) });
+    getSelectionStateMock.mockResolvedValue({ data: { ...buildSelectionState([twoPickTier(['sep-1'])]), acceptsPicks: false } });
 
     renderContestEntryPage();
 
@@ -1263,6 +1263,18 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
     renderContestEntryPage();
 
     expect(await screen.findByTestId('contest-entry-builder-heading')).toHaveTextContent('Build your lineup');
+  });
+
+  // #3129: a contest covering a later slot of an event locks at that slot's start, not the
+  // event's first. The API's `acceptsPicks` already answers it, so the room trusts it alone.
+  it('keeps editing open while the API takes picks, though the event\'s first slot has already started', async () => {
+    primeCommonMocks({ eventStartDate: new Date(Date.now() - 60 * 60_000).toISOString() });
+    getSelectionStateMock.mockResolvedValue({ data: buildSelectionState([twoPickTier(['sep-1'])]) });
+
+    renderContestEntryPage();
+
+    expect(await screen.findByTestId('contest-entry-builder-heading')).toHaveTextContent('Build your lineup');
+    expect(screen.getByTestId('contest-entry-participant-sep-2')).toBeInTheDocument();
   });
 
   it('shows a live contest\'s lineup read-only, with the saved tiebreaker', async () => {
