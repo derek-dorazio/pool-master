@@ -28,7 +28,7 @@ import { entryTiebreakerUi } from './contest-tiebreaker';
 import { entryWriteKeys, useContestEntryQuery } from './use-contest-entries';
 import { contestSchedule } from './use-contest-schedule';
 import { ContestEventSwitcher } from './contest-event-switcher';
-import { entryEventStatus, entrySlotIdOfEvent, hasContestEventStarted } from './contest-events';
+import { entryEventStatus, entrySlotIdOfEvent } from './contest-events';
 import { RosterContestEntryLineupSection, type PickChange } from './roster-contest-entry-lineup-section';
 import { EntryFinishCard } from './entry-finish-card';
 import { entryFinishStatus, entryStatusLine } from './entry-status-line';
@@ -423,16 +423,14 @@ export function RosterContestEntryPage() {
   const isMyEntry = myEntryIds.includes(entryId);
   const isRandomDraw = contest.contestType === ContestType.RANDOM_DRAW;
   const shownEventId = selectionState.sportEventId;
-  const shownEvent = contest.sportEvents.find((sportEvent) => sportEvent.sportEventId === shownEventId) ?? null;
   // The entry's name and tiebreaker are the contest's: they lock when its first event starts. A
   // random draw closes entries when it deals, even though the contest stays open until tee-off.
   // Whether the entry's name and tiebreaker can still change is the API's answer (#2881).
   const detailsEditable = contest.entriesOpen === true;
   // The shown event's picks are its own (#713): open while the API's selection state says they
-  // are (#2633: `acceptsPicks`, the rule the pick writes check, which a dealt draw closes), and
-  // closed here too once the start passes with the page still open.
-  const isEditable = selectionState.acceptsPicks
-    && !(shownEvent && hasContestEventStarted(shownEvent));
+  // are (#2633: `acceptsPicks`, the rule the pick writes check, which a dealt draw closes). The API
+  // locks at the contest's covered slot, not the event's first (#3129), so the room trusts it alone.
+  const isEditable = selectionState.acceptsPicks;
   // Before the contest locks, the server answers the viewer's own entry when another team's is
   // asked for, so a different selected entry means this one's picks are not ours to see yet.
   const picksHidden = selectionState.selectedEntryId !== entryId;
